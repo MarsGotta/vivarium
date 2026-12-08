@@ -54,6 +54,13 @@ The rules are in `.agents/skills/vivarium-architecture`.
 
 - **The design canvas is the exact visual specification.** The built interface must match it 100% in layout, spacing, sizes, typography, colors, icons, copy and states, in light and dark.
 - **Approved copy changes are the only exceptions** (see Wording).
+- **`design/canvas/` is the specification from now on, including the fixes the owner approved on 2026-12-08:**
+  - `--vv-ink-3` in light mode goes from `#686C63` to `#646860`, so secondary text passes 4.5:1 on hover and sunk surfaces;
+  - in focus mode the part title stays at full contrast, and only the window controls are dimmed;
+  - on the chapter map, the "knows" chips use 12 px text with 4 px vertical padding;
+  - two state boards use `h2`, not `h3`, under their `h1`.
+
+  The owner's private canvas does not have these fixes.
 - **The canvas wins over Kimen's default look.** Where a Kimen component cannot be made to match the canvas exactly, the piece is built to match the drawing.
 
 ## Repository and development

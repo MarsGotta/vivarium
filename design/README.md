@@ -4,7 +4,7 @@
 
 ## What it is
 
-- **A de-identified copy of the product owner's design canvas.** The layout, markup, inline styles and tokens are identical to the original. Only the sample content changed. It uses the fictional work *Tidewater*, with Nora, Iris, Theo and the secret of the letters, and newly written prose of the same length. «Espacio de autora» became «Espacio de autoría».
+- **A de-identified copy of the product owner's design canvas.** The layout, markup, inline styles and tokens are identical to the original. Only the sample content changed. It uses the fictional work *Tidewater*, with Nora, Iris, Theo and the secret of the letters, and newly written prose of the same length. «Espacio de autora» became «Espacio de autoría». The product owner also approved a few visual fixes found by the design linter, listed in `gdd/context/owner-decisions.md`. The design linter's exceptions for this folder, each with its reason, are in `.impeccable/config.json`.
 - **One artboard per file,** in the canvas's own format (`*.dc.html`). `canvas.json` lists every artboard with its title, page, position and size. The pages follow the flow: index and foundations, first launch, library and trees, writing, review and publishing, roots and map, voice and settings, and dark mode.
 - **`vivarium.css` defines the design tokens.** It sets Vivarium's own tokens (`--vv-*`) and re-maps Kimen's (`--ki-*`). Read exact values from here, never by eye.
 - **Dark artboards** (`Oscuro*.dc.html`) import their light screen and wrap it in the dark root: `class="vv-dark"`, `data-ki-theme="vivarium"` and `data-ki-color-scheme="dark"`.

@@ -7,10 +7,46 @@
         "rule": "cramped-padding",
         "value": "*",
         "files": [
-          "design/canvas/MenusRaices.dc.html"
+          "design/canvas/Main.dc.html"
         ],
-        "createdAt": "2026-12-08T17:53:06.682Z",
-        "reason": "user confirmed: design/canvas is the product owner's exact visual specification (2026-12-08) and must be reproduced unchanged"
+        "createdAt": "2026-12-08T18:02:49.599Z",
+        "reason": "false positive: structural row under the title bar; its border-top is the divider and each column pads its own content"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/Borrador.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:49.627Z",
+        "reason": "false positive: structural row under the title bar; its border-top is the divider and each column pads its own content"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/Escuchar.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:49.651Z",
+        "reason": "false positive: structural row under the title bar; its border-top is the divider and each column pads its own content"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/Revision.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:49.674Z",
+        "reason": "false positive: structural row under the title bar; its border-top is the divider and each column pads its own content"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/Versiones.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:49.734Z",
+        "reason": "false positive: structural row under the title bar; its border-top is the divider and each column pads its own content"
       },
       {
         "rule": "cramped-padding",
@@ -18,8 +54,8 @@
         "files": [
           "design/canvas/Cierre.dc.html"
         ],
-        "createdAt": "2026-12-08T17:53:06.702Z",
-        "reason": "user confirmed: design/canvas is the product owner's exact visual specification (2026-12-08) and must be reproduced unchanged"
+        "createdAt": "2026-12-08T18:02:49.774Z",
+        "reason": "false positive: 80px action bar with align-items:center; text sits vertically centered, not against the border"
       },
       {
         "rule": "cramped-padding",
@@ -27,8 +63,26 @@
         "files": [
           "design/canvas/TraerObra.dc.html"
         ],
-        "createdAt": "2026-12-08T17:53:06.719Z",
-        "reason": "user confirmed: design/canvas is the product owner's exact visual specification (2026-12-08) and must be reproduced unchanged"
+        "createdAt": "2026-12-08T18:02:49.821Z",
+        "reason": "false positive: 80px action bar with align-items:center; text sits vertically centered, not against the border"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/Ajustes.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:49.874Z",
+        "reason": "false positive: ki-list-item supplies its own inline padding inside the bordered list (Kimen CSS is not available to the detector)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/AjustesSecciones.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:49.926Z",
+        "reason": "false positive: macOS-density menu rows (min-height 26px, align-items:center); the vertical inset comes from the row height"
       },
       {
         "rule": "cramped-padding",
@@ -36,8 +90,62 @@
         "files": [
           "design/canvas/EstadosOficio.dc.html"
         ],
-        "createdAt": "2026-12-08T17:54:22.180Z",
-        "reason": "user confirmed: design/canvas is the product owner's exact visual specification (2026-12-08) and must be reproduced unchanged"
+        "createdAt": "2026-12-08T18:02:49.966Z",
+        "reason": "false positive: macOS-density menu rows (min-height 26px, align-items:center); the vertical inset comes from the row height"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/MenusRaices.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:50.013Z",
+        "reason": "false positive: macOS-density menu rows (min-height 26px, align-items:center); the vertical inset comes from the row height"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/MenusEscribir.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:50.048Z",
+        "reason": "false positive: mock macOS menu bar (26px, align-items:center), drawn as the system shows it"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/OscuroTokens.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:50.089Z",
+        "reason": "false positive: token reference table; rows are 44px tall with align-items:center and 16px side padding"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "design/canvas/EstadosNavegador.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:50.134Z",
+        "reason": "false positive: states board that frames the navigator component inside a presentation card"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "design/canvas/EstadosNavegador.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:50.165Z",
+        "reason": "sanctioned: the drag-origin ghost (.vv-drag-origin, opacity 0.35) is an inactive placeholder while dragging; the hover case is fixed by the ink-3 token change"
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "design/canvas/Fundamentos.dc.html"
+        ],
+        "createdAt": "2026-12-08T18:02:50.195Z",
+        "reason": "sanctioned: 11px mono token captions in the foundations documentation board, not product UI"
       }
     ]
   }
