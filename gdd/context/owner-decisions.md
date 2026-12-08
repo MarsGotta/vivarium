@@ -60,6 +60,7 @@ The rules are in `.agents/skills/vivarium-architecture`.
 
 - **Open source.** Everything in the repository is in English: code, documentation, commits, briefs and scenarios. The product's UI ships in Spanish.
 - **No AI attribution.** No commit or pull request credits an AI assistant.
+- **License: Apache-2.0.** Decided 2026-12-08, the same license as Kimen. The repository is public at `github.com/MarsGotta/vivarium`.
 - **De-identified context.** The repository keeps an English, de-identified copy of the specification. The fictional sample work is *Tidewater*.
 - **GDD reviewer.** Codex with GPT-6.2-Sol reviews. Claude Code builds and writes the checks, with the per-level models approved with the plan.
 - **Skills.** Agents follow five project skills: `vivarium-architecture`, `vivarium-domain`, `vivarium-engine`, `vivarium-ui` and `vivarium-testing`. They also use these installed third-party skills: `tauri-v2`, `rust-best-practices`, `tiptap`, `vitest`, `github-actions-hardening`, `angular-developer` (official) and `kimen-components`. Vivarium's own rules in `vivarium-ui` override `angular-developer` where the two differ.

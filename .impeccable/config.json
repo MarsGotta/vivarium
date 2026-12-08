@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-12-08T17:53:06.719Z",
         "reason": "user confirmed: design/canvas is the product owner's exact visual specification (2026-12-08) and must be reproduced unchanged"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/canvas/EstadosOficio.dc.html"
+        ],
+        "createdAt": "2026-12-08T17:54:22.180Z",
+        "reason": "user confirmed: design/canvas is the product owner's exact visual specification (2026-12-08) and must be reproduced unchanged"
       }
     ]
   }

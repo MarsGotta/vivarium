@@ -68,7 +68,6 @@ The spec's "Decisions and risks" leaves these open, each with a proposal that ho
 - **Kit skills:** the kit brings generic craft and copy-editing, and the author's own skills take precedence when they exist.
 - **Order, groups and planned date on disk:** `x-vivarium-order` and `x-vivarium-planned` in each file, and root groups as subfolders of their type.
 - **The form of a work:** novel in chapters or serial in installments.
-- **The license.**
 - **`vivarium.yml` and the connecting layer** (product owner, 2026-12-08). A `vivarium.yml` at a space's root marks it as a Vivarium space and holds its configuration, so the app and agents can detect and configure it. A connecting layer links spaces and works so agents can find elements across them. The name of the file, what goes in it rather than in `.vivarium/`, and how spaces are linked are for the brief that fixes the on-disk format.
 
 Build on the proposal, report it as a `decision:` line, and never build both alternatives.
