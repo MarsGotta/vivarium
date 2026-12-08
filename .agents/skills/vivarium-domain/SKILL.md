@@ -69,6 +69,7 @@ The spec's "Decisions and risks" leaves these open, each with a proposal that ho
 - **Order, groups and planned date on disk:** `x-vivarium-order` and `x-vivarium-planned` in each file, and root groups as subfolders of their type.
 - **The form of a work:** novel in chapters or serial in installments.
 - **The license.**
+- **`vivarium.yml` and the connecting layer** (product owner, 2026-12-08). A `vivarium.yml` at a space's root marks it as a Vivarium space and holds its configuration, so the app and agents can detect and configure it. A connecting layer links spaces and works so agents can find elements across them. The name of the file, what goes in it rather than in `.vivarium/`, and how spaces are linked are for the brief that fixes the on-disk format.
 
 Build on the proposal, report it as a `decision:` line, and never build both alternatives.
 
@@ -76,6 +77,7 @@ Build on the proposal, report it as a `decision:` line, and never build both alt
 
 Everything the author creates is Markdown readable without Vivarium. The format is OKF 0.3 (Open Knowledge Format); the spec copy is in `gdd/sources/ref-okf-spec-0.3.md`, and the points that bite are in `gdd/context/integrations-findings.md` §1.
 
+- **Every space is an OKF graph by nature.** Each author space and each work that Vivarium creates or brings in is an OKF package. Its roots and branches are concepts, and their links and fields are edges. Never build a store or structure that only Vivarium understands.
 - **Each root is an OKF concept:** a Markdown file with YAML front matter and a non-empty `type`. The whole work is an OKF package.
 - **The work's `index.md`** holds `okf_version: "0.3"` (quoted), `title`, and `x-vivarium-kit` and `x-vivarium-form`.
 - **Reserved names:** OKF reserves `index.md` and `log.md` at every level, so branch containers use other names, such as `episode.md` and `chapter.md`. A `log.md` (such as `voice/log.md`) has no front matter and uses `## YYYY-MM-DD` headings, newest first.

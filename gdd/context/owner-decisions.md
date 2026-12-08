@@ -12,6 +12,10 @@ These decisions were taken after the specification copied in `v1-spec.md`. Where
 - **Vision.** Vivarium is for any kind of document and editorial project. v1 ships only the long-form narrative kit, and everything specific to fiction lives in the kit as data, never in engine code: root types, branch shape, who knows what, and dialogue metrics.
 - **Orthotypography.** Norm rules belong to the work's language, not to the kit.
 - **On-disk names.** Folders and fields use the internal English names (`roots/`, `branches/`, `x-vivarium-known-by`). The change that fixes the format settles the details.
+- **Spaces are OKF graphs by nature.** Every author space and every work built with Vivarium is an OKF package whose roots and branches form a graph.
+- **Spaces connect to each other.** A connecting layer links author spaces and works, so agents can find elements across them and data can be gathered from all of them.
+- **A `vivarium.yml` detects and configures a space.** It sits at the space's root; the name is still to confirm, and `config.yml` was the other option named. The brief that fixes the on-disk format decides what goes in it rather than in `.vivarium/`, and how spaces are linked.
+- **The ten first-version goals are approved,** in this order: write-next-part, review-in-the-text, check-and-publish, close-and-resume, roots-as-truth, chat-with-the-work, ai-drafts, author-voice, listen-and-dictate, new-tree. Each will be a GitHub issue that its pull requests link to.
 
 ## Architecture
 
