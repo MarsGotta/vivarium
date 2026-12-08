@@ -79,7 +79,8 @@ Everything the author creates is Markdown readable without Vivarium. The format 
 - **Every space is an OKF graph by nature.** Each author space and each work that Vivarium creates or brings in is an OKF package. Its roots and branches are concepts, and their links and fields are edges. Never build a store or structure that only Vivarium understands.
 - **Each root is an OKF concept:** a Markdown file with YAML front matter and a non-empty `type`. The whole work is an OKF package.
 - **The work's `index.md`** holds `okf_version: "0.3"` (quoted), `title`, and `x-vivarium-kit` and `x-vivarium-form`.
-- **Reserved names:** OKF reserves `index.md` and `log.md` at every level, so branch containers use other names, such as `episode.md` and `chapter.md`. A `log.md` (such as `voice/log.md`) has no front matter and uses `## YYYY-MM-DD` headings, newest first.
+- **Branches are generic on disk.** Every branch has `type: Branch` and its level in `x-vivarium-level`; the kit names the levels and gives their labels (Episodio, Capítulo, Parte for long-form narrative). Never write a kit word as an OKF `type`. A branch that contains others is a folder with its own `branch.md`, and a new branch is named `<level>-<n>.md`.
+- **Reserved names:** OKF reserves `index.md` and `log.md` at every level, which is why a branch container keeps its text in `branch.md`. A `log.md` (such as `voice/log.md`) has no front matter and uses `## YYYY-MM-DD` headings, newest first.
 - **Links are ordinary Markdown links.** OKF does not count `[[wikilinks]]` as links. Nothing outside the package is read.
 - **Vivarium's own fields use the `x-vivarium-` prefix:** aliases, former names, relationship label and members, who knows a secret and since which branch, publication date. Order and planned date are still open (above).
 - **Keep what you do not know.** Changing front matter keeps unknown keys, other tools' `x-` keys and every untouched byte; `vivarium-engine` says how.
