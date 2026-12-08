@@ -313,8 +313,8 @@ fn find_opener(delims: &[DelimRun], closer: usize) -> Option<usize> {
     (0..closer).rev().find(|&o| {
         let d = &delims[o];
         let odd_match = (d.can_close || c.can_open)
-            && (d.len + c.len) % 3 == 0
-            && !(d.len % 3 == 0 && c.len % 3 == 0);
+            && (d.len + c.len).is_multiple_of(3)
+            && !(d.len.is_multiple_of(3) && c.len.is_multiple_of(3));
         d.ch == c.ch && d.can_open && d.remaining() > 0 && !odd_match
     })
 }
@@ -429,7 +429,7 @@ fn source_range(
     if !removed.is_empty() {
         let (first, last) = (&old[removed.start], &old[removed.end - 1]);
         let same = marks.is_none_or(|m| m == of(first));
-        return same.then(|| first.src.start..last.src.end);
+        return same.then_some(first.src.start..last.src.end);
     }
     let marks = marks?;
     let prev = removed.start.checked_sub(1).map(|k| &old[k]);
