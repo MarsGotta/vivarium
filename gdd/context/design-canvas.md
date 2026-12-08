@@ -1,0 +1,37 @@
+---
+source: Private design canvas "Vivarium · v1 macOS" by the product owner (not in this repository); text note describing what it shows
+date: 2026-12-08
+---
+
+# Design canvas: what it shows
+
+The v1 design lives in a private design canvas. It cannot be read as text by the gates, so this note records what it holds. Every screen of `v1-spec.md` is drawn there with its menus and its states, in light and dark.
+
+## Direction
+
+- **Moss and paper.** A single accent, moss, for selection, links, focus and mentions. Ink fills the primary action.
+- **Type.** Prose in Literata at 18 px. The interface uses the macOS system font.
+- **Components.** Kimen web components (`ki-*`), installed in the canvas as a design system.
+- **Tokens.** A `vivarium.css` file defines Vivarium's own tokens (`--vv-*`) and re-assigns Kimen's (`--ki-*`), so components take Vivarium's look without touching their CSS. Screens use no hand-written colors.
+- **Dark mode.** The same tokens with other values, no pure black: window `#1B1C19`, paper `#161714`, moss `#88B897`. Paper is the darkest surface; what floats gets lighter with an edge of light. All text meets 4.5:1 or more. It is switched on with `class="vv-dark"`, `data-ki-theme="vivarium"` and `data-ki-color-scheme="dark"` on the window root.
+
+## Pages
+
+Eight pages, ordered by the flow. Artboards are 1440 × 900 desktop screens unless noted.
+
+| Page | Artboards |
+|---|---|
+| 0 · Index and foundations | Scenario index (titled "E01–E50", predates scenarios E51–E58); foundations (tokens and components); components: title bar, status bar, navigator |
+| 1 · First launch | Welcome; connections with nothing connected; author space with a new folder; author space with an existing folder; empty library without AI; connections with Claude connected; connection states |
+| 2 · Library and trees | Library with one tree; new tree step 1; new tree conversation; bring in a tree: plan; bring in a tree: proposal by groups; library and new-tree states; bring-in (migration) states |
+| 3 · Writing | Resume the tree; write with the chat; focus mode; expanded chat; AI draft; read a version; write without AI; listen to the part; writing menus; editor, draft and health states; chat states; navigator states (add, group, reorder); listen, norm, craft and delivery-date states |
+| 4 · Review and publish | Review and comments; check before publishing; mark as published; cycle close; review, comment and check states |
+| 5 · Roots and map | A root; new root from a template; renamed root; general map; chapter map; metrics; craft metrics by part; roots and map menus; roots, map and metrics states |
+| 6 · Voice and settings | Your voice; settings: models and health; settings: remaining sections |
+| 7 · Dark mode | Dark tokens, then every artboard of pages 1–6 in dark. Each dark artboard imports its light screen and wraps it in the dark root, so a change to a light screen carries over. |
+
+## Gaps the canvas fills by hand
+
+The canvas draws several pieces by hand, with Kimen tokens: the tree, resizable panels, menus and popovers, transient notices, the proposal diff view, the streaming chat thread, the map, the floating Listen player and the craft-metric bars. When it was drawn, Kimen was believed not to have them.
+
+That belief is superseded. `@kimen/elements` 0.10.0 ships most of them, as `owner-decisions.md` and `tool-kimen-elements-0.10.0-components.md` record. Treat the hand-drawn versions as a guide to appearance and behavior, and build them with Kimen components. The editor, the Listen player, and the map if `ki-diagram` does not fit remain Vivarium's own.

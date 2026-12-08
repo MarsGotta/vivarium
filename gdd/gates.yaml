@@ -1,0 +1,76 @@
+contract: gdd/2
+# No platform protection yet: the gates run in a fresh copy within the builder's reach.
+guarantee: rule
+
+# Tried on 2026-12-08. Claude Code builds and writes checks; Codex reviews with another model family.
+# Effort matches the product owner's own sessions (xhigh) at every level.
+levels:
+  claude:
+    launch: "claude -p --model <model> --effort xhigh --output-format json"
+    read_only: "claude -p --model <model> --effort xhigh --output-format json --permission-mode plan --allowedTools Read Grep Glob Skill --disallowedTools Write Edit NotebookEdit Bash --"
+    light: "claude-haiku-5-5"
+    standard: "claude-sonnet-5-5"
+    deep: "claude-opus-5-5"
+    reviewer:
+      launch: "codex exec --json -m <model> -c model_reasoning_effort=xhigh"
+      read_only: "codex exec --json -m <model> -c model_reasoning_effort=xhigh -s read-only"
+      deep: "gpt-6.2-sol"
+
+limits:
+  minutes_per_change: 45
+  rounds_per_change: 3
+  # tokens_per_change: <cap where the environment reports tokens>
+  lines_per_change: 400  # size notice for the reviewer
+open_goals: 3  # warn when more goals in use await a verdict
+parallel: 2  # open changes can share paths and run their gates again after taking in main
+
+gates:
+  - id: seal
+    type: machine
+    on: touch
+    command: "git diff --exit-code <start> HEAD -- gdd features AGENTS.md CLAUDE.md .agents .claude .github/CODEOWNERS <sealed paths> ':(exclude)gdd/log' ':(exclude)gdd/backlog.md'"
+  - id: review
+    type: reviewer
+  - id: person-review
+    type: person
+
+  # Both floor gates arrive with the first change that ships product code.
+  # The proposed commands are in gdd/recipes/desktop-tauri.md.
+  # - id: form
+  #   type: machine
+  #   scope: form
+  #   why: floor
+  #   command: "<form and boundary checks for Rust and the Angular UI>"
+  # - id: start
+  #   type: machine
+  #   scope: whole
+  #   why: floor
+  #   command: "<build the app and check it shows a value read from a seeded author folder>"
+
+# Optional dependency map, once there is code: CodeGraph is initialized in this repository.
+# affected: "<map command taking <touched> or <since>>"
+
+colors:
+  green:
+    gates: []
+  yellow:
+    gates: [review]
+  red:
+    gates: [review, person-review]
+
+closing:
+  from: release
+
+adjust:
+  sent_back: 3
+  approved_unchanged: 10
+  silent_runs: 10
+  explore_after: 10
+  trust_after: 10
+
+emergency:
+  may_leave: []  # the person can approve deferring only gates listed here
+
+# Baseline: unavailable. Vivarium is a new product with no history to compare.
+# Agree how many changes share Prepare's cost and what measured result would
+# make you simplify the plan at the first Adjust.

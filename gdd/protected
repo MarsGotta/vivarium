@@ -1,0 +1,29 @@
+# The product owner answers for these files.
+# Mark a path whose changes cannot be undone with an inline # irreversible.
+# These patterns mirror the layer's default list.
+/gdd/blueprint.md @MarsGotta
+/gdd/gates.yaml @MarsGotta
+/gdd/protected @MarsGotta
+/gdd/trust.feature @MarsGotta
+/gdd/constitution.md @MarsGotta
+/gdd/decisions.md @MarsGotta
+/gdd/check.sh @MarsGotta
+/gdd/limits.sh @MarsGotta
+/gdd/debt.md @MarsGotta
+/gdd/exam.md @MarsGotta
+/gdd/gates/ @MarsGotta
+/AGENTS.md @MarsGotta
+/CLAUDE.md @MarsGotta
+/.agents/ @MarsGotta
+/.claude/ @MarsGotta
+/.github/CODEOWNERS @MarsGotta
+/.github/workflows/ @MarsGotta
+/.gitlab-ci.yml @MarsGotta
+/.circleci/ @MarsGotta
+/Jenkinsfile @MarsGotta
+migrations/ @MarsGotta
+deploy/ @MarsGotta
+secrets/ @MarsGotta
+# Project additions: the gate configurations, and the lock that pins the agents' skills in .agents/.
+/gdd/checks/ @MarsGotta
+/skills-lock.json @MarsGotta

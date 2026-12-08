@@ -1,0 +1,60 @@
+---
+source: Decisions taken by the product owner in conversation while preparing the repository; they extend and, where they differ, supersede "Decisions and risks" in v1-spec.md
+date: 2026-12-08
+---
+
+# Product owner decisions, 2026-12-08
+
+These decisions were taken after the specification copied in `v1-spec.md`. Where the two differ, this file is newer.
+
+## Product
+
+- **Vision.** Vivarium is for any kind of document and editorial project. v1 ships only the long-form narrative kit, and everything specific to fiction lives in the kit as data, never in engine code: root types, branch shape, who knows what, and dialogue metrics.
+- **Orthotypography.** Norm rules belong to the work's language, not to the kit.
+- **On-disk names.** Folders and fields use the internal English names (`roots/`, `branches/`, `x-vivarium-known-by`). The change that fixes the format settles the details.
+
+## Architecture
+
+The architecture is a modular monolith with an isolated core: ui → app (Tauri) → engine → core.
+
+- **The core:** pure Rust, with no I/O.
+- **The truth:** the files are the only truth. SQLite is a cache that can be rebuilt.
+- **Writing:** one write path, in the `store` module.
+- **AI:** outside. Agents read and propose through MCP.
+- **Modules:** organized by knowledge, not by the steps of the cycle, each with a small public API.
+- **Left out:** plugins and an event bus. The code lives in three crates.
+
+The rules are in `.agents/skills/vivarium-architecture`.
+
+## Interface
+
+- **Stack:** Angular 22, Kimen and TipTap, with no other UI framework.
+- **Angular for the application:** screens, services, routing and dependency injection. The product owner chose it for its fixed structure, which guides agents and lets the gates check more.
+- **Kimen for all components.** `@kimen/elements` 0.10.0, published 2026-12-08, ships about 160 components. Among them are the pieces Vivarium needs:
+  - tree (`ki-tree`, `ki-file-tree`);
+  - menus, popovers and command palette (`ki-menu`, `ki-popover`, `ki-command-palette`);
+  - transient notices (`ki-toast`, `ki-toaster`);
+  - panels and layout (`ki-split-panel`, `ki-sidebar`, `ki-app-shell`, `ki-toolbar`);
+  - diff view (`ki-diff`);
+  - chat thread (`ki-conversation`, `ki-markdown`, `ki-prompt-input`);
+  - metrics (`ki-chart`, `ki-meter`, `ki-sparkline`);
+  - a possible map (`ki-diagram`);
+  - empty and loading states (`ki-empty-state`, `ki-skeleton`, `ki-spinner`).
+
+  This supersedes the spec's "Kimen: what to use and what is missing" section, whose count of 29 components came from an outdated local copy.
+- **What Kimen lacks.** Something generic that Kimen lacks is added to Kimen. Something specific to Vivarium, such as the floating Listen player, and the map if `ki-diagram` does not fit, is an Angular component.
+- **TipTap core for the editor,** inside an Angular component.
+- **Considered and rejected:** React; Lit for the whole UI; and Lit for Vivarium's own generic web components. Lit was dropped once Kimen proved to cover those components.
+
+## Repository and development
+
+- **Open source.** Everything in the repository is in English: code, documentation, commits, briefs and scenarios. The product's UI ships in Spanish.
+- **No AI attribution.** No commit or pull request credits an AI assistant.
+- **De-identified context.** The repository keeps an English, de-identified copy of the specification. The fictional sample work is *Tidewater*.
+- **GDD reviewer.** Codex with GPT-6.2-Sol reviews. Claude Code builds and writes the checks, with the per-level models approved with the plan.
+- **Skills.** Agents follow five project skills: `vivarium-architecture`, `vivarium-domain`, `vivarium-engine`, `vivarium-ui` and `vivarium-testing`. They also use these installed third-party skills: `tauri-v2`, `rust-best-practices`, `tiptap`, `vitest`, `github-actions-hardening`, `angular-developer` (official) and `kimen-components`. Vivarium's own rules in `vivarium-ui` override `angular-developer` where the two differ.
+
+## Wording
+
+- **The author space's UI label is «Espacio de autoría»,** a neutral term, replacing «Espacio de autora».
+- **Scenario E31 reads "Then no file of the work changes".** Rejecting a proposal still records the rejection in `.vivarium/`.
