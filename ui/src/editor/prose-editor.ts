@@ -23,9 +23,11 @@ export interface ProseEditorOptions {
 
 export class ProseEditor {
   private readonly editor: Editor;
+  private readonly element: HTMLElement;
   private known = new Set<string>();
 
   constructor(options: ProseEditorOptions) {
+    this.element = options.element;
     this.editor = new Editor({
       element: options.element,
       injectCSS: false,
@@ -54,12 +56,23 @@ export class ProseEditor {
     });
   }
 
+  /** Takes the editor off the screen at once, so what is shown is never a branch the author has left. */
+  hide(): void {
+    this.element.hidden = true;
+  }
+
+  /** Puts the editor back on the screen as it was. */
+  reveal(): void {
+    this.element.hidden = false;
+  }
+
   /** Shows a branch's blocks. Neither an edit nor an undo step: the history starts again. */
   load(blocks: readonly Block[]): void {
     const doc = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));
     const state = EditorState.create({ schema: this.editor.schema, doc, plugins: this.editor.state.plugins });
     this.editor.view.updateState(state);
     this.known = knownIdsOf(blocks);
+    this.reveal();
   }
 
   /** The blocks as the engine saves them. */

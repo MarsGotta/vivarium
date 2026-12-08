@@ -68,8 +68,17 @@ export class WorkStore {
 
   async openBranch(id: string): Promise<void> {
     const work = this.work();
-    if (!work || !(await this.settle())) return;
-    this.show(await this.engine.openBranch(work.id, id));
+    if (!work) return;
+    this.bridge.editor?.hide();
+    if (!(await this.settle())) {
+      this.bridge.editor?.reveal();
+      return;
+    }
+    const view = await this.engine.openBranch(work.id, id).catch((error: unknown) => {
+      this.bridge.editor?.reveal();
+      throw error;
+    });
+    this.show(view);
   }
 
   /** A row was chosen: containers open out, and the branch opens in the editor. */
