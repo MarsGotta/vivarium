@@ -3,7 +3,7 @@ import type { AddOption, BranchNode, BranchView, OutsideChange, WorkView } from 
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, type Timers } from '../rules/autosave';
-import { ancestorsOf, visibleNodes } from '../rules/tree';
+import { ancestorsOf, placeToResume, visibleNodes } from '../rules/tree';
 import { EditorBridge } from './editor-bridge';
 
 export type SaveState = 'saved' | 'unsaved';
@@ -51,7 +51,8 @@ export class WorkStore {
     const work = await this.engine.openWork(id);
     this.scheduler.reset();
     this.work.set(work);
-    this.expanded.set(new Set());
+    const place = placeToResume(work.nodes);
+    this.expanded.set(new Set(place === null ? [] : ancestorsOf(work.nodes, place)));
     this.loaded.set(null);
     this.conflict.set(null);
     this.saveState.set('saved');

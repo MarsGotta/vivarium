@@ -28,6 +28,11 @@ export function ancestorsOf(nodes: readonly BranchNode[], id: string): string[] 
   return ancestors;
 }
 
+/** Where the author left off: the last branch still a draft, whose containers open when the work does. */
+export function placeToResume(nodes: readonly BranchNode[]): string | null {
+  return nodes.findLast((node) => node.status === 'draft')?.id ?? null;
+}
+
 /** The left padding of a row, in pixels, as drawn: a leaf's text lines up with its parent's label. */
 export function indentOf(node: BranchNode): number {
   const container = (depth: number): number => 8 + 16 * depth;
