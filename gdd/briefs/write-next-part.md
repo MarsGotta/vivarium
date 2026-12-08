@@ -2,7 +2,7 @@
 contract: gdd/2
 id: write-next-part
 version: 2
-scenarios: [writing-1, writing-2, writing-3, writing-4, writing-5, writing-6, writing-7, writing-8, writing-9, writing-10, writing-11, writing-12, writing-13, writing-14, writing-15]
+scenarios: [writing-1, writing-2, writing-3, writing-4, writing-5, writing-6, writing-7, writing-8, writing-9, writing-10, writing-11, writing-12, writing-13, writing-14, writing-15, writing-16]
 backlog: write-next-part
 ---
 
@@ -44,7 +44,7 @@ Red. The change sets up the project's first gates, whose configuration lives in 
 
 | Scope | Gates | Context |
 |---|---|---|
-| writing-1 to writing-14 | the floor (form, start) and the scenario checks the checks role sets up | `gdd/recipes/desktop-tauri.md`, `gdd/context/integrations-findings.md` §1, §2, §6 |
+| writing-1 to writing-14, writing-16 | the floor (form, start) and the scenario checks the checks role sets up | `gdd/recipes/desktop-tauri.md`, `gdd/context/integrations-findings.md` §1, §2, §6 |
 | writing-15 | the reviewer and the person compare screenshots with the artboards; an automated visual gate waits (backlog `visual-gate`) | `design/canvas/`, `design/README.md` |
 
 The floor goes in with this change: a form gate (Rust and UI types, lint with the complexity limits, boundaries) and a whole gate that starts the debug build on the seeded space and shows part 2's first sentence read from its file.

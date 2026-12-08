@@ -121,8 +121,14 @@ Feature: Writing the next part
       When the author types "Se oyó el ferry." and stops typing for 2 seconds
       Then the status bar says part 2 is not saved
       And the editor still shows "Se oyó el ferry."
-      When the folder is made writable again and the author stops typing for 2 seconds
-      Then "part-2.md" holds "Se oyó el ferry."
+      And "part-2.md" is byte for byte as it was
+
+    @brief:write-next-part @id:writing-16
+    Scenario: The next pause after the folder is writable again saves to the same file
+      Given the status bar says part 2 is not saved and the editor shows "Se oyó el ferry."
+      And the folder "ch-05-iris" is writable again
+      When the author types "Luego, nada." and stops typing for 2 seconds
+      Then "part-2.md" holds "Se oyó el ferry." and "Luego, nada."
       And "ch-05-iris" holds exactly "chapter.md", "part-1.md" and "part-2.md"
 
   Rule: Vivarium writes nothing in the author space except the parts the author edits or adds
