@@ -6,7 +6,8 @@
 // Each test first measures the artboard (design/canvas/SinIA.dc.html, or OscuroSinIA.dc.html) rendered
 // in WebKit at 1440×900, and checks that the drawing agrees with the scenario's numbers, so that a
 // contradiction between the scenario and the drawing is reported as such. Then it opens part 2 in the
-// app with a 1440×900 web view, in macOS's light or dark appearance, and measures the same things.
+// app with a 1440×900 web view, in the light or dark appearance asked through the debug build's
+// setting VIVARIUM_DEBUG_APPEARANCE, and measures the same things.
 // Widths come from the drawing (within 1 point); the other numbers are the scenario's own.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -49,7 +50,7 @@ async function measureAppearance({ artboard, appearance, colors, id }) {
     assert.equal(
       measure.dark,
       appearance === 'Dark',
-      `the app's web view does not follow macOS's ${appearance.toLowerCase()} appearance (prefers-color-scheme is ${measure.dark ? 'dark' : 'light'})`,
+      `the app's web view does not take the ${appearance.toLowerCase()} appearance asked through VIVARIUM_DEBUG_APPEARANCE (prefers-color-scheme is ${measure.dark ? 'dark' : 'light'})`,
     );
     checkSizesAndType(measure, SIZES, drawn, { what: `part 2 in the ${appearance.toLowerCase()} appearance does not measure as drawn` });
     checkColors(measure, colors, { what: `part 2 in the ${appearance.toLowerCase()} appearance does not have the drawn colors` });

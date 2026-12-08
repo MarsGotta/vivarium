@@ -162,20 +162,32 @@ export function pageHelpers() {
       }
       target.dispatchEvent(new PointerEvent('pointerup', pointer));
       target.dispatchEvent(new MouseEvent('mouseup', base));
-      target.click();
+      // An icon's <svg> has no click(): the click goes to the nearest element that has one.
+      let clickable = target;
+      while (clickable && typeof clickable.click !== 'function') clickable = up(clickable);
+      (clickable || el).click();
     },
-    // The navigator's rows in screen order: label, status, how far right the label starts, expansion.
+    // The navigator's rows in screen order: label, status, how far right the row's first visible mark
+    // starts (its chevron or its text: the drawing lines up a chapter's label, after its chevron, with
+    // its parts' labels, so the indent is read from the leftmost mark), and expansion.
     rows() {
       return rowElements().map((row) => {
         const nodes = rowTexts(row);
         const text = norm(nodes.map((n) => n.data).join(' '));
         const m = /^(.*?)\s*(publicada|publicado|borrador|vacía|vacío)?$/.exec(text);
-        let x = null;
-        if (nodes.length) {
+        let left = Infinity;
+        for (const n of nodes) {
           const range = document.createRange();
-          range.selectNodeContents(nodes[0]);
-          x = Math.round(range.getBoundingClientRect().left);
+          range.selectNodeContents(n);
+          left = Math.min(left, range.getBoundingClientRect().left);
         }
+        const isIcon = (e) => ['svg', 'img'].includes(e.localName) || e.localName.endsWith('-icon') || e.localName === 'ki-icon';
+        const ownRow = (e) => {
+          for (let n = up(e); n; n = up(n)) if (isTreeitem(n)) return n;
+          return null;
+        };
+        for (const e of all(row)) if (e !== row && isIcon(e) && ownRow(e) === row && shown(e)) left = Math.min(left, e.getBoundingClientRect().left);
+        const x = Number.isFinite(left) ? Math.round(left) : null;
         const inner = row.querySelector('[aria-expanded]') || (row.shadowRoot && row.shadowRoot.querySelector('[aria-expanded]'));
         const expanded = row.getAttribute('aria-expanded') ?? (inner ? inner.getAttribute('aria-expanded') : null);
         return { text, label: m[1], status: m[2] || null, x, expanded };
@@ -323,11 +335,29 @@ export function pageHelpers() {
   return H;
 }
 
+// Fast-forwards every finite animation on the page (in shadow roots too) to its end before anything is
+// read, as Playwright's `animations: 'disabled'` does: WebKit pauses animations in a window it
+// considers hidden (document.visibilityState), and an entrance animation stopped at opacity 0 would
+// otherwise hide what the author sees once it ends. Infinite animations are left as they are.
+export function finishAnimations() {
+  const roots = [document];
+  for (let i = 0; i < roots.length; i++) {
+    for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+  }
+  for (const root of roots) {
+    for (const animation of root.getAnimations ? root.getAnimations() : []) {
+      const end = animation.effect && animation.effect.getComputedTiming().endTime;
+      if (Number.isFinite(end)) animation.finish();
+    }
+  }
+}
+
 const SOURCE = `(${pageHelpers.toString()})()`;
+const FINISH = `(${finishAnimations.toString()})();`;
 
 /** Runs one page helper in the app and returns its result. */
 export function page(browser, name, ...args) {
-  return browser.execute(`const H = ${SOURCE}; return H[${JSON.stringify(name)}].apply(null, arguments);`, ...args);
+  return browser.execute(`${FINISH} const H = ${SOURCE}; return H[${JSON.stringify(name)}].apply(null, arguments);`, ...args);
 }
 
 /** Polls `read()` until `ok(value)` holds; fails with `message` and the last value after `timeout` ms. */
@@ -366,9 +396,11 @@ export async function openWork(browser, work = 'Tidewater') {
 
 /** Opens a branch from the navigator and waits until the editor shows it under its label. */
 export async function openBranch(browser, label, nth = 0) {
-  const rows = await page(browser, 'rows');
+  const rows = await eventually(() => page(browser, 'rows'), (now) => now.filter((r) => r.label === label).length > nth, {
+    timeout: 5000,
+    message: `the navigator showing a row "${label}"`,
+  });
   const matches = rows.map((r, i) => [r, i]).filter(([r]) => r.label === label);
-  if (!matches[nth]) throw new Error(`the navigator has no row "${label}" (rows: ${rows.map((r) => r.text).join(' | ')})`);
   await page(browser, 'clickRowAt', matches[nth][1]);
   return eventually(() => page(browser, 'editor'), (e) => e.exists && e.title === label, {
     timeout: 10_000,
@@ -458,8 +490,11 @@ export function rowsInside(rows, parent, nth = 0) {
  * the author is, "Nueva parte en el capítulo 5".
  */
 export async function addPartToChapter5(browser) {
-  await expandAll(browser);
-  await openBranch(browser, 'Parte (II)');
+  const rows = await expandAll(browser);
+  // Chapter 5's own part 2: another chapter may have a "Parte (II)" too.
+  const part2 = rowsInside(rows, 'Capítulo 5').find((r) => r.label === 'Parte (II)');
+  if (!part2) throw new Error(`chapter 5 shows no "Parte (II)" (rows: ${rows.map((r) => r.text).join(' | ')})`);
+  await openRow(browser, part2.index);
   await page(browser, 'click', 'Añadir rama', 'navigator');
   await eventually(() => page(browser, 'find', 'Nueva parte en el capítulo 5', null), (hits) => hits.length > 0, {
     timeout: 5000,

@@ -6,11 +6,10 @@
 // in Node on a "screen": `{ ui(name, ...args), design(name, ...args) }`, built by `webdriverScreen`
 // for the app or `playwrightScreen` for a rendered artboard.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from './app.mjs';
 import { makeSpace, removeSpace } from './space.mjs';
-import { eventually, expandAll, openBranch, openWork, page, pageHelpers, showsPhrase } from './ui.mjs';
+import { eventually, expandAll, finishAnimations, openBranch, openWork, page, pageHelpers, showsPhrase } from './ui.mjs';
 
 export function designHelpers() {
   const up = (node) => {
@@ -170,7 +169,7 @@ const UI_SOURCE = `(${pageHelpers.toString()})()`;
 export function webdriverScreen(browser) {
   return {
     ui: (name, ...args) => page(browser, name, ...args),
-    design: (name, ...args) => browser.execute(`const D = ${DESIGN_SOURCE}; return D[${JSON.stringify(name)}].apply(null, arguments);`, ...args),
+    design: (name, ...args) => browser.execute(`(${finishAnimations.toString()})(); const D = ${DESIGN_SOURCE}; return D[${JSON.stringify(name)}].apply(null, arguments);`, ...args),
   };
 }
 
@@ -399,39 +398,21 @@ export async function sizeViewport(browser, width, height) {
   assert.deepEqual(inner, [width, height], `the window could not be sized to a ${width}×${height} web view`);
 }
 
-// ── macOS's appearance for one launch ───────────────────────────────────────────────────────────
+// ── The appearance for one launch ───────────────────────────────────────────────────────────────
 //
-// Tried on macOS 27.2 in dark appearance with a plain WKWebView app (2026-12-08, output kept with the
-// seal's proofs): the AppKit argument `-NSRequiresAquaSystemAppearance YES` puts the app, and what its
-// web view reports for prefers-color-scheme, in the light appearance; `-AppleInterfaceStyle Light` does
-// not. So the light appearance is that argument, passed at launch and written nowhere. Nothing per app
-// was found that forces the dark appearance on a light system: that needs macOS itself in dark.
-
-function systemAppearance() {
-  try {
-    const style = execFileSync('defaults', ['read', '-g', 'AppleInterfaceStyle'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    return style.trim() === 'Dark' ? 'Dark' : 'Light';
-  } catch {
-    return 'Light';
-  }
-}
-
-/** The AppKit arguments that put the app in macOS's `appearance` ("Light" or "Dark") for one launch. */
-export function appearanceArguments(appearance) {
-  if (appearance === systemAppearance()) return [];
-  if (appearance === 'Light') return ['-NSRequiresAquaSystemAppearance', 'YES'];
-  throw new Error('macOS is in the light appearance and this check needs it dark: no per-app setting forces dark; set System Settings › Appearance to Dark and run it again');
-}
+// The debug build's setting VIVARIUM_DEBUG_APPEARANCE=light|dark opens its window in that appearance,
+// whatever macOS uses (the person's decision, 2026-12-08). The checks pass it through launchApp and
+// then assert that the web view reports it (prefers-color-scheme), so a setting that does nothing fails.
 
 /**
- * Opens a fresh copy of the Tidewater space in the app, in macOS's `appearance` ("Light" or "Dark"),
+ * Opens a fresh copy of the Tidewater space in the app, in the `appearance` ("Light" or "Dark") asked through VIVARIUM_DEBUG_APPEARANCE,
  * with a 1440×900 web view, and opens part 2 from the navigator.
  */
 export async function openPart2(appearance, { width = 1440, height = 900 } = {}) {
   const space = makeSpace();
   let app;
   try {
-    app = await launchApp(space, { appKitArguments: appearanceArguments(appearance) });
+    app = await launchApp(space, { appearance: appearance.toLowerCase() });
     const { browser } = app;
     await sizeViewport(browser, width, height);
     await openWork(browser);

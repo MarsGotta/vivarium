@@ -2,9 +2,12 @@
 // that tauri-plugin-wdio-webdriver embeds in debug builds (the only free WebDriver route on macOS).
 //
 // The entrance these checks rely on:
-//   <app binary> <folder> [AppKit arguments...]
-// The app opens <folder> as the author space; arguments after it, such as `-AppleInterfaceStyle Dark`,
-// are AppKit's own. TAURI_WEBDRIVER_PORT names the port of the embedded WebDriver server.
+//   <app binary> <folder>
+// The app opens <folder> as the author space. TAURI_WEBDRIVER_PORT names the port of the embedded
+// WebDriver server. VIVARIUM_DEBUG_APPEARANCE=light|dark is the debug build's setting that opens its
+// window in that appearance, whatever macOS uses (the person's decision for writing-19 and writing-20,
+// 2026-12-08: "si, hazlo con el ajuste de depuración"). The installed app has no such setting, and
+// nothing here touches the Mac's preferences.
 //
 // Each launch gets its own port and its own HOME, so no state survives from one launch to the next
 // except what the space itself holds.
@@ -81,13 +84,16 @@ async function waitForServer(port, child, output) {
  * Starts the app on `folder` and opens a WebDriver session to it.
  * Returns `{ browser, close }`; `close()` ends the session and the process.
  */
-export async function launchApp(folder, { appKitArguments = [] } = {}) {
+export async function launchApp(folder, { appearance } = {}) {
   const binary = appBinary();
   const port = await freePort();
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-home-')));
   const output = [];
-  const child = spawn(binary, [folder, ...appKitArguments], {
-    env: { ...process.env, HOME: home, TAURI_WEBDRIVER_PORT: String(port), WDIO_EMBEDDED_SERVER: 'true' },
+  const env = { ...process.env, HOME: home, TAURI_WEBDRIVER_PORT: String(port), WDIO_EMBEDDED_SERVER: 'true' };
+  delete env.VIVARIUM_DEBUG_APPEARANCE;
+  if (appearance) env.VIVARIUM_DEBUG_APPEARANCE = appearance;
+  const child = spawn(binary, [folder], {
+    env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout.on('data', (chunk) => output.push(String(chunk)));
