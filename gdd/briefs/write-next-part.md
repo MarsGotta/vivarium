@@ -1,7 +1,7 @@
 ---
 contract: gdd/2
 id: write-next-part
-version: 3
+version: 4
 scenarios: [writing-1, writing-2, writing-3, writing-4, writing-5, writing-6, writing-7, writing-8, writing-9, writing-10, writing-11, writing-12, writing-13, writing-14, writing-15, writing-16, writing-17]
 backlog: write-next-part
 ---
@@ -22,7 +22,7 @@ Where: The author space's git history, and the revision history of Tidewater's d
 
 ## Rules
 
-- `features/write-next-part.feature`: opening a prepared space, the navigator, saving without a button, byte-for-byte preservation, adding a part, changes made outside Vivarium, failed saves, writing nothing else, and the workspace as drawn.
+- `features/write-next-part.feature`: opening a prepared space, the navigator, saving without a button, byte-for-byte preservation, adding a branch, changes made outside Vivarium, failed saves, writing nothing else, and the workspace as drawn.
 
 The product's sources: `gdd/context/v1-spec.md` (P5, "On-disk format"), `gdd/context/v1-scenarios.md` (E15, E16), `gdd/context/owner-decisions.md`, and the artboards `design/canvas/SinIA.dc.html` and `design/canvas/OscuroSinIA.dc.html` with `design/canvas/vivarium.css`.
 
@@ -55,4 +55,4 @@ The floor goes in with this change: a form gate (Rust and UI types, lint with th
 - `vivarium.yml` holds, for now, only `vivarium: 1` (the format version) and `kind: author-space`. What else it configures, and how spaces link to each other, waits for the changes that need them.
 - The prepared space for checks and the start gate is the fictional *Tidewater* in `fixtures/tidewater-space/`, with the round-trip corpus beside it. No real text goes in.
 - The engine reads and writes bytes; the editor never parses or serializes Markdown (`vivarium-ui`, `vivarium-engine`). Unchanged blocks keep their original bytes.
-- New parts are named `part-<n>.md` and their title follows the kit's label for a part, as the navigator shows it in the artboard.
+- Branches use Vivarium's own nomenclature (the product owner's correction, 2026-12-08). Every branch has `type: Branch` and its level in `x-vivarium-level`, and the kit defines the levels (`episode`, `chapter`, `part`) and their Spanish labels (Episodio, Capítulo, Parte). A branch that contains others is a folder with its own `branch.md`. A new branch is named `<level>-<n>.md`, so files stay readable without Vivarium.

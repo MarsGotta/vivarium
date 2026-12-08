@@ -3,7 +3,9 @@ Feature: Writing the next part
   Background:
     Given a prepared author space at "fixtures/tidewater-space" that holds "vivarium.yml" at its root
     And its work "tidewater" is an OKF package whose "index.md" has okf_version "0.3" and title "Tidewater"
-    And "tidewater/branches/ep3-harvest-festival/ch-05-iris" holds "chapter.md", "part-1.md" with status stable and "part-2.md" with status draft
+    And every branch file has front matter with type "Branch" and its level in "x-vivarium-level", and the kit "long-form narrative" defines the levels episode, chapter and part with the labels "Episodio", "Capítulo" and "Parte"
+    And "tidewater/branches/ep3-harvest-festival" holds "branch.md" of level episode and the folder "ch-05-iris"
+    And "ch-05-iris" holds "branch.md" of level chapter, "part-1.md" of level part with status stable and "part-2.md" of level part with status draft
     And the space is a git repository with no uncommitted changes
 
   @assumed
@@ -23,11 +25,11 @@ Feature: Writing the next part
       And no file or folder is created inside "plain-notes"
 
   @assumed
-  Rule: The navigator shows the work's branches as episode, chapter and part, ordered by "x-vivarium-order" and then by file name, each part with its status, and counts as a part only a file whose front matter has type "Part"
+  Rule: The navigator shows the work's branches nested by level with the kit's labels, ordered by "x-vivarium-order" and then by file name, each branch of the deepest level with its status, and counts as a branch only a file whose front matter has type "Branch" and a level the kit defines
 
     @brief:write-next-part @id:writing-3
     Scenario: The branches of Tidewater appear in order with their status
-      Given "tidewater/branches/ep3-harvest-festival/ch-04-low-tide" holds "chapter.md" and four parts, "part-1.md" to "part-4.md"
+      Given "tidewater/branches/ep3-harvest-festival/ch-04-low-tide" holds "branch.md" of level chapter and four branches of level part, "part-1.md" to "part-4.md"
       And "ch-05-iris" also holds "notes.md", which has no front matter
       When the author opens the work "Tidewater"
       Then the navigator shows episode 3, inside it chapter 4 with its four parts followed by chapter 5, and inside chapter 5 only part 1 marked published followed by part 2 marked draft
@@ -53,12 +55,12 @@ Feature: Writing the next part
       Then "part-2.md" holds "Nadie contestó."
 
   @property
-  Rule: Opening a part and leaving it without an edit changes no byte of its file
+  Rule: Opening a branch and leaving it without an edit changes no byte of its file
 
     @brief:write-next-part @id:writing-6
     Scenario: Each file of the round-trip corpus survives an open and close untouched
       Given the space holds the round-trip corpus, whose parts include a paragraph that starts with "No." and one that starts with "Ya.", em-dash dialogue, «» quotes, opening ¿ and ¡, "R&D", "<etiqueta-x>" and "snake_case" in prose, a footnote, a "* * *" scene break, a hard-wrapped paragraph, decomposed accents, CRLF line endings, a file without a final newline and a file with a byte order mark
-      When the author opens each part, waits 3 seconds and closes it
+      When the author opens each branch of the corpus, waits 3 seconds and closes it
       Then every file of the corpus is byte for byte as it was
       And git reports no change in the space
 
@@ -83,26 +85,26 @@ Feature: Writing the next part
       And the editor shows both as blocks the author cannot type into
 
   @assumed
-  Rule: Adding a part to a chapter creates "part-<n>.md" with the next number among that chapter's own parts, front matter with type Part, a title, status draft and its order, and an empty body
+  Rule: Adding a branch inside another creates "<level>-<n>.md", with the level's identifier from the kit and the next number among that branch's own children of that level, front matter with type Branch, its level, a title, status draft and its order, and an empty body
 
     @brief:write-next-part @id:writing-9
     Scenario: The next part is added after part 2
-      Given "tidewater/branches/ep3-harvest-festival/ch-04-low-tide" holds "chapter.md" and four parts, "part-1.md" to "part-4.md"
+      Given "tidewater/branches/ep3-harvest-festival/ch-04-low-tide" holds "branch.md" of level chapter and four branches of level part, "part-1.md" to "part-4.md"
       And "ch-05-iris" also holds "notes.md", which has no front matter
       When the author adds a part to chapter 5 from the navigator
-      Then "ch-05-iris" holds one new file, "part-3.md", with type "Part", status "draft" and "x-vivarium-order" 3, and no prose
+      Then "ch-05-iris" holds one new file, "part-3.md", with type "Branch", "x-vivarium-level" part, status "draft" and "x-vivarium-order" 3, and no prose
       And the navigator shows part 3 after part 2, marked draft
       And part 3 is open in the editor, ready to write
 
   @assumed
-  Rule: Adding a part never overwrites a file already in the chapter: when "part-<n>.md" is taken by a file that is not a part, the new part takes the next free number
+  Rule: Adding a branch never overwrites a file already there: when "<level>-<n>.md" is taken by a file that is not a branch, the new branch takes the next free number
 
     @brief:write-next-part @id:writing-17
-    Scenario: A part name taken by a file that is not a part is left alone
+    Scenario: A name taken by a file that is not a branch is left alone
       Given "ch-05-iris" also holds "part-3.md", which has no front matter and only the line "Ideas para la parte tres."
       When the author adds a part to chapter 5 from the navigator
       Then "part-3.md" is byte for byte as it was
-      And "ch-05-iris" holds one new file, "part-4.md", with type "Part", status "draft" and "x-vivarium-order" 3, and no prose
+      And "ch-05-iris" holds one new file, "part-4.md", with type "Branch", "x-vivarium-level" part, status "draft" and "x-vivarium-order" 3, and no prose
       And the navigator shows the new part after part 2, marked draft, and has no entry for "part-3.md"
 
   Rule: When a file changes outside Vivarium, Vivarium reloads it and never overwrites the outside change
@@ -145,7 +147,7 @@ Feature: Writing the next part
       And the folder "ch-05-iris" is writable again
       When the author types "Luego, nada." and stops typing for 2 seconds
       Then "part-2.md" holds "Se oyó el ferry." and "Luego, nada."
-      And "ch-05-iris" holds exactly "chapter.md", "part-1.md" and "part-2.md"
+      And "ch-05-iris" holds exactly "branch.md", "part-1.md" and "part-2.md"
 
   Rule: Vivarium writes nothing in the author space except the parts the author edits or adds
 
