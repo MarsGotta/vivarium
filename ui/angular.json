@@ -23,12 +23,12 @@
             "styles": ["src/styles.css"],
             "assets": [
               {
-                "glob": "literata-latin-*-opsz-normal.woff2",
+                "glob": "literata-latin{,-ext}-opsz-normal.woff2",
                 "input": "node_modules/@fontsource-variable/literata/files",
                 "output": "fonts"
               },
               {
-                "glob": "inter-latin-*-wght-normal.woff2",
+                "glob": "inter-latin{,-ext}-wght-normal.woff2",
                 "input": "node_modules/@fontsource-variable/inter/files",
                 "output": "fonts"
               }

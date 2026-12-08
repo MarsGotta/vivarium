@@ -13,7 +13,7 @@
 
 .row {
   flex: 1 0 auto;
-  min-height: 817px;
+  min-height: 816px;
   display: flex;
   border-top: 1px solid var(--vv-line);
 }
