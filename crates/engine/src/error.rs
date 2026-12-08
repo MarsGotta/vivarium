@@ -1,0 +1,57 @@
+use thiserror::Error;
+
+use crate::payload::{ApiError, ErrorCode};
+
+/// What went wrong, named after the domain and not after the library that failed.
+#[derive(Debug, Error)]
+pub enum EngineError {
+    /// The folder is not an author space.
+    #[error("the folder is not an author space")]
+    NotASpace,
+    /// A work or branch the author asked for is not there.
+    #[error("not found: {0}")]
+    NotFound(String),
+    /// The file changed on disk since Vivarium read it, so nothing was written.
+    #[error("the file changed outside Vivarium")]
+    ExternalEditConflict,
+    /// The text could not be written to its file; nothing was written.
+    #[error("the text could not be saved: {0}")]
+    SaveFailed(String),
+    /// The request does not make sense.
+    #[error("invalid request: {0}")]
+    Invalid(String),
+    /// A file could not be read or created.
+    #[error("input/output error: {0}")]
+    Io(String),
+}
+
+impl EngineError {
+    /// The shape the UI receives: a stable code and details for logs.
+    #[must_use]
+    pub fn to_api(&self) -> ApiError {
+        let (code, detail) = match self {
+            EngineError::NotASpace => (ErrorCode::NotASpace, None),
+            EngineError::NotFound(what) => (ErrorCode::NotFound, Some(what.clone())),
+            EngineError::ExternalEditConflict => (ErrorCode::ExternalEditConflict, None),
+            EngineError::SaveFailed(why) => (ErrorCode::SaveFailed, Some(why.clone())),
+            EngineError::Invalid(why) => (ErrorCode::Invalid, Some(why.clone())),
+            EngineError::Io(why) => (ErrorCode::Io, Some(why.clone())),
+        };
+        ApiError { code, detail }
+    }
+}
+
+impl From<std::io::Error> for EngineError {
+    fn from(error: std::io::Error) -> Self {
+        match error.kind() {
+            std::io::ErrorKind::NotFound => EngineError::NotFound(error.to_string()),
+            _ => EngineError::Io(error.to_string()),
+        }
+    }
+}
+
+impl From<vivarium_core::EditError> for EngineError {
+    fn from(error: vivarium_core::EditError) -> Self {
+        EngineError::Invalid(error.to_string())
+    }
+}

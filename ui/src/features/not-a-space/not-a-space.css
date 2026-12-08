@@ -1,0 +1,39 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.bar {
+  flex: none;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px 0 18px;
+}
+
+.body {
+  flex: 1 1 auto;
+  border-top: 1px solid var(--vv-line);
+  background: var(--vv-paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+}
+
+.message {
+  margin: 0;
+  max-width: 360px;
+  text-align: center;
+  font-family: var(--vv-font-prose);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 500;
+}

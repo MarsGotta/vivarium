@@ -1,0 +1,40 @@
+{
+  "name": "ui",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "ng build",
+    "lint": "eslint --no-inline-config --max-warnings 0 --config ../gdd/checks/eslint.config.mjs src",
+    "typecheck": "ngc -p ../gdd/checks/tsconfig.form.json",
+    "test": "node scripts/test.mjs"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/forms": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "@fontsource-variable/inter": "5.3.1",
+    "@fontsource-variable/literata": "5.3.1",
+    "@kimen/angular": "0.10.0",
+    "@kimen/elements": "0.10.0",
+    "@kimen/tokens": "0.10.0",
+    "@tauri-apps/api": "2.13.0",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-bold": "3.35.2",
+    "@tiptap/extension-document": "3.35.2",
+    "@tiptap/extension-italic": "3.35.2",
+    "@tiptap/extension-paragraph": "3.35.2",
+    "@tiptap/extension-text": "3.35.2",
+    "@tiptap/extensions": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.0",
+    "@angular/cli": "22.3.0",
+    "@angular/compiler-cli": "22.3.2",
+    "typescript": "6.0.3"
+  }
+}

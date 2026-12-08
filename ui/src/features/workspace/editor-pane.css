@@ -1,0 +1,41 @@
+:host {
+  display: contents;
+}
+
+/* The artboard's editor: paper, 56 points of air above, a column 640 wide at most. */
+.pane {
+  flex: 999 1 560px;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  position: relative;
+  background: var(--vv-paper);
+  padding: 56px 32px 0;
+  box-sizing: border-box;
+}
+
+.pane::-webkit-scrollbar {
+  display: none;
+}
+
+.column {
+  max-width: 640px;
+  margin: 0 auto;
+  padding-bottom: 96px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 30px;
+  line-height: 40px;
+  font-weight: 500;
+}

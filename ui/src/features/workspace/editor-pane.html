@@ -1,0 +1,13 @@
+<main class="pane">
+  <div class="column">
+    @if (view(); as current) {
+      <div class="heading">
+        <h1>{{ current.label }}</h1>
+        @if (badge(); as word) {
+          <ki-badge size="sm">{{ word }}</ki-badge>
+        }
+      </div>
+    }
+    <div #host class="prose-host" [hidden]="!view()"></div>
+  </div>
+</main>

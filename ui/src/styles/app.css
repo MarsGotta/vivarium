@@ -1,0 +1,63 @@
+/* What the artboards put in their <helmet>, and the few rules every screen shares. Colors, sizes and
+   type come from the tokens of vivarium.css. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--vv-window);
+}
+
+a {
+  color: var(--vv-moss);
+}
+
+a:hover {
+  color: var(--vv-moss-ink);
+}
+
+vv-root {
+  display: block;
+  height: 100%;
+}
+
+/* The window controls are the system's: the title bar leaves the room the drawing gives them. */
+.vv-controls-slot {
+  flex: none;
+  width: 52px;
+  height: 12px;
+  margin-right: 16px;
+}
+
+/* The editor: TipTap's own stylesheet is not injected, these are the rules the editor needs. */
+.vv-prose.ProseMirror {
+  position: relative;
+  outline: none;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  word-wrap: break-word;
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0;
+}
+
+.vv-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--vv-ink-3);
+}
+
+.vv-prose .vv-fixed {
+  margin: 0 0 1em;
+  color: var(--vv-ink-2);
+  white-space: pre-wrap;
+  user-select: none;
+}
+
+.vv-prose hr.vv-rule {
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--vv-line-2);
+  margin: 1.2em 0;
+}

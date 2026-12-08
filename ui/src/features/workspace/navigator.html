@@ -1,0 +1,58 @@
+<div class="wrap">
+  <nav class="vv-window nav" [attr.aria-label]="copy.label">
+    <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" value="ramas">
+      <ki-tab value="ramas">{{ copy.tab }}</ki-tab>
+      <ki-tab-panel value="ramas">
+        <div class="tree" role="tree" [attr.aria-label]="copy.treeLabel">
+          <div class="tree-head">
+            <span class="vv-meta">{{ heading() }}</span>
+            <ki-tooltip [label]="help()" placement="bottom">
+              <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
+            </ki-tooltip>
+            <span class="grow"></span>
+            <ki-tooltip [label]="addHelp()" placement="bottom">
+              <ki-icon-button variant="quaternary" size="xs" [label]="copy.add" [expanded]="menu() !== null" (click)="toggleMenu()">
+                <ki-icon name="plus" />
+              </ki-icon-button>
+            </ki-tooltip>
+
+            @if (menu(); as options) {
+              <div class="vv-menu add-menu" role="menu" tabindex="-1" [attr.aria-label]="copy.addMenu">
+                @if (store.current()) {
+                  <div class="vv-menu-label">{{ near() }}</div>
+                }
+                @for (option of options; track option.parentId) {
+                  <button type="button" class="vv-mi" role="menuitem" (click)="choose(option)">{{ optionLabel(option) }}</button>
+                }
+              </div>
+            }
+          </div>
+
+          @for (row of store.rows(); track row.id) {
+            <div
+              class="vv-row"
+              role="treeitem"
+              tabindex="-1"
+              [attr.data-branch]="row.id"
+              [style.padding-left.px]="indent(row)"
+              [attr.aria-expanded]="row.container ? isOpen(row) : null"
+              [attr.aria-selected]="isCurrent(row)"
+              [attr.aria-current]="isCurrent(row) ? 'page' : null"
+              (keydown)="onKey($event, row)"
+            >
+              @if (row.container) {
+                <button type="button" class="vv-row-toggle" [attr.aria-label]="toggleLabel(row)" (click)="toggle(row)">
+                  <ki-icon class="chevron" [name]="isOpen(row) ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
+                </button>
+              }
+              <button type="button" class="vv-row-open" (click)="open(row)">{{ row.label }}</button>
+              @if (word(row); as status) {
+                <span class="vv-row-meta">{{ status }}</span>
+              }
+            </div>
+          }
+        </div>
+      </ki-tab-panel>
+    </ki-tabs>
+  </nav>
+</div>

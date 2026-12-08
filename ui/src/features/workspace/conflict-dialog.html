@@ -1,0 +1,34 @@
+<div class="scrim">
+  <div class="dialog" role="dialog" aria-modal="true" [attr.aria-label]="title()">
+    <span class="title">{{ title() }}</span>
+    <span class="body">{{ body() }}</span>
+    <div class="actions">
+      <ki-button variant="primary" size="sm" (click)="follow()">{{ followLabel() }}</ki-button>
+      <ki-button variant="secondary" size="sm" (click)="keep()">{{ keepLabel() }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="toggleDifferences()">{{ versions() === null ? copy.diff : copy.hideDiff }}</ki-button>
+    </div>
+
+    @if (versions(); as shown) {
+      @if (shown === 'unreadable') {
+        <p class="note">{{ copy.unreadable }}</p>
+      } @else if (shown.mine.length === 0 && shown.theirs.length === 0) {
+        <p class="note">{{ copy.noDifferences }}</p>
+      } @else {
+        <div class="versions">
+          <section class="version">
+            <h2 class="vv-eyebrow">{{ copy.outsideColumn }}</h2>
+            @for (text of shown.theirs; track $index) {
+              <p>{{ text }}</p>
+            }
+          </section>
+          <section class="version">
+            <h2 class="vv-eyebrow">{{ mineLabel() }}</h2>
+            @for (text of shown.mine; track $index) {
+              <p>{{ text }}</p>
+            }
+          </section>
+        </div>
+      }
+    }
+  </div>
+</div>

@@ -1,0 +1,162 @@
+//! Cutting a Markdown body into blocks without changing a byte, and telling which blocks the editor
+//! can model. A block it cannot model travels as a fixed block that keeps its original bytes.
+
+use std::ops::Range;
+
+use crate::lines::{Line, lines};
+
+/// What the editor can do with a block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// A paragraph of plain prose with bold and italic.
+    Paragraph,
+    /// Anything else: shown read-only and kept exactly as it was. `rule` marks a thematic break.
+    Fixed { rule: bool },
+}
+
+/// A block's place in the body: its bytes without the line ending that follows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Span {
+    pub(crate) range: Range<usize>,
+    pub(crate) kind: Kind,
+}
+
+/// Cuts `body` into blocks. Blank lines separate blocks, except inside a fenced code block.
+pub(crate) fn split_blocks(body: &str) -> Vec<Span> {
+    let all = lines(body);
+    let mut spans = Vec::new();
+    let mut i = 0;
+    while i < all.len() {
+        if is_blank(body, &all[i]) {
+            i += 1;
+            continue;
+        }
+        let (last, kind) = block_at(body, &all, i);
+        spans.push(Span { range: all[i].start..all[last].content_end, kind });
+        i = last + 1;
+    }
+    spans
+}
+
+fn text<'a>(body: &'a str, line: &Line) -> &'a str {
+    &body[line.start..line.content_end]
+}
+
+fn is_blank(body: &str, line: &Line) -> bool {
+    text(body, line).chars().all(|c| matches!(c, ' ' | '\t'))
+}
+
+fn block_at(body: &str, all: &[Line], first: usize) -> (usize, Kind) {
+    if let Some(fence) = fence_open(text(body, &all[first])) {
+        return (fence_close(body, all, first, fence), Kind::Fixed { rule: false });
+    }
+    let mut last = first;
+    while last + 1 < all.len() && !is_blank(body, &all[last + 1]) && fence_open(text(body, &all[last + 1])).is_none() {
+        last += 1;
+    }
+    (last, classify(&body[all[first].start..all[last].content_end]))
+}
+
+/// Tells what one block (consecutive non-blank lines) is.
+pub(crate) fn classify(block: &str) -> Kind {
+    let rows: Vec<&str> = block.lines().collect();
+    if rows.len() == 1 && indent(rows[0]) < 4 && is_thematic(rows[0].trim_start()) {
+        return Kind::Fixed { rule: true };
+    }
+    let first = rows.first().is_some_and(|row| starts_block(row, true));
+    let rest = rows.iter().skip(1).any(|row| starts_block(row, false) || is_setext(row) || is_table_row(row));
+    if first || rest || hard_break_inside(&rows) { Kind::Fixed { rule: false } } else { Kind::Paragraph }
+}
+
+// ── Fences ──────────────────────────────────────────────────────────────────────────────────────
+
+fn fence_open(line: &str) -> Option<(char, usize)> {
+    if indent(line) >= 4 {
+        return None;
+    }
+    let rest = line.trim_start();
+    let ch = rest.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let count = rest.chars().take_while(|c| *c == ch).count();
+    let info = &rest[count..];
+    (count >= 3 && !(ch == '`' && info.contains('`'))).then_some((ch, count))
+}
+
+fn fence_close(body: &str, all: &[Line], first: usize, (ch, count): (char, usize)) -> usize {
+    let closes = |line: &Line| {
+        let row = text(body, line);
+        let rest = row.trim_start();
+        indent(row) < 4 && rest.chars().take_while(|c| *c == ch).count() >= count && rest.trim_end_matches([ch, ' ', '\t']).is_empty()
+    };
+    (first + 1..all.len()).find(|&k| closes(&all[k])).unwrap_or(all.len() - 1)
+}
+
+// ── Lines that start something other than a paragraph ──────────────────────────────────────────
+
+fn indent(line: &str) -> usize {
+    line.chars().take_while(|c| matches!(c, ' ' | '\t')).map(|c| if c == '\t' { 4 } else { 1 }).sum()
+}
+
+/// Whether a line would start a block that is not a paragraph. The first line of a block that is
+/// indented four columns is code; later lines of a paragraph may be indented freely.
+pub(crate) fn starts_block(line: &str, first: bool) -> bool {
+    if first && indent(line) >= 4 {
+        return true;
+    }
+    let rest = line.trim_start();
+    is_heading(rest)
+        || is_thematic(rest)
+        || rest.starts_with('>')
+        || is_bullet(rest)
+        || is_ordered(rest)
+        || fence_open(line).is_some()
+        || is_html(rest)
+        || is_definition(rest)
+}
+
+fn is_heading(rest: &str) -> bool {
+    let hashes = rest.chars().take_while(|c| *c == '#').count();
+    (1..=6).contains(&hashes) && rest[hashes..].chars().next().is_none_or(|c| matches!(c, ' ' | '\t'))
+}
+
+fn is_thematic(rest: &str) -> bool {
+    let marks: Vec<char> = rest.chars().filter(|c| !matches!(c, ' ' | '\t')).collect();
+    marks.len() >= 3 && matches!(marks[0], '*' | '-' | '_') && marks.iter().all(|c| *c == marks[0])
+}
+
+fn is_bullet(rest: &str) -> bool {
+    let mut chars = rest.chars();
+    matches!(chars.next(), Some('-' | '+' | '*')) && chars.next().is_none_or(|c| matches!(c, ' ' | '\t'))
+}
+
+fn is_ordered(rest: &str) -> bool {
+    let digits = rest.chars().take_while(char::is_ascii_digit).count();
+    if !(1..=9).contains(&digits) {
+        return false;
+    }
+    let mut after = rest[digits..].chars();
+    matches!(after.next(), Some('.' | ')')) && after.next().is_none_or(|c| matches!(c, ' ' | '\t'))
+}
+
+fn is_html(rest: &str) -> bool {
+    let mut chars = rest.chars();
+    chars.next() == Some('<') && chars.next().is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'))
+}
+
+fn is_definition(rest: &str) -> bool {
+    rest.strip_prefix('[').and_then(|inner| inner.find("]:").map(|at| &inner[..at])).is_some_and(|label| !label.contains(']'))
+}
+
+fn is_setext(row: &str) -> bool {
+    let rest = row.trim();
+    !rest.is_empty() && (rest.chars().all(|c| c == '=') || rest.chars().all(|c| c == '-'))
+}
+
+fn is_table_row(row: &str) -> bool {
+    let rest = row.trim();
+    rest.contains('|') && rest.contains('-') && rest.chars().all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'))
+}
+
+fn hard_break_inside(rows: &[&str]) -> bool {
+    let inner = rows.len().saturating_sub(1);
+    rows.iter().take(inner).any(|row| row.ends_with("  ") || row.chars().rev().take_while(|c| *c == '\\').count() % 2 == 1)
+}

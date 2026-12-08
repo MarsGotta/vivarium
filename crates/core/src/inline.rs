@@ -1,0 +1,383 @@
+//! The text of one paragraph as the editor shows it: characters with bold and italic, and for each
+//! shown character the bytes of the source it stands for. That map is what lets an edit be written
+//! back as a splice into the original bytes instead of as a re-serialized paragraph.
+
+use std::ops::Range;
+
+use crate::blocks::{Kind, classify, starts_block};
+use crate::error::EditError;
+
+/// A stretch of text with the marks it carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Run {
+    /// The shown text.
+    pub text: String,
+    /// Whether it is bold.
+    pub bold: bool,
+    /// Whether it is italic.
+    pub italic: bool,
+}
+
+/// One shown character and the source bytes it stands for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Atom {
+    ch: char,
+    src: Range<usize>,
+    bold: bool,
+    italic: bool,
+}
+
+impl Atom {
+    fn marks(&self) -> Marked {
+        (self.ch, self.bold, self.italic)
+    }
+}
+
+type Marked = (char, bool, bool);
+
+enum Token {
+    Plain(char, Range<usize>),
+    Soft(Range<usize>),
+    Delim(char, usize),
+}
+
+struct DelimRun {
+    ch: char,
+    first: usize,
+    len: usize,
+    can_open: bool,
+    can_close: bool,
+    used_start: usize,
+    used_end: usize,
+}
+
+impl DelimRun {
+    fn remaining(&self) -> usize {
+        self.len - self.used_start - self.used_end
+    }
+}
+
+struct Emphasis {
+    consumed: Vec<bool>,
+    bold: Vec<bool>,
+    italic: Vec<bool>,
+}
+
+/// The runs a paragraph's source shows: bold and italic applied, escapes and soft line breaks resolved.
+#[must_use]
+pub fn parse_runs(source: &str) -> Vec<Run> {
+    runs_of(&atoms(source))
+}
+
+fn atoms(source: &str) -> Vec<Atom> {
+    let (tokens, mut delims) = tokenize(source);
+    let emphasis = emphasis(tokens.len(), &mut delims);
+    let mut out = Vec::new();
+    for (i, token) in tokens.into_iter().enumerate() {
+        if emphasis.consumed[i] {
+            continue;
+        }
+        let (ch, src) = match token {
+            Token::Plain(ch, src) => (ch, src),
+            Token::Soft(src) => (' ', src),
+            Token::Delim(ch, at) => (ch, at..at + 1),
+        };
+        out.push(Atom { ch, src, bold: emphasis.bold[i], italic: emphasis.italic[i] });
+    }
+    out
+}
+
+fn runs_of(atoms: &[Atom]) -> Vec<Run> {
+    let mut runs: Vec<Run> = Vec::new();
+    for atom in atoms {
+        match runs.last_mut() {
+            Some(last) if last.bold == atom.bold && last.italic == atom.italic => last.text.push(atom.ch),
+            _ => runs.push(Run { text: atom.ch.to_string(), bold: atom.bold, italic: atom.italic }),
+        }
+    }
+    runs
+}
+
+fn normalize(runs: &[Run]) -> Vec<Run> {
+    let mut out: Vec<Run> = Vec::new();
+    for run in runs.iter().filter(|run| !run.text.is_empty()) {
+        match out.last_mut() {
+            Some(last) if last.bold == run.bold && last.italic == run.italic => last.text.push_str(&run.text),
+            _ => out.push(run.clone()),
+        }
+    }
+    out
+}
+
+fn marked_chars(runs: &[Run]) -> Vec<Marked> {
+    runs.iter().flat_map(|run| run.text.chars().map(|ch| (ch, run.bold, run.italic))).collect()
+}
+
+// ── Tokens ──────────────────────────────────────────────────────────────────────────────────────
+
+fn tokenize(source: &str) -> (Vec<Token>, Vec<DelimRun>) {
+    let chars: Vec<(usize, char)> = source.char_indices().collect();
+    let mut tokens = Vec::new();
+    let mut delims = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        i = step(source, &chars, i, &mut tokens, &mut delims);
+    }
+    (tokens, delims)
+}
+
+fn step(source: &str, chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>, delims: &mut Vec<DelimRun>) -> usize {
+    let (at, ch) = chars[i];
+    match ch {
+        '\\' => escape(source, chars, i, tokens),
+        '`' => code_span(chars, i, tokens),
+        '*' | '_' => delimiter_run(chars, i, tokens, delims),
+        '\n' | '\r' => line_break(source, chars, i, tokens),
+        _ => {
+            tokens.push(Token::Plain(ch, at..at + ch.len_utf8()));
+            i + 1
+        }
+    }
+}
+
+fn byte_end(source: &str, chars: &[(usize, char)], i: usize) -> usize {
+    chars.get(i).map_or(source.len(), |(at, _)| *at)
+}
+
+fn escape(source: &str, chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>) -> usize {
+    let (at, _) = chars[i];
+    match chars.get(i + 1) {
+        Some(&(_, next)) if next.is_ascii_punctuation() => {
+            tokens.push(Token::Plain(next, at..byte_end(source, chars, i + 2)));
+            i + 2
+        }
+        _ => {
+            tokens.push(Token::Plain('\\', at..at + 1));
+            i + 1
+        }
+    }
+}
+
+fn backtick_run(chars: &[(usize, char)], from: usize) -> usize {
+    chars[from..].iter().take_while(|(_, c)| *c == '`').count()
+}
+
+fn code_span(chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>) -> usize {
+    let open = backtick_run(chars, i);
+    let end = closing_run(chars, i + open, open).unwrap_or(i + open);
+    for &(at, ch) in &chars[i..end] {
+        tokens.push(Token::Plain(ch, at..at + ch.len_utf8()));
+    }
+    end
+}
+
+fn closing_run(chars: &[(usize, char)], from: usize, open: usize) -> Option<usize> {
+    let mut j = from;
+    while j < chars.len() {
+        if chars[j].1 != '`' {
+            j += 1;
+            continue;
+        }
+        let run = backtick_run(chars, j);
+        if run == open {
+            return Some(j + run);
+        }
+        j += run;
+    }
+    None
+}
+
+fn line_break(source: &str, chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>) -> usize {
+    let (at, ch) = chars[i];
+    let newline = ch == '\n' || chars.get(i + 1).is_some_and(|(_, next)| *next == '\n');
+    if !newline {
+        tokens.push(Token::Plain(ch, at..at + 1));
+        return i + 1;
+    }
+    let mut start = at;
+    while let Some(Token::Plain(' ' | '\t', range)) = tokens.last() {
+        start = range.start;
+        tokens.pop();
+    }
+    let mut next = i + if ch == '\r' { 2 } else { 1 };
+    while chars.get(next).is_some_and(|(_, c)| matches!(c, ' ' | '\t')) {
+        next += 1;
+    }
+    tokens.push(Token::Soft(start..byte_end(source, chars, next)));
+    next
+}
+
+fn is_punct(c: char) -> bool {
+    !c.is_alphanumeric() && !c.is_whitespace()
+}
+
+fn flanking(ch: char, prev: Option<char>, next: Option<char>) -> (bool, bool) {
+    let space = |c: Option<char>| c.is_none_or(char::is_whitespace);
+    let punct = |c: Option<char>| c.is_some_and(is_punct);
+    let left = !space(next) && (!punct(next) || space(prev) || punct(prev));
+    let right = !space(prev) && (!punct(prev) || space(next) || punct(next));
+    if ch == '*' { (left, right) } else { (left && (!right || punct(prev)), right && (!left || punct(next))) }
+}
+
+fn delimiter_run(chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>, delims: &mut Vec<DelimRun>) -> usize {
+    let ch = chars[i].1;
+    let len = chars[i..].iter().take_while(|(_, c)| *c == ch).count();
+    let prev = i.checked_sub(1).map(|k| chars[k].1);
+    let next = chars.get(i + len).map(|(_, c)| *c);
+    let (can_open, can_close) = flanking(ch, prev, next);
+    delims.push(DelimRun { ch, first: tokens.len(), len, can_open, can_close, used_start: 0, used_end: 0 });
+    for &(at, _) in &chars[i..i + len] {
+        tokens.push(Token::Delim(ch, at));
+    }
+    i + len
+}
+
+// ── Emphasis ────────────────────────────────────────────────────────────────────────────────────
+
+fn emphasis(token_count: usize, delims: &mut [DelimRun]) -> Emphasis {
+    let mut out = Emphasis { consumed: vec![false; token_count], bold: vec![false; token_count], italic: vec![false; token_count] };
+    for closer in 0..delims.len() {
+        while delims[closer].can_close && delims[closer].remaining() > 0 {
+            let Some(opener) = find_opener(delims, closer) else { break };
+            pair(delims, opener, closer, &mut out);
+        }
+    }
+    out
+}
+
+fn find_opener(delims: &[DelimRun], closer: usize) -> Option<usize> {
+    let c = &delims[closer];
+    (0..closer).rev().find(|&o| {
+        let d = &delims[o];
+        let odd_match = (d.can_close || c.can_open) && (d.len + c.len) % 3 == 0 && !(d.len % 3 == 0 && c.len % 3 == 0);
+        d.ch == c.ch && d.can_open && d.remaining() > 0 && !odd_match
+    })
+}
+
+fn pair(delims: &mut [DelimRun], opener: usize, closer: usize, out: &mut Emphasis) {
+    let used = if delims[opener].remaining() >= 2 && delims[closer].remaining() >= 2 { 2 } else { 1 };
+    let open_last = delims[opener].first + delims[opener].len - delims[opener].used_end - 1;
+    let close_first = delims[closer].first + delims[closer].used_start;
+    for k in 0..used {
+        out.consumed[open_last - k] = true;
+        out.consumed[close_first + k] = true;
+    }
+    let marks = if used == 2 { &mut out.bold } else { &mut out.italic };
+    marks[open_last + 1..close_first].iter_mut().for_each(|mark| *mark = true);
+    delims[opener].used_end += used;
+    delims[closer].used_start += used;
+    for between in &mut delims[opener + 1..closer] {
+        between.can_open = false;
+    }
+}
+
+// ── Writing an edit back ────────────────────────────────────────────────────────────────────────
+
+/// The source of a paragraph after the author's edit: the original bytes with only the changed
+/// characters spliced in, or, when that cannot read back as typed, the paragraph written afresh.
+///
+/// Whatever is returned has been read back: it is one paragraph that shows exactly `wanted`.
+pub(crate) fn apply(source: &str, wanted: &[Run]) -> Result<String, EditError> {
+    let wanted = normalize(wanted);
+    let old = atoms(source);
+    if runs_of(&old) == wanted {
+        return Ok(source.to_owned());
+    }
+    if let Some(candidate) = splice(source, &old, &marked_chars(&wanted))
+        && reads_back(&candidate, &wanted)
+    {
+        return Ok(candidate);
+    }
+    write_new(&wanted)
+}
+
+/// The source of a paragraph that has none yet.
+pub(crate) fn write_new(wanted: &[Run]) -> Result<String, EditError> {
+    let wanted = normalize(wanted);
+    let candidate = serialize(&wanted);
+    if reads_back(&candidate, &wanted) { Ok(candidate) } else { Err(EditError::NotRepresentable) }
+}
+
+fn reads_back(candidate: &str, wanted: &[Run]) -> bool {
+    !candidate.contains(['\n', '\r']) && classify(candidate) == Kind::Paragraph && parse_runs(candidate) == wanted
+}
+
+fn splice(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> {
+    let before: Vec<Marked> = old.iter().map(Atom::marks).collect();
+    let prefix = before.iter().zip(wanted).take_while(|(a, b)| a == b).count();
+    let suffix = before[prefix..].iter().rev().zip(wanted[prefix..].iter().rev()).take_while(|(a, b)| a == b).count();
+    let removed = prefix..before.len() - suffix;
+    let inserted = &wanted[prefix..wanted.len() - suffix];
+    let marks = uniform(inserted)?;
+    let range = source_range(source, old, &removed, marks)?;
+    let text: String = inserted.iter().map(|&(ch, _, _)| escaped(ch)).collect();
+    Some(format!("{}{}{}", &source[..range.start], text, &source[range.end..]))
+}
+
+fn uniform(inserted: &[Marked]) -> Option<Option<(bool, bool)>> {
+    let Some(&(_, bold, italic)) = inserted.first() else { return Some(None) };
+    inserted.iter().all(|&(_, b, i)| b == bold && i == italic).then_some(Some((bold, italic)))
+}
+
+fn source_range(source: &str, old: &[Atom], removed: &Range<usize>, marks: Option<(bool, bool)>) -> Option<Range<usize>> {
+    let of = |atom: &Atom| (atom.bold, atom.italic);
+    if !removed.is_empty() {
+        let (first, last) = (&old[removed.start], &old[removed.end - 1]);
+        let same = marks.is_none_or(|m| m == of(first));
+        return same.then(|| first.src.start..last.src.end);
+    }
+    let marks = marks?;
+    let prev = removed.start.checked_sub(1).map(|k| &old[k]);
+    let next = old.get(removed.start);
+    let at = if let Some(prev) = prev.filter(|p| of(p) == marks) {
+        prev.src.end
+    } else if let Some(next) = next.filter(|n| of(n) == marks) {
+        next.src.start
+    } else if old.is_empty() && marks == (false, false) {
+        source.len()
+    } else {
+        return None;
+    };
+    Some(at..at)
+}
+
+fn escaped(ch: char) -> String {
+    match ch {
+        '\\' | '*' | '_' | '`' => format!("\\{ch}"),
+        '\n' | '\r' => " ".to_owned(),
+        _ => ch.to_string(),
+    }
+}
+
+fn serialize(runs: &[Run]) -> String {
+    let text: String = runs.iter().map(marked).collect();
+    protect_block_start(text)
+}
+
+fn marked(run: &Run) -> String {
+    let core = run.text.trim();
+    let mark = match (run.bold, run.italic) {
+        _ if core.is_empty() => "",
+        (true, true) => "***",
+        (true, false) => "**",
+        (false, true) => "*",
+        (false, false) => "",
+    };
+    if mark.is_empty() {
+        return run.text.chars().map(escaped).collect();
+    }
+    let start = run.text.len() - run.text.trim_start().len();
+    let (lead, tail) = (&run.text[..start], &run.text[start + core.len()..]);
+    let body: String = core.chars().map(escaped).collect();
+    format!("{lead}{mark}{body}{mark}{tail}")
+}
+
+fn protect_block_start(text: String) -> String {
+    if !starts_block(&text, true) {
+        return text;
+    }
+    let lead = text.len() - text.trim_start_matches(' ').len();
+    let digits = text[lead..].chars().take_while(char::is_ascii_digit).count();
+    let at = lead + digits;
+    format!("{}\\{}", &text[..at], &text[at..])
+}

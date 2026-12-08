@@ -1,0 +1,25 @@
+//! Vivarium's core: the rules that need no outside world.
+//!
+//! Everything here is plain functions over text and values. Nothing reads a file, runs a process or
+//! asks the clock, so the rules can be tested in microseconds and the outer rings can change without
+//! touching them.
+//!
+//! The one rule that matters most is byte stability: a document is split into blocks that keep the
+//! bytes they had, and only a block the author changed is written again, and only where it changed.
+
+mod blocks;
+mod branch;
+mod document;
+mod error;
+mod frontmatter;
+mod inline;
+mod kit;
+mod lines;
+mod numerals;
+
+pub use branch::{BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch};
+pub use document::{Block, BlockKind, Document, Edit};
+pub use error::EditError;
+pub use frontmatter::{Split, field, split};
+pub use inline::{Run, parse_runs};
+pub use kit::{Gender, Kit, Level, Numerals};

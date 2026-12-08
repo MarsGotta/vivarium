@@ -1,0 +1,95 @@
+// Plain TypeScript, no framework: when the text is saved. Two seconds after the last edit, one save at
+// a time, and immediately when something is about to leave the branch.
+
+export type SaveResult = 'saved' | 'failed' | 'conflict';
+
+export interface Timers {
+  set(callback: () => void, milliseconds: number): unknown;
+  clear(handle: unknown): void;
+}
+
+/** The pause without typing that saves. */
+export const AUTOSAVE_MS = 2000;
+
+export class SaveScheduler {
+  private timer: unknown = null;
+  private running: Promise<SaveResult> | null = null;
+  private dirty = false;
+  private paused = false;
+
+  constructor(
+    private readonly save: () => Promise<SaveResult>,
+    private readonly timers: Timers,
+    private readonly delay: number = AUTOSAVE_MS,
+  ) {}
+
+  /** Whether the author has text the file does not hold yet, or a save is on its way. */
+  get unsaved(): boolean {
+    return this.dirty || this.running !== null || this.timer !== null;
+  }
+
+  /** The author edited the text. */
+  edited(): void {
+    this.dirty = true;
+    if (!this.paused) this.arm();
+  }
+
+  /** Nothing is saved until `resume()` or `reset()`: a question is waiting for the author. */
+  pause(): void {
+    this.paused = true;
+    this.disarm();
+  }
+
+  resume(): void {
+    this.paused = false;
+  }
+
+  /** The editor holds what the file holds: nothing to save, nothing waiting. */
+  reset(): void {
+    this.dirty = false;
+    this.paused = false;
+    this.disarm();
+  }
+
+  /** Saves what is unsaved now, and waits for a save already on its way. */
+  async flush(): Promise<void> {
+    let result: SaveResult = 'saved';
+    while (result === 'saved' && !this.paused && (this.dirty || this.running !== null)) {
+      this.disarm();
+      result = await this.run();
+    }
+  }
+
+  private arm(): void {
+    this.disarm();
+    this.timer = this.timers.set(() => {
+      this.timer = null;
+      void this.run();
+    }, this.delay);
+  }
+
+  private disarm(): void {
+    if (this.timer === null) return;
+    this.timers.clear(this.timer);
+    this.timer = null;
+  }
+
+  private run(): Promise<SaveResult> {
+    if (this.running) return this.running;
+    if (!this.dirty) return Promise.resolve('saved');
+    this.dirty = false;
+    const job = this.save()
+      .catch((): SaveResult => 'failed')
+      .then((result) => this.finish(result));
+    this.running = job;
+    return job;
+  }
+
+  private finish(result: SaveResult): SaveResult {
+    this.running = null;
+    if (result !== 'saved') this.dirty = true;
+    if (result === 'conflict') this.paused = true;
+    if (result === 'saved' && this.dirty && !this.paused) this.arm();
+    return result;
+  }
+}

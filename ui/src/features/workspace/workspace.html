@@ -1,0 +1,12 @@
+<div class="vv-window workspace">
+  <vv-title-bar [work]="title()" [crumb]="crumb()" (closed)="close()" />
+  <div class="row">
+    <vv-navigator />
+    <vv-editor-pane />
+    <vv-panel />
+  </div>
+  <vv-status-bar />
+</div>
+@if (store.conflict()) {
+  <vv-conflict-dialog />
+}

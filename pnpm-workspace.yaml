@@ -1,0 +1,11 @@
+packages:
+  - ui
+allowBuilds:
+  esbuild: true
+  '@parcel/watcher': true
+  lmdb: true
+  msgpackr-extract: true
+minimumReleaseAgeExclude:
+  - '@kimen/angular@0.10.0'
+  - '@kimen/elements@0.10.0'
+  - '@kimen/tokens@0.10.0'

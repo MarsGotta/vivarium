@@ -1,0 +1,19 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+/* The artboard's own layout: a 52-point title bar, a row of three regions, a 32-point status bar. */
+.workspace {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.row {
+  flex: 1 0 auto;
+  min-height: 817px;
+  display: flex;
+  border-top: 1px solid var(--vv-line);
+}
