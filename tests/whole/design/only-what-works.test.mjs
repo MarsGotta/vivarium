@@ -1,0 +1,43 @@
+// gdd:writing-18 — Until a change brings a feature, the controls drawn for it are not shown; each
+// region keeps its drawn size, and each branch is labelled with its kit label and number as drawn.
+//
+// The drawing is design/canvas/SinIA.dc.html, rendered in WebKit at 1440×900 for the regions' sizes and
+// the place of the window controls. The copy below is the scenario's, which is the drawing's.
+import { test } from 'node:test';
+import { artboardRenderer } from '../support/artboard.mjs';
+import { checkOnlyWhatWorks, drawnMeasures, openPart2 } from '../support/design-page.mjs';
+
+const EXPECTED = {
+  work: 'Tidewater',
+  titleBar: 'Tidewater / Episodio 3 · Capítulo 5 · Parte (II)',
+  navigator: ['Ramas', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama'],
+  rows: ['Episodio 3', 'Capítulo 5', 'Parte (I) + publicada', 'Parte (II) + borrador'],
+  title: 'Parte (II)',
+  badge: 'Borrador',
+  panel: ['Chat', 'El chat necesita una IA', 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.'],
+  statusBar: ['Guardado', 'Sin IA conectada'],
+  notShown: [
+    'Mapa', 'Métricas', 'Revisar', 'Comprobar', 'Marcar como publicada', 'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Raíces',
+    'Tu voz', 'Guía de práctica', 'Ajustes', 'Comentarios', 'Versiones', 'Conectar una IA', 'Dictar',
+  ],
+  // The selection toolbar as drawn in SinIA: it must not come up when the author selects a word.
+  select: { block: 2, word: 'quedo' },
+  selectionToolbar: 'Acciones sobre la selección',
+  selectionControls: ['Negrita', 'Cursiva', 'Comentar', 'Preguntar a la IA', 'Esto es'],
+};
+
+test('writing-18 · with part 2 open and no AI, only what works is shown, with the drawn copy and each region at its drawn size', async () => {
+  const renderer = await artboardRenderer();
+  let drawn;
+  try {
+    drawn = (await drawnMeasures(renderer, 'SinIA')).measure;
+  } finally {
+    await renderer.close();
+  }
+  const opened = await openPart2('Light');
+  try {
+    await checkOnlyWhatWorks(opened.screen, drawn, EXPECTED, { what: 'part 2 does not show exactly what works, as drawn' });
+  } finally {
+    await opened.close();
+  }
+});

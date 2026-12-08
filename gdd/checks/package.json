@@ -1,0 +1,23 @@
+{
+  "name": "vivarium-gate-tools",
+  "private": true,
+  "description": "The judges' tools for Vivarium's gates, pinned apart from the product. Installed by gdd/checks/install.sh.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "devDependencies": {
+    "@angular-eslint/template-parser": "22.8.0",
+    "@angular/compiler": "22.3.2",
+    "@angular/compiler-cli": "22.3.2",
+    "@kimen/elements": "0.10.0",
+    "@kimen/tokens": "0.10.0",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/node": "26.6.11",
+    "angular-eslint": "22.8.0",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "10.16.0",
+    "playwright": "1.65.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "webdriverio": "9.33.1"
+  }
+}

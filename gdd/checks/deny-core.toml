@@ -1,0 +1,15 @@
+# The form gate's ban for vivarium-core (crates/core): the core is pure Rust with no I/O, so none of
+# these may enter its dependency tree, directly or through another crate.
+[graph]
+all-features = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+deny = [
+  { crate = "tauri", reason = "the core names nothing from the app ring" },
+  { crate = "tokio", reason = "the core has no async runtime" },
+  { crate = "rusqlite", reason = "SQLite belongs to the engine" },
+  { crate = "git2", reason = "git belongs to the engine's store" },
+  { crate = "notify", reason = "the watcher belongs to the engine" },
+]
