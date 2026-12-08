@@ -23,12 +23,15 @@ Feature: Writing the next part
       And no file or folder is created inside "plain-notes"
 
   @assumed
-  Rule: The navigator shows the work's branches as episode, chapter and part, ordered by "x-vivarium-order" and then by file name, each part with its status
+  Rule: The navigator shows the work's branches as episode, chapter and part, ordered by "x-vivarium-order" and then by file name, each part with its status, and counts as a part only a file whose front matter has type "Part"
 
     @brief:write-next-part @id:writing-3
     Scenario: The branches of Tidewater appear in order with their status
+      Given "tidewater/branches/ep3-harvest-festival/ch-04-low-tide" holds "chapter.md" and four parts, "part-1.md" to "part-4.md"
+      And "ch-05-iris" also holds "notes.md", which has no front matter
       When the author opens the work "Tidewater"
-      Then the navigator shows episode 3, inside it chapter 5, and inside it part 1 marked published followed by part 2 marked draft
+      Then the navigator shows episode 3, inside it chapter 4 with its four parts followed by chapter 5, and inside chapter 5 only part 1 marked published followed by part 2 marked draft
+      And the navigator has no entry for "notes.md"
       And opening part 2 shows its prose in the editor and none of its front matter
 
   Rule: When the author stops writing for a few seconds, the text is saved to its Markdown file, with no save button
@@ -80,14 +83,27 @@ Feature: Writing the next part
       And the editor shows both as blocks the author cannot type into
 
   @assumed
-  Rule: Adding a part to a chapter creates "part-<n>.md" with the next number, front matter with type Part, a title, status draft and its order, and an empty body
+  Rule: Adding a part to a chapter creates "part-<n>.md" with the next number among that chapter's own parts, front matter with type Part, a title, status draft and its order, and an empty body
 
     @brief:write-next-part @id:writing-9
     Scenario: The next part is added after part 2
+      Given "tidewater/branches/ep3-harvest-festival/ch-04-low-tide" holds "chapter.md" and four parts, "part-1.md" to "part-4.md"
+      And "ch-05-iris" also holds "notes.md", which has no front matter
       When the author adds a part to chapter 5 from the navigator
-      Then "ch-05-iris" holds "part-3.md" with type "Part", status "draft" and "x-vivarium-order" 3, and no prose
+      Then "ch-05-iris" holds one new file, "part-3.md", with type "Part", status "draft" and "x-vivarium-order" 3, and no prose
       And the navigator shows part 3 after part 2, marked draft
       And part 3 is open in the editor, ready to write
+
+  @assumed
+  Rule: Adding a part never overwrites a file already in the chapter: when "part-<n>.md" is taken by a file that is not a part, the new part takes the next free number
+
+    @brief:write-next-part @id:writing-17
+    Scenario: A part name taken by a file that is not a part is left alone
+      Given "ch-05-iris" also holds "part-3.md", which has no front matter and only the line "Ideas para la parte tres."
+      When the author adds a part to chapter 5 from the navigator
+      Then "part-3.md" is byte for byte as it was
+      And "ch-05-iris" holds one new file, "part-4.md", with type "Part", status "draft" and "x-vivarium-order" 3, and no prose
+      And the navigator shows the new part after part 2, marked draft, and has no entry for "part-3.md"
 
   Rule: When a file changes outside Vivarium, Vivarium reloads it and never overwrites the outside change
 
@@ -135,8 +151,11 @@ Feature: Writing the next part
 
     @brief:write-next-part @id:writing-14
     Scenario: A writing session leaves only the author's changes
-      When the author opens Tidewater, adds a part, writes one paragraph in it and closes the work
-      Then git reports exactly one new file, "part-3.md", and no other change in the space
+      Given no AI is connected
+      When the author opens Tidewater, adds a part to chapter 5, writes the paragraph "El faro seguía apagado." in it, closes the work and opens it again at part 3
+      Then the editor shows part 3 with exactly one paragraph, "El faro seguía apagado."
+      And the prose of "part-3.md" after its front matter is exactly that paragraph
+      And "git status --porcelain --untracked-files=all --ignored" run in the space prints the lines it printed before the session plus exactly one, "?? tidewater/branches/ep3-harvest-festival/ch-05-iris/part-3.md"
 
   Rule: The workspace matches the design canvas exactly
 
