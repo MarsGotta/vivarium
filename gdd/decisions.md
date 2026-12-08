@@ -2,7 +2,7 @@
 
 ## Delegated decisions
 
-None yet.
+- 2026-12-08, the product owner, before leaving the work running overnight: "que siga avanzando esto y da el si con tus recomendaciones, la idea es terminar todos los objetivos vale?" and "si apruebo el brief y todas las puertas que vengan de ahora en adelante bajo tus recomendaciones". Scope: every choice inside the approved first-version goals that the plan leaves to a person, decided by the orchestrator's recommendation. Yellow decisions are the orchestrator's. A red, reversible decision goes to an independent agent seated with `gdd seat`. Under GDD a yes covers only the version the person saw, so new gates in later changes, plan changes, irreversible work and goal verdicts still wait for the product owner.
 
 ## Prototype
 
