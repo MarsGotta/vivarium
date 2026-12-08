@@ -1,5 +1,5 @@
 ---
-source: Written for this repository from the dated copies in gdd/context/ (toolchain-findings.md, angular-build-findings.md, integrations-findings.md and the tool-*, tool-ng-* and ref-* files they cite)
+source: Written for this repository from the dated copies in gdd/context/ (toolchain-findings.md, angular-build-findings.md, integrations-findings.md and the tool-*, tool-ng-* and ref-* files in gdd/sources/ they cite)
 date: 2026-12-08
 ---
 

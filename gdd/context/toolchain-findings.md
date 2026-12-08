@@ -1,5 +1,5 @@
 ---
-source: Research synthesis written for this repository from the dated tool-*.md copies in gdd/context/
+source: Research synthesis written for this repository from the dated tool-*.md copies in gdd/sources/
 date: 2026-12-08
 scope: build, check and test toolchain for Vivarium (Tauri 2, Rust workspace, Vite + TypeScript UI with Kimen and TipTap), macOS only, GitHub Actions
 ---
@@ -8,7 +8,7 @@ scope: build, check and test toolchain for Vivarium (Tauri 2, Rust workspace, Vi
 
 How to read this file:
 
-- **[S: file]** means the statement comes from the saved, dated source `gdd/context/<file>`.
+- **[S: file]** means the statement comes from the saved, dated source `gdd/sources/<file>`.
 - **[P]** means it is my own proposal or inference. Nothing marked [P] has been run.
 - **[U]** means uncertain: it needs a trial before a gate is sealed on it.
 

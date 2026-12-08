@@ -1,8 +1,7 @@
 # Graphify reads only the curated prose: the spec, scenarios, decisions,
 # research syntheses, project skills, constitution, recipe and AGENTS.md.
 # Raw dated source copies and third-party material stay out.
-gdd/context/tool-*.md
-gdd/context/ref-*.md
+gdd/sources/
 gdd/log/
 gdd/backlog.md
 .agents/THIRD_PARTY_NOTICES.md

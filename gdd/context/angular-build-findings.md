@@ -1,5 +1,5 @@
 ---
-source: Research synthesis written for this repository from the dated tool-ng-*.md and tool-*.md copies in gdd/context/
+source: Research synthesis written for this repository from the dated tool-ng-*.md and tool-*.md copies in gdd/sources/
 date: 2026-12-08
 scope: fit of the decided UI stack (Angular 22 + Kimen web components + TipTap core, inside Tauri 2.13 on macOS) with the build, test and gate toolchain in toolchain-findings.md
 ---
@@ -8,7 +8,7 @@ scope: fit of the decided UI stack (Angular 22 + Kimen web components + TipTap c
 
 How to read this file:
 
-- **[S: file]** means the statement comes from the saved, dated source `gdd/context/<file>`.
+- **[S: file]** means the statement comes from the saved, dated source `gdd/sources/<file>`.
 - **[P]** means it is my proposal or inference. Nothing was installed and nothing was run against the project.
 - **[U]** means uncertain: it needs a trial before a gate is sealed on it.
 

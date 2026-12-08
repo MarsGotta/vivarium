@@ -1,11 +1,11 @@
 ---
-source: Synthesis of the ref-*.md files in this folder (external integrations research for the v1 plan)
+source: Synthesis of the ref-*.md files in gdd/sources/ (external integrations research for the v1 plan)
 date: 2026-12-08
 ---
 
 # Vivarium v1: external integrations, findings
 
-This note looks at the eight external technologies v1 depends on. For each one it records the facts that constrain the design, the risks, and what a gate or test could check. Every fact under "Sourced facts" cites the `ref-*.md` file holding the dated excerpt it comes from. Everything under "Proposed gates/tests", and every line marked *inference*, is the researcher's own proposal or reading. Nothing here was installed or run inside the project. A few behaviours come from source code and issue reports, not reproductions; each section says which.
+This note looks at the eight external technologies v1 depends on. For each one it records the facts that constrain the design, the risks, and what a gate or test could check. Every fact under "Sourced facts" cites the `ref-*.md` file in `gdd/sources/` holding the dated excerpt it comes from. Everything under "Proposed gates/tests", and every line marked *inference*, is the researcher's own proposal or reading. Nothing here was installed or run inside the project. A few behaviours come from source code and issue reports, not reproductions; each section says which.
 
 Likelihood and Impact are rated low, medium or high.
 
@@ -566,7 +566,7 @@ No dependency is unmaintained. The one exception is the community `tiptap-markdo
 
 ## Source files
 
-Each `ref-*.md` in this folder has a `source:` URL and `date: 2026-12-08`.
+Each `ref-*.md` in `gdd/sources/` has a `source:` URL and `date: 2026-12-08`.
 
 | Item | Ref files |
 |---|---|

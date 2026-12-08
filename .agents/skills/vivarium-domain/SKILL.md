@@ -74,7 +74,7 @@ Build on the proposal, report it as a `decision:` line, and never build both alt
 
 ## On disk
 
-Everything the author creates is Markdown readable without Vivarium. The format is OKF 0.3 (Open Knowledge Format); the spec copy is in `gdd/context/ref-okf-spec-0.3.md`, and the points that bite are in `gdd/context/integrations-findings.md` §1.
+Everything the author creates is Markdown readable without Vivarium. The format is OKF 0.3 (Open Knowledge Format); the spec copy is in `gdd/sources/ref-okf-spec-0.3.md`, and the points that bite are in `gdd/context/integrations-findings.md` §1.
 
 - **Each root is an OKF concept:** a Markdown file with YAML front matter and a non-empty `type`. The whole work is an OKF package.
 - **The work's `index.md`** holds `okf_version: "0.3"` (quoted), `title`, and `x-vivarium-kit` and `x-vivarium-form`.
