@@ -41,7 +41,7 @@ const IDS_KEY = new PluginKey('vivarium-block-ids');
 
 function withUniqueIds(state: EditorState): Transaction | null {
   const seen = new Set<string>();
-  let fix: Transaction | null = null;
+  const fixes: { offset: number; id: string }[] = [];
   state.doc.forEach((node, offset) => {
     const id: unknown = node.attrs[BLOCK_ID];
     if (typeof id === 'string' && id.length > 0 && !seen.has(id)) {
@@ -50,11 +50,13 @@ function withUniqueIds(state: EditorState): Transaction | null {
     }
     const fresh = newBlockId();
     seen.add(fresh);
-    fix ??= state.tr;
-    fix.setNodeAttribute(offset, BLOCK_ID, fresh);
+    fixes.push({ offset, id: fresh });
   });
+  if (fixes.length === 0) return null;
+  const fix = state.tr;
+  for (const { offset, id } of fixes) fix.setNodeAttribute(offset, BLOCK_ID, id);
   // The id is bookkeeping: it is not an edit, it stays out of the undo history and moves no selection.
-  return fix === null ? null : fix.setMeta('addToHistory', false);
+  return fix.setMeta('addToHistory', false);
 }
 
 /** Gives every block an id that is unique in the document: a paragraph split with Enter gets a fresh one. */
