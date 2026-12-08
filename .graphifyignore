@@ -1,0 +1,21 @@
+# Graphify reads only the curated prose: the spec, scenarios, decisions,
+# research syntheses, project skills, constitution, recipe and AGENTS.md.
+# Raw dated source copies and third-party material stay out.
+gdd/context/tool-*.md
+gdd/context/ref-*.md
+gdd/log/
+gdd/backlog.md
+.agents/THIRD_PARTY_NOTICES.md
+.agents/skills/angular-developer/
+.agents/skills/github-actions-hardening/
+.agents/skills/kimen-components/
+.agents/skills/rust-best-practices/
+.agents/skills/tauri-v2/
+.agents/skills/tiptap/
+.agents/skills/vitest/
+.claude/
+.gdd/
+.remember/
+.codegraph/
+CLAUDE.md
+skills-lock.json

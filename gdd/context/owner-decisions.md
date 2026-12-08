@@ -46,6 +46,12 @@ The rules are in `.agents/skills/vivarium-architecture`.
 - **TipTap core for the editor,** inside an Angular component.
 - **Considered and rejected:** React; Lit for the whole UI; and Lit for Vivarium's own generic web components. Lit was dropped once Kimen proved to cover those components.
 
+## Design fidelity
+
+- **The design canvas is the exact visual specification.** The built interface must match it 100% in layout, spacing, sizes, typography, colors, icons, copy and states, in light and dark.
+- **Approved copy changes are the only exceptions** (see Wording).
+- **The canvas wins over Kimen's default look.** Where a Kimen component cannot be made to match the canvas exactly, the piece is built to match the drawing.
+
 ## Repository and development
 
 - **Open source.** Everything in the repository is in English: code, documentation, commits, briefs and scenarios. The product's UI ships in Spanish.

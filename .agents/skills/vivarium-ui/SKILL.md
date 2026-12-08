@@ -58,6 +58,10 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P15
 
 ## Kimen and the visual system
 
+- **The design canvas is the exact specification** (product owner, 2026-12-08). Every screen must match it 100% in layout, spacing, sizes, typography, colors, icons, copy and states, in light and dark. It is not an inspiration.
+  - The only departures allowed are copy changes the owner has approved, listed in `gdd/context/owner-decisions.md`.
+  - Where a Kimen component cannot be made to match the drawing through tokens, parts and slots, the canvas wins, and the piece is built to match it. Say so in your report.
+  - Never "improve" the design. A doubt about the drawing is a `question:`, not a decision.
 - **Kimen provides the components.**
   - Use only components listed in the pinned `@kimen/elements` release's `llms.txt`.
   - The release in use, 0.10.0, includes the tree, menus, popovers, toasts, split panels, the app shell, toolbars, the diff view, the conversation thread, Markdown rendering, charts and meters.

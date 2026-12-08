@@ -1,0 +1,12 @@
+# graphify-out/: versioning policy
+#
+# Keep only what a model distilled: the semantic extraction cache, which costs
+# tokens to rebuild. Everything else is rebuilt without a model from the sources
+# and this cache (graph.json, graph.html, GRAPH_REPORT.md, the AST cache,
+# manifests and run metadata), so it stays out of git.
+
+/*
+!/.gitignore
+!/cache/
+/cache/*
+!/cache/semantic/
