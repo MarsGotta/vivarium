@@ -7,11 +7,8 @@
 // for the app or `playwrightScreen` for a rendered artboard.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { appBinary, launchApp } from './app.mjs';
-import { ROOT } from './paths.mjs';
+import { launchApp } from './app.mjs';
 import { makeSpace, removeSpace } from './space.mjs';
 import { eventually, expandAll, openBranch, openWork, page, pageHelpers, showsPhrase } from './ui.mjs';
 
@@ -404,12 +401,11 @@ export async function sizeViewport(browser, width, height) {
 
 // ── macOS's appearance for one launch ───────────────────────────────────────────────────────────
 //
-// Tried on macOS 27.2 with a plain WKWebView app (2026-12-08): AppKit arguments such as
-// `-AppleInterfaceStyle Light` and `-NSRequiresAquaSystemAppearance YES`, a per-app AppleInterfaceStyle
-// and CFFIXED_USER_HOME do not change the appearance a web view reports. What does is the app's own
-// preference NSRequiresAquaSystemAppearance = true, which keeps one app light on a dark system. So:
-// the light appearance is that preference, written to the app's preference domains for the launch and
-// restored after; the dark appearance needs macOS itself in dark, since nothing per app forces it.
+// Tried on macOS 27.2 in dark appearance with a plain WKWebView app (2026-12-08, output kept with the
+// seal's proofs): the AppKit argument `-NSRequiresAquaSystemAppearance YES` puts the app, and what its
+// web view reports for prefers-color-scheme, in the light appearance; `-AppleInterfaceStyle Light` does
+// not. So the light appearance is that argument, passed at launch and written nowhere. Nothing per app
+// was found that forces the dark appearance on a light system: that needs macOS itself in dark.
 
 function systemAppearance() {
   try {
@@ -420,52 +416,11 @@ function systemAppearance() {
   }
 }
 
-/** The preference domains the debug app may read: its executable's name, and its bundle identifier. */
-function appDomains() {
-  const domains = [path.basename(appBinary())];
-  const conf = path.join(ROOT, 'src-tauri', 'tauri.conf.json');
-  if (existsSync(conf)) {
-    try {
-      const { identifier } = JSON.parse(readFileSync(conf, 'utf8'));
-      if (identifier) domains.push(identifier);
-    } catch {
-      // a configuration that is not plain JSON names no identifier here
-    }
-  }
-  return domains;
-}
-
-/** Puts the app in macOS's `appearance` ("Light" or "Dark") for its next launch; returns what undoes it. */
-export function useAppearance(appearance) {
-  const system = systemAppearance();
-  if (appearance === system) return () => {};
-  if (appearance === 'Dark') {
-    throw new Error('macOS is in the light appearance and this check needs it dark: no per-app setting forces dark; set System Settings › Appearance to Dark and run it again');
-  }
-  const undo = [];
-  for (const domain of appDomains()) {
-    let before = null;
-    try {
-      before = execFileSync('defaults', ['read', domain, 'NSRequiresAquaSystemAppearance'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    } catch {
-      before = null;
-    }
-    execFileSync('defaults', ['write', domain, 'NSRequiresAquaSystemAppearance', '-bool', 'true']);
-    undo.push(() =>
-      before === null
-        ? execFileSync('defaults', ['delete', domain, 'NSRequiresAquaSystemAppearance'], { stdio: 'ignore' })
-        : execFileSync('defaults', ['write', domain, 'NSRequiresAquaSystemAppearance', '-bool', before === '1' ? 'true' : 'false']),
-    );
-  }
-  return () => {
-    for (const step of undo) {
-      try {
-        step();
-      } catch {
-        // already gone
-      }
-    }
-  };
+/** The AppKit arguments that put the app in macOS's `appearance` ("Light" or "Dark") for one launch. */
+export function appearanceArguments(appearance) {
+  if (appearance === systemAppearance()) return [];
+  if (appearance === 'Light') return ['-NSRequiresAquaSystemAppearance', 'YES'];
+  throw new Error('macOS is in the light appearance and this check needs it dark: no per-app setting forces dark; set System Settings › Appearance to Dark and run it again');
 }
 
 /**
@@ -475,10 +430,8 @@ export function useAppearance(appearance) {
 export async function openPart2(appearance, { width = 1440, height = 900 } = {}) {
   const space = makeSpace();
   let app;
-  let undoAppearance = () => {};
   try {
-    undoAppearance = useAppearance(appearance);
-    app = await launchApp(space);
+    app = await launchApp(space, { appKitArguments: appearanceArguments(appearance) });
     const { browser } = app;
     await sizeViewport(browser, width, height);
     await openWork(browser);
@@ -488,7 +441,6 @@ export async function openPart2(appearance, { width = 1440, height = 900 } = {})
     await sleep(300);
   } catch (error) {
     if (app) await app.close();
-    undoAppearance();
     removeSpace(space);
     throw error;
   }
@@ -498,7 +450,6 @@ export async function openPart2(appearance, { width = 1440, height = 900 } = {})
     screen: webdriverScreen(app.browser),
     async close() {
       await app.close();
-      undoAppearance();
       removeSpace(space);
     },
   };
