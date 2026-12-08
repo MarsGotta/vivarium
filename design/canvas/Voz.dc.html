@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Tu voz</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-trait{display:flex;gap:10px;font-size:13px;line-height:20px;padding:8px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.vv-quote{font-family:"Literata",Georgia,serif;font-size:15px;line-height:25px;color:var(--vv-ink);padding:10px 14px;background:var(--vv-moss-wash);border-radius:8px}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 12px 0 18px;">
+    <div class="vv-lights" aria-hidden="true" style="margin-right: 16px;"><span></span><span></span><span></span></div>
+    <span style="font-size: 13px; font-weight: 600;">Lía Montero</span>
+    <span style="font-size: 13px; color: var(--vv-ink-3);">/</span>
+    <span style="font-size: 13px; color: var(--vv-ink-2);">Tu voz</span>
+    <div style="flex: 1 1 auto;"></div>
+    <ki-switch size="sm" checked>Pulir mi voz</ki-switch>
+  </header>
+  <main style="height: 848px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 32px 40px 0; box-sizing: border-box;">
+    <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+      <div style="display: flex; flex-direction: column; gap: 6px; max-width: 680px;">
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Tu voz</h1>
+        <p style="margin: 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Sale de lo que escribes y de lo que aceptas como tuyo. Es común a todos tus árboles; cada árbol añade su tono.</p>
+      </div>
+
+      <ki-alert tone="neutral" heading="1 propuesta del último cierre">
+        Añadir a la voz actual: «Cortas la explicación después del gesto». Lo aceptaste 3 de 3 veces en el capítulo 5.
+        <ki-button slot="actions" variant="primary" size="sm">Aceptar</ki-button>
+        <ki-button slot="actions" variant="quaternary" size="sm">Rechazar</ki-button>
+      </ki-alert>
+
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px;">
+        <section style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; align-items: baseline; justify-content: space-between;"><h2 style="margin: 0; font-size: 15px; font-weight: 600;">Voz actual</h2><ki-button variant="quaternary" size="xs">Editar</ki-button></div>
+          <span class="vv-meta" style="padding-bottom: 4px;">Ficción por entregas</span>
+          <div class="vv-trait"><ki-icon name="check" style="width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Frases cortas después de un gesto; las largas, para lo que se piensa.</div>
+          <div class="vv-trait"><ki-icon name="check" style="width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Diálogo con raya y casi sin acotaciones.</div>
+          <div class="vv-trait"><ki-icon name="check" style="width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Objetos que vuelven: el fajo, la campana, el farol.</div>
+          <div class="vv-trait"><ki-icon name="check" style="width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Explica emociones que el gesto ya cuenta.</div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; align-items: baseline; justify-content: space-between;"><h2 style="margin: 0; font-size: 15px; font-weight: 600;">Voz ideal</h2><ki-button variant="quaternary" size="xs">Editar</ki-button></div>
+          <span class="vv-meta" style="padding-bottom: 4px;">Lo que declaras y lo que marcas como «esto es»</span>
+          <p style="margin: 0; font-size: 13px; line-height: 20px;">Quiero que los objetos digan lo que los personajes callan, y que el final no se explique.</p>
+          <div class="vv-quote">Tenía la cara de quien ha decidido algo y todavía no sabe qué.</div>
+          <span class="vv-meta">Esto es · Ep. 3 · Cap. 5 · (II)</span>
+          <div class="vv-quote">Ninguna estaba hecha para un muelle a oscuras.</div>
+          <span class="vv-meta">Esto es · Ep. 3 · Cap. 5 · (II)</span>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 8px;">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600;">La distancia</h2>
+          <span class="vv-meta" style="padding-bottom: 4px;">Dónde la actual aún no llega a la ideal</span>
+          <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 20px;">
+            <span style="font-weight: 600;">Explicar después del gesto</span>
+            <span style="font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">«con las manos hundidas en el chaquetón<span class="vv-del">, como hacía su padre,</span>»</span>
+            <span class="vv-meta">4 veces en el capítulo 5 · baja desde el 4</span>
+          </div>
+          <h2 style="margin: 12px 0 0; font-size: 15px; font-weight: 600;">Registro</h2>
+          <div style="display: flex; flex-direction: column; font-size: 13px; line-height: 20px;">
+            <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--vv-line);"><span class="vv-meta">2 dic</span><span>Diálogo con raya, casi sin acotaciones</span></div>
+            <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--vv-line);"><span class="vv-meta">21 nov</span><span>Objetos que vuelven</span></div>
+            <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--vv-line);"><span class="vv-meta">14 nov</span><span>Voz creada al migrar el árbol</span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

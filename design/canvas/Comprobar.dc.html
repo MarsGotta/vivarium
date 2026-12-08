@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Comprobar antes de publicar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-phase{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.vv-phase-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.vv-phase-n{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Episodio 3 · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 816px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,816px"></dc-import>
+    </div>
+
+    <main style="flex: 999 1 560px; min-width: 0; height: 816px; overflow: hidden; background: var(--vv-paper); padding: 56px 32px 0; box-sizing: border-box;">
+      <div style="max-width: 640px; margin: 0 auto;">
+        <h1 style="margin: 0 0 24px; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500;">Parte (II)</h1>
+        <div class="vv-prose">
+          <p>—No hace falta que te quedes —dijo Nora.</p>
+          <p>—Me quedo, <span class="vv-mention" style="text-decoration-style: dashed; text-decoration-color: var(--vv-ink-4);">Ris</span>.</p>
+          <p>Durante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción con una <span class="vv-spell">tristesa</span> que no era suya.</p>
+          <p><span class="vv-leaf vv-leaf-on">Cuando la campana dio las diez, Iris se volvió: sabía lo que anunciaba.</span> Tenía la cara de quien ha decidido algo y todavía no sabe qué.</p>
+          <p>—¿Piensas quedarte callada hasta que salga el ferry?</p>
+        </div>
+      </div>
+    </main>
+
+    <aside aria-label="Comprobar antes de publicar" style="flex: 1 1 360px; min-width: 0; height: 816px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column;">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 14px 12px 12px 16px;">
+        <ki-icon name="spell-check" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>
+        <span style="font-size: 14px; font-weight: 600;">Comprobar antes de publicar</span>
+        <ki-icon-button variant="quaternary" size="xs" label="Cerrar" style="margin-left: auto;"><ki-icon name="x"></ki-icon></ki-icon-button>
+      </div>
+
+      <div style="flex: 1 1 auto; min-height: 0; overflow: hidden;">
+        <section class="vv-phase">
+          <div class="vv-phase-h"><span class="vv-phase-n" style="background: var(--vv-moss-tint); color: var(--vv-moss-ink);"><ki-icon name="check" style="width: 12px; height: 12px;" aria-hidden="true"></ki-icon></span>Sin IA<span class="vv-meta" style="margin-left: auto; font-weight: 500;">hecho</span></div>
+          <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 20px;">
+            <span>«<strong>Ris</strong>» parece el nombre de una raíz, pero no lo es.</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+              <ki-button variant="secondary" size="xs">Alias de Iris</ki-button>
+              <ki-button variant="quaternary" size="xs">Nueva raíz</ki-button>
+              <ki-button variant="quaternary" size="xs">Ignorar</ki-button>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; padding: 0 2px;">
+            <span>1 falta de ortografía pendiente</span>
+            <ki-button variant="ghost" size="xs">Ir a la falta</ki-button>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; padding: 0 2px;">
+            <span>3 avisos de norma: 2 rayas, 1 comillas</span>
+            <ki-button variant="ghost" size="xs">Arreglar los 3</ki-button>
+          </div>
+          <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;"><span style="font-size: 12px; font-weight: 600;">Oficio de esta parte</span><a href="MetricasOficio.dc.html" style="font-size: 12px; text-decoration: none; font-weight: 600;">Ver más</a></div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; font-size: 12px; line-height: 16px;">
+              <div style="display: flex; flex-direction: column; gap: 4px;"><span class="vv-meta">Ritmo de frases</span><span role="img" aria-label="Longitud de frase variada, sin tramos planos" style="display: flex; align-items: flex-end; gap: 2px; height: 20px;"><span style="width: 4px; height: 8px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 14px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 6px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 18px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 10px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 4px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 16px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 12px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 6px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 20px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 9px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 13px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 5px; border-radius: 1px; background: var(--vv-moss-2);"></span><span style="width: 4px; height: 11px; border-radius: 1px; background: var(--vv-moss-2);"></span></span></div>
+              <div style="display: flex; flex-direction: column; gap: 4px;"><span class="vv-meta">Diálogo</span><span>38 %</span><span aria-hidden="true" style="height: 4px; border-radius: 2px; background: var(--vv-sunk-2);"><span style="display: block; width: 38%; height: 4px; border-radius: 2px; background: var(--vv-moss-2);"></span></span></div>
+              <div style="display: flex; flex-direction: column; gap: 4px;"><span class="vv-meta">Se repite</span><span>«mirar» ×6</span><span>«todavía» ×4</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="vv-phase">
+          <div class="vv-phase-h"><span class="vv-phase-n" style="background: var(--vv-inverse); color: var(--vv-inverse-ink);">2</span>Consistencia<span class="vv-meta" style="margin-left: auto; font-weight: 500;">Codex</span></div>
+          <ki-progress indeterminate label="Leyendo contra lo publicado"></ki-progress>
+          <div style="background: var(--vv-raised); border-radius: 10px; box-shadow: 0 0 0 1.5px var(--vv-moss); padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 20px;">
+            <div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="xs" tone="info">Continuidad</ki-badge><span class="vv-meta">contradice una raíz</span></div>
+            <span>Iris entiende la señal, pero según <a href="#">La campana</a> solo Nora la conocía en la parte (I).</span>
+            <div style="display: flex; gap: 6px;"><ki-button variant="secondary" size="xs">Responder</ki-button><ki-button variant="quaternary" size="xs">Rechazar</ki-button></div>
+          </div>
+        </section>
+
+        <section class="vv-phase">
+          <div class="vv-phase-h" style="color: var(--vv-ink-3);"><span class="vv-phase-n" style="border: 1px solid rgba(var(--vv-ink-rgb), 0.2);">3</span>Corrección<span class="vv-meta" style="margin-left: auto; font-weight: 500;">después</span></div>
+          <span class="vv-meta">Puntuación fina y estilo, como comentarios de norma.</span>
+        </section>
+      </div>
+
+      <div style="border-top: 1px solid var(--vv-line); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+          <ki-badge size="sm" tone="info">Continuidad 1</ki-badge>
+          <ki-badge size="sm">Norma 4</ki-badge>
+          <ki-badge size="sm">Voz 0</ki-badge>
+        </div>
+        <span class="vv-meta">Nada bloquea: tú decides cuándo está lista.</span>
+        <ki-button variant="primary" size="sm">Marcar como publicada…</ki-button>
+      </div>
+    </aside>
+  </div>
+  <dc-import name="BarraEstado" ai="Codex · comprobando la consistencia" ai-tone="info" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

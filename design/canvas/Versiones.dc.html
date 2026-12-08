@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Leer una versión anterior</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Episodio 3 · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 816px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,816px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 816px; overflow: hidden; background: var(--vv-panel); display: flex; flex-direction: column;">
+      <div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 20px 12px 32px; background: var(--vv-sunk); border-bottom: 1px solid var(--vv-line);">
+        <ki-icon name="history" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>
+        <span style="font-size: 13px;"><strong>Automática · hoy, 14:20</strong> <span style="color: var(--vv-ink-2);">· solo lectura</span></span>
+        <div style="flex: 1 1 auto;"></div>
+        <ki-button variant="quaternary" size="sm">Volver a ahora</ki-button>
+        <ki-button variant="primary" size="sm">Recuperar esta versión</ki-button>
+      </div>
+      <div style="padding: 40px 32px 0;">
+        <div style="max-width: 640px; margin: 0 auto;">
+          <h1 style="margin: 0 0 28px; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500; color: var(--vv-ink-2);">Parte (II)</h1>
+          <div class="vv-prose" style="color: var(--vv-ink-2);">
+            <p>El muelle olía a sal y a gasóleo. Iris caminaba delante, con las manos hundidas en el chaquetón, como hacía su padre, y Nora contaba barcas.</p>
+            <p>—No hace falta que te quedes.</p>
+            <p>—No.</p>
+            <p>Solo se oía el agua contra los pilotes. En el bar del puerto alguien silbaba.</p>
+          </div>
+          <p class="vv-meta" style="margin: 16px 0 0;">Recuperar no borra nada: crea una versión nueva con este texto.</p>
+        </div>
+      </div>
+    </main>
+    <aside aria-label="Panel" style="flex: 1 1 340px; min-width: 0; height: 816px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column;">
+      <ki-tabs label="Panel del árbol" variant="secondary" value="versiones" style="display: block; padding: 0 12px;">
+        <ki-tab value="chat">Chat</ki-tab><ki-tab value="comentarios">Comentarios</ki-tab><ki-tab value="versiones">Versiones</ki-tab>
+        <ki-tab-panel value="chat"></ki-tab-panel><ki-tab-panel value="comentarios"></ki-tab-panel><ki-tab-panel value="versiones"></ki-tab-panel>
+      </ki-tabs>
+      <div style="padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 13px; font-weight: 600;">Versiones de esta rama</span>
+        <span class="vv-meta">Automáticas al hacer una pausa larga, al aceptar una propuesta y al cerrar un ciclo.</span>
+      </div>
+      <div style="padding: 8px;">
+        <ki-list label="Versiones de la parte" selection="single" style="display: block;">
+          <ki-list-item value="ahora">Ahora<span slot="secondary">Hoy, 15:10</span></ki-list-item>
+          <ki-list-item value="prop">Propuesta aceptada · Norma<span slot="secondary">Hoy, 15:02</span></ki-list-item>
+          <ki-list-item value="auto" selected>Automática<span slot="secondary">Hoy, 14:20</span></ki-list-item>
+          <ki-list-item value="ciclo">Ciclo cerrado: capítulo 5, parte I<span slot="secondary">4 dic · con nombre</span></ki-list-item>
+          <ki-list-item value="mig">Antes de la migración<span slot="secondary">14 nov · con nombre</span></ki-list-item>
+        </ki-list>
+      </div>
+    </aside>
+  </div>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

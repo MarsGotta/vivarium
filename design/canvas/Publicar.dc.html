@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Marcar como publicada</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<div style="position: relative;">
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Episodio 3 · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 816px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,816px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 816px; overflow: hidden; background: var(--vv-paper); padding: 56px 32px 0; box-sizing: border-box;">
+      <div style="max-width: 640px; margin: 0 auto;">
+        <h1 style="margin: 0 0 28px; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500;">Parte (II)</h1>
+        <div class="vv-prose">
+          <p>El muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón, y Nora contaba las barcas amarradas como quien cuenta deudas pendientes.</p>
+          <p>—No hace falta que te quedes —dijo Nora.</p>
+          <p>—Me quedo.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+  <div style="position: absolute; inset: 0; background: rgba(var(--vv-scrim-rgb), 0.32); display: flex; align-items: center; justify-content: center; padding: 24px;">
+    <div role="dialog" aria-modal="true" aria-labelledby="pub-title" style="width: 100%; max-width: 480px; background: var(--vv-raised); border-radius: 18px; box-shadow: 0 24px 64px -16px rgba(var(--vv-shadow-rgb), 0.4); padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+      <h2 id="pub-title" style="margin: 0; font-family: var(--vv-font-prose); font-size: 24px; line-height: 32px; font-weight: 500;">¿Marcar la parte (II) como publicada?</h2>
+      <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla.</p>
+      <div style="display: flex; align-items: center; gap: 12px;"><ki-button variant="secondary" size="sm"><ki-icon slot="start" name="copy"></ki-icon>Copiar el texto para publicar</ki-button><span class="vv-meta">Unos 7 minutos de lectura</span></div>
+      <div style="border-top: 1px solid var(--vv-line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 20px;">
+        <span style="font-weight: 600;">Al marcarla</span>
+        <span style="display: flex; gap: 8px;"><ki-icon name="check" style="width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>2 hechos que salen de esta parte pasan de borrador a firmes: Theo ha visto las cartas; Iris se fija en el cordel del abrigo.</span>
+        <span style="display: flex; gap: 8px;"><ki-icon name="check" style="width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Se abre el cierre de ciclo para dejar escrito lo que cambió.</span>
+        <span style="display: flex; gap: 8px; color: var(--vv-ink-2);"><ki-icon name="info" style="width: 14px; height: 14px; flex: none; margin-top: 3px;" aria-hidden="true"></ki-icon>Quedan 2 comentarios abiertos. No bloquean nada.</span>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px;">
+        <ki-button variant="quaternary" size="sm">Cancelar</ki-button>
+        <ki-button variant="primary" size="sm" href="Cierre.dc.html">Marcar como publicada</ki-button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

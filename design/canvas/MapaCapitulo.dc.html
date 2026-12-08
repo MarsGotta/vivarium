@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Mapa del capítulo 5</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+.vv-node button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 10px;border-radius:8px;background:var(--vv-raised);border:1px solid rgba(var(--vv-ink-rgb), 0.16);font:inherit;font-size:13px;color:var(--vv-ink);white-space:nowrap;cursor:pointer}
+.vv-knows{font-size:11px;line-height:16px;color:var(--vv-ink-2);background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:6px;padding:2px 8px;white-space:nowrap;display:flex;flex-direction:column;align-items:center}
+.vv-edge-label{position:absolute;transform:translate(-50%,-50%);font-size:11px;line-height:16px;color:var(--vv-ink-2);background:var(--vv-paper);padding:0 6px;border-radius:4px;white-space:nowrap}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Mapa · Capítulo 5" hint-size="100%,52px"></dc-import>
+  <main aria-label="Mapa del capítulo 5" style="position: relative; height: 816px; overflow: hidden; border-top: 1px solid var(--vv-line); background-color: var(--vv-paper); background-image: radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px, transparent 1px); background-size: 24px 24px;">
+    <div style="position: absolute; left: 50%; top: 0; width: 1440px; height: 816px; margin-left: -720px;">
+      <svg aria-hidden="true" width="1440" height="816" viewBox="0 0 1440 816" style="position: absolute; inset: 0;">
+        <g fill="none" stroke-linecap="round">
+          <line x1="600" y1="400" x2="880" y2="400" stroke-width="1.5" style="stroke: var(--vv-moss);"/>
+          <line x1="600" y1="400" x2="560" y2="640" stroke-width="1.25" style="stroke: var(--vv-ink-2);"/>
+          <line x1="600" y1="400" x2="480" y2="200" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
+          <line x1="880" y1="400" x2="1000" y2="220" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
+          <line x1="560" y1="640" x2="480" y2="200" stroke-width="1" stroke-dasharray="2 4" style="stroke: var(--vv-moss);"/>
+        </g>
+      </svg>
+      <span class="vv-edge-label" style="left: 740px; top: 400px; color: var(--vv-moss-ink);">la marea entre ellas</span>
+      <span class="vv-edge-label" style="left: 580px; top: 520px;">primos</span>
+
+      <div class="vv-node" style="left: 600px; top: 420px;">
+        <button type="button" style="box-shadow: 0 0 0 2px var(--vv-moss); border-color: transparent; font-weight: 600;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nora Vance</button>
+        <span class="vv-knows"><span>sabe: las cartas</span></span>
+      </div>
+      <div class="vv-node" style="left: 880px; top: 420px;">
+        <button type="button"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Iris</button>
+        <span class="vv-knows"><span>no sabe: las cartas</span><span>no sabe: la campana</span></span>
+      </div>
+      <div class="vv-node" style="left: 560px; top: 660px;">
+        <button type="button"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Theo</button>
+        <span class="vv-knows" style="border-style: dashed;"><span>ha visto: las cartas · borrador</span></span>
+      </div>
+      <div class="vv-node" style="left: 480px; top: 200px;">
+        <button type="button" style="background: var(--vv-panel);"><ki-icon name="lock" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Las cartas</button>
+      </div>
+      <div class="vv-node" style="left: 1000px; top: 220px;">
+        <button type="button" style="border-style: dashed;"><ki-icon name="bookmark" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>La campana</button>
+      </div>
+    </div>
+
+    <div class="vv-pop" style="position: absolute; left: 20px; top: 20px; width: 232px; padding: 14px; display: flex; flex-direction: column; gap: 14px;">
+      <ki-button-group label="Vista del mapa" style="display: flex;">
+        <ki-button variant="outline" size="sm" toggle>General</ki-button>
+        <ki-button variant="outline" size="sm" toggle selected>Capítulo 5</ki-button>
+      </ki-button-group>
+      <ki-select label="Capítulo" value="c5" size="sm">
+        <ki-option value="c4">Episodio 3 · Capítulo 4</ki-option>
+        <ki-option value="c5">Episodio 3 · Capítulo 5</ki-option>
+      </ki-select>
+      <span class="vv-meta">Solo las raíces que aparecen en este capítulo, y qué sabe cada una al final de él.</span>
+    </div>
+
+    <div class="vv-pop" role="toolbar" aria-label="Zoom" style="position: absolute; right: 20px; bottom: 20px; display: flex; gap: 2px; padding: 4px; border-radius: 10px;">
+      <ki-icon-button variant="quaternary" size="sm" label="Alejar"><ki-icon name="zoom-out"></ki-icon></ki-icon-button>
+      <ki-icon-button variant="quaternary" size="sm" label="Acercar"><ki-icon name="zoom-in"></ki-icon></ki-icon-button>
+      <ki-icon-button variant="quaternary" size="sm" label="Centrar el mapa"><ki-icon name="locate"></ki-icon></ki-icon-button>
+    </div>
+  </main>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados de traer un árbol</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px 28px;height:320px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:20px}
+.st-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-path{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;color:var(--vv-ink-2)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1360px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · P4</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Traer un árbol existente</h1>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Antes de tocar nada se guarda una versión. Si algo falla, se retoma donde se quedó.</p>
+  </div>
+
+  <div class="st-grid">
+    <div class="st-cell">
+      <p class="vv-eyebrow">Paso 1 · Inventario sin IA</p>
+      <div class="st-frame">
+        <span style="font-family: var(--vv-font-prose); font-size: 22px; line-height: 30px; font-weight: 500;">Esto es lo que hay</span>
+        <div>
+          <div class="st-row"><ki-icon name="book-marked" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;">Biblia</span><span class="vv-meta">14 archivos</span></div>
+          <div class="st-row"><ki-icon name="file-text" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;">Manuscrito</span><span class="vv-meta">22 archivos</span></div>
+          <div class="st-row"><ki-icon name="audio-lines" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;">Tono y skills</span><span class="vv-meta">3 archivos</span></div>
+          <div class="st-row"><ki-icon name="circle-alert" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;">Sin reconocer</span><span class="vv-meta">2 archivos</span></div>
+        </div>
+        <div style="margin-top: auto;"><ki-button variant="primary" size="sm">Ver el plan</ki-button></div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Archivo que no se puede leer</p>
+      <div class="st-frame">
+        <ki-alert tone="warning" heading="Un archivo no se puede leer">
+          <span class="st-path">biblia/13-cronologia.docx</span> no es Markdown. Puedes archivarlo tal cual y pasarlo a mano más tarde.
+          <ki-button slot="actions" variant="secondary" size="sm">Archivar tal cual</ki-button>
+          <ki-button slot="actions" variant="quaternary" size="sm">Omitir</ki-button>
+        </ki-alert>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Conflicto con un archivo que ya existe</p>
+      <div class="st-frame" style="background: var(--vv-dim); align-items: center; justify-content: center;">
+        <div role="dialog" aria-label="Conflicto" style="width: 460px; background: var(--vv-raised); border-radius: 14px; box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.08), 0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22); padding: 20px; display: flex; flex-direction: column; gap: 12px;">
+          <span style="font-size: 15px; font-weight: 600;">Ya existe una raíz Nora Vance</span>
+          <span style="color: var(--vv-ink-2);"><span class="st-path">raices/personajes/nora-vance.md</span> ya está en el árbol y no coincide con lo que trae la biblia.</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;"><ki-button variant="primary" size="sm">Ver las dos</ki-button><ki-button variant="secondary" size="sm">Quedarme con la que hay</ki-button><ki-button variant="quaternary" size="sm">Usar la de la biblia</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Paso 4 · Aplicando</p>
+      <div class="st-frame" style="justify-content: center;">
+        <span style="font-family: var(--vv-font-prose); font-size: 22px; line-height: 30px; font-weight: 500;">Convirtiendo el árbol</span>
+        <ki-progress value="61" label="Convirtiendo archivos"></ki-progress>
+        <div style="display: flex; justify-content: space-between;"><span style="color: var(--vv-ink-2);">Ramas · capítulo 4</span><span class="vv-meta">22 de 36 archivos</span></div>
+        <span class="vv-meta" style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="check" style="width: 14px; height: 14px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Versión de antes guardada</span>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Migración interrumpida</p>
+      <div class="st-frame">
+        <ki-card variant="outlined" style="display: block;">
+          <h3 slot="header" style="margin: 0; font-size: 15px; font-weight: 600;">La migración se detuvo</h3>
+          <div style="display: flex; flex-direction: column; gap: 6px; color: var(--vv-ink-2);">
+            <span>Se cerró Vivarium en el paso 4, con 22 de 36 archivos convertidos. Nada se ha perdido.</span>
+            <span class="vv-meta">Hoy, 15:02</span>
+          </div>
+          <ki-button slot="footer" variant="primary" size="sm">Retomar donde se quedó</ki-button>
+          <ki-button slot="footer" variant="quaternary" size="sm">Deshacer la migración</ki-button>
+        </ki-card>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Informe final</p>
+      <div class="st-frame">
+        <span style="font-family: var(--vv-font-prose); font-size: 22px; line-height: 30px; font-weight: 500;">«Tidewater» ya está en Vivarium</span>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;">
+          <div style="display: flex; flex-direction: column;"><span style="font-size: 22px; font-weight: 600;">48</span><span class="vv-meta">raíces</span></div>
+          <div style="display: flex; flex-direction: column;"><span style="font-size: 22px; font-weight: 600;">22</span><span class="vv-meta">ramas</span></div>
+          <div style="display: flex; flex-direction: column;"><span style="font-size: 22px; font-weight: 600;">3</span><span class="vv-meta">hechos en borrador</span></div>
+          <div style="display: flex; flex-direction: column;"><span style="font-size: 22px; font-weight: 600;">2</span><span class="vv-meta">a revisar a mano</span></div>
+        </div>
+        <div style="display: flex; flex-direction: column;">
+          <div class="st-row"><ki-status tone="warning"></ki-status><span class="st-path" style="flex: 1 1 auto;">notas-sueltas.md</span><span class="vv-meta">archivado</span></div>
+          <div class="st-row"><ki-status tone="warning"></ki-status><span class="st-path" style="flex: 1 1 auto;">biblia/13-cronologia.docx</span><span class="vv-meta">archivado</span></div>
+        </div>
+        <div style="display: flex; gap: 6px; margin-top: auto;"><ki-button variant="primary" size="sm">Abrir el árbol</ki-button><ki-button variant="quaternary" size="sm">Deshacer la migración</ki-button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1360}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

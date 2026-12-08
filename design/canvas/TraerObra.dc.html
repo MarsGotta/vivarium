@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Traer un árbol, plan</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-step{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3)}
+.vv-step-n{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:1px solid rgba(var(--vv-ink-rgb), 0.2)}
+.vv-plan-row{display:grid;grid-template-columns:minmax(0,1.1fr) 24px minmax(0,1fr) 120px;gap:12px;align-items:center;padding:10px 16px;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09);font-size:13px;line-height:20px}
+.vv-path{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;color:var(--vv-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="height: 52px; display: flex; align-items: center; padding: 0 18px; position: relative;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600;">Traer un árbol existente</span>
+  </header>
+  <main style="flex: 1 1 auto; height: 768px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 32px 40px 0; box-sizing: border-box;">
+    <div style="max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+      <ol aria-label="Pasos" style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 28px;">
+        <li class="vv-step" style="color: var(--vv-moss-ink);"><span class="vv-step-n" style="background: var(--vv-moss-tint); border-color: transparent;"><ki-icon name="check" style="width: 12px; height: 12px;" aria-hidden="true"></ki-icon></span>Inventario</li>
+        <li class="vv-step" aria-current="step" style="color: var(--vv-ink); font-weight: 600;"><span class="vv-step-n" style="background: var(--vv-inverse); color: var(--vv-inverse-ink); border-color: transparent;">2</span>Plan</li>
+        <li class="vv-step"><span class="vv-step-n">3</span>Propuesta de la IA</li>
+        <li class="vv-step"><span class="vv-step-n">4</span>Aplicar</li>
+      </ol>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 6px; max-width: 620px;">
+          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500; letter-spacing: -0.015em;">Qué se convierte en qué</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">«Tidewater», en <span style="font-family: var(--vv-font-mono); font-size: 12px;">lia-montero/tidewater/</span>. Nada se toca hasta el paso 4, y antes se guarda una versión.</p>
+        </div>
+        <div style="display: flex; gap: 20px; font-size: 13px; color: var(--vv-ink-2);">
+          <span><strong style="color: var(--vv-ink);">14</strong> biblia</span>
+          <span><strong style="color: var(--vv-ink);">22</strong> manuscrito</span>
+          <span><strong style="color: var(--vv-ink);">3</strong> tono y skills</span>
+          <span><strong style="color: var(--vv-ink);">2</strong> sin reconocer</span>
+        </div>
+      </div>
+
+      <div role="table" aria-label="Plan de conversión" style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden;">
+        <div role="row" class="vv-plan-row" style="border-top: 0; background: var(--vv-window); font-size: 12px; color: var(--vv-ink-3); font-weight: 600;">
+          <span role="columnheader">Archivo de hoy</span><span aria-hidden="true"></span><span role="columnheader">En Vivarium</span><span role="columnheader">Cómo</span>
+        </div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+          <div role="row" class="vv-plan-row">
+            <span role="cell" class="vv-path">{{r.from}}</span>
+            <ki-icon name="arrow-right" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>
+            <span role="cell" style="display: flex; flex-direction: column;"><span style="font-weight: 600;">{{r.to}}</span><span class="vv-meta">{{r.kind}}</span></span>
+            <span role="cell" class="vv-meta">{{r.how}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </main>
+  <div style="height: 80px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 0 40px;">
+    <div style="width: 100%; max-width: 1080px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+      <span class="vv-meta">Los originales quedan archivados y enlazados a su sustituto.</span>
+      <div style="flex: 1 1 auto;"></div>
+      <ki-button variant="quaternary" size="sm">Atrás</ki-button>
+      <ki-button variant="primary" size="sm" href="TraerObraPropuesta.dc.html">Pedir la propuesta a la IA</ki-button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      rows: [
+        { from: 'biblia/04-nora-vance.md', to: 'Nora Vance', kind: 'Raíz · Personaje', how: 'Sin IA' },
+        { from: 'biblia/05-iris.md', to: 'Iris', kind: 'Raíz · Personaje', how: 'Sin IA' },
+        { from: 'biblia/09-relaciones.md', to: '3 relaciones', kind: 'Una raíz Relación por pareja', how: 'La IA separa' },
+        { from: 'biblia/11-secretos.md', to: 'Las cartas, El trato', kind: 'Raíz · Secreto', how: 'La IA extrae' },
+        { from: 'manuscrito/ep3/cap5.md', to: 'Capítulo 5 · 2 partes', kind: 'Ramas', how: 'Sin IA' },
+        { from: 'tono.md', to: 'Tono', kind: 'Documento del árbol', how: 'Sin IA' },
+        { from: 'skills/oficio-narrativo/', to: 'Oficio narrativo', kind: 'Skill de la autora · manda sobre la especie', how: 'Sin IA' },
+        { from: 'notas-sueltas.md', to: 'Sin reconocer', kind: 'Se archiva tal cual', how: 'Revisar a mano' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

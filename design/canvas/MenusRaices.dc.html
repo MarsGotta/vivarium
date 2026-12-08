@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Desplegables de raíces y mapa</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:380px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:20px}
+.st-trigger{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;background:var(--vv-sunk-2);font-size:13px;font-weight:500}
+.st-dialog{background:var(--vv-raised);border-radius:14px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.08),0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);padding:18px;display:flex;flex-direction:column;gap:12px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1100px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Desplegables · P6, P12, P13</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Menús de raíces y mapa</h1>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Nueva raíz · elegir tipo</p><div class="st-frame">
+      <span class="st-trigger"><ki-icon name="plus" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nueva raíz</span>
+      <div class="vv-menu" role="menu" style="width: 240px;">
+        <div class="vv-menu-label">Especie · Narrativa larga</div>
+        <div class="vv-mi" role="menuitem"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Personaje</div>
+        <div class="vv-mi" role="menuitem" data-active><ki-icon name="map-pin" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Lugar</div>
+        <div class="vv-mi" role="menuitem"><ki-icon name="bookmark" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Objeto</div>
+        <div class="vv-mi" role="menuitem"><ki-icon name="link-2" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Relación</div>
+        <div class="vv-mi" role="menuitem"><ki-icon name="lock" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Secreto</div>
+        <div class="vv-mi" role="menuitem"><ki-icon name="calendar" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Evento</div>
+        <div class="vv-mi" role="menuitem"><ki-icon name="quote" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Referencia</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Menú de una raíz en el navegador</p><div class="st-frame">
+      <span class="vv-row" style="background: var(--vv-sunk); max-width: 220px;"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Theo</span>
+      <div class="vv-menu" role="menu" style="margin-left: 60px; width: 240px;">
+        <div class="vv-mi" role="menuitem">Abrir</div>
+        <div class="vv-mi" role="menuitem" data-active>Renombrar…</div>
+        <div class="vv-mi" role="menuitem">Añadir alias…</div>
+        <div class="vv-mi" role="menuitem">Nueva relación desde Theo…</div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem">Ver en el mapa</div>
+        <div class="vv-mi" role="menuitem">Preguntar a la IA sobre Theo</div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi vv-mi-danger" role="menuitem">Marcar como obsoleta…</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Renombrar una raíz</p><div class="st-frame" style="background: var(--vv-dim); justify-content: center;">
+      <div class="st-dialog" role="dialog" aria-label="Renombrar">
+        <span style="font-size: 15px; font-weight: 600;">Renombrar «Rose»</span>
+        <ki-input label="Nuevo nombre" value="Clara Whitfield" size="sm"></ki-input>
+        <span class="vv-meta">«Rose» pasará a nombres anteriores. El texto no cambia: cada aparición se marcará para que la revises.</span>
+        <div style="display: flex; justify-content: flex-end; gap: 6px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="primary" size="sm">Renombrar</ki-button></div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Nueva relación</p><div class="st-frame" style="background: var(--vv-dim); justify-content: center;">
+      <div class="st-dialog" role="dialog" aria-label="Nueva relación">
+        <span style="font-size: 15px; font-weight: 600;">Nueva relación</span>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+          <ki-select label="Entre" value="nora" size="sm"><ki-option value="nora">Nora Vance</ki-option><ki-option value="iris">Iris</ki-option></ki-select>
+          <ki-select label="Y" value="theo" size="sm"><ki-option value="theo">Theo</ki-option><ki-option value="iris">Iris</ki-option></ki-select>
+        </div>
+        <ki-input label="Etiqueta" value="aliados" size="sm" help-text="Aparece en la línea del mapa."></ki-input>
+        <div style="display: flex; justify-content: flex-end; gap: 6px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="primary" size="sm">Crear relación</ki-button></div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Mapa · elegir capítulo</p><div class="st-frame">
+      <span class="st-trigger" style="background: var(--vv-raised); border: 1px solid var(--vv-moss);">Episodio 3 · Capítulo 5<ki-icon name="chevron-up" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>
+      <div class="vv-menu" role="listbox" aria-label="Capítulo" style="width: 260px;">
+        <div class="vv-menu-label">Episodio 3</div>
+        <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Capítulo 4</div>
+        <div class="vv-mi" role="option" aria-selected="true" data-active><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Capítulo 5<span class="vv-mi-key">borrador</span></div>
+        <div class="vv-mi" role="option" aria-disabled="true"><span class="vv-mi-check"></span>Capítulo 6<span class="vv-mi-key">vacío</span></div>
+        <div class="vv-menu-label">Episodio 2</div>
+        <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Capítulo 1 a 5…</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Menú de un nodo del mapa</p><div class="st-frame" style="background-color: var(--vv-paper); background-image: radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px, transparent 1px); background-size: 24px 24px;">
+      <span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border-radius: 8px; background: var(--vv-raised); box-shadow: 0 0 0 2px var(--vv-moss); font-weight: 600;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nora Vance</span>
+      <div class="vv-menu" role="menu" style="margin-left: 50px; width: 250px;">
+        <div class="vv-mi" role="menuitem" data-active>Abrir raíz</div>
+        <div class="vv-mi" role="menuitem">Mostrar solo sus relaciones</div>
+        <div class="vv-mi" role="menuitem">Nueva relación desde aquí…</div>
+        <div class="vv-mi" role="menuitem">Qué sabe en cada capítulo</div>
+      </div>
+    </div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Escuchar la parte</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-reading{background:var(--vv-moss-tint);border-radius:3px;box-shadow:0 0 0 2px var(--vv-moss-tint)}
+.vv-read-done{color:var(--vv-ink-3)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Episodio 3 · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 816px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,816px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 816px; overflow: hidden; position: relative; background: var(--vv-paper);">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 0 32px;">
+        <p class="vv-meta" style="margin: 0;">Rama · Episodio 3 · Capítulo 5</p>
+      </div>
+      <div style="width: 100%; max-width: 640px; margin: 0 auto; padding: 4px 32px 0; box-sizing: content-box;">
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500;">Parte (II)</h1>
+          <ki-badge size="sm">Borrador</ki-badge>
+          <span class="vv-meta">7 min de lectura</span>
+        </div>
+        <div class="vv-prose" style="margin-top: 28px;">
+          <p class="vv-read-done">El muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón, y Nora contaba las barcas amarradas como quien cuenta deudas pendientes.</p>
+          <p class="vv-read-done">—No hace falta que te quedes —dijo Nora.</p>
+          <p><span class="vv-read-done">—Me quedo.</span></p>
+          <p><span class="vv-reading">Durante un rato solo se oyó el agua contra los pilotes.</span> En el bar del puerto alguien silbaba una canción con una tristeza que no era suya. Nora se tocó el bolsillo del abrigo; allí seguía el fajo de cartas, atado con un cordel que ya no aguantaba otro nudo.</p>
+          <p>Cuando la campana dio las diez, Iris se volvió por fin. Tenía la cara de quien ha decidido algo y todavía no sabe qué.</p>
+        </div>
+      </div>
+
+      <div class="vv-pop" role="region" aria-label="Lectura en voz alta" style="position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: 560px; max-width: calc(100% - 48px); box-sizing: border-box; padding: 10px 12px; border-radius: 14px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <ki-icon-button variant="quaternary" size="sm" label="Frase anterior"><ki-icon name="skip-back"></ki-icon></ki-icon-button>
+          <ki-icon-button variant="primary" size="sm" label="Pausar"><ki-icon name="pause"></ki-icon></ki-icon-button>
+          <ki-icon-button variant="quaternary" size="sm" label="Frase siguiente"><ki-icon name="skip-forward"></ki-icon></ki-icon-button>
+          <span style="font-size: 12px; color: var(--vv-ink-2); margin-left: 6px;">Frase 5 de 31</span>
+          <div style="flex: 1 1 auto;"></div>
+          <ki-button variant="quaternary" size="xs">1×<ki-icon slot="end" name="chevron-down"></ki-icon></ki-button>
+          <ki-button variant="quaternary" size="xs">Mónica<ki-icon slot="end" name="chevron-down"></ki-icon></ki-button>
+          <ki-icon-button variant="quaternary" size="sm" label="Dejar de escuchar"><ki-icon name="x"></ki-icon></ki-icon-button>
+        </div>
+        <ki-progress value="16" label="Avance de la lectura"></ki-progress>
+        <span class="vv-meta">Voces de tu Mac. Puedes seguir editando: la lectura sigue desde la frase que toques.</span>
+      </div>
+    </main>
+  </div>
+  <dc-import name="BarraEstado" ai="Leyendo en voz alta · sin IA" ai-tone="neutral" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

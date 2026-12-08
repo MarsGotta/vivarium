@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados de revisión y comprobación</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:340px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:20px}
+.st-me{align-self:flex-end;max-width:320px;background:var(--vv-sunk);border-radius:12px;padding:10px 12px}
+.st-card{background:var(--vv-raised);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.st-composer{margin-top:auto;background:var(--vv-raised);border:1px solid rgba(var(--vv-ink-rgb), 0.16);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:8px;color:var(--vv-ink-3)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 2200px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · P8 y P10</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Revisión, comentarios y comprobación</h1>
+  </div>
+
+  <div class="st-grid">
+    <div class="st-cell">
+      <p class="vv-eyebrow">P8 · Lanzar una revisión</p>
+      <div class="st-frame" style="background: var(--vv-dim); align-items: center; justify-content: center;">
+        <div role="dialog" aria-label="Revisar" style="width: 400px; background: var(--vv-raised); border-radius: 14px; box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.08), 0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22); padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+          <span style="font-size: 15px; font-weight: 600;">Revisar la parte (II)</span>
+          <ki-checkbox-group label="Lentes">
+            <ki-checkbox checked>Oficio</ki-checkbox>
+            <ki-checkbox checked>Voz</ki-checkbox>
+            <ki-checkbox checked>Tono</ki-checkbox>
+            <ki-checkbox checked>Continuidad</ki-checkbox>
+            <ki-checkbox>Norma · se hace al comprobar</ki-checkbox>
+          </ki-checkbox-group>
+          <div style="display: flex; justify-content: flex-end; gap: 6px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="primary" size="sm">Revisar</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">P8 · Responder: hilo con la IA</p>
+      <div class="st-frame">
+        <div class="st-card">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="xs" tone="info">Continuidad</ki-badge><span class="vv-meta">«Cuando la campana dio…»</span></div>
+          <span>En la parte (I) solo Nora conoce la señal.</span>
+          <div style="display: flex; flex-direction: column; gap: 8px; padding-left: 12px; border-left: 2px solid var(--vv-line-2);">
+            <span><strong>Tú:</strong> Iris también estaba en el muelle, ¿no?</span>
+            <span><strong>Codex:</strong> Sí, pero es de fuera: lo dice la raíz «La campana», desde Ep. 3 · Cap. 2.</span>
+          </div>
+          <div style="display: flex; gap: 6px;"><ki-button variant="secondary" size="xs">Responder</ki-button><ki-button variant="ghost" size="xs">La campana</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">P8 · Rechazar con motivo y comentario propio</p>
+      <div class="st-frame">
+        <div class="st-card">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="xs">Voz</ki-badge><span class="vv-meta">Rechazar la propuesta</span></div>
+          <ki-button-group label="Motivo" style="display: flex;">
+            <ki-button variant="outline" size="xs" toggle>Es un error</ki-button>
+            <ki-button variant="outline" size="xs" toggle selected>Es mi estilo</ki-button>
+          </ki-button-group>
+          <span class="vv-meta">«Es mi estilo» enseña a tu voz; no vuelve a proponerlo.</span>
+        </div>
+        <div class="st-card">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="xs">Gusto</ki-badge><span class="vv-meta">Comentario tuyo</span></div>
+          <span>Revisar el ritmo de toda esta escena mañana.</span>
+          <div style="display: flex; gap: 6px;"><ki-button variant="quaternary" size="xs">Solo para mí</ki-button><ki-button variant="secondary" size="xs">Enviar a la IA</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">P8 · Resueltos y comentarios sueltos</p>
+      <div class="st-frame">
+        <ki-button-group label="Estado" style="display: flex;">
+          <ki-button variant="outline" size="xs" toggle>Abiertos</ki-button>
+          <ki-button variant="outline" size="xs" toggle selected>Resueltos</ki-button>
+        </ki-button-group>
+        <div class="st-card" style="color: var(--vv-ink-2);">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="xs">Norma</ki-badge><span class="vv-meta" style="margin-left: auto;">Aceptado</span></div>
+          <span><span class="vv-del">tristesa</span> <span class="vv-add">tristeza</span></span>
+        </div>
+        <span style="font-size: 12px; font-weight: 600; color: var(--vv-ink-2); padding-top: 4px;">Sueltos · su fragmento ya no está</span>
+        <div class="st-card" style="border-style: dashed;">
+          <span class="vv-meta">Citaba: «como quien espera un barco»</span>
+          <span>La imagen funciona; no la repitas en el capítulo 6.</span>
+        </div>
+      </div>
+    </div>
+    <div class="st-cell">
+      <p class="vv-eyebrow">E38 · La IA cambia su propuesta en el hilo</p>
+      <div class="st-frame">
+        <div class="st-card">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="xs">Oficio</ki-badge><span class="vv-meta">Propuesta actualizada</span></div>
+          <div style="display: flex; flex-direction: column; gap: 6px; padding-left: 12px; border-left: 2px solid var(--vv-line-2);">
+            <span><strong>Tú:</strong> No, Iris todavía no lo sabe.</span>
+            <span><strong>Claude:</strong> Entonces que no mire el abrigo. Cambio la propuesta.</span>
+          </div>
+          <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px;"><span class="vv-del">Iris miró el abrigo.</span> <span class="vv-add">Iris se subió el cuello.</span></p>
+          <div style="display: flex; gap: 6px;"><ki-button variant="primary" size="xs">Aceptar</ki-button><ki-button variant="secondary" size="xs">Responder</ki-button><ki-button variant="quaternary" size="xs">Rechazar</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">E06 · Límite de uso durante una revisión</p>
+      <div class="st-frame">
+        <ki-alert tone="warning" heading="La revisión se detuvo en la lente Voz">Claude llegó a su límite de uso. Los 4 comentarios ya creados se quedan.
+          <ki-button slot="actions" variant="secondary" size="sm">Seguir con Codex</ki-button>
+          <ki-button slot="actions" variant="quaternary" size="sm">Más tarde</ki-button>
+        </ki-alert>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;"><ki-badge size="sm">Oficio 2</ki-badge><ki-badge size="sm" tone="info">Continuidad 2</ki-badge><ki-badge size="sm">Voz · sin terminar</ki-badge></div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">E45 · Contradicción con la biblia</p>
+      <div class="st-frame">
+        <p class="vv-prose" style="margin: 0;">Esperó <span class="vv-leaf vv-leaf-on">semanas</span> una respuesta.</p>
+        <div class="st-card">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="xs" tone="info">Continuidad</ki-badge><span class="vv-meta">Comprobar antes de publicar</span></div>
+          <span>La raíz dice que fueron días, no semanas.</span>
+          <span style="font-family: var(--vv-font-prose); font-size: 13px; color: var(--vv-ink-2);">«Esperó días una respuesta» · <a href="#">Daniel</a>, desde Ep. 1 · Cap. 3</span>
+          <div style="display: flex; gap: 6px;"><ki-button variant="secondary" size="xs">Responder</ki-button><ki-button variant="ghost" size="xs">Ir a la raíz</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">E46 · Alguien sabe algo que aún no sabe</p>
+      <div class="st-frame">
+        <p class="vv-prose" style="margin: 0;"><span class="vv-leaf vv-leaf-on">Theo cerró el trato antes de que Nora entrara.</span></p>
+        <div class="st-card">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="xs" tone="info">Continuidad</ki-badge><span class="vv-meta">Quién sabe qué</span></div>
+          <span>Theo actúa sabiendo «El trato», pero según el secreto lo descubre en el capítulo 7.</span>
+          <div style="display: flex; gap: 6px;"><ki-button variant="secondary" size="xs">Responder</ki-button><ki-button variant="ghost" size="xs">El trato</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">E50 · El modelo que revisa está caído</p>
+      <div class="st-frame">
+        <ki-alert tone="neutral" heading="Esta vez redacta y revisa el mismo modelo">Codex está desconectado, así que la consistencia la hace Claude. Puede pasar por alto lo que él mismo escribió.
+          <ki-button slot="actions" variant="secondary" size="sm">Conectar Codex</ki-button>
+        </ki-alert>
+        <ki-progress indeterminate label="Comprobando la consistencia con Claude"></ki-progress>
+        <span class="vv-meta">Comprobando con Claude…</span>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Menús de un comentario y del filtro</p>
+      <div class="st-frame" style="flex-direction: row; align-items: flex-start; gap: 16px;">
+        <div class="vv-menu" role="menu" style="min-width: 0; width: 230px;">
+          <div class="vv-mi" role="menuitem" data-active>Ir al fragmento</div>
+          <div class="vv-mi" role="menuitem">Copiar la cita</div>
+          <div class="vv-mi" role="menuitem">Marcar como resuelto</div>
+          <div class="vv-sep"></div>
+          <div class="vv-mi vv-mi-danger" role="menuitem">Borrar comentario</div>
+        </div>
+        <div class="vv-menu" role="menu" aria-label="Etiquetas" style="min-width: 0; width: 230px;">
+          <div class="vv-menu-label">Etiquetas</div>
+          <div class="vv-mi" role="menuitemcheckbox" aria-checked="true"><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Continuidad<span class="vv-mi-key">2</span></div>
+          <div class="vv-mi" role="menuitemcheckbox" aria-checked="true"><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Norma<span class="vv-mi-key">1</span></div>
+          <div class="vv-mi" role="menuitemcheckbox" aria-checked="false"><span class="vv-mi-check"></span>Oficio<span class="vv-mi-key">0</span></div>
+          <div class="vv-mi" role="menuitemcheckbox" aria-checked="true"><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Voz<span class="vv-mi-key">1</span></div>
+          <div class="vv-mi" role="menuitemcheckbox" aria-checked="false"><span class="vv-mi-check"></span>Gusto<span class="vv-mi-key">0</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

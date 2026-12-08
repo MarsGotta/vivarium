@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Primer arranque, conexiones</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <div style="height: 52px; display: flex; align-items: center; padding: 0 18px;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+  </div>
+  <main style="flex: 1 1 auto; display: flex; justify-content: center; padding: 48px 24px 64px;">
+    <div style="width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 28px;">
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <p class="vv-eyebrow">Paso 1 de 2</p>
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 36px; line-height: 44px; font-weight: 500; letter-spacing: -0.015em;">Conecta tu equipo editorial</h1>
+        <p style="margin: 0; font-size: 15px; line-height: 24px; color: var(--vv-ink-2);">Usa las suscripciones que ya pagas. Cada servicio abre su inicio de sesión oficial en el navegador: Vivarium nunca ve tus contraseñas.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <ki-card variant="outlined" style="display: block;">
+          <div style="display: flex; align-items: center; gap: 16px;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--vv-window); display: flex; align-items: center; justify-content: center;"><ki-icon name="terminal" style="width: 20px; height: 20px; color: var(--vv-ink-2);"></ki-icon></div>
+            <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 15px; font-weight: 600;">Claude</span>
+              <span class="vv-meta">A través de Claude Code · conversa, redacta y revisa</span>
+            </div>
+            <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--vv-ink-2);"><ki-status tone="neutral"></ki-status>Sin conectar</span>
+            <ki-button variant="secondary" size="sm">Conectar</ki-button>
+          </div>
+        </ki-card>
+        <ki-card variant="outlined" style="display: block;">
+          <div style="display: flex; align-items: center; gap: 16px;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--vv-window); display: flex; align-items: center; justify-content: center;"><ki-icon name="code" style="width: 20px; height: 20px; color: var(--vv-ink-2);"></ki-icon></div>
+            <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 15px; font-weight: 600;">Codex</span>
+              <span class="vv-meta">Con tu cuenta de ChatGPT · revisa la consistencia</span>
+            </div>
+            <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--vv-ink-2);"><ki-status tone="neutral"></ki-status>Sin conectar</span>
+            <ki-button variant="secondary" size="sm">Conectar</ki-button>
+          </div>
+        </ki-card>
+        <ki-card variant="outlined" style="display: block;">
+          <div style="display: flex; align-items: center; gap: 16px;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--vv-window); display: flex; align-items: center; justify-content: center;"><ki-icon name="audio-lines" style="width: 20px; height: 20px; color: var(--vv-ink-2);"></ki-icon></div>
+            <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 15px; font-weight: 600;">Dictado local <span class="vv-meta" style="font-weight: 500;">· opcional</span></span>
+              <span class="vv-meta">Un modelo de 610 MB que funciona sin internet. El audio no sale de tu Mac.</span>
+            </div>
+            <ki-button variant="secondary" size="sm">Descargar</ki-button>
+          </div>
+        </ki-card>
+      </div>
+
+      <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Con una basta. Con las dos, una escribe y la otra revisa la consistencia. Puedes conectarlas más tarde desde Ajustes.</p>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+        <ki-button variant="primary" disabled>Continuar</ki-button>
+        <ki-button variant="quaternary" href="EspacioAutora.dc.html">Seguir sin IA</ki-button>
+        <span class="vv-meta" style="margin-left: auto;">Sin IA funcionan el editor, las raíces y el mapa.</span>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

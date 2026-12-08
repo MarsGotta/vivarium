@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Modo oscuro: tokens</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.tk-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr);gap:16px;align-items:center;min-height:44px;padding:0 16px;border-top:1px solid var(--vv-line)}
+.tk-sw{display:inline-flex;align-items:center;gap:8px;font-family:var(--vv-font-mono);font-size:12px;color:var(--vv-ink-2)}
+.tk-chip{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(128,128,120,0.35);flex:none}
+.tk-code{font-family:var(--vv-font-mono);font-size:12px;color:var(--vv-ink-2)}
+</style>
+</helmet>
+<div class="vv-window vv-dark" data-ki-theme="vivarium" data-ki-color-scheme="dark" style="width: 1440px; min-height: 1820px; box-sizing: border-box; padding: 64px 80px; background: var(--vv-paper); display: flex; flex-direction: column; gap: 40px;">
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;">
+    <div style="display: flex; flex-direction: column; gap: 8px;">
+      <p class="vv-eyebrow">Fundamentos · v1 · macOS · oscuro</p>
+      <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 48px; line-height: 56px; font-weight: 500; letter-spacing: -0.02em;">Vivarium de noche</h1>
+    </div>
+    <p style="margin: 0; max-width: 560px; font-size: 15px; line-height: 24px; color: var(--vv-ink-2);">Las mismas piezas, los mismos nombres de token. Solo cambian los valores. Papel y tinta siguen siendo cálidos; el musgo se aclara para leerse igual de bien.</p>
+  </header>
+
+  <section style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;">
+    <div style="display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 12px; background: var(--vv-window); border: 1px solid var(--vv-line);">
+      <h2 style="margin: 0; font-size: 13px; line-height: 20px; font-weight: 600;">Sin negro puro</h2>
+      <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Ventana #1B1C19 y papel #161714, con el mismo tono verdoso de la tinta en claro. Menos brillo en horas largas.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 12px; background: var(--vv-window); border: 1px solid var(--vv-line);">
+      <h2 style="margin: 0; font-size: 13px; line-height: 20px; font-weight: 600;">El papel, lo más hondo</h2>
+      <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Donde se escribe es lo más oscuro. Lo que flota (menús, tarjetas, campos) se aclara un paso y lleva un filo de luz en vez de sombra.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 12px; background: var(--vv-window); border: 1px solid var(--vv-line);">
+      <h2 style="margin: 0; font-size: 13px; line-height: 20px; font-weight: 600;">Acción principal invertida</h2>
+      <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Igual que en claro la tinta llena el botón principal, aquí la tinta clara lo llena y el texto va oscuro.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 12px; background: var(--vv-window); border: 1px solid var(--vv-line);">
+      <h2 style="margin: 0; font-size: 13px; line-height: 20px; font-weight: 600;">Marcas sin estridencia</h2>
+      <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Comentarios, raíces mencionadas, ortografía y cambios bajan saturación. El texto encima sigue en tinta, a 8:1 o más.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="tk-h" style="display: flex; flex-direction: column;">
+    <h2 id="tk-h" style="margin: 0 0 12px; font-size: 17px; line-height: 24px; font-weight: 600;">Pares de tokens</h2>
+    <div style="border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden; background: var(--vv-window);">
+      <div class="tk-row" style="border-top: 0; min-height: 36px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vv-ink-3);">
+        <span>Nombre</span><span>Token</span><span>Claro</span><span>Oscuro</span><span>Contraste en oscuro</span>
+      </div>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="16">
+        <div class="tk-row">
+          <span style="font-size: 13px; font-weight: 500;">{{r.name}}</span>
+          <span class="tk-code">{{r.token}}</span>
+          <span class="tk-sw"><span class="tk-chip" style="{{r.lightStyle}}"></span>{{r.light}}</span>
+          <span class="tk-sw"><span class="tk-chip" style="{{r.darkStyle}}"></span>{{r.dark}}</span>
+          <span style="font-size: 12px; line-height: 18px; color: var(--vv-ink-2);">{{r.note}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; align-items: start;">
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600;">El papel, con sus marcas</h2>
+      <div style="padding: 28px 32px; border-radius: 12px; background: var(--vv-paper); border: 1px solid var(--vv-line);">
+        <div class="vv-prose">
+          <p>Cuando <span class="vv-mention">Nora</span> bajó a la lonja, el frío ya había <span class="vv-leaf">apagado las farolas</span> del paseo. Nadie en <span class="vv-mention vv-mention-on">el puerto</span> le preguntó por el <span class="vv-spell">anzuello</span>.</p>
+          <p style="margin: 0;">Cerró la ventana <span class="vv-del">sin ruido</span> <span class="vv-add">muy despacio</span> y <span class="vv-select">esperó a que amainara el temporal</span>.</p>
+        </div>
+        <div style="margin-top: 16px; padding: 12px 14px; border-radius: 8px; background: var(--vv-draft); border: 1px dashed var(--vv-line-2);">
+          <p class="vv-eyebrow" style="margin-bottom: 4px;">Borrador de la IA</p>
+          <p class="vv-prose" style="margin: 0; font-size: 16px; line-height: 1.6; color: var(--vv-ink-soft);">La sirena del ferry sonó dos veces y después solo quedó el viento.</p>
+        </div>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600;">Componentes de Kimen</h2>
+      <div style="display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 12px; background: var(--vv-window); border: 1px solid var(--vv-line);">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <ki-button variant="primary" size="sm">Aceptar borrador</ki-button>
+          <ki-button variant="secondary" size="sm">Ver versiones</ki-button>
+          <ki-icon-button variant="quaternary" size="sm" label="Modo foco"><ki-icon name="maximize-2"></ki-icon></ki-icon-button>
+          <ki-badge size="sm">Borrador</ki-badge>
+        </div>
+        <ki-input label="Nombre de la raíz" value="Nora Vance" size="sm"></ki-input>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px;">
+          <span>Revisar ortografía al escribir</span>
+          <ki-switch checked label="Revisar ortografía al escribir"></ki-switch>
+        </div>
+        <ki-alert tone="info" heading="Claude está conectado">Las propuestas aparecen como borrador; nada cambia sin tu visto bueno.</ki-alert>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 12px; background: var(--vv-window); border: 1px solid var(--vv-line);">
+        <h3 style="margin: 0; font-size: 13px; line-height: 20px; font-weight: 600;">Cómo se activa</h3>
+        <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Ajustes › Apariencia: Claro, Oscuro o Como el sistema. En oscuro, la raíz de la ventana lleva:</p>
+        <code style="display: block; padding: 10px 12px; border-radius: 8px; background: var(--vv-paper); font-family: var(--vv-font-mono); font-size: 12px; line-height: 18px; color: var(--vv-moss-ink); white-space: pre-wrap;">class="vv-dark"
+data-ki-theme="vivarium"
+data-ki-color-scheme="dark"</code>
+        <p style="margin: 0; font-size: 12px; line-height: 18px; color: var(--vv-ink-3);">Los valores viven en vivarium.css, bloque «Modo oscuro». Las pantallas no llevan ningún color escrito a mano: todo pasa por --vv-*.</p>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const r = (name, token, light, dark, note) => ({
+      name, token, light, dark, note,
+      lightStyle: 'background: ' + (light.startsWith('#') ? light : 'transparent'),
+      darkStyle: 'background: ' + (dark.startsWith('#') ? dark : 'transparent'),
+    });
+    return {
+      rows: [
+        r('Ventana', '--vv-window', '#F3F2EE', '#1B1C19', 'Fondo de ventana, navegador y paneles'),
+        r('Papel', '--vv-paper', '#FDFDFB', '#161714', 'El editor: lo más oscuro'),
+        r('Elevada', '--vv-raised', '#FFFFFF', '#24261F', 'Tarjetas, campos y menús; filo de luz al 12 %'),
+        r('Hundida', '--vv-sunk', '#EAE9E3', '#2C2E28', 'Hover y selección neutra'),
+        r('Tinta', '--vv-ink', '#1E201C', '#E6E5DD', '14,2:1 sobre papel'),
+        r('Tinta 2', '--vv-ink-2', '#555950', '#B6B7AD', '8,4:1 sobre ventana'),
+        r('Tinta 3', '--vv-ink-3', '#686C63', '#9A9C91', '6,1:1 sobre ventana; 4,9:1 sobre hundida'),
+        r('Musgo', '--vv-moss', '#3E6A4F', '#88B897', '8,0:1 sobre papel; foco, enlaces, barras'),
+        r('Musgo tinta', '--vv-moss-ink', '#2F5540', '#A9D0B4', '7,8:1 sobre musgo tinte'),
+        r('Musgo tinte', '--vv-moss-tint', '#E6EEE8', '#233429', 'Fila activa del árbol, menús'),
+        r('Comentario', '--vv-leaf', '#F5EAC9', '#4B4127', 'Tinta encima: 8,0:1'),
+        r('Borrador IA', '--vv-draft', '#F0F2EE', '#1F211D', 'Prosa propuesta en --vv-ink-soft, 11:1'),
+        r('Ortografía', '--vv-spell', '#B0453A', '#E58C80', 'Ondulado; 7,2:1 sobre papel'),
+        r('Inversa', '--vv-inverse', '#22241F', '#E6E5DD', 'Avisos y pasos activos; texto 13,5:1'),
+        r('Acción principal', '--ki-surface-primary-med-em', '#22241F', '#E6E5DD', 'Botón principal de Kimen, texto oscuro'),
+        r('Línea', '--vv-line', '9 % tinta', '10 % tinta clara', 'Divisores y bordes de tarjeta'),
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

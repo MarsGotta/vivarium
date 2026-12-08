@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Primer arranque, carpeta que ya existe</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-opt{display:flex;flex-direction:column;gap:6px;text-align:left;padding:16px;border-radius:12px;border:1px solid rgba(var(--vv-ink-rgb), 0.16);background:var(--vv-raised);font:inherit;color:var(--vv-ink);cursor:pointer}
+.vv-opt[aria-pressed="true"]{border-color:transparent;box-shadow:0 0 0 2px var(--vv-moss);background:var(--vv-moss-wash)}
+.st-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09);font-size:13px;line-height:20px}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <div style="height: 52px; display: flex; align-items: center; padding: 0 18px;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+  </div>
+  <main style="flex: 1 1 auto; display: flex; justify-content: center; padding: 40px 24px 56px;">
+    <div style="width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 24px;">
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <p class="vv-eyebrow">Paso 2 de 2</p>
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 36px; line-height: 44px; font-weight: 500; letter-spacing: -0.015em;">Tu espacio de autoría</h1>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
+        <button type="button" class="vv-opt" aria-pressed="false"><ki-icon name="plus" style="width: 18px; height: 18px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="font-size: 14px; font-weight: 600;">Empezar en una carpeta nueva</span></button>
+        <button type="button" class="vv-opt" aria-pressed="true"><ki-icon name="folder-open" style="width: 18px; height: 18px; color: var(--vv-moss);" aria-hidden="true"></ki-icon><span style="font-size: 14px; font-weight: 600;">Usar una carpeta que ya tengo</span></button>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 12px; border: 1px solid var(--vv-line-2); border-radius: 10px; background: var(--vv-raised);">
+        <ki-icon name="folder-open" style="width: 16px; height: 16px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>
+        <span style="flex: 1 1 auto; font-family: var(--vv-font-mono); font-size: 12px; color: var(--vv-ink-2);">~/Documentos/lia-montero</span>
+        <ki-button variant="quaternary" size="sm">Cambiar…</ki-button>
+      </div>
+
+      <section style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden;">
+        <div style="padding: 12px; font-size: 13px; font-weight: 600;">Lo que hay en esta carpeta</div>
+        <div class="st-row"><ki-icon name="book-open" style="width: 16px; height: 16px; color: var(--vv-moss);" aria-hidden="true"></ki-icon><span style="font-family: var(--vv-font-mono); font-size: 12px;">tidewater/</span><span style="flex: 1 1 auto; color: var(--vv-ink-2);">Parece un árbol: biblia, manuscrito y tono</span><span class="vv-meta">Traer después</span></div>
+        <div class="st-row"><ki-icon name="folder-open" style="width: 16px; height: 16px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><span style="font-family: var(--vv-font-mono); font-size: 12px;">redes/ · marca/</span><span style="flex: 1 1 auto; color: var(--vv-ink-2);">No son árboles. Vivarium no los toca</span></div>
+        <div class="st-row"><ki-icon name="feather" style="width: 16px; height: 16px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><span style="font-family: var(--vv-font-mono); font-size: 12px;">AGENTS.md</span><span style="flex: 1 1 auto; color: var(--vv-ink-2);">Tu proceso actual. Se usará para tu voz</span></div>
+      </section>
+
+      <ki-checkbox checked help-text="Esta carpeta aún no guarda versiones. Vivarium creará un repositorio git dentro. No sube nada a internet.">Empezar a guardar versiones aquí</ki-checkbox>
+      <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">No se modifica ningún archivo hasta que traigas un árbol.</p>
+
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <ki-button variant="quaternary" href="ConexionesVacia.dc.html">Atrás</ki-button>
+        <div style="flex: 1 1 auto;"></div>
+        <ki-button variant="primary" href="BibliotecaVacia.dc.html">Abrir el espacio</ki-button>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

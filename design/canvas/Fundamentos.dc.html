@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Fundamentos</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>body{margin:0;background:#FDFDFB}a{color:#3E6A4F}a:hover{color:#2F5540}</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; height: 1540px; box-sizing: border-box; padding: 64px 80px; background: var(--vv-paper); display: flex; flex-direction: column; gap: 48px;">
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;">
+    <div style="display: flex; flex-direction: column; gap: 8px;">
+      <p class="vv-eyebrow">Fundamentos · v1 · macOS · claro</p>
+      <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 48px; line-height: 56px; font-weight: 500; letter-spacing: -0.02em;">Vivarium</h1>
+    </div>
+    <p style="margin: 0; max-width: 520px; font-size: 15px; line-height: 24px; color: var(--vv-ink-2);">Papel, tinta y un único verde musgo. La prosa manda; la interfaz se aparta. Los componentes son de Kimen, pintados con los tokens de Vivarium. Valores en oscuro: <a href="OscuroTokens.dc.html">Vivarium de noche</a>.</p>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 16px;">
+    <h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600;">Color</h2>
+    <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px;">
+      <sc-for list="{{swatches}}" as="s" hint-placeholder-count="12">
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="height: 64px; border-radius: 10px; background: {{s.hex}}; box-shadow: inset 0 0 0 1px rgba(30,32,28,0.08);"></div>
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 13px; font-weight: 600;">{{s.name}}</span>
+            <span style="font-family: var(--vv-font-mono); font-size: 11px; line-height: 16px; color: var(--vv-ink-3);">{{s.token}} · {{s.hex}}</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px;">
+    <section style="display: flex; flex-direction: column; gap: 16px;">
+      <h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600;">Tipo</h2>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <p class="vv-eyebrow">Prosa · Literata 18 / 30</p>
+        <p class="vv-prose" style="margin: 0;">Durante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción con una tristeza que no era suya.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--vv-line);">
+        <p class="vv-eyebrow">Interfaz · SF Pro (Inter fuera de Mac)</p>
+        <div style="display: flex; align-items: baseline; gap: 16px;"><span style="font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500;">Título de rama</span><span class="vv-meta">Literata 30</span></div>
+        <div style="display: flex; align-items: baseline; gap: 16px;"><span style="font-size: 17px; font-weight: 600;">Sección de panel</span><span class="vv-meta">17 · semibold</span></div>
+        <div style="display: flex; align-items: baseline; gap: 16px;"><span style="font-size: 13px;">Texto de interfaz y controles</span><span class="vv-meta">13 · regular</span></div>
+        <div style="display: flex; align-items: baseline; gap: 16px;"><span style="font-size: 12px; color: var(--vv-ink-3);">Metadatos y ayuda</span><span class="vv-meta">12</span></div>
+        <div style="display: flex; align-items: baseline; gap: 16px;"><span class="vv-eyebrow">Etiqueta de grupo</span><span class="vv-meta">11 · mayúsculas</span></div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 16px;">
+      <h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600;">Marcas sobre el texto</h2>
+      <div style="display: flex; flex-direction: column; gap: 14px;">
+        <div style="display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: baseline;"><span class="vv-meta">Mención</span><span class="vv-prose"><span class="vv-mention">Iris</span> caminaba delante, sin prisa.</span></div>
+        <div style="display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: baseline;"><span class="vv-meta">Ortografía</span><span class="vv-prose">con una <span class="vv-spell">tristesa</span> ajena</span></div>
+        <div style="display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: baseline;"><span class="vv-meta">Comentario</span><span class="vv-prose"><span class="vv-leaf">Cuando la campana dio</span> las diez en punto</span></div>
+        <div style="display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: baseline;"><span class="vv-meta">Selección</span><span class="vv-prose"><span class="vv-select">—Me quedo.</span></span></div>
+        <div style="display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: baseline;"><span class="vv-meta">Propuesta</span><span class="vv-prose"><span class="vv-del">se tocó</span> <span class="vv-add">palpó</span> el bolsillo</span></div>
+        <div style="display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: start;"><span class="vv-meta" style="padding-top: 8px;">Borrador de la IA</span><div class="vv-prose" style="background: var(--vv-draft); border: 1px dashed var(--vv-line-2); border-radius: 8px; padding: 6px 12px;">El ferry de las diez no llegó.</div></div>
+      </div>
+    </section>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 16px;">
+    <div style="display: flex; align-items: baseline; gap: 12px;"><h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600;">Vocabulario</h2><span class="vv-meta">Nombre botánico en español para los sustantivos; los verbos, normales (Comentar, Revisar, Publicar). Siempre junto a lo concreto: «Rama · Capítulo 5», «Raíz · Secreto».</span></div>
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <span aria-hidden="true" style="max-width: 300px; padding: 8px 10px; border-radius: 8px; background: #22241F; color: #FAFAF7; font-size: 12px; line-height: 18px;">Semilla (Zeed) · La idea de la que nace el árbol: premisa, problema central y qué historia quieres contar.</span>
+      <span class="vv-meta">Así se ve al pasar por el «?»: es un ki-tooltip de Kimen, que se recoloca para no salirse de la ventana.</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px;">
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+        <div style="display: flex; align-items: center; gap: 6px;"><span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Semilla</span><ki-tooltip label="Semilla (Zeed) · La idea de la que nace el árbol: premisa, problema central y qué historia quieres contar." placement="top"><ki-icon-button variant="quaternary" size="xs" label="Qué es una semilla"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></div>
+        <span style="font-family: var(--vv-font-mono); font-size: 11px; color: var(--vv-ink-3);">Zeed</span>
+        <span style="font-size: 13px; line-height: 20px;">La idea de la que nace el árbol: premisa, problema central y qué historia quieres contar.</span>
+        <span class="vv-meta">En «Tidewater»: El punto de partida y el problema central de la temporada</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+        <div style="display: flex; align-items: center; gap: 6px;"><span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Raíz</span></div>
+        <span style="font-family: var(--vv-font-mono); font-size: 11px; color: var(--vv-ink-3);">Root</span>
+        <span style="font-size: 13px; line-height: 20px;">Todo lo que da contexto y hace de fuente de la verdad: fichas, relaciones, secretos, lugares, referencias.</span>
+        <span class="vv-meta">En «Tidewater»: La biblia: fichas, reparto, relaciones, mood boards, fuentes y tono</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+        <div style="display: flex; align-items: center; gap: 6px;"><span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Árbol</span></div>
+        <span style="font-family: var(--vv-font-mono); font-size: 11px; color: var(--vv-ink-3);">Tree</span>
+        <span style="font-size: 13px; line-height: 20px;">La obra entera: una carpeta dentro de tu espacio de autoría.</span>
+        <span class="vv-meta">En «Tidewater»: La carpeta de la novela</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+        <div style="display: flex; align-items: center; gap: 6px;"><span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Rama</span></div>
+        <span style="font-family: var(--vv-font-mono); font-size: 11px; color: var(--vv-ink-3);">Branch</span>
+        <span style="font-size: 13px; line-height: 20px;">Un trozo de texto que puede contener otros: episodio, capítulo, parte.</span>
+        <span class="vv-meta">En «Tidewater»: Episodio, capítulo, parte e interludios</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+        <div style="display: flex; align-items: center; gap: 6px;"><span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Especie</span></div>
+        <span style="font-family: var(--vv-font-mono); font-size: 11px; color: var(--vv-ink-3);">Kit</span>
+        <span style="font-size: 13px; line-height: 20px;">Cómo crece este tipo de árbol: sus tipos de raíz y plantillas, la forma de sus ramas y con qué criterios se revisa.</span>
+        <span class="vv-meta">En «Tidewater»: Narrativa larga, forma serie por entregas</span>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 16px;">
+    <h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600;">Componentes Kimen con tokens Vivarium</h2>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+      <ki-button variant="primary" size="sm">Aceptar</ki-button>
+      <ki-button variant="secondary" size="sm">Editar</ki-button>
+      <ki-button variant="quaternary" size="sm">Rechazar</ki-button>
+      <ki-button variant="ghost" size="sm">Ir a la raíz</ki-button>
+      <ki-icon-button variant="quaternary" size="sm" label="Dictar"><ki-icon name="mic"></ki-icon></ki-icon-button>
+      <span aria-hidden="true" style="width: 1px; height: 24px; background: var(--vv-line-2);"></span>
+      <ki-badge size="sm">Borrador</ki-badge>
+      <ki-badge size="sm" tone="success">Publicada</ki-badge>
+      <ki-badge size="sm">Continuidad</ki-badge>
+      <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--vv-ink-2);"><ki-status tone="success"></ki-status>Claude conectado</span>
+      <span aria-hidden="true" style="width: 1px; height: 24px; background: var(--vv-line-2);"></span>
+      <ki-switch size="sm" checked>Pulir mi voz</ki-switch>
+      <ki-checkbox checked>Continuidad</ki-checkbox>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start;">
+      <ki-input label="Alias" value="Ris" size="sm"></ki-input>
+      <ki-select label="Modelo para revisar" value="codex" size="sm">
+        <ki-option value="claude">Claude</ki-option>
+        <ki-option value="codex">Codex</ki-option>
+      </ki-select>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 4px;">
+        <span style="font-size: 13px; font-weight: 600;">Modelo de dictado</span>
+        <ki-progress value="62" label="Descargando el modelo de dictado"></ki-progress>
+        <span class="vv-meta">380 de 610 MB</span>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      swatches: [
+        { name: 'Ventana', token: '--vv-window', hex: '#F3F2EE' },
+        { name: 'Papel', token: '--vv-paper', hex: '#FDFDFB' },
+        { name: 'Elevada', token: '--vv-raised', hex: '#FFFFFF' },
+        { name: 'Hundida', token: '--vv-sunk', hex: '#EAE9E3' },
+        { name: 'Hoja', token: '--vv-leaf', hex: '#F5EAC9' },
+        { name: 'Borrador', token: '--vv-draft', hex: '#F0F2EE' },
+        { name: 'Tinta', token: '--vv-ink', hex: '#1E201C' },
+        { name: 'Tinta 2', token: '--vv-ink-2', hex: '#555950' },
+        { name: 'Tinta 3', token: '--vv-ink-3', hex: '#686C63' },
+        { name: 'Musgo', token: '--vv-moss', hex: '#3E6A4F' },
+        { name: 'Musgo tinta', token: '--vv-moss-ink', hex: '#2F5540' },
+        { name: 'Musgo tinte', token: '--vv-moss-tint', hex: '#E6EEE8' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

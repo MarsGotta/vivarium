@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Navegador del árbol</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<nav aria-label="Navegador del árbol" class="vv-window" style="width: 100%; height: 816px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px 10px; font-family: var(--vv-font-ui); color: var(--vv-ink); overflow: hidden;">
+  <div style="display: flex; flex-direction: column; gap: 1px;">
+    <div style="display: flex; align-items: center; gap: 4px; padding: 0 8px 4px;"><p class="vv-eyebrow">Árbol</p><ki-tooltip label="Árbol (Tree) · La obra entera: una carpeta dentro de tu espacio de autoría." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es un árbol"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></div>
+    <a class="vv-row" href="#"><ki-icon name="sprout" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Semilla</a>
+    <a class="vv-row" href="#"><ki-icon name="audio-lines" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Tono</a>
+    <a class="vv-row" href="#"><ki-icon name="list-ordered" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Escaleta</a>
+    <a class="vv-row" href="#"><ki-icon name="map-pin" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Dónde estamos</a>
+  </div>
+
+  <ki-tabs label="Ramas y raíces" variant="secondary" value="{{tab}}" style="display: block; flex: 1 1 auto; min-height: 0;">
+    <ki-tab value="ramas">Ramas</ki-tab>
+    <ki-tab value="raices">Raíces</ki-tab>
+
+    <ki-tab-panel value="ramas">
+      <div role="tree" aria-label="Ramas" style="display: flex; flex-direction: column; gap: 1px; padding-top: 8px;">
+        <div style="display: flex; align-items: center; gap: 4px; padding: 0 8px 4px;"><span class="vv-meta">Episodios, capítulos y partes</span><ki-tooltip label="Rama (Branch) · Un trozo de texto que puede contener otros: episodio, capítulo, parte." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es una rama"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip><span style="flex: 1 1 auto;"></span><ki-tooltip label="Añadir un episodio, un capítulo o una parte" placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Añadir rama"><ki-icon name="plus"></ki-icon></ki-icon-button></ki-tooltip></div>
+        <a class="vv-row" href="#" role="treeitem" aria-expanded="false"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="chevron-right" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Episodio 1<span class="vv-row-meta">publicado</span><span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></a>
+        <a class="vv-row" href="#" role="treeitem" aria-expanded="false"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="chevron-right" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Episodio 2<span class="vv-row-meta">publicado</span><span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></a>
+        <a class="vv-row" href="#" role="treeitem" aria-expanded="true"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="chevron-down" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Episodio 3<span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></a>
+        <a class="vv-row" href="#" role="treeitem" aria-expanded="false" style="padding-left: 24px;"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="chevron-right" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Capítulo 4<span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></a>
+        <a class="vv-row" href="#" role="treeitem" aria-expanded="true" style="padding-left: 24px;"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="chevron-down" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Capítulo 5<span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></a>
+        <a class="vv-row" href="#" role="treeitem" style="padding-left: 46px;"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span>Parte (I)<span class="vv-row-meta">publicada</span></a>
+        <a class="vv-row" href="Main.dc.html" role="treeitem" aria-current="{{cur.parte2}}" style="padding-left: 46px;"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span>Parte (II)<span class="vv-row-meta">borrador</span></a>
+        <a class="vv-row" href="#" role="treeitem" aria-expanded="false" style="padding-left: 24px;"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="chevron-right" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Capítulo 6<span class="vv-row-meta">vacío</span><span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></a>
+      </div>
+    </ki-tab-panel>
+
+    <ki-tab-panel value="raices">
+      <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 8px;">
+        <div style="display: flex; align-items: center; gap: 4px; padding: 0 8px;"><span class="vv-meta">Fuente de la verdad</span><ki-tooltip label="Raíz (Root) · Todo lo que da contexto y hace de fuente de la verdad: fichas, relaciones, secretos, lugares, referencias." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es una raíz"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip><span style="flex: 1 1 auto;"></span><ki-tooltip label="Añadir una raíz o un grupo" placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Añadir raíz o grupo"><ki-icon name="plus"></ki-icon></ki-icon-button></ki-tooltip></div>
+        <ki-input type="search" size="sm" label="Buscar raíces" placeholder="Nombre o alias"><ki-icon slot="start" name="search"></ki-icon></ki-input>
+        <div style="display: flex; flex-direction: column; gap: 1px;">
+          <div class="vv-group-h"><p class="vv-eyebrow">Personajes</p><span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></div>
+          <a class="vv-row" href="#" aria-current="{{cur.nora}}"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Nora Vance</a>
+          <a class="vv-row" href="#"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Iris</a>
+          <a class="vv-row" href="#"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Theo</a>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 1px;">
+          <div class="vv-group-h"><p class="vv-eyebrow">Relaciones</p><span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></div>
+          <a class="vv-row" href="#"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="link-2" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Nora e Iris</a>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 1px;">
+          <div class="vv-group-h"><p class="vv-eyebrow">Secretos</p><span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></div>
+          <a class="vv-row" href="Raiz.dc.html" aria-current="{{cur.secreto}}"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="lock" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Las cartas</a>
+          <a class="vv-row" href="#"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="lock" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>El trato</a>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 1px;">
+          <div class="vv-group-h"><p class="vv-eyebrow">Objetos y lugares</p><span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></div>
+          <a class="vv-row" href="#"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="bookmark" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>La campana</a>
+          <a class="vv-row" href="#"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" style="width: 12px; height: 14px;"></ki-icon></span><ki-icon name="map-pin" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Casa de Nora</a>
+        </div>
+      </div>
+    </ki-tab-panel>
+  </ki-tabs>
+
+  <div style="display: flex; flex-direction: column; gap: 1px; padding-top: 10px; border-top: 1px solid var(--vv-line);">
+    <p class="vv-eyebrow" style="padding: 0 8px 4px;">Lía Montero</p>
+    <a class="vv-row" href="#"><ki-icon name="feather" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Tu voz</a>
+    <a class="vv-row" href="#"><ki-icon name="notebook-pen" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Guía de práctica</a>
+    <a class="vv-row" href="Ajustes.dc.html"><ki-icon name="settings" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Ajustes</a>
+  </div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tab":{"editor":"enum","options":["ramas","raices"],"default":"ramas"},"active":{"editor":"enum","options":["parte2","nora","secreto","ninguna"],"default":"parte2"},"$preview":{"width":264,"height":816}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'parte2';
+    const on = (k) => (active === k ? 'page' : undefined);
+    return {
+      tab: this.props.tab ?? 'ramas',
+      cur: { parte2: on('parte2'), nora: on('nora'), secreto: on('secreto') }
+    };
+  }
+}
+</script>
+</body>
+</html>

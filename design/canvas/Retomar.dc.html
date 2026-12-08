@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Retomar el árbol</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Episodio 3 · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 816px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,816px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 816px; overflow: hidden; background: var(--vv-paper); padding: 28px 32px 0; box-sizing: border-box;">
+      <div style="max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px;">
+        <section aria-label="Dónde estamos" style="background: var(--vv-moss-wash); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <ki-icon name="map-pin" style="width: 16px; height: 16px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>
+            <span style="font-size: 13px; font-weight: 600; color: var(--vv-moss-ink);">Dónde estamos</span>
+            <span class="vv-meta">· escrito al cerrar el ciclo, hace 4 días</span>
+            <ki-icon-button variant="quaternary" size="xs" label="Ocultar" style="margin-left: auto;"><ki-icon name="x"></ki-icon></ki-icon-button>
+          </div>
+          <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 17px; line-height: 28px;">Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo. Falta decidir si Iris sube al faro en el capítulo 6.</p>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+            <ki-button variant="primary" size="sm">Seguir en la parte (II)</ki-button>
+            <span class="vv-meta">Lo último que escribiste, el jueves a las 23:40</span>
+          </div>
+        </section>
+        <div style="display: flex; flex-direction: column; gap: 20px; max-width: 640px; margin: 0 auto; width: 100%;">
+          <div style="display: flex; align-items: center; gap: 12px;"><h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500;">Parte (II)</h1><ki-badge size="sm">Borrador</ki-badge></div>
+          <div class="vv-prose" style="color: var(--vv-ink-2);">
+            <p>—Vance —dijo <span class="vv-mention">Iris</span>, sin alzar la voz. Cuando <span class="vv-mention">la campana</span> dio las diez, se volvió por fin. Tenía la cara de quien ha decidido algo y todavía no sabe qué.</p>
+            <p style="margin: 0; color: var(--vv-ink);">—¿Piensas quedarte callada hasta que salga el ferry?<span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.1em; background: var(--vv-moss); vertical-align: -0.15em; margin-left: 2px;"></span></p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

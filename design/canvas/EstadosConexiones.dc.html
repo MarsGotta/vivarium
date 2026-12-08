@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados de conexiones</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 24px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-label{display:flex;flex-direction:column;gap:2px}
+.st-title{font-size:15px;font-weight:600;color:var(--vv-ink)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 840px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · P1</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Bienvenida y conexiones</h1>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">La misma tarjeta para cada servicio; cambian el punto, el texto y la acción. Nunca se pide una contraseña.</p>
+  </div>
+  <div class="st-grid">
+    <sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+      <div class="st-cell">
+        <div class="st-label"><p class="vv-eyebrow">{{c.state}}</p></div>
+        <ki-card variant="outlined" style="display: block;">
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div aria-hidden="true" style="width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--vv-window); display: flex; align-items: center; justify-content: center;"><ki-icon name="{{c.icon}}" style="width: 18px; height: 18px; color: var(--vv-ink-2);"></ki-icon></div>
+              <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;">
+                <span style="font-size: 15px; font-weight: 600;">{{c.name}}</span>
+                <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--vv-ink-2);"><ki-status tone="{{c.tone}}"></ki-status>{{c.status}}</span>
+              </div>
+            </div>
+            <sc-if value="{{c.progress}}" hint-placeholder-val="{{false}}">
+              <ki-progress indeterminate label="{{c.status}}"></ki-progress>
+            </sc-if>
+            <sc-if value="{{c.partial}}" hint-placeholder-val="{{false}}">
+              <ki-progress value="62" label="Descarga del modelo de dictado"></ki-progress>
+            </sc-if>
+            <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">{{c.text}}</p>
+            <div style="display: flex; gap: 6px;">
+              <ki-button variant="{{c.variant}}" size="sm">{{c.action}}</ki-button>
+              <sc-if value="{{c.second}}" hint-placeholder-val="{{false}}"><ki-button variant="quaternary" size="sm">{{c.second}}</ki-button></sc-if>
+            </div>
+          </div>
+        </ki-card>
+      </div>
+    </sc-for>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 8px; border-top: 1px solid var(--vv-line);">
+    <p class="vv-eyebrow" style="padding-right: 8px;">Sin ninguna IA conectada</p>
+    <ki-button variant="primary" disabled>Continuar</ki-button>
+    <ki-button variant="quaternary">Seguir sin IA</ki-button>
+    <span class="vv-meta">Continuar se activa con una IA conectada. Sin IA funcionan el editor, las raíces y el mapa.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":840}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      cards: [
+        { state: 'Conectando', icon: 'code', name: 'Codex', tone: 'info', status: 'Esperando al navegador', progress: true, text: 'Termina el inicio de sesión con tu cuenta de ChatGPT en la ventana que se ha abierto.', variant: 'secondary', action: 'Cancelar' },
+        { state: 'Servicio caído', icon: 'terminal', name: 'Claude', tone: 'danger', status: 'No responde', text: 'El servicio no está disponible ahora mismo. Lo volvemos a intentar cada minuto.', variant: 'secondary', action: 'Reintentar ahora' },
+        { state: 'Sesión caducada', icon: 'code', name: 'Codex', tone: 'warning', status: 'Sesión caducada', text: 'Tu permiso para usar el plan de ChatGPT ha caducado. Vuelve a conectar para seguir.', variant: 'primary', action: 'Volver a conectar' },
+        { state: 'Claude Code desactualizado', icon: 'terminal', name: 'Claude', tone: 'warning', status: 'Versión antigua', text: 'Vivarium necesita una versión más reciente de Claude Code. La actualización no toca tu sesión.', variant: 'primary', action: 'Actualizar Claude Code' },
+        { state: 'Falta Claude Code', icon: 'terminal', name: 'Claude', tone: 'neutral', status: 'No instalado', text: 'Para usar tu suscripción de Claude, Vivarium arranca Claude Code. No lo encontramos en este Mac.', variant: 'primary', action: 'Instalar Claude Code', second: 'Ya lo tengo' },
+        { state: 'Descarga interrumpida', icon: 'audio-lines', name: 'Dictado local', tone: 'warning', status: 'Se cortó en 380 de 610 MB', partial: true, text: 'La descarga se retoma donde se quedó.', variant: 'primary', action: 'Reanudar', second: 'Cancelar' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

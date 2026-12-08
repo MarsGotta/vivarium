@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Ajustes, todas las secciones</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px 28px;height:360px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:20px}
+.st-h{margin:0;font-size:17px;font-weight:600}
+.st-line{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-seg{display:inline-flex;background:var(--vv-panel-3);border-radius:8px;padding:2px}
+.st-seg button{border:0;background:transparent;font:inherit;font-size:12px;padding:4px 12px;border-radius:6px;color:var(--vv-ink-2);cursor:pointer}
+.st-seg button[aria-pressed="true"]{background:var(--vv-raised);color:var(--vv-ink);font-weight:600;box-shadow:0 1px 2px rgba(var(--vv-shadow-rgb), 0.12)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1500px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">P15 · Ajustes</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">El resto de secciones</h1>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Cada panel ocupa la columna derecha de la ventana de Ajustes (ver «Modelos y salud»).</p>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Conexiones</p><div class="st-frame">
+      <h2 class="st-h">Conexiones</h2>
+      <div>
+        <div class="st-line"><ki-icon name="terminal" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;"><strong>Claude</strong> <span class="vv-meta">· Claude Code · tu cuenta</span></span><span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="success"></ki-status>Conectada</span><ki-button variant="quaternary" size="xs">Desconectar</ki-button></div>
+        <div class="st-line"><ki-icon name="code" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;"><strong>Codex</strong> <span class="vv-meta">· cuenta de ChatGPT</span></span><span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="warning"></ki-status>Sesión caducada</span><ki-button variant="secondary" size="xs">Volver a conectar</ki-button></div>
+      </div>
+      <span class="vv-meta">Vivarium nunca lee ni guarda tus credenciales. Cada servicio guarda su propia sesión.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Modelo por tarea · desplegable abierto</p><div class="st-frame">
+      <h2 class="st-h">Qué modelo hace cada tarea</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px; max-width: 280px;">
+        <span style="font-size: 13px; font-weight: 600;">Consistencia</span>
+        <div style="display: flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--vv-line-2); background: var(--vv-raised); box-shadow: 0 0 0 3px rgba(var(--vv-moss-rgb), 0.22); border-color: var(--vv-moss);">Codex<ki-icon name="chevron-up" style="width: 14px; height: 14px; margin-left: auto; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon></div>
+        <div class="vv-menu" role="listbox" aria-label="Consistencia" style="min-width: 0;">
+          <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Claude<span class="vv-mi-key">conectado</span></div>
+          <div class="vv-mi" role="option" aria-selected="true" data-active><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Codex<span class="vv-mi-key">sesión caducada</span></div>
+          <div class="vv-sep"></div>
+          <span class="vv-meta" style="padding: 4px 8px 6px;">Si Codex no está, la consistencia la hace Claude y te avisamos.</span>
+        </div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Dictado</p><div class="st-frame">
+      <h2 class="st-h">Dictado</h2>
+      <div class="st-line"><span style="flex: 1 1 auto;">Atajo para dictar</span><span style="display: inline-flex; gap: 4px;"><span class="vv-kbd">⌥</span><span class="vv-kbd">Espacio</span></span><ki-button variant="quaternary" size="xs">Cambiar</ki-button></div>
+      <div class="st-line"><span style="flex: 1 1 auto;">Modelo local multilingüe</span><span class="vv-meta">610 MB · descargado</span><ki-button variant="quaternary" size="xs">Borrar</ki-button></div>
+      <div class="st-line"><span style="flex: 1 1 auto;">Idioma</span><span>Español</span></div>
+      <span class="vv-meta">Escribe en el campo activo. El audio no se guarda ni sale de tu Mac.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Ortografía</p><div class="st-frame">
+      <h2 class="st-h">Ortografía</h2>
+      <span style="color: var(--vv-ink-2);">Local y sin IA. Conoce los nombres y alias de tus raíces. Tu diccionario propio:</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+        <span style="background: var(--vv-sunk); border-radius: 6px; padding: 0 4px 0 8px; line-height: 26px; display: inline-flex; align-items: center; gap: 2px;">Calloway<ki-icon-button variant="quaternary" size="xs" label="Quitar Calloway"><ki-icon name="x"></ki-icon></ki-icon-button></span>
+        <span style="background: var(--vv-sunk); border-radius: 6px; padding: 0 4px 0 8px; line-height: 26px; display: inline-flex; align-items: center; gap: 2px;">Ris<ki-icon-button variant="quaternary" size="xs" label="Quitar Ris"><ki-icon name="x"></ki-icon></ki-icon-button></span>
+        <span style="background: var(--vv-sunk); border-radius: 6px; padding: 0 4px 0 8px; line-height: 26px; display: inline-flex; align-items: center; gap: 2px;">porfa<ki-icon-button variant="quaternary" size="xs" label="Quitar porfa"><ki-icon name="x"></ki-icon></ki-icon-button></span>
+      </div>
+      <ki-input label="Añadir una palabra" size="sm" placeholder="Palabra"><ki-button slot="action" variant="secondary" size="sm">Añadir</ki-button></ki-input>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Apariencia</p><div class="st-frame">
+      <h2 class="st-h">Apariencia</h2>
+      <div class="st-line"><span style="flex: 1 1 auto;">Tema</span><div class="st-seg" role="group" aria-label="Tema"><button type="button" aria-pressed="{{ temaClaro }}">Claro</button><button type="button" aria-pressed="{{ temaOscuro }}">Oscuro</button><button type="button" aria-pressed="{{ temaSistema }}">Como el sistema</button></div></div>
+      <div class="st-line"><span style="flex: 1 1 auto;">Letra del texto</span><div class="st-seg" role="group" aria-label="Letra"><button type="button" aria-pressed="true" style="font-family: var(--vv-font-prose);">Literata</button><button type="button" aria-pressed="false" style="font-family: Georgia, serif;">Georgia</button><button type="button" aria-pressed="false">Sin serifa</button></div></div>
+      <div class="st-line"><span style="flex: 1 1 auto;">Ancho del texto</span><div class="st-seg" role="group" aria-label="Ancho"><button type="button" aria-pressed="false">Estrecho</button><button type="button" aria-pressed="true">Medio</button><button type="button" aria-pressed="false">Ancho</button></div></div>
+      <div class="st-line"><span style="flex: 1 1 auto;">Tamaño</span><div class="st-seg" role="group" aria-label="Tamaño"><button type="button" aria-pressed="false">17</button><button type="button" aria-pressed="true">18</button><button type="button" aria-pressed="false">20</button></div></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Espacio de autoría</p><div class="st-frame">
+      <h2 class="st-h">Espacio de autoría</h2>
+      <div class="st-line"><span style="flex: 1 1 auto;">Carpeta</span><span style="font-family: var(--vv-font-mono); font-size: 12px; color: var(--vv-ink-2);">~/Documentos/lia-montero</span><ki-button variant="quaternary" size="xs">Mostrar en el Finder</ki-button></div>
+      <div class="st-line"><span style="flex: 1 1 auto;">Versiones</span><span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="success"></ki-status>Se guardan en esta carpeta</span></div>
+      <div class="st-line"><span style="flex: 1 1 auto;">Cambiar de espacio</span><ki-button variant="secondary" size="xs">Elegir otra carpeta…</ki-button></div>
+      <span class="vv-meta">Todo es Markdown. Si dejas de usar Vivarium, tus árboles siguen aquí tal cual.</span>
+    </div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["claro","oscuro","sistema"],"default":"claro"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tema = this.props.tema ?? 'claro';
+    return {
+      temaClaro: String(tema === 'claro'),
+      temaOscuro: String(tema === 'oscuro'),
+      temaSistema: String(tema === 'sistema'),
+    };
+  }
+}
+</script>
+</body>
+</html>

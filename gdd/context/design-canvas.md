@@ -5,7 +5,7 @@ date: 2026-12-08
 
 # Design canvas: what it shows
 
-The v1 design lives in a private design canvas. It cannot be read as text by the gates, so this note records what it holds. Every screen of `v1-spec.md` is drawn there with its menus and its states, in light and dark.
+The v1 design lives in a private design canvas. A de-identified copy, with identical layout and styles and the *Tidewater* sample content, is in `design/canvas/` (see `design/README.md`); read exact values there. This note summarizes what it holds. Every screen of `v1-spec.md` is drawn there with its menus and its states, in light and dark.
 
 **The canvas is the exact visual specification.** The product owner decided on 2026-12-08 that the built interface must match it 100%: layout, spacing, sizes, typography, colors, icons, copy and states, in light and dark. It is not a guide or an inspiration. The only differences allowed are the copy changes the owner has approved since; so far one: «Espacio de autoría» replaces «Espacio de autora».
 

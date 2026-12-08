@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Biblioteca vacía, sin IA</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 12px 0 18px;">
+    <div class="vv-lights" aria-hidden="true" style="margin-right: 16px;"><span></span><span></span><span></span></div>
+    <span style="font-size: 13px; font-weight: 600;">Biblioteca</span>
+    <div style="flex: 1 1 auto;"></div>
+    <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="feather"></ki-icon>Tu voz</ki-button>
+    <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="notebook-pen"></ki-icon>Guía de práctica</ki-button>
+    <ki-icon-button variant="quaternary" size="sm" label="Ajustes" href="Ajustes.dc.html"><ki-icon name="settings"></ki-icon></ki-icon-button>
+  </header>
+
+  <main style="flex: 1 1 auto; border-top: 1px solid var(--vv-line); background: var(--vv-paper); display: flex; justify-content: center; padding: 56px 24px 64px;">
+    <div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 32px;">
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <p class="vv-eyebrow">Espacio de autoría</p>
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 36px; line-height: 44px; font-weight: 500; letter-spacing: -0.015em;">Lía Montero</h1>
+      </div>
+
+      <ki-alert tone="neutral" heading="Ninguna IA conectada">Puedes escribir, crear raíces y ver el mapa. Conecta Claude o Codex cuando quieras conversar, revisar o pedir borradores.
+        <ki-button slot="actions" variant="secondary" size="sm" href="ConexionesVacia.dc.html">Conectar una IA</ki-button>
+      </ki-alert>
+
+      <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 40px 24px 8px;">
+        <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="font-family: var(--vv-font-prose); font-size: 28px; line-height: 36px; font-weight: 500;">Aún no hay árboles</span><ki-tooltip label="Árbol (Tree) · La obra entera: una carpeta dentro de tu espacio de autoría." placement="top"><ki-icon-button variant="quaternary" size="xs" label="Qué es un árbol"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></span>
+        <span style="font-size: 15px; line-height: 24px; color: var(--vv-ink-2); max-width: 460px;">Empieza una nueva o trae la que ya estás escribiendo. Todo se guarda en <span style="font-family: var(--vv-font-mono); font-size: 13px;">~/Documentos/Lía Montero</span>.</span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 760px; width: 100%; align-self: center;">
+        <ki-card variant="outlined" interactive style="display: block;">
+          <h2 slot="header" style="margin: 0; font-size: 15px; font-weight: 600;">Empezar un árbol</h2>
+          <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">
+            <ki-icon name="sprout" style="width: 22px; height: 22px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>
+            <span>Sin IA, lo empiezas con una Semilla en blanco. Con IA, conversando.</span>
+          </div>
+        </ki-card>
+        <ki-card variant="outlined" interactive style="display: block;">
+          <h2 slot="header" style="margin: 0; font-size: 15px; font-weight: 600;">Traer un árbol existente</h2>
+          <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">
+            <ki-icon name="folder-open" style="width: 22px; height: 22px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>
+            <span>Biblia, manuscrito y tono a raíces y ramas. La propuesta por grupos necesita IA.</span>
+          </div>
+        </ki-card>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

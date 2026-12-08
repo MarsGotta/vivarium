@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Navegador: añadir, agrupar y reordenar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-dim);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:500px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:16px}
+.st-side{width:264px;flex:none;background:var(--vv-window);border-radius:10px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.09);padding:12px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;font-size:13px;position:relative}
+.st-head{display:flex;align-items:center;gap:4px;padding:0 4px 6px 8px}
+.st-note{font-size:12px;line-height:18px;color:var(--vv-ink-2);max-width:340px}
+.st-g{width:12px;height:14px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1340px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · navegador</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Añadir, agrupar y reordenar</h1>
+    <p style="margin: 0; max-width: 820px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Ramas y raíces se crean con el «+» de cada pestaña o con el «+» que aparece al pasar por un episodio, un capítulo o un grupo. Todo se reordena arrastrando; con teclado, ⌥↑ y ⌥↓ mueven el elemento enfocado.</p>
+  </div>
+
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Ramas · al pasar por un capítulo</p><div class="st-frame">
+      <div class="st-side">
+        <div class="st-head"><span class="vv-meta">Episodios, capítulos y partes</span><span style="flex: 1 1 auto;"></span><ki-icon-button variant="quaternary" size="xs" label="Añadir rama"><ki-icon name="plus"></ki-icon></ki-icon-button></div>
+        <span class="vv-row"><ki-icon name="chevron-down" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Episodio 3</span>
+        <span class="vv-row" style="padding-left: 24px;"><ki-icon name="chevron-right" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Capítulo 4</span>
+        <span class="vv-row" data-hover style="padding-left: 24px;"><span class="vv-grip" aria-hidden="true"><ki-icon name="grip-vertical" class="st-g"></ki-icon></span><ki-icon name="chevron-down" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Capítulo 5<span class="vv-row-add" aria-hidden="true"><ki-icon name="plus" style="width: 14px; height: 14px;"></ki-icon></span></span>
+        <span class="vv-row" style="padding-left: 46px;">Parte (I)<span class="vv-row-meta">publicada</span></span>
+        <span class="vv-row" style="padding-left: 46px;">Parte (II)<span class="vv-row-meta">borrador</span></span>
+        <span class="vv-row" style="padding-left: 24px;"><ki-icon name="chevron-right" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Capítulo 6<span class="vv-row-meta">vacío</span></span>
+      </div>
+      <span class="st-note">El asa para arrastrar y el «+» solo aparecen al pasar el ratón. El «+» añade una parte dentro del capítulo.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Ramas · menú del «+»</p><div class="st-frame">
+      <div class="st-side">
+        <div class="st-head"><span class="vv-meta">Episodios, capítulos y partes</span><span style="flex: 1 1 auto;"></span><span style="display: inline-flex; width: 24px; height: 24px; border-radius: 6px; background: var(--vv-sunk-2); align-items: center; justify-content: center;"><ki-icon name="plus" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span></div>
+        <div class="vv-menu" role="menu" style="position: absolute; top: 40px; right: 8px; width: 236px; z-index: 2;">
+          <div class="vv-menu-label">Junto a «Parte (II)»</div>
+          <div class="vv-mi" role="menuitem" data-active>Nueva parte en el capítulo 5</div>
+          <div class="vv-mi" role="menuitem">Nuevo capítulo en el episodio 3</div>
+          <div class="vv-mi" role="menuitem">Nuevo episodio</div>
+          <div class="vv-sep"></div>
+          <div class="vv-mi" role="menuitem">Pedir la escaleta a la IA…</div>
+        </div>
+        <span class="vv-row" style="margin-top: 180px;"><ki-icon name="chevron-down" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Episodio 3</span>
+        <span class="vv-row" style="padding-left: 46px;">Parte (II)<span class="vv-row-meta">borrador</span></span>
+      </div>
+      <span class="st-note">La forma (episodio, capítulo, parte) la pone la especie. El menú propone primero lo que va junto a donde estás.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Ramas · arrastrando una parte</p><div class="st-frame">
+      <div class="st-side">
+        <div class="st-head"><span class="vv-meta">Episodios, capítulos y partes</span></div>
+        <span class="vv-row" style="padding-left: 24px;"><ki-icon name="chevron-down" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Capítulo 5</span>
+        <span class="vv-row" style="padding-left: 46px;">Parte (I)<span class="vv-row-meta">publicada</span></span>
+        <span class="vv-row vv-drag-origin" style="padding-left: 46px;">Parte (II)<span class="vv-row-meta">borrador</span></span>
+        <span class="vv-row" style="padding-left: 24px;"><ki-icon name="chevron-down" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Capítulo 6</span>
+        <div class="vv-drop-line" style="margin-left: 46px;" aria-hidden="true"></div>
+        <span class="vv-row" style="padding-left: 46px; color: var(--vv-ink-3);">Vacío</span>
+        <span class="vv-row vv-dragging" style="position: absolute; top: 148px; left: 60px; width: 180px; padding-left: 10px;"><ki-icon name="grip-vertical" class="st-g" style="color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>Parte (II)</span>
+      </div>
+      <span class="st-note">Al soltar, pasa a ser la parte (I) del capítulo 6 y se renombra sola. Una parte publicada no se puede mover.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Raíces · menú del «+»</p><div class="st-frame">
+      <div class="st-side">
+        <div class="st-head"><span class="vv-meta">Fuente de la verdad</span><span style="flex: 1 1 auto;"></span><span style="display: inline-flex; width: 24px; height: 24px; border-radius: 6px; background: var(--vv-sunk-2); align-items: center; justify-content: center;"><ki-icon name="plus" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span></div>
+        <div class="vv-menu" role="menu" style="position: absolute; top: 40px; right: 8px; width: 236px; z-index: 2;">
+          <div class="vv-menu-label">Nueva raíz</div>
+          <div class="vv-mi" role="menuitem"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Personaje</div>
+          <div class="vv-mi" role="menuitem"><ki-icon name="map-pin" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Lugar</div>
+          <div class="vv-mi" role="menuitem"><ki-icon name="bookmark" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Objeto</div>
+          <div class="vv-mi" role="menuitem"><ki-icon name="link-2" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Relación</div>
+          <div class="vv-mi" role="menuitem"><ki-icon name="lock" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Secreto</div>
+          <div class="vv-mi" role="menuitem">Evento, Referencia…</div>
+          <div class="vv-sep"></div>
+          <div class="vv-mi" role="menuitem" data-active><ki-icon name="folder-plus" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nuevo grupo</div>
+        </div>
+      </div>
+      <span class="st-note">Los tipos los pone la especie. Los grupos son tuyos, para ordenar como quieras.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Raíces · nombrar un grupo nuevo</p><div class="st-frame">
+      <div class="st-side">
+        <div class="vv-group-h"><p class="vv-eyebrow">Personajes</p></div>
+        <span class="vv-row"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Nora Vance</span>
+        <div style="display: flex; align-items: center; gap: 6px; margin: 6px 4px 4px; height: 28px; padding: 0 6px; border-radius: 6px; background: var(--vv-raised); box-shadow: 0 0 0 2px rgba(var(--vv-moss-rgb), 0.35), 0 0 0 1px var(--vv-moss);">
+          <ki-icon name="folder" style="width: 14px; height: 14px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>
+          <span style="font-size: 13px;">La lonja<span aria-hidden="true" style="display: inline-block; width: 1.5px; height: 14px; background: var(--vv-moss); vertical-align: -2px; margin-left: 1px;"></span></span>
+          <span class="vv-kbd" style="margin-left: auto;">↩</span>
+        </div>
+        <span class="vv-row" style="padding-left: 24px; color: var(--vv-ink-3);">Arrastra aquí raíces</span>
+        <span class="vv-row"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Iris</span>
+        <span class="vv-row"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Theo</span>
+      </div>
+      <span class="st-note">Un grupo vive dentro de un tipo y no cambia el tipo de sus raíces. Esc cancela.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Raíces · soltar una raíz en un grupo</p><div class="st-frame">
+      <div class="st-side">
+        <div class="vv-group-h"><p class="vv-eyebrow">Personajes</p></div>
+        <span class="vv-row"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Nora Vance</span>
+        <div class="vv-drop-target" style="display: flex; flex-direction: column; gap: 1px; padding: 2px 0; margin: 2px 0;">
+          <span class="vv-row"><ki-icon name="chevron-down" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><ki-icon name="folder" style="width: 14px; height: 14px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>La lonja<span class="vv-row-meta">1</span></span>
+          <span class="vv-row" style="padding-left: 24px;"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Iris</span>
+        </div>
+        <span class="vv-row vv-drag-origin"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Theo</span>
+        <span class="vv-row vv-dragging" style="position: absolute; top: 74px; left: 70px; width: 160px; padding-left: 10px;"><ki-icon name="grip-vertical" class="st-g" style="color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Theo</span>
+      </div>
+      <span class="st-note">El grupo de destino se marca en musgo. Soltar fuera de su tipo no hace nada: el tipo no se cambia arrastrando.</span>
+    </div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1340}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

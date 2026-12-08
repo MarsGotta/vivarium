@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Barra de estado</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<footer class="vv-window" style="width: 100%; min-height: 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 0 8px 0 16px; border-top: 1px solid var(--vv-line); font-family: var(--vv-font-ui); font-size: 12px; color: var(--vv-ink-2);">
+  <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Guardado</span>
+  <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="spell-check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>{{spelling}}</span>
+  <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="{{healthTone}}"></ki-status>{{health}}</span>
+  <div style="flex: 1 1 auto;"></div>
+  <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="{{aiTone}}"></ki-status>{{ai}}</span>
+  <span style="display: inline-flex; align-items: center; gap: 4px;">
+    <ki-icon-button variant="quaternary" size="xs" label="Dictar"><ki-icon name="mic"></ki-icon></ki-icon-button>
+    <span class="vv-kbd">⌥ Espacio</span>
+  </span>
+</footer>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ai":{"editor":"text","default":"Claude · listo"},"aiTone":{"editor":"enum","options":["success","info","warning","danger","neutral"],"default":"success"},"spelling":{"editor":"text","default":"1 falta"},"health":{"editor":"text","default":"Salud: todo en orden"},"healthTone":{"editor":"enum","options":["success","warning","danger"],"default":"success"},"$preview":{"width":1440,"height":32}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      ai: this.props.ai ?? 'Claude · listo',
+      aiTone: this.props.aiTone ?? 'success',
+      spelling: this.props.spelling ?? '1 falta',
+      health: this.props.health ?? 'Salud: todo en orden',
+      healthTone: this.props.healthTone ?? 'success'
+    };
+  }
+}
+</script>
+</body>
+</html>

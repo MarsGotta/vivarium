@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Desplegables de escritura</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:380px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:20px}
+.st-trigger{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;background:var(--vv-sunk-2);font-size:13px;font-weight:500}
+.st-mbar{display:flex;align-items:center;gap:2px;height:26px;padding:0 8px;background:rgba(var(--vv-paper-rgb), 0.9);border-radius:8px;font-size:13px}
+.st-mbar span{padding:2px 8px;border-radius:5px}
+.st-mbar span[data-open]{background:var(--vv-moss);color:var(--vv-on-accent)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1980px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Desplegables · P5, P7, P9</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Menús de escritura</h1>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Kimen aún no tiene ki-menu: se construyen en Vivarium con sus tokens. Cada acción del menú de macOS tiene su atajo y su sitio en la interfaz.</p>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Barra de menús de macOS · Árbol</p><div class="st-frame">
+      <div class="st-mbar"><ki-icon name="sprout" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon><span style="font-weight: 600;">Vivarium</span><span>Archivo</span><span>Edición</span><span data-open>Árbol</span><span>Ver</span><span>Ventana</span></div>
+      <div class="vv-menu" role="menu" style="margin-left: 100px; width: 250px;">
+        <div class="vv-mi" role="menuitem">Nueva rama<span class="vv-mi-key">⌘N</span></div>
+        <div class="vv-mi" role="menuitem">Nueva raíz…<span class="vv-mi-key">⇧⌘N</span></div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem" data-active>Revisar<span class="vv-mi-key">⌥⌘R</span></div>
+        <div class="vv-mi" role="menuitem">Pedir borrador<span class="vv-mi-key">⌥⌘B</span></div>
+        <div class="vv-mi" role="menuitem">Comprobar antes de publicar<span class="vv-mi-key">⌥⌘C</span></div>
+        <div class="vv-mi" role="menuitem">Marcar como publicada…</div>
+        <div class="vv-mi" role="menuitem" aria-disabled="true">Cerrar ciclo…</div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem">Modo foco<span class="vv-mi-key">⌃⌘F</span></div>
+        <div class="vv-mi" role="menuitem">Mostrar en el Finder</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Más acciones del ciclo (…)</p><div class="st-frame" style="align-items: flex-end;">
+      <span class="st-trigger" style="align-self: flex-end;"><ki-icon name="ellipsis" style="width: 16px; height: 16px;" aria-hidden="true"></ki-icon></span>
+      <div class="vv-menu" role="menu" style="width: 260px;">
+        <div class="vv-mi" role="menuitem">Cerrar ciclo…</div>
+        <div class="vv-mi" role="menuitem">Guardar versión con nombre…<span class="vv-mi-key">⌥⌘S</span></div>
+        <div class="vv-mi" role="menuitem">Copiar el texto para publicar<span class="vv-mi-key">⇧⌘C</span></div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem">Ver versiones de esta rama</div>
+        <div class="vv-mi" role="menuitem">Ver la Escaleta</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Menú contextual de una rama</p><div class="st-frame">
+      <span class="vv-row" style="background: var(--vv-sunk); align-self: stretch; max-width: 230px;">Parte (II)<span class="vv-row-meta">borrador</span></span>
+      <div class="vv-menu" role="menu" style="margin-left: 60px; width: 240px;">
+        <div class="vv-mi" role="menuitem">Abrir</div>
+        <div class="vv-mi" role="menuitem">Nueva parte después</div>
+        <div class="vv-mi" role="menuitem">Renombrar…</div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem">Pedir borrador</div>
+        <div class="vv-mi" role="menuitem" data-active>Revisar</div>
+        <div class="vv-mi" role="menuitem">Marcar como publicada…</div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem">Mostrar en el Finder</div>
+        <div class="vv-mi vv-mi-danger" role="menuitem">Archivar…</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Menú de una mención (clic secundario)</p><div class="st-frame" style="background: var(--vv-paper);">
+      <p class="vv-prose" style="margin: 0;">El muelle olía a sal. <span class="vv-mention vv-mention-on">Iris</span> caminaba.</p>
+      <div class="vv-menu" role="menu" style="margin-left: 100px; width: 250px;">
+        <div class="vv-menu-label">Iris · Personaje</div>
+        <div class="vv-mi" role="menuitem" data-active>Abrir raíz<span class="vv-mi-key">⌘↩</span></div>
+        <div class="vv-mi" role="menuitem">Ver en el mapa</div>
+        <div class="vv-mi" role="menuitem">Preguntar a la IA sobre Iris</div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem">Esta no es Iris</div>
+        <span class="vv-meta" style="padding: 0 8px 4px;">Deja de subrayarse y de contarse aquí.</span>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Menú de ortografía</p><div class="st-frame" style="background: var(--vv-paper);">
+      <p class="vv-prose" style="margin: 0;">con una <span class="vv-spell">tristesa</span> que no era suya</p>
+      <div class="vv-menu" role="menu" style="margin-left: 70px; width: 260px;">
+        <div class="vv-mi" role="menuitem" data-active style="font-weight: 600;">tristeza</div>
+        <div class="vv-mi" role="menuitem">tristes</div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem">Añadir al diccionario propio</div>
+        <div class="vv-mi" role="menuitem">Ignorar en este árbol</div>
+        <div class="vv-mi" role="menuitem">Crear raíz «tristesa»…</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Barra al seleccionar texto</p><div class="st-frame" style="background: var(--vv-paper);">
+      <div class="vv-pop" role="toolbar" aria-label="Acciones sobre la selección" style="align-self: flex-start; display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 10px; max-width: 100%;">
+        <ki-icon-button variant="quaternary" size="sm" label="Negrita"><ki-icon name="bold"></ki-icon></ki-icon-button>
+        <ki-icon-button variant="quaternary" size="sm" label="Cursiva"><ki-icon name="italic"></ki-icon></ki-icon-button>
+        <ki-button variant="quaternary" size="sm">Comentar</ki-button>
+        <ki-button variant="quaternary" size="sm">Preguntar a la IA</ki-button>
+        <ki-button variant="quaternary" size="sm">Esto es</ki-button>
+      </div>
+      <p class="vv-prose" style="margin: 4px 0 0;"><span class="vv-select">Tenía la cara de quien ha decidido algo y todavía no sabe qué.</span></p>
+      <div style="margin-top: auto; display: inline-flex; align-self: center; align-items: center; gap: 10px; background: var(--vv-inverse); color: var(--vv-inverse-ink); border-radius: 10px; padding: 10px 10px 10px 14px; font-size: 13px;"><ki-icon name="bookmark-check" style="width: 14px; height: 14px; color: var(--vv-moss-3);" aria-hidden="true"></ki-icon>Añadido a tu voz ideal<button type="button" style="border: 0; background: transparent; color: var(--vv-moss-4); font: inherit; font-weight: 600; padding: 4px 6px;">Deshacer</button></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Comentar un fragmento</p><div class="st-frame" style="background: var(--vv-paper);">
+      <p class="vv-prose" style="margin: 0;"><span class="vv-leaf vv-leaf-on">—Me quedo.</span></p>
+      <div class="vv-pop" style="width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+        <textarea aria-label="Comentario" rows="3" style="border: 1px solid var(--vv-line-2); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; line-height: 20px; resize: none; color: var(--vv-ink);">¿Suena demasiado cortante para Iris?</textarea>
+        <div style="display: flex; gap: 6px;"><ki-button variant="secondary" size="sm">Solo para mí</ki-button><ki-button variant="primary" size="sm">Enviar a la IA</ki-button></div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Selector de modelo del chat</p><div class="st-frame" style="align-items: flex-end;">
+      <span class="st-trigger" style="align-self: flex-end;">Claude<ki-icon name="chevron-up" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>
+      <div class="vv-menu" role="listbox" aria-label="Modelo de esta conversación" style="width: 260px;">
+        <div class="vv-menu-label">Responde en esta conversación</div>
+        <div class="vv-mi" role="option" aria-selected="true" data-active><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Claude<span class="vv-mi-key"><ki-status tone="success" label="Conectado"></ki-status></span></div>
+        <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Codex<span class="vv-mi-key"><ki-status tone="success" label="Conectado"></ki-status></span></div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem">Modelos por tarea en Ajustes…</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Selector de conversación (panel estrecho)</p><div class="st-frame">
+      <span class="st-trigger">Plan del capítulo 5<ki-icon name="chevron-up" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>
+      <div class="vv-menu" role="listbox" aria-label="Conversaciones" style="width: 270px;">
+        <div class="vv-mi" role="option" aria-selected="true" data-active><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Plan del capítulo 5<span class="vv-mi-key">ayer</span></div>
+        <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Lo que vio Theo<span class="vv-mi-key">hoy</span></div>
+        <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Final del episodio 3<span class="vv-mi-key">2 dic</span></div>
+        <div class="vv-sep"></div>
+        <div class="vv-mi" role="menuitem"><ki-icon name="plus" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nueva conversación</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Dictado activo en el chat</p><div class="st-frame" style="justify-content: flex-end;">
+      <div style="background: var(--vv-raised); border: 1px solid var(--vv-moss); box-shadow: 0 0 0 3px rgba(var(--vv-moss-rgb), 0.18); border-radius: 12px; padding: 10px 10px 8px 12px; display: flex; flex-direction: column; gap: 8px;">
+        <span style="font-size: 13px; line-height: 20px;">¿Y si Theo encuentra el sobre que Nora se deja olvidado en</span>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span aria-hidden="true" style="display: inline-flex; align-items: center; gap: 2px; height: 18px;"><span style="width: 2px; height: 6px; background: var(--vv-moss); border-radius: 1px;"></span><span style="width: 2px; height: 14px; background: var(--vv-moss); border-radius: 1px;"></span><span style="width: 2px; height: 10px; background: var(--vv-moss); border-radius: 1px;"></span><span style="width: 2px; height: 16px; background: var(--vv-moss); border-radius: 1px;"></span><span style="width: 2px; height: 8px; background: var(--vv-moss); border-radius: 1px;"></span></span>
+          <span role="status" style="font-size: 12px; color: var(--vv-moss-ink);">Escuchando · 0:07</span>
+          <ki-button variant="secondary" size="sm" style="margin-left: auto;">Detener</ki-button>
+        </div>
+      </div>
+      <span class="vv-meta">La transcripción queda en el campo para revisarla antes de enviar. El audio no sale de tu Mac.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Dictado activo en el texto</p><div class="st-frame" style="background: var(--vv-paper);">
+      <p class="vv-prose" style="margin: 0;">Nora repasó las frases que había preparado <span style="color: var(--vv-ink-3);">esa tarde en la lonja, entre cajas</span><span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.1em; background: var(--vv-moss); vertical-align: -0.15em; margin-left: 2px;"></span></p>
+      <div class="vv-pop" role="status" style="align-self: center; margin-top: auto; display: inline-flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 999px;">
+        <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--vv-moss);"></span>
+        <span style="font-size: 13px;">Dictando en la parte (II)</span>
+        <span class="vv-kbd">⌥ Espacio</span>
+        <ki-button variant="quaternary" size="xs">Detener</ki-button>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Tarjeta de propuesta tras decidir</p><div class="st-frame">
+      <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px;">
+        <p class="vv-eyebrow">Propuesta · Secreto · Las cartas</p>
+        <span style="display: inline-flex; align-items: center; gap: 6px; color: var(--vv-moss-ink);"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Aceptada · la raíz cambió y el mapa se recalculó</span>
+        <ki-button variant="ghost" size="xs" style="align-self: flex-start;">Deshacer</ki-button>
+      </div>
+      <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; color: var(--vv-ink-2);">
+        <p class="vv-eyebrow">Propuesta · Escaleta</p>
+        <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="x" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Rechazada · ningún archivo cambió</span>
+      </div>
+      <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px;">
+        <p class="vv-eyebrow">Propuesta · Editando antes de aceptar</p>
+        <textarea aria-label="Editar la propuesta" rows="2" style="border: 1px solid var(--vv-line-2); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; resize: none;">Theo · las vio desde Ep. 3 · Cap. 5 · (II)</textarea>
+        <div style="display: flex; gap: 6px;"><ki-button variant="primary" size="xs">Aceptar editada</ki-button><ki-button variant="quaternary" size="xs">Cancelar</ki-button></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

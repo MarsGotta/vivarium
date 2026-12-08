@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados del chat</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:340px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:20px}
+.st-me{align-self:flex-end;max-width:320px;background:var(--vv-sunk);border-radius:12px;padding:10px 12px}
+.st-card{background:var(--vv-raised);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.st-composer{margin-top:auto;background:var(--vv-raised);border:1px solid rgba(var(--vv-ink-rgb), 0.16);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:8px;color:var(--vv-ink-3)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1380px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · P7</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Chat</h1>
+  </div>
+
+  <div class="st-grid">
+    <div class="st-cell">
+      <p class="vv-eyebrow">Pensando</p>
+      <div class="st-frame">
+        <div class="st-me">¿Qué sabe Theo al final del capítulo 4?</div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <span class="vv-meta" style="display: flex; align-items: center; gap: 8px;"><ki-progress shape="circular" indeterminate label="Pensando" style="--ki-progress-circular-size: 14px; --ki-progress-circular-track-width: 2px; flex: none;"></ki-progress>Leyendo: Theo · Las cartas · Capítulo 4</span>
+          <span style="color: var(--vv-ink-3);">Pensando…</span>
+        </div>
+        <div class="st-composer"><span style="flex: 1 1 auto;">Puedes seguir escribiendo mientras responde</span><ki-button variant="secondary" size="sm">Detener</ki-button></div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Límite de uso alcanzado</p>
+      <div class="st-frame">
+        <div class="st-me">Revisa la escena del muelle.</div>
+        <ki-alert tone="warning" heading="Límite de uso de Claude">Se renueva a las 18:00. Puedes seguir esta conversación con Codex.
+          <ki-button slot="actions" variant="secondary" size="sm">Seguir con Codex</ki-button>
+        </ki-alert>
+        <div class="st-composer"><span style="flex: 1 1 auto;">Claude vuelve a las 18:00</span></div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">IA desconectada</p>
+      <div class="st-frame">
+        <ki-alert tone="danger" heading="Claude no está conectado">La sesión de Claude Code se cerró. Tus conversaciones siguen aquí.
+          <ki-button slot="actions" variant="primary" size="sm">Volver a conectar</ki-button>
+        </ki-alert>
+        <div class="st-composer" style="background: var(--vv-panel-3); border-color: rgba(var(--vv-ink-rgb), 0.09);"><span style="flex: 1 1 auto;">Conecta una IA para escribir aquí</span><ki-icon-button variant="primary" size="sm" label="Enviar" disabled><ki-icon name="arrow-up"></ki-icon></ki-icon-button></div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Error, con reintento</p>
+      <div class="st-frame">
+        <div class="st-me">Propón un final para el episodio 3.</div>
+        <span>Hay dos caminos que respetan lo publicado. El primero cierra con Iris</span>
+        <div style="display: flex; align-items: center; gap: 10px; color: var(--vv-ink-2);"><ki-icon name="circle-alert" style="width: 16px; height: 16px; color: var(--vv-spell);" aria-hidden="true"></ki-icon>La respuesta se cortó. Lo escrito hasta aquí se queda.<ki-button variant="secondary" size="xs">Reintentar</ki-button></div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Preguntar sobre una selección</p>
+      <div class="st-frame">
+        <span class="vv-meta">El chat se abre con el fragmento citado y la rama como contexto.</span>
+        <div class="st-composer" style="margin-top: auto; flex-direction: column; align-items: stretch; color: var(--vv-ink);">
+          <span style="align-self: flex-start; font-size: 11px; line-height: 18px; color: var(--vv-moss-ink); background: var(--vv-moss-tint); border-radius: 4px; padding: 0 6px;">En: Parte (II)</span>
+          <span style="font-family: var(--vv-font-prose); font-size: 13px; color: var(--vv-ink-2); padding-left: 10px; border-left: 2px solid var(--vv-line-2);">«Tenía la cara de quien ha decidido algo y todavía no sabe qué.»</span>
+          <span style="color: var(--vv-ink-3);">Pregunta sobre este fragmento…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Conversación nueva, vacía</p>
+      <div class="st-frame" style="align-items: center; justify-content: center; text-align: center;">
+        <span style="font-size: 15px; font-weight: 600;">Nueva conversación</span>
+        <span style="color: var(--vv-ink-2); max-width: 340px;">La IA sabe en qué rama estás y lee las raíces que aparecen en ella. Pide ideas, un plan o un cambio.</span>
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;"><ki-button variant="secondary" size="xs">¿Qué toca en esta parte?</ki-button><ki-button variant="secondary" size="xs">Revisa la Escaleta</ki-button></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1380}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

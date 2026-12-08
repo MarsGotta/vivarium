@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Métricas de consistencia</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-mrow{display:grid;grid-template-columns:minmax(0,1.3fr) 90px minmax(0,2.2fr) 140px;gap:16px;align-items:center;padding:10px 16px;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09);font-size:13px;line-height:20px}
+.vv-dots{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px}
+.vv-dot{height:14px;border-radius:3px;background:var(--vv-sunk)}
+.vv-dot[data-on="1"]{background:var(--vv-moss)}
+.vv-dot[data-on="2"]{background:var(--vv-moss-3)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Métricas" hint-size="100%,52px"></dc-import>
+  <main style="height: 816px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 32px 40px 0; box-sizing: border-box;">
+    <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 6px; max-width: 640px;">
+          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Métricas de consistencia</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Menciones por nombre y alias en las ramas. Ayudan a no perder hilos; no miden cuánto escribes ni son la verdad absoluta.</p>
+        </div>
+        <nav aria-label="Métricas" style="display: inline-flex; background: var(--vv-panel-3); border-radius: 8px; padding: 2px; align-self: flex-end;"><a href="#" aria-current="page" style="font-size: 12px; padding: 4px 12px; border-radius: 6px; background: var(--vv-raised); color: var(--vv-ink); font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(var(--vv-shadow-rgb), 0.12);">Raíces</a><a href="MetricasOficio.dc.html" style="font-size: 12px; padding: 4px 12px; border-radius: 6px; color: var(--vv-ink-2); text-decoration: none;">Oficio</a></nav>
+        <ki-select label="Tipo de raíz" value="todas" size="sm" style="width: 200px;">
+          <ki-option value="todas">Todas</ki-option>
+          <ki-option value="personajes">Personajes</ki-option>
+          <ki-option value="objetos">Objetos</ki-option>
+        </ki-select>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;">
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px;">
+          <p class="vv-eyebrow">Llevan tiempo sin aparecer</p>
+          <span style="font-size: 14px;"><strong>Theo</strong> · 3 capítulos</span>
+          <span class="vv-meta">Última vez: Ep. 3 · Cap. 2</span>
+        </div>
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px;">
+          <p class="vv-eyebrow">Plantados que no han vuelto</p>
+          <span style="font-size: 14px;"><strong>La boya roja</strong> · desde Ep. 1 · Cap. 4</span>
+          <span class="vv-meta">Objeto con 1 mención</span>
+        </div>
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px;">
+          <p class="vv-eyebrow">Quién coincide con quién</p>
+          <span style="font-size: 14px;"><strong>Nora e Iris</strong> · en 11 escenas</span>
+          <span class="vv-meta">Iris y Theo nunca coinciden</span>
+        </div>
+      </div>
+
+      <div role="table" aria-label="Menciones por raíz" style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden;">
+        <div role="row" class="vv-mrow" style="border-top: 0; background: var(--vv-window); font-size: 12px; font-weight: 600; color: var(--vv-ink-3);">
+          <span role="columnheader">Raíz</span><span role="columnheader">Menciones</span><span role="columnheader">Capítulos 1 a 14 (Ep. 1 a 3)</span><span role="columnheader">Última</span>
+        </div>
+        <sc-for list="{{roots}}" as="r" hint-placeholder-count="7">
+          <div role="row" class="vv-mrow">
+            <span role="cell" style="display: flex; align-items: center; gap: 8px;"><ki-icon name="{{r.icon}}" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="font-weight: 600;">{{r.name}}</span></span>
+            <span role="cell" style="font-variant-numeric: tabular-nums;">{{r.count}}</span>
+            <span role="cell" class="vv-dots" aria-label="{{r.label}}">
+              <sc-for list="{{r.dots}}" as="d" hint-placeholder-count="14"><span class="vv-dot" data-on="{{d}}"></span></sc-for>
+            </span>
+            <span role="cell" class="vv-meta">{{r.last}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: 16px; font-size: 12px; color: var(--vv-ink-2);">
+        <span style="display: inline-flex; align-items: center; gap: 6px;"><span class="vv-dot" data-on="1" style="width: 14px;"></span>Aparece en publicado</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px;"><span class="vv-dot" data-on="2" style="width: 14px;"></span>Solo en borrador</span>
+      </div>
+    </div>
+  </main>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mk = (s) => s.split('').map(Number);
+    return {
+      roots: [
+        { name: 'Nora Vance', icon: 'user', count: 41, last: 'Ep. 3 · Cap. 5 · (II)', dots: mk('11111111111112'), label: 'Aparece en 14 capítulos' },
+        { name: 'Iris', icon: 'user', count: 33, last: 'Ep. 3 · Cap. 5 · (II)', dots: mk('11011111101112'), label: 'Aparece en 12 capítulos' },
+        { name: 'Theo', icon: 'user', count: 12, last: 'Ep. 3 · Cap. 2', dots: mk('10110010110000'), label: 'Aparece en 6 capítulos' },
+        { name: 'Las cartas', icon: 'lock', count: 12, last: 'Ep. 3 · Cap. 5 · (II)', dots: mk('01000100011012'), label: 'Aparece en 6 capítulos' },
+        { name: 'La campana', icon: 'bookmark', count: 4, last: 'Ep. 3 · Cap. 5 · (II)', dots: mk('00000000001012'), label: 'Aparece en 3 capítulos' },
+        { name: 'Casa de Nora', icon: 'map-pin', count: 9, last: 'Ep. 3 · Cap. 1', dots: mk('11001001010000'), label: 'Aparece en 5 capítulos' },
+        { name: 'La boya roja', icon: 'bookmark', count: 1, last: 'Ep. 1 · Cap. 4', dots: mk('00010000000000'), label: 'Aparece en 1 capítulo' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

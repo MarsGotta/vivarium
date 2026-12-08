@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Nuevo árbol, conversación</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 12px 0 18px;">
+    <div class="vv-lights" aria-hidden="true" style="margin-right: 16px;"><span></span><span></span><span></span></div>
+    <span style="font-size: 13px; font-weight: 600;">Nuevo árbol</span>
+    <span style="font-size: 13px; color: var(--vv-ink-3);">/</span>
+    <span style="font-size: 13px; color: var(--vv-ink-2);">Las noches largas · Paso 2 de 2</span>
+    <div style="flex: 1 1 auto;"></div>
+    <ki-button variant="quaternary" size="sm">Guardar y seguir luego</ki-button>
+    <ki-button variant="primary" size="sm">Crear el árbol</ki-button>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <main style="flex: 999 1 560px; min-width: 0; height: 848px; background: var(--vv-paper); display: flex; flex-direction: column;">
+      <div style="flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; justify-content: center; padding: 40px 32px 16px;">
+        <div style="width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 22px; font-size: 15px; line-height: 24px;">
+          <p style="margin: 0;">Cuéntame de qué va. No hace falta que esté claro: con una imagen, un personaje o una pregunta me vale.</p>
+          <div style="align-self: flex-end; max-width: 440px; background: var(--vv-sunk); border-radius: 14px; padding: 12px 14px;">Una farera jubilada que se niega a dejar el faro cuando lo automatizan. Su nieta va a convencerla y acaba quedándose ella.</div>
+          <p style="margin: 0;">Me gusta que la que llega a rescatar sea la que se queda. ¿Qué quieres que sienta quien lo lea al final: que la nieta pierde algo o que lo encuentra?</p>
+          <div style="align-self: flex-end; max-width: 440px; background: var(--vv-sunk); border-radius: 14px; padding: 12px 14px;">Las dos cosas. Que encuentra algo que no sabía que buscaba, y que le cuesta su vida de antes.</div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span class="vv-meta" style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="sprout" style="width: 14px; height: 14px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Semilla actualizada · 2 raíces propuestas</span>
+            <p style="margin: 0;">Entonces el problema central no es el faro, es la nieta: qué está dispuesta a dejar. He anotado eso en la Semilla y te propongo a las dos protagonistas como raíces. ¿La abuela tiene nombre?</p>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: center; padding: 8px 32px 24px;">
+        <div style="width: 100%; max-width: 620px; background: var(--vv-raised); border: 1px solid var(--vv-line-2); border-radius: 14px; padding: 12px 12px 10px 16px; display: flex; flex-direction: column; gap: 8px;">
+          <textarea aria-label="Tu respuesta" rows="2" placeholder="Escribe o dicta tu respuesta…" style="border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 15px; line-height: 24px; color: var(--vv-ink); padding: 0;"></textarea>
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span class="vv-meta">Claude · especie Narrativa larga</span>
+            <div style="display: flex; gap: 4px;">
+              <ki-icon-button variant="quaternary" size="sm" label="Dictar"><ki-icon name="mic"></ki-icon></ki-icon-button>
+              <ki-icon-button variant="primary" size="sm" label="Enviar"><ki-icon name="arrow-up"></ki-icon></ki-icon-button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <aside aria-label="Semilla y raíces" style="flex: 1 1 400px; min-width: 0; height: 848px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); padding: 24px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px;">
+      <section style="display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <ki-icon name="sprout" style="width: 16px; height: 16px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>
+          <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Semilla</h2><ki-tooltip label="Semilla (Zeed) · La idea de la que nace el árbol: premisa, problema central y qué historia quieres contar." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es una semilla"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip>
+          <span class="vv-meta" style="margin-left: auto;">Se puede editar</span>
+        </div>
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; flex-direction: column; gap: 2px;"><p class="vv-eyebrow">Premisa</p><p style="margin: 0; font-family: var(--vv-font-prose); font-size: 15px; line-height: 24px;">Una farera se niega a dejar el faro automatizado; su nieta viene a llevársela y se queda.</p></div>
+          <div style="display: flex; flex-direction: column; gap: 2px;"><p class="vv-eyebrow">Problema central</p><p style="margin: 0; font-family: var(--vv-font-prose); font-size: 15px; line-height: 24px;"><span class="vv-add">Qué está dispuesta a dejar la nieta para quedarse.</span></p></div>
+          <div style="display: flex; flex-direction: column; gap: 2px;"><p class="vv-eyebrow">Qué se quiere contar</p><p style="margin: 0; font-family: var(--vv-font-prose); font-size: 15px; line-height: 24px; color: var(--vv-ink-3);">Aún sin decidir</p></div>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 10px;">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px;">Raíces propuestas<ki-tooltip label="Raíz (Root) · Todo lo que da contexto y hace de fuente de la verdad: fichas, relaciones, secretos, lugares, referencias." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es una raíz"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></h2>
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="user" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="font-size: 14px; font-weight: 600;">La abuela</span><span class="vv-meta">Personaje · sin nombre aún</span></div>
+          <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Farera jubilada. No se va del faro.</span>
+          <div style="display: flex; gap: 6px;"><ki-button variant="secondary" size="xs">Aceptar</ki-button><ki-button variant="quaternary" size="xs">Descartar</ki-button></div>
+        </div>
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="user" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="font-size: 14px; font-weight: 600;">La nieta</span><span class="vv-meta">Personaje</span></div>
+          <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Viene a llevársela y acaba quedándose.</span>
+          <div style="display: flex; gap: 6px;"><ki-button variant="secondary" size="xs">Aceptar</ki-button><ki-button variant="quaternary" size="xs">Descartar</ki-button></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--vv-line-2); font-size: 13px; color: var(--vv-ink-2);">
+          <ki-icon name="map-pin" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>El faro<span class="vv-meta" style="margin-left: auto;">Lugar · aceptada</span>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

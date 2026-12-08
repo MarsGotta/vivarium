@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Chat con la IA</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Episodio 3 · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 816px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,816px"></dc-import>
+    </div>
+
+    <main style="flex: 999 1 480px; min-width: 0; height: 816px; overflow: hidden; background: var(--vv-paper); padding: 56px 32px 0; box-sizing: border-box;">
+      <div class="vv-prose" style="max-width: 560px; margin: 0 auto;">
+        <p>Durante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción con una tristeza que no era suya.</p>
+        <p><span class="vv-select">Nora se tocó el bolsillo del abrigo; allí seguía el fajo de cartas, atado con un cordel que ya no aguantaba otro nudo.</span></p>
+        <p>Cuando la campana dio las diez, Iris se volvió por fin. Tenía la cara de quien ha decidido algo y todavía no sabe qué.</p>
+      </div>
+    </main>
+
+    <aside aria-label="Chat" style="flex: 1 1 560px; min-width: 0; height: 816px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column;">
+      <ki-tabs label="Panel del árbol" variant="secondary" value="chat" style="display: block; padding: 0 12px;">
+        <ki-tab value="chat">Chat</ki-tab>
+        <ki-tab value="comentarios">Comentarios</ki-tab>
+        <ki-tab value="versiones">Versiones</ki-tab>
+        <ki-tab-panel value="chat"></ki-tab-panel>
+        <ki-tab-panel value="comentarios"></ki-tab-panel>
+        <ki-tab-panel value="versiones"></ki-tab-panel>
+      </ki-tabs>
+      <div style="flex: 1 1 auto; min-height: 0; display: flex;">
+        <nav aria-label="Conversaciones del árbol" style="flex: 0 0 176px; border-right: 1px solid var(--vv-line); padding: 10px 8px; display: flex; flex-direction: column; gap: 1px;">
+          <ki-button variant="quaternary" size="sm" style="margin-bottom: 6px;"><ki-icon slot="start" name="plus"></ki-icon>Nueva</ki-button>
+          <a class="vv-row" href="#" aria-current="page" style="flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 8px;">Lo que vio Theo<span style="font-size: 11px; font-weight: 500; color: var(--vv-moss-ink);">Ahora</span></a>
+          <a class="vv-row" href="#" style="flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 8px;">Plan del capítulo 5<span class="vv-meta" style="font-size: 11px;">Ayer</span></a>
+          <a class="vv-row" href="#" style="flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 8px;">Final del episodio 3<span class="vv-meta" style="font-size: 11px;">2 dic</span></a>
+          <a class="vv-row" href="#" style="flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 8px;">Escaleta temporada 2<span class="vv-meta" style="font-size: 11px;">28 nov</span></a>
+        </nav>
+
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 8px 16px;">
+            <span style="font-size: 13px; font-weight: 600;">Lo que vio Theo</span>
+            <ki-button variant="quaternary" size="sm">Claude<ki-icon slot="end" name="chevron-down"></ki-icon></ki-button>
+          </div>
+          <div style="flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 4px 16px 12px; font-size: 13px; line-height: 20px;">
+            <div style="align-self: flex-end; max-width: 300px; display: flex; flex-direction: column; gap: 6px; background: var(--vv-sunk); border-radius: 12px; padding: 10px 12px;">
+              <span style="font-family: var(--vv-font-prose); font-size: 13px; line-height: 20px; color: var(--vv-ink-2); padding-left: 10px; border-left: 2px solid var(--vv-line-2);">Nora se tocó el bolsillo del abrigo; allí seguía el fajo…</span>
+              <span>Esta frase lo explica demasiado. Arréglalo, pero que siga notándose el fajo.</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <span class="vv-meta" style="display: flex; align-items: center; gap: 6px;"><ki-icon name="book-open" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Leyó: Tono · tu voz · Parte (II)</span>
+              <span>Quito el «allí seguía» y dejo que el crujido haga el trabajo. Llega como propuesta sobre la rama: no toco tu texto hasta que la aceptes.</span>
+            </div>
+            <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+              <p class="vv-eyebrow">Propuesta · Parte (II), párrafo 4</p>
+              <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 15px; line-height: 25px;">Nora se tocó el bolsillo del abrigo<span class="vv-del">; allí seguía el fajo de cartas, atado con un cordel que ya no aguantaba otro nudo</span><span class="vv-add">. El fajo crujía bajo el cordel</span>.</p>
+              <div style="display: flex; gap: 6px;">
+                <ki-button variant="primary" size="sm">Aceptar</ki-button>
+                <ki-button variant="secondary" size="sm">Editar</ki-button>
+                <ki-button variant="quaternary" size="sm">Rechazar</ki-button>
+              </div>
+            </div>
+            <div style="align-self: flex-end; max-width: 300px; background: var(--vv-sunk); border-radius: 12px; padding: 10px 12px;">¿Y si Iris ve el fajo por primera vez aquí?</div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <span class="vv-meta" style="display: flex; align-items: center; gap: 6px;"><ki-progress shape="circular" indeterminate label="La IA está leyendo" style="--ki-progress-circular-size: 14px; --ki-progress-circular-track-width: 2px; flex: none;"></ki-progress>Leyendo: Las cartas · Quién sabe qué</span>
+              <span>Si lo ve, ya no puede no saberlo en el capítulo 6. Antes de decidir, mira</span>
+            </div>
+          </div>
+          <div style="padding: 12px;">
+            <div style="background: var(--vv-raised); border: 1px solid var(--vv-line-2); border-radius: 12px; padding: 10px 10px 8px 12px; display: flex; flex-direction: column; gap: 8px;">
+              <span style="align-self: flex-start; font-size: 11px; line-height: 18px; color: var(--vv-moss-ink); background: var(--vv-moss-tint); border-radius: 4px; padding: 0 6px;">En: Parte (II)</span>
+              <textarea aria-label="Mensaje para la IA" rows="2" placeholder="Pregunta, planifica o pide un cambio…" style="border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 13px; line-height: 20px; color: var(--vv-ink); padding: 0;"></textarea>
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <ki-icon-button variant="quaternary" size="sm" label="Dictar"><ki-icon name="mic"></ki-icon></ki-icon-button>
+                <ki-button variant="secondary" size="sm"><ki-icon slot="start" name="square"></ki-icon>Detener</ki-button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <dc-import name="BarraEstado" ai="Claude · escribiendo" ai-tone="info" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

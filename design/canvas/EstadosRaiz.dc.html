@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados de raíces y mapa</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px 28px;height:320px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:20px}
+.st-dl{margin:0;display:grid;grid-template-columns:120px minmax(0,1fr);border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-dl dt{padding:8px 0;color:var(--vv-ink-3);border-bottom:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-dl dd{margin:0;padding:8px 0;border-bottom:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-node{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 10px;border-radius:8px;background:var(--vv-raised);border:1px solid rgba(var(--vv-ink-rgb), 0.16);font-size:13px;white-space:nowrap}
+.st-map{background-color:var(--vv-paper);background-image:radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1700px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · P6 y P12</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Raíces, menciones y mapa</h1>
+  </div>
+
+  <div class="st-grid">
+    <div class="st-cell">
+      <p class="vv-eyebrow">Raíz tipo Relación</p>
+      <div class="st-frame">
+        <div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="link-2" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><p class="vv-eyebrow">Relación</p><ki-badge size="xs" tone="success">Firme</ki-badge></div>
+        <span style="font-family: var(--vv-font-prose); font-size: 24px; line-height: 32px; font-weight: 500;">Nora e Iris</span>
+        <dl class="st-dl">
+          <dt>Entre</dt><dd><a href="#">Nora Vance</a> · <a href="#">Iris</a></dd>
+          <dt>Etiqueta</dt><dd>la marea entre ellas</dd>
+          <dt>Alias</dt><dd>«ellas dos»</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Raíz sin menciones</p>
+      <div class="st-frame">
+        <div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="lock" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><p class="vv-eyebrow">Secreto</p><ki-badge size="xs">Borrador</ki-badge></div>
+        <span style="font-family: var(--vv-font-prose); font-size: 24px; line-height: 32px; font-weight: 500;">El trato</span>
+        <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--vv-line);">
+          <span style="font-weight: 600;">Menciones</span>
+          <span style="color: var(--vv-ink-2);">«El trato» aún no aparece en ninguna rama por su nombre ni sus alias. Si en el texto lo llamas de otra forma, añádela como alias.</span>
+          <div><ki-button variant="secondary" size="sm"><ki-icon slot="start" name="plus"></ki-icon>Añadir alias</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Raíz mal formada</p>
+      <div class="st-frame">
+        <span style="font-family: var(--vv-font-prose); font-size: 24px; line-height: 32px; font-weight: 500;">La madre de Theo</span>
+        <ki-alert tone="danger" heading="No sabemos qué tipo de raíz es">Falta el campo type en la cabecera del archivo. Hasta arreglarlo no entra en el mapa ni en las métricas.
+          <ki-button slot="actions" variant="primary" size="sm">Elegir el tipo</ki-button>
+          <ki-button slot="actions" variant="quaternary" size="sm">Abrir el archivo</ki-button>
+        </ki-alert>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Vista previa de una mención dudosa</p>
+      <div class="st-frame" style="gap: 6px;">
+        <p class="vv-prose" style="margin: 0;">—Vale —dijo, y leyó <span class="vv-mention vv-mention-on">el trato</span> del alquiler en voz alta.</p>
+        <div class="vv-pop" style="width: 300px; padding: 14px; display: flex; flex-direction: column; gap: 8px; margin-left: 140px;">
+          <div style="display: flex; align-items: center; gap: 8px;"><p class="vv-eyebrow">Secreto</p><ki-badge size="xs">Borrador</ki-badge></div>
+          <span style="font-family: var(--vv-font-prose); font-size: 18px; line-height: 24px; font-weight: 500;">El trato</span>
+          <span style="color: var(--vv-ink-2);">¿No se refiere a esta raíz?</span>
+          <div style="display: flex; gap: 6px;"><ki-button variant="secondary" size="xs">Descartar esta mención</ki-button><ki-button variant="ghost" size="xs">Abrir raíz</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">P12 · Árbol sin raíces</p>
+      <div class="st-frame st-map" style="align-items: center; justify-content: center; text-align: center; gap: 10px;">
+        <ki-icon name="waypoints" style="width: 24px; height: 24px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>
+        <span style="font-family: var(--vv-font-prose); font-size: 22px; line-height: 30px; font-weight: 500;">El mapa está vacío</span>
+        <span style="color: var(--vv-ink-2); max-width: 340px;">Las raíces aparecen aquí al crearlas a mano o al aceptar las que propone la IA.</span>
+        <ki-button variant="secondary" size="sm"><ki-icon slot="start" name="plus"></ki-icon>Nueva raíz</ki-button>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">P12 · Raíz sin relaciones</p>
+      <div class="st-frame st-map" style="align-items: center; justify-content: center; gap: 12px;">
+        <span class="st-node" style="box-shadow: 0 0 0 2px var(--vv-moss); border-color: transparent; font-weight: 600;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>La madre de Theo</span>
+        <span style="color: var(--vv-ink-2); text-align: center; max-width: 320px;">No tiene relaciones ni enlaces todavía. Aparece en 2 capítulos.</span>
+        <ki-button variant="secondary" size="sm"><ki-icon slot="start" name="link-2"></ki-icon>Añadir una relación</ki-button>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Cargando datos del motor</p>
+      <div class="st-frame" style="gap: 12px;">
+        <div aria-hidden="true" style="height: 14px; width: 120px; border-radius: 4px; background: var(--vv-sunk);"></div>
+        <div aria-hidden="true" style="height: 28px; width: 220px; border-radius: 6px; background: var(--vv-sunk);"></div>
+        <div aria-hidden="true" style="height: 12px; width: 100%; border-radius: 4px; background: var(--vv-panel-2);"></div>
+        <div aria-hidden="true" style="height: 12px; width: 92%; border-radius: 4px; background: var(--vv-panel-2);"></div>
+        <div aria-hidden="true" style="height: 12px; width: 70%; border-radius: 4px; background: var(--vv-panel-2);"></div>
+        <span class="vv-meta" role="status" style="margin-top: auto;">Recalculando menciones…</span>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">P13 · Métricas sin datos</p>
+      <div class="st-frame" style="align-items: center; justify-content: center; text-align: center; gap: 10px;">
+        <ki-icon name="chart-column" style="width: 24px; height: 24px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>
+        <span style="font-family: var(--vv-font-prose); font-size: 22px; line-height: 30px; font-weight: 500;">Aún no hay nada que contar</span>
+        <span style="color: var(--vv-ink-2); max-width: 340px;">Las métricas cuentan menciones de raíces en las ramas. Aparecen cuando haya ambas.</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

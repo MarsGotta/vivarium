@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Biblioteca</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>body{margin:0;background:var(--vv-window)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 12px 0 18px;">
+    <div class="vv-lights" aria-hidden="true" style="margin-right: 16px;"><span></span><span></span><span></span></div>
+    <span style="font-size: 13px; font-weight: 600;">Biblioteca</span>
+    <div style="flex: 1 1 auto;"></div>
+    <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="feather"></ki-icon>Tu voz</ki-button>
+    <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="notebook-pen"></ki-icon>Guía de práctica</ki-button>
+    <ki-icon-button variant="quaternary" size="sm" label="Ajustes" href="Ajustes.dc.html"><ki-icon name="settings"></ki-icon></ki-icon-button>
+  </header>
+
+  <main style="flex: 1 1 auto; border-top: 1px solid var(--vv-line); background: var(--vv-paper); display: flex; justify-content: center; padding: 56px 24px 64px;">
+    <div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 32px;">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <p class="vv-eyebrow">Espacio de autoría</p>
+          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 36px; line-height: 44px; font-weight: 500; letter-spacing: -0.015em;">Lía Montero</h1>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <ki-button variant="secondary" size="sm">Traer un árbol existente</ki-button>
+          <ki-button variant="primary" size="sm"><ki-icon slot="start" name="plus"></ki-icon>Nuevo árbol</ki-button>
+        </div>
+      </div>
+
+      <ki-alert tone="info" heading="«Tidewater» cambió fuera de Vivarium">Dos archivos de la biblia se editaron con otro programa. Ya están releídos y guardados en una versión.</ki-alert>
+
+      <div style="display: flex; align-items: center; gap: 4px; margin-bottom: -16px;"><h2 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--vv-ink-2);">Tus árboles</h2><ki-tooltip label="Árbol (Tree) · La obra entera: una carpeta dentro de tu espacio de autoría." placement="top"><ki-icon-button variant="quaternary" size="xs" label="Qué es un árbol"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px;">
+        <ki-card variant="outlined" href="Main.dc.html" style="display: block; grid-column: span 2;">
+          <h2 slot="header" style="margin: 0; font-family: var(--vv-font-prose); font-size: 26px; line-height: 34px; font-weight: 500;">Tidewater</h2>
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+              <ki-badge size="sm">Narrativa larga</ki-badge>
+              <span class="vv-meta">Serie por entregas · 3 episodios</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <p class="vv-eyebrow">Dónde estamos</p>
+              <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 17px; line-height: 28px; font-style: italic; color: var(--vv-ink);">Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo.</p>
+            </div>
+          </div>
+          <div slot="footer" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; width: 100%; font-size: 12px; color: var(--vv-ink-3);">
+            <span>Sigues en Episodio 3 · Capítulo 5 · Parte (II)</span>
+            <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="calendar" style="width: 13px; height: 13px;" aria-hidden="true"></ki-icon>Próxima entrega prevista: viernes 12 de diciembre</span>
+          </div>
+        </ki-card>
+
+        <div style="border: 1px dashed var(--vv-line-2); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px; justify-content: center;">
+          <ki-icon name="sprout" style="width: 22px; height: 22px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>
+          <span style="font-size: 15px; font-weight: 600;">Empieza un árbol conversando</span>
+          <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Cuéntale a la IA de qué va. La Semilla y las primeras raíces toman forma mientras habláis.</span>
+          <div><ki-button variant="ghost" size="sm">Nuevo árbol</ki-button></div>
+        </div>
+      </div>
+
+      <section style="display: flex; flex-direction: column; gap: 8px;">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--vv-ink-2);">Lo tuyo, en todos tus árboles</h2>
+        <ki-list label="Espacio de autoría" style="display: block; max-width: 680px;">
+          <ki-list-item href="#">
+            <ki-icon slot="start" name="feather" aria-hidden="true"></ki-icon>
+            Tu voz
+            <span slot="secondary">Voz actual y voz ideal · tres propuestas del último cierre</span>
+          </ki-list-item>
+          <ki-list-item href="#">
+            <ki-icon slot="start" name="notebook-pen" aria-hidden="true"></ki-icon>
+            Guía de práctica
+            <span slot="secondary">Ahora: subtexto en el diálogo</span>
+          </ki-list-item>
+        </ki-list>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

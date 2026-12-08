@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Primer arranque</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column; background: var(--vv-paper);">
+  <div style="height: 52px; display: flex; align-items: center; padding: 0 18px;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+  </div>
+  <main style="flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 24px 24px 48px;">
+    <div style="width: 100%; max-width: 640px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px;">
+      <div aria-hidden="true" style="width: 52px; height: 52px; border-radius: 14px; background: var(--vv-moss); color: var(--vv-ink-inverse); display: flex; align-items: center; justify-content: center;"><ki-icon name="sprout" style="width: 28px; height: 28px;"></ki-icon></div>
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 56px; line-height: 64px; font-weight: 500; letter-spacing: -0.025em;">Vivarium</h1>
+        <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 20px; line-height: 32px; color: var(--vv-ink-2);">Escribe con un equipo editorial a tu lado. Tus árboles viven en tu ordenador, en archivos que siempre serán tuyos.</p>
+      </div>
+      <ul style="list-style: none; margin: 0; padding: 20px 0 0; border-top: 1px solid var(--vv-line); display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2); width: 100%;">
+        <li style="display: flex; gap: 12px;"><ki-icon name="pen-line" style="width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>La IA propone. Tu texto solo cambia cuando aceptas.</li>
+        <li style="display: flex; gap: 12px;"><ki-icon name="folder-open" style="width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Markdown en tu carpeta. Nada te ata a Vivarium.</li>
+        <li style="display: flex; gap: 12px;"><ki-icon name="leaf" style="width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Sin contadores, rachas ni avisos que presionen.</li>
+      </ul>
+      <section aria-label="Cómo hablamos aquí" style="width: 100%; display: flex; flex-direction: column; gap: 8px;">
+        <p class="vv-eyebrow">Cómo hablamos aquí</p>
+        <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px;"><div style="display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--vv-line);"><dt style="font-family: var(--vv-font-prose); font-size: 16px; line-height: 22px; font-weight: 500;">Árbol</dt><dd style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">tu obra entera</dd></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--vv-line);"><dt style="font-family: var(--vv-font-prose); font-size: 16px; line-height: 22px; font-weight: 500;">Semilla</dt><dd style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">la idea de la que nace</dd></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--vv-line);"><dt style="font-family: var(--vv-font-prose); font-size: 16px; line-height: 22px; font-weight: 500;">Rama</dt><dd style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">un episodio, capítulo o parte</dd></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--vv-line);"><dt style="font-family: var(--vv-font-prose); font-size: 16px; line-height: 22px; font-weight: 500;">Raíz</dt><dd style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">lo que sabes: personajes, lugares, secretos</dd></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--vv-line);"><dt style="font-family: var(--vv-font-prose); font-size: 16px; line-height: 22px; font-weight: 500;">Especie</dt><dd style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">cómo crece ese tipo de árbol</dd></div></dl>
+        <span class="vv-meta">Lo tendrás siempre a mano en el icono «?» junto a cada término.</span>
+      </section>
+      <ki-button variant="primary" href="ConexionesVacia.dc.html">Empezar</ki-button>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

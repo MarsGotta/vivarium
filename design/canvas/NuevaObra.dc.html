@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Nuevo árbol, paso 1</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-opt{display:flex;flex-direction:column;gap:4px;text-align:left;padding:14px 16px;border-radius:12px;border:1px solid rgba(var(--vv-ink-rgb), 0.16);background:var(--vv-raised);font:inherit;color:var(--vv-ink);cursor:pointer}
+.vv-opt:hover{border-color:rgba(var(--vv-ink-rgb), 0.3)}
+.vv-opt[aria-pressed="true"]{border-color:transparent;box-shadow:0 0 0 2px var(--vv-moss);background:var(--vv-moss-wash)}
+.vv-opt:disabled{cursor:default;background:transparent;color:var(--vv-ink-3)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="height: 52px; display: flex; align-items: center; padding: 0 18px; position: relative;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600;">Nuevo árbol</span>
+  </header>
+  <main style="flex: 1 1 auto; border-top: 1px solid var(--vv-line); background: var(--vv-paper); display: flex; justify-content: center; padding: 56px 24px 48px;">
+    <div style="width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 28px;">
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <p class="vv-eyebrow">Paso 1 de 2</p>
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.015em;">Empieza un árbol</h1>
+        <p style="margin: 0; font-size: 15px; line-height: 24px; color: var(--vv-ink-2);">Un árbol es tu obra entera: sus ramas son los capítulos y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.</p>
+      </div>
+
+      <ki-input label="Nombre del árbol" value="Las noches largas" help-text="Puedes cambiarlo cuando quieras."></ki-input>
+
+      <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px;">
+        <legend style="font-size: 13px; font-weight: 600; padding: 0 0 10px; display: flex; align-items: center; gap: 4px;">Especie<ki-tooltip label="Especie (Kit) · Cómo crece este tipo de árbol: sus tipos de raíz y plantillas, la forma de sus ramas y con qué criterios se revisa." placement="top"><ki-icon-button variant="quaternary" size="xs" label="Qué es una especie"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></legend>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+          <button type="button" class="vv-opt" aria-pressed="true"><span style="font-size: 14px; font-weight: 600;">Narrativa larga</span><span class="vv-meta">Novela y ficción por entregas</span></button>
+          <button type="button" class="vv-opt" disabled><span style="font-size: 14px; font-weight: 600;">Poesía</span><span class="vv-meta">Especie que llegará más adelante</span></button>
+          <button type="button" class="vv-opt" disabled><span style="font-size: 14px; font-weight: 600;">Cuento</span><span class="vv-meta">Especie que llegará más adelante</span></button>
+          <button type="button" class="vv-opt" disabled><span style="font-size: 14px; font-weight: 600;">Escritura técnica</span><span class="vv-meta">Especie que llegará más adelante</span></button>
+        </div>
+      </fieldset>
+
+      <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px;">
+        <legend style="font-size: 13px; font-weight: 600; padding: 0 0 10px;">Forma</legend>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+          <button type="button" class="vv-opt" aria-pressed="false"><span style="font-size: 14px; font-weight: 600;">Novela por capítulos</span><span class="vv-meta">Capítulos y partes, se publica al final</span></button>
+          <button type="button" class="vv-opt" aria-pressed="true"><span style="font-size: 14px; font-weight: 600;">Serie por entregas</span><span class="vv-meta">Episodios, capítulos y partes que se publican</span></button>
+        </div>
+      </fieldset>
+
+      <div style="display: flex; align-items: center; gap: 8px; padding-top: 8px;">
+        <ki-button variant="quaternary">Cancelar</ki-button>
+        <div style="flex: 1 1 auto;"></div>
+        <ki-button variant="primary" href="NuevaObraConversacion.dc.html">Continuar a la conversación</ki-button>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

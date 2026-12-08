@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Métricas de oficio por parte</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.of-row{display:grid;grid-template-columns:minmax(0,1.2fr) 80px minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:center;padding:10px 16px;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09);font-size:13px;line-height:20px}
+.of-bars{display:flex;align-items:flex-end;gap:2px;height:24px}
+.of-bars span{width:5px;border-radius:1px;background:var(--vv-moss-2)}
+.of-seg{display:inline-flex;background:var(--vv-panel-3);border-radius:8px;padding:2px}
+.of-seg a{font-size:12px;padding:4px 12px;border-radius:6px;color:var(--vv-ink-2);text-decoration:none}
+.of-seg a[aria-current="page"]{background:var(--vv-raised);color:var(--vv-ink);font-weight:600;box-shadow:0 1px 2px rgba(var(--vv-shadow-rgb), 0.12)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Métricas · Oficio" hint-size="100%,52px"></dc-import>
+  <main style="height: 816px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 32px 40px 0; box-sizing: border-box;">
+    <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 6px; max-width: 680px;">
+          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Oficio por parte</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">La forma de cada parte, para revisar: ritmo, diálogo y repeticiones. Sin notas, sin objetivos y sin comparar con nadie. Se calcula en tu Mac, sin IA.</p>
+        </div>
+        <nav class="of-seg" aria-label="Métricas"><a href="Metricas.dc.html">Raíces</a><a href="#" aria-current="page">Oficio</a></nav>
+      </div>
+
+      <div role="table" aria-label="Oficio por parte" style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden;">
+        <div role="row" class="of-row" style="border-top: 0; background: var(--vv-window); font-size: 12px; font-weight: 600; color: var(--vv-ink-3);">
+          <span role="columnheader">Parte</span><span role="columnheader">Lectura</span><span role="columnheader">Ritmo de frases, párrafo a párrafo</span><span role="columnheader">Diálogo</span><span role="columnheader">Lo que más repites</span>
+        </div>
+        <sc-for list="{{parts}}" as="p" hint-placeholder-count="5">
+          <div role="row" class="of-row" style="{{p.rowStyle}}">
+            <span role="cell" style="display: flex; flex-direction: column;"><span style="font-weight: 600;">{{p.name}}</span><span class="vv-meta">{{p.status}}</span></span>
+            <span role="cell">{{p.min}} min</span>
+            <span role="cell" class="of-bars" aria-label="{{p.rhythmLabel}}"><sc-for list="{{p.bars}}" as="b" hint-placeholder-count="20"><span style="height: {{b}}px;"></span></sc-for></span>
+            <span role="cell" style="display: flex; align-items: center; gap: 8px;"><span aria-hidden="true" style="flex: 1 1 auto; height: 6px; border-radius: 3px; background: var(--vv-sunk-2); overflow: hidden;"><span style="display: block; height: 6px; background: var(--vv-moss-2); width: {{p.dialog}}%;"></span></span><span style="width: 36px; text-align: right; font-variant-numeric: tabular-nums;">{{p.dialog}} %</span></span>
+            <span role="cell" style="color: var(--vv-ink-2);">{{p.repeats}}</span>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;">
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px;">
+          <p class="vv-eyebrow">Tramos planos</p>
+          <span style="font-size: 14px;"><strong>Cap. 4 · Parte (I)</strong>, párrafos 12 a 18</span>
+          <span class="vv-meta">Siete frases seguidas de largo parecido. Puede ser a propósito.</span>
+        </div>
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px;">
+          <p class="vv-eyebrow">Tus muletillas</p>
+          <span style="font-size: 14px;">«mirar», «todavía», «de repente»</span>
+          <span class="vv-meta">Las eliges tú. Se cuentan en cada parte y en Comprobar.</span>
+        </div>
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px;">
+          <p class="vv-eyebrow">Entregas previstas</p>
+          <span style="font-size: 14px;"><strong>Parte (II)</strong> · viernes 12 de diciembre</span>
+          <span class="vv-meta">Solo se muestra aquí, en la rama y en la biblioteca. Sin avisos.</span>
+        </div>
+      </div>
+    </div>
+  </main>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const bars = (s) => s.split(',').map(Number);
+    return {
+      parts: [
+        { name: 'Cap. 5 · Parte (II)', status: 'borrador · prevista vie 12', min: 7, dialog: 38, repeats: '«mirar» ×6, «todavía» ×4', bars: bars('8,14,6,18,10,4,16,12,6,20,9,13,5,11,15,7,12,18,6,10'), rhythmLabel: 'Ritmo variado', rowStyle: 'background: var(--vv-moss-wash);' },
+        { name: 'Cap. 5 · Parte (I)', status: 'publicada', min: 9, dialog: 22, repeats: '«de repente» ×3', bars: bars('12,10,16,8,14,20,10,6,12,18,9,15,11,7,13,16,10,8,14,12'), rhythmLabel: 'Ritmo variado', rowStyle: '' },
+        { name: 'Cap. 4 · Parte (II)', status: 'publicada', min: 8, dialog: 51, repeats: '«mirar» ×5', bars: bars('6,8,5,10,7,6,9,5,8,6,12,7,5,9,6,8,10,6,7,5'), rhythmLabel: 'Frases cortas, mucho diálogo', rowStyle: '' },
+        { name: 'Cap. 4 · Parte (I)', status: 'publicada', min: 11, dialog: 14, repeats: '«todavía» ×5', bars: bars('14,15,14,16,15,14,15,16,15,14,8,18,12,6,16,10,20,9,14,11'), rhythmLabel: 'Un tramo plano al principio', rowStyle: '' },
+        { name: 'Cap. 3 · Parte (I)', status: 'publicada', min: 6, dialog: 33, repeats: 'nada destacable', bars: bars('10,6,14,9,12,7,16,11,5,13,8,15,10,6,12,9,14,7,11,8'), rhythmLabel: 'Ritmo variado', rowStyle: '' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

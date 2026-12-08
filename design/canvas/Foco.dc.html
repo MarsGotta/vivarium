@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Modo foco</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>body{margin:0;background:var(--vv-paper)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column; background: var(--vv-paper);">
+  <div style="height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 18px; opacity: 0.55;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span class="vv-meta">Parte (II)</span>
+    <ki-icon-button variant="quaternary" size="sm" label="Salir del modo foco"><ki-icon name="minimize-2"></ki-icon></ki-icon-button>
+  </div>
+
+  <main style="flex: 1 1 auto; display: flex; justify-content: center; padding: 72px 24px 48px;">
+    <div class="vv-prose" style="width: 100%; max-width: 640px; font-size: 19px; line-height: 1.75;">
+      <p>Durante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción con una tristeza que no era suya. Nora se tocó el bolsillo del abrigo; allí seguía el fajo de cartas, atado con un cordel que ya no aguantaba otro nudo.</p>
+      <p>Cuando la campana dio las diez, Iris se volvió por fin. Tenía la cara de quien ha decidido algo y todavía no sabe qué.</p>
+      <p>—¿Piensas quedarte callada hasta que salga el ferry?</p>
+      <p>Nora repasó las frases que había preparado esa tarde en la lonja, entre cajas de hielo, en voz baja para que el encargado no la oyera. Ninguna estaba hecha para un muelle a oscuras.</p>
+      <p style="margin: 0;">—Es solo el frío —dijo<span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.1em; background: var(--vv-moss); vertical-align: -0.15em; margin-left: 1px;"></span></p>
+    </div>
+  </main>
+
+  <div style="height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: var(--vv-ink-3);">
+    <span class="vv-kbd">esc</span> para volver
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Traer un árbol, propuesta por grupos</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-step{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--vv-ink-3)}
+.vv-step-n{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:1px solid rgba(var(--vv-ink-rgb), 0.2)}
+.vv-field{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;font-size:13px;line-height:20px;padding:6px 0}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="height: 52px; display: flex; align-items: center; padding: 0 18px; position: relative;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600;">Traer un árbol existente</span>
+  </header>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <nav aria-label="Grupos" style="flex: 1 1 260px; min-width: 0; height: 848px; box-sizing: border-box; padding: 24px 12px; display: flex; flex-direction: column; gap: 20px;">
+      <ol aria-label="Pasos" style="list-style: none; margin: 0; padding: 0 8px; display: flex; flex-direction: column; gap: 10px;">
+        <li class="vv-step" style="color: var(--vv-moss-ink);"><span class="vv-step-n" style="background: var(--vv-moss-tint); border-color: transparent;"><ki-icon name="check" style="width: 12px; height: 12px;" aria-hidden="true"></ki-icon></span>Inventario</li>
+        <li class="vv-step" style="color: var(--vv-moss-ink);"><span class="vv-step-n" style="background: var(--vv-moss-tint); border-color: transparent;"><ki-icon name="check" style="width: 12px; height: 12px;" aria-hidden="true"></ki-icon></span>Plan</li>
+        <li class="vv-step" aria-current="step" style="color: var(--vv-ink); font-weight: 600;"><span class="vv-step-n" style="background: var(--vv-inverse); color: var(--vv-inverse-ink); border-color: transparent;">3</span>Propuesta de la IA</li>
+        <li class="vv-step"><span class="vv-step-n">4</span>Aplicar</li>
+      </ol>
+      <div style="display: flex; flex-direction: column; gap: 1px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+        <p class="vv-eyebrow" style="padding: 0 8px 6px;">Grupos</p>
+        <a class="vv-row" href="#"><ki-icon name="circle-check" style="width: 16px; height: 16px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>Personajes<span class="vv-row-meta">aceptado</span></a>
+        <a class="vv-row" href="#" aria-current="page"><ki-icon name="link-2" style="width: 16px; height: 16px;" aria-hidden="true"></ki-icon>Relaciones<span class="vv-row-meta">3</span></a>
+        <a class="vv-row" href="#"><ki-icon name="lock" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Secretos<span class="vv-row-meta">2</span></a>
+        <a class="vv-row" href="#"><ki-icon name="git-branch" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Ramas<span class="vv-row-meta">22</span></a>
+      </div>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; height: 848px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-paper); display: flex; flex-direction: column;">
+      <div style="flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 32px 40px 0;">
+        <div style="max-width: 820px; display: flex; flex-direction: column; gap: 20px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;">
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <p class="vv-eyebrow">Grupo 2 de 4</p>
+              <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Relaciones</h1>
+              <span style="font-size: 14px; color: var(--vv-ink-2);">Extraído de <span style="font-family: var(--vv-font-mono); font-size: 12px;">biblia/09-relaciones.md</span> por Claude</span>
+            </div>
+            <div style="display: flex; gap: 6px;">
+              <ki-button variant="quaternary" size="sm">Descartar el grupo</ki-button>
+              <ki-button variant="primary" size="sm">Aceptar el grupo</ki-button>
+            </div>
+          </div>
+
+          <sc-for list="{{rels}}" as="r" hint-placeholder-count="3">
+            <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; align-items: center; gap: 8px; padding-bottom: 4px;">
+                <ki-icon name="link-2" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>
+                <span style="font-size: 14px; font-weight: 600;">{{r.name}}</span>
+                <span class="vv-meta">{{r.status}}</span>
+                <ki-button variant="quaternary" size="xs" style="margin-left: auto;">Corregir</ki-button>
+              </div>
+              <div class="vv-field"><span class="vv-meta">Entre</span><span>{{r.who}}</span></div>
+              <div class="vv-field"><span class="vv-meta">Etiqueta</span><span>{{r.label}}</span></div>
+              <div class="vv-field"><span class="vv-meta">De la biblia</span><span style="font-family: var(--vv-font-prose); font-size: 14px; color: var(--vv-ink-2);">«{{r.quote}}»</span></div>
+            </div>
+          </sc-for>
+
+          <ki-alert tone="warning" heading="Un hecho queda como borrador">«Theo y Nora hacen las paces» sale del capítulo 5, parte (II), que aún no está publicada.</ki-alert>
+        </div>
+      </div>
+      <div style="height: 72px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 40px; border-top: 1px solid var(--vv-line);">
+        <ki-progress value="25" label="Grupos revisados" style="width: 160px;"></ki-progress>
+        <span class="vv-meta">1 de 4 grupos revisados</span>
+        <div style="flex: 1 1 auto;"></div>
+        <ki-button variant="secondary" size="sm" disabled>Aplicar la migración</ki-button>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      rels: [
+        { name: 'Nora e Iris', status: 'firme', who: 'Nora Vance · Iris', label: 'la marea entre ellas', quote: 'Comparten un barco desde los quince y nunca han hablado de quién lo paga.' },
+        { name: 'Nora y Theo', status: 'firme', who: 'Nora Vance · Theo', label: 'primos', quote: 'Comparten abuela y una barca vieja que ninguno quiere vender.' },
+        { name: 'Theo y Nora, después', status: 'borrador', who: 'Theo · Nora Vance', label: 'tregua', quote: 'Theo y Nora hacen las paces.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

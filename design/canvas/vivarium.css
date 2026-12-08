@@ -1,0 +1,572 @@
+/* Vivarium — tokens propios (v1, macOS). Claro en :root; oscuro en .vv-dark, al final del archivo.
+   Capa 1: tokens --vv-*.  Capa 2: re-asignación de la capa temática y semántica de Kimen (--ki-*),
+   así los componentes ki-* se pintan con Vivarium sin tocar su CSS. */
+
+:root {
+  /* Superficies */
+  --vv-window: #F3F2EE;      /* fondo de ventana, navegador, paneles */
+  --vv-paper: #FDFDFB;       /* el papel del editor */
+  --vv-raised: #FFFFFF;      /* tarjetas, campos, emergentes */
+  --vv-sunk: #EAE9E3;        /* hover y selección neutra */
+  --vv-sunk-2: #E2E1DA;
+  --vv-panel: #F7F6F2;       /* paneles laterales y cabeceras suaves */
+  --vv-panel-2: #F0EFEA;
+  --vv-panel-3: #EEEDE8;
+  --vv-line: rgba(30, 32, 28, 0.09);
+  --vv-line-2: rgba(30, 32, 28, 0.16);
+
+  /* Tinta */
+  --vv-ink: #1E201C;
+  --vv-ink-2: #555950;
+  --vv-ink-3: #686C63;
+  --vv-ink-4: #898C83;       /* solo trazos y líneas del mapa, nunca texto */
+  --vv-ink-soft: #2A2D27;    /* prosa propuesta por la IA */
+  --vv-ink-inverse: #FAFAF7;
+  --vv-inverse: #22241F;     /* avisos flotantes, pasos activos: fondo */
+  --vv-inverse-ink: #FAFAF7; /* …y su texto */
+  --vv-on-accent: #FFFFFF;   /* texto sobre musgo lleno */
+
+  /* Musgo: el único acento. Selección, enlaces, foco, menciones */
+  --vv-moss: #3E6A4F;
+  --vv-moss-ink: #2F5540;
+  --vv-moss-tint: #E6EEE8;
+  --vv-moss-wash: #F1F5F2;
+  --vv-moss-line: rgba(62, 106, 79, 0.5);
+  --vv-moss-2: #6E9A7D;      /* barras de ritmo, datos */
+  --vv-moss-3: #A0BEAA;
+  --vv-moss-4: #C8D9CD;
+
+  /* Marcas del texto */
+  --vv-leaf: #F5EAC9;        /* hoja (comentario) sobre la prosa */
+  --vv-leaf-active: #EED9A0;
+  --vv-spell: #B0453A;       /* ondulado de ortografía */
+  --vv-draft: #F0F2EE;       /* bloque de borrador de la IA */
+  --vv-del: #9B3D33;
+  --vv-del-bg: #F8E6E2;
+  --vv-add: #2F5540;
+  --vv-add-bg: #E3EFE6;
+  --vv-del-line: rgba(155, 61, 51, 0.6);
+
+  /* Canales para transparencias, p. ej. rgba(var(--vv-ink-rgb), 0.09) */
+  --vv-ink-rgb: 30, 32, 28;
+  --vv-shadow-rgb: 30, 32, 28;
+  --vv-moss-rgb: 62, 106, 79;
+  --vv-paper-rgb: 253, 253, 251;
+  --vv-scrim-rgb: 30, 32, 28;  /* velo bajo un diálogo */
+  --vv-dim: #EAE9E3;         /* fondo atenuado detrás de una hoja o diálogo */
+  --vv-light-off: #DCDBD5;   /* semáforo de ventana inactiva */
+
+  /* Tipo */
+  --vv-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --vv-font-prose: "Literata", "Iowan Old Style", Georgia, serif;
+  --vv-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --vv-text-xs: 11px;
+  --vv-text-sm: 12px;
+  --vv-text-ui: 13px;
+  --vv-text-md: 15px;
+  --vv-text-lg: 17px;
+  --vv-text-xl: 22px;
+  --vv-text-2xl: 30px;
+  --vv-prose-size: 18px;
+  --vv-prose-leading: 1.7;
+  --vv-prose-measure: 640px;
+
+  /* Espacio (rejilla de 4) y forma */
+  --vv-s1: 4px; --vv-s2: 8px; --vv-s3: 12px; --vv-s4: 16px; --vv-s5: 20px; --vv-s6: 24px; --vv-s8: 32px; --vv-s10: 40px; --vv-s12: 48px;
+  --vv-r-sm: 6px;
+  --vv-r-md: 8px;
+  --vv-r-lg: 12px;
+  --vv-r-window: 12px;
+  --vv-shadow-pop: 0 0 0 1px rgba(30,32,28,0.08), 0 8px 24px -6px rgba(30,32,28,0.18);
+
+  /* ——— Kimen re-pintado con Vivarium ——— */
+  --ki-font-family-body: var(--vv-font-ui);
+  --ki-typography-family-body: var(--vv-font-ui);
+  --ki-font-family-display: var(--vv-font-prose);
+  --ki-typography-family-display: var(--vv-font-prose);
+
+  --ki-color-brand-50: #F1F5F2;
+  --ki-color-brand-100: #E6EEE8;
+  --ki-color-brand-200: #C8D9CD;
+  --ki-color-brand-300: #A0BEAA;
+  --ki-color-brand-400: #6E9A7D;
+  --ki-color-brand-500: #3E6A4F;
+  --ki-color-brand-600: #345A43;
+  --ki-color-brand-700: #2B4A37;
+  --ki-color-brand-800: #213A2B;
+  --ki-color-brand-900: #172A1F;
+  --ki-color-brand-950: #101D15;
+
+  --ki-surface-s0: #FFFFFF;
+  --ki-surface-s1: #F3F2EE;
+  --ki-surface-s2: #EEEDE8;
+  --ki-surface-s3: #E7E6E0;
+  --ki-surface-s4: #DCDBD4;
+  --ki-surface-base: #F3F2EE;
+  --ki-surface-primary-high-em: #121410;
+  --ki-surface-primary-med-em: #22241F;
+  --ki-surface-primary-med-em-hover: #3A3D36;
+  --ki-surface-primary-high-em-hover: #22241F;
+  --ki-surface-primary-low-em: #E6EEE8;
+  --ki-surface-primary-tint: #E6EEE8;
+
+  --ki-text-high-em: #1E201C;
+  --ki-text-med-em: #555950;
+  --ki-text-low-em: #686C63;
+  --ki-text-primary-high-em: #3E6A4F;
+  --ki-text-primary-med-em: #4A7A5C;
+  --ki-text-primary-on-primary-light: #2F5540;
+  --ki-text-secondary-on-primary-light: #3E6A4F;
+
+  --ki-outline-low-em: rgba(30, 32, 28, 0.09);
+  --ki-outline-base-em: rgba(30, 32, 28, 0.09);
+  --ki-outline-med-em: rgba(30, 32, 28, 0.16);
+  --ki-outline-control: #898C83;
+  --ki-outline-secondary-button-top: rgba(30, 32, 28, 0.14);
+  --ki-outline-secondary-button-bottom: rgba(30, 32, 28, 0.18);
+  --ki-outline-primary-base-em-alpha: rgba(62, 106, 79, 0.22);
+  --ki-focus-ring-color: #3E6A4F;
+
+  --ki-card-radius: 12px;
+}
+
+/* El tema lo decide Vivarium (Ajustes › Apariencia), no el sistema por su cuenta:
+   la raíz queda en claro y .vv-dark (al final) pasa a oscuro su sub-árbol. */
+:root, html, body { color-scheme: light; }
+
+/* ——— Piezas propias de Vivarium (lo que Kimen aún no tiene) ——— */
+
+.vv-window { font-family: var(--vv-font-ui); font-size: var(--vv-text-ui); color: var(--vv-ink); background: var(--vv-window); -webkit-font-smoothing: antialiased; }
+.vv-lights { display: flex; gap: 8px; }
+.vv-lights span { width: 12px; height: 12px; border-radius: 50%; background: var(--vv-light-off); box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.12); }
+.vv-lights span:nth-child(1) { background: #EC6A5E; }
+.vv-lights span:nth-child(2) { background: #F4BF4F; }
+.vv-lights span:nth-child(3) { background: #61C554; }
+
+.vv-eyebrow { font-size: var(--vv-text-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vv-ink-3); margin: 0; }
+.vv-meta { font-size: var(--vv-text-sm); color: var(--vv-ink-3); }
+
+/* Árbol del navegador */
+.vv-row { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; border-radius: var(--vv-r-sm); color: var(--vv-ink); font-size: var(--vv-text-ui); text-decoration: none; }
+.vv-row:hover { background: var(--vv-sunk); }
+.vv-row[aria-current="page"] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-weight: 600; }
+.vv-row .vv-row-meta { margin-inline-start: auto; font-size: var(--vv-text-xs); color: var(--vv-ink-3); font-weight: 500; }
+
+/* Prosa */
+.vv-prose { font-family: var(--vv-font-prose); font-size: var(--vv-prose-size); line-height: var(--vv-prose-leading); color: var(--vv-ink); font-optical-sizing: auto; }
+.vv-prose p { margin: 0 0 1em; }
+.vv-mention { text-decoration: underline; text-decoration-color: var(--vv-moss-line); text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-style: dotted; }
+.vv-mention-on { background: var(--vv-moss-wash); text-decoration-style: solid; border-radius: 2px; }
+.vv-spell { text-decoration: underline wavy var(--vv-spell); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.vv-leaf { background: var(--vv-leaf); border-radius: 2px; padding: 1px 0; }
+.vv-leaf-on { background: var(--vv-leaf-active); }
+.vv-select { background: rgba(var(--vv-moss-rgb), 0.18); }
+.vv-del { color: var(--vv-del); background: var(--vv-del-bg); text-decoration: line-through; text-decoration-color: var(--vv-del-line); border-radius: 2px; }
+.vv-add { color: var(--vv-add); background: var(--vv-add-bg); border-radius: 2px; }
+
+/* Emergentes */
+.vv-pop { background: var(--vv-raised); border-radius: var(--vv-r-lg); box-shadow: var(--vv-shadow-pop); }
+
+/* Menús y desplegables (Kimen aún no tiene ki-menu) */
+.vv-menu { background: var(--vv-raised); border-radius: 10px; box-shadow: var(--vv-shadow-pop); padding: 5px; min-width: 220px; display: flex; flex-direction: column; font-size: 13px; color: var(--vv-ink); }
+.vv-mi { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 8px; border-radius: 6px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.vv-mi:hover, .vv-mi[data-active] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); }
+.vv-mi[aria-disabled="true"] { color: var(--vv-ink-3); background: transparent; cursor: default; }
+.vv-mi .vv-mi-key { margin-left: auto; padding-left: 16px; font-size: 12px; color: var(--vv-ink-3); }
+.vv-mi .vv-mi-check { width: 14px; flex: none; display: inline-flex; }
+.vv-mi-danger { color: var(--vv-del); }
+.vv-sep { height: 1px; background: var(--vv-line); margin: 4px 6px; }
+.vv-menu-label { font-size: 11px; font-weight: 600; color: var(--vv-ink-3); padding: 6px 8px 2px; }
+
+/* Ayuda del vocabulario: «?» con la definición de cada término de Vivarium */
+.vv-help { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--vv-ink-3); cursor: help; vertical-align: middle; flex: none; }
+.vv-help:hover, .vv-help:focus-visible { color: var(--vv-moss); }
+.vv-help:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
+.vv-help::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; background: var(--vv-inverse); color: var(--vv-inverse-ink); font: 400 12px/18px var(--vv-font-ui); letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; opacity: 0; pointer-events: none; z-index: 30; }
+.vv-help[data-below]::after { bottom: auto; top: calc(100% + 8px); }
+.vv-help[data-start]::after { left: -8px; transform: none; }
+.vv-help:hover::after, .vv-help:focus-visible::after, .vv-help[data-open]::after { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .vv-help::after { transition: opacity 150ms cubic-bezier(0.25, 0.1, 0.25, 1); } }
+
+/* Teclas */
+.vv-kbd { font-family: var(--vv-font-ui); font-size: var(--vv-text-xs); color: var(--vv-ink-3); border: 1px solid var(--vv-line-2); border-radius: 4px; padding: 0 4px; line-height: 16px; }
+
+/* Navegador: arrastrar para reordenar y «+» al pasar el ratón */
+.vv-row { position: relative; }
+.vv-grip { position: absolute; left: -7px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--vv-ink-3); opacity: 0; cursor: grab; }
+.vv-row:hover .vv-grip, .vv-row[data-hover] .vv-grip { opacity: 1; }
+.vv-row-add { display: none; margin-left: auto; width: 20px; height: 20px; border-radius: 5px; align-items: center; justify-content: center; color: var(--vv-ink-2); }
+.vv-row-add:hover { background: var(--vv-sunk-2); }
+.vv-row:hover .vv-row-add, .vv-row[data-hover] .vv-row-add { display: inline-flex; }
+.vv-row:hover .vv-row-meta, .vv-row[data-hover] .vv-row-meta { display: none; }
+.vv-row[data-hover] { background: var(--vv-sunk); }
+.vv-group-h { display: flex; align-items: center; gap: 4px; padding: 0 4px 4px 8px; min-height: 22px; }
+.vv-group-h .vv-row-add { margin-left: auto; }
+.vv-group-h:hover .vv-row-add { display: inline-flex; }
+.vv-drop-line { height: 2px; margin: -1px 8px; border-radius: 1px; background: var(--vv-moss); position: relative; }
+.vv-drop-line::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--vv-moss); background: var(--vv-window); box-sizing: border-box; }
+.vv-dragging { background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); cursor: grabbing; transform: rotate(-1deg); }
+.vv-drag-origin { opacity: 0.35; }
+.vv-drop-target { background: var(--vv-moss-wash); box-shadow: inset 0 0 0 1.5px var(--vv-moss); border-radius: 8px; }
+
+/* ═════════════════════════ Modo oscuro ═════════════════════════
+   Uso: class="vv-dark" data-ki-theme="vivarium" data-ki-color-scheme="dark" en la raíz que se oscurece
+   (en la app, <html>; en el lienzo, la raíz de cada artboard «Oscuro…»).
+   · data-ki-theme hace que Kimen vuelva a derivar sus tokens de componente en ese elemento.
+   · data-ki-color-scheme="dark" resuelve los light-dark() de Kimen hacia su lado oscuro.
+   · Este bloque re-asigna los tokens de Vivarium y la capa semántica de Kimen para oscuro.
+   Ajustes › Apariencia: Claro · Oscuro · Como el sistema (por defecto). «Como el sistema» pone o quita
+   estas tres marcas en <html> al cambiar prefers-color-scheme. */
+
+/* 1 · Kimen: los tokens semánticos que se calculan a partir de otros se declaran en :root y llegan ya
+   resueltos con valores claros. Se re-declaran aquí, igual que Kimen los publica, para que se resuelvan
+   con los valores oscuros de abajo. (Generado desde ds/kimen/components/bundle.css.) */
+.vv-dark {
+  --ki-color-brand-high-em:var(--ki-color-gray-950);
+  --ki-color-brand-med-em:var(--ki-color-gray-700);
+  --ki-color-brand-low-em:var(--ki-color-gray-600);
+  --ki-color-brand-base-em:var(--ki-color-gray-400);
+  --ki-color-brand-primary-text-on-primary:var(--ki-color-white-100);
+  --ki-color-brand-secondary-text-on-primary:var(--ki-color-white-72);
+  --ki-color-brand-primary-text-on-success:var(--ki-color-white-100);
+  --ki-color-brand-secondary-text-on-success:var(--ki-color-white-80);
+  --ki-surface-transparent:var(--ki-color-transparent-black);
+  --ki-surface-white:var(--ki-color-white-100);
+  --ki-surface-black:var(--ki-color-black-100);
+  --ki-surface-tint:var(--ki-color-brand-500);
+  --ki-surface-secondary-med-em:var(--ki-surface-primary-med-em);
+  --ki-surface-secondary-low-em:var(--ki-surface-primary-low-em);
+  --ki-surface-tertiary-med-em:var(--ki-surface-primary-med-em);
+  --ki-surface-tertiary-low-em:var(--ki-surface-primary-low-em);
+  --ki-surface-info-med-em:var(--ki-color-info-500);
+  --ki-surface-success-high-em:var(--ki-color-success-700);
+  --ki-surface-success-med-em:var(--ki-color-success-500);
+  --ki-surface-warning-med-em:var(--ki-color-warning-500);
+  --ki-surface-danger-high-em:var(--ki-color-danger-700);
+  --ki-surface-danger-med-em:var(--ki-color-danger-500);
+  --ki-surface-raised:var(--ki-surface-s1);
+  --ki-surface-success-high-em-hover:var(--ki-color-success-800);
+  --ki-surface-danger-high-em-hover:var(--ki-color-danger-800);
+  --ki-text-primary-on-secondary:var(--ki-text-primary-on-primary);
+  --ki-text-primary-on-secondary-light:var(--ki-text-primary-on-primary-light);
+  --ki-text-primary-on-tertiary:var(--ki-text-primary-on-primary);
+  --ki-text-primary-on-tertiary-light:var(--ki-text-primary-on-primary-light);
+  --ki-text-primary-on-success:var(--ki-color-brand-primary-text-on-success);
+  --ki-text-secondary-on-success:var(--ki-color-brand-secondary-text-on-success);
+  --ki-text-white:var(--ki-color-white-100);
+  --ki-text-black:var(--ki-color-black-100);
+  --ki-text-base:var(--ki-text-high-em);
+  --ki-text-muted:var(--ki-text-med-em);
+  --ki-text-supporting:var(--ki-text-med-em);
+  --ki-text-danger:var(--ki-text-danger-high-em);
+  --ki-text-primary-on-danger:var(--ki-color-white-100);
+  --ki-outline-white:var(--ki-color-white-100);
+  --ki-outline-black:var(--ki-color-black-100);
+  --ki-outline-primary-button-top:var(--ki-color-transparent-black);
+  --ki-outline-primary-button-bottom:var(--ki-color-transparent-black);
+  --ki-state-layer-hover:var(--ki-surface-hover-overlay);
+  --ki-elevation-e5:0 var(--ki-shadow-distance-1) var(--ki-shadow-distance-1) var(--ki-shadow-spread-1) var(--ki-elevation-shadow),0 var(--ki-shadow-distance-2) var(--ki-shadow-distance-2) var(--ki-shadow-spread-2) var(--ki-elevation-shadow),0 var(--ki-shadow-distance-3) var(--ki-shadow-distance-3) var(--ki-shadow-spread-3) var(--ki-elevation-shadow),0 var(--ki-shadow-distance-4) var(--ki-shadow-distance-4) var(--ki-shadow-spread-4) var(--ki-elevation-shadow),0 var(--ki-shadow-distance-5) var(--ki-shadow-distance-5) var(--ki-shadow-spread-5) var(--ki-elevation-shadow);
+  --ki-elevation-e6:0 var(--ki-shadow-distance-1) var(--ki-shadow-distance-1) var(--ki-shadow-spread-1) var(--ki-elevation-shadow),0 var(--ki-shadow-distance-2) var(--ki-shadow-distance-2) var(--ki-shadow-spread-2) var(--ki-elevation-shadow),0 var(--ki-shadow-distance-3) var(--ki-shadow-distance-3) var(--ki-shadow-spread-3) var(--ki-elevation-shadow),0 var(--ki-shadow-distance-4) var(--ki-shadow-distance-4) var(--ki-shadow-spread-4) var(--ki-elevation-shadow),0 var(--ki-shadow-distance-5) var(--ki-shadow-distance-5) var(--ki-shadow-spread-5) var(--ki-elevation-shadow),0 var(--ki-shadow-distance-6) var(--ki-shadow-distance-6) var(--ki-shadow-spread-6) var(--ki-elevation-shadow);
+  --ki-effect-component-backdrop-blur:var(--ki-blur-none);
+  --ki-effect-small-dark-shadow:0 var(--ki-shadow-effect-y) var(--ki-shadow-distance-2) var(--ki-shadow-spread-2) var(--ki-elevation-shadow-dark);
+  --ki-focus-primary:0 0 0 var(--ki-shadow-ring) var(--ki-outline-primary-base-em-alpha);
+  --ki-focus-gray:0 0 0 var(--ki-shadow-ring) var(--ki-outline-med-em);
+  --ki-focus-danger:0 0 0 var(--ki-shadow-ring) var(--ki-outline-danger-base-em-alpha);
+  --ki-focus-ring-width:var(--ki-space-xxs);
+  --ki-focus-ring-offset:var(--ki-space-xxs);
+  --ki-typography-size-caption-1:var(--ki-font-size-caption-1);
+  --ki-typography-size-overline:var(--ki-font-size-overline);
+  --ki-typography-size-caption-2:var(--ki-font-size-caption-2);
+  --ki-typography-size-body-1:var(--ki-font-size-body-1);
+  --ki-typography-size-body-2:var(--ki-font-size-body-2);
+  --ki-typography-size-title-1:var(--ki-font-size-title-1);
+  --ki-typography-size-title-2:var(--ki-font-size-title-2);
+  --ki-typography-size-heading-1:var(--ki-font-size-heading-1);
+  --ki-typography-size-heading-2:var(--ki-font-size-heading-2);
+  --ki-typography-size-heading-3:var(--ki-font-size-heading-3);
+  --ki-typography-size-heading-4:var(--ki-font-size-heading-4);
+  --ki-typography-size-heading-5:var(--ki-font-size-heading-5);
+  --ki-typography-size-heading-6:var(--ki-font-size-heading-6);
+  --ki-typography-size-display-1:var(--ki-font-size-display-1);
+  --ki-typography-size-display-2:var(--ki-font-size-display-2);
+  --ki-typography-size-display-3:var(--ki-font-size-display-3);
+  --ki-typography-size-body:var(--ki-font-size-body-1);
+  --ki-typography-line-height-overline:var(--ki-font-line-height-overline);
+  --ki-typography-line-height-caption-1:var(--ki-font-line-height-caption-1);
+  --ki-typography-line-height-caption-2:var(--ki-font-line-height-caption-2);
+  --ki-typography-line-height-para:var(--ki-font-line-height-para);
+  --ki-typography-line-height-body-1:var(--ki-font-line-height-body-1);
+  --ki-typography-line-height-body-2:var(--ki-font-line-height-body-2);
+  --ki-typography-line-height-title-1:var(--ki-font-line-height-title-1);
+  --ki-typography-line-height-title-2:var(--ki-font-line-height-title-2);
+  --ki-typography-line-height-heading-1:var(--ki-font-line-height-heading-1);
+  --ki-typography-line-height-heading-2:var(--ki-font-line-height-heading-2);
+  --ki-typography-line-height-heading-3:var(--ki-font-line-height-heading-3);
+  --ki-typography-line-height-heading-4:var(--ki-font-line-height-heading-4);
+  --ki-typography-line-height-heading-5:var(--ki-font-line-height-heading-5);
+  --ki-typography-line-height-heading-6:var(--ki-font-line-height-heading-6);
+  --ki-typography-line-height-display-1:var(--ki-font-line-height-display-1);
+  --ki-typography-line-height-display-2:var(--ki-font-line-height-display-2);
+  --ki-typography-line-height-display-3:var(--ki-font-line-height-display-3);
+  --ki-typography-weight-display-normal:var(--ki-font-weight-body-normal);
+  --ki-typography-weight-display-medium:var(--ki-font-weight-display-medium);
+  --ki-typography-weight-display-semibold:var(--ki-font-weight-body-normal);
+  --ki-typography-weight-display-bold:var(--ki-font-weight-body-normal);
+  --ki-typography-weight-body-normal:var(--ki-font-weight-body-normal);
+  --ki-typography-weight-body-medium:var(--ki-font-weight-body-medium);
+  --ki-typography-weight-body-semibold:var(--ki-font-weight-body-semibold);
+  --ki-typography-weight-body-bold:var(--ki-font-weight-body-bold);
+  --ki-typography-letter-spacing-none:var(--ki-font-letter-spacing-none);
+  --ki-typography-letter-spacing-spaced-out:var(--ki-font-letter-spacing-spaced-out);
+  --ki-spacing-inline:var(--ki-space-md);
+  --ki-spacing-block:var(--ki-space-xl);
+  --ki-corner-control:var(--ki-radius-md);
+  --ki-surface-s0:light-dark(var(--ki-color-white-100),var(--ki-color-dark-950));
+  --ki-surface-s1:light-dark(var(--ki-color-gray-50),var(--ki-color-dark-900));
+  --ki-surface-s2:light-dark(var(--ki-color-gray-100),var(--ki-color-dark-800));
+  --ki-surface-s3:light-dark(var(--ki-color-gray-200),var(--ki-color-dark-700));
+  --ki-surface-s4:light-dark(var(--ki-color-gray-300),var(--ki-color-dark-600));
+  --ki-surface-s5:light-dark(var(--ki-color-gray-400),var(--ki-color-dark-500));
+  --ki-surface-special-light-s0-dark-s1:light-dark(var(--ki-surface-s0),var(--ki-surface-s1));
+  --ki-surface-special-light-s0-dark-s2:light-dark(var(--ki-surface-s0),var(--ki-surface-s2));
+  --ki-surface-special-light-s0-dark-s3:light-dark(var(--ki-surface-s0),var(--ki-surface-s3));
+  --ki-surface-special-light-s0-dark-s4:light-dark(var(--ki-surface-s0),var(--ki-surface-s4));
+  --ki-surface-special-light-s0-dark-s5:light-dark(var(--ki-surface-s0),var(--ki-surface-s5));
+  --ki-surface-special-dark-s0-light-s1:light-dark(var(--ki-surface-s1),var(--ki-surface-s0));
+  --ki-surface-special-dark-s0-light-s2:light-dark(var(--ki-surface-s2),var(--ki-surface-s0));
+  --ki-surface-special-dark-s0-light-s3:light-dark(var(--ki-surface-s3),var(--ki-surface-s0));
+  --ki-surface-special-dark-s0-light-s4:light-dark(var(--ki-surface-s4),var(--ki-surface-s0));
+  --ki-surface-special-dark-s0-light-s5:light-dark(var(--ki-surface-s5),var(--ki-surface-s0));
+  --ki-surface-special-light-s1-dark-s2:light-dark(var(--ki-surface-s1),var(--ki-surface-s2));
+  --ki-surface-special-light-s2-dark-s3:light-dark(var(--ki-surface-s2),var(--ki-surface-s3));
+  --ki-surface-special-light-s3-dark-s4:light-dark(var(--ki-surface-s3),var(--ki-surface-s4));
+  --ki-surface-special-light-s4-dark-s5:light-dark(var(--ki-surface-s4),var(--ki-surface-s5));
+  --ki-surface-special-blur-base-light:light-dark(var(--ki-color-white-80),var(--ki-color-dark-700-blur-base-light));
+  --ki-surface-special-blur-base-dark:light-dark(var(--ki-color-white-88),var(--ki-color-dark-700-blur-base-dark));
+  --ki-surface-special-secondary-alpha-base:light-dark(var(--ki-color-white-100),var(--ki-color-dark-800));
+  --ki-surface-inverse-white:light-dark(var(--ki-color-black-100),var(--ki-color-white-100));
+  --ki-surface-inverse-black:light-dark(var(--ki-color-white-100),var(--ki-color-black-100));
+  --ki-surface-primary-high-em:light-dark(#0f0d0a,var(--ki-color-white-100));
+  --ki-surface-primary-med-em-hover:light-dark(#35322e,var(--ki-color-white-100));
+  --ki-surface-primary-base-em:light-dark(var(--ki-color-brand-50),var(--ki-color-brand-950));
+  --ki-surface-info-high-em:light-dark(var(--ki-color-info-600),var(--ki-color-info-400));
+  --ki-surface-info-low-em:light-dark(var(--ki-color-info-100),var(--ki-color-info-900));
+  --ki-surface-info-base-em:light-dark(var(--ki-color-info-50),var(--ki-color-info-950));
+  --ki-surface-success-low-em:light-dark(var(--ki-color-success-100),var(--ki-color-success-900));
+  --ki-surface-success-base-em:light-dark(var(--ki-color-success-50),var(--ki-color-success-950));
+  --ki-surface-warning-high-em:light-dark(var(--ki-color-warning-600),var(--ki-color-warning-400));
+  --ki-surface-warning-low-em:light-dark(var(--ki-color-warning-100),var(--ki-color-warning-900));
+  --ki-surface-warning-base-em:light-dark(var(--ki-color-warning-50),var(--ki-color-warning-950));
+  --ki-surface-danger-low-em:light-dark(var(--ki-color-danger-100),var(--ki-color-danger-900));
+  --ki-surface-danger-base-em:light-dark(var(--ki-color-danger-50),var(--ki-color-danger-950));
+  --ki-surface-disabled-high-em:light-dark(var(--ki-color-gray-500),var(--ki-color-white-32));
+  --ki-surface-disabled-med-em:light-dark(var(--ki-color-gray-300),var(--ki-color-white-18));
+  --ki-surface-disabled-low-em:light-dark(var(--ki-color-gray-200),var(--ki-color-white-12));
+  --ki-surface-disabled-base-em:light-dark(var(--ki-color-gray-100),var(--ki-color-white-8));
+  --ki-surface-hover-overlay:light-dark(var(--ki-color-white-5),var(--ki-color-black-5));
+  --ki-surface-hover-overlay-inverse:light-dark(var(--ki-color-black-3),var(--ki-color-white-3));
+  --ki-surface-pressed-overlay-inverse:light-dark(var(--ki-color-black-5),var(--ki-color-white-5));
+  --ki-surface-base:light-dark(var(--ki-surface-s1),var(--ki-surface-s0));
+  --ki-surface-tooltip-inverse:light-dark(var(--ki-color-gray-900),var(--ki-color-gray-100));
+  --ki-text-high-em:light-dark(var(--ki-color-gray-950),#edebe7);
+  --ki-text-base-em:light-dark(var(--ki-color-brand-base-em),var(--ki-color-white-32));
+  --ki-text-primary-on-primary:light-dark(var(--ki-color-white-100),var(--ki-color-dark-950));
+  --ki-text-secondary-on-primary:light-dark(var(--ki-color-white-80),rgba(17,11,7,0.78));
+  --ki-text-text-on-neutral:light-dark(var(--ki-color-white-100),var(--ki-color-black-100));
+  --ki-text-inverse-white:light-dark(var(--ki-color-black-100),var(--ki-color-white-100));
+  --ki-text-inverse-black:light-dark(var(--ki-color-white-100),var(--ki-color-black-100));
+  --ki-text-inverse-primary:light-dark(var(--ki-color-brand-300),var(--ki-color-brand-600));
+  --ki-text-primary-base-em:light-dark(var(--ki-color-brand-100),var(--ki-color-brand-900));
+  --ki-text-info-high-em:light-dark(var(--ki-color-info-800),var(--ki-color-info-300));
+  --ki-text-info-med-em:light-dark(#0c7697,var(--ki-color-info-400));
+  --ki-text-info-base-em:light-dark(var(--ki-color-info-100),var(--ki-color-info-900));
+  --ki-text-success-high-em:light-dark(var(--ki-color-success-700),var(--ki-color-success-300));
+  --ki-text-success-med-em:light-dark(#0b7d4e,var(--ki-color-success-400));
+  --ki-text-success-base-em:light-dark(var(--ki-color-success-100),var(--ki-color-success-900));
+  --ki-text-warning-high-em:light-dark(var(--ki-color-warning-800),var(--ki-color-warning-300));
+  --ki-text-warning-med-em:light-dark(#9b6009,var(--ki-color-warning-400));
+  --ki-text-warning-base-em:light-dark(var(--ki-color-warning-100),var(--ki-color-warning-900));
+  --ki-text-danger-high-em:light-dark(#c21a45,var(--ki-color-danger-300));
+  --ki-text-danger-med-em:light-dark(#ce264c,var(--ki-color-danger-400));
+  --ki-text-danger-base-em:light-dark(var(--ki-color-danger-100),var(--ki-color-danger-900));
+  --ki-text-none:light-dark(var(--ki-color-transparent-white),var(--ki-color-transparent-black));
+  --ki-text-tooltip-inverse:light-dark(var(--ki-color-gray-50),var(--ki-color-gray-950));
+  --ki-outline-high-em:light-dark(var(--ki-color-black-12),var(--ki-color-white-12));
+  --ki-outline-strong:light-dark(var(--ki-color-black-48),var(--ki-color-white-48));
+  --ki-outline-control-hover:light-dark(var(--ki-color-black-56),var(--ki-color-white-56));
+  --ki-outline-inverse-white:light-dark(var(--ki-color-black-100),var(--ki-color-white-100));
+  --ki-outline-inverse-black:light-dark(var(--ki-color-white-100),var(--ki-color-black-100));
+  --ki-outline-primary-high-em:light-dark(var(--ki-color-brand-500),var(--ki-color-brand-300));
+  --ki-outline-primary-med-em:light-dark(var(--ki-color-brand-300),var(--ki-color-brand-500));
+  --ki-outline-primary-low-em:light-dark(var(--ki-color-brand-200),var(--ki-color-brand-700));
+  --ki-outline-primary-base-em:light-dark(var(--ki-color-brand-100),var(--ki-color-brand-900));
+  --ki-outline-info-high-em:light-dark(var(--ki-color-info-500),var(--ki-color-info-300));
+  --ki-outline-info-med-em:light-dark(var(--ki-color-info-300),var(--ki-color-info-500));
+  --ki-outline-info-low-em:light-dark(var(--ki-color-info-200),var(--ki-color-info-700));
+  --ki-outline-info-base-em:light-dark(var(--ki-color-info-100),var(--ki-color-info-900));
+  --ki-outline-success-high-em:light-dark(var(--ki-color-success-500),var(--ki-color-success-300));
+  --ki-outline-success-med-em:light-dark(var(--ki-color-success-300),var(--ki-color-success-500));
+  --ki-outline-success-low-em:light-dark(var(--ki-color-success-200),var(--ki-color-success-700));
+  --ki-outline-success-base-em:light-dark(var(--ki-color-success-100),var(--ki-color-success-900));
+  --ki-outline-warning-high-em:light-dark(var(--ki-color-warning-500),var(--ki-color-warning-300));
+  --ki-outline-warning-med-em:light-dark(var(--ki-color-warning-300),var(--ki-color-warning-500));
+  --ki-outline-warning-low-em:light-dark(var(--ki-color-warning-200),var(--ki-color-warning-700));
+  --ki-outline-warning-base-em:light-dark(var(--ki-color-warning-100),var(--ki-color-warning-900));
+  --ki-outline-danger-high-em:light-dark(var(--ki-color-danger-500),var(--ki-color-danger-300));
+  --ki-outline-danger-med-em:light-dark(var(--ki-color-danger-300),var(--ki-color-danger-500));
+  --ki-outline-danger-low-em:light-dark(var(--ki-color-danger-200),var(--ki-color-danger-700));
+  --ki-outline-danger-base-em:light-dark(var(--ki-color-danger-100),var(--ki-color-danger-900));
+  --ki-outline-none:light-dark(var(--ki-color-transparent-white),var(--ki-color-transparent-black));
+  --ki-inverse-white-alpha-3:light-dark(var(--ki-color-black-3),var(--ki-color-white-3));
+  --ki-inverse-white-alpha-6:light-dark(var(--ki-color-black-5),var(--ki-color-white-5));
+  --ki-inverse-white-alpha-9:light-dark(var(--ki-color-black-8),var(--ki-color-white-8));
+  --ki-inverse-white-alpha-12:light-dark(var(--ki-color-black-12),var(--ki-color-white-12));
+  --ki-inverse-white-alpha-18:light-dark(var(--ki-color-black-18),var(--ki-color-white-18));
+  --ki-inverse-white-alpha-24:light-dark(var(--ki-color-black-24),var(--ki-color-white-24));
+  --ki-inverse-white-alpha-32:light-dark(var(--ki-color-black-32),var(--ki-color-white-32));
+  --ki-inverse-white-alpha-40:light-dark(var(--ki-color-black-40),var(--ki-color-white-40));
+  --ki-inverse-white-alpha-48:light-dark(var(--ki-color-black-48),var(--ki-color-white-48));
+  --ki-inverse-white-alpha-56:light-dark(var(--ki-color-black-56),var(--ki-color-white-56));
+  --ki-inverse-white-alpha-64:light-dark(var(--ki-color-black-64),var(--ki-color-white-64));
+  --ki-inverse-white-alpha-72:light-dark(var(--ki-color-black-72),var(--ki-color-white-72));
+  --ki-inverse-white-alpha-80:light-dark(var(--ki-color-black-80),var(--ki-color-white-80));
+  --ki-inverse-white-alpha-88:light-dark(var(--ki-color-black-88),var(--ki-color-white-88));
+  --ki-inverse-white-alpha-solid:light-dark(var(--ki-color-black-100),var(--ki-color-white-100));
+  --ki-inverse-black-alpha-3:light-dark(var(--ki-color-white-3),var(--ki-color-black-3));
+  --ki-inverse-black-alpha-6:light-dark(var(--ki-color-white-5),var(--ki-color-black-5));
+  --ki-inverse-black-alpha-9:light-dark(var(--ki-color-white-8),var(--ki-color-black-8));
+  --ki-inverse-black-alpha-12:light-dark(var(--ki-color-white-12),var(--ki-color-black-12));
+  --ki-inverse-black-alpha-18:light-dark(var(--ki-color-white-18),var(--ki-color-black-18));
+  --ki-inverse-black-alpha-24:light-dark(var(--ki-color-white-24),var(--ki-color-black-24));
+  --ki-inverse-black-alpha-32:light-dark(var(--ki-color-white-32),var(--ki-color-black-32));
+  --ki-inverse-black-alpha-40:light-dark(var(--ki-color-white-40),var(--ki-color-black-40));
+  --ki-inverse-black-alpha-48:light-dark(var(--ki-color-white-48),var(--ki-color-black-48));
+  --ki-inverse-black-alpha-56:light-dark(var(--ki-color-white-56),var(--ki-color-black-56));
+  --ki-inverse-black-alpha-64:light-dark(var(--ki-color-white-64),var(--ki-color-black-64));
+  --ki-inverse-black-alpha-72:light-dark(var(--ki-color-white-72),var(--ki-color-black-72));
+  --ki-inverse-black-alpha-80:light-dark(var(--ki-color-white-80),var(--ki-color-black-80));
+  --ki-inverse-black-alpha-88:light-dark(var(--ki-color-white-88),var(--ki-color-black-88));
+  --ki-inverse-black-alpha-solid:light-dark(var(--ki-color-white-100),var(--ki-color-black-100));
+  --ki-overlay-high-em-inverse:light-dark(var(--ki-color-white-12),var(--ki-color-black-40));
+  --ki-overlay-med-em:light-dark(var(--ki-color-black-24),var(--ki-color-white-3));
+  --ki-overlay-med-em-inverse:light-dark(var(--ki-color-white-3),var(--ki-color-black-24));
+  --ki-state-layer-focus:light-dark(var(--ki-color-white-8),var(--ki-color-black-8));
+  --ki-state-layer-pressed:light-dark(var(--ki-color-white-8),var(--ki-color-black-8));
+  --ki-state-layer-dragged:light-dark(var(--ki-color-white-12),var(--ki-color-black-12));
+  --ki-elevation-shadow:light-dark(var(--ki-color-black-3),var(--ki-color-black-8));
+  --ki-elevation-shadow-med:light-dark(var(--ki-color-black-5),var(--ki-color-black-12));
+  --ki-elevation-shadow-dark:light-dark(var(--ki-color-black-32),var(--ki-color-black-48));
+  --ki-transparent-inverse:light-dark(var(--ki-color-transparent-white),var(--ki-color-transparent-black));
+}
+
+/* 2 · Vivarium en oscuro. Nada de negro puro: tinta y papel cálidos, como en claro.
+   El papel es lo más oscuro (la página donde se escribe); lo elevado se aclara y se separa con
+   un filo de luz en vez de con sombra. El musgo se aclara para mantener 4.5:1 sobre cualquier fondo. */
+.vv-dark {
+  color-scheme: dark;
+
+  --vv-window: #1B1C19;
+  --vv-paper: #161714;
+  --vv-raised: #24261F;
+  --vv-sunk: #2C2E28;
+  --vv-sunk-2: #353730;
+  --vv-panel: #1F201C;
+  --vv-panel-2: #22231F;
+  --vv-panel-3: #252621;
+  --vv-line: rgba(232, 231, 224, 0.10);
+  --vv-line-2: rgba(232, 231, 224, 0.17);
+
+  --vv-ink: #E6E5DD;
+  --vv-ink-2: #B6B7AD;
+  --vv-ink-3: #9A9C91;
+  --vv-ink-4: #6E7068;
+  --vv-ink-soft: #D6D5CD;
+  --vv-ink-inverse: #1B1C19;
+  --vv-inverse: #E6E5DD;
+  --vv-inverse-ink: #1B1C19;
+  --vv-on-accent: #10190F;
+
+  --vv-moss: #88B897;
+  --vv-moss-ink: #A9D0B4;
+  --vv-moss-tint: #233429;
+  --vv-moss-wash: #1D2922;
+  --vv-moss-line: rgba(136, 184, 151, 0.55);
+  --vv-moss-2: #5E8A6C;
+  --vv-moss-3: #44634D;
+  --vv-moss-4: #33473A;
+
+  --vv-leaf: #4B4127;
+  --vv-leaf-active: #625430;
+  --vv-spell: #E58C80;
+  --vv-draft: #1F211D;
+  --vv-del: #F2A99E;
+  --vv-del-bg: #3C2522;
+  --vv-del-line: rgba(242, 169, 158, 0.6);
+  --vv-add: #A9D0B4;
+  --vv-add-bg: #1F3428;
+
+  --vv-ink-rgb: 232, 231, 224;
+  --vv-shadow-rgb: 0, 0, 0;
+  --vv-moss-rgb: 136, 184, 151;
+  --vv-paper-rgb: 22, 23, 20;
+  --vv-scrim-rgb: 0, 0, 0;
+  --vv-dim: #10110E;
+  --vv-light-off: #3A3B36;
+  --vv-shadow-pop: 0 0 0 1px rgba(232, 231, 224, 0.12), 0 12px 32px -6px rgba(0, 0, 0, 0.55);
+
+  /* 3 · Kimen re-pintado en oscuro */
+  --ki-color-brand-50: #1D2922;
+  --ki-color-brand-100: #233429;
+  --ki-color-brand-200: #33473A;
+  --ki-color-brand-300: #44634D;
+  --ki-color-brand-400: #5E8A6C;
+  --ki-color-brand-500: #88B897;
+  --ki-color-brand-600: #9CC5A8;
+  --ki-color-brand-700: #A9D0B4;
+  --ki-color-brand-800: #C3DFCB;
+  --ki-color-brand-900: #DCEDE1;
+  --ki-color-brand-950: #EEF6F0;
+
+  --ki-surface-s0: #161714;
+  --ki-surface-s1: #1B1C19;
+  --ki-surface-s2: #24261F;
+  --ki-surface-s3: #2C2E28;
+  --ki-surface-s4: #353730;
+  --ki-surface-s5: #3F413A;
+  --ki-surface-base: #1B1C19;
+  --ki-surface-raised: #24261F;
+  --ki-surface-primary-high-em: #F2F1EA;
+  --ki-surface-primary-med-em: #E6E5DD;
+  --ki-surface-primary-med-em-hover: #D3D2C9;
+  --ki-surface-primary-high-em-hover: #E6E5DD;
+  --ki-surface-primary-low-em: #233429;
+  --ki-surface-primary-tint: #233429;
+  --ki-surface-special-secondary-alpha-base: #24261F;
+
+  --ki-text-high-em: #E6E5DD;
+  --ki-text-med-em: #B6B7AD;
+  --ki-text-low-em: #9A9C91;
+  --ki-text-primary-on-primary: #1B1C19;
+  --ki-text-primary-high-em: #88B897;
+  --ki-text-primary-med-em: #9CC5A8;
+  --ki-text-primary-on-primary-light: #A9D0B4;
+  --ki-text-secondary-on-primary-light: #88B897;
+
+  --ki-outline-low-em: rgba(232, 231, 224, 0.10);
+  --ki-outline-base-em: rgba(232, 231, 224, 0.10);
+  --ki-outline-med-em: rgba(232, 231, 224, 0.17);
+  --ki-outline-control: #7A7C73;
+  --ki-outline-secondary-button-top: rgba(232, 231, 224, 0.14);
+  --ki-outline-secondary-button-bottom: rgba(232, 231, 224, 0.08);
+  --ki-outline-primary-base-em-alpha: rgba(136, 184, 151, 0.28);
+  --ki-focus-ring-color: #88B897;
+
+  /* Avisos (ki-alert, insignias de estado): el filo de color baja a la mitad para no gritar sobre fondo oscuro */
+  --ki-outline-info-low-em: color-mix(in srgb, var(--ki-color-info-700) 50%, transparent);
+  --ki-outline-warning-low-em: color-mix(in srgb, var(--ki-color-warning-700) 50%, transparent);
+  --ki-outline-success-low-em: color-mix(in srgb, var(--ki-color-success-700) 50%, transparent);
+  --ki-outline-danger-low-em: color-mix(in srgb, var(--ki-color-danger-700) 50%, transparent);
+}
+
+/* El fondo del propio elemento oscurecido sigue a la ventana */
+.vv-dark { background-color: var(--vv-window); color: var(--vv-ink); }

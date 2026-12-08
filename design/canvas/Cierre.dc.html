@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Cierre de ciclo</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-prop{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;padding:14px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.vv-prop-body{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:20px}
+.vv-prop-actions{display:flex;gap:4px}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Cierre de ciclo · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+
+  <main style="flex: 1 1 auto; height: 736px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 40px 32px 0; box-sizing: border-box;">
+    <div style="max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px;">
+      <div style="display: flex; flex-direction: column; gap: 8px; max-width: 640px;">
+        <p class="vv-eyebrow" style="display: flex; align-items: center; gap: 4px;">Parte (II) publicada hoy</p>
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.015em;">Cerrar el ciclo</h1>
+        <p style="margin: 0; font-size: 15px; line-height: 24px; color: var(--vv-ink-2);">Lo que cambió en esta parte, para no perder el hilo. Nada se escribe hasta que lo aceptes.</p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px;">
+        <div style="display: flex; flex-direction: column; gap: 28px;">
+          <section>
+            <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px;">
+              <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Raíces <span class="vv-meta" style="font-weight: 500;">2</span></h2>
+              <ki-button variant="ghost" size="xs">Aceptar el grupo</ki-button>
+            </div>
+            <div class="vv-prop">
+              <div class="vv-prop-body">
+                <span><span style="font-weight: 600;">Las cartas</span> <span class="vv-meta">· Secreto · Quién sabe qué</span></span>
+                <span>Theo · las ha visto desde Ep. 3 · Cap. 5 · (II) <span class="vv-del">borrador</span> <span class="vv-add">firme</span></span>
+              </div>
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--vv-moss-ink); padding-top: 2px;"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Aceptada</span>
+            </div>
+            <div class="vv-prop">
+              <div class="vv-prop-body">
+                <span><span style="font-weight: 600;">Iris</span> <span class="vv-meta">· Personaje · Hechos</span></span>
+                <span class="vv-add" style="align-self: flex-start; padding: 0 4px;">Se fija en el cordel del abrigo; lo deja estar.</span>
+              </div>
+              <div class="vv-prop-actions">
+                <ki-button variant="secondary" size="xs">Aceptar</ki-button>
+                <ki-button variant="quaternary" size="xs">Editar</ki-button>
+                <ki-button variant="quaternary" size="xs">Rechazar</ki-button>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px;">
+              <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Dónde estamos</h2>
+            </div>
+            <div class="vv-prop">
+              <div class="vv-prop-body">
+                <span style="font-family: var(--vv-font-prose); font-size: 15px; line-height: 24px;">Nora no suelta las cartas; <span class="vv-del">Iris no se ha fijado en nada.</span> <span class="vv-add">Iris ha visto el cordel asomar del abrigo.</span></span>
+              </div>
+              <div class="vv-prop-actions">
+                <ki-button variant="secondary" size="xs">Aceptar</ki-button>
+                <ki-button variant="quaternary" size="xs">Editar</ki-button>
+                <ki-button variant="quaternary" size="xs">Rechazar</ki-button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 28px;">
+          <section>
+            <h2 style="margin: 0 0 6px; font-size: 13px; font-weight: 600;">Plan del episodio <span class="vv-meta" style="font-weight: 500;">queda por decidir</span></h2>
+            <div class="vv-prop">
+              <div class="vv-prop-body"><span>Si Iris sube sola al faro en el capítulo 6 o lo deja para la última parte del episodio.</span></div>
+              <div class="vv-prop-actions">
+                <ki-button variant="secondary" size="xs">Aceptar</ki-button>
+                <ki-button variant="quaternary" size="xs">Editar</ki-button>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2 style="margin: 0 0 6px; font-size: 13px; font-weight: 600;">Voz</h2>
+            <div class="vv-prop">
+              <div class="vv-prop-body">
+                <span>Cortas la explicación después del gesto. Aceptaste las tres propuestas que iban en esa dirección.</span>
+                <span class="vv-meta">Cita: «con las manos hundidas en el chaquetón, y Nora contaba…»</span>
+              </div>
+              <div class="vv-prop-actions">
+                <ki-button variant="secondary" size="xs">Aceptar</ki-button>
+                <ki-button variant="quaternary" size="xs">Rechazar</ki-button>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2 style="margin: 0 0 6px; font-size: 13px; font-weight: 600;">Bitácora de práctica</h2>
+            <div class="vv-prop">
+              <div class="vv-prop-body"><span>Subtexto: dos escenas en las que nadie nombra lo que pasa. La del muelle funciona sin explicación.</span></div>
+              <div class="vv-prop-actions">
+                <ki-button variant="secondary" size="xs">Aceptar</ki-button>
+                <ki-button variant="quaternary" size="xs">Editar</ki-button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div style="height: 80px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 0 32px;">
+    <div style="width: 100%; max-width: 1100px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+      <span class="vv-meta">1 de 6 aceptadas · lo que dejes pendiente sigue aquí la próxima vez</span>
+      <div style="flex: 1 1 auto;"></div>
+      <ki-button variant="quaternary" size="sm">Ahora no</ki-button>
+      <ki-button variant="primary" size="sm">Terminar y guardar «Ciclo cerrado: capítulo 5, parte II»</ki-button>
+    </div>
+  </div>
+
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

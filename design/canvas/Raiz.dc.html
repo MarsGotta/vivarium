@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Raíz Las cartas</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>body{margin:0;background:var(--vv-window)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Raíces · Secretos · Las cartas" hint-size="100%,52px"></dc-import>
+
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 816px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="raices" active="secreto" hint-size="100%,816px"></dc-import>
+    </div>
+
+    <main style="flex: 999 1 560px; min-width: 0; height: 816px; overflow: hidden; background: var(--vv-paper); padding: 24px 32px;  box-sizing: border-box;">
+      <div style="max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <ki-icon name="lock" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon>
+              <p class="vv-eyebrow">Raíz · Secreto</p><ki-tooltip label="Raíz (Root) · Todo lo que da contexto y hace de fuente de la verdad: fichas, relaciones, secretos, lugares, referencias." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es una raíz"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip>
+              <ki-badge size="xs" tone="success">Firme</ki-badge>
+            </div>
+            <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Las cartas</h1>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <ki-button variant="quaternary" size="sm" href="Mapa.dc.html"><ki-icon slot="start" name="waypoints"></ki-icon>Abrir en el mapa</ki-button>
+            <ki-button variant="secondary" size="sm"><ki-icon slot="start" name="message-circle-question"></ki-icon>Preguntar a la IA</ki-button>
+          </div>
+        </div>
+
+        <dl style="margin: 0; display: grid; grid-template-columns: 160px minmax(0, 1fr); column-gap: 24px; font-size: 13px; line-height: 20px; border-top: 1px solid var(--vv-line);">
+          <dt style="padding: 10px 0; color: var(--vv-ink-3); border-bottom: 1px solid var(--vv-line);">Alias</dt>
+          <dd style="margin: 0; padding: 10px 0; border-bottom: 1px solid var(--vv-line); display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+            <span style="background: var(--vv-sunk); border-radius: 6px; padding: 0 8px; line-height: 24px;">cartas</span>
+            <span style="background: var(--vv-sunk); border-radius: 6px; padding: 0 8px; line-height: 24px;">el fajo</span>
+            <ki-button variant="ghost" size="xs"><ki-icon slot="start" name="plus"></ki-icon>Añadir alias</ki-button>
+          </dd>
+          <dt style="padding: 10px 0; color: var(--vv-ink-3); border-bottom: 1px solid var(--vv-line);">Quién lo sabe</dt>
+          <dd style="margin: 0; padding: 10px 0; border-bottom: 1px solid var(--vv-line); display: flex; flex-direction: column; gap: 8px;">
+            <span><a href="#">Nora Vance</a> · desde Ep. 1 · Cap. 2</span>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--vv-moss-wash); border-radius: 8px; padding: 6px 6px 6px 10px;">
+              <span class="vv-add" style="padding: 0 4px;">Theo · las ha visto desde Ep. 3 · Cap. 5 · (II)</span>
+              <span class="vv-meta">Propuesta de Claude · quedará como borrador</span>
+              <div style="margin-left: auto; display: flex; gap: 4px;">
+                <ki-button variant="primary" size="xs">Aceptar</ki-button>
+                <ki-button variant="quaternary" size="xs">Rechazar</ki-button>
+              </div>
+            </div>
+          </dd>
+          <dt style="padding: 10px 0; color: var(--vv-ink-3); border-bottom: 1px solid var(--vv-line);">Quién no</dt>
+          <dd style="margin: 0; padding: 10px 0; border-bottom: 1px solid var(--vv-line);"><a href="#">Iris</a></dd>
+          <dt style="padding: 10px 0; color: var(--vv-ink-3); border-bottom: 1px solid var(--vv-line);">Fuente</dt>
+          <dd style="margin: 0; padding: 10px 0; border-bottom: 1px solid var(--vv-line);">Episodio 1 · Capítulo 2 · Parte (I), publicada</dd>
+        </dl>
+
+        <p style="margin: 0; max-width: 640px; font-family: var(--vv-font-prose); font-size: 16px; line-height: 27px;">Nora guarda el fajo en el abrigo desde el capítulo 2 y aún no ha abierto la última carta. Sostiene la temporada 2: quién las escribió y por qué Iris sale en todas.</p>
+
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; padding-top: 8px;">
+          <section style="grid-column: span 2; display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; align-items: baseline; gap: 8px;">
+              <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Menciones</h2>
+              <span class="vv-meta">por nombre y alias · 12 en 5 capítulos</span>
+            </div>
+            <div style="display: flex; flex-direction: column;">
+              <sc-for list="{{mentions}}" as="m" hint-placeholder-count="4">
+                <a href="#" style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid var(--vv-line); text-decoration: none; color: inherit;">
+                  <span class="vv-meta">{{m.where}}</span>
+                  <span style="font-family: var(--vv-font-prose); font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">{{m.text}}</span>
+                </a>
+              </sc-for>
+            </div>
+          </section>
+          <section style="display: flex; flex-direction: column; gap: 10px;">
+            <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Enlaces</h2>
+            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px;">
+              <span class="vv-meta">Sale de</span>
+              <a href="#">Nora Vance</a>
+              <span class="vv-meta" style="padding-top: 6px;">Llega a</span>
+              <a href="#">Nora e Iris</a>
+              <a href="#">El trato</a>
+            </div>
+            <h2 style="margin: 12px 0 0; font-size: 13px; font-weight: 600;">Historial</h2>
+            <span class="vv-meta">Verificada por ti el 21 de noviembre</span>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      mentions: [
+        { where: 'Ep. 3 · Cap. 5 · (II)', text: '…allí seguía el fajo de cartas, atado con un cordel que ya no aguantaba otro nudo.' },
+        { where: 'Ep. 3 · Cap. 4', text: 'Escondió las cartas en la lata de galletas del armario.' },
+        { where: 'Ep. 2 · Cap. 3', text: 'El fajo apareció un día en la barca, sin remitente.' },
+        { where: 'Ep. 1 · Cap. 2', text: 'Las cartas venían sin remite y con un sello de otro puerto.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

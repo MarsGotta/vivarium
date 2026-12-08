@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Índice de escenarios</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.ix-g{display:flex;flex-direction:column}
+.ix-gh{font-size:13px;font-weight:600;padding:16px 0 8px;color:var(--vv-ink)}
+.ix-r{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09);font-size:13px;line-height:20px}
+.ix-id{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;color:var(--vv-ink-3)}
+.ix-links{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 10px;font-size:12px}
+.ix-links a{text-decoration:none;font-weight:500}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1840px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 28px; background: var(--vv-paper);">
+  <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px;">
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+      <p class="vv-eyebrow">Para recorrer el diseño</p>
+      <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 40px; line-height: 48px; font-weight: 500; letter-spacing: -0.02em;">Índice de escenarios</h1>
+    </div>
+    <p style="margin: 0; max-width: 620px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Los 50 escenarios de la v1 y las láminas donde se ven. Las páginas del lienzo siguen el flujo: Primer arranque, Biblioteca y árboles, Escribir, Revisar y publicar, Raíces y mapa, Voz y ajustes. La página Modo oscuro repite todas las pantallas y estados en oscuro, en el mismo orden (<a href="OscuroTokens.dc.html">tokens en oscuro</a>).</p>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: start;">
+    <div>
+      <sc-for list="{{left}}" as="g" hint-placeholder-count="4">
+        <section class="ix-g"><h2 class="ix-gh" style="margin: 0;">{{g.g}}</h2>
+          <sc-for list="{{g.sc}}" as="s" hint-placeholder-count="5">
+            <div class="ix-r"><span class="ix-id">{{s.id}}</span><span>{{s.t}}</span><span class="ix-links"><sc-for list="{{s.links}}" as="l" hint-placeholder-count="1"><a href="{{l.f}}">{{l.n}}</a></sc-for></span></div>
+          </sc-for>
+        </section>
+      </sc-for>
+    </div>
+    <div>
+      <sc-for list="{{right}}" as="g" hint-placeholder-count="6">
+        <section class="ix-g"><h2 class="ix-gh" style="margin: 0;">{{g.g}}</h2>
+          <sc-for list="{{g.sc}}" as="s" hint-placeholder-count="4">
+            <div class="ix-r"><span class="ix-id">{{s.id}}</span><span>{{s.t}}</span><span class="ix-links"><sc-for list="{{s.links}}" as="l" hint-placeholder-count="1"><a href="{{l.f}}">{{l.n}}</a></sc-for></span></div>
+          </sc-for>
+        </section>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1840}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {"left": [{"g": "Conexiones", "sc": [{"id": "E01", "t": "Primera vez sin ninguna IA conectada", "links": [{"f": "ConexionesVacia.dc.html", "n": "Conexiones vacías"}]}, {"id": "E02", "t": "Conectar Claude a través de Claude Code", "links": [{"f": "Bienvenida.dc.html", "n": "Conexiones"}, {"f": "EstadosConexiones.dc.html", "n": "Estados P1"}]}, {"id": "E03", "t": "Claude Code no está instalado", "links": [{"f": "EstadosConexiones.dc.html", "n": "Estados P1"}]}, {"id": "E04", "t": "Conectar Codex con la cuenta de ChatGPT", "links": [{"f": "EstadosConexiones.dc.html", "n": "Estados P1"}, {"f": "Bienvenida.dc.html", "n": "Conexiones"}]}, {"id": "E05", "t": "Seguir sin IA", "links": [{"f": "SinIA.dc.html", "n": "Sin IA"}, {"f": "BibliotecaVacia.dc.html", "n": "Biblioteca vacía"}]}, {"id": "E06", "t": "Límite de uso alcanzado", "links": [{"f": "EstadosRevision.dc.html", "n": "Estados P8–P10"}]}]}, {"g": "Biblioteca y árboles", "sc": [{"id": "E07", "t": "Elegir el espacio de autoría existente", "links": [{"f": "EspacioAutoraExistente.dc.html", "n": "Carpeta existente"}]}, {"id": "E08", "t": "Crear un árbol conversando", "links": [{"f": "NuevaObra.dc.html", "n": "Nuevo árbol"}, {"f": "NuevaObraConversacion.dc.html", "n": "Conversación"}]}, {"id": "E09", "t": "Crear un árbol sin IA", "links": [{"f": "EstadosBiblioteca.dc.html", "n": "Estados P2–P3"}]}, {"id": "E10", "t": "Migrar «Tidewater»", "links": [{"f": "TraerObra.dc.html", "n": "Plan"}, {"f": "TraerObraPropuesta.dc.html", "n": "Propuesta"}, {"f": "EstadosMigracion.dc.html", "n": "Estados P4"}]}, {"id": "E11", "t": "Migración interrumpida", "links": [{"f": "EstadosMigracion.dc.html", "n": "Estados P4"}]}, {"id": "E12", "t": "Hechos de partes sin publicar", "links": [{"f": "TraerObraPropuesta.dc.html", "n": "Propuesta"}]}]}, {"g": "Escribir", "sc": [{"id": "E13", "t": "Retomar después de unos días", "links": [{"f": "Retomar.dc.html", "n": "Retomar"}]}, {"id": "E14", "t": "Preparar una parte", "links": [{"f": "Main.dc.html", "n": "Espacio de trabajo"}]}, {"id": "E15", "t": "Guardado sin botón", "links": [{"f": "BarraEstado.dc.html", "n": "Barra de estado"}, {"f": "Versiones.dc.html", "n": "Versiones"}]}, {"id": "E16", "t": "Cambios hechos fuera de Vivarium", "links": [{"f": "EstadosEditor.dc.html", "n": "Estados P5"}]}, {"id": "E17", "t": "Modo foco", "links": [{"f": "Foco.dc.html", "n": "Modo foco"}]}]}, {"g": "Menciones, ortografía y métricas", "sc": [{"id": "E18", "t": "Una mención se subraya", "links": [{"f": "Main.dc.html", "n": "Espacio de trabajo"}]}, {"id": "E19", "t": "Un apodo sin declarar no cuenta", "links": [{"f": "Retomar.dc.html", "n": "Retomar"}]}, {"id": "E20", "t": "Descartar una mención falsa", "links": [{"f": "MenusEscribir.dc.html", "n": "Menús de escritura"}, {"f": "EstadosRaiz.dc.html", "n": "Estados P6"}]}, {"id": "E21", "t": "El recuento se mueve al escribir", "links": [{"f": "Metricas.dc.html", "n": "Métricas"}]}, {"id": "E22", "t": "Un objeto plantado que no vuelve", "links": [{"f": "Metricas.dc.html", "n": "Métricas"}]}, {"id": "E23", "t": "La ortografía conoce las raíces", "links": [{"f": "MenusEscribir.dc.html", "n": "Menús de escritura"}, {"f": "AjustesSecciones.dc.html", "n": "Ajustes"}]}]}], "right": [{"g": "Raíces, grafo y mapas", "sc": [{"id": "E24", "t": "Crear una raíz a mano", "links": [{"f": "MenusRaices.dc.html", "n": "Menús de raíces"}, {"f": "RaizNueva.dc.html", "n": "Raíz nueva"}]}, {"id": "E25", "t": "Renombrar un personaje", "links": [{"f": "MenusRaices.dc.html", "n": "Menús de raíces"}, {"f": "RaizRenombrar.dc.html", "n": "Raíz renombrada"}]}, {"id": "E26", "t": "Una relación en el mapa", "links": [{"f": "MenusRaices.dc.html", "n": "Menús de raíces"}, {"f": "Mapa.dc.html", "n": "Mapa"}]}, {"id": "E27", "t": "El mapa de un capítulo", "links": [{"f": "MapaCapitulo.dc.html", "n": "Mapa del capítulo"}]}, {"id": "E28", "t": "Quién sabe qué en un momento", "links": [{"f": "MapaCapitulo.dc.html", "n": "Mapa del capítulo"}, {"f": "Raiz.dc.html", "n": "Raíz"}]}]}, {"g": "Chat", "sc": [{"id": "E29", "t": "Idear con la IA", "links": [{"f": "Main.dc.html", "n": "Espacio de trabajo"}, {"f": "Chat.dc.html", "n": "Chat"}]}, {"id": "E30", "t": "Aceptar una propuesta del chat", "links": [{"f": "MenusEscribir.dc.html", "n": "Menús de escritura"}]}, {"id": "E31", "t": "Rechazar una propuesta del chat", "links": [{"f": "MenusEscribir.dc.html", "n": "Menús de escritura"}]}, {"id": "E32", "t": "Pedir un arreglo de prosa desde el chat", "links": [{"f": "Chat.dc.html", "n": "Chat"}]}, {"id": "E33", "t": "Preguntar sobre una selección", "links": [{"f": "EstadosChat.dc.html", "n": "Estados P7"}, {"f": "Revision.dc.html", "n": "Revisión"}]}, {"id": "E34", "t": "Dictar", "links": [{"f": "MenusEscribir.dc.html", "n": "Menús de escritura"}]}]}, {"g": "Revisión y comentarios", "sc": [{"id": "E35", "t": "Revisar una rama", "links": [{"f": "Revision.dc.html", "n": "Revisión"}]}, {"id": "E36", "t": "Aceptar un comentario", "links": [{"f": "Revision.dc.html", "n": "Revisión"}, {"f": "EstadosRevision.dc.html", "n": "Estados P8–P10"}]}, {"id": "E37", "t": "Rechazar un comentario por estilo", "links": [{"f": "EstadosRevision.dc.html", "n": "Estados P8–P10"}]}, {"id": "E38", "t": "Discutir un comentario", "links": [{"f": "EstadosRevision.dc.html", "n": "Estados P8–P10"}]}, {"id": "E39", "t": "Mandar un comentario propio a la IA", "links": [{"f": "MenusEscribir.dc.html", "n": "Menús de escritura"}, {"f": "EstadosRevision.dc.html", "n": "Estados P8–P10"}]}, {"id": "E40", "t": "Comentario suelto", "links": [{"f": "EstadosRevision.dc.html", "n": "Estados P8–P10"}]}, {"id": "E41", "t": "Los comentarios se conservan", "links": [{"f": "Revision.dc.html", "n": "Revisión"}]}]}, {"g": "Borradores de la IA", "sc": [{"id": "E42", "t": "Pedir un borrador", "links": [{"f": "EstadosEditor.dc.html", "n": "Estados P5"}, {"f": "Borrador.dc.html", "n": "Borrador"}]}, {"id": "E43", "t": "Editar un borrador", "links": [{"f": "Borrador.dc.html", "n": "Borrador"}]}, {"id": "E44", "t": "Otra versión", "links": [{"f": "Borrador.dc.html", "n": "Borrador"}, {"f": "Versiones.dc.html", "n": "Versiones"}]}]}, {"g": "Consistencia, publicación y cierre", "sc": [{"id": "E45", "t": "Una contradicción con la biblia", "links": [{"f": "EstadosRevision.dc.html", "n": "Estados P8–P10"}]}, {"id": "E46", "t": "Alguien sabe algo que todavía no sabe", "links": [{"f": "EstadosRevision.dc.html", "n": "Estados P8–P10"}, {"f": "Comprobar.dc.html", "n": "Comprobar"}]}, {"id": "E47", "t": "Marcar una parte como publicada", "links": [{"f": "Publicar.dc.html", "n": "Publicar"}]}, {"id": "E48", "t": "Cerrar el ciclo", "links": [{"f": "Cierre.dc.html", "n": "Cierre"}]}]}, {"g": "Voz, modelos y salud", "sc": [{"id": "E49", "t": "Marcar un pasaje como «esto es»", "links": [{"f": "MenusEscribir.dc.html", "n": "Menús de escritura"}, {"f": "Voz.dc.html", "n": "Tu voz"}]}, {"id": "E50", "t": "Escribe uno, revisa otro, con un modelo caído", "links": [{"f": "EstadosRevision.dc.html", "n": "Estados P8–P10"}, {"f": "AjustesSecciones.dc.html", "n": "Ajustes"}]}]}]};
+  }
+}
+</script>
+</body>
+</html>

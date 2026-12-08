@@ -58,7 +58,7 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P15
 
 ## Kimen and the visual system
 
-- **The design canvas is the exact specification** (product owner, 2026-12-08). Every screen must match it 100% in layout, spacing, sizes, typography, colors, icons, copy and states, in light and dark. It is not an inspiration.
+- **The design canvas is the exact specification** (product owner, 2026-12-08). Every screen must match it 100% in layout, spacing, sizes, typography, colors, icons, copy and states, in light and dark. It is not an inspiration. Its de-identified copy is in `design/canvas/`: open the screen's artboard and `design/canvas/vivarium.css`, and take exact values from there.
   - The only departures allowed are copy changes the owner has approved, listed in `gdd/context/owner-decisions.md`.
   - Where a Kimen component cannot be made to match the drawing through tokens, parts and slots, the canvas wins, and the piece is built to match it. Say so in your report.
   - Never "improve" the design. A doubt about the drawing is a `question:`, not a decision.

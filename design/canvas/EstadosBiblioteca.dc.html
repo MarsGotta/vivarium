@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados de la biblioteca y nuevo árbol</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:14px;flex:1 1 auto}
+.st-sheet{background:var(--vv-raised);border-radius:14px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.08),0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);padding:20px;display:flex;flex-direction:column;gap:12px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1120px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · P2 y P3</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Biblioteca y nuevo árbol</h1>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: stretch;">
+    <div class="st-cell">
+      <p class="vv-eyebrow">Primera vez · dónde viven los árboles</p>
+      <div class="st-frame" style="background: var(--vv-dim); justify-content: center;">
+        <div class="st-sheet">
+          <span style="font-size: 15px; font-weight: 600;">¿Dónde guardas tus árboles?</span>
+          <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Vivarium trabaja sobre una carpeta tuya, en Markdown. Si dejas de usarlo, todo sigue ahí.</span>
+          <ki-button variant="primary" size="sm">Elegir una carpeta existente</ki-button>
+          <ki-button variant="secondary" size="sm">Crear una carpeta nueva</ki-button>
+        </div>
+        <div class="st-sheet">
+          <span style="font-size: 15px; font-weight: 600;">Guardar versiones en lia-montero</span>
+          <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Esta carpeta aún no guarda versiones. Vivarium creará un repositorio git dentro para poder volver atrás. No sube nada a internet.</span>
+          <div style="display: flex; gap: 6px;"><ki-button variant="primary" size="sm">Permitir</ki-button><ki-button variant="quaternary" size="sm">Ahora no</ki-button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Biblioteca vacía</p>
+      <div class="st-frame" style="align-items: center; justify-content: center; text-align: center; gap: 12px;">
+        <div aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; background: var(--vv-moss-tint); color: var(--vv-moss); display: flex; align-items: center; justify-content: center;"><ki-icon name="sprout" style="width: 22px; height: 22px;"></ki-icon></div>
+        <span style="font-family: var(--vv-font-prose); font-size: 22px; line-height: 30px; font-weight: 500;">Aún no hay árboles</span>
+        <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2); max-width: 300px;">Empieza uno hablando con la IA, o trae el que ya estás escribiendo.</span>
+        <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 6px;">
+          <ki-button variant="primary" size="sm">Empezar un árbol conversando</ki-button>
+          <ki-button variant="quaternary" size="sm">Traer un árbol existente</ki-button>
+        </div>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Árbol que ya no está en su carpeta</p>
+      <div class="st-frame">
+        <ki-card variant="outlined" style="display: block;">
+          <h3 slot="header" style="margin: 0; font-family: var(--vv-font-prose); font-size: 20px; line-height: 28px; font-weight: 500; color: var(--vv-ink-2);">Relatos de invierno</h3>
+          <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px;">
+            <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="warning"></ki-status>No encontramos su carpeta</span>
+            <span style="font-family: var(--vv-font-mono); font-size: 12px; color: var(--vv-ink-3);">lia-montero/relatos-invierno/</span>
+            <span style="color: var(--vv-ink-2);">Puede que se haya movido o renombrado.</span>
+          </div>
+          <ki-button slot="footer" variant="secondary" size="sm">Buscar la carpeta</ki-button>
+          <ki-button slot="footer" variant="quaternary" size="sm">Quitar de la biblioteca</ki-button>
+        </ki-card>
+        <p class="vv-eyebrow" style="padding-top: 8px;">P3 · Conversación sin terminar</p>
+        <ki-card variant="outlined" style="display: block;">
+          <h3 slot="header" style="margin: 0; font-family: var(--vv-font-prose); font-size: 20px; line-height: 28px; font-weight: 500;">Las noches largas</h3>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">
+            <span>Nuevo árbol · la conversación quedó a medias ayer.</span>
+            <span class="vv-meta">Semilla con premisa · 2 raíces propuestas</span>
+          </div>
+          <ki-button slot="footer" variant="primary" size="sm">Retomar la conversación</ki-button>
+          <ki-button slot="footer" variant="quaternary" size="sm">Descartar</ki-button>
+        </ki-card>
+      </div>
+    </div>
+  </div>
+
+  <div class="st-cell" style="max-width: 640px;">
+    <p class="vv-eyebrow">P3 · Sin IA conectada: Semilla en blanco</p>
+    <div class="st-frame">
+      <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Sin IA no hay conversación. Escribe la Semilla a mano; podrás hablarla con la IA cuando la conectes.</span>
+      <ki-textarea label="Premisa" rows="2" value=""></ki-textarea>
+      <ki-textarea label="Problema central" rows="2" value=""></ki-textarea>
+      <div style="display: flex; gap: 6px;"><ki-button variant="primary" size="sm">Crear el árbol</ki-button><ki-button variant="quaternary" size="sm">Conectar una IA</ki-button></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

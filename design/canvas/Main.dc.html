@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Espacio de trabajo</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Episodio 3 · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 816px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,816px"></dc-import>
+    </div>
+
+    <main style="flex: 999 1 560px; min-width: 0; height: 816px; overflow: hidden; position: relative; background: var(--vv-paper); display: flex; flex-direction: column;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 0 32px;">
+        <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 4px;">Rama · Episodio 3 · Capítulo 5<ki-tooltip label="Rama (Branch) · Un trozo de texto que puede contener otros: episodio, capítulo, parte." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es una rama"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></p>
+        <div style="display: flex; gap: 2px;"><ki-tooltip label="Escuchar la parte (⌥⌘L)" placement="bottom"><ki-icon-button variant="quaternary" size="sm" label="Escuchar la parte"><ki-icon name="headphones"></ki-icon></ki-icon-button></ki-tooltip><ki-icon-button variant="quaternary" size="sm" label="Modo foco"><ki-icon name="maximize-2"></ki-icon></ki-icon-button></div>
+      </div>
+
+      <div style="width: 100%; max-width: 640px; margin: 0 auto; padding: 4px 32px 0; box-sizing: content-box;">
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Parte (II)</h1>
+          <ki-badge size="sm">Borrador</ki-badge>
+          <span class="vv-meta">7 min de lectura</span>
+          <button type="button" aria-label="Entrega prevista: viernes 12 de diciembre. Cambiar fecha" style="display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 12px; color: var(--vv-ink-2); cursor: pointer;"><ki-icon name="calendar" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Prevista: vie 12 dic</button>
+        </div>
+
+        <ki-card variant="outlined" style="display: block; margin-top: 20px;">
+          <div slot="header" style="display: flex; align-items: center; gap: 8px;">
+            <ki-icon name="book-open" style="width: 16px; height: 16px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>
+            <span style="font-size: 13px; font-weight: 600;">Preparar</span>
+            <span class="vv-meta">Plan, quién sale y qué practicar</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <p class="vv-eyebrow">Plan del episodio</p>
+              <p style="margin: 0;">Nora e Iris esperan el último ferry. La campana se queda muda; las cartas, en el abrigo.</p>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <p class="vv-eyebrow">Quién sale</p>
+              <p style="margin: 0;"><span style="color: var(--vv-ink); font-weight: 600;">Nora</span> · lleva las cartas encima</p>
+              <p style="margin: 0;"><span style="color: var(--vv-ink); font-weight: 600;">Iris</span> · no sabe que existen</p>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+              <p class="vv-eyebrow">Practicar</p>
+              <p style="margin: 0;">Subtexto en el diálogo: que el silencio diga lo que ellas no.</p>
+            </div>
+          </div>
+        </ki-card>
+
+        <div class="vv-prose" style="margin-top: 32px;">
+          <p>El muelle olía a sal y a gasóleo frío de la noche. <span class="vv-mention vv-mention-on">Iris</span> caminaba delante, con las manos hundidas en el chaquetón, como hacía su padre, y <span class="vv-mention">Nora</span> contaba las barcas amarradas como quien cuenta deudas pendientes.</p>
+          <p>—No hace falta que te quedes —dijo <span class="vv-mention">Nora</span>.</p>
+          <p>—Me quedo.</p>
+          <p>Durante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción con una <span class="vv-spell">tristesa</span> que no era suya. <span class="vv-mention">Nora</span> se tocó el bolsillo del abrigo; allí seguía el fajo de <span class="vv-mention">cartas</span>, atado con un cordel que ya no aguantaba otro nudo.</p>
+          <p>Cuando <span class="vv-mention">la campana</span> dio las diez, <span class="vv-mention">Iris</span> se volvió por fin. Tenía la cara de quien ha decidido algo y todavía no sabe qué.</p>
+        </div>
+      </div>
+
+      <div class="vv-pop" role="dialog" aria-label="Vista previa de la raíz Iris" style="position: absolute; top: 362px; left: 440px; width: 300px; padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <p class="vv-eyebrow">Personaje</p>
+          <ki-badge size="xs" tone="success">Firme</ki-badge>
+        </div>
+        <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Iris</p>
+        <p style="margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Repara redes en el puerto. Nunca llega tarde y nunca pregunta dos veces.</p>
+        <div style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 18px; color: var(--vv-ink-2); padding-top: 10px; border-top: 1px solid var(--vv-line);">
+          <span><ki-icon name="link-2" style="width: 12px; height: 12px; vertical-align: -1px;" aria-hidden="true"></ki-icon> Relación con Nora: «la marea entre ellas»</span>
+          <span><ki-icon name="eye-off" style="width: 12px; height: 12px; vertical-align: -1px;" aria-hidden="true"></ki-icon> No sabe: las cartas</span>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span class="vv-meta">Aparece en 9 capítulos</span>
+          <a href="Raiz.dc.html" style="font-size: 12px; font-weight: 600; text-decoration: none;">Abrir raíz</a>
+        </div>
+      </div>
+    </main>
+
+    <aside aria-label="Panel" style="flex: 1 1 340px; min-width: 0; height: 816px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column;">
+      <ki-tabs label="Panel del árbol" variant="secondary" value="chat" style="display: block; padding: 0 12px;">
+        <ki-tab value="chat">Chat</ki-tab>
+        <ki-tab value="comentarios">Comentarios</ki-tab>
+        <ki-tab value="versiones">Versiones</ki-tab>
+        <ki-tab-panel value="chat"></ki-tab-panel>
+        <ki-tab-panel value="comentarios"></ki-tab-panel>
+        <ki-tab-panel value="versiones"></ki-tab-panel>
+      </ki-tabs>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px;">
+        <ki-button variant="quaternary" size="sm">Plan del capítulo 5<ki-icon slot="end" name="chevron-down"></ki-icon></ki-button>
+        <ki-button variant="quaternary" size="sm">Claude<ki-icon slot="end" name="chevron-down"></ki-icon></ki-button>
+      </div>
+
+      <div style="flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 16px; padding: 8px 16px 16px;">
+        <div style="align-self: flex-end; max-width: 260px; background: var(--vv-sunk); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 20px;">¿Encaja que Theo ya haya visto las cartas en esta parte? Quiero que Nora no esté segura.</div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <span class="vv-meta" style="display: flex; align-items: center; gap: 6px;"><ki-icon name="book-open" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Leyó: Las cartas · Nora e Iris · Parte (I)</span>
+          <p style="margin: 0; font-size: 13px; line-height: 20px;">Puede funcionar si Theo solo vio el fajo, no si lo leyó: en la parte (I) llegó tarde al muelle. Te propongo dejarlo como que lo vio y anotarlo en el secreto.</p>
+        </div>
+
+        <ki-card variant="outlined" style="display: block;">
+          <div slot="header" style="display: flex; flex-direction: column; gap: 2px;">
+            <p class="vv-eyebrow">Propuesta · Secreto</p>
+            <span style="font-size: 14px; font-weight: 600;">Las cartas</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px;">
+            <span class="vv-meta">Quién sabe qué</span>
+            <span style="color: var(--vv-ink-2);">Nora · desde Ep. 1</span>
+            <span><span class="vv-add" style="padding: 1px 4px;">Theo · las ha visto desde Ep. 3 · Cap. 5 · (II)</span></span>
+            <span class="vv-meta">Será borrador hasta que publiques esta parte.</span>
+          </div>
+          <ki-button slot="footer" variant="primary" size="sm">Aceptar</ki-button>
+          <ki-button slot="footer" variant="secondary" size="sm">Editar</ki-button>
+          <ki-button slot="footer" variant="quaternary" size="sm">Rechazar</ki-button>
+        </ki-card>
+      </div>
+
+      <div style="padding: 12px;">
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line-2); border-radius: 12px; padding: 10px 10px 8px 12px; display: flex; flex-direction: column; gap: 8px;">
+          <span style="align-self: flex-start; font-size: 11px; line-height: 18px; color: var(--vv-moss-ink); background: var(--vv-moss-tint); border-radius: 4px; padding: 0 6px;">En: Parte (II)</span>
+          <textarea aria-label="Mensaje para la IA" rows="2" placeholder="Pregunta, planifica o pide un cambio…" style="border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 13px; line-height: 20px; color: var(--vv-ink); padding: 0;"></textarea>
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <ki-icon-button variant="quaternary" size="sm" label="Dictar"><ki-icon name="mic"></ki-icon></ki-icon-button>
+            <ki-icon-button variant="primary" size="sm" label="Enviar"><ki-icon name="arrow-up"></ki-icon></ki-icon-button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Ajustes y salud del proyecto</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>body{margin:0;background:var(--vv-window)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="height: 52px; display: flex; align-items: center; padding: 0 18px; position: relative;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600;">Ajustes</span>
+  </header>
+
+  <div style="flex: 1 1 auto; display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <nav aria-label="Secciones de ajustes" style="flex: 1 1 220px; min-width: 0; padding: 12px 10px; display: flex; flex-direction: column; gap: 1px;">
+      <a class="vv-row" href="#"><ki-icon name="key-round" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Conexiones</a>
+      <a class="vv-row" href="#" aria-current="page"><ki-icon name="network" style="width: 16px; height: 16px;" aria-hidden="true"></ki-icon>Modelos y salud</a>
+      <a class="vv-row" href="#"><ki-icon name="feather" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Voz</a>
+      <a class="vv-row" href="#"><ki-icon name="mic" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Dictado</a>
+      <a class="vv-row" href="#"><ki-icon name="spell-check" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Ortografía</a>
+      <a class="vv-row" href="#"><ki-icon name="type" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Apariencia</a>
+      <a class="vv-row" href="#"><ki-icon name="folder-open" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Espacio de autoría</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; background: var(--vv-paper); border-left: 1px solid var(--vv-line); padding: 32px 40px; box-sizing: border-box;">
+      <div style="max-width: 760px; display: flex; flex-direction: column; gap: 32px;">
+        <h1 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600;">Modelos y salud</h1>
+
+        <section style="display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Qué modelo hace cada tarea</h2>
+            <span class="vv-meta">Escribe uno, revisa otro: con dos conectados, la consistencia usa un modelo distinto al del borrador.</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px;">
+            <ki-select label="Chat" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Borrador" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Revisión" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Consistencia" value="codex" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Cierre de ciclo" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+            <ki-select label="Migración" value="claude" size="sm"><ki-option value="claude">Claude</ki-option><ki-option value="codex">Codex</ki-option></ki-select>
+          </div>
+          <ki-switch style="display: block; padding-top: 6px;" checked help-text="Al cerrar un ciclo, la IA propone acercar tu voz actual a la ideal, siempre citando pasajes.">Pulir mi voz</ki-switch>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Salud del proyecto</h2>
+            <span class="vv-meta">Comprobaciones sin IA. Nunca impiden escribir.</span>
+          </div>
+          <ki-list label="Comprobaciones" style="display: block; background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 4px 0;">
+            <ki-list-item>
+              <ki-status slot="start" tone="warning"></ki-status>
+              Un enlace roto
+              <span slot="secondary">«Nora e Iris» apunta a biblia/07-relaciones.md, que ya no existe</span>
+              <ki-button slot="end" variant="secondary" size="sm">Arreglar</ki-button>
+            </ki-list-item>
+            <ki-list-item>
+              <ki-status slot="start" tone="warning"></ki-status>
+              Alias repetido
+              <span slot="secondary">«el muelle» está en La campana y en Casa de Nora</span>
+              <ki-button slot="end" variant="secondary" size="sm">Elegir</ki-button>
+            </ki-list-item>
+            <ki-list-item>
+              <ki-status slot="start" tone="success"></ki-status>
+              Raíces bien formadas
+              <span slot="secondary">Todas tienen YAML válido y tipo</span>
+            </ki-list-item>
+            <ki-list-item>
+              <ki-status slot="start" tone="success"></ki-status>
+              Conexiones
+              <span slot="secondary">Claude Code responde · Codex con permiso vigente</span>
+            </ki-list-item>
+            <ki-list-item>
+              <ki-status slot="start" tone="success"></ki-status>
+              Dictado e índice
+              <span slot="secondary">Modelo descargado · índice al día</span>
+            </ki-list-item>
+          </ki-list>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
