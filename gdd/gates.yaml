@@ -3,11 +3,12 @@ contract: gdd/2
 guarantee: rule
 
 # Tried on 2026-12-08. Claude Code builds and writes checks; Codex reviews with another model family.
-# Effort matches the product owner's own sessions (xhigh) at every level.
+# Effort matches the product owner's own sessions (xhigh) at every level. Claude streams JSON events so the layer
+# sees output within its first minute; plain JSON only prints at the end and the layer stops the run.
 levels:
   claude:
-    launch: "claude -p --model <model> --effort xhigh --output-format json"
-    read_only: "claude -p --model <model> --effort xhigh --output-format json --permission-mode plan --allowedTools Read Grep Glob Skill --disallowedTools Write Edit NotebookEdit Bash --"
+    launch: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose"
+    read_only: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --permission-mode plan --allowedTools Read Grep Glob Skill --disallowedTools Write Edit NotebookEdit Bash --"
     light: "claude-haiku-5-5"
     standard: "claude-sonnet-5-5"
     deep: "claude-opus-5-5"
