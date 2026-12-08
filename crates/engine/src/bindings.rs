@@ -31,10 +31,42 @@ fn declarations(cfg: &Config) -> Vec<String> {
     ]
 }
 
+/// `Array<T>` written as `T[]`, the form the UI's lint asks for.
+fn short_arrays(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("Array<") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + "Array<".len()..];
+        match after.find('>') {
+            Some(end) => {
+                out.push_str(&after[..end]);
+                out.push_str("[]");
+                rest = &after[end + 1..];
+            }
+            None => {
+                out.push_str("Array<");
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// An object type alias written as an `interface`, the form the UI's lint asks for; unions stay as they are.
+fn as_interface(decl: &str) -> String {
+    let object = decl.strip_prefix("type ").and_then(|rest| rest.split_once(" = {")).filter(|(_, body)| !body.contains("} | {"));
+    match object {
+        Some((name, body)) => format!("interface {name} {{{}", body.strip_suffix("};").map_or_else(|| body.to_owned(), |inner| format!("{inner}}}"))),
+        None => decl.to_owned(),
+    }
+}
+
 /// The TypeScript declarations of every payload type, as the file the UI imports.
 #[must_use]
 pub fn bindings() -> String {
     let cfg = Config::new();
-    let body: Vec<String> = declarations(&cfg).into_iter().map(|decl| format!("export {decl}\n")).collect();
+    let body: Vec<String> = declarations(&cfg).iter().map(|decl| format!("export {}\n", as_interface(&short_arrays(decl)))).collect();
     format!("{HEADER}\n{}", body.join("\n"))
 }

@@ -44,20 +44,21 @@ export function neighbour(rows: readonly BranchNode[], id: string, delta: number
 
 export type RowAction = 'expand' | 'collapse' | 'parent' | 'next' | 'previous' | 'none';
 
+const MOVES: Readonly<Record<string, RowAction>> = { ArrowDown: 'next', ArrowUp: 'previous' };
+
+function rightArrow(node: BranchNode, expanded: boolean): RowAction {
+  if (!node.container) return 'none';
+  return expanded ? 'next' : 'expand';
+}
+
+function leftArrow(node: BranchNode, expanded: boolean): RowAction {
+  if (node.container && expanded) return 'collapse';
+  return node.parentId === null ? 'none' : 'parent';
+}
+
 /** What a key does on a row of the navigator: arrows move and open out, as a tree should. */
 export function rowKey(key: string, node: BranchNode, expanded: boolean): RowAction {
-  switch (key) {
-    case 'ArrowDown':
-      return 'next';
-    case 'ArrowUp':
-      return 'previous';
-    case 'ArrowRight':
-      if (node.container && !expanded) return 'expand';
-      return node.container ? 'next' : 'none';
-    case 'ArrowLeft':
-      if (node.container && expanded) return 'collapse';
-      return node.parentId === null ? 'none' : 'parent';
-    default:
-      return 'none';
-  }
+  if (key === 'ArrowRight') return rightArrow(node, expanded);
+  if (key === 'ArrowLeft') return leftArrow(node, expanded);
+  return MOVES[key] ?? 'none';
 }

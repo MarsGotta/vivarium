@@ -3,7 +3,7 @@
 
 export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "invalid" | "io";
 
-export type ApiError = { 
+export interface ApiError { 
 /**
  * The stable code.
  */
@@ -11,11 +11,11 @@ code: ErrorCode,
 /**
  * Details for logs, never shown as they are.
  */
-detail: string | null, };
+detail: string | null, }
 
 export type Gender = "masculine" | "feminine";
 
-export type LevelInfo = { 
+export interface LevelInfo { 
 /**
  * The kit's identifier for the level.
  */
@@ -35,13 +35,13 @@ plural: string,
 /**
  * The noun's gender.
  */
-gender: Gender, };
+gender: Gender, }
 
 export type NodeStatus = "draft" | "published" | "empty";
 
 export type BranchStatus = "draft" | "published";
 
-export type WorkSummary = { 
+export interface WorkSummary { 
 /**
  * The work's folder name, opaque to the UI.
  */
@@ -53,7 +53,7 @@ title: string,
 /**
  * The name of the work's kit.
  */
-kitName: string | null, };
+kitName: string | null, }
 
 export type SpaceStatus = { "kind": "none" } | { "kind": "notASpace", 
 /**
@@ -67,9 +67,9 @@ folder: string,
 /**
  * The works it holds.
  */
-works: Array<WorkSummary>, };
+works: WorkSummary[], };
 
-export type BranchNode = { 
+export interface BranchNode { 
 /**
  * The branch's identifier, opaque to the UI.
  */
@@ -97,9 +97,9 @@ status: NodeStatus | null,
 /**
  * Whether it holds other branches.
  */
-container: boolean, };
+container: boolean, }
 
-export type WorkView = { 
+export interface WorkView { 
 /**
  * The work's identifier.
  */
@@ -115,13 +115,13 @@ kitName: string | null,
 /**
  * The kit's levels, outermost first.
  */
-levels: Array<LevelInfo>, 
+levels: LevelInfo[], 
 /**
  * Its branches in tree order.
  */
-nodes: Array<BranchNode>, };
+nodes: BranchNode[], }
 
-export type Run = { 
+export interface Run { 
 /**
  * The text.
  */
@@ -133,7 +133,7 @@ bold: boolean,
 /**
  * Whether it is italic.
  */
-italic: boolean, };
+italic: boolean, }
 
 export type Block = { "kind": "paragraph", 
 /**
@@ -143,7 +143,7 @@ id: string,
 /**
  * Its text.
  */
-runs: Array<Run>, } | { "kind": "fixed", 
+runs: Run[], } | { "kind": "fixed", 
 /**
  * The block's identifier.
  */
@@ -157,7 +157,7 @@ text: string,
  */
 rule: boolean, };
 
-export type BranchView = { 
+export interface BranchView { 
 /**
  * The branch's identifier.
  */
@@ -173,7 +173,7 @@ label: string,
 /**
  * The labels from the outermost branch to this one.
  */
-trail: Array<string>, 
+trail: string[], 
 /**
  * The status its file records.
  */
@@ -181,7 +181,7 @@ status: BranchStatus | null,
 /**
  * Its prose.
  */
-blocks: Array<Block>, 
+blocks: Block[], 
 /**
  * A token for the bytes read, opaque to the UI.
  */
@@ -189,7 +189,7 @@ revision: string,
 /**
  * When the file last changed, in seconds since 1970.
  */
-modifiedAt: number, };
+modifiedAt: number, }
 
 export type BlockEdit = { "kind": "paragraph", 
 /**
@@ -199,19 +199,19 @@ id: string | null,
 /**
  * Its text.
  */
-runs: Array<Run>, } | { "kind": "fixed", 
+runs: Run[], } | { "kind": "fixed", 
 /**
  * The block's identifier.
  */
 id: string, };
 
-export type SaveReceipt = { 
+export interface SaveReceipt { 
 /**
  * A token for the bytes now on disk.
  */
-revision: string, };
+revision: string, }
 
-export type AddOption = { 
+export interface AddOption { 
 /**
  * The branch the new one goes into.
  */
@@ -231,15 +231,15 @@ parentLevel: LevelInfo,
 /**
  * The level of the new branch.
  */
-level: LevelInfo, };
+level: LevelInfo, }
 
-export type AddedBranch = { 
+export interface AddedBranch { 
 /**
  * Its identifier.
  */
-id: string, };
+id: string, }
 
-export type OutsideChange = { 
+export interface OutsideChange { 
 /**
  * The work.
  */
@@ -251,4 +251,4 @@ branchId: string,
 /**
  * When the file last changed, in seconds since 1970.
  */
-modifiedAt: number, };
+modifiedAt: number, }

@@ -143,19 +143,20 @@ impl Engine {
     /// # Errors
     /// When the work or the branch is not there, or the file is not text.
     pub fn open_branch(&self, work_id: &str, branch_id: &str) -> Result<BranchView, EngineError> {
-        let work = self.work(work_id)?;
-        let nodes = tree::scan(&work, &self.kit);
-        let index = nodes.iter().position(|node| node.id == branch_id).ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
-        let path = tree::resolve(&work, branch_id).ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
-        let bytes = fs::read(&path)?;
-        let stamp = Stamp::of(&path)?;
-        let source = String::from_utf8(bytes.clone()).map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
-        let document = Document::parse(source);
-        let view = branch_view(&nodes, index, &document, store::hash(&bytes), stamp);
+        let (view, open) = self.read_branch(work_id, branch_id)?;
         let mut state = lock(&self.state);
-        state.open = Some(Open { work_id: work_id.to_owned(), branch_id: branch_id.to_owned(), path, document, hash: view.revision.clone(), stamp });
+        state.open = Some(open);
         state.reported = None;
         Ok(view)
+    }
+
+    /// Reads a branch as the file holds it now without making it the open one: what a file that
+    /// changed outside Vivarium says, while the author's own version is still waiting.
+    ///
+    /// # Errors
+    /// When the work or the branch is not there, or the file is not text.
+    pub fn peek_branch(&self, work_id: &str, branch_id: &str) -> Result<BranchView, EngineError> {
+        Ok(self.read_branch(work_id, branch_id)?.0)
     }
 
     /// Saves what the editor holds for the open branch.
@@ -201,6 +202,20 @@ impl Engine {
         let work = self.work(work_id)?;
         let nodes = tree::scan(&work, &self.kit);
         Ok(AddedBranch { id: tree::add_branch(&work, &nodes, parent_id, level_id, &self.kit)? })
+    }
+
+    fn read_branch(&self, work_id: &str, branch_id: &str) -> Result<(BranchView, Open), EngineError> {
+        let work = self.work(work_id)?;
+        let nodes = tree::scan(&work, &self.kit);
+        let index = nodes.iter().position(|node| node.id == branch_id).ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        let path = tree::resolve(&work, branch_id).ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        let bytes = fs::read(&path)?;
+        let stamp = Stamp::of(&path)?;
+        let source = String::from_utf8(bytes.clone()).map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
+        let document = Document::parse(source);
+        let view = branch_view(&nodes, index, &document, store::hash(&bytes), stamp);
+        let open = Open { work_id: work_id.to_owned(), branch_id: branch_id.to_owned(), path, document, hash: view.revision.clone(), stamp };
+        Ok((view, open))
     }
 
     fn root(&self) -> Result<PathBuf, EngineError> {

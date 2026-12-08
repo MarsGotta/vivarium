@@ -45,6 +45,11 @@ async fn open_branch(engine: State<'_, Engine>, work_id: String, branch_id: Stri
 }
 
 #[tauri::command]
+async fn peek_branch(engine: State<'_, Engine>, work_id: String, branch_id: String) -> Reply<BranchView> {
+    blocking(&engine, move |engine| engine.peek_branch(&work_id, &branch_id)).await
+}
+
+#[tauri::command]
 async fn save_branch(engine: State<'_, Engine>, work_id: String, branch_id: String, blocks: Vec<BlockEdit>, force: bool) -> Reply<SaveReceipt> {
     blocking(&engine, move |engine| engine.save_branch(&work_id, &branch_id, blocks, force)).await
 }
@@ -61,5 +66,5 @@ async fn add_branch(engine: State<'_, Engine>, work_id: String, parent_id: Strin
 
 /// Every command the UI may call.
 pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![space_status, open_work, close_work, open_branch, save_branch, add_options, add_branch]
+    tauri::generate_handler![space_status, open_work, close_work, open_branch, peek_branch, save_branch, add_options, add_branch]
 }
