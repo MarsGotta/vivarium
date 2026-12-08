@@ -5,13 +5,15 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::Duration;
 
-use vivarium_core::{Block as CoreBlock, BlockKind, Document, Edit, Kit, Run as CoreRun, field, split};
+use vivarium_core::{
+    Block as CoreBlock, BlockKind, Document, Edit, Kit, Run as CoreRun, field, split,
+};
 
 use crate::error::EngineError;
 use crate::kit::default_kit;
 use crate::payload::{
-    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, LevelInfo, OutsideChange, Run, SaveReceipt, SpaceStatus,
-    WorkView,
+    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, LevelInfo,
+    OutsideChange, Run, SaveReceipt, SpaceStatus, WorkView,
 };
 use crate::space::{self, Launch};
 use crate::store::{self, Stamp};
@@ -55,7 +57,11 @@ impl State {
         if now == open.hash || self.reported.as_deref() == Some(now.as_str()) {
             return None;
         }
-        let change = OutsideChange { work_id: open.work_id.clone(), branch_id: open.branch_id.clone(), modified_at: stamp.seconds() };
+        let change = OutsideChange {
+            work_id: open.work_id.clone(),
+            branch_id: open.branch_id.clone(),
+            modified_at: stamp.seconds(),
+        };
         self.reported = Some(now);
         Some(change)
     }
@@ -71,7 +77,9 @@ fn watch(state: &Weak<Mutex<State>>, events: &Sender<EngineEvent>) {
         let Some(state) = state.upgrade() else { return };
         let change = lock(&state).outside_change();
         if let Some(change) = change
-            && events.send(EngineEvent::BranchChangedOutside(change)).is_err()
+            && events
+                .send(EngineEvent::BranchChangedOutside(change))
+                .is_err()
         {
             return;
         }
@@ -91,10 +99,19 @@ impl Engine {
     /// # Errors
     /// When the kit data is unreadable or the watcher thread cannot start.
     pub fn start(events: Sender<EngineEvent>) -> Result<Engine, EngineError> {
-        let state = Arc::new(Mutex::new(State { launch: Launch::None, open: None, reported: None }));
+        let state = Arc::new(Mutex::new(State {
+            launch: Launch::None,
+            open: None,
+            reported: None,
+        }));
         let weak = Arc::downgrade(&state);
-        thread::Builder::new().name("vivarium-watch".to_owned()).spawn(move || watch(&weak, &events))?;
-        Ok(Engine { state, kit: Arc::new(default_kit()?) })
+        thread::Builder::new()
+            .name("vivarium-watch".to_owned())
+            .spawn(move || watch(&weak, &events))?;
+        Ok(Engine {
+            state,
+            kit: Arc::new(default_kit()?),
+        })
     }
 
     /// Points the engine at the folder the app was launched on. Nothing is written to it.
@@ -110,7 +127,10 @@ impl Engine {
         match lock(&self.state).launch.clone() {
             Launch::None => SpaceStatus::None,
             Launch::NotASpace(folder) => SpaceStatus::NotASpace { folder },
-            Launch::Space(root) => SpaceStatus::Space { folder: space::folder_name(&root), works: space::works(&root, &self.kit) },
+            Launch::Space(root) => SpaceStatus::Space {
+                folder: space::folder_name(&root),
+                works: space::works(&root, &self.kit),
+            },
         }
     }
 
@@ -120,11 +140,15 @@ impl Engine {
     /// When the app was not launched on a space or the work is not there.
     pub fn open_work(&self, work_id: &str) -> Result<WorkView, EngineError> {
         let work = self.work(work_id)?;
-        let summary = space::works(&self.root()?, &self.kit).into_iter().find(|work| work.id == work_id);
+        let summary = space::works(&self.root()?, &self.kit)
+            .into_iter()
+            .find(|work| work.id == work_id);
         let nodes = tree::scan(&work, &self.kit);
         Ok(WorkView {
             id: work_id.to_owned(),
-            title: summary.as_ref().map_or_else(|| work_id.to_owned(), |work| work.title.clone()),
+            title: summary
+                .as_ref()
+                .map_or_else(|| work_id.to_owned(), |work| work.title.clone()),
             kit_name: summary.and_then(|work| work.kit_name),
             levels: self.kit.levels.iter().map(LevelInfo::from).collect(),
             nodes: nodes.iter().map(|node| branch_node(&nodes, node)).collect(),
@@ -166,16 +190,29 @@ impl Engine {
     /// # Errors
     /// When the file changed outside (nothing is written), when the folder does not let the file be
     /// written (nothing is written), or when the branch is not the open one.
-    pub fn save_branch(&self, work_id: &str, branch_id: &str, edits: Vec<BlockEdit>, force: bool) -> Result<SaveReceipt, EngineError> {
+    pub fn save_branch(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        edits: Vec<BlockEdit>,
+        force: bool,
+    ) -> Result<SaveReceipt, EngineError> {
         let mut state = lock(&self.state);
-        let open = state.open.as_mut().filter(|open| open.work_id == work_id && open.branch_id == branch_id).ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        let composed = open.document.compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?;
+        let open = state
+            .open
+            .as_mut()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+        let composed = open
+            .document
+            .compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?;
         let on_disk = fs::read(&open.path).ok();
         if !force && on_disk.as_deref().map(store::hash).as_deref() != Some(open.hash.as_str()) {
             return Err(EngineError::ExternalEditConflict);
         }
         if on_disk.as_deref() != Some(composed.source().as_bytes()) {
-            store::write_atomic(&open.path, composed.source().as_bytes()).map_err(|error| EngineError::SaveFailed(error.to_string()))?;
+            store::write_atomic(&open.path, composed.source().as_bytes())
+                .map_err(|error| EngineError::SaveFailed(error.to_string()))?;
         }
         open.hash = store::hash(composed.source().as_bytes());
         open.stamp = Stamp::of(&open.path)?;
@@ -189,7 +226,11 @@ impl Engine {
     ///
     /// # Errors
     /// When the work is not there.
-    pub fn add_options(&self, work_id: &str, around: Option<&str>) -> Result<Vec<AddOption>, EngineError> {
+    pub fn add_options(
+        &self,
+        work_id: &str,
+        around: Option<&str>,
+    ) -> Result<Vec<AddOption>, EngineError> {
         let nodes = tree::scan(&self.work(work_id)?, &self.kit);
         Ok(tree::add_options(&nodes, around, &self.kit))
     }
@@ -198,23 +239,46 @@ impl Engine {
     ///
     /// # Errors
     /// When the work or the parent is not there, or the file cannot be created.
-    pub fn add_branch(&self, work_id: &str, parent_id: &str, level_id: &str) -> Result<AddedBranch, EngineError> {
+    pub fn add_branch(
+        &self,
+        work_id: &str,
+        parent_id: &str,
+        level_id: &str,
+    ) -> Result<AddedBranch, EngineError> {
         let work = self.work(work_id)?;
         let nodes = tree::scan(&work, &self.kit);
-        Ok(AddedBranch { id: tree::add_branch(&work, &nodes, parent_id, level_id, &self.kit)? })
+        Ok(AddedBranch {
+            id: tree::add_branch(&work, &nodes, parent_id, level_id, &self.kit)?,
+        })
     }
 
-    fn read_branch(&self, work_id: &str, branch_id: &str) -> Result<(BranchView, Open), EngineError> {
+    fn read_branch(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+    ) -> Result<(BranchView, Open), EngineError> {
         let work = self.work(work_id)?;
         let nodes = tree::scan(&work, &self.kit);
-        let index = nodes.iter().position(|node| node.id == branch_id).ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
-        let path = tree::resolve(&work, branch_id).ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        let index = nodes
+            .iter()
+            .position(|node| node.id == branch_id)
+            .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        let path = tree::resolve(&work, branch_id)
+            .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
         let bytes = fs::read(&path)?;
         let stamp = Stamp::of(&path)?;
-        let source = String::from_utf8(bytes.clone()).map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
+        let source = String::from_utf8(bytes.clone())
+            .map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
         let document = Document::parse(source);
         let view = branch_view(&nodes, index, &document, store::hash(&bytes), stamp);
-        let open = Open { work_id: work_id.to_owned(), branch_id: branch_id.to_owned(), path, document, hash: view.revision.clone(), stamp };
+        let open = Open {
+            work_id: work_id.to_owned(),
+            branch_id: branch_id.to_owned(),
+            path,
+            document,
+            hash: view.revision.clone(),
+            stamp,
+        };
         Ok((view, open))
     }
 
@@ -226,7 +290,8 @@ impl Engine {
     }
 
     fn work(&self, work_id: &str) -> Result<PathBuf, EngineError> {
-        space::work_dir(&self.root()?, work_id).ok_or_else(|| EngineError::NotFound(work_id.to_owned()))
+        space::work_dir(&self.root()?, work_id)
+            .ok_or_else(|| EngineError::NotFound(work_id.to_owned()))
     }
 }
 
@@ -242,20 +307,31 @@ fn branch_node(nodes: &[Node], node: &Node) -> BranchNode {
     }
 }
 
-fn branch_view(nodes: &[Node], index: usize, document: &Document, revision: String, stamp: Stamp) -> BranchView {
+fn branch_view(
+    nodes: &[Node],
+    index: usize,
+    document: &Document,
+    revision: String,
+    stamp: Stamp,
+) -> BranchView {
     let node = &nodes[index];
-    let status = field(split(document.source()).front, "status").and_then(|value| match value.as_str() {
-        "draft" => Some(BranchStatus::Draft),
-        "stable" => Some(BranchStatus::Published),
-        _ => None,
-    });
+    let status =
+        field(split(document.source()).front, "status").and_then(|value| match value.as_str() {
+            "draft" => Some(BranchStatus::Draft),
+            "stable" => Some(BranchStatus::Published),
+            _ => None,
+        });
     BranchView {
         id: node.id.clone(),
         level: LevelInfo::from(&node.level),
         label: node.label.clone(),
         trail: tree::trail(nodes, index),
         status,
-        blocks: document.blocks().iter().map(|block| block_view(document, block)).collect(),
+        blocks: document
+            .blocks()
+            .iter()
+            .map(|block| block_view(document, block))
+            .collect(),
         revision,
         modified_at: stamp.seconds(),
     }
@@ -263,20 +339,38 @@ fn branch_view(nodes: &[Node], index: usize, document: &Document, revision: Stri
 
 fn block_view(document: &Document, block: &CoreBlock) -> Block {
     match block.kind {
-        BlockKind::Paragraph => Block::Paragraph { id: block.id.clone(), runs: document.runs_of(block).into_iter().map(run).collect() },
-        BlockKind::Fixed { rule } => Block::Fixed { id: block.id.clone(), text: document.text_of(block).to_owned(), rule },
+        BlockKind::Paragraph => Block::Paragraph {
+            id: block.id.clone(),
+            runs: document.runs_of(block).into_iter().map(run).collect(),
+        },
+        BlockKind::Fixed { rule } => Block::Fixed {
+            id: block.id.clone(),
+            text: document.text_of(block).to_owned(),
+            rule,
+        },
     }
 }
 
 fn run(run: CoreRun) -> Run {
-    Run { text: run.text, bold: run.bold, italic: run.italic }
+    Run {
+        text: run.text,
+        bold: run.bold,
+        italic: run.italic,
+    }
 }
 
 fn edit(edit: BlockEdit) -> Edit {
     match edit {
         BlockEdit::Paragraph { id, runs } => Edit::Paragraph {
             id: id.unwrap_or_default(),
-            runs: runs.into_iter().map(|run| CoreRun { text: run.text, bold: run.bold, italic: run.italic }).collect(),
+            runs: runs
+                .into_iter()
+                .map(|run| CoreRun {
+                    text: run.text,
+                    bold: run.bold,
+                    italic: run.italic,
+                })
+                .collect(),
         },
         BlockEdit::Fixed { id } => Edit::Fixed { id },
     }

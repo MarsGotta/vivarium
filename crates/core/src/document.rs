@@ -80,7 +80,11 @@ impl Document {
                 span: body_start + span.range.start..body_start + span.range.end,
             })
             .collect();
-        Self { source, body_start, blocks }
+        Self {
+            source,
+            body_start,
+            blocks,
+        }
     }
 
     /// Every byte of the file, as text.
@@ -128,19 +132,29 @@ impl Document {
         let mut previous: Option<usize> = None;
         for edit in edits {
             let origin = self.origin(edit, &used)?;
-            let Some((text, kind)) = self.block_text(edit, origin)? else { continue };
+            let Some((text, kind)) = self.block_text(edit, origin)? else {
+                continue;
+            };
             if !blocks.is_empty() {
                 out.push_str(&self.gap(previous, origin, eol));
             }
             let start = out.len();
             out.push_str(&text);
             let id = unique_id(edit.id(), &blocks);
-            blocks.push(Block { id, kind, span: start..out.len() });
+            blocks.push(Block {
+                id,
+                kind,
+                span: start..out.len(),
+            });
             used.extend(origin);
             previous = origin;
         }
         out.push_str(&self.tail(eol));
-        Ok(Document { source: out, body_start: self.body_start, blocks })
+        Ok(Document {
+            source: out,
+            body_start: self.body_start,
+            blocks,
+        })
     }
 
     fn eol(&self) -> &'static str {
@@ -168,27 +182,48 @@ impl Document {
 
     fn gap(&self, previous: Option<usize>, origin: Option<usize>, eol: &str) -> String {
         match (previous, origin) {
-            (Some(a), Some(b)) if b == a + 1 => self.source[self.blocks[a].span.end..self.blocks[b].span.start].to_owned(),
+            (Some(a), Some(b)) if b == a + 1 => {
+                self.source[self.blocks[a].span.end..self.blocks[b].span.start].to_owned()
+            }
             _ => format!("{eol}{eol}"),
         }
     }
 
     fn origin(&self, edit: &Edit, used: &HashSet<usize>) -> Result<Option<usize>, EditError> {
-        let found = self.blocks.iter().position(|block| block.id == edit.id()).filter(|at| !used.contains(at));
+        let found = self
+            .blocks
+            .iter()
+            .position(|block| block.id == edit.id())
+            .filter(|at| !used.contains(at));
         match (edit, found) {
             (Edit::Fixed { id }, None) => Err(EditError::UnknownBlock(id.clone())),
             _ => Ok(found),
         }
     }
 
-    fn block_text(&self, edit: &Edit, origin: Option<usize>) -> Result<Option<(String, BlockKind)>, EditError> {
+    fn block_text(
+        &self,
+        edit: &Edit,
+        origin: Option<usize>,
+    ) -> Result<Option<(String, BlockKind)>, EditError> {
         let original = origin.map(|at| &self.blocks[at]);
         match (edit, original) {
-            (Edit::Fixed { .. }, Some(block)) => Ok(Some((self.text_of(block).to_owned(), block.kind))),
-            (Edit::Paragraph { id, .. }, Some(block)) if block.kind != BlockKind::Paragraph => Err(EditError::UnknownBlock(id.clone())),
-            (Edit::Paragraph { runs, .. }, _) if runs.iter().all(|run| run.text.is_empty()) => Ok(None),
-            (Edit::Paragraph { runs, .. }, Some(block)) => Ok(Some((apply(self.text_of(block), runs)?, BlockKind::Paragraph))),
-            (Edit::Paragraph { runs, .. }, None) => Ok(Some((write_new(runs)?, BlockKind::Paragraph))),
+            (Edit::Fixed { .. }, Some(block)) => {
+                Ok(Some((self.text_of(block).to_owned(), block.kind)))
+            }
+            (Edit::Paragraph { id, .. }, Some(block)) if block.kind != BlockKind::Paragraph => {
+                Err(EditError::UnknownBlock(id.clone()))
+            }
+            (Edit::Paragraph { runs, .. }, _) if runs.iter().all(|run| run.text.is_empty()) => {
+                Ok(None)
+            }
+            (Edit::Paragraph { runs, .. }, Some(block)) => Ok(Some((
+                apply(self.text_of(block), runs)?,
+                BlockKind::Paragraph,
+            ))),
+            (Edit::Paragraph { runs, .. }, None) => {
+                Ok(Some((write_new(runs)?, BlockKind::Paragraph)))
+            }
             (Edit::Fixed { id }, None) => Err(EditError::UnknownBlock(id.clone())),
         }
     }

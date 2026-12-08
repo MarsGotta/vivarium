@@ -41,8 +41,13 @@ enum NumeralsFile {
 
 /// The kit every work uses in this version: «Narrativa larga», the long-form narrative kit.
 pub(crate) fn default_kit() -> Result<Kit, EngineError> {
-    let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).map_err(|error| EngineError::Invalid(format!("the kit file: {error}")))?;
-    Ok(Kit { id: file.id, name: file.name, levels: file.levels.into_iter().map(level).collect() })
+    let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE)
+        .map_err(|error| EngineError::Invalid(format!("the kit file: {error}")))?;
+    Ok(Kit {
+        id: file.id,
+        name: file.name,
+        levels: file.levels.into_iter().map(level).collect(),
+    })
 }
 
 fn level(file: LevelFile) -> Level {

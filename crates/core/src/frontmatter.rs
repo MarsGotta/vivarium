@@ -19,7 +19,11 @@ pub fn split(source: &str) -> Split<'_> {
         None => ("", source),
     };
     let end = front_matter_len(rest);
-    Split { bom, front: &rest[..end], body: &rest[end..] }
+    Split {
+        bom,
+        front: &rest[..end],
+        body: &rest[end..],
+    }
 }
 
 fn front_matter_len(text: &str) -> usize {
@@ -61,7 +65,10 @@ fn key_value(line: &str) -> Option<(&str, &str)> {
     }
     let (name, value) = line.split_once(':')?;
     let name = name.trim_end();
-    let valid = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    let valid = !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
     valid.then_some((name, value.trim()))
 }
 

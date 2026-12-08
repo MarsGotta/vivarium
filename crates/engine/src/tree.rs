@@ -5,7 +5,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use vivarium_core::{BranchInfo, Kit, Level, Status, new_branch_file, next_order, order_cmp, read_branch, split};
+use vivarium_core::{
+    BranchInfo, Kit, Level, Status, new_branch_file, next_order, order_cmp, read_branch, split,
+};
 
 use crate::error::EngineError;
 use crate::payload::{AddOption, LevelInfo, NodeStatus};
@@ -56,11 +58,25 @@ fn scan_dir(dir: &Path, work: &Path, parent: Option<usize>, kit: &Kit, out: &mut
     }
 }
 
-fn node(entry: Entry, position: usize, depth: u32, parent: Option<usize>, work: &Path, kit: &Kit) -> Option<Node> {
+fn node(
+    entry: Entry,
+    position: usize,
+    depth: u32,
+    parent: Option<usize>,
+    work: &Path,
+    kit: &Kit,
+) -> Option<Node> {
     let level = kit.level(&entry.info.level)?.clone();
-    let number = entry.info.order.unwrap_or_else(|| u32::try_from(position + 1).unwrap_or(u32::MAX));
+    let number = entry
+        .info
+        .order
+        .unwrap_or_else(|| u32::try_from(position + 1).unwrap_or(u32::MAX));
     let relative = entry.file.strip_prefix(work).ok()?;
-    let id = relative.components().map(|part| part.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+    let id = relative
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
     Some(Node {
         id,
         parent,
@@ -82,16 +98,25 @@ fn file_status(status: Status) -> NodeStatus {
 }
 
 fn derived(nodes: &[Node], index: usize) -> Option<NodeStatus> {
-    let mut children = nodes.iter().filter(|node| node.parent == Some(index)).peekable();
+    let mut children = nodes
+        .iter()
+        .filter(|node| node.parent == Some(index))
+        .peekable();
     if children.peek().is_none() {
         return Some(NodeStatus::Empty);
     }
-    children.all(|child| child.shown == Some(NodeStatus::Published)).then_some(NodeStatus::Published)
+    children
+        .all(|child| child.shown == Some(NodeStatus::Published))
+        .then_some(NodeStatus::Published)
 }
 
 fn entries(dir: &Path, kit: &Kit) -> Vec<Entry> {
-    let Ok(read) = fs::read_dir(dir) else { return Vec::new() };
-    read.filter_map(Result::ok).filter_map(|item| entry(&item, kit)).collect()
+    let Ok(read) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    read.filter_map(Result::ok)
+        .filter_map(|item| entry(&item, kit))
+        .collect()
 }
 
 fn entry(item: &fs::DirEntry, kit: &Kit) -> Option<Entry> {
@@ -104,7 +129,12 @@ fn entry(item: &fs::DirEntry, kit: &Kit) -> Option<Entry> {
         let dir = item.path();
         let file = dir.join("branch.md");
         let info = info_of(&file, kit)?;
-        return Some(Entry { name, file, dir: Some(dir), info });
+        return Some(Entry {
+            name,
+            file,
+            dir: Some(dir),
+            info,
+        });
     }
     let own = matches!(name.as_str(), "branch.md" | "index.md" | "log.md");
     if !kind.is_file() || own || !name.ends_with(".md") {
@@ -112,7 +142,12 @@ fn entry(item: &fs::DirEntry, kit: &Kit) -> Option<Entry> {
     }
     let file = item.path();
     let info = info_of(&file, kit)?;
-    Some(Entry { name, file, dir: None, info })
+    Some(Entry {
+        name,
+        file,
+        dir: None,
+        info,
+    })
 }
 
 fn info_of(file: &Path, kit: &Kit) -> Option<BranchInfo> {
@@ -123,7 +158,9 @@ fn info_of(file: &Path, kit: &Kit) -> Option<BranchInfo> {
 /// The file a branch identifier names, when it is a Markdown file inside the work's `branches/`.
 pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
     let parts: Vec<&str> = id.split('/').collect();
-    let clean = parts.iter().all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains('\\'));
+    let clean = parts
+        .iter()
+        .all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains('\\'));
     if !clean || parts.first() != Some(&"branches") || !id.ends_with(".md") {
         return None;
     }
@@ -146,8 +183,16 @@ pub(crate) fn trail(nodes: &[Node], index: usize) -> Vec<String> {
 /// What the «Añadir rama» menu offers around `around`: a new branch of the level just inside the
 /// nearest branch that holds others, then the same for each branch around that one.
 pub(crate) fn add_options(nodes: &[Node], around: Option<&str>, kit: &Kit) -> Vec<AddOption> {
-    let at = around.and_then(|id| nodes.iter().position(|node| node.id == id)).or(nodes.len().checked_sub(1));
-    let mut current = at.and_then(|at| if nodes[at].dir.is_some() { Some(at) } else { nodes[at].parent });
+    let at = around
+        .and_then(|id| nodes.iter().position(|node| node.id == id))
+        .or(nodes.len().checked_sub(1));
+    let mut current = at.and_then(|at| {
+        if nodes[at].dir.is_some() {
+            Some(at)
+        } else {
+            nodes[at].parent
+        }
+    });
     let mut options = Vec::new();
     while let Some(index) = current {
         let node = &nodes[index];
@@ -166,15 +211,39 @@ pub(crate) fn add_options(nodes: &[Node], around: Option<&str>, kit: &Kit) -> Ve
 }
 
 /// Creates an empty branch of `level_id` inside the container `parent_id`, and returns its identifier.
-pub(crate) fn add_branch(work: &Path, nodes: &[Node], parent_id: &str, level_id: &str, kit: &Kit) -> Result<String, EngineError> {
-    let parent = nodes.iter().position(|node| node.id == parent_id).ok_or_else(|| EngineError::NotFound(parent_id.to_owned()))?;
-    let dir = nodes[parent].dir.clone().ok_or_else(|| EngineError::Invalid("the branch holds no other branches".to_owned()))?;
-    let level = kit.level(level_id).ok_or_else(|| EngineError::Invalid(format!("unknown level {level_id}")))?;
-    let siblings: Vec<Option<u32>> = nodes.iter().filter(|node| node.parent == Some(parent) && node.level.id == level.id).map(|node| node.order).collect();
+pub(crate) fn add_branch(
+    work: &Path,
+    nodes: &[Node],
+    parent_id: &str,
+    level_id: &str,
+    kit: &Kit,
+) -> Result<String, EngineError> {
+    let parent = nodes
+        .iter()
+        .position(|node| node.id == parent_id)
+        .ok_or_else(|| EngineError::NotFound(parent_id.to_owned()))?;
+    let dir = nodes[parent]
+        .dir
+        .clone()
+        .ok_or_else(|| EngineError::Invalid("the branch holds no other branches".to_owned()))?;
+    let level = kit
+        .level(level_id)
+        .ok_or_else(|| EngineError::Invalid(format!("unknown level {level_id}")))?;
+    let siblings: Vec<Option<u32>> = nodes
+        .iter()
+        .filter(|node| node.parent == Some(parent) && node.level.id == level.id)
+        .map(|node| node.order)
+        .collect();
     let order = next_order(&siblings);
     let file = create_file(&dir, level, order)?;
-    let relative = file.strip_prefix(work).map_err(|_| EngineError::Invalid("the new branch is outside the work".to_owned()))?;
-    Ok(relative.components().map(|part| part.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"))
+    let relative = file
+        .strip_prefix(work)
+        .map_err(|_| EngineError::Invalid("the new branch is outside the work".to_owned()))?;
+    Ok(relative
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/"))
 }
 
 fn create_file(dir: &Path, level: &Level, order: u32) -> Result<PathBuf, EngineError> {
@@ -187,5 +256,7 @@ fn create_file(dir: &Path, level: &Level, order: u32) -> Result<PathBuf, EngineE
             Err(error) => return Err(EngineError::SaveFailed(error.to_string())),
         }
     }
-    Err(EngineError::Invalid("no free name for the new branch".to_owned()))
+    Err(EngineError::Invalid(
+        "no free name for the new branch".to_owned(),
+    ))
 }

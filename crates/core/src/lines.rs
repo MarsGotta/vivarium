@@ -23,8 +23,16 @@ fn line_at(text: &str, start: usize) -> Line {
         Some(rel) => {
             let newline = start + rel;
             let carriage = newline > start && text.as_bytes()[newline - 1] == b'\r';
-            Line { start, content_end: if carriage { newline - 1 } else { newline }, end: newline + 1 }
+            Line {
+                start,
+                content_end: if carriage { newline - 1 } else { newline },
+                end: newline + 1,
+            }
         }
-        None => Line { start, content_end: text.len(), end: text.len() },
+        None => Line {
+            start,
+            content_end: text.len(),
+            end: text.len(),
+        },
     }
 }

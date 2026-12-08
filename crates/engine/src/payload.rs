@@ -94,7 +94,11 @@ pub struct WorkSummary {
 
 /// What the app was launched on.
 #[derive(Debug, Clone, Serialize, TS)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum SpaceStatus {
     /// No folder was given.
     None,
@@ -162,7 +166,11 @@ pub struct Run {
 
 /// One block of a branch's prose.
 #[derive(Debug, Clone, Serialize, TS)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Block {
     /// Prose the editor shows and edits.
     Paragraph {
@@ -206,7 +214,11 @@ pub struct BranchView {
 
 /// What the editor holds for one block.
 #[derive(Debug, Clone, Deserialize, TS)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum BlockEdit {
     /// A paragraph.
     Paragraph {

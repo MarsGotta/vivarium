@@ -1,8 +1,9 @@
 use ts_rs::{Config, TS};
 
 use crate::payload::{
-    AddOption, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus, BranchView, ErrorCode, Gender, LevelInfo, NodeStatus,
-    OutsideChange, Run, SaveReceipt, SpaceStatus, WorkSummary, WorkView,
+    AddOption, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus, BranchView,
+    ErrorCode, Gender, LevelInfo, NodeStatus, OutsideChange, Run, SaveReceipt, SpaceStatus,
+    WorkSummary, WorkView,
 };
 
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
@@ -56,9 +57,16 @@ fn short_arrays(text: &str) -> String {
 
 /// An object type alias written as an `interface`, the form the UI's lint asks for; unions stay as they are.
 fn as_interface(decl: &str) -> String {
-    let object = decl.strip_prefix("type ").and_then(|rest| rest.split_once(" = {")).filter(|(_, body)| !body.contains("} | {"));
+    let object = decl
+        .strip_prefix("type ")
+        .and_then(|rest| rest.split_once(" = {"))
+        .filter(|(_, body)| !body.contains("} | {"));
     match object {
-        Some((name, body)) => format!("interface {name} {{{}", body.strip_suffix("};").map_or_else(|| body.to_owned(), |inner| format!("{inner}}}"))),
+        Some((name, body)) => format!(
+            "interface {name} {{{}",
+            body.strip_suffix("};")
+                .map_or_else(|| body.to_owned(), |inner| format!("{inner}}}"))
+        ),
         None => decl.to_owned(),
     }
 }
@@ -67,6 +75,9 @@ fn as_interface(decl: &str) -> String {
 #[must_use]
 pub fn bindings() -> String {
     let cfg = Config::new();
-    let body: Vec<String> = declarations(&cfg).iter().map(|decl| format!("export {}\n", as_interface(&short_arrays(decl)))).collect();
+    let body: Vec<String> = declarations(&cfg)
+        .iter()
+        .map(|decl| format!("export {}\n", as_interface(&short_arrays(decl))))
+        .collect();
     format!("{HEADER}\n{}", body.join("\n"))
 }

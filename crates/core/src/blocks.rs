@@ -32,7 +32,10 @@ pub(crate) fn split_blocks(body: &str) -> Vec<Span> {
             continue;
         }
         let (last, kind) = block_at(body, &all, i);
-        spans.push(Span { range: all[i].start..all[last].content_end, kind });
+        spans.push(Span {
+            range: all[i].start..all[last].content_end,
+            kind,
+        });
         i = last + 1;
     }
     spans
@@ -48,13 +51,22 @@ fn is_blank(body: &str, line: &Line) -> bool {
 
 fn block_at(body: &str, all: &[Line], first: usize) -> (usize, Kind) {
     if let Some(fence) = fence_open(text(body, &all[first])) {
-        return (fence_close(body, all, first, fence), Kind::Fixed { rule: false });
+        return (
+            fence_close(body, all, first, fence),
+            Kind::Fixed { rule: false },
+        );
     }
     let mut last = first;
-    while last + 1 < all.len() && !is_blank(body, &all[last + 1]) && fence_open(text(body, &all[last + 1])).is_none() {
+    while last + 1 < all.len()
+        && !is_blank(body, &all[last + 1])
+        && fence_open(text(body, &all[last + 1])).is_none()
+    {
         last += 1;
     }
-    (last, classify(&body[all[first].start..all[last].content_end]))
+    (
+        last,
+        classify(&body[all[first].start..all[last].content_end]),
+    )
 }
 
 /// Tells what one block (consecutive non-blank lines) is.
@@ -64,8 +76,15 @@ pub(crate) fn classify(block: &str) -> Kind {
         return Kind::Fixed { rule: true };
     }
     let first = rows.first().is_some_and(|row| starts_block(row, true));
-    let rest = rows.iter().skip(1).any(|row| starts_block(row, false) || is_setext(row) || is_table_row(row));
-    if first || rest || hard_break_inside(&rows) { Kind::Fixed { rule: false } } else { Kind::Paragraph }
+    let rest = rows
+        .iter()
+        .skip(1)
+        .any(|row| starts_block(row, false) || is_setext(row) || is_table_row(row));
+    if first || rest || hard_break_inside(&rows) {
+        Kind::Fixed { rule: false }
+    } else {
+        Kind::Paragraph
+    }
 }
 
 // ── Fences ──────────────────────────────────────────────────────────────────────────────────────
@@ -85,15 +104,22 @@ fn fence_close(body: &str, all: &[Line], first: usize, (ch, count): (char, usize
     let closes = |line: &Line| {
         let row = text(body, line);
         let rest = row.trim_start();
-        indent(row) < 4 && rest.chars().take_while(|c| *c == ch).count() >= count && rest.trim_end_matches([ch, ' ', '\t']).is_empty()
+        indent(row) < 4
+            && rest.chars().take_while(|c| *c == ch).count() >= count
+            && rest.trim_end_matches([ch, ' ', '\t']).is_empty()
     };
-    (first + 1..all.len()).find(|&k| closes(&all[k])).unwrap_or(all.len() - 1)
+    (first + 1..all.len())
+        .find(|&k| closes(&all[k]))
+        .unwrap_or(all.len() - 1)
 }
 
 // ── Lines that start something other than a paragraph ──────────────────────────────────────────
 
 fn indent(line: &str) -> usize {
-    line.chars().take_while(|c| matches!(c, ' ' | '\t')).map(|c| if c == '\t' { 4 } else { 1 }).sum()
+    line.chars()
+        .take_while(|c| matches!(c, ' ' | '\t'))
+        .map(|c| if c == '\t' { 4 } else { 1 })
+        .sum()
 }
 
 /// Whether a line would start a block that is not a paragraph. The first line of a block that is
@@ -115,7 +141,11 @@ pub(crate) fn starts_block(line: &str, first: bool) -> bool {
 
 fn is_heading(rest: &str) -> bool {
     let hashes = rest.chars().take_while(|c| *c == '#').count();
-    (1..=6).contains(&hashes) && rest[hashes..].chars().next().is_none_or(|c| matches!(c, ' ' | '\t'))
+    (1..=6).contains(&hashes)
+        && rest[hashes..]
+            .chars()
+            .next()
+            .is_none_or(|c| matches!(c, ' ' | '\t'))
 }
 
 fn is_thematic(rest: &str) -> bool {
@@ -125,7 +155,8 @@ fn is_thematic(rest: &str) -> bool {
 
 fn is_bullet(rest: &str) -> bool {
     let mut chars = rest.chars();
-    matches!(chars.next(), Some('-' | '+' | '*')) && chars.next().is_none_or(|c| matches!(c, ' ' | '\t'))
+    matches!(chars.next(), Some('-' | '+' | '*'))
+        && chars.next().is_none_or(|c| matches!(c, ' ' | '\t'))
 }
 
 fn is_ordered(rest: &str) -> bool {
@@ -139,11 +170,16 @@ fn is_ordered(rest: &str) -> bool {
 
 fn is_html(rest: &str) -> bool {
     let mut chars = rest.chars();
-    chars.next() == Some('<') && chars.next().is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'))
+    chars.next() == Some('<')
+        && chars
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'))
 }
 
 fn is_definition(rest: &str) -> bool {
-    rest.strip_prefix('[').and_then(|inner| inner.find("]:").map(|at| &inner[..at])).is_some_and(|label| !label.contains(']'))
+    rest.strip_prefix('[')
+        .and_then(|inner| inner.find("]:").map(|at| &inner[..at]))
+        .is_some_and(|label| !label.contains(']'))
 }
 
 fn is_setext(row: &str) -> bool {
@@ -153,10 +189,16 @@ fn is_setext(row: &str) -> bool {
 
 fn is_table_row(row: &str) -> bool {
     let rest = row.trim();
-    rest.contains('|') && rest.contains('-') && rest.chars().all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'))
+    rest.contains('|')
+        && rest.contains('-')
+        && rest
+            .chars()
+            .all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'))
 }
 
 fn hard_break_inside(rows: &[&str]) -> bool {
     let inner = rows.len().saturating_sub(1);
-    rows.iter().take(inner).any(|row| row.ends_with("  ") || row.chars().rev().take_while(|c| *c == '\\').count() % 2 == 1)
+    rows.iter().take(inner).any(|row| {
+        row.ends_with("  ") || row.chars().rev().take_while(|c| *c == '\\').count() % 2 == 1
+    })
 }

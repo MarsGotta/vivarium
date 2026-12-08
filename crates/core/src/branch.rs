@@ -37,7 +37,11 @@ pub fn read_branch(front: &str, kit: &Kit) -> Option<BranchInfo> {
         "stable" => Some(Status::Stable),
         _ => None,
     });
-    Some(BranchInfo { level, order, status })
+    Some(BranchInfo {
+        level,
+        order,
+        status,
+    })
 }
 
 /// Orders siblings by `x-vivarium-order` and then by file name; a sibling without an order comes last.

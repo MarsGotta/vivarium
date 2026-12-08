@@ -3,7 +3,8 @@
 
 use tauri::State;
 use vivarium_engine::{
-    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, Engine, EngineError, ErrorCode, SaveReceipt, SpaceStatus, WorkView,
+    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, Engine, EngineError, ErrorCode,
+    SaveReceipt, SpaceStatus, WorkView,
 };
 
 type Reply<T> = Result<T, ApiError>;
@@ -16,7 +17,10 @@ where
     let engine = Engine::clone(engine);
     match tauri::async_runtime::spawn_blocking(move || job(engine)).await {
         Ok(result) => result.map_err(|error| error.to_api()),
-        Err(error) => Err(ApiError { code: ErrorCode::Io, detail: Some(error.to_string()) }),
+        Err(error) => Err(ApiError {
+            code: ErrorCode::Io,
+            detail: Some(error.to_string()),
+        }),
     }
 }
 
@@ -40,31 +44,78 @@ async fn close_work(engine: State<'_, Engine>) -> Reply<()> {
 }
 
 #[tauri::command]
-async fn open_branch(engine: State<'_, Engine>, work_id: String, branch_id: String) -> Reply<BranchView> {
-    blocking(&engine, move |engine| engine.open_branch(&work_id, &branch_id)).await
+async fn open_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<BranchView> {
+    blocking(&engine, move |engine| {
+        engine.open_branch(&work_id, &branch_id)
+    })
+    .await
 }
 
 #[tauri::command]
-async fn peek_branch(engine: State<'_, Engine>, work_id: String, branch_id: String) -> Reply<BranchView> {
-    blocking(&engine, move |engine| engine.peek_branch(&work_id, &branch_id)).await
+async fn peek_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<BranchView> {
+    blocking(&engine, move |engine| {
+        engine.peek_branch(&work_id, &branch_id)
+    })
+    .await
 }
 
 #[tauri::command]
-async fn save_branch(engine: State<'_, Engine>, work_id: String, branch_id: String, blocks: Vec<BlockEdit>, force: bool) -> Reply<SaveReceipt> {
-    blocking(&engine, move |engine| engine.save_branch(&work_id, &branch_id, blocks, force)).await
+async fn save_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    blocks: Vec<BlockEdit>,
+    force: bool,
+) -> Reply<SaveReceipt> {
+    blocking(&engine, move |engine| {
+        engine.save_branch(&work_id, &branch_id, blocks, force)
+    })
+    .await
 }
 
 #[tauri::command]
-async fn add_options(engine: State<'_, Engine>, work_id: String, around_id: Option<String>) -> Reply<Vec<AddOption>> {
-    blocking(&engine, move |engine| engine.add_options(&work_id, around_id.as_deref())).await
+async fn add_options(
+    engine: State<'_, Engine>,
+    work_id: String,
+    around_id: Option<String>,
+) -> Reply<Vec<AddOption>> {
+    blocking(&engine, move |engine| {
+        engine.add_options(&work_id, around_id.as_deref())
+    })
+    .await
 }
 
 #[tauri::command]
-async fn add_branch(engine: State<'_, Engine>, work_id: String, parent_id: String, level: String) -> Reply<AddedBranch> {
-    blocking(&engine, move |engine| engine.add_branch(&work_id, &parent_id, &level)).await
+async fn add_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    parent_id: String,
+    level: String,
+) -> Reply<AddedBranch> {
+    blocking(&engine, move |engine| {
+        engine.add_branch(&work_id, &parent_id, &level)
+    })
+    .await
 }
 
 /// Every command the UI may call.
 pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![space_status, open_work, close_work, open_branch, peek_branch, save_branch, add_options, add_branch]
+    tauri::generate_handler![
+        space_status,
+        open_work,
+        close_work,
+        open_branch,
+        peek_branch,
+        save_branch,
+        add_options,
+        add_branch
+    ]
 }

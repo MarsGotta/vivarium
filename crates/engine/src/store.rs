@@ -20,23 +20,35 @@ pub(crate) struct Stamp {
 impl Stamp {
     pub(crate) fn of(path: &Path) -> io::Result<Stamp> {
         let meta = fs::metadata(path)?;
-        Ok(Stamp { len: meta.len(), modified: meta.modified().ok() })
+        Ok(Stamp {
+            len: meta.len(),
+            modified: meta.modified().ok(),
+        })
     }
 
     /// Seconds since 1970 of the last change, or zero when the system does not say.
     pub(crate) fn seconds(&self) -> u32 {
-        let seconds = self.modified.and_then(|time| time.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+        let seconds = self
+            .modified
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs());
         u32::try_from(seconds).unwrap_or(u32::MAX)
     }
 }
 
 /// The hexadecimal SHA-256 of some bytes.
 pub(crate) fn hash(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 fn temp_beside(path: &Path) -> PathBuf {
-    let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
     path.with_file_name(format!(".{name}.vivarium-tmp"))
 }
 

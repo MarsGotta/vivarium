@@ -16,7 +16,10 @@ pub(crate) enum Launch {
 }
 
 pub(crate) fn folder_name(path: &Path) -> String {
-    path.file_name().map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into_owned())
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
 }
 
 /// Opens a folder as an author space only when `vivarium.yml` is at its root. Nothing is written.
@@ -29,10 +32,18 @@ pub(crate) fn launch(folder: &Path) -> Launch {
 
 /// Every OKF work in the space: a folder whose `index.md` front matter has `okf_version`.
 pub(crate) fn works(root: &Path, kit: &Kit) -> Vec<WorkSummary> {
-    let Ok(entries) = fs::read_dir(root) else { return Vec::new() };
-    let mut folders: Vec<_> = entries.filter_map(Result::ok).filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir())).collect();
+    let Ok(entries) = fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut folders: Vec<_> = entries
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .collect();
     folders.sort_by_key(fs::DirEntry::file_name);
-    folders.iter().filter_map(|entry| summary(&entry.path(), kit)).collect()
+    folders
+        .iter()
+        .filter_map(|entry| summary(&entry.path(), kit))
+        .collect()
 }
 
 fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
@@ -43,8 +54,14 @@ fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
     let source = fs::read_to_string(folder.join("index.md")).ok()?;
     let front = split(&source).front;
     field(front, "okf_version")?;
-    let kit_name = field(front, "x-vivarium-kit").filter(|wanted| *wanted == kit.id).map(|_| kit.name.clone());
-    Some(WorkSummary { title: field(front, "title").unwrap_or_else(|| id.clone()), id, kit_name })
+    let kit_name = field(front, "x-vivarium-kit")
+        .filter(|wanted| *wanted == kit.id)
+        .map(|_| kit.name.clone());
+    Some(WorkSummary {
+        title: field(front, "title").unwrap_or_else(|| id.clone()),
+        id,
+        kit_name,
+    })
 }
 
 /// The folder of a work, which must be a direct child of the space.

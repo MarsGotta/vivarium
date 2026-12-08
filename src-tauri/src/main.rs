@@ -32,7 +32,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     builder
         .setup(move |app| {
             forward(app.handle().clone(), inbox);
-            let window = app.get_webview_window("main").ok_or("the main window does not exist")?;
+            let window = app
+                .get_webview_window("main")
+                .ok_or("the main window does not exist")?;
             shell::prepare(&window)?;
             Ok(())
         })

@@ -82,7 +82,12 @@ fn atoms(source: &str) -> Vec<Atom> {
             Token::Soft(src) => (' ', src),
             Token::Delim(ch, at) => (ch, at..at + 1),
         };
-        out.push(Atom { ch, src, bold: emphasis.bold[i], italic: emphasis.italic[i] });
+        out.push(Atom {
+            ch,
+            src,
+            bold: emphasis.bold[i],
+            italic: emphasis.italic[i],
+        });
     }
     out
 }
@@ -91,8 +96,14 @@ fn runs_of(atoms: &[Atom]) -> Vec<Run> {
     let mut runs: Vec<Run> = Vec::new();
     for atom in atoms {
         match runs.last_mut() {
-            Some(last) if last.bold == atom.bold && last.italic == atom.italic => last.text.push(atom.ch),
-            _ => runs.push(Run { text: atom.ch.to_string(), bold: atom.bold, italic: atom.italic }),
+            Some(last) if last.bold == atom.bold && last.italic == atom.italic => {
+                last.text.push(atom.ch)
+            }
+            _ => runs.push(Run {
+                text: atom.ch.to_string(),
+                bold: atom.bold,
+                italic: atom.italic,
+            }),
         }
     }
     runs
@@ -102,7 +113,9 @@ fn normalize(runs: &[Run]) -> Vec<Run> {
     let mut out: Vec<Run> = Vec::new();
     for run in runs.iter().filter(|run| !run.text.is_empty()) {
         match out.last_mut() {
-            Some(last) if last.bold == run.bold && last.italic == run.italic => last.text.push_str(&run.text),
+            Some(last) if last.bold == run.bold && last.italic == run.italic => {
+                last.text.push_str(&run.text)
+            }
             _ => out.push(run.clone()),
         }
     }
@@ -110,7 +123,9 @@ fn normalize(runs: &[Run]) -> Vec<Run> {
 }
 
 fn marked_chars(runs: &[Run]) -> Vec<Marked> {
-    runs.iter().flat_map(|run| run.text.chars().map(|ch| (ch, run.bold, run.italic))).collect()
+    runs.iter()
+        .flat_map(|run| run.text.chars().map(|ch| (ch, run.bold, run.italic)))
+        .collect()
 }
 
 // ── Tokens ──────────────────────────────────────────────────────────────────────────────────────
@@ -126,7 +141,13 @@ fn tokenize(source: &str) -> (Vec<Token>, Vec<DelimRun>) {
     (tokens, delims)
 }
 
-fn step(source: &str, chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>, delims: &mut Vec<DelimRun>) -> usize {
+fn step(
+    source: &str,
+    chars: &[(usize, char)],
+    i: usize,
+    tokens: &mut Vec<Token>,
+    delims: &mut Vec<DelimRun>,
+) -> usize {
     let (at, ch) = chars[i];
     match ch {
         '\\' => escape(source, chars, i, tokens),
@@ -200,7 +221,10 @@ fn line_break(source: &str, chars: &[(usize, char)], i: usize, tokens: &mut Vec<
         tokens.pop();
     }
     let mut next = i + if ch == '\r' { 2 } else { 1 };
-    while chars.get(next).is_some_and(|(_, c)| matches!(c, ' ' | '\t')) {
+    while chars
+        .get(next)
+        .is_some_and(|(_, c)| matches!(c, ' ' | '\t'))
+    {
         next += 1;
     }
     tokens.push(Token::Soft(start..byte_end(source, chars, next)));
@@ -211,21 +235,54 @@ fn is_punct(c: char) -> bool {
     !c.is_alphanumeric() && !c.is_whitespace()
 }
 
-fn flanking(ch: char, prev: Option<char>, next: Option<char>) -> (bool, bool) {
-    let space = |c: Option<char>| c.is_none_or(char::is_whitespace);
-    let punct = |c: Option<char>| c.is_some_and(is_punct);
-    let left = !space(next) && (!punct(next) || space(prev) || punct(prev));
-    let right = !space(prev) && (!punct(prev) || space(next) || punct(next));
-    if ch == '*' { (left, right) } else { (left && (!right || punct(prev)), right && (!left || punct(next))) }
+fn is_space(c: Option<char>) -> bool {
+    c.is_none_or(char::is_whitespace)
 }
 
-fn delimiter_run(chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>, delims: &mut Vec<DelimRun>) -> usize {
+fn is_mark(c: Option<char>) -> bool {
+    c.is_some_and(is_punct)
+}
+
+fn left_flanking(prev: Option<char>, next: Option<char>) -> bool {
+    !is_space(next) && (!is_mark(next) || is_space(prev) || is_mark(prev))
+}
+
+fn right_flanking(prev: Option<char>, next: Option<char>) -> bool {
+    !is_space(prev) && (!is_mark(prev) || is_space(next) || is_mark(next))
+}
+
+/// Whether a run of `*` or `_` may open and may close emphasis, by CommonMark's flanking rules.
+fn flanking(ch: char, prev: Option<char>, next: Option<char>) -> (bool, bool) {
+    let (left, right) = (left_flanking(prev, next), right_flanking(prev, next));
+    if ch == '*' {
+        return (left, right);
+    }
+    (
+        left && (!right || is_mark(prev)),
+        right && (!left || is_mark(next)),
+    )
+}
+
+fn delimiter_run(
+    chars: &[(usize, char)],
+    i: usize,
+    tokens: &mut Vec<Token>,
+    delims: &mut Vec<DelimRun>,
+) -> usize {
     let ch = chars[i].1;
     let len = chars[i..].iter().take_while(|(_, c)| *c == ch).count();
     let prev = i.checked_sub(1).map(|k| chars[k].1);
     let next = chars.get(i + len).map(|(_, c)| *c);
     let (can_open, can_close) = flanking(ch, prev, next);
-    delims.push(DelimRun { ch, first: tokens.len(), len, can_open, can_close, used_start: 0, used_end: 0 });
+    delims.push(DelimRun {
+        ch,
+        first: tokens.len(),
+        len,
+        can_open,
+        can_close,
+        used_start: 0,
+        used_end: 0,
+    });
     for &(at, _) in &chars[i..i + len] {
         tokens.push(Token::Delim(ch, at));
     }
@@ -235,10 +292,16 @@ fn delimiter_run(chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>, del
 // ── Emphasis ────────────────────────────────────────────────────────────────────────────────────
 
 fn emphasis(token_count: usize, delims: &mut [DelimRun]) -> Emphasis {
-    let mut out = Emphasis { consumed: vec![false; token_count], bold: vec![false; token_count], italic: vec![false; token_count] };
+    let mut out = Emphasis {
+        consumed: vec![false; token_count],
+        bold: vec![false; token_count],
+        italic: vec![false; token_count],
+    };
     for closer in 0..delims.len() {
         while delims[closer].can_close && delims[closer].remaining() > 0 {
-            let Some(opener) = find_opener(delims, closer) else { break };
+            let Some(opener) = find_opener(delims, closer) else {
+                break;
+            };
             pair(delims, opener, closer, &mut out);
         }
     }
@@ -249,21 +312,33 @@ fn find_opener(delims: &[DelimRun], closer: usize) -> Option<usize> {
     let c = &delims[closer];
     (0..closer).rev().find(|&o| {
         let d = &delims[o];
-        let odd_match = (d.can_close || c.can_open) && (d.len + c.len) % 3 == 0 && !(d.len % 3 == 0 && c.len % 3 == 0);
+        let odd_match = (d.can_close || c.can_open)
+            && (d.len + c.len) % 3 == 0
+            && !(d.len % 3 == 0 && c.len % 3 == 0);
         d.ch == c.ch && d.can_open && d.remaining() > 0 && !odd_match
     })
 }
 
 fn pair(delims: &mut [DelimRun], opener: usize, closer: usize, out: &mut Emphasis) {
-    let used = if delims[opener].remaining() >= 2 && delims[closer].remaining() >= 2 { 2 } else { 1 };
+    let used = if delims[opener].remaining() >= 2 && delims[closer].remaining() >= 2 {
+        2
+    } else {
+        1
+    };
     let open_last = delims[opener].first + delims[opener].len - delims[opener].used_end - 1;
     let close_first = delims[closer].first + delims[closer].used_start;
     for k in 0..used {
         out.consumed[open_last - k] = true;
         out.consumed[close_first + k] = true;
     }
-    let marks = if used == 2 { &mut out.bold } else { &mut out.italic };
-    marks[open_last + 1..close_first].iter_mut().for_each(|mark| *mark = true);
+    let marks = if used == 2 {
+        &mut out.bold
+    } else {
+        &mut out.italic
+    };
+    marks[open_last + 1..close_first]
+        .iter_mut()
+        .for_each(|mark| *mark = true);
     delims[opener].used_end += used;
     delims[closer].used_start += used;
     for between in &mut delims[opener + 1..closer] {
@@ -295,31 +370,61 @@ pub(crate) fn apply(source: &str, wanted: &[Run]) -> Result<String, EditError> {
 pub(crate) fn write_new(wanted: &[Run]) -> Result<String, EditError> {
     let wanted = normalize(wanted);
     let candidate = serialize(&wanted);
-    if reads_back(&candidate, &wanted) { Ok(candidate) } else { Err(EditError::NotRepresentable) }
+    if reads_back(&candidate, &wanted) {
+        Ok(candidate)
+    } else {
+        Err(EditError::NotRepresentable)
+    }
 }
 
 fn reads_back(candidate: &str, wanted: &[Run]) -> bool {
-    !candidate.contains(['\n', '\r']) && classify(candidate) == Kind::Paragraph && parse_runs(candidate) == wanted
+    !candidate.contains(['\n', '\r'])
+        && classify(candidate) == Kind::Paragraph
+        && parse_runs(candidate) == wanted
 }
 
 fn splice(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> {
     let before: Vec<Marked> = old.iter().map(Atom::marks).collect();
-    let prefix = before.iter().zip(wanted).take_while(|(a, b)| a == b).count();
-    let suffix = before[prefix..].iter().rev().zip(wanted[prefix..].iter().rev()).take_while(|(a, b)| a == b).count();
+    let prefix = before
+        .iter()
+        .zip(wanted)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let suffix = before[prefix..]
+        .iter()
+        .rev()
+        .zip(wanted[prefix..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
     let removed = prefix..before.len() - suffix;
     let inserted = &wanted[prefix..wanted.len() - suffix];
     let marks = uniform(inserted)?;
     let range = source_range(source, old, &removed, marks)?;
     let text: String = inserted.iter().map(|&(ch, _, _)| escaped(ch)).collect();
-    Some(format!("{}{}{}", &source[..range.start], text, &source[range.end..]))
+    Some(format!(
+        "{}{}{}",
+        &source[..range.start],
+        text,
+        &source[range.end..]
+    ))
 }
 
 fn uniform(inserted: &[Marked]) -> Option<Option<(bool, bool)>> {
-    let Some(&(_, bold, italic)) = inserted.first() else { return Some(None) };
-    inserted.iter().all(|&(_, b, i)| b == bold && i == italic).then_some(Some((bold, italic)))
+    let Some(&(_, bold, italic)) = inserted.first() else {
+        return Some(None);
+    };
+    inserted
+        .iter()
+        .all(|&(_, b, i)| b == bold && i == italic)
+        .then_some(Some((bold, italic)))
 }
 
-fn source_range(source: &str, old: &[Atom], removed: &Range<usize>, marks: Option<(bool, bool)>) -> Option<Range<usize>> {
+fn source_range(
+    source: &str,
+    old: &[Atom],
+    removed: &Range<usize>,
+    marks: Option<(bool, bool)>,
+) -> Option<Range<usize>> {
     let of = |atom: &Atom| (atom.bold, atom.italic);
     if !removed.is_empty() {
         let (first, last) = (&old[removed.start], &old[removed.end - 1]);
@@ -377,7 +482,10 @@ fn protect_block_start(text: String) -> String {
         return text;
     }
     let lead = text.len() - text.trim_start_matches(' ').len();
-    let digits = text[lead..].chars().take_while(char::is_ascii_digit).count();
+    let digits = text[lead..]
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .count();
     let at = lead + digits;
     format!("{}\\{}", &text[..at], &text[at..])
 }
