@@ -165,5 +165,35 @@ Feature: Writing the next part
     Scenario: Writing without AI looks as drawn, in light and dark
       Given no AI is connected
       When the author opens part 2 of Tidewater
-      Then the title bar, the navigator on its branches tab, the editor, the right panel in its "no AI" state and the status bar match the artboards "design/canvas/SinIA.dc.html" and "design/canvas/OscuroSinIA.dc.html" in layout, spacing, sizes, type, colors, icons and copy
-      And the mention and spelling underlines and the selection toolbar drawn there are absent, because later changes bring them
+      Then every element on screen matches its drawing in "design/canvas/SinIA.dc.html" and "design/canvas/OscuroSinIA.dc.html" in layout, spacing, sizes, type, colors, icons and copy
+
+    @brief:write-next-part @id:writing-19
+    Scenario: The regions and the text measure as drawn in light appearance
+      Given no AI is connected, macOS uses the light appearance and the window is 1440 by 900 points
+      When the author opens part 2 of Tidewater
+      Then the title bar is 52 points tall, the row below it 816 and the status bar 32
+      And the navigator, the editor and the panel are as wide as in the artboard rendered at 1440 by 900, within 1 point
+      And the editor's text column is 640 points wide and starts 56 points below the top of the editor
+      And the title "Parte (II)" is set in Literata at 30 points on a 40-point line with weight 500, and the prose in Literata at 18 points with a line height of 1.7
+      And the editor's background is #FDFDFB, the navigator's and the panel's #F3F2EE, the prose #1E201C and the status bar's text #555950 at 12 points
+
+    @brief:write-next-part @id:writing-20
+    Scenario: The regions and the text measure as drawn in dark appearance
+      Given no AI is connected, macOS uses the dark appearance and the window is 1440 by 900 points
+      When the author opens part 2 of Tidewater
+      Then every size and font is as in the light appearance
+      And the editor's background is #161714, the navigator's and the panel's #1B1C19, the prose #E6E5DD and the status bar's text #B6B7AD
+
+  @assumed
+  Rule: Until a change brings a feature, the controls drawn for it are not shown; each region keeps its drawn size, and each branch is labelled with its kit label and number as drawn
+
+    @brief:write-next-part @id:writing-18
+    Scenario: Only what works is shown, with the drawn copy
+      Given no AI is connected
+      When the author opens part 2 of Tidewater
+      Then the title bar shows the window controls and "Tidewater / Episodio 3 · Capítulo 5 · Parte (II)", and nothing else
+      And the navigator shows the tab "Ramas" with the heading "Episodios, capítulos y partes", its help, the button "Añadir rama", and the rows "Episodio 3", "Capítulo 5", "Parte (I)" with "publicada" and "Parte (II)" with "borrador"
+      And the editor shows the title "Parte (II)" with the badge "Borrador" above the prose
+      And the panel shows the tab "Chat" with "El chat necesita una IA" and "Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual."
+      And the status bar shows "Guardado" and "Sin IA conectada"
+      And the screen shows none of "Mapa", "Métricas", "Revisar", "Comprobar", "Marcar como publicada", "Semilla", "Tono", "Escaleta", "Dónde estamos", "Raíces", "Tu voz", "Guía de práctica", "Ajustes", "Comentarios", "Versiones", "Conectar una IA", "Dictar", the spelling count, the project health, the selection toolbar, or any underline in the prose
