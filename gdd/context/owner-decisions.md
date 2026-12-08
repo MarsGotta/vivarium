@@ -63,6 +63,8 @@ The rules are in `.agents/skills/vivarium-architecture`.
 
   The owner's private canvas does not have these fixes.
 - **The canvas wins over Kimen's default look.** Where a Kimen component cannot be made to match the canvas exactly, the piece is built to match the drawing.
+- **A screen shows only what works** (2026-12-08). Until a change brings a feature, the controls drawn for it are not shown. Each region keeps its drawn size, and everything shown matches its drawing exactly. Each later change adds its controls where and as they are drawn. The screen never shows a button that does nothing or a figure nobody computed.
+- **Fonts ship inside the app.** Literata and Inter are bundled, although the artboards load them from Google Fonts; nothing is fetched from the network.
 
 ## Repository and development
 

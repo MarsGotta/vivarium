@@ -62,6 +62,8 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P15
   - The only departures allowed are copy changes the owner has approved, listed in `gdd/context/owner-decisions.md`.
   - Where a Kimen component cannot be made to match the drawing through tokens, parts and slots, the canvas wins, and the piece is built to match it. Say so in your report.
   - Never "improve" the design. A doubt about the drawing is a `question:`, not a decision.
+  - Show only what works. A control drawn for a feature that no change has built yet stays out; the region keeps its drawn size, and the change that brings the feature adds the control exactly as drawn.
+  - Fonts are bundled in the app (Literata, Inter). Never load them, or anything else, from the network.
 - **Kimen provides the components.**
   - Use only components listed in the pinned `@kimen/elements` release's `llms.txt`.
   - The release in use, 0.10.0, includes the tree, menus, popovers, toasts, split panels, the app shell, toolbars, the diff view, the conversation thread, Markdown rendering, charts and meters.

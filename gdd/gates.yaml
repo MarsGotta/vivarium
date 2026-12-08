@@ -13,8 +13,8 @@ levels:
     standard: "claude-sonnet-5-5"
     deep: "claude-opus-5-5"
     reviewer:
-      launch: "codex exec --json -m <model> -c model_reasoning_effort=xhigh"
-      read_only: "codex exec --json -m <model> -c model_reasoning_effort=xhigh -s read-only"
+      launch: "codex exec --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh"
+      read_only: "codex exec --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh -s read-only"
       deep: "gpt-6.2-sol"
 
 # Sets up a fresh copy for the gates: the judges' tools under gdd/checks/, then the product's dependencies.
