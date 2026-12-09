@@ -29,12 +29,16 @@ levels:
     deep: "gpt-6.2-astra"
   opencode:
     # The builder on a Chinese model through opencode (product owner, 2026-12-09), launched with its own config
-    # folder that holds only the GDD skills: gdd launch <id> build --env opencode --run.
-    launch: "env OPENCODE_CONFIG_DIR=/Users/marsgotta/.config/gdd-opencode-roles OPENCODE_CONFIG_PROJECT_DISABLE=1 opencode run --standalone --archived --auto --format json -m <model>"
-    read_only: "env OPENCODE_CONFIG_DIR=/Users/marsgotta/.config/gdd-opencode-roles OPENCODE_CONFIG_PROJECT_DISABLE=1 opencode run --standalone --archived --format json --agent plan -m <model>"
+    # folder that holds only the GDD skills: the orchestrator exports OPENCODE_CONFIG_DIR=$HOME/.config/gdd-opencode-roles
+    # and OPENCODE_CONFIG_PROJECT_DISABLE=1 before gdd launch <id> build --env opencode --run.
+    launch: "opencode run --standalone --archived --auto --format json -m <model>"
+    read_only: "opencode run --standalone --archived --format json --agent plan -m <model>"
     light: "alibaba-token-plan/qwen4-max"
     standard: "alibaba-token-plan/qwen4-max"
     deep: "alibaba-token-plan/qwen4-max"
+
+# Sets up a fresh copy for the gates: the judges' tools under gdd/checks/, then the product's dependencies.
+install: "sh gdd/checks/install.sh"
 
 # Every copy compiles through one sccache cache, so Tauri's crates compile once and are reused by every
 # copy, while each copy keeps its own target folder and can run beside the others (product owner,
