@@ -112,6 +112,38 @@ export function pageHelpers() {
       }
       return out;
     },
+    // The first moment the author may choose: once a question is on screen, says whether it already shows
+    // `text` anywhere on the page; if not, presses the button called `label` in it, as an author who is quick would.
+    chooseIfNotShown(text, label) {
+      if (!region('dialog')) return { asked: false };
+      const words = H.shownWords(null) || [];
+      if (words.some((w) => w.includes(text))) return { asked: true, shown: true, clicked: false };
+      try {
+        H.click(label, 'dialog');
+        return { asked: true, shown: false, clicked: true };
+      } catch {
+        return { asked: true, shown: false, clicked: false };
+      }
+    },
+    // The markup of block `index` of the editor (negative from the end): what the author's bold and italic look like.
+    blockHtml(index) {
+      const ed = editorRoot();
+      if (!ed) throw new Error('no editor on screen');
+      const blocks = blocksOf(ed);
+      const block = blocks[index < 0 ? blocks.length + index : index];
+      if (!block) throw new Error(`the editor has no block ${index}`);
+      return block.innerHTML;
+    },
+    // Presses a keyboard shortcut in the editor as the author does: Command with `key` (b is bold, i is italic).
+    shortcut(key) {
+      const ed = editorRoot();
+      if (!ed) throw new Error('no editor on screen');
+      ed.focus();
+      const event = (type) => new KeyboardEvent(type, { key, code: 'Key' + key.toUpperCase(), metaKey: true, bubbles: true, cancelable: true });
+      ed.dispatchEvent(event('keydown'));
+      ed.dispatchEvent(event('keyup'));
+      return true;
+    },
     regionExists(name) {
       return Boolean(region(name));
     },
