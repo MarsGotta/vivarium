@@ -92,6 +92,19 @@ gates:
     command: "sh gdd/checks/gitignore.sh gdd/checks/gitignore.rules"
     timeout: 120
 
+  # Added in the third round of checks of write-next-part: the review found that the build puts the WebDriver crate
+  # into the release build and turns the macOS bundle off, and every other gate builds with --debug --no-bundle, so
+  # none of them could see either. The author builds and installs the app with `pnpm exec tauri build`
+  # (gdd/constitution.md), and the recipe says the WebDriver plugin never ships.
+  - id: release
+    type: machine
+    on: touch
+    scope: form
+    why: "norm:gdd/context/toolchain-findings.md"
+    looks_at: [src-tauri, crates, Cargo.toml, Cargo.lock, rust-toolchain.toml, gdd/checks/release.sh, gdd/checks/build-debug.sh]
+    command: "sh gdd/checks/release.sh"
+    timeout: 600
+
   # Both floor gates arrive with the first change that ships product code.
   # The proposed commands are in gdd/recipes/desktop-tauri.md.
   # - id: form

@@ -42,6 +42,12 @@ export function insertBeforeLastChar(buffer, paragraph, text) {
   return Buffer.concat([buffer.subarray(0, end - last), Buffer.from(text, 'utf8'), buffer.subarray(end - last)]);
 }
 
+/** The original bytes with `text` inserted right after the first `anchor` (which must be unique in the file). */
+export function insertAfterText(buffer, anchor, text) {
+  const { end } = locate(buffer, anchor);
+  return Buffer.concat([buffer.subarray(0, end), Buffer.from(text, 'utf8'), buffer.subarray(end)]);
+}
+
 /** The original bytes with `text` appended at the end of `paragraph`. */
 export function appendTo(buffer, paragraph, text) {
   const { end } = locate(buffer, paragraph);

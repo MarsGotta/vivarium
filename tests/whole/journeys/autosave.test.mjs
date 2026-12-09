@@ -73,3 +73,32 @@ test('writing-5 · closing the work less than 2 seconds after typing saves "Nadi
     removeSpace(space);
   }
 });
+
+test('writing-5 · variation: closing the window itself less than 2 seconds after typing saves "Nadie contestó." too, whether or not the window stays open', async () => {
+  const space = makeSpace();
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    await openBranch(browser, 'Parte (II)');
+    await page(browser, 'caret', -1, 'end');
+    await sleep(100);
+    const lastKey = await type(browser, ' Nadie contestó.', { gap: 20 });
+    // The window's own close, as its red button asks for it: the app's close handlers run, and may keep
+    // the window open until the text is saved (or end the app after saving).
+    const closing = browser.closeWindow().catch(() => {});
+    const asked = Date.now() - lastKey;
+    assert.ok(asked < 1000, `closing the window took ${asked} ms to start; the check needs it well before the 2-second pause`);
+    // The 2-second pause would save at 2000 ms after the last key: text on disk before 1800 ms is the close's doing.
+    let savedAt = null;
+    while (savedAt === null && Date.now() < lastKey + 1800) {
+      if (text(space, PART_2).includes('Nadie contestó.')) savedAt = Date.now() - lastKey;
+      else await sleep(20);
+    }
+    assert.ok(savedAt !== null, 'part-2.md still lacked "Nadie contestó." 1.8 seconds after the last key: closing the window lost the text that only the 2-second pause would have saved');
+    await closing;
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});

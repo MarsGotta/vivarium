@@ -97,3 +97,34 @@ test('writing-3 · the branches of Tidewater appear nested, in order, with their
     removeSpace(space);
   }
 });
+
+// The front matter is YAML: a key or a value may be quoted, and a line may end with a comment. The
+// rule counts as a branch every file whose front matter says type "Branch" and a level the kit defines,
+// however the YAML spells it.
+test('writing-3 · variation: branches whose front matter quotes its keys and values, or ends a line with a comment, appear in the navigator with their status, and open without their front matter', async () => {
+  const space = makeSpace({
+    additions: [
+      ['space-additions/part-3-quoted-keys.md', `${CHAPTER_5}/part-3.md`],
+      ['space-additions/part-4-single-quoted-keys.md', `${CHAPTER_5}/part-4.md`],
+    ],
+  });
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    const rows = await expandAll(browser);
+    const listing = rows.map((r) => r.text).join(' | ');
+    assert.deepEqual(
+      rows.map((r) => `${r.label}${r.status ? ` · ${r.status}` : ''}`),
+      ['Episodio 3', 'Capítulo 5', 'Parte (I) · publicada', 'Parte (II) · borrador', 'Parte (III) · borrador', 'Parte (IV) · borrador'],
+      `chapter 5 lists its two parts and the two whose front matter is quoted: ${listing}`,
+    );
+    const quoted = await firstBlockAfterClick(browser, 4);
+    assert.deepEqual(quoted.blocks.map((b) => b.text), ['Las claves de este archivo van entre comillas dobles.'], 'part 3 opens with its prose and none of its front matter');
+    const single = await firstBlockAfterClick(browser, 5);
+    assert.deepEqual(single.blocks.map((b) => b.text), ['Las claves de este archivo van entre comillas simples.'], 'part 4 opens with its prose and none of its front matter');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
