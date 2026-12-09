@@ -1,7 +1,9 @@
 #!/bin/sh
 # Builds the debug app the whole checks drive: the product's Angular build, then the judge-pinned
 # Tauri CLI with the gate's merge config (it clears beforeBuildCommand, so the product's manifest
-# scripts never run here). The debug build carries the WebDriver plugin; it never ships.
+# scripts never run here). The debug build carries the WebDriver plugin through the Cargo feature
+# below, which only this script turns on: the release build (`tauri build`, default features) never
+# holds it, and gdd/checks/release.sh reads that.
 #
 # Usage: sh gdd/checks/build-debug.sh gdd/checks/tauri.gate.json   (from the repository root)
 set -eu
@@ -22,4 +24,4 @@ fi
 mkdir -p "$ROOT/gdd/checks/.reports"  # where the whole checks write their JUnit reports
 (cd "$ROOT/ui" && NG_CLI_ANALYTICS=false ./node_modules/.bin/ng build)
 cd "$ROOT"
-"$ROOT/gdd/checks/node_modules/.bin/tauri" build --debug --no-bundle --ci --config "$CONFIG"
+"$ROOT/gdd/checks/node_modules/.bin/tauri" build --debug --no-bundle --ci --config "$CONFIG" --features e2e-webdriver

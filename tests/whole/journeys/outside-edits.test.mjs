@@ -1,13 +1,15 @@
 // gdd:writing-10, gdd:writing-11, gdd:writing-12 — When a file changes outside Vivarium, Vivarium
 // reloads it and never overwrites the outside change.
 import assert from 'node:assert/strict';
-import { renameSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { Worker } from 'node:worker_threads';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { appendTo, assertSameBytes } from '../support/bytes.mjs';
-import { PART_2 } from '../support/paths.mjs';
+import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { bytes, makeSpace, removeSpace, replaceLastParagraph, snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
 
@@ -139,5 +141,90 @@ test('writing-12 · choosing their own version writes "Theo no dijo nada." over 
   } finally {
     await app.close();
     removeSpace(space);
+  }
+});
+
+// While the question is open and the author has looked at the differences, the other program saves again.
+// The author must not lose that newer version without ever having seen it: either the question shows it
+// before the author chooses, or choosing does not write over it and the question comes back with it.
+const NEWER = 'La marea bajaba.';
+
+test('writing-12 · variation: a newer outside version saved after "Ver diferencias" is shown before the author\'s choice replaces it, or is still in part-2.md when the choice is made', async () => {
+  const space = makeSpace();
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    const { original, lastKey } = await conflict(browser, space);
+    await questionShowingBoth(browser);
+    await sleep(Math.max(0, lastKey + 3000 - Date.now()));
+
+    // The other program saves once more, with another last paragraph, while the question is still open.
+    const newer = replaceLastParagraph(original, NEWER);
+    writeAsAnotherProgram(space, PART_2, newer, { atomic: true });
+    await sleep(2500); // time for the outside change to reach the screen, if it is going to
+    const shownBeforeChoosing = (await page(browser, 'shownWords', null)).join(' ').includes(NEWER);
+    const askedBeforeChoosing = await page(browser, 'regionExists', 'dialog');
+    assert.ok(askedBeforeChoosing, 'the question is still waiting for the author\'s choice');
+
+    await page(browser, 'click', 'Mantener la mía', 'dialog');
+    await sleep(3000); // a write after the choice would have landed by now
+    const onDisk = bytes(space, PART_2).toString('utf8');
+    if (shownBeforeChoosing) {
+      assert.ok(onDisk.includes(MINE) && !onDisk.includes(NEWER), 'the author saw the newer version in the question and chose theirs: part-2.md holds "Theo no dijo nada."');
+    } else {
+      assert.ok(onDisk.includes(NEWER), `the question never showed "${NEWER}" and the choice replaced it: part-2.md now holds ${JSON.stringify(onDisk.slice(-160))}`);
+      assertSameBytes(bytes(space, PART_2), newer, 'part-2.md is as the other program saved it the second time');
+      const words = (await page(browser, 'shownWords', null)).join(' ');
+      assert.ok(await page(browser, 'regionExists', 'dialog'), 'the choice left the author with no question about the newer version');
+      assert.ok(words.includes(NEWER) && words.includes(MINE), `the question asks again, showing "${MINE}" and "${NEWER}": ${words.slice(0, 300)}`);
+    }
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+// An outside program saves the same file in the middle of Vivarium's own save. A save that replaces a
+// file puts its bytes beside it first, so a new entry shows up in the folder before the file changes:
+// the worker of support/inject-on-save.mjs renames the other program's version over part-2.md the
+// instant it sees one. Vivarium may keep either version on disk but never the author's over the other
+// program's without the author having chosen: whatever it does has to leave "La marea subía." in
+// part-2.md, the author's "Theo no dijo nada." in the editor, and the question asked.
+test('writing-11 · variation: another program saving part-2.md while Vivarium is saving it leaves what the other program wrote, keeps the unsaved text in the editor and asks which version to keep', async () => {
+  const space = makeSpace();
+  const staging = mkdtempSync(path.join(tmpdir(), 'vivarium-other-program-'));
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await openPart2(browser);
+    await sleep(500);
+    const original = bytes(space, PART_2);
+    const theirs = replaceLastParagraph(original, OUTSIDE);
+    const staged = path.join(staging, 'part-2.md');
+    writeFileSync(staged, theirs);
+
+    const lastKey = await typeAtEnd(browser, -1, ` ${MINE}`, { gap: 30 });
+    // The save is due 2 seconds after the last key: from then on, any new entry beside the file is it.
+    const watch = [path.join(space, CHAPTER_5), path.join(space, path.dirname(CHAPTER_5)), space];
+    const worker = new Worker(new URL('../support/inject-on-save.mjs', import.meta.url), {
+      workerData: { watch, staged, target: path.join(space, PART_2), notBefore: lastKey + 1500, giveUpAt: lastKey + 9000 },
+    });
+    const outcome = await new Promise((resolve, reject) => {
+      worker.once('message', resolve);
+      worker.once('error', reject);
+    });
+    assert.ok(outcome.injected, 'Vivarium never began a save beside part-2.md, so the check could not play the other program in the middle of it');
+
+    await sleep(Math.max(0, outcome.at + 3500 - Date.now()));
+    assertSameBytes(bytes(space, PART_2), theirs, `part-2.md is what the other program wrote: Vivarium replaced it while saving (the other program wrote when ${outcome.entry} appeared)`);
+    const editor = await page(browser, 'editor');
+    assert.ok(editor.text.includes(MINE), `the author's unsaved text stays in the editor; it shows: ${editor.text}`);
+    assert.ok(await page(browser, 'regionExists', 'dialog'), 'Vivarium asks the author which version to keep');
+    const words = (await page(browser, 'shownWords', null)).join(' ');
+    assert.ok(words.includes(MINE), `the question or the editor shows "${MINE}": ${words.slice(0, 300)}`);
+  } finally {
+    await app.close();
+    removeSpace(space);
+    rmSync(staging, { recursive: true, force: true });
   }
 });

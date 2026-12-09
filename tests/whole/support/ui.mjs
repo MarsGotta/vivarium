@@ -64,7 +64,7 @@ export function pageHelpers() {
   const labelsOf = (el) =>
     ['aria-label', 'label', 'title', 'alt', 'placeholder', 'heading'].map((a) => el.getAttribute(a)).filter((v) => v && v.trim());
   const describe = (el) => (el ? `<${el.localName}${el.id ? '#' + el.id : ''}> "${norm(el.textContent).slice(0, 60)}"` : 'nothing');
-  const region = (name) => {
+  const region = (name, any = false) => {
     const finders = {
       titleBar: (e) => e.localName === 'header',
       navigator: (e) => e.localName === 'nav' && e.getAttribute('aria-label') === 'Navegador del árbol',
@@ -74,7 +74,7 @@ export function pageHelpers() {
       // A question put to the author: an element with the dialog roles, or an open <dialog>.
       dialog: (e) => ['dialog', 'alertdialog'].includes(e.getAttribute('role')) || (e.localName === 'dialog' && e.open),
     };
-    return all().find((e) => finders[name](e) && shown(e)) || null;
+    return all().find((e) => finders[name](e) && (any || shown(e))) || null;
   };
   const scopeOf = (name) => (name ? region(name) : document.documentElement);
 
@@ -327,6 +327,51 @@ export function pageHelpers() {
         if (underline) out.push(describe(el));
       }
       return out;
+    },
+    // Selects, as an author dragging across the page would, from `delta` characters after where `startPart`
+    // starts to `delta` characters after where `endPart` starts: each part is a piece of the text of some
+    // block of the editor, and the two blocks may be several blocks apart (a fixed block may lie between).
+    selectBetween(startPart, startDelta, endPart, endDelta) {
+      const ed = editorRoot();
+      if (!ed) throw new Error('no editor on screen');
+      const pointOf = (part, delta) => {
+        for (const block of blocksOf(ed)) {
+          for (const n of textNodesOf(block)) {
+            const at = n.data.normalize('NFC').indexOf(part);
+            if (at >= 0) return [n, at + delta];
+          }
+        }
+        throw new Error(`no editor block holds "${part}"`);
+      };
+      const [startNode, startAt] = pointOf(startPart, startDelta);
+      const [endNode, endAt] = pointOf(endPart, endDelta);
+      ed.focus();
+      const range = document.createRange();
+      range.setStart(startNode, startAt);
+      range.setEnd(endNode, endAt);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      return norm(String(getSelection()));
+    },
+    // Where a region and each piece of text in it lie, in points of the window, and how big the window is.
+    // The region is found even when the window clips it away, which is the case this is asked about.
+    regionBox(name) {
+      const el = region(name, true);
+      if (!el) return null;
+      const box = (r) => ({ top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10 });
+      const texts = textNodesOf(el).map((n) => {
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        return { text: norm(n.data), ...box(range.getBoundingClientRect()) };
+      });
+      return { ...box(el.getBoundingClientRect()), texts, window: { width: innerWidth, height: innerHeight } };
+    },
+    // The actions of the menu on screen, one text each, in the order they are shown.
+    menuItems() {
+      return all()
+        .filter((e) => (e.getAttribute('role') === 'menuitem' || e.localName.endsWith('menu-item')) && shown(e))
+        .map((e) => norm(e.textContent));
     },
     viewport() {
       return { width: innerWidth, height: innerHeight };

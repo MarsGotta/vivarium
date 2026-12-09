@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
-import { assertSameBytes, insertBeforeLastChar, locate, seeded } from '../support/bytes.mjs';
+import { assertSameBytes, insertAfterText, insertBeforeLastChar, seeded } from '../support/bytes.mjs';
 import { CORPUS_CHAPTER, corpusRows, makeCorpusSpace } from '../support/corpus.mjs';
-import { PART_2 } from '../support/paths.mjs';
+import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { bytes, makeSpace, removeSpace, snapshot, snapshotDiff, splitBranch } from '../support/space.mjs';
 import { eventually, expandAll, openBranch, openRow, openWork, page, type } from '../support/ui.mjs';
 
@@ -49,9 +49,10 @@ test('writing-7 · adding "despacio" to the third of five paragraphs changes onl
   }
 });
 
-// Other inputs within the rule's range, chosen with a fixed seed: a paragraph of a CRLF file, of a
-// file with a byte order mark, of a file without a final newline, an NFC paragraph between NFD ones,
-// a paragraph with R&D and <etiqueta-x>, a hard-wrapped paragraph and one starting with "No.".
+// Other inputs within the rule's range: a paragraph of a CRLF file, of a file with a byte order mark,
+// of a file without a final newline, an NFC paragraph between NFD ones, a paragraph with R&D and
+// <etiqueta-x>, a hard-wrapped paragraph and one starting with "No.". Every one is edited, each with a
+// word chosen with a fixed seed, so that no kind of paragraph is left to the luck of a draw.
 const CANDIDATES = [
   [4, 'Iris lo escribió en un ordenador viejo de la cofradía.'],
   [6, 'Este archivo empieza con una marca de orden de bytes.'],
@@ -64,9 +65,15 @@ const CANDIDATES = [
 const WORDS = ['despacio', 'también', 'quizá', 'otra vez', 'ñandú'];
 const SEED = 20261208;
 
-test('writing-7 · variation: edits chosen with seed 20261208 change only the edited paragraph, never the front matter, the other paragraphs or the line endings', async () => {
+/** Whether `paragraph` is edited in the file exactly as the rule says: its bytes plus the word, nothing else. */
+function assertOnlyTheWord(original, now, paragraph, word, what) {
+  assertSameBytes(now, insertBeforeLastChar(original, paragraph, word), `${what}: the only difference is the word, in the edited paragraph (line endings, accents and every other byte as they were)`);
+}
+
+test('writing-7 · variation: every kind of paragraph of the corpus, edited with a word chosen with seed 20261208, differs from the original by that word and by no other byte', async () => {
   const random = seeded(SEED);
-  const cases = random.shuffle(CANDIDATES).slice(0, 4).map(([n, paragraph]) => ({ n, paragraph, word: ` ${random.pick(WORDS)}` }));
+  const cases = random.shuffle(CANDIDATES).map(([n, paragraph]) => ({ n, paragraph, word: ` ${random.pick(WORDS)}` }));
+  assert.equal(cases.length, 7, 'every candidate is edited');
   for (const { n, paragraph, word } of cases) {
     const space = makeCorpusSpace();
     const rel = `${CORPUS_CHAPTER}/part-${n}.md`;
@@ -75,20 +82,90 @@ test('writing-7 · variation: edits chosen with seed 20261208 change only the ed
     const app = await launchApp(space);
     try {
       const { browser } = app;
-      const lastKey = await editCorpusParagraph(browser, n, paragraph.replace(/\n/g, ' '), word);
+      const lastKey = await editCorpusParagraph(browser, n, paragraph.replace(/\r?\n/g, ' '), word);
       await waitForSave(space, rel, original, lastKey);
       await sleep(1000);
-      const now = bytes(space, rel);
-      const { start, end } = locate(original, paragraph);
-      const head = original.subarray(0, start);
-      const tail = original.subarray(end - Buffer.from([...paragraph].pop()).length);
-      const what = `seed ${SEED}, part-${n}.md, "${word.trim()}" in "${paragraph.slice(0, 40)}…"`;
-      assert.ok(now.subarray(0, head.length).equals(head), `${what}: the bytes before the edited paragraph changed (front matter, BOM or earlier paragraphs)`);
-      assert.ok(now.subarray(now.length - tail.length).equals(tail), `${what}: the bytes after the edit changed (later paragraphs, line endings or the final newline)`);
-      // The edited paragraph, up to its last character (which belongs to `tail`), may change only by the word.
-      const edited = now.subarray(head.length, now.length - tail.length).toString('utf8');
-      const flat = (s) => s.replace(/\s+/g, ' ').normalize('NFC');
-      assert.equal(flat(edited), flat(`${[...paragraph].slice(0, -1).join('')}${word}`), `${what}: the edited paragraph holds the word, and only it`);
+      const what = `seed ${SEED}, part-${n}.md, "${word.trim()}" in "${paragraph.slice(0, 40).replace(/\n/g, '⏎')}…"`;
+      assert.ok(!bytes(space, rel).equals(original), `${what}: the edit was never saved`);
+      assertOnlyTheWord(original, bytes(space, rel), paragraph, word, what);
+      assert.equal(snapshotDiff(before, snapshot(space)), `changed ${rel}`, `${what}: no other file of the space changed`);
+    } finally {
+      await app.close();
+      removeSpace(space);
+    }
+  }
+});
+
+// A hard-wrapped paragraph of a CRLF file: its two line endings inside the paragraph are CR LF, and
+// stay so when a word is added to the paragraph.
+const WRAPPED_CRLF = 'La lluvia empezó a media tarde,\r\nsin avisar a nadie,\r\ny el muelle quedó vacío.';
+
+test('writing-7 · variation: a word added to a hard-wrapped paragraph of a CRLF file leaves its CR LF line endings as they were', async () => {
+  const space = makeSpace({ additions: [['space-additions/part-3-crlf-wrapped.md', `${CHAPTER_5}/part-3.md`]] });
+  const rel = `${CHAPTER_5}/part-3.md`;
+  const original = bytes(space, rel);
+  const before = snapshot(space);
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    await expandAll(browser);
+    await openBranch(browser, 'Parte (III)');
+    await sleep(500);
+    await page(browser, 'caretInBlock', WRAPPED_CRLF.replace(/\r\n/g, ' '), 'beforeLast');
+    await sleep(100);
+    const lastKey = await type(browser, ' otra vez', { gap: 40 });
+    await waitForSave(space, rel, original, lastKey);
+    await sleep(1000);
+    assert.ok(!bytes(space, rel).equals(original), 'the edit was never saved');
+    assertOnlyTheWord(original, bytes(space, rel), WRAPPED_CRLF, ' otra vez', 'part-3.md of chapter 5');
+    assert.equal(snapshotDiff(before, snapshot(space)), `changed ${rel}`, 'no other file of the space changed');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+// The edit may also fall in the first line of a hard-wrapped paragraph, with line endings after it: a
+// word typed there leaves the endings after it exactly as they were, in a CRLF file and in an LF one.
+const MIDDLE = [
+  { what: 'part-3.md of chapter 5, CRLF', anchor: 'La lluvia empezó', word: ' fuerte', paragraph: WRAPPED_CRLF },
+  {
+    what: 'part-2.md of the corpus, LF',
+    anchor: 'Iris leyó la carta',
+    word: ' con calma',
+    paragraph: 'Iris leyó la carta despacio,\nsin saltarse una línea,\ny la dobló otra vez por los mismos pliegues.',
+    corpusPart: 2,
+  },
+];
+
+test('writing-7 · variation: a word typed in the first line of a hard-wrapped paragraph leaves the line endings after it as they were', async () => {
+  for (const { what, anchor, word, paragraph, corpusPart } of MIDDLE) {
+    const space = corpusPart ? makeCorpusSpace() : makeSpace({ additions: [['space-additions/part-3-crlf-wrapped.md', `${CHAPTER_5}/part-3.md`]] });
+    const rel = corpusPart ? `${CORPUS_CHAPTER}/part-${corpusPart}.md` : `${CHAPTER_5}/part-3.md`;
+    const original = bytes(space, rel);
+    const before = snapshot(space);
+    const app = await launchApp(space);
+    try {
+      const { browser } = app;
+      const shownAs = paragraph.replace(/\r?\n/g, ' ');
+      if (corpusPart) {
+        const rows = await corpusRows(browser);
+        await openRow(browser, rows[1 + corpusPart]);
+      } else {
+        await openWork(browser);
+        await expandAll(browser);
+        await openBranch(browser, 'Parte (III)');
+      }
+      await sleep(500);
+      const block = await page(browser, 'caretInBlock', shownAs, 'end');
+      await page(browser, 'caretAfterText', block, anchor.length);
+      await sleep(100);
+      const lastKey = await type(browser, word, { gap: 40 });
+      await waitForSave(space, rel, original, lastKey);
+      await sleep(1000);
+      assert.ok(!bytes(space, rel).equals(original), `${what}: the edit was never saved`);
+      assertSameBytes(bytes(space, rel), insertAfterText(original, anchor, word), `${what}: the only difference is "${word.trim()}" after "${anchor}" (the line endings after it as they were)`);
       assert.equal(snapshotDiff(before, snapshot(space)), `changed ${rel}`, `${what}: no other file of the space changed`);
     } finally {
       await app.close();
@@ -130,5 +207,51 @@ test('writing-8 · editing the paragraph before a "* * *" scene break keeps the 
   } finally {
     await app.close();
     removeSpace(space);
+  }
+});
+
+// An author's selection can run over a block they cannot type into: dragging from the middle of one
+// paragraph into the next, or down to the end of the page, and typing over it. The rule keeps such a
+// block exactly as it was, so the scene break and the footnote survive whatever the selection covers.
+const AFTER_BREAK = 'En el bar del puerto alguien silbaba una canción con una tristeza que no era suya.';
+const SELECTIONS = [
+  {
+    what: 'from the middle of the paragraph before the scene break to the middle of the paragraph after it',
+    from: ['No hace falta', 3],
+    to: [AFTER_BREAK, 12],
+  },
+  {
+    what: 'from the middle of the paragraph after the scene break to the end of the footnote definition',
+    from: [AFTER_BREAK, 12],
+    to: ['Fue en noviembre.', 'Fue en noviembre.'.length],
+  },
+];
+
+test('writing-8 · variation: typing over a selection that runs across the "* * *" scene break or the footnote definition leaves both byte for byte as they were', async () => {
+  for (const { what, from, to } of SELECTIONS) {
+    const space = makeSpace({ additions: [['space-additions/part-2-break-and-footnote.md', PART_2]] });
+    const original = bytes(space, PART_2);
+    const app = await launchApp(space);
+    try {
+      const { browser } = app;
+      await openWork(browser);
+      await expandAll(browser);
+      await openBranch(browser, 'Parte (II)');
+      await sleep(500);
+      const selected = await page(browser, 'selectBetween', from[0], from[1], to[0], to[1]);
+      assert.ok(selected.length > 0, `${what}: the check could not select anything`);
+      await sleep(100);
+      const lastKey = await type(browser, 'X', { gap: 0 }).catch(() => Date.now());
+      await waitForSave(space, PART_2, original, lastKey);
+      await sleep(1000);
+      const now = bytes(space, PART_2);
+      const { frontMatter, body } = splitBranch(now);
+      assert.equal(frontMatter, splitBranch(original).frontMatter, `${what}: the front matter changed`);
+      assert.ok(body.includes('\n\n* * *\n\n'), `${what}: the scene break "* * *" is gone or changed: ${JSON.stringify(body)}`);
+      assert.ok(body.endsWith('\n\n[^1]: Fue en noviembre.\n'), `${what}: the footnote definition is gone or changed: ${JSON.stringify(body)}`);
+    } finally {
+      await app.close();
+      removeSpace(space);
+    }
   }
 });
