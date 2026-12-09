@@ -284,6 +284,52 @@ test('writing-7 · variation: bolding or italicising a stretch of a hard-wrapped
   }
 });
 
+// Taking formatting off is an edit too, and it writes as little as putting it on. Removing bold or italic
+// from a stretch of a hard-wrapped paragraph that already has it removes the marks around that stretch and
+// changes nothing else in the file: the line endings inside the stretch and outside it keep their bytes,
+// and so does a paragraph that is bold from its first line to its last.
+const UNFORMATS = [
+  { what: 'part-3.md of chapter 5, CRLF: bold off a whole paragraph of two lines', fixture: 'part-3-formatted-wrapped.md', block: 0, shown: 'Primera línea Segunda línea.', marked: '**Primera línea\r\nSegunda línea.**', plain: 'Primera línea\r\nSegunda línea.', key: 'b' },
+  { what: 'part-3.md of chapter 5, CRLF: italic off the word "lluvia"', fixture: 'part-3-formatted-wrapped.md', block: 1, shown: 'lluvia', marked: '*lluvia*', plain: 'lluvia', key: 'i' },
+  { what: 'part-3.md of chapter 5, CRLF: bold off "volvió a llover, sin ruido" across a line ending', fixture: 'part-3-formatted-wrapped.md', block: 2, shown: 'volvió a llover, sin ruido', marked: '**volvió a llover,\r\nsin ruido**', plain: 'volvió a llover,\r\nsin ruido', key: 'b' },
+  { what: 'part-3.md of chapter 5, LF: bold off "carta despacio, sin saltarse" across a line ending', fixture: 'part-3-formatted-wrapped-lf.md', block: 0, shown: 'carta despacio, sin saltarse', marked: '**carta despacio,\nsin saltarse**', plain: 'carta despacio,\nsin saltarse', key: 'b' },
+];
+
+test('writing-7 · variation: removing bold or italic from a stretch of a hard-wrapped paragraph removes only the marks around it: the line endings keep their bytes', async () => {
+  for (const { what, fixture, block, shown, marked, plain, key } of UNFORMATS) {
+    const space = makeSpace({ additions: [[`space-additions/${fixture}`, `${CHAPTER_5}/part-3.md`]] });
+    const rel = `${CHAPTER_5}/part-3.md`;
+    const original = bytes(space, rel);
+    assert.equal(original.toString('utf8').split(marked).length, 2, `${what}: the fixture holds "${marked.replace(/\r?\n/g, '⏎')}" once`);
+    const before = snapshot(space);
+    const app = await launchApp(space);
+    try {
+      const { browser } = app;
+      await openWork(browser);
+      await expandAll(browser);
+      await openBranch(browser, 'Parte (III)');
+      await sleep(500);
+      const html = await page(browser, 'blockHtml', block);
+      assert.match(html, new RegExp(`<(${TAGS[key]})[^>]*>[^<]*${shown}`), `${what}: the editor shows the stretch marked before the author takes the mark off: ${html}`);
+      assert.equal(await page(browser, 'selectWord', block, shown), true, `${what}: the check could not select "${shown}"`);
+      await sleep(50);
+      await page(browser, 'shortcut', key);
+      const lastKey = Date.now();
+      assert.doesNotMatch(await page(browser, 'blockHtml', block), new RegExp(`<(${TAGS[key]})[^>]*>[^<]*${shown}`), `${what}: the editor still shows the stretch marked`);
+      await waitForSave(space, rel, original, lastKey);
+      await sleep(1000);
+      const now = bytes(space, rel);
+      assert.ok(!now.equals(original), `${what}: taking the formatting off was never saved`);
+      const expected = Buffer.from(original.toString('utf8').replace(marked, plain), 'utf8');
+      assertSameBytes(now, expected, `${what}: the only difference is the marks around "${plain.replace(/\r?\n/g, '⏎')}", every line ending as it was`);
+      assert.equal(snapshotDiff(before, snapshot(space)), `changed ${rel}`, `${what}: no other file of the space changed`);
+    } finally {
+      await app.close();
+      removeSpace(space);
+    }
+  }
+});
+
 const BEFORE_BREAK = '—No hace falta que te quedes —dijo Nora.';
 
 test('writing-8 · editing the paragraph before a "* * *" scene break keeps the break and the footnote "[^1]: Fue en noviembre." byte for byte, both shown as blocks the author cannot type into', async () => {

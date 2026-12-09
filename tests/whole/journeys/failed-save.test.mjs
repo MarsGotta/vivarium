@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { appendTo, assertSameBytes } from '../support/bytes.mjs';
+import { mountExfat } from '../support/exfat.mjs';
 import { CHAPTER_5, PART_2, ROOT } from '../support/paths.mjs';
 import { bytes, listFolder, makeSpace, removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, expandAll, openBranch, openWork, page, showsPhrase, statusBar, typeAtEnd } from '../support/ui.mjs';
@@ -134,5 +135,44 @@ test('writing-13 · variation: in the smallest window the app allows, the status
     writable(space);
     await app.close();
     removeSpace(space);
+  }
+});
+
+// A save that cannot be made safely is not made. On a volume that cannot exchange two files atomically
+// (exFAT, FAT, some network shares) a plain rename would replace whatever another program wrote after
+// the last look at the file, and nothing could tell: Vivarium does not save there, the text stays in the
+// editor and the status bar says it is not saved (the person's answer, 2026-12-09: the author space on
+// the Mac's own APFS disk is what v1 supports). Nothing is written in the space, no scratch file included.
+test('writing-13 · variation: on a volume that cannot exchange two files (exFAT), the pause after "Se oyó el ferry." leaves part-2.md untouched, the text in the editor, the status bar saying it is not saved and nothing new in the folder', async () => {
+  const volume = mountExfat();
+  let app;
+  try {
+    const space = makeSpace({ root: volume.root });
+    app = await launchApp(space);
+    const { browser } = app;
+    await openWork(browser);
+    await expandAll(browser);
+    await openBranch(browser, 'Parte (II)');
+    await sleep(500);
+    const original = bytes(space, PART_2);
+    const before = snapshot(space);
+    const listing = listFolder(space, CHAPTER_5); // the volume adds its own "._" files beside the ones it was given
+    const lastKey = await typeAtEnd(browser, -1, ` ${FERRY}`, { gap: 30 });
+    const status = await eventually(() => statusBar(browser), (s) => NOT_SAVED.test(s ?? ''), {
+      timeout: Math.max(0, lastKey + 4000 - Date.now()),
+      message: 'the status bar saying part 2 is not saved, after the 2-second pause, on a volume that cannot exchange two files',
+    });
+    await sleep(Math.max(0, lastKey + 4500 - Date.now()));
+
+    const words = await page(browser, 'shownWords', 'statusBar');
+    assert.ok(!showsPhrase(words, 'Guardado'), `the status bar says "Guardado" while part 2 is not saved: ${status}`);
+    assert.ok((await statusBar(browser)).match(NOT_SAVED), 'the status bar keeps saying part 2 is not saved');
+    assert.ok((await page(browser, 'editor')).text.includes(FERRY), 'the editor still shows "Se oyó el ferry."');
+    assertSameBytes(bytes(space, PART_2), original, 'part-2.md is byte for byte as it was: nothing was saved there');
+    assert.equal(snapshotDiff(before, snapshot(space)), '', 'the refused save wrote nothing anywhere in the space, no scratch file included');
+    assert.deepEqual(listFolder(space, CHAPTER_5), listing, '"ch-05-iris" holds exactly the files it held before the pause: no scratch file is left beside part-2.md');
+  } finally {
+    await app?.close();
+    volume.unmount();
   }
 });
