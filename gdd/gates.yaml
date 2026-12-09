@@ -19,6 +19,22 @@ levels:
       launch: "codex exec --ignore-user-config --disable hooks --disable apps --disable remote_plugin -c 'plugins={\"gdd@gdd\"={enabled=true}}' --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh --sandbox workspace-write -c sandbox_workspace_write.network_access=true"
       read_only: "codex exec --ignore-user-config --disable hooks --disable apps --disable remote_plugin -c 'plugins={\"gdd@gdd\"={enabled=true}}' --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh -s read-only"
       deep: "gpt-6.2-sol"
+  codex:
+    # Every role on Codex when Claude's quota runs short (product owner, 2026-12-09: "las proximas pasadas
+    # hazlas con codex"); sol for light and standard and astra for deep (product owner, 2026-12-09).
+    launch: "codex exec --ignore-user-config --disable hooks --disable apps --disable remote_plugin -c 'plugins={\"gdd@gdd\"={enabled=true}}' --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh --sandbox workspace-write -c sandbox_workspace_write.network_access=true"
+    read_only: "codex exec --ignore-user-config --disable hooks --disable apps --disable remote_plugin -c 'plugins={\"gdd@gdd\"={enabled=true}}' --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh -s read-only"
+    light: "gpt-6.2-sol"
+    standard: "gpt-6.2-sol"
+    deep: "gpt-6.2-astra"
+  opencode:
+    # The builder on a Chinese model through opencode (product owner, 2026-12-09), launched with its own config
+    # folder that holds only the GDD skills: gdd launch <id> build --env opencode --run.
+    launch: "env OPENCODE_CONFIG_DIR=/Users/marsgotta/.config/gdd-opencode-roles OPENCODE_CONFIG_PROJECT_DISABLE=1 opencode run --standalone --archived --auto --format json -m <model>"
+    read_only: "env OPENCODE_CONFIG_DIR=/Users/marsgotta/.config/gdd-opencode-roles OPENCODE_CONFIG_PROJECT_DISABLE=1 opencode run --standalone --archived --format json --agent plan -m <model>"
+    light: "alibaba-token-plan/qwen4-max"
+    standard: "alibaba-token-plan/qwen4-max"
+    deep: "alibaba-token-plan/qwen4-max"
 
 # Every copy compiles through one sccache cache, so Tauri's crates compile once and are reused by every
 # copy, while each copy keeps its own target folder and can run beside the others (product owner,
@@ -160,7 +176,7 @@ adjust:
   approved_unchanged: 10
   silent_runs: 10
   explore_after: 10
-  trust_after: 10
+  trust_after: 2  # product owner, 2026-12-09: a path earns green after two clean shipped changes, so pure UI work skips the review
 
 emergency:
   may_leave: []  # the person can approve deferring only gates listed here
