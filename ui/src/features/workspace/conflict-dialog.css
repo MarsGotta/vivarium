@@ -1,0 +1,82 @@
+:host {
+  display: contents;
+}
+
+/* The window is dimmed behind the question; the author's text stays where it is underneath. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--vv-dim) 72%, transparent);
+}
+
+.dialog {
+  width: 440px;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--vv-raised);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px rgba(var(--vv-ink-rgb), 0.08),
+    0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: var(--vv-font-ui);
+  color: var(--vv-ink);
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.body {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 4px;
+  border-top: 1px solid var(--vv-line);
+}
+
+.version {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.version h2 {
+  margin: 12px 0 0;
+}
+
+.version p,
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--vv-ink-2);
+}

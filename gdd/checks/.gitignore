@@ -1,0 +1,5 @@
+# Installed by gdd/checks/install.sh; never committed.
+node_modules/
+.venv/
+.tools/
+.reports/

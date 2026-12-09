@@ -1,0 +1,22 @@
+//! Vivarium's engine: the author space on disk, its works and branches, and the single write path.
+//!
+//! The engine does not depend on the app. It reports what happens on disk through one channel the
+//! app hands it at startup, and the app forwards it to the UI.
+
+mod bindings;
+mod engine;
+mod error;
+mod kit;
+mod payload;
+mod space;
+mod store;
+mod tree;
+
+pub use bindings::bindings;
+pub use engine::{Engine, EngineEvent};
+pub use error::EngineError;
+pub use payload::{
+    AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
+    BranchView, ErrorCode, Gender, LevelInfo, NodeStatus, OutsideChange, Run, SaveReceipt,
+    SpaceStatus, WorkSummary, WorkView,
+};

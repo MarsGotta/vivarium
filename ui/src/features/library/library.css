@@ -1,0 +1,128 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.library {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.bar {
+  flex: none;
+  min-height: 52px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 0 18px;
+}
+
+.bar-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.grow {
+  flex: 1 1 auto;
+  align-self: stretch;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-top: 1px solid var(--vv-line);
+  background: var(--vv-paper);
+  display: flex;
+  justify-content: center;
+  padding: 56px 24px 64px;
+}
+
+.body::-webkit-scrollbar {
+  display: none;
+}
+
+.column {
+  width: 100%;
+  max-width: 1040px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  align-self: flex-start;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.trees {
+  margin: 0 0 -16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vv-ink-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.work {
+  position: relative;
+  display: block;
+  grid-column: span 2;
+}
+
+.work-title {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 500;
+}
+
+/* The whole card opens the work: the title's button stretches over it. */
+.work-open {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.work-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.work-open:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 4px;
+}
+
+.work-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

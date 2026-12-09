@@ -1,0 +1,323 @@
+//! A work's branches on disk: which files are branches, how they nest, how they are ordered and
+//! numbered, and how a new one is added. The kit decides the levels; nothing here names one.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use vivarium_core::{
+    BranchInfo, Kit, Level, Status, new_branch_file, next_order, order_cmp, read_branch, split,
+};
+
+use crate::error::EngineError;
+use crate::payload::{AddOption, AddParent, LevelInfo, NodeStatus};
+use crate::store;
+
+/// A branch found on disk.
+#[derive(Debug, Clone)]
+pub(crate) struct Node {
+    pub(crate) id: String,
+    pub(crate) parent: Option<usize>,
+    pub(crate) depth: u32,
+    pub(crate) level: Level,
+    pub(crate) order: Option<u32>,
+    pub(crate) number: u32,
+    pub(crate) label: String,
+    pub(crate) shown: Option<NodeStatus>,
+    pub(crate) dir: Option<PathBuf>,
+}
+
+struct Entry {
+    name: String,
+    file: PathBuf,
+    dir: Option<PathBuf>,
+    info: BranchInfo,
+}
+
+/// Every branch of a work, in tree order.
+pub(crate) fn scan(work: &Path, kit: &Kit) -> Vec<Node> {
+    let mut out = Vec::new();
+    scan_dir(&work.join("branches"), work, None, kit, &mut out);
+    out
+}
+
+fn scan_dir(dir: &Path, work: &Path, parent: Option<usize>, kit: &Kit, out: &mut Vec<Node>) {
+    let mut entries = entries(dir, kit);
+    entries.sort_by(|a, b| order_cmp((a.info.order, &a.name), (b.info.order, &b.name)));
+    let depth = parent.map_or(0, |at| out[at].depth + 1);
+    for (position, entry) in entries.into_iter().enumerate() {
+        let index = out.len();
+        let sub = entry.dir.clone();
+        if let Some(node) = node(entry, position, depth, parent, work, kit) {
+            out.push(node);
+            if let Some(sub) = sub {
+                scan_dir(&sub, work, Some(index), kit, out);
+                out[index].shown = derived(out, index);
+            }
+        }
+    }
+}
+
+fn node(
+    entry: Entry,
+    position: usize,
+    depth: u32,
+    parent: Option<usize>,
+    work: &Path,
+    kit: &Kit,
+) -> Option<Node> {
+    let level = kit.level(&entry.info.level)?.clone();
+    let number = entry
+        .info
+        .order
+        .unwrap_or_else(|| u32::try_from(position + 1).unwrap_or(u32::MAX));
+    let relative = entry.file.strip_prefix(work).ok()?;
+    let id = relative
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
+    Some(Node {
+        id,
+        parent,
+        depth,
+        label: level.label_for(number),
+        level,
+        order: entry.info.order,
+        number,
+        shown: entry.info.status.map(file_status),
+        dir: entry.dir,
+    })
+}
+
+fn file_status(status: Status) -> NodeStatus {
+    match status {
+        Status::Draft => NodeStatus::Draft,
+        Status::Stable => NodeStatus::Published,
+    }
+}
+
+fn derived(nodes: &[Node], index: usize) -> Option<NodeStatus> {
+    let mut children = nodes
+        .iter()
+        .filter(|node| node.parent == Some(index))
+        .peekable();
+    if children.peek().is_none() {
+        return Some(NodeStatus::Empty);
+    }
+    children
+        .all(|child| child.shown == Some(NodeStatus::Published))
+        .then_some(NodeStatus::Published)
+}
+
+fn entries(dir: &Path, kit: &Kit) -> Vec<Entry> {
+    let Ok(read) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    read.filter_map(Result::ok)
+        .filter_map(|item| entry(&item, kit))
+        .collect()
+}
+
+fn entry(item: &fs::DirEntry, kit: &Kit) -> Option<Entry> {
+    let name = item.file_name().to_string_lossy().into_owned();
+    if name.starts_with('.') {
+        return None;
+    }
+    let kind = item.file_type().ok()?;
+    if kind.is_dir() {
+        let dir = item.path();
+        let file = dir.join("branch.md");
+        let info = info_of(&file, kit)?;
+        return Some(Entry {
+            name,
+            file,
+            dir: Some(dir),
+            info,
+        });
+    }
+    let own = matches!(name.as_str(), "branch.md" | "index.md" | "log.md");
+    if !kind.is_file() || own || !name.ends_with(".md") {
+        return None;
+    }
+    let file = item.path();
+    let info = info_of(&file, kit)?;
+    Some(Entry {
+        name,
+        file,
+        dir: None,
+        info,
+    })
+}
+
+fn info_of(file: &Path, kit: &Kit) -> Option<BranchInfo> {
+    let source = fs::read_to_string(file).ok()?;
+    read_branch(split(&source).front, kit)
+}
+
+/// The file a branch identifier names, when it is a Markdown file inside the work's `branches/`.
+pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
+    let parts: Vec<&str> = id.split('/').collect();
+    let clean = parts
+        .iter()
+        .all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains('\\'));
+    if !clean || parts.first() != Some(&"branches") || !id.ends_with(".md") {
+        return None;
+    }
+    let path = fs::canonicalize(work.join(id)).ok()?;
+    path.starts_with(work).then_some(path)
+}
+
+/// The labels from the outermost branch down to `index`.
+pub(crate) fn trail(nodes: &[Node], index: usize) -> Vec<String> {
+    let mut labels = Vec::new();
+    let mut current = Some(index);
+    while let Some(at) = current {
+        labels.push(nodes[at].label.clone());
+        current = nodes[at].parent;
+    }
+    labels.reverse();
+    labels
+}
+
+/// What the «Añadir rama» menu offers around `around`: for the nearest branch that holds others, and
+/// then for each branch around that one, the levels a new branch inside it may have. When nothing
+/// holds branches, as in a work that has none yet, the new branch goes at the top of the work.
+pub(crate) fn add_options(nodes: &[Node], around: Option<&str>, kit: &Kit) -> Vec<AddOption> {
+    let at = around
+        .and_then(|id| nodes.iter().position(|node| node.id == id))
+        .or(nodes.len().checked_sub(1));
+    let mut current = at.and_then(|at| {
+        if nodes[at].dir.is_some() {
+            Some(at)
+        } else {
+            nodes[at].parent
+        }
+    });
+    let mut options = Vec::new();
+    while let Some(index) = current {
+        let node = &nodes[index];
+        for level in levels_inside(nodes, index, kit) {
+            options.push(AddOption {
+                parent: Some(AddParent {
+                    id: node.id.clone(),
+                    label: node.label.clone(),
+                    number: node.number.to_string(),
+                    level: LevelInfo::from(&node.level),
+                }),
+                level: LevelInfo::from(level),
+            });
+        }
+        current = node.parent;
+    }
+    if options.is_empty() {
+        options = kit
+            .levels
+            .iter()
+            .map(|level| AddOption {
+                parent: None,
+                level: LevelInfo::from(level),
+            })
+            .collect();
+    }
+    options
+}
+
+/// The levels a new branch inside `nodes[index]` may have, in the kit's order: the one just inside
+/// its own level, and each level the branches it already holds have. Levels are an order and not a
+/// strict nesting, so a part may sit directly in an episode.
+fn levels_inside<'a>(nodes: &[Node], index: usize, kit: &'a Kit) -> Vec<&'a Level> {
+    let below = kit.level_below(&nodes[index].level.id);
+    kit.levels
+        .iter()
+        .filter(|level| {
+            below.is_some_and(|below| below.id == level.id)
+                || nodes
+                    .iter()
+                    .any(|child| child.parent == Some(index) && child.level.id == level.id)
+        })
+        .collect()
+}
+
+/// Creates an empty branch of `level_id` inside the container `parent_id`, or at the top of the work
+/// when there is none, and returns its identifier.
+pub(crate) fn add_branch(
+    work: &Path,
+    nodes: &[Node],
+    parent_id: Option<&str>,
+    level_id: &str,
+    kit: &Kit,
+) -> Result<String, EngineError> {
+    let (parent, dir) = match parent_id {
+        Some(id) => container(nodes, id)?,
+        None => (None, work.join("branches")),
+    };
+    let level = kit
+        .level(level_id)
+        .ok_or_else(|| EngineError::Invalid(format!("unknown level {level_id}")))?;
+    let siblings: Vec<Option<u32>> = nodes
+        .iter()
+        .filter(|node| node.parent == parent && node.level.id == level.id)
+        .map(|node| node.order)
+        .collect();
+    let order = next_order(&siblings);
+    inside_work(work, &dir)?;
+    store::create_dir(&dir).map_err(|error| EngineError::SaveFailed(error.to_string()))?;
+    let file = create_file(&dir, level, order)?;
+    let relative = file
+        .strip_prefix(work)
+        .map_err(|_| EngineError::Invalid("the new branch is outside the work".to_owned()))?;
+    Ok(relative
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/"))
+}
+
+/// Refuses a folder that leads out of the work, before anything is written in it: a work may keep
+/// its `branches` folder behind a link, and a link that leads elsewhere is not the work's folder.
+/// A folder that is not there yet is the work's own to create.
+fn inside_work(work: &Path, dir: &Path) -> Result<(), EngineError> {
+    match fs::canonicalize(dir) {
+        Ok(real) if real.starts_with(work) && real.is_dir() => Ok(()),
+        Ok(_) => Err(EngineError::Invalid(
+            "the folder of the new branch is outside the work".to_owned(),
+        )),
+        Err(error)
+            if error.kind() == io::ErrorKind::NotFound && fs::symlink_metadata(dir).is_err() =>
+        {
+            Ok(())
+        }
+        Err(error) => Err(EngineError::Invalid(format!(
+            "the folder of the new branch cannot be used: {error}"
+        ))),
+    }
+}
+
+/// The branch `id` and its folder, when it holds other branches.
+fn container(nodes: &[Node], id: &str) -> Result<(Option<usize>, PathBuf), EngineError> {
+    let at = nodes
+        .iter()
+        .position(|node| node.id == id)
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
+    let dir = nodes[at]
+        .dir
+        .clone()
+        .ok_or_else(|| EngineError::Invalid("the branch holds no other branches".to_owned()))?;
+    Ok((Some(at), dir))
+}
+
+fn create_file(dir: &Path, level: &Level, order: u32) -> Result<PathBuf, EngineError> {
+    let bytes = new_branch_file(level, order);
+    for n in order..order.saturating_add(1000) {
+        let file = dir.join(format!("{}-{n}.md", level.id));
+        match store::create_new(&file, bytes.as_bytes()) {
+            Ok(()) => return Ok(file),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(EngineError::SaveFailed(error.to_string())),
+        }
+    }
+    Err(EngineError::Invalid(
+        "no free name for the new branch".to_owned(),
+    ))
+}

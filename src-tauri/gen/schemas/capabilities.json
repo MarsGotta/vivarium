@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"What the main window may ask of Tauri itself: its own events and dragging the title bar. Files, processes and the network are reached only through Vivarium's own commands.","local":true,"windows":["main"],"permissions":["core:default","core:window:allow-start-dragging"]}}

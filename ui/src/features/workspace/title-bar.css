@@ -1,0 +1,66 @@
+:host {
+  display: contents;
+}
+
+.bar {
+  flex: none;
+  width: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 0 18px;
+  font-family: var(--vv-font-ui);
+  color: var(--vv-ink);
+}
+
+/* Where the drawing puts the control that shows or hides the navigator, which nothing does yet. */
+.slot {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.trail {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: 8px;
+  min-width: 0;
+}
+
+.work {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vv-ink);
+  cursor: pointer;
+}
+
+.work:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.separator {
+  font-size: 13px;
+  color: var(--vv-ink-3);
+}
+
+.crumb {
+  font-size: 13px;
+  color: var(--vv-ink-2);
+  white-space: nowrap;
+}
+
+.grow {
+  flex: 1 1 auto;
+  align-self: stretch;
+}

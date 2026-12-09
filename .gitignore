@@ -1,3 +1,10 @@
 .gdd/
 .remember/
 .claude/settings.local.json
+target/
+node_modules/
+ui/dist/
+ui/.angular/
+gdd/checks/.venv/
+gdd/checks/.tools/
+gdd/checks/.reports/

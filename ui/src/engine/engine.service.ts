@@ -1,0 +1,18 @@
+import { Injectable } from '@angular/core';
+import { client } from './client';
+
+/** The engine as the screens use it: one injectable over the typed client. */
+@Injectable({ providedIn: 'root' })
+export class Engine {
+  readonly spaceStatus = client.spaceStatus;
+  readonly confirmClose = client.confirmClose;
+  readonly openWork = client.openWork;
+  readonly closeWork = client.closeWork;
+  readonly openBranch = client.openBranch;
+  readonly peekBranch = client.peekBranch;
+  readonly saveBranch = client.saveBranch;
+  readonly addOptions = client.addOptions;
+  readonly addBranch = client.addBranch;
+  readonly onBranchChangedOutside = client.onBranchChangedOutside;
+  readonly onCloseRequested = client.onCloseRequested;
+}

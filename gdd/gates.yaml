@@ -17,6 +17,9 @@ levels:
       read_only: "codex exec --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh -s read-only"
       deep: "gpt-6.2-sol"
 
+# Sets up a fresh copy for the gates: the judges' tools under gdd/checks/, then the product's dependencies.
+install: "sh gdd/checks/install.sh"
+
 limits:
   minutes_per_change: 45
   rounds_per_change: 3
@@ -34,6 +37,73 @@ gates:
     type: reviewer
   - id: person-review
     type: person
+  # The floor and the scenario checks, added with write-next-part (2026-12-08). Every judge is called
+  # with its configuration under gdd/checks/, installed apart from the product by gdd/checks/install.sh.
+  - id: form
+    type: machine
+    on: touch
+    scope: form
+    why: floor
+    looks_at: [ui, src-tauri, crates, Cargo.toml, Cargo.lock, rust-toolchain.toml, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, gdd/checks, tests/whole, fixtures]
+    command: "sh gdd/checks/form.sh gdd/checks/clippy.toml gdd/checks/rustfmt.toml gdd/checks/deny-core.toml gdd/checks/deny-engine.toml gdd/checks/tsconfig.form.json gdd/checks/eslint.config.mjs gdd/checks/dependency-cruiser.cjs"
+    timeout: 1800
+  - id: start
+    type: machine
+    on: touch
+    scope: whole
+    why: floor
+    looks_at: [ui, src-tauri, crates, Cargo.toml, Cargo.lock, rust-toolchain.toml, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, gdd/checks, tests/whole, fixtures]
+    command: "test -d tests/whole/support && test -d fixtures/tidewater-space && sh gdd/checks/build-debug.sh gdd/checks/tauri.gate.json && node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=gdd/checks/.reports/start-junit.xml tests/whole/start/start.test.mjs"
+    junit: gdd/checks/.reports/start-junit.xml
+    fails_on: ["ℹ tests 0"]
+    timeout: 1800
+  - id: journeys
+    type: machine
+    on: touch
+    scope: whole
+    why: "scenario:writing-6"
+    after: [start]
+    looks_at: [ui, src-tauri, crates, Cargo.toml, Cargo.lock, rust-toolchain.toml, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, gdd/checks, tests/whole, fixtures]
+    command: "test -d tests/whole/support && test -d fixtures && sh gdd/checks/build-debug.sh gdd/checks/tauri.gate.json && node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=gdd/checks/.reports/journeys-junit.xml tests/whole/journeys/"
+    junit: gdd/checks/.reports/journeys-junit.xml
+    fails_on: ["ℹ tests 0"]
+    timeout: 3600
+  - id: design
+    type: machine
+    on: touch
+    scope: whole
+    why: "scenario:writing-19"
+    after: [start]
+    looks_at: [ui, src-tauri, crates, Cargo.toml, Cargo.lock, rust-toolchain.toml, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, gdd/checks, tests/whole, fixtures, design/canvas]
+    command: "test -d tests/whole/support && test -d fixtures/tidewater-space && test -f design/canvas/SinIA.dc.html && test -f design/canvas/OscuroSinIA.dc.html && test -f design/canvas/vivarium.css && sh gdd/checks/build-debug.sh gdd/checks/tauri.gate.json && GDD_EVIDENCE_DIR=gdd/checks/.reports/design-evidence node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=gdd/checks/.reports/design-junit.xml tests/whole/design/"
+    junit: gdd/checks/.reports/design-junit.xml
+    fails_on: ["ℹ tests 0"]
+    timeout: 1800
+  # Added in the second round of checks of write-next-part: the build changed .gitignore, a red product path no
+  # gate looked at. The repository is public (gdd/context/owner-decisions.md, "Repository and development"): an
+  # ignore line that is missing publishes build output for good, and one that is too wide leaves a source or a
+  # fixture out of every fresh copy the gates judge. The rules and their configuration are in gdd/checks/.
+  - id: gitignore
+    type: machine
+    on: touch
+    scope: form
+    why: "norm:gdd/context/owner-decisions.md"
+    looks_at: [":(glob)**/.gitignore", gdd/checks/gitignore.sh, gdd/checks/gitignore.rules]
+    command: "sh gdd/checks/gitignore.sh gdd/checks/gitignore.rules"
+    timeout: 120
+
+  # Added in the third round of checks of write-next-part: the review found that the build puts the WebDriver crate
+  # into the release build and turns the macOS bundle off, and every other gate builds with --debug --no-bundle, so
+  # none of them could see either. The author builds and installs the app with `pnpm exec tauri build`
+  # (gdd/constitution.md), and the recipe says the WebDriver plugin never ships.
+  - id: release
+    type: machine
+    on: touch
+    scope: form
+    why: "norm:gdd/context/toolchain-findings.md"
+    looks_at: [src-tauri, crates, Cargo.toml, Cargo.lock, rust-toolchain.toml, gdd/checks/release.sh, gdd/checks/build-debug.sh]
+    command: "sh gdd/checks/release.sh"
+    timeout: 600
 
   # Both floor gates arrive with the first change that ships product code.
   # The proposed commands are in gdd/recipes/desktop-tauri.md.

@@ -1,0 +1,11 @@
+# The form gate's ban for vivarium-engine (crates/engine): the engine does not depend on Tauri; it
+# reports through a channel that src-tauri hands it.
+[graph]
+all-features = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+deny = [
+  { crate = "tauri", reason = "the engine does not depend on tauri" },
+]

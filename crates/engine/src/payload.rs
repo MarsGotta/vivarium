@@ -1,0 +1,302 @@
+//! The types that cross the boundary to the UI. They are written once here and generated for
+//! TypeScript by [`crate::bindings`]; the UI never declares them again.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// A stable code the UI can switch on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ErrorCode {
+    /// The folder is not an author space.
+    NotASpace,
+    /// A work or branch is not there.
+    NotFound,
+    /// The file changed outside Vivarium; nothing was written.
+    ExternalEditConflict,
+    /// The text could not be written; nothing was written.
+    SaveFailed,
+    /// The request does not make sense.
+    Invalid,
+    /// A file could not be read or created.
+    Io,
+}
+
+/// What a failed command returns.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiError {
+    /// The stable code.
+    pub code: ErrorCode,
+    /// Details for logs, never shown as they are.
+    pub detail: Option<String>,
+}
+
+/// The gender of a level's noun.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Gender {
+    /// «episodio».
+    Masculine,
+    /// «parte».
+    Feminine,
+}
+
+/// A level of the kit with the words the author sees.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct LevelInfo {
+    /// The kit's identifier for the level.
+    pub id: String,
+    /// The capitalized name that starts a label.
+    pub label: String,
+    /// The singular noun, lower case.
+    pub noun: String,
+    /// The plural noun, lower case.
+    pub plural: String,
+    /// The noun's gender.
+    pub gender: Gender,
+}
+
+/// What a navigator row says about its branch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum NodeStatus {
+    /// Still being written.
+    Draft,
+    /// Published.
+    Published,
+    /// Holds no branches yet.
+    Empty,
+}
+
+/// The status a branch file records.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum BranchStatus {
+    /// Still being written.
+    Draft,
+    /// Published.
+    Published,
+}
+
+/// A work in the library.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkSummary {
+    /// The work's folder name, opaque to the UI.
+    pub id: String,
+    /// The title in its `index.md`.
+    pub title: String,
+    /// The name of the work's kit.
+    pub kit_name: Option<String>,
+}
+
+/// What the app was launched on.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum SpaceStatus {
+    /// No folder was given.
+    None,
+    /// The folder is not an author space.
+    NotASpace {
+        /// The folder's name.
+        folder: String,
+    },
+    /// The folder is an author space.
+    Space {
+        /// The folder's name.
+        folder: String,
+        /// The works it holds.
+        works: Vec<WorkSummary>,
+    },
+}
+
+/// One row of the navigator.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchNode {
+    /// The branch's identifier, opaque to the UI.
+    pub id: String,
+    /// The identifier of the branch it sits in.
+    pub parent_id: Option<String>,
+    /// How many branches it sits inside.
+    pub depth: u32,
+    /// Its level.
+    pub level: LevelInfo,
+    /// Its label, such as «Parte (II)».
+    pub label: String,
+    /// What the row says about it.
+    pub status: Option<NodeStatus>,
+    /// Whether it holds other branches.
+    pub container: bool,
+}
+
+/// A work opened.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkView {
+    /// The work's identifier.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// The name of its kit.
+    pub kit_name: Option<String>,
+    /// The kit's levels, outermost first.
+    pub levels: Vec<LevelInfo>,
+    /// Its branches in tree order.
+    pub nodes: Vec<BranchNode>,
+}
+
+/// A stretch of text with its marks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Run {
+    /// The text.
+    pub text: String,
+    /// Whether it is bold.
+    pub bold: bool,
+    /// Whether it is italic.
+    pub italic: bool,
+}
+
+/// One block of a branch's prose.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Block {
+    /// Prose the editor shows and edits.
+    Paragraph {
+        /// The block's identifier.
+        id: String,
+        /// Its text.
+        runs: Vec<Run>,
+    },
+    /// A block the editor cannot model: read-only and kept as it was.
+    Fixed {
+        /// The block's identifier.
+        id: String,
+        /// Its source text.
+        text: String,
+        /// Whether it is a thematic break.
+        rule: bool,
+    },
+}
+
+/// A branch opened.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchView {
+    /// The branch's identifier.
+    pub id: String,
+    /// Its level.
+    pub level: LevelInfo,
+    /// Its label.
+    pub label: String,
+    /// The labels from the outermost branch to this one.
+    pub trail: Vec<String>,
+    /// The status its file records.
+    pub status: Option<BranchStatus>,
+    /// Its prose.
+    pub blocks: Vec<Block>,
+    /// A token for the bytes read, opaque to the UI.
+    pub revision: String,
+    /// When the file last changed, in seconds since 1970.
+    pub modified_at: u32,
+}
+
+/// What the editor holds for one block.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum BlockEdit {
+    /// A paragraph.
+    Paragraph {
+        /// The block's identifier.
+        id: Option<String>,
+        /// Its text.
+        runs: Vec<Run>,
+    },
+    /// A block the editor cannot model, untouched.
+    Fixed {
+        /// The block's identifier.
+        id: String,
+    },
+}
+
+/// What a successful save returns.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveReceipt {
+    /// A token for the bytes now on disk.
+    pub revision: String,
+}
+
+/// The branch a new branch goes into.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AddParent {
+    /// The branch's identifier.
+    pub id: String,
+    /// Its label.
+    pub label: String,
+    /// Its number.
+    pub number: String,
+    /// Its level.
+    pub level: LevelInfo,
+}
+
+/// One thing the «Añadir rama» menu offers.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AddOption {
+    /// The branch the new one goes into; none when it goes at the top of the work.
+    pub parent: Option<AddParent>,
+    /// The level of the new branch.
+    pub level: LevelInfo,
+}
+
+/// A branch just created.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AddedBranch {
+    /// Its identifier.
+    pub id: String,
+}
+
+/// The open branch's file changed on disk in a way Vivarium did not write.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OutsideChange {
+    /// The work.
+    pub work_id: String,
+    /// The branch.
+    pub branch_id: String,
+    /// When the file last changed, in seconds since 1970.
+    pub modified_at: u32,
+}
+
+impl From<&vivarium_core::Level> for LevelInfo {
+    fn from(level: &vivarium_core::Level) -> Self {
+        LevelInfo {
+            id: level.id.clone(),
+            label: level.label.clone(),
+            noun: level.noun.clone(),
+            plural: level.plural.clone(),
+            gender: match level.gender {
+                vivarium_core::Gender::Masculine => Gender::Masculine,
+                vivarium_core::Gender::Feminine => Gender::Feminine,
+            },
+        }
+    }
+}

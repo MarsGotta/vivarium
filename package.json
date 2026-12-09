@@ -1,0 +1,17 @@
+{
+  "name": "vivarium",
+  "private": true,
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": "26.14.0"
+  },
+  "scripts": {
+    "lint": "sh gdd/checks/form.sh gdd/checks/clippy.toml gdd/checks/rustfmt.toml gdd/checks/deny-core.toml gdd/checks/deny-engine.toml gdd/checks/tsconfig.form.json gdd/checks/eslint.config.mjs gdd/checks/dependency-cruiser.cjs",
+    "typecheck": "gdd/checks/node_modules/.bin/ngc -p gdd/checks/tsconfig.form.json && cargo check --workspace --all-targets --locked",
+    "test": "cargo test --workspace --locked && pnpm --dir ui test"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

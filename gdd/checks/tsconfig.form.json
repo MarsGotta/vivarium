@@ -1,0 +1,21 @@
+{
+  "//": "The form gate's type and template check of the UI. It extends the product's app config and forces the strict settings, so the product cannot lower them.",
+  "extends": "../../ui/tsconfig.app.json",
+  "compilerOptions": {
+    "rootDir": "../../ui",
+    "noEmit": true,
+    "strict": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true
+  },
+  "angularCompilerOptions": {
+    "strictTemplates": true,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true,
+    "extendedDiagnostics": {
+      "defaultCategory": "error"
+    }
+  }
+}

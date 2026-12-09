@@ -1,0 +1,12 @@
+<header class="vv-window bar" data-tauri-drag-region>
+  <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+  <span class="slot" aria-hidden="true" data-tauri-drag-region></span>
+  <div class="trail">
+    <button type="button" class="work" (click)="closed.emit()">{{ work() }}</button>
+    @if (crumb()) {
+      <span class="separator">{{ copy.separator }}</span>
+      <span class="crumb">{{ crumb() }}</span>
+    }
+  </div>
+  <div class="grow" data-tauri-drag-region></div>
+</header>

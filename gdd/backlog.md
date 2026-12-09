@@ -14,3 +14,15 @@ Give each item its expected color. Product work starts at `todo` and becomes `br
 | author-voice | The author's current and ideal voice grow from what they accept and mark as their own. [#8] | yellow | | | todo |
 | listen-and-dictate | The author hears a part read by a macOS voice and dictates locally, with no AI and no audio leaving the Mac. [#9] | yellow | | | todo |
 | new-tree | The author starts a new work by talking about it, and Vivarium creates its folder, Zeed and first roots. [#10] | yellow | | | todo |
+| bring-in-manuscript | Bring the author's current manuscript folder into Vivarium's format without losing anything (P4, E10–E12); the next change of goal write-next-part [#1] | yellow | | | todo |
+| versions | Group saves into versions and read or restore a branch's versions in the Versions tab (P5, E15); a change of goal write-next-part [#1] | yellow | | | todo |
+| visual-gate | Automated gate that compares WebKit screenshots of each screen with its rendered artboard in design/canvas; waits for a way to render the artboards outside the design tool <!-- gdd:when {"when":"touch:ui/**","change":"write-next-part"} --> | red | | | todo |
+| seat-write-next-part-39 | Go through what write-next-part left for afterwards: minutes_per_change | red | | | todo |
+| discuss-comments | Reply to a comment, the AI answering and changing its proposal in the thread, sending the author's own comments to the AI, and filtering cards by label and status (P8, E38, E39); a change of goal review-in-the-text [#2] | yellow | | | todo |
+| connect-codex | Connect Codex with Sign in with ChatGPT and send consistency to it when connected (P1, E04, E50); a change of goal check-and-publish [#3] | red | | | todo |
+| claude-smoke | Scheduled smoke test of the spawn contract against the real claude binary, outside the change gates (integrations-findings §3) | yellow | | | todo |
+| seat-write-next-part-57 | Go through what write-next-part left for afterwards: minutes_per_change | red | | | todo |
+| seat-write-next-part-63 | Go through what write-next-part left for afterwards: rounds_per_change | red | | | todo |
+| seat-write-next-part-72 | Go through what write-next-part left for afterwards: minutes_per_change | red | | | todo |
+| seat-write-next-part-77 | Go through what write-next-part left for afterwards: rounds_per_change | red | | | todo |
+| stable-autosave-check | The writing-4 check of the 2-second autosave failed once in a gates run under a load average of 35 and passed 3 of 3 right after; make the check and the save path hold their timing on a busy machine [#1] | yellow | | | todo |

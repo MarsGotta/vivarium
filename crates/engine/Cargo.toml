@@ -1,0 +1,20 @@
+[package]
+name = "vivarium-engine"
+description = "Vivarium's engine: the author space on disk, its works and branches, and the single write path."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+vivarium-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustix = { version = "1", default-features = false, features = ["fs", "std"] }
+sha2 = "0.11"
+thiserror = "2"
+ts-rs = "12"

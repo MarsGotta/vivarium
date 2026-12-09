@@ -1,0 +1,2 @@
+# The form gate formats with rustfmt's defaults for edition 2024 (passed with --config-path).
+edition = "2024"

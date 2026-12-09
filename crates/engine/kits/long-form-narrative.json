@@ -1,0 +1,9 @@
+{
+  "id": "long-form-narrative",
+  "name": "Narrativa larga",
+  "levels": [
+    { "id": "episode", "label": "Episodio", "noun": "episodio", "plural": "episodios", "gender": "masculine", "numerals": "arabic" },
+    { "id": "chapter", "label": "Capítulo", "noun": "capítulo", "plural": "capítulos", "gender": "masculine", "numerals": "arabic" },
+    { "id": "part", "label": "Parte", "noun": "parte", "plural": "partes", "gender": "feminine", "numerals": "roman-parenthesized" }
+  ]
+}

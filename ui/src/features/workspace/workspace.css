@@ -1,0 +1,33 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+/* The artboard's own layout: a 52-point title bar, a row of three regions, a 32-point status bar. */
+.workspace {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* The row takes what the title bar and the status bar leave: 816 points in the 900-point window of the
+   drawing, and less in a smaller one, where each region scrolls inside itself. The status bar is never
+   pushed out of the window. The line between the title bar and the regions is drawn over the regions'
+   first point, so that it takes no height from them. */
+.row {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+}
+
+.row::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: var(--vv-line);
+  pointer-events: none;
+  z-index: 1;
+}
