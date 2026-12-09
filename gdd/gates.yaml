@@ -12,10 +12,12 @@ levels:
     light: "claude-haiku-5-5"
     standard: "claude-sonnet-5-5"
     deep: "claude-opus-5-5"
-    reviewer:
-      launch: "codex exec --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh"
-      read_only: "codex exec --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh -s read-only"
-      deep: "gpt-6.2-sol"
+    # The reviewer runs on Claude's deep level until the layer lets a Codex reviewer write its list of proofs
+    # (product owner, 2026-12-09). The Codex reviewer it replaces, to restore then:
+    # reviewer:
+    #   launch: "codex exec --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh"
+    #   read_only: "codex exec --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh -s read-only"
+    #   deep: "gpt-6.2-sol"
 
 # Sets up a fresh copy for the gates: the judges' tools under gdd/checks/, then the product's dependencies.
 install: "sh gdd/checks/install.sh"
