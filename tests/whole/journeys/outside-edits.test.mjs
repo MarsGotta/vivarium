@@ -1,7 +1,9 @@
 // gdd:writing-10, gdd:writing-11, gdd:writing-12 — When a file changes outside Vivarium, Vivarium
-// reloads it and never overwrites the outside change.
+// reloads it and never overwrites the outside change: whenever the other program wrote, however
+// little of the file it changed, and whatever the author has or has not looked at.
 import assert from 'node:assert/strict';
-import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +11,7 @@ import { Worker } from 'node:worker_threads';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { appendTo, assertSameBytes } from '../support/bytes.mjs';
+import { holdSaveOf } from '../support/hold-rename.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { bytes, makeSpace, removeSpace, replaceLastParagraph, snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
@@ -222,6 +225,148 @@ test('writing-11 · variation: another program saving part-2.md while Vivarium i
     assert.ok(await page(browser, 'regionExists', 'dialog'), 'Vivarium asks the author which version to keep');
     const words = (await page(browser, 'shownWords', null)).join(' ');
     assert.ok(words.includes(MINE), `the question or the editor shows "${MINE}": ${words.slice(0, 300)}`);
+  } finally {
+    await app.close();
+    removeSpace(space);
+    rmSync(staging, { recursive: true, force: true });
+  }
+});
+
+// The last look at a file before a save replaces it is not the last moment the other program can write:
+// a save that looks once more just before it renames its scratch copy over the file still installs that
+// copy over whatever was written in the instants between the look and the rename. The library of
+// support/hold-rename.c stops the app in front of that very call (the first one that puts "part-2.md"
+// in place), so the other program's version lands after every look the save could have made, and the
+// save then goes on. Whatever Vivarium does from there has to leave "La marea subía." in part-2.md,
+// the author's text in the editor, and the question asked.
+test('writing-11 · variation: another program replacing part-2.md after Vivarium\'s last look at it and before the save puts its copy in place leaves what the other program wrote, keeps the unsaved text in the editor and asks which version to keep', async () => {
+  const space = makeSpace();
+  const staging = mkdtempSync(path.join(tmpdir(), 'vivarium-other-program-'));
+  const hold = holdSaveOf('part-2.md');
+  const app = await launchApp(space, { env: hold.env });
+  try {
+    const { browser } = app;
+    await openPart2(browser);
+    await sleep(500);
+    const original = bytes(space, PART_2);
+    const theirs = replaceLastParagraph(original, OUTSIDE);
+    const staged = path.join(staging, 'part-2.md');
+    writeFileSync(staged, theirs);
+
+    const lastKey = await typeAtEnd(browser, -1, ` ${MINE}`, { gap: 30 });
+    await hold.reached({ timeout: Math.max(0, lastKey + 9000 - Date.now()) });
+    assertSameBytes(bytes(space, PART_2), original, 'part-2.md is still what it was when Vivarium stopped in front of the call that replaces it');
+    const wroteAt = Date.now();
+    renameSync(staged, path.join(space, PART_2)); // the other program saves, after the save's last look and before its replacement
+    hold.release();
+
+    await sleep(Math.max(0, wroteAt + 3500 - Date.now()));
+    assertSameBytes(bytes(space, PART_2), theirs, 'part-2.md is what the other program wrote: Vivarium put the author\'s copy over it, written after the save\'s last look at the file');
+    const editor = await page(browser, 'editor');
+    assert.ok(editor.text.includes(MINE), `the author's unsaved text stays in the editor; it shows: ${editor.text}`);
+    assert.ok(await page(browser, 'regionExists', 'dialog'), 'Vivarium asks the author which version to keep');
+    const words = (await page(browser, 'shownWords', null)).join(' ');
+    assert.ok(words.includes(MINE), `the question or the editor shows "${MINE}": ${words.slice(0, 300)}`);
+  } finally {
+    hold.release();
+    await app.close();
+    hold.dispose();
+    removeSpace(space);
+    rmSync(staging, { recursive: true, force: true });
+  }
+});
+
+// The author may choose without ever opening "Ver diferencias". While the question is open and its
+// two versions are hidden, the other program saves again. Choosing "Mantener la mía" is a choice
+// between the versions the question showed: it does not write over a version nobody has seen. Either the
+// question shows the newer one before the author chooses (and then the choice replaces it, seen), or
+// the choice leaves it in part-2.md and the question comes back showing it.
+test('writing-12 · variation: a newer outside version saved while "Ver diferencias" is closed is not replaced by "Mantener la mía" unless the question showed it', async () => {
+  const space = makeSpace();
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    const { original, lastKey } = await conflict(browser, space);
+    await eventually(() => page(browser, 'regionExists', 'dialog'), Boolean, { timeout: 5000, message: 'Vivarium asking which version of part 2 to keep' });
+    assert.equal((await page(browser, 'shownWords', null)).join(' ').includes(OUTSIDE), false, 'the question starts with both versions hidden behind "Ver diferencias"; the check never opens them');
+    await sleep(Math.max(0, lastKey + 3000 - Date.now()));
+
+    const newer = replaceLastParagraph(original, NEWER);
+    writeAsAnotherProgram(space, PART_2, newer, { atomic: true });
+    await sleep(2500); // time for the outside change to reach the screen, if it is going to
+    const shownBeforeChoosing = (await page(browser, 'shownWords', null)).join(' ').includes(NEWER);
+    assert.ok(await page(browser, 'regionExists', 'dialog'), 'the question is still waiting for the author\'s choice');
+
+    await page(browser, 'click', 'Mantener la mía', 'dialog');
+    await sleep(3000); // a write after the choice would have landed by now
+    const onDisk = bytes(space, PART_2).toString('utf8');
+    if (shownBeforeChoosing) {
+      assert.ok(onDisk.includes(MINE) && !onDisk.includes(NEWER), 'the question showed the newer version and the author chose theirs: part-2.md holds "Theo no dijo nada."');
+    } else {
+      assert.ok(onDisk.includes(NEWER), `the question never showed "${NEWER}" and the choice replaced it: part-2.md now holds ${JSON.stringify(onDisk.slice(-160))}`);
+      assertSameBytes(bytes(space, PART_2), newer, 'part-2.md is as the other program saved it the second time');
+      const words = (await page(browser, 'shownWords', null)).join(' ');
+      assert.ok(await page(browser, 'regionExists', 'dialog'), 'the choice left the author with no question about the newer version');
+      assert.ok(words.includes(NEWER) && words.includes(MINE), `the question asks again, showing "${MINE}" and "${NEWER}": ${words.slice(0, 300)}`);
+    }
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+/**
+ * A paragraph that starts with `start` and takes exactly `size` bytes in UTF-8, made of plain words
+ * and ending in one the size makes up: what another program leaves when it rewrites a paragraph of the
+ * same length.
+ */
+function paragraphOfSize(start, size) {
+  const words = ['y', 'el', 'faro', 'la', 'sal', 'luz', 'mar'];
+  let text = start;
+  for (let i = 0; size - Buffer.byteLength(text) > 8; i += 1) text += ` ${words[i % words.length]}`;
+  const gap = size - Buffer.byteLength(text);
+  assert.ok(gap >= 2, `a paragraph of ${size} bytes starting with "${start}" can be made`);
+  return `${text} ${'o'.repeat(gap - 1)}`;
+}
+
+// Another program can leave a file with other bytes and still the size and the modification time it
+// had: a synchronization that keeps times, a restore of an older revision of the same length. Neither
+// the size nor the time says it changed, so the reload has to come from the bytes themselves.
+test('writing-10 · variation: an outside edit that keeps the size and the modification time of part-2.md is still reloaded in a clean editor within 2 seconds', async () => {
+  const space = makeSpace();
+  const staging = mkdtempSync(path.join(tmpdir(), 'vivarium-other-program-'));
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    const opened = await openPart2(browser);
+    assert.equal(blocksOf(opened).at(-1), LAST, 'part 2 opens with its own last paragraph');
+    await sleep(2500); // part 2 is open with everything saved
+    const target = path.join(space, PART_2);
+    const original = bytes(space, PART_2);
+    const rewritten = paragraphOfSize(OUTSIDE, Buffer.byteLength(LAST));
+    const theirs = replaceLastParagraph(original, rewritten);
+    assert.equal(theirs.length, original.length, 'the other program\'s version takes as many bytes as the one it replaces');
+
+    // The version is prepared aside with the time of the file and then renamed over it, so there is no
+    // instant in which the file has the new bytes and another time: from the outside, only the bytes change.
+    const staged = path.join(staging, 'part-2.md');
+    writeFileSync(staged, theirs);
+    execFileSync('touch', ['-r', target, staged]);
+    const [was, prepared] = [statSync(target, { bigint: true }), statSync(staged, { bigint: true })];
+    assert.equal(prepared.mtimeNs, was.mtimeNs, 'the check could not give the other program\'s version the file\'s modification time');
+    assert.equal(prepared.size, was.size, 'the other program\'s version has the size of the file');
+    const wroteAt = Date.now();
+    renameSync(staged, target);
+    const now = statSync(target, { bigint: true });
+    assert.deepEqual([now.size, now.mtimeNs], [was.size, was.mtimeNs], 'the size and the modification time of part-2.md are what they were');
+
+    const shown = await eventually(() => page(browser, 'editor'), (e) => e.exists && blocksOf(e).at(-1) === rewritten, {
+      timeout: Math.max(0, wroteAt + 2000 - Date.now()),
+      message: `the editor showing "${rewritten}" as the last paragraph within 2 seconds of the outside edit`,
+    });
+    assert.deepEqual(blocksOf(shown).slice(0, -1), blocksOf(opened).slice(0, -1), 'the other paragraphs are still shown as they were');
+    await sleep(3000); // a save or an echo of the reload would land by now
+    assertSameBytes(bytes(space, PART_2), theirs, 'part-2.md holds exactly what the other program wrote');
   } finally {
     await app.close();
     removeSpace(space);

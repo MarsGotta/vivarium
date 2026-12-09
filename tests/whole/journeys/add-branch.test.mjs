@@ -5,7 +5,8 @@
 // taken by a file that is not a branch, the new branch takes the next free number.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -221,5 +222,47 @@ test('writing-9 · variation: with a part that sits directly in an episode open,
   } finally {
     await app.close();
     removeSpace(space);
+  }
+});
+
+// A work may keep its "branches" folder somewhere else and link to it. Adding a branch writes only
+// inside the work: when the folder a new branch would go in is a link that leads out of the work, the
+// file is not created on the other side of the link, whatever Vivarium does instead.
+test('writing-14 · variation: adding a branch to a work whose "branches" folder is a link to a folder outside the space creates nothing in that folder', async () => {
+  const space = makeSpace();
+  const elsewhere = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-elsewhere-')));
+  const title = `Mareas ${randomBytes(3).toString('hex')}`;
+  mkdirSync(path.join(space, 'mareas'));
+  writeFileSync(
+    path.join(space, 'mareas', 'index.md'),
+    `---\nokf_version: "0.3"\ntitle: ${title}\nx-vivarium-kit: long-form-narrative\nx-vivarium-form: serial\n---\n\nUna segunda obra, con sus ramas en otro sitio.\n`,
+  );
+  symlinkSync(elsewhere, path.join(space, 'mareas', 'branches'));
+  git(space, 'add', '-A');
+  git(space, 'commit', '-q', '-m', 'A work whose branches folder is a link');
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await waitForLibrary(browser, title);
+    await page(browser, 'click', title, null);
+    await eventually(() => page(browser, 'regionExists', 'navigator'), (shown) => shown, { timeout: 15_000, message: `the navigator of "${title}"` });
+    await sleep(500);
+    const control = await page(browser, 'find', 'Añadir rama', 'navigator');
+    if (control.length > 0) {
+      await page(browser, 'click', 'Añadir rama', 'navigator');
+      const items = await eventually(() => page(browser, 'menuItems'), (list) => list.length > 0, {
+        timeout: 5000,
+        message: 'the menu of «Añadir rama» offering at least one action',
+      });
+      await page(browser, 'click', items[0], null);
+      await sleep(3000); // a file written because of that choice would be there by now
+    }
+    assert.deepEqual(readdirSync(elsewhere), [], `the folder outside the space, where the link of "branches" leads, holds a file Vivarium wrote there: ${readdirSync(elsewhere).join(', ')}`);
+    assert.ok(lstatSync(path.join(space, 'mareas', 'branches')).isSymbolicLink(), 'the link of "branches" is still a link');
+    assert.equal(readlinkSync(path.join(space, 'mareas', 'branches')), elsewhere, 'the link of "branches" still leads where it led');
+  } finally {
+    await app.close();
+    removeSpace(space);
+    rmSync(elsewhere, { recursive: true, force: true });
   }
 });

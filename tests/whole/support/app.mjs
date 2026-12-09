@@ -81,10 +81,11 @@ async function waitForServer(port, child, output) {
 }
 
 /**
- * Starts the app on `folder` and opens a WebDriver session to it.
+ * Starts the app on `folder` and opens a WebDriver session to it. `env` adds variables to the app's own
+ * (support/hold-rename.mjs uses it to load its interposer).
  * Returns `{ browser, close }`; `close()` ends the session and the process.
  */
-export async function launchApp(folder, { appearance } = {}) {
+export async function launchApp(folder, { appearance, env: extra = {} } = {}) {
   const binary = appBinary();
   const port = await freePort();
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-home-')));
@@ -92,6 +93,7 @@ export async function launchApp(folder, { appearance } = {}) {
   const env = { ...process.env, HOME: home, TAURI_WEBDRIVER_PORT: String(port), WDIO_EMBEDDED_SERVER: 'true' };
   delete env.VIVARIUM_DEBUG_APPEARANCE;
   if (appearance) env.VIVARIUM_DEBUG_APPEARANCE = appearance;
+  Object.assign(env, extra);
   const child = spawn(binary, [folder], {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
