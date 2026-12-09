@@ -5,6 +5,7 @@
 use std::ops::Range;
 
 use crate::blocks::{Kind, classify, starts_block};
+use crate::diff::{Change, changes};
 use crate::error::EditError;
 
 /// A stretch of text with the marks it carries.
@@ -358,8 +359,18 @@ pub(crate) fn apply(source: &str, wanted: &[Run]) -> Result<String, EditError> {
     if runs_of(&old) == wanted {
         return Ok(source.to_owned());
     }
-    if let Some(candidate) = splice(source, &old, &marked_chars(&wanted))
-        && reads_back(&candidate, &wanted)
+    let marked = marked_chars(&wanted);
+    // Each stretch the author changed is spliced on its own, so what lies between two of them keeps
+    // its bytes, line endings included. When that cannot be written (a stretch that mixes marks), the
+    // one stretch from the first change to the last is tried, and then the paragraph is written afresh.
+    let spliced = [
+        splice_changes(source, &old, &marked),
+        splice_span(source, &old, &marked),
+    ];
+    if let Some(candidate) = spliced
+        .into_iter()
+        .flatten()
+        .find(|candidate| reads_back(candidate, &wanted))
     {
         return Ok(candidate);
     }
@@ -399,7 +410,21 @@ fn one_block(candidate: &str) -> bool {
             .all(|line| !blank(line.trim_end_matches('\r')))
 }
 
-fn splice(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> {
+/// The most insertions and deletions between the old text and the new one that are still told apart
+/// stretch by stretch; a paragraph rewritten beyond that is one change.
+const MAX_DIFFERENCES: usize = 600;
+
+fn splice_changes(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> {
+    let before: Vec<Marked> = old.iter().map(Atom::marks).collect();
+    write_changes(
+        source,
+        old,
+        wanted,
+        &changes(&before, wanted, MAX_DIFFERENCES)?,
+    )
+}
+
+fn splice_span(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> {
     let before: Vec<Marked> = old.iter().map(Atom::marks).collect();
     let prefix = before
         .iter()
@@ -412,17 +437,31 @@ fn splice(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> {
         .zip(wanted[prefix..].iter().rev())
         .take_while(|(a, b)| a == b)
         .count();
-    let removed = prefix..before.len() - suffix;
-    let inserted = &wanted[prefix..wanted.len() - suffix];
-    let marks = uniform(inserted)?;
-    let range = source_range(source, old, &removed, marks)?;
-    let text: String = inserted.iter().map(|&(ch, _, _)| escaped(ch)).collect();
-    Some(format!(
-        "{}{}{}",
-        &source[..range.start],
-        text,
-        &source[range.end..]
-    ))
+    let span = Change {
+        old: prefix..before.len() - suffix,
+        new: prefix..wanted.len() - suffix,
+    };
+    write_changes(source, old, wanted, &[span])
+}
+
+/// The source with each change written in place of the bytes it replaces and every other byte as it was.
+fn write_changes(
+    source: &str,
+    old: &[Atom],
+    wanted: &[Marked],
+    changes: &[Change],
+) -> Option<String> {
+    let mut out = String::new();
+    let mut done = 0;
+    for change in changes {
+        let inserted = &wanted[change.new.clone()];
+        let range = source_range(source, old, &change.old, uniform(inserted)?)?;
+        out.push_str(source.get(done..range.start)?);
+        out.extend(inserted.iter().map(|&(ch, _, _)| escaped(ch)));
+        done = range.end;
+    }
+    out.push_str(&source[done..]);
+    Some(out)
 }
 
 fn uniform(inserted: &[Marked]) -> Option<Option<(bool, bool)>> {

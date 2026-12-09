@@ -22,11 +22,9 @@ fn main() {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (events, inbox) = mpsc::channel();
     let engine = Engine::start(events)?;
-    // A folder given at launch is the space; without one, the app opens the space the author chose
-    // last time, or asks for one.
-    let launched_on = std::env::args_os().nth(1).map(PathBuf::from);
-    if let Some(folder) = &launched_on {
-        engine.open_space(folder);
+    // The space is the folder given at launch; without one the library is empty.
+    if let Some(folder) = std::env::args_os().nth(1) {
+        engine.open_space(&PathBuf::from(folder));
     }
     let builder = tauri::Builder::default()
         .manage(engine)
@@ -37,10 +35,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     builder
         .setup(move |app| {
-            if launched_on.is_none() {
-                app.state::<Engine>()
-                    .open_remembered_space(&app.path().app_config_dir()?);
-            }
             forward(app.handle().clone(), inbox);
             let window = app
                 .get_webview_window("main")

@@ -15,7 +15,6 @@ use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, LevelInfo,
     OutsideChange, Run, SaveReceipt, SpaceStatus, WorkView,
 };
-use crate::remembered;
 use crate::space::{self, Launch};
 use crate::store::{self, Stamp, WriteError};
 use crate::tree::{self, Node};
@@ -47,12 +46,12 @@ struct State {
 
 impl State {
     /// A change to the open file that Vivarium did not write and has not reported yet.
+    ///
+    /// Its bytes are compared at every look: a program can leave other bytes with the size and the
+    /// modification time the file had, so neither tells whether it changed.
     fn outside_change(&mut self) -> Option<OutsideChange> {
         let open = self.open.as_mut()?;
         let stamp = Stamp::of(&open.path).ok()?;
-        if stamp == open.stamp {
-            return None;
-        }
         let now = store::hash(&fs::read(&open.path).ok()?);
         open.stamp = stamp;
         if now == open.hash || self.reported.as_deref() == Some(now.as_str()) {
@@ -120,28 +119,6 @@ impl Engine {
         let mut state = lock(&self.state);
         state.launch = space::launch(folder);
         state.open = None;
-    }
-
-    /// Opens the space the author chose last time, when there is one and it is still a space.
-    pub fn open_remembered_space(&self, settings: &Path) {
-        if let Some(folder) = remembered::recall(settings) {
-            self.open_space(&folder);
-        }
-    }
-
-    /// Opens the folder the author chose and, when it is an author space, keeps it in `settings` as
-    /// the one to open at the next start. Nothing is written in the folder.
-    #[must_use]
-    pub fn choose_space(&self, folder: &Path, settings: &Path) -> SpaceStatus {
-        self.open_space(folder);
-        let chosen = match &lock(&self.state).launch {
-            Launch::Space(root) => Some(root.clone()),
-            _ => None,
-        };
-        if let Some(root) = chosen {
-            let _ = remembered::remember(settings, &root);
-        }
-        self.space_status()
     }
 
     /// What the app was launched on, with the works of the space.

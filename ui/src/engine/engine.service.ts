@@ -5,7 +5,6 @@ import { client } from './client';
 @Injectable({ providedIn: 'root' })
 export class Engine {
   readonly spaceStatus = client.spaceStatus;
-  readonly chooseSpace = client.chooseSpace;
   readonly confirmClose = client.confirmClose;
   readonly openWork = client.openWork;
   readonly closeWork = client.closeWork;

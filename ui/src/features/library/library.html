@@ -5,32 +5,28 @@
     <div class="grow" data-tauri-drag-region></div>
   </header>
 
-  <main class="body" [class.first-start]="firstStart()">
-    @if (firstStart()) {
-      <vv-folder-choice />
-    } @else {
-      <div class="column">
-        <div class="heading">
-          <p class="vv-eyebrow">{{ copy.eyebrow }}</p>
-          <h1>{{ folder() }}</h1>
-        </div>
-
-        @if (works().length > 0) {
-          <h2 class="trees">{{ copy.trees }}</h2>
-          <div class="grid">
-            @for (work of works(); track work.id) {
-              <ki-card variant="outlined" class="work">
-                <h2 slot="header" class="work-title">
-                  <button type="button" class="work-open" (click)="open(work.id)">{{ work.title }}</button>
-                </h2>
-                @if (work.kitName) {
-                  <div class="work-meta"><ki-badge size="sm">{{ work.kitName }}</ki-badge></div>
-                }
-              </ki-card>
-            }
-          </div>
-        }
+  <main class="body">
+    <div class="column">
+      <div class="heading">
+        <p class="vv-eyebrow">{{ copy.eyebrow }}</p>
+        <h1>{{ folder() }}</h1>
       </div>
-    }
+
+      @if (works().length > 0) {
+        <h2 class="trees">{{ copy.trees }}</h2>
+        <div class="grid">
+          @for (work of works(); track work.id) {
+            <ki-card variant="outlined" class="work">
+              <h2 slot="header" class="work-title">
+                <button type="button" class="work-open" (click)="open(work.id)">{{ work.title }}</button>
+              </h2>
+              @if (work.kitName) {
+                <div class="work-meta"><ki-badge size="sm">{{ work.kitName }}</ki-badge></div>
+              }
+            </ki-card>
+          }
+        </div>
+      }
+    </div>
   </main>
 </div>

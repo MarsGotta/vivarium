@@ -47,8 +47,6 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 
 export const client = {
   spaceStatus: () => call<SpaceStatus>('space_status'),
-  // Asks the Mac for a folder, with `prompt` on its chooser, and opens it as the author space.
-  chooseSpace: (prompt: string) => call<SpaceStatus>('choose_space', { prompt }),
   // The text is saved, or there was none: the app may close.
   confirmClose: () => call<void>('confirm_close'),
   openWork: (workId: string) => call<WorkView>('open_work', { workId }),

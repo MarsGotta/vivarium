@@ -1,9 +1,7 @@
 //! The window around the UI: it takes focus when it opens, it does not close until the UI has saved
-//! what the author typed, it asks the Mac for a folder, and in debug builds it may open in an
-//! appearance the Mac is not using, so the design checks can look at both.
+//! what the author typed, and in debug builds it may open in an appearance the Mac is not using, so
+//! the design checks can look at both.
 
-use std::path::PathBuf;
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindow, Window, WindowEvent};
@@ -54,31 +52,6 @@ pub(crate) fn on_run_event(app: &AppHandle, event: &RunEvent) {
         api.prevent_exit();
         let _ = app.emit(CLOSE_REQUESTED, ());
     }
-}
-
-/// Asks the Mac for a folder with its own chooser. Nothing when the author cancels.
-///
-/// The prompt travels as an argument of the script and is never part of it.
-pub(crate) fn choose_folder(prompt: &str) -> Option<PathBuf> {
-    let output = Command::new("osascript")
-        .args([
-            "-e",
-            "on run argv",
-            "-e",
-            "POSIX path of (choose folder with prompt (item 1 of argv))",
-            "-e",
-            "end run",
-            "--",
-            prompt,
-        ])
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8(output.stdout).ok()?;
-    let path = text.trim_end_matches('\n');
-    (!path.is_empty()).then(|| PathBuf::from(path))
 }
 
 /// Debug builds only: `VIVARIUM_DEBUG_APPEARANCE=light|dark` opens the window in that appearance,

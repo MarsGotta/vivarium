@@ -8,7 +8,6 @@ mod engine;
 mod error;
 mod kit;
 mod payload;
-mod remembered;
 mod space;
 mod store;
 mod tree;

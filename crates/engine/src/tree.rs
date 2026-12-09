@@ -261,6 +261,7 @@ pub(crate) fn add_branch(
         .map(|node| node.order)
         .collect();
     let order = next_order(&siblings);
+    inside_work(work, &dir)?;
     store::create_dir(&dir).map_err(|error| EngineError::SaveFailed(error.to_string()))?;
     let file = create_file(&dir, level, order)?;
     let relative = file
@@ -271,6 +272,26 @@ pub(crate) fn add_branch(
         .map(|part| part.as_os_str().to_string_lossy())
         .collect::<Vec<_>>()
         .join("/"))
+}
+
+/// Refuses a folder that leads out of the work, before anything is written in it: a work may keep
+/// its `branches` folder behind a link, and a link that leads elsewhere is not the work's folder.
+/// A folder that is not there yet is the work's own to create.
+fn inside_work(work: &Path, dir: &Path) -> Result<(), EngineError> {
+    match fs::canonicalize(dir) {
+        Ok(real) if real.starts_with(work) && real.is_dir() => Ok(()),
+        Ok(_) => Err(EngineError::Invalid(
+            "the folder of the new branch is outside the work".to_owned(),
+        )),
+        Err(error)
+            if error.kind() == io::ErrorKind::NotFound && fs::symlink_metadata(dir).is_err() =>
+        {
+            Ok(())
+        }
+        Err(error) => Err(EngineError::Invalid(format!(
+            "the folder of the new branch cannot be used: {error}"
+        ))),
+    }
 }
 
 /// The branch `id` and its folder, when it holds other branches.

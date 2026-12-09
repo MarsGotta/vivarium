@@ -1,3 +1,6 @@
+use std::iter::Peekable;
+use std::str::CharIndices;
+
 use crate::lines::lines;
 
 /// A branch file cut into its three parts, which together are every byte of the file.
@@ -100,10 +103,59 @@ fn quoted(inner: &str, quote: char) -> (String, &str) {
         } else if c == quote {
             return (out, &inner[at + c.len_utf8()..]);
         } else if c == '\\' && quote == '"' {
-            out.extend(chars.next().map(|(_, escaped)| escaped));
+            out.extend(escaped(&mut chars));
         } else {
             out.push(c);
         }
     }
     (out, "")
+}
+
+/// The character a YAML double-quoted escape names, with the backslash already read: `\n`, `\t`, `\"`,
+/// `\x74`, `\u006c`, `\U0001F33F` and the rest of YAML's list. An escape that names nothing is kept as
+/// the character after the backslash.
+fn escaped(chars: &mut Peekable<CharIndices<'_>>) -> Option<char> {
+    let (_, c) = chars.next()?;
+    let digits = match c {
+        'x' => 2,
+        'u' => 4,
+        'U' => 8,
+        _ => return Some(simple_escape(c)),
+    };
+    let hex: String = (0..digits)
+        .map_while(|_| {
+            chars
+                .next_if(|(_, d)| d.is_ascii_hexdigit())
+                .map(|(_, d)| d)
+        })
+        .collect();
+    let named = u32::from_str_radix(&hex, 16)
+        .ok()
+        .filter(|_| hex.len() == digits);
+    named.and_then(char::from_u32).or(Some(c))
+}
+
+/// The one-letter escapes of YAML's double-quoted scalars and the characters they name.
+const SIMPLE_ESCAPES: [(char, char); 14] = [
+    ('0', '\0'),
+    ('a', '\u{7}'),
+    ('b', '\u{8}'),
+    ('t', '\t'),
+    ('\t', '\t'),
+    ('n', '\n'),
+    ('v', '\u{b}'),
+    ('f', '\u{c}'),
+    ('r', '\r'),
+    ('e', '\u{1b}'),
+    ('N', '\u{85}'),
+    ('_', '\u{a0}'),
+    ('L', '\u{2028}'),
+    ('P', '\u{2029}'),
+];
+
+fn simple_escape(c: char) -> char {
+    SIMPLE_ESCAPES
+        .iter()
+        .find(|(letter, _)| *letter == c)
+        .map_or(c, |&(_, named)| named)
 }

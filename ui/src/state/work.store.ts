@@ -18,8 +18,10 @@ export interface Loaded {
 export interface Conflict {
   /** When the other program last changed the file, in seconds since 1970. */
   modifiedAt: number;
-  /** The other program's version as the file held it when it was last read; null until then, or when it cannot be read. */
+  /** The other program's version the question presents: the file as it was when the question last read it; null when it could not be read. */
   theirs: BranchView | null;
+  /** Whether the question shows what differs between the two versions. */
+  differences: boolean;
 }
 
 const WINDOW_TIMERS: Timers = {
@@ -143,21 +145,26 @@ export class WorkStore {
   }
 
   /**
-   * The author chose their own version: it is written over the other program's, the one the question
-   * showed. If the file changed again since, nothing is written and the question shows the newer one.
+   * The author chose their own version: it is written over the other program's version that the
+   * question presents, and over no other. If the file holds anything else by then, nothing is written
+   * and the question presents what it holds now, with the differences open.
    */
   async keepMine(): Promise<void> {
     const work = this.work();
     const view = this.current();
     const editor = this.bridge.editor;
+    const theirs = this.conflict()?.theirs;
     if (!work || !view || !editor) return;
-    const theirs = this.conflict()?.theirs ?? (await this.readTheirs());
-    if (!theirs) return;
+    if (!theirs) {
+      // Nothing was presented to choose against: present it, and the author chooses again.
+      await this.present();
+      return;
+    }
     const edits = editor.edits();
     try {
       await this.engine.saveBranch(work.id, view.id, edits, theirs.revision);
     } catch (error) {
-      if (error instanceof EngineError && error.code === 'externalEditConflict') await this.readTheirs();
+      if (error instanceof EngineError && error.code === 'externalEditConflict') await this.present();
       else this.saveState.set('unsaved');
       return;
     }
@@ -165,6 +172,11 @@ export class WorkStore {
     this.conflict.set(null);
     this.scheduler.reset();
     this.saveState.set('saved');
+  }
+
+  /** The author asked to see, or to stop seeing, what differs between the two versions. */
+  showDifferences(shown: boolean): void {
+    this.conflict.update((open) => (open ? { ...open, differences: shown } : open));
   }
 
   /** The app is closing: what is unsaved is saved first, and the window stays open when it cannot be. */
@@ -217,8 +229,8 @@ export class WorkStore {
     const view = this.current();
     if (!work || !view || change.workId !== work.id || change.branchId !== view.id) return;
     if (this.conflict()) {
-      // The question is open and the file changed again: the question shows this newer version.
-      await this.readTheirs(change.modifiedAt);
+      // The question is open and the file changed again: the question presents the newer version.
+      await this.present(change.modifiedAt);
       return;
     }
     if (this.scheduler.unsaved) {
@@ -232,21 +244,39 @@ export class WorkStore {
 
   private askWhichToKeep(modifiedAt: number): void {
     this.scheduler.pause();
-    this.conflict.set({ modifiedAt, theirs: null });
-    void this.readTheirs(modifiedAt);
+    void this.present(modifiedAt);
   }
 
-  /** Reads the other program's version as the file holds it now and puts it in the question. */
-  private async readTheirs(modifiedAt?: number): Promise<BranchView | null> {
+  /**
+   * Reads the other program's version as the file holds it now and puts it in the question, which
+   * opens only once there is something to present. A version that differs from the one the question
+   * presented is shown at once, with the differences open, so that no choice is made against a
+   * version the author has not been shown.
+   */
+  private async present(modifiedAt?: number): Promise<BranchView | null> {
     const work = this.work();
     const view = this.current();
     if (!work || !view) return null;
     this.reads += 1;
     const read = this.reads;
     const theirs = await this.engine.peekBranch(work.id, view.id).catch(() => null);
-    const open = this.conflict();
-    if (!open || read !== this.reads) return theirs;
-    this.conflict.set({ modifiedAt: theirs?.modifiedAt ?? modifiedAt ?? open.modifiedAt, theirs });
+    if (read === this.reads && this.current()?.id === view.id) this.conflict.set(this.questionAbout(theirs, modifiedAt));
     return theirs;
+  }
+
+  /** The question as it stands once the other program's version is `theirs`. */
+  private questionAbout(theirs: BranchView | null, modifiedAt: number | undefined): Conflict {
+    const before = this.conflict();
+    const times = [theirs?.modifiedAt, modifiedAt, before?.modifiedAt];
+    return {
+      modifiedAt: times.find((time) => time !== undefined) ?? nowInSeconds(),
+      theirs,
+      differences: before !== null && (before.differences || this.isNewer(theirs)),
+    };
+  }
+
+  /** Whether `theirs` is not the version the open question presents. */
+  private isNewer(theirs: BranchView | null): boolean {
+    return this.conflict()?.theirs?.revision !== theirs?.revision;
   }
 }

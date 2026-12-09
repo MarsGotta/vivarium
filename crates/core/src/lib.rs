@@ -9,6 +9,7 @@
 
 mod blocks;
 mod branch;
+mod diff;
 mod document;
 mod error;
 mod frontmatter;

@@ -14,6 +14,8 @@ use std::process;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::UNIX_EPOCH;
 
+use rustix::fs::{CWD, RenameFlags, renameat_with};
+use rustix::io::Errno;
 use sha2::{Digest, Sha256};
 
 /// What a file looked like when it was read: enough to tell cheaply whether it may have changed.
@@ -120,20 +122,76 @@ fn still_holds(path: &Path, base: &str) -> Result<(), WriteError> {
     }
 }
 
-/// Replaces the bytes of an existing file atomically, but only while it still holds the bytes with
-/// hash `base`. Nothing is left behind when it fails.
+/// Exchanges what two paths hold in one step: the Mac's `renameatx_np` with `RENAME_SWAP`.
+fn exchange(first: &Path, second: &Path) -> Result<(), Errno> {
+    renameat_with(CWD, first, CWD, second, RenameFlags::EXCHANGE)
+}
+
+/// Whether the folder's file system cannot exchange two files, so a plain rename has to do.
+fn cannot_exchange(error: Errno) -> bool {
+    matches!(error, Errno::NOTSUP | Errno::INVAL | Errno::NOSYS)
+}
+
+fn failed(error: Errno) -> WriteError {
+    match io::Error::from(error) {
+        error if error.kind() == io::ErrorKind::NotFound => WriteError::Changed,
+        error => WriteError::Io(error),
+    }
+}
+
+/// Replaces the bytes of an existing file atomically, but only if it holds the bytes with hash
+/// `base` at the moment it is replaced. Nothing is left behind when it fails.
 ///
-/// The file is looked at once more after the scratch copy is flushed and just before the rename, so
-/// what another program writes while the copy is being made is found and kept. The rename itself
-/// cannot be made conditional on the file, so a program that writes in the few microseconds between
-/// that look and the rename is the one case this cannot see.
+/// The scratch copy is not renamed over the file: it is exchanged with it, in one step, and what the
+/// exchange took out of the file's place is then read. If those are the bytes the text was based on,
+/// the save is done. If not, another program wrote the file at some point after the last time it was
+/// looked at, however close to the exchange: the exchange is undone, so that program's bytes are in
+/// the file again, and the caller is told that the file changed. Between the two exchanges the file
+/// holds the new bytes for the time it takes to read one file.
+///
+/// A file system that cannot exchange two files gets the plain rename, after one more look at the
+/// file, which leaves the few microseconds between that look and the rename unseen.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8], base: &str) -> Result<(), WriteError> {
     let temp = fill(path, bytes, Some(path))?;
-    let result = still_holds(path, base).and_then(|()| Ok(fs::rename(&temp, path)?));
-    if result.is_err() {
-        let _ = fs::remove_file(&temp);
+    match exchange(&temp, path) {
+        Ok(()) => settle_exchange(path, &temp, bytes, base),
+        Err(error) => {
+            let result = if cannot_exchange(error) {
+                still_holds(path, base).and_then(|()| Ok(fs::rename(&temp, path)?))
+            } else {
+                Err(failed(error))
+            };
+            if result.is_err() {
+                let _ = fs::remove_file(&temp);
+            }
+            result
+        }
     }
-    result
+}
+
+/// After the exchange `path` holds `bytes` and `temp` holds what was at `path` before.
+fn settle_exchange(path: &Path, temp: &Path, bytes: &[u8], base: &str) -> Result<(), WriteError> {
+    match fs::read(temp) {
+        Ok(before) if hash(&before) == base => {
+            let _ = fs::remove_file(temp);
+            Ok(())
+        }
+        _ => undo_exchange(path, temp, bytes),
+    }
+}
+
+/// Puts back what the exchange took out of `path`, and tells the caller that the file changed.
+fn undo_exchange(path: &Path, temp: &Path, bytes: &[u8]) -> Result<(), WriteError> {
+    exchange(temp, path).map_err(failed)?;
+    // `temp` holds the new bytes again. If it holds anything else, a program wrote the file in the
+    // instants between the two exchanges: its newer version is put back too, and the scratch file,
+    // which holds an older version of that program's, is kept and not removed.
+    if fs::read(temp).is_ok_and(|held| held == bytes) {
+        let _ = fs::remove_file(temp);
+    } else {
+        let _ = exchange(temp, path);
+    }
+    Err(WriteError::Changed)
 }
 
 /// Creates a file that does not exist yet, atomically; fails with `AlreadyExists` when anything is there.

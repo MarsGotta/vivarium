@@ -1,13 +1,13 @@
 //! The commands the UI calls. Each one validates nothing the engine does not, calls one engine
 //! function off the async threads, and maps its error to the one shape the UI switches on.
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, ApiError, BlockEdit, BranchView, Engine, EngineError, ErrorCode,
     SaveReceipt, SpaceStatus, WorkView,
 };
 
-use crate::shell::{self, Closing};
+use crate::shell::Closing;
 
 type Reply<T> = Result<T, ApiError>;
 
@@ -29,25 +29,6 @@ where
 #[tauri::command]
 async fn space_status(engine: State<'_, Engine>) -> Reply<SpaceStatus> {
     blocking(&engine, |engine| Ok(engine.space_status())).await
-}
-
-#[tauri::command]
-async fn choose_space(
-    app: AppHandle,
-    engine: State<'_, Engine>,
-    prompt: String,
-) -> Reply<SpaceStatus> {
-    let settings = app.path().app_config_dir().map_err(|error| ApiError {
-        code: ErrorCode::Io,
-        detail: Some(error.to_string()),
-    })?;
-    blocking(&engine, move |engine| {
-        Ok(match shell::choose_folder(&prompt) {
-            Some(folder) => engine.choose_space(&folder, &settings),
-            None => engine.space_status(),
-        })
-    })
-    .await
 }
 
 #[tauri::command]
@@ -138,7 +119,6 @@ fn confirm_close(app: AppHandle, closing: State<'_, Closing>) {
 pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         space_status,
-        choose_space,
         confirm_close,
         open_work,
         close_work,

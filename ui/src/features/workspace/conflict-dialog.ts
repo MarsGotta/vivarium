@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { agree, es } from '../../copy/es';
 import { differing, textsOf } from '../../rules/blocks';
@@ -24,9 +24,6 @@ export class ConflictDialog {
   private readonly bridge = inject(EditorBridge);
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly copy = es.outside;
-  private readonly differences = signal(false);
-  private readonly mine = signal<string[]>([]);
-
   private readonly view = this.store.current;
   private readonly gender = computed(() => this.view()?.level.gender ?? 'feminine');
   protected readonly title = computed(() => {
@@ -43,13 +40,13 @@ export class ConflictDialog {
   protected readonly mineLabel = computed(() => agree(es.outside.mineColumn, this.gender()));
 
   /**
-   * What differs between the author's text and the other program's version, when the author asked to
-   * see it. It follows the question: when the file changes again, the newer version is what shows.
+   * What differs between the author's text and the other program's version, when the question shows
+   * it. It follows the question: when the file changes again, the newer version is what shows.
    */
   protected readonly versions = computed<Versions | 'unreadable' | null>(() => {
-    if (!this.differences()) return null;
-    const theirs = this.store.conflict()?.theirs;
-    return theirs ? differing(this.mine(), textsOf(theirs.blocks)) : 'unreadable';
+    const conflict = this.store.conflict();
+    if (!conflict?.differences) return null;
+    return conflict.theirs ? differing(this.bridge.editor?.texts() ?? [], textsOf(conflict.theirs.blocks)) : 'unreadable';
   });
 
   constructor() {
@@ -65,11 +62,6 @@ export class ConflictDialog {
   }
 
   protected toggleDifferences(): void {
-    if (this.differences()) {
-      this.differences.set(false);
-      return;
-    }
-    this.mine.set(this.bridge.editor?.texts() ?? []);
-    this.differences.set(true);
+    this.store.showDifferences(this.store.conflict()?.differences !== true);
   }
 }
