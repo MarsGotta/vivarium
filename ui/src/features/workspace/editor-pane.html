@@ -1,13 +1,16 @@
-<main class="pane">
+<main class="pane" [class.vv-resuming]="resuming()">
   <div class="column">
-    @if (view(); as current) {
-      <div class="heading">
-        <h1>{{ current.label }}</h1>
-        @if (badge(); as word) {
-          <ki-badge size="sm">{{ word }}</ki-badge>
-        }
-      </div>
-    }
-    <div #host class="prose-host" [hidden]="!view()"></div>
+    <vv-resume-section />
+    <div class="part">
+      @if (view(); as current) {
+        <div class="heading">
+          <h1>{{ current.label }}</h1>
+          @if (badge(); as word) {
+            <ki-badge size="sm">{{ word }}</ki-badge>
+          }
+        </div>
+      }
+      <div #host class="prose-host" [hidden]="!view()"></div>
+    </div>
   </div>
 </main>

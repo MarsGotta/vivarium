@@ -8,6 +8,10 @@
 //! The temporary neighbour is always a file this module has just created, under a name nothing else
 //! has: a file that already lies beside the target, whatever it is called, is not the store's to
 //! replace or remove.
+//!
+//! The reads of the space's git history are here too, in [`history`]: the store owns git.
+
+mod history;
 
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
@@ -23,6 +27,8 @@ use rustix::fs::{CWD, RenameFlags, renameat_with};
 use rustix::io::Errno;
 use sha2::{Digest, Sha256};
 
+pub(crate) use history::last_saved;
+
 /// What a file looked like when it was read: enough to tell cheaply whether it may have changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Stamp {
@@ -37,6 +43,11 @@ impl Stamp {
             len: meta.len(),
             modified: meta.modified().ok(),
         })
+    }
+
+    /// When the file last changed, as the system says it, to compare two files by.
+    pub(crate) fn modified(&self) -> Option<std::time::SystemTime> {
+        self.modified
     }
 
     /// Seconds since 1970 of the last change, or zero when the system does not say.

@@ -191,6 +191,49 @@ revision: string,
  */
 modifiedAt: number, }
 
+export interface WhereWeAre {
+/**
+ * The prose of `where-we-are.md` after its front matter.
+ */
+text: string,
+/**
+ * Whether a finished cycle close wrote it and the file is still as that close saved it; when
+ * not, it was edited.
+ */
+closed: boolean,
+/**
+ * When it was written or last edited, in seconds since 1970.
+ */
+at: number, }
+
+export interface Follow {
+/**
+ * The branch's identifier.
+ */
+branchId: string,
+/**
+ * Its level.
+ */
+level: LevelInfo,
+/**
+ * Its label, such as «Parte (II)».
+ */
+label: string,
+/**
+ * When its file last changed, in seconds since 1970.
+ */
+modifiedAt: number, }
+
+export interface Resume {
+/**
+ * "Dónde estamos", when the work has it.
+ */
+whereWeAre: WhereWeAre | null,
+/**
+ * The branch whose file changed last, when the work has a branch.
+ */
+follow: Follow | null, }
+
 export type BlockEdit = { "kind": "paragraph",
 /**
  * The block's identifier.

@@ -8,6 +8,7 @@ mod engine;
 mod error;
 mod kit;
 mod payload;
+mod roots;
 mod space;
 mod store;
 mod tree;
@@ -17,6 +18,6 @@ pub use engine::{Engine, EngineEvent};
 pub use error::EngineError;
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
-    BranchView, ErrorCode, Gender, LevelInfo, NodeStatus, OutsideChange, Run, SaveReceipt,
-    SpaceStatus, WorkSummary, WorkView,
+    BranchView, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, OutsideChange, Resume, Run,
+    SaveReceipt, SpaceStatus, WhereWeAre, WorkSummary, WorkView,
 };

@@ -32,6 +32,31 @@
   margin-bottom: 28px;
 }
 
+/* While the resume is on screen the editor sits as Retomar draws it: 28 points of air above, a column 680
+   wide that holds the section and, 28 points below it, the part in a column 640 wide, whose title has 20
+   points before its prose. Once the author follows the thread or chooses a branch it is SinIA's again. */
+.vv-resuming {
+  padding-top: 28px;
+}
+
+.vv-resuming .column {
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.vv-resuming .part {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.vv-resuming .heading {
+  margin-bottom: 20px;
+}
+
 h1 {
   margin: 0;
   font-family: var(--vv-font-prose);

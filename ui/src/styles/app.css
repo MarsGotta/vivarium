@@ -61,3 +61,19 @@ vv-root {
   border-top: 1px solid var(--vv-line-2);
   margin: 1.2em 0;
 }
+
+/* The resume shows the part as Retomar draws it: the paragraphs before the last one dimmed, and a cursor at
+   the end of the last one until the editor has the focus (the cursor itself, once it has). */
+.vv-resuming .vv-prose p:not(:last-child) {
+  color: var(--vv-ink-2);
+}
+
+.vv-resuming .vv-prose:not(:focus-within) p:last-child:not(.is-editor-empty)::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  background: var(--vv-moss);
+  vertical-align: -0.15em;
+}

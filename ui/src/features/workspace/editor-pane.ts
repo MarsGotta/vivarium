@@ -17,12 +17,16 @@ import { ProseEditor } from '../../editor/prose-editor';
 import { badgeWord } from '../../rules/phrases';
 import { EditorBridge } from '../../state/editor-bridge';
 import { type Loaded, WorkStore } from '../../state/work.store';
+import { ResumeSection } from './resume-section';
 
-/** The editor: the branch's title and status above its prose, which is edited in place. */
+/**
+ * The editor: the branch's title and status above its prose, which is edited in place, and above
+ * them what opening the work offers to pick up, while it does.
+ */
 @Component({
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge],
+  imports: [KiBadge, ResumeSection],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
 })
@@ -36,6 +40,7 @@ export class EditorPane {
   private focused = 0;
 
   protected readonly view = this.store.current;
+  protected readonly resuming = computed(() => this.store.resume() !== null);
   protected readonly badge = computed(() => {
     const view = this.view();
     return view ? badgeWord(view.status, view.level) : null;

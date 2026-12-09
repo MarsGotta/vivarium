@@ -212,6 +212,43 @@ pub struct BranchView {
     pub modified_at: u32,
 }
 
+/// What "Dónde estamos" says, and how it came to say it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WhereWeAre {
+    /// The prose of `where-we-are.md` after its front matter.
+    pub text: String,
+    /// Whether a finished cycle close wrote it and the file is still as that close saved it; when
+    /// not, it was edited.
+    pub closed: bool,
+    /// When it was written or last edited, in seconds since 1970.
+    pub at: u32,
+}
+
+/// The branch to follow: where the author last wrote.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Follow {
+    /// The branch's identifier.
+    pub branch_id: String,
+    /// Its level.
+    pub level: LevelInfo,
+    /// Its label, such as «Parte (II)».
+    pub label: String,
+    /// When its file last changed, in seconds since 1970.
+    pub modified_at: u32,
+}
+
+/// What opening a work offers to pick up: where the work stands and the branch to follow.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Resume {
+    /// "Dónde estamos", when the work has it.
+    pub where_we_are: Option<WhereWeAre>,
+    /// The branch whose file changed last, when the work has a branch.
+    pub follow: Option<Follow>,
+}
+
 /// What the editor holds for one block.
 #[derive(Debug, Clone, Deserialize, TS)]
 #[serde(

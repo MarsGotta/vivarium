@@ -7,6 +7,8 @@ export class Engine {
   readonly spaceStatus = client.spaceStatus;
   readonly confirmClose = client.confirmClose;
   readonly openWork = client.openWork;
+  readonly resume = client.resume;
+  readonly clockNow = client.clockNow;
   readonly closeWork = client.closeWork;
   readonly openBranch = client.openBranch;
   readonly peekBranch = client.peekBranch;

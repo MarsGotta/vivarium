@@ -12,9 +12,10 @@ use vivarium_core::{
 use crate::error::EngineError;
 use crate::kit::default_kit;
 use crate::payload::{
-    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, LevelInfo,
-    OutsideChange, Run, SaveReceipt, SpaceStatus, WorkView,
+    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, Follow,
+    LevelInfo, OutsideChange, Resume, Run, SaveReceipt, SpaceStatus, WorkView,
 };
+use crate::roots;
 use crate::space::{self, Launch};
 use crate::store::{self, Stamp, WriteError};
 use crate::tree::{self, Node};
@@ -152,6 +153,25 @@ impl Engine {
             kit_name: summary.and_then(|work| work.kit_name),
             levels: self.kit.levels.iter().map(LevelInfo::from).collect(),
             nodes: nodes.iter().map(|node| branch_node(&nodes, node)).collect(),
+        })
+    }
+
+    /// What opening a work offers to pick up: "Dónde estamos", and the branch whose file changed
+    /// last. Nothing is written and nothing is opened.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space or the work is not there.
+    pub fn resume(&self, work_id: &str) -> Result<Resume, EngineError> {
+        let work = self.work(work_id)?;
+        let nodes = tree::scan(&work, &self.kit);
+        Ok(Resume {
+            where_we_are: roots::where_we_are(&self.root()?, &work),
+            follow: tree::last_changed(&work, &nodes).map(|(at, modified_at)| Follow {
+                branch_id: nodes[at].id.clone(),
+                level: LevelInfo::from(&nodes[at].level),
+                label: nodes[at].label.clone(),
+                modified_at,
+            }),
         })
     }
 

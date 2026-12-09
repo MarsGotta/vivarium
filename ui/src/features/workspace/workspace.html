@@ -3,7 +3,10 @@
   <div class="row">
     <vv-navigator />
     <vv-editor-pane />
-    <vv-panel />
+    <!-- Retomar gives the editor's paper the whole width beside the navigator: the panel returns once the offer is gone. -->
+    @if (!store.resume()) {
+      <vv-panel />
+    }
   </div>
   <vv-status-bar />
 </div>
