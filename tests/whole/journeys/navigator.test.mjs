@@ -43,6 +43,10 @@ test('writing-3 · the branches of Tidewater appear nested, in order, with their
     additions: [
       ['space-additions/ch-04-low-tide', `${EPISODE_3}/ch-04-low-tide`],
       ['space-additions/notes.md', `${CHAPTER_5}/notes.md`],
+      // The rule counts as a branch only a file with type "Branch" and a level the kit defines: a note that
+      // carries a level but another type, and a branch of a level the kit does not define, are no branches.
+      ['space-additions/apuntes-de-iris.md', `${CHAPTER_5}/apuntes.md`],
+      ['space-additions/escena-1.md', `${CHAPTER_5}/escena-1.md`],
     ],
   });
   const app = await launchApp(space);
@@ -52,8 +56,9 @@ test('writing-3 · the branches of Tidewater appear nested, in order, with their
     const rows = await expandAll(browser);
     const listing = rows.map((r) => r.text).join(' | ');
 
-    // Episode 3, inside it chapter 4 with its four parts, followed by chapter 5 with two parts.
-    assert.equal(rows.length, 9, `the navigator should show 9 branches, it shows: ${listing}`);
+    // Episode 3, inside it chapter 4 with its four parts, followed by chapter 5 with two parts. "notes.md" (no front
+    // matter), "apuntes.md" (type Note) and "escena-1.md" (level "scene") sit in chapter 5 and are none of them branches.
+    assert.equal(rows.length, 9, `the navigator should show 9 branches, and none for notes.md, apuntes.md or escena-1.md; it shows: ${listing}`);
     assert.deepEqual(
       rows.map((r) => r.label),
       ['Episodio 3', 'Capítulo 4', rows[2].label, rows[3].label, rows[4].label, rows[5].label, 'Capítulo 5', rows[7].label, rows[8].label],

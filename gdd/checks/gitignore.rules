@@ -1,0 +1,75 @@
+# The rules of the ignore gate (gdd/checks/gitignore.sh). One rule a line:
+#   keep <path>    no .gitignore line may hide it: the product, its checks or the plan need it tracked
+#   ignore <path>  a .gitignore line must hide it: it is build output, an installed tool or a report
+# The paths are examples by folder and kind; they need not exist. A new folder or kind of file the
+# product keeps tracked gets its own keep rule.
+
+# --- the project's own files stay tracked ---
+keep .gitignore
+keep AGENTS.md
+keep README.md
+keep .agents/skills/new-skill/SKILL.md
+keep .claude/settings.json
+keep gdd/gates.yaml
+keep gdd/briefs/new-change.md
+keep gdd/context/new-context.md
+keep features/new-change.feature
+keep design/canvas/new-board.dc.html
+keep design/canvas/vivarium.css
+
+# --- the gates' configuration and tests stay tracked ---
+keep gdd/checks/form.sh
+keep gdd/checks/package-lock.json
+keep gdd/checks/eslint.config.mjs
+keep gdd/checks/clippy.toml
+keep gdd/checks/lib/new-driver.mjs
+keep tests/whole/journeys/new.test.mjs
+keep tests/whole/support/new.mjs
+
+# --- the fixtures the checks open stay tracked, whatever their kind ---
+keep fixtures/.gitattributes
+keep fixtures/tidewater-space/vivarium.yml
+keep fixtures/tidewater-space/tidewater/index.md
+keep fixtures/tidewater-space/tidewater/branches/ep3-harvest-festival/ch-05-iris/part-2.md
+keep fixtures/round-trip-corpus/ep9-round-trip/ch-01-casos/part-1.md
+keep fixtures/space-additions/new-addition.md
+
+# --- the product's sources and manifests stay tracked ---
+keep Cargo.toml
+keep Cargo.lock
+keep rust-toolchain.toml
+keep package.json
+keep pnpm-lock.yaml
+keep pnpm-workspace.yaml
+keep crates/core/Cargo.toml
+keep crates/core/src/new_module.rs
+keep crates/engine/src/new_module.rs
+keep crates/engine/kits/new-kit.json
+keep src-tauri/Cargo.toml
+keep src-tauri/tauri.conf.json
+keep src-tauri/src/new_module.rs
+keep src-tauri/capabilities/new-capability.json
+keep src-tauri/icons/new-icon.png
+keep ui/package.json
+keep ui/angular.json
+keep ui/tsconfig.json
+keep ui/scripts/new-script.mjs
+keep ui/src/index.html
+keep ui/src/app/new.ts
+keep ui/src/app/new.html
+keep ui/src/app/new.css
+keep ui/src/features/new-feature/new-feature.ts
+
+# --- what the tools produce stays out of git ---
+ignore .gdd/copies/new-copy
+ignore .remember/now.md
+ignore .claude/settings.local.json
+ignore target/debug/vivarium
+ignore node_modules/new-package/index.js
+ignore ui/node_modules/new-package/index.js
+ignore ui/dist/browser/index.html
+ignore ui/.angular/cache/new-entry
+ignore gdd/checks/node_modules/new-package/index.js
+ignore gdd/checks/.venv/bin/lizard
+ignore gdd/checks/.tools/cargo-deny
+ignore gdd/checks/.reports/new-junit.xml

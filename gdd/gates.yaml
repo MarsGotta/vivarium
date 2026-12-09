@@ -79,6 +79,18 @@ gates:
     junit: gdd/checks/.reports/design-junit.xml
     fails_on: ["ℹ tests 0"]
     timeout: 1800
+  # Added in the second round of checks of write-next-part: the build changed .gitignore, a red product path no
+  # gate looked at. The repository is public (gdd/context/owner-decisions.md, "Repository and development"): an
+  # ignore line that is missing publishes build output for good, and one that is too wide leaves a source or a
+  # fixture out of every fresh copy the gates judge. The rules and their configuration are in gdd/checks/.
+  - id: gitignore
+    type: machine
+    on: touch
+    scope: form
+    why: "norm:gdd/context/owner-decisions.md"
+    looks_at: [":(glob)**/.gitignore", gdd/checks/gitignore.sh, gdd/checks/gitignore.rules]
+    command: "sh gdd/checks/gitignore.sh gdd/checks/gitignore.rules"
+    timeout: 120
 
   # Both floor gates arrive with the first change that ships product code.
   # The proposed commands are in gdd/recipes/desktop-tauri.md.
