@@ -133,6 +133,21 @@ gates:
     command: "sh gdd/checks/release.sh"
     timeout: 600
 
+  # Added in the checks of quiet-gate-windows: the release gate now asks gdd/checks/lib/cfg-guard.mjs whether the
+  # code that reads the debug-only window setting is compiled only into debug builds, and its own touch filter
+  # names release.sh and build-debug.sh, not the judge. No other gate runs the judge's own tests, so a change to
+  # it that let an unguarded read through would pass every gate that looks at it.
+  - id: cfg-guard
+    type: machine
+    on: touch
+    scope: piece
+    why: "scenario:quiet-3"
+    looks_at: [gdd/checks/lib/cfg-guard.mjs, gdd/checks/lib/cfg-guard.test.mjs]
+    command: "mkdir -p gdd/checks/.reports && node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=gdd/checks/.reports/cfg-guard-junit.xml gdd/checks/lib/cfg-guard.test.mjs"
+    junit: gdd/checks/.reports/cfg-guard-junit.xml
+    fails_on: ["ℹ tests 0"]
+    timeout: 120
+
   # Both floor gates arrive with the first change that ships product code.
   # The proposed commands are in gdd/recipes/desktop-tauri.md.
   # - id: form
