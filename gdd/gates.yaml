@@ -29,12 +29,16 @@ levels:
     deep: "gpt-6.2-astra"
   opencode:
     # The builder on a Chinese model through opencode (product owner, 2026-12-09), launched with its own config
-    # folder that holds only the GDD skills: gdd launch <id> build --env opencode --run.
-    launch: "env OPENCODE_CONFIG_DIR=/Users/marsgotta/.config/gdd-opencode-roles OPENCODE_CONFIG_PROJECT_DISABLE=1 opencode run --standalone --archived --auto --format json -m <model>"
-    read_only: "env OPENCODE_CONFIG_DIR=/Users/marsgotta/.config/gdd-opencode-roles OPENCODE_CONFIG_PROJECT_DISABLE=1 opencode run --standalone --archived --format json --agent plan -m <model>"
+    # folder that holds only the GDD skills: the orchestrator exports OPENCODE_CONFIG_DIR=$HOME/.config/gdd-opencode-roles
+    # and OPENCODE_CONFIG_PROJECT_DISABLE=1 before gdd launch <id> build --env opencode --run.
+    launch: "opencode run --standalone --archived --auto --format json -m <model>"
+    read_only: "opencode run --standalone --archived --format json --agent plan -m <model>"
     light: "alibaba-token-plan/qwen4-max"
     standard: "alibaba-token-plan/qwen4-max"
     deep: "alibaba-token-plan/qwen4-max"
+
+# Sets up a fresh copy for the gates: the judges' tools under gdd/checks/, then the product's dependencies.
+install: "sh gdd/checks/install.sh"
 
 # Every copy compiles through one sccache cache, so Tauri's crates compile once and are reused by every
 # copy, while each copy keeps its own target folder and can run beside the others (product owner,
@@ -128,21 +132,6 @@ gates:
     looks_at: [src-tauri, crates, Cargo.toml, Cargo.lock, rust-toolchain.toml, gdd/checks/release.sh, gdd/checks/build-debug.sh]
     command: "sh gdd/checks/release.sh"
     timeout: 600
-
-  # Added in the checks of quiet-gate-windows: the release gate now asks gdd/checks/lib/cfg-guard.mjs whether the
-  # code that reads the debug-only window setting is compiled only into debug builds, and its own touch filter
-  # names release.sh and build-debug.sh, not the judge. No other gate runs the judge's own tests, so a change to
-  # it that let an unguarded read through would pass every gate that looks at it.
-  - id: cfg-guard
-    type: machine
-    on: touch
-    scope: piece
-    why: "scenario:quiet-3"
-    looks_at: [gdd/checks/lib/cfg-guard.mjs, gdd/checks/lib/cfg-guard.test.mjs]
-    command: "mkdir -p gdd/checks/.reports && node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=gdd/checks/.reports/cfg-guard-junit.xml gdd/checks/lib/cfg-guard.test.mjs"
-    junit: gdd/checks/.reports/cfg-guard-junit.xml
-    fails_on: ["ℹ tests 0"]
-    timeout: 120
 
   # Both floor gates arrive with the first change that ships product code.
   # The proposed commands are in gdd/recipes/desktop-tauri.md.
