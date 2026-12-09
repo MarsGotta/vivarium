@@ -3,7 +3,7 @@
 // little of the file it changed, and whatever the author has or has not looked at.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -251,14 +251,17 @@ test('writing-11 · variation: another program saving part-2.md while Vivarium i
   }
 });
 
-// The last look at a file before a save replaces it is not the last moment the other program can write:
-// a save that looks once more just before it renames its scratch copy over the file still installs that
-// copy over whatever was written in the instants between the look and the rename. The library of
-// support/hold-rename.c stops the app in front of that very call (the first one that puts "part-2.md"
-// in place), so the other program's version lands after every look the save could have made, and the
-// save then goes on. Whatever Vivarium does from there has to leave "La marea subía." in part-2.md,
-// the author's text in the editor, and the question asked.
-test('writing-11 · variation: another program replacing part-2.md after Vivarium\'s last look at it and before the save puts its copy in place leaves what the other program wrote, keeps the unsaved text in the editor and asks which version to keep', async () => {
+// The last look at a file before a save replaces it is not the last moment the other program can write,
+// and a save that puts its bytes in part-2.md first and looks at what it displaced afterwards leaves the
+// author's bytes over the other program's, if only for an instant, and for good if Vivarium stops in that
+// instant. The library of support/hold-rename.c stops the app in front of each call of its save that
+// touches "part-2.md", one after the other. The other program saves while the app stands in front of the
+// first one, after every look the save could have made; the save then goes on a call at a time, and at each
+// stop the folder is read as a crash there would leave it: part-2.md must not hold the author's text
+// over the other program's version, and the other program's version must still be a file in the
+// folder. In the end part-2.md holds "La marea subía.", the author's "Theo no dijo nada." is in the
+// editor, and the question is asked.
+test('writing-11 · variation: another program replacing part-2.md after Vivarium\'s last look at it and before its save goes on never meets the author\'s text in part-2.md, leaves what the other program wrote, keeps the unsaved text in the editor and asks which version to keep', async () => {
   const space = makeSpace();
   const staging = mkdtempSync(path.join(tmpdir(), 'vivarium-other-program-'));
   const hold = holdSaveOf('part-2.md');
@@ -269,25 +272,35 @@ test('writing-11 · variation: another program replacing part-2.md after Vivariu
     await sleep(500);
     const original = bytes(space, PART_2);
     const theirs = replaceLastParagraph(original, OUTSIDE);
+    const mine = appendTo(original, LAST, ` ${MINE}`);
     const staged = path.join(staging, 'part-2.md');
     writeFileSync(staged, theirs);
 
     const lastKey = await typeAtEnd(browser, -1, ` ${MINE}`, { gap: 30 });
-    await hold.reached({ timeout: Math.max(0, lastKey + 9000 - Date.now()) });
-    assertSameBytes(bytes(space, PART_2), original, 'part-2.md is still what it was when Vivarium stopped in front of the call that replaces it');
+    await hold.reached(1, { timeout: Math.max(0, lastKey + 9000 - Date.now()) });
+    assertSameBytes(bytes(space, PART_2), original, 'part-2.md is still what it was when Vivarium stopped in front of its first call that touches it');
     const wroteAt = Date.now();
-    renameSync(staged, path.join(space, PART_2)); // the other program saves, after the save's last look and before its replacement
-    hold.release();
+    renameSync(staged, path.join(space, PART_2)); // the other program saves, after the save's last look
+    const folder = path.join(space, CHAPTER_5);
+    for (let call = 1; ; call += 1) {
+      hold.release(call);
+      if (!(await hold.reachedWithin(call + 1, 2500))) break;
+      // The save stands between two of its calls: a crash here leaves the folder as it is now.
+      const now = existsSync(path.join(space, PART_2)) ? bytes(space, PART_2) : null;
+      assert.ok(now === null || !now.equals(mine), `in the middle of the save, in front of its call ${call + 1} (${hold.call(call + 1)}), part-2.md holds the author's text over the version the other program wrote: it would stay so if Vivarium stopped now`);
+      const kept = readdirSync(folder).some((name) => bytes(space, `${CHAPTER_5}/${name}`).equals(theirs));
+      assert.ok(kept, `in the middle of the save, in front of its call ${call + 1} (${hold.call(call + 1)}), no file of the folder holds the version the other program wrote: ${readdirSync(folder).join(', ')}`);
+    }
 
     await sleep(Math.max(0, wroteAt + 3500 - Date.now()));
-    assertSameBytes(bytes(space, PART_2), theirs, 'part-2.md is what the other program wrote: Vivarium put the author\'s copy over it, written after the save\'s last look at the file');
+    assertSameBytes(bytes(space, PART_2), theirs, 'part-2.md is what the other program wrote');
     const editor = await page(browser, 'editor');
     assert.ok(editor.text.includes(MINE), `the author's unsaved text stays in the editor; it shows: ${editor.text}`);
     assert.ok(await page(browser, 'regionExists', 'dialog'), 'Vivarium asks the author which version to keep');
     const words = (await page(browser, 'shownWords', null)).join(' ');
     assert.ok(words.includes(MINE), `the question or the editor shows "${MINE}": ${words.slice(0, 300)}`);
   } finally {
-    hold.release();
+    hold.releaseAll();
     await app.close();
     hold.dispose();
     removeSpace(space);

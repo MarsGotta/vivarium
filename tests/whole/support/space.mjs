@@ -30,10 +30,11 @@ export function git(dir, ...args) {
 
 /**
  * Copies a fixture folder (default: the prepared Tidewater space) to a new temporary folder, then
- * copies each addition `[from under fixtures/, to inside the space]` and commits everything.
+ * copies each addition `[from under fixtures/, to inside the space]` and commits everything. `root` is the
+ * folder the space is made in: a temporary folder unless a test says another place.
  */
-export function makeSpace({ from = 'tidewater-space', additions = [], gitRepo = true } = {}) {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-space-')));
+export function makeSpace({ from = 'tidewater-space', additions = [], gitRepo = true, root = tmpdir() } = {}) {
+  const dir = realpathSync(mkdtempSync(path.join(root, 'vivarium-space-')));
   cpSync(path.join(FIXTURES, from), dir, { recursive: true });
   for (const [source, target] of additions) {
     cpSync(path.join(FIXTURES, source), path.join(dir, target), { recursive: true });
