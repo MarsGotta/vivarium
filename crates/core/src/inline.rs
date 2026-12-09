@@ -399,8 +399,11 @@ fn rewrite(wanted: &[Run], breaks: &Breaks) -> Result<String, EditError> {
 type Breaks = BTreeMap<usize, String>;
 
 fn kept_breaks(source: &str, old: &[Atom], wanted: &[Marked]) -> Breaks {
-    let before: Vec<Marked> = old.iter().map(Atom::marks).collect();
-    let Some(found) = changes(&before, wanted, MAX_DIFFERENCES) else {
+    // The characters are compared without their marks: a line ending stays where it was when the
+    // author only formats the text around it or across it.
+    let before: Vec<char> = old.iter().map(|atom| atom.ch).collect();
+    let after: Vec<char> = wanted.iter().map(|&(ch, _, _)| ch).collect();
+    let Some(found) = changes(&before, &after, MAX_DIFFERENCES) else {
         return Breaks::new();
     };
     let mut kept = Breaks::new();
@@ -517,8 +520,8 @@ fn piece(
     marking(source, &old[change.old.clone()], inserted, marks)
 }
 
-/// A stretch that gains bold or italic: the marks go around it and its own bytes, line endings
-/// included, stay as they were when its text did not change.
+/// A stretch that gains or loses bold or italic: the marks go around it, or the marks around it go,
+/// and its own bytes, line endings included, stay as they were when its text did not change.
 fn marking(
     source: &str,
     removed: &[Atom],
@@ -528,11 +531,6 @@ fn marking(
     let (first, last) = (removed.first()?, removed.last()?);
     let have = (first.bold, first.italic);
     if !removed.iter().all(|atom| (atom.bold, atom.italic) == have) {
-        return None;
-    }
-    let extra = added(have, marks)?;
-    let edges = [first.ch, last.ch, inserted.first()?.0, inserted.last()?.0];
-    if edges.iter().any(|ch| ch.is_whitespace()) {
         return None;
     }
     let range = first.src.start..last.src.end;
@@ -545,7 +543,32 @@ fn marking(
     } else {
         inserted.iter().map(|&(ch, _, _)| escaped(ch)).collect()
     };
-    Some((range, delimited(&inner, extra)))
+    if let Some(extra) = added(have, marks) {
+        let edges = [first.ch, last.ch, inserted.first()?.0, inserted.last()?.0];
+        let spaced = edges.iter().any(|ch| ch.is_whitespace());
+        return (!spaced).then(|| (range, delimited(&inner, extra)));
+    }
+    if marks != (false, false) {
+        return None;
+    }
+    let around = around(source, &range, have)?;
+    Some((around, inner))
+}
+
+/// The bytes from the mark before a stretch to the mark after it, when the stretch is all that the
+/// marks of `have` enclose: those are the ones to take off.
+fn around(source: &str, range: &Range<usize>, have: (bool, bool)) -> Option<Range<usize>> {
+    let candidates: &[&str] = match have {
+        (true, true) => &["***", "___"],
+        (true, false) => &["**", "__"],
+        (false, true) => &["*", "_"],
+        (false, false) => return None,
+    };
+    candidates.iter().find_map(|mark| {
+        let (before, after) = (&source[..range.start], &source[range.end..]);
+        (before.ends_with(mark) && after.starts_with(mark))
+            .then(|| range.start - mark.len()..range.end + mark.len())
+    })
 }
 
 /// The marks a stretch gains when it goes from `have` to `now`, or nothing when it loses one or none changes.
