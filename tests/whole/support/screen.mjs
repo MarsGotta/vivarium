@@ -102,15 +102,16 @@ export function inspectApp(pid) {
 }
 
 const overlaps = (w, d) => w.x < d.x + d.width && w.x + w.width > d.x && w.y < d.y + d.height && w.y + w.height > d.y;
+const isAppWindow = (w) => w.alpha > 0 && w.width >= 300 && w.height >= 200;
 
-/** The windows of the app that are ordered in (what the author would see) and big enough to be its window. */
+/** macOS can clear `onscreen` while WebKit draws in a window outside every display. */
 export function appWindows(info) {
-  return info.windows.filter((w) => w.onscreen && w.alpha > 0 && w.width >= 300 && w.height >= 200);
+  return info.windows.filter(isAppWindow);
 }
 
-/** The ordered-in windows of the app (of any size) that lie, wholly or partly, on a display. */
+/** The app's windows and any other onscreen windows that overlap a display. */
 export function windowsOnADisplay(info) {
-  return info.windows.filter((w) => w.onscreen && w.alpha > 0 && info.displays.some((d) => overlaps(w, d)));
+  return info.windows.filter((w) => (isAppWindow(w) || (w.onscreen && w.alpha > 0)) && info.displays.some((d) => overlaps(w, d)));
 }
 
 /** The Dock's icons that belong to the app: by its name or by the program they were made for. */
