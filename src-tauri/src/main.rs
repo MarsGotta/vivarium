@@ -2,6 +2,8 @@
 //! its events to the window and exposes its capabilities as commands. No product logic lives here.
 
 mod commands;
+#[cfg(debug_assertions)]
+mod debug_window;
 mod shell;
 
 use std::path::PathBuf;
@@ -33,7 +35,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // line is part of a release build.
     #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
-    builder
+    // Debug builds only: the checks may open the window where no screen shows it.
+    #[cfg(debug_assertions)]
+    let builder = debug_window::builder(builder);
+    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
+    let mut context = tauri::generate_context!();
+    #[cfg(debug_assertions)]
+    debug_window::context(&mut context);
+    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
+    let mut app = builder
         .setup(move |app| {
             forward(app.handle().clone(), inbox);
             let window = app
@@ -44,8 +54,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .on_window_event(shell::on_window_event)
         .invoke_handler(commands::handler())
-        .build(tauri::generate_context!())?
-        .run(|app, event| shell::on_run_event(app, &event));
+        .build(context)?;
+    // Debug builds only: the accessory policy is set on the runtime before it runs. Tao applies the
+    // activation policy as the app finishes launching, before the setup hook runs, so a policy set in
+    // setup would leave the app registered as a regular app — in the Dock and the app switcher — for a
+    // moment. Set here, it launches as an accessory from the start.
+    #[cfg(debug_assertions)]
+    debug_window::app(&mut app);
+    app.run(|app, event| shell::on_run_event(app, &event));
     Ok(())
 }
 

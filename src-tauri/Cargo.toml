@@ -8,8 +8,15 @@ publish.workspace = true
 rust-version.workspace = true
 default-run = "vivarium"
 
-[lints]
-workspace = true
+# The workspace forbids unsafe code. This crate denies it instead (the other lints are the workspace's), so that
+# `debug_window`, which only debug builds hold, can make the one call WebKit has no safe door for.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
 
 [[bin]]
 name = "vivarium"
@@ -23,6 +30,12 @@ tauri = { version = "2.13", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 vivarium-engine = { path = "../crates/engine" }
+
+# Already in the tree through Tauri; `debug_window` (debug builds only) talks to WebKit and AppKit with
+# them. `objc2-foundation` carries the NSRect/NSPoint/NSSize types the window's frame is read and set in.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
 
 # The WebDriver plugin the whole checks drive the debug build with. It is not part of the release
 # build: only the debug gates turn the feature on (gdd/checks/build-debug.sh), and the code that
