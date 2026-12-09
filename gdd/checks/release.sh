@@ -11,8 +11,9 @@
 #     and only a debug build may read that setting: the app the author installs opens centered on the
 #     screen, takes the keyboard focus and leaves WebKit's background throttling at its default. The code
 #     that reads the setting is read for #[cfg(debug_assertions)] (gdd/checks/lib/cfg-guard.mjs), the window
-#     is read from tauri.conf.json, and the release binary is built, with a stand-in for the UI that
-#     `tauri build` would compile, and searched for the setting's name.
+#     is read from tauri.conf.json, and the release binary is built with the features `pnpm exec tauri build`
+#     uses (including tauri/custom-protocol), with a stand-in for the UI that `tauri build` would compile,
+#     checked to be that production build, and searched for the setting's name.
 # The debug gates enable the crate with the Cargo feature named in gdd/checks/build-debug.sh.
 #
 # Usage: sh gdd/checks/release.sh        (from the repository root)
@@ -161,10 +162,12 @@ problems=$(node -e '
     const at = `app.windows[${i}]`;
     if (w.center !== true) problems.push(`${at}.center is ${JSON.stringify(w.center)}: the window of the installed app opens centered on the screen`);
     if (w.focus === false) problems.push(`${at}.focus is false: the window of the installed app takes the keyboard focus`);
+    if (w.focusable === false) problems.push(`${at}.focusable is false: macOS then prevents the window taking the keyboard focus, so the installed app must not set it`);
     if (w.visible === false) problems.push(`${at}.visible is false: the window of the installed app opens shown`);
     if (w.create === false) problems.push(`${at}.create is false: the window is made in code, where this gate cannot read how it opens`);
     for (const key of ["x", "y"]) if (key in w) problems.push(`${at}.${key} is set: the window of the installed app opens centered, not at a fixed place`);
     if ("backgroundThrottling" in w) problems.push(`${at}.backgroundThrottling is set: the installed app keeps the WebKit default`);
+    if ("background-throttling" in w) problems.push(`${at}.background-throttling is set (the Tauri alias for backgroundThrottling): the installed app keeps the WebKit default`);
   });
   console.log(problems.join("\n"));
   process.exit(problems.length ? 1 : 0);
@@ -178,13 +181,19 @@ $problems
 EOF
 fi
 
-# 8. (quiet-3) The release binary holds no trace of the setting. It is built as the author's build is (release
-#    profile, default features), with a stand-in for the UI that `tauri build` compiles first: Tauri embeds the
-#    folder named by build.frontendDist, and the UI is not what is being read here.
+# 8. (quiet-3) The release binary holds no trace of the setting. It is built as the author's build is: the
+#    release profile with the features `pnpm exec tauri build` uses, which include tauri/custom-protocol (the
+#    Tauri CLI adds it; without it the binary is configured for the dev server, http://localhost:1420, and is
+#    not the app the author installs). A stand-in takes the place of the UI that `tauri build` compiles first:
+#    Tauri embeds the folder named by build.frontendDist, and the UI is not what is being read here.
 stand_in=$(mktemp -d "${TMPDIR:-/tmp}/vivarium-release.XXXXXX") || exit 2
 trap 'rm -rf "$stand_in"' EXIT
 printf '<!doctype html><title>Vivarium</title>\n' > "$stand_in/index.html"
-if ! built=$(TAURI_CONFIG="{\"build\":{\"frontendDist\":\"$stand_in\"}}" cargo build --release -p vivarium-app --locked --offline 2>&1); then
+# A distinctive asset: with tauri/custom-protocol its key is embedded in the binary, and without it no frontend
+# asset is. Its presence below proves the binary scanned is the production build, not a development one.
+PROBE_ASSET=vv-release-probe.txt
+printf 'vivarium release asset probe\n' > "$stand_in/$PROBE_ASSET"
+if ! built=$(TAURI_CONFIG="{\"build\":{\"frontendDist\":\"$stand_in\"}}" cargo build --release -p vivarium-app --features tauri/custom-protocol --locked --offline 2>&1); then
   echo "release: cargo build --release failed:" >&2
   echo "$built" | tail -30 >&2
   exit 2
@@ -207,6 +216,13 @@ for known in 'tauri://' 'vivarium_engine'; do
     exit 2
   fi
 done
+# The binary must be the production build the author installs: the probe asset's key is embedded only when the
+# frontend assets are, which tauri/custom-protocol turns on. A development binary holds the app's name and the
+# tauri scheme too, so only the embedded asset tells the two apart.
+if ! grep -a -q -- "$PROBE_ASSET" "$binary"; then
+  echo "release: $binary embeds no frontend asset (no \"$PROBE_ASSET\" key), so it is not the build the author installs (tauri build enables tauri/custom-protocol); what it lacks says nothing" >&2
+  exit 2
+fi
 if grep -a -q -- "$SETTING" "$binary"; then
   line=$(grep -n -- "$SETTING" src-tauri/src/*.rs 2>/dev/null | head -1 | cut -d: -f1,2)
   fail "${line:-src-tauri/src:1}: the release binary contains the string \"$SETTING\": the code that reads it is compiled into the author's app"
