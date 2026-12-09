@@ -100,7 +100,7 @@ gates:
     type: machine
     on: touch
     scope: form
-    why: "norm:gdd/recipes/desktop-tauri.md"
+    why: "norm:gdd/context/toolchain-findings.md"
     looks_at: [src-tauri, crates, Cargo.toml, Cargo.lock, rust-toolchain.toml, gdd/checks/release.sh, gdd/checks/build-debug.sh]
     command: "sh gdd/checks/release.sh"
     timeout: 600
