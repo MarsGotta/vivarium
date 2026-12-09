@@ -21,6 +21,14 @@ export const es = {
     // The copy the canvas does not draw, decided by the orchestrator under the product owner's delegation.
     message: 'Esta carpeta no es un espacio de Vivarium.',
   },
+  // The first-start sheet of EstadosBiblioteca.dc.html, with the one action that works today.
+  firstStart: {
+    title: '¿Dónde guardas tus árboles?',
+    body: 'Vivarium trabaja sobre una carpeta tuya, en Markdown. Si dejas de usarlo, todo sigue ahí.',
+    choose: 'Elegir una carpeta existente',
+    // The prompt of the Mac's own folder chooser: copy the canvas does not draw.
+    prompt: 'Elige la carpeta donde guardas tus árboles',
+  },
   titleBar: {
     separator: '/',
     crumbSeparator: ' · ',
@@ -43,6 +51,7 @@ export const es = {
     new: { masculine: 'Nuevo', feminine: 'Nueva' } satisfies ByGender,
     article: { masculine: 'el', feminine: 'la' } satisfies ByGender,
     pattern: '{new} {noun} en {article} {parentNoun} {parentNumber}',
+    top: '{new} {noun}',
   },
   status: {
     published: { masculine: 'publicado', feminine: 'publicada' } satisfies ByGender,

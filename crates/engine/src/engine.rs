@@ -15,8 +15,9 @@ use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, LevelInfo,
     OutsideChange, Run, SaveReceipt, SpaceStatus, WorkView,
 };
+use crate::remembered;
 use crate::space::{self, Launch};
-use crate::store::{self, Stamp};
+use crate::store::{self, Stamp, WriteError};
 use crate::tree::{self, Node};
 
 /// How often the open branch's file is looked at for changes made by other programs.
@@ -121,6 +122,28 @@ impl Engine {
         state.open = None;
     }
 
+    /// Opens the space the author chose last time, when there is one and it is still a space.
+    pub fn open_remembered_space(&self, settings: &Path) {
+        if let Some(folder) = remembered::recall(settings) {
+            self.open_space(&folder);
+        }
+    }
+
+    /// Opens the folder the author chose and, when it is an author space, keeps it in `settings` as
+    /// the one to open at the next start. Nothing is written in the folder.
+    #[must_use]
+    pub fn choose_space(&self, folder: &Path, settings: &Path) -> SpaceStatus {
+        self.open_space(folder);
+        let chosen = match &lock(&self.state).launch {
+            Launch::Space(root) => Some(root.clone()),
+            _ => None,
+        };
+        if let Some(root) = chosen {
+            let _ = remembered::remember(settings, &root);
+        }
+        self.space_status()
+    }
+
     /// What the app was launched on, with the works of the space.
     #[must_use]
     pub fn space_status(&self) -> SpaceStatus {
@@ -185,7 +208,9 @@ impl Engine {
 
     /// Saves what the editor holds for the open branch.
     ///
-    /// Unless `force` is set, nothing is written when the file on disk is not the one that was read.
+    /// The text is written only over the bytes it was based on: the ones the branch was opened with
+    /// or, when the author has chosen between two versions, `base`, the revision of the version the
+    /// author was shown. Nothing is written when the file holds anything else.
     ///
     /// # Errors
     /// When the file changed outside (nothing is written), when the folder does not let the file be
@@ -195,7 +220,7 @@ impl Engine {
         work_id: &str,
         branch_id: &str,
         edits: Vec<BlockEdit>,
-        force: bool,
+        base: Option<&str>,
     ) -> Result<SaveReceipt, EngineError> {
         let mut state = lock(&self.state);
         let open = state
@@ -206,13 +231,18 @@ impl Engine {
         let composed = open
             .document
             .compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?;
+        let base = base.unwrap_or(open.hash.as_str()).to_owned();
         let on_disk = fs::read(&open.path).ok();
-        if !force && on_disk.as_deref().map(store::hash).as_deref() != Some(open.hash.as_str()) {
+        if on_disk.as_deref().map(store::hash).as_deref() != Some(base.as_str()) {
             return Err(EngineError::ExternalEditConflict);
         }
         if on_disk.as_deref() != Some(composed.source().as_bytes()) {
-            store::write_atomic(&open.path, composed.source().as_bytes())
-                .map_err(|error| EngineError::SaveFailed(error.to_string()))?;
+            store::write_atomic(&open.path, composed.source().as_bytes(), &base).map_err(
+                |error| match error {
+                    WriteError::Changed => EngineError::ExternalEditConflict,
+                    WriteError::Io(error) => EngineError::SaveFailed(error.to_string()),
+                },
+            )?;
         }
         open.hash = store::hash(composed.source().as_bytes());
         open.stamp = Stamp::of(&open.path)?;
@@ -235,14 +265,15 @@ impl Engine {
         Ok(tree::add_options(&nodes, around, &self.kit))
     }
 
-    /// Adds an empty branch of `level_id` inside the container `parent_id`.
+    /// Adds an empty branch of `level_id` inside the container `parent_id`, or at the top of the
+    /// work when there is none.
     ///
     /// # Errors
     /// When the work or the parent is not there, or the file cannot be created.
     pub fn add_branch(
         &self,
         work_id: &str,
-        parent_id: &str,
+        parent_id: Option<&str>,
         level_id: &str,
     ) -> Result<AddedBranch, EngineError> {
         let work = self.work(work_id)?;

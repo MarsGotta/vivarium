@@ -47,15 +47,23 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 
 export const client = {
   spaceStatus: () => call<SpaceStatus>('space_status'),
+  // Asks the Mac for a folder, with `prompt` on its chooser, and opens it as the author space.
+  chooseSpace: (prompt: string) => call<SpaceStatus>('choose_space', { prompt }),
+  // The text is saved, or there was none: the app may close.
+  confirmClose: () => call<void>('confirm_close'),
   openWork: (workId: string) => call<WorkView>('open_work', { workId }),
   closeWork: () => call<void>('close_work'),
   openBranch: (workId: string, branchId: string) => call<BranchView>('open_branch', { workId, branchId }),
   // Reads the file as it is now without making it the open one: the version that came from outside.
   peekBranch: (workId: string, branchId: string) => call<BranchView>('peek_branch', { workId, branchId }),
-  saveBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[], force: boolean) =>
-    call<SaveReceipt>('save_branch', { workId, branchId, blocks, force }),
+  // `base` is the revision of the version the author chose to replace; without it the text replaces what it was read from.
+  saveBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[], base: string | null) =>
+    call<SaveReceipt>('save_branch', { workId, branchId, blocks, base }),
   addOptions: (workId: string, aroundId: string | null) => call<AddOption[]>('add_options', { workId, aroundId }),
-  addBranch: (workId: string, parentId: string, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),
+  // Without a parent the branch goes at the top of the work.
+  addBranch: (workId: string, parentId: string | null, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),
+  /** Calls `handler` each time the window or the app is asked to close. Returns how to stop. */
+  onCloseRequested: (handler: () => void): Promise<() => void> => listen('close-requested', () => handler()),
   /** Calls `handler` each time the engine sees the open branch change on disk. Returns how to stop. */
   onBranchChangedOutside: (handler: (change: OutsideChange) => void): Promise<() => void> =>
     listen<OutsideChange>('branch-changed-outside', (event) => handler(event.payload)),

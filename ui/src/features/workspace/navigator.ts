@@ -55,6 +55,10 @@ export class Navigator {
     return newBranchLabel(option);
   }
 
+  protected optionKey(option: AddOption): string {
+    return `${option.parent?.id ?? ''}/${option.level.id}`;
+  }
+
   protected open(node: BranchNode): void {
     void this.store.activate(node);
   }

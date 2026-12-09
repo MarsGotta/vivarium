@@ -11,7 +11,7 @@ import { EditorState } from '@tiptap/pm/state';
 import type { Block, BlockEdit } from '../engine/bindings';
 import { type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
-import { FixedBlock, IdentifiedParagraph, UniqueBlockIds } from './nodes';
+import { FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 
 export interface ProseEditorOptions {
   element: HTMLElement;
@@ -40,6 +40,7 @@ export class ProseEditor {
         Italic,
         UndoRedo,
         UniqueBlockIds,
+        KeepFixedBlocks,
         Placeholder.configure({ placeholder: options.placeholder }),
       ],
       editorProps: {

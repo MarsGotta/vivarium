@@ -24,7 +24,8 @@ export class ConflictDialog {
   private readonly bridge = inject(EditorBridge);
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly copy = es.outside;
-  protected readonly versions = signal<Versions | 'unreadable' | null>(null);
+  private readonly differences = signal(false);
+  private readonly mine = signal<string[]>([]);
 
   private readonly view = this.store.current;
   private readonly gender = computed(() => this.view()?.level.gender ?? 'feminine');
@@ -41,6 +42,16 @@ export class ConflictDialog {
   protected readonly keepLabel = computed(() => agree(es.outside.keepMine, this.gender()));
   protected readonly mineLabel = computed(() => agree(es.outside.mineColumn, this.gender()));
 
+  /**
+   * What differs between the author's text and the other program's version, when the author asked to
+   * see it. It follows the question: when the file changes again, the newer version is what shows.
+   */
+  protected readonly versions = computed<Versions | 'unreadable' | null>(() => {
+    if (!this.differences()) return null;
+    const theirs = this.store.conflict()?.theirs;
+    return theirs ? differing(this.mine(), textsOf(theirs.blocks)) : 'unreadable';
+  });
+
   constructor() {
     afterNextRender(() => this.root.nativeElement.querySelector<HTMLElement>('ki-button')?.focus(), { injector: inject(Injector) });
   }
@@ -53,17 +64,12 @@ export class ConflictDialog {
     void this.store.keepMine();
   }
 
-  protected async toggleDifferences(): Promise<void> {
-    if (this.versions() !== null) {
-      this.versions.set(null);
+  protected toggleDifferences(): void {
+    if (this.differences()) {
+      this.differences.set(false);
       return;
     }
-    try {
-      const theirs = await this.store.peekOutside();
-      const mine = this.bridge.editor?.texts() ?? [];
-      this.versions.set(theirs ? differing(mine, textsOf(theirs.blocks)) : 'unreadable');
-    } catch {
-      this.versions.set('unreadable');
-    }
+    this.mine.set(this.bridge.editor?.texts() ?? []);
+    this.differences.set(true);
   }
 }

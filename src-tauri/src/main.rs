@@ -22,15 +22,25 @@ fn main() {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (events, inbox) = mpsc::channel();
     let engine = Engine::start(events)?;
-    if let Some(folder) = std::env::args_os().nth(1) {
-        engine.open_space(&PathBuf::from(folder));
+    // A folder given at launch is the space; without one, the app opens the space the author chose
+    // last time, or asks for one.
+    let launched_on = std::env::args_os().nth(1).map(PathBuf::from);
+    if let Some(folder) = &launched_on {
+        engine.open_space(folder);
     }
-    let builder = tauri::Builder::default().manage(engine);
-    // The WebDriver server the whole checks drive the app with exists only in debug builds.
-    #[cfg(debug_assertions)]
+    let builder = tauri::Builder::default()
+        .manage(engine)
+        .manage(shell::Closing::default());
+    // The WebDriver server the whole checks drive the debug build with: neither the crate nor this
+    // line is part of a release build.
+    #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     builder
         .setup(move |app| {
+            if launched_on.is_none() {
+                app.state::<Engine>()
+                    .open_remembered_space(&app.path().app_config_dir()?);
+            }
             forward(app.handle().clone(), inbox);
             let window = app
                 .get_webview_window("main")
@@ -38,8 +48,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             shell::prepare(&window)?;
             Ok(())
         })
+        .on_window_event(shell::on_window_event)
         .invoke_handler(commands::handler())
-        .run(tauri::generate_context!())?;
+        .build(tauri::generate_context!())?
+        .run(|app, event| shell::on_run_event(app, &event));
     Ok(())
 }
 

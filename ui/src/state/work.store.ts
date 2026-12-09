@@ -16,7 +16,10 @@ export interface Loaded {
 
 /** The author's text and the file disagree: another program changed the file. */
 export interface Conflict {
+  /** When the other program last changed the file, in seconds since 1970. */
   modifiedAt: number;
+  /** The other program's version as the file held it when it was last read; null until then, or when it cannot be read. */
+  theirs: BranchView | null;
 }
 
 const WINDOW_TIMERS: Timers = {
@@ -33,6 +36,7 @@ export class WorkStore {
   private readonly bridge = inject(EditorBridge);
   private readonly scheduler = new SaveScheduler(() => this.saveNow(), WINDOW_TIMERS);
   private serial = 0;
+  private reads = 0;
 
   readonly work = signal<WorkView | null>(null);
   readonly expanded = signal<ReadonlySet<string>>(new Set());
@@ -45,6 +49,7 @@ export class WorkStore {
 
   constructor() {
     this.engine.onBranchChangedOutside((change) => void this.onOutside(change)).catch(() => undefined);
+    this.engine.onCloseRequested(() => void this.closeApp()).catch(() => undefined);
   }
 
   async openWork(id: string): Promise<void> {
@@ -116,7 +121,7 @@ export class WorkStore {
   async addBranch(option: AddOption): Promise<void> {
     const work = this.work();
     if (!work || !(await this.settle())) return;
-    const added = await this.engine.addBranch(work.id, option.parentId, option.level.id);
+    const added = await this.engine.addBranch(work.id, option.parent?.id ?? null, option.level.id);
     this.work.set(await this.engine.openWork(work.id));
     this.show(await this.engine.openBranch(work.id, added.id));
     this.focusSerial.update((count) => count + 1);
@@ -137,17 +142,23 @@ export class WorkStore {
     this.show(fresh);
   }
 
-  /** The author chose their own version: it is written over the other program's. */
+  /**
+   * The author chose their own version: it is written over the other program's, the one the question
+   * showed. If the file changed again since, nothing is written and the question shows the newer one.
+   */
   async keepMine(): Promise<void> {
     const work = this.work();
     const view = this.current();
     const editor = this.bridge.editor;
     if (!work || !view || !editor) return;
+    const theirs = this.conflict()?.theirs ?? (await this.readTheirs());
+    if (!theirs) return;
     const edits = editor.edits();
     try {
-      await this.engine.saveBranch(work.id, view.id, edits, true);
-    } catch {
-      this.saveState.set('unsaved');
+      await this.engine.saveBranch(work.id, view.id, edits, theirs.revision);
+    } catch (error) {
+      if (error instanceof EngineError && error.code === 'externalEditConflict') await this.readTheirs();
+      else this.saveState.set('unsaved');
       return;
     }
     editor.acknowledge(edits);
@@ -156,11 +167,9 @@ export class WorkStore {
     this.saveState.set('saved');
   }
 
-  /** The other program's version of the open branch, as the file holds it now. */
-  async peekOutside(): Promise<BranchView | null> {
-    const work = this.work();
-    const view = this.current();
-    return work && view ? this.engine.peekBranch(work.id, view.id) : null;
+  /** The app is closing: what is unsaved is saved first, and the window stays open when it cannot be. */
+  private async closeApp(): Promise<void> {
+    if (await this.settle()) await this.engine.confirmClose();
   }
 
   /** Saves what is unsaved. False when something is left that must not be lost by leaving. */
@@ -185,7 +194,7 @@ export class WorkStore {
     if (!work || !view || !editor) return 'saved';
     const edits = editor.edits();
     try {
-      await this.engine.saveBranch(work.id, view.id, edits, false);
+      await this.engine.saveBranch(work.id, view.id, edits, null);
     } catch (error) {
       return this.saveRefused(error);
     }
@@ -196,7 +205,7 @@ export class WorkStore {
 
   private saveRefused(error: unknown): SaveResult {
     if (error instanceof EngineError && error.code === 'externalEditConflict') {
-      this.conflict.set({ modifiedAt: nowInSeconds() });
+      this.askWhichToKeep(nowInSeconds());
       return 'conflict';
     }
     this.saveState.set('unsaved');
@@ -206,7 +215,12 @@ export class WorkStore {
   private async onOutside(change: OutsideChange): Promise<void> {
     const work = this.work();
     const view = this.current();
-    if (!work || !view || change.workId !== work.id || change.branchId !== view.id || this.conflict()) return;
+    if (!work || !view || change.workId !== work.id || change.branchId !== view.id) return;
+    if (this.conflict()) {
+      // The question is open and the file changed again: the question shows this newer version.
+      await this.readTheirs(change.modifiedAt);
+      return;
+    }
     if (this.scheduler.unsaved) {
       this.askWhichToKeep(change.modifiedAt);
       return;
@@ -218,6 +232,21 @@ export class WorkStore {
 
   private askWhichToKeep(modifiedAt: number): void {
     this.scheduler.pause();
-    this.conflict.set({ modifiedAt });
+    this.conflict.set({ modifiedAt, theirs: null });
+    void this.readTheirs(modifiedAt);
+  }
+
+  /** Reads the other program's version as the file holds it now and puts it in the question. */
+  private async readTheirs(modifiedAt?: number): Promise<BranchView | null> {
+    const work = this.work();
+    const view = this.current();
+    if (!work || !view) return null;
+    this.reads += 1;
+    const read = this.reads;
+    const theirs = await this.engine.peekBranch(work.id, view.id).catch(() => null);
+    const open = this.conflict();
+    if (!open || read !== this.reads) return theirs;
+    this.conflict.set({ modifiedAt: theirs?.modifiedAt ?? modifiedAt ?? open.modifiedAt, theirs });
+    return theirs;
   }
 }

@@ -40,8 +40,9 @@ fn front_matter_len(text: &str) -> usize {
 
 /// The value of the top-level scalar `key` in a front matter, without quotes or trailing comment.
 ///
-/// Only what the app reads is read: keys that hold a plain or quoted value on their own line. The
-/// front matter itself is never rewritten from what this returns.
+/// Only what the app reads is read: keys that hold a plain or quoted value on their own line, where
+/// the key may be quoted too, as YAML allows. The front matter itself is never rewritten from what
+/// this returns.
 #[must_use]
 pub fn field(front: &str, key: &str) -> Option<String> {
     let mut lines = front.lines();
@@ -59,9 +60,13 @@ pub fn field(front: &str, key: &str) -> Option<String> {
     None
 }
 
-fn key_value(line: &str) -> Option<(&str, &str)> {
+fn key_value(line: &str) -> Option<(String, &str)> {
     if line.starts_with([' ', '\t', '#', '-']) {
         return None;
+    }
+    if let Some(quote) = line.chars().next().filter(|c| matches!(c, '"' | '\'')) {
+        let (name, rest) = quoted(&line[1..], quote);
+        return Some((name, rest.trim_start().strip_prefix(':')?.trim()));
     }
     let (name, value) = line.split_once(':')?;
     let name = name.trim_end();
@@ -69,15 +74,14 @@ fn key_value(line: &str) -> Option<(&str, &str)> {
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
-    valid.then_some((name, value.trim()))
+    valid.then_some((name.to_owned(), value.trim()))
 }
 
 fn scalar(value: &str) -> String {
-    if let Some(inner) = value.strip_prefix('"') {
-        return quoted(inner, '"');
-    }
-    if let Some(inner) = value.strip_prefix('\'') {
-        return quoted(inner, '\'');
+    for quote in ['"', '\''] {
+        if let Some(inner) = value.strip_prefix(quote) {
+            return quoted(inner, quote).0;
+        }
     }
     match value.find(" #") {
         Some(at) => value[..at].trim_end().to_owned(),
@@ -85,20 +89,21 @@ fn scalar(value: &str) -> String {
     }
 }
 
-fn quoted(inner: &str, quote: char) -> String {
+/// The text of a quoted scalar whose opening quote has been taken off, and what follows its closing quote.
+fn quoted(inner: &str, quote: char) -> (String, &str) {
     let mut out = String::new();
-    let mut chars = inner.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == quote && quote == '\'' && chars.peek() == Some(&'\'') {
+    let mut chars = inner.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        if c == quote && quote == '\'' && chars.peek().is_some_and(|&(_, next)| next == '\'') {
             chars.next();
             out.push('\'');
         } else if c == quote {
-            break;
+            return (out, &inner[at + c.len_utf8()..]);
         } else if c == '\\' && quote == '"' {
-            out.extend(chars.next());
+            out.extend(chars.next().map(|(_, escaped)| escaped));
         } else {
             out.push(c);
         }
     }
-    out
+    (out, "")
 }

@@ -242,18 +242,26 @@ pub struct SaveReceipt {
     pub revision: String,
 }
 
+/// The branch a new branch goes into.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AddParent {
+    /// The branch's identifier.
+    pub id: String,
+    /// Its label.
+    pub label: String,
+    /// Its number.
+    pub number: String,
+    /// Its level.
+    pub level: LevelInfo,
+}
+
 /// One thing the «Añadir rama» menu offers.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AddOption {
-    /// The branch the new one goes into.
-    pub parent_id: String,
-    /// That branch's label.
-    pub parent_label: String,
-    /// That branch's number.
-    pub parent_number: String,
-    /// That branch's level.
-    pub parent_level: LevelInfo,
+    /// The branch the new one goes into; none when it goes at the top of the work.
+    pub parent: Option<AddParent>,
     /// The level of the new branch.
     pub level: LevelInfo,
 }

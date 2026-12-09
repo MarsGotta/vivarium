@@ -8,6 +8,7 @@ mod engine;
 mod error;
 mod kit;
 mod payload;
+mod remembered;
 mod space;
 mod store;
 mod tree;
@@ -16,7 +17,7 @@ pub use bindings::bindings;
 pub use engine::{Engine, EngineEvent};
 pub use error::EngineError;
 pub use payload::{
-    AddOption, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus, BranchView,
-    ErrorCode, Gender, LevelInfo, NodeStatus, OutsideChange, Run, SaveReceipt, SpaceStatus,
-    WorkSummary, WorkView,
+    AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
+    BranchView, ErrorCode, Gender, LevelInfo, NodeStatus, OutsideChange, Run, SaveReceipt,
+    SpaceStatus, WorkSummary, WorkView,
 };

@@ -121,8 +121,8 @@ impl Document {
     /// paragraph is spliced where it changed, and a new paragraph is written after its neighbour.
     ///
     /// # Errors
-    /// When an edit names a block this document does not have, or a paragraph cannot be written so
-    /// that it reads back as typed.
+    /// When an edit names a block this document does not have, when the edits leave out a block the
+    /// editor cannot model, or when a paragraph cannot be written so that it reads back as typed.
     pub fn compose(&self, edits: &[Edit]) -> Result<Document, EditError> {
         let eol = self.eol();
         let mut out = String::from(&self.source[..self.body_start]);
@@ -149,12 +149,25 @@ impl Document {
             used.extend(origin);
             previous = origin;
         }
+        self.every_fixed_block_kept(&used)?;
         out.push_str(&self.tail(eol));
         Ok(Document {
             source: out,
             body_start: self.body_start,
             blocks,
         })
+    }
+
+    /// A block the editor cannot model is the author's text too, and only the author's own edit may
+    /// remove it, which the editor cannot make: so an edit that leaves one out is refused whole.
+    fn every_fixed_block_kept(&self, used: &HashSet<usize>) -> Result<(), EditError> {
+        let lost = self.blocks.iter().enumerate().find(|(at, block)| {
+            matches!(block.kind, BlockKind::Fixed { .. }) && !used.contains(at)
+        });
+        match lost {
+            Some((_, block)) => Err(EditError::FixedBlockRemoved(block.id.clone())),
+            None => Ok(()),
+        }
     }
 
     fn eol(&self) -> &'static str {

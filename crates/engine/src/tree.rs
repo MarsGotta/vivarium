@@ -10,7 +10,7 @@ use vivarium_core::{
 };
 
 use crate::error::EngineError;
-use crate::payload::{AddOption, LevelInfo, NodeStatus};
+use crate::payload::{AddOption, AddParent, LevelInfo, NodeStatus};
 use crate::store;
 
 /// A branch found on disk.
@@ -180,8 +180,9 @@ pub(crate) fn trail(nodes: &[Node], index: usize) -> Vec<String> {
     labels
 }
 
-/// What the «Añadir rama» menu offers around `around`: a new branch of the level just inside the
-/// nearest branch that holds others, then the same for each branch around that one.
+/// What the «Añadir rama» menu offers around `around`: for the nearest branch that holds others, and
+/// then for each branch around that one, the levels a new branch inside it may have. When nothing
+/// holds branches, as in a work that has none yet, the new branch goes at the top of the work.
 pub(crate) fn add_options(nodes: &[Node], around: Option<&str>, kit: &Kit) -> Vec<AddOption> {
     let at = around
         .and_then(|id| nodes.iter().position(|node| node.id == id))
@@ -196,45 +197,71 @@ pub(crate) fn add_options(nodes: &[Node], around: Option<&str>, kit: &Kit) -> Ve
     let mut options = Vec::new();
     while let Some(index) = current {
         let node = &nodes[index];
-        if let Some(level) = kit.level_below(&node.level.id) {
+        for level in levels_inside(nodes, index, kit) {
             options.push(AddOption {
-                parent_id: node.id.clone(),
-                parent_label: node.label.clone(),
-                parent_number: node.number.to_string(),
-                parent_level: LevelInfo::from(&node.level),
+                parent: Some(AddParent {
+                    id: node.id.clone(),
+                    label: node.label.clone(),
+                    number: node.number.to_string(),
+                    level: LevelInfo::from(&node.level),
+                }),
                 level: LevelInfo::from(level),
             });
         }
         current = node.parent;
     }
+    if options.is_empty() {
+        options = kit
+            .levels
+            .iter()
+            .map(|level| AddOption {
+                parent: None,
+                level: LevelInfo::from(level),
+            })
+            .collect();
+    }
     options
 }
 
-/// Creates an empty branch of `level_id` inside the container `parent_id`, and returns its identifier.
+/// The levels a new branch inside `nodes[index]` may have, in the kit's order: the one just inside
+/// its own level, and each level the branches it already holds have. Levels are an order and not a
+/// strict nesting, so a part may sit directly in an episode.
+fn levels_inside<'a>(nodes: &[Node], index: usize, kit: &'a Kit) -> Vec<&'a Level> {
+    let below = kit.level_below(&nodes[index].level.id);
+    kit.levels
+        .iter()
+        .filter(|level| {
+            below.is_some_and(|below| below.id == level.id)
+                || nodes
+                    .iter()
+                    .any(|child| child.parent == Some(index) && child.level.id == level.id)
+        })
+        .collect()
+}
+
+/// Creates an empty branch of `level_id` inside the container `parent_id`, or at the top of the work
+/// when there is none, and returns its identifier.
 pub(crate) fn add_branch(
     work: &Path,
     nodes: &[Node],
-    parent_id: &str,
+    parent_id: Option<&str>,
     level_id: &str,
     kit: &Kit,
 ) -> Result<String, EngineError> {
-    let parent = nodes
-        .iter()
-        .position(|node| node.id == parent_id)
-        .ok_or_else(|| EngineError::NotFound(parent_id.to_owned()))?;
-    let dir = nodes[parent]
-        .dir
-        .clone()
-        .ok_or_else(|| EngineError::Invalid("the branch holds no other branches".to_owned()))?;
+    let (parent, dir) = match parent_id {
+        Some(id) => container(nodes, id)?,
+        None => (None, work.join("branches")),
+    };
     let level = kit
         .level(level_id)
         .ok_or_else(|| EngineError::Invalid(format!("unknown level {level_id}")))?;
     let siblings: Vec<Option<u32>> = nodes
         .iter()
-        .filter(|node| node.parent == Some(parent) && node.level.id == level.id)
+        .filter(|node| node.parent == parent && node.level.id == level.id)
         .map(|node| node.order)
         .collect();
     let order = next_order(&siblings);
+    store::create_dir(&dir).map_err(|error| EngineError::SaveFailed(error.to_string()))?;
     let file = create_file(&dir, level, order)?;
     let relative = file
         .strip_prefix(work)
@@ -244,6 +271,19 @@ pub(crate) fn add_branch(
         .map(|part| part.as_os_str().to_string_lossy())
         .collect::<Vec<_>>()
         .join("/"))
+}
+
+/// The branch `id` and its folder, when it holds other branches.
+fn container(nodes: &[Node], id: &str) -> Result<(Option<usize>, PathBuf), EngineError> {
+    let at = nodes
+        .iter()
+        .position(|node| node.id == id)
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
+    let dir = nodes[at]
+        .dir
+        .clone()
+        .ok_or_else(|| EngineError::Invalid("the branch holds no other branches".to_owned()))?;
+    Ok((Some(at), dir))
 }
 
 fn create_file(dir: &Path, level: &Level, order: u32) -> Result<PathBuf, EngineError> {

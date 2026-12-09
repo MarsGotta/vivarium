@@ -3,11 +3,11 @@
 
 export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "invalid" | "io";
 
-export interface ApiError { 
+export interface ApiError {
 /**
  * The stable code.
  */
-code: ErrorCode, 
+code: ErrorCode,
 /**
  * Details for logs, never shown as they are.
  */
@@ -15,23 +15,23 @@ detail: string | null, }
 
 export type Gender = "masculine" | "feminine";
 
-export interface LevelInfo { 
+export interface LevelInfo {
 /**
  * The kit's identifier for the level.
  */
-id: string, 
+id: string,
 /**
  * The capitalized name that starts a label.
  */
-label: string, 
+label: string,
 /**
  * The singular noun, lower case.
  */
-noun: string, 
+noun: string,
 /**
  * The plural noun, lower case.
  */
-plural: string, 
+plural: string,
 /**
  * The noun's gender.
  */
@@ -41,213 +41,219 @@ export type NodeStatus = "draft" | "published" | "empty";
 
 export type BranchStatus = "draft" | "published";
 
-export interface WorkSummary { 
+export interface WorkSummary {
 /**
  * The work's folder name, opaque to the UI.
  */
-id: string, 
+id: string,
 /**
  * The title in its `index.md`.
  */
-title: string, 
+title: string,
 /**
  * The name of the work's kit.
  */
 kitName: string | null, }
 
-export type SpaceStatus = { "kind": "none" } | { "kind": "notASpace", 
+export type SpaceStatus = { "kind": "none" } | { "kind": "notASpace",
 /**
  * The folder's name.
  */
-folder: string, } | { "kind": "space", 
+folder: string, } | { "kind": "space",
 /**
  * The folder's name.
  */
-folder: string, 
+folder: string,
 /**
  * The works it holds.
  */
 works: WorkSummary[], };
 
-export interface BranchNode { 
+export interface BranchNode {
 /**
  * The branch's identifier, opaque to the UI.
  */
-id: string, 
+id: string,
 /**
  * The identifier of the branch it sits in.
  */
-parentId: string | null, 
+parentId: string | null,
 /**
  * How many branches it sits inside.
  */
-depth: number, 
+depth: number,
 /**
  * Its level.
  */
-level: LevelInfo, 
+level: LevelInfo,
 /**
  * Its label, such as «Parte (II)».
  */
-label: string, 
+label: string,
 /**
  * What the row says about it.
  */
-status: NodeStatus | null, 
+status: NodeStatus | null,
 /**
  * Whether it holds other branches.
  */
 container: boolean, }
 
-export interface WorkView { 
+export interface WorkView {
 /**
  * The work's identifier.
  */
-id: string, 
+id: string,
 /**
  * Its title.
  */
-title: string, 
+title: string,
 /**
  * The name of its kit.
  */
-kitName: string | null, 
+kitName: string | null,
 /**
  * The kit's levels, outermost first.
  */
-levels: LevelInfo[], 
+levels: LevelInfo[],
 /**
  * Its branches in tree order.
  */
 nodes: BranchNode[], }
 
-export interface Run { 
+export interface Run {
 /**
  * The text.
  */
-text: string, 
+text: string,
 /**
  * Whether it is bold.
  */
-bold: boolean, 
+bold: boolean,
 /**
  * Whether it is italic.
  */
 italic: boolean, }
 
-export type Block = { "kind": "paragraph", 
+export type Block = { "kind": "paragraph",
 /**
  * The block's identifier.
  */
-id: string, 
+id: string,
 /**
  * Its text.
  */
-runs: Run[], } | { "kind": "fixed", 
+runs: Run[], } | { "kind": "fixed",
 /**
  * The block's identifier.
  */
-id: string, 
+id: string,
 /**
  * Its source text.
  */
-text: string, 
+text: string,
 /**
  * Whether it is a thematic break.
  */
 rule: boolean, };
 
-export interface BranchView { 
+export interface BranchView {
 /**
  * The branch's identifier.
  */
-id: string, 
+id: string,
 /**
  * Its level.
  */
-level: LevelInfo, 
+level: LevelInfo,
 /**
  * Its label.
  */
-label: string, 
+label: string,
 /**
  * The labels from the outermost branch to this one.
  */
-trail: string[], 
+trail: string[],
 /**
  * The status its file records.
  */
-status: BranchStatus | null, 
+status: BranchStatus | null,
 /**
  * Its prose.
  */
-blocks: Block[], 
+blocks: Block[],
 /**
  * A token for the bytes read, opaque to the UI.
  */
-revision: string, 
+revision: string,
 /**
  * When the file last changed, in seconds since 1970.
  */
 modifiedAt: number, }
 
-export type BlockEdit = { "kind": "paragraph", 
+export type BlockEdit = { "kind": "paragraph",
 /**
  * The block's identifier.
  */
-id: string | null, 
+id: string | null,
 /**
  * Its text.
  */
-runs: Run[], } | { "kind": "fixed", 
+runs: Run[], } | { "kind": "fixed",
 /**
  * The block's identifier.
  */
 id: string, };
 
-export interface SaveReceipt { 
+export interface SaveReceipt {
 /**
  * A token for the bytes now on disk.
  */
 revision: string, }
 
-export interface AddOption { 
+export interface AddParent {
 /**
- * The branch the new one goes into.
+ * The branch's identifier.
  */
-parentId: string, 
+id: string,
 /**
- * That branch's label.
+ * Its label.
  */
-parentLabel: string, 
+label: string,
 /**
- * That branch's number.
+ * Its number.
  */
-parentNumber: string, 
+number: string,
 /**
- * That branch's level.
+ * Its level.
  */
-parentLevel: LevelInfo, 
+level: LevelInfo, }
+
+export interface AddOption {
+/**
+ * The branch the new one goes into; none when it goes at the top of the work.
+ */
+parent: AddParent | null,
 /**
  * The level of the new branch.
  */
 level: LevelInfo, }
 
-export interface AddedBranch { 
+export interface AddedBranch {
 /**
  * Its identifier.
  */
 id: string, }
 
-export interface OutsideChange { 
+export interface OutsideChange {
 /**
  * The work.
  */
-workId: string, 
+workId: string,
 /**
  * The branch.
  */
-branchId: string, 
+branchId: string,
 /**
  * When the file last changed, in seconds since 1970.
  */

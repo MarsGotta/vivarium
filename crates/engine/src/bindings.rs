@@ -1,9 +1,9 @@
 use ts_rs::{Config, TS};
 
 use crate::payload::{
-    AddOption, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus, BranchView,
-    ErrorCode, Gender, LevelInfo, NodeStatus, OutsideChange, Run, SaveReceipt, SpaceStatus,
-    WorkSummary, WorkView,
+    AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
+    BranchView, ErrorCode, Gender, LevelInfo, NodeStatus, OutsideChange, Run, SaveReceipt,
+    SpaceStatus, WorkSummary, WorkView,
 };
 
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
@@ -26,6 +26,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
         BranchView::decl(cfg),
         BlockEdit::decl(cfg),
         SaveReceipt::decl(cfg),
+        AddParent::decl(cfg),
         AddOption::decl(cfg),
         AddedBranch::decl(cfg),
         OutsideChange::decl(cfg),
@@ -79,5 +80,15 @@ pub fn bindings() -> String {
         .iter()
         .map(|decl| format!("export {}\n", as_interface(&short_arrays(decl))))
         .collect();
-    format!("{HEADER}\n{}", body.join("\n"))
+    without_trailing_spaces(&format!("{HEADER}\n{}", body.join("\n")))
+}
+
+/// The text with no space or tab at the end of a line, so that `git diff --check` finds nothing in it.
+fn without_trailing_spaces(text: &str) -> String {
+    text.split_inclusive('\n')
+        .map(|line| match line.strip_suffix('\n') {
+            Some(content) => format!("{}\n", content.trim_end_matches([' ', '\t'])),
+            None => line.trim_end_matches([' ', '\t']).to_owned(),
+        })
+        .collect()
 }

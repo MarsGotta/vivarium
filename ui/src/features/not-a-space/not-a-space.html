@@ -3,6 +3,9 @@
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
   </header>
   <main class="body">
-    <p class="message" role="status">{{ copy.message }}</p>
+    <div class="column">
+      <p class="message" role="status">{{ copy.message }}</p>
+      <vv-folder-choice />
+    </div>
   </main>
 </div>

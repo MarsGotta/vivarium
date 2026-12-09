@@ -377,10 +377,26 @@ pub(crate) fn write_new(wanted: &[Run]) -> Result<String, EditError> {
     }
 }
 
+/// Whether `candidate` is one paragraph that shows exactly `wanted`.
+///
+/// A paragraph the author hard-wrapped keeps its line endings: an edit never types one (a typed line
+/// break is written as a space), so the only ones a candidate can hold are the file's own. What must
+/// not happen is that the edit turns them into something else: a blank line that splits the
+/// paragraph in two, or a line that starts a list, a heading or a quote.
 fn reads_back(candidate: &str, wanted: &[Run]) -> bool {
-    !candidate.contains(['\n', '\r'])
+    one_block(candidate)
         && classify(candidate) == Kind::Paragraph
         && parse_runs(candidate) == wanted
+}
+
+/// Whether the text is lines of prose with no blank line and no line break at either end.
+fn one_block(candidate: &str) -> bool {
+    let blank = |line: &str| line.chars().all(|c| matches!(c, ' ' | '\t'));
+    !candidate.starts_with(['\n', '\r'])
+        && !candidate.ends_with(['\n', '\r'])
+        && candidate
+            .split('\n')
+            .all(|line| !blank(line.trim_end_matches('\r')))
 }
 
 fn splice(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> {

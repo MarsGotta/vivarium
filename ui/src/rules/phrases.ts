@@ -32,14 +32,17 @@ export function addTip(levels: readonly LevelInfo[]): string {
   return fill(es.navigator.addTip, { levels: joinWith(withArticle, 'o') });
 }
 
-/** "Nueva parte en el capítulo 5". */
+/** "Nueva parte en el capítulo 5", or "Nueva parte" when it goes at the top of the work. */
 export function newBranchLabel(option: AddOption): string {
+  const fresh = agree(es.newBranch.new, option.level.gender);
+  const { parent } = option;
+  if (parent === null) return fill(es.newBranch.top, { new: fresh, noun: option.level.noun });
   return fill(es.newBranch.pattern, {
-    new: agree(es.newBranch.new, option.level.gender),
+    new: fresh,
     noun: option.level.noun,
-    article: agree(es.newBranch.article, option.parentLevel.gender),
-    parentNoun: option.parentLevel.noun,
-    parentNumber: option.parentNumber,
+    article: agree(es.newBranch.article, parent.level.gender),
+    parentNoun: parent.level.noun,
+    parentNumber: parent.number,
   });
 }
 
