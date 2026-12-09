@@ -2,6 +2,7 @@
 //! shown character the bytes of the source it stands for. That map is what lets an edit be written
 //! back as a splice into the original bytes instead of as a re-serialized paragraph.
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use crate::blocks::{Kind, classify, starts_block};
@@ -361,8 +362,9 @@ pub(crate) fn apply(source: &str, wanted: &[Run]) -> Result<String, EditError> {
     }
     let marked = marked_chars(&wanted);
     // Each stretch the author changed is spliced on its own, so what lies between two of them keeps
-    // its bytes, line endings included. When that cannot be written (a stretch that mixes marks), the
-    // one stretch from the first change to the last is tried, and then the paragraph is written afresh.
+    // its bytes, line endings included. When that cannot be written, the one stretch from the first
+    // change to the last is tried, and then the paragraph is written afresh, keeping the line
+    // endings that stood where the text did not change.
     let spliced = [
         splice_changes(source, &old, &marked),
         splice_span(source, &old, &marked),
@@ -374,18 +376,50 @@ pub(crate) fn apply(source: &str, wanted: &[Run]) -> Result<String, EditError> {
     {
         return Ok(candidate);
     }
-    write_new(&wanted)
+    rewrite(&wanted, &kept_breaks(source, &old, &marked))
 }
 
 /// The source of a paragraph that has none yet.
 pub(crate) fn write_new(wanted: &[Run]) -> Result<String, EditError> {
-    let wanted = normalize(wanted);
-    let candidate = serialize(&wanted);
-    if reads_back(&candidate, &wanted) {
-        Ok(candidate)
-    } else {
-        Err(EditError::NotRepresentable)
+    rewrite(&normalize(wanted), &Breaks::new())
+}
+
+/// The paragraph written afresh from its runs, with `breaks` for the line endings it keeps. When
+/// that does not read back, the line endings are written as the spaces they show as.
+fn rewrite(wanted: &[Run], breaks: &Breaks) -> Result<String, EditError> {
+    [breaks, &Breaks::new()]
+        .into_iter()
+        .map(|kept| serialize(wanted, kept))
+        .find(|candidate| reads_back(candidate, wanted))
+        .ok_or(EditError::NotRepresentable)
+}
+
+/// The line endings of a paragraph that an edit leaves where they were: for the index of a shown
+/// space in the new text, the source bytes of the line ending that stood there.
+type Breaks = BTreeMap<usize, String>;
+
+fn kept_breaks(source: &str, old: &[Atom], wanted: &[Marked]) -> Breaks {
+    let before: Vec<Marked> = old.iter().map(Atom::marks).collect();
+    let Some(found) = changes(&before, wanted, MAX_DIFFERENCES) else {
+        return Breaks::new();
+    };
+    let mut kept = Breaks::new();
+    let (mut at_old, mut at_new) = (0, 0);
+    let ends = std::iter::once((old.len(), wanted.len(), old.len(), wanted.len()));
+    for (old_start, new_start, old_end, new_end) in found
+        .iter()
+        .map(|c| (c.old.start, c.new.start, c.old.end, c.new.end))
+        .chain(ends)
+    {
+        for (i, j) in (at_old..old_start).zip(at_new..new_start) {
+            let bytes = &source[old[i].src.clone()];
+            if bytes.contains('\n') {
+                kept.insert(j, bytes.to_owned());
+            }
+        }
+        (at_old, at_new) = (old_end, new_end);
     }
+    kept
 }
 
 /// Whether `candidate` is one paragraph that shows exactly `wanted`.
@@ -454,14 +488,99 @@ fn write_changes(
     let mut out = String::new();
     let mut done = 0;
     for change in changes {
-        let inserted = &wanted[change.new.clone()];
-        let range = source_range(source, old, &change.old, uniform(inserted)?)?;
+        let (range, text) = piece(source, old, &wanted[change.new.clone()], change)?;
         out.push_str(source.get(done..range.start)?);
-        out.extend(inserted.iter().map(|&(ch, _, _)| escaped(ch)));
+        out.push_str(&text);
         done = range.end;
     }
     out.push_str(&source[done..]);
     Some(out)
+}
+
+/// The bytes a change replaces, and the text that goes there instead.
+fn piece(
+    source: &str,
+    old: &[Atom],
+    inserted: &[Marked],
+    change: &Change,
+) -> Option<(Range<usize>, String)> {
+    let marks = uniform(inserted)?;
+    let text: String = inserted.iter().map(|&(ch, _, _)| escaped(ch)).collect();
+    if let Some(range) = source_range(source, old, &change.old, marks) {
+        return Some((range, text));
+    }
+    let marks = marks?;
+    if change.old.is_empty() {
+        let at = plain_boundary(source, old, change.old.start)?;
+        return Some((at..at, delimited(&text, marks)));
+    }
+    marking(source, &old[change.old.clone()], inserted, marks)
+}
+
+/// A stretch that gains bold or italic: the marks go around it and its own bytes, line endings
+/// included, stay as they were when its text did not change.
+fn marking(
+    source: &str,
+    removed: &[Atom],
+    inserted: &[Marked],
+    marks: (bool, bool),
+) -> Option<(Range<usize>, String)> {
+    let (first, last) = (removed.first()?, removed.last()?);
+    let have = (first.bold, first.italic);
+    if !removed.iter().all(|atom| (atom.bold, atom.italic) == have) {
+        return None;
+    }
+    let extra = added(have, marks)?;
+    let edges = [first.ch, last.ch, inserted.first()?.0, inserted.last()?.0];
+    if edges.iter().any(|ch| ch.is_whitespace()) {
+        return None;
+    }
+    let range = first.src.start..last.src.end;
+    let unchanged = removed
+        .iter()
+        .map(|atom| atom.ch)
+        .eq(inserted.iter().map(|&(ch, _, _)| ch));
+    let inner: String = if unchanged {
+        source[range.clone()].to_owned()
+    } else {
+        inserted.iter().map(|&(ch, _, _)| escaped(ch)).collect()
+    };
+    Some((range, delimited(&inner, extra)))
+}
+
+/// The marks a stretch gains when it goes from `have` to `now`, or nothing when it loses one or none changes.
+fn added(have: (bool, bool), now: (bool, bool)) -> Option<(bool, bool)> {
+    if (have.0 && !now.0) || (have.1 && !now.1) {
+        return None;
+    }
+    let extra = (now.0 && !have.0, now.1 && !have.1);
+    (extra != (false, false)).then_some(extra)
+}
+
+fn delimited(inner: &str, (bold, italic): (bool, bool)) -> String {
+    let mark = match (bold, italic) {
+        (true, true) => "***",
+        (true, false) => "**",
+        (false, true) => "*",
+        (false, false) => "",
+    };
+    format!("{mark}{inner}{mark}")
+}
+
+/// Where text with marks may be written in the source before atom `at`: outside any emphasis.
+fn plain_boundary(source: &str, old: &[Atom], at: usize) -> Option<usize> {
+    let plain = |atom: &&Atom| !atom.bold && !atom.italic;
+    let before = at.checked_sub(1).map(|k| &old[k]).filter(plain);
+    let after = old.get(at).filter(plain);
+    if let Some(atom) = before {
+        Some(atom.src.end)
+    } else if let Some(atom) = after {
+        Some(atom.src.start)
+    } else if at == 0 {
+        Some(0)
+    } else {
+        (at == old.len()).then_some(source.len())
+    }
 }
 
 fn uniform(inserted: &[Marked]) -> Option<Option<(bool, bool)>> {
@@ -509,12 +628,20 @@ fn escaped(ch: char) -> String {
     }
 }
 
-fn serialize(runs: &[Run]) -> String {
-    let text: String = runs.iter().map(marked).collect();
+fn serialize(runs: &[Run], breaks: &Breaks) -> String {
+    let mut offset = 0;
+    let text: String = runs
+        .iter()
+        .map(|run| {
+            let written = marked(run, offset, breaks);
+            offset += run.text.chars().count();
+            written
+        })
+        .collect();
     protect_block_start(text)
 }
 
-fn marked(run: &Run) -> String {
+fn marked(run: &Run, offset: usize, breaks: &Breaks) -> String {
     let core = run.text.trim();
     let mark = match (run.bold, run.italic) {
         _ if core.is_empty() => "",
@@ -524,12 +651,31 @@ fn marked(run: &Run) -> String {
         (false, false) => "",
     };
     if mark.is_empty() {
-        return run.text.chars().map(escaped).collect();
+        return spelled(&run.text, offset, breaks);
     }
     let start = run.text.len() - run.text.trim_start().len();
     let (lead, tail) = (&run.text[..start], &run.text[start + core.len()..]);
-    let body: String = core.chars().map(escaped).collect();
-    format!("{lead}{mark}{body}{mark}{tail}")
+    let at_core = offset + lead.chars().count();
+    let at_tail = at_core + core.chars().count();
+    format!(
+        "{}{mark}{}{mark}{}",
+        spelled(lead, offset, breaks),
+        spelled(core, at_core, breaks),
+        spelled(tail, at_tail, breaks)
+    )
+}
+
+/// The text as source: each character escaped, and each space that stands for a line ending the
+/// paragraph keeps written as that line ending.
+fn spelled(text: &str, offset: usize, breaks: &Breaks) -> String {
+    text.chars()
+        .enumerate()
+        .map(|(n, ch)| {
+            breaks
+                .get(&(offset + n))
+                .map_or_else(|| escaped(ch), Clone::clone)
+        })
+        .collect()
 }
 
 fn protect_block_start(text: String) -> String {

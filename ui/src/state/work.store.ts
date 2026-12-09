@@ -20,7 +20,7 @@ export interface Conflict {
   modifiedAt: number;
   /** The other program's version the question presents: the file as it was when the question last read it; null when it could not be read. */
   theirs: BranchView | null;
-  /** Whether the question shows what differs between the two versions. */
+  /** Whether the question shows what differs between the two versions: it does when it opens, and again when the file changes. */
   differences: boolean;
 }
 
@@ -249,9 +249,9 @@ export class WorkStore {
 
   /**
    * Reads the other program's version as the file holds it now and puts it in the question, which
-   * opens only once there is something to present. A version that differs from the one the question
-   * presented is shown at once, with the differences open, so that no choice is made against a
-   * version the author has not been shown.
+   * opens only once there is something to present, and opens showing both versions. A version that
+   * differs from the one the question presented is shown at once, with the differences open, so that
+   * no choice is made against a version the author has not been shown.
    */
   private async present(modifiedAt?: number): Promise<BranchView | null> {
     const work = this.work();
@@ -271,7 +271,7 @@ export class WorkStore {
     return {
       modifiedAt: times.find((time) => time !== undefined) ?? nowInSeconds(),
       theirs,
-      differences: before !== null && (before.differences || this.isNewer(theirs)),
+      differences: before === null || before.differences || this.isNewer(theirs),
     };
   }
 

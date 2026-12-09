@@ -127,7 +127,7 @@ fn exchange(first: &Path, second: &Path) -> Result<(), Errno> {
     renameat_with(CWD, first, CWD, second, RenameFlags::EXCHANGE)
 }
 
-/// Whether the folder's file system cannot exchange two files, so a plain rename has to do.
+/// Whether the folder's file system cannot exchange two files.
 fn cannot_exchange(error: Errno) -> bool {
     matches!(error, Errno::NOTSUP | Errno::INVAL | Errno::NOSYS)
 }
@@ -142,31 +142,40 @@ fn failed(error: Errno) -> WriteError {
 /// Replaces the bytes of an existing file atomically, but only if it holds the bytes with hash
 /// `base` at the moment it is replaced. Nothing is left behind when it fails.
 ///
-/// The scratch copy is not renamed over the file: it is exchanged with it, in one step, and what the
-/// exchange took out of the file's place is then read. If those are the bytes the text was based on,
-/// the save is done. If not, another program wrote the file at some point after the last time it was
-/// looked at, however close to the exchange: the exchange is undone, so that program's bytes are in
-/// the file again, and the caller is told that the file changed. Between the two exchanges the file
-/// holds the new bytes for the time it takes to read one file.
+/// The file is looked at once, and only if it still holds `base` the scratch copy is exchanged with
+/// it, in one step, and what the exchange took out of the file's place is read. If those are the
+/// bytes the text was based on, the save is done. If not, another program wrote the file after the
+/// look, however close to the exchange: the exchange is undone, so that program's bytes are in the
+/// file again, and the caller is told that the file changed. Between the two exchanges the file
+/// holds the new bytes for the time it takes to read one file, and a program that stops in that
+/// time leaves the other program's bytes in the scratch file, whole.
 ///
-/// A file system that cannot exchange two files gets the plain rename, after one more look at the
-/// file, which leaves the few microseconds between that look and the rename unseen.
+/// A file system that cannot exchange two files gets no save at all: a plain rename would replace
+/// whatever was written between the look and the rename, and nothing could tell.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8], base: &str) -> Result<(), WriteError> {
     let temp = fill(path, bytes, Some(path))?;
+    if let Err(error) = still_holds(path, base) {
+        let _ = fs::remove_file(&temp);
+        return Err(error);
+    }
     match exchange(&temp, path) {
         Ok(()) => settle_exchange(path, &temp, bytes, base),
         Err(error) => {
-            let result = if cannot_exchange(error) {
-                still_holds(path, base).and_then(|()| Ok(fs::rename(&temp, path)?))
-            } else {
-                Err(failed(error))
-            };
-            if result.is_err() {
-                let _ = fs::remove_file(&temp);
-            }
-            result
+            let _ = fs::remove_file(&temp);
+            Err(refused(error))
         }
     }
+}
+
+/// Why the exchange was not made.
+fn refused(error: Errno) -> WriteError {
+    if cannot_exchange(error) {
+        return WriteError::Io(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "the folder's file system cannot exchange two files, so a save cannot be made safely",
+        ));
+    }
+    failed(error)
 }
 
 /// After the exchange `path` holds `bytes` and `temp` holds what was at `path` before.
