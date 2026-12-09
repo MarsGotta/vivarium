@@ -146,6 +146,15 @@
         ],
         "createdAt": "2026-12-08T18:02:50.195Z",
         "reason": "sanctioned: 11px mono token captions in the foundations documentation board, not product UI"
+      },
+      {
+        "rule": "overused-font",
+        "value": "Inter",
+        "files": [
+          "ui/src/styles/fonts.css"
+        ],
+        "createdAt": "2026-12-09T11:09:45.084Z",
+        "reason": "sanctioned: the design canvas, which is the exact specification, sets Inter as the UI face (design/canvas/vivarium.css --vv-font-ui); the app bundles it locally"
       }
     ]
   }
