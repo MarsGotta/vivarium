@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { AddOption, BranchNode, BranchView, OutsideChange, WorkView } from '../engine/bindings';
+import type { AddOption, BranchNode, BranchView, Follow, OutsideChange, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, type Timers } from '../rules/autosave';
@@ -24,6 +24,16 @@ export interface Conflict {
   differences: boolean;
 }
 
+/** What opening the work offers to pick up, until the author follows it or chooses a branch. */
+export interface Resuming {
+  /** "Dónde estamos", when the work has it. */
+  whereWeAre: WhereWeAre | null;
+  /** The branch the editor shows below, where the author last wrote, when the work has one. */
+  follow: Follow | null;
+  /** What moment it was when the work was opened, in seconds since 1970. */
+  now: number;
+}
+
 const WINDOW_TIMERS: Timers = {
   set: (callback, milliseconds) => window.setTimeout(callback, milliseconds),
   clear: (handle) => window.clearTimeout(handle as number),
@@ -38,6 +48,8 @@ export class WorkStore {
   private readonly bridge = inject(EditorBridge);
   private readonly scheduler = new SaveScheduler(() => this.saveNow(), WINDOW_TIMERS);
   private serial = 0;
+  private opens = 0;
+  private resumeBranchOpening = Promise.resolve();
   private reads = 0;
 
   readonly work = signal<WorkView | null>(null);
@@ -45,6 +57,7 @@ export class WorkStore {
   readonly loaded = signal<Loaded | null>(null);
   readonly saveState = signal<SaveState>('saved');
   readonly conflict = signal<Conflict | null>(null);
+  readonly resume = signal<Resuming | null>(null);
   readonly focusSerial = signal(0);
   readonly current = computed(() => this.loaded()?.view ?? null);
   readonly rows = computed(() => visibleNodes(this.work()?.nodes ?? [], this.expanded()));
@@ -54,8 +67,48 @@ export class WorkStore {
     this.engine.onCloseRequested(() => void this.closeApp()).catch(() => undefined);
   }
 
+  /**
+   * Opens the work with its resume: "Dónde estamos", and the branch where the author last wrote open
+   * in the editor below it. The resume itself writes nothing and remembers nothing; only what the
+   * author had already typed, and not yet saved, is saved before the editor changes.
+   *
+   * Hide the editor while opening so the author cannot type into the branch about to be replaced.
+   * Only the latest open may publish its result or reveal the previous branch on failure.
+   */
   async openWork(id: string): Promise<void> {
-    const work = await this.engine.openWork(id);
+    const open = (this.opens += 1);
+    this.bridge.editor?.hide();
+    try {
+      const [work, resume, now] = await Promise.all([this.engine.openWork(id), this.engine.resume(id), this.engine.clockNow()]);
+      const view = await this.loadResumeBranch(open, id, resume.follow);
+      if (open !== this.opens) return;
+      if (view === undefined || this.scheduler.unsaved || this.conflict()) {
+        this.bridge.editor?.reveal();
+        return;
+      }
+      this.showWork(work, view, { ...resume, now });
+    } catch (error) {
+      if (open !== this.opens) return;
+      this.bridge.editor?.reveal();
+      throw error;
+    }
+  }
+
+  /** Loads the offered branch, returning undefined if the open was abandoned. */
+  private async loadResumeBranch(open: number, workId: string, follow: Follow | null): Promise<BranchView | null | undefined> {
+    if (open !== this.opens || !(await this.settle())) return undefined;
+
+    // The engine tracks the open branch for saves. Let an earlier request finish before setting
+    // that target, so it cannot change the target after this editor is shown.
+    await this.resumeBranchOpening;
+    if (open !== this.opens) return undefined;
+    if (!follow) return null;
+    const opening = this.engine.openBranch(workId, follow.branchId);
+    this.resumeBranchOpening = opening.then(() => undefined, () => undefined);
+    return opening;
+  }
+
+  private showWork(work: WorkView, view: BranchView | null, resume: Resuming): void {
     this.scheduler.reset();
     this.work.set(work);
     const place = placeToResume(work.nodes);
@@ -63,6 +116,14 @@ export class WorkStore {
     this.loaded.set(null);
     this.conflict.set(null);
     this.saveState.set('saved');
+    if (view) this.show(view);
+    this.resume.set(resume.whereWeAre || resume.follow ? resume : null);
+  }
+
+  /** The author followed the thread: the offer ends, and the cursor goes to the end of the branch, where they left off. */
+  follow(): void {
+    this.resume.set(null);
+    this.focusSerial.update((count) => count + 1);
   }
 
   /** Saves what is unsaved, closes the work in the engine and goes back to the library. */
@@ -71,6 +132,7 @@ export class WorkStore {
     await this.engine.closeWork();
     this.work.set(null);
     this.loaded.set(null);
+    this.resume.set(null);
   }
 
   async openBranch(id: string): Promise<void> {
@@ -81,6 +143,7 @@ export class WorkStore {
       this.bridge.editor?.reveal();
       return;
     }
+    this.resume.set(null);
     const view = await this.engine.openBranch(work.id, id).catch((error: unknown) => {
       this.bridge.editor?.reveal();
       throw error;
@@ -123,6 +186,7 @@ export class WorkStore {
   async addBranch(option: AddOption): Promise<void> {
     const work = this.work();
     if (!work || !(await this.settle())) return;
+    this.resume.set(null);
     const added = await this.engine.addBranch(work.id, option.parent?.id ?? null, option.level.id);
     this.work.set(await this.engine.openWork(work.id));
     this.show(await this.engine.openBranch(work.id, added.id));

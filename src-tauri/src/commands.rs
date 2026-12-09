@@ -4,9 +4,10 @@
 use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, ApiError, BlockEdit, BranchView, Engine, EngineError, ErrorCode,
-    SaveReceipt, SpaceStatus, WorkView,
+    Resume, SaveReceipt, SpaceStatus, WorkView,
 };
 
+use crate::clock;
 use crate::shell::Closing;
 
 type Reply<T> = Result<T, ApiError>;
@@ -34,6 +35,18 @@ async fn space_status(engine: State<'_, Engine>) -> Reply<SpaceStatus> {
 #[tauri::command]
 async fn open_work(engine: State<'_, Engine>, work_id: String) -> Reply<WorkView> {
     blocking(&engine, move |engine| engine.open_work(&work_id)).await
+}
+
+#[tauri::command]
+async fn resume(engine: State<'_, Engine>, work_id: String) -> Reply<Resume> {
+    blocking(&engine, move |engine| engine.resume(&work_id)).await
+}
+
+/// What moment it is for the app, in seconds since 1970: the system's, or the one the debug build
+/// was told to read.
+#[tauri::command]
+fn clock_now() -> u32 {
+    clock::now()
 }
 
 #[tauri::command]
@@ -121,6 +134,8 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         space_status,
         confirm_close,
         open_work,
+        resume,
+        clock_now,
         close_work,
         open_branch,
         peek_branch,

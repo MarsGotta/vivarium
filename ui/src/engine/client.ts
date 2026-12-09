@@ -9,6 +9,7 @@ import type {
   BranchView,
   ErrorCode,
   OutsideChange,
+  Resume,
   SaveReceipt,
   SpaceStatus,
   WorkView,
@@ -50,6 +51,10 @@ export const client = {
   // The text is saved, or there was none: the app may close.
   confirmClose: () => call<void>('confirm_close'),
   openWork: (workId: string) => call<WorkView>('open_work', { workId }),
+  // What opening the work offers to pick up: "Dónde estamos" and the branch whose file changed last. Nothing is opened.
+  resume: (workId: string) => call<Resume>('resume', { workId }),
+  // The app's clock, in seconds since 1970: the system's, or the one a debug build was told to read.
+  clockNow: () => call<number>('clock_now'),
   closeWork: () => call<void>('close_work'),
   openBranch: (workId: string, branchId: string) => call<BranchView>('open_branch', { workId, branchId }),
   // Reads the file as it is now without making it the open one: the version that came from outside.

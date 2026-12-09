@@ -71,6 +71,28 @@ export const es = {
     unsaved: 'Sin guardar',
     noAi: 'Sin IA conectada',
   },
+  resume: {
+    heading: 'Dónde estamos',
+    // The drawing puts a middle dot before the line that says when the section was written or edited.
+    closed: '· escrito al cerrar el ciclo, {day}',
+    edited: '· editado {day}',
+    follow: 'Seguir en {article} {label}',
+    last: 'Lo último que escribiste, {when}',
+    article: { masculine: 'el', feminine: 'la' } satisfies ByGender,
+  },
+  when: {
+    today: 'hoy',
+    yesterday: 'ayer',
+    daysAgo: 'hace {days} días',
+    date: 'el {day} de {month}',
+    dateOfYear: 'el {day} de {month} de {year}',
+    weekday: 'el {weekday}',
+    atMany: '{day} a las {time}',
+    atOne: '{day} a la {time}',
+    // Indexed as Date.getDay() does: Sunday first.
+    weekdays: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
+    months: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+  },
   outside: {
     // The drawn sentence also says that both versions are kept; no version is kept until the versions change.
     title: '{Article} {label} cambió fuera de Vivarium',

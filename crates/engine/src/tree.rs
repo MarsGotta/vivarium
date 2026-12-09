@@ -168,6 +168,20 @@ pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
     path.starts_with(work).then_some(path)
 }
 
+/// The branch whose file changed last, with when: the later one in tree order when two files
+/// changed at the same moment. None when the work has no branch.
+pub(crate) fn last_changed(work: &Path, nodes: &[Node]) -> Option<(usize, u32)> {
+    nodes
+        .iter()
+        .enumerate()
+        .filter_map(|(at, node)| {
+            let stamp = store::Stamp::of(&resolve(work, &node.id)?).ok()?;
+            Some((at, stamp))
+        })
+        .max_by_key(|(_, stamp)| stamp.modified())
+        .map(|(at, stamp)| (at, stamp.seconds()))
+}
+
 /// The labels from the outermost branch down to `index`.
 pub(crate) fn trail(nodes: &[Node], index: usize) -> Vec<String> {
     let mut labels = Vec::new();

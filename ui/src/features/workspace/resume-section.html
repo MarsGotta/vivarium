@@ -1,0 +1,26 @@
+@if (resume(); as current) {
+  @if (current.whereWeAre) {
+    <section class="section" [attr.aria-label]="copy.heading">
+      <div class="top">
+        <ki-icon class="pin" name="map-pin" aria-hidden="true" />
+        <span class="name">{{ copy.heading }}</span>
+        <span class="vv-meta">{{ written() }}</span>
+      </div>
+      @for (paragraph of paragraphs(); track $index) {
+        <p class="text">{{ paragraph }}</p>
+      }
+      @if (current.follow) {
+        <ng-container [ngTemplateOutlet]="row" />
+      }
+    </section>
+  } @else if (current.follow) {
+    <ng-container [ngTemplateOutlet]="row" />
+  }
+}
+
+<ng-template #row>
+  <div class="follow">
+    <ki-button variant="primary" size="sm" (click)="follow()">{{ offer() }}</ki-button>
+    <span class="vv-meta">{{ last() }}</span>
+  </div>
+</ng-template>

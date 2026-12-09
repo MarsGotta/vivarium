@@ -1,0 +1,47 @@
+:host {
+  display: contents;
+}
+
+/* Retomar's section: a moss wash, 14-point corners, 18 above and below and 20 at the sides, 10 between its lines. */
+.section {
+  background: var(--vv-moss-wash);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* The first line is as tall as the drawing's: 24 points, the height of the "Ocultar" button a later change brings. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.pin {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-moss);
+}
+
+.name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vv-moss-ink);
+}
+
+.text {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 17px;
+  line-height: 28px;
+}
+
+.follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

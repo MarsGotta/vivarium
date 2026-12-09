@@ -1,7 +1,7 @@
 // Plain TypeScript, no framework: sentences built from the copy catalog and the kit's levels.
 import { agree, es, fill } from '../copy/es';
-import type { AddOption, BranchNode, BranchStatus, LevelInfo, NodeStatus } from '../engine/bindings';
-import { clockOf } from './time';
+import type { AddOption, BranchNode, BranchStatus, Follow, LevelInfo, NodeStatus, WhereWeAre } from '../engine/bindings';
+import { calendarOf, clockOf, daysBefore } from './time';
 
 function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
@@ -72,4 +72,47 @@ export function outsideBody(level: LevelInfo, modifiedAt: number): string {
   const { time, hour } = clockOf(modifiedAt);
   const at = fill(hour === 1 ? es.outside.atOne : es.outside.atMany, { time });
   return fill(es.outside.body, { it: agree(es.outside.edited, level.gender), at });
+}
+
+/** The most days back that a day is named by how long ago it was, or by its weekday. */
+const NAMED_DAYS = 6;
+
+/** "el 2 de diciembre", with the year when it is not this one. */
+function dateWords(then: number, now: number): string {
+  const { year, month, day } = calendarOf(then);
+  const values = { day: String(day), month: es.when.months[month] ?? '', year: String(year) };
+  return fill(year === calendarOf(now).year ? es.when.date : es.when.dateOfYear, values);
+}
+
+/** The day, by calendar day: "hoy", "ayer", "hace 2 días" to "hace 6 días", then the date. */
+export function dayWords(then: number, now: number): string {
+  const before = daysBefore(then, now);
+  if (before === 0) return es.when.today;
+  if (before === 1) return es.when.yesterday;
+  if (before <= NAMED_DAYS) return fill(es.when.daysAgo, { days: String(before) });
+  return dateWords(then, now);
+}
+
+/** The day and the time: "hoy a las 19:40", "ayer a las 22:10", "el jueves a las 23:40" within the last six days, then the date. */
+export function dayAndTimeWords(then: number, now: number): string {
+  const before = daysBefore(then, now);
+  const weekday = es.when.weekdays[calendarOf(then).weekday] ?? '';
+  const day = before >= 2 && before <= NAMED_DAYS ? fill(es.when.weekday, { weekday }) : dayWords(then, now);
+  const { time, hour } = clockOf(then);
+  return fill(hour === 1 ? es.when.atOne : es.when.atMany, { day, time });
+}
+
+/** The line of "Dónde estamos" that says how and when it came to be: "· escrito al cerrar el ciclo, hace 4 días". */
+export function whereWeAreWhen(whereWeAre: WhereWeAre, now: number): string {
+  return fill(whereWeAre.closed ? es.resume.closed : es.resume.edited, { day: dayWords(whereWeAre.at, now) });
+}
+
+/** The button that follows the thread: "Seguir en la parte (II)". */
+export function followWords(follow: Follow): string {
+  return fill(es.resume.follow, { article: agree(es.resume.article, follow.level.gender), label: lowerFirst(follow.label) });
+}
+
+/** "Lo último que escribiste, hoy a las 19:40". */
+export function lastWrittenWords(follow: Follow, now: number): string {
+  return fill(es.resume.last, { when: dayAndTimeWords(follow.modifiedAt, now) });
 }

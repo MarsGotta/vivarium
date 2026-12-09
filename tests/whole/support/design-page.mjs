@@ -418,6 +418,15 @@ export async function openPart2(appearance, { width = 1440, height = 900 } = {})
     await openWork(browser);
     await expandAll(browser);
     await openBranch(browser, 'Parte (II)');
+    // Corrected for resume-9: opening the work from the library now shows the resume offer ("Dónde estamos" and "Seguir
+    // en…") above the branch to follow until the author chooses a branch in the navigator, and part 2 is already open then,
+    // so choosing it does not change the editor. These checks start from part 2 once the offer is gone, as writing-15,
+    // writing-18, writing-19 and writing-20 say ("opens part 2"). Nothing is waited for where the work has no resume.
+    await eventually(
+      () => page(browser, 'shownWords', null),
+      (words) => !showsPhrase(words, 'Dónde estamos') && !words.some((w) => /^Seguir en\b/.test(w)),
+      { timeout: 10_000, message: 'the resume offer gone once part 2 is chosen in the navigator (resume-9)' },
+    );
     await eventually(() => browser.execute('return document.fonts.status'), (s) => s === 'loaded', { timeout: 10_000, message: 'the fonts finishing loading' });
     await sleep(300);
   } catch (error) {
