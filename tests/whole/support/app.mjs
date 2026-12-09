@@ -91,9 +91,9 @@ async function waitForServer(port, child, output) {
 /**
  * Starts the app on `folder` and opens a WebDriver session to it. `env` adds variables to the app's own
  * (support/hold-rename.mjs uses it to load its interposer).
- * Returns `{ browser, pid, output, close }`; `pid` is the app's process, and `close()` ends the session and
- * the process. The app opens off screen, with VIVARIUM_DEBUG_WINDOW=offscreen, whatever the caller's own
- * environment holds.
+ * Returns `{ browser, pid, output, close, crash }`; `pid` is the app's process, `close()` ends the session
+ * and the process, and `crash()` ends the process at once, as a crash would. The app opens off screen, with
+ * VIVARIUM_DEBUG_WINDOW=offscreen, whatever the caller's own environment holds.
  */
 export async function launchApp(folder, { appearance, env: extra = {} } = {}) {
   const binary = appBinary();
@@ -127,6 +127,13 @@ export async function launchApp(folder, { appearance, env: extra = {} } = {}) {
     }
     rmSync(home, { recursive: true, force: true });
   };
+  const kill = async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL');
+      await new Promise((resolve) => child.once('exit', resolve));
+    }
+    rmSync(home, { recursive: true, force: true });
+  };
   try {
     await waitForServer(port, child, output);
     const browser = await remote({
@@ -148,6 +155,10 @@ export async function launchApp(folder, { appearance, env: extra = {} } = {}) {
       async close() {
         await browser.deleteSession().catch(() => {});
         await stop();
+      },
+      /** Ends the process at once, as a crash would: nothing is closed and nothing is saved. */
+      async crash() {
+        await kill();
       },
     };
   } catch (error) {

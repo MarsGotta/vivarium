@@ -3,7 +3,7 @@
 // little of the file it changed, and whatever the author has or has not looked at.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -33,6 +33,13 @@ async function openPart2(browser) {
   await openWork(browser);
   await expandAll(browser);
   return openBranch(browser, 'Parte (II)');
+}
+
+/** A copy of the space as it lies now: the folder as a crash at this moment would leave it. */
+function crashCopy(space) {
+  const dir = path.join(mkdtempSync(path.join(tmpdir(), 'vivarium-crash-')), 'space');
+  cpSync(space, dir, { recursive: true });
+  return dir;
 }
 
 const blocksOf = (shown) => shown.blocks.map((b) => b.text);
@@ -257,13 +264,15 @@ test('writing-11 · variation: another program saving part-2.md while Vivarium i
 // instant. The library of support/hold-rename.c stops the app in front of each call of its save that
 // touches "part-2.md", one after the other. The other program saves while the app stands in front of the
 // first one, after every look the save could have made; the save then goes on a call at a time, and at each
-// stop the folder is read as a crash there would leave it: part-2.md must not hold the author's text
-// over the other program's version, and the other program's version must still be a file in the
-// folder. In the end part-2.md holds "La marea subía.", the author's "Theo no dijo nada." is in the
-// editor, and the question is asked.
+// stop the folder is read as a crash there would leave it: part-2.md must hold the other program's
+// version if present, and that version must still be a file in the folder. Each of those folders is
+// then opened again in another app, as after a crash. The outside version must be back at its path,
+// whether it was there or only under the name the save moved it to. In the end part-2.md holds
+// "La marea subía.", the author's "Theo no dijo nada." is in the editor, and the question is asked.
 test('writing-11 · variation: another program replacing part-2.md after Vivarium\'s last look at it and before its save goes on never meets the author\'s text in part-2.md, leaves what the other program wrote, keeps the unsaved text in the editor and asks which version to keep', async () => {
   const space = makeSpace();
   const staging = mkdtempSync(path.join(tmpdir(), 'vivarium-other-program-'));
+  const crashes = []; // the folder as each stop would leave it
   const hold = holdSaveOf('part-2.md');
   const app = await launchApp(space, { env: hold.env });
   try {
@@ -272,7 +281,6 @@ test('writing-11 · variation: another program replacing part-2.md after Vivariu
     await sleep(500);
     const original = bytes(space, PART_2);
     const theirs = replaceLastParagraph(original, OUTSIDE);
-    const mine = appendTo(original, LAST, ` ${MINE}`);
     const staged = path.join(staging, 'part-2.md');
     writeFileSync(staged, theirs);
 
@@ -286,10 +294,13 @@ test('writing-11 · variation: another program replacing part-2.md after Vivariu
       hold.release(call);
       if (!(await hold.reachedWithin(call + 1, 2500))) break;
       // The save stands between two of its calls: a crash here leaves the folder as it is now.
-      const now = existsSync(path.join(space, PART_2)) ? bytes(space, PART_2) : null;
-      assert.ok(now === null || !now.equals(mine), `in the middle of the save, in front of its call ${call + 1} (${hold.call(call + 1)}), part-2.md holds the author's text over the version the other program wrote: it would stay so if Vivarium stopped now`);
+      const inFrontOf = hold.call(call + 1);
+      if (existsSync(path.join(space, PART_2))) {
+        assertSameBytes(bytes(space, PART_2), theirs, `in front of the save's call (${inFrontOf}), part-2.md holds what the other program wrote`);
+      }
       const kept = readdirSync(folder).some((name) => bytes(space, `${CHAPTER_5}/${name}`).equals(theirs));
-      assert.ok(kept, `in the middle of the save, in front of its call ${call + 1} (${hold.call(call + 1)}), no file of the folder holds the version the other program wrote: ${readdirSync(folder).join(', ')}`);
+      assert.ok(kept, `in front of the save's call (${inFrontOf}), no file in the folder holds what the other program wrote: ${readdirSync(folder).join(', ')}`);
+      crashes.push({ dir: crashCopy(space), inFrontOf });
     }
 
     await sleep(Math.max(0, wroteAt + 3500 - Date.now()));
@@ -299,11 +310,29 @@ test('writing-11 · variation: another program replacing part-2.md after Vivariu
     assert.ok(await page(browser, 'regionExists', 'dialog'), 'Vivarium asks the author which version to keep');
     const words = (await page(browser, 'shownWords', null)).join(' ');
     assert.ok(words.includes(MINE), `the question or the editor shows "${MINE}": ${words.slice(0, 300)}`);
+
+    // What a crash at each of those moments leaves behind must be whole: opening the work again shows
+    // the part and puts back the version the other program wrote when the save had moved it aside.
+    for (const crash of crashes) {
+      const reopened = await launchApp(crash.dir);
+      try {
+        await openPart2(reopened.browser);
+        assertSameBytes(
+          bytes(crash.dir, PART_2),
+          theirs,
+          `opening the work after a crash in front of the save's call (${crash.inFrontOf}) leaves what the other program wrote at part-2.md`,
+        );
+      } finally {
+        await reopened.close();
+        removeSpace(crash.dir);
+      }
+    }
   } finally {
     hold.releaseAll();
     await app.close();
     hold.dispose();
     removeSpace(space);
+    for (const crash of crashes) removeSpace(crash.dir);
     rmSync(staging, { recursive: true, force: true });
   }
 });
