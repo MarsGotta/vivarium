@@ -7,3 +7,11 @@
 ## Prototype
 
 - 2026-12-08, goal `write-next-part` [#1]. The orchestrator offered a throwaway prototype of the editor before the first brief. The product owner asked whether it was needed. The design canvas in `design/canvas/` already settles how the product looks, so no visual prototype is made. The technical doubt the offer was meant to settle (saving the author's Markdown without changing unedited bytes) goes into the first change's scenarios and a round-trip gate.
+
+## How much rigor a change gets
+
+- 2026-12-09, the product owner, after the first change took about 15 hours: "me parece bien" to this trial, proposed by the orchestrator.
+  - Red only for changes that write to the author's files (the engine's save path); everything else is yellow.
+  - Changes of 4 to 8 scenarios.
+  - At most two reviews. What remains after the second, if it is a rare case, goes to the backlog with its scenario and the change ships.
+  - Measure it: if the first small change (resume) takes more than about 3 hours from brief to main, stop and rethink.
