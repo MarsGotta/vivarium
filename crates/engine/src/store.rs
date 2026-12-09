@@ -9,11 +9,14 @@
 //! has: a file that already lies beside the target, whatever it is called, is not the store's to
 //! replace or remove.
 
+use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::UNIX_EPOCH;
 
 use rustix::fs::{CWD, RenameFlags, renameat_with};
@@ -157,9 +160,28 @@ fn refused(error: Errno) -> WriteError {
     failed(error)
 }
 
+/// The volumes, by device number, that have been found able to exchange two files: a save finds
+/// that out once for each, and not at every pause of the author's typing.
+static EXCHANGING_VOLUMES: OnceLock<Mutex<HashSet<u64>>> = OnceLock::new();
+
+fn exchanging_volumes() -> MutexGuard<'static, HashSet<u64>> {
+    EXCHANGING_VOLUMES
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Finds out whether the folder of `path` can exchange two files, which only the Mac's own volumes
-/// can do: it exchanges two scratch files and removes them. The author's file is not touched.
+/// can do: it exchanges two scratch files and removes them. The author's file is not touched. A
+/// volume that can is remembered; one that cannot is asked again, as nothing is saved there anyway.
 fn can_exchange(path: &Path) -> Result<(), WriteError> {
+    let volume = path
+        .parent()
+        .and_then(|folder| fs::metadata(folder).ok())
+        .map(|folder| folder.dev());
+    if volume.is_some_and(|dev| exchanging_volumes().contains(&dev)) {
+        return Ok(());
+    }
     let (first, _) = create_temp(path)?;
     let second = match create_temp(path) {
         Ok((second, _)) => second,
@@ -171,6 +193,9 @@ fn can_exchange(path: &Path) -> Result<(), WriteError> {
     let swapped = exchange(&first, &second);
     let _ = fs::remove_file(&first);
     let _ = fs::remove_file(&second);
+    if let (Ok(()), Some(dev)) = (&swapped, volume) {
+        exchanging_volumes().insert(dev);
+    }
     swapped.map_err(refused)
 }
 
