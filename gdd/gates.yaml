@@ -7,8 +7,9 @@ guarantee: rule
 # sees output within its first minute; plain JSON only prints at the end and the layer stops the run.
 levels:
   claude:
-    launch: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose"
-    read_only: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --permission-mode plan --allowedTools Read Grep Glob Skill --disallowedTools Write Edit NotebookEdit Bash --"
+    # Roles run without the remember plugin, whose hooks write .remember/ into the copy being judged.
+    launch: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --settings '{\"enabledPlugins\":{\"remember@claude-plugins-official\":false}}'"
+    read_only: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --settings '{\"enabledPlugins\":{\"remember@claude-plugins-official\":false}}' --permission-mode plan --allowedTools Read Grep Glob Skill --disallowedTools Write Edit NotebookEdit Bash --"
     light: "claude-haiku-5-5"
     standard: "claude-sonnet-5-5"
     deep: "claude-opus-5-5"
