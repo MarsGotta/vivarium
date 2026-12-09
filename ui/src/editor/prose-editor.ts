@@ -91,8 +91,12 @@ export class ProseEditor {
     return docTexts(this.json());
   }
 
+  /** Puts the caret at the end of the text and takes the focus now, as the author expects of a new part. */
   focus(): void {
     this.editor.commands.focus('end');
+    // TipTap gives the focus on the next animation frame, which a window that is not on screen never
+    // runs: the editor takes it here as well, so the caret is where the author will type either way.
+    this.editor.view.focus();
   }
 
   destroy(): void {
