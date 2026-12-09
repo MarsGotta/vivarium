@@ -23,11 +23,13 @@ levels:
 # Sets up a fresh copy for the gates: the judges' tools under gdd/checks/, then the product's dependencies.
 install: "sh gdd/checks/install.sh"
 
-# One Rust target folder shared by every copy, so Tauri compiles once instead of once per copy
-# (product owner, 2026-12-09, after the Mac saturated). Cargo locks it while it compiles; run one change at a
-# time, or two copies could test each other's binary.
+# Every copy compiles through one sccache cache, so Tauri's crates compile once and are reused by every
+# copy, while each copy keeps its own target folder and can run beside the others (product owner,
+# 2026-12-09: "pasa a sccache ya porque la idea es paralelizar"). sccache cannot cache incremental builds.
 env:
-  CARGO_TARGET_DIR: "$HOME/.cache/vivarium-target"
+  RUSTC_WRAPPER: "sccache"
+  CARGO_INCREMENTAL: "0"
+  SCCACHE_CACHE_SIZE: "40G"
 
 limits:
   minutes_per_change: 180  # the trial of proportional rigor (gdd/decisions.md, 2026-12-09): a small change should reach main within 3 hours
