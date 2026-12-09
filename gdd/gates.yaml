@@ -24,7 +24,7 @@ levels:
 install: "sh gdd/checks/install.sh"
 
 limits:
-  minutes_per_change: 45
+  minutes_per_change: 180  # the trial of proportional rigor (gdd/decisions.md, 2026-12-09): a small change should reach main within 3 hours
   rounds_per_change: 3
   # tokens_per_change: <cap where the environment reports tokens>
   lines_per_change: 400  # size notice for the reviewer
