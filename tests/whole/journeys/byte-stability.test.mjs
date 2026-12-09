@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
-import { assertSameBytes, insertAfterText, insertBeforeLastChar, seeded } from '../support/bytes.mjs';
+import { assertSameBytes, explainDifference, insertAfterText, insertBeforeLastChar, seeded } from '../support/bytes.mjs';
 import { CORPUS_CHAPTER, corpusRows, makeCorpusSpace } from '../support/corpus.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { bytes, makeSpace, removeSpace, snapshot, snapshotDiff, splitBranch } from '../support/space.mjs';
@@ -223,6 +223,59 @@ test('writing-7 · variation: two words replaced in one hard-wrapped paragraph b
       await sleep(1000);
       assert.ok(!bytes(space, rel).equals(original), `${what}: the edit was never saved`);
       assertSameBytes(bytes(space, rel), Buffer.from(expected, 'utf8'), `${what}: the only differences are the two words (the line endings between them as they were)`);
+      assert.equal(snapshotDiff(before, snapshot(space)), `changed ${rel}`, `${what}: no other file of the space changed`);
+    } finally {
+      await app.close();
+      removeSpace(space);
+    }
+  }
+});
+
+// Formatting is an edit too. Bolding or italicising a stretch of a hard-wrapped paragraph writes the marks
+// around that stretch and changes nothing else in the file: the line endings the paragraph had, inside the
+// stretch or outside it, keep their bytes. The author does it with Command-B and Command-I.
+const LF_WRAPPED = 'Iris leyó la carta despacio,\nsin saltarse una línea,\ny la dobló otra vez por los mismos pliegues.';
+const FORMATS = [
+  { what: 'part-3.md of chapter 5, CRLF: bold "lluvia"', paragraph: WRAPPED_CRLF, shown: 'lluvia', source: 'lluvia', key: 'b' },
+  { what: 'part-3.md of chapter 5, CRLF: italic "muelle"', paragraph: WRAPPED_CRLF, shown: 'muelle', source: 'muelle', key: 'i' },
+  { what: 'part-3.md of chapter 5, CRLF: bold "tarde, sin" across a line ending', paragraph: WRAPPED_CRLF, shown: 'tarde, sin', source: 'tarde,\r\nsin', key: 'b' },
+  { what: 'part-2.md of the corpus, LF: bold "carta"', paragraph: LF_WRAPPED, shown: 'carta', source: 'carta', key: 'b', corpusPart: 2 },
+  { what: 'part-2.md of the corpus, LF: italic "línea,\ny la"', paragraph: LF_WRAPPED, shown: 'línea, y la', source: 'línea,\ny la', key: 'i', corpusPart: 2 },
+];
+const MARKS = { b: ['**', '__'], i: ['*', '_'] };
+const TAGS = { b: 'strong|b', i: 'em|i' };
+
+test('writing-7 · variation: bolding or italicising a stretch of a hard-wrapped paragraph writes only the marks around it: the line endings keep their bytes', async () => {
+  for (const { what, paragraph, shown, source, key, corpusPart } of FORMATS) {
+    const space = corpusPart ? makeCorpusSpace() : makeSpace({ additions: [['space-additions/part-3-crlf-wrapped.md', `${CHAPTER_5}/part-3.md`]] });
+    const rel = corpusPart ? `${CORPUS_CHAPTER}/part-${corpusPart}.md` : `${CHAPTER_5}/part-3.md`;
+    const original = bytes(space, rel);
+    const before = snapshot(space);
+    const app = await launchApp(space);
+    try {
+      const { browser } = app;
+      if (corpusPart) {
+        const rows = await corpusRows(browser);
+        await openRow(browser, rows[1 + corpusPart]);
+      } else {
+        await openWork(browser);
+        await expandAll(browser);
+        await openBranch(browser, 'Parte (III)');
+      }
+      await sleep(500);
+      const block = await page(browser, 'caretInBlock', paragraph.replace(/\r?\n/g, ' '), 'end');
+      assert.equal(await page(browser, 'selectWord', block, shown), true, `${what}: the check could not select "${shown}"`);
+      await sleep(50);
+      await page(browser, 'shortcut', key);
+      const lastKey = Date.now();
+      const html = await page(browser, 'blockHtml', block);
+      assert.match(html, new RegExp(`<(${TAGS[key]})[^>]*>[^<]*${shown}`), `${what}: the editor shows the stretch marked: ${html}`);
+      await waitForSave(space, rel, original, lastKey);
+      await sleep(1000);
+      const now = bytes(space, rel);
+      assert.ok(!now.equals(original), `${what}: the formatting was never saved`);
+      const written = MARKS[key].map((mark) => Buffer.from(original.toString('utf8').replace(source, `${mark}${source}${mark}`), 'utf8'));
+      assert.ok(written.some((candidate) => candidate.equals(now)), `${what}: the only difference is the mark around "${source.replace(/\r?\n/g, '⏎')}", every line ending as it was: ${explainDifference(written[0], now)}`);
       assert.equal(snapshotDiff(before, snapshot(space)), `changed ${rel}`, `${what}: no other file of the space changed`);
     } finally {
       await app.close();

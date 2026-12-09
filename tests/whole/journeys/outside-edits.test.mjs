@@ -97,6 +97,25 @@ async function questionShowingBoth(browser) {
   });
 }
 
+/**
+ * The question as it first asks: it shows both versions, the other program's "La marea subía." and the
+ * author's "Theo no dijo nada.", with nothing opened by the author first ("Vivarium asks the author
+ * which version to keep, showing both"). Nothing here is clicked.
+ */
+async function questionShowingBothAtOnce(browser) {
+  await eventually(() => page(browser, 'regionExists', 'dialog'), Boolean, {
+    timeout: 5000,
+    interval: 50,
+    message: 'Vivarium asking which version of part 2 to keep',
+  });
+  const both = (words) => words.join(' ').includes(MINE) && words.join(' ').includes(OUTSIDE);
+  return eventually(() => page(browser, 'shownWords', null), both, {
+    timeout: 1500,
+    interval: 50,
+    message: `the question showing both versions, "${MINE}" and "${OUTSIDE}", the moment it asks, without the author opening anything`,
+  });
+}
+
 test('writing-11 · an outside edit while "Theo no dijo nada." is unsaved leaves the file as the other program wrote it and asks which version to keep, showing both', async () => {
   const space = makeSpace();
   const app = await launchApp(space);
@@ -104,7 +123,7 @@ test('writing-11 · an outside edit while "Theo no dijo nada." is unsaved leaves
     const { browser } = app;
     const { theirs, lastKey } = await conflict(browser, space);
 
-    await questionShowingBoth(browser);
+    await questionShowingBothAtOnce(browser);
     // The choice as drawn in design/canvas/EstadosEditor.dc.html ("Cambios hechos fuera de Vivarium").
     for (const choice of ['Mantener la mía', 'Seguir con la de fuera']) {
       assert.ok((await page(browser, 'find', choice, 'dialog')).length > 0, `the question offers "${choice}"`);
@@ -276,39 +295,33 @@ test('writing-11 · variation: another program replacing part-2.md after Vivariu
   }
 });
 
-// The author may choose without ever opening "Ver diferencias". While the question is open and its
-// two versions are hidden, the other program saves again. Choosing "Mantener la mía" is a choice
-// between the versions the question showed: it does not write over a version nobody has seen. Either the
-// question shows the newer one before the author chooses (and then the choice replaces it, seen), or
-// the choice leaves it in part-2.md and the question comes back showing it.
-test('writing-12 · variation: a newer outside version saved while "Ver diferencias" is closed is not replaced by "Mantener la mía" unless the question showed it', async () => {
+// The author may choose the very first moment the question is on screen, before anything else has been
+// read or opened. A choice is a choice between versions the question has put in front of the author: when it
+// has not shown the outside version yet, "Mantener la mía" must not replace it. When it has shown it, the
+// author chooses with it in front of them and the choice writes their text.
+test('writing-12 · variation: choosing "Mantener la mía" the first moment the question is on screen does not replace an outside version the question has not shown', async () => {
   const space = makeSpace();
   const app = await launchApp(space);
   try {
     const { browser } = app;
-    const { original, lastKey } = await conflict(browser, space);
-    await eventually(() => page(browser, 'regionExists', 'dialog'), Boolean, { timeout: 5000, message: 'Vivarium asking which version of part 2 to keep' });
-    assert.equal((await page(browser, 'shownWords', null)).join(' ').includes(OUTSIDE), false, 'the question starts with both versions hidden behind "Ver diferencias"; the check never opens them');
-    await sleep(Math.max(0, lastKey + 3000 - Date.now()));
-
-    const newer = replaceLastParagraph(original, NEWER);
-    writeAsAnotherProgram(space, PART_2, newer, { atomic: true });
-    await sleep(2500); // time for the outside change to reach the screen, if it is going to
-    const shownBeforeChoosing = (await page(browser, 'shownWords', null)).join(' ').includes(NEWER);
-    assert.ok(await page(browser, 'regionExists', 'dialog'), 'the question is still waiting for the author\'s choice');
-
-    await page(browser, 'click', 'Mantener la mía', 'dialog');
-    await sleep(3000); // a write after the choice would have landed by now
-    const onDisk = bytes(space, PART_2).toString('utf8');
-    if (shownBeforeChoosing) {
-      assert.ok(onDisk.includes(MINE) && !onDisk.includes(NEWER), 'the question showed the newer version and the author chose theirs: part-2.md holds "Theo no dijo nada."');
-    } else {
-      assert.ok(onDisk.includes(NEWER), `the question never showed "${NEWER}" and the choice replaced it: part-2.md now holds ${JSON.stringify(onDisk.slice(-160))}`);
-      assertSameBytes(bytes(space, PART_2), newer, 'part-2.md is as the other program saved it the second time');
-      const words = (await page(browser, 'shownWords', null)).join(' ');
-      assert.ok(await page(browser, 'regionExists', 'dialog'), 'the choice left the author with no question about the newer version');
-      assert.ok(words.includes(NEWER) && words.includes(MINE), `the question asks again, showing "${MINE}" and "${NEWER}": ${words.slice(0, 300)}`);
+    const { original, theirs } = await conflict(browser, space);
+    const first = await eventually(() => page(browser, 'chooseIfNotShown', OUTSIDE, 'Mantener la mía'), (seen) => seen.asked, {
+      timeout: 5000,
+      interval: 25,
+      message: 'Vivarium asking which version of part 2 to keep',
+    });
+    if (first.shown) {
+      assert.ok(await page(browser, 'regionExists', 'dialog'), 'the question that shows the outside version waits for the author\'s choice');
+      await page(browser, 'click', 'Mantener la mía', 'dialog');
+      const mine = appendTo(original, LAST, ` ${MINE}`);
+      await eventually(() => bytes(space, PART_2), (b) => b.equals(mine), {
+        timeout: 4000,
+        message: 'part-2.md holding the author\'s version after the author chose it with the outside version in front of them',
+      });
+      return;
     }
+    await sleep(3500); // a write after the choice would have landed by now
+    assertSameBytes(bytes(space, PART_2), theirs, `the question had not shown "${OUTSIDE}" when the author chose "Mantener la mía" (${first.clicked ? 'clicked' : 'nothing to click'}), and part-2.md no longer holds it`);
   } finally {
     await app.close();
     removeSpace(space);
