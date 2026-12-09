@@ -26,3 +26,5 @@ Give each item its expected color. Product work starts at `todo` and becomes `br
 | seat-write-next-part-72 | Go through what write-next-part left for afterwards: minutes_per_change | red | | | todo |
 | seat-write-next-part-77 | Go through what write-next-part left for afterwards: rounds_per_change | red | | | todo |
 | stable-autosave-check | The writing-4 check of the 2-second autosave failed once in a gates run under a load average of 35 and passed 3 of 3 right after; make the check and the save path hold their timing on a busy machine [#1] | yellow | | | todo |
+| crash-safe-save | A save interrupted between moving a part aside and putting the new one in place never leaves the part missing: opening a work restores any .vivarium-old-* file to its name, and the race check refuses a missing part (review findings f4 and f24 of write-next-part) [#1] | yellow | | | todo |
+| quiet-gate-windows | The whole gates open the debug app off screen and without taking focus, with WebKit's background throttling turned off in debug builds only, so running the checks never interrupts the author's own work [#1] | yellow | | | todo |
