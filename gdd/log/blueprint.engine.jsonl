@@ -91,3 +91,8 @@
 {"schema":"gdd-engine/1","ts":"2026-12-09T09:32:09Z","brief":"blueprint","command":"backlog","args":["backlog","add","stable-autosave-check","--what","<text>","--color","yellow"],"exit":0,"ms":23,"refused":null}
 {"schema":"gdd-engine/1","ts":"2026-12-09T10:43:45Z","brief":"blueprint","command":"verify","args":["verify"],"exit":0,"ms":3596,"refused":null}
 {"schema":"gdd-engine/1","ts":"2026-12-09T10:43:51Z","brief":"blueprint","command":"verify","args":["verify"],"exit":0,"ms":3777,"refused":null}
+{"schema":"gdd-engine/1","ts":"2026-12-09T11:08:55Z","brief":"blueprint","command":"verify","args":["verify"],"exit":0,"ms":4330,"refused":null}
+{"schema":"gdd-engine/1","ts":"2026-12-09T11:08:59Z","brief":"blueprint","command":"backlog","args":["backlog","add","crash-safe-save","--what","<text>","--color","yellow"],"exit":0,"ms":23,"refused":null}
+{"schema":"gdd-engine/1","ts":"2026-12-09T11:08:59Z","brief":"blueprint","command":"backlog","args":["backlog","add","quiet-gate-windows","--what","<text>","--color","yellow"],"exit":0,"ms":17,"refused":null}
+{"schema":"gdd-engine/1","ts":"2026-12-09T11:17:13Z","brief":"blueprint","command":"verify","args":["verify"],"exit":0,"ms":8299,"refused":null}
+{"schema":"gdd-engine/1","ts":"2026-12-09T11:17:14Z","brief":"blueprint","command":"approve","args":["approve","blueprint","--of","blueprint","--version","3","--who","<text>","--where","<text>","--why","<text>","gdd/constitution.md","gdd/gates.yaml","gdd/protected","gdd/trust.feature"],"exit":0,"ms":663,"refused":null,"wrote":{"line":23,"ts":"2026-12-09T11:17:14Z","event":"approval","step":null}}
