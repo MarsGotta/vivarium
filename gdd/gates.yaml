@@ -145,7 +145,7 @@ adjust:
   approved_unchanged: 10
   silent_runs: 10
   explore_after: 10
-  trust_after: 10
+  trust_after: 2  # product owner, 2026-12-09: a path earns green after two clean shipped changes, so pure UI work skips the review
 
 emergency:
   may_leave: []  # the person can approve deferring only gates listed here
