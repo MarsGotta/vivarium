@@ -5,7 +5,7 @@
 //   const watch = await watchScreen(appBinary());   // before the app starts
 //   const app = await launchApp(space);
 //   ...
-//   const seen = await watch.stop();                 // { start, focus: [...], exposed: [...] }
+//   const seen = await watch.stop();                 // { start, focus: [...], exposed: [...], regular: [...] }
 //   const now = inspectApp(app.pid);                 // the app at this moment
 //
 // A reading that cannot be made (no accessibility access to the Dock, no window of the app, no frontmost
@@ -42,8 +42,9 @@ function probe() {
 
 /**
  * Starts watching, until `stop()`, what the author could notice of the app whose executable is `binary`
- * (it need not be running yet): which app holds the keyboard focus and every window of the app that is
- * ordered in on a display. `start` is the app that held the focus when the watch began.
+ * (it need not be running yet): which app holds the keyboard focus, every window of the app that is
+ * ordered in on a display, and every moment the app is one macOS lists as regular (in the Dock and the
+ * app switcher). `start` is the app that held the focus when the watch began.
  */
 export async function watchScreen(binary) {
   const child = spawn(probe(), ['watch', realpathSync(binary)], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -84,6 +85,7 @@ export async function watchScreen(binary) {
           start,
           focus: lines.filter((l) => l.kind === 'focus'),
           exposed: lines.filter((l) => l.kind === 'exposed'),
+          regular: lines.filter((l) => l.kind === 'regular'),
         };
       })();
       return stopped;

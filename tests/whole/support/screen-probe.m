@@ -9,7 +9,9 @@
 //                                                            holds the keyboard focus; the first line says
 //                                                            which one it was when the watch began;
 //                                   {"kind":"exposed", ...}  a window of that app is ordered in and lies,
-//                                                            wholly or partly, on a display.
+//                                                            wholly or partly, on a display;
+//                                   {"kind":"regular", ...}  that app is one macOS lists as regular, in the
+//                                                            Dock and the app switcher, even for a moment.
 //   screen-probe inspect <pid>    Prints one JSON object: the displays, the windows of that process (the
 //                                 window server's own list, off-screen ones included), its activation
 //                                 policy, the apps that macOS lists in the Dock and the app switcher
@@ -81,6 +83,21 @@ static void lookForExposedWindows(NSString *binary, NSMutableSet *reported) {
   }
 }
 
+/** The app becoming one macOS lists as regular — in the Dock and the app switcher — even for a moment. */
+static void lookForRegularApp(NSString *binary, NSMutableSet *reported) {
+  for (NSRunningApplication *a in NSWorkspace.sharedWorkspace.runningApplications) {
+    if (!isTheApp(a, binary)) continue;
+    if (a.activationPolicy != NSApplicationActivationPolicyRegular) continue;
+    NSNumber *pid = @(a.processIdentifier);
+    if ([reported containsObject:pid]) continue;
+    [reported addObject:pid];
+    NSMutableDictionary *line = [describeApp(a) mutableCopy];
+    line[@"kind"] = @"regular";
+    line[@"at"] = @(nowMs());
+    emit(line);
+  }
+}
+
 static int watch(NSString *binary) {
   signal(SIGTERM, onTerm);
   signal(SIGINT, onTerm);
@@ -103,12 +120,14 @@ static int watch(NSString *binary) {
                              }];
   note(@"start", NSWorkspace.sharedWorkspace.frontmostApplication);
   NSMutableSet *reported = [NSMutableSet set];
+  NSMutableSet *reportedRegular = [NSMutableSet set];
   // A timer gives the run loop something to wait on, so each turn lasts its 20 ms instead of spinning.
   [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) { (void)timer; }];
   while (!stopping) {
     [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
     note(@"looked", NSWorkspace.sharedWorkspace.frontmostApplication);
     lookForExposedWindows(binary, reported);
+    lookForRegularApp(binary, reportedRegular);
   }
   [center removeObserver:token];
   return 0;

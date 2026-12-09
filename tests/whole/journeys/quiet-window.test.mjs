@@ -14,10 +14,17 @@ import { appBinary, launchApp } from '../support/app.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { appWindows, dockIconsOf, environmentOf, inspectApp, switcherListsApp, watchScreen, windowsOnADisplay } from '../support/screen.mjs';
 import { makeSpace, removeSpace, splitBranch, text } from '../support/space.mjs';
-import { openBranch, openWork, page } from '../support/ui.mjs';
+import { openBranch, openWork, page, type } from '../support/ui.mjs';
 
 const FIRST_SENTENCE = 'El muelle olía a sal y a gasóleo frío de la noche.';
 const PHRASE = 'Las gaviotas seguían a las barcas.';
+
+// quiet-2's pause: the scenario's 2 seconds without typing, and the 3.5-second deadline it sets. The
+// tolerance only covers the gap between the last key and the save timer arming; a shorter debounce
+// (say 1.5 s) saves well before the lower bound and fails.
+const PAUSE_MS = 2000;
+const PAUSE_TOLERANCE_MS = 100;
+const DEADLINE_MS = 3500;
 
 const paragraphsOf = (source) => splitBranch(Buffer.from(source)).body.trim().split(/\r?\n\r?\n/);
 const where = (w) => `${w.width}x${w.height} at (${w.x}, ${w.y})`;
@@ -73,6 +80,13 @@ test('quiet-1 · the checks open the debug build without showing it: its window 
     assert.deepEqual(dockIconsOf(now), [], `the Dock shows an icon for the app (activation policy: ${now.policy})`);
     assert.ok(now.regularApps.length > 0, 'the list of apps the switcher shows is readable: it holds the author\'s own apps');
     assert.equal(switcherListsApp(now), false, `the app switcher lists the app (activation policy: ${now.policy})`);
+    // The watch saw the whole launch, so a regular-app appearance only at startup is caught too, not just
+    // the state once the editor is open.
+    assert.deepEqual(
+      seen.regular.map((r) => `${r.name} (${r.pid}) at ${r.at}`),
+      [],
+      'the app was a regular app, in the Dock and the app switcher, at some moment while the checks ran',
+    );
 
     // And: part 2's first paragraph is shown in the editor.
     assert.ok(shown.blocks.length > 0, 'the editor shows part 2 with no paragraphs');
@@ -106,27 +120,28 @@ test('quiet-2 · in the off-screen window the 2-second pause still saves: the pa
       `the checks' window is not off screen: it lies on a screen (${now.displays.map(where).join('; ')}), so what follows would not be about an off-screen window`,
     );
 
-    // When: the checks type the phrase at the end of the last paragraph and stop. The page's visibility
-    // is read before every key, and every 50 ms from the last key until the file changes.
+    // When: the checks type the phrase at the end of the last paragraph and stop. The page records its own
+    // visibility at every change (not only when a read happens to land), and the moment of its last edit, so
+    // the pause is measured from the last key itself and a hidden spell between two reads is still caught.
+    await browser.execute(`
+      window.__quietVis = [{ state: document.visibilityState, at: Date.now() }];
+      document.addEventListener('visibilitychange', () => {
+        window.__quietVis.push({ state: document.visibilityState, at: Date.now() });
+      });
+      window.__quietLastEdit = 0;
+      document.addEventListener('input', () => { window.__quietLastEdit = Date.now(); }, true);
+    `);
     await page(browser, 'caret', -1, 'end');
     await sleep(100);
-    const states = [];
-    const read = async () => states.push(await browser.execute('return document.visibilityState'));
+    await type(browser, PHRASE, { gap: 60 });
+    const lastKey = await browser.execute('return window.__quietLastEdit');
+    assert.ok(lastKey > 0, 'the page recorded no moment of the last key');
+    // The pause has only just begun: the file must not hold the typed text yet.
+    assert.equal(text(space, PART_2), original, `part-2.md was saved before the ${PAUSE_MS} ms pause had elapsed`);
+
     let changed = false;
-    let lastKey = Date.now();
-    for (const ch of PHRASE) {
-      await read();
-      await page(browser, 'insert', ch);
-      lastKey = Date.now();
-      changed = text(space, PART_2) !== original;
-      if (changed) break;
-      await sleep(60);
-    }
-    const typed = await page(browser, 'editor');
-    assert.ok(typed.text && typed.text.includes(PHRASE), `the editor took the typed text; it shows: ${typed.text}`);
-    let savedAfter = changed ? 0 : null;
-    while (!changed && Date.now() < lastKey + 3500) {
-      await read();
+    let savedAfter = null;
+    while (!changed && Date.now() < lastKey + DEADLINE_MS) {
       if (text(space, PART_2) !== original) {
         changed = true;
         savedAfter = Date.now() - lastKey;
@@ -135,14 +150,18 @@ test('quiet-2 · in the off-screen window the 2-second pause still saves: the pa
       }
     }
 
-    // Then: the page read "visible" from the first key until the file changed.
-    assert.ok(states.length >= PHRASE.length + 10, `the page's visibility was read only ${states.length} times between the first key and the save`);
-    const hidden = states.findIndex((state) => state !== 'visible');
-    assert.equal(hidden, -1, `document.visibilityState read "${states[hidden]}" at reading ${hidden + 1} of ${states.length}, between the first key and the save`);
+    // Then: the page read "visible" from the first key until the file changed. The listener logged every
+    // transition, so a flip to hidden and back between two reads is caught too.
+    const vis = await browser.execute('return window.__quietVis');
+    assert.ok(Array.isArray(vis) && vis.length >= 1, 'the page was not watching its own visibility');
+    const hidden = vis.findIndex((v) => v.state !== 'visible');
+    assert.equal(hidden, -1, `document.visibilityState read "${vis[hidden] && vis[hidden].state}" at change ${hidden + 1} of ${vis.length}, between the first key and the save`);
 
-    // And: part-2.md ends the last paragraph with the typed text within 3.5 seconds of the last key.
-    assert.ok(changed, `part-2.md did not change within 3.5 seconds of the last key (the page read "${states.at(-1)}")`);
-    assert.ok(savedAfter !== null && savedAfter <= 3500, `part-2.md changed ${savedAfter} ms after the last key`);
+    // And: part-2.md ends the last paragraph with the typed text, keeping the 2-second pause, within
+    // 3.5 seconds of the last key.
+    assert.ok(changed, `part-2.md did not change within ${DEADLINE_MS} ms of the last key`);
+    assert.ok(savedAfter >= PAUSE_MS - PAUSE_TOLERANCE_MS, `part-2.md changed only ${savedAfter} ms after the last key: the ${PAUSE_MS} ms pause was not kept`);
+    assert.ok(savedAfter <= DEADLINE_MS, `part-2.md changed ${savedAfter} ms after the last key`);
     const saved = text(space, PART_2);
     const paragraphs = paragraphsOf(saved);
     assert.ok(paragraphs.at(-1).endsWith(PHRASE), `part-2.md ends its last paragraph with "${PHRASE}"; it ends it with: ${paragraphs.at(-1)}`);
