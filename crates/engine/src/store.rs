@@ -14,6 +14,7 @@
 mod history;
 
 use std::collections::HashSet;
+use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::MetadataExt;
@@ -210,6 +211,8 @@ fn can_exchange(path: &Path) -> Result<(), WriteError> {
     swapped.map_err(refused)
 }
 
+const ASIDE_MARKER: &str = ".vivarium-old-";
+
 /// A name beside `path` for the file the save moves aside, one that nothing is using.
 fn aside_name(path: &Path) -> PathBuf {
     let name = path
@@ -217,7 +220,74 @@ fn aside_name(path: &Path) -> PathBuf {
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
     let n = SCRATCH_COUNT.fetch_add(1, Ordering::Relaxed);
-    path.with_file_name(format!(".{name}.vivarium-old-{}-{n}", process::id()))
+    path.with_file_name(format!(".{name}{ASIDE_MARKER}{}-{n}", process::id()))
+}
+
+/// A file left under an aside name by a save that stopped before it put its text in place.
+struct Backup {
+    /// The name the file goes back to.
+    target: String,
+    path: PathBuf,
+    /// Content modification time, with the backup name breaking ties.
+    order: (i64, i64, OsString),
+}
+
+impl Backup {
+    fn of(item: &fs::DirEntry) -> Option<Backup> {
+        let name = item.file_name();
+        let target = name.to_str().and_then(aside_target)?.to_owned();
+        let meta = item.metadata().ok()?;
+        Some(Backup {
+            target,
+            path: item.path(),
+            order: (meta.mtime(), meta.mtime_nsec(), name),
+        })
+    }
+}
+
+/// Restores files left by interrupted saves before the work is scanned: of each name, the backup
+/// with the newest content goes back to that name when nothing is there, and the older ones stay
+/// where they are. Nothing is ever put over a file that is there.
+///
+/// Only ordinary files under the work are recovered. Hidden directories and symbolic links are
+/// skipped, and whatever cannot be read or moved is left as it is: a folder Vivarium may not look
+/// into never keeps a work from opening.
+pub(crate) fn restore_interrupted_saves(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut backups = Vec::new();
+    for item in entries.filter_map(Result::ok) {
+        let Ok(kind) = item.file_type() else {
+            continue;
+        };
+        if kind.is_dir() {
+            if !item.file_name().as_encoded_bytes().starts_with(b".") {
+                restore_interrupted_saves(&item.path());
+            }
+        } else if kind.is_file() {
+            backups.extend(Backup::of(&item));
+        }
+    }
+    restore_newest_first(backups);
+}
+
+fn restore_newest_first(mut backups: Vec<Backup>) {
+    backups.sort_unstable_by(|a, b| b.order.cmp(&a.order));
+    for backup in backups {
+        let target = backup.path.with_file_name(&backup.target);
+        match move_if_absent(&backup.path, &target) {
+            // The volume decides which spellings refer to the same target.
+            Ok(()) | Err(Errno::EXIST) => {}
+            // Leave the remaining backups in this folder in place if a newer one could not move.
+            Err(_) => break,
+        }
+    }
+}
+
+fn aside_target(name: &str) -> Option<&str> {
+    let (target, suffix) = name.strip_prefix('.')?.rsplit_once(ASIDE_MARKER)?;
+    (!matches!(target, "" | "." | "..") && !suffix.is_empty()).then_some(target)
 }
 
 /// Replaces the bytes of an existing file atomically, but only if it holds the bytes with hash
@@ -231,7 +301,7 @@ fn aside_name(path: &Path) -> PathBuf {
 /// never at the file's path while another program's version is anywhere but there.
 ///
 /// The file is missing from its path between the move and the put-back, the time it takes to read
-/// one file; a program that stops then leaves it whole under the name it was moved to.
+/// one file. If the app stops then, opening the work restores the file from its aside name.
 ///
 /// A file system that cannot exchange two files gets no save at all (see [`can_exchange`]).
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8], base: &str) -> Result<(), WriteError> {
@@ -306,4 +376,170 @@ pub(crate) fn create_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// Makes a folder, and the ones above it that are missing, when it is not there yet.
 pub(crate) fn create_dir(path: &Path) -> io::Result<()> {
     fs::create_dir_all(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::time::Duration;
+
+    use super::*;
+
+    /// Writes `text` to `path` and gives the file the time its bytes were written at, as a save
+    /// that moves a file aside leaves it: the file keeps its own modification time.
+    fn write_at(path: &Path, text: &str, seconds: u64) -> io::Result<()> {
+        fs::write(path, text)?;
+        File::options()
+            .write(true)
+            .open(path)?
+            .set_modified(UNIX_EPOCH + Duration::from_secs(seconds))
+    }
+
+    #[test]
+    fn interrupted_save_restores_the_original_bytes_in_a_nested_folder() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let dir = work.path().join("branches/episode");
+        fs::create_dir_all(&dir)?;
+        let target = dir.join("part-2.md");
+        let backup = dir.join(".part-2.md.vivarium-old-123-0");
+        let pending = dir.join(".part-2.md.vivarium-tmp-123-1");
+        let original = "\u{feff}La marea subía.\r\nSin viento.";
+        fs::write(&backup, original)?;
+        fs::write(&pending, "Unfinished save")?;
+
+        restore_interrupted_saves(work.path());
+        restore_interrupted_saves(work.path());
+
+        assert_eq!(fs::read(&target)?, original.as_bytes());
+        assert!(!backup.exists());
+        assert_eq!(fs::read_to_string(pending)?, "Unfinished save");
+        Ok(())
+    }
+
+    #[test]
+    fn interrupted_save_uses_content_time_even_after_the_older_backup_changes_permissions()
+    -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let target = work.path().join("part-2.md");
+        let older = work.path().join(".part-2.md.vivarium-old-123-0");
+        let newer = work.path().join(".part-2.md.vivarium-old-456-7");
+        // A save that put its text in place and stopped before removing its backup leaves the older
+        // one behind; the next save moves the text that was in place aside, and stops.
+        write_at(&older, "The text before the last save", 1_000)?;
+        write_at(&newer, "The last saved revision", 2_000)?;
+        fs::set_permissions(&older, fs::Permissions::from_mode(0o400))?;
+
+        restore_interrupted_saves(work.path());
+
+        assert_eq!(fs::read_to_string(&target)?, "The last saved revision");
+        assert!(!newer.exists());
+        assert_eq!(
+            fs::read_to_string(&older)?,
+            "The text before the last save",
+            "the older backup is kept where it is"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn interrupted_save_resolves_case_variants_as_the_volume_does() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let dir = work.path();
+        let older = dir.join(".Part-2.md.vivarium-old-123-0");
+        let newer = dir.join(".part-2.md.vivarium-old-456-7");
+        write_at(&older, "The text before the last save", 1_000)?;
+        write_at(&newer, "The last saved revision", 2_000)?;
+        let case_insensitive = dir.join(".part-2.md.vivarium-old-123-0").try_exists()?;
+
+        restore_interrupted_saves(dir);
+
+        assert_eq!(
+            fs::read_to_string(dir.join("part-2.md"))?,
+            "The last saved revision"
+        );
+        assert!(!newer.exists());
+        let earlier = if case_insensitive {
+            older
+        } else {
+            assert!(!older.exists());
+            dir.join("Part-2.md")
+        };
+        assert_eq!(
+            fs::read_to_string(earlier)?,
+            "The text before the last save"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn interrupted_save_keeps_an_existing_file_and_its_backup() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let target = work.path().join("part-2.md");
+        let backup = work.path().join(".part-2.md.vivarium-old-123-0");
+        fs::write(&target, "Outside edit")?;
+        fs::write(&backup, "Earlier version")?;
+
+        restore_interrupted_saves(work.path());
+
+        assert_eq!(fs::read_to_string(target)?, "Outside edit");
+        assert_eq!(fs::read_to_string(backup)?, "Earlier version");
+        Ok(())
+    }
+
+    #[test]
+    fn interrupted_save_keeps_every_backup_of_a_file_that_is_there() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let target = work.path().join("part-2.md");
+        let older = work.path().join(".part-2.md.vivarium-old-123-0");
+        let newer = work.path().join(".part-2.md.vivarium-old-456-7");
+        fs::write(&target, "Outside edit")?;
+        write_at(&older, "The text before the last save", 1_000)?;
+        write_at(&newer, "The last saved revision", 2_000)?;
+
+        restore_interrupted_saves(work.path());
+
+        assert_eq!(fs::read_to_string(&target)?, "Outside edit");
+        assert_eq!(fs::read_to_string(&older)?, "The text before the last save");
+        assert_eq!(fs::read_to_string(&newer)?, "The last saved revision");
+        Ok(())
+    }
+
+    #[test]
+    fn interrupted_save_does_not_follow_symbolic_links() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let outside = tempfile::tempdir()?;
+        let target = outside.path().join("part-2.md");
+        let backup = outside.path().join(".part-2.md.vivarium-old-123-0");
+        let link = work.path().join(".part-2.md.vivarium-old-123-0");
+        symlink(outside.path(), work.path().join("linked"))?;
+        fs::write(&backup, "Other work")?;
+        symlink(&backup, &link)?;
+
+        restore_interrupted_saves(work.path());
+
+        assert!(!target.exists());
+        assert!(!work.path().join("part-2.md").exists());
+        assert_eq!(fs::read_link(link)?, backup);
+        assert_eq!(fs::read_to_string(backup)?, "Other work");
+        Ok(())
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_read_does_not_keep_the_rest_from_being_restored() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let target = work.path().join("part-2.md");
+        let backup = work.path().join(".part-2.md.vivarium-old-123-0");
+        fs::write(&backup, "La marea subía.")?;
+        let reference = work.path().join("reference");
+        fs::create_dir(&reference)?;
+        fs::write(reference.join("notes.md"), "Notas")?;
+        fs::set_permissions(&reference, fs::Permissions::from_mode(0o000))?;
+
+        restore_interrupted_saves(work.path());
+
+        fs::set_permissions(&reference, fs::Permissions::from_mode(0o755))?;
+        assert_eq!(fs::read_to_string(&target)?, "La marea subía.");
+        assert_eq!(fs::read_to_string(reference.join("notes.md"))?, "Notas");
+        Ok(())
+    }
 }

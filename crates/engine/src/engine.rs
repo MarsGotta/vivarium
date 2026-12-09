@@ -46,6 +46,18 @@ struct State {
 }
 
 impl State {
+    fn root(&self) -> Result<&Path, EngineError> {
+        match &self.launch {
+            Launch::Space(root) => Ok(root),
+            _ => Err(EngineError::NotASpace),
+        }
+    }
+
+    fn work(&self, work_id: &str) -> Result<PathBuf, EngineError> {
+        space::work_dir(self.root()?, work_id)
+            .ok_or_else(|| EngineError::NotFound(work_id.to_owned()))
+    }
+
     /// A change to the open file that Vivarium did not write and has not reported yet.
     ///
     /// Its bytes are compared at every look: a program can leave other bytes with the size and the
@@ -137,11 +149,17 @@ impl Engine {
 
     /// Opens a work: its title and its branches in tree order.
     ///
+    /// A part that an interrupted save left under its aside name is put back first. What recovery
+    /// cannot read or move is left as it is and never keeps the work from opening.
+    ///
     /// # Errors
-    /// When the app was not launched on a space or the work is not there.
+    /// When the app was not launched on a space, or the work is not there.
     pub fn open_work(&self, work_id: &str) -> Result<WorkView, EngineError> {
-        let work = self.work(work_id)?;
-        let summary = space::works(&self.root()?, &self.kit)
+        // Hold the same lock as a save so recovery cannot pick up a file still being saved.
+        let state = lock(&self.state);
+        let work = state.work(work_id)?;
+        store::restore_interrupted_saves(&work);
+        let summary = space::works(state.root()?, &self.kit)
             .into_iter()
             .find(|work| work.id == work_id);
         let nodes = tree::scan(&work, &self.kit);
@@ -311,15 +329,11 @@ impl Engine {
     }
 
     fn root(&self) -> Result<PathBuf, EngineError> {
-        match &lock(&self.state).launch {
-            Launch::Space(root) => Ok(root.clone()),
-            _ => Err(EngineError::NotASpace),
-        }
+        lock(&self.state).root().map(Path::to_path_buf)
     }
 
     fn work(&self, work_id: &str) -> Result<PathBuf, EngineError> {
-        space::work_dir(&self.root()?, work_id)
-            .ok_or_else(|| EngineError::NotFound(work_id.to_owned()))
+        lock(&self.state).work(work_id)
     }
 }
 
@@ -401,5 +415,82 @@ fn edit(edit: BlockEdit) -> Edit {
                 .collect(),
         },
         BlockEdit::Fixed { id } => Edit::Fixed { id },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    /// The text of the part an interrupted save left aside in [`space_with_a_part_moved_aside`].
+    const ORIGINAL: &str =
+        "---\ntype: Branch\nx-vivarium-level: part\nx-vivarium-order: 2\n---\n\nLa marea subía.";
+
+    /// An author space with the work "tidewater", whose branches folder holds a part that an
+    /// interrupted save moved aside: the space, the branches folder and the name it was moved to.
+    fn space_with_a_part_moved_aside()
+    -> Result<(tempfile::TempDir, PathBuf, PathBuf), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        let work = space.path().join("tidewater");
+        let branches = work.join("branches");
+        fs::create_dir_all(&branches)?;
+        fs::write(space.path().join("vivarium.yml"), "")?;
+        fs::write(work.join("index.md"), "---\nokf_version: \"0.3\"\n---\n")?;
+        let backup = branches.join(".part-2.md.vivarium-old-123-0");
+        fs::write(&backup, ORIGINAL)?;
+        Ok((space, branches, backup))
+    }
+
+    /// A folder of the work that Vivarium may not look into.
+    fn unreadable_folder(work: &Path) -> std::io::Result<PathBuf> {
+        let folder = work.join("reference");
+        fs::create_dir(&folder)?;
+        fs::write(folder.join("notes.md"), "Notas")?;
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o000))?;
+        Ok(folder)
+    }
+
+    #[test]
+    fn opening_a_work_restores_an_interrupted_save_before_scanning_branches()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (space, branches, backup) = space_with_a_part_moved_aside()?;
+        let (events, _receiver) = std::sync::mpsc::channel();
+        let engine = Engine::start(events)?;
+        engine.open_space(space.path());
+        let opened = engine.open_work("tidewater")?;
+
+        assert!(
+            opened
+                .nodes
+                .iter()
+                .any(|node| node.id == "branches/part-2.md")
+        );
+        assert_eq!(fs::read(branches.join("part-2.md"))?, ORIGINAL.as_bytes());
+        assert!(!backup.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn opening_a_work_restores_an_interrupted_save_beside_a_folder_it_cannot_read()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (space, branches, _) = space_with_a_part_moved_aside()?;
+        let reference = unreadable_folder(&space.path().join("tidewater"))?;
+        let (events, _receiver) = std::sync::mpsc::channel();
+        let engine = Engine::start(events)?;
+        engine.open_space(space.path());
+        let opened = engine.open_work("tidewater")?;
+        fs::set_permissions(&reference, fs::Permissions::from_mode(0o755))?;
+
+        assert!(
+            opened
+                .nodes
+                .iter()
+                .any(|node| node.id == "branches/part-2.md"),
+            "the work opens with the part an interrupted save left aside"
+        );
+        assert_eq!(fs::read(branches.join("part-2.md"))?, ORIGINAL.as_bytes());
+        Ok(())
     }
 }
