@@ -1,6 +1,7 @@
 //! The window around the UI: it takes focus when it opens, it does not close until the UI has saved
 //! what the author typed, and in debug builds it may open in an appearance the Mac is not using, so
-//! the design checks can look at both.
+//! the design checks can look at both, and in debug builds the checks open it off screen, where it takes
+//! no focus (`debug_window`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -23,10 +24,16 @@ impl Closing {
     }
 }
 
-/// Takes focus at start, so the web view is never treated as hidden while it is being driven.
+/// Takes focus at start, so the web view is never treated as hidden while it is being driven. A debug
+/// build the checks opened off screen takes none: the author's own app keeps it.
 pub(crate) fn prepare(window: &WebviewWindow) -> tauri::Result<()> {
     #[cfg(debug_assertions)]
-    debug_appearance(window)?;
+    {
+        debug_appearance(window)?;
+        if crate::debug_window::offscreen() {
+            return crate::debug_window::keep_visible(window);
+        }
+    }
     window.set_focus()
 }
 
