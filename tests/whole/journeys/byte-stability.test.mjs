@@ -174,6 +174,63 @@ test('writing-7 · variation: a word typed in the first line of a hard-wrapped p
   }
 });
 
+// Two edits in the same hard-wrapped paragraph before the autosave (the pause is 2 seconds, and the
+// author keeps typing): the line endings that lie between the two words stay as they were, in a CRLF
+// file and in an LF one. Only the two words are different in the file.
+const TWO_EDITS = [
+  {
+    what: 'part-3.md of chapter 5, CRLF: "lluvia" → "niebla" and "vacío" → "oscuro"',
+    paragraph: WRAPPED_CRLF,
+    swaps: [['lluvia', 'niebla'], ['vacío', 'oscuro']],
+  },
+  {
+    what: 'part-2.md of the corpus, LF: "despacio" → "con calma" and "pliegues" → "dobleces"',
+    paragraph: 'Iris leyó la carta despacio,\nsin saltarse una línea,\ny la dobló otra vez por los mismos pliegues.',
+    swaps: [['despacio', 'con calma'], ['pliegues', 'dobleces']],
+    corpusPart: 2,
+  },
+];
+
+test('writing-7 · variation: two words replaced in one hard-wrapped paragraph before the autosave change only those two words: the line endings between them keep their bytes', async () => {
+  for (const { what, paragraph, swaps, corpusPart } of TWO_EDITS) {
+    const space = corpusPart ? makeCorpusSpace() : makeSpace({ additions: [['space-additions/part-3-crlf-wrapped.md', `${CHAPTER_5}/part-3.md`]] });
+    const rel = corpusPart ? `${CORPUS_CHAPTER}/part-${corpusPart}.md` : `${CHAPTER_5}/part-3.md`;
+    const original = bytes(space, rel);
+    const before = snapshot(space);
+    const app = await launchApp(space);
+    try {
+      const { browser } = app;
+      if (corpusPart) {
+        const rows = await corpusRows(browser);
+        await openRow(browser, rows[1 + corpusPart]);
+      } else {
+        await openWork(browser);
+        await expandAll(browser);
+        await openBranch(browser, 'Parte (III)');
+      }
+      await sleep(500);
+      const block = await page(browser, 'caretInBlock', paragraph.replace(/\r?\n/g, ' '), 'end');
+      let lastKey = Date.now();
+      let expected = original.toString('utf8');
+      for (const [from, to] of swaps) {
+        assert.equal(await page(browser, 'selectWord', block, from), true, `${what}: the check could not select "${from}"`);
+        await sleep(50);
+        lastKey = await type(browser, to, { gap: 30 });
+        assert.equal(expected.split(from).length, 2, `${what}: "${from}" is in the file once`);
+        expected = expected.replace(from, to);
+      }
+      await waitForSave(space, rel, original, lastKey);
+      await sleep(1000);
+      assert.ok(!bytes(space, rel).equals(original), `${what}: the edit was never saved`);
+      assertSameBytes(bytes(space, rel), Buffer.from(expected, 'utf8'), `${what}: the only differences are the two words (the line endings between them as they were)`);
+      assert.equal(snapshotDiff(before, snapshot(space)), `changed ${rel}`, `${what}: no other file of the space changed`);
+    } finally {
+      await app.close();
+      removeSpace(space);
+    }
+  }
+});
+
 const BEFORE_BREAK = '—No hace falta que te quedes —dijo Nora.';
 
 test('writing-8 · editing the paragraph before a "* * *" scene break keeps the break and the footnote "[^1]: Fue en noviembre." byte for byte, both shown as blocks the author cannot type into', async () => {

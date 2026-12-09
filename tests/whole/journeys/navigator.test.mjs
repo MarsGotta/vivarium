@@ -128,3 +128,36 @@ test('writing-3 · variation: branches whose front matter quotes its keys and va
     removeSpace(space);
   }
 });
+
+// YAML reads an escape inside a double-quoted key or value as the character it names: "\x74ype" is
+// the key "type", "x-vivarium-\u006cevel" the key "x-vivarium-level", "Br\x61nch" the value "Branch".
+// The rule counts as a branch every file whose front matter says type "Branch" and a level the kit
+// defines, however the YAML spells it, and as no branch a file whose escaped type reads "Note".
+test('writing-3 · variation: branches whose front matter spells keys and values with YAML escapes appear in the navigator with their status, and a file whose escaped type reads Note does not', async () => {
+  const space = makeSpace({
+    additions: [
+      ['space-additions/part-3-escaped-keys.md', `${CHAPTER_5}/part-3.md`],
+      ['space-additions/part-4-escaped-values.md', `${CHAPTER_5}/part-4.md`],
+      ['space-additions/part-5-escaped-note.md', `${CHAPTER_5}/part-5.md`],
+    ],
+  });
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    const rows = await expandAll(browser);
+    const listing = rows.map((r) => r.text).join(' | ');
+    assert.deepEqual(
+      rows.map((r) => `${r.label}${r.status ? ` · ${r.status}` : ''}`),
+      ['Episodio 3', 'Capítulo 5', 'Parte (I) · publicada', 'Parte (II) · borrador', 'Parte (III) · publicada', 'Parte (IV) · publicada'],
+      `chapter 5 lists its two parts and the two whose YAML is escaped, with the status the escapes spell ("stable"), and no entry for "part-5.md", whose escaped type reads Note: ${listing}`,
+    );
+    const keys = await firstBlockAfterClick(browser, 4);
+    assert.deepEqual(keys.blocks.map((b) => b.text), ['Las claves de este archivo llevan escapes de YAML.'], 'part 3 opens with its prose and none of its front matter');
+    const values = await firstBlockAfterClick(browser, 5);
+    assert.deepEqual(values.blocks.map((b) => b.text), ['Los valores de este archivo llevan escapes de YAML.'], 'part 4 opens with its prose and none of its front matter');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
