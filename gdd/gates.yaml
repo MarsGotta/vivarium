@@ -7,21 +7,18 @@ guarantee: rule
 # sees output within its first minute; plain JSON only prints at the end and the layer stops the run.
 levels:
   claude:
-    # Roles run without the remember plugin, whose hooks write .remember/ into the copy being judged.
-    launch: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --settings '{\"enabledPlugins\":{\"remember@claude-plugins-official\":false}}'"
-    read_only: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --settings '{\"enabledPlugins\":{\"remember@claude-plugins-official\":false}}' --permission-mode plan --allowedTools Read Grep Glob Skill --disallowedTools Write Edit NotebookEdit Bash --"
+    # Roles load only the GDD plugin: no user, project or local settings, hooks, plugins, MCP servers or
+    # automatic memory (gdd-prepare levels.md, "Choose what each launch loads"; product owner, 2026-12-09).
+    launch: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --setting-sources= --strict-mcp-config --plugin-dir '/Users/marsgotta/Projects/gdd-publicado' --settings '{\"autoMemoryEnabled\":false}' --permission-mode auto"
+    read_only: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --setting-sources= --strict-mcp-config --plugin-dir '/Users/marsgotta/Projects/gdd-publicado' --settings '{\"autoMemoryEnabled\":false}' --permission-mode plan --allowedTools Read Grep Glob Skill --disallowedTools Write Edit NotebookEdit Bash --"
     light: "claude-haiku-5-5"
     standard: "claude-sonnet-5-5"
     deep: "claude-opus-5-5"
-    # The reviewer runs on Claude's deep level until the layer lets a Codex reviewer write its list of proofs
-    # (product owner, 2026-12-09). The Codex reviewer it replaces, to restore then:
-    # reviewer:
-    #   launch: "codex exec --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh"
-    #   read_only: "codex exec --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh -s read-only"
-    #   deep: "gpt-6.2-sol"
-
-# Sets up a fresh copy for the gates: the judges' tools under gdd/checks/, then the product's dependencies.
-install: "sh gdd/checks/install.sh"
+    reviewer:
+      # Codex Sol again (product owner, 2026-12-09), in a workspace-write sandbox so it can record its proofs.
+      launch: "codex exec --ignore-user-config --disable hooks --disable apps --disable remote_plugin -c 'plugins={\"gdd@gdd\"={enabled=true}}' --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh --sandbox workspace-write -c sandbox_workspace_write.network_access=true"
+      read_only: "codex exec --ignore-user-config --disable hooks --disable apps --disable remote_plugin -c 'plugins={\"gdd@gdd\"={enabled=true}}' --json --skip-git-repo-check -m <model> -c model_reasoning_effort=xhigh -s read-only"
+      deep: "gpt-6.2-sol"
 
 # Every copy compiles through one sccache cache, so Tauri's crates compile once and are reused by every
 # copy, while each copy keeps its own target folder and can run beside the others (product owner,
