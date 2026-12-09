@@ -7,13 +7,16 @@
 //! `tests/whole/support/app.mjs`). These things make that so, and each one is needed:
 //!
 //! - AppKit's frame constraint is overridden before any window is made, because otherwise AppKit pulls a
-//!   window that lies wholly off a screen back onto the nearest one whenever its frame is set (a
-//!   borderless style alone does not stop it), and Tauri sets the window's position as it opens;
+//!   window that lies wholly off a screen back onto the nearest one whenever its frame is set, and Tauri
+//!   sets the window's position as it opens;
 //! - the window is created far from every screen and is put outside the union of every screen's frame,
-//!   not only the main one, so no arrangement of displays reaches it, from the moment it opens;
+//!   not only the main one, so no arrangement of displays reaches it, from the moment it opens. Only its
+//!   place changes: it keeps the decorations the author's window has, the native close, minimize and zoom
+//!   controls, so the design checks see the same title bar;
 //! - the app is an accessory, the activation policy of an app with no Dock icon and no place in the
 //!   app switcher, and it does not activate itself when it starts (`shell::prepare` does not focus it
-//!   either);
+//!   either). The policy is set on the runtime before it runs (`app`), because Tao applies it as the app
+//!   finishes launching, before any setup hook;
 //! - WebKit's background throttling is off, so the page keeps running its timers as one in view does, and
 //!   WebKit is told not to judge the page by what the screens show (`keep_visible`), so it reads as
 //!   visible and not as hidden, which it would be in a window nobody can see.
@@ -54,15 +57,13 @@ pub(crate) fn builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
 }
 
 /// The window the configuration describes opens as described above. The installed app's
-/// `tauri.conf.json` is untouched: this changes the copy the debug build reads.
+/// `tauri.conf.json` is untouched: this changes the copy the debug build reads. Only the window's place
+/// changes; its decorations stay as configured, so the native window controls are still drawn.
 pub(crate) fn context<R: Runtime>(context: &mut Context<R>) {
     if !offscreen() {
         return;
     }
     for window in &mut context.config_mut().app.windows {
-        window.decorations = false;
-        // The traffic lights belong to a frame: Tao expects to find them and stops without one.
-        window.traffic_light_position = None;
         window.center = false;
         window.x = Some(FAR_AWAY);
         window.y = Some(FAR_AWAY);
@@ -76,7 +77,9 @@ pub(crate) fn context<R: Runtime>(context: &mut Context<R>) {
     leave_frame_unconstrained();
 }
 
-/// The app has no Dock icon and is not in the app switcher.
+/// The app has no Dock icon and is not in the app switcher. Called after the runtime is built and before
+/// it runs: Tao applies the activation policy as the app finishes launching, before any setup hook, so the
+/// policy must be set on the runtime beforehand to hold from the moment the app registers with the system.
 pub(crate) fn app<R: Runtime>(app: &mut App<R>) {
     #[cfg(target_os = "macos")]
     if offscreen() {

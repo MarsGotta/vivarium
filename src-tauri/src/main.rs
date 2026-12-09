@@ -42,10 +42,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut context = tauri::generate_context!();
     #[cfg(debug_assertions)]
     debug_window::context(&mut context);
-    builder
+    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
+    let mut app = builder
         .setup(move |app| {
-            #[cfg(debug_assertions)]
-            debug_window::app(app);
             forward(app.handle().clone(), inbox);
             let window = app
                 .get_webview_window("main")
@@ -55,8 +54,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         })
         .on_window_event(shell::on_window_event)
         .invoke_handler(commands::handler())
-        .build(context)?
-        .run(|app, event| shell::on_run_event(app, &event));
+        .build(context)?;
+    // Debug builds only: the accessory policy is set on the runtime before it runs. Tao applies the
+    // activation policy as the app finishes launching, before the setup hook runs, so a policy set in
+    // setup would leave the app registered as a regular app — in the Dock and the app switcher — for a
+    // moment. Set here, it launches as an accessory from the start.
+    #[cfg(debug_assertions)]
+    debug_window::app(&mut app);
+    app.run(|app, event| shell::on_run_event(app, &event));
     Ok(())
 }
 
