@@ -1,7 +1,7 @@
 ---
 contract: gdd/2
 id: quiet-gate-windows
-version: 1
+version: 2
 scenarios: [quiet-1, quiet-2, quiet-3]
 backlog: quiet-gate-windows
 ---
