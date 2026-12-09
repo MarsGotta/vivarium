@@ -9,6 +9,14 @@
 // 2026-12-08: "si, hazlo con el ajuste de depuración"). The installed app has no such setting, and
 // nothing here touches the Mac's preferences.
 //
+// VIVARIUM_DEBUG_WINDOW=offscreen is the debug build's setting that keeps the checks off the author's
+// screen (the person's decision for quiet-gate-windows, 2026-12-09: "si", to opening the debug app off
+// screen without taking focus): the window lies outside every screen, the app has no Dock icon and is not
+// in the app switcher, and nothing takes the keyboard focus. It is a variable of its own, beside
+// VIVARIUM_DEBUG_APPEARANCE, and every launch through this file sets it, so every whole gate (start,
+// journeys, design) opens the app off screen. Only a debug build reads it: the installed app opens on
+// screen as always.
+//
 // Each launch gets its own port and its own HOME, so no state survives from one launch to the next
 // except what the space itself holds.
 import { execFileSync, spawn } from 'node:child_process';
@@ -83,14 +91,22 @@ async function waitForServer(port, child, output) {
 /**
  * Starts the app on `folder` and opens a WebDriver session to it. `env` adds variables to the app's own
  * (support/hold-rename.mjs uses it to load its interposer).
- * Returns `{ browser, close }`; `close()` ends the session and the process.
+ * Returns `{ browser, pid, output, close }`; `pid` is the app's process, and `close()` ends the session and
+ * the process. The app opens off screen, with VIVARIUM_DEBUG_WINDOW=offscreen, whatever the caller's own
+ * environment holds.
  */
 export async function launchApp(folder, { appearance, env: extra = {} } = {}) {
   const binary = appBinary();
   const port = await freePort();
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-home-')));
   const output = [];
-  const env = { ...process.env, HOME: home, TAURI_WEBDRIVER_PORT: String(port), WDIO_EMBEDDED_SERVER: 'true' };
+  const env = {
+    ...process.env,
+    HOME: home,
+    TAURI_WEBDRIVER_PORT: String(port),
+    WDIO_EMBEDDED_SERVER: 'true',
+    VIVARIUM_DEBUG_WINDOW: 'offscreen',
+  };
   delete env.VIVARIUM_DEBUG_APPEARANCE;
   if (appearance) env.VIVARIUM_DEBUG_APPEARANCE = appearance;
   Object.assign(env, extra);
@@ -127,6 +143,7 @@ export async function launchApp(folder, { appearance, env: extra = {} } = {}) {
     });
     return {
       browser,
+      pid: child.pid,
       output,
       async close() {
         await browser.deleteSession().catch(() => {});
