@@ -31,6 +31,7 @@ pub(crate) fn prepare(window: &WebviewWindow) -> tauri::Result<()> {
     {
         debug_appearance(window)?;
         if crate::debug_window::offscreen() {
+            crate::debug_window::place_offscreen(window)?;
             return crate::debug_window::keep_visible(window);
         }
     }
