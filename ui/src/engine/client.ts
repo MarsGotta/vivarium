@@ -9,6 +9,8 @@ import type {
   BranchView,
   CopyReceipt,
   CommentAction,
+  CommentCard,
+  CommentCreated,
   CommentEditState,
   CommentPlacement,
   CommentReceipt,
@@ -61,6 +63,7 @@ export const client = {
   // The text is saved, or there was none: the app may close.
   confirmClose: () => call<void>('confirm_close'),
   openWork: (workId: string) => call<WorkView>('open_work', { workId }),
+  serveWork: (workId: string) => call<void>('serve_work', { workId }),
   // What opening the work offers to pick up: "Dónde estamos" and the branch whose file changed last. Nothing is opened.
   resume: (workId: string) => call<Resume>('resume', { workId }),
   // The app's clock, in seconds since 1970: the system's, or the one a debug build was told to read.
@@ -69,6 +72,8 @@ export const client = {
   openBranch: (workId: string, branchId: string) => call<BranchView>('open_branch', { workId, branchId }),
   // Reads the file as it is now without making it the open one: the version that came from outside.
   peekBranch: (workId: string, branchId: string) => call<BranchView>('peek_branch', { workId, branchId }),
+  branchComments: (workId: string, branchId: string, revision: string) =>
+    call<CommentCard[]>('branch_comments', { workId, branchId, revision }),
   // `base` is the editor's revision, or the outside revision the author chose to replace.
   saveBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[], target: { base: string; keepMine?: boolean; review: CommentEditState }) =>
     call<SaveReceipt>('save_branch', { workId, branchId, blocks, base: target.base, keepMine: target.keepMine ?? false, review: target.review }),
@@ -99,4 +104,6 @@ export const client = {
   /** Calls `handler` each time the engine sees the open branch change on disk. Returns how to stop. */
   onBranchChangedOutside: (handler: (change: OutsideChange) => void): Promise<() => void> =>
     listen<OutsideChange>('branch-changed-outside', (event) => handler(event.payload)),
+  onCommentCreated: (handler: (change: CommentCreated) => void): Promise<() => void> =>
+    listen<CommentCreated>('comment-created', (event) => handler(event.payload)),
 };

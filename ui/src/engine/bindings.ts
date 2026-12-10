@@ -334,6 +334,20 @@ blocks: Block[] | null,
  */
 recorded: boolean, }
 
+export interface CommentCreated {
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The branch the comment is anchored in.
+ */
+branchId: string,
+/**
+ * The saved comment.
+ */
+comment: Comment, }
+
 export interface BranchView {
 /**
  * The branch's identifier.

@@ -3,10 +3,10 @@
 
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CommentAction, CommentEditState,
-    CommentPlacement, CommentReceipt, CopyReceipt, Engine, EngineError, ErrorCode, NormReport,
-    PublishInfo, PublishReceipt, Resume, SaveReceipt, SpaceStatus, VersionList, VersionText,
-    WorkView,
+    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CommentAction, CommentCard,
+    CommentEditState, CommentPlacement, CommentReceipt, CopyReceipt, Engine, EngineError,
+    ErrorCode, NormReport, PublishInfo, PublishReceipt, Resume, SaveReceipt, SpaceStatus,
+    VersionList, VersionText, WorkView,
 };
 
 use crate::{
@@ -39,6 +39,15 @@ async fn space_status(engine: State<'_, Engine>) -> Reply<SpaceStatus> {
 #[tauri::command]
 async fn open_work(engine: State<'_, Engine>, work_id: String) -> Reply<WorkView> {
     blocking(&engine, move |engine| engine.open_work(&work_id)).await
+}
+
+#[tauri::command]
+async fn serve_work(engine: State<'_, Engine>, work_id: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.serve_work(&work_id);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -82,6 +91,19 @@ async fn peek_branch(
 ) -> Reply<BranchView> {
     blocking(&engine, move |engine| {
         engine.peek_branch(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn branch_comments(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    revision: String,
+) -> Reply<Vec<CommentCard>> {
+    blocking(&engine, move |engine| {
+        engine.branch_comments(&work_id, &branch_id, &revision)
     })
     .await
 }
@@ -232,7 +254,7 @@ async fn confirm_close(
     closing: State<'_, Closing>,
 ) -> Reply<()> {
     blocking(&engine, |engine| {
-        engine.record_version();
+        engine.shutdown();
         Ok(())
     })
     .await?;
@@ -290,11 +312,13 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         space_status,
         confirm_close,
         open_work,
+        serve_work,
         resume,
         clock_now,
         close_work,
         open_branch,
         peek_branch,
+        branch_comments,
         save_branch,
         comment_action,
         copy_for_publishing,

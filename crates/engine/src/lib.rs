@@ -3,6 +3,7 @@
 //! The engine does not depend on the app. It reports what happens on disk through one channel the
 //! app hands it at startup, and the app forwards it to the UI.
 
+mod ai;
 mod bindings;
 mod comments;
 mod engine;
@@ -10,6 +11,7 @@ mod error;
 mod kit;
 mod payload;
 mod publish;
+mod random;
 mod roots;
 mod space;
 mod store;
@@ -24,8 +26,8 @@ pub use engine::{Engine, EngineEvent};
 pub use error::EngineError;
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
-    BranchView, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
-    NormReport, NormSlip, OutsideChange, PublishInfo, PublishOutcome, PublishReceipt, Resume, Run,
-    SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary,
-    WorkView,
+    BranchView, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus,
+    NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo, PublishOutcome,
+    PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText,
+    WhereWeAre, WorkSummary, WorkView,
 };

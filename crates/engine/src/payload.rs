@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::comments::CommentCard;
+use crate::comments::{Comment, CommentCard};
 
 /// A stable code the UI can switch on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -465,6 +465,18 @@ pub struct PublishReceipt {
     pub blocks: Option<Vec<Block>>,
     /// The comments when a different revision has to be shown.
     pub comments: Option<Vec<CommentCard>>,
+}
+
+/// A comment that an agent left on a branch.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CommentCreated {
+    /// The work.
+    pub work_id: String,
+    /// The branch the comment is anchored in.
+    pub branch_id: String,
+    /// The saved comment.
+    pub comment: Comment,
 }
 
 impl From<&vivarium_core::Level> for LevelInfo {

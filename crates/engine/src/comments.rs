@@ -3,6 +3,7 @@
 
 use std::{collections::BTreeMap, ops::Range, path::Path};
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use vivarium_core::{CommentProse, CommentSpan, Document, Quote};
@@ -10,8 +11,9 @@ use vivarium_core::{CommentProse, CommentSpan, Document, Quote};
 use crate::{
     error::EngineError,
     payload::Block,
+    random,
     store::{
-        Action, Decision, Store,
+        Action, Decision, Directory, Store, hash,
         review::{self, Sidecar},
     },
 };
@@ -27,7 +29,7 @@ pub enum CommentAuthor {
 }
 
 /// The review lens that produced a comment.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum CommentLabel {
     /// Language norms.
@@ -224,6 +226,63 @@ pub struct CommentReceipt {
 struct Leaves {
     version: u8,
     comments: Vec<Comment>,
+    // A proposal and its initial placement are saved together. Later edits use the tracking sidecar.
+    #[serde(default, skip_serializing_if = "Tracking::is_empty")]
+    initial_anchors: Tracking,
+}
+
+pub(crate) struct Proposal<'a> {
+    pub(crate) quote: &'a str,
+    pub(crate) label: Option<CommentLabel>,
+    pub(crate) rationale: &'a str,
+    pub(crate) proposal: Option<&'a str>,
+    pub(crate) at: &'a str,
+}
+
+/// Keeps an agent's comment on saved prose under the same review lock and store as author notes.
+pub(crate) fn propose(
+    store: &mut Store,
+    work: &Directory,
+    branch: &Path,
+    proposal: &Proposal<'_>,
+) -> Result<Comment, EngineError> {
+    let relative = branch
+        .strip_prefix(work.path())
+        .map_err(std::io::Error::other)?;
+    let source = String::from_utf8(work.read(relative)?).map_err(std::io::Error::other)?;
+    let revision = hash(source.as_bytes());
+    let document = Document::parse(source);
+    let prose = CommentProse::new(&document);
+    let range = prose
+        .proposal_range(proposal.quote)
+        .ok_or_else(missing_quote)?;
+    let anchor = prose.quote(range.clone()).ok_or_else(missing_quote)?;
+    let mut review = Review::read_at(work, branch, &revision)?;
+    let comment = Comment {
+        id: random::uuid()?,
+        author: CommentAuthor::Ai,
+        label: proposal.label,
+        quote: anchor.quote,
+        prefix: anchor.prefix,
+        suffix: anchor.suffix,
+        rationale: proposal.rationale.to_owned(),
+        proposal: proposal.proposal.map(str::to_owned),
+        status: CommentStatus::Open,
+        reason: None,
+        created_at: proposal.at.to_owned(),
+        thread: Vec::new(),
+    };
+    review.initial_anchors.insert(
+        comment.id.clone(),
+        context_at(&prose, Some(range), &revision),
+    );
+    review.comments.push(comment.clone());
+    review.save_leaves(store)?;
+    Ok(comment)
+}
+
+fn missing_quote() -> EngineError {
+    EngineError::Invalid("the quote could not be located in the saved prose".to_owned())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -312,17 +371,23 @@ pub(crate) struct Review {
     leaves: Sidecar,
     tracking: Sidecar,
     comments: Vec<Comment>,
+    initial_anchors: Tracking,
     anchors: Tracking,
     revision: String,
 }
 
 impl Review {
     pub(crate) fn read(work: &Path, branch: &Path, revision: &str) -> Result<Self, EngineError> {
+        Self::read_at(&Directory::open(work)?, branch, revision)
+    }
+
+    fn read_at(work: &Directory, branch: &Path, revision: &str) -> Result<Self, EngineError> {
         let leaves = review::leaves(work, branch)?;
         let tracking = review::tracking(work, branch)?;
         let saved = leaves.decode::<Leaves>()?.unwrap_or(Leaves {
             version: 1,
             comments: vec![],
+            initial_anchors: Tracking::new(),
         });
         if saved.version != 1 {
             return Err(EngineError::Invalid("unknown leaves version".to_owned()));
@@ -336,6 +401,7 @@ impl Review {
             leaves,
             tracking,
             comments: saved.comments,
+            initial_anchors: saved.initial_anchors,
             anchors,
             revision: revision.to_owned(),
         })
@@ -561,7 +627,11 @@ impl Review {
     }
 
     fn resolve(&self, prose: &CommentProse<'_>, comment: &Comment) -> Option<Range<usize>> {
-        match self.anchors.get(&comment.id) {
+        match self
+            .anchors
+            .get(&comment.id)
+            .or_else(|| self.initial_anchors.get(&comment.id))
+        {
             Some(Some(context)) if context.revision == self.revision => {
                 quote_matches(prose, &context.range, comment).then(|| context.range.clone())
             }
@@ -698,6 +768,7 @@ impl Review {
             &Leaves {
                 version: 1,
                 comments: self.comments.clone(),
+                initial_anchors: self.initial_anchors.clone(),
             },
         )?;
         Ok(())
@@ -762,7 +833,8 @@ fn move_through_splice(
 
 /// Publication also understands leaves written by earlier fixtures holding only status.
 pub(crate) fn open_comments(work: &Path, branch: &Path) -> u32 {
-    let value = review::leaves(work, branch)
+    let value = Directory::open(work)
+        .and_then(|work| review::leaves(&work, branch))
         .ok()
         .and_then(|file| file.decode::<serde_json::Value>().ok())
         .flatten();
@@ -786,7 +858,7 @@ mod tests {
     fn publishing_counts_existing_open_leaves_with_status_only() -> Result<(), EngineError> {
         let work = tempfile::tempdir()?;
         let path = work.path().join("branches/part-2.md");
-        review::leaves(work.path(), &path)?.save(
+        review::leaves(&Directory::open(work.path())?, &path)?.save(
             &mut Store::default(),
             &serde_json::json!({
                 "comments": [{ "status": "open" }, { "status": "open" }, { "status": "resolved" }]

@@ -1,0 +1,177 @@
+//! The server itself: the tools of the open work, on 127.0.0.1 only, behind the bearer token of the
+//! run. A request that does not carry the token is refused before anything else looks at it.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::Sender;
+
+use axum::Router;
+use axum::extract::{Request, State};
+use axum::http::StatusCode;
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ListToolsResult,
+    PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+};
+use rmcp::service::RequestContext;
+use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
+use tokio_util::sync::CancellationToken;
+use vivarium_core::Kit;
+
+use super::{CommentWriter, Now, tools};
+use crate::engine::EngineEvent;
+use crate::{store::Directory, tree};
+
+/// The path the tools are served on.
+pub(super) const PATH: &str = "/mcp";
+
+const INSTRUCTIONS: &str = "Vivarium's tools for the work the author has open. Read it with list_branches, read_branch and read_where_we_are, and leave what you notice with propose_comment. Nothing here writes the author's text.";
+
+/// What a tool call works on: the open work, the tools it may call, and the channel the app listens to.
+#[derive(Clone)]
+pub(crate) struct Vivarium {
+    directory: Directory,
+    pub(super) work: String,
+    pub(super) kit: Arc<Kit>,
+    pub(super) events: Sender<EngineEvent>,
+    pub(super) now: Now,
+    pub(super) write: CommentWriter,
+    tools: Arc<Vec<Tool>>,
+}
+
+impl Vivarium {
+    pub(crate) fn new(
+        work: String,
+        directory: Directory,
+        kit: Arc<Kit>,
+        events: Sender<EngineEvent>,
+        now: Now,
+        write: CommentWriter,
+    ) -> Option<Self> {
+        Some(Self {
+            directory,
+            work,
+            kit,
+            events,
+            now,
+            write,
+            tools: Arc::new(tools::all()?),
+        })
+    }
+
+    /// The folder of the open work, when it is still there.
+    pub(super) fn work_dir(&self) -> Option<&Directory> {
+        self.directory.is_current().then_some(&self.directory)
+    }
+
+    /// The file of the branch `id`, when `id` names a branch of the open work: nothing outside the
+    /// work, no `..`, and no file that is not a branch, is ever named here.
+    pub(super) fn branch_file(&self, work: &Directory, id: &str) -> Option<PathBuf> {
+        tree::scan_open(work, &self.kit)
+            .iter()
+            .any(|node| node.id == id)
+            .then(|| work.path().join(id))
+    }
+}
+
+impl ServerHandler for Vivarium {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_instructions(INSTRUCTIONS)
+    }
+
+    async fn list_tools(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListToolsResult, McpError> {
+        Ok(ListToolsResult::with_all_items(self.tools.as_ref().clone()))
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, McpError> {
+        let server = self.clone();
+        let name = request.name.to_string();
+        let arguments = request.arguments.unwrap_or_default();
+        // The tools read the author's files and write through the store: off the async threads.
+        let answer =
+            tokio::task::spawn_blocking(move || tools::call(&server, &name, arguments)).await;
+        Ok(match answer {
+            Ok(result) => result,
+            Err(error) => CallToolResult::error(vec![ContentBlock::text(format!(
+                "the tool could not be run: {error}"
+            ))]),
+        }
+        .into())
+    }
+}
+
+/// Stop accepting connections and drop open HTTP streams when the work closes.
+pub(super) async fn serve(
+    listener: tokio::net::TcpListener,
+    stop: CancellationToken,
+    token: Arc<str>,
+    server: Vivarium,
+) {
+    let config = StreamableHttpServerConfig::default().enforce_origin_validation();
+    let service = StreamableHttpService::new(
+        move || Ok(server.clone()),
+        Arc::new(LocalSessionManager::default()),
+        config,
+    );
+    let app = Router::new()
+        .nest_service(PATH, service)
+        .fallback(|| async { StatusCode::NOT_FOUND })
+        .layer(middleware::from_fn_with_state(token, bearer));
+    tokio::select! {
+        biased;
+        () = stop.cancelled() => {}
+        _ = axum::serve(listener, app) => {}
+    }
+}
+
+/// Refuses every request that does not carry the token of this run.
+async fn bearer(State(token): State<Arc<str>>, request: Request, next: Next) -> Response {
+    let given = request
+        .headers()
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split_once(' '))
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+        .map(|(_, token)| token);
+    match given {
+        Some(given) if same(given.as_bytes(), token.as_bytes()) => next.run(request).await,
+        _ => StatusCode::UNAUTHORIZED.into_response(),
+    }
+}
+
+/// Whether two secrets are the same, in the same time whatever they hold.
+fn same(given: &[u8], token: &[u8]) -> bool {
+    given.len() == token.len()
+        && given
+            .iter()
+            .zip(token)
+            .fold(0_u8, |difference, (left, right)| {
+                difference | (left ^ right)
+            })
+            == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_secrets_are_the_same_only_when_every_byte_is() {
+        assert!(same(b"token", b"token"));
+        assert!(!same(b"token", b"toke"));
+        assert!(!same(b"token", b"tokeN"));
+        assert!(!same(b"", b"token"));
+    }
+}

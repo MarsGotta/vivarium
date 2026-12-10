@@ -91,7 +91,7 @@ async function waitForServer(port, child, output) {
 /**
  * Starts the app on `folder` and opens a WebDriver session to it. `env` adds variables to the app's own
  * (support/hold-rename.mjs uses it to load its interposer).
- * Returns `{ browser, pid, output, close, crash }`; `pid` is the app's process, `close()` ends the session
+ * Returns `{ browser, pid, home, output, close, crash }`; `pid` is the app's process, `close()` ends the session
  * and the process, and `crash()` ends the process at once, as a crash would. The app opens off screen, with
  * VIVARIUM_DEBUG_WINDOW=offscreen, whatever the caller's own environment holds.
  */
@@ -151,6 +151,7 @@ export async function launchApp(folder, { appearance, env: extra = {} } = {}) {
     return {
       browser,
       pid: child.pid,
+      home,
       output,
       async close() {
         await browser.deleteSession().catch(() => {});

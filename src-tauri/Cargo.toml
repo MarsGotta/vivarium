@@ -46,4 +46,4 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSP
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSString", "std"] }
 
 [features]
-e2e-webdriver = ["dep:tauri-plugin-wdio-webdriver"]
+e2e-webdriver = ["dep:tauri-plugin-wdio-webdriver", "vivarium-engine/e2e-webdriver"]

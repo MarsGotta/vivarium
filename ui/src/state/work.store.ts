@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, OutsideChange, PublishReceipt, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
@@ -73,7 +73,7 @@ export class WorkStore {
   private readonly bridge = inject(EditorBridge);
   private readonly scheduler = new SaveScheduler(() => this.saveNow(), WINDOW_TIMERS);
   private opens = 0;
-  private resumeBranchOpening = Promise.resolve();
+  private workOpening = Promise.resolve();
   private reads = 0;
   private versionReads = 0;
   private publishing = false;
@@ -82,6 +82,8 @@ export class WorkStore {
   private readonly changingEditor = signal(false);
   readonly editorBusy = this.changingEditor.asReadonly();
   private readonly branchStatus = signal<BranchStatus | null>(null);
+  private readonly commentUpdates = signal<ReadonlyMap<string, number>>(new Map());
+  private readonly savedEditSerial = signal(0);
 
   readonly work = signal<WorkView | null>(null);
   readonly expanded = signal<ReadonlySet<string>>(new Set());
@@ -110,48 +112,51 @@ export class WorkStore {
     this.engine.onBranchChangedOutside((change) => void this.onOutside(change)).catch(() => undefined);
     this.engine.onCloseRequested(() => void this.closeApp()).catch(() => undefined);
     this.engine.onVersionsChanged(() => void this.loadVersions()).catch(() => undefined);
+    this.engine.onCommentCreated(({ workId, branchId }) => {
+      const key = JSON.stringify([workId, branchId]);
+      this.commentUpdates.update((updates) => new Map(updates).set(key, (updates.get(key) ?? 0) + 1));
+    }).catch(() => undefined);
+    this.followCommentUpdates();
   }
 
-  /**
-   * Opens the work with its resume: "Dónde estamos", and the branch where the author last wrote open
-   * in the editor below it. The resume itself writes nothing and remembers nothing; only what the
-   * author had already typed, and not yet saved, is saved before the editor changes.
-   *
-   * Hide the editor while opening so the author cannot type into the branch about to be replaced.
-   * Only the latest open may publish its result or reveal the previous branch on failure.
-   */
+  /** Refresh saved ranges only when they describe the document currently in the editor. */
+  private followCommentUpdates(): void {
+    let refreshed: { loaded: Loaded; update: number } | null = null;
+    effect((onCleanup) => {
+      const work = this.work();
+      const loaded = this.loaded();
+      const stamp = this.editSerial();
+      if (!work || !loaded || this.editorBusy() || stamp !== this.savedEditSerial()) return;
+      const update = this.commentUpdates().get(JSON.stringify([work.id, loaded.view.id]));
+      if (!update || (refreshed?.loaded === loaded && refreshed.update === update)) return;
+      const revision = loaded.revision;
+      let current = true;
+      onCleanup(() => { current = false; });
+      void this.engine.branchComments(work.id, loaded.view.id, revision).then((cards) => {
+        if (!current || loaded !== this.loaded() || loaded.revision !== revision || stamp !== this.editSerial() || this.editorBusy()) return;
+        this.setCommentCards(cards);
+        refreshed = { loaded, update };
+      }).catch(() => undefined);
+    });
+  }
+
+  /** Opens the latest library selection, then makes the committed work available to agents. */
   async openWork(id: string): Promise<void> {
-    if (this.editorBusy()) return;
-    const open = (this.opens += 1);
-    this.bridge.editor?.hide();
-    try {
-      const [work, resume, now] = await Promise.all([this.engine.openWork(id), this.engine.resume(id), this.engine.clockNow()]);
-      const view = await this.loadResumeBranch(open, id, resume.follow);
-      if (open !== this.opens) return;
-      if (view === undefined || !this.editorSaved()) {
-        this.bridge.editor?.reveal();
-        return;
-      }
-      this.showWork(work, view, { ...resume, now });
-    } catch (error) {
-      if (open !== this.opens) return;
-      this.bridge.editor?.reveal();
-      throw error;
-    }
-  }
-
-  /** Loads the offered branch, returning undefined if the open was abandoned. */
-  private async loadResumeBranch(open: number, workId: string, follow: Follow | null): Promise<BranchView | null | undefined> {
-    if (open !== this.opens || !(await this.settle())) return undefined;
-
-    // The engine tracks the open branch for saves. Let an earlier request finish before setting
-    // that target, so it cannot change the target after this editor is shown.
-    await this.resumeBranchOpening;
-    if (open !== this.opens) return undefined;
-    if (!follow) return null;
-    const opening = this.engine.openBranch(workId, follow.branchId);
-    this.resumeBranchOpening = opening.then(() => undefined, () => undefined);
-    return opening;
+    const request = ++this.opens;
+    const opening = this.workOpening.then(async () => {
+      if (request !== this.opens || this.work()) return;
+      await this.withSettledEditor(async () => {
+        const work = await this.engine.openWork(id);
+        const [resume, now] = await Promise.all([this.engine.resume(id), this.engine.clockNow()]);
+        if (request !== this.opens) return;
+        const view = resume.follow ? await this.engine.openBranch(id, resume.follow.branchId) : null;
+        if (request !== this.opens) return;
+        this.showWork(work, view, { ...resume, now });
+        await this.engine.serveWork(id);
+      });
+    });
+    this.workOpening = opening.catch(() => undefined);
+    await opening;
   }
 
   private showWork(work: WorkView, view: BranchView | null, resume: Resuming): void {
@@ -385,6 +390,7 @@ export class WorkStore {
     if (receipt.blocks && action.kind === 'accept') {
       this.bridge.editor?.applyCommentBlocks(receipt.blocks, action.ranges, before, receipt.revision);
       this.editSerial.update((count) => count + 1);
+      this.savedEditSerial.set(this.editSerial());
       void this.loadVersions();
     }
     this.setCommentCards(receipt.cards);
@@ -486,6 +492,7 @@ export class WorkStore {
       return;
     }
     const edits = editor.edits();
+    const stamp = this.editSerial();
     try {
       const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: theirs.revision, keepMine: true, review: editor.reviewEdits() });
       loaded.revision = receipt.revision;
@@ -495,6 +502,7 @@ export class WorkStore {
       return;
     }
     editor.acknowledge(edits);
+    this.savedEditSerial.set(stamp);
     this.conflict.set(null);
     this.scheduler.reset();
     this.saveState.set('saved');
@@ -508,6 +516,7 @@ export class WorkStore {
 
   /** The app is closing: what is unsaved is saved first, and the window stays open when it cannot be. */
   private async closeApp(): Promise<void> {
+    await this.workOpening;
     await this.editorTransition?.catch(() => undefined);
     await this.withSettledEditor(() => this.engine.confirmClose());
   }
@@ -557,6 +566,7 @@ export class WorkStore {
     if (this.loaded()?.view.id !== view.id) this.activeComment.set(null);
     this.bridge.editor?.load(view.blocks);
     this.setCommentCards(view.comments);
+    this.savedEditSerial.set(this.editSerial());
     this.loaded.set({ view, revision: view.revision });
     this.showBranchStatus(view, view.status);
     const nodes = this.work()?.nodes ?? [];
@@ -622,6 +632,7 @@ export class WorkStore {
     const editor = this.bridge.editor;
     if (!work || !loaded || !editor) return 'saved';
     const edits = editor.edits();
+    const stamp = this.editSerial();
     try {
       const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: loaded.revision, review: editor.reviewEdits() });
       loaded.revision = receipt.revision;
@@ -629,6 +640,7 @@ export class WorkStore {
       return this.saveRefused(error);
     }
     editor.acknowledge(edits);
+    this.savedEditSerial.set(stamp);
     this.saveState.set('saved');
     // The file changed just now: "Ahora" says when.
     void this.loadVersions();

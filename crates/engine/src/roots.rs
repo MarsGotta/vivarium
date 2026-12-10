@@ -11,6 +11,12 @@ use crate::store::{self, Stamp};
 /// The file at the root of a work that says where the work stands.
 const WHERE_WE_ARE: &str = "where-we-are.md";
 
+/// The prose of "Dónde estamos" as the file holds it, after its front matter.
+pub(crate) fn where_we_are_prose(work: &store::Directory) -> Option<String> {
+    let source = String::from_utf8(work.read(Path::new(WHERE_WE_ARE)).ok()?).ok()?;
+    work.is_current().then(|| split(&source).body.to_owned())
+}
+
 /// What "Dónde estamos" says and how it came to say it, or none when the work has no such file or
 /// it says nothing.
 ///

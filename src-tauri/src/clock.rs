@@ -10,6 +10,14 @@ pub(crate) fn now() -> u32 {
     fixed().unwrap_or_else(system)
 }
 
+/// The moment it is, as an ISO 8601 instant in UTC: the system's, or the one the debug build was
+/// told to read. The engine is handed this and never asks for the time itself.
+pub(crate) fn iso_now() -> String {
+    chrono::DateTime::from_timestamp(i64::from(now()), 0).map_or_else(String::new, |at| {
+        at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    })
+}
+
 fn system() -> u32 {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)

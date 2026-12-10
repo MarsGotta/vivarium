@@ -67,6 +67,7 @@ export function pageHelpers() {
   const isQuestion = (e) => ['dialog', 'alertdialog'].includes(e.getAttribute('role')) || (e.localName === 'dialog' && e.open);
   const region = (name, any = false) => {
     const finders = {
+      library: (e) => e.localName === 'vv-library',
       titleBar: (e) => e.localName === 'header',
       navigator: (e) => e.localName === 'nav' && e.getAttribute('aria-label') === 'Navegador del árbol',
       editor: (e) => e.localName === 'main',
@@ -461,11 +462,11 @@ export async function eventually(read, ok, { timeout = 10_000, interval = 200, m
   throw new Error(`${message} did not happen within ${timeout} ms; last seen: ${error ? error.message : JSON.stringify(value)}`);
 }
 
-/** The library is on screen when the work's name is and no editor is. */
+/** The library is on screen when it lists the work. */
 export async function waitForLibrary(browser, work = 'Tidewater') {
   return eventually(
-    async () => ({ work: await page(browser, 'find', work, null), editor: (await page(browser, 'editor')).exists }),
-    (v) => v.work.length > 0 && !v.editor,
+    () => page(browser, 'find', work, 'library'),
+    (matches) => matches.length > 0,
     { timeout: 30_000, message: `the library listing "${work}"` },
   );
 }
@@ -473,7 +474,7 @@ export async function waitForLibrary(browser, work = 'Tidewater') {
 /** Opens the work from the library, as the author does, and waits for the navigator's rows. */
 export async function openWork(browser, work = 'Tidewater') {
   await waitForLibrary(browser, work);
-  await page(browser, 'click', work, null);
+  await page(browser, 'click', work, 'library');
   return eventually(() => page(browser, 'rows'), (rows) => rows.length > 0, { timeout: 15_000, message: `the navigator of "${work}"` });
 }
 

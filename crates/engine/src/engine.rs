@@ -10,6 +10,7 @@ use vivarium_core::{
     check as norm_check, field, read_branch as branch_info, split,
 };
 
+use crate::ai;
 use crate::comments::{
     self, AcceptedSplice, CommentAction, CommentEditState, CommentPlacement, CommentReceipt,
     CommentStatus, Pending, Review,
@@ -17,10 +18,10 @@ use crate::comments::{
 use crate::error::EngineError;
 use crate::kit::default_kit;
 use crate::payload::{
-    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CopyReceipt,
-    Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo,
-    PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText,
-    WorkView,
+    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentCreated,
+    CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange,
+    PublishInfo, PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList,
+    VersionText, WorkView,
 };
 use crate::publish;
 use crate::roots;
@@ -39,6 +40,8 @@ const VERSION_POLL: Duration = Duration::from_secs(1);
 pub enum EngineEvent {
     /// The open branch's file changed on disk in a way Vivarium did not write.
     BranchChangedOutside(OutsideChange),
+    /// An agent left a review comment on a branch.
+    CommentCreated(CommentCreated),
     /// A version was recorded in the author space: the versions of the open branch may have grown.
     VersionsChanged,
 }
@@ -443,14 +446,26 @@ pub struct Engine {
     recording: Arc<Mutex<()>>,
     events: Sender<EngineEvent>,
     kit: Arc<Kit>,
+    // Keep the listener outside State so stopping it can wait for writes that need State.
+    server: Arc<Mutex<WorkServer>>,
+    now: ai::Now,
+}
+
+#[derive(Default)]
+struct WorkServer {
+    opening: Option<(String, store::Directory)>,
+    running: Option<ai::Running>,
 }
 
 impl Engine {
-    /// Starts the engine. Events for the app go through `events`.
+    /// Starts the engine with the app's event channel and ISO 8601 clock.
     ///
     /// # Errors
     /// When the kit data is unreadable or a watcher thread cannot start.
-    pub fn start(events: Sender<EngineEvent>) -> Result<Engine, EngineError> {
+    pub fn start(
+        events: Sender<EngineEvent>,
+        now: impl Fn() -> String + Send + Sync + 'static,
+    ) -> Result<Engine, EngineError> {
         let state = Arc::new(Mutex::new(State {
             launch: Launch::None,
             open: None,
@@ -474,11 +489,15 @@ impl Engine {
             recording,
             events: for_engine,
             kit: Arc::new(default_kit()?),
+            server: Arc::new(Mutex::new(WorkServer::default())),
+            now: Arc::new(now),
         })
     }
 
     /// Points the engine at the folder the app was launched on. Nothing is written to it.
     pub fn open_space(&self, folder: &Path) {
+        let mut server = lock(&self.server);
+        *server = WorkServer::default();
         let _one_at_a_time = lock(&self.recording);
         let mut state = lock(&self.state);
         state.launch = space::launch(folder);
@@ -507,18 +526,24 @@ impl Engine {
     /// # Errors
     /// When the app was not launched on a space, or the work is not there.
     pub fn open_work(&self, work_id: &str) -> Result<WorkView, EngineError> {
+        let mut server = lock(&self.server);
         // Hold the same lock as a save so recovery cannot pick up a file still being saved.
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
-        let _files = store::review::lock(&work)?;
+        if work != state.root()?.join(work_id) {
+            return Err(EngineError::NotFound(work_id.to_owned()));
+        }
+        let directory = store::Directory::open(&work)?;
+        let _files = store::review::lock_at(&directory)?;
         let State { launch, store, .. } = &mut *state;
         let keeps_versions = store.keeps_versions(launch.space()?);
         store::restore_interrupted_saves(&work);
-        let summary = space::works(state.root()?, &self.kit)
+        let root = state.root()?.to_path_buf();
+        let summary = space::works(&root, &self.kit)
             .into_iter()
             .find(|work| work.id == work_id);
         let nodes = tree::scan(&work, &self.kit);
-        Ok(WorkView {
+        let view = WorkView {
             id: work_id.to_owned(),
             title: summary
                 .as_ref()
@@ -527,7 +552,44 @@ impl Engine {
             levels: self.kit.levels.iter().map(LevelInfo::from).collect(),
             nodes: nodes.iter().map(|node| branch_node(&nodes, node)).collect(),
             keeps_versions,
-        })
+        };
+        server.opening = Some((work_id.to_owned(), directory));
+        Ok(view)
+    }
+
+    /// Starts serving a prepared work after the workspace has opened it.
+    pub fn serve_work(&self, work_id: &str) {
+        let mut server = lock(&self.server);
+        let Some((id, work)) = server.opening.take_if(|(id, _)| id == work_id) else {
+            return;
+        };
+        drop(server.running.take());
+        if !work.is_current() {
+            return;
+        }
+        let state = Arc::downgrade(&self.state);
+        let write = Arc::new(
+            move |work: &store::Directory, file: &Path, proposal: &comments::Proposal<'_>| {
+                let state = state
+                    .upgrade()
+                    .ok_or_else(|| EngineError::Invalid("the engine is closing".to_owned()))?;
+                let mut state = lock(&state);
+                if !work.is_current() {
+                    return Err(EngineError::Invalid("the open work has moved".to_owned()));
+                }
+                let _files = store::review::lock_at(work)?;
+                comments::propose(&mut state.store, work, file, proposal)
+            },
+        );
+        server.running = ai::Vivarium::new(
+            id,
+            work,
+            self.kit.clone(),
+            self.events.clone(),
+            self.now.clone(),
+            write,
+        )
+        .and_then(ai::start);
     }
 
     /// What opening a work offers to pick up: "Dónde estamos", and the branch whose file changed
@@ -551,10 +613,17 @@ impl Engine {
 
     /// Closes the work: nothing stays open. What was saved and is in no version yet goes into one first.
     pub fn close_work(&self) {
+        let mut server = lock(&self.server);
+        *server = WorkServer::default();
         self.version(Moment::Now);
         let mut state = lock(&self.state);
         state.open = None;
         state.reported = None;
+    }
+
+    /// Stops the listener, drains its writes and records the last version before quitting.
+    pub fn shutdown(&self) {
+        self.close_work();
     }
 
     /// Opens a branch: reads its file, splits it into blocks and starts watching it.
@@ -590,6 +659,30 @@ impl Engine {
         Ok(self
             .read_branch(&self.work(work_id)?, work_id, branch_id, None)?
             .0)
+    }
+
+    /// Reads the review cards against the saved editor revision without writing review metadata.
+    ///
+    /// # Errors
+    /// If this branch or revision is no longer current, or its review cannot be read.
+    pub fn branch_comments(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        revision: &str,
+    ) -> Result<Vec<comments::CommentCard>, EngineError> {
+        let state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let open = state
+            .open
+            .as_ref()
+            .filter(|open| {
+                open.work_id == work_id && open.branch_id == branch_id && open.hash == revision
+            })
+            .ok_or(EngineError::StaleComment)?;
+        open.read_revision(revision)?;
+        Ok(Review::read(&work, &open.path, revision)?.cards(&open.document))
     }
 
     /// Saves what the editor holds for the open branch.
@@ -1289,7 +1382,7 @@ mod tests {
         fs::rename(backup, &path)?;
         fs::write(&path, source)?;
         let work = space.path().join(WORK);
-        store::review::leaves(&work, &path)?.save(&mut Store::default(), &serde_json::json!({
+        store::review::leaves(&store::Directory::open(&work)?, &path)?.save(&mut Store::default(), &serde_json::json!({
             "version": 1,
             "comments": [{
                 "id": COMMENT_ID, "author": "ai", "label": "voz",
@@ -1299,7 +1392,7 @@ mod tests {
             }]
         })).map_err(EngineError::from)?;
         let (events, _receiver) = std::sync::mpsc::channel();
-        let engine = Engine::start(events)?;
+        let engine = Engine::start(events, || "2026-12-09T12:00:00Z".to_owned())?;
         engine.open_space(space.path());
         let shown = engine.open_branch(WORK, BRANCH)?;
         Ok((space, engine, path, shown))
@@ -1389,7 +1482,7 @@ mod tests {
     }
 
     fn add_punctuation_comment(work: &Path, path: &Path) -> Tested {
-        let mut leaves = store::review::leaves(work, path)?;
+        let mut leaves = store::review::leaves(&store::Directory::open(work)?, path)?;
         let mut data = leaves
             .decode::<serde_json::Value>()?
             .ok_or("missing leaves")?;
@@ -1434,7 +1527,8 @@ mod tests {
     #[test]
     fn acceptance_refuses_a_replacement_changed_after_the_card_was_read() -> Tested {
         let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
-        let mut leaves = store::review::leaves(&space.path().join(WORK), &path)?;
+        let mut leaves =
+            store::review::leaves(&store::Directory::open(&space.path().join(WORK))?, &path)?;
         let mut data = leaves
             .decode::<serde_json::Value>()?
             .ok_or("missing leaves")?;
@@ -1670,7 +1764,7 @@ mod tests {
         let path = branches.join("part-2.md");
         fs::rename(backup, &path)?;
         let (events, _receiver) = std::sync::mpsc::channel();
-        let engine = Engine::start(events)?;
+        let engine = Engine::start(events, || "2026-12-09T12:00:00Z".to_owned())?;
         engine.open_space(space.path());
         let shown = engine.open_branch(WORK, BRANCH)?;
         let outside = format!("{ORIGINAL}\n\nNota del margen.");
@@ -1691,7 +1785,7 @@ mod tests {
         let path = branches.join("part-2.md");
         fs::rename(backup, &path)?;
         let (events, _receiver) = std::sync::mpsc::channel();
-        let engine = Engine::start(events)?;
+        let engine = Engine::start(events, || "2026-12-09T12:00:00Z".to_owned())?;
         engine.open_space(space.path());
         engine.open_branch(WORK, BRANCH)?;
         let outside = format!("{ORIGINAL} Y entonces...");
@@ -1715,7 +1809,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let (space, branches, backup) = space_with_a_part_moved_aside()?;
         let (events, _receiver) = std::sync::mpsc::channel();
-        let engine = Engine::start(events)?;
+        let engine = Engine::start(events, || "2026-12-09T12:00:00Z".to_owned())?;
         engine.open_space(space.path());
         let opened = engine.open_work("tidewater")?;
 
@@ -1736,7 +1830,7 @@ mod tests {
         let (space, branches, _) = space_with_a_part_moved_aside()?;
         let reference = unreadable_folder(&space.path().join("tidewater"))?;
         let (events, _receiver) = std::sync::mpsc::channel();
-        let engine = Engine::start(events)?;
+        let engine = Engine::start(events, || "2026-12-09T12:00:00Z".to_owned())?;
         engine.open_space(space.path());
         let opened = engine.open_work("tidewater")?;
         fs::set_permissions(&reference, fs::Permissions::from_mode(0o755))?;
@@ -1834,7 +1928,7 @@ mod tests {
         /// Starts an engine on the space at `root` and opens its part.
         fn started(root: PathBuf, keeps: bool) -> Result<Self, Box<dyn std::error::Error>> {
             let (sender, events) = mpsc::channel();
-            let engine = Engine::start(sender)?;
+            let engine = Engine::start(sender, || "2026-12-09T12:00:00Z".to_owned())?;
             engine.open_space(&root);
             assert_eq!(engine.open_work("work")?.keeps_versions, keeps);
             let revision = engine.open_branch("work", PART)?.revision;
@@ -2394,3 +2488,6 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tool_server_tests;
