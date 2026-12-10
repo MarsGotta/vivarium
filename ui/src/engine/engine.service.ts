@@ -7,11 +7,13 @@ export class Engine {
   readonly spaceStatus = client.spaceStatus;
   readonly confirmClose = client.confirmClose;
   readonly openWork = client.openWork;
+  readonly serveWork = client.serveWork;
   readonly resume = client.resume;
   readonly clockNow = client.clockNow;
   readonly closeWork = client.closeWork;
   readonly openBranch = client.openBranch;
   readonly peekBranch = client.peekBranch;
+  readonly branchComments = client.branchComments;
   readonly commentAction = client.commentAction;
   readonly saveBranch = client.saveBranch;
   readonly copyForPublishing = client.copyForPublishing;
@@ -26,5 +28,6 @@ export class Engine {
   readonly publishInfo = client.publishInfo;
   readonly publishBranch = client.publishBranch;
   readonly onBranchChangedOutside = client.onBranchChangedOutside;
+  readonly onCommentCreated = client.onCommentCreated;
   readonly onCloseRequested = client.onCloseRequested;
 }

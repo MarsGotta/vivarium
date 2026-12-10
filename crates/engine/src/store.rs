@@ -17,12 +17,14 @@ mod history;
 mod versions;
 
 mod decisions;
+mod directory;
 pub(crate) mod review;
 
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsString;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, Write};
+use std::os::fd::BorrowedFd;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process;
@@ -30,11 +32,14 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Instant, UNIX_EPOCH};
 
-use rustix::fs::{CWD, RenameFlags, renameat_with};
+use rustix::fs::{
+    AtFlags, CWD, Mode, OFlags, RenameFlags, linkat, openat, renameat_with, statat, unlinkat,
+};
 use rustix::io::Errno;
 use sha2::{Digest, Sha256};
 
 pub(crate) use decisions::{Action, Decision};
+pub(crate) use directory::Directory;
 pub(crate) use history::last_saved;
 pub(crate) use versions::{Outcome, SavedFile, bytes_of, list, record, recover};
 
@@ -67,13 +72,13 @@ impl Store {
         bytes: &[u8],
         base: &str,
     ) -> Result<(), WriteError> {
-        write_stamped(path, bytes, base)?;
+        write_stamped(CWD, path, bytes, base)?;
         self.remember(SavedFile::new(path, bytes.to_vec()));
         Ok(())
     }
 
     pub(crate) fn create(&mut self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        create_new(path, bytes)?;
+        create_new(CWD, path, bytes)?;
         self.remember(SavedFile::new(path, bytes.to_vec()));
         Ok(())
     }
@@ -151,11 +156,14 @@ pub(crate) struct Stamp {
 
 impl Stamp {
     pub(crate) fn of(path: &Path) -> io::Result<Stamp> {
-        let meta = fs::metadata(path)?;
-        Ok(Stamp {
+        Ok(Self::of_metadata(&fs::metadata(path)?))
+    }
+
+    fn of_metadata(meta: &fs::Metadata) -> Self {
+        Self {
             len: meta.len(),
             modified: meta.modified().ok(),
-        })
+        }
     }
 
     /// When the file last changed, as the system says it, to compare two files by.
@@ -203,7 +211,7 @@ static SCRATCH_COUNT: AtomicU32 = AtomicU32::new(0);
 
 /// Creates a scratch file beside `path`, under a name that was free: `create_new` fails when anything
 /// is there, and the next name is tried. What is already there is never touched.
-fn create_temp(path: &Path) -> io::Result<(PathBuf, File)> {
+fn create_temp(dir: BorrowedFd<'_>, path: &Path) -> io::Result<(PathBuf, File)> {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
@@ -211,10 +219,11 @@ fn create_temp(path: &Path) -> io::Result<(PathBuf, File)> {
     for _ in 0..SCRATCH_TRIES {
         let n = SCRATCH_COUNT.fetch_add(1, Ordering::Relaxed);
         let temp = path.with_file_name(format!(".{name}.vivarium-tmp-{}-{n}", process::id()));
-        match OpenOptions::new().write(true).create_new(true).open(&temp) {
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Ok(file) => return Ok((temp, file)),
-            Err(error) => return Err(error),
+        let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC;
+        match openat(dir, &temp, flags, Mode::from_bits_truncate(0o666)) {
+            Err(Errno::EXIST) => {}
+            Ok(file) => return Ok((temp, File::from(file))),
+            Err(error) => return Err(error.into()),
         }
     }
     Err(io::Error::new(
@@ -223,27 +232,28 @@ fn create_temp(path: &Path) -> io::Result<(PathBuf, File)> {
     ))
 }
 
-/// A scratch file holding `bytes`, flushed, with the permissions of `like` when it is given. When
-/// it cannot be made whole it is removed, and only it.
-fn fill(path: &Path, bytes: &[u8], like: Option<&Path>) -> io::Result<PathBuf> {
-    let (temp, mut file) = create_temp(path)?;
+/// A scratch file holding flushed bytes, with the original permissions when replacing a file.
+fn fill(dir: BorrowedFd<'_>, path: &Path, bytes: &[u8], replace: bool) -> io::Result<PathBuf> {
+    let (temp, mut file) = create_temp(dir, path)?;
     let written = file
         .write_all(bytes)
         .and_then(|()| file.sync_all())
-        .and_then(|()| match like {
-            Some(original) => fs::set_permissions(&temp, fs::metadata(original)?.permissions()),
-            None => Ok(()),
+        .and_then(|()| {
+            if replace {
+                file.set_permissions(directory::open_file(dir, path)?.metadata()?.permissions())?;
+            }
+            Ok(())
         });
     if let Err(error) = written {
-        let _ = fs::remove_file(&temp);
+        let _ = unlinkat(dir, &temp, AtFlags::empty());
         return Err(error);
     }
     Ok(temp)
 }
 
 /// Whether `path` still holds the bytes whose hash is `base`.
-fn still_holds(path: &Path, base: &str) -> Result<(), WriteError> {
-    match fs::read(path) {
+fn still_holds(dir: BorrowedFd<'_>, path: &Path, base: &str) -> Result<(), WriteError> {
+    match directory::read_file(dir, path) {
         Ok(now) if hash(&now) == base => Ok(()),
         Ok(_) => Err(WriteError::Changed),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Err(WriteError::Changed),
@@ -252,13 +262,13 @@ fn still_holds(path: &Path, base: &str) -> Result<(), WriteError> {
 }
 
 /// Exchanges what two paths hold in one step: the Mac's `renameatx_np` with `RENAME_SWAP`.
-fn exchange(first: &Path, second: &Path) -> Result<(), Errno> {
-    renameat_with(CWD, first, CWD, second, RenameFlags::EXCHANGE)
+fn exchange(dir: BorrowedFd<'_>, first: &Path, second: &Path) -> Result<(), Errno> {
+    renameat_with(dir, first, dir, second, RenameFlags::EXCHANGE)
 }
 
 /// Moves `from` to `to` in one step, only if nothing is at `to`: `RENAME_EXCL`, which never replaces.
-fn move_if_absent(from: &Path, to: &Path) -> Result<(), Errno> {
-    renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE)
+fn move_if_absent(dir: BorrowedFd<'_>, from: &Path, to: &Path) -> Result<(), Errno> {
+    renameat_with(dir, from, dir, to, RenameFlags::NOREPLACE)
 }
 
 /// Whether the folder's file system cannot exchange two files.
@@ -286,9 +296,9 @@ fn refused(error: Errno) -> WriteError {
 
 /// The volumes, by device number, that have been found able to exchange two files: a save finds
 /// that out once for each, and not at every pause of the author's typing.
-static EXCHANGING_VOLUMES: OnceLock<Mutex<HashSet<u64>>> = OnceLock::new();
+static EXCHANGING_VOLUMES: OnceLock<Mutex<HashSet<rustix::fs::Dev>>> = OnceLock::new();
 
-fn exchanging_volumes() -> MutexGuard<'static, HashSet<u64>> {
+fn exchanging_volumes() -> MutexGuard<'static, HashSet<rustix::fs::Dev>> {
     EXCHANGING_VOLUMES
         .get_or_init(Mutex::default)
         .lock()
@@ -298,25 +308,27 @@ fn exchanging_volumes() -> MutexGuard<'static, HashSet<u64>> {
 /// Finds out whether the folder of `path` can exchange two files, which only the Mac's own volumes
 /// can do: it exchanges two scratch files and removes them. The author's file is not touched. A
 /// volume that can is remembered; one that cannot is asked again, as nothing is saved there anyway.
-fn can_exchange(path: &Path) -> Result<(), WriteError> {
-    let volume = path
+fn can_exchange(dir: BorrowedFd<'_>, path: &Path) -> Result<(), WriteError> {
+    let parent = path
         .parent()
-        .and_then(|folder| fs::metadata(folder).ok())
-        .map(|folder| folder.dev());
+        .filter(|parent| !parent.as_os_str().is_empty());
+    let volume = statat(dir, parent.unwrap_or(Path::new(".")), AtFlags::empty())
+        .ok()
+        .map(|folder| folder.st_dev);
     if volume.is_some_and(|dev| exchanging_volumes().contains(&dev)) {
         return Ok(());
     }
-    let (first, _) = create_temp(path)?;
-    let second = match create_temp(path) {
+    let (first, _) = create_temp(dir, path)?;
+    let second = match create_temp(dir, path) {
         Ok((second, _)) => second,
         Err(error) => {
-            let _ = fs::remove_file(&first);
+            let _ = unlinkat(dir, &first, AtFlags::empty());
             return Err(error.into());
         }
     };
-    let swapped = exchange(&first, &second);
-    let _ = fs::remove_file(&first);
-    let _ = fs::remove_file(&second);
+    let swapped = exchange(dir, &first, &second);
+    let _ = unlinkat(dir, &first, AtFlags::empty());
+    let _ = unlinkat(dir, &second, AtFlags::empty());
     if let (Ok(()), Some(dev)) = (&swapped, volume) {
         exchanging_volumes().insert(dev);
     }
@@ -404,7 +416,7 @@ fn restore_newest_first(mut backups: Vec<Backup>) {
     backups.sort_unstable_by(|a, b| b.order.cmp(&a.order));
     for backup in backups {
         let target = backup.path.with_file_name(&backup.target);
-        match move_if_absent(&backup.path, &target) {
+        match move_if_absent(CWD, &backup.path, &target) {
             // The volume decides which spellings refer to the same target.
             Ok(()) | Err(Errno::EXIST) => {}
             // Leave the remaining backups in this folder in place if a newer one could not move.
@@ -432,34 +444,44 @@ fn aside_target(name: &str) -> Option<&str> {
 /// one file. If the app stops then, opening the work restores the file from its aside name.
 ///
 /// A file system that cannot exchange two files gets no save at all (see [`can_exchange`]).
-fn write_stamped(path: &Path, bytes: &[u8], base: &str) -> Result<Stamp, WriteError> {
-    let temp = fill(path, bytes, Some(path))?;
+fn write_stamped(
+    dir: BorrowedFd<'_>,
+    path: &Path,
+    bytes: &[u8],
+    base: &str,
+) -> Result<Stamp, WriteError> {
+    let temp = fill(dir, path, bytes, true)?;
     let result = (|| {
-        let stamp = Stamp::of(&temp)?;
-        can_exchange(path)?;
-        still_holds(path, base)?;
-        replace_aside(path, &temp, base)?;
+        let stamp = Stamp::of_metadata(&directory::open_file(dir, &temp)?.metadata()?);
+        can_exchange(dir, path)?;
+        still_holds(dir, path, base)?;
+        replace_aside(dir, path, &temp, base)?;
         Ok(stamp)
     })();
-    let _ = fs::remove_file(&temp);
+    let _ = unlinkat(dir, &temp, AtFlags::empty());
     result
 }
 
 /// The moving aside, the reading of what was moved, and the putting in place or back.
-fn replace_aside(path: &Path, temp: &Path, base: &str) -> Result<(), WriteError> {
-    let aside = move_aside(path)?;
-    match fs::read(&aside) {
-        Ok(held) if hash(&held) == base => install(path, temp, &aside),
-        Ok(_) => put_back(path, &aside).and(Err(WriteError::Changed)),
-        Err(error) => put_back(path, &aside).and(Err(WriteError::Io(error))),
+fn replace_aside(
+    dir: BorrowedFd<'_>,
+    path: &Path,
+    temp: &Path,
+    base: &str,
+) -> Result<(), WriteError> {
+    let aside = move_aside(dir, path)?;
+    match directory::read_file(dir, &aside) {
+        Ok(held) if hash(&held) == base => install(dir, path, temp, &aside),
+        Ok(_) => put_back(dir, path, &aside).and(Err(WriteError::Changed)),
+        Err(error) => put_back(dir, path, &aside).and(Err(WriteError::Io(error))),
     }
 }
 
 /// Moves the file to a name of its own, taking whatever is at `path` at that instant.
-fn move_aside(path: &Path) -> Result<PathBuf, WriteError> {
+fn move_aside(dir: BorrowedFd<'_>, path: &Path) -> Result<PathBuf, WriteError> {
     for _ in 0..SCRATCH_TRIES {
         let aside = aside_name(path);
-        match move_if_absent(path, &aside) {
+        match move_if_absent(dir, path, &aside) {
             Ok(()) => return Ok(aside),
             Err(Errno::EXIST) => {}
             Err(error) => return Err(failed(error)),
@@ -472,42 +494,42 @@ fn move_aside(path: &Path) -> Result<PathBuf, WriteError> {
 }
 
 /// Puts the scratch copy in the place of the file that was moved aside, if nothing is there.
-fn install(path: &Path, temp: &Path, aside: &Path) -> Result<(), WriteError> {
-    match move_if_absent(temp, path) {
+fn install(dir: BorrowedFd<'_>, path: &Path, temp: &Path, aside: &Path) -> Result<(), WriteError> {
+    match move_if_absent(dir, temp, path) {
         Ok(()) => {
-            let _ = fs::remove_file(aside);
+            let _ = unlinkat(dir, aside, AtFlags::empty());
             Ok(())
         }
         // A program made the file again while it was away: its file stays, and what was moved aside,
         // which holds the base, is not wanted any more.
         Err(Errno::EXIST) => {
-            let _ = fs::remove_file(aside);
+            let _ = unlinkat(dir, aside, AtFlags::empty());
             Err(WriteError::Changed)
         }
-        Err(error) => put_back(path, aside).and(Err(failed(error))),
+        Err(error) => put_back(dir, path, aside).and(Err(failed(error))),
     }
 }
 
 /// Puts what was moved aside back at `path`. If a file is there by now, it stays and what was moved
 /// aside, which is another program's earlier version, is kept under its name and not removed.
-fn put_back(path: &Path, aside: &Path) -> Result<(), WriteError> {
-    match move_if_absent(aside, path) {
+fn put_back(dir: BorrowedFd<'_>, path: &Path, aside: &Path) -> Result<(), WriteError> {
+    match move_if_absent(dir, aside, path) {
         Ok(()) | Err(Errno::EXIST) => Ok(()),
         Err(error) => Err(failed(error)),
     }
 }
 
 /// Creates a file that does not exist yet, atomically; fails with `AlreadyExists` when anything is there.
-fn create_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let temp = fill(path, bytes, None)?;
-    let result = fs::hard_link(&temp, path);
-    let _ = fs::remove_file(&temp);
+fn create_new(dir: BorrowedFd<'_>, path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let temp = fill(dir, path, bytes, false)?;
+    let result = linkat(dir, &temp, dir, path, AtFlags::empty()).map_err(io::Error::from);
+    let _ = unlinkat(dir, &temp, AtFlags::empty());
     result
 }
 
 #[cfg(debug_assertions)]
 pub(crate) fn signal_publish_hold(path: &Path) -> io::Result<()> {
-    create_new(path, b"held")
+    create_new(CWD, path, b"held")
 }
 
 /// Makes a folder, and the ones above it that are missing, when it is not there yet.

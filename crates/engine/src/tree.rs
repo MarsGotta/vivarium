@@ -1,6 +1,7 @@
 //! A work's branches on disk: which files are branches, how they nest, how they are ordered and
 //! numbered, and how a new one is added. The kit decides the levels; nothing here names one.
 
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -23,6 +24,7 @@ pub(crate) struct Node {
     pub(crate) order: Option<u32>,
     pub(crate) number: u32,
     pub(crate) label: String,
+    pub(crate) saved_status: Option<Status>,
     pub(crate) shown: Option<NodeStatus>,
     pub(crate) dir: Option<PathBuf>,
 }
@@ -36,48 +38,129 @@ struct Entry {
 
 /// Every branch of a work, in tree order.
 pub(crate) fn scan(work: &Path, kit: &Kit) -> Vec<Node> {
-    scan_with(work, kit, None)
+    Scan {
+        work,
+        kit,
+        replacement: None,
+        directory: None,
+    }
+    .nodes()
+}
+
+/// Every branch read relative to the work's opened directory, without following links.
+pub(crate) fn scan_open(work: &store::Directory, kit: &Kit) -> Vec<Node> {
+    Scan {
+        work: work.path(),
+        kit,
+        replacement: None,
+        directory: Some(work),
+    }
+    .nodes()
 }
 
 /// Shows how the work's branches will look after replacing one branch's source.
 pub(crate) fn scan_with_source(work: &Path, kit: &Kit, file: &Path, source: &str) -> Vec<Node> {
-    scan_with(work, kit, Some((file, source)))
-}
-
-fn scan_with(work: &Path, kit: &Kit, replacement: Option<(&Path, &str)>) -> Vec<Node> {
-    let mut out = Vec::new();
-    scan_dir(
-        &work.join("branches"),
+    Scan {
         work,
-        None,
         kit,
-        replacement,
-        &mut out,
-    );
-    out
+        replacement: Some((file, source)),
+        directory: None,
+    }
+    .nodes()
 }
 
-fn scan_dir(
-    dir: &Path,
-    work: &Path,
-    parent: Option<usize>,
-    kit: &Kit,
-    replacement: Option<(&Path, &str)>,
-    out: &mut Vec<Node>,
-) {
-    let mut entries = entries(dir, kit, replacement);
-    entries.sort_by(|a, b| order_cmp((a.info.order, &a.name), (b.info.order, &b.name)));
-    let depth = parent.map_or(0, |at| out[at].depth + 1);
-    for (position, entry) in entries.into_iter().enumerate() {
-        let index = out.len();
-        let sub = entry.dir.clone();
-        if let Some(node) = node(entry, position, depth, parent, work, kit) {
-            out.push(node);
-            if let Some(sub) = sub {
-                scan_dir(&sub, work, Some(index), kit, replacement, out);
-                out[index].shown = derived(out, index);
+struct Scan<'a> {
+    work: &'a Path,
+    kit: &'a Kit,
+    replacement: Option<(&'a Path, &'a str)>,
+    directory: Option<&'a store::Directory>,
+}
+
+impl Scan<'_> {
+    fn nodes(&self) -> Vec<Node> {
+        let mut out = Vec::new();
+        self.scan_dir(&self.work.join("branches"), None, &mut out);
+        out
+    }
+
+    fn scan_dir(&self, dir: &Path, parent: Option<usize>, out: &mut Vec<Node>) {
+        let mut entries: Vec<_> = self
+            .entries(dir)
+            .into_iter()
+            .filter_map(|(name, is_dir)| self.entry(dir, name, is_dir))
+            .collect();
+        entries.sort_by(|a, b| order_cmp((a.info.order, &a.name), (b.info.order, &b.name)));
+        let depth = parent.map_or(0, |at| out[at].depth + 1);
+        for (position, entry) in entries.into_iter().enumerate() {
+            let index = out.len();
+            let sub = entry.dir.clone();
+            if let Some(node) = node(entry, position, depth, parent, self.work, self.kit) {
+                out.push(node);
+                if let Some(sub) = sub {
+                    self.scan_dir(&sub, Some(index), out);
+                    out[index].shown = derived(out, index);
+                }
             }
         }
+    }
+
+    fn entries(&self, dir: &Path) -> Vec<(OsString, bool)> {
+        if let Some(directory) = self.directory {
+            return dir
+                .strip_prefix(self.work)
+                .ok()
+                .and_then(|path| directory.entries(path).ok())
+                .unwrap_or_default();
+        }
+        let Ok(read) = fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        read.filter_map(Result::ok)
+            .filter_map(|entry| {
+                let kind = entry.file_type().ok()?;
+                (kind.is_dir() || kind.is_file()).then(|| (entry.file_name(), kind.is_dir()))
+            })
+            .collect()
+    }
+
+    fn entry(&self, parent: &Path, name: OsString, is_dir: bool) -> Option<Entry> {
+        let path = parent.join(&name);
+        let name = if self.directory.is_some() {
+            name.into_string().ok()?
+        } else {
+            name.to_string_lossy().into_owned()
+        };
+        if name.starts_with('.') || (self.directory.is_some() && name.contains('\\')) {
+            return None;
+        }
+        let (file, dir) = if is_dir {
+            (path.join("branch.md"), Some(path))
+        } else {
+            let own = matches!(name.as_str(), "branch.md" | "index.md" | "log.md");
+            if own || !name.ends_with(".md") {
+                return None;
+            }
+            (path, None)
+        };
+        let info = self.info_of(&file)?;
+        Some(Entry {
+            name,
+            file,
+            dir,
+            info,
+        })
+    }
+
+    fn info_of(&self, file: &Path) -> Option<BranchInfo> {
+        if let Some((_, source)) = self.replacement.filter(|(path, _)| *path == file) {
+            return read_branch(split(source).front, self.kit);
+        }
+        let source = if let Some(directory) = self.directory {
+            String::from_utf8(directory.read(file.strip_prefix(self.work).ok()?).ok()?).ok()?
+        } else {
+            fs::read_to_string(file).ok()?
+        };
+        read_branch(split(&source).front, self.kit)
     }
 }
 
@@ -108,6 +191,7 @@ fn node(
         level,
         order: entry.info.order,
         number,
+        saved_status: entry.info.status,
         shown: entry.info.status.map(file_status),
         dir: entry.dir,
     })
@@ -133,61 +217,17 @@ fn derived(nodes: &[Node], index: usize) -> Option<NodeStatus> {
         .then_some(NodeStatus::Published)
 }
 
-fn entries(dir: &Path, kit: &Kit, replacement: Option<(&Path, &str)>) -> Vec<Entry> {
-    let Ok(read) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    read.filter_map(Result::ok)
-        .filter_map(|item| entry(&item, kit, replacement))
-        .collect()
-}
-
-fn entry(item: &fs::DirEntry, kit: &Kit, replacement: Option<(&Path, &str)>) -> Option<Entry> {
-    let name = item.file_name().to_string_lossy().into_owned();
-    if name.starts_with('.') {
-        return None;
-    }
-    let kind = item.file_type().ok()?;
-    if kind.is_dir() {
-        let dir = item.path();
-        let file = dir.join("branch.md");
-        let info = info_of(&file, kit, replacement)?;
-        return Some(Entry {
-            name,
-            file,
-            dir: Some(dir),
-            info,
-        });
-    }
-    let own = matches!(name.as_str(), "branch.md" | "index.md" | "log.md");
-    if !kind.is_file() || own || !name.ends_with(".md") {
-        return None;
-    }
-    let file = item.path();
-    let info = info_of(&file, kit, replacement)?;
-    Some(Entry {
-        name,
-        file,
-        dir: None,
-        info,
-    })
-}
-
-fn info_of(file: &Path, kit: &Kit, replacement: Option<(&Path, &str)>) -> Option<BranchInfo> {
-    if let Some((_, source)) = replacement.filter(|(path, _)| *path == file) {
-        return read_branch(split(source).front, kit);
-    }
-    let source = fs::read_to_string(file).ok()?;
-    read_branch(split(&source).front, kit)
+/// Whether an identifier names a visible Markdown path below branches.
+pub(crate) fn valid_id(id: &str) -> bool {
+    let mut parts = id.split('/');
+    parts.next() == Some("branches")
+        && id.ends_with(".md")
+        && parts.all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains('\\'))
 }
 
 /// The file a branch identifier names, when it is a Markdown file inside the work's `branches/`.
 pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
-    let parts: Vec<&str> = id.split('/').collect();
-    let clean = parts
-        .iter()
-        .all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains('\\'));
-    if !clean || parts.first() != Some(&"branches") || !id.ends_with(".md") {
+    if !valid_id(id) {
         return None;
     }
     let path = fs::canonicalize(work.join(id)).ok()?;

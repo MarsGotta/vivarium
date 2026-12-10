@@ -1,24 +1,31 @@
 //! Versioned review metadata, using the store's checked writes for existing and new files.
 
 use std::{
-    fs::{self, File},
+    fs::File,
     io,
-    path::{Component, Path, PathBuf},
+    os::fd::AsFd,
+    path::{Path, PathBuf},
 };
 
+use rustix::fs::{AtFlags, unlinkat};
 use serde::{Serialize, de::DeserializeOwned};
 
-use super::{Store, WriteError, create_dir, hash};
+use super::{Directory, SavedFile, Store, WriteError, create_new, hash, write_stamped};
 
 /// Serializes a branch write and its review records with other instances of Vivarium.
 pub(crate) fn lock(work: &Path) -> io::Result<File> {
-    let directory = File::open(work)?;
+    lock_at(&Directory::open(work)?)
+}
+
+pub(crate) fn lock_at(work: &Directory) -> io::Result<File> {
+    let directory = work.reopen()?;
     super::decisions::lock_file(&directory)?;
     Ok(directory)
 }
 
 pub(crate) struct Sidecar {
-    path: PathBuf,
+    work: Directory,
+    relative: PathBuf,
     bytes: Option<Vec<u8>>,
 }
 
@@ -29,7 +36,8 @@ impl Sidecar {
 
     pub(crate) fn clear(&mut self) -> io::Result<()> {
         if self.bytes.is_some() {
-            fs::remove_file(&self.path)?;
+            let (parent, name) = self.destination(false)?;
+            unlinkat(&parent, name, AtFlags::empty())?;
             self.bytes = None;
         }
         Ok(())
@@ -50,64 +58,111 @@ impl Sidecar {
     ) -> Result<(), WriteError> {
         let mut bytes = serde_json::to_vec(data).map_err(io::Error::other)?;
         bytes.push(b'\n');
-        match &self.bytes {
-            Some(old) if *old == bytes => return Ok(()),
-            Some(old) => store.write(&self.path, &bytes, &hash(old))?,
-            None => {
-                if let Some(parent) = self.path.parent() {
-                    create_dir(parent)?;
-                }
-                store.create(&self.path, &bytes)?;
-            }
+        if self.bytes.as_ref() == Some(&bytes) {
+            return Ok(());
         }
+        let (parent, name) = self.destination(self.bytes.is_none())?;
+        match &self.bytes {
+            Some(old) => {
+                write_stamped(parent.as_fd(), name, &bytes, &hash(old))?;
+            }
+            None => create_new(parent.as_fd(), name, &bytes)?,
+        }
+        store.remember(SavedFile::new(
+            &self.work.path().join(&self.relative),
+            bytes.clone(),
+        ));
         self.bytes = Some(bytes);
         Ok(())
     }
+
+    fn destination(&self, create: bool) -> io::Result<(File, &Path)> {
+        if !self.work.is_current() {
+            return Err(io::Error::other("the work's directory changed"));
+        }
+        let name = self
+            .relative
+            .file_name()
+            .ok_or_else(|| io::Error::other("no sidecar name"))?;
+        Ok((
+            self.work.parent_of(&self.relative, create)?,
+            Path::new(name),
+        ))
+    }
 }
 
-fn sidecar(work: &Path, branch: &Path, folder: &str) -> io::Result<Sidecar> {
-    let relative = branch.strip_prefix(work).map_err(io::Error::other)?;
+fn sidecar(work: &Directory, branch: &Path, folder: &str) -> io::Result<Sidecar> {
+    let relative = branch.strip_prefix(work.path()).map_err(io::Error::other)?;
     let mut name = relative.as_os_str().to_os_string();
     name.push(".json");
     let relative = Path::new(".vivarium").join(folder).join(name);
-    let path = checked_path(work, &relative)?;
-    let bytes = match fs::read(&path) {
+    let bytes = match work.read(&relative) {
         Ok(source) => Some(source),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => return Err(error),
     };
-    Ok(Sidecar { path, bytes })
+    Ok(Sidecar {
+        work: work.clone(),
+        relative,
+        bytes,
+    })
 }
 
-fn checked_path(work: &Path, relative: &Path) -> io::Result<PathBuf> {
-    let mut path = work.to_path_buf();
-    for component in relative.components() {
-        let Component::Normal(name) = component else {
-            return Err(io::Error::other("invalid review path"));
-        };
-        path.push(name);
-        match fs::symlink_metadata(&path) {
-            Ok(meta) if meta.file_type().is_symlink() || !(meta.is_dir() || meta.is_file()) => {
-                return Err(io::Error::other(
-                    "review path is not a regular file or directory",
-                ));
-            }
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(path)
-}
-
-pub(crate) fn leaves(work: &Path, branch: &Path) -> io::Result<Sidecar> {
+pub(crate) fn leaves(work: &Directory, branch: &Path) -> io::Result<Sidecar> {
     sidecar(work, branch, "leaves")
 }
 
-pub(crate) fn tracking(work: &Path, branch: &Path) -> io::Result<Sidecar> {
+pub(crate) fn tracking(work: &Directory, branch: &Path) -> io::Result<Sidecar> {
     sidecar(work, branch, "comment-anchors")
 }
 
-pub(crate) fn pending(work: &Path, branch: &Path) -> io::Result<Sidecar> {
+pub(crate) fn pending(work: &Directory, branch: &Path) -> io::Result<Sidecar> {
     sidecar(work, branch, "comment-decisions")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, os::unix::fs::symlink};
+
+    #[test]
+    fn tools_4_a_parent_replaced_after_read_cannot_redirect_a_sidecar_save()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let work = tempfile::tempdir()?;
+        let outside = tempfile::tempdir()?;
+        let work = Directory::open(work.path())?;
+        let branch = work.path().join("branches/part-2.md");
+        let parent = work.path().join(".vivarium/leaves/branches");
+        let name = "part-2.md.json";
+        prepare_sidecars(&parent, outside.path(), name)?;
+        let mut existing = leaves(&work, &branch)?;
+        let mut missing = leaves(&work, &work.path().join("branches/part-3.md"))?;
+        let moved = redirect_parent(&parent, outside.path())?;
+        let mut store = Store::default();
+        for file in [&mut existing, &mut missing] {
+            assert!(file.save(&mut store, &vec![1]).is_err());
+        }
+        check_sidecars(outside.path(), &moved, name)?;
+        Ok(())
+    }
+
+    fn check_sidecars(outside: &Path, moved: &Path, name: &str) -> io::Result<()> {
+        assert_eq!(fs::read(outside.join(name))?, b"[]\n");
+        assert_eq!(fs::read_dir(outside)?.count(), 1);
+        assert_eq!(fs::read(moved.join(name))?, b"[]\n");
+        Ok(())
+    }
+
+    fn prepare_sidecars(parent: &Path, outside: &Path, name: &str) -> io::Result<()> {
+        fs::create_dir_all(parent)?;
+        fs::write(parent.join(name), b"[]\n")?;
+        fs::write(outside.join(name), b"[]\n")
+    }
+
+    fn redirect_parent(parent: &Path, outside: &Path) -> io::Result<PathBuf> {
+        let moved = parent.with_file_name("former-branches");
+        fs::rename(parent, &moved)?;
+        symlink(outside, parent)?;
+        Ok(moved)
+    }
 }

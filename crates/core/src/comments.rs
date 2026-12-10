@@ -158,12 +158,51 @@ impl<'a> CommentProse<'a> {
         let quote = self.text.get(range.clone())?;
         let before = self.text.get(..range.start)?.rsplit('\0').next()?;
         let after = self.text.get(range.end..)?.split('\0').next()?;
-        let start = before.char_indices().rev().nth(31).map_or(0, |(at, _)| at);
-        Some(Quote {
-            quote: quote.to_owned(),
-            prefix: before[start..].to_owned(),
-            suffix: after.chars().take(32).collect(),
-        })
+        Some(quote_with_context(quote, before, after))
+    }
+
+    /// Locates a quote written as saved Markdown or as the wording shown in the editor.
+    /// An exact Markdown occurrence takes precedence when both forms appear.
+    #[must_use]
+    pub fn proposal_range(&self, quote: &str) -> Option<Range<usize>> {
+        if quote.is_empty() || quote.contains('\0') {
+            return None;
+        }
+        let body = self.document.body_start;
+        self.document.source()[body..]
+            .match_indices(quote)
+            .find_map(|(start, _)| self.project_range(body + start..body + start + quote.len()))
+            .or_else(|| {
+                self.text
+                    .find(quote)
+                    .map(|start| start..start + quote.len())
+            })
+    }
+
+    fn project_range(&self, source: Range<usize>) -> Option<Range<usize>> {
+        let start = self.project_edge(source.start, false)?;
+        let end = self.project_edge(source.end, true)?;
+        (start < end && !self.text[start..end].contains('\0')).then_some(start..end)
+    }
+
+    fn project_edge(&self, offset: usize, end: bool) -> Option<usize> {
+        let at = offset.checked_sub(usize::from(end))?;
+        let paragraph = self.paragraphs.iter().find(|paragraph| {
+            let from = self.document.start_of(paragraph.block);
+            (from..from + self.document.text_of(paragraph.block).len()).contains(&at)
+        })?;
+        let local = offset - self.document.start_of(paragraph.block);
+        let mut projected = paragraph.range.start;
+        for (ch, source) in plain_map(self.document.text_of(paragraph.block)) {
+            if source.start >= local {
+                break;
+            }
+            if source.end > local {
+                return None;
+            }
+            projected += ch.len_utf8();
+        }
+        Some(projected)
     }
 
     /// Places a resolved quote on the editor's paragraphs.
@@ -249,6 +288,15 @@ impl<'a> CommentProse<'a> {
     }
 }
 
+fn quote_with_context(quote: &str, before: &str, after: &str) -> Quote {
+    let start = before.char_indices().rev().nth(31).map_or(0, |(at, _)| at);
+    Quote {
+        quote: quote.to_owned(),
+        prefix: before[start..].to_owned(),
+        suffix: after.chars().take(32).collect(),
+    }
+}
+
 fn utf16(text: &str) -> u32 {
     u32::try_from(text.encode_utf16().count()).unwrap_or(u32::MAX)
 }
@@ -300,6 +348,41 @@ fn replacement_source(proposal: &str, source: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_proposal_prefers_an_exact_markdown_occurrence() {
+        let doc = Document::parse(
+            "Primero la *campana* sonó. Después la campana sonó y todo cambió.".to_owned(),
+        );
+        let prose = CommentProse::new(&doc);
+        let quote = "la campana sonó";
+        let start = "Primero la campana sonó. Después ".len();
+        assert_eq!(
+            prose.proposal_range(quote),
+            Some(start..start + quote.len())
+        );
+    }
+
+    #[test]
+    fn markdown_and_rendered_quotes_share_the_editors_range() {
+        let doc = Document::parse("La **campana** sonó. Después, *silencio*.".to_owned());
+        let prose = CommentProse::new(&doc);
+        let plain = "La campana sonó";
+        for quote in [plain, "La **campana** sonó"] {
+            let range = prose.proposal_range(quote);
+            assert_eq!(range, Some(0..plain.len()));
+            assert_eq!(
+                range
+                    .and_then(|range| prose.quote(range))
+                    .map(|anchor| anchor.quote),
+                Some(plain.to_owned()),
+            );
+        }
+        assert_eq!(
+            prose.proposal_range("*silencio*"),
+            prose.proposal_range("silencio")
+        );
+    }
 
     #[test]
     fn resolves_the_context_and_refuses_a_surviving_repeat_with_different_context() {

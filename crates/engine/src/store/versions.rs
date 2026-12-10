@@ -208,7 +208,7 @@ pub(crate) fn recover(
     let git = Git::new(root);
     let path = inside(root, &current.path).ok_or_else(version_refused)?;
     let base = hash(&current.bytes);
-    super::still_holds(&current.path, &base)?;
+    super::still_holds(rustix::fs::CWD, &current.path, &base)?;
     if record(root, std::slice::from_ref(&current), true) == Outcome::Failed {
         return Err(version_refused());
     }
@@ -221,10 +221,10 @@ pub(crate) fn recover(
         return Err(version_refused());
     }
     if current.bytes == restored.bytes {
-        super::still_holds(&current.path, &base)?;
+        super::still_holds(rustix::fs::CWD, &current.path, &base)?;
         return Ok(Stamp::of(&current.path)?);
     }
-    write_stamped(&current.path, &restored.bytes, &base)
+    write_stamped(rustix::fs::CWD, &current.path, &restored.bytes, &base)
 }
 
 fn publish_recovery(git: &Git, path: String, restored: &SavedFile, draft: &[u8]) -> bool {
@@ -710,7 +710,7 @@ fn inside(root: &Path, file: &Path) -> Option<String> {
 }
 
 /// Whether the path is one no version holds: git's own folder, or what Vivarium can rebuild under
-/// `.vivarium/` (the index and its journal, the tool server's address, locks and temporary review journals).
+/// `.vivarium/` (the index and its journal, locks and temporary review journals).
 /// The author's data there (the decision log, the comments in `leaves/`, the conversations, the
 /// settings and a close in progress) belongs in versions like any other file of the work.
 fn own_path(relative: &[u8]) -> bool {
@@ -728,7 +728,6 @@ fn own_path(relative: &[u8]) -> bool {
     match rest.first() {
         Some(first) => {
             first.starts_with(b"index.sqlite")
-                || *first == b"mcp.json"
                 || *first == b"tmp"
                 || *first == b"comment-decisions"
                 || first.ends_with(b".lock")

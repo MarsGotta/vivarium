@@ -6,10 +6,10 @@ use crate::comments::{
 };
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
-    BranchView, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
-    NormReport, NormSlip, OutsideChange, PublishInfo, PublishOutcome, PublishReceipt, Resume, Run,
-    SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary,
-    WorkView,
+    BranchView, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus,
+    NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo, PublishOutcome,
+    PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText,
+    WhereWeAre, WorkSummary, WorkView,
 };
 
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
@@ -41,6 +41,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
         CommentCard::decl(cfg),
         CommentAction::decl(cfg),
         CommentReceipt::decl(cfg),
+        CommentCreated::decl(cfg),
         BranchView::decl(cfg),
         WhereWeAre::decl(cfg),
         Follow::decl(cfg),

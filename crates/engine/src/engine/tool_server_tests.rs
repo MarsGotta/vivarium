@@ -1,0 +1,790 @@
+//! The MCP server the agents reach Vivarium through, driven by the SDK's own client over Streamable
+//! HTTP against a real author space in a temporary folder: what it answers, what it writes, and what
+//! it refuses.
+
+use std::error::Error;
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::mpsc::{self, Receiver};
+use std::time::{Duration, Instant};
+
+use super::{Engine, EngineEvent, lock};
+use crate::comments::Comment;
+use rmcp::model::{CallToolRequestParams, CallToolResult, ContentBlock, Tool};
+use rmcp::transport::StreamableHttpClientTransport;
+use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+use rmcp::{RoleClient, ServiceExt, service::RunningService};
+use serde_json::{Value, json};
+
+type Test = Result<(), Box<dyn Error>>;
+type Client = RunningService<RoleClient, ()>;
+type FileSnapshot = Vec<(PathBuf, Vec<u8>)>;
+
+const WORK: &str = "tidewater";
+const EPISODE: &str = "branches/ep3-harvest-festival/branch.md";
+const CHAPTER: &str = "branches/ep3-harvest-festival/ch-05-iris/branch.md";
+const PART_1: &str = "branches/ep3-harvest-festival/ch-05-iris/part-1.md";
+const PART_2: &str = "branches/ep3-harvest-festival/ch-05-iris/part-2.md";
+const LEAVES: &str =
+    "tidewater/.vivarium/leaves/branches/ep3-harvest-festival/ch-05-iris/part-2.md.json";
+const WHERE_WE_ARE: &str = "\nLa marea sube y el faro sigue apagado.\n";
+const QUOTE: &str = "Cuando la campana dio las diez";
+const RATIONALE: &str = "En la parte (I) solo Nora conoce la señal.";
+const PROPOSAL: &str = "Cuando sonó la campana";
+const PROSE_2: &str = "\nEl muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón.\n\nCuando la campana dio las diez, Iris se volvió por fin. Tenía la cara de quien ha decidido algo.\n\n—No hace falta que te quedes —dijo Nora.\n\n—Me quedo.\n\nDurante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción.\n\nNora se tocó el bolsillo del abrigo; allí seguía el fajo de cartas.\n\n—¿Piensas quedarte callada hasta que salga el ferry?\n\nEl faro seguía apagado.\n";
+const QUOTES: [&str; 8] = [
+    "El muelle olía a sal",
+    "Cuando la campana dio las diez",
+    "No hace falta que te quedes",
+    "Me quedo.",
+    "solo se oyó el agua contra los pilotes",
+    "allí seguía el fajo de cartas",
+    "hasta que salga el ferry",
+    "El faro seguía apagado.",
+];
+
+// ── A space, an engine and the run's file ────────────────────────────────────────────────────────
+
+/// An author space with the work "Tidewater": an episode, a chapter, a published part and a draft.
+fn space() -> Result<tempfile::TempDir, Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    let work = dir.path().join(WORK);
+    let chapter = work.join("branches/ep3-harvest-festival/ch-05-iris");
+    fs::create_dir_all(&chapter)?;
+    fs::write(
+        dir.path().join("vivarium.yml"),
+        "vivarium: 1\nkind: author-space\n",
+    )?;
+    fs::write(
+        work.join("index.md"),
+        "---\nokf_version: \"0.3\"\ntitle: Tidewater\n---\n",
+    )?;
+    fs::write(
+        work.join("where-we-are.md"),
+        format!("---\ntype: State\n---\n{WHERE_WE_ARE}"),
+    )?;
+    fs::write(work.join(EPISODE), branch("episode", 3, "stable"))?;
+    fs::write(chapter.join("branch.md"), branch("chapter", 5, "draft"))?;
+    fs::write(
+        chapter.join("part-1.md"),
+        part(1, "stable", "\nLa parte publicada.\n"),
+    )?;
+    fs::write(chapter.join("part-2.md"), part(2, "draft", PROSE_2))?;
+    Ok(dir)
+}
+
+fn branch(level: &str, order: u32, status: &str) -> String {
+    format!(
+        "---\ntype: Branch\nx-vivarium-level: {level}\ntitle: \"{level} {order}\"\nstatus: {status}\nx-vivarium-order: {order}\n---\n\nGuía de la rama.\n"
+    )
+}
+
+fn part(order: u32, status: &str, prose: &str) -> String {
+    format!(
+        "---\ntype: Branch\nx-vivarium-level: part\ntitle: \"Parte {order}\"\nstatus: {status}\nx-vivarium-order: {order}\n---{prose}"
+    )
+}
+
+/// An engine on a fresh space, with the channel its events come through.
+struct Run {
+    engine: Engine,
+    space: tempfile::TempDir,
+    events: Receiver<EngineEvent>,
+}
+
+impl Run {
+    async fn client(&self) -> Result<Client, Box<dyn Error>> {
+        connect(&self.config()?).await
+    }
+}
+
+fn started() -> Result<Run, Box<dyn Error>> {
+    let space = space()?;
+    let (events, inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-09T12:00:00Z".to_owned())?;
+    engine.open_space(space.path());
+    Ok(Run {
+        space,
+        engine,
+        events: inbox,
+    })
+}
+
+fn opened() -> Result<Run, Box<dyn Error>> {
+    let run = started()?;
+    run.open_work()?;
+    Ok(run)
+}
+
+/// The bound address and the credential delivered to the MCP client in memory.
+struct Config {
+    url: String,
+    address: SocketAddr,
+    token: String,
+}
+
+impl Run {
+    fn config(&self) -> Result<Config, Box<dyn Error>> {
+        let server = lock(&self.engine.server);
+        let running = server.running.as_ref().ok_or("no serving work")?;
+        Ok(Config {
+            url: format!("http://{}/mcp", running.address),
+            address: running.address,
+            token: running.token.to_string(),
+        })
+    }
+
+    fn open_work(&self) -> Test {
+        self.engine.open_work(WORK)?;
+        self.engine.serve_work(WORK);
+        Ok(())
+    }
+}
+
+// ── Talking to the server ────────────────────────────────────────────────────────────────────────
+
+async fn connect(config: &Config) -> Result<Client, Box<dyn Error>> {
+    let mut settings = StreamableHttpClientTransportConfig::with_uri(config.url.clone());
+    settings.auth_header = Some(config.token.clone());
+    Ok(
+        ().serve(StreamableHttpClientTransport::from_config(settings))
+            .await?,
+    )
+}
+
+fn request(name: &str, arguments: Value) -> Result<CallToolRequestParams, Box<dyn Error>> {
+    let mut params = CallToolRequestParams::new(name.to_owned());
+    params.arguments = Some(serde_json::from_value(arguments)?);
+    Ok(params)
+}
+
+async fn call(
+    client: &Client,
+    name: &str,
+    arguments: Value,
+) -> Result<CallToolResult, Box<dyn Error>> {
+    Ok(client.peer().call_tool(request(name, arguments)?).await?)
+}
+
+/// The text a tool answered with.
+fn text(result: &CallToolResult) -> String {
+    result
+        .content
+        .iter()
+        .filter_map(|block| match block {
+            ContentBlock::Text(text) => Some(text.text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn names(tools: &[Tool]) -> Vec<String> {
+    tools.iter().map(|tool| tool.name.to_string()).collect()
+}
+
+/// The status of a request sent as it comes, without the SDK: what a refusal is seen as.
+fn post(
+    port: u16,
+    authorization: Option<&str>,
+    origin: Option<&str>,
+) -> Result<u16, Box<dyn Error>> {
+    let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
+    let mut stream = TcpStream::connect(("127.0.0.1", port))?;
+    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+    let mut sent = format!(
+        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n",
+        body.len()
+    );
+    if let Some(value) = authorization {
+        sent.push_str(&format!("Authorization: {value}\r\n"));
+    }
+    if let Some(value) = origin {
+        sent.push_str(&format!("Origin: {value}\r\n"));
+    }
+    sent.push_str("\r\n");
+    sent.push_str(body);
+    stream.write_all(sent.as_bytes())?;
+    let mut status = String::new();
+    BufReader::new(stream).read_line(&mut status)?;
+    Ok(status
+        .split_whitespace()
+        .nth(1)
+        .ok_or("no status")?
+        .parse()?)
+}
+
+// ── What the tests compare with ───────────────────────────────────────────────────────────────────
+
+/// The prose of a branch file: every byte after the line that closes its front matter.
+fn prose_of(file: &str) -> &str {
+    let opened = file.strip_prefix("---\n").unwrap_or(file);
+    opened
+        .find("\n---\n")
+        .map_or(opened, |at| &opened[at + "\n---\n".len()..])
+}
+
+/// Every file under `dir` with its bytes, in path order.
+fn files(dir: &Path) -> Result<FileSnapshot, Box<dyn Error>> {
+    let mut out = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        for entry in fs::read_dir(&folder)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                out.push((path.clone(), fs::read(&path)?));
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+fn branch_ids(listed: &str) -> Result<Vec<String>, Box<dyn Error>> {
+    let value: Value = serde_json::from_str(listed)?;
+    let ids = value["branches"]
+        .as_array()
+        .ok_or("no branches")?
+        .iter()
+        .filter_map(|branch| branch["id"].as_str().map(str::to_owned))
+        .collect();
+    Ok(ids)
+}
+
+fn comments(space: &Path) -> Result<Vec<Comment>, Box<dyn Error>> {
+    let leaves: Value = serde_json::from_str(&fs::read_to_string(space.join(LEAVES))?)?;
+    Ok(serde_json::from_value(leaves["comments"].clone())?)
+}
+
+/// Waits until nothing accepts a connection on `port` any more.
+fn refused(port: u16) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        if TcpStream::connect(("127.0.0.1", port)).is_err() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
+}
+
+// ── tools-1 ───────────────────────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn only_the_token_of_this_run_is_answered_and_the_listener_stops() -> Test {
+    let run = opened()?;
+    let config = run.config()?;
+    let port = config.address.port();
+    assert_eq!(config.address.ip(), Ipv4Addr::LOCALHOST);
+    check_http_refusals(&config)?;
+    let client = connect(&config).await?;
+    assert_eq!(client.peer().list_tools(None).await?.tools.len(), 4);
+    check_no_credential(run.space.path(), &config.token)?;
+    run.engine.shutdown();
+    assert!(refused(port), "the listener stopped when the engine closed");
+    Ok(())
+}
+
+fn check_http_refusals(config: &Config) -> Test {
+    let port = config.address.port();
+    assert_eq!(post(port, None, None)?, 401);
+    let mut wrong = config.token.clone();
+    let last = wrong.pop().ok_or("empty token")?;
+    wrong.push(if last == 'a' { 'b' } else { 'a' });
+    assert_eq!(wrong.len(), config.token.len());
+    assert_eq!(post(port, Some(&format!("Bearer {wrong}")), None)?, 401);
+    assert_eq!(
+        post(
+            port,
+            Some(&format!("Bearer {}", config.token)),
+            Some("https://evil.example")
+        )?,
+        403,
+        "a request from another origin is refused"
+    );
+    Ok(())
+}
+
+fn check_no_credential(space: &Path, token: &str) -> Test {
+    for (_, bytes) in files(space)? {
+        assert!(
+            !bytes
+                .windows(token.len())
+                .any(|part| part == token.as_bytes())
+        );
+    }
+    Ok(())
+}
+
+// ── tools-2 ───────────────────────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn the_read_tools_answer_with_the_files_as_they_are_saved() -> Test {
+    let run = opened()?;
+    let before = files(run.space.path())?;
+    let client = run.client().await?;
+
+    let listed = text(&call(&client, "list_branches", json!({})).await?);
+    check_listing(&listed)?;
+    let work = run.space.path().join(WORK);
+    let prose = text(&call(&client, "read_branch", json!({ "branch": PART_2 })).await?);
+    assert_eq!(
+        prose,
+        prose_of(&fs::read_to_string(work.join(PART_2))?),
+        "the prose of part 2 as saved"
+    );
+    let where_we_are = text(&call(&client, "read_where_we_are", json!({})).await?);
+    assert_eq!(where_we_are, WHERE_WE_ARE, "«Dónde estamos» as saved");
+    assert_eq!(
+        files(run.space.path())?,
+        before,
+        "reading changed a file of the space"
+    );
+    Ok(())
+}
+
+fn check_listing(listed: &str) -> Test {
+    assert_eq!(
+        branch_ids(listed)?,
+        [EPISODE, CHAPTER, PART_1, PART_2],
+        "every branch of the work, in tree order"
+    );
+    let branches: Value = serde_json::from_str(listed)?;
+    assert_eq!(
+        branches["branches"][0]["status"], "stable",
+        "the episode keeps its own saved status"
+    );
+    assert_eq!(
+        branches["branches"][1]["status"], "draft",
+        "the chapter keeps its own saved status"
+    );
+    assert_eq!(
+        branches["branches"][2]["status"], "stable",
+        "part 1 is published"
+    );
+    let part_2 = &branches["branches"][3];
+    assert_eq!(part_2["level"], "part", "part 2 is a part");
+    assert_eq!(
+        part_2["status"], "draft",
+        "part 2 is a draft, as its file records"
+    );
+
+    Ok(())
+}
+
+// ── tools-3 ───────────────────────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn a_comment_on_a_fragment_reaches_the_leaves_file_and_the_app() -> Test {
+    let run = opened()?;
+    let branch = run.engine.open_branch(WORK, PART_2)?;
+    let before = files(run.space.path())?;
+    let client = run.client().await?;
+
+    let answer = call(
+        &client,
+        "propose_comment",
+        json!({ "branch": PART_2, "quote": QUOTE, "label": "continuidad", "rationale": RATIONALE, "proposal": PROPOSAL }),
+    )
+    .await?;
+    assert_eq!(
+        answer.is_error,
+        Some(false),
+        "the proposal is kept: {}",
+        text(&answer)
+    );
+
+    let path = run.space.path().join(LEAVES);
+    check_comment(&path, &answer)?;
+    check_event(&run)?;
+    let cards = run.engine.branch_comments(WORK, PART_2, &branch.revision)?;
+    assert_eq!(cards.len(), 1);
+    assert_eq!(cards[0].comment.quote, QUOTE);
+    assert_eq!(
+        cards[0].ranges.len(),
+        1,
+        "the review panel can highlight the quote"
+    );
+    let mut after = files(run.space.path())?;
+    after.retain(|(file, _)| file != &path);
+    assert_eq!(after, before, "only the branch's leaves file was added");
+    Ok(())
+}
+
+fn check_comment(path: &Path, answer: &CallToolResult) -> Test {
+    let leaves: Value = serde_json::from_slice(&fs::read(path)?)?;
+    assert_eq!(leaves["version"], 1, "the file is version 1");
+    let stored = &leaves["comments"][0];
+    let returned: Value = serde_json::from_str(&text(answer))?;
+    assert_eq!(stored, &returned);
+    assert_eq!(
+        stored["author"], "ai",
+        "the comment was proposed by an agent"
+    );
+    assert_eq!(stored["label"], "continuidad");
+    assert_eq!(stored["quote"], QUOTE);
+    assert_eq!(stored["rationale"], RATIONALE);
+    assert_eq!(stored["proposal"], PROPOSAL);
+    assert_eq!(stored["status"], "open");
+    assert_eq!(stored["reason"], Value::Null);
+    assert_eq!(stored["thread"], json!([]));
+    assert_eq!(
+        stored["createdAt"], "2026-12-09T12:00:00Z",
+        "the moment the app's clock gave"
+    );
+    let prefix = stored["prefix"].as_str().ok_or("no prefix")?;
+    let suffix = stored["suffix"].as_str().ok_or("no suffix")?;
+    let anchored = format!("{prefix}{QUOTE}{suffix}");
+    assert_eq!(
+        PROSE_2.matches(&anchored).count(),
+        1,
+        "the quote with its context is in the prose once"
+    );
+    assert!(prefix.chars().count() <= 32);
+    assert!(suffix.chars().count() <= 32);
+    Ok(())
+}
+
+fn check_event(run: &Run) -> Test {
+    let event = run.events.recv_timeout(Duration::from_secs(5))?;
+    let EngineEvent::CommentCreated(created) = event else {
+        return Err("the app was told something else".into());
+    };
+    assert_eq!(
+        created.branch_id, PART_2,
+        "the app is told which branch the comment is on"
+    );
+    assert_eq!(
+        created.comment.quote, QUOTE,
+        "the app is told what the comment says"
+    );
+    Ok(())
+}
+
+#[test]
+fn tools_3_opening_a_work_recovers_an_interrupted_leaves_write() -> Test {
+    let run = started()?;
+    let file = run.space.path().join(LEAVES);
+    let folder = file.parent().ok_or("no leaves folder")?;
+    fs::create_dir_all(folder)?;
+    let backup = folder.join(".part-2.md.json.vivarium-old-123-0");
+    let saved = b"{\"version\":1,\"comments\":[]}\n";
+    fs::write(&backup, saved)?;
+    run.engine.open_work(WORK)?;
+    assert_eq!(fs::read(file)?, saved);
+    assert!(!backup.exists());
+    Ok(())
+}
+
+// ── tools-4 ───────────────────────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn a_quote_that_is_not_there_a_branch_outside_the_work_and_a_dot_dot_path_are_refused() -> Test
+{
+    let run = started()?;
+    run.open_work()?;
+    let before = files(run.space.path())?;
+    let client = run.client().await?;
+    let proposals = [
+        json!({ "branch": PART_2, "quote": "Una frase que no está en la parte", "rationale": RATIONALE }),
+        json!({ "branch": "../../../etc/passwd", "quote": "root", "rationale": RATIONALE }),
+        json!({ "branch": "branches/../index.md", "quote": "Tidewater", "rationale": RATIONALE }),
+    ];
+    for proposal in proposals {
+        let answer = call(&client, "propose_comment", proposal.clone()).await?;
+        assert_eq!(
+            answer.is_error,
+            Some(true),
+            "{proposal} was kept: {}",
+            text(&answer)
+        );
+        assert!(
+            !text(&answer).is_empty(),
+            "the refusal says nothing an agent can read"
+        );
+    }
+    assert_eq!(
+        files(run.space.path())?,
+        before,
+        "a refused proposal wrote something"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn tools_4_a_leaves_link_cannot_send_a_proposal_outside_the_work() -> Test {
+    let run = opened()?;
+    let outside = tempfile::tempdir()?;
+    let metadata = run.space.path().join(WORK).join(".vivarium");
+    fs::create_dir(&metadata)?;
+    symlink(outside.path(), metadata.join("leaves"))?;
+    let client = run.client().await?;
+    let result = call(
+        &client,
+        "propose_comment",
+        json!({ "branch": PART_2, "quote": QUOTE, "rationale": RATIONALE }),
+    )
+    .await?;
+    assert_eq!(result.is_error, Some(true));
+    assert!(text(&result).contains("symbolic link"));
+    assert_eq!(fs::read_dir(outside.path())?.count(), 0);
+    Ok(())
+}
+
+// ── tools-5 ───────────────────────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn the_tools_are_three_reads_and_one_comment() -> Test {
+    let run = started()?;
+    run.open_work()?;
+    let client = run.client().await?;
+    let tools = client.peer().list_tools(None).await?.tools;
+
+    assert_eq!(
+        names(&tools),
+        [
+            "list_branches",
+            "read_branch",
+            "read_where_we_are",
+            "propose_comment"
+        ],
+        "the tools are the allowlist"
+    );
+    for tool in &tools[..3] {
+        let read_only = tool
+            .annotations
+            .as_ref()
+            .and_then(|notes| notes.read_only_hint);
+        assert_eq!(
+            read_only,
+            Some(true),
+            "{} does not say it only reads",
+            tool.name
+        );
+    }
+    let proposal = &tools[3];
+    let read_only = proposal
+        .annotations
+        .as_ref()
+        .and_then(|notes| notes.read_only_hint);
+    assert_ne!(read_only, Some(true), "propose_comment is not a read");
+    Ok(())
+}
+
+// ── tools-6 ───────────────────────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn comments_proposed_at_once_for_one_branch_are_all_kept() -> Test {
+    let run = started()?;
+    git(run.space.path(), &["init", "-q"])?;
+    assert!(run.engine.open_work(WORK)?.keeps_versions);
+    run.engine.serve_work(WORK);
+    let branch_file = run.space.path().join(WORK).join(PART_2);
+    let before = fs::read(&branch_file)?;
+    let client = run.client().await?;
+    propose_concurrently(&client).await?;
+    check_concurrent_comments(&run)?;
+    assert_eq!(fs::read(branch_file)?, before);
+    Ok(())
+}
+
+async fn propose_concurrently(client: &Client) -> Test {
+    let mut proposals = tokio::task::JoinSet::new();
+    for quote in QUOTES {
+        let peer = client.peer().clone();
+        let arguments = json!({ "branch": PART_2, "quote": quote, "rationale": RATIONALE });
+        let request = request("propose_comment", arguments)?;
+        proposals.spawn(async move { peer.call_tool(request).await });
+    }
+    while let Some(joined) = proposals.join_next().await {
+        let answer = joined??;
+        assert_eq!(
+            answer.is_error,
+            Some(false),
+            "a proposal of the eight was refused: {}",
+            text(&answer)
+        );
+    }
+
+    Ok(())
+}
+
+fn check_concurrent_comments(run: &Run) -> Test {
+    let space = run.space.path();
+    let mut kept: Vec<String> = comments(space)?
+        .into_iter()
+        .map(|comment| comment.quote)
+        .collect();
+    kept.sort();
+    let mut wanted: Vec<String> = QUOTES.iter().map(|quote| (*quote).to_owned()).collect();
+    wanted.sort();
+    assert_eq!(
+        kept, wanted,
+        "the leaves file of part 2 holds the eight comments"
+    );
+    run.engine.shutdown();
+    assert_eq!(
+        git(space, &["show", &format!("HEAD:{LEAVES}")])?,
+        fs::read(space.join(LEAVES))?,
+        "the shared store queues the appended leaves for the closing version"
+    );
+    Ok(())
+}
+
+fn git(space: &Path, args: &[&str]) -> Result<Vec<u8>, Box<dyn Error>> {
+    let output = Command::new("git")
+        .current_dir(space)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .args(args)
+        .output()?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).into_owned().into());
+    }
+    Ok(output.stdout)
+}
+
+// ── tools-7 ───────────────────────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn without_a_committed_work_nothing_listens() -> Test {
+    let run = started()?;
+    let untouched = files(run.space.path())?;
+    assert!(run.config().is_err(), "the library starts no server");
+
+    run.engine.open_work(WORK)?;
+    assert!(
+        run.config().is_err(),
+        "preparing the workspace starts no server"
+    );
+    run.engine.close_work();
+    run.engine.serve_work(WORK);
+    assert!(
+        run.config().is_err(),
+        "an abandoned open cannot start a server"
+    );
+
+    run.open_work()?;
+    let port = run.config()?.address.port();
+    run.engine.close_work();
+    assert!(refused(port), "the listener stopped with the closed work");
+    assert_eq!(files(run.space.path())?, untouched);
+    Ok(())
+}
+
+#[tokio::test]
+async fn tools_4_the_running_server_refuses_a_work_replaced_with_a_sibling() -> Test {
+    let run = opened()?;
+    let client = run.client().await?;
+    let root = run.space.path();
+    let original = root.join(WORK);
+    let sibling = root.join("sibling");
+    fs::rename(&original, &sibling)?;
+    symlink(&sibling, &original)?;
+    for (name, args) in [
+        ("list_branches", json!({})),
+        ("read_branch", json!({ "branch": PART_2 })),
+        ("read_where_we_are", json!({})),
+        (
+            "propose_comment",
+            json!({ "branch": PART_2, "quote": QUOTE, "rationale": RATIONALE }),
+        ),
+    ] {
+        assert_eq!(
+            call(&client, name, args).await?.is_error,
+            Some(true),
+            "{name}"
+        );
+    }
+    assert!(!sibling.join(".vivarium").exists());
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn tools_4_the_running_server_refuses_a_replacement_directory_at_the_same_path() -> Test {
+    let run = opened()?;
+    let client = run.client().await?;
+    let root = run.space.path();
+    let original = root.join(WORK);
+    let sibling = root.join("sibling");
+    fs::rename(&original, &sibling)?;
+    fs::create_dir(&original)?;
+    fs::write(
+        original.join("index.md"),
+        fs::read(sibling.join("index.md"))?,
+    )?;
+    assert_eq!(
+        call(&client, "list_branches", json!({})).await?.is_error,
+        Some(true)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn tools_3_markdown_and_rendered_quotes_have_the_same_editor_placement() -> Test {
+    let run = opened()?;
+    let source = "\nLa *campana* sonó antes del amanecer.\n";
+    fs::write(
+        run.space.path().join(WORK).join(PART_2),
+        part(2, "draft", source),
+    )?;
+    let client = run.client().await?;
+    for quote in ["La *campana* sonó", "La campana sonó"] {
+        let result = call(
+            &client,
+            "propose_comment",
+            json!({
+                "branch": PART_2, "quote": quote, "rationale": RATIONALE
+            }),
+        )
+        .await?;
+        assert_eq!(result.is_error, Some(false), "{}", text(&result));
+    }
+    let branch = run.engine.open_branch(WORK, PART_2)?;
+    let cards = run.engine.branch_comments(WORK, PART_2, &branch.revision)?;
+    assert_eq!(cards.len(), 2);
+    assert_eq!(cards[0].comment.quote, "La campana sonó");
+    assert_eq!(cards[0].ranges.len(), 1);
+    assert_eq!(cards[0].ranges, cards[1].ranges);
+    Ok(())
+}
+
+#[tokio::test]
+async fn tools_3_a_saved_comment_detaches_before_the_editor_first_loads_it() -> Test {
+    let run = opened()?;
+    let branch = run.space.path().join(WORK).join(PART_2);
+    let prefix = "La misma frase precede de nuevo ";
+    let original = format!("{prefix}{QUOTE} y nadie dijo nada más.");
+    let repeat = format!("{prefix}{QUOTE} y el viento lo borró todo.");
+    fs::write(
+        &branch,
+        part(2, "draft", &format!("\n{original}\n\n{repeat}\n")),
+    )?;
+    let client = run.client().await?;
+    let answer = call(
+        &client,
+        "propose_comment",
+        json!({
+            "branch": PART_2, "quote": QUOTE, "rationale": RATIONALE, "proposal": PROPOSAL
+        }),
+    )
+    .await?;
+    assert_eq!(answer.is_error, Some(false), "{}", text(&answer));
+
+    fs::write(&branch, part(2, "draft", &format!("\n{repeat}\n")))?;
+    let shown = run.engine.open_branch(WORK, PART_2)?;
+    let cards = run.engine.branch_comments(WORK, PART_2, &shown.revision)?;
+    assert_eq!(cards.len(), 1);
+    assert!(
+        cards[0].ranges.is_empty(),
+        "the surviving repeat must not take over"
+    );
+    assert_eq!(cards[0].comment.quote, QUOTE);
+    Ok(())
+}

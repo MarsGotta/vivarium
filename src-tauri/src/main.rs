@@ -15,6 +15,7 @@ use tauri::{Emitter, Manager};
 use vivarium_engine::{Engine, EngineEvent};
 
 const OUTSIDE_CHANGE_EVENT: &str = "branch-changed-outside";
+const COMMENT_CREATED_EVENT: &str = "comment-created";
 const VERSIONS_CHANGED_EVENT: &str = "versions-changed";
 
 fn main() {
@@ -26,7 +27,7 @@ fn main() {
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (events, inbox) = mpsc::channel();
-    let engine = Engine::start(events)?;
+    let engine = Engine::start(events, clock::iso_now)?;
     // The space is the folder given at launch; without one the library is empty.
     if let Some(folder) = std::env::args_os().nth(1) {
         engine.open_space(&PathBuf::from(folder));
@@ -75,6 +76,9 @@ fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
             match event {
                 EngineEvent::BranchChangedOutside(change) => {
                     let _ = handle.emit(OUTSIDE_CHANGE_EVENT, change);
+                }
+                EngineEvent::CommentCreated(created) => {
+                    let _ = handle.emit(COMMENT_CREATED_EVENT, created);
                 }
                 EngineEvent::VersionsChanged => {
                     let _ = handle.emit(VERSIONS_CHANGED_EVENT, ());
