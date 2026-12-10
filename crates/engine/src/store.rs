@@ -9,13 +9,16 @@
 //! has: a file that already lies beside the target, whatever it is called, is not the store's to
 //! replace or remove.
 //!
-//! The reads of the space's git history are here too, in [`history`]: the store owns git.
+//! The reads of the space's git history are here too, in [`history`], and its versions in [`versions`]: the
+//! store owns git.
 
+mod git;
 mod history;
+mod versions;
 
-pub(crate) mod decisions;
+mod decisions;
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -24,13 +27,100 @@ use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::UNIX_EPOCH;
+use std::time::{Instant, UNIX_EPOCH};
 
 use rustix::fs::{CWD, RenameFlags, renameat_with};
 use rustix::io::Errno;
 use sha2::{Digest, Sha256};
 
+pub(crate) use decisions::{Action, Decision};
 pub(crate) use history::last_saved;
+pub(crate) use versions::{Outcome, SavedFile, bytes_of, list, record, recover};
+
+/// When the files that are waiting may be put into a version.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Moment {
+    AfterPause,
+    Now,
+}
+
+/// The write path for an open space and the saved bytes waiting for its next version.
+#[derive(Default)]
+pub(crate) struct Store {
+    pending: BTreeMap<PathBuf, SavedFile>,
+    saved_at: Option<Instant>,
+    expects_repository: bool,
+}
+
+impl Store {
+    /// Checks availability for the work's view and remembers a repository that may need a retry.
+    pub(crate) fn keeps_versions(&mut self, root: &Path) -> bool {
+        let git = git::Git::new(root);
+        self.expects_repository |= git.keeps() || git.unavailable();
+        git.keeps()
+    }
+
+    pub(crate) fn write(
+        &mut self,
+        path: &Path,
+        bytes: &[u8],
+        base: &str,
+    ) -> Result<(), WriteError> {
+        write_stamped(path, bytes, base)?;
+        self.remember(SavedFile::new(path, bytes.to_vec()));
+        Ok(())
+    }
+
+    pub(crate) fn create(&mut self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        create_new(path, bytes)?;
+        self.remember(SavedFile::new(path, bytes.to_vec()));
+        Ok(())
+    }
+
+    pub(crate) fn append_decision(
+        &mut self,
+        work: &Path,
+        decision: &Decision<'_>,
+    ) -> io::Result<()> {
+        let file = decisions::append(work, decision)?;
+        self.remember(file);
+        Ok(())
+    }
+
+    fn remember(&mut self, file: SavedFile) {
+        self.pending.insert(file.path.clone(), file);
+        self.saved_at = Some(Instant::now());
+    }
+
+    /// Takes the saved bytes so the next writes can proceed while git records this batch.
+    pub(crate) fn take(&mut self, moment: Moment) -> Option<(Vec<SavedFile>, bool)> {
+        let pausing = self
+            .saved_at
+            .is_some_and(|saved| saved.elapsed() < versions::pause());
+        if self.pending.is_empty() || (moment == Moment::AfterPause && pausing) {
+            return None;
+        }
+        self.saved_at = None;
+        let files = std::mem::take(&mut self.pending).into_values().collect();
+        Some((files, self.expects_repository))
+    }
+
+    /// Retries after another pause, keeping any newer write to the same file.
+    pub(crate) fn retry(&mut self, files: &[SavedFile]) {
+        self.expects_repository = true;
+        for file in files {
+            self.pending
+                .entry(file.path.clone())
+                .or_insert_with(|| file.clone());
+        }
+        self.saved_at.get_or_insert_with(Instant::now);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn finish_pause(&mut self) {
+        self.saved_at = Instant::now().checked_sub(versions::pause());
+    }
+}
 
 /// What a file looked like when it was read: enough to tell cheaply whether it may have changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -306,11 +396,15 @@ fn aside_target(name: &str) -> Option<&str> {
 /// one file. If the app stops then, opening the work restores the file from its aside name.
 ///
 /// A file system that cannot exchange two files gets no save at all (see [`can_exchange`]).
-pub(crate) fn write_atomic(path: &Path, bytes: &[u8], base: &str) -> Result<(), WriteError> {
+fn write_stamped(path: &Path, bytes: &[u8], base: &str) -> Result<Stamp, WriteError> {
     let temp = fill(path, bytes, Some(path))?;
-    let result = can_exchange(path)
-        .and_then(|()| still_holds(path, base))
-        .and_then(|()| replace_aside(path, &temp, base));
+    let result = (|| {
+        let stamp = Stamp::of(&temp)?;
+        can_exchange(path)?;
+        still_holds(path, base)?;
+        replace_aside(path, &temp, base)?;
+        Ok(stamp)
+    })();
     let _ = fs::remove_file(&temp);
     result
 }
@@ -368,11 +462,16 @@ fn put_back(path: &Path, aside: &Path) -> Result<(), WriteError> {
 }
 
 /// Creates a file that does not exist yet, atomically; fails with `AlreadyExists` when anything is there.
-pub(crate) fn create_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
+fn create_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let temp = fill(path, bytes, None)?;
     let result = fs::hard_link(&temp, path);
     let _ = fs::remove_file(&temp);
     result
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn signal_publish_hold(path: &Path) -> io::Result<()> {
+    create_new(path, b"held")
 }
 
 /// Makes a folder, and the ones above it that are missing, when it is not there yet.
@@ -386,6 +485,27 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+
+    #[test]
+    fn a_refused_version_waits_for_another_pause_and_no_less() -> io::Result<()> {
+        let mut store = Store::default();
+        let part = SavedFile::new(Path::new("/space/part.md"), b"Part".to_vec());
+        store.remember(part.clone());
+        assert!(store.take(Moment::AfterPause).is_none());
+
+        let other = SavedFile::new(Path::new("/space/other.md"), b"Other".to_vec());
+        store.remember(other.clone());
+        let (taken, _) = store
+            .take(Moment::Now)
+            .ok_or_else(|| io::Error::other("nothing was waiting"))?;
+        assert_eq!(taken, [other, part]);
+        assert!(store.take(Moment::Now).is_none());
+
+        store.retry(&taken);
+        assert!(store.take(Moment::AfterPause).is_none());
+        assert_eq!(store.take(Moment::Now), Some((taken, true)));
+        Ok(())
+    }
 
     /// Writes `text` to `path` and gives the file the time its bytes were written at, as a save
     /// that moves a file aside leaves it: the file keeps its own modification time.

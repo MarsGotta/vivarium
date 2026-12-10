@@ -150,6 +150,44 @@ pub struct WorkView {
     pub levels: Vec<LevelInfo>,
     /// Its branches in tree order.
     pub nodes: Vec<BranchNode>,
+    /// Whether the author space keeps versions: it has a repository at its root. When it does not, no
+    /// version is recorded and there is nothing to list.
+    pub keeps_versions: bool,
+}
+
+/// A version that changed a branch's file.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionInfo {
+    /// A token for the version, opaque to the UI: it is never shown.
+    pub id: String,
+    /// When it was made, in seconds since 1970.
+    pub at: u32,
+    /// Its name: the first line of its message.
+    pub subject: String,
+    /// Whether Vivarium recorded it by itself, after a pause, at a close or on leaving. When not, it
+    /// has a name of its own.
+    pub automatic: bool,
+}
+
+/// What the Versions tab lists for a branch.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionList {
+    /// When the branch's file last changed, in seconds since 1970.
+    pub modified_at: u32,
+    /// The versions that changed the branch's file, newest first.
+    pub versions: Vec<VersionInfo>,
+}
+
+/// A version of a branch, as blocks: what reading a version shows.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionText {
+    /// A token for the version, opaque to the UI: it is never shown.
+    pub id: String,
+    /// The version's prose, as the editor holds it.
+    pub blocks: Vec<Block>,
 }
 
 /// A stretch of text with its marks.

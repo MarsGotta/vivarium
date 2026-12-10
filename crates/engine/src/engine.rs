@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use vivarium_core::{
     Block as CoreBlock, BlockKind, Document, Edit, Kit, Run as CoreRun, Slip as CoreSlip,
-    check as norm_check, field, split,
+    check as norm_check, field, read_branch as branch_info, split,
 };
 
 use crate::comments;
@@ -16,23 +16,28 @@ use crate::kit::default_kit;
 use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CopyReceipt,
     Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo,
-    PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, WorkView,
+    PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText,
+    WorkView,
 };
 use crate::publish;
 use crate::roots;
 use crate::space::{self, Launch};
-use crate::store::decisions::{self, Action, Decision};
-use crate::store::{self, Stamp, WriteError};
+use crate::store::{self, Action, Decision, Moment, Outcome, SavedFile, Stamp, Store, WriteError};
 use crate::tree::{self, Node};
 
 /// How often the open branch's file is looked at for changes made by other programs.
 const POLL: Duration = Duration::from_millis(300);
+
+/// How often the engine looks at whether the author's pause has made a version due.
+const VERSION_POLL: Duration = Duration::from_secs(1);
 
 /// What the engine tells the app about, through the one channel the app hands it at startup.
 #[derive(Debug, Clone)]
 pub enum EngineEvent {
     /// The open branch's file changed on disk in a way Vivarium did not write.
     BranchChangedOutside(OutsideChange),
+    /// A version was recorded in the author space: the versions of the open branch may have grown.
+    VersionsChanged,
 }
 
 /// The branch in the editor: its file, the text it was read as, and the token for those bytes.
@@ -55,11 +60,15 @@ impl Open {
         Ok(bytes)
     }
 
-    pub(crate) fn write_from(&self, source: &str, base: &str) -> Result<(), EngineError> {
-        store::write_atomic(&self.path, source.as_bytes(), base).map_err(|error| match error {
-            WriteError::Changed => EngineError::ExternalEditConflict,
-            WriteError::Io(error) => EngineError::SaveFailed(error.to_string()),
-        })
+    pub(crate) fn write_from(
+        &self,
+        store: &mut Store,
+        source: &str,
+        base: &str,
+    ) -> Result<(), EngineError> {
+        store
+            .write(&self.path, source.as_bytes(), base)
+            .map_err(refused)
     }
 }
 
@@ -67,6 +76,7 @@ struct State {
     launch: Launch,
     open: Option<Open>,
     reported: Option<String>,
+    store: Store,
 }
 
 impl State {
@@ -102,9 +112,16 @@ impl State {
         self.reported = Some(now);
         Some(change)
     }
+
+    /// The files waiting for a version when `moment` has come, with the folder of the space.
+    fn due(&mut self, moment: Moment) -> Option<(PathBuf, Vec<SavedFile>, bool)> {
+        let root = self.launch.space().ok()?.to_path_buf();
+        let (files, expected) = self.store.take(moment)?;
+        Some((root, files, expected))
+    }
 }
 
-fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
+fn lock<T>(state: &Mutex<T>) -> MutexGuard<'_, T> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -123,10 +140,72 @@ fn watch(state: &Weak<Mutex<State>>, events: &Sender<EngineEvent>) {
     }
 }
 
+/// Records a version each time the author's saved changes have had their pause without typing.
+fn version_after_pauses(
+    state: &Weak<Mutex<State>>,
+    recording: &Mutex<()>,
+    events: &Sender<EngineEvent>,
+) {
+    loop {
+        thread::sleep(VERSION_POLL);
+        let Some(state) = state.upgrade() else { return };
+        record_when_due(&state, recording, events, Moment::AfterPause);
+    }
+}
+
+/// Records what waits for a version, when `moment` has come. Git refusing is no loss, and the
+/// engine goes on: what waited waits for another pause.
+///
+/// The engine's state is not held while git runs, so the author can save meanwhile, and it is not
+/// held either when a refusal is noted: a refused version never keeps the engine to itself.
+fn record_when_due(
+    state: &Mutex<State>,
+    recording: &Mutex<()>,
+    events: &Sender<EngineEvent>,
+    moment: Moment,
+) -> Outcome {
+    let _one_at_a_time = lock(recording);
+    let due = lock(state).due(moment);
+    let Some((root, files, expected)) = due else {
+        return Outcome::Nothing;
+    };
+    keep(state, events, &root, &files, expected)
+}
+
+/// Records the saved bytes into a version. Git refusing is no loss: the files go on
+/// waiting for another pause. Whoever calls this holds the lock that keeps recordings one at a time.
+fn keep(
+    state: &Mutex<State>,
+    events: &Sender<EngineEvent>,
+    root: &Path,
+    files: &[SavedFile],
+    expected: bool,
+) -> Outcome {
+    let outcome = store::record(root, files, expected);
+    if outcome == Outcome::Failed {
+        lock(state).store.retry(files);
+    }
+    if outcome.is_recorded() {
+        let _ = events.send(EngineEvent::VersionsChanged);
+    }
+    outcome
+}
+
+/// Why a file the engine wrote over was not written.
+fn refused(error: WriteError) -> EngineError {
+    match error {
+        WriteError::Changed => EngineError::ExternalEditConflict,
+        WriteError::Io(error) => EngineError::SaveFailed(error.to_string()),
+    }
+}
+
 /// The engine: the author space on disk, the works and branches in it, and the way text is saved.
 #[derive(Clone)]
 pub struct Engine {
     state: Arc<Mutex<State>>,
+    /// Held while a version is recorded, so that two recordings never meet.
+    recording: Arc<Mutex<()>>,
+    events: Sender<EngineEvent>,
     kit: Arc<Kit>,
 }
 
@@ -134,28 +213,41 @@ impl Engine {
     /// Starts the engine. Events for the app go through `events`.
     ///
     /// # Errors
-    /// When the kit data is unreadable or the watcher thread cannot start.
+    /// When the kit data is unreadable or a watcher thread cannot start.
     pub fn start(events: Sender<EngineEvent>) -> Result<Engine, EngineError> {
         let state = Arc::new(Mutex::new(State {
             launch: Launch::None,
             open: None,
             reported: None,
+            store: Store::default(),
         }));
         let weak = Arc::downgrade(&state);
+        let for_the_pause = Arc::downgrade(&state);
+        let recording = Arc::new(Mutex::new(()));
+        let for_versions = events.clone();
+        let for_engine = events.clone();
+        let one_at_a_time = Arc::clone(&recording);
         thread::Builder::new()
             .name("vivarium-watch".to_owned())
             .spawn(move || watch(&weak, &events))?;
+        thread::Builder::new()
+            .name("vivarium-versions".to_owned())
+            .spawn(move || version_after_pauses(&for_the_pause, &one_at_a_time, &for_versions))?;
         Ok(Engine {
             state,
+            recording,
+            events: for_engine,
             kit: Arc::new(default_kit()?),
         })
     }
 
     /// Points the engine at the folder the app was launched on. Nothing is written to it.
     pub fn open_space(&self, folder: &Path) {
+        let _one_at_a_time = lock(&self.recording);
         let mut state = lock(&self.state);
         state.launch = space::launch(folder);
         state.open = None;
+        state.store = Store::default();
     }
 
     /// What the app was launched on, with the works of the space.
@@ -171,7 +263,7 @@ impl Engine {
         }
     }
 
-    /// Opens a work: its title and its branches in tree order.
+    /// Opens a work: its title, whether the space keeps versions, and its branches in tree order.
     ///
     /// A part that an interrupted save left under its aside name is put back first. What recovery
     /// cannot read or move is left as it is and never keeps the work from opening.
@@ -180,8 +272,10 @@ impl Engine {
     /// When the app was not launched on a space, or the work is not there.
     pub fn open_work(&self, work_id: &str) -> Result<WorkView, EngineError> {
         // Hold the same lock as a save so recovery cannot pick up a file still being saved.
-        let state = lock(&self.state);
+        let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        let State { launch, store, .. } = &mut *state;
+        let keeps_versions = store.keeps_versions(launch.space()?);
         store::restore_interrupted_saves(&work);
         let summary = space::works(state.root()?, &self.kit)
             .into_iter()
@@ -195,6 +289,7 @@ impl Engine {
             kit_name: summary.and_then(|work| work.kit_name),
             levels: self.kit.levels.iter().map(LevelInfo::from).collect(),
             nodes: nodes.iter().map(|node| branch_node(&nodes, node)).collect(),
+            keeps_versions,
         })
     }
 
@@ -217,8 +312,9 @@ impl Engine {
         })
     }
 
-    /// Closes the work: nothing stays open.
+    /// Closes the work: nothing stays open. What was saved and is in no version yet goes into one first.
     pub fn close_work(&self) {
+        self.version(Moment::Now);
         let mut state = lock(&self.state);
         state.open = None;
         state.reported = None;
@@ -269,8 +365,13 @@ impl Engine {
         keep_mine: bool,
     ) -> Result<SaveReceipt, EngineError> {
         let mut state = lock(&self.state);
-        let open = state
-            .open
+        let State {
+            open,
+            reported,
+            store,
+            ..
+        } = &mut *state;
+        let open = open
             .as_mut()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
@@ -282,14 +383,119 @@ impl Engine {
             .document
             .compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?;
         if on_disk != composed.source().as_bytes() {
-            open.write_from(composed.source(), base)?;
+            open.write_from(store, composed.source(), base)?;
         }
         open.hash = store::hash(composed.source().as_bytes());
         open.stamp = Stamp::of(&open.path)?;
         open.document = composed;
         let revision = open.hash.clone();
-        state.reported = None;
+        *reported = None;
         Ok(SaveReceipt { revision })
+    }
+
+    /// What the Versions tab lists for a branch: when its file last changed, and the versions that
+    /// changed it, newest first. Nothing is written.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, the branch is not there, or the space's repository
+    /// cannot be read.
+    pub fn branch_versions(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+    ) -> Result<VersionList, EngineError> {
+        let file = self.branch_file(work_id, branch_id)?;
+        let root = self.root()?;
+        let listed = store::list(&root, &file).ok_or_else(|| {
+            EngineError::Io("the versions of the branch could not be read".to_owned())
+        })?;
+        Ok(VersionList {
+            modified_at: Stamp::of(&file)?.seconds(),
+            versions: listed
+                .into_iter()
+                .map(|version| VersionInfo {
+                    id: version.id,
+                    at: version.at,
+                    subject: version.subject,
+                    automatic: version.automatic,
+                })
+                .collect(),
+        })
+    }
+
+    /// A version of a branch as the editor's blocks show its prose: what reading a version shows.
+    /// Nothing is written.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, the branch is not there, or no version of the
+    /// branch has that identifier.
+    pub fn version_text(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        version_id: &str,
+    ) -> Result<VersionText, EngineError> {
+        let file = self.branch_file(work_id, branch_id)?;
+        let root = self.root()?;
+        let bytes = store::bytes_of(&root, version_id, &file)
+            .ok_or_else(|| EngineError::NotFound(version_id.to_owned()))?;
+        let source = String::from_utf8(bytes)
+            .map_err(|_| EngineError::Invalid("the version is not UTF-8 text".to_owned()))?;
+        let document = Document::parse(source);
+        Ok(VersionText {
+            id: version_id.to_owned(),
+            blocks: document
+                .blocks()
+                .iter()
+                .map(|block| block_view(&document, block))
+                .collect(),
+        })
+    }
+
+    /// Records now a version of what the store saved and no version holds yet: the app is quitting.
+    pub fn record_version(&self) {
+        self.version(Moment::Now);
+    }
+
+    /// Puts a version's exact bytes back into the open branch's file and records the result as a new
+    /// version. No version is replaced and none is lost: what was saved and is in no version yet is
+    /// recorded first. The bytes are written only over the bytes the editor was based on, so a change
+    /// made outside is never written over without the author choosing.
+    ///
+    /// # Errors
+    /// When the file changed outside, when the branch is not the open one, when no version of the
+    /// branch has that identifier, or when what was saved and is in no version yet could not be put
+    /// into one first. Nothing is written then.
+    pub fn restore_version(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        version_id: &str,
+    ) -> Result<BranchView, EngineError> {
+        // Nothing else is recorded from here to the new version, so what the author last saved is
+        // never left out of every version by the file changing under it.
+        let _one_at_a_time = lock(&self.recording);
+        let file = self.branch_file(work_id, branch_id)?;
+        let bytes = store::bytes_of(&self.root()?, version_id, &file)
+            .ok_or_else(|| EngineError::NotFound(version_id.to_owned()))?;
+        let source = String::from_utf8(bytes)
+            .map_err(|_| EngineError::Invalid("the version is not UTF-8 text".to_owned()))?;
+        if branch_info(split(&source).front, &self.kit).is_none() {
+            return Err(EngineError::Invalid(
+                "the version does not contain a branch".to_owned(),
+            ));
+        }
+        let due = lock(&self.state).due(Moment::Now);
+        if let Some((root, files, expected)) = due
+            && keep(&self.state, &self.events, &root, &files, expected) == Outcome::Failed
+        {
+            return Err(EngineError::SaveFailed(
+                "the text that is in no version yet could not be put in one".to_owned(),
+            ));
+        }
+        let result = self.write_back(work_id, branch_id, Document::parse(source));
+        let _ = self.events.send(EngineEvent::VersionsChanged);
+        result
     }
 
     /// Copies the saved, open branch to the clipboard and records the successful copy.
@@ -304,8 +510,8 @@ impl Engine {
         date: &str,
         write_clipboard: impl FnOnce(&str, &str) -> Result<(), EngineError>,
     ) -> Result<CopyReceipt, EngineError> {
-        let work = self.work(work_id)?;
-        let state = lock(&self.state);
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
         let open = state
             .open
             .as_ref()
@@ -324,16 +530,17 @@ impl Engine {
             .map_err(|_| EngineError::Invalid("the branch is not UTF-8 text".to_owned()))?;
         let copy = Document::parse(source).publishing_copy();
         write_clipboard(&copy.plain, &copy.html)?;
-        drop(state);
-        let recorded = decisions::append(
-            &work,
-            &Decision {
-                date,
-                branch: branch_id,
-                action: Action::Copy,
-            },
-        )
-        .is_ok();
+        let recorded = state
+            .store
+            .append_decision(
+                &work,
+                &Decision {
+                    date,
+                    branch: branch_id,
+                    action: Action::Copy,
+                },
+            )
+            .is_ok();
         Ok(CopyReceipt {
             minutes: u32::try_from(copy.minutes).unwrap_or(u32::MAX),
             recorded,
@@ -353,8 +560,8 @@ impl Engine {
         branch_id: &str,
         date: &str,
     ) -> Result<NormReport, EngineError> {
+        let mut state = lock(&self.state);
         let (work, report) = {
-            let state = lock(&self.state);
             let open = state
                 .open
                 .as_ref()
@@ -364,7 +571,7 @@ impl Engine {
         };
         // The check matters more than its record, as a copy does. A decision log that cannot take the
         // entry leaves the check as it is: the author still sees the slips.
-        drop(decisions::append(
+        drop(state.store.append_decision(
             &work,
             &Decision {
                 date,
@@ -390,8 +597,13 @@ impl Engine {
         base: &str,
     ) -> Result<SaveReceipt, EngineError> {
         let mut state = lock(&self.state);
-        let open = state
-            .open
+        let State {
+            open,
+            reported,
+            store,
+            ..
+        } = &mut *state;
+        let open = open
             .as_mut()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
@@ -401,7 +613,7 @@ impl Engine {
         }
         let slips = norm_check(&open.document);
         let source = splice_slips(open.document.source(), &slips);
-        open.write_from(&source, base)?;
+        open.write_from(store, &source, base)?;
         // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
         // or undo would name the wrong one.
         let document = open.document.resplice(source);
@@ -409,7 +621,7 @@ impl Engine {
         open.hash = store::hash(open.document.source().as_bytes());
         open.stamp = Stamp::of(&open.path)?;
         let revision = open.hash.clone();
-        state.reported = None;
+        *reported = None;
         Ok(SaveReceipt { revision })
     }
 
@@ -427,7 +639,7 @@ impl Engine {
     }
 
     /// Adds an empty branch of `level_id` inside the container `parent_id`, or at the top of the
-    /// work when there is none.
+    /// work when there is none. Its file waits for the next version with the rest of what is saved.
     ///
     /// # Errors
     /// When the work or the parent is not there, or the file cannot be created.
@@ -437,11 +649,64 @@ impl Engine {
         parent_id: Option<&str>,
         level_id: &str,
     ) -> Result<AddedBranch, EngineError> {
-        let work = self.work(work_id)?;
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
         let nodes = tree::scan(&work, &self.kit);
-        Ok(AddedBranch {
-            id: tree::add_branch(&work, &nodes, parent_id, level_id, &self.kit)?,
-        })
+        let id = tree::add_branch(
+            &mut state.store,
+            &work,
+            &nodes,
+            parent_id,
+            level_id,
+            &self.kit,
+        )?;
+        Ok(AddedBranch { id })
+    }
+
+    /// Records what waits for a version when `moment` has come.
+    fn version(&self, moment: Moment) -> Outcome {
+        record_when_due(&self.state, &self.recording, &self.events, moment)
+    }
+
+    /// Writes the version's bytes over the open branch's file, only over the bytes the editor was
+    /// based on. Builds the view from the same bytes before they are written.
+    fn write_back(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        document: Document,
+    ) -> Result<BranchView, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let State {
+            open,
+            launch,
+            reported,
+            ..
+        } = &mut *state;
+        let root = launch.space()?;
+        let open = open
+            .as_mut()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+        let nodes =
+            tree::scan_with_source(&work, &self.kit, &work.join(branch_id), document.source());
+        let index = nodes
+            .iter()
+            .position(|node| node.id == branch_id)
+            .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        let current = open.read_revision(&open.hash)?;
+        let snapshot = SavedFile::new(&open.path, current);
+        let bytes = document.source().as_bytes();
+        let revision = store::hash(bytes);
+        let stamp = store::recover(root, snapshot, bytes.to_vec()).map_err(refused)?;
+        open.publishable = self.kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
+        let view = branch_view(&nodes, index, &document, revision, stamp, open.publishable);
+        open.hash = view.revision.clone();
+        open.stamp = stamp;
+        open.document = document;
+        *reported = None;
+        Ok(view)
     }
 
     fn read_branch(
@@ -478,6 +743,12 @@ impl Engine {
             publishable,
         };
         Ok((view, open))
+    }
+
+    /// The file of a branch, which must be one of the work.
+    fn branch_file(&self, work_id: &str, branch_id: &str) -> Result<PathBuf, EngineError> {
+        tree::resolve(&self.work(work_id)?, branch_id)
+            .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))
     }
 
     fn root(&self) -> Result<PathBuf, EngineError> {
@@ -519,14 +790,19 @@ impl Engine {
         date: &str,
     ) -> Result<PublishReceipt, EngineError> {
         let mut state = lock(&self.state);
-        let open = state
-            .open
+        let State {
+            open,
+            reported,
+            store,
+            ..
+        } = &mut *state;
+        let open = open
             .as_mut()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .filter(|open| open.publishable)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        let receipt = publish::publish(open, edits, base, date)?;
-        state.reported = None;
+        let receipt = publish::publish(store, open, edits, base, date)?;
+        *reported = None;
         Ok(receipt)
     }
 }
@@ -678,6 +954,8 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
+    use std::process::Command;
+    use std::sync::mpsc;
 
     /// The text of the part an interrupted save left aside in [`space_with_a_part_moved_aside`].
     const ORIGINAL: &str =
@@ -795,6 +1073,647 @@ mod tests {
             "the work opens with the part an interrupted save left aside"
         );
         assert_eq!(fs::read(branches.join("part-2.md"))?, ORIGINAL.as_bytes());
+        Ok(())
+    }
+
+    /// A test that fails on an error instead of on an assertion.
+    type Tested = Result<(), Box<dyn std::error::Error>>;
+
+    /// The one branch of the test work, as the engine names it.
+    const PART: &str = "branches/part-1.md";
+    const FRONT: &str = "---\ntype: Branch\nx-vivarium-level: part\ntitle: Parte (I)\n---\n\n";
+    const FIRST_PROSE: &str = "La primera versión.\n";
+
+    /// What git prints in a folder; fails the test when git refused.
+    fn ask_in(dir: &Path, args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
+        let out = Command::new("git").args(args).current_dir(dir).output()?;
+        assert!(
+            out.status.success(),
+            "git {args:?} refused: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        Ok(String::from_utf8(out.stdout)?)
+    }
+
+    /// An author space open in an engine, in a temporary folder that goes away with it.
+    struct Space {
+        engine: Engine,
+        root: PathBuf,
+        /// What the part's bytes were when it was opened.
+        revision: String,
+        _events: mpsc::Receiver<EngineEvent>,
+    }
+
+    /// Writes a space with one work and two parts into `folder`.
+    fn write_space(folder: &Path) -> Result<(), Box<dyn std::error::Error>> {
+        let part = format!("{FRONT}{FIRST_PROSE}");
+        let files = [
+            ("vivarium.yml", "vivarium: 1\nkind: author-space\n"),
+            (
+                "work/index.md",
+                "---\nokf_version: \"0.3\"\ntitle: Tidewater\n---\n",
+            ),
+            (
+                "work/branches/other.md",
+                "---\ntype: Branch\nx-vivarium-level: part\n---\n\nOtra.\n",
+            ),
+            ("work/branches/part-1.md", part.as_str()),
+        ];
+        for (rel, text) in files {
+            let file = folder.join(rel);
+            fs::create_dir_all(file.parent().ok_or("the file has no folder")?)?;
+            fs::write(file, text)?;
+        }
+        Ok(())
+    }
+
+    /// Makes the folder a repository whose every file is in a first version.
+    fn first_version(folder: &Path) -> Result<(), Box<dyn std::error::Error>> {
+        ask_in(folder, &["init", "-q", "-b", "main"])?;
+        ask_in(folder, &["add", "-A"])?;
+        let author = [
+            "-c",
+            "user.name=Author",
+            "-c",
+            "user.email=author@example.invalid",
+        ];
+        let commit = [&author[..], &["commit", "-q", "-m", "First"][..]].concat();
+        ask_in(folder, &commit).map(|_: String| ())
+    }
+
+    impl Space {
+        /// Opens a space with one work and one part. With `repository` it keeps versions, and its
+        /// files are in a first version.
+        fn open(name: &str, repository: bool) -> Result<Self, Box<dyn std::error::Error>> {
+            let root =
+                std::env::temp_dir().join(format!("vivarium-engine-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            write_space(&root)?;
+            if repository {
+                first_version(&root)?;
+            }
+            Self::started(root, repository)
+        }
+
+        /// Starts an engine on the space at `root` and opens its part.
+        fn started(root: PathBuf, keeps: bool) -> Result<Self, Box<dyn std::error::Error>> {
+            let (sender, events) = mpsc::channel();
+            let engine = Engine::start(sender)?;
+            engine.open_space(&root);
+            assert_eq!(engine.open_work("work")?.keeps_versions, keeps);
+            let revision = engine.open_branch("work", PART)?.revision;
+            Ok(Space {
+                engine,
+                root,
+                revision,
+                _events: events,
+            })
+        }
+
+        fn part(&self) -> PathBuf {
+            self.root.join("work").join(PART)
+        }
+
+        fn git(&self, args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
+            ask_in(&self.root, args)
+        }
+
+        fn read(&self) -> Result<String, Box<dyn std::error::Error>> {
+            Ok(fs::read_to_string(self.part())?)
+        }
+
+        /// The names of the versions that changed the part, oldest first.
+        fn history(&self) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+            let path = format!("work/{PART}");
+            let listing = self.git(&["log", "--reverse", "--format=%s", "--", &path])?;
+            Ok(listing.lines().map(str::to_owned).collect())
+        }
+
+        /// The identifiers of the versions that changed the part, newest first.
+        fn versions(&self) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+            Ok(self
+                .engine
+                .branch_versions("work", PART)?
+                .versions
+                .into_iter()
+                .map(|version| version.id)
+                .collect())
+        }
+
+        /// Types `text` in the part's first paragraph, as the editor saves it.
+        fn type_in(&self, text: &str) -> Result<(), EngineError> {
+            type_in(&self.engine, text)
+        }
+
+        /// The prose of a version, paragraph by paragraph.
+        fn prose_of(&self, version: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+            let text = self.engine.version_text("work", PART, version)?;
+            Ok(text
+                .blocks
+                .into_iter()
+                .map(|block| match block {
+                    crate::payload::Block::Paragraph { runs, .. } => {
+                        runs.into_iter().map(|run| run.text).collect()
+                    }
+                    crate::payload::Block::Fixed { .. } => String::new(),
+                })
+                .collect())
+        }
+    }
+
+    /// Types `text` in the part's first paragraph of the open branch, as the editor saves it: over
+    /// the bytes the part holds.
+    fn type_in(engine: &Engine, text: &str) -> Result<(), EngineError> {
+        let base = engine.peek_branch("work", PART)?.revision;
+        engine.save_branch("work", PART, vec![paragraph_edit(text)], &base, false)?;
+        Ok(())
+    }
+
+    fn paragraph_edit(text: &str) -> BlockEdit {
+        BlockEdit::Paragraph {
+            id: Some("b0".to_owned()),
+            runs: vec![Run {
+                text: text.to_owned(),
+                bold: false,
+                italic: false,
+            }],
+        }
+    }
+
+    #[test]
+    fn publishing_versions_the_prose_written_with_the_publication_mark() -> Tested {
+        let space = Space::open("publish-version", true)?;
+        space.engine.publish_branch(
+            "work",
+            PART,
+            Some(vec![paragraph_edit("The last edit before publication.")]),
+            &space.revision,
+            "2026-12-09",
+        )?;
+        let published = space.read()?;
+        assert!(published.contains("The last edit before publication."));
+
+        space.engine.close_work();
+
+        assert_eq!(
+            space.git(&["show", &format!("HEAD:work/{PART}")])?,
+            published
+        );
+        Ok(())
+    }
+
+    impl Drop for Space {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+
+    #[test]
+    fn a_save_waits_for_its_pause_and_shares_a_version_with_what_is_saved_after_it() -> Tested {
+        let space = Space::open("pause", true)?;
+
+        space.type_in("Una línea.")?;
+        assert_eq!(
+            space.engine.version(Moment::AfterPause),
+            Outcome::Nothing,
+            "a version was recorded before the pause without typing"
+        );
+        space.type_in("Otra línea.")?;
+        assert!(space.engine.version(Moment::Now).is_recorded());
+
+        assert_eq!(
+            space.history()?,
+            ["First", "Automática"],
+            "both saves are in one version"
+        );
+        assert_eq!(space.read()?, format!("{FRONT}Otra línea.\n"));
+        assert_eq!(
+            space.engine.version(Moment::Now),
+            Outcome::Nothing,
+            "one save made two versions"
+        );
+        assert!(matches!(
+            space._events.try_recv(),
+            Ok(EngineEvent::VersionsChanged)
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn closing_the_work_records_what_was_saved_and_is_in_no_version() -> Tested {
+        let space = Space::open("close", true)?;
+
+        space.type_in("Lo último.")?;
+        space.engine.close_work();
+
+        assert_eq!(space.history()?, ["First", "Automática"]);
+        assert_eq!(
+            space.engine.version(Moment::Now),
+            Outcome::Nothing,
+            "the close's version was asked for twice"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn quitting_the_app_records_what_was_saved_and_is_in_no_version() -> Tested {
+        let space = Space::open("quit", true)?;
+
+        space.type_in("Antes de salir.")?;
+        space.engine.record_version();
+
+        assert_eq!(space.history()?, ["First", "Automática"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_space_that_keeps_no_versions_records_none_and_gets_no_repository() -> Tested {
+        let space = Space::open("plain", false)?;
+
+        space.type_in("Texto sin versiones.")?;
+        space.engine.record_version();
+        space.engine.close_work();
+
+        assert!(
+            !space.root.join(".git").exists(),
+            "a repository was created"
+        );
+        assert!(space.versions()?.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn a_new_branch_waits_for_the_next_version_with_the_rest() -> Tested {
+        let space = Space::open("added", true)?;
+
+        let added = space.engine.add_branch("work", None, "part")?;
+
+        assert!(space.engine.version(Moment::Now).is_recorded());
+        let path = format!("work/{}", added.id);
+        assert_eq!(
+            space
+                .git(&["log", "--reverse", "--format=%s", "--", &path])?
+                .lines()
+                .collect::<Vec<_>>(),
+            ["Automática"],
+            "the new branch's file is not in the version"
+        );
+        Ok(())
+    }
+
+    /// A space where the author typed one paragraph, saved it, and then recovered the version
+    /// before it. Gives the space, the version recovered and the versions now listed, newest first.
+    fn recovered(name: &str) -> Result<(Space, String, Vec<String>), Box<dyn std::error::Error>> {
+        let space = Space::open(name, true)?;
+        let first = space.versions()?.remove(0);
+        space.type_in("Lo que se arrepiente.")?;
+        let recovered = space.engine.restore_version("work", PART, &first)?;
+        assert_eq!(
+            recovered.revision, space.revision,
+            "the branch does not read as the version's bytes"
+        );
+        let versions = space.versions()?;
+        Ok((space, first, versions))
+    }
+
+    #[test]
+    fn recovering_a_version_writes_its_exact_bytes_and_adds_a_version_without_losing_any() -> Tested
+    {
+        let (space, first, versions) = recovered("recover")?;
+
+        assert_eq!(
+            space.read()?,
+            format!("{FRONT}{FIRST_PROSE}"),
+            "the file does not hold the version's exact bytes"
+        );
+        assert_eq!(space.history()?, ["First", "Automática", "Automática"]);
+        assert_eq!(versions.len(), 3, "a version is gone");
+        assert_eq!(
+            versions[2], first,
+            "the version recovered is no longer listed"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn what_was_saved_before_recovering_is_in_a_version_of_its_own() -> Tested {
+        let (space, _, versions) = recovered("kept")?;
+
+        assert_eq!(
+            space.prose_of(&versions[1])?,
+            ["Lo que se arrepiente."],
+            "the text that was there before recovering is in no version"
+        );
+        assert_eq!(space.prose_of(&versions[0])?, [FIRST_PROSE.trim_end()]);
+        Ok(())
+    }
+
+    #[test]
+    fn recovery_checkpoints_the_current_draft_even_without_a_pending_save() -> Tested {
+        let space = Space::open("recover-unversioned", true)?;
+        let first = space.versions()?.remove(0);
+        let draft = format!("{FRONT}A draft with no version.\n");
+        fs::write(space.part(), &draft)?;
+        space.engine.open_branch("work", PART)?;
+
+        space.engine.restore_version("work", PART, &first)?;
+
+        let versions = space.versions()?;
+        assert_eq!(versions.len(), 3);
+        assert_eq!(space.read()?, format!("{FRONT}{FIRST_PROSE}"));
+        assert_eq!(space.prose_of(&versions[1])?, ["A draft with no version."]);
+        assert_eq!(versions[2], first);
+        Ok(())
+    }
+
+    #[test]
+    fn a_pending_save_keeps_its_bytes_when_the_file_is_replaced_or_missing() -> Tested {
+        let space = Space::open("saved-snapshot", true)?;
+        space.type_in("Saved in Vivarium.")?;
+        fs::write(space.part(), format!("{FRONT}Outside edit.\n"))?;
+        space.engine.open_branch("work", PART)?;
+        let moved = space.part().with_extension("tmp");
+        fs::rename(space.part(), &moved)?;
+
+        assert!(space.engine.version(Moment::Now).is_recorded());
+
+        assert_eq!(
+            space.git(&["show", &format!("HEAD:work/{PART}")])?,
+            format!("{FRONT}Saved in Vivarium.\n")
+        );
+        assert_eq!(
+            fs::read_to_string(moved)?,
+            format!("{FRONT}Outside edit.\n")
+        );
+        assert!(!space.part().exists());
+        Ok(())
+    }
+
+    #[test]
+    fn recovering_bytes_that_already_match_creates_a_visible_version() -> Tested {
+        let space = Space::open("recover-same", true)?;
+        let first = space.versions()?.remove(0);
+
+        space.engine.restore_version("work", PART, &first)?;
+
+        let versions = space.versions()?;
+        assert_eq!(versions.len(), 2);
+        assert_eq!(space.prose_of(&versions[0])?, [FIRST_PROSE.trim_end()]);
+        assert_eq!(versions[1], first);
+        assert_eq!(space.read()?, format!("{FRONT}{FIRST_PROSE}"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_recovery_that_cannot_advance_the_ref_leaves_the_current_bytes_in_place() -> Tested {
+        let space = Space::open("recover-locked", true)?;
+        let first = space.versions()?.remove(0);
+        space.type_in("The draft that stays.")?;
+        assert!(space.engine.version(Moment::Now).is_recorded());
+        let before = space.read()?;
+        let versions = space.versions()?;
+        fs::write(space.root.join(".git/refs/heads/main.lock"), "")?;
+
+        let result = space.engine.restore_version("work", PART, &first);
+
+        assert!(matches!(result, Err(EngineError::SaveFailed(_))));
+        assert_eq!(space.read()?, before);
+        assert_eq!(space.versions()?, versions);
+        Ok(())
+    }
+
+    #[test]
+    fn recovery_refuses_historical_markdown_without_branch_metadata_before_writing() -> Tested {
+        let space = Space::open("recover-without-branch", true)?;
+        let invalid = legacy_version(&space)?;
+        let before = space.read()?;
+        let index = fs::read(space.root.join(".git/index"))?;
+
+        let result = space.engine.restore_version("work", PART, invalid.trim());
+
+        assert!(matches!(result, Err(EngineError::Invalid(_))));
+        assert_eq!(space.read()?, before);
+        assert_eq!(space.git(&["rev-parse", "HEAD"])?, invalid);
+        assert_eq!(fs::read(space.root.join(".git/index"))?, index);
+        assert!(space.engine.open_branch("work", PART).is_ok());
+        Ok(())
+    }
+
+    fn legacy_version(space: &Space) -> Result<String, Box<dyn std::error::Error>> {
+        fs::write(space.part(), "Markdown from before the migration.\n")?;
+        space.git(&["add", "--", &format!("work/{PART}")])?;
+        space.git(&[
+            "-c",
+            "user.name=Author",
+            "-c",
+            "user.email=author@example.invalid",
+            "commit",
+            "-m",
+            "Before migration",
+        ])?;
+        let invalid = space.git(&["rev-parse", "HEAD"])?;
+        fs::write(space.part(), format!("{FRONT}{FIRST_PROSE}"))?;
+        space.engine.open_branch("work", PART)?;
+        space.type_in("The current draft.")?;
+        Ok(invalid)
+    }
+
+    #[test]
+    fn the_editor_goes_on_from_the_recovered_text() -> Tested {
+        let (space, first, _) = recovered("after")?;
+
+        space.type_in("Después de recuperar.")?;
+
+        assert_eq!(space.read()?, format!("{FRONT}Después de recuperar.\n"));
+        assert_eq!(
+            space.versions()?.last().cloned().as_deref(),
+            Some(first.as_str())
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn recovering_writes_nothing_over_a_change_made_outside() -> Tested {
+        let space = Space::open("outside", true)?;
+        let first = space.versions()?.remove(0);
+        let outside = format!("{FRONT}Cambio de otro programa.\n");
+        fs::write(space.part(), &outside)?;
+        let revision = space.engine.peek_branch("work", PART)?.revision;
+        assert_ne!(revision, space.revision, "the outside change is not seen");
+
+        let refused = space.engine.restore_version("work", PART, &first);
+
+        assert!(
+            matches!(refused, Err(EngineError::ExternalEditConflict)),
+            "the outside change was written over"
+        );
+        assert_eq!(space.read()?, outside);
+        assert_eq!(space.history()?, ["First"]);
+        Ok(())
+    }
+
+    #[test]
+    fn reading_a_version_writes_nothing() -> Tested {
+        let space = Space::open("read", true)?;
+        let first = space.versions()?.remove(0);
+        space.type_in("Nuevo texto.")?;
+
+        let text = space.engine.version_text("work", PART, &first)?;
+
+        assert_eq!(text.blocks.len(), 1);
+        assert_eq!(space.read()?, format!("{FRONT}Nuevo texto.\n"));
+        assert_eq!(
+            space.history()?,
+            ["First"],
+            "reading a version recorded one"
+        );
+        assert!(
+            space
+                .engine
+                .version_text("work", PART, "no-such-version")
+                .is_err()
+        );
+        assert!(
+            space
+                .engine
+                .restore_version("work", "branches/other.md", &first)
+                .is_err()
+        );
+        Ok(())
+    }
+
+    /// Runs `what` in another thread and gives its answer, or gives up when it does not answer.
+    fn answered<T: Send + 'static>(
+        what: impl FnOnce() -> T + Send + 'static,
+    ) -> Result<T, Box<dyn std::error::Error>> {
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || {
+            let _ = sender.send(what());
+        });
+        receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .map_err(|_| "the engine did not answer: a refused version holds it".into())
+    }
+
+    #[test]
+    fn a_refused_version_never_holds_the_engine_and_waits_for_another_try() -> Tested {
+        let space = Space::open("refused", true)?;
+        let lock = space.root.join(".git/refs/heads/main.lock");
+        space.type_in("Lo que sea.")?;
+        fs::write(&lock, "")?;
+        let engine = space.engine.clone();
+
+        let refused = answered(move || {
+            record_when_due(
+                &engine.state,
+                &engine.recording,
+                &engine.events,
+                Moment::Now,
+            )
+        })?;
+
+        assert_eq!(refused, Outcome::Failed);
+        let engine = space.engine.clone();
+        let saved = answered(move || type_in(&engine, "Y sigue escribiendo.").is_ok())?;
+        assert!(
+            saved,
+            "the author's save was refused while a version waited"
+        );
+        assert_eq!(
+            space.history()?,
+            ["First"],
+            "a version was recorded while the branch was locked"
+        );
+
+        fs::remove_file(lock)?;
+        let engine = space.engine.clone();
+        let retried = answered(move || {
+            record_when_due(
+                &engine.state,
+                &engine.recording,
+                &engine.events,
+                Moment::Now,
+            )
+        })?;
+        assert!(
+            retried.is_recorded(),
+            "what was refused is not recorded once the repository can be written to"
+        );
+        assert_eq!(
+            space.read()?,
+            format!("{FRONT}Y sigue escribiendo.\n"),
+            "the version recorded afterwards is not the text on disk"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn checking_and_copying_put_the_decision_log_in_the_next_version() -> Tested {
+        let space = Space::open("decisions-version", true)?;
+        let date = "2026-12-09";
+        space.engine.check_norm("work", PART, date)?;
+        let copied =
+            space
+                .engine
+                .copy_for_publishing("work", PART, &space.revision, date, |_, _| Ok(()))?;
+        assert!(copied.recorded);
+        assert!(space.engine.version(Moment::Now).is_recorded());
+
+        let log = "work/.vivarium/decisions.jsonl";
+        let version = space.git(&["show", &format!("HEAD:{log}")])?;
+        assert_eq!(version, fs::read_to_string(space.root.join(log))?);
+        assert!(version.contains(r#""kind":"check""#));
+        assert!(version.contains(r#""kind":"copy""#));
+        assert_eq!(space.history()?, ["First"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_repository_unreadable_at_opening_keeps_saved_bytes_pending_for_the_next_pause() -> Tested {
+        let root = tempfile::tempdir()?;
+        let root = root.path().canonicalize()?;
+        write_space(&root)?;
+        first_version(&root)?;
+        let repo = root.join(".git");
+        let permissions = fs::metadata(&repo)?.permissions();
+        fs::set_permissions(&repo, fs::Permissions::from_mode(0o000))?;
+        let space = Space::started(root, false)?;
+        space.type_in("Save with the repository unreadable.")?;
+        let outcome = space.engine.version(Moment::Now);
+        fs::set_permissions(&repo, permissions)?;
+
+        assert_eq!(outcome, Outcome::Failed);
+        assert_retry_records_saved_bytes(&space)
+    }
+
+    #[test]
+    fn a_repository_missing_after_opening_keeps_saved_bytes_pending_for_the_next_pause() -> Tested {
+        let space = Space::open("unavailable-repository", true)?;
+        let repo = space.root.join(".git");
+        let unavailable = space.root.join(".git-away");
+        space.type_in("Save while the repository is unavailable.")?;
+        fs::rename(&repo, &unavailable)?;
+
+        assert_eq!(space.engine.version(Moment::Now), Outcome::Failed);
+        fs::rename(&unavailable, &repo)?;
+        assert_retry_records_saved_bytes(&space)
+    }
+
+    fn assert_retry_records_saved_bytes(space: &Space) -> Tested {
+        assert_eq!(space.history()?, ["First"]);
+        {
+            let mut state = super::lock(&space.engine.state);
+            assert!(state.due(Moment::AfterPause).is_none());
+            state.store.finish_pause();
+        }
+
+        let outcome = space.engine.version(Moment::AfterPause);
+
+        assert!(outcome.is_recorded());
+        assert_eq!(
+            space.git(&["show", &format!("HEAD:work/{PART}")])?,
+            space.read()?
+        );
         Ok(())
     }
 }

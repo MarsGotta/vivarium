@@ -4,7 +4,8 @@
 use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CopyReceipt, Engine, EngineError,
-    ErrorCode, NormReport, PublishInfo, PublishReceipt, Resume, SaveReceipt, SpaceStatus, WorkView,
+    ErrorCode, NormReport, PublishInfo, PublishReceipt, Resume, SaveReceipt, SpaceStatus,
+    VersionList, VersionText, WorkView,
 };
 
 use crate::{
@@ -195,11 +196,65 @@ async fn publish_branch(
     .await
 }
 
-/// The UI has saved what the author typed, or had nothing to save: the app may close now.
+/// The UI has saved what the author typed, or had nothing to save. What was saved and is in no
+/// version yet goes into one, and then the app may close.
 #[tauri::command]
-fn confirm_close(app: AppHandle, closing: State<'_, Closing>) {
+async fn confirm_close(
+    app: AppHandle,
+    engine: State<'_, Engine>,
+    closing: State<'_, Closing>,
+) -> Reply<()> {
+    blocking(&engine, |engine| {
+        engine.record_version();
+        Ok(())
+    })
+    .await?;
     closing.allow();
     app.exit(0);
+    Ok(())
+}
+
+/// What the Versions tab lists for a branch: when its file last changed, and the versions that
+/// changed it, newest first. Nothing is written.
+#[tauri::command]
+async fn branch_versions(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<VersionList> {
+    blocking(&engine, move |engine| {
+        engine.branch_versions(&work_id, &branch_id)
+    })
+    .await
+}
+
+/// A version of a branch as blocks, to be read without editing. Nothing is written.
+#[tauri::command]
+async fn version_text(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    version_id: String,
+) -> Reply<VersionText> {
+    blocking(&engine, move |engine| {
+        engine.version_text(&work_id, &branch_id, &version_id)
+    })
+    .await
+}
+
+/// Puts a version's exact bytes back into the open branch's file and records the result as a new
+/// version.
+#[tauri::command]
+async fn restore_version(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    version_id: String,
+) -> Reply<BranchView> {
+    blocking(&engine, move |engine| {
+        engine.restore_version(&work_id, &branch_id, &version_id)
+    })
+    .await
 }
 
 /// Every command the UI may call.
@@ -220,6 +275,9 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         publish_info,
         publish_branch,
         add_options,
-        add_branch
+        add_branch,
+        branch_versions,
+        version_text,
+        restore_version
     ]
 }

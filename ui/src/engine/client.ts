@@ -16,6 +16,8 @@ import type {
   Resume,
   SaveReceipt,
   SpaceStatus,
+  VersionList,
+  VersionText,
   WorkView,
 } from './bindings';
 
@@ -74,6 +76,14 @@ export const client = {
   addOptions: (workId: string, aroundId: string | null) => call<AddOption[]>('add_options', { workId, aroundId }),
   // Without a parent the branch goes at the top of the work.
   addBranch: (workId: string, parentId: string | null, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),
+  // When the open branch's file last changed, and the versions that changed it, newest first.
+  branchVersions: (workId: string, branchId: string) => call<VersionList>('branch_versions', { workId, branchId }),
+  // A version of the open branch as blocks, to be read without editing.
+  versionText: (workId: string, branchId: string, versionId: string) => call<VersionText>('version_text', { workId, branchId, versionId }),
+  // Puts a version's exact bytes back into the open branch's file and records the result as a new version.
+  restoreVersion: (workId: string, branchId: string, versionId: string) => call<BranchView>('restore_version', { workId, branchId, versionId }),
+  /** Calls `handler` each time the engine records a version in the author space. Returns how to stop. */
+  onVersionsChanged: (handler: () => void): Promise<() => void> => listen('versions-changed', () => handler()),
   publishInfo: (workId: string, branchId: string) => call<PublishInfo>('publish_info', { workId, branchId }),
   publishBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[] | null, base: string) =>
     call<PublishReceipt>('publish_branch', { workId, branchId, blocks, base }),

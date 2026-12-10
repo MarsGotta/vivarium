@@ -4,6 +4,7 @@ import '@kimen/elements/icons/chevron-down';
 import '@kimen/elements/icons/chevron-right';
 import '@kimen/elements/icons/circle-help';
 import '@kimen/elements/icons/ellipsis';
+import '@kimen/elements/icons/history';
 import '@kimen/elements/icons/map-pin';
 import '@kimen/elements/icons/messages-square';
 import '@kimen/elements/icons/plus';

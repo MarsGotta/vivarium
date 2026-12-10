@@ -3,7 +3,8 @@ import { agree, es, fill } from '../copy/es';
 import type { AddOption, BranchNode, BranchStatus, BranchView, CopyReceipt, Follow, LevelInfo, NodeStatus, WhereWeAre } from '../engine/bindings';
 import { calendarOf, clockOf, daysBefore } from './time';
 
-function capitalize(text: string): string {
+/** The word with its first letter in capitals. */
+export function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
 }
 

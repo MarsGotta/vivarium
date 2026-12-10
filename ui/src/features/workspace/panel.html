@@ -2,14 +2,41 @@
   @if (norm.open()) {
     <vv-check-panel (publish)="publish.emit()" />
   } @else {
-    <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" value="chat">
+    <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" [value]="tab()" (ki-change)="chosenTab($event)">
       <ki-tab value="chat">{{ copy.chatTab }}</ki-tab>
+      @if (keepsVersions()) {
+        <ki-tab class="comments-slot" value="comentarios" [disabled]="true" aria-hidden="true">{{ copy.commentsTab }}</ki-tab>
+        <ki-tab value="versiones">{{ versions.tab }}</ki-tab>
+      }
       <ki-tab-panel value="chat"></ki-tab-panel>
+      @if (keepsVersions()) {
+        <ki-tab-panel value="versiones"></ki-tab-panel>
+      }
     </ki-tabs>
-    <div class="empty">
-      <ki-icon name="messages-square" class="glyph" aria-hidden="true" />
-      <span class="title">{{ copy.chatTitle }}</span>
-      <span class="body">{{ copy.chatBody }}</span>
-    </div>
+    @if (onVersions()) {
+      <div class="head">
+        <span class="title">{{ versions.title }}</span>
+        <span class="vv-meta">{{ versions.hint }}</span>
+      </div>
+      <div class="list-wrap">
+        @if (list(); as shown) {
+          @if (shown.failed) {
+            <p class="vv-meta issue">{{ versions.unreadableList }}</p>
+          } @else {
+            <ki-list class="list" [label]="listLabel()" selection="single" [value]="selected()" (ki-change)="chosen($event)">
+              @for (row of shown.rows; track row.id) {
+                <ki-list-item [value]="row.id">{{ row.primary }}<span slot="secondary">{{ row.secondary }}</span></ki-list-item>
+              }
+            </ki-list>
+          }
+        }
+      </div>
+    } @else {
+      <div class="empty">
+        <ki-icon name="messages-square" class="glyph" aria-hidden="true" />
+        <span class="title">{{ copy.chatTitle }}</span>
+        <span class="body">{{ copy.chatBody }}</span>
+      </div>
+    }
   }
 </aside>

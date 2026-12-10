@@ -27,7 +27,7 @@ use vivarium_core::{Document, is_published, mark_published, split};
 use crate::engine::{Open, blocks_of, edit};
 use crate::error::EngineError;
 use crate::payload::{BlockEdit, PublishOutcome, PublishReceipt};
-use crate::store::{self, Stamp};
+use crate::store::{self, Stamp, Store};
 
 /// How long a debug build holds the write for a check that changes the file in between.
 #[cfg(debug_assertions)]
@@ -40,6 +40,7 @@ const HOLD_LIMIT: Duration = Duration::from_secs(60);
 /// read made to mark it (nothing is written), when the folder does not let the file be written
 /// (nothing is written), or when the branch has no front matter to mark.
 pub(crate) fn publish(
+    store: &mut Store,
     open: &mut Open,
     edits: Option<Vec<BlockEdit>>,
     editor_base: &str,
@@ -59,7 +60,7 @@ pub(crate) fn publish(
         (document, PublishOutcome::AlreadyPublished)
     } else {
         (
-            write_mark(open, document, edits, &base, today)?,
+            write_mark(store, open, document, edits, &base, today)?,
             PublishOutcome::Marked,
         )
     };
@@ -84,6 +85,7 @@ fn document_to_mark(open: &Open, source: String, changed_outside: bool) -> Docum
 }
 
 fn write_mark(
+    store: &mut Store,
     open: &Open,
     document: Document,
     edits: Option<Vec<BlockEdit>>,
@@ -97,7 +99,7 @@ fn write_mark(
     let marked = mark_published(document.source(), today)
         .ok_or_else(|| EngineError::Invalid("the branch has no front matter to mark".to_owned()))?;
     hold_write();
-    open.write_from(&marked, base)?;
+    open.write_from(store, &marked, base)?;
     Ok(document.resplice(marked))
 }
 
@@ -111,7 +113,7 @@ fn hold_write() {
         return;
     };
     let path = PathBuf::from(path);
-    if store::create_new(&path, b"held").is_err() {
+    if store::signal_publish_hold(&path).is_err() {
         return;
     }
     let deadline = Instant::now() + HOLD_LIMIT;

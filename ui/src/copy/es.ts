@@ -74,8 +74,29 @@ export const es = {
     label: 'Panel',
     tabsLabel: 'Panel del árbol',
     chatTab: 'Chat',
+    commentsTab: 'Comentarios',
     chatTitle: 'El chat necesita una IA',
     chatBody: 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.',
+  },
+  versions: {
+    tab: 'Versiones',
+    title: 'Versiones de esta rama',
+    hint: 'Automáticas al hacer una pausa larga, al aceptar una propuesta y al cerrar un ciclo.',
+    // The kit names the kind of branch: «Versiones de la parte», «Versiones del capítulo».
+    listLabel: { masculine: 'Versiones del {noun}', feminine: 'Versiones de la {noun}' } satisfies ByGender,
+    now: 'Ahora',
+    named: 'con nombre',
+    automatic: 'Automática',
+    readOnly: 'solo lectura',
+    back: 'Volver a ahora',
+    restore: 'Recuperar esta versión',
+    note: 'Recuperar no borra nada: crea una versión nueva con este texto.',
+    // The states the canvas does not draw. Proposed with the versions change; the person may rewrite them.
+    unreadableList: 'No se pudieron leer las versiones.',
+    unreadable: 'No se pudo leer esta versión.',
+    notRestored: 'No se pudo recuperar esta versión.',
+    // The months as the list writes them: «4 dic», «14 nov».
+    shortMonths: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
   },
   statusBar: {
     saved: 'Guardado',
@@ -128,7 +149,7 @@ export const es = {
     months: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
   },
   outside: {
-    // The drawn sentence also says that both versions are kept; no version is kept until the versions change.
+    // The drawn sentence also says that both versions are kept; keeping the outside one as a version waits for a scenario of its own.
     title: '{Article} {label} cambió fuera de Vivarium',
     article: { masculine: 'El', feminine: 'La' } satisfies ByGender,
     edited: { masculine: 'lo', feminine: 'la' } satisfies ByGender,

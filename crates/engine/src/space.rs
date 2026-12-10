@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use vivarium_core::{Kit, field, split};
 
+use crate::error::EngineError;
 use crate::payload::WorkSummary;
 
 /// What the app was pointed at.
@@ -13,6 +14,16 @@ pub(crate) enum Launch {
     None,
     NotASpace(String),
     Space(PathBuf),
+}
+
+impl Launch {
+    /// The folder of the space, when the app was launched on one.
+    pub(crate) fn space(&self) -> Result<&Path, EngineError> {
+        match self {
+            Launch::Space(root) => Ok(root),
+            _ => Err(EngineError::NotASpace),
+        }
+    }
 }
 
 pub(crate) fn folder_name(path: &Path) -> String {

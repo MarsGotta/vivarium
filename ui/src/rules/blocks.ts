@@ -47,6 +47,15 @@ export function toDocJson(blocks: readonly Block[], newId: () => string): DocJso
   return { type: 'doc', content: blocks.map(blockNode) };
 }
 
+/** How a stretch of text is marked, which decides what wraps it when prose is only read. */
+export type Mark = 'none' | 'bold' | 'italic' | 'both';
+
+/** The marks of a run of text. */
+export function markOf(run: Run): Mark {
+  if (run.bold) return run.italic ? 'both' : 'bold';
+  return run.italic ? 'italic' : 'none';
+}
+
 /** The ids the engine gave to the blocks it sent. */
 export function knownIdsOf(blocks: readonly Block[]): Set<string> {
   return new Set(blocks.map((block) => block.id));
