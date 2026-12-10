@@ -457,8 +457,64 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         speech_control,
         list_roots,
         open_root,
+        branch_mentions,
+        mention_preview,
+        root_mentions,
+        dismiss_mention,
         preview_root,
         create_root,
         save_root,
     ]
+}
+
+#[tauri::command]
+pub(crate) async fn branch_mentions(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    paragraphs: Vec<vivarium_engine::MentionParagraph>,
+) -> Reply<Vec<vivarium_engine::MentionMark>> {
+    blocking(&engine, move |engine| {
+        engine.branch_mentions(&work_id, &branch_id, paragraphs)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn mention_preview(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+) -> Reply<vivarium_engine::PreviewRoot> {
+    blocking(&engine, move |engine| {
+        engine.mention_preview(&work_id, &root_id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn root_mentions(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    draft: Option<vivarium_engine::MentionDraft>,
+) -> Reply<vivarium_engine::RootMentions> {
+    blocking(&engine, move |engine| {
+        engine.root_mentions(&work_id, &root_id, draft)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn dismiss_mention(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    revision: String,
+    mark: vivarium_engine::MentionMark,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.dismiss_mention(&work_id, &branch_id, &revision, mark)
+    })
+    .await
 }

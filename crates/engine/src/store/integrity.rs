@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
-use super::{Directory, SavedFile, review};
+use super::{Directory, SavedFile, index, review};
 use crate::engine::lock;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -101,6 +101,7 @@ impl ReviewIntegrity {
             return true;
         };
         metadata == Path::new("decisions.jsonl")
+            || metadata == Path::new(review::MENTION_DISMISSALS)
             || ["leaves", "comment-anchors", "comment-decisions"]
                 .iter()
                 .any(|folder| {
@@ -120,7 +121,7 @@ impl ReviewIntegrity {
         for (name, directory) in self.root.entries(folder)? {
             check_running(stop)?;
             let path = folder.join(name);
-            if !visible_path(&path) {
+            if !visible_path(&path) || index::is_cache_file(&path) {
                 continue;
             }
             if directory {

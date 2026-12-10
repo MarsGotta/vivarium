@@ -1,4 +1,4 @@
-<main #pane class="pane" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()">
+<main #pane class="pane" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()">
   @if (reading(); as version) {
     <div class="version-bar" role="status">
       <ki-icon class="version-icon" name="history" aria-hidden="true" />
@@ -17,7 +17,7 @@
       </div>
     </div>
   }
-  <div #scroller class="listen-scroll">
+  <div #scroller class="listen-scroll" (scroll)="mentions.close()">
     @if (listening()) {
       <div class="listen-header">
         <p class="vv-meta">{{ listenTrail() }}</p>
@@ -66,6 +66,7 @@
       </div>
     }
   </div>
+  <vv-mention-overlay [hidden]="!showMentionOverlay()" />
   <vv-listen-player #player />
   @if (listen.error(); as error) {
     <p class="vv-pop listen-error" role="status">{{ error === 'settings' ? listenCopy.settingsError : listenCopy.playbackError }}</p>

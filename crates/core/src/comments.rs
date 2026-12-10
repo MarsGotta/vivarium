@@ -28,6 +28,33 @@ pub struct Quote {
     pub suffix: String,
 }
 
+impl Quote {
+    /// Captures a range of plain paragraph text using the editor's UTF-16 offsets.
+    #[must_use]
+    pub fn from_paragraph(text: &str, start: u32, end: u32) -> Option<Self> {
+        let start = byte_offset(text, start)?;
+        let end = byte_offset(text, end)?;
+        Some(quote_with_context(
+            text.get(start..end)?,
+            &text[..start],
+            &text[end..],
+        ))
+    }
+
+    /// The one range in a paragraph with this exact quote and context.
+    #[must_use]
+    pub fn in_paragraph(&self, text: &str) -> Option<(u32, u32)> {
+        let mut matches = text
+            .match_indices(&self.quote)
+            .filter(|(at, quote)| matches_context(&text[..*at], &text[at + quote.len()..], self));
+        let (start, quote) = matches.next()?;
+        matches
+            .next()
+            .is_none()
+            .then(|| (utf16(&text[..start]), utf16(&text[..start + quote.len()])))
+    }
+}
+
 struct Paragraph<'a> {
     block: &'a Block,
     range: Range<usize>,
@@ -270,14 +297,8 @@ impl<'a> CommentProse<'a> {
             .paragraphs
             .iter()
             .find(|paragraph| paragraph.block.id == id)?;
-        let mut remaining = units as usize;
-        for (at, ch) in self.text[paragraph.range.clone()].char_indices() {
-            if remaining == 0 {
-                return Some(paragraph.range.start + at);
-            }
-            remaining = remaining.checked_sub(ch.len_utf16())?;
-        }
-        (remaining == 0).then_some(paragraph.range.end)
+        let local = byte_offset(&self.text[paragraph.range.clone()], units)?;
+        Some(paragraph.range.start + local)
     }
 
     fn source_edge(&self, offset: usize, end: bool) -> Option<usize> {
@@ -303,6 +324,17 @@ fn quote_with_context(quote: &str, before: &str, after: &str) -> Quote {
         prefix: before[start..].to_owned(),
         suffix: after.chars().take(32).collect(),
     }
+}
+
+fn byte_offset(text: &str, units: u32) -> Option<usize> {
+    let mut remaining = units as usize;
+    for (index, ch) in text.char_indices() {
+        if remaining == 0 {
+            return Some(index);
+        }
+        remaining = remaining.checked_sub(ch.len_utf16())?;
+    }
+    (remaining == 0).then_some(text.len())
 }
 
 fn utf16(text: &str) -> u32 {

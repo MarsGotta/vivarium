@@ -3,7 +3,7 @@
 mod concepts;
 
 pub(crate) use concepts::{
-    OpenRoot, agent_root, agent_roots, catalogue, create, preview, review_graph,
+    OpenRoot, agent_root, agent_roots, catalogue, create, preview, review_graph, root_files,
 };
 
 use std::fs;

@@ -10,7 +10,7 @@ use crate::payload::ReviewLens;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use vivarium_core::{BranchMentions, split};
+use vivarium_core::{markdown_prose, split};
 
 use super::server::Vivarium;
 use crate::comments::{CommentLabel, Proposal};
@@ -262,12 +262,12 @@ fn query_graph(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         Ok(passage) => passage,
         Err(error) => return refused(error.to_string()),
     };
-    let mentions = if scope.selection().is_some() {
-        BranchMentions::from_plain(&passage)
+    let prose = if scope.selection().is_some() {
+        passage
     } else {
-        BranchMentions::from_markdown(&passage)
+        markdown_prose(&passage)
     };
-    match roots::review_graph(work, &mentions) {
+    match roots::review_graph(work, &prose) {
         Some(context) => answer(context.to_string()),
         None => refused("the open work has moved"),
     }

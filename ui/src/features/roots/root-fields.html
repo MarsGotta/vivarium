@@ -13,7 +13,7 @@
             (keydown.escape)="aliasOpen.set(false)" spellcheck="false" autocorrect="off" autocapitalize="off" required />
         </form>
       } @else if (roots.view()?.aliasEditable) {
-        <ki-button variant="ghost" size="xs" [disabled]="roots.busy()" (click)="aliasOpen.set(true)">
+        <ki-button variant="ghost" size="xs" [disabled]="roots.busy()" (click)="openAlias()">
           <ki-icon slot="start" name="plus" />{{ copy.addAlias }}
         </ki-button>
       }

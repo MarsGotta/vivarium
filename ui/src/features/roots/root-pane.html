@@ -29,19 +29,6 @@
         }
       </header>
 
-      <vv-root-fields />
-
-      @if (roots.draft(); as draft) {
-        <div class="prose-hint">{{ draft.proseHint }}</div>
-        <div class="root-path vv-meta">
-          @if (roots.preview.hasValue()) {
-            {{ copy.path }} <span>{{ roots.preview.value() }}</span>
-          }
-        </div>
-      } @else {
-        <div class="root-prose" #prose></div>
-      }
-
       @if (roots.issue() === 'create') {
         <ki-alert tone="danger" [heading]="copy.createFailed"></ki-alert>
       } @else if (roots.issue() === 'save') {
@@ -53,6 +40,23 @@
         <ki-alert tone="warning" [heading]="copy.conflict">
           <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="roots.busy()" (click)="roots.discardAndReload()">{{ copy.discard }}</ki-button>
         </ki-alert>
+      }
+
+      <vv-root-fields #fields />
+
+      @if (roots.draft(); as draft) {
+        <div class="prose-hint">{{ draft.proseHint }}</div>
+        <div class="root-path vv-meta">
+          @if (roots.preview.hasValue()) {
+            {{ copy.path }} <span>{{ roots.preview.value() }}</span>
+          }
+        </div>
+      } @else {
+        <div class="root-prose" #prose></div>
+        @if (roots.view(); as view) {
+          <vv-root-mentions [rootId]="view.summary.id" [name]="view.summary.name"
+            [aliasEditable]="view.aliasEditable" [revision]="view.revision" (addAlias)="fields.openAlias()" />
+        }
       }
     }
   </div>

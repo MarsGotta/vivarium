@@ -10,11 +10,13 @@ import { Node as ProseNode } from '@tiptap/pm/model';
 import { EditorState } from '@tiptap/pm/state';
 import { DocAttrStep } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
-import type { Block, BlockEdit, CommentCard, CommentEditState, CommentPlacement, CommentRange, NormSlip } from '../engine/bindings';
-import { type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
+import type { Block, BlockEdit, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip } from '../engine/bindings';
+import { textPosition } from '../engine/offsets';
+import { PARAGRAPH, type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
 import { FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
+import { MENTION_KEY, MentionMarks, type MentionGroup, mentionDecoration, mentionDecorations, mentionParagraphs } from './mention-marks';
 import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-marks';
 import { closeHistory } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
@@ -32,6 +34,7 @@ export interface ProseEditorOptions {
   onEdit: () => void;
   onSelection: () => void;
   onComment: (id: string) => void;
+  mentionsChanged?: () => void;
   listen?: {
     reset: () => void;
     edited: () => void;
@@ -46,6 +49,7 @@ export class ProseEditor {
   private known = new Set<string>();
   private suppressEdit = false;
   private readonly selectionChanged: () => void;
+  private readonly mentionBase: Map<string, string> | null;
   private readonly listen: ProseEditorOptions['listen'];
 
   constructor(options: ProseEditorOptions) {
@@ -53,6 +57,7 @@ export class ProseEditor {
     this.selectionChanged = options.onSelection;
     const listen = options.listen;
     this.listen = listen;
+    this.mentionBase = options.mentionsChanged ? new Map() : null;
     this.editor = new Editor({
       element: options.element,
       injectCSS: false,
@@ -67,6 +72,7 @@ export class ProseEditor {
         UniqueBlockIds,
         KeepFixedBlocks,
         NormMarks,
+        ...(options.mentionsChanged ? [MentionMarks] : []),
         ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
         CommentMarks.configure({ select: options.onComment }),
         Placeholder.configure({ placeholder: options.placeholder }),
@@ -83,12 +89,56 @@ export class ProseEditor {
       },
       onSelectionUpdate: options.onSelection,
       onTransaction: ({ transaction }) => {
-        if (transaction.docChanged) listen?.edited();
+        if (transaction.docChanged) {
+          listen?.edited();
+          options.mentionsChanged?.();
+        }
       },
       onUpdate: () => {
         if (!this.suppressEdit) options.onEdit();
       },
     });
+  }
+
+  mentionParagraphs(): MentionParagraph[] {
+    return mentionParagraphs(this.editor.state.doc);
+  }
+
+  mentionDraft(branchId: string, revision: string): MentionDraft {
+    const order: (string | null)[] = [];
+    const changed: MentionParagraph[] = [];
+    for (const paragraph of this.mentionParagraphs()) {
+      while (order.length < paragraph.index) order.push(null);
+      order.push(paragraph.blockId);
+      if (this.mentionBase?.get(paragraph.blockId) !== paragraph.text) changed.push(paragraph);
+    }
+    return { branchId, revision, order, changed };
+  }
+
+  goToMention(row: MentionRow): void {
+    this.editor.state.doc.forEach((node, pos, index) => {
+      if (row.paragraph !== index || node.type.name !== PARAGRAPH || row.end > node.content.size) return;
+      this.editor.commands.setTextSelection(textPosition(pos, row.start));
+      this.editor.view.focus();
+      this.editor.view.dispatch(this.editor.state.tr.scrollIntoView());
+    });
+  }
+
+  showMentions(groups: readonly MentionGroup[]): void {
+    const { state, view } = this.editor;
+    view.dispatch(state.tr.setMeta(MENTION_KEY, mentionDecorations(state.doc, groups)));
+  }
+
+  focusMention(element: HTMLElement, key: string, active: boolean): void {
+    const { state, view } = this.editor;
+    const decorations = MENTION_KEY.getState(state);
+    if (!decorations || !view.dom.contains(element)) return;
+    const position = view.posAtDOM(element, 0);
+    const marks = decorations.find(position, position, (spec) => spec['key'] === key);
+    if (!marks.length) return;
+    const replacement = marks.map(({ from, to }) => mentionDecoration(from, to, key, active));
+    const updated = decorations.remove(marks).add(state.doc, replacement);
+    view.dispatch(state.tr.setMeta(MENTION_KEY, updated));
   }
 
   /** Takes the editor off the screen at once, so what is shown is never a branch the author has left. */
@@ -109,6 +159,7 @@ export class ProseEditor {
     const state = EditorState.create({ schema: this.editor.schema, doc, plugins: this.editor.state.plugins });
     this.editor.view.updateState(state);
     this.known = knownIdsOf(blocks);
+    this.setMentionBase(blocks);
     this.reveal();
     this.selectionChanged();
   }
@@ -121,6 +172,15 @@ export class ProseEditor {
   /** The engine now knows these blocks. */
   acknowledge(edits: readonly BlockEdit[]): void {
     for (const edit of edits) this.known.add(edit.id ?? '');
+    this.setMentionBase(edits);
+  }
+
+  private setMentionBase(blocks: readonly (Block | BlockEdit)[]): void {
+    if (!this.mentionBase) return;
+    this.mentionBase.clear();
+    for (const block of blocks) {
+      if (block.kind === 'paragraph' && block.id) this.mentionBase.set(block.id, block.runs.map((run) => run.text).join(''));
+    }
   }
 
   /** The plain text of each block, to put two versions side by side. */
@@ -236,6 +296,7 @@ export class ProseEditor {
     view.dispatch(closeHistory(this.editor.state.tr));
     this.suppressEdit = false;
     this.known = knownIdsOf(blocks);
+    this.setMentionBase(blocks);
     view.focus();
   }
 
@@ -267,6 +328,7 @@ export class ProseEditor {
     this.editor.view.dispatch(tr);
     this.editor.view.dispatch(closeHistory(this.editor.state.tr));
     this.suppressEdit = false;
+    this.setMentionBase(this.edits());
     // The fix button is gone now; give the editor the focus back so the author's Command-Z reaches
     // its undo handler instead of falling on whatever held the button.
     this.editor.view.focus();

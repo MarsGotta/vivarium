@@ -8,6 +8,7 @@ mod bindings;
 mod comments;
 mod engine;
 mod error;
+mod index;
 mod kit;
 mod listen;
 mod payload;
@@ -23,8 +24,9 @@ pub use comments::{
     Comment, CommentAction, CommentAuthor, CommentCard, CommentEditState, CommentLabel,
     CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
 };
-pub use engine::{Engine, EngineEvent};
+pub use engine::{Engine, EngineEvent, PreviewRoot};
 pub use error::EngineError;
+pub use index::{MentionDraft, MentionMark, MentionParagraph, MentionRow, RootMentions};
 pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,

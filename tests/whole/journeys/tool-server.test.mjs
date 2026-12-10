@@ -7,6 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { launchApp } from '../support/app.mjs';
+import { INDEX } from '../support/mentions.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { TEXT, writeWhereWeAre } from '../support/resume.mjs';
 import { bytes, git, makeSpace, removeSpace, snapshot, splitBranch, text } from '../support/space.mjs';
@@ -149,6 +150,7 @@ test('tools-1 to tools-5 and tools-7 · the open work serves its prose and shows
     const libraryListeners = listeners(app.pid);
     assert.equal(libraryListeners.length, 1, 'tools-7: only WebDriver listens in the library');
     assert.equal(agent.count(), 0);
+    assert.deepEqual(authorFiles(space), before);
 
     await showPart(browser);
     const run = await agent.next();
@@ -157,7 +159,11 @@ test('tools-1 to tools-5 and tools-7 · the open work serves its prose and shows
     assertNoCredential(space, run.token);
     // The launcher gives the app a fresh home, including its macOS application data and caches.
     assertNoCredential(app.home, run.token);
-    assert.deepEqual(authorFiles(space), before);
+    // mentions-6: opening the work can rebuild the SQLite cache before any tool runs.
+    const opened = authorFiles(space);
+    const { [INDEX]: cache, ...authored } = opened;
+    assert.ok(cache);
+    assert.deepEqual(authored, before);
     const list = { id: 1, method: 'tools/list' };
     assert.equal((await post(run.url, list)).status, 401);
     const wrongToken = run.token.slice(0, -1) + (run.token.endsWith('a') ? 'b' : 'a');
@@ -181,7 +187,7 @@ test('tools-1 to tools-5 and tools-7 · the open work serves its prose and shows
       assert.equal(refused.isError, true);
       assert.ok(refused.content[0].text);
     }
-    assert.deepEqual(authorFiles(space), before);
+    assert.deepEqual(authorFiles(space), opened);
 
     const result = await propose(BRANCH, QUOTE, { label: 'continuidad', proposal: PROPOSAL, root: ROOT });
     assert.equal(result.isError, false);
@@ -216,7 +222,7 @@ test('tools-1 to tools-5 and tools-7 · the open work serves its prose and shows
     assert.equal(git(space, 'show', `HEAD:${FORMER_DISCOVERY}`), text(space, FORMER_DISCOVERY));
     delete after[LEAVES];
     delete after[ANCHORS];
-    assert.deepEqual(after, before);
+    assert.deepEqual(after, opened);
   } finally {
     await app?.close();
     agent.close();

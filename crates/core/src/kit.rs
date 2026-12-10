@@ -31,6 +31,8 @@ pub struct Level {
     pub plural: String,
     /// The gender of the noun.
     pub gender: Gender,
+    /// Short location label, when the kit provides one.
+    pub compact_label: Option<String>,
     /// How the level numbers its branches.
     pub numerals: Numerals,
 }
@@ -42,6 +44,17 @@ impl Level {
         match self.numerals {
             Numerals::Arabic => format!("{} {number}", self.label),
             Numerals::RomanParenthesized => format!("{} ({})", self.label, roman(number)),
+        }
+    }
+    /// A compact location as shown beside a mention.
+    #[must_use]
+    pub fn compact_label_for(&self, number: u32) -> String {
+        match (&self.compact_label, self.numerals) {
+            (Some(label), Numerals::Arabic) => format!("{label} {number}"),
+            (Some(label), Numerals::RomanParenthesized) if label.is_empty() => {
+                format!("({})", roman(number))
+            }
+            _ => self.label_for(number),
         }
     }
 }

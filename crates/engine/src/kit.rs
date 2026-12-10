@@ -31,6 +31,7 @@ struct LevelFile {
     plural: String,
     gender: GenderFile,
     numerals: NumeralsFile,
+    compact_label: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -70,6 +71,7 @@ fn level(file: LevelFile) -> Level {
             GenderFile::Masculine => Gender::Masculine,
             GenderFile::Feminine => Gender::Feminine,
         },
+        compact_label: file.compact_label,
         numerals: match file.numerals {
             NumeralsFile::Arabic => Numerals::Arabic,
             NumeralsFile::RomanParenthesized => Numerals::RomanParenthesized,

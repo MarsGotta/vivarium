@@ -1,65 +1,178 @@
-//! Read-only Markdown context for matching root names and resolving declared links.
+//! Deterministic name matching over the plain text the editor shows.
 
-use pulldown_cmark::{Event, Parser, Tag, TagEnd};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+};
+
+use icu_casemap::CaseMapper;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+use unicode_segmentation::UnicodeSegmentation;
 
-/// The prose to search for whole root names and aliases.
-pub struct BranchMentions(String);
+/// An occurrence in a paragraph, with its source text range and enclosing sentence.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Appearance<'a> {
+    /// The matching root.
+    pub root: &'a str,
+    /// The UTF-8 byte range in the original paragraph.
+    pub range: Range<usize>,
+    /// The sentence as the author wrote it.
+    pub sentence: &'a str,
+}
 
-impl BranchMentions {
-    /// Projects saved Markdown to prose without counting destinations or code blocks as mentions.
-    #[must_use]
-    pub fn from_markdown(markdown: &str) -> Self {
-        let mut prose = String::new();
-        let mut code = false;
-        for event in Parser::new(markdown) {
-            match event {
-                Event::Start(Tag::CodeBlock(_)) => code = true,
-                Event::End(TagEnd::CodeBlock) => code = false,
-                Event::Text(text) | Event::Code(text) if !code => prose.push_str(&text),
-                Event::SoftBreak | Event::HardBreak => prose.push(' '),
-                Event::End(TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::Item) => {
-                    prose.push('\n')
-                }
-                _ => {}
+/// Names and aliases indexed by their first character.
+#[derive(Default)]
+pub struct MentionNames(BTreeMap<char, Vec<(String, String)>>);
+
+impl MentionNames {
+    /// Makes a matcher from pairs of root ids and declared names.
+    pub fn new<'a>(names: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
+        let mut entries = BTreeMap::<_, Vec<_>>::new();
+        for (root, name) in names {
+            let name = fold(name.trim());
+            if let Some(first) = name.chars().next() {
+                entries
+                    .entry(first)
+                    .or_default()
+                    .push((name, root.to_owned()));
             }
         }
-        Self::from_plain(&prose)
+        for group in entries.values_mut() {
+            group.sort_by(|(a, ar), (b, br)| {
+                b.len()
+                    .cmp(&a.len())
+                    .then_with(|| ar.cmp(br))
+                    .then_with(|| a.cmp(b))
+            });
+            group.dedup();
+        }
+        Self(entries)
     }
 
-    /// Uses an editor selection, which is already plain text.
-    #[must_use]
-    pub fn from_plain(prose: &str) -> Self {
-        Self(prose.nfc().collect())
-    }
-
-    /// Matches a whole name or alias, preserving case and diacritics.
-    #[must_use]
-    pub fn contains(&self, name: &str) -> bool {
-        let name: String = name.trim().nfc().collect();
-        let Some(initial) = name.chars().next() else {
-            return false;
-        };
-        self.0.match_indices(initial).any(|(start, _)| {
-            self.0[start..].strip_prefix(&name).is_some_and(|after| {
-                !self.0[..start]
-                    .chars()
-                    .next_back()
-                    .is_some_and(word_character)
-                    && !after.chars().next().is_some_and(word_character)
-            })
-        })
+    /// All whole names at each position, including overlapping names and shared aliases.
+    pub fn appearances<'a>(&'a self, paragraph: &'a str) -> Vec<Appearance<'a>> {
+        let (folded, edges) = projection(paragraph);
+        let mut sentences = paragraph.split_sentence_bound_indices().peekable();
+        let mut result = Vec::new();
+        for (start, first) in folded.char_indices() {
+            if folded[..start].chars().next_back().is_some_and(word) {
+                continue;
+            }
+            let Some(from) = edges.get(&start) else {
+                continue;
+            };
+            let Some(names) = self.0.get(&first) else {
+                continue;
+            };
+            let mut matched = BTreeSet::new();
+            for (name, root) in names {
+                let Some(to) = match_end(&folded, start, name, &edges) else {
+                    continue;
+                };
+                if !matched.insert(root) {
+                    continue;
+                }
+                while sentences
+                    .peek()
+                    .is_some_and(|(at, text)| at + text.len() <= *from)
+                {
+                    sentences.next();
+                }
+                let sentence = sentences.peek().map_or(paragraph, |(_, text)| text.trim());
+                result.push(Appearance {
+                    root,
+                    range: *from..to,
+                    sentence,
+                });
+            }
+        }
+        result
     }
 }
 
-fn word_character(ch: char) -> bool {
-    ch.is_alphanumeric() || ch == '_' || is_combining_mark(ch)
+fn match_end(
+    folded: &str,
+    start: usize,
+    name: &str,
+    edges: &BTreeMap<usize, usize>,
+) -> Option<usize> {
+    let end = start + name.len();
+    (folded[start..].starts_with(name) && !folded[end..].chars().next().is_some_and(word))
+        .then(|| edges.get(&end).copied())
+        .flatten()
 }
 
-/// Destinations of CommonMark links in the saved body, including reference-style links.
-pub fn markdown_links(body: &str) -> impl Iterator<Item = String> {
-    Parser::new(body).filter_map(|event| match event {
-        Event::Start(Tag::Link { dest_url, .. }) => Some(dest_url.into_string()),
-        _ => None,
-    })
+fn word(ch: char) -> bool {
+    ch.is_alphanumeric() || is_combining_mark(ch) || ch == '_'
+}
+
+fn fold(text: &str) -> String {
+    let canonical: String = text.nfc().collect();
+    CaseMapper::new().fold_string(&canonical).nfc().collect()
+}
+
+fn projection(text: &str) -> (String, BTreeMap<usize, usize>) {
+    let mut folded = String::new();
+    let mut edges = BTreeMap::new();
+    for (offset, cluster) in text.grapheme_indices(true) {
+        edges.insert(folded.len(), offset);
+        folded.push_str(&fold(cluster));
+    }
+    edges.insert(folded.len(), text.len());
+    (folded, edges)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_names_use_spanish_accents_and_keep_original_ranges_and_sentences() {
+        let names = MentionNames::new([
+            ("a", "Año"),
+            ("b", "Vigía"),
+            ("c", "Nora"),
+            ("c", "Nora Vance"),
+        ]);
+        let text = "👋 ¡AN\u{303}O! El ano y el año_2. VIGI\u{301}A vio a Nora Vance.";
+        let actual: Vec<_> = names
+            .appearances(text)
+            .iter()
+            .map(|m| (m.root, &text[m.range.clone()], m.sentence))
+            .collect();
+        assert_eq!(
+            actual,
+            [
+                ("a", "AN\u{303}O", "👋 ¡AN\u{303}O!"),
+                ("b", "VIGI\u{301}A", "VIGI\u{301}A vio a Nora Vance."),
+                ("c", "Nora Vance", "VIGI\u{301}A vio a Nora Vance."),
+            ]
+        );
+    }
+    #[test]
+    fn overlapping_names_keep_distinct_roots_and_use_full_unicode_folding() {
+        let names = MentionNames::new([
+            ("river", "Río"),
+            ("place", "Río Grande"),
+            ("shared", "Río"),
+            ("sigma", "ΟΣ"),
+            ("street", "Straße"),
+        ]);
+        let text = "RÍO Grande, ς, ος, STRASSE.";
+        let hits: Vec<_> = names
+            .appearances(text)
+            .into_iter()
+            .map(|hit| (hit.root, &text[hit.range]))
+            .collect();
+        assert_eq!(
+            hits,
+            [
+                ("place", "RÍO Grande"),
+                ("river", "RÍO"),
+                ("shared", "RÍO"),
+                ("sigma", "ος"),
+                ("street", "STRASSE")
+            ]
+        );
+    }
 }

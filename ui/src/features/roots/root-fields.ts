@@ -25,6 +25,10 @@ export class RootFields {
     });
   }
 
+  openAlias(): void {
+    this.aliasOpen.set(true);
+  }
+
   protected addAlias(event: Event, alias: string): void {
     event.preventDefault();
     this.roots.addAlias(alias);
