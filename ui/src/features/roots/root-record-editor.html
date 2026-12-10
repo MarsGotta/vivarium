@@ -1,0 +1,30 @@
+@let row = field();
+<form class="record-form" #form (submit)="finish($event)" (keydown.escape)="roots.closeRecord(target(), true)">
+  @for (label of row.field.columns.length ? row.field.columns : [row.field.label]; track $index) {
+    @let cell = row.records[target().row]?.[$index];
+    @let value = roots.recordText(target(), $index, cell?.value);
+    @let control = 'root-reference-' + $index;
+    <div>
+      <label [attr.for]="control">{{ row.field.columnLabels[$index] ?? label }}</label>
+      @if (cell?.value?.includes('\n')) {
+        <textarea #input rows="1" [id]="control" [name]="$index.toString()" [value]="value" [readOnly]="roots.busy() || cell?.editable === false"
+          (input)="roots.changeRecord(target(), $index, input.value)"
+          spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+      } @else {
+        @let list = 'root-references-' + $index;
+        <input #input [id]="control" [name]="$index.toString()" [attr.list]="list" [value]="value" [placeholder]="copy.referenceHint"
+          (input)="roots.changeRecord(target(), $index, input.value)"
+          [readOnly]="roots.busy() || cell?.editable === false" spellcheck="false" autocorrect="off" autocapitalize="off" />
+        <datalist [id]="list">
+          @for (choice of references(row.field.references[$index]); track choice.id) {
+            <option [value]="'/' + choice.id" [label]="choice.label"></option>
+          }
+        </datalist>
+      }
+    </div>
+  }
+  <div class="record-actions">
+    <ki-button type="submit" size="xs" [disabled]="roots.busy()">{{ copy.saveRecord }}</ki-button>
+    <ki-button variant="quaternary" size="xs" (click)="roots.closeRecord(target(), true)">{{ copy.cancelRecord }}</ki-button>
+  </div>
+</form>

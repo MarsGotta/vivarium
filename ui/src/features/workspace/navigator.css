@@ -118,3 +118,21 @@
 .vv-row:hover .vv-row-meta {
   display: inline;
 }
+
+/* The work documents and the author-space tools keep their space in the navigator. */
+.nav::before {
+  content: '';
+  flex: 0 0 144px;
+}
+
+.nav::after {
+  content: '';
+  flex: 0 0 115px;
+  border-top: 1px solid var(--vv-line);
+  box-sizing: border-box;
+}
+
+.tabs {
+  overflow: auto;
+  scrollbar-width: none;
+}

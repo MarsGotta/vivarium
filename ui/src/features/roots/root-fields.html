@@ -1,0 +1,50 @@
+<dl class="root-fields" [class.template]="roots.draft()">
+  <dt>{{ copy.alias }}</dt>
+  <dd class="root-aliases">
+    @if (roots.draft()) {
+      {{ copy.aliasHint }}
+    } @else {
+      @for (alias of roots.displayedAliases(); track alias) {
+        <span class="alias-chip">{{ alias }}</span>
+      }
+      @if (aliasOpen()) {
+        <form (submit)="addAlias($event, aliasInput.value)">
+          <input #aliasInput [attr.aria-label]="copy.alias" [placeholder]="copy.alias" [readOnly]="roots.busy()"
+            (keydown.escape)="aliasOpen.set(false)" spellcheck="false" autocorrect="off" autocapitalize="off" required />
+        </form>
+      } @else if (roots.view()?.aliasEditable) {
+        <ki-button variant="ghost" size="xs" [disabled]="roots.busy()" (click)="aliasOpen.set(true)">
+          <ki-icon slot="start" name="plus" />{{ copy.addAlias }}
+        </ki-button>
+      }
+    }
+  </dd>
+  @if (roots.draft(); as draft) {
+    @for (field of draft.fields; track field.key) {
+      <dt>{{ field.label }}</dt>
+      <dd>{{ field.hint }}</dd>
+    }
+  } @else {
+    @for (row of roots.view()?.fields; track row.field.key) {
+      <dt>
+        @if (row.field.structured && row.editable) {
+          <button type="button" class="field-action" [attr.aria-label]="addLabel(row.field.label)" [disabled]="roots.busy()"
+            (click)="roots.openRecord(row.field.key, row.records.length)">{{ row.field.label }}</button>
+        } @else {
+          {{ row.field.label }}
+        }
+      </dt>
+      <dd [class.record-list]="row.field.columns.length > 1">
+        @if (row.field.structured) {
+          <vv-root-records [field]="row" />
+        } @else if (row.editable) {
+          <textarea #field rows="1" [attr.aria-label]="row.field.label" [value]="roots.fieldText(row)" [placeholder]="row.field.hint"
+            [readOnly]="roots.busy()" (input)="roots.changeField(row.field.key, field.value)"
+            spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+        } @else {
+          <span class="field-text">{{ row.values.join(' · ') }}</span>
+        }
+      </dd>
+    }
+  }
+</dl>

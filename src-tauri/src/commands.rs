@@ -5,8 +5,8 @@ use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CommentAction, CommentCard,
     CommentEditState, CommentPlacement, CommentReceipt, CopyReceipt, Engine, EngineError,
-    ErrorCode, NormReport, PublishInfo, PublishReceipt, Resume, SaveReceipt, SpaceStatus,
-    VersionList, VersionText, WorkView,
+    ErrorCode, NormReport, PublishInfo, PublishReceipt, Resume, RootCatalogue, RootEdits, RootView,
+    SaveReceipt, SpaceStatus, VersionList, VersionText, WorkView,
 };
 
 use crate::{
@@ -306,6 +306,57 @@ async fn restore_version(
     .await
 }
 
+#[tauri::command]
+async fn list_roots(engine: State<'_, Engine>, work_id: String) -> Reply<RootCatalogue> {
+    blocking(&engine, move |engine| engine.list_roots(&work_id)).await
+}
+
+#[tauri::command]
+async fn open_root(engine: State<'_, Engine>, work_id: String, root_id: String) -> Reply<RootView> {
+    blocking(&engine, move |engine| engine.open_root(&work_id, &root_id)).await
+}
+
+#[tauri::command]
+async fn preview_root(
+    engine: State<'_, Engine>,
+    work_id: String,
+    type_id: String,
+    name: String,
+) -> Reply<String> {
+    blocking(&engine, move |engine| {
+        engine.preview_root(&work_id, &type_id, &name)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn create_root(
+    engine: State<'_, Engine>,
+    work_id: String,
+    type_id: String,
+    name: String,
+) -> Reply<RootView> {
+    let date = shell::decision_date();
+    blocking(&engine, move |engine| {
+        engine.create_root(&work_id, &type_id, &name, &date)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn save_root(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+    changes: RootEdits,
+) -> Reply<RootView> {
+    blocking(&engine, move |engine| {
+        engine.save_root(&work_id, &root_id, &base, changes)
+    })
+    .await
+}
+
 /// Every command the UI may call.
 pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
@@ -330,6 +381,11 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         add_branch,
         branch_versions,
         version_text,
-        restore_version
+        restore_version,
+        list_roots,
+        open_root,
+        preview_root,
+        create_root,
+        save_root
     ]
 }

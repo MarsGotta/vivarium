@@ -1,5 +1,5 @@
 <footer class="vv-window bar">
-  @if (store.saveState() === 'saved') {
+  @if (store.roots.active() ? !store.roots.unsaved() : store.saveState() === 'saved') {
     <span class="item"><ki-icon name="check" class="glyph" aria-hidden="true" />{{ copy.saved }}</span>
   } @else {
     <span class="item" role="status">{{ copy.unsaved }}</span>

@@ -1,0 +1,118 @@
+.root-fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  column-gap: 24px;
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+  border-top: 1px solid var(--vv-line);
+}
+
+.root-fields.template {
+  grid-template-columns: 180px minmax(0, 1fr);
+  border-color: rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.root-fields dt, .root-fields dd {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--vv-line);
+}
+
+.root-fields.template dt, .root-fields.template dd {
+  padding: 11px 0;
+  border-color: rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.root-fields dt, .template dd {
+  color: var(--vv-ink-3);
+}
+
+.root-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.root-aliases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alias-chip {
+  background: var(--vv-sunk);
+  border-radius: var(--vv-r-sm);
+  padding: 0 8px;
+  line-height: 24px;
+}
+
+input, textarea, .field-action {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  width: 100%;
+  box-sizing: border-box;
+  caret-color: var(--vv-moss);
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--vv-ink-3);
+  opacity: 1;
+}
+
+input:focus-visible, textarea:focus-visible, .field-action:focus-visible {
+  outline: 1px solid var(--vv-moss);
+  outline-offset: 3px;
+  border-radius: var(--vv-r-sm);
+}
+
+textarea {
+  display: block;
+  field-sizing: content;
+  min-height: 1lh;
+  resize: none;
+}
+
+.field-text {
+  white-space: pre-wrap;
+}
+
+.field-action {
+  display: inline;
+  width: auto;
+  text-align: start;
+  cursor: pointer;
+}
+
+.record-name {
+  color: var(--vv-moss);
+  text-decoration: underline;
+}
+
+.record-name:hover {
+  color: var(--vv-moss-ink);
+}
+
+.record-form {
+  display: grid;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--vv-r-sm);
+  background: var(--vv-sunk);
+}
+
+.record-actions {
+  display: flex;
+  gap: 4px;
+}
+:host(vv-root-records), :host(vv-root-record-editor) {
+  display: contents;
+}

@@ -48,6 +48,22 @@ async function artboard(name) {
 // Fills {{expr}} in text and attributes. An attribute that is only a placeholder takes the value
 // itself: undefined, null or false removes it, as the canvas does with disabled="{{dis}}".
 function fill(root, vals) {
+  // <sc-for list="{{items}}" as="m"> repeats its children once per item, with m bound to it, as
+  // the design tool does; the element itself does not stay in the page.
+  for (const loop of [...root.querySelectorAll('sc-for')]) {
+    if (!root.contains(loop) || loop.parentElement?.closest('sc-for')) continue;
+    const listExpr = /^{{([^}]*)}}$/.exec(loop.getAttribute('list') || '');
+    const items = listExpr ? evaluate(listExpr[1], vals) || [] : [];
+    const as = loop.getAttribute('as') || 'item';
+    const out = document.createDocumentFragment();
+    for (const item of items) {
+      const copy = document.createElement('div');
+      for (const child of loop.childNodes) copy.appendChild(child.cloneNode(true));
+      fill(copy, Object.assign(Object.create(null), vals, { [as]: item }));
+      while (copy.firstChild) out.appendChild(copy.firstChild);
+    }
+    loop.replaceWith(out);
+  }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   const nodes = [];
   for (let n = walker.currentNode; n; n = walker.nextNode()) nodes.push(n);

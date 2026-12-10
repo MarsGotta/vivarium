@@ -631,3 +631,209 @@ blocks: Block[] | null,
  * The comments when a different revision has to be shown.
  */
 comments: CommentCard[] | null, }
+
+export interface RootCatalogue {
+/**
+ * Types in the kit's order.
+ */
+types: RootType[],
+/**
+ * Files in name order.
+ */
+roots: RootSummary[], }
+
+export interface RootCell {
+/**
+ * The original decoded value, if present.
+ */
+value: string | null,
+/**
+ * The title of a referenced document or the value itself.
+ */
+label: string,
+/**
+ * Whether the cell can be edited independently.
+ */
+editable: boolean, }
+
+export interface RootEdits {
+/**
+ * The prose blocks, when the author edited them.
+ */
+blocks: BlockEdit[] | null,
+/**
+ * The changed scalar fields.
+ */
+fields: RootFieldEdit[],
+/**
+ * The changed list items.
+ */
+records: RootRecordEdit[],
+/**
+ * Aliases explicitly added to the root.
+ */
+aliases: string[], }
+
+export interface RootField {
+/**
+ * The OKF key at the top level of the front matter.
+ */
+key: string,
+/**
+ * The card label.
+ */
+label: string,
+/**
+ * Guidance for a new root.
+ */
+hint: string,
+/**
+ * A sequence of strings or mappings.
+ */
+structured: boolean,
+/**
+ * Whether this structured field accepts manual edits.
+ */
+editable: boolean,
+/**
+ * The named columns to show together for each record.
+ */
+columns: string[],
+/**
+ * Labels for the editable columns.
+ */
+columnLabels: string[],
+/**
+ * Documents suggested in each editable column.
+ */
+references: RootReference[],
+/**
+ * Text between the columns of a record.
+ */
+separator: string | null, }
+
+export interface RootFieldEdit {
+/**
+ * The field's kit key.
+ */
+key: string,
+/**
+ * The new text.
+ */
+value: string, }
+
+export interface RootRecordEdit {
+/**
+ * The field's kit key.
+ */
+key: string,
+/**
+ * The item's position in the sequence. A position at the end appends it.
+ */
+row: number,
+/**
+ * String values for the changed cells. Null leaves a cell as it is.
+ */
+values: (string | null)[], }
+
+export type RootReference = "root" | "branch";
+
+export interface RootSummary {
+/**
+ * The root's identifier within the work.
+ */
+id: string,
+/**
+ * Type from the file or the folder when the file is unreadable.
+ */
+typeId: string,
+/**
+ * The title or file stem.
+ */
+name: string,
+/**
+ * Names that are also searchable.
+ */
+aliases: string[],
+/**
+ * The header could not be read.
+ */
+malformed: boolean, }
+
+export interface RootType {
+/**
+ * The OKF type name.
+ */
+id: string,
+/**
+ * Singular and plural labels shown in the app.
+ */
+label: string,
+/**
+ * The navigator's group heading.
+ */
+plural: string,
+/**
+ * The icon shown in the navigator and card.
+ */
+icon: string,
+/**
+ * The folder under the work's roots directory.
+ */
+folder: string,
+/**
+ * The fields drawn by the template.
+ */
+fields: RootField[],
+/**
+ * The hint in the empty prose area.
+ */
+proseHint: string, }
+
+export interface RootValue {
+/**
+ * The field's definition from the template.
+ */
+field: RootField,
+/**
+ * Values for this field as shown in the card.
+ */
+values: string[],
+/**
+ * Structured values, with one entry per item and one cell per declared column.
+ */
+records: RootCell[][],
+/**
+ * Whether this value can be changed independently.
+ */
+editable: boolean, }
+
+export interface RootView {
+/**
+ * Its navigator summary.
+ */
+summary: RootSummary,
+/**
+ * Its OKF status, when the file is readable.
+ */
+status: string | null,
+/**
+ * Whether aliases can be appended to the header.
+ */
+aliasEditable: boolean,
+/**
+ * Card rows in the template's order.
+ */
+fields: RootValue[],
+/**
+ * The editor's blocks.
+ */
+blocks: Block[],
+/**
+ * The read-only text for a malformed root.
+ */
+unreadable: string | null,
+/**
+ * The file token a save must match.
+ */
+revision: string, }

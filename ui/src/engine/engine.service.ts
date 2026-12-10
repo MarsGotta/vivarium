@@ -11,6 +11,11 @@ export class Engine {
   readonly resume = client.resume;
   readonly clockNow = client.clockNow;
   readonly closeWork = client.closeWork;
+  readonly listRoots = client.listRoots;
+  readonly openRoot = client.openRoot;
+  readonly previewRoot = client.previewRoot;
+  readonly createRoot = client.createRoot;
+  readonly saveRoot = client.saveRoot;
   readonly openBranch = client.openBranch;
   readonly peekBranch = client.peekBranch;
   readonly branchComments = client.branchComments;

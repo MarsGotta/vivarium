@@ -20,6 +20,9 @@ import type {
   PublishInfo,
   PublishReceipt,
   Resume,
+  RootCatalogue,
+  RootEdits,
+  RootView,
   SaveReceipt,
   SpaceStatus,
   VersionList,
@@ -69,6 +72,12 @@ export const client = {
   // The app's clock, in seconds since 1970: the system's, or the one a debug build was told to read.
   clockNow: () => call<number>('clock_now'),
   closeWork: () => call<void>('close_work'),
+  listRoots: (workId: string) => call<RootCatalogue>('list_roots', { workId }),
+  openRoot: (workId: string, rootId: string) => call<RootView>('open_root', { workId, rootId }),
+  previewRoot: (workId: string, typeId: string, name: string) => call<string>('preview_root', { workId, typeId, name }),
+  createRoot: (workId: string, typeId: string, name: string) => call<RootView>('create_root', { workId, typeId, name }),
+  saveRoot: (workId: string, rootId: string, base: string, changes: RootEdits) =>
+    call<RootView>('save_root', { workId, rootId, base, changes }),
   openBranch: (workId: string, branchId: string) => call<BranchView>('open_branch', { workId, branchId }),
   // Reads the file as it is now without making it the open one: the version that came from outside.
   peekBranch: (workId: string, branchId: string) => call<BranchView>('peek_branch', { workId, branchId }),

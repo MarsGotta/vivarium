@@ -1,6 +1,8 @@
 use std::iter::Peekable;
 use std::str::CharIndices;
 
+use saphyr::{LoadableYamlNode, Yaml};
+
 use crate::lines::lines;
 
 /// A branch file cut into its three parts, which together are every byte of the file.
@@ -39,6 +41,23 @@ fn front_matter_len(text: &str) -> usize {
         .skip(1)
         .find(|line| matches!(text[line.start..line.content_end].trim_end(), "---" | "..."))
         .map_or(0, |line| line.end)
+}
+
+/// A front matter string read with YAML's full scalar syntax, including folded and literal values.
+#[must_use]
+pub fn yaml_text(front: &str, key: &str) -> Option<String> {
+    let yaml = yaml_between_fences(front)?;
+    let documents = Yaml::load_from_str(yaml).ok()?;
+    let [mapping] = documents.as_slice() else {
+        return None;
+    };
+    mapping.as_mapping_get(key)?.as_str().map(str::to_owned)
+}
+
+pub(crate) fn yaml_between_fences(front: &str) -> Option<&str> {
+    let start = front.find('\n')? + 1;
+    let end = front.trim_end_matches(['\r', '\n']).rfind('\n')? + 1;
+    front.get(start..end)
 }
 
 /// The value of the top-level scalar `key` in a front matter, without quotes or trailing comment.

@@ -1,0 +1,20 @@
+@let row = field();
+@for (record of row.records; track rootId() + ':' + $index; let i = $index) {
+  @if ($index > 0 && row.field.columns.length <= 1) { <span> · </span> }
+  <span>
+    @if (record[0]; as first) {
+      @if (canEdit(record)) {
+        <button type="button" class="field-action record-name" [attr.aria-label]="editLabel(first.label || row.field.label)"
+          [disabled]="roots.busy()" (click)="roots.openRecord(row.field.key, i)">{{ first.label || row.field.hint }}</button>
+      } @else {
+        {{ first.label }}
+      }
+    }
+    @for (cell of record.slice(1); track $index) {
+      @if (cell.label) { {{ row.field.separator ?? ' · ' }}{{ cell.label }} }
+    }
+  </span>
+}
+@for (target of editing(); track target) {
+  <vv-root-record-editor [field]="row" [target]="target" />
+}

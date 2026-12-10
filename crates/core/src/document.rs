@@ -103,6 +103,20 @@ impl Document {
         split(&self.source).front
     }
 
+    /// Replaces the front matter, preserving the byte order mark, body and editor block identities.
+    #[must_use]
+    pub fn with_front(mut self, front: &str) -> Self {
+        let start = split(&self.source).bom.len();
+        self.source.replace_range(start..self.body_start, front);
+        let next = start + front.len();
+        for block in &mut self.blocks {
+            block.span = next + (block.span.start - self.body_start)
+                ..next + (block.span.end - self.body_start);
+        }
+        self.body_start = next;
+        self
+    }
+
     /// The blocks, in order.
     #[must_use]
     pub fn blocks(&self) -> &[Block] {
@@ -226,6 +240,9 @@ impl Document {
             previous = origin;
         }
         self.every_fixed_block_kept(&used)?;
+        if self.blocks.is_empty() && blocks.is_empty() {
+            return Ok(self.clone());
+        }
         out.push_str(&self.tail(eol));
         Ok(Document {
             source: out,
@@ -360,6 +377,18 @@ mod tests {
     use super::*;
 
     const SRC: &str = "---\ntype: Branch\n---\n\nUn párrafo.\n\n- ¿Vienes?\n";
+
+    #[test]
+    fn composing_an_empty_editor_keeps_the_original_blank_body() {
+        for source in [
+            "",
+            "---\ntype: Place\n---\n\n",
+            "\u{feff}---\r\ntype: Branch\r\n---\r\n",
+        ] {
+            let doc = Document::parse(source.to_owned());
+            assert_eq!(doc.compose(&[]), Ok(doc.clone()));
+        }
+    }
 
     fn edit_of(doc: &Document, block: &Block) -> Edit {
         match block.kind {

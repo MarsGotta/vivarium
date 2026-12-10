@@ -8,7 +8,7 @@ import { launchApp } from '../support/app.mjs';
 import { seeded } from '../support/bytes.mjs';
 import { CORPUS, CORPUS_FILES, corpusRows, makeCorpusSpace } from '../support/corpus.mjs';
 import { git, removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
-import { closeWork, expandAll, openRow, openWork, rowsInside } from '../support/ui.mjs';
+import { closeWork, expandAll, openRow, openWork, page, rowsInside } from '../support/ui.mjs';
 
 // What each corpus branch must show once open, so that a branch shown empty, or one that lost words
 // on the way in ("No." taken for a list marker, a dropped <etiqueta-x>), does not pass for opened.
@@ -97,7 +97,12 @@ test('writing-6 · variation: four branches generated with seed 20261208 survive
     const { browser } = app;
     for (const k of [1, 2, 3, 4]) {
       await openWork(browser);
-      const rows = await expandAll(browser);
+      await expandAll(browser);
+      // writing-6: the row helper reports only what is visible in the scrollable navigator.
+      await browser.execute((id) => {
+        document.querySelector(`[data-branch="${id}"]`).scrollIntoView({ block: 'start' });
+      }, `${chapter.slice('tidewater/'.length)}/branch.md`);
+      const rows = await page(browser, 'rows');
       const parts = rowsInside(rows, 'Capítulo 2');
       assert.equal(parts.length, 4, `the generated chapter lists its 4 parts: ${parts.map((r) => r.text).join(' | ')}`);
       const shown = await openRow(browser, parts[k - 1].index);

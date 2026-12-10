@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use vivarium_core::{Kit, field, split};
 
+use crate::kit::matches_kit;
+
 use crate::error::EngineError;
 use crate::payload::WorkSummary;
 
@@ -65,9 +67,7 @@ fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
     let source = fs::read_to_string(folder.join("index.md")).ok()?;
     let front = split(&source).front;
     field(front, "okf_version")?;
-    let kit_name = field(front, "x-vivarium-kit")
-        .filter(|wanted| *wanted == kit.id)
-        .map(|_| kit.name.clone());
+    let kit_name = matches_kit(front, kit).then(|| kit.name.clone());
     Some(WorkSummary {
         title: field(front, "title").unwrap_or_else(|| id.clone()),
         id,

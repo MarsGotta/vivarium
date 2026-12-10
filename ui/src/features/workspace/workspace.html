@@ -1,11 +1,15 @@
 <div class="vv-window workspace" [attr.inert]="publication() ? '' : null">
-  <vv-title-bar [work]="title()" [crumb]="crumb()" (closed)="close()" (openPublish)="openPublish()" />
+  <vv-title-bar [work]="title()" [crumb]="crumb()" [rootOpen]="store.roots.active()" (closed)="close()" (openPublish)="openPublish()" />
   <div class="row">
     <vv-navigator />
-    <vv-editor-pane />
-    <!-- Retomar gives the editor's paper the whole width beside the navigator: the panel returns once the offer is gone. -->
-    @if (!store.resume()) {
-      <vv-panel (publish)="openPublish()" />
+    @if (store.roots.active()) {
+      <vv-root-pane />
+    } @else {
+      <vv-editor-pane />
+      <!-- Retomar gives the editor's paper the whole width beside the navigator. -->
+      @if (!store.resume()) {
+        <vv-panel (publish)="openPublish()" />
+      }
     }
   </div>
   <vv-status-bar />

@@ -28,6 +28,7 @@ pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus,
     NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo, PublishOutcome,
-    PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText,
-    WhereWeAre, WorkSummary, WorkView,
+    PublishReceipt, Resume, RootCatalogue, RootEdits, RootField, RootFieldEdit, RootSummary,
+    RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList,
+    VersionText, WhereWeAre, WorkSummary, WorkView,
 };

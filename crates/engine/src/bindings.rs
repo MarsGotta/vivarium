@@ -8,15 +8,16 @@ use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus,
     NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo, PublishOutcome,
-    PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText,
-    WhereWeAre, WorkSummary, WorkView,
+    PublishReceipt, Resume, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit,
+    RootRecordEdit, RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt,
+    SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
 };
 
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
 // Do not edit by hand: change the Rust type and generate this file again.\n";
 
 fn declarations(cfg: &Config) -> Vec<String> {
-    vec![
+    [
         ErrorCode::decl(cfg),
         ApiError::decl(cfg),
         Gender::decl(cfg),
@@ -29,19 +30,10 @@ fn declarations(cfg: &Config) -> Vec<String> {
         WorkView::decl(cfg),
         Run::decl(cfg),
         Block::decl(cfg),
-        CommentAuthor::decl(cfg),
-        CommentLabel::decl(cfg),
-        CommentStatus::decl(cfg),
-        CommentReason::decl(cfg),
-        CommentMessage::decl(cfg),
-        Comment::decl(cfg),
-        CommentRange::decl(cfg),
-        CommentPlacement::decl(cfg),
-        CommentEditState::decl(cfg),
-        CommentCard::decl(cfg),
-        CommentAction::decl(cfg),
-        CommentReceipt::decl(cfg),
-        CommentCreated::decl(cfg),
+    ]
+    .into_iter()
+    .chain(comment_declarations(cfg))
+    .chain([
         BranchView::decl(cfg),
         WhereWeAre::decl(cfg),
         Follow::decl(cfg),
@@ -63,29 +55,62 @@ fn declarations(cfg: &Config) -> Vec<String> {
         PublishInfo::decl(cfg),
         PublishOutcome::decl(cfg),
         PublishReceipt::decl(cfg),
+    ])
+    .chain(root_declarations(cfg))
+    .collect()
+}
+
+fn comment_declarations(cfg: &Config) -> [String; 13] {
+    [
+        CommentAuthor::decl(cfg),
+        CommentLabel::decl(cfg),
+        CommentStatus::decl(cfg),
+        CommentReason::decl(cfg),
+        CommentMessage::decl(cfg),
+        Comment::decl(cfg),
+        CommentRange::decl(cfg),
+        CommentPlacement::decl(cfg),
+        CommentEditState::decl(cfg),
+        CommentCard::decl(cfg),
+        CommentAction::decl(cfg),
+        CommentReceipt::decl(cfg),
+        CommentCreated::decl(cfg),
+    ]
+}
+
+/// The roots' types, kept apart so each list of declarations stays short.
+fn root_declarations(cfg: &Config) -> Vec<String> {
+    vec![
+        RootCatalogue::decl(cfg),
+        RootCell::decl(cfg),
+        RootEdits::decl(cfg),
+        RootField::decl(cfg),
+        RootFieldEdit::decl(cfg),
+        RootRecordEdit::decl(cfg),
+        RootReference::decl(cfg),
+        RootSummary::decl(cfg),
+        RootType::decl(cfg),
+        RootValue::decl(cfg),
+        RootView::decl(cfg),
     ]
 }
 
 /// `Array<T>` written as `T[]`, the form the UI's lint asks for.
 fn short_arrays(text: &str) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(at) = rest.find("Array<") {
-        out.push_str(&rest[..at]);
-        let after = &rest[at + "Array<".len()..];
-        match after.find('>') {
-            Some(end) => {
-                out.push_str(&after[..end]);
-                out.push_str("[]");
-                rest = &after[end + 1..];
-            }
-            None => {
-                out.push_str("Array<");
-                rest = after;
-            }
-        }
+    let mut out = text.to_owned();
+    while let Some(at) = out.rfind("Array<") {
+        let start = at + "Array<".len();
+        let Some(end) = out[start..].find('>').map(|end| start + end) else {
+            break;
+        };
+        let element = &out[start..end];
+        let array = if element.contains(" | ") && !element.starts_with('(') {
+            format!("({element})[]")
+        } else {
+            format!("{element}[]")
+        };
+        out.replace_range(at..=end, &array);
     }
-    out.push_str(rest);
     out
 }
 
