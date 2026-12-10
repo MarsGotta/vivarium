@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, comp
 import { KiBadge, KiButton, KiButtonGroup } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { CommentCard as Card } from '../../engine/bindings';
+import { WorkStore } from '../../state/work.store';
 import { CommentsStore } from '../../state/comments.store';
 
 @Component({
@@ -15,6 +16,12 @@ import { CommentsStore } from '../../state/comments.store';
 export class CommentCard {
   readonly card = input.required<Card>();
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly work = inject(WorkStore);
+  protected readonly root = computed(() => {
+    const id = this.item().root;
+    const catalogue = this.work.roots.catalogue;
+    return id && catalogue.hasValue() ? catalogue.value().roots.find((root) => root.id === id) : undefined;
+  });
   protected readonly store = inject(CommentsStore);
   protected readonly copy = es.comments;
   protected readonly item = computed(() => this.card().comment);
@@ -32,6 +39,10 @@ export class CommentCard {
     const error = this.store.failure();
     return error?.id === this.item().id ? this.copy[error.kind] : '';
   });
+
+  protected openRoot(id: string): void {
+    void this.work.enterRoots(() => this.work.roots.open(id));
+  }
 
   constructor() {
     afterRenderEffect(() => {

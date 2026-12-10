@@ -8,6 +8,7 @@ import type {
   BlockEdit,
   BranchView,
   CopyReceipt,
+  ClaudeStatus,
   CommentAction,
   CommentCard,
   CommentCreated,
@@ -20,6 +21,9 @@ import type {
   PublishInfo,
   PublishReceipt,
   Resume,
+  ReviewLens,
+  ReviewProgress,
+  ReviewSelection,
   RootCatalogue,
   RootEdits,
   RootView,
@@ -75,6 +79,15 @@ function speechControl(control: SpeechControl): Promise<void> {
 }
 
 export const client = {
+  claudeStatus: () => call<ClaudeStatus>('claude_status'),
+  claudeAuth: (signIn: boolean) => call<ClaudeStatus>('claude_auth', { signIn }),
+  cancelClaudeAuth: () => call<void>('cancel_claude_auth'),
+  claudeSetup: () => call<void>('claude_setup'),
+  startReview: (workId: string, branchId: string, lenses: ReviewLens[], selection: ReviewSelection | null) =>
+    call<void>('start_review', { workId, branchId, lenses, selection }),
+  cancelReview: () => call<void>('cancel_review'),
+  onReviewProgress: (handler: (progress: ReviewProgress) => void): Promise<() => void> =>
+    listen<ReviewProgress>('review-progress', (event) => handler(event.payload)),
   listenSettings: (next: ListenSettings | null = null) => call<ListenSettings>('listen_settings', { next }),
   speechVoices: () => call<SpeechVoice[]>('speech_voices'),
   speechControl,

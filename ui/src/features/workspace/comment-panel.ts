@@ -2,17 +2,20 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, comp
 import { KiButton, KiButtonGroup, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { CommentsStore } from '../../state/comments.store';
+import { ReviewNotice } from './review-notice';
+import { ReviewStore } from '../../state/review.store';
 import { CommentCard } from './comment-card';
 
 @Component({
   selector: 'vv-comment-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiButtonGroup, KiIcon, CommentCard],
+  imports: [KiButton, KiButtonGroup, KiIcon, CommentCard, ReviewNotice],
   templateUrl: './comment-panel.html',
   styleUrl: './comment-panel.css',
 })
 export class CommentPanel {
   protected readonly store = inject(CommentsStore);
+  protected readonly review = inject(ReviewStore);
   protected readonly toggle = (open: boolean): boolean => !open;
   protected readonly copy = es.comments;
   private readonly note = viewChild<ElementRef<HTMLTextAreaElement>>('note');

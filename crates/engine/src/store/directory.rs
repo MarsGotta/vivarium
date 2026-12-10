@@ -69,6 +69,9 @@ impl Directory {
             .filter_map(Result::ok)
             .filter_map(|entry| {
                 let name = entry.file_name();
+                if matches!(name.to_bytes(), b"." | b"..") {
+                    return None;
+                }
                 let kind = match entry.file_type() {
                     FileType::Unknown => FileType::from_raw_mode(
                         statat(&folder, name, AtFlags::SYMLINK_NOFOLLOW)
@@ -87,9 +90,19 @@ impl Directory {
             .collect())
     }
 
-    pub(crate) fn read(&self, relative: &Path) -> io::Result<Vec<u8>> {
+    pub(crate) fn open_regular(&self, relative: &Path) -> io::Result<File> {
         let name = relative.file_name().ok_or_else(invalid_path)?;
-        read_file(self.parent_of(relative, false)?.as_fd(), Path::new(name))
+        let file = open_file(self.parent_of(relative, false)?.as_fd(), Path::new(name))?;
+        if file.metadata()?.nlink() != 1 {
+            return Err(io::Error::other("expected a file with one directory entry"));
+        }
+        Ok(file)
+    }
+
+    pub(crate) fn read(&self, relative: &Path) -> io::Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        self.open_regular(relative)?.read_to_end(&mut bytes)?;
+        Ok(bytes)
     }
 }
 

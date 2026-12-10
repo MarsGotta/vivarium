@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { Connections } from '../features/connections';
+import { ConnectionsStore } from '../state/connections.store';
 import { Library } from '../features/library';
 import { NotASpace } from '../features/not-a-space';
 import { Workspace } from '../features/workspace';
@@ -10,13 +12,14 @@ type Screen = 'loading' | 'library' | 'notASpace' | 'workspace';
 @Component({
   selector: 'vv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Library, NotASpace, Workspace],
+  imports: [Connections, Library, NotASpace, Workspace],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
   private readonly space = inject(SpaceStore);
   private readonly work = inject(WorkStore);
+  protected readonly connections = inject(ConnectionsStore);
 
   protected readonly screen = computed<Screen>(() => {
     if (this.work.work()) return 'workspace';
@@ -26,6 +29,8 @@ export class App {
   });
 
   constructor() {
-    void this.space.load();
+    void this.space.load().then(() => {
+      if (this.space.status()?.kind === 'none') this.connections.welcome();
+    });
   }
 }

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::comments::{Comment, CommentCard};
+use crate::comments::{Comment, CommentCard, CommentRange};
 
 /// A stable code the UI can switch on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -498,6 +498,66 @@ impl From<&vivarium_core::Level> for LevelInfo {
             },
         }
     }
+}
+
+/// The connection that the official Claude Code CLI reports.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ClaudeStatus {
+    Missing,
+    Outdated,
+    SignedOut,
+    Connected { account: Option<String> },
+    Error,
+}
+
+/// The review lenses the author can take out of a run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ReviewLens {
+    Craft,
+    Voice,
+    Tone,
+    Continuity,
+    Norm,
+}
+
+/// A stage derived from Claude's protocol, without passing raw model output to the interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ReviewStage {
+    /// A review stopped at the author’s request.
+    Cancelled,
+    ReadingBranch,
+    ReadingContext,
+    Reviewing,
+    Done,
+    Missing,
+    Outdated,
+    SignedOut,
+    McpUnavailable,
+    UsageLimit,
+    IntegrityError,
+    Error,
+}
+
+/// The saved revision and UTF-16 ranges the author chose to review.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSelection {
+    pub revision: String,
+    pub ranges: Vec<CommentRange>,
+}
+
+/// Progress belongs to the branch that started the run, even while the author navigates.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewProgress {
+    pub work_id: String,
+    pub branch_id: String,
+    pub stage: ReviewStage,
+    pub lens: Option<ReviewLens>,
+    pub comments_by_lens: Vec<u32>,
 }
 
 /// A root type and its template, supplied by the work's kit.

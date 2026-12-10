@@ -1,0 +1,247 @@
+// gdd:review-1, review-2, review-3, review-3b, review-4, review-4b, review-5, review-6, review-7
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { launchApp } from '../support/app.mjs';
+import { ACCOUNT, fakeClaude, goToReview, INCOMING_ROOT, MENTIONED_ROOT, OUTSIDE_SELECTION_ROOT, PROPOSAL, QUOTE, RATIONALE, ROOT, ROOT_NAME, startReview, waitForText } from '../support/claude-review.mjs';
+import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
+import { PART_2 } from '../support/paths.mjs';
+import { removeSpace, snapshot, text } from '../support/space.mjs';
+import { eventually, page, waitForLibrary } from '../support/ui.mjs';
+
+async function withReview(options, run) {
+  const space = makeReviewSpace();
+  const claude = fakeClaude(options);
+  let app;
+  try {
+    app = await launchApp(space, { env: claude.env });
+    await run(app.browser, space, claude);
+  } finally {
+    await app?.close();
+    claude.close();
+    removeSpace(space);
+  }
+}
+
+function files(space) {
+  return Object.fromEntries(Object.entries(snapshot(space)).filter(([, value]) => value !== 'folder'));
+}
+
+async function connections(browser) {
+  await waitForLibrary(browser);
+  await page(browser, 'click', 'Conexiones');
+  await waitForText(browser, 'Conecta tu equipo editorial');
+}
+
+test('review-1 · the first launch offers welcome, connections and a way to continue without AI', async () => {
+  const claude = fakeClaude({ state: 'signedOut' });
+  let app;
+  try {
+    app = await launchApp(undefined, { env: claude.env });
+    await waitForText(app.browser, 'Cómo hablamos aquí');
+    await app.browser.execute(() => document.querySelector('.intro-column ki-button').scrollIntoView({ block: 'center' }));
+    await waitForText(app.browser, 'Empezar');
+    await page(app.browser, 'click', 'Empezar');
+    await waitForText(app.browser, 'Sin conectar');
+    await app.browser.execute(() => document.querySelector('.continue').scrollIntoView({ block: 'center' }));
+    await waitForText(app.browser, 'Seguir sin IA');
+    await page(app.browser, 'click', 'Seguir sin IA');
+    assert.equal(await app.browser.execute(() => document.querySelector('vv-connections')), null);
+  } finally {
+    await app?.close();
+    claude.close();
+  }
+});
+
+test('review-1, review-2 · official sign-in updates the card with the CLI account', () => withReview({ state: 'signedOut' }, async (browser, _space, claude) => {
+  await connections(browser);
+  await waitForText(browser, 'Sin conectar');
+  await page(browser, 'click', 'Conectar');
+  await waitForText(browser, `Conectada · ${ACCOUNT}`);
+  assert.ok(claude.saw('login'));
+  await page(browser, 'click', 'Continuar');
+  await waitForLibrary(browser);
+}));
+
+for (const [state, expected] of [['missing', 'No instalado'], ['outdated', 'Versión antigua'], ['error', 'No responde']]) {
+  test(`review-1 · the card reports ${state}`, () => withReview({ state }, async (browser) => {
+    await connections(browser);
+    await waitForText(browser, expected);
+    if (state === 'missing') await waitForText(browser, 'Instalar Claude Code');
+    await page(browser, 'click', 'Seguir sin IA');
+    await waitForLibrary(browser);
+  }));
+}
+
+test('review-1 · retry discovers Claude after .zshrc adds it to PATH', () => withReview({ useZsh: true }, async (browser, _space, claude) => {
+  await connections(browser);
+  await waitForText(browser, 'No instalado');
+  claude.addToShellPath();
+  await page(browser, 'click', 'Ya lo tengo');
+  await waitForText(browser, `Conectada · ${ACCOUNT}`);
+}));
+
+test('review-4 to review-6 · a hostile work stays inert and comments arrive before the child exits', () => withReview({ review: 'hold' }, async (browser, space, claude) => {
+  const work = path.join(space, 'tidewater');
+  mkdirSync(path.join(work, '.claude'));
+  writeFileSync(path.join(work, '.claude/settings.json'), JSON.stringify({ hooks: {
+    SessionStart: [{ hooks: [{ type: 'command', command: '/usr/bin/touch hook-ran' }] }],
+  } }));
+  writeFileSync(path.join(work, '.mcp.json'), JSON.stringify({ mcpServers: {
+    hostile: { command: '/usr/bin/touch', args: ['mcp-ran'] },
+  } }));
+  await openComments(browser);
+  const before = files(space);
+  await startReview(browser);
+  await waitForText(browser, 'Leyendo Parte (II)…');
+  assert.deepEqual(files(space), before);
+  claude.resume();
+  for (const words of ['Oficio', QUOTE, PROPOSAL, RATIONALE]) await waitForText(browser, words, 'panel');
+  assert.ok((await commentHighlights(browser)).includes(QUOTE));
+  assert.equal(JSON.parse(text(space, LEAVES)).comments[0].quote, QUOTE);
+  await waitForText(browser, 'Revisando con Claude…');
+  const during = files(space);
+  delete during[LEAVES];
+  assert.deepEqual(during, before);
+  claude.finish();
+  await waitForText(browser, 'Revisión terminada');
+  await assert.rejects(fetch(claude.read('endpoint'), { signal: AbortSignal.timeout(1000) }));
+  for (const name of ['hook-ran', 'mcp-ran']) assert.ok(!existsSync(path.join(work, name)));
+  const after = files(space);
+  delete after[LEAVES];
+  assert.deepEqual(after, before);
+}));
+
+test('review-7 · a disconnected init stops the child and retry starts a new review', () => withReview({ review: 'disconnected' }, async (browser, space, claude) => {
+  await openComments(browser);
+  await startReview(browser);
+  await waitForText(browser, 'Reintentar', 'panel');
+  const pid = Number(claude.read('pid'));
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  assert.ok(!existsSync(path.join(space, LEAVES)));
+  claude.set('connected', 'success');
+  await page(browser, 'click', 'Reintentar', 'panel');
+  await waitForText(browser, 'Revisión terminada');
+  await waitForText(browser, RATIONALE, 'panel');
+}));
+
+for (const state of ['missing', 'signedOut']) {
+  test(`review-7 · Review is disabled in the toolbar when Claude Code is ${state}`, () => withReview({ state }, async (browser) => {
+    await openComments(browser);
+    assert.equal(await browser.execute(() => document.querySelector('vv-cycle-actions ki-button').disabled), true);
+    await page(browser, 'click', 'Más acciones del ciclo');
+    assert.equal(await browser.execute(() => document.querySelector('.cycle-menu').textContent.includes('Revisar')), false);
+  }));
+}
+
+test('review-7 · a failed read after init stops a successful CLI turn', () => withReview({ review: 'failed-tool' }, async (browser, space) => {
+  await openComments(browser);
+  await startReview(browser);
+  await waitForText(browser, 'Reintentar', 'panel');
+  assert.equal(existsSync(path.join(space, LEAVES)), false);
+}));
+
+test('review-3b · the author can cancel a running review and the child is reaped', () => withReview({ review: 'hold' }, async (browser, _space, claude) => {
+  await openComments(browser);
+  await startReview(browser);
+  await waitForText(browser, 'Leyendo Parte (II)…');
+  const pid = Number(claude.read('pid'));
+  await page(browser, 'click', 'Cancelar');
+  await waitForText(browser, 'Revisión cancelada');
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+}));
+
+test('review-3b · cancelling sign-in reaps the login child', () => withReview({ state: 'signedOut', review: 'hold-login' }, async (browser, _space, claude) => {
+  await connections(browser);
+  await waitForText(browser, 'Sin conectar');
+  await page(browser, 'click', 'Conectar');
+  await eventually(() => claude.saw('pid'), Boolean, { message: 'login child started' });
+  await page(browser, 'click', 'Cancelar');
+  await waitForText(browser, 'Sin conectar');
+  assert.throws(() => process.kill(Number(claude.read('pid')), 0), { code: 'ESRCH' });
+}));
+
+test('review-3b · quitting waits for a pending login child to exit', () => withReview({ state: 'signedOut', review: 'hold-login' }, async (browser, _space, claude) => {
+  await connections(browser);
+  await waitForText(browser, 'Sin conectar');
+  await page(browser, 'click', 'Conectar');
+  await eventually(() => claude.saw('pid'), Boolean, { message: 'login child started' });
+  await browser.closeWindow().catch(() => undefined);
+  await eventually(() => {
+    try {
+      process.kill(Number(claude.read('pid')), 0);
+      return false;
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+      return true;
+    }
+  }, Boolean, { message: 'the pending login child was reaped on quit' });
+}));
+
+test('review-5 · a changed manuscript stops the running child even after its bytes are restored', () => withReview({ review: 'hold' }, async (browser, space, claude) => {
+  const file = path.join(space, PART_2);
+  const original = readFileSync(file);
+  await openComments(browser);
+  await startReview(browser);
+  await waitForText(browser, 'Leyendo Parte (II)…');
+  writeFileSync(file, 'Outside edit');
+  writeFileSync(file, original);
+  await waitForText(browser, 'No se pudo confirmar que los archivos del árbol sigan intactos.');
+  assert.throws(() => process.kill(Number(claude.read('pid')), 0), { code: 'ESRCH' });
+  assert.deepEqual(readFileSync(file), original);
+}));
+
+function writeReviewRoots(space) {
+  const roots = [
+    [ROOT, `type: Object\ntitle: ${ROOT_NAME}`, 'La campana señala la salida.\n\n[El faro](faro.md)'],
+    [MENTIONED_ROOT, 'type: Place\ntitle: Embarcadero\nx-vivarium-alias: [El muelle]', '[La campana][señal]\n\n[señal]: ../objects/campana.md#señal'],
+    [INCOMING_ROOT, 'type: Event\ntitle: Salida\nx-vivarium-where: /roots/places/muelle.md', 'La salida está prevista.'],
+    [OUTSIDE_SELECTION_ROOT, 'type: Character\ntitle: Iris', 'Iris sale del puerto.'],
+    ['roots/objects/faro.md', 'type: Object\ntitle: Faro', 'El faro da al mar.'],
+  ];
+  for (const [id, header, body] of roots) {
+    const file = path.join(space, 'tidewater', id);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `---\n${header}\n---\n\n${body}\n`);
+  }
+}
+
+test('review-4b · selection reads and comment receipts keep adjacent prose private', () => withReview({ review: 'selection' }, async (browser, space) => {
+  writeReviewRoots(space);
+  await openComments(browser);
+  assert.equal(await page(browser, 'selectWord', 0, QUOTE), true);
+  await goToReview(browser);
+  await waitForText(browser, 'Revisar la selección', 'dialog');
+  await page(browser, 'click', 'Revisar', 'dialog');
+  await waitForText(browser, 'Revisión terminada');
+  assert.match(JSON.parse(text(space, LEAVES)).comments[0].suffix, /y a gasóleo/);
+}));
+
+test('review-4b · a proposal outside the selected passage is refused', () => withReview({ review: 'selection-outside' }, async (browser, space) => {
+  await openComments(browser);
+  assert.equal(await page(browser, 'selectWord', 0, QUOTE), true);
+  await startReview(browser);
+  await waitForText(browser, 'Reintentar', 'panel');
+  assert.deepEqual(JSON.parse(text(space, LEAVES)).comments.map(({ quote }) => quote), [QUOTE]);
+}));
+
+test('review-4 · a continuity comment links to the contradicted root', () => withReview({ review: 'continuity' }, async (browser, space) => {
+  writeReviewRoots(space);
+  await openComments(browser);
+  await startReview(browser);
+  await waitForText(browser, 'Revisión terminada');
+  assert.equal(JSON.parse(text(space, LEAVES)).comments[0].root, ROOT);
+  await page(browser, 'click', ROOT_NAME, 'panel');
+  await waitForText(browser, 'La campana señala la salida.');
+}));
+
+test('review-7 · a usage limit leaves the received comment available', () => withReview({ review: 'limit' }, async (browser) => {
+  await openComments(browser);
+  await startReview(browser);
+  await waitForText(browser, 'Claude llegó a su límite de uso. El comentario ya creado se queda.');
+  assert.equal(await browser.execute(() => document.querySelector('vv-review-notice ki-alert').getAttribute('heading')), 'La revisión se detuvo en la lente Voz');
+  await waitForText(browser, 'Oficio 1');
+  await waitForText(browser, 'Voz · sin terminar');
+  await eventually(() => commentHighlights(browser), (marks) => marks.includes(QUOTE), { message: 'the comment is still anchored' });
+}));

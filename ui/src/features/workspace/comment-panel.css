@@ -144,3 +144,9 @@ textarea {
   color: var(--vv-ink);
   font: inherit;
 }
+
+.review-summary { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+
+.review-root {
+  margin-inline-start: auto;
+}

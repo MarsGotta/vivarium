@@ -1,15 +1,16 @@
 //! The tools the server offers, and what each one does.
 //!
-//! The list is an allowlist: three reads of the open work and the one comment an agent may leave.
+//! The list is an allowlist of work reads, review progress and comment proposals.
 //! Nothing here writes prose, a root or any file other than a branch's comments file, and every read
 //! answers with what the files hold as they are saved.
 
 use std::sync::Arc;
 
+use crate::payload::ReviewLens;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use vivarium_core::split;
+use vivarium_core::{BranchMentions, split};
 
 use super::server::Vivarium;
 use crate::comments::{CommentLabel, Proposal};
@@ -21,6 +22,10 @@ use crate::tree;
 const LIST_BRANCHES: &str = "list_branches";
 const READ_BRANCH: &str = "read_branch";
 const READ_WHERE_WE_ARE: &str = "read_where_we_are";
+const LIST_ROOTS: &str = "list_roots";
+const READ_ROOT: &str = "read_root";
+const QUERY_GRAPH: &str = "query_graph";
+const BEGIN_LENS: &str = "begin_lens";
 const PROPOSE_COMMENT: &str = "propose_comment";
 
 /// What `read_branch` takes.
@@ -29,6 +34,19 @@ const PROPOSE_COMMENT: &str = "propose_comment";
 struct ReadBranch {
     /// The branch's identifier, as `list_branches` gives it.
     branch: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ReadRoot {
+    /// The work-relative root id from list_roots.
+    root: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct BeginLens {
+    lens: ReviewLens,
 }
 
 /// What `propose_comment` takes.
@@ -40,8 +58,9 @@ struct ProposeComment {
     /// The exact fragment of the branch's saved prose the comment is anchored to.
     quote: String,
     /// What the comment is about.
-    #[serde(default)]
-    label: Option<CommentLabel>,
+    label: CommentLabel,
+    /// Required for continuidad: the contradicted root's id from query_graph or list_roots.
+    root: Option<String>,
     /// Why it is said.
     rationale: String,
     /// The text that would go where the quote is, when the comment proposes one.
@@ -59,8 +78,8 @@ struct BranchEntry {
 }
 
 /// Every tool the server offers, in the order an agent sees them; none when a schema cannot be made.
-pub(super) fn all() -> Option<Vec<Tool>> {
-    Some(vec![
+pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
+    let mut tools = vec![
         read_tool(
             LIST_BRANCHES,
             "The branches of the open work, in tree order, with the level and the status each one's file records. Takes no arguments.",
@@ -68,7 +87,7 @@ pub(super) fn all() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_BRANCH,
-            "The prose of one branch as Markdown, exactly as it is saved on disk; its front matter is not prose. Takes the branch's identifier, as list_branches gives it.",
+            "The saved prose of one branch or the author's selected passage. Takes the branch identifier from list_branches.",
             schema::<ReadBranch>()?,
         ),
         read_tool(
@@ -76,10 +95,39 @@ pub(super) fn all() -> Option<Vec<Tool>> {
             "What «Dónde estamos» says for the open work, exactly as it is saved on disk. Takes no arguments.",
             empty_schema(),
         ),
+    ];
+    if review {
+        tools.extend(review_tools()?);
+    }
+    tools.push(Tool::new(
+        PROPOSE_COMMENT,
+        "Leaves a labelled comment on an exact fragment of the review passage. Quote the saved Markdown or the wording as shown in the editor. A continuidad comment requires the contradicted root's id.",
+        schema::<ProposeComment>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    Some(tools)
+}
+
+fn review_tools() -> Option<[Tool; 4]> {
+    Some([
+        read_tool(
+            LIST_ROOTS,
+            "The ids and names of this work's roots. Takes no arguments.",
+            empty_schema(),
+        ),
+        read_tool(
+            READ_ROOT,
+            "Reads one root as saved Markdown, including its fields. Takes its id from list_roots.",
+            schema::<ReadRoot>()?,
+        ),
+        read_tool(
+            QUERY_GRAPH,
+            "Returns the review passage's mentioned roots, their directly linked neighbors and the links between them. Includes those roots' saved Markdown. Takes no arguments.",
+            empty_schema(),
+        ),
         Tool::new(
-            PROPOSE_COMMENT,
-            "Leaves a comment on an exact fragment of saved prose. Quote the saved Markdown or the wording as shown in the editor. The comment is stored beside the branch for the author to review.",
-            schema::<ProposeComment>()?,
+            BEGIN_LENS,
+            "Records which review lens is starting.",
+            schema::<BeginLens>()?,
         )
         .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
     ])
@@ -106,6 +154,19 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
         READ_BRANCH => read_branch(server, arguments),
         READ_WHERE_WE_ARE => read_where_we_are(server),
         PROPOSE_COMMENT => propose_comment(server, arguments),
+        other => call_review(server, other, arguments),
+    }
+}
+
+fn call_review(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+    if server.scope.is_none() && matches!(name, LIST_ROOTS | READ_ROOT | QUERY_GRAPH | BEGIN_LENS) {
+        return refused("that tool needs an active review");
+    }
+    match name {
+        LIST_ROOTS => list_roots(server),
+        READ_ROOT => read_root(server, arguments),
+        QUERY_GRAPH => query_graph(server, arguments),
+        BEGIN_LENS => begin_lens(server, arguments),
         other => refused(format!("there is no tool called {other}")),
     }
 }
@@ -143,19 +204,100 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
     };
-    if server.branch_file(work, &asked.branch).is_none() {
+    if server
+        .scope
+        .as_ref()
+        .is_some_and(|scope| !scope.permits(&asked.branch))
+        || server.branch_file(work, &asked.branch).is_none()
+    {
         return refused(format!(
             "there is no branch called {} in this work",
             asked.branch
         ));
     }
-    let source = work
-        .read(std::path::Path::new(&asked.branch))
-        .and_then(|bytes| String::from_utf8(bytes).map_err(std::io::Error::other));
-    match source {
-        Ok(source) if work.is_current() => answer(split(&source).body),
-        Ok(_) => refused("the open work has moved"),
+    match branch_source(work, &asked.branch) {
+        Ok(source) => branch_passage(server, source),
         Err(error) => refused(format!("the branch cannot be read: {error}")),
+    }
+}
+
+fn branch_source(work: &crate::store::Directory, branch: &str) -> std::io::Result<String> {
+    let bytes = work.read(std::path::Path::new(branch))?;
+    if !work.is_current() {
+        return Err(std::io::Error::other("the open work has moved"));
+    }
+    String::from_utf8(bytes).map_err(std::io::Error::other)
+}
+
+fn branch_passage(server: &Vivarium, source: String) -> CallToolResult {
+    let Some(scope) = &server.scope else {
+        return answer(split(&source).body);
+    };
+    match scope.passage(source) {
+        Ok(passage) => answer(passage),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn list_roots(server: &Vivarium) -> CallToolResult {
+    let Some(work) = server.work_dir() else {
+        return refused("no work is open");
+    };
+    let roots = roots::agent_roots(work)
+        .into_iter()
+        .map(|root| serde_json::json!({ "id": root.id, "name": root.name }))
+        .collect::<Vec<_>>();
+    answer(serde_json::json!({ "roots": roots }).to_string())
+}
+
+fn query_graph(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    if !arguments.is_empty() {
+        return refused("query_graph takes no arguments");
+    }
+    let (Some(work), Some(scope)) = (server.work_dir(), &server.scope) else {
+        return refused("that tool needs an active review");
+    };
+    let passage = branch_source(work, &scope.branch).and_then(|source| scope.passage(source));
+    let passage = match passage {
+        Ok(passage) => passage,
+        Err(error) => return refused(error.to_string()),
+    };
+    let mentions = if scope.selection().is_some() {
+        BranchMentions::from_plain(&passage)
+    } else {
+        BranchMentions::from_markdown(&passage)
+    };
+    match roots::review_graph(work, &mentions) {
+        Some(context) => answer(context.to_string()),
+        None => refused("the open work has moved"),
+    }
+}
+
+fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let Ok(asked) = parse::<ReadRoot>(arguments) else {
+        return refused("read_root takes a root id");
+    };
+    match server
+        .work_dir()
+        .and_then(|work| roots::agent_root(work, &asked.root))
+    {
+        Some(source) => answer(source),
+        None => refused("that root cannot be read in this work"),
+    }
+}
+
+fn begin_lens(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let Ok(asked) = parse::<BeginLens>(arguments) else {
+        return refused("begin_lens takes a review lens");
+    };
+    if server
+        .scope
+        .as_ref()
+        .is_some_and(|scope| scope.begin_lens(asked.lens))
+    {
+        answer("lens recorded")
+    } else {
+        refused("that lens is not next in this review")
     }
 }
 
@@ -169,7 +311,7 @@ fn read_where_we_are(server: &Vivarium) -> CallToolResult {
 fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let Ok(asked) = parse::<ProposeComment>(arguments) else {
         return refused(
-            "propose_comment takes a branch, the exact quote, an optional label (norma, oficio, voz, continuidad or gusto), a rationale and an optional proposal, and nothing else",
+            "propose_comment takes a branch, the exact quote, a label, a rationale, an optional proposal and a root id required for continuidad",
         );
     };
     let Some(work) = server.work_dir() else {
@@ -181,28 +323,50 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             asked.branch
         ));
     };
+    if let Err(message) = validate_comment_root(work, &asked) {
+        return refused(message);
+    }
     let proposal = Proposal {
         quote: &asked.quote,
-        label: asked.label,
+        label: Some(asked.label),
+        root: asked.root.as_deref(),
+        selection: server.scope.as_ref().and_then(|scope| scope.selection()),
         rationale: &asked.rationale,
         proposal: asked.proposal.as_deref(),
         at: &(server.now)(),
     };
-    match (server.write)(work, &file, &proposal) {
+    match (server.write)(work, &file, &proposal, server.scope.as_deref()) {
         Ok(comment) => {
-            let kept = serde_json::to_string(&comment);
+            let kept = serde_json::json!({ "id": comment.id, "status": comment.status });
             let created = CommentCreated {
                 work_id: server.work.clone(),
                 branch_id: asked.branch,
                 comment,
             };
-            let _ = server.events.send(EngineEvent::CommentCreated(created));
-            match kept {
-                Ok(text) => answer(text),
-                Err(error) => refused(format!("the comment was kept but cannot be shown: {error}")),
-            }
+            let _ = server
+                .events
+                .send(EngineEvent::CommentCreated(Box::new(created)));
+            answer(kept.to_string())
         }
         Err(error) => refused(error.to_string()),
+    }
+}
+
+fn validate_comment_root(
+    work: &crate::store::Directory,
+    asked: &ProposeComment,
+) -> Result<(), &'static str> {
+    match (asked.label, asked.root.as_deref()) {
+        (CommentLabel::Continuidad, Some(id))
+            if roots::agent_roots(work).iter().any(|root| root.id == id) =>
+        {
+            Ok(())
+        }
+        (CommentLabel::Continuidad, _) => {
+            Err("continuidad requires a contradicted root of this work")
+        }
+        (_, Some(_)) => Err("only a continuidad comment can name a contradicted root"),
+        (_, None) => Ok(()),
     }
 }
 
@@ -228,7 +392,7 @@ mod tests {
 
     #[test]
     fn the_allowlist_is_three_reads_and_one_comment() {
-        let tools = all().unwrap_or_default();
+        let tools = all(false).unwrap_or_default();
         let names: Vec<&str> = tools.iter().map(|tool| tool.name.as_ref()).collect();
         assert_eq!(
             names,
@@ -259,12 +423,42 @@ mod tests {
     }
 
     #[test]
+    fn review_4_adds_read_only_roots_and_lens_progress() {
+        let tools = all(true).unwrap_or_default();
+        let names = tools
+            .iter()
+            .map(|tool| tool.name.as_ref())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            [
+                LIST_BRANCHES,
+                READ_BRANCH,
+                READ_WHERE_WE_ARE,
+                LIST_ROOTS,
+                READ_ROOT,
+                QUERY_GRAPH,
+                BEGIN_LENS,
+                PROPOSE_COMMENT
+            ]
+        );
+        for tool in &tools[3..6] {
+            assert_eq!(
+                tool.annotations
+                    .as_ref()
+                    .and_then(|notes| notes.read_only_hint),
+                Some(true)
+            );
+        }
+    }
+
+    #[test]
     fn the_arguments_of_a_comment_are_the_ones_the_schema_names() {
-        let tools = all().unwrap_or_default();
+        let tools = all(false).unwrap_or_default();
         let schema = tools[3].schema_as_json_value();
         assert_eq!(
             schema["required"],
-            serde_json::json!(["branch", "quote", "rationale"])
+            serde_json::json!(["branch", "quote", "label", "rationale"])
         );
         assert!(schema["properties"]["label"].is_object());
         let mut arguments = serde_json::json!({
@@ -277,6 +471,9 @@ mod tests {
         assert!(
             parse::<ProposeComment>(arguments.as_object().cloned().unwrap_or_default()).is_ok()
         );
+        let mut missing = arguments.as_object().cloned().unwrap_or_default();
+        missing.remove("label");
+        assert!(parse::<ProposeComment>(missing).is_err());
         arguments["label"] = serde_json::json!("another label");
         assert!(
             parse::<ProposeComment>(arguments.as_object().cloned().unwrap_or_default()).is_err()

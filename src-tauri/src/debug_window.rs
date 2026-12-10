@@ -59,6 +59,7 @@ pub(crate) fn builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
 /// The window the configuration describes opens as described above. The installed app's
 /// `tauri.conf.json` is untouched: this changes the copy the debug build reads. Only the window's place
 /// changes; its decorations stay as configured, so the native window controls are still drawn.
+/// The test window also gets a fresh WebKit data store so onboarding does not touch an installed profile.
 pub(crate) fn context<R: Runtime>(context: &mut Context<R>) {
     if !offscreen() {
         return;
@@ -68,6 +69,7 @@ pub(crate) fn context<R: Runtime>(context: &mut Context<R>) {
         window.x = Some(FAR_AWAY);
         window.y = Some(FAR_AWAY);
         window.focus = false;
+        window.incognito = true;
         window.background_throttling = Some(BackgroundThrottlingPolicy::Disabled);
     }
     // Before any window is made: stop AppKit constraining frames back onto a screen, so the window the

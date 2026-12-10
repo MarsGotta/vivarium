@@ -1,0 +1,150 @@
+//! Only the protocol fields Vivarium needs. Model text is never shown or logged.
+
+use std::collections::HashSet;
+use std::time::Duration;
+
+use serde_json::Value;
+use tokio::io::{AsyncBufReadExt, BufReader, Lines};
+use tokio::process::ChildStdout;
+
+use crate::payload::ReviewStage;
+
+const INIT_TIMEOUT: Duration = Duration::from_secs(45);
+
+pub(super) struct Stream(Lines<BufReader<ChildStdout>>);
+
+impl Stream {
+    pub(super) fn new(output: ChildStdout) -> Self {
+        Self(BufReader::new(output).lines())
+    }
+
+    async fn next(&mut self) -> Option<Value> {
+        while let Ok(Some(line)) = self.0.next_line().await {
+            if let Ok(value) = serde_json::from_str(&line) {
+                return Some(value);
+            }
+        }
+        None
+    }
+
+    pub(super) async fn init(&mut self) -> bool {
+        tokio::time::timeout(INIT_TIMEOUT, self.await_init())
+            .await
+            .unwrap_or(false)
+    }
+
+    async fn await_init(&mut self) -> bool {
+        while let Some(event) = self.next().await {
+            match (event["type"].as_str(), event["subtype"].as_str()) {
+                (Some("system"), Some("init")) => return connected(&event),
+                (Some("result"), _) => return false,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    pub(super) async fn finish(&mut self, mut report: impl FnMut(ReviewStage)) -> ReviewStage {
+        let mut pending = HashSet::new();
+        while let Some(event) = self.next().await {
+            match event["type"].as_str() {
+                Some("result") => return finish_result(&event, &pending),
+                Some("rate_limit_event") if event["rate_limit_info"]["status"] == "rejected" => {
+                    return ReviewStage::UsageLimit;
+                }
+                Some("assistant") if !register_tools(&event, &mut pending, &mut report) => {
+                    return ReviewStage::McpUnavailable;
+                }
+                Some("user") if !tool_results(&event, &mut pending) => {
+                    return ReviewStage::McpUnavailable;
+                }
+                _ => {}
+            }
+        }
+        ReviewStage::Error
+    }
+}
+
+fn finish_result(event: &Value, pending: &HashSet<String>) -> ReviewStage {
+    let stage = result(event);
+    if stage == ReviewStage::Done && !pending.is_empty() {
+        ReviewStage::McpUnavailable
+    } else {
+        stage
+    }
+}
+
+fn content(event: &Value) -> impl Iterator<Item = &Value> {
+    event["message"]["content"].as_array().into_iter().flatten()
+}
+
+fn register_tools(
+    event: &Value,
+    pending: &mut HashSet<String>,
+    report: &mut impl FnMut(ReviewStage),
+) -> bool {
+    content(event)
+        .filter(|part| part["type"] == "tool_use")
+        .all(|part| {
+            let Some(id) = part["id"].as_str() else {
+                return false;
+            };
+            let Some(stage) = tool_stage(part) else {
+                return false;
+            };
+            report(stage);
+            pending.insert(id.to_owned());
+            true
+        })
+}
+
+fn tool_results(event: &Value, pending: &mut HashSet<String>) -> bool {
+    content(event)
+        .filter(|part| part["type"] == "tool_result")
+        .all(|part| {
+            let known = part["tool_use_id"]
+                .as_str()
+                .is_some_and(|id| pending.remove(id));
+            known && part["is_error"] != true
+        })
+}
+
+fn connected(event: &Value) -> bool {
+    let errors = &event["mcp_server_errors"];
+    let clean = errors.is_null() || errors.as_array().is_some_and(Vec::is_empty);
+    clean && event["mcp_servers"].as_array().is_some_and(|servers| {
+        matches!(servers.as_slice(), [server] if server["name"] == "vivarium" && server["status"] == "connected")
+    })
+}
+
+fn tool_stage(part: &Value) -> Option<ReviewStage> {
+    match part["name"].as_str()? {
+        "mcp__vivarium__read_branch" => Some(ReviewStage::ReadingBranch),
+        "mcp__vivarium__list_branches"
+        | "mcp__vivarium__read_where_we_are"
+        | "mcp__vivarium__list_roots"
+        | "mcp__vivarium__read_root"
+        | "mcp__vivarium__query_graph" => Some(ReviewStage::ReadingContext),
+        "mcp__vivarium__begin_lens" | "mcp__vivarium__propose_comment" => {
+            Some(ReviewStage::Reviewing)
+        }
+        // The CLI can emit this built-in terminal signal when MCP tools are enabled.
+        "EndConversation" => Some(ReviewStage::Reviewing),
+        _ => None,
+    }
+}
+
+fn result(event: &Value) -> ReviewStage {
+    if event["subtype"] == "success" && event["is_error"] == false {
+        ReviewStage::Done
+    } else if event["result"].as_str().is_some_and(|text| {
+        let text = text.to_ascii_lowercase();
+        text.contains("rate limit")
+            || text.contains("usage limit")
+            || text.contains("you've hit your limit")
+    }) {
+        ReviewStage::UsageLimit
+    } else {
+        ReviewStage::Error
+    }
+}

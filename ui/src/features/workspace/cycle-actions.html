@@ -1,4 +1,9 @@
 <div class="cycle" role="toolbar" [attr.aria-label]="groupLabel()">
+  @if (branch()) {
+    <ki-button variant="quaternary" size="sm" [disabled]="!review.connections.connected() || review.busy()" (pointerdown)="$event.preventDefault()" (click)="openReview()">
+      <ki-icon slot="start" name="list-checks" />{{ reviewCopy.action }}
+    </ki-button>
+  }
   <ki-button variant="quaternary" size="sm" (click)="check()">
     <ki-icon slot="start" name="spell-check" />{{ normCopy.check }}
   </ki-button>

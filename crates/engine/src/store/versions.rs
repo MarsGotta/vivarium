@@ -165,6 +165,10 @@ pub(crate) struct SavedFile {
 }
 
 impl SavedFile {
+    pub(super) fn digest(&self) -> [u8; 32] {
+        super::integrity::digest(&self.bytes)
+    }
+
     pub(crate) fn new(path: &Path, bytes: Vec<u8>) -> Self {
         Self {
             path: path.to_path_buf(),

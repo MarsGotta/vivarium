@@ -21,7 +21,7 @@ use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
-use super::{CommentWriter, Now, tools};
+use super::{CommentWriter, Now, review::Scope, tools};
 use crate::engine::EngineEvent;
 use crate::{store::Directory, tree};
 
@@ -40,6 +40,7 @@ pub(crate) struct Vivarium {
     pub(super) now: Now,
     pub(super) write: CommentWriter,
     tools: Arc<Vec<Tool>>,
+    pub(super) scope: Option<Arc<Scope>>,
 }
 
 impl Vivarium {
@@ -58,13 +59,37 @@ impl Vivarium {
             events,
             now,
             write,
-            tools: Arc::new(tools::all()?),
+            tools: Arc::new(tools::all(false)?),
+            scope: None,
         })
+    }
+
+    pub(crate) fn directory(&self) -> &Directory {
+        &self.directory
+    }
+
+    pub(super) fn for_review(mut self, scope: Arc<Scope>) -> Option<Self> {
+        self.scope = Some(scope);
+        self.tools = Arc::new(tools::all(true)?);
+        Some(self)
     }
 
     /// The folder of the open work, when it is still there.
     pub(super) fn work_dir(&self) -> Option<&Directory> {
-        self.directory.is_current().then_some(&self.directory)
+        (self
+            .scope
+            .as_ref()
+            .is_none_or(|scope| !scope.stop.is_cancelled())
+            && self.directory.is_current())
+        .then_some(&self.directory)
+    }
+
+    fn run_tool(&self, name: &str, arguments: rmcp::model::JsonObject) -> CallToolResult {
+        let result = tools::call(self, name, arguments);
+        if let Some(scope) = &self.scope {
+            scope.record_tool(name, result.is_error == Some(true));
+        }
+        result
     }
 
     /// The file of the branch `id`, when `id` names a branch of the open work: nothing outside the
@@ -96,12 +121,18 @@ impl ServerHandler for Vivarium {
         request: CallToolRequestParams,
         _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
+        if let Some(scope) = &self.scope
+            && !scope.allows_tools().await
+        {
+            return Ok(
+                CallToolResult::error(vec![ContentBlock::text("the review has stopped")]).into(),
+            );
+        }
         let server = self.clone();
         let name = request.name.to_string();
         let arguments = request.arguments.unwrap_or_default();
         // The tools read the author's files and write through the store: off the async threads.
-        let answer =
-            tokio::task::spawn_blocking(move || tools::call(&server, &name, arguments)).await;
+        let answer = tokio::task::spawn_blocking(move || server.run_tool(&name, arguments)).await;
         Ok(match answer {
             Ok(result) => result,
             Err(error) => CallToolResult::error(vec![ContentBlock::text(format!(

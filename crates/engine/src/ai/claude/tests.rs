@@ -1,0 +1,110 @@
+use super::*;
+
+// review-3
+#[test]
+fn review_argv_is_the_read_only_contract_with_inline_mcp() {
+    let directory = std::path::Path::new("/private/tmp/review-fixture");
+    let command = review_command(
+        process::command("/fixture/bin/claude", std::ffi::OsStr::new("/fixture/bin")),
+        directory,
+        SocketAddr::from(([127, 0, 0, 1], 32123)),
+        "fixture-token",
+        "review prompt",
+    );
+    let args: Vec<_> = command.as_std().get_args().collect();
+    let expected = [
+        "-p",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--strict-mcp-config",
+        "--mcp-config",
+        r#"{"mcpServers":{"vivarium":{"headers":{"Authorization":"Bearer ${VIVARIUM_MCP_TOKEN}"},"type":"http","url":"http://127.0.0.1:32123/mcp"}}}"#,
+        "--setting-sources=",
+        "--settings",
+        r#"{"disableAllHooks":true,"autoMemoryEnabled":false}"#,
+        "--tools",
+        "",
+        "--allowedTools",
+        "mcp__vivarium__*",
+        "--permission-mode",
+        "dontAsk",
+        "--no-session-persistence",
+        "--",
+        "review prompt",
+    ];
+    assert_eq!(args, expected);
+    assert!(
+        command
+            .as_std()
+            .get_envs()
+            .any(|(name, value)| name == TOKEN && value == Some("fixture-token".as_ref()))
+    );
+    assert_eq!(command.as_std().get_program(), "/fixture/bin/claude");
+    assert_eq!(command.as_std().get_current_dir(), Some(directory));
+}
+
+// review-2. The whole journey also supplies ambient API credentials and checks the actual child.
+#[test]
+fn only_the_environment_allowlist_is_set() {
+    let command = review_command(
+        process::command("/fixture/bin/claude", std::ffi::OsStr::new("/fixture/bin")),
+        std::path::Path::new("/private/tmp/review-fixture"),
+        SocketAddr::from(([127, 0, 0, 1], 32123)),
+        "fixture",
+        "review",
+    );
+    for (name, value) in command.as_std().get_envs() {
+        assert!(
+            ["HOME", "USER", "LANG", "TMPDIR", "PATH", TOKEN]
+                .iter()
+                .any(|allowed| name == *allowed)
+        );
+        assert!(value.is_some());
+    }
+}
+
+#[test]
+fn vivarium_has_no_claude_credential_access() -> io::Result<()> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for source in ["crates/engine/src", "src-tauri/src", "ui/src"] {
+        scan_credentials(&root.join(source))?;
+    }
+    Ok(())
+}
+
+fn scan_credentials(folder: &std::path::Path) -> io::Result<()> {
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            scan_credentials(&path)?;
+        } else if path.file_name() != Some("tests.rs".as_ref())
+            && path
+                .extension()
+                .is_some_and(|ext| ext == "rs" || ext == "ts")
+        {
+            assert_no_credential_reference(&path)?;
+        }
+    }
+    Ok(())
+}
+
+fn assert_no_credential_reference(path: &std::path::Path) -> io::Result<()> {
+    let source = std::fs::read_to_string(path)?;
+    for forbidden in [
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "ANTHROPIC_",
+        ".credentials.json",
+        "find-generic-password",
+        "find-internet-password",
+        "SecItemCopyMatching",
+        "SecKeychain",
+    ] {
+        assert!(
+            !source.contains(forbidden),
+            "{} mentions {forbidden}",
+            path.display()
+        );
+    }
+    Ok(())
+}

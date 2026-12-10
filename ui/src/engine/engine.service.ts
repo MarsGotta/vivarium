@@ -4,6 +4,13 @@ import { client } from './client';
 /** The engine as the screens use it: one injectable over the typed client. */
 @Injectable({ providedIn: 'root' })
 export class Engine {
+  readonly claudeStatus = client.claudeStatus;
+  readonly claudeAuth = client.claudeAuth;
+  readonly cancelClaudeAuth = client.cancelClaudeAuth;
+  readonly claudeSetup = client.claudeSetup;
+  readonly startReview = client.startReview;
+  readonly cancelReview = client.cancelReview;
+  readonly onReviewProgress = client.onReviewProgress;
   readonly listenSettings = client.listenSettings;
   readonly speechVoices = client.speechVoices;
   readonly speechControl = client.speechControl;

@@ -2,7 +2,9 @@
 
 mod concepts;
 
-pub(crate) use concepts::{OpenRoot, catalogue, create, preview};
+pub(crate) use concepts::{
+    OpenRoot, agent_root, agent_roots, catalogue, create, preview, review_graph,
+};
 
 use std::fs;
 use std::path::Path;

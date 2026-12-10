@@ -5,6 +5,7 @@
 // Corrected for versions, citing versions-3 ("the panel shows the tab "Versiones""): in a space that keeps
 // versions the panel shows that tab beside the chat's, so it is no longer listed among what is not shown. Corrected again for mark-published: that
 // change shows "Marcar como publicada" as well, so it too may follow the crumb.
+// Review-8 adds the disabled Review action to the title bar.
 // Comments-4 and comments-8 add the Comments tab and the selection toolbar's Comment action.
 //
 // The drawing is design/canvas/SinIA.dc.html, rendered in WebKit at 1440×900 for the regions' sizes and
@@ -19,9 +20,9 @@ const EXPECTED = {
   // Corrected for norm-check, citing its norm-9 ("the title bar's "Comprobar" match the design canvas"): "Comprobar" is
   // shown once that change ships, so it may follow the crumb; norm-9's own check requires it and measures it.
   // Publish-3 and publish-12 add the mark action while the part is a draft.
-  titleBarMay: ['Comprobar', 'Marcar como publicada'],
+  titleBarMay: ['Revisar', 'Comprobar', 'Marcar como publicada'],
   // Copy-1 opens the publishing menu through the button drawn in BarraTitulo.dc.html.
-  titleBarRequired: ['Más acciones del ciclo'],
+  titleBarRequired: ['Revisar', 'Más acciones del ciclo'],
   // roots-1 makes the Roots tab an available navigator control.
   navigator: ['Ramas', 'Raíces', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama'],
   rows: ['Episodio 3', 'Capítulo 5', 'Parte (I) + publicada', 'Parte (II) + borrador'],
@@ -30,7 +31,7 @@ const EXPECTED = {
   panel: ['Chat', 'Comentarios', 'Versiones', 'El chat necesita una IA', 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.'],
   statusBar: ['Guardado', 'Sin IA conectada'],
   notShown: [
-    'Mapa', 'Métricas', 'Revisar', 'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Tu voz', 'Guía de práctica', 'Ajustes', 'Conectar una IA', 'Dictar',
+    'Mapa', 'Métricas', 'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Tu voz', 'Guía de práctica', 'Ajustes', 'Conectar una IA', 'Dictar',
   ],
   // Comments-4 brings the selection toolbar with one working action.
   select: { block: 2, word: 'quedo' },

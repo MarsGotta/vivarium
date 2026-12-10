@@ -5,5 +5,12 @@
     <span class="item" role="status">{{ copy.unsaved }}</span>
   }
   <div class="grow"></div>
-  <span class="item"><ki-status tone="neutral" />{{ activity() }}</span>
+  @if (reviewActivity(); as status) {
+    <span class="item" role="status"><ki-status [tone]="status.tone" />{{ status.text }}</span>
+    @if (review.busy()) {
+      <ki-button variant="quaternary" size="sm" [disabled]="!review.canCancel()" (click)="review.cancel()">{{ reviewCopy.cancel }}</ki-button>
+    }
+  } @else {
+    <span class="item"><ki-status tone="neutral" />{{ activity() }}</span>
+  }
 </footer>

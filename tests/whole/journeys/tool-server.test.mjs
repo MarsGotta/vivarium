@@ -19,6 +19,7 @@ const ANCHORS = `tidewater/.vivarium/comment-anchors/${BRANCH}.json`;
 const QUOTE = 'Cuando la campana dio las diez';
 const RATIONALE = 'En la parte (I) solo Nora conoce la señal.';
 const PROPOSAL = 'Cuando sonó la campana';
+const ROOT = 'roots/objects/campana.md';
 const TOOLS = ['list_branches', 'read_branch', 'read_where_we_are', 'propose_comment'];
 
 function post(url, message, headers = {}) {
@@ -131,6 +132,9 @@ async function visibleComment(browser) {
 test('tools-1 to tools-5 and tools-7 · the open work serves its prose and shows an agent comment without changing the manuscript', async () => {
   const space = makeSpace();
   appendFileSync(path.join(space, PART_2), `\n${QUOTE}, Iris se volvió por fin.\n\nEl faro seguía apagado.\n`);
+  const root = path.join(space, 'tidewater', ROOT);
+  mkdirSync(path.dirname(root), { recursive: true });
+  writeFileSync(root, '---\ntype: Object\ntitle: La campana\n---\n\nLa campana señala la salida.\n');
   writeWhereWeAre(space, TEXT);
   mkdirSync(path.join(space, '.vivarium'));
   writeFileSync(path.join(space, FORMER_DISCOVERY), 'An author-owned file at the former discovery path.\n');
@@ -171,7 +175,7 @@ test('tools-1 to tools-5 and tools-7 · the open work serves its prose and shows
     assert.equal(listed.level, 'part');
     assert.equal(listed.status, 'draft');
 
-    const propose = (branch, quote, extra = {}) => call('propose_comment', { branch, quote, rationale: RATIONALE, ...extra });
+    const propose = (branch, quote, extra = {}) => call('propose_comment', { branch, quote, label: 'oficio', rationale: RATIONALE, ...extra });
     for (const [branch, quote] of [[BRANCH, 'Una frase que no está'], ['/tmp/outside.md', QUOTE], ['branches/../index.md', QUOTE]]) {
       const refused = await propose(branch, quote);
       assert.equal(refused.isError, true);
@@ -179,13 +183,14 @@ test('tools-1 to tools-5 and tools-7 · the open work serves its prose and shows
     }
     assert.deepEqual(authorFiles(space), before);
 
-    const result = await propose(BRANCH, QUOTE, { label: 'continuidad', proposal: PROPOSAL });
+    const result = await propose(BRANCH, QUOTE, { label: 'continuidad', proposal: PROPOSAL, root: ROOT });
     assert.equal(result.isError, false);
     const leaves = JSON.parse(text(space, LEAVES));
     assert.equal(leaves.version, 1);
     assert.equal(leaves.comments.length, 1);
     const [kept] = leaves.comments;
-    assert.deepEqual(kept, JSON.parse(result.content[0].text));
+    assert.deepEqual(JSON.parse(result.content[0].text), { id: kept.id, status: 'open' });
+    assert.equal(kept.root, ROOT);
     assert.equal(kept.status, 'open');
     assert.equal(kept.author, 'ai');
     assert.ok(prose.includes(kept.prefix + kept.quote + kept.suffix));
@@ -241,7 +246,7 @@ test('tools-6 · eight simultaneous proposals are all kept without changing the 
     const clients = await Promise.all(quotes.map(() => connect(run)));
     const results = await Promise.all(clients.map((mcp, index) => mcp('tools/call', {
       name: 'propose_comment',
-      arguments: { branch: BRANCH, quote: quotes[index], rationale: RATIONALE },
+      arguments: { branch: BRANCH, quote: quotes[index], label: 'oficio', rationale: RATIONALE },
     })));
     for (const answer of results) assert.equal(answer.isError, false);
     const { comments } = JSON.parse(text(space, LEAVES));

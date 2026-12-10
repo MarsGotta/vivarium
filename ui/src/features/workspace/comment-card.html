@@ -29,6 +29,9 @@
           <ki-button variant="primary" size="sm" [disabled]="store.busy() !== null" (click)="store.accept(card())">{{ copy.accept }}</ki-button>
         }
         <ki-button variant="quaternary" size="sm" [disabled]="store.busy() !== null" (click)="store.confirming.set(item().id)">{{ copy.reject }}</ki-button>
+        @if (root(); as link) {
+          <ki-button class="review-root" variant="ghost" size="sm" (click)="openRoot(link.id)">{{ link.name }}</ki-button>
+        }
       </div>
     }
   }

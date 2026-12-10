@@ -1,23 +1,29 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiIcon, KiStatus } from '@kimen/angular';
+import { KiButton, KiIcon, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { ListenStore } from '../../state/listen.store';
+import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
 
-/** The status bar: whether the text is saved, and that no AI is connected. */
+/** The status bar shows the save state and the current workspace activity. */
 @Component({
   selector: 'vv-status-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiStatus],
+  imports: [KiButton, KiIcon, KiStatus],
   templateUrl: './status-bar.html',
   styleUrl: './status-bar.css',
 })
 export class StatusBar {
   protected readonly store = inject(WorkStore);
   private readonly listen = inject(ListenStore);
-  protected readonly activity = computed(() => {
+  protected readonly review = inject(ReviewStore);
+  private readonly playing = computed(() => {
     const session = this.listen.session();
-    return session && !session.paused ? es.listen.speaking : es.statusBar.noAi;
+    return session !== null && !session.paused;
   });
+  protected readonly reviewCopy = es.review;
   protected readonly copy = es.statusBar;
+  protected readonly activity = computed(() => this.playing() ? es.listen.speaking : this.copy.noAi);
+  protected readonly reviewActivity = computed(() =>
+    this.playing() && !this.review.busy() ? null : this.review.status());
 }

@@ -35,6 +35,7 @@ const WHERE_WE_ARE: &str = "\nLa marea sube y el faro sigue apagado.\n";
 const QUOTE: &str = "Cuando la campana dio las diez";
 const RATIONALE: &str = "En la parte (I) solo Nora conoce la señal.";
 const PROPOSAL: &str = "Cuando sonó la campana";
+const ROOT: &str = "roots/objects/campana.md";
 const PROSE_2: &str = "\nEl muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón.\n\nCuando la campana dio las diez, Iris se volvió por fin. Tenía la cara de quien ha decidido algo.\n\n—No hace falta que te quedes —dijo Nora.\n\n—Me quedo.\n\nDurante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción.\n\nNora se tocó el bolsillo del abrigo; allí seguía el fajo de cartas.\n\n—¿Piensas quedarte callada hasta que salga el ferry?\n\nEl faro seguía apagado.\n";
 const QUOTES: [&str; 8] = [
     "El muelle olía a sal",
@@ -130,7 +131,7 @@ struct Config {
 impl Run {
     fn config(&self) -> Result<Config, Box<dyn Error>> {
         let server = lock(&self.engine.server);
-        let running = server.running.as_ref().ok_or("no serving work")?;
+        let running = server.test_server.as_ref().ok_or("no serving work")?;
         Ok(Config {
             url: format!("http://{}/mcp", running.address),
             address: running.address,
@@ -141,6 +142,8 @@ impl Run {
     fn open_work(&self) -> Test {
         self.engine.open_work(WORK)?;
         self.engine.serve_work(WORK);
+        let mut server = lock(&self.engine.server);
+        server.test_server = server.vivarium.clone().and_then(crate::ai::start);
         Ok(())
     }
 }
@@ -381,7 +384,7 @@ fn check_listing(listed: &str) -> Test {
 
 #[tokio::test]
 async fn a_comment_on_a_fragment_reaches_the_leaves_file_and_the_app() -> Test {
-    let run = opened()?;
+    let run = open_with_bell_root()?;
     let branch = run.engine.open_branch(WORK, PART_2)?;
     let before = files(run.space.path())?;
     let client = run.client().await?;
@@ -389,7 +392,7 @@ async fn a_comment_on_a_fragment_reaches_the_leaves_file_and_the_app() -> Test {
     let answer = call(
         &client,
         "propose_comment",
-        json!({ "branch": PART_2, "quote": QUOTE, "label": "continuidad", "rationale": RATIONALE, "proposal": PROPOSAL }),
+        json!({ "branch": PART_2, "quote": QUOTE, "label": "continuidad", "rationale": RATIONALE, "proposal": PROPOSAL, "root": ROOT }),
     )
     .await?;
     assert_eq!(
@@ -416,17 +419,27 @@ async fn a_comment_on_a_fragment_reaches_the_leaves_file_and_the_app() -> Test {
     Ok(())
 }
 
+fn open_with_bell_root() -> Result<Run, Box<dyn Error>> {
+    let run = started()?;
+    let root = run.space.path().join(WORK).join(ROOT);
+    fs::create_dir_all(root.parent().ok_or("no root folder")?)?;
+    fs::write(root, "---\ntype: Object\ntitle: La campana\n---\n")?;
+    run.open_work()?;
+    Ok(run)
+}
+
 fn check_comment(path: &Path, answer: &CallToolResult) -> Test {
     let leaves: Value = serde_json::from_slice(&fs::read(path)?)?;
     assert_eq!(leaves["version"], 1, "the file is version 1");
     let stored = &leaves["comments"][0];
     let returned: Value = serde_json::from_str(&text(answer))?;
-    assert_eq!(stored, &returned);
+    assert_eq!(returned, json!({ "id": stored["id"], "status": "open" }));
     assert_eq!(
         stored["author"], "ai",
         "the comment was proposed by an agent"
     );
     assert_eq!(stored["label"], "continuidad");
+    assert_eq!(stored["root"], ROOT);
     assert_eq!(stored["quote"], QUOTE);
     assert_eq!(stored["rationale"], RATIONALE);
     assert_eq!(stored["proposal"], PROPOSAL);
@@ -484,6 +497,26 @@ fn tools_3_opening_a_work_recovers_an_interrupted_leaves_write() -> Test {
 // ── tools-4 ───────────────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
+async fn review_4_continuity_without_a_root_of_this_work_is_refused() -> Test {
+    let run = opened()?;
+    let before = files(run.space.path())?;
+    let client = run.client().await?;
+    let proposal = json!({
+        "branch": PART_2, "quote": QUOTE, "label": "continuidad", "rationale": RATIONALE
+    });
+    let answer = call(&client, "propose_comment", proposal.clone()).await?;
+    assert_eq!(answer.is_error, Some(true));
+    for root in [ROOT, PART_2, "../other/roots/objects/campana.md"] {
+        let mut proposal = proposal.clone();
+        proposal["root"] = json!(root);
+        let answer = call(&client, "propose_comment", proposal).await?;
+        assert_eq!(answer.is_error, Some(true), "accepted {root}");
+    }
+    assert_eq!(files(run.space.path())?, before);
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_quote_that_is_not_there_a_branch_outside_the_work_and_a_dot_dot_path_are_refused() -> Test
 {
     let run = started()?;
@@ -491,9 +524,9 @@ async fn a_quote_that_is_not_there_a_branch_outside_the_work_and_a_dot_dot_path_
     let before = files(run.space.path())?;
     let client = run.client().await?;
     let proposals = [
-        json!({ "branch": PART_2, "quote": "Una frase que no está en la parte", "rationale": RATIONALE }),
-        json!({ "branch": "../../../etc/passwd", "quote": "root", "rationale": RATIONALE }),
-        json!({ "branch": "branches/../index.md", "quote": "Tidewater", "rationale": RATIONALE }),
+        json!({ "branch": PART_2, "quote": "Una frase que no está en la parte", "label": "oficio", "rationale": RATIONALE }),
+        json!({ "branch": "../../../etc/passwd", "quote": "root", "label": "oficio", "rationale": RATIONALE }),
+        json!({ "branch": "branches/../index.md", "quote": "Tidewater", "label": "oficio", "rationale": RATIONALE }),
     ];
     for proposal in proposals {
         let answer = call(&client, "propose_comment", proposal.clone()).await?;
@@ -527,7 +560,7 @@ async fn tools_4_a_leaves_link_cannot_send_a_proposal_outside_the_work() -> Test
     let result = call(
         &client,
         "propose_comment",
-        json!({ "branch": PART_2, "quote": QUOTE, "rationale": RATIONALE }),
+        json!({ "branch": PART_2, "quote": QUOTE, "label": "oficio", "rationale": RATIONALE }),
     )
     .await?;
     assert_eq!(result.is_error, Some(true));
@@ -583,7 +616,7 @@ async fn comments_proposed_at_once_for_one_branch_are_all_kept() -> Test {
     let run = started()?;
     git(run.space.path(), &["init", "-q"])?;
     assert!(run.engine.open_work(WORK)?.keeps_versions);
-    run.engine.serve_work(WORK);
+    run.open_work()?;
     let branch_file = run.space.path().join(WORK).join(PART_2);
     let before = fs::read(&branch_file)?;
     let client = run.client().await?;
@@ -597,7 +630,8 @@ async fn propose_concurrently(client: &Client) -> Test {
     let mut proposals = tokio::task::JoinSet::new();
     for quote in QUOTES {
         let peer = client.peer().clone();
-        let arguments = json!({ "branch": PART_2, "quote": quote, "rationale": RATIONALE });
+        let arguments =
+            json!({ "branch": PART_2, "quote": quote, "label": "oficio", "rationale": RATIONALE });
         let request = request("propose_comment", arguments)?;
         proposals.spawn(async move { peer.call_tool(request).await });
     }
@@ -692,7 +726,7 @@ async fn tools_4_the_running_server_refuses_a_work_replaced_with_a_sibling() -> 
         ("read_where_we_are", json!({})),
         (
             "propose_comment",
-            json!({ "branch": PART_2, "quote": QUOTE, "rationale": RATIONALE }),
+            json!({ "branch": PART_2, "quote": QUOTE, "label": "oficio", "rationale": RATIONALE }),
         ),
     ] {
         assert_eq!(
@@ -740,7 +774,7 @@ async fn tools_3_markdown_and_rendered_quotes_have_the_same_editor_placement() -
             &client,
             "propose_comment",
             json!({
-                "branch": PART_2, "quote": quote, "rationale": RATIONALE
+                "branch": PART_2, "quote": quote, "label": "oficio", "rationale": RATIONALE
             }),
         )
         .await?;
@@ -771,7 +805,7 @@ async fn tools_3_a_saved_comment_detaches_before_the_editor_first_loads_it() -> 
         &client,
         "propose_comment",
         json!({
-            "branch": PART_2, "quote": QUOTE, "rationale": RATIONALE, "proposal": PROPOSAL
+            "branch": PART_2, "quote": QUOTE, "label": "oficio", "rationale": RATIONALE, "proposal": PROPOSAL
         }),
     )
     .await?;

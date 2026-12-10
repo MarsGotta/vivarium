@@ -5,6 +5,7 @@ import type { BranchView } from '../../engine/bindings';
 import { copyNotice } from '../../rules/phrases';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
+import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
 
 interface Notice {
@@ -14,11 +15,7 @@ interface Notice {
 
 const NOTICE_MS = 5000;
 
-/**
- * The title bar's "Ciclo de la parte" group, as BarraTitulo.dc.html draws it, and the notice of a copy.
- * Only what works is shown: "Comprobar", and the "…" menu with "Copiar el texto para publicar" when
- * the open branch is one that can be published.
- */
+/** The title-bar cycle actions and the notice shown after copying a branch for publication. */
 @Component({
   selector: 'vv-cycle-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +35,8 @@ export class CycleActions {
   private readonly store = inject(WorkStore);
   private readonly listen = inject(ListenStore);
   private readonly norm = inject(NormStore);
+  protected readonly review = inject(ReviewStore);
+  protected readonly reviewCopy = es.review;
   private readonly trigger = viewChild('trigger', { read: ElementRef<HTMLElement> });
   private readonly copyItem = viewChild<ElementRef<HTMLButtonElement>>('copyItem');
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -78,6 +77,11 @@ export class CycleActions {
     this.closeMenu(false);
     this.listen.stop();
     void this.norm.check();
+  }
+
+  protected openReview(): void {
+    this.closeMenu(false);
+    this.review.open();
   }
 
   /** "Marcar como publicada": opens the publish dialog. */

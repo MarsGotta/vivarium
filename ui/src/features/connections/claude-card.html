@@ -1,0 +1,51 @@
+<ki-card variant="outlined">
+  @if (detail(); as detail) {
+    <div class="detail">
+      <div class="detail-header">
+        <div class="service-icon" aria-hidden="true"><ki-icon name="terminal" /></div>
+        <div class="service-name">
+          <strong>{{ copy.claude }}</strong>
+          <span class="service-status" role="status"><ki-status [tone]="detail.tone" />{{ detail.status }}</span>
+        </div>
+      </div>
+      @if (store.state() === 'connecting') {
+        <ki-progress indeterminate [label]="detail.status" />
+      }
+      <p>{{ detail.body }}</p>
+      <div class="detail-actions">
+        @if (detail.primary) {
+          <ki-button variant="primary" size="sm" (click)="store.setup()">{{ detail.primary }}</ki-button>
+          @if (store.state() === 'missing') {
+            <ki-button variant="quaternary" size="sm" (click)="store.refresh()">{{ copy.installed }}</ki-button>
+          }
+        } @else if (store.state() === 'connecting') {
+          <ki-button variant="secondary" size="sm" (click)="store.cancel()">{{ copy.cancel }}</ki-button>
+        } @else {
+          <ki-button variant="secondary" size="sm" (click)="store.refresh()">{{ copy.retry }}</ki-button>
+        }
+      </div>
+      @if (store.setupFailed()) { <p role="status">{{ copy.setupFailed }}</p> }
+    </div>
+  } @else {
+    <div class="service-row">
+      <div class="service-icon" aria-hidden="true"><ki-icon name="terminal" /></div>
+      <div class="service-name">
+        <strong>{{ copy.claude }}</strong>
+        <span class="vv-meta">{{ copy.via }}</span>
+      </div>
+      @switch (store.state()) {
+        @case ('connected') {
+          <span class="service-status" role="status"><ki-status tone="success" />{{ account() }}</span>
+          <ki-button variant="quaternary" size="sm" (click)="store.authenticate(false)">{{ copy.disconnect }}</ki-button>
+        }
+        @case ('signedOut') {
+          <span class="service-status" role="status"><ki-status tone="neutral" />{{ copy.signedOut }}</span>
+          <ki-button variant="secondary" size="sm" (click)="store.authenticate(true)">{{ copy.connect }}</ki-button>
+        }
+        @default {
+          <span class="service-status" role="status"><ki-status tone="info" />{{ store.state() === 'disconnecting' ? copy.disconnecting : copy.checking }}</span>
+        }
+      }
+    </div>
+  }
+</ki-card>

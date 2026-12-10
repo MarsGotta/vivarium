@@ -1,0 +1,12 @@
+<dialog #modal role="dialog" [attr.aria-label]="copy.action" (cancel)="store.dialog.set(null)">
+  <h2>{{ title() }}</h2>
+  <ki-checkbox-group [label]="copy.lensesLabel">
+    @for (lens of lenses; track lens) {
+      <ki-checkbox [checked]="selected().includes(lens)" [controlled]="true" (ki-activate)="toggle(lens)">{{ copy.lenses[lens] }}</ki-checkbox>
+    }
+  </ki-checkbox-group>
+  <div class="actions">
+    <ki-button variant="quaternary" size="sm" (click)="store.dialog.set(null)">{{ copy.cancel }}</ki-button>
+    <ki-button variant="primary" size="sm" [disabled]="selected().length === 0" (click)="store.confirm(selected())">{{ copy.action }}</ki-button>
+  </div>
+</dialog>

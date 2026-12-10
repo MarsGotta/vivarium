@@ -11,5 +11,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+pulldown-cmark = { version = "=0.13.6", default-features = false }
 saphyr = { version = "=0.3.4", default-features = false }
 thiserror = "2"
+unicode-normalization = "=0.1.26"

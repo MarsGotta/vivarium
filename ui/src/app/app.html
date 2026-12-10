@@ -1,14 +1,17 @@
-@switch (screen()) {
-  @case ('workspace') {
-    <vv-workspace />
+@if (connections.screen()) { <vv-connections /> }
+<div class="app-screen" [attr.inert]="connections.screen() ? '' : null">
+  @switch (screen()) {
+    @case ('workspace') {
+      <vv-workspace />
+    }
+    @case ('notASpace') {
+      <vv-not-a-space />
+    }
+    @case ('library') {
+      <vv-library />
+    }
+    @default {
+      <div class="vv-window boot" aria-busy="true"></div>
+    }
   }
-  @case ('notASpace') {
-    <vv-not-a-space />
-  }
-  @case ('library') {
-    <vv-library />
-  }
-  @default {
-    <div class="vv-window boot" aria-busy="true"></div>
-  }
-}
+</div>
