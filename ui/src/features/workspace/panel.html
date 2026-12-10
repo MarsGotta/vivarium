@@ -1,6 +1,6 @@
 <aside class="panel" [class.check-open]="norm.open()" [attr.aria-label]="norm.open() ? normHeading : copy.label">
   @if (norm.open()) {
-    <vv-check-panel />
+    <vv-check-panel (publish)="publish.emit()" />
   } @else {
     <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" value="chat">
       <ki-tab value="chat">{{ copy.chatTab }}</ki-tab>

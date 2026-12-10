@@ -16,3 +16,12 @@
     </div>
   </section>
 </div>
+@if (publishable()) {
+  <div class="check-end">
+    @if (!norm.stale()) {
+      <div class="end-summary"><ki-badge size="sm">{{ countLine() }}</ki-badge></div>
+    }
+    <span class="vv-meta">{{ copy.nothingBlocks }}</span>
+    <ki-button variant="primary" size="sm" (click)="markPublished()">{{ copy.markInPanel }}</ki-button>
+  </div>
+}

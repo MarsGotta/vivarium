@@ -57,19 +57,23 @@ pub fn field(front: &str, key: &str) -> Option<String> {
         if let Some((name, value)) = key_value(line)
             && name == key
         {
-            return Some(scalar(value));
+            return Some(scalar(value).0);
         }
     }
     None
 }
 
-fn key_value(line: &str) -> Option<(String, &str)> {
+/// The decoded top-level key and the original text after its colon.
+pub(crate) fn key_value(line: &str) -> Option<(String, &str)> {
     if line.starts_with([' ', '\t', '#', '-']) {
         return None;
     }
     if let Some(quote) = line.chars().next().filter(|c| matches!(c, '"' | '\'')) {
         let (name, rest) = quoted(&line[1..], quote);
-        return Some((name, rest.trim_start().strip_prefix(':')?.trim()));
+        return Some((
+            name,
+            rest.trim_start_matches([' ', '\t']).strip_prefix(':')?,
+        ));
     }
     let (name, value) = line.split_once(':')?;
     let name = name.trim_end();
@@ -77,19 +81,24 @@ fn key_value(line: &str) -> Option<(String, &str)> {
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
-    valid.then_some((name.to_owned(), value.trim()))
+    valid.then_some((name.to_owned(), value))
 }
 
-fn scalar(value: &str) -> String {
+/// The decoded single-line value and the exact slice it occupied, including any quotes.
+pub(crate) fn scalar(value: &str) -> (String, &str) {
+    let value = value.trim_start_matches([' ', '\t']);
     for quote in ['"', '\''] {
         if let Some(inner) = value.strip_prefix(quote) {
-            return quoted(inner, quote).0;
+            let (decoded, rest) = quoted(inner, quote);
+            return (decoded, &value[..value.len() - rest.len()]);
         }
     }
-    match value.find(" #") {
-        Some(at) => value[..at].trim_end().to_owned(),
-        None => value.to_owned(),
-    }
+    let end = value
+        .match_indices('#')
+        .find(|&(at, _)| at == 0 || value[..at].ends_with([' ', '\t']))
+        .map_or(value.len(), |(at, _)| at);
+    let source = value[..end].trim_end_matches([' ', '\t']);
+    (source.to_owned(), source)
 }
 
 /// The text of a quoted scalar whose opening quote has been taken off, and what follows its closing quote.

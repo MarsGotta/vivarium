@@ -78,3 +78,17 @@
   font-size: 13px;
   padding: 0 2px;
 }
+
+.check-end {
+  border-top: 1px solid var(--vv-line);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.end-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

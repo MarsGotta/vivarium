@@ -100,6 +100,10 @@ export const es = {
     space: 'espacio doble',
     fix: 'Arreglar los {n}',
     close: 'Cerrar',
+    nothingBlocks: 'Nada bloquea: tú decides cuándo está lista.',
+    count: 'Norma {n}',
+    markInPanel: 'Marcar como publicada…',
+    mark: 'Marcar como publicada',
   },
   resume: {
     heading: 'Dónde estamos',
@@ -139,6 +143,19 @@ export const es = {
     mineColumn: { masculine: 'El tuyo', feminine: 'La tuya' } satisfies ByGender,
     noDifferences: 'No se ve ninguna diferencia en el texto.',
     unreadable: 'No se pudo leer la versión de fuera.',
+  },
+  publish: {
+    title: '¿Marcar {article} {label} como {published}?',
+    body: 'Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla.',
+    marking: 'Al marcarla',
+    reading: 'Unos {minutes} minutos de lectura',
+    oneMinute: 'Un minuto de lectura',
+    comments: 'Quedan {count} comentarios abiertos. No bloquean nada.',
+    oneComment: 'Queda 1 comentario abierto. No bloquea nada.',
+    cancel: 'Cancelar',
+    confirm: 'Marcar como publicada',
+    failed: 'No se ha podido guardar {article} {label}. No se ha marcado como {published}.',
+    outside: '{Article} {label} ha cambiado fuera de Vivarium. No se ha marcado como {published}.',
   },
 } as const;
 

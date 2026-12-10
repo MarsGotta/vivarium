@@ -367,3 +367,29 @@ revision: string,
  * The slips, in the order the blocks hold them.
  */
 slips: NormSlip[], }
+
+export interface PublishInfo {
+/**
+ * How many of the branch's comments are open.
+ */
+openComments: number,
+/**
+ * How many minutes the branch's prose takes to read.
+ */
+readingMinutes: number, }
+
+export type PublishOutcome = "marked" | "alreadyPublished";
+
+export interface PublishReceipt {
+/**
+ * What was done.
+ */
+outcome: PublishOutcome,
+/**
+ * A token for the bytes now on disk, opaque to the UI.
+ */
+revision: string,
+/**
+ * The file's prose when it changed outside and must be shown in place of the old text.
+ */
+blocks: Block[] | null, }

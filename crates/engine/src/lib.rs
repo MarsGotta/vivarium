@@ -4,10 +4,12 @@
 //! app hands it at startup, and the app forwards it to the UI.
 
 mod bindings;
+mod comments;
 mod engine;
 mod error;
 mod kit;
 mod payload;
+mod publish;
 mod roots;
 mod space;
 mod store;
@@ -19,6 +21,6 @@ pub use error::EngineError;
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
-    NormReport, NormSlip, OutsideChange, Resume, Run, SaveReceipt, SpaceStatus, WhereWeAre,
-    WorkSummary, WorkView,
+    NormReport, NormSlip, OutsideChange, PublishInfo, PublishOutcome, PublishReceipt, Resume, Run,
+    SaveReceipt, SpaceStatus, WhereWeAre, WorkSummary, WorkView,
 };

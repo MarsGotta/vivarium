@@ -18,6 +18,8 @@ export class Engine {
   readonly fixNorm = client.fixNorm;
   readonly addOptions = client.addOptions;
   readonly addBranch = client.addBranch;
+  readonly publishInfo = client.publishInfo;
+  readonly publishBranch = client.publishBranch;
   readonly onBranchChangedOutside = client.onBranchChangedOutside;
   readonly onCloseRequested = client.onCloseRequested;
 }

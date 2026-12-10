@@ -64,17 +64,23 @@ export function pageHelpers() {
   const labelsOf = (el) =>
     ['aria-label', 'label', 'title', 'alt', 'placeholder', 'heading'].map((a) => el.getAttribute(a)).filter((v) => v && v.trim());
   const describe = (el) => (el ? `<${el.localName}${el.id ? '#' + el.id : ''}> "${norm(el.textContent).slice(0, 60)}"` : 'nothing');
+  const isQuestion = (e) => ['dialog', 'alertdialog'].includes(e.getAttribute('role')) || (e.localName === 'dialog' && e.open);
   const region = (name, any = false) => {
     const finders = {
       titleBar: (e) => e.localName === 'header',
       navigator: (e) => e.localName === 'nav' && e.getAttribute('aria-label') === 'Navegador del árbol',
       editor: (e) => e.localName === 'main',
       panel: (e) => e.localName === 'aside' && e.getAttribute('aria-label') === 'Panel',
+      // The right-hand panel whatever it shows, as the design draws it: the first <aside> on screen.
+      sidePanel: (e) => e.localName === 'aside',
       statusBar: (e) => e.localName === 'footer',
       // A question put to the author: an element with the dialog roles, or an open <dialog>.
-      dialog: (e) => ['dialog', 'alertdialog'].includes(e.getAttribute('role')) || (e.localName === 'dialog' && e.open),
+      dialog: isQuestion,
+      // The question laid over the others: the last one in the document.
+      topDialog: isQuestion,
     };
-    return all().find((e) => finders[name](e) && (any || shown(e))) || null;
+    const hits = all().filter((e) => finders[name](e) && (any || shown(e)));
+    return (name === 'topDialog' ? hits[hits.length - 1] : hits[0]) || null;
   };
   const scopeOf = (name) => (name ? region(name) : document.documentElement);
 

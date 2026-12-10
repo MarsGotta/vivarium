@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { agree, es } from '../../copy/es';
 import { differing, textsOf } from '../../rules/blocks';
@@ -15,11 +16,13 @@ interface Versions {
 @Component({
   selector: 'vv-conflict-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, NgTemplateOutlet],
   templateUrl: './conflict-dialog.html',
   styleUrl: './conflict-dialog.css',
 })
 export class ConflictDialog {
+  readonly embedded = input(false);
+  readonly resolved = output<void>();
   private readonly store = inject(WorkStore);
   private readonly bridge = inject(EditorBridge);
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -53,12 +56,14 @@ export class ConflictDialog {
     afterNextRender(() => this.root.nativeElement.querySelector<HTMLElement>('ki-button')?.focus(), { injector: inject(Injector) });
   }
 
-  protected follow(): void {
-    void this.store.followOutside();
+  protected async follow(): Promise<void> {
+    await this.store.followOutside();
+    if (!this.store.conflict()) this.resolved.emit();
   }
 
-  protected keep(): void {
-    void this.store.keepMine();
+  protected async keep(): Promise<void> {
+    await this.store.keepMine();
+    if (!this.store.conflict()) this.resolved.emit();
   }
 
   protected toggleDifferences(): void {

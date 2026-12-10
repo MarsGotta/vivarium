@@ -11,6 +11,8 @@ import type {
   ErrorCode,
   NormReport,
   OutsideChange,
+  PublishInfo,
+  PublishReceipt,
   Resume,
   SaveReceipt,
   SpaceStatus,
@@ -72,6 +74,9 @@ export const client = {
   addOptions: (workId: string, aroundId: string | null) => call<AddOption[]>('add_options', { workId, aroundId }),
   // Without a parent the branch goes at the top of the work.
   addBranch: (workId: string, parentId: string | null, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),
+  publishInfo: (workId: string, branchId: string) => call<PublishInfo>('publish_info', { workId, branchId }),
+  publishBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[] | null, base: string) =>
+    call<PublishReceipt>('publish_branch', { workId, branchId, blocks, base }),
   /** Calls `handler` each time the window or the app is asked to close. Returns how to stop. */
   onCloseRequested: (handler: () => void): Promise<() => void> => listen('close-requested', () => handler()),
   /** Calls `handler` each time the engine sees the open branch change on disk. Returns how to stop. */

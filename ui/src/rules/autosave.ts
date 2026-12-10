@@ -16,6 +16,7 @@ export class SaveScheduler {
   private running: Promise<SaveResult> | null = null;
   private dirty = false;
   private paused = false;
+  private held = false;
 
   constructor(
     private readonly save: () => Promise<SaveResult>,
@@ -36,7 +37,7 @@ export class SaveScheduler {
   /** The author edited the text. */
   edited(): void {
     this.dirty = true;
-    if (!this.paused) this.arm();
+    if (!this.paused && !this.held) this.arm();
   }
 
   /** Nothing is saved until `resume()` or `reset()`: a question is waiting for the author. */
@@ -47,6 +48,18 @@ export class SaveScheduler {
 
   resume(): void {
     this.paused = false;
+  }
+
+  /** Publishing takes the pending edits with it. Let an in-flight save finish before taking them. */
+  hold(): Promise<SaveResult> | null {
+    this.held = true;
+    this.disarm();
+    return this.running;
+  }
+
+  release(): void {
+    this.held = false;
+    if (this.dirty && !this.paused) this.arm();
   }
 
   /** The editor holds what the file holds: nothing to save, nothing waiting. */
@@ -94,7 +107,7 @@ export class SaveScheduler {
     this.running = null;
     if (result !== 'saved') this.dirty = true;
     if (result === 'conflict') this.paused = true;
-    if (result === 'saved' && this.dirty && !this.paused) this.arm();
+    if (result === 'saved' && this.dirty && !this.paused && !this.held) this.arm();
     return result;
   }
 }

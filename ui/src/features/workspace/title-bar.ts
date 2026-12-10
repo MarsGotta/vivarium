@@ -14,5 +14,6 @@ export class TitleBar {
   readonly work = input.required<string>();
   readonly crumb = input<string>('');
   readonly closed = output<void>();
+  readonly openPublish = output<void>();
   protected readonly copy = es.titleBar;
 }

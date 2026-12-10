@@ -533,7 +533,9 @@ export function panelDifferences(app, drawn, dark, what) {
 
   // Only what works: of everything the drawing's panel says, only the five pieces that work, and its close button.
   const notYet = [...new Set(drawn.words)].filter((w) => !WORKS.includes(w));
-  for (const word of notYet) d.ok(`the panel does not show "${word}", which later changes bring`, !app.words.includes(word));
+  // Publish-1, publish-2 and publish-3 add the check summary and its publish action.
+  const publish = ['Nada bloquea: tú decides cuándo está lista.', 'Marcar como publicada…'];
+  for (const word of notYet.filter((w) => !publish.includes(w))) d.ok(`the panel does not show "${word}", which later changes bring`, !app.words.includes(word));
   for (const word of WORKS.filter((w) => w !== 'Cerrar')) d.ok(`the panel shows "${word}"`, app.words.includes(word));
   return d;
 }

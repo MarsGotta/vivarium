@@ -8,7 +8,7 @@ import { type Loaded, WorkStore } from './work.store';
 /** The check of one branch: the bytes it read, the slips it found, and whether the text has moved on. */
 interface NormState {
   loaded: Loaded;
-  revision: string;
+  checkedAt: number;
   slips: NormSlip[];
   stale: boolean;
 }
@@ -73,11 +73,11 @@ export class NormStore {
     const current = this.state();
     const work = this.work.work();
     const editor = this.bridge.editor;
-    if (!current || current.stale || !work || !editor || this.work.loaded() !== current.loaded) return;
+    if (!current || current.stale || !work || !editor || this.textMovedOn(current, current.checkedAt)) return;
     const { loaded } = current;
     const branchId = loaded.view.id;
     const edits = this.work.editSerial();
-    const receipt = await this.engine.fixNorm(work.id, branchId, current.revision).catch((error: unknown) => this.fixRefused(error));
+    const receipt = await this.engine.fixNorm(work.id, branchId, loaded.revision).catch((error: unknown) => this.fixRefused(error));
     if (!receipt) return;
     // The write took time; apply it to the editor only while the editor still holds the very text the
     // check read. Typing shifts the offsets and another part reuses the block ids, so either would make
@@ -126,7 +126,7 @@ export class NormStore {
       this.markStale();
       return;
     }
-    this.state.set({ loaded, revision: report.revision, slips: report.slips, stale: false });
+    this.state.set({ loaded, checkedAt, slips: report.slips, stale: false });
     this.bridge.editor?.markNorm(report.slips);
   }
 
