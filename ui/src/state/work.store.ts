@@ -7,6 +7,7 @@ import { ancestorsOf, placeToResume, visibleNodes } from '../rules/tree';
 import { NOW, versionName, versionRows, type VersionRow } from '../rules/versions';
 import { EditorBridge } from './editor-bridge';
 import { RootStore } from './root.store';
+import { SpaceStore } from './space.store';
 
 export type SaveState = 'saved' | 'unsaved';
 type ReviewResult = 'done' | 'stale' | 'failed' | 'pending';
@@ -16,6 +17,8 @@ export interface Loaded {
   view: BranchView;
   revision: string;
   readingMinutes: WritableSignal<number>;
+  /** The planned delivery day of the branch, as the engine last wrote or read it. */
+  planned: WritableSignal<string | null>;
 }
 
 /** The author's text and the file disagree: another program changed the file. */
@@ -68,6 +71,7 @@ const nowInSeconds = (): number => Math.floor(Date.now() / 1000);
 export class WorkStore {
   private readonly engine = inject(Engine);
   readonly roots = inject(RootStore);
+  private readonly space = inject(SpaceStore);
   private readonly bridge = inject(EditorBridge);
   private readonly scheduler = new SaveScheduler(() => this.saveNow(), WINDOW_TIMERS);
   private opens = 0;
@@ -98,8 +102,9 @@ export class WorkStore {
   readonly commentCards = signal<CommentCard[] | null>(null);
   readonly activeComment = signal<string | null>(null);
   readonly current = computed(() => {
-    const view = this.loaded()?.view;
-    return view ? { ...view, status: this.branchStatus() } : null;
+    const loaded = this.loaded();
+    if (!loaded) return null;
+    return { ...loaded.view, status: this.branchStatus(), planned: loaded.planned() };
   });
   readonly readingMinutes = computed(() => this.loaded()?.readingMinutes() ?? null);
   readonly rows = computed(() => visibleNodes(this.work()?.nodes ?? [], this.expanded()));
@@ -186,6 +191,7 @@ export class WorkStore {
     await this.workOpening;
     await this.withSettledEditor(async () => {
       await this.engine.closeWork();
+      await this.space.load();
       this.work.set(null);
       this.roots.setWork(null);
       this.loaded.set(null);
@@ -321,6 +327,31 @@ export class WorkStore {
       error instanceof EngineError && error.code === 'externalEditConflict' ? 'outside' : 'failed');
   }
 
+  /**
+   * Sets or clears the planned date on the saved revision. Edits can accumulate while the date is
+   * being written, and the next autosave starts from the returned revision.
+   */
+  async setPlanned(planned: string | null): Promise<boolean> {
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || !loaded?.view.publishable || this.reading()) return false;
+    let saved = false;
+    let outside = false;
+    await this.withSettledEditor(async () => {
+      try {
+        const receipt = await this.engine.setBranchPlanned(work.id, loaded.view.id, planned, loaded.revision);
+        loaded.revision = receipt.revision;
+        loaded.planned.set(receipt.planned);
+        saved = true;
+        void this.loadVersions();
+      } catch (error) {
+        outside = error instanceof EngineError && error.code === 'externalEditConflict';
+      }
+    }, 'keepTyping');
+    if (outside) await this.refreshAfterWriteConflict(work.id, loaded.view.id);
+    return saved;
+  }
+
   private loadedBranch(workId: string, branchId: string): Loaded | null {
     const loaded = this.loaded();
     return this.work()?.id === workId && loaded?.view.id === branchId ? loaded : null;
@@ -440,7 +471,7 @@ export class WorkStore {
       return await this.confirmPublish(workId, branchId);
     } catch (error) {
       if (!(error instanceof EngineError) || error.code !== 'externalEditConflict') return 'failed';
-      await this.publishConflict(workId, branchId);
+      await this.refreshAfterWriteConflict(workId, branchId);
       return 'outside';
     } finally {
       this.publishing = false;
@@ -477,7 +508,7 @@ export class WorkStore {
     this.saveState.set('saved');
   }
 
-  private async publishConflict(workId: string, branchId: string): Promise<void> {
+  private async refreshAfterWriteConflict(workId: string, branchId: string): Promise<void> {
     const loaded = this.loadedBranch(workId, branchId);
     if (!loaded) return;
     if (this.scheduler.unsaved) this.askWhichToKeep(nowInSeconds());
@@ -550,15 +581,16 @@ export class WorkStore {
     await this.withSettledEditor(() => this.engine.confirmClose());
   }
 
-  /** Keeps the editor read-only from before the save flush until the operation has settled. */
-  private async withSettledEditor(action: () => Promise<void>): Promise<void> {
+  /** Serializes branch operations. Metadata changes can hold autosave while editing continues. */
+  private async withSettledEditor(action: () => Promise<void>, mode: 'freeze' | 'keepTyping' = 'freeze'): Promise<void> {
     if (this.editorBusy() || this.publishing || this.roots.busy()) return;
     this.changingEditor.set(true);
     this.roots.busy.set(true);
-    const editor = this.bridge.editor;
-    editor?.setEditable(false);
-    const pending = this.settle().then(async (ready) => {
-      if (ready) await action();
+    const keepTyping = mode === 'keepTyping';
+    const release = keepTyping ? () => this.scheduler.release() : this.freezeEditor();
+    const ready = keepTyping ? this.holdForMetadata() : this.settle();
+    const pending = ready.then(async (settled) => {
+      if (settled) await action();
     });
     this.editorTransition = pending;
     try {
@@ -567,9 +599,22 @@ export class WorkStore {
       this.editorTransition = null;
       this.changingEditor.set(false);
       this.roots.busy.set(false);
-      if (this.bridge.editor === editor) editor?.setEditable(true);
+      release();
       this.replayOutside();
     }
+  }
+
+  private freezeEditor(): () => void {
+    const editor = this.bridge.editor;
+    editor?.setEditable(false);
+    return () => {
+      if (this.bridge.editor === editor) editor?.setEditable(true);
+    };
+  }
+
+  private async holdForMetadata(): Promise<boolean> {
+    const saved = await this.scheduler.hold();
+    return (saved === null || saved === 'saved') && !this.scheduler.waitingForConflict && this.conflict() === null;
   }
 
   private replayOutside(): void {
@@ -599,7 +644,7 @@ export class WorkStore {
     this.bridge.editor?.load(view.blocks);
     this.setCommentCards(view.comments);
     this.savedEditSerial.set(this.editSerial());
-    this.loaded.set({ view, revision: view.revision, readingMinutes: signal(view.readingMinutes) });
+    this.loaded.set({ view, revision: view.revision, readingMinutes: signal(view.readingMinutes), planned: signal(view.planned) });
     this.showBranchStatus(view, view.status);
     const nodes = this.work()?.nodes ?? [];
     this.expanded.update((open) => new Set([...open, ...ancestorsOf(nodes, view.id)]));

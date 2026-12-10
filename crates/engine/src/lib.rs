@@ -13,6 +13,7 @@ mod kit;
 mod language;
 mod listen;
 mod payload;
+mod planned;
 mod publish;
 mod random;
 mod roots;
@@ -38,9 +39,10 @@ pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, Speech
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, ClaudeStatus, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo,
-    NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo,
-    PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection,
-    ReviewStage, RootCatalogue, RootEdits, RootField, RootFieldEdit, RootSummary, RootType,
-    RootValue, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText,
-    WhereWeAre, WorkSummary, WorkView,
+    NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PlannedReceipt,
+    PublishInfo, PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress,
+    ReviewSelection, ReviewStage, RootCatalogue, RootEdits, RootField, RootFieldEdit, RootSummary,
+    RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList,
+    VersionText, WhereWeAre, WorkSummary, WorkView,
 };
+pub use space::Appearance;

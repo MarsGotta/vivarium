@@ -1,1 +1,1 @@
-export { SpellingSettingsPane } from './spelling-settings';
+export { Settings } from './settings';

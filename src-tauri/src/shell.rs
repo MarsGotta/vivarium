@@ -10,6 +10,9 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindow, Window, Window
 /// The event that asks the UI to save what is unsaved and then say that the app may close.
 pub(crate) const CLOSE_REQUESTED: &str = "close-requested";
 
+/// The label of the window the app was configured with: the one that holds the author's text.
+pub(crate) const MAIN_WINDOW: &str = "main";
+
 /// Whether the UI has said that the app may close: it has saved, or there was nothing to save.
 #[derive(Default)]
 pub(crate) struct Closing(AtomicBool);
@@ -40,8 +43,12 @@ pub(crate) fn prepare(window: &WebviewWindow) -> tauri::Result<()> {
 
 /// Closing the window, with its red button or from the program that drives it, does not close it
 /// yet: the text typed in the last two seconds is not in its file until the UI has saved it. The UI
-/// answers with `confirm_close`, or leaves the window open when something could not be saved.
+/// answers with `confirm_close`, or leaves the window open when something could not be saved. Any
+/// other window of the app, such as Settings, closes as any window does.
 pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {
+    if window.label() != MAIN_WINDOW {
+        return;
+    }
     if let WindowEvent::CloseRequested { api, .. } = event
         && !window.state::<Closing>().allowed()
     {
@@ -66,12 +73,24 @@ pub(crate) fn on_run_event(app: &AppHandle, event: &RunEvent) {
 /// whatever macOS uses. The installed app has no such setting.
 #[cfg(debug_assertions)]
 fn debug_appearance(window: &WebviewWindow) -> tauri::Result<()> {
-    let theme = match std::env::var("VIVARIUM_DEBUG_APPEARANCE").as_deref() {
-        Ok("light") => Some(tauri::Theme::Light),
-        Ok("dark") => Some(tauri::Theme::Dark),
-        _ => return Ok(()),
-    };
-    window.set_theme(theme)
+    match std::env::var("VIVARIUM_DEBUG_APPEARANCE")
+        .ok()
+        .as_deref()
+        .and_then(debug_theme)
+    {
+        Some(theme) => window.set_theme(Some(theme)),
+        None => Ok(()),
+    }
+}
+
+/// The appearance a debug build's setting names, or nothing when it names none.
+#[cfg(debug_assertions)]
+pub(crate) fn debug_theme(name: &str) -> Option<tauri::Theme> {
+    match name {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    }
 }
 
 /// The local calendar date used by the decision log.

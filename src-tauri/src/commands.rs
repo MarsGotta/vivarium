@@ -3,12 +3,12 @@
 
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, ClaudeStatus, CommentAction,
-    CommentCard, CommentEditState, CommentPlacement, CommentReceipt, CopyReceipt, Engine,
-    EngineError, ErrorCode, ListenSettings, NormReport, PublishInfo, PublishReceipt, Resume,
-    ReviewLens, ReviewSelection, RootCatalogue, RootEdits, RootView, SaveReceipt, SpaceStatus,
-    SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings,
-    VersionList, VersionText, WorkView,
+    AddOption, AddedBranch, ApiError, Appearance, BlockEdit, BranchView, ClaudeStatus,
+    CommentAction, CommentCard, CommentEditState, CommentPlacement, CommentReceipt, CopyReceipt,
+    Engine, EngineError, ErrorCode, ListenSettings, NormReport, PlannedReceipt, PublishInfo,
+    PublishReceipt, Resume, ReviewLens, ReviewSelection, RootCatalogue, RootEdits, RootView,
+    SaveReceipt, SpaceStatus, SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit,
+    SpellingParagraph, SpellingSettings, VersionList, VersionText, WorkView,
 };
 
 use crate::{
@@ -383,6 +383,59 @@ async fn listen_settings(
     blocking(&engine, move |engine| engine.listen_settings(next)).await
 }
 
+/// The appearance the space is shown in, or the one it is changed to.
+#[tauri::command]
+async fn appearance(engine: State<'_, Engine>, next: Option<Appearance>) -> Reply<Appearance> {
+    blocking(&engine, move |engine| engine.appearance(next)).await
+}
+
+/// Sets the planned delivery date of the open branch, or clears it when no date is given.
+#[tauri::command]
+async fn set_branch_planned(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    planned: Option<String>,
+    base: String,
+) -> Reply<PlannedReceipt> {
+    blocking(&engine, move |engine| {
+        engine.set_branch_planned(&work_id, &branch_id, planned.as_deref(), &base)
+    })
+    .await
+}
+
+/// Opens the Settings window beside the main one, or brings it to the front when it is open.
+#[tauri::command]
+fn open_settings(app: AppHandle) -> Reply<()> {
+    crate::settings_window::open(&app).map_err(|detail| ApiError {
+        code: ErrorCode::Io,
+        detail: Some(detail),
+    })
+}
+
+/// Debug builds only: switches every window of the app to the appearance named, as macOS does to
+/// them when the system changes, so a check can watch the app follow the system. The installed app
+/// has no such command: it takes the appearance from the system and from Settings.
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn debug_appearance(app: AppHandle, appearance: String) -> Reply<()> {
+    use tauri::Manager;
+
+    let Some(theme) = shell::debug_theme(&appearance) else {
+        return Err(ApiError {
+            code: ErrorCode::Invalid,
+            detail: Some(format!("unknown appearance {appearance}")),
+        });
+    };
+    for window in app.webview_windows().values() {
+        window.set_theme(Some(theme)).map_err(|error| ApiError {
+            code: ErrorCode::Io,
+            detail: Some(error.to_string()),
+        })?;
+    }
+    Ok(())
+}
+
 // Synchronous Tauri commands run on the main thread, which owns the system synthesizer.
 #[tauri::command]
 fn speech_voices() -> Reply<Vec<SpeechVoice>> {
@@ -490,6 +543,11 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         preview_root,
         create_root,
         save_root,
+        appearance,
+        set_branch_planned,
+        open_settings,
+        #[cfg(debug_assertions)]
+        debug_appearance
     ]
 }
 

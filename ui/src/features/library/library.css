@@ -126,3 +126,26 @@ h1 {
   gap: 8px;
   align-items: center;
 }
+
+/* The card's footer, as Biblioteca.dc.html draws it: the next planned delivery at its right. */
+.work-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-3);
+}
+
+.delivery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.delivery ki-icon {
+  width: 13px;
+  height: 13px;
+}

@@ -260,7 +260,8 @@ pub(crate) fn propose(
     let revision = hash(source.as_bytes());
     let document = Document::parse(source);
     let prose = CommentProse::new(&document);
-    let range = proposal_range(&prose, &revision, proposal).ok_or_else(missing_quote)?;
+    let body_revision = prose_revision(document.body());
+    let range = proposal_range(&prose, &body_revision, proposal).ok_or_else(missing_quote)?;
     let anchor = prose.quote(range.clone()).ok_or_else(missing_quote)?;
     let mut review = Review::read_at(work, branch, &revision)?;
     let comment = Comment {
@@ -280,7 +281,7 @@ pub(crate) fn propose(
     };
     review.initial_anchors.insert(
         comment.id.clone(),
-        context_at(&prose, Some(range), &revision),
+        context_at(&prose, Some(range), &body_revision),
     );
     review.comments.push(comment.clone());
     review.save_leaves(store)?;
@@ -289,11 +290,11 @@ pub(crate) fn propose(
 
 fn proposal_range(
     prose: &CommentProse<'_>,
-    revision: &str,
+    body_revision: &str,
     proposal: &Proposal<'_>,
 ) -> Option<Range<usize>> {
     match proposal.selection {
-        Some((base, spans)) if base == revision => {
+        Some((base, spans)) if base == body_revision => {
             prose.proposal_in(proposal.quote, prose.range(spans)?)
         }
         Some(_) => None,
@@ -489,11 +490,12 @@ impl Review {
 
     pub(crate) fn cards(&self, document: &Document) -> Vec<CommentCard> {
         let prose = CommentProse::new(document);
+        let body = prose_revision(document.body());
         let mut cards: Vec<_> = self
             .comments
             .iter()
             .map(|comment| {
-                let at = self.resolve(&prose, comment);
+                let at = self.resolve(&prose, comment, &body);
                 let ranges = at.clone().map_or_else(Vec::new, |range| {
                     prose
                         .spans(range)
@@ -519,7 +521,7 @@ impl Review {
         store: &mut Store,
         document: &Document,
     ) -> Result<(), EngineError> {
-        self.anchors = self.placements_at(document, &self.revision);
+        self.anchors = self.placements_at(document);
         self.save_tracking(store)
     }
 
@@ -529,20 +531,21 @@ impl Review {
         document: &Document,
         target: &str,
     ) -> Result<(), EngineError> {
-        let anchors = self.placements_at(document, target);
+        let anchors = self.placements_at(document);
         self.stage_tracking(store, target, anchors)
     }
 
-    fn placements_at(&self, document: &Document, revision: &str) -> Tracking {
+    fn placements_at(&self, document: &Document) -> Tracking {
         let prose = CommentProse::new(document);
+        let body = prose_revision(document.body());
         let mut anchors = self.anchors.clone();
         anchors.extend(
             self.comments
                 .iter()
                 .filter(|comment| comment.status == CommentStatus::Open)
                 .map(|comment| {
-                    let at = self.resolve(&prose, comment);
-                    (comment.id.clone(), context_at(&prose, at, revision))
+                    let at = self.resolve(&prose, comment, &body);
+                    (comment.id.clone(), context_at(&prose, at, &body))
                 }),
         );
         anchors
@@ -556,6 +559,7 @@ impl Review {
         placements: Vec<CommentPlacement>,
     ) -> Result<(), EngineError> {
         let prose = CommentProse::new(document);
+        let body = prose_revision(document.body());
         let mut anchors = self.anchors.clone();
         for place in placements {
             let Some(comment) = self
@@ -569,7 +573,7 @@ impl Review {
                 continue;
             }
             let at = range_of(&prose, place.ranges).filter(|at| quote_matches(&prose, at, comment));
-            anchors.insert(place.id, context_at(&prose, at, target));
+            anchors.insert(place.id, context_at(&prose, at, &body));
         }
         self.stage_tracking(store, target, anchors)
     }
@@ -584,6 +588,8 @@ impl Review {
     ) -> Result<(), EngineError> {
         let old = CommentProse::new(before);
         let next = CommentProse::new(&splice.document);
+        let old_body = prose_revision(before.body());
+        let next_body = prose_revision(splice.document.body());
         let mut anchors = self.anchors.clone();
         for comment in self
             .comments
@@ -591,12 +597,12 @@ impl Review {
             .filter(|comment| comment.status == CommentStatus::Open && comment.id != accepted)
         {
             let range = self
-                .resolve(&old, comment)
+                .resolve(&old, comment, &old_body)
                 .and_then(|range| {
                     move_through_splice(range, &splice.replaced, old.len(), next.len())
                 })
                 .filter(|at| quote_matches(&next, at, comment));
-            anchors.insert(comment.id.clone(), context_at(&next, range, target));
+            anchors.insert(comment.id.clone(), context_at(&next, range, &next_body));
         }
         self.stage_tracking(store, target, anchors)
     }
@@ -646,13 +652,20 @@ impl Review {
         Ok(())
     }
 
-    fn resolve(&self, prose: &CommentProse<'_>, comment: &Comment) -> Option<Range<usize>> {
+    fn resolve(
+        &self,
+        prose: &CommentProse<'_>,
+        comment: &Comment,
+        body: &str,
+    ) -> Option<Range<usize>> {
         match self
             .anchors
             .get(&comment.id)
             .or_else(|| self.initial_anchors.get(&comment.id))
         {
-            Some(Some(context)) if context.revision == self.revision => {
+            Some(Some(context))
+                if context.revision == body || context.revision == self.revision =>
+            {
                 quote_matches(prose, &context.range, comment).then(|| context.range.clone())
             }
             Some(Some(context)) if context.unique => prose.resolve_tracked(&Quote {
@@ -687,7 +700,7 @@ impl Review {
         }
         self.anchors.insert(
             id.clone(),
-            context_at(&prose, Some(at_range), &self.revision),
+            context_at(&prose, Some(at_range), &prose_revision(document.body())),
         );
         self.save_tracking(store)?;
         self.comments.push(Comment {
@@ -722,7 +735,7 @@ impl Review {
         }
         let prose = CommentProse::new(document);
         let range = self
-            .resolve(&prose, comment)
+            .resolve(&prose, comment, &prose_revision(document.body()))
             .ok_or(EngineError::StaleComment)?;
         if !prose
             .spans(range.clone())
@@ -810,6 +823,12 @@ fn range_of(prose: &CommentProse<'_>, ranges: Vec<CommentRange>) -> Option<Range
         .map(CommentSpan::from)
         .collect::<Vec<_>>();
     prose.range(&spans)
+}
+
+// Anchor coordinates are relative to the prose. The prefix distinguishes these hashes from
+// the full-file revisions in older anchors, which are still recognized when the branch opens.
+pub(crate) fn prose_revision(body: &str) -> String {
+    format!("body:{}", hash(body.as_bytes()))
 }
 
 fn context_at(

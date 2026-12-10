@@ -26,6 +26,7 @@ pub(crate) struct Node {
     pub(crate) label: String,
     pub(crate) saved_status: Option<Status>,
     pub(crate) shown: Option<NodeStatus>,
+    pub(crate) planned: Option<String>,
     pub(crate) dir: Option<PathBuf>,
 }
 
@@ -193,6 +194,7 @@ fn node(
         number,
         saved_status: entry.info.status,
         shown: entry.info.status.map(file_status),
+        planned: entry.info.planned,
         dir: entry.dir,
     })
 }

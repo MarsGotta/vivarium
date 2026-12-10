@@ -26,6 +26,7 @@ import { type Reading, WorkStore } from '../../state/work.store';
 import { ListenPlayer } from './listen-player';
 import { MentionController } from './mention-controller';
 import { MentionOverlay } from './mention-overlay';
+import { PlannedDate } from './planned-date';
 import { ResumeSection } from './resume-section';
 import { SpellingMenu } from './spelling-menu';
 import { VersionProse } from './version-prose';
@@ -39,7 +40,7 @@ import { VersionProse } from './version-prose';
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController],
-  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, ListenPlayer, MentionOverlay, ResumeSection, SpellingMenu, VersionProse],
+  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, ListenPlayer, MentionOverlay, PlannedDate, ResumeSection, SpellingMenu, VersionProse],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {

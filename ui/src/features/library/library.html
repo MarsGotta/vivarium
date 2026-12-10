@@ -4,9 +4,11 @@
     <span class="bar-title">{{ copy.heading }}</span>
     <div class="grow" data-tauri-drag-region></div>
     <ki-button variant="quaternary" size="sm" (click)="connections.open()">{{ connectionsCopy.open }}</ki-button>
-    <ki-icon-button variant="quaternary" size="sm" [label]="settingsLabel" (click)="showSettings.set(true)">
-      <ki-icon name="settings" />
-    </ki-icon-button>
+    @if (hasSpace()) {
+      <ki-icon-button variant="quaternary" size="sm" [label]="copy.settings" (click)="openSettings()">
+        <ki-icon name="settings" />
+      </ki-icon-button>
+    }
   </header>
 
   <main class="body">
@@ -27,6 +29,11 @@
               @if (work.kitName) {
                 <div class="work-meta"><ki-badge size="sm">{{ work.kitName }}</ki-badge></div>
               }
+              @if (work.nextPlanned; as planned) {
+                <div slot="footer" class="work-footer">
+                  <span class="delivery"><ki-icon name="calendar" aria-hidden="true" />{{ delivery(planned) }}</span>
+                </div>
+              }
             </ki-card>
           }
         </div>
@@ -34,6 +41,3 @@
     </div>
   </main>
 </div>
-@if (showSettings()) {
-  <vv-spelling-settings (closed)="showSettings.set(false)" />
-}

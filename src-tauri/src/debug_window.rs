@@ -22,7 +22,7 @@
 //!   visible and not as hidden, which it would be in a window nobody can see.
 
 use tauri::utils::config::BackgroundThrottlingPolicy;
-use tauri::{App, Builder, Context, Runtime, WebviewWindow};
+use tauri::{App, Builder, Context, Runtime, WebviewWindow, WebviewWindowBuilder};
 
 #[cfg(target_os = "macos")]
 use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
@@ -77,6 +77,19 @@ pub(crate) fn context<R: Runtime>(context: &mut Context<R>) {
     // moment while Tauri sets its position.
     #[cfg(target_os = "macos")]
     leave_frame_unconstrained();
+}
+
+/// Applies the offscreen launch settings to a window created after startup.
+pub(crate) fn secondary_window<'a, R: Runtime, M: tauri::Manager<R>>(
+    builder: WebviewWindowBuilder<'a, R, M>,
+) -> WebviewWindowBuilder<'a, R, M> {
+    if offscreen() {
+        return builder
+            .position(FAR_AWAY, FAR_AWAY)
+            .focused(false)
+            .background_throttling(BackgroundThrottlingPolicy::Disabled);
+    }
+    builder.center()
 }
 
 /// The app has no Dock icon and is not in the app switcher. Called after the runtime is built and before

@@ -45,6 +45,7 @@
             @if (listening()) {
               <span class="vv-meta">{{ readingTime() }}</span>
             }
+            <vv-planned-date [hidden]="!current.publishable" />
           </div>
         }
         <div #host class="prose-host" [hidden]="!view()"></div>

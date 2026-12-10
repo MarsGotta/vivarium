@@ -6,6 +6,7 @@ mod clock;
 mod commands;
 #[cfg(debug_assertions)]
 mod debug_window;
+mod settings_window;
 mod shell;
 mod speech;
 mod spelling;
@@ -20,6 +21,7 @@ const OUTSIDE_CHANGE_EVENT: &str = "branch-changed-outside";
 const REVIEW_PROGRESS_EVENT: &str = "review-progress";
 const COMMENT_CREATED_EVENT: &str = "comment-created";
 const VERSIONS_CHANGED_EVENT: &str = "versions-changed";
+const APPEARANCE_CHANGED_EVENT: &str = "appearance-changed";
 
 fn main() {
     if let Err(error) = run() {
@@ -44,7 +46,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     // Debug builds only: the checks may open the window where no screen shows it.
     #[cfg(debug_assertions)]
-    let builder = debug_window::builder(builder);
+    let builder = clock::webview(debug_window::builder(builder));
     #[cfg_attr(not(debug_assertions), allow(unused_mut))]
     let mut context = tauri::generate_context!();
     #[cfg(debug_assertions)]
@@ -94,6 +96,12 @@ fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
                 }
                 EngineEvent::VersionsChanged => {
                     let _ = handle.emit(VERSIONS_CHANGED_EVENT, ());
+                }
+                EngineEvent::AppearanceChanged(appearance) => {
+                    let _ = handle.emit(APPEARANCE_CHANGED_EVENT, appearance);
+                }
+                EngineEvent::SpellingSettingsChanged => {
+                    let _ = handle.emit("spelling-settings-changed", ());
                 }
             }
         }
