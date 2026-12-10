@@ -1,3 +1,6 @@
+mod mentions;
+pub use mentions::PreviewRoot;
+
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
@@ -46,6 +49,8 @@ pub enum EngineEvent {
     CommentCreated(Box<CommentCreated>),
     /// A review has changed stage.
     ReviewProgress(ReviewProgress),
+    /// The names, aliases or dismissals used by the open work changed.
+    MentionRulesChanged(String),
     /// A version was recorded in the author space: the versions of the open branch may have grown.
     VersionsChanged,
     /// A macOS speech utterance began or ended.
@@ -57,11 +62,11 @@ pub(crate) struct Open {
     pub(crate) work_id: String,
     pub(crate) branch_id: String,
     pub(crate) path: PathBuf,
-    pub(crate) document: Document,
+    pub(crate) document: Arc<Document>,
     pub(crate) hash: String,
     pub(crate) stamp: Stamp,
     pub(crate) publishable: bool,
-    comment_undo: BTreeMap<String, Document>,
+    comment_undo: BTreeMap<String, Arc<Document>>,
     pub(crate) comment_checkpoint: Option<String>,
 }
 
@@ -186,7 +191,7 @@ impl Open {
         advance_review(review, store, &target);
         self.hash = target;
         self.stamp = Stamp::of(&self.path)?;
-        self.document = composed;
+        self.document = Arc::new(composed);
         self.comment_checkpoint = checkpoint;
         Ok(())
     }
@@ -212,7 +217,7 @@ impl Open {
             .flatten();
         self.write_from(store, document.source(), base)?;
         advance_review(review, store, &revision);
-        self.document = document;
+        self.document = Arc::new(document);
         self.hash.clone_from(&revision);
         self.stamp = Stamp::of(&self.path)?;
         Ok(revision)
@@ -323,7 +328,7 @@ impl Open {
                 drop(review.advance(store, &self.hash));
                 return Err(error);
             }
-            let previous = std::mem::replace(&mut self.document, next);
+            let previous = std::mem::replace(&mut self.document, Arc::new(next));
             self.comment_undo.insert(self.hash.clone(), previous);
             self.comment_undo
                 .insert(target.clone(), self.document.clone());
@@ -485,6 +490,7 @@ pub(crate) fn refused(error: WriteError) -> EngineError {
 #[derive(Clone)]
 pub struct Engine {
     state: Arc<Mutex<State>>,
+    mention_work: mentions::CurrentWork,
     /// Held while a version is recorded, so that two recordings never meet.
     recording: Arc<Mutex<()>>,
     events: Sender<EngineEvent>,
@@ -526,6 +532,7 @@ impl Engine {
         let weak = Arc::downgrade(&state);
         let for_the_pause = Arc::downgrade(&state);
         let recording = Arc::new(Mutex::new(()));
+        let mention_work = mentions::watch(events.clone())?;
         let for_versions = events.clone();
         let for_engine = events.clone();
         let one_at_a_time = Arc::clone(&recording);
@@ -537,6 +544,7 @@ impl Engine {
             .spawn(move || version_after_pauses(&for_the_pause, &one_at_a_time, &for_versions))?;
         Ok(Engine {
             state,
+            mention_work,
             recording,
             events: for_engine,
             kit: Arc::new(kit),
@@ -553,6 +561,7 @@ impl Engine {
         *server = WorkServer::default();
         let _one_at_a_time = lock(&self.recording);
         let mut state = lock(&self.state);
+        *lock(&self.mention_work) = None;
         state.launch = space::launch(folder);
         state.open = None;
         state.open_root = None;
@@ -608,6 +617,15 @@ impl Engine {
             keeps_versions,
         };
         server.opening = Some((work_id.to_owned(), directory));
+        let mentions = mentions::Work::new(work_id, &work, self.root_types_for(&work));
+        *lock(&self.mention_work) = Some(mentions.clone());
+        drop(_files);
+        drop(state);
+        drop(server);
+        mentions.refresh();
+        if let Some(snapshot) = mentions.snapshot() {
+            snapshot.rebuild(&root, &self.kit);
+        }
         Ok(view)
     }
 
@@ -781,6 +799,7 @@ impl Engine {
         let mut state = lock(&self.state);
         state.open = None;
         state.open_root = None;
+        *lock(&self.mention_work) = None;
         state.reported = None;
     }
 
@@ -1347,7 +1366,7 @@ impl Engine {
         let mut view = branch_view(&nodes, index, &document, revision, stamp, open.publishable);
         open.hash = view.revision.clone();
         open.stamp = stamp;
-        open.document = document;
+        open.document = Arc::new(document);
         open.comment_undo.clear();
         open.comment_checkpoint = None;
         view.comments = open.review_cards(store, &work).ok();
@@ -1376,7 +1395,10 @@ impl Engine {
         // A watcher reload of bytes the editor already has must keep the block ids from its saves.
         let document = previous
             .filter(|open| open.path == path && open.hash == revision)
-            .map_or_else(|| Document::parse(source), |open| open.document.clone());
+            .map_or_else(
+                || Arc::new(Document::parse(source)),
+                |open| open.document.clone(),
+            );
         let publishable = self.kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
         let view = branch_view(&nodes, index, &document, revision, stamp, publishable);
         let open = Open {

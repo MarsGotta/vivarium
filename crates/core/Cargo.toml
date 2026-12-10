@@ -14,4 +14,6 @@ workspace = true
 pulldown-cmark = { version = "=0.13.6", default-features = false }
 saphyr = { version = "=0.3.4", default-features = false }
 thiserror = "2"
+icu_casemap = "=2.4.0"
 unicode-normalization = "=0.1.26"
+unicode-segmentation = "=1.13.3"

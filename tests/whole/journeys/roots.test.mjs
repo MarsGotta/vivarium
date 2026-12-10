@@ -194,7 +194,8 @@ test('roots-7 · the navigator, card and new-root step show the available action
   await openRoot(browser, 'Nora Vance');
   const card = await page(browser, 'shownText', 'editor');
   assert.match(card, /Añadir alias/);
-  assert.doesNotMatch(card, /Menciones|Enlaces|Historial|Abrir en el mapa|Preguntar a la IA/);
+  // mentions-5 now provides the Mentions section. roots-7 still hides the pending root features.
+  assert.doesNotMatch(card, /Enlaces|Historial|Abrir en el mapa|Preguntar a la IA/);
   await choosePlace(browser);
   const step = await page(browser, 'shownText', 'editor');
   assert.match(step, /plantilla de Narrativa larga/);

@@ -14,6 +14,8 @@ use crate::payload::{
     VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
 };
 
+use crate::{MentionDraft, MentionMark, MentionParagraph, MentionRow, PreviewRoot, RootMentions};
+
 use crate::listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
 
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
@@ -60,6 +62,14 @@ fn declarations(cfg: &Config) -> Vec<String> {
         PublishReceipt::decl(cfg),
     ])
     .chain(root_declarations(cfg))
+    .chain([
+        MentionDraft::decl(cfg),
+        MentionMark::decl(cfg),
+        MentionParagraph::decl(cfg),
+        MentionRow::decl(cfg),
+        PreviewRoot::decl(cfg),
+        RootMentions::decl(cfg),
+    ])
     .chain(review_declarations(cfg))
     .collect()
 }

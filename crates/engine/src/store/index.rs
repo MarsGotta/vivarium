@@ -1,0 +1,145 @@
+//! SQLite cache writes bypass the version queue. The cache can always be regenerated.
+
+use std::{io, os::fd::AsFd, path::Path};
+
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
+
+use crate::index::Edge;
+
+use super::{Directory, create_new, git::Git, hash, write_stamped};
+
+const FILE: &str = ".vivarium/index.sqlite";
+const SUFFIXES: [&str; 4] = ["", "-journal", "-wal", "-shm"];
+const EXCLUDE: &str = ".git/info/exclude";
+const RULE: &[u8] = b"**/.vivarium/index.sqlite*";
+
+pub(super) fn is_cache_file(path: &Path) -> bool {
+    path.to_str()
+        .and_then(|path| path.strip_prefix(FILE))
+        .is_some_and(|suffix| SUFFIXES.contains(&suffix))
+}
+
+pub(crate) struct Cache(Connection);
+
+impl Cache {
+    pub(crate) fn open(space: &Path, work: &Directory) -> Option<Self> {
+        Self::open_checked(space, work).ok()
+    }
+
+    fn open_checked(space: &Path, work: &Directory) -> io::Result<Self> {
+        exclude_cache(space, work.path())?;
+        let file = Path::new(FILE);
+        let _parent = work.parent_of(file, true)?;
+        if !work.is_current() {
+            return Err(io::Error::other("the work moved"));
+        }
+        let db = Connection::open_with_flags(
+            work.path().join(file),
+            OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )
+        .map_err(io::Error::other)?;
+        db.execute_batch(
+            "PRAGMA trusted_schema = OFF;
+             CREATE TABLE IF NOT EXISTS appearance_cache (
+                 branch TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, edges TEXT NOT NULL
+             ) STRICT;",
+        )
+        .map_err(io::Error::other)?;
+        Ok(Self(db))
+    }
+
+    pub(crate) fn read(&self, branch: &str, fingerprint: &str) -> Option<Vec<Edge>> {
+        let edges: String = self
+            .0
+            .query_row(
+                "SELECT edges FROM appearance_cache WHERE branch = ?1 AND fingerprint = ?2",
+                params![branch, fingerprint],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten()?;
+        serde_json::from_str(&edges).ok()
+    }
+
+    pub(crate) fn replace(&self, branch: &str, fingerprint: &str, edges: &[Edge]) {
+        if let Ok(encoded) = serde_json::to_string(edges) {
+            let _ = self.0.execute(
+                "INSERT INTO appearance_cache VALUES (?1, ?2, ?3)
+                 ON CONFLICT(branch) DO UPDATE SET fingerprint = excluded.fingerprint, edges = excluded.edges",
+                params![branch, fingerprint, encoded],
+            );
+        }
+    }
+}
+
+fn exclude_cache(space: &Path, work: &Path) -> io::Result<()> {
+    let git = Git::new(space);
+    if !git.keeps() {
+        return if git.unavailable() {
+            Err(io::Error::other("the repository is unavailable"))
+        } else {
+            Ok(())
+        };
+    }
+    install_rule(space)?;
+    let relative = work
+        .strip_prefix(space)
+        .map_err(io::Error::other)?
+        .join(FILE);
+    let name = relative
+        .to_str()
+        .ok_or_else(|| io::Error::other("invalid index path"))?;
+    let paths = SUFFIXES.map(|suffix| format!("{name}{suffix}"));
+    if git.ignores(&paths.each_ref().map(String::as_str)) {
+        Ok(())
+    } else {
+        Err(io::Error::other(
+            "the repository does not exclude the cache",
+        ))
+    }
+}
+
+fn install_rule(space: &Path) -> io::Result<()> {
+    let space = Directory::open(space)?;
+    let relative = Path::new(EXCLUDE);
+    let existing = read_exclude(&space, relative)?;
+    let Some(next) = with_rule(existing.as_deref().unwrap_or_default()) else {
+        return Ok(());
+    };
+    let parent = space.parent_of(relative, true)?;
+    let name = Path::new("exclude");
+    match existing {
+        Some(old) => write_stamped(parent.as_fd(), name, &next, &hash(&old))
+            .map(|_| ())
+            .map_err(|error| match error {
+                super::WriteError::Changed => io::Error::other("the exclude file changed"),
+                super::WriteError::Io(error) => error,
+            }),
+        None => create_new(parent.as_fd(), name, &next),
+    }
+}
+
+fn read_exclude(space: &Directory, relative: &Path) -> io::Result<Option<Vec<u8>>> {
+    match space.read(relative) {
+        Ok(source) => Ok(Some(source)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn with_rule(existing: &[u8]) -> Option<Vec<u8>> {
+    if existing
+        .split(|&byte| byte == b'\n')
+        .any(|line| line.strip_suffix(b"\r").unwrap_or(line) == RULE)
+    {
+        return None;
+    }
+    let mut next = existing.to_vec();
+    if !next.is_empty() && !next.ends_with(b"\n") {
+        next.push(b'\n');
+    }
+    next.extend_from_slice(RULE);
+    next.push(b'\n');
+    Some(next)
+}

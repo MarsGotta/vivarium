@@ -16,6 +16,11 @@ import type {
   CommentPlacement,
   CommentReceipt,
   ErrorCode,
+  MentionDraft,
+  MentionMark,
+  MentionParagraph,
+  PreviewRoot,
+  RootMentions,
   NormReport,
   OutsideChange,
   PublishInfo,
@@ -105,6 +110,13 @@ export const client = {
   closeWork: () => call<void>('close_work'),
   listRoots: (workId: string) => call<RootCatalogue>('list_roots', { workId }),
   openRoot: (workId: string, rootId: string) => call<RootView>('open_root', { workId, rootId }),
+  branchMentions: (workId: string, branchId: string, paragraphs: readonly MentionParagraph[]) =>
+    call<MentionMark[]>('branch_mentions', { workId, branchId, paragraphs }),
+  mentionPreview: (workId: string, rootId: string) => call<PreviewRoot>('mention_preview', { workId, rootId }),
+  rootMentions: (workId: string, rootId: string, draft: MentionDraft | null = null) =>
+    call<RootMentions>('root_mentions', { workId, rootId, draft }),
+  dismissMention: (workId: string, branchId: string, revision: string, mark: MentionMark) =>
+    call<void>('dismiss_mention', { workId, branchId, revision, mark }),
   previewRoot: (workId: string, typeId: string, name: string) => call<string>('preview_root', { workId, typeId, name }),
   createRoot: (workId: string, typeId: string, name: string) => call<RootView>('create_root', { workId, typeId, name }),
   saveRoot: (workId: string, rootId: string, base: string, changes: RootEdits) =>
@@ -144,6 +156,8 @@ export const client = {
   /** Calls `handler` each time the engine sees the open branch change on disk. Returns how to stop. */
   onBranchChangedOutside: (handler: (change: OutsideChange) => void): Promise<() => void> =>
     listen<OutsideChange>('branch-changed-outside', (event) => handler(event.payload)),
+  onMentionRulesChanged: (handler: (workId: string) => void): Promise<() => void> =>
+    listen<string>('mention-rules-changed', (event) => handler(event.payload)),
   onCommentCreated: (handler: (change: CommentCreated) => void): Promise<() => void> =>
     listen<CommentCreated>('comment-created', (event) => handler(event.payload)),
 };

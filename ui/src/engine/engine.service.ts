@@ -23,6 +23,10 @@ export class Engine {
   readonly clockNow = client.clockNow;
   readonly closeWork = client.closeWork;
   readonly listRoots = client.listRoots;
+  readonly branchMentions = client.branchMentions;
+  readonly mentionPreview = client.mentionPreview;
+  readonly rootMentions = client.rootMentions;
+  readonly dismissMention = client.dismissMention;
   readonly openRoot = client.openRoot;
   readonly previewRoot = client.previewRoot;
   readonly createRoot = client.createRoot;
@@ -43,6 +47,7 @@ export class Engine {
   readonly onVersionsChanged = client.onVersionsChanged;
   readonly publishInfo = client.publishInfo;
   readonly publishBranch = client.publishBranch;
+  readonly onMentionRulesChanged = client.onMentionRulesChanged;
   readonly onBranchChangedOutside = client.onBranchChangedOutside;
   readonly onCommentCreated = client.onCommentCreated;
   readonly onCloseRequested = client.onCloseRequested;

@@ -107,6 +107,13 @@ impl Git {
         output(&mut command, None)
     }
 
+    /// Checks the effective ignore rules and rejects paths already tracked in the index.
+    pub(super) fn ignores(&self, paths: &[&str]) -> bool {
+        let mut command = self.command(&["check-ignore", "-z", "--stdin"], &[], Writing::default());
+        let input = paths.join("\0") + "\0";
+        output(&mut command, Some(input.as_bytes())).as_deref() == Some(input.as_bytes())
+    }
+
     /// Asks git to write something. None when git refused: nothing of Vivarium's was lost.
     pub(crate) fn write(
         &self,
@@ -153,8 +160,10 @@ impl Git {
     fn command(&self, args: &[&str], paths: &[&str], writing: Writing<'_>) -> Command {
         let mut command = Command::new("git");
         restrict_environment(&mut command);
+        if args.first() != Some(&"check-ignore") {
+            command.arg("--literal-pathspecs");
+        }
         command
-            .arg("--literal-pathspecs")
             .arg("--no-pager")
             .args([
                 "-c",

@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  Renderer2,
   afterNextRender,
   computed,
   effect,
@@ -21,6 +22,8 @@ import { EditorBridge } from '../../state/editor-bridge';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
 import { type Reading, WorkStore } from '../../state/work.store';
+import { MentionController } from './mention-controller';
+import { MentionOverlay } from './mention-overlay';
 import { ListenPlayer } from './listen-player';
 import { ResumeSection } from './resume-section';
 import { VersionProse } from './version-prose';
@@ -33,18 +36,26 @@ import { VersionProse } from './version-prose';
 @Component({
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, ListenPlayer, ResumeSection, VersionProse],
+  providers: [MentionController],
+  imports: [MentionOverlay, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, ListenPlayer, ResumeSection, VersionProse],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
-  host: { '(document:keydown)': 'listenShortcut($event)' },
+  host: {
+    '(document:keydown)': 'listenShortcut($event)',
+    '(document:keydown.escape)': 'mentions.escape()',
+    '(document:pointerdown)': 'closeMentionOutside($event)',
+  },
 })
 export class EditorPane {
   private readonly store = inject(WorkStore);
   private readonly comments = inject(CommentsStore);
   private readonly norm = inject(NormStore);
+  protected readonly mentions = inject(MentionController);
   protected readonly listen = inject(ListenStore);
   private readonly bridge = inject(EditorBridge);
   private readonly injector = inject(Injector);
+  private readonly renderer = inject(Renderer2);
+  private readonly destroy = inject(DestroyRef);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   private readonly pane = viewChild.required<ElementRef<HTMLElement>>('pane');
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
@@ -54,6 +65,7 @@ export class EditorPane {
   private readonly selection = signal<{ top: number; left: number; comment: boolean; listen: boolean } | null>(null);
   private prose: ProseEditor | null = null;
   private readonly editorReady = signal(false);
+  private readonly mentionSerial = signal(0);
   private focused = 0;
 
   protected readonly view = this.store.current;
@@ -61,6 +73,7 @@ export class EditorPane {
   protected readonly reading = this.store.reading;
   protected readonly editorBusy = this.store.editorBusy;
   protected readonly listening = computed(() => this.listen.session() !== null);
+  protected readonly showMentionOverlay = computed(() => !this.reading() && !this.listening());
   protected readonly canListen = computed(() => Boolean(this.view()?.publishable && !this.reading() && this.listen.voice()));
   protected readonly visibleSelection = computed(() => {
     const point = this.selection();
@@ -94,7 +107,36 @@ export class EditorPane {
     effect(() => {
       if (this.reading() || this.store.conflict()) untracked(() => this.listen.stop());
     });
-    inject(DestroyRef).onDestroy(() => this.stop());
+    this.followMentions();
+    this.followMentionDestination();
+    this.destroy.onDestroy(() => this.stop());
+  }
+
+  private followMentionDestination(): void {
+    effect(() => {
+      const to = this.store.mentionDestination();
+      if (this.editorReady() && to && to.loaded === this.store.loaded()) {
+        untracked(() => this.prose?.goToMention(to.row));
+        this.store.mentionDestination.set(null);
+      }
+    });
+  }
+
+  private followMentions(): void {
+    effect(() => {
+      const loaded = this.store.loaded();
+      const work = this.store.work();
+      this.mentionSerial();
+      if (!this.editorReady() || !this.prose || !work || !loaded) return;
+      const editor = this.prose;
+      untracked(() => this.mentions.update(editor, work.id, loaded));
+    });
+  }
+
+  protected closeMentionOutside(event: PointerEvent): void {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest('vv-mention-overlay, [data-mention]')) return;
+    this.mentions.close();
   }
 
   protected back(): void {
@@ -116,6 +158,7 @@ export class EditorPane {
       label: es.editor.label,
       placeholder: es.editor.placeholder,
       onEdit: () => this.store.edited(),
+      mentionsChanged: () => this.mentionSerial.update((serial) => serial + 1),
       onSelection: () => this.positionSelection(),
       listen: {
         reset: () => this.listen.stop(),
@@ -132,11 +175,30 @@ export class EditorPane {
         this.comments.select(id);
       },
     });
+    this.listenForMentions();
     this.bridge.editor = this.prose;
     const loaded = this.store.loaded();
     if (loaded) this.prose.load(loaded.view.blocks);
     this.prose.showComments(this.store.commentCards() ?? [], this.store.activeComment());
     this.editorReady.set(true);
+  }
+
+  private listenForMentions(): void {
+    const host = this.host().nativeElement;
+    const listen = (event: string, handler: (event: Event) => void): void => {
+      this.destroy.onDestroy(this.renderer.listen(host, event, handler));
+    };
+    listen('mouseover', (event) => this.mentions.show(event));
+    listen('mouseout', () => this.mentions.leave());
+    listen('focusin', (event) => this.mentions.show(event));
+    listen('focusout', () => this.mentions.leave());
+    listen('click', (event) => {
+      if (!this.listening()) this.mentions.open(event);
+    });
+    listen('contextmenu', (event) => this.mentions.show(event, true));
+    listen('keydown', (event) => {
+      if (event instanceof KeyboardEvent) this.mentions.onKey(event);
+    });
   }
 
   protected preserveSelection(event: PointerEvent): void {

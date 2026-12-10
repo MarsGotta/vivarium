@@ -4,11 +4,12 @@ import { es, fill } from '../../copy/es';
 import { ProseEditor } from '../../editor/prose-editor';
 import { RootStore } from '../../state/root.store';
 import { RootFields } from './root-fields';
+import { RootMentions } from './root-mentions';
 
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootFields],
+  imports: [KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootFields, RootMentions],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })

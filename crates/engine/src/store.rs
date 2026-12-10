@@ -14,6 +14,7 @@
 
 mod git;
 mod history;
+pub(crate) mod index;
 mod integrity;
 mod versions;
 
@@ -405,11 +406,12 @@ impl Backup {
 /// where they are. Nothing is ever put over a file that is there.
 ///
 /// Only ordinary files under the work are recovered. Of the hidden directories, only the review
-/// sidecar folders are scanned. Symbolic links and unreadable folders are skipped.
+/// sidecar folders and known standalone metadata are scanned. Symbolic links and unreadable folders are skipped.
 pub(crate) fn restore_interrupted_saves(dir: &Path) {
     restore_folder(dir);
     let metadata = dir.join(".vivarium");
     if is_real_directory(&metadata) {
+        restore_newest_first(standalone_backups(&metadata));
         for folder in ["leaves", "comment-anchors", "comment-decisions"] {
             let path = metadata.join(folder);
             if is_real_directory(&path) {
@@ -417,6 +419,17 @@ pub(crate) fn restore_interrupted_saves(dir: &Path) {
             }
         }
     }
+}
+
+fn standalone_backups(dir: &Path) -> Vec<Backup> {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|item| item.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter_map(|item| Backup::of(&item))
+        .filter(|backup| backup.target == review::MENTION_DISMISSALS)
+        .collect()
 }
 
 fn is_real_directory(path: &Path) -> bool {
@@ -639,6 +652,22 @@ mod tests {
         restore_interrupted_saves(work.path());
 
         assert_eq!(fs::read_to_string(dir.join("part-2.md.json"))?, original);
+        assert!(!backup.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn interrupted_dismissal_update_restores_the_original_sidecar() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let dir = work.path().join(".vivarium");
+        fs::create_dir(&dir)?;
+        let backup = dir.join(".mention-dismissals.json.vivarium-old-123-0");
+        let target = dir.join(review::MENTION_DISMISSALS);
+        fs::write(&backup, br#"[{"quote":"el papel"}]"#)?;
+
+        restore_interrupted_saves(work.path());
+
+        assert_eq!(fs::read(&target)?, br#"[{"quote":"el papel"}]"#);
         assert!(!backup.exists());
         Ok(())
     }

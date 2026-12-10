@@ -19,6 +19,7 @@ rustix = { version = "1", default-features = false, features = ["fs", "process",
 sha2 = "0.11"
 thiserror = "2"
 ts-rs = "12"
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
 # The MCP server the agents reach Vivarium through: the official Rust SDK, pinned exactly because it
 # changes its API between majors, and the HTTP pieces its Streamable HTTP transport is mounted on.
 rmcp = { version = "=3.12.1", features = ["transport-streamable-http-server"] }

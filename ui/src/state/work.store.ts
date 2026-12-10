@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, OutsideChange, PublishReceipt, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, OutsideChange, PublishReceipt, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -94,6 +94,7 @@ export class WorkStore {
   readonly focusSerial = signal(0);
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
+  readonly mentionDestination = signal<{ loaded: Loaded; row: MentionRow } | null>(null);
   readonly commentCards = signal<CommentCard[] | null>(null);
   readonly activeComment = signal<string | null>(null);
   readonly current = computed(() => {
@@ -208,6 +209,18 @@ export class WorkStore {
     } finally {
       this.bridge.editor?.reveal();
     }
+  }
+
+  async openMentionBranch(row: MentionRow): Promise<void> {
+    await this.openBranch(row.branchId);
+    const loaded = this.loaded();
+    if (loaded?.view.id === row.branchId && loaded.revision === row.revision && !this.roots.active()) {
+      this.mentionDestination.set({ loaded, row });
+    }
+  }
+
+  openMentionRoot(id: string): Promise<void> {
+    return this.enterRoots(() => this.roots.open(id));
   }
 
   /** A root or template takes the place of the branch once the current editor is saved. */
@@ -577,6 +590,7 @@ export class WorkStore {
   }
 
   private show(view: BranchView): void {
+    this.mentionDestination.set(null);
     if (this.loaded()?.view.id !== view.id) this.versions.set(null);
     this.scheduler.reset();
     this.saveState.set('saved');

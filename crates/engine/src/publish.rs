@@ -66,7 +66,7 @@ pub(crate) fn publish(
             PublishOutcome::Marked,
         )
     };
-    open.document = document;
+    open.document = document.into();
     if outcome == PublishOutcome::Marked {
         open.comment_checkpoint = checkpoint;
     }

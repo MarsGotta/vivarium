@@ -85,6 +85,9 @@ fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
                 EngineEvent::CommentCreated(created) => {
                     let _ = handle.emit(COMMENT_CREATED_EVENT, created);
                 }
+                EngineEvent::MentionRulesChanged(work) => {
+                    let _ = handle.emit("mention-rules-changed", work);
+                }
                 EngineEvent::ReviewProgress(progress) => {
                     let _ = handle.emit(REVIEW_PROGRESS_EVENT, progress);
                 }

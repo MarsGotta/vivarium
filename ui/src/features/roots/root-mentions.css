@@ -1,0 +1,86 @@
+.root-mention-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--vv-s8);
+  padding-top: var(--vv-s2);
+}
+
+.root-mentions {
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-mention-gap);
+}
+
+.mention-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--vv-s2);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+}
+
+.mention-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.mention-list a {
+  display: grid;
+  grid-template-columns: var(--vv-mention-location) minmax(0, 1fr);
+  gap: var(--vv-s4);
+  padding: var(--vv-mention-gap) 0;
+  border-top: 1px solid var(--vv-line);
+  text-decoration: none;
+  color: inherit;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--vv-mention-sentence-leading);
+}
+
+.mention-list a:hover .mention-sentence, .mention-list a:focus-visible .mention-sentence {
+  color: var(--vv-moss);
+}
+
+.mention-sentence {
+  font: var(--vv-mention-sentence)/var(--vv-mention-sentence-leading) var(--vv-font-prose);
+  color: var(--vv-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.mention-empty {
+  gap: var(--vv-s2);
+  border-top: 1px solid var(--vv-line);
+  padding-top: var(--vv-mention-gap);
+}
+
+.mention-empty p {
+  margin: 0;
+  color: var(--vv-ink-2);
+}
+
+.mention-pending {
+  min-block-size: var(--vv-mention-pending-height);
+}
+
+.mention-pending [role="status"] {
+  margin-top: auto;
+}
+
+.mention-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s3);
+}
+
+.mention-skeleton span {
+  block-size: var(--vv-s3);
+  border-radius: var(--vv-s1);
+  background: var(--vv-panel-2);
+}
+
+.mention-skeleton span:nth-child(2) { inline-size: 92%; }
+.mention-skeleton span:nth-child(3) { inline-size: 70%; }

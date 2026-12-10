@@ -367,6 +367,8 @@ pub(crate) struct AgentRoot {
     pub(crate) id: String,
     pub(crate) name: String,
     source: String,
+    #[serde(skip)]
+    aliases: Vec<String>,
 }
 
 /// Reads a root through the held work directory and validates its concept header.
@@ -380,11 +382,12 @@ fn read_agent_root(work: &store::Directory, id: &str) -> Option<AgentRoot> {
         return None;
     }
     let source = String::from_utf8(work.read(path).ok()?).ok()?;
-    let name = summary(id, Some(&RootHeader::read(split(&source).front)?), &[]).name;
+    let root = summary(id, Some(&RootHeader::read(split(&source).front)?), &[]);
     work.is_current().then_some(AgentRoot {
         id: id.to_owned(),
-        name,
+        name: root.name,
         source,
+        aliases: root.aliases,
     })
 }
 
@@ -412,11 +415,10 @@ fn scan_agent_roots(work: &store::Directory, folder: &Path, roots: &mut Vec<Agen
 }
 
 pub(crate) fn catalogue(work: &Path, types: &[RootType]) -> Result<RootCatalogue, EngineError> {
-    let mut roots = Vec::new();
-    let dir = checked_path(work, Path::new(DIRECTORY))?;
-    if dir.exists() {
-        scan(work, &dir, types, &mut roots)?;
-    }
+    let mut roots: Vec<_> = root_files(work)?
+        .iter()
+        .filter_map(|path| scanned_root(work, path, types))
+        .collect();
     roots.sort_by_cached_key(|root| (root.name.to_lowercase(), root.id.clone()));
     Ok(RootCatalogue {
         types: types.to_vec(),
@@ -424,12 +426,16 @@ pub(crate) fn catalogue(work: &Path, types: &[RootType]) -> Result<RootCatalogue
     })
 }
 
-fn scan(
-    work: &Path,
-    dir: &Path,
-    types: &[RootType],
-    roots: &mut Vec<RootSummary>,
-) -> Result<(), EngineError> {
+pub(crate) fn root_files(work: &Path) -> Result<Vec<PathBuf>, EngineError> {
+    let mut files = Vec::new();
+    let dir = checked_path(work, Path::new(DIRECTORY))?;
+    if dir.exists() {
+        scan(&dir, &mut files)?;
+    }
+    Ok(files)
+}
+
+fn scan(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), EngineError> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         if entry
@@ -442,9 +448,9 @@ fn scan(
         let kind = entry.file_type()?;
         let path = entry.path();
         if kind.is_dir() {
-            scan(work, &path, types, roots)?;
+            scan(&path, files)?;
         } else if kind.is_file() && concept(&path) {
-            roots.extend(scanned_root(work, &path, types));
+            files.push(path);
         }
     }
     Ok(())

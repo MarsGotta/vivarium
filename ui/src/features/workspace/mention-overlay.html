@@ -1,0 +1,53 @@
+@if (mentions.target(); as target) {
+  @if (preview(); as card) {
+    @if (target.menu) {
+      <div class="vv-menu mention-menu" role="menu" tabindex="-1"
+        [attr.aria-label]="mentions.candidates().length === 1 ? previewLabel() : copy.choices" [class.above]="above(target.bottom)"
+        [style.--mention-x.px]="target.left" [style.--mention-y.px]="pointY(target.top, target.bottom)"
+        (keydown)="menuKey($event)" (mouseenter)="mentions.keepOpen()" (mouseleave)="mentions.leave()" (focusin)="mentions.keepOpen()" (focusout)="mentions.leave()">
+        @for (candidate of mentions.candidates(); track candidate.mark) {
+          <div class="vv-menu-label">{{ candidate.root.name }} · {{ candidate.root.typeLabel }}</div>
+          @let label = $count === 1 ? copy.open : nameLabel(copy.openNamed, candidate.root.name);
+          <button #menuOpen class="vv-mi" type="button" role="menuitem" [attr.aria-keyshortcuts]="$first ? 'Meta+Enter' : null"
+            [attr.aria-label]="label" [attr.data-active]="activeMenuItem() === $index * 2 ? '' : null"
+            (focus)="activeMenuItem.set($index * 2)" (click)="mentions.open($event, candidate.mark)">{{ label }}
+            @if ($first) { <span class="vv-mi-key" aria-hidden="true">{{ copy.openShortcut }}</span> }
+          </button>
+          <div class="vv-sep" role="separator"></div>
+          <button class="vv-mi" type="button" role="menuitem" [attr.data-active]="activeMenuItem() === $index * 2 + 1 ? '' : null"
+            (focus)="activeMenuItem.set($index * 2 + 1)" (click)="mentions.dismiss(candidate.mark)">{{ nameLabel(copy.dismiss, candidate.root.name) }}</button>
+        }
+        <span class="vv-meta mention-help">{{ copy.dismissDetail }}</span>
+        @if (mentions.failed()) {
+          <span class="vv-meta mention-help" role="status">{{ copy.dismissFailed }}</span>
+        }
+      </div>
+    } @else {
+      <div class="vv-pop mention-preview" role="dialog" [attr.aria-label]="previewLabel()" [class.above]="above(target.bottom)"
+        [style.--mention-x.px]="target.left" [style.--mention-y.px]="pointY(target.top, target.bottom)"
+        (mouseenter)="mentions.keepOpen()" (mouseleave)="mentions.leave()" (focusin)="mentions.keepOpen()" (focusout)="mentions.leave()">
+        <div class="mention-kind">
+          <p class="vv-eyebrow">{{ card.typeLabel }}</p>
+          <ki-badge size="xs" [tone]="card.status === 'stable' ? 'success' : 'neutral'">{{ badge() }}</ki-badge>
+        </div>
+        <p class="mention-title">{{ card.name }}</p>
+        @if (card.prose) {
+          <p class="mention-prose">{{ card.prose }}</p>
+        }
+        @if (latest(); as row) {
+          <div class="mention-latest">
+            <span class="vv-meta">{{ latestLabel() }}</span>
+            <span>{{ row.sentence }}</span>
+          </div>
+        }
+        <div class="mention-footer">
+          <div class="mention-totals">
+            @if (count(); as total) { <span class="vv-meta">{{ total }}</span> }
+            @if (groups(); as total) { <span class="vv-meta">{{ total }}</span> }
+          </div>
+          <a href="#" (click)="mentions.open($event, mentions.candidates()[0]?.mark)">{{ copy.open }}</a>
+        </div>
+      </div>
+    }
+  }
+}

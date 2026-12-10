@@ -3,9 +3,9 @@
   "name": "Narrativa larga",
   "publishableLevel": "part",
   "levels": [
-    { "id": "episode", "label": "Episodio", "noun": "episodio", "plural": "episodios", "gender": "masculine", "numerals": "arabic" },
-    { "id": "chapter", "label": "Capítulo", "noun": "capítulo", "plural": "capítulos", "gender": "masculine", "numerals": "arabic" },
-    { "id": "part", "label": "Parte", "noun": "parte", "plural": "partes", "gender": "feminine", "numerals": "roman-parenthesized" }
+    { "id": "episode", "compact_label": "Ep.", "label": "Episodio", "noun": "episodio", "plural": "episodios", "gender": "masculine", "numerals": "arabic" },
+    { "id": "chapter", "compact_label": "Cap.", "label": "Capítulo", "noun": "capítulo", "plural": "capítulos", "gender": "masculine", "numerals": "arabic" },
+    { "id": "part", "compact_label": "", "label": "Parte", "noun": "parte", "plural": "partes", "gender": "feminine", "numerals": "roman-parenthesized" }
   ],
   "rootTypes": [
     {

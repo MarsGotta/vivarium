@@ -108,6 +108,12 @@ pub(crate) fn space_settings(root: &Path) -> io::Result<Sidecar> {
     )
 }
 
+pub(crate) const MENTION_DISMISSALS: &str = "mention-dismissals.json";
+
+pub(crate) fn mention_dismissals(work: &Directory) -> io::Result<Sidecar> {
+    read_sidecar(work, Path::new(".vivarium").join(MENTION_DISMISSALS))
+}
+
 fn read_sidecar(work: &Directory, relative: PathBuf) -> io::Result<Sidecar> {
     let bytes = match work.read(&relative) {
         Ok(source) => Some(source),

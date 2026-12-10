@@ -858,6 +858,126 @@ unreadable: string | null,
  */
 revision: string, }
 
+export interface MentionDraft {
+/**
+ * The branch still open in the editor.
+ */
+branchId: string,
+/**
+ * Saved base over which the changes apply.
+ */
+revision: string,
+/**
+ * Paragraph ids in order, with gaps for read-only blocks.
+ */
+order: (string | null)[],
+/**
+ * Paragraphs whose text differs from the saved editor revision.
+ */
+changed: MentionParagraph[], }
+
+export interface MentionMark {
+/**
+ * The root it opens.
+ */
+rootId: string,
+/**
+ * The editor block.
+ */
+blockId: string,
+/**
+ * Start of the name.
+ */
+start: number,
+/**
+ * End of the name.
+ */
+end: number, }
+
+export interface MentionParagraph {
+/**
+ * The editor block.
+ */
+blockId: string,
+/**
+ * Its position in the branch.
+ */
+index: number,
+/**
+ * The text shown, without Markdown markers.
+ */
+text: string, }
+
+export interface MentionRow {
+/**
+ * The branch to open.
+ */
+branchId: string,
+/**
+ * The branch revision these positions refer to.
+ */
+revision: string,
+/**
+ * Its compact location in the tree.
+ */
+location: string,
+/**
+ * The original sentence.
+ */
+sentence: string,
+/**
+ * The position of its paragraph in the branch.
+ */
+paragraph: number,
+/**
+ * Start of the occurrence in its paragraph.
+ */
+start: number,
+/**
+ * End of the occurrence in its paragraph.
+ */
+end: number, }
+
+export interface PreviewRoot {
+/**
+ * The root's title.
+ */
+name: string,
+/**
+ * Its type name from the kit.
+ */
+typeLabel: string,
+/**
+ * The root's status.
+ */
+status: string | null,
+/**
+ * Its first prose paragraph.
+ */
+prose: string, }
+
+export interface RootMentions {
+/**
+ * Individual occurrences.
+ */
+rows: MentionRow[],
+/**
+ * Number of grouping branches.
+ */
+groups: number,
+/**
+ * Some occurrences live outside the grouping level.
+ */
+ungrouped: boolean,
+/**
+ * Singular name for the grouping level.
+ */
+noun: string,
+/**
+ * Plural name for the grouping level.
+ */
+plural: string, }
+
 export type ClaudeStatus = { "kind": "missing" } | { "kind": "outdated" } | { "kind": "signedOut" } | { "kind": "connected", account: string | null, } | { "kind": "error" };
 
 export type ReviewLens = "craft" | "voice" | "tone" | "continuity" | "norm";

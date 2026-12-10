@@ -1,6 +1,6 @@
 <div class="wrap">
   <nav class="vv-window nav" [attr.aria-label]="copy.label">
-    <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" value="ramas">
+    <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" [value]="store.roots.active() ? 'raices' : 'ramas'">
       <ki-tab value="ramas">{{ copy.tab }}</ki-tab>
       <ki-tab value="raices">{{ rootsTab }}</ki-tab>
       <ki-tab-panel value="ramas">
