@@ -6,5 +6,223 @@
     { "id": "episode", "label": "Episodio", "noun": "episodio", "plural": "episodios", "gender": "masculine", "numerals": "arabic" },
     { "id": "chapter", "label": "Capítulo", "noun": "capítulo", "plural": "capítulos", "gender": "masculine", "numerals": "arabic" },
     { "id": "part", "label": "Parte", "noun": "parte", "plural": "partes", "gender": "feminine", "numerals": "roman-parenthesized" }
+  ],
+  "rootTypes": [
+    {
+      "id": "Character",
+      "label": "Personaje",
+      "plural": "Personajes",
+      "icon": "user",
+      "folder": "characters",
+      "proseHint": "Escribe lo que importa de este personaje…",
+      "fields": [
+        {
+          "key": "x-vivarium-role",
+          "label": "Papel",
+          "hint": "Qué papel tiene en la historia"
+        },
+        {
+          "key": "x-vivarium-appearance",
+          "label": "Aspecto",
+          "hint": "Cómo se reconoce"
+        },
+        {
+          "key": "x-vivarium-desire",
+          "label": "Qué quiere",
+          "hint": "Lo que persigue y lo que evita"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Place",
+      "label": "Lugar",
+      "plural": "Lugares",
+      "icon": "map-pin",
+      "folder": "places",
+      "proseHint": "Escribe lo que importa de este lugar…",
+      "fields": [
+        {
+          "key": "x-vivarium-location",
+          "label": "Dónde está",
+          "hint": "Barrio, ciudad, a cuánto de los demás lugares"
+        },
+        {
+          "key": "x-vivarium-atmosphere",
+          "label": "Cómo se siente estar ahí",
+          "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar"
+        },
+        {
+          "key": "x-vivarium-visitors",
+          "label": "Quién va",
+          "hint": "Enlaza los personajes que suelen estar"
+        },
+        {
+          "key": "x-vivarium-events-here",
+          "label": "Qué ha pasado aquí",
+          "hint": "Escenas y hechos, con la rama de la que salen"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Object",
+      "label": "Objeto",
+      "plural": "Objetos",
+      "icon": "bookmark",
+      "folder": "objects",
+      "proseHint": "Escribe lo que importa de este objeto…",
+      "fields": [
+        {
+          "key": "x-vivarium-appearance",
+          "label": "Aspecto",
+          "hint": "Cómo es y qué lo distingue"
+        },
+        {
+          "key": "x-vivarium-owner",
+          "label": "De quién es",
+          "hint": "Quién lo tiene o lo guarda"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Relationship",
+      "label": "Relación",
+      "plural": "Relaciones",
+      "icon": "link-2",
+      "folder": "relationships",
+      "proseHint": "Escribe lo que importa de esta relación…",
+      "fields": [
+        {
+          "key": "x-vivarium-between",
+          "label": "Entre",
+          "hint": "Las raíces que forman la relación",
+          "structured": true,
+          "editable": true,
+          "references": ["root"]
+        },
+        {
+          "key": "x-vivarium-label",
+          "label": "Etiqueta",
+          "hint": "Cómo se tratan"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Secret",
+      "label": "Secreto",
+      "plural": "Secretos",
+      "icon": "lock",
+      "folder": "secrets",
+      "proseHint": "Escribe lo que importa de este secreto…",
+      "fields": [
+        {
+          "key": "x-vivarium-known-by",
+          "label": "Quién lo sabe",
+          "hint": "Quién lo sabe y desde dónde",
+          "structured": true,
+          "editable": true,
+          "references": ["root", "branch"],
+          "columns": ["who", "since"],
+          "columnLabels": ["Quién", "Desde dónde"],
+          "separator": " · desde "
+        },
+        {
+          "key": "x-vivarium-unknown-by",
+          "label": "Quién no",
+          "hint": "Quién aún no lo sabe",
+          "structured": true,
+          "editable": true,
+          "references": ["root"]
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Event",
+      "label": "Evento",
+      "plural": "Eventos",
+      "icon": "calendar",
+      "folder": "events",
+      "proseHint": "Escribe lo que importa de este evento…",
+      "fields": [
+        {
+          "key": "x-vivarium-when",
+          "label": "Cuándo",
+          "hint": "Cuándo ocurre"
+        },
+        {
+          "key": "x-vivarium-where",
+          "label": "Dónde",
+          "hint": "Dónde ocurre"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Reference",
+      "label": "Referencia",
+      "plural": "Referencias",
+      "icon": "quote",
+      "folder": "references",
+      "proseHint": "Escribe lo que importa de esta referencia…",
+      "fields": [
+        {
+          "key": "x-vivarium-origin",
+          "label": "Origen",
+          "hint": "De dónde viene"
+        },
+        {
+          "key": "x-vivarium-relevance",
+          "label": "Qué aporta",
+          "hint": "Para qué sirve en la obra"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    }
   ]
 }

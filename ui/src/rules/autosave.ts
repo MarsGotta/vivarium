@@ -111,3 +111,9 @@ export class SaveScheduler {
     return result;
   }
 }
+
+
+export const WINDOW_TIMERS: Timers = {
+  set: (callback, milliseconds) => window.setTimeout(callback, milliseconds),
+  clear: (handle) => window.clearTimeout(handle as number),
+};

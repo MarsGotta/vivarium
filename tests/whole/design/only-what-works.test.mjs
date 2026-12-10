@@ -22,15 +22,15 @@ const EXPECTED = {
   titleBarMay: ['Comprobar', 'Marcar como publicada'],
   // Copy-1 opens the publishing menu through the button drawn in BarraTitulo.dc.html.
   titleBarRequired: ['Más acciones del ciclo'],
-  navigator: ['Ramas', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama'],
+  // roots-1 makes the Roots tab an available navigator control.
+  navigator: ['Ramas', 'Raíces', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama'],
   rows: ['Episodio 3', 'Capítulo 5', 'Parte (I) + publicada', 'Parte (II) + borrador'],
   title: 'Parte (II)',
   badge: 'Borrador',
   panel: ['Chat', 'Comentarios', 'Versiones', 'El chat necesita una IA', 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.'],
   statusBar: ['Guardado', 'Sin IA conectada'],
   notShown: [
-    'Mapa', 'Métricas', 'Revisar', 'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Raíces',
-    'Tu voz', 'Guía de práctica', 'Ajustes', 'Conectar una IA', 'Dictar',
+    'Mapa', 'Métricas', 'Revisar', 'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Tu voz', 'Guía de práctica', 'Ajustes', 'Conectar una IA', 'Dictar',
   ],
   // Comments-4 brings the selection toolbar with one working action.
   select: { block: 2, word: 'quedo' },

@@ -2,6 +2,7 @@
   <nav class="vv-window nav" [attr.aria-label]="copy.label">
     <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" value="ramas">
       <ki-tab value="ramas">{{ copy.tab }}</ki-tab>
+      <ki-tab value="raices">{{ rootsTab }}</ki-tab>
       <ki-tab-panel value="ramas">
         <div class="tree" role="tree" [attr.aria-label]="copy.treeLabel">
           <div class="tree-head">
@@ -52,6 +53,9 @@
             </div>
           }
         </div>
+      </ki-tab-panel>
+      <ki-tab-panel value="raices">
+        <vv-root-navigator (selected)="openRoot($event)" (template)="prepareRoot($event)" />
       </ki-tab-panel>
     </ki-tabs>
   </nav>

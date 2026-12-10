@@ -21,14 +21,16 @@ mod norm;
 mod numerals;
 mod publish;
 mod publishing;
+mod root_header;
 
 pub use branch::{BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch};
 pub use comments::{CommentProse, CommentSpan, Quote};
 pub use document::{Block, BlockKind, Document, Edit};
 pub use error::EditError;
-pub use frontmatter::{Split, field, split};
+pub use frontmatter::{Split, field, split, yaml_text};
 pub use inline::{Run, parse_runs};
 pub use kit::{Gender, Kit, Level, Numerals};
 pub use norm::{Piece, Slip, SlipKind, check};
 pub use publish::{is_published, mark_published};
 pub use publishing::PublishingCopy;
+pub use root_header::{RootHeader, quote};

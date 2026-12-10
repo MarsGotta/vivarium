@@ -1,4 +1,8 @@
-//! The files a work keeps at its root, as a cycle close leaves them. For now, "Dónde estamos".
+//! The roots of a work and the work document that says where it stands.
+
+mod concepts;
+
+pub(crate) use concepts::{OpenRoot, catalogue, create, preview};
 
 use std::fs;
 use std::path::Path;

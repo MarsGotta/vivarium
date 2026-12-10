@@ -1,0 +1,586 @@
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use vivarium_core::{Document, RootHeader, quote, split};
+
+use crate::engine::{blocks_of, edit, refused};
+use crate::error::EngineError;
+use crate::payload::{
+    RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootRecordEdit, RootSummary,
+    RootType, RootValue, RootView,
+};
+use crate::store::{self, Store};
+
+const DIRECTORY: &str = "roots";
+
+pub(crate) struct OpenRoot {
+    work: PathBuf,
+    id: String,
+    document: Document,
+    revision: String,
+    invalid_utf8: bool,
+}
+
+impl OpenRoot {
+    pub(crate) fn read(work: &Path, id: &str) -> Result<Self, EngineError> {
+        let path = root_path(work, id)?;
+        let bytes = fs::read(path)?;
+        let text = String::from_utf8_lossy(&bytes);
+        let invalid_utf8 = matches!(text, std::borrow::Cow::Owned(_));
+        Ok(Self {
+            work: work.to_owned(),
+            id: id.to_owned(),
+            document: Document::parse(text.into_owned()),
+            revision: store::hash(&bytes),
+            invalid_utf8,
+        })
+    }
+
+    pub(crate) fn view(&self, types: &[RootType]) -> RootView {
+        let header = self.header();
+        let summary = summary(&self.id, header.as_ref(), types);
+        let fields = header
+            .as_ref()
+            .map_or_else(Vec::new, |header| self.fields(&summary, header, types));
+        let unreadable = summary.malformed.then(|| {
+            let parts = split(self.document.source());
+            if parts.front.is_empty() {
+                parts.body
+            } else {
+                parts.body.trim_start_matches(['\n', '\r'])
+            }
+            .to_owned()
+        });
+        RootView {
+            summary,
+            fields,
+            revision: self.revision.clone(),
+            blocks: if unreadable.is_none() {
+                blocks_of(&self.document)
+            } else {
+                Vec::new()
+            },
+            status: header.as_ref().map(|header| header.status().to_owned()),
+            alias_editable: header.as_ref().is_some_and(RootHeader::can_append_alias),
+            unreadable,
+        }
+    }
+
+    fn header(&self) -> Option<RootHeader<'_>> {
+        (!self.invalid_utf8)
+            .then(|| RootHeader::read(self.document.front()))
+            .flatten()
+    }
+
+    fn fields(
+        &self,
+        summary: &RootSummary,
+        header: &RootHeader<'_>,
+        types: &[RootType],
+    ) -> Vec<RootValue> {
+        let Some(kind) = types.iter().find(|kind| kind.id == summary.type_id) else {
+            return Vec::new();
+        };
+        kind.fields
+            .iter()
+            .map(|field| RootValue {
+                editable: if field.structured {
+                    field.editable && header.can_append(&field.key)
+                } else {
+                    header.can_edit_text(&field.key)
+                },
+                values: if field.structured {
+                    Vec::new()
+                } else {
+                    header.values(&field.key)
+                },
+                records: self.field_records(header, field),
+                field: field.clone(),
+            })
+            .collect()
+    }
+
+    fn field_records(&self, header: &RootHeader<'_>, field: &RootField) -> Vec<Vec<RootCell>> {
+        if !field.structured {
+            return Vec::new();
+        }
+        header
+            .records(&field.key, &field.columns)
+            .into_iter()
+            .enumerate()
+            .map(|(index, row)| {
+                row.into_iter()
+                    .enumerate()
+                    .map(|(column, value)| RootCell {
+                        value: value.map(str::to_owned),
+                        label: value.map_or_else(String::new, |value| {
+                            self.reference_name(value)
+                                .unwrap_or_else(|| value.to_owned())
+                        }),
+                        editable: field.editable
+                            && header.can_edit_cell(
+                                &field.key,
+                                index,
+                                field.columns.get(column).map(String::as_str),
+                            ),
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn reference_name(&self, value: &str) -> Option<String> {
+        let path = match value.strip_prefix('/') {
+            Some(relative) => PathBuf::from(relative),
+            None => Path::new(&self.id).parent()?.join(value),
+        };
+        let relative = package_path(&path)?;
+        if !concept(&relative)
+            || !relative.starts_with(DIRECTORY) && !relative.starts_with("branches")
+        {
+            return None;
+        }
+        let path = checked_path(&self.work, &relative)
+            .ok()
+            .filter(|path| path.is_file())?;
+        let source = fs::read_to_string(path).ok()?;
+        RootHeader::read(split(&source).front)?
+            .text("title")
+            .map(str::to_owned)
+    }
+
+    pub(crate) fn matches(&self, work: &Path, id: &str) -> bool {
+        self.work == work && self.id == id
+    }
+
+    pub(crate) fn save(
+        &mut self,
+        store: &mut Store,
+        types: &[RootType],
+        base: &str,
+        changes: RootEdits,
+    ) -> Result<RootView, EngineError> {
+        let path = root_path(&self.work, &self.id).map_err(|error| match error {
+            EngineError::NotFound(_) => EngineError::ExternalEditConflict,
+            other => other,
+        })?;
+        let bytes = fs::read(&path).map_err(|_| EngineError::ExternalEditConflict)?;
+        if self.revision != base || store::hash(&bytes) != base {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        let composed = self.compose(types, changes)?;
+        if composed.source() != self.document.source() {
+            store
+                .write(&path, composed.source().as_bytes(), base)
+                .map_err(refused)?;
+            self.revision = store::hash(composed.source().as_bytes());
+        }
+        self.document = composed;
+        Ok(self.view(types))
+    }
+
+    fn compose(&self, types: &[RootType], changes: RootEdits) -> Result<Document, EngineError> {
+        let header = self.header().ok_or_else(unreadable)?;
+        let kind = types
+            .iter()
+            .find(|kind| header.text("type") == Some(kind.id.as_str()));
+        let front = edited_header(self.document.front(), kind, &changes)?;
+        let composed = if let Some(blocks) = changes.blocks {
+            self.document
+                .compose(&blocks.into_iter().map(edit).collect::<Vec<_>>())?
+        } else {
+            self.document.clone()
+        };
+        Ok(match front {
+            Some(front) => composed.with_front(&front),
+            None => composed,
+        })
+    }
+}
+
+fn unreadable() -> EngineError {
+    EngineError::Invalid("the root has unreadable front matter".to_owned())
+}
+
+fn edited_header(
+    front: &str,
+    kind: Option<&RootType>,
+    changes: &RootEdits,
+) -> Result<Option<String>, EngineError> {
+    if changes.fields.is_empty() && changes.aliases.is_empty() && changes.records.is_empty() {
+        return Ok(None);
+    }
+    let mut next = front.to_owned();
+    for field in &changes.fields {
+        next = edit_text(&next, kind, field)?;
+    }
+    for record in &changes.records {
+        next = edit_record(&next, kind, record)?;
+    }
+    for alias in changes
+        .aliases
+        .iter()
+        .map(|alias| alias.trim())
+        .filter(|alias| !alias.is_empty())
+    {
+        next = RootHeader::read(&next)
+            .and_then(|header| header.with_alias(alias))
+            .ok_or_else(|| {
+                EngineError::Invalid("the alias field is not an editable list".to_owned())
+            })?;
+    }
+    Ok(Some(next))
+}
+
+fn edit_text(
+    front: &str,
+    kind: Option<&RootType>,
+    edit: &RootFieldEdit,
+) -> Result<String, EngineError> {
+    if !kind.is_some_and(|kind| {
+        kind.fields
+            .iter()
+            .any(|field| field.key == edit.key && !field.structured)
+    }) {
+        return Err(EngineError::Invalid("unknown root field".to_owned()));
+    }
+    RootHeader::read(front)
+        .and_then(|header| header.with_text(&edit.key, &edit.value))
+        .ok_or_else(|| {
+            EngineError::Invalid("the root field cannot be edited independently".to_owned())
+        })
+}
+
+fn edit_record(
+    front: &str,
+    kind: Option<&RootType>,
+    edit: &RootRecordEdit,
+) -> Result<String, EngineError> {
+    let field = kind
+        .and_then(|kind| {
+            kind.fields
+                .iter()
+                .find(|field| field.key == edit.key && field.structured && field.editable)
+        })
+        .ok_or_else(|| EngineError::Invalid("unknown editable root list".to_owned()))?;
+    RootHeader::read(front)
+        .and_then(|header| header.with_record(&edit.key, edit.row, &field.columns, &edit.values))
+        .ok_or_else(|| {
+            EngineError::Invalid("the root list item cannot be edited independently".to_owned())
+        })
+}
+
+fn summary(id: &str, header: Option<&RootHeader<'_>>, types: &[RootType]) -> RootSummary {
+    let path = Path::new(id);
+    let fallback_type = path.components().nth(1).and_then(|part| {
+        types
+            .iter()
+            .find(|kind| part.as_os_str() == Path::new(&kind.folder).as_os_str())
+            .map(|kind| kind.id.as_str())
+    });
+    let text = |key| header.and_then(|header| header.text(key));
+    let name = text("title")
+        .filter(|name| !name.trim().is_empty())
+        .or_else(|| path.file_stem().and_then(|stem| stem.to_str()))
+        .unwrap_or(id);
+    RootSummary {
+        id: id.to_owned(),
+        type_id: text("type")
+            .or(fallback_type)
+            .unwrap_or_default()
+            .to_owned(),
+        name: name.to_owned(),
+        aliases: header.map_or_else(Vec::new, RootHeader::aliases),
+        malformed: header.is_none(),
+    }
+}
+
+fn package_path(path: &Path) -> Option<PathBuf> {
+    let mut relative = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::Normal(name) => relative.push(name),
+            Component::ParentDir if relative.pop() => {}
+            _ => return None,
+        }
+    }
+    Some(relative)
+}
+
+fn concept(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension == "md")
+        && path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| !matches!(name, "index.md" | "log.md"))
+}
+
+fn root_path(work: &Path, id: &str) -> Result<PathBuf, EngineError> {
+    let id = Path::new(id);
+    let invalid = || EngineError::NotFound(id.display().to_string());
+    if !id.starts_with(DIRECTORY) || !concept(id) {
+        return Err(invalid());
+    }
+    let path = checked_path(work, id)?;
+    if !path.is_file() {
+        return Err(invalid());
+    }
+    Ok(path)
+}
+
+fn checked_path(work: &Path, relative: &Path) -> Result<PathBuf, EngineError> {
+    let mut path = work.to_owned();
+    for part in relative.components() {
+        let Component::Normal(name) = part else {
+            return Err(EngineError::Invalid("invalid root path".to_owned()));
+        };
+        if name.to_str().is_none_or(|name| name.starts_with('.')) {
+            return Err(EngineError::Invalid("hidden root path".to_owned()));
+        }
+        path.push(name);
+        match fs::symlink_metadata(&path) {
+            Ok(info) if info.is_symlink() => {
+                return Err(EngineError::Invalid("linked root path".to_owned()));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(path)
+}
+
+pub(crate) fn catalogue(work: &Path, types: &[RootType]) -> Result<RootCatalogue, EngineError> {
+    let mut roots = Vec::new();
+    let dir = checked_path(work, Path::new(DIRECTORY))?;
+    if dir.exists() {
+        scan(work, &dir, types, &mut roots)?;
+    }
+    roots.sort_by_cached_key(|root| (root.name.to_lowercase(), root.id.clone()));
+    Ok(RootCatalogue {
+        types: types.to_vec(),
+        roots,
+    })
+}
+
+fn scan(
+    work: &Path,
+    dir: &Path,
+    types: &[RootType],
+    roots: &mut Vec<RootSummary>,
+) -> Result<(), EngineError> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry
+            .file_name()
+            .to_str()
+            .is_none_or(|name| name.starts_with('.'))
+        {
+            continue;
+        }
+        let kind = entry.file_type()?;
+        let path = entry.path();
+        if kind.is_dir() {
+            scan(work, &path, types, roots)?;
+        } else if kind.is_file() && concept(&path) {
+            roots.extend(scanned_root(work, &path, types));
+        }
+    }
+    Ok(())
+}
+
+fn scanned_root(work: &Path, path: &Path, types: &[RootType]) -> Option<RootSummary> {
+    let id = path.strip_prefix(work).ok()?.to_str()?;
+    let bytes = fs::read(path).ok()?;
+    let header = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|source| RootHeader::read(split(source).front));
+    (header.is_some() || RootHeader::is_candidate(&String::from_utf8_lossy(&bytes)))
+        .then(|| summary(id, header.as_ref(), types))
+}
+
+pub(crate) fn create(
+    store: &mut Store,
+    work: &Path,
+    kind: &RootType,
+    name: &str,
+    date: &str,
+) -> Result<OpenRoot, EngineError> {
+    let mut candidates = candidates(kind, name)?;
+    let dir = Path::new(DIRECTORY).join(&kind.folder);
+    store::create_dir(&checked_path(work, &dir)?)?;
+    let text = template(kind, name.trim(), date);
+    candidates
+        .find_map(|id| {
+            let path = match checked_path(work, &id) {
+                Ok(path) => path,
+                Err(error) => return Some(Err(error)),
+            };
+            match store.create(&path, text.as_bytes()) {
+                Ok(()) => Some(Ok(OpenRoot {
+                    work: work.to_owned(),
+                    id: id.to_string_lossy().into_owned(),
+                    revision: store::hash(text.as_bytes()),
+                    document: Document::parse(text.clone()),
+                    invalid_utf8: false,
+                })),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
+                Err(error) => Some(Err(error.into())),
+            }
+        })
+        .unwrap_or_else(no_filename)
+}
+
+pub(crate) fn preview(work: &Path, kind: &RootType, name: &str) -> Result<String, EngineError> {
+    candidates(kind, name)?
+        .find_map(|id| match checked_path(work, &id) {
+            Ok(path) if path.exists() => None,
+            Ok(_) => Some(Ok(id.to_string_lossy().into_owned())),
+            Err(error) => Some(Err(error)),
+        })
+        .unwrap_or_else(no_filename)
+}
+
+fn no_filename<T>() -> Result<T, EngineError> {
+    Err(EngineError::Invalid(
+        "no root filename was available".to_owned(),
+    ))
+}
+
+fn candidates(kind: &RootType, name: &str) -> Result<impl Iterator<Item = PathBuf>, EngineError> {
+    if name.trim().is_empty() {
+        return Err(EngineError::Invalid("a root needs a name".to_owned()));
+    }
+    let stem = slug(name);
+    let dir = Path::new(DIRECTORY).join(&kind.folder);
+    Ok((1..=u32::MAX).map(move |n| {
+        if n == 1 {
+            dir.join(format!("{stem}.md"))
+        } else {
+            dir.join(format!("{stem}-{n}.md"))
+        }
+    }))
+}
+
+fn slug(name: &str) -> String {
+    let stem = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+        .to_lowercase();
+    let stem = stem[..stem.floor_char_boundary(200)].trim_end_matches('-');
+    match stem {
+        "" => "root".to_owned(),
+        "index" | "log" => format!("root-{stem}"),
+        _ => stem.to_owned(),
+    }
+}
+
+fn template(kind: &RootType, name: &str, date: &str) -> String {
+    let mut text = format!(
+        "---\ntype: {}\ntitle: {}\nx-vivarium-alias: []\nstatus: draft\ngenerated: {{ by: \"human:author\", at: {} }}\n",
+        quote(&kind.id),
+        quote(name),
+        quote(date)
+    );
+    for field in &kind.fields {
+        let empty = if field.structured { "[]" } else { "\"\"" };
+        text.push_str(&format!("{}: {empty}\n", field.key));
+    }
+    text.push_str("---\n\n");
+    text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kit::default_kit;
+    use crate::payload::{Block, BlockEdit, RootFieldEdit, Run};
+
+    #[test]
+    fn one_save_splices_prose_and_fields_and_refuses_a_later_outside_edit()
+    -> Result<(), EngineError> {
+        let work = tempfile::tempdir()?;
+        let (_, types) = default_kit()?;
+        let id = "roots/characters/nora-vance.md";
+        let path = work.path().join(id);
+        let source = include_str!("../../../../fixtures/roots/characters/nora-vance.md");
+        store::create_dir(&work.path().join("roots/characters"))?;
+        let mut store = Store::default();
+        store.create(&path, source.as_bytes())?;
+        let mut root = OpenRoot::read(work.path(), id)?;
+        let view = root.view(&types);
+        let saved = root.save(&mut store, &types, &view.revision, root_edits(view.blocks))?;
+        let expected = source
+            .replace("'Vigila el puerto'", "'Custodia el puerto'")
+            .replace("Miró el agua.", "Miró el agua. Volvió.");
+        assert_eq!(fs::read_to_string(&path)?, expected);
+
+        let outside = format!("{expected}\nUna edición hecha fuera.\n");
+        fs::write(&path, &outside)?;
+        let alias = RootEdits {
+            blocks: None,
+            fields: Vec::new(),
+            records: Vec::new(),
+            aliases: vec!["La vigía".to_owned()],
+        };
+        assert!(matches!(
+            root.save(&mut store, &types, &saved.revision, alias),
+            Err(EngineError::ExternalEditConflict)
+        ));
+        assert_eq!(fs::read_to_string(path)?, outside);
+        Ok(())
+    }
+
+    fn root_edits(blocks: Vec<Block>) -> RootEdits {
+        let blocks = blocks
+            .into_iter()
+            .map(|block| match block {
+                Block::Paragraph { id, mut runs } => {
+                    if runs.first().is_some_and(|run| run.text == "Miró el agua.") {
+                        runs.push(Run {
+                            text: " Volvió.".to_owned(),
+                            bold: false,
+                            italic: false,
+                        });
+                    }
+                    BlockEdit::Paragraph { id: Some(id), runs }
+                }
+                Block::Fixed { id, text, .. } => BlockEdit::Fixed { id, text },
+            })
+            .collect();
+        RootEdits {
+            blocks: Some(blocks),
+            records: Vec::new(),
+            fields: vec![RootFieldEdit {
+                key: "x-vivarium-role".to_owned(),
+                value: "Custodia el puerto".to_owned(),
+            }],
+            aliases: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_template_collision_creates_a_distinct_draft_and_keeps_the_first_file()
+    -> Result<(), EngineError> {
+        let work = tempfile::tempdir()?;
+        let (_, types) = default_kit()?;
+        let kind = types
+            .iter()
+            .find(|kind| kind.id == "Place")
+            .ok_or_else(unreadable)?;
+        let mut store = Store::default();
+        let first = create(&mut store, work.path(), kind, "El puerto", "2026-12-10")?;
+        let next_path = preview(work.path(), kind, "El puerto")?;
+        let next = create(&mut store, work.path(), kind, "El puerto", "2026-12-11")?;
+        assert_eq!(first.id, "roots/places/el-puerto.md");
+        assert_eq!(next.id, "roots/places/el-puerto-2.md");
+        assert_eq!(next_path, next.id);
+        let expected = first.document.source();
+        assert_eq!(fs::read_to_string(work.path().join(first.id))?, expected);
+        assert!(expected.contains("generated: { by: \"human:author\", at: \"2026-12-10\" }"));
+        assert_eq!(next.view(&types).status.as_deref(), Some("draft"));
+        Ok(())
+    }
+}

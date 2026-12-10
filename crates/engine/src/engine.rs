@@ -16,12 +16,12 @@ use crate::comments::{
     CommentStatus, Pending, Review,
 };
 use crate::error::EngineError;
-use crate::kit::default_kit;
+use crate::kit::{default_kit, matches_kit};
 use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentCreated,
     CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange,
-    PublishInfo, PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList,
-    VersionText, WorkView,
+    PublishInfo, PublishReceipt, Resume, RootCatalogue, RootEdits, RootType, RootView, Run,
+    SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText, WorkView,
 };
 use crate::publish;
 use crate::roots;
@@ -314,6 +314,7 @@ fn editor_edits(document: &Document) -> Vec<BlockEdit> {
 struct State {
     launch: Launch,
     open: Option<Open>,
+    open_root: Option<roots::OpenRoot>,
     reported: Option<String>,
     store: Store,
 }
@@ -431,7 +432,7 @@ fn keep(
 }
 
 /// Why a file the engine wrote over was not written.
-fn refused(error: WriteError) -> EngineError {
+pub(crate) fn refused(error: WriteError) -> EngineError {
     match error {
         WriteError::Changed => EngineError::ExternalEditConflict,
         WriteError::Io(error) => EngineError::SaveFailed(error.to_string()),
@@ -446,6 +447,7 @@ pub struct Engine {
     recording: Arc<Mutex<()>>,
     events: Sender<EngineEvent>,
     kit: Arc<Kit>,
+    root_types: Arc<[RootType]>,
     // Keep the listener outside State so stopping it can wait for writes that need State.
     server: Arc<Mutex<WorkServer>>,
     now: ai::Now,
@@ -466,9 +468,11 @@ impl Engine {
         events: Sender<EngineEvent>,
         now: impl Fn() -> String + Send + Sync + 'static,
     ) -> Result<Engine, EngineError> {
+        let (kit, root_types) = default_kit()?;
         let state = Arc::new(Mutex::new(State {
             launch: Launch::None,
             open: None,
+            open_root: None,
             reported: None,
             store: Store::default(),
         }));
@@ -488,7 +492,8 @@ impl Engine {
             state,
             recording,
             events: for_engine,
-            kit: Arc::new(default_kit()?),
+            kit: Arc::new(kit),
+            root_types: root_types.into(),
             server: Arc::new(Mutex::new(WorkServer::default())),
             now: Arc::new(now),
         })
@@ -502,6 +507,7 @@ impl Engine {
         let mut state = lock(&self.state);
         state.launch = space::launch(folder);
         state.open = None;
+        state.open_root = None;
         state.store = Store::default();
     }
 
@@ -618,12 +624,106 @@ impl Engine {
         self.version(Moment::Now);
         let mut state = lock(&self.state);
         state.open = None;
+        state.open_root = None;
         state.reported = None;
     }
 
     /// Stops the listener, drains its writes and records the last version before quitting.
     pub fn shutdown(&self) {
         self.close_work();
+    }
+
+    /// Lists the work's roots and the types provided by its kit.
+    ///
+    /// # Errors
+    /// When the work or its roots directory cannot be read.
+    pub fn list_roots(&self, work_id: &str) -> Result<RootCatalogue, EngineError> {
+        let work = self.work(work_id)?;
+        roots::catalogue(&work, self.root_types_for(&work))
+    }
+
+    /// Opens a root, marking it read-only when its front matter is unreadable.
+    ///
+    /// # Errors
+    /// When the file or work is missing or the path leaves the work.
+    pub fn open_root(&self, work_id: &str, id: &str) -> Result<RootView, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let root = roots::OpenRoot::read(&work, id)?;
+        let view = root.view(self.root_types_for(&work));
+        state.open_root = Some(root);
+        Ok(view)
+    }
+
+    /// The work-relative path that would be used to create the named root.
+    ///
+    /// # Errors
+    /// When the type is absent from the work's kit, or the path is invalid.
+    pub fn preview_root(
+        &self,
+        work_id: &str,
+        type_id: &str,
+        name: &str,
+    ) -> Result<String, EngineError> {
+        let work = self.work(work_id)?;
+        roots::preview(&work, self.root_type(&work, type_id)?, name)
+    }
+
+    /// Creates a draft from a kit template and opens it.
+    ///
+    /// # Errors
+    /// When the type is absent from the work's kit, or the new file cannot be created.
+    pub fn create_root(
+        &self,
+        work_id: &str,
+        type_id: &str,
+        name: &str,
+        date: &str,
+    ) -> Result<RootView, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let kind = self.root_type(&work, type_id)?;
+        let root = roots::create(&mut state.store, &work, kind, name, date)?;
+        let view = root.view(self.root_types_for(&work));
+        state.open_root = Some(root);
+        Ok(view)
+    }
+
+    /// Saves the edits to the open root, if they still apply to the on-disk revision.
+    ///
+    /// # Errors
+    /// When the root is read-only, has changed outside the app or the store cannot write it.
+    pub fn save_root(
+        &self,
+        work_id: &str,
+        id: &str,
+        base: &str,
+        changes: RootEdits,
+    ) -> Result<RootView, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let State {
+            open_root, store, ..
+        } = &mut *state;
+        let root = open_root
+            .as_mut()
+            .filter(|root| root.matches(&work, id))
+            .ok_or_else(|| EngineError::Invalid("the root is not the open one".to_owned()))?;
+        root.save(store, self.root_types_for(&work), base, changes)
+    }
+
+    fn root_type(&self, work: &Path, type_id: &str) -> Result<&RootType, EngineError> {
+        self.root_types_for(work)
+            .iter()
+            .find(|kind| kind.id == type_id)
+            .ok_or_else(|| EngineError::Invalid("unknown root type".to_owned()))
+    }
+
+    fn root_types_for(&self, work: &Path) -> &[RootType] {
+        let matches = fs::read_to_string(work.join("index.md"))
+            .ok()
+            .is_some_and(|source| matches_kit(split(&source).front, &self.kit));
+        if matches { &self.root_types } else { &[] }
     }
 
     /// Opens a branch: reads its file, splits it into blocks and starts watching it.
@@ -1053,6 +1153,7 @@ impl Engine {
             launch,
             reported,
             store,
+            ..
         } = &mut *state;
         let root = launch.space()?;
         let open = open

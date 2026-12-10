@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { es } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
 import { WorkStore } from '../../state/work.store';
+import { RootPane } from '../roots';
 import { ConflictDialog } from './conflict-dialog';
 import { EditorPane } from './editor-pane';
 import { Navigator } from './navigator';
@@ -14,14 +15,22 @@ import { TitleBar } from './title-bar';
 @Component({
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog],
+  imports: [TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
 })
 export class Workspace {
   protected readonly store = inject(WorkStore);
   protected readonly title = computed(() => this.store.work()?.title ?? '');
-  protected readonly crumb = computed(() => this.store.current()?.trail.join(es.titleBar.crumbSeparator) ?? '');
+  protected readonly crumb = computed(() => {
+    const roots = this.store.roots;
+    const view = roots.view();
+    const draft = roots.draft();
+    const trail = view || draft
+      ? [es.roots.tab, roots.type()?.plural ?? view?.summary.typeId, view?.summary.name ?? es.roots.menu]
+      : this.store.current()?.trail ?? [];
+    return trail.filter(Boolean).join(es.titleBar.crumbSeparator);
+  });
   protected readonly publication = signal<{ workId: string; branch: BranchView } | null>(null);
 
   protected close(): void {

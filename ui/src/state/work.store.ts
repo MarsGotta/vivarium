@@ -2,10 +2,11 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, OutsideChange, PublishReceipt, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
-import { type SaveResult, SaveScheduler, type Timers } from '../rules/autosave';
+import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
 import { ancestorsOf, placeToResume, visibleNodes } from '../rules/tree';
 import { NOW, versionName, versionRows, type VersionRow } from '../rules/versions';
 import { EditorBridge } from './editor-bridge';
+import { RootStore } from './root.store';
 
 export type SaveState = 'saved' | 'unsaved';
 type ReviewResult = 'done' | 'stale' | 'failed' | 'pending';
@@ -59,17 +60,13 @@ export interface Reading {
   issue: 'unreadable' | 'notRestored' | null;
 }
 
-const WINDOW_TIMERS: Timers = {
-  set: (callback, milliseconds) => window.setTimeout(callback, milliseconds),
-  clear: (handle) => window.clearTimeout(handle as number),
-};
-
 const nowInSeconds = (): number => Math.floor(Date.now() / 1000);
 
 /** The open work: its tree, the branch in the editor, saving, and the question when a file changes outside. */
 @Injectable({ providedIn: 'root' })
 export class WorkStore {
   private readonly engine = inject(Engine);
+  readonly roots = inject(RootStore);
   private readonly bridge = inject(EditorBridge);
   private readonly scheduler = new SaveScheduler(() => this.saveNow(), WINDOW_TIMERS);
   private opens = 0;
@@ -152,8 +149,8 @@ export class WorkStore {
         const view = resume.follow ? await this.engine.openBranch(id, resume.follow.branchId) : null;
         if (request !== this.opens) return;
         this.showWork(work, view, { ...resume, now });
-        await this.engine.serveWork(id);
       });
+      if (this.work()?.id === id) await this.engine.serveWork(id);
     });
     this.workOpening = opening.catch(() => undefined);
     await opening;
@@ -162,6 +159,7 @@ export class WorkStore {
   private showWork(work: WorkView, view: BranchView | null, resume: Resuming): void {
     this.scheduler.reset();
     this.work.set(work);
+    this.roots.setWork(work.id, work.kitName ?? '');
     const place = placeToResume(work.nodes);
     this.expanded.set(new Set(place === null ? [] : ancestorsOf(work.nodes, place)));
     this.loaded.set(null);
@@ -182,9 +180,11 @@ export class WorkStore {
 
   /** Saves what is unsaved, closes the work in the engine and goes back to the library. */
   async closeWork(): Promise<void> {
+    await this.workOpening;
     await this.withSettledEditor(async () => {
       await this.engine.closeWork();
       this.work.set(null);
+      this.roots.setWork(null);
       this.loaded.set(null);
       this.setCommentCards(null);
       this.resume.set(null);
@@ -201,10 +201,19 @@ export class WorkStore {
       await this.withSettledEditor(async () => {
         this.resume.set(null);
         this.show(await this.engine.openBranch(work.id, id));
+        this.roots.leave();
       });
     } finally {
       this.bridge.editor?.reveal();
     }
+  }
+
+  /** A root or template takes the place of the branch once the current editor is saved. */
+  async enterRoots(action: () => Promise<void>): Promise<void> {
+    await this.withSettledEditor(async () => {
+      this.resume.set(null);
+      await action();
+    });
   }
 
   /** A row was chosen: containers open out, and the branch opens in the editor. */
@@ -247,6 +256,7 @@ export class WorkStore {
       const added = await this.engine.addBranch(work.id, option.parent?.id ?? null, option.level.id);
       this.work.set(await this.engine.openWork(work.id));
       this.show(await this.engine.openBranch(work.id, added.id));
+      this.roots.leave();
       this.focusSerial.update((count) => count + 1);
     });
   }
@@ -523,8 +533,9 @@ export class WorkStore {
 
   /** Keeps the editor read-only from before the save flush until the operation has settled. */
   private async withSettledEditor(action: () => Promise<void>): Promise<void> {
-    if (this.editorBusy() || this.publishing) return;
+    if (this.editorBusy() || this.publishing || this.roots.busy()) return;
     this.changingEditor.set(true);
+    this.roots.busy.set(true);
     const editor = this.bridge.editor;
     editor?.setEditable(false);
     const pending = this.settle().then(async (ready) => {
@@ -536,6 +547,7 @@ export class WorkStore {
     } finally {
       this.editorTransition = null;
       this.changingEditor.set(false);
+      this.roots.busy.set(false);
       if (this.bridge.editor === editor) editor?.setEditable(true);
       this.replayOutside();
     }
@@ -551,7 +563,7 @@ export class WorkStore {
   private async settle(): Promise<boolean> {
     if (this.publishing) return false;
     await this.scheduler.flush();
-    return this.editorSaved();
+    return this.editorSaved() && await this.roots.flush();
   }
 
   private editorSaved(): boolean {
@@ -659,7 +671,7 @@ export class WorkStore {
   private async onOutside(change: OutsideChange): Promise<void> {
     const work = this.work();
     const loaded = this.loaded();
-    if (!work || !loaded || change.workId !== work.id || change.branchId !== loaded.view.id) return;
+    if (this.roots.active() || !work || !loaded || change.workId !== work.id || change.branchId !== loaded.view.id) return;
     if (this.publishing || this.editorBusy()) {
       this.deferredOutside = change;
       return;

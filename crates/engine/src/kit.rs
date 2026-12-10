@@ -2,11 +2,16 @@
 //! from a file and the rest of the app asks it.
 
 use serde::Deserialize;
-use vivarium_core::{Gender, Kit, Level, Numerals};
+use vivarium_core::{Gender, Kit, Level, Numerals, yaml_text};
 
 use crate::error::EngineError;
+use crate::payload::RootType;
 
 const LONG_FORM_NARRATIVE: &str = include_str!("../kits/long-form-narrative.json");
+
+pub(crate) fn matches_kit(front: &str, kit: &Kit) -> bool {
+    yaml_text(front, "x-vivarium-kit").is_some_and(|id| id.trim() == kit.id)
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -15,6 +20,7 @@ struct KitFile {
     name: String,
     levels: Vec<LevelFile>,
     publishable_level: Option<String>,
+    root_types: Vec<RootType>,
 }
 
 #[derive(Deserialize)]
@@ -42,15 +48,16 @@ enum NumeralsFile {
 }
 
 /// The kit every work uses in this version: «Narrativa larga», the long-form narrative kit.
-pub(crate) fn default_kit() -> Result<Kit, EngineError> {
+pub(crate) fn default_kit() -> Result<(Kit, Vec<RootType>), EngineError> {
     let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE)
         .map_err(|error| EngineError::Invalid(format!("the kit file: {error}")))?;
-    Ok(Kit {
+    let kit = Kit {
         id: file.id,
         name: file.name,
         levels: file.levels.into_iter().map(level).collect(),
         publishable_level: file.publishable_level,
-    })
+    };
+    Ok((kit, file.root_types))
 }
 
 fn level(file: LevelFile) -> Level {
@@ -67,5 +74,27 @@ fn level(file: LevelFile) -> Level {
             NumeralsFile::Arabic => Numerals::Arabic,
             NumeralsFile::RomanParenthesized => Numerals::RomanParenthesized,
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_work_selects_its_kit_through_yaml_scalar_syntax() -> Result<(), EngineError> {
+        let (kit, _) = default_kit()?;
+        for value in [
+            "long-form-narrative",
+            "'long-form-narrative'",
+            "\"long-form-\\\n  narrative\"",
+            ">-\n  long-form-narrative",
+            "|\n  long-form-narrative",
+            "!!str long-form-narrative",
+        ] {
+            let front = format!("---\nx-vivarium-kit: {value}\n---\n");
+            assert!(matches_kit(&front, &kit), "{value}");
+        }
+        Ok(())
     }
 }

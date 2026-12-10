@@ -1,0 +1,58 @@
+<div class="root-nav">
+  <div class="root-nav-head">
+    <span class="vv-meta">{{ copy.heading }}</span>
+    <ki-tooltip [label]="copy.definition" placement="bottom">
+      <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
+    </ki-tooltip>
+    <span class="grow"></span>
+    @if (catalogue()?.types?.length) {
+      <ki-tooltip [label]="copy.add" placement="bottom">
+        <ki-icon-button class="root-add" variant="quaternary" size="xs" [label]="copy.add" [expanded]="menu()" (click)="toggleMenu()">
+          <ki-icon name="plus" />
+        </ki-icon-button>
+      </ki-tooltip>
+    }
+    @if (menu()) {
+      <div class="vv-menu root-menu" role="menu" tabindex="-1" [attr.aria-label]="copy.menu" (keydown)="move($event, '.vv-mi')">
+        <div class="vv-menu-label">{{ copy.menu }}</div>
+        @for (kind of catalogue()?.types; track kind.id) {
+          <button type="button" class="vv-mi" role="menuitem" (click)="choose(kind)">
+            <ki-icon [name]="kind.icon" aria-hidden="true" />{{ kind.label }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+  <ki-input type="search" size="sm" [attr.label]="copy.search" [label]="copy.search" [placeholder]="copy.searchHint" (input)="search($event)">
+    <ki-icon slot="start" name="search" />
+  </ki-input>
+  @if (roots.catalogue.isLoading()) {
+    <p class="vv-meta" role="status">{{ copy.loading }}</p>
+  } @else if (roots.catalogue.error()) {
+    <p class="vv-meta" role="status">{{ copy.listFailed }}</p>
+  } @else if (!groups().length) {
+    <p class="vv-meta" role="status">{{ query() ? copy.noMatches : copy.empty }}</p>
+  }
+  @if (roots.issue() === 'open') {
+    <p class="vv-meta" role="status">{{ copy.openFailed }}</p>
+  }
+  <div class="root-list">
+    @for (group of groups(); track group.id) {
+      <div class="root-group" role="group" [attr.aria-label]="group.label">
+        <div class="vv-group-h"><p class="vv-eyebrow">{{ group.label }}</p></div>
+        @for (root of group.roots; track root.id) {
+          <button type="button" class="vv-row root-row" [attr.aria-current]="roots.view()?.summary?.id === root.id ? 'page' : null"
+            [attr.title]="root.malformed ? copy.malformedMark : null"
+            [attr.aria-label]="root.malformed ? root.name + ' · ' + copy.malformedMark : null"
+            (click)="selected.emit(root.id)" (keydown)="move($event, '.root-row')">
+            <ki-icon [name]="group.icon" aria-hidden="true" />
+            <span>{{ root.name }}</span>
+            @if (root.malformed) {
+              <ki-icon class="root-mark" name="triangle-alert" aria-hidden="true" />
+            }
+          </button>
+        }
+      </div>
+    }
+  </div>
+</div>

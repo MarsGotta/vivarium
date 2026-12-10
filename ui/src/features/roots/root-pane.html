@@ -1,0 +1,59 @@
+<main class="root-paper" [class.new-root]="roots.draft()" [attr.aria-label]="copy.tab">
+  <div class="root-card">
+    @if (roots.view()?.summary?.malformed) {
+      <h1 class="malformed">{{ roots.view()?.summary?.name }}</h1>
+      <ki-alert tone="danger" [heading]="copy.malformed">{{ copy.malformedDetail }}</ki-alert>
+      <div class="root-original">{{ roots.view()?.unreadable }}</div>
+    } @else {
+      <header class="root-header">
+        <div class="root-type">
+          <ki-icon class="type-icon" [name]="roots.type()?.icon ?? 'file-text'" aria-hidden="true" />
+          <p class="vv-eyebrow">{{ eyebrow() }}</p>
+          @if (!roots.draft()) {
+            <ki-tooltip [label]="copy.definition" placement="bottom">
+              <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
+            </ki-tooltip>
+          }
+          @if (badge(); as status) {
+            <ki-badge size="xs" [tone]="status === copy.firm ? 'success' : 'neutral'">{{ status }}</ki-badge>
+          }
+        </div>
+        @if (roots.draft()) {
+          <form (submit)="create($event)">
+            <h1><input #nameInput [attr.aria-label]="copy.name" [attr.title]="copy.confirmName" [placeholder]="copy.menu"
+              [value]="roots.name()" [readOnly]="roots.busy()" (input)="roots.name.set(nameInput.value)"
+              (keydown.escape)="roots.busy() ? null : roots.leave()" spellcheck="false" autocorrect="off" autocapitalize="off" required /></h1>
+          </form>
+        } @else {
+          <h1>{{ roots.view()?.summary?.name }}</h1>
+        }
+      </header>
+
+      <vv-root-fields />
+
+      @if (roots.draft(); as draft) {
+        <div class="prose-hint">{{ draft.proseHint }}</div>
+        <div class="root-path vv-meta">
+          @if (roots.preview.hasValue()) {
+            {{ copy.path }} <span>{{ roots.preview.value() }}</span>
+          }
+        </div>
+      } @else {
+        <div class="root-prose" #prose></div>
+      }
+
+      @if (roots.issue() === 'create') {
+        <ki-alert tone="danger" [heading]="copy.createFailed"></ki-alert>
+      } @else if (roots.issue() === 'save') {
+        <ki-alert tone="danger" [heading]="copy.saveFailed">
+          <ki-button slot="actions" variant="quaternary" size="sm" (click)="retry()">{{ copy.retry }}</ki-button>
+          <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="roots.busy()" (click)="roots.discardAndReload()">{{ copy.discard }}</ki-button>
+        </ki-alert>
+      } @else if (roots.issue() === 'conflict') {
+        <ki-alert tone="warning" [heading]="copy.conflict">
+          <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="roots.busy()" (click)="roots.discardAndReload()">{{ copy.discard }}</ki-button>
+        </ki-alert>
+      }
+    }
+  </div>
+</main>

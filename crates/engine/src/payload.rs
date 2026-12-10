@@ -493,3 +493,163 @@ impl From<&vivarium_core::Level> for LevelInfo {
         }
     }
 }
+
+/// A root type and its template, supplied by the work's kit.
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootType {
+    /// The OKF type name.
+    pub id: String,
+    /// Singular and plural labels shown in the app.
+    pub label: String,
+    /// The navigator's group heading.
+    pub plural: String,
+    /// The icon shown in the navigator and card.
+    pub icon: String,
+    /// The folder under the work's roots directory.
+    pub folder: String,
+    /// The fields drawn by the template.
+    pub fields: Vec<RootField>,
+    /// The hint in the empty prose area.
+    pub prose_hint: String,
+}
+
+/// One field in a root template.
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+pub struct RootField {
+    /// The OKF key at the top level of the front matter.
+    pub key: String,
+    /// The card label.
+    pub label: String,
+    /// Guidance for a new root.
+    pub hint: String,
+    /// A sequence of strings or mappings.
+    #[serde(default)]
+    pub structured: bool,
+    /// Whether this structured field accepts manual edits.
+    #[serde(default)]
+    pub editable: bool,
+    /// The named columns to show together for each record.
+    #[serde(default)]
+    pub columns: Vec<String>,
+    /// Labels for the editable columns.
+    #[serde(default, rename = "columnLabels")]
+    pub column_labels: Vec<String>,
+    /// Documents suggested in each editable column.
+    #[serde(default)]
+    pub references: Vec<RootReference>,
+    /// Text between the columns of a record.
+    pub separator: Option<String>,
+}
+
+/// A kind of document a root field can refer to.
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum RootReference {
+    /// Another root in the work.
+    Root,
+    /// A branch in the work.
+    Branch,
+}
+
+/// A root in the navigator, including the fallback for unreadable front matter.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootSummary {
+    /// The root's identifier within the work.
+    pub id: String,
+    /// Type from the file or the folder when the file is unreadable.
+    pub type_id: String,
+    /// The title or file stem.
+    pub name: String,
+    /// Names that are also searchable.
+    pub aliases: Vec<String>,
+    /// The header could not be read.
+    pub malformed: bool,
+}
+
+/// The root types and roots in a work.
+#[derive(Debug, Clone, Serialize, TS)]
+pub struct RootCatalogue {
+    /// Types in the kit's order.
+    pub types: Vec<RootType>,
+    /// Files in name order.
+    pub roots: Vec<RootSummary>,
+}
+
+/// One root metadata value, separate from the prose.
+#[derive(Debug, Clone, Serialize, TS)]
+pub struct RootValue {
+    /// The field's definition from the template.
+    pub field: RootField,
+    /// Values for this field as shown in the card.
+    pub values: Vec<String>,
+    /// Structured values, with one entry per item and one cell per declared column.
+    pub records: Vec<Vec<RootCell>>,
+    /// Whether this value can be changed independently.
+    pub editable: bool,
+}
+
+/// A root record cell in source and display form.
+#[derive(Debug, Clone, Serialize, TS)]
+pub struct RootCell {
+    /// The original decoded value, if present.
+    pub value: Option<String>,
+    /// The title of a referenced document or the value itself.
+    pub label: String,
+    /// Whether the cell can be edited independently.
+    pub editable: bool,
+}
+
+/// The open root's card and editable prose.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootView {
+    /// Its navigator summary.
+    pub summary: RootSummary,
+    /// Its OKF status, when the file is readable.
+    pub status: Option<String>,
+    /// Whether aliases can be appended to the header.
+    pub alias_editable: bool,
+    /// Card rows in the template's order.
+    pub fields: Vec<RootValue>,
+    /// The editor's blocks.
+    pub blocks: Vec<Block>,
+    /// The read-only text for a malformed root.
+    pub unreadable: Option<String>,
+    /// The file token a save must match.
+    pub revision: String,
+}
+
+/// One field edited by the author.
+#[derive(Debug, Deserialize, TS)]
+pub struct RootFieldEdit {
+    /// The field's kit key.
+    pub key: String,
+    /// The new text.
+    pub value: String,
+}
+
+/// Edits to one structured field item.
+#[derive(Debug, Deserialize, TS)]
+pub struct RootRecordEdit {
+    /// The field's kit key.
+    pub key: String,
+    /// The item's position in the sequence. A position at the end appends it.
+    pub row: usize,
+    /// String values for the changed cells. Null leaves a cell as it is.
+    pub values: Vec<Option<String>>,
+}
+
+/// A batch of edits made during one pause.
+#[derive(Debug, Deserialize, TS)]
+pub struct RootEdits {
+    /// The prose blocks, when the author edited them.
+    pub blocks: Option<Vec<BlockEdit>>,
+    /// The changed scalar fields.
+    pub fields: Vec<RootFieldEdit>,
+    /// The changed list items.
+    pub records: Vec<RootRecordEdit>,
+    /// Aliases explicitly added to the root.
+    pub aliases: Vec<String>,
+}
