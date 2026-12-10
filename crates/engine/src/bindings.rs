@@ -13,6 +13,8 @@ use crate::payload::{
     SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
 };
 
+use crate::listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
+
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
 // Do not edit by hand: change the Rust type and generate this file again.\n";
 
@@ -135,8 +137,15 @@ fn as_interface(decl: &str) -> String {
 pub fn bindings() -> String {
     let cfg = Config::new();
     let body: Vec<String> = declarations(&cfg)
-        .iter()
-        .map(|decl| format!("export {}\n", as_interface(&short_arrays(decl))))
+        .into_iter()
+        .chain([
+            ListenSettings::decl(&cfg),
+            SpeechVoice::decl(&cfg),
+            SpeechControl::decl(&cfg),
+            SpeechPhase::decl(&cfg),
+            SpeechEvent::decl(&cfg),
+        ])
+        .map(|decl| format!("export {}\n", as_interface(&short_arrays(&decl))))
         .collect();
     without_trailing_spaces(&format!("{HEADER}\n{}", body.join("\n")))
 }

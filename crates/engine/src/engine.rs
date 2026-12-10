@@ -17,6 +17,7 @@ use crate::comments::{
 };
 use crate::error::EngineError;
 use crate::kit::{default_kit, matches_kit};
+use crate::listen::{self, ListenSettings, SpeechEvent};
 use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentCreated,
     CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange,
@@ -44,6 +45,8 @@ pub enum EngineEvent {
     CommentCreated(CommentCreated),
     /// A version was recorded in the author space: the versions of the open branch may have grown.
     VersionsChanged,
+    /// A macOS speech utterance began or ended.
+    Speech(SpeechEvent),
 }
 
 /// The branch in the editor: its file, the text it was read as, and the token for those bytes.
@@ -822,7 +825,10 @@ impl Engine {
         open.save_edits(store, &work, edits, base, on_disk, review)?;
         let revision = open.hash.clone();
         *reported = None;
-        Ok(SaveReceipt { revision })
+        Ok(SaveReceipt {
+            revision,
+            reading_minutes: reading_minutes(&open.document),
+        })
     }
 
     /// Keeps a note or resolves an open review comment on the saved branch.
@@ -860,6 +866,7 @@ impl Engine {
         let (blocks, recorded) = open.review_action(store, &work, &mut review, action, date, at)?;
         let receipt = CommentReceipt {
             revision: open.hash.clone(),
+            reading_minutes: blocks.as_ref().map(|_| reading_minutes(&open.document)),
             cards: review.cards(&open.document),
             blocks,
             recorded,
@@ -1091,7 +1098,10 @@ impl Engine {
         open.read_revision(base)?;
         let revision = open.apply_norm_fix(store, &work, base, placements)?;
         *reported = None;
-        Ok(SaveReceipt { revision })
+        Ok(SaveReceipt {
+            revision,
+            reading_minutes: reading_minutes(&open.document),
+        })
     }
 
     /// What the «Añadir rama» menu offers around `around`, nearest first.
@@ -1236,6 +1246,21 @@ impl Engine {
         lock(&self.state).work(work_id)
     }
 
+    /// Reads the space's Listen preferences, or changes them through the store.
+    pub fn listen_settings(
+        &self,
+        next: Option<ListenSettings>,
+    ) -> Result<ListenSettings, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        listen::settings(&root, &mut state.store, next)
+    }
+
+    /// Sends a native speech callback through the engine's event channel.
+    pub fn report_speech(&self, event: SpeechEvent) {
+        let _ = self.events.send(EngineEvent::Speech(event));
+    }
+
     /// What the publish dialog tells the author about the branch before they confirm.
     ///
     /// # Errors
@@ -1245,10 +1270,9 @@ impl Engine {
         let file = tree::resolve(&work, branch_id)
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
         let source = fs::read_to_string(&file)?;
-        let minutes = Document::parse(source).publishing_copy().minutes;
         Ok(PublishInfo {
             open_comments: comments::open_comments(&work, &file),
-            reading_minutes: u32::try_from(minutes).unwrap_or(u32::MAX),
+            reading_minutes: reading_minutes(&Document::parse(source)),
         })
     }
 
@@ -1341,10 +1365,15 @@ fn branch_view(
         status,
         publishable,
         blocks: blocks_of(document),
+        reading_minutes: reading_minutes(document),
         revision,
         modified_at: stamp.seconds(),
         comments: None,
     }
+}
+
+pub(crate) fn reading_minutes(document: &Document) -> u32 {
+    u32::try_from(document.publishing_copy().minutes).unwrap_or(u32::MAX)
 }
 
 pub(crate) fn blocks_of(document: &Document) -> Vec<Block> {

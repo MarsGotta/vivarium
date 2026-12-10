@@ -322,6 +322,10 @@ export interface CommentReceipt {
  */
 revision: string,
 /**
+ * Reading time when acceptance changed the prose.
+ */
+reading_minutes: number | null,
+/**
  * Updated cards in prose order.
  */
 cards: CommentCard[],
@@ -377,6 +381,10 @@ publishable: boolean,
  * Its prose.
  */
 blocks: Block[],
+/**
+ * Reading time of the saved prose in minutes.
+ */
+readingMinutes: number,
 /**
  * A token for the bytes read, opaque to the UI.
  */
@@ -455,7 +463,11 @@ export interface SaveReceipt {
 /**
  * A token for the bytes now on disk.
  */
-revision: string, }
+revision: string,
+/**
+ * Reading time of the saved prose in minutes.
+ */
+readingMinutes: number, }
 
 export interface CopyReceipt {
 /**
@@ -623,6 +635,10 @@ outcome: PublishOutcome,
  * A token for the bytes now on disk, opaque to the UI.
  */
 revision: string,
+/**
+ * Reading time of the saved prose in minutes.
+ */
+readingMinutes: number,
 /**
  * The file's prose when it changed outside and must be shown in place of the old text.
  */
@@ -837,3 +853,13 @@ unreadable: string | null,
  * The file token a save must match.
  */
 revision: string, }
+
+export interface ListenSettings { voice: string | null, speed: number, }
+
+export interface SpeechVoice { id: string, name: string, language: string, }
+
+export type SpeechControl = { "kind": "speak", id: number, text: string, voice: string, speed: number, } | { "kind": "pause", id: number, } | { "kind": "resume", id: number, } | { "kind": "stop", id: number, };
+
+export type SpeechPhase = "started" | "finished" | "failed";
+
+export interface SpeechEvent { id: number, phase: SpeechPhase, }

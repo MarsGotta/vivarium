@@ -25,6 +25,10 @@ import type {
   RootView,
   SaveReceipt,
   SpaceStatus,
+  ListenSettings,
+  SpeechControl,
+  SpeechEvent,
+  SpeechVoice,
   VersionList,
   VersionText,
   WorkView,
@@ -61,7 +65,21 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   }
 }
 
+// Keep Stop, Pause and Speak in order even when their IPC replies are asynchronous.
+let speechQueue = Promise.resolve();
+
+function speechControl(control: SpeechControl): Promise<void> {
+  const request = speechQueue.then(() => call<void>('speech_control', { control }));
+  speechQueue = request.catch(() => undefined);
+  return request;
+}
+
 export const client = {
+  listenSettings: (next: ListenSettings | null = null) => call<ListenSettings>('listen_settings', { next }),
+  speechVoices: () => call<SpeechVoice[]>('speech_voices'),
+  speechControl,
+  onSpeech: (handler: (event: SpeechEvent) => void): Promise<() => void> =>
+    listen<SpeechEvent>('speech-phase', (event) => handler(event.payload)),
   spaceStatus: () => call<SpaceStatus>('space_status'),
   // The text is saved, or there was none: the app may close.
   confirmClose: () => call<void>('confirm_close'),

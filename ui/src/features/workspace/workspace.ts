@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { es } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
+import { ListenStore } from '../../state/listen.store';
 import { WorkStore } from '../../state/work.store';
 import { RootPane } from '../roots';
 import { ConflictDialog } from './conflict-dialog';
@@ -15,11 +16,13 @@ import { TitleBar } from './title-bar';
 @Component({
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [ListenStore],
   imports: [TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
 })
 export class Workspace {
+  protected readonly listen = inject(ListenStore);
   protected readonly store = inject(WorkStore);
   protected readonly title = computed(() => this.store.work()?.title ?? '');
   protected readonly crumb = computed(() => {
@@ -41,6 +44,7 @@ export class Workspace {
     const workId = this.store.work()?.id;
     const branch = this.store.current();
     if (!workId || !branch?.publishable || this.publication()) return;
+    this.listen.stop();
     this.store.holdForPublish();
     this.publication.set({ workId, branch });
   }

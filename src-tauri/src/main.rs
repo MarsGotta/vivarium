@@ -7,6 +7,7 @@ mod commands;
 #[cfg(debug_assertions)]
 mod debug_window;
 mod shell;
+mod speech;
 
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -76,6 +77,9 @@ fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
             match event {
                 EngineEvent::BranchChangedOutside(change) => {
                     let _ = handle.emit(OUTSIDE_CHANGE_EVENT, change);
+                }
+                EngineEvent::Speech(event) => {
+                    let _ = handle.emit("speech-phase", event);
                 }
                 EngineEvent::CommentCreated(created) => {
                     let _ = handle.emit(COMMENT_CREATED_EVENT, created);

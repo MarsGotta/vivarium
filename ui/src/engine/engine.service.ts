@@ -4,6 +4,10 @@ import { client } from './client';
 /** The engine as the screens use it: one injectable over the typed client. */
 @Injectable({ providedIn: 'root' })
 export class Engine {
+  readonly listenSettings = client.listenSettings;
+  readonly speechVoices = client.speechVoices;
+  readonly speechControl = client.speechControl;
+  readonly onSpeech = client.onSpeech;
   readonly spaceStatus = client.spaceStatus;
   readonly confirmClose = client.confirmClose;
   readonly openWork = client.openWork;

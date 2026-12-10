@@ -77,3 +77,13 @@ vv-root {
   background: var(--vv-moss);
   vertical-align: -0.15em;
 }
+
+.vv-reading {
+  background: var(--vv-moss-tint);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--vv-moss-tint);
+}
+
+.vv-read-done {
+  color: var(--vv-ink-3);
+}

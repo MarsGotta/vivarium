@@ -9,6 +9,7 @@ mod comments;
 mod engine;
 mod error;
 mod kit;
+mod listen;
 mod payload;
 mod publish;
 mod random;
@@ -24,6 +25,7 @@ pub use comments::{
 };
 pub use engine::{Engine, EngineEvent};
 pub use error::EngineError;
+pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus,

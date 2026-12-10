@@ -144,3 +144,58 @@ h1 {
 .version-note {
   margin: 16px 0 0;
 }
+
+.listen-scroll {
+  display: contents;
+}
+
+.listen-header {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+}
+
+.listening {
+  padding: 0;
+  overflow: hidden;
+}
+
+.listening .listen-scroll {
+  display: block;
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.listening .listen-header {
+  position: static;
+  min-height: 36px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 20px 0 32px;
+}
+
+.listen-header p {
+  margin: 0;
+}
+
+.listening .column {
+  padding: 0 32px 140px;
+}
+
+.listening .heading {
+  flex-wrap: wrap;
+}
+
+.listen-error {
+  position: absolute;
+  z-index: 3;
+  right: 24px;
+  bottom: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+}

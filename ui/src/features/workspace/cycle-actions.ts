@@ -3,6 +3,7 @@ import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
 import { copyNotice } from '../../rules/phrases';
+import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -35,6 +36,7 @@ export class CycleActions {
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly store = inject(WorkStore);
+  private readonly listen = inject(ListenStore);
   private readonly norm = inject(NormStore);
   private readonly trigger = viewChild('trigger', { read: ElementRef<HTMLElement> });
   private readonly copyItem = viewChild<ElementRef<HTMLButtonElement>>('copyItem');
@@ -74,6 +76,7 @@ export class CycleActions {
   /** "Comprobar": the group's menu closes, then the open branch is checked. */
   protected check(): void {
     this.closeMenu(false);
+    this.listen.stop();
     void this.norm.check();
   }
 

@@ -31,3 +31,7 @@
   pointer-events: none;
   z-index: 1;
 }
+
+.row > vv-panel[hidden] {
+  display: none;
+}
