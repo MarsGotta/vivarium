@@ -710,7 +710,7 @@ fn inside(root: &Path, file: &Path) -> Option<String> {
 }
 
 /// Whether the path is one no version holds: git's own folder, or what Vivarium can rebuild under
-/// `.vivarium/` (the index and its journal, the tool server's address, locks and scratch files).
+/// `.vivarium/` (the index and its journal, the tool server's address, locks and temporary review journals).
 /// The author's data there (the decision log, the comments in `leaves/`, the conversations, the
 /// settings and a close in progress) belongs in versions like any other file of the work.
 fn own_path(relative: &[u8]) -> bool {
@@ -730,6 +730,7 @@ fn own_path(relative: &[u8]) -> bool {
             first.starts_with(b"index.sqlite")
                 || *first == b"mcp.json"
                 || *first == b"tmp"
+                || *first == b"comment-decisions"
                 || first.ends_with(b".lock")
         }
         None => true,

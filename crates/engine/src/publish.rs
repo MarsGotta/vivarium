@@ -15,7 +15,7 @@
 //!   were read: a change that lands between the read and the write refuses the write, and nothing
 //!   is retried.
 
-use std::fs;
+use std::{fs, path::Path};
 #[cfg(debug_assertions)]
 use std::{
     path::PathBuf,
@@ -24,7 +24,8 @@ use std::{
 
 use vivarium_core::{Document, is_published, mark_published, split};
 
-use crate::engine::{Open, blocks_of, edit};
+use crate::comments::{CommentEditState, CommentPlacement};
+use crate::engine::{Open, advance_review, blocks_of};
 use crate::error::EngineError;
 use crate::payload::{BlockEdit, PublishOutcome, PublishReceipt};
 use crate::store::{self, Stamp, Store};
@@ -41,30 +42,34 @@ const HOLD_LIMIT: Duration = Duration::from_secs(60);
 /// (nothing is written), or when the branch has no front matter to mark.
 pub(crate) fn publish(
     store: &mut Store,
+    work: &Path,
     open: &mut Open,
     edits: Option<Vec<BlockEdit>>,
     editor_base: &str,
     today: &str,
+    review: Option<CommentEditState>,
 ) -> Result<PublishReceipt, EngineError> {
-    let on_disk = fs::read(&open.path)?;
-    let base = store::hash(&on_disk);
-    if edits.is_some() && (base != editor_base || open.hash != editor_base) {
-        return Err(EngineError::ExternalEditConflict);
-    }
-    let editor_is_behind = editor_base != open.hash;
-    let source = String::from_utf8(on_disk)
-        .map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
-    let changed_outside = split(&source).body != split(open.document.source()).body;
-    let document = document_to_mark(open, source, changed_outside);
+    let (document, base, reload) = read_to_publish(open, editor_base, edits.is_some())?;
+    let (placements, checkpoint) = review.map_or_else(
+        || (None, open.comment_checkpoint.clone()),
+        |review| (Some(review.placements), review.checkpoint),
+    );
     let (document, outcome) = if is_published(document.source()) {
         (document, PublishOutcome::AlreadyPublished)
     } else {
+        let edited = match edits {
+            Some(edits) => open.compose(edits, checkpoint.as_deref())?,
+            None => document,
+        };
         (
-            write_mark(store, open, document, edits, &base, today)?,
+            write_mark(store, work, open, edited, &base, today, placements)?,
             PublishOutcome::Marked,
         )
     };
     open.document = document;
+    if outcome == PublishOutcome::Marked {
+        open.comment_checkpoint = checkpoint;
+    }
     open.hash = store::hash(open.document.source().as_bytes());
     if let Ok(stamp) = Stamp::of(&open.path) {
         open.stamp = stamp;
@@ -72,35 +77,59 @@ pub(crate) fn publish(
     Ok(PublishReceipt {
         outcome,
         revision: open.hash.clone(),
-        blocks: (changed_outside || editor_is_behind).then(|| blocks_of(&open.document)),
+        blocks: reload.then(|| blocks_of(&open.document)),
+        comments: reload
+            .then(|| open.review_cards(store, work).ok())
+            .flatten(),
     })
 }
 
-fn document_to_mark(open: &Open, source: String, changed_outside: bool) -> Document {
-    if changed_outside {
+fn read_to_publish(
+    open: &Open,
+    editor_base: &str,
+    has_edits: bool,
+) -> Result<(Document, String, bool), EngineError> {
+    let on_disk = fs::read(&open.path)?;
+    let base = store::hash(&on_disk);
+    let editor_is_behind = editor_base != open.hash;
+    if has_edits && (base != editor_base || editor_is_behind) {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    let source = String::from_utf8(on_disk)
+        .map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
+    let changed_outside = split(&source).body != split(open.document.source()).body;
+    let document = if changed_outside {
         Document::parse(source)
     } else {
         open.document.resplice(source)
-    }
+    };
+    Ok((document, base, changed_outside || editor_is_behind))
 }
 
 fn write_mark(
     store: &mut Store,
+    work: &Path,
     open: &Open,
     document: Document,
-    edits: Option<Vec<BlockEdit>>,
     base: &str,
     today: &str,
+    placements: Option<Vec<CommentPlacement>>,
 ) -> Result<Document, EngineError> {
-    let document = match edits {
-        Some(edits) => document.compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?,
-        None => document,
-    };
     let marked = mark_published(document.source(), today)
         .ok_or_else(|| EngineError::Invalid("the branch has no front matter to mark".to_owned()))?;
+    let marked = document.resplice(marked);
+    let revision = store::hash(marked.source().as_bytes());
+    let review = if placements.is_some()
+        || split(document.source()).body == split(open.document.source()).body
+    {
+        open.stage_review_edits(store, work, &marked, &revision, placements)?
+    } else {
+        None
+    };
     hold_write();
-    open.write_from(store, &marked, base)?;
-    Ok(document.resplice(marked))
+    open.write_from(store, marked.source(), base)?;
+    advance_review(review, store, &revision);
+    Ok(marked)
 }
 
 /// Debug builds alone: `VIVARIUM_DEBUG_PUBLISH_HOLD=<path>` holds the write between the read made

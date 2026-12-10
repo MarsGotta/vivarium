@@ -65,6 +65,15 @@ h1 {
   font-weight: 500;
 }
 
+.selection-actions {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: var(--vv-s1);
+  border-radius: var(--vv-review-toolbar-radius);
+  z-index: 1;
+}
+
 /* While a version is read, as Versiones draws it: the panel's colour instead of paper, a sunk bar
    on top, and the version under it in a column 640 wide with 40 of air above and 32 at the sides.
    The bar stays and the version scrolls beneath it. */

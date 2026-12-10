@@ -24,11 +24,6 @@
   padding: 0 12px;
 }
 
-/* Leave the canvas's comments slot empty while that tab is unavailable. */
-.comments-slot {
-  visibility: hidden;
-}
-
 .empty {
   flex: 1 1 auto;
   display: flex;

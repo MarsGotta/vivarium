@@ -1,4 +1,4 @@
-<main class="pane" [class.reading]="reading()" [class.vv-resuming]="resuming()">
+<main #pane class="pane" [class.reading]="reading()" [class.vv-resuming]="resuming()">
   @if (reading(); as version) {
     <div class="version-bar" role="status">
       <ki-icon class="version-icon" name="history" aria-hidden="true" />
@@ -32,4 +32,12 @@
       <div #host class="prose-host" [hidden]="!view()"></div>
     </div>
   </div>
+  @if (!reading() && selection(); as point) {
+    <div class="vv-pop selection-actions" role="toolbar" [attr.aria-label]="commentCopy.selection"
+      [style.top.px]="point.top" [style.left.px]="point.left">
+      <ki-button variant="quaternary" size="sm" (pointerdown)="preserveSelection($event)" (click)="comment()">
+        <ki-icon slot="start" name="message-square-plus" />{{ commentCopy.comment }}
+      </ki-button>
+    </div>
+  }
 </main>

@@ -17,6 +17,9 @@ pub enum EngineError {
     /// The text could not be written to its file; nothing was written.
     #[error("the text could not be saved: {0}")]
     SaveFailed(String),
+    /// The comment can no longer be applied at its original quote.
+    #[error("the comment anchor has changed")]
+    StaleComment,
     /// The request does not make sense.
     #[error("invalid request: {0}")]
     Invalid(String),
@@ -33,6 +36,7 @@ impl EngineError {
             EngineError::NotASpace => (ErrorCode::NotASpace, None),
             EngineError::NotFound(what) => (ErrorCode::NotFound, Some(what.clone())),
             EngineError::ExternalEditConflict => (ErrorCode::ExternalEditConflict, None),
+            EngineError::StaleComment => (ErrorCode::StaleComment, None),
             EngineError::SaveFailed(why) => (ErrorCode::SaveFailed, Some(why.clone())),
             EngineError::Invalid(why) => (ErrorCode::Invalid, Some(why.clone())),
             EngineError::Io(why) => (ErrorCode::Io, Some(why.clone())),
@@ -53,5 +57,14 @@ impl From<std::io::Error> for EngineError {
 impl From<vivarium_core::EditError> for EngineError {
     fn from(error: vivarium_core::EditError) -> Self {
         EngineError::Invalid(error.to_string())
+    }
+}
+
+impl From<crate::store::WriteError> for EngineError {
+    fn from(error: crate::store::WriteError) -> Self {
+        match error {
+            crate::store::WriteError::Changed => Self::ExternalEditConflict,
+            crate::store::WriteError::Io(error) => Self::SaveFailed(error.to_string()),
+        }
     }
 }

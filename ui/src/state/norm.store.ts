@@ -77,7 +77,8 @@ export class NormStore {
     const { loaded } = current;
     const branchId = loaded.view.id;
     const edits = this.work.editSerial();
-    const receipt = await this.engine.fixNorm(work.id, branchId, loaded.revision).catch((error: unknown) => this.fixRefused(error));
+    const placements = editor.normCommentPlacements(current.slips);
+    const receipt = await this.engine.fixNorm(work.id, branchId, loaded.revision, placements).catch((error: unknown) => this.fixRefused(error));
     if (!receipt) return;
     // The write took time; apply it to the editor only while the editor still holds the very text the
     // check read. Typing shifts the offsets and another part reuses the block ids, so either would make

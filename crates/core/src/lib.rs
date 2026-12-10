@@ -9,6 +9,7 @@
 
 mod blocks;
 mod branch;
+mod comments;
 mod diff;
 mod document;
 mod error;
@@ -22,6 +23,7 @@ mod publish;
 mod publishing;
 
 pub use branch::{BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch};
+pub use comments::{CommentProse, CommentSpan, Quote};
 pub use document::{Block, BlockKind, Document, Edit};
 pub use error::EditError;
 pub use frontmatter::{Split, field, split};

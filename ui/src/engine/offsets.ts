@@ -7,3 +7,8 @@
 export function textPosition(blockPos: number, utf16Offset: number): number {
   return blockPos + 1 + utf16Offset;
 }
+
+/** Inverse of textPosition, for selections made in the editor. */
+export function textOffset(blockPos: number, position: number): number {
+  return position - textPosition(blockPos, 0);
+}

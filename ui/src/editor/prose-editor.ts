@@ -8,13 +8,20 @@ import Text from '@tiptap/extension-text';
 import { Placeholder, UndoRedo } from '@tiptap/extensions';
 import { Node as ProseNode } from '@tiptap/pm/model';
 import { EditorState } from '@tiptap/pm/state';
+import { DocAttrStep } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
-import type { Block, BlockEdit, NormSlip } from '../engine/bindings';
+import type { Block, BlockEdit, CommentCard, CommentEditState, CommentPlacement, CommentRange, NormSlip } from '../engine/bindings';
 import { type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
 import { FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-marks';
 import { closeHistory } from '@tiptap/pm/history';
+import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
+
+const CHECKPOINT = 'commentCheckpoint';
+const ProseDocument = Document.extend({
+  addAttributes: () => ({ [CHECKPOINT]: { default: null, rendered: false } }),
+});
 
 export interface ProseEditorOptions {
   element: HTMLElement;
@@ -22,6 +29,8 @@ export interface ProseEditorOptions {
   placeholder: string;
   /** Called when the author changes the text, never when a branch is loaded. */
   onEdit: () => void;
+  onSelection: () => void;
+  onComment: (id: string) => void;
 }
 
 export class ProseEditor {
@@ -29,14 +38,16 @@ export class ProseEditor {
   private readonly element: HTMLElement;
   private known = new Set<string>();
   private suppressEdit = false;
+  private readonly selectionChanged: () => void;
 
   constructor(options: ProseEditorOptions) {
     this.element = options.element;
+    this.selectionChanged = options.onSelection;
     this.editor = new Editor({
       element: options.element,
       injectCSS: false,
       extensions: [
-        Document,
+        ProseDocument,
         Text,
         IdentifiedParagraph,
         FixedBlock,
@@ -46,6 +57,7 @@ export class ProseEditor {
         UniqueBlockIds,
         KeepFixedBlocks,
         NormMarks,
+        CommentMarks.configure({ select: options.onComment }),
         Placeholder.configure({ placeholder: options.placeholder }),
       ],
       editorProps: {
@@ -58,6 +70,7 @@ export class ProseEditor {
           autocapitalize: 'off',
         },
       },
+      onSelectionUpdate: options.onSelection,
       onUpdate: () => {
         if (!this.suppressEdit) options.onEdit();
       },
@@ -74,10 +87,6 @@ export class ProseEditor {
     this.element.hidden = false;
   }
 
-  setEditable(editable: boolean): void {
-    this.editor.setEditable(editable, false);
-  }
-
   /** Shows a branch's blocks. Neither an edit nor an undo step: the history starts again. */
   load(blocks: readonly Block[]): void {
     const doc = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));
@@ -85,6 +94,7 @@ export class ProseEditor {
     this.editor.view.updateState(state);
     this.known = knownIdsOf(blocks);
     this.reveal();
+    this.selectionChanged();
   }
 
   /** The blocks as the engine saves them. */
@@ -102,6 +112,68 @@ export class ProseEditor {
     return docTexts(this.json());
   }
 
+  /** Places the panel's saved comments without adding editor marks or an undo step. */
+  showComments(cards: readonly CommentCard[], active: string | null): void {
+    const { state, view } = this.editor;
+    const anchors = readAnchors(state.doc, cards);
+    view.dispatch(state.tr.setMeta(COMMENT_KEY, { anchors, active }));
+  }
+
+  activateComment(id: string | null): void {
+    const { state, view } = this.editor;
+    const marks = COMMENT_KEY.getState(state);
+    if (marks) view.dispatch(state.tr.setMeta(COMMENT_KEY, { ...marks, active: id }));
+  }
+
+  commentPlacements(): CommentPlacement[] {
+    const { state } = this.editor;
+    return placementsOf(state.doc, COMMENT_KEY.getState(state)?.anchors ?? []);
+  }
+
+  reviewEdits(): CommentEditState {
+    const checkpoint: unknown = this.editor.state.doc.attrs[CHECKPOINT];
+    return { placements: this.commentPlacements(), checkpoint: typeof checkpoint === 'string' ? checkpoint : null };
+  }
+
+  commentSelection(): { ranges: CommentRange[]; quote: string; top: number; left: number } | null {
+    if (!this.editor.isEditable) return null;
+    const { doc, selection } = this.editor.state;
+    const { from, to } = selection;
+    const ranges = rangesOf(doc, from, to);
+    if (!ranges.length) return null;
+    const point = this.editor.view.coordsAtPos(from);
+    return { ranges, quote: doc.textBetween(from, to, '\n\n'), top: point.top, left: point.left };
+  }
+
+  /** A local store operation keeps its editor revision still until the receipt arrives. */
+  setEditable(editable: boolean): void {
+    this.editor.setEditable(editable, false);
+  }
+
+  /** Mirrors one accepted splice as one history transaction; the store already saved it. */
+  applyCommentBlocks(blocks: readonly Block[], replaced: readonly CommentRange[], before: string, after: string): void {
+    const { state, view } = this.editor;
+    const next = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));
+    if (state.doc.content.eq(next.content)) return;
+    const tr = commentTransaction(state, next, replaced);
+    if (!tr || !tr.doc.content.eq(next.content)) {
+      this.load(blocks);
+      view.focus();
+      return;
+    }
+    this.suppressEdit = true;
+    // The change and its checkpoint are undone together. Saving can recover the source even
+    // when several undo steps or more typing happen before the next autosave.
+    view.dispatch(state.tr.step(new DocAttrStep(CHECKPOINT, before)).setMeta('addToHistory', false));
+    const accepted = closeHistory(this.editor.state.tr);
+    for (const step of tr.steps) accepted.step(step);
+    view.dispatch(accepted.step(new DocAttrStep(CHECKPOINT, after)));
+    view.dispatch(closeHistory(this.editor.state.tr));
+    this.suppressEdit = false;
+    this.known = knownIdsOf(blocks);
+    view.focus();
+  }
+
   /** Draws a check's slips as wavy underlines. A decoration, not an edit: nothing is saved or undone. */
   markNorm(slips: readonly NormSlip[]): void {
     const set = normDecorations(this.editor.state.doc, slips);
@@ -111,6 +183,14 @@ export class ProseEditor {
   /** Takes the underlines away. */
   clearNorm(): void {
     this.editor.view.dispatch(this.editor.state.tr.setMeta(NORM_KEY, DecorationSet.empty));
+  }
+
+  normCommentPlacements(slips: readonly NormSlip[]): CommentPlacement[] {
+    const { state } = this.editor;
+    const anchors = COMMENT_KEY.getState(state)?.anchors ?? [];
+    if (!anchors.length) return [];
+    const tr = fixTransaction(state, slips);
+    return placementsOf(tr.doc, anchors.map((anchor) => mapAnchor(anchor, tr)));
   }
 
   /** Applies a fix as one undo step. The file is already written, so this is not a new edit to save.
@@ -142,4 +222,28 @@ export class ProseEditor {
   private json(): DocJson {
     return this.editor.getJSON() as DocJson;
   }
+}
+
+function commentTransaction(state: EditorState, next: ProseNode, replaced: readonly CommentRange[]) {
+  const first = replaced[0];
+  const last = replaced.at(-1);
+  if (!first || !last) return null;
+  const { doc } = state;
+  const start = positionOf(doc, first.blockId, first.start);
+  const end = positionOf(doc, last.blockId, last.end);
+  if (start === null || end === null) return null;
+  const delta = next.content.size - doc.content.size;
+  const replacementEnd = end + delta;
+  if (replacementEnd >= start) {
+    const splice = state.tr.replace(start, end, next.slice(start, replacementEnd));
+    if (splice.doc.content.eq(next.content)) return splice;
+  }
+  // When the splice also changes paragraph structure, widen it only as far as the nodes differ.
+  // Keep the accepted occurrence inside the step even when identical text makes the diff shorter.
+  const diffStart = doc.content.findDiffStart(next.content);
+  const diffEnd = doc.content.findDiffEnd(next.content);
+  if (diffStart === null || !diffEnd) return null;
+  const from = Math.min(start, diffStart);
+  const to = Math.max(end, diffEnd.a, from - delta);
+  return state.tr.replace(from, to, next.slice(from, to + delta));
 }

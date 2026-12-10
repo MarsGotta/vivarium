@@ -1,16 +1,19 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::Duration;
+use std::{collections::BTreeMap, fs};
 
 use vivarium_core::{
     Block as CoreBlock, BlockKind, Document, Edit, Kit, Run as CoreRun, Slip as CoreSlip,
     check as norm_check, field, read_branch as branch_info, split,
 };
 
-use crate::comments;
+use crate::comments::{
+    self, AcceptedSplice, CommentAction, CommentEditState, CommentPlacement, CommentReceipt,
+    CommentStatus, Pending, Review,
+};
 use crate::error::EngineError;
 use crate::kit::default_kit;
 use crate::payload::{
@@ -49,6 +52,8 @@ pub(crate) struct Open {
     pub(crate) hash: String,
     pub(crate) stamp: Stamp,
     pub(crate) publishable: bool,
+    comment_undo: BTreeMap<String, Document>,
+    pub(crate) comment_checkpoint: Option<String>,
 }
 
 impl Open {
@@ -70,6 +75,237 @@ impl Open {
             .write(&self.path, source.as_bytes(), base)
             .map_err(refused)
     }
+}
+
+impl Open {
+    pub(crate) fn review_cards(
+        &self,
+        store: &mut Store,
+        work: &Path,
+    ) -> Result<Vec<comments::CommentCard>, EngineError> {
+        let mut review = Review::read(work, &self.path, &self.hash)?;
+        drop(review.recover(store, work, &self.branch_id, &self.hash));
+        review.track_open(store, &self.document)?;
+        Ok(review.cards(&self.document))
+    }
+
+    pub(crate) fn compose(
+        &self,
+        edits: Vec<BlockEdit>,
+        checkpoint: Option<&str>,
+    ) -> Result<Document, EngineError> {
+        let Some(previous) = checkpoint
+            .filter(|&saved| self.comment_checkpoint.as_deref() != Some(saved))
+            .and_then(|saved| self.comment_undo.get(saved))
+        else {
+            return Self::compose_edits(&self.document, edits);
+        };
+        // History only changes the editor's body. Keep any later publication metadata.
+        let current = split(self.document.source());
+        let body = split(previous.source()).body;
+        let previous = previous.resplice(format!("{}{}{body}", current.bom, current.front));
+        if editor_edits(&previous) == edits {
+            return Ok(previous);
+        }
+        Self::compose_edits(&previous, edits)
+    }
+
+    fn compose_edits(document: &Document, edits: Vec<BlockEdit>) -> Result<Document, EngineError> {
+        Ok(document.compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?)
+    }
+
+    fn save_edits(
+        &mut self,
+        store: &mut Store,
+        work: &Path,
+        edits: Vec<BlockEdit>,
+        base: &str,
+        on_disk: Vec<u8>,
+        edits_review: Option<CommentEditState>,
+    ) -> Result<(), EngineError> {
+        let (placements, checkpoint) = edits_review.map_or_else(
+            || (None, self.comment_checkpoint.clone()),
+            |review| (Some(review.placements), review.checkpoint),
+        );
+        let composed = self.compose(edits, checkpoint.as_deref())?;
+        let target = store::hash(composed.source().as_bytes());
+        let review = placements
+            .map(|placements| {
+                self.stage_review_edits(store, work, &composed, &target, Some(placements))
+            })
+            .transpose()?
+            .flatten();
+        if on_disk != composed.source().as_bytes() {
+            self.write_from(store, composed.source(), base)?;
+        }
+        advance_review(review, store, &target);
+        self.hash = target;
+        self.stamp = Stamp::of(&self.path)?;
+        self.document = composed;
+        self.comment_checkpoint = checkpoint;
+        Ok(())
+    }
+
+    fn apply_norm_fix(
+        &mut self,
+        store: &mut Store,
+        work: &Path,
+        base: &str,
+        placements: Option<Vec<CommentPlacement>>,
+    ) -> Result<String, EngineError> {
+        let slips = norm_check(&self.document);
+        let source = splice_slips(self.document.source(), &slips);
+        // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
+        // or undo would name the wrong one.
+        let document = self.document.resplice(source);
+        let revision = store::hash(document.source().as_bytes());
+        let review = placements
+            .map(|placements| {
+                self.stage_review_edits(store, work, &document, &revision, Some(placements))
+            })
+            .transpose()?
+            .flatten();
+        self.write_from(store, document.source(), base)?;
+        advance_review(review, store, &revision);
+        self.document = document;
+        self.hash.clone_from(&revision);
+        self.stamp = Stamp::of(&self.path)?;
+        Ok(revision)
+    }
+
+    pub(crate) fn stage_review_edits(
+        &self,
+        store: &mut Store,
+        work: &Path,
+        composed: &Document,
+        target: &str,
+        placements: Option<Vec<CommentPlacement>>,
+    ) -> Result<Option<Review>, EngineError> {
+        let Ok(mut review) = Review::read(work, &self.path, &self.hash) else {
+            return Ok(None);
+        };
+        // A log that cannot be repaired yet must never stop the author from saving prose.
+        drop(review.recover(store, work, &self.branch_id, &self.hash));
+        match placements {
+            Some(placements) => review.stage_edits(store, composed, target, placements)?,
+            None => review.stage_revision(store, composed, target)?,
+        }
+        Ok(Some(review))
+    }
+
+    fn recover_review(&self, store: &mut Store, work: &Path) -> Result<(), EngineError> {
+        if let Ok(mut review) = Review::read(work, &self.path, &self.hash) {
+            review.recover(store, work, &self.branch_id, &self.hash)?;
+        }
+        Ok(())
+    }
+
+    fn review_action(
+        &mut self,
+        store: &mut Store,
+        work: &Path,
+        review: &mut Review,
+        action: CommentAction,
+        date: &str,
+        at: &str,
+    ) -> Result<(Option<Vec<Block>>, bool), EngineError> {
+        let (updated, next) = match action {
+            CommentAction::Note { id, ranges, text } => {
+                review.note(store, &self.document, id, ranges, text, at)?;
+                return Ok((None, true));
+            }
+            CommentAction::Reject { id, reason } => {
+                (review.decide(&id, CommentStatus::Rejected, reason)?, None)
+            }
+            CommentAction::Accept {
+                id,
+                ranges,
+                quote,
+                proposal,
+            } => {
+                let next = review.plan_accept(&self.document, &id, ranges, &quote, &proposal)?;
+                (
+                    review.decide(&id, CommentStatus::Accepted, None)?,
+                    Some(next),
+                )
+            }
+        };
+        self.write_review_decision(store, work, review, updated, next, date)
+    }
+
+    fn write_review_decision(
+        &mut self,
+        store: &mut Store,
+        work: &Path,
+        review: &mut Review,
+        updated: comments::Comment,
+        next: Option<AcceptedSplice>,
+        date: &str,
+    ) -> Result<(Option<Vec<Block>>, bool), EngineError> {
+        let target = next.as_ref().map_or_else(
+            || self.hash.clone(),
+            |splice| store::hash(splice.document.source().as_bytes()),
+        );
+        if let Some(splice) = &next
+            && self.hash != target
+        {
+            review.stage_splice(store, &self.document, splice, &target, &updated.id)?;
+        }
+        let mut pending = Pending::new(target.clone(), date, updated);
+        review.prepare(store, &pending)?;
+        let changed = self.hash != target;
+        let blocks = self.write_review_prose(store, review, next, target)?;
+        if changed {
+            drop(review.mark_applied(store, &mut pending));
+            drop(review.advance(store, &self.hash));
+        }
+        let recorded = review.finish(store, work, &self.branch_id, pending).is_ok();
+        Ok((blocks, recorded))
+    }
+
+    fn write_review_prose(
+        &mut self,
+        store: &mut Store,
+        review: &mut Review,
+        next: Option<AcceptedSplice>,
+        target: String,
+    ) -> Result<Option<Vec<Block>>, EngineError> {
+        let Some(splice) = next else { return Ok(None) };
+        let next = splice.document;
+        if self.hash != target {
+            if let Err(error) = self.write_from(store, next.source(), &self.hash) {
+                drop(review.cancel());
+                drop(review.advance(store, &self.hash));
+                return Err(error);
+            }
+            let previous = std::mem::replace(&mut self.document, next);
+            self.comment_undo.insert(self.hash.clone(), previous);
+            self.comment_undo
+                .insert(target.clone(), self.document.clone());
+            self.comment_checkpoint = Some(target.clone());
+            self.hash = target;
+            if let Ok(stamp) = Stamp::of(&self.path) {
+                self.stamp = stamp;
+            }
+        }
+        Ok(Some(blocks_of(&self.document)))
+    }
+}
+
+pub(crate) fn advance_review(review: Option<Review>, store: &mut Store, target: &str) {
+    if let Some(mut review) = review {
+        drop(review.advance(store, target));
+    }
+}
+
+fn editor_edits(document: &Document) -> Vec<BlockEdit> {
+    blocks_of(document)
+        .into_iter()
+        .map(|block| match block {
+            Block::Paragraph { id, runs } => BlockEdit::Paragraph { id: Some(id), runs },
+            Block::Fixed { id, text, .. } => BlockEdit::Fixed { id, text },
+        })
+        .collect()
 }
 
 struct State {
@@ -274,6 +510,7 @@ impl Engine {
         // Hold the same lock as a save so recovery cannot pick up a file still being saved.
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
         let State { launch, store, .. } = &mut *state;
         let keeps_versions = store.keeps_versions(launch.space()?);
         store::restore_interrupted_saves(&work);
@@ -326,12 +563,19 @@ impl Engine {
     /// When the work or the branch is not there, or the file is not text.
     pub fn open_branch(&self, work_id: &str, branch_id: &str) -> Result<BranchView, EngineError> {
         let mut state = lock(&self.state);
-        let (view, open) = self.read_branch(
-            &state.work(work_id)?,
-            work_id,
-            branch_id,
-            state.open.as_ref(),
-        )?;
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let (mut view, mut open) =
+            self.read_branch(&work, work_id, branch_id, state.open.as_ref())?;
+        if let Some(old) = state
+            .open
+            .as_mut()
+            .filter(|old| old.path == open.path && old.hash == open.hash)
+        {
+            open.comment_undo = std::mem::take(&mut old.comment_undo);
+            open.comment_checkpoint = old.comment_checkpoint.take();
+        }
+        view.comments = open.review_cards(&mut state.store, &work).ok();
         state.open = Some(open);
         state.reported = None;
         Ok(view)
@@ -363,8 +607,11 @@ impl Engine {
         edits: Vec<BlockEdit>,
         base: &str,
         keep_mine: bool,
+        review: Option<CommentEditState>,
     ) -> Result<SaveReceipt, EngineError> {
         let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
         let State {
             open,
             reported,
@@ -379,18 +626,53 @@ impl Engine {
             return Err(EngineError::ExternalEditConflict);
         }
         let on_disk = open.read_revision(base)?;
-        let composed = open
-            .document
-            .compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?;
-        if on_disk != composed.source().as_bytes() {
-            open.write_from(store, composed.source(), base)?;
-        }
-        open.hash = store::hash(composed.source().as_bytes());
-        open.stamp = Stamp::of(&open.path)?;
-        open.document = composed;
+        open.save_edits(store, &work, edits, base, on_disk, review)?;
         let revision = open.hash.clone();
         *reported = None;
         Ok(SaveReceipt { revision })
+    }
+
+    /// Keeps a note or resolves an open review comment on the saved branch.
+    ///
+    /// # Errors
+    /// If the branch changed, the comment is stale, or its files cannot be written.
+    pub fn comment_action(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        revision: &str,
+        action: CommentAction,
+        date: &str,
+        at: &str,
+    ) -> Result<CommentReceipt, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let State {
+            open,
+            reported,
+            store,
+            ..
+        } = &mut *state;
+        let open = open
+            .as_mut()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .ok_or(EngineError::StaleComment)?;
+        if open.hash != revision {
+            return Err(EngineError::StaleComment);
+        }
+        open.read_revision(revision)?;
+        let mut review = Review::read(&work, &open.path, revision)?;
+        review.recover(store, &work, branch_id, revision)?;
+        let (blocks, recorded) = open.review_action(store, &work, &mut review, action, date, at)?;
+        let receipt = CommentReceipt {
+            revision: open.hash.clone(),
+            cards: review.cards(&open.document),
+            blocks,
+            recorded,
+        };
+        *reported = None;
+        Ok(receipt)
     }
 
     /// What the Versions tab lists for a branch: when its file last changed, and the versions that
@@ -595,8 +877,11 @@ impl Engine {
         work_id: &str,
         branch_id: &str,
         base: &str,
+        placements: Option<Vec<CommentPlacement>>,
     ) -> Result<SaveReceipt, EngineError> {
         let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
         let State {
             open,
             reported,
@@ -607,20 +892,11 @@ impl Engine {
             .as_mut()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        let on_disk = fs::read(&open.path).ok();
-        if open.hash != base || on_disk.as_deref().map(store::hash).as_deref() != Some(base) {
+        if open.hash != base {
             return Err(EngineError::ExternalEditConflict);
         }
-        let slips = norm_check(&open.document);
-        let source = splice_slips(open.document.source(), &slips);
-        open.write_from(store, &source, base)?;
-        // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
-        // or undo would name the wrong one.
-        let document = open.document.resplice(source);
-        open.document = document;
-        open.hash = store::hash(open.document.source().as_bytes());
-        open.stamp = Stamp::of(&open.path)?;
-        let revision = open.hash.clone();
+        open.read_revision(base)?;
+        let revision = open.apply_norm_fix(store, &work, base, placements)?;
         *reported = None;
         Ok(SaveReceipt { revision })
     }
@@ -678,11 +954,12 @@ impl Engine {
     ) -> Result<BranchView, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
         let State {
             open,
             launch,
             reported,
-            ..
+            store,
         } = &mut *state;
         let root = launch.space()?;
         let open = open
@@ -696,15 +973,19 @@ impl Engine {
             .position(|node| node.id == branch_id)
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
         let current = open.read_revision(&open.hash)?;
+        open.recover_review(store, &work)?;
         let snapshot = SavedFile::new(&open.path, current);
         let bytes = document.source().as_bytes();
         let revision = store::hash(bytes);
         let stamp = store::recover(root, snapshot, bytes.to_vec()).map_err(refused)?;
         open.publishable = self.kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
-        let view = branch_view(&nodes, index, &document, revision, stamp, open.publishable);
+        let mut view = branch_view(&nodes, index, &document, revision, stamp, open.publishable);
         open.hash = view.revision.clone();
         open.stamp = stamp;
         open.document = document;
+        open.comment_undo.clear();
+        open.comment_checkpoint = None;
+        view.comments = open.review_cards(store, &work).ok();
         *reported = None;
         Ok(view)
     }
@@ -741,6 +1022,8 @@ impl Engine {
             hash: view.revision.clone(),
             stamp,
             publishable,
+            comment_undo: BTreeMap::new(),
+            comment_checkpoint: None,
         };
         Ok((view, open))
     }
@@ -788,8 +1071,11 @@ impl Engine {
         edits: Option<Vec<BlockEdit>>,
         base: &str,
         date: &str,
+        review: Option<CommentEditState>,
     ) -> Result<PublishReceipt, EngineError> {
         let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
         let State {
             open,
             reported,
@@ -801,7 +1087,11 @@ impl Engine {
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .filter(|open| open.publishable)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        let receipt = publish::publish(store, open, edits, base, date)?;
+        let receipt = publish::publish(store, &work, open, edits, base, date, review)?;
+        if receipt.blocks.is_some() {
+            open.comment_undo.clear();
+            open.comment_checkpoint = None;
+        }
         *reported = None;
         Ok(receipt)
     }
@@ -859,6 +1149,7 @@ fn branch_view(
         blocks: blocks_of(document),
         revision,
         modified_at: stamp.seconds(),
+        comments: None,
     }
 }
 
@@ -987,6 +1278,391 @@ mod tests {
         Ok(folder)
     }
 
+    const COMMENT_ID: &str = "735bf8e1-f71f-4f20-917a-abac5059a4e7";
+
+    fn branch_with_comment(
+        source: &str,
+        suffix: &str,
+    ) -> Result<(tempfile::TempDir, Engine, PathBuf, BranchView), Box<dyn std::error::Error>> {
+        let (space, branches, backup) = space_with_a_part_moved_aside()?;
+        let path = branches.join("part-2.md");
+        fs::rename(backup, &path)?;
+        fs::write(&path, source)?;
+        let work = space.path().join(WORK);
+        store::review::leaves(&work, &path)?.save(&mut Store::default(), &serde_json::json!({
+            "version": 1,
+            "comments": [{
+                "id": COMMENT_ID, "author": "ai", "label": "voz",
+                "quote": "marea", "prefix": "La ", "suffix": suffix,
+                "rationale": "Elige la palabra precisa.", "proposal": "niebla",
+                "status": "open", "reason": null, "createdAt": "2026-12-09T12:00:00Z", "thread": []
+            }]
+        })).map_err(EngineError::from)?;
+        let (events, _receiver) = std::sync::mpsc::channel();
+        let engine = Engine::start(events)?;
+        engine.open_space(space.path());
+        let shown = engine.open_branch(WORK, BRANCH)?;
+        Ok((space, engine, path, shown))
+    }
+
+    fn offered_ranges(shown: &BranchView) -> Vec<comments::CommentRange> {
+        shown
+            .comments
+            .as_deref()
+            .and_then(|cards| cards.first())
+            .map_or_else(Vec::new, |card| card.ranges.clone())
+    }
+
+    #[test]
+    fn comment_acceptance_and_undo_preserve_exact_bytes_and_record_authorship()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let original = ORIGINAL.replace("marea", "**marea**").replace('\n', "\r\n");
+        let (space, engine, path, shown) = branch_with_comment(&original, "** subía.")?;
+        let accepted = engine.comment_action(
+            WORK,
+            BRANCH,
+            &shown.revision,
+            CommentAction::Accept {
+                id: COMMENT_ID.to_owned(),
+                ranges: offered_ranges(&shown),
+                quote: "marea".to_owned(),
+                proposal: "niebla".to_owned(),
+            },
+            "2026-12-09",
+            "2026-12-09T12:00:00Z",
+        )?;
+        assert!(accepted.recorded);
+        assert_eq!(
+            fs::read_to_string(&path)?,
+            original.replace("marea", "niebla")
+        );
+        assert_eq!(accepted.cards[0].comment.status, CommentStatus::Accepted);
+        let log = fs::read_to_string(space.path().join(WORK).join(".vivarium/decisions.jsonl"))?;
+        let decision: serde_json::Value = serde_json::from_str(&log)?;
+        assert_eq!(decision["quote"], "marea");
+        assert_eq!(decision["proposedBy"], "ai");
+        assert_eq!(decision["decidedBy"], "author");
+
+        let undo = editor_edits(&Document::parse(original.clone()));
+        engine.save_branch(
+            WORK,
+            BRANCH,
+            undo,
+            &accepted.revision,
+            false,
+            Some(CommentEditState {
+                placements: vec![],
+                checkpoint: Some(shown.revision),
+            }),
+        )?;
+        assert_eq!(fs::read_to_string(path)?, original);
+        Ok(())
+    }
+
+    #[test]
+    fn two_acceptances_can_be_undone_before_one_save_without_losing_an_escape() -> Tested {
+        let original = ORIGINAL.replace("subía.", r"subía\!");
+        let (space, engine, path, _) = branch_with_comment(&original, " subía!")?;
+        add_punctuation_comment(&space.path().join(WORK), &path)?;
+
+        let shown = engine.open_branch(WORK, BRANCH)?;
+        let cards = shown.comments.as_deref().ok_or("missing cards")?;
+        let first = accept_card(&engine, &shown.revision, &cards[1])?;
+        let second = accept_card(&engine, &first.revision, &first.cards[0])?;
+        assert_eq!(
+            fs::read_to_string(&path)?,
+            original.replace(r"\!", "?").replace("marea", "niebla")
+        );
+        engine.save_branch(
+            WORK,
+            BRANCH,
+            editor_edits(&Document::parse(original.clone())),
+            &second.revision,
+            false,
+            Some(CommentEditState {
+                placements: vec![],
+                checkpoint: Some(shown.revision),
+            }),
+        )?;
+        assert_eq!(fs::read_to_string(path)?, original);
+        Ok(())
+    }
+
+    fn add_punctuation_comment(work: &Path, path: &Path) -> Tested {
+        let mut leaves = store::review::leaves(work, path)?;
+        let mut data = leaves
+            .decode::<serde_json::Value>()?
+            .ok_or("missing leaves")?;
+        let comments = data["comments"].as_array_mut().ok_or("missing comments")?;
+        let mut punctuation = comments[0].clone();
+        punctuation["id"] = "punctuation".into();
+        punctuation["quote"] = "!".into();
+        punctuation["prefix"] = "La marea subía".into();
+        punctuation["suffix"] = "".into();
+        punctuation["proposal"] = "?".into();
+        comments.push(punctuation);
+        leaves
+            .save(&mut Store::default(), &data)
+            .map_err(EngineError::from)?;
+        Ok(())
+    }
+
+    fn accept_card(
+        engine: &Engine,
+        revision: &str,
+        card: &comments::CommentCard,
+    ) -> Result<CommentReceipt, EngineError> {
+        engine.comment_action(
+            WORK,
+            BRANCH,
+            revision,
+            CommentAction::Accept {
+                id: card.comment.id.clone(),
+                ranges: card.ranges.clone(),
+                quote: card.comment.quote.clone(),
+                proposal: card
+                    .comment
+                    .proposal
+                    .clone()
+                    .ok_or(EngineError::StaleComment)?,
+            },
+            "2026-12-09",
+            "2026-12-09T12:00:00Z",
+        )
+    }
+
+    #[test]
+    fn acceptance_refuses_a_replacement_changed_after_the_card_was_read() -> Tested {
+        let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
+        let mut leaves = store::review::leaves(&space.path().join(WORK), &path)?;
+        let mut data = leaves
+            .decode::<serde_json::Value>()?
+            .ok_or("missing leaves")?;
+        data["comments"][0]["proposal"] = "mar".into();
+        leaves
+            .save(&mut Store::default(), &data)
+            .map_err(EngineError::from)?;
+        let cards = shown.comments.as_deref().ok_or("missing cards")?;
+        assert!(matches!(
+            accept_card(&engine, &shown.revision, &cards[0]),
+            Err(EngineError::StaleComment)
+        ));
+        assert_eq!(fs::read_to_string(path)?, ORIGINAL);
+        Ok(())
+    }
+
+    #[test]
+    fn a_known_repeat_keeps_its_position_through_publication_and_detaches_after_an_outside_edit()
+    -> Tested {
+        let head = split(ORIGINAL).front;
+        let paragraph = format!("{}eco{}", "a".repeat(32), "b".repeat(32));
+        let source = format!("{head}\n{paragraph}\n\n{paragraph}");
+        let (_space, engine, path, shown) = branch_with_comment(&source, " subía.")?;
+        const NOTE: &str = "dbe172ff-504d-4612-9b67-a0d62cd45b02";
+        engine.comment_action(
+            WORK,
+            BRANCH,
+            &shown.revision,
+            CommentAction::Note {
+                id: NOTE.to_owned(),
+                ranges: vec![comments::CommentRange {
+                    block_id: "b0".to_owned(),
+                    start: 32,
+                    end: 35,
+                }],
+                text: "Revisar el eco.".to_owned(),
+            },
+            "2026-12-09",
+            "2026-12-09T12:00:00Z",
+        )?;
+        engine.publish_branch(WORK, BRANCH, None, &shown.revision, "2026-12-09", None)?;
+        let published = engine.open_branch(WORK, BRANCH)?;
+        let note = published
+            .comments
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .find(|card| card.comment.id == NOTE)
+            .ok_or("missing note")?;
+        assert_eq!(note.ranges[0].block_id, "b0");
+
+        let published_source = fs::read_to_string(&path)?;
+        let outside = format!("{}\n{paragraph}", split(&published_source).front);
+        fs::write(&path, outside)?;
+        let reloaded = engine.open_branch(WORK, BRANCH)?;
+        let note = reloaded
+            .comments
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .find(|card| card.comment.id == NOTE)
+            .ok_or("missing note")?;
+        assert!(note.ranges.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn a_pending_acceptance_allows_a_save_and_is_recorded_after_an_outside_revision() -> Tested {
+        let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
+        let log = space.path().join(WORK).join(".vivarium/decisions.jsonl");
+        fs::create_dir(&log)?;
+        let cards = shown.comments.as_deref().ok_or("missing cards")?;
+        let accepted = accept_card(&engine, &shown.revision, &cards[0])?;
+        assert!(!accepted.recorded);
+        let (edited, typed) = save_after_outside_edit(&engine, &path)?;
+        fs::remove_dir(&log)?;
+        save_test_prose(&engine, &edited.revision, &typed)?;
+        assert_recovered_comment(&engine, &log)
+    }
+
+    fn save_after_outside_edit(
+        engine: &Engine,
+        path: &Path,
+    ) -> Result<(SaveReceipt, String), Box<dyn std::error::Error>> {
+        let outside = fs::read_to_string(path)? + "\n\nTexto de fuera.";
+        fs::write(path, &outside)?;
+        let reloaded = engine.open_branch(WORK, BRANCH)?;
+        let typed = outside.replace("de fuera", "del autor");
+        let edited = save_test_prose(engine, &reloaded.revision, &typed)?;
+        assert_eq!(fs::read_to_string(path)?, typed);
+        Ok((edited, typed))
+    }
+
+    fn assert_recovered_comment(engine: &Engine, log: &Path) -> Tested {
+        let entry: serde_json::Value = serde_json::from_str(&fs::read_to_string(log)?)?;
+        assert_eq!(entry["commentId"], COMMENT_ID);
+        let cards = engine
+            .open_branch(WORK, BRANCH)?
+            .comments
+            .ok_or("missing cards")?;
+        assert_eq!(cards[0].comment.status, CommentStatus::Accepted);
+        Ok(())
+    }
+
+    fn save_test_prose(
+        engine: &Engine,
+        revision: &str,
+        source: &str,
+    ) -> Result<SaveReceipt, EngineError> {
+        engine.save_branch(
+            WORK,
+            BRANCH,
+            editor_edits(&Document::parse(source.to_owned())),
+            revision,
+            false,
+            Some(CommentEditState {
+                placements: vec![],
+                checkpoint: None,
+            }),
+        )
+    }
+
+    #[test]
+    fn versioning_a_rejection_keeps_the_leaves_and_log_without_changing_prose() -> Tested {
+        let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
+        let root = space.path();
+        first_version(root)?;
+        engine.comment_action(
+            WORK,
+            BRANCH,
+            &shown.revision,
+            CommentAction::Reject {
+                id: COMMENT_ID.to_owned(),
+                reason: Some(comments::CommentReason::Estilo),
+            },
+            "2026-12-09",
+            "2026-12-09T12:00:00Z",
+        )?;
+        engine.close_work();
+
+        let leaves = format!("{WORK}/.vivarium/leaves/{BRANCH}.json");
+        let log = format!("{WORK}/.vivarium/decisions.jsonl");
+        let changed = ask_in(
+            root,
+            &["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"],
+        )?;
+        assert_eq!(changed.lines().collect::<Vec<_>>(), [&log, &leaves]);
+        for file in [&log, &leaves] {
+            assert_eq!(
+                ask_in(root, &["show", &format!("HEAD:{file}")])?,
+                fs::read_to_string(root.join(file))?,
+            );
+        }
+        assert_eq!(fs::read_to_string(path)?, ORIGINAL);
+        Ok(())
+    }
+
+    #[test]
+    fn a_deleted_anchor_stays_detached_even_when_the_same_words_return()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let original = format!("{ORIGINAL}\n\nLa marea bajaba.");
+        let (_space, engine, path, shown) = branch_with_comment(&original, " subía.")?;
+        assert_eq!(offered_ranges(&shown).len(), 1);
+        let changed = original.replacen("marea", "niebla", 1);
+        let typing = editor_edits(&Document::parse(changed.clone()));
+        let placements = vec![CommentPlacement {
+            id: COMMENT_ID.to_owned(),
+            ranges: vec![],
+        }];
+        engine.save_branch(
+            WORK,
+            BRANCH,
+            typing,
+            &shown.revision,
+            false,
+            Some(CommentEditState {
+                placements,
+                checkpoint: None,
+            }),
+        )?;
+        assert_eq!(fs::read_to_string(&path)?, changed);
+        engine.close_work();
+        assert!(offered_ranges(&engine.open_branch(WORK, BRANCH)?).is_empty());
+        fs::write(path, original)?;
+        assert!(offered_ranges(&engine.open_branch(WORK, BRANCH)?).is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn a_proposal_cannot_write_over_an_outside_edit_before_the_watcher_fires()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
+        let outside = ORIGINAL.replace("marea", "mar");
+        fs::write(&path, &outside)?;
+        let refused = engine.comment_action(
+            WORK,
+            BRANCH,
+            &shown.revision,
+            CommentAction::Accept {
+                id: COMMENT_ID.to_owned(),
+                ranges: offered_ranges(&shown),
+                quote: "marea".to_owned(),
+                proposal: "niebla".to_owned(),
+            },
+            "2026-12-09",
+            "2026-12-09T12:00:00Z",
+        );
+        assert!(matches!(refused, Err(EngineError::ExternalEditConflict)));
+        assert_eq!(fs::read_to_string(path)?, outside);
+        assert!(
+            !space
+                .path()
+                .join(WORK)
+                .join(".vivarium/decisions.jsonl")
+                .exists()
+        );
+        assert_eq!(
+            engine
+                .open_branch(WORK, BRANCH)?
+                .comments
+                .unwrap_or_default()[0]
+                .comment
+                .status,
+            CommentStatus::Open
+        );
+        Ok(())
+    }
+
     #[test]
     fn copy_flush_refuses_a_snapshot_older_than_the_reloaded_file()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -1001,7 +1677,7 @@ mod tests {
         fs::write(&path, &outside)?;
         engine.open_branch(WORK, BRANCH)?;
 
-        let save = engine.save_branch(WORK, BRANCH, Vec::new(), &shown.revision, false);
+        let save = engine.save_branch(WORK, BRANCH, Vec::new(), &shown.revision, false, None);
 
         assert!(matches!(save, Err(EngineError::ExternalEditConflict)));
         assert_eq!(fs::read_to_string(path)?, outside);
@@ -1225,7 +1901,7 @@ mod tests {
     /// the bytes the part holds.
     fn type_in(engine: &Engine, text: &str) -> Result<(), EngineError> {
         let base = engine.peek_branch("work", PART)?.revision;
-        engine.save_branch("work", PART, vec![paragraph_edit(text)], &base, false)?;
+        engine.save_branch("work", PART, vec![paragraph_edit(text)], &base, false, None)?;
         Ok(())
     }
 
@@ -1249,6 +1925,7 @@ mod tests {
             Some(vec![paragraph_edit("The last edit before publication.")]),
             &space.revision,
             "2026-12-09",
+            None,
         )?;
         let published = space.read()?;
         assert!(published.contains("The last edit before publication."));

@@ -79,6 +79,16 @@
   --vv-r-window: 12px;
   --vv-shadow-pop: 0 0 0 1px rgba(30,32,28,0.08), 0 8px 24px -6px rgba(30,32,28,0.18);
 
+  --vv-review-line: 1px;
+  --vv-review-state-line: rgba(var(--vv-ink-rgb), 0.09);
+  --vv-review-active-line: 1.5px;
+  --vv-review-gap: 10px;
+  --vv-review-toolbar-radius: 10px;
+  --vv-review-card-inset: 14px;
+  --vv-review-quote-size: 14px;
+  --vv-review-quote-leading: 22px;
+  --vv-review-card-estimate: 152px;
+
   /* ——— Kimen re-pintado con Vivarium ——— */
   --ki-font-family-body: var(--vv-font-ui);
   --ki-typography-family-body: var(--vv-font-ui);
