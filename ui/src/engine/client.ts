@@ -8,6 +8,10 @@ import type {
   BlockEdit,
   BranchView,
   CopyReceipt,
+  CommentAction,
+  CommentEditState,
+  CommentPlacement,
+  CommentReceipt,
   ErrorCode,
   NormReport,
   OutsideChange,
@@ -21,7 +25,7 @@ import type {
   WorkView,
 } from './bindings';
 
-const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'invalid', 'io'];
+const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'staleComment', 'invalid', 'io'];
 
 /** What the engine refused, with the stable code the interface switches on. */
 export class EngineError extends Error {
@@ -66,13 +70,16 @@ export const client = {
   // Reads the file as it is now without making it the open one: the version that came from outside.
   peekBranch: (workId: string, branchId: string) => call<BranchView>('peek_branch', { workId, branchId }),
   // `base` is the editor's revision, or the outside revision the author chose to replace.
-  saveBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[], target: { base: string; keepMine?: boolean }) =>
-    call<SaveReceipt>('save_branch', { workId, branchId, blocks, base: target.base, keepMine: target.keepMine ?? false }),
+  saveBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[], target: { base: string; keepMine?: boolean; review: CommentEditState }) =>
+    call<SaveReceipt>('save_branch', { workId, branchId, blocks, base: target.base, keepMine: target.keepMine ?? false, review: target.review }),
+  commentAction: (workId: string, branchId: string, revision: string, action: CommentAction) =>
+    call<CommentReceipt>('comment_action', { workId, branchId, revision, action }),
   copyForPublishing: (workId: string, branchId: string, revision: string) =>
     call<CopyReceipt>('copy_for_publishing', { workId, branchId, revision }),
   // The norm check reads the branch as saved; the fix splices only the slips over the bytes it read.
   checkNorm: (workId: string, branchId: string) => call<NormReport>('check_norm', { workId, branchId }),
-  fixNorm: (workId: string, branchId: string, base: string) => call<SaveReceipt>('fix_norm', { workId, branchId, base }),
+  fixNorm: (workId: string, branchId: string, base: string, placements: CommentPlacement[]) =>
+    call<SaveReceipt>('fix_norm', { workId, branchId, base, placements }),
   addOptions: (workId: string, aroundId: string | null) => call<AddOption[]>('add_options', { workId, aroundId }),
   // Without a parent the branch goes at the top of the work.
   addBranch: (workId: string, parentId: string | null, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),
@@ -85,8 +92,8 @@ export const client = {
   /** Calls `handler` each time the engine records a version in the author space. Returns how to stop. */
   onVersionsChanged: (handler: () => void): Promise<() => void> => listen('versions-changed', () => handler()),
   publishInfo: (workId: string, branchId: string) => call<PublishInfo>('publish_info', { workId, branchId }),
-  publishBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[] | null, base: string) =>
-    call<PublishReceipt>('publish_branch', { workId, branchId, blocks, base }),
+  publishBranch: (workId: string, branchId: string, target: { edits: readonly BlockEdit[] | null; base: string; review: CommentEditState | null }) =>
+    call<PublishReceipt>('publish_branch', { workId, branchId, blocks: target.edits, base: target.base, review: target.review }),
   /** Calls `handler` each time the window or the app is asked to close. Returns how to stop. */
   onCloseRequested: (handler: () => void): Promise<() => void> => listen('close-requested', () => handler()),
   /** Calls `handler` each time the engine sees the open branch change on disk. Returns how to stop. */

@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CopyReceipt, Follow, OutsideChange, PublishReceipt, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, OutsideChange, PublishReceipt, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, type Timers } from '../rules/autosave';
@@ -8,6 +8,7 @@ import { NOW, versionName, versionRows, type VersionRow } from '../rules/version
 import { EditorBridge } from './editor-bridge';
 
 export type SaveState = 'saved' | 'unsaved';
+type ReviewResult = 'done' | 'stale' | 'failed' | 'pending';
 
 /** A branch shown in the editor; a new object each time it is loaded, so the editor knows to show it. */
 export interface Loaded {
@@ -93,6 +94,8 @@ export class WorkStore {
   readonly focusSerial = signal(0);
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
+  readonly commentCards = signal<CommentCard[] | null>(null);
+  readonly activeComment = signal<string | null>(null);
   readonly current = computed(() => {
     const view = this.loaded()?.view;
     return view ? { ...view, status: this.branchStatus() } : null;
@@ -162,6 +165,7 @@ export class WorkStore {
     this.reading.set(null);
     this.versions.set(null);
     if (view) this.show(view);
+    else this.setCommentCards(null);
     this.resume.set(resume.whereWeAre || resume.follow ? resume : null);
   }
 
@@ -177,6 +181,7 @@ export class WorkStore {
       await this.engine.closeWork();
       this.work.set(null);
       this.loaded.set(null);
+      this.setCommentCards(null);
       this.resume.set(null);
       this.reading.set(null);
       void this.loadVersions();
@@ -294,6 +299,7 @@ export class WorkStore {
   /** The author changed the text. */
   edited(): void {
     this.editSerial.update((count) => count + 1);
+    this.refreshCommentPlacements();
     this.scheduler.edited();
   }
 
@@ -321,8 +327,67 @@ export class WorkStore {
     const loaded = this.loaded();
     if (loaded?.view.id !== branchId) return;
     loaded.revision = revision;
-    // The file changed just now: "Ahora" says when.
+    this.refreshCommentPlacements();
     void this.loadVersions();
+  }
+
+  selectComment(id: string | null): void {
+    this.activeComment.set(id);
+    this.bridge.editor?.activateComment(id);
+  }
+
+  private setCommentCards(cards: CommentCard[] | null): void {
+    this.commentCards.set(cards);
+    this.bridge.editor?.showComments(cards ?? [], this.activeComment());
+  }
+
+  private refreshCommentPlacements(): void {
+    const cards = this.commentCards();
+    if (!cards?.length) return;
+    const placements = this.bridge.editor?.commentPlacements() ?? [];
+    const ranges = new Map(placements.map((placement) => [placement.id, placement.ranges]));
+    this.commentCards.set(cards.map((card) => ({ ...card, ranges: ranges.get(card.comment.id) ?? card.ranges })));
+  }
+
+  /** Flushes typing and mirrors a saved review action while holding the editor's revision still. */
+  async review(action: CommentAction): Promise<ReviewResult> {
+    const loaded = this.loaded();
+    const work = this.work();
+    const stamp = this.editSerial();
+    if (!loaded || !work || !this.bridge.editor || this.reading()) return 'failed';
+    let result: ReviewResult = 'failed';
+    await this.withSettledEditor(async () => {
+      if (this.loaded() !== loaded || this.editSerial() !== stamp) {
+        result = 'stale';
+        return;
+      }
+      result = await this.writeReview(work.id, loaded, action);
+    });
+    return result;
+  }
+
+  private async writeReview(
+    workId: string, loaded: Loaded, action: CommentAction,
+  ): Promise<ReviewResult> {
+    try {
+      const receipt = await this.engine.commentAction(workId, loaded.view.id, loaded.revision, action);
+      this.updateReview(loaded, receipt, action);
+      return receipt.recorded ? 'done' : 'pending';
+    } catch (error) {
+      return error instanceof EngineError && ['staleComment', 'externalEditConflict'].includes(error.code)
+        ? 'stale' : 'failed';
+    }
+  }
+
+  private updateReview(loaded: Loaded, receipt: CommentReceipt, action: CommentAction): void {
+    const before = loaded.revision;
+    loaded.revision = receipt.revision;
+    if (receipt.blocks && action.kind === 'accept') {
+      this.bridge.editor?.applyCommentBlocks(receipt.blocks, action.ranges, before, receipt.revision);
+      this.editSerial.update((count) => count + 1);
+      void this.loadVersions();
+    }
+    this.setCommentCards(receipt.cards);
   }
 
   /** Keep pending typing available for the confirmation while the publish dialog is open. */
@@ -355,7 +420,8 @@ export class WorkStore {
     const editor = this.bridge.editor;
     if (!loaded || !editor) return 'failed';
     const edits = this.scheduler.unsaved ? editor.edits() : null;
-    const receipt = await this.engine.publishBranch(workId, branchId, edits, loaded.revision);
+    const review = edits ? editor.reviewEdits() : null;
+    const receipt = await this.engine.publishBranch(workId, branchId, { edits, base: loaded.revision, review });
     if (this.loadedBranch(workId, branchId) !== loaded) return 'failed';
     this.showPublication(loaded, receipt);
     if (receipt.outcome === 'marked' && edits) this.acknowledgePublication(edits);
@@ -364,9 +430,9 @@ export class WorkStore {
 
   private showPublication(loaded: Loaded, receipt: PublishReceipt): void {
     if (receipt.blocks) {
-      this.show({ ...loaded.view, status: 'published', blocks: receipt.blocks, revision: receipt.revision });
+      this.show({ ...loaded.view, status: 'published', blocks: receipt.blocks, comments: receipt.comments, revision: receipt.revision });
     } else {
-      loaded.revision = receipt.revision;
+      this.writtenOutsideSave(loaded.view.id, receipt.revision);
       this.showBranchStatus(loaded.view, 'published');
     }
   }
@@ -421,7 +487,7 @@ export class WorkStore {
     }
     const edits = editor.edits();
     try {
-      const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: theirs.revision, keepMine: true });
+      const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: theirs.revision, keepMine: true, review: editor.reviewEdits() });
       loaded.revision = receipt.revision;
     } catch (error) {
       if (error instanceof EngineError && error.code === 'externalEditConflict') await this.present();
@@ -488,7 +554,9 @@ export class WorkStore {
     this.scheduler.reset();
     this.saveState.set('saved');
     // Load the prose and its revision together before another action can take an editor snapshot.
+    if (this.loaded()?.view.id !== view.id) this.activeComment.set(null);
     this.bridge.editor?.load(view.blocks);
+    this.setCommentCards(view.comments);
     this.loaded.set({ view, revision: view.revision });
     this.showBranchStatus(view, view.status);
     const nodes = this.work()?.nodes ?? [];
@@ -555,7 +623,7 @@ export class WorkStore {
     if (!work || !loaded || !editor) return 'saved';
     const edits = editor.edits();
     try {
-      const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: loaded.revision });
+      const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: loaded.revision, review: editor.reviewEdits() });
       loaded.revision = receipt.revision;
     } catch (error) {
       return this.saveRefused(error);

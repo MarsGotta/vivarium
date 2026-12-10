@@ -169,7 +169,7 @@ function drawnIsDark(background) {
 /**
  * Every difference between the app's versions screen and the drawing's, as the scenarios state them: layout,
  * spacing, sizes, type, colors, icons and copy. Collects them all before failing, so one run names each.
- * The app shows Chat and Versiones (writing-18 and versions-3), with the drawn space for Comentarios empty.
+ * The app shows Chat, Comentarios and Versiones (writing-18, comments-8 and versions-3).
  */
 export function compareVersions(app, drawn, { what }) {
   const d = new Differences(what);
@@ -193,14 +193,11 @@ export function compareVersions(app, drawn, { what }) {
 
   // The panel.
   if (boxOf('the panel', app.panel, drawn.panel)) type('the panel', app.panel, drawn.panel, ['background']);
-  d.equal('the tabs the app shows', app.tabs.map((tab) => tab.text).join(' | '), 'Chat | Versiones');
-  const appTab = app.tabs.find((tab) => tab.text === 'Versiones');
-  const drawnTab = drawn.tabs.find((t) => t.text === 'Versiones');
-  d.ok('the tab "Versiones" is shown in the app', appTab);
-  d.ok('the tab "Versiones" is drawn', drawnTab);
-  if (appTab && drawnTab) {
-    for (const key of ['left', 'top', 'width', 'height']) near(`the tab "Versiones": ${key}`, appTab[key], drawnTab[key]);
-    type('the tab "Versiones"', appTab, drawnTab, ['size', 'weight', 'color']);
+  d.equal('the tabs the app shows', app.tabs.map((tab) => tab.text).join(' | '), drawn.tabs.map((tab) => tab.text).join(' | '));
+  for (const drawnTab of drawn.tabs) {
+    const name = `the tab "${drawnTab.text}"`;
+    const appTab = app.tabs.find((tab) => tab.text === drawnTab.text);
+    if (boxOf(name, appTab, drawnTab)) type(name, appTab, drawnTab, ['size', 'weight', 'color']);
   }
   if (boxOf('the tab strip', app.strip, drawn.strip, ['left', 'top', 'width', 'height'])) {
     // nothing else

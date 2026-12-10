@@ -671,7 +671,7 @@ fn source_range(
     Some(at..at)
 }
 
-fn escaped(ch: char) -> String {
+pub(crate) fn escaped(ch: char) -> String {
     match ch {
         '\\' | '*' | '_' | '`' => format!("\\{ch}"),
         '\n' | '\r' => " ".to_owned(),

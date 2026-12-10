@@ -8,8 +8,8 @@
 // app on the history and clock the scenarios name, with a 1440×900 web view in the appearance asked through
 // VIVARIUM_DEBUG_APPEARANCE, and compares the panel, its list and its rows, the bar of the version, its
 // buttons, its title, its prose and its note with the drawing's: place, sizes, type, colors and copy. The
-// drawing shows three tabs and the app shows the two that work, "Chat" and "Versiones", in the order the canvas
-// draws them; the panel opens on the chat (writing-18), so the author chooses the tab of the versions first.
+// three working tabs follow the canvas order (writing-18, comments-8 and versions-3). The panel opens on
+// the chat (writing-18), so the author chooses the tab of the versions first.
 // The reviewer and the person compare the screenshots the test writes (the app, the artboard, and both side by
 // side) in GDD_EVIDENCE_DIR, or in a new temporary folder named in the output.
 import assert from 'node:assert/strict';
@@ -20,10 +20,11 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { removeSpace } from '../support/space.mjs';
-import { eventually, expandAll, openBranch, openWork, page, showsPhrase } from '../support/ui.mjs';
+import { reviewComment, seedComments } from '../support/review-comments.mjs';
+import { bytes, removeSpace, splitBranch } from '../support/space.mjs';
+import { eventually, expandAll, openBranch, openWork, page } from '../support/ui.mjs';
 import {
-  AUTOMATIC, DRAWN_NAMES, DRAWN_PROSE, chooseRow, chooseVersionsTab, launchVersions, moment, panelRows, prepareDrawnSpace,
+  AUTOMATIC, DRAWN_NAMES, DRAWN_PROSE, PART_2, chooseRow, chooseVersionsTab, launchVersions, moment, panelRows, prepareDrawnSpace,
   versionsPage,
 } from '../support/versions.mjs';
 import { compareVersions, measureInApp, measureOnArtboard } from '../support/versions-design.mjs';
@@ -33,6 +34,12 @@ const NOW = moment(2026, 12, 9, 15, 10);
 const HINT = 'Automáticas al hacer una pausa larga, al aceptar una propuesta y al cerrar un ciclo.';
 const NOTE = 'Recuperar no borra nada: crea una versión nueva con este texto.';
 const OUT = process.env.GDD_EVIDENCE_DIR ? path.resolve(process.env.GDD_EVIDENCE_DIR) : mkdtempSync(path.join(tmpdir(), 'vivarium-versions-'));
+
+function visibleHighlights() {
+  return [...document.querySelectorAll('main .vv-leaf')]
+    .filter((mark) => mark.getClientRects().length > 0)
+    .map((mark) => mark.textContent);
+}
 
 for (const [appearance, artboard] of [['light', 'Versiones'], ['dark', 'OscuroVersiones']]) {
   test(`versions-3 · in the ${appearance} appearance at 1440×900, the Versions panel and the read-only view of a version match ${artboard}.dc.html in layout, spacing, sizes, type, colors, icons and copy, and show the tabs that work`, async (t) => {
@@ -62,12 +69,17 @@ for (const [appearance, artboard] of [['light', 'Versiones'], ['dark', 'OscuroVe
       const shotDrawn = await drawing.screenshot({ type: 'png' });
       writeFileSync(path.join(OUT, `versions-${appearance}-artboard.png`), shotDrawn);
 
+      // Comments-8 highlights the live text. Versions-4 shows a separate read-only view.
+      const quote = 'El muelle olía a sal y a gasóleo';
+      seedComments(space, [reviewComment(splitBranch(bytes(space, PART_2)).body, quote)]);
       app = await launchVersions(space, { now: NOW, appearance });
       const { browser } = app;
       await sizeViewport(browser, 1440, 900);
       await openWork(browser);
       await expandAll(browser);
       await openBranch(browser, 'Parte (II)');
+      await eventually(() => browser.execute(visibleHighlights), (marks) => marks.includes(quote),
+        { message: 'the comment highlight on the live text' });
       await chooseVersionsTab(browser);
       await eventually(() => panelRows(browser), (rows) => rows.length === 5, { timeout: 10_000, message: 'the panel listing "Ahora" and the four versions of part 2' });
       await chooseRow(browser, AUTOMATIC);
@@ -88,16 +100,16 @@ for (const [appearance, artboard] of [['light', 'Versiones'], ['dark', 'OscuroVe
       writeFileSync(path.join(OUT, `versions-${appearance}-side-by-side.png`), await pair.screenshot({ type: 'png', fullPage: true }));
       t.diagnostic(`screenshots for the reviewer and the person: ${OUT}`);
 
+      assert.deepEqual(await browser.execute(visibleHighlights), [], 'the version preview shows live comment highlights');
       const measured = await measureInApp(browser);
       compareVersions(measured, drawn, { what: `the versions screen in the ${appearance} appearance does not match ${artboard}.dc.html` });
 
-      // What the drawing shows and no change has brought yet is absent. Corrected for the merge with main, citing
-      // writing-18 ("the panel shows the tab "Chat" with "El chat necesita una IA""): the chat's tab works and is shown.
-      const words = await page(browser, 'shownWords', 'panel');
-      for (const tab of ['Comentarios']) assert.ok(!showsPhrase(words, tab), `the panel shows the tab "${tab}", which a later change brings`);
       const screen = await page(browser, 'shownWords', null);
       for (const word of ['commit', 'hash']) assert.ok(!screen.some((shown) => new RegExp(word, 'i').test(shown)), `the screen shows the word "${word}"`);
       assert.ok(!screen.some((shown) => /^[0-9a-f]{7,64}$/.test(shown)), 'the screen shows a hash of a version');
+      await page(browser, 'click', 'Volver a ahora', 'editor');
+      await eventually(() => browser.execute(visibleHighlights), (marks) => marks.includes(quote),
+        { message: 'the comment highlight after returning to the live text' });
     } finally {
       if (app) await app.close();
       await renderer.close();

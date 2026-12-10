@@ -17,6 +17,7 @@ mod history;
 mod versions;
 
 mod decisions;
+pub(crate) mod review;
 
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsString;
@@ -82,7 +83,26 @@ impl Store {
         work: &Path,
         decision: &Decision<'_>,
     ) -> io::Result<()> {
-        let file = decisions::append(work, decision)?;
+        self.append_log(work, decision, None)
+    }
+
+    /// Completes a review decision even if an earlier attempt already appended its entry.
+    pub(crate) fn append_review_decision(
+        &mut self,
+        work: &Path,
+        decision: &Decision<'_>,
+        comment_id: &str,
+    ) -> io::Result<()> {
+        self.append_log(work, decision, Some(comment_id))
+    }
+
+    fn append_log(
+        &mut self,
+        work: &Path,
+        decision: &Decision<'_>,
+        comment_id: Option<&str>,
+    ) -> io::Result<()> {
+        let file = decisions::append(work, decision, comment_id)?;
         self.remember(file);
         Ok(())
     }
@@ -341,10 +361,26 @@ impl Backup {
 /// with the newest content goes back to that name when nothing is there, and the older ones stay
 /// where they are. Nothing is ever put over a file that is there.
 ///
-/// Only ordinary files under the work are recovered. Hidden directories and symbolic links are
-/// skipped, and whatever cannot be read or moved is left as it is: a folder Vivarium may not look
-/// into never keeps a work from opening.
+/// Only ordinary files under the work are recovered. Of the hidden directories, only the review
+/// sidecar folders are scanned. Symbolic links and unreadable folders are skipped.
 pub(crate) fn restore_interrupted_saves(dir: &Path) {
+    restore_folder(dir);
+    let metadata = dir.join(".vivarium");
+    if is_real_directory(&metadata) {
+        for folder in ["leaves", "comment-anchors", "comment-decisions"] {
+            let path = metadata.join(folder);
+            if is_real_directory(&path) {
+                restore_folder(&path);
+            }
+        }
+    }
+}
+
+fn is_real_directory(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
+}
+
+fn restore_folder(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -355,7 +391,7 @@ pub(crate) fn restore_interrupted_saves(dir: &Path) {
         };
         if kind.is_dir() {
             if !item.file_name().as_encoded_bytes().starts_with(b".") {
-                restore_interrupted_saves(&item.path());
+                restore_folder(&item.path());
             }
         } else if kind.is_file() {
             backups.extend(Backup::of(&item));
@@ -535,6 +571,22 @@ mod tests {
         assert_eq!(fs::read(&target)?, original.as_bytes());
         assert!(!backup.exists());
         assert_eq!(fs::read_to_string(pending)?, "Unfinished save");
+        Ok(())
+    }
+
+    #[test]
+    fn interrupted_leaves_update_restores_the_original_sidecar() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let dir = work.path().join(".vivarium/leaves/branches");
+        fs::create_dir_all(&dir)?;
+        let backup = dir.join(".part-2.md.json.vivarium-old-123-0");
+        let original = r#"{"version":1,"comments":[{"id":"note"}]}"#;
+        fs::write(&backup, original)?;
+
+        restore_interrupted_saves(work.path());
+
+        assert_eq!(fs::read_to_string(dir.join("part-2.md.json"))?, original);
+        assert!(!backup.exists());
         Ok(())
     }
 

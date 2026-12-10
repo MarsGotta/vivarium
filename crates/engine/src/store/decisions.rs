@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
@@ -9,6 +9,7 @@ use rustix::io::Errno;
 use serde::Serialize;
 
 use super::SavedFile;
+use crate::comments::{CommentAuthor, CommentReason};
 
 static APPENDS: Mutex<()> = Mutex::new(());
 
@@ -17,7 +18,7 @@ pub(crate) struct Decision<'a> {
     pub(crate) date: &'a str,
     pub(crate) branch: &'a str,
     #[serde(flatten)]
-    pub(crate) action: Action,
+    pub(crate) action: Action<'a>,
 }
 
 #[derive(Serialize)]
@@ -26,8 +27,21 @@ pub(crate) struct Decision<'a> {
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub(crate) enum Action {
+pub(crate) enum Action<'a> {
     Copy,
+    AcceptComment {
+        comment_id: &'a str,
+        quote: &'a str,
+        proposal: &'a str,
+        proposed_by: CommentAuthor,
+        decided_by: CommentAuthor,
+    },
+    RejectComment {
+        comment_id: &'a str,
+        quote: &'a str,
+        reason: Option<CommentReason>,
+        decided_by: CommentAuthor,
+    },
     Check {
         norm_warnings: usize,
         consistency: bool,
@@ -35,11 +49,19 @@ pub(crate) enum Action {
 }
 
 /// Appends a complete record while holding the file lock shared by all Vivarium log writers.
-pub(super) fn append(work_path: &Path, decision: &Decision<'_>) -> io::Result<SavedFile> {
+pub(super) fn append(
+    work_path: &Path,
+    decision: &Decision<'_>,
+    comment_id: Option<&str>,
+) -> io::Result<SavedFile> {
     let _append = APPENDS.lock().unwrap_or_else(PoisonError::into_inner);
     let mut file = open_log(work_path)?;
     lock_file(&file)?;
-    let bytes = append_line(&mut file, serde_json::to_vec(decision)?)?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    if !comment_id.is_some_and(|id| has_comment_decision(&bytes, decision.branch, id)) {
+        append_line(&mut file, &mut bytes, serde_json::to_vec(decision)?)?;
+    }
     Ok(SavedFile::new(
         &work_path.join(".vivarium/decisions.jsonl"),
         bytes,
@@ -75,7 +97,14 @@ fn open_log(work_path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
-fn lock_file(file: &File) -> io::Result<()> {
+fn has_comment_decision(bytes: &[u8], branch: &str, id: &str) -> bool {
+    bytes.split(|byte| *byte == b'\n').any(|line| {
+        serde_json::from_slice::<serde_json::Value>(line)
+            .is_ok_and(|value| value["branch"] == branch && value["commentId"] == id)
+    })
+}
+
+pub(super) fn lock_file(file: &File) -> io::Result<()> {
     loop {
         // Wait for other processes using the same advisory lock.
         match flock(file, FlockOperation::LockExclusive) {
@@ -86,10 +115,7 @@ fn lock_file(file: &File) -> io::Result<()> {
     }
 }
 
-fn append_line(file: &mut File, mut line: Vec<u8>) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    file.seek(SeekFrom::Start(0))?;
-    file.read_to_end(&mut bytes)?;
+fn append_line(file: &mut File, bytes: &mut Vec<u8>, mut line: Vec<u8>) -> io::Result<()> {
     if bytes.last().is_some_and(|last| *last != b'\n') {
         line.insert(0, b'\n');
     }
@@ -97,7 +123,7 @@ fn append_line(file: &mut File, mut line: Vec<u8>) -> io::Result<Vec<u8>> {
     file.write_all(&line)?;
     file.sync_data()?;
     bytes.extend(line);
-    Ok(bytes)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -127,6 +153,7 @@ mod tests {
                                     consistency: false,
                                 },
                             },
+                            None,
                         )
                     })
                 })

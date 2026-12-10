@@ -7,6 +7,7 @@ import '@kimen/elements/icons/ellipsis';
 import '@kimen/elements/icons/history';
 import '@kimen/elements/icons/map-pin';
 import '@kimen/elements/icons/messages-square';
+import '@kimen/elements/icons/message-square-plus';
 import '@kimen/elements/icons/plus';
 import '@kimen/elements/icons/spell-check';
 import '@kimen/elements/icons/x';

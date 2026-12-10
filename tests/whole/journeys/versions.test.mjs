@@ -205,9 +205,8 @@ test('versions-3 · the Versions tab lists the versions that changed part 2, new
       timeout: 8000,
       message: 'the panel listing "Ahora" and the four versions of part 2',
     });
-    // Corrected for the merge with main, citing writing-18 ("the panel shows the tab "Chat" with "El chat necesita
-    // una IA""): the chat's tab works and is shown beside the one of the versions, in the order the canvas draws them.
-    assert.deepEqual(panel.tabs, ['Chat', 'Versiones'], 'the panel shows a tab other than the chat and the versions');
+    // Writing-18 and comments-8 supply the other two tabs in the canvas order.
+    assert.deepEqual(panel.tabs, ['Chat', 'Comentarios', 'Versiones']);
     assert.equal(panel.title, 'Versiones de esta rama');
     assert.equal(panel.hint, HINT);
     assert.deepEqual(panel.rows.map((row) => row.primary), ['Ahora', ...DRAWN_NAMES], 'the rows are not "Ahora" and the versions of part 2, newest first');
@@ -374,9 +373,8 @@ test('versions-6 · a space with no repository at its root keeps no versions: sa
 
     assert.ok(text(space, PART_2).includes(BOATS), 'the text was not saved as it is today');
     assert.equal(existsSync(path.join(space, '.git')), false, 'a repository was created in a space that keeps no versions');
-    // Corrected for the merge with main, citing writing-18: the panel stays, with the chat's tab, which works; the
-    // tab of the versions is the one this scenario says is not shown.
-    assert.deepEqual((await readPanel(browser)).tabs, ['Chat'], 'the panel shows a tab other than the chat in a space that keeps no versions');
+    // Comments-8 still applies in a space without git; versions-6 removes only the Versions tab.
+    assert.deepEqual((await readPanel(browser)).tabs, ['Chat', 'Comentarios']);
     const words = await page(browser, 'shownWords', null);
     assert.ok(!showsPhrase(words, 'Versiones'), 'the Versions tab is shown in a space that keeps no versions');
     await assertNothingOfGit(browser);

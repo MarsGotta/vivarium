@@ -1,0 +1,57 @@
+@if (store.cards() === null) {
+  <p class="review-empty vv-meta" role="status">{{ copy.unavailable }}</p>
+} @else {
+  <div class="review-head">
+    <strong>{{ openLine() }}</strong>
+    @if (store.labels().length) {
+      <div class="review-actions" role="group" [attr.aria-label]="copy.filter">
+        <ki-button variant="outline" size="xs" toggle [selected]="store.label() === null" (click)="store.label.set(null)">{{ copy.all }}</ki-button>
+        @for (label of store.labels(); track label) {
+          <ki-button variant="outline" size="xs" toggle [selected]="store.label() === label" (click)="store.label.set(label)">{{ copy.labels[label] }}</ki-button>
+        }
+      </div>
+    }
+  </div>
+  <div class="review-list">
+    @if (store.draft(); as draft) {
+      <div class="review-card review-state">
+        <label class="vv-meta" for="comment-note">{{ copy.own }}</label>
+        <p class="review-quote">«{{ draft.quote }}»</p>
+        <textarea #note id="comment-note" [attr.aria-label]="copy.own" rows="3" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+        @if (store.failure()?.id === draft.id) {
+          <p class="vv-meta" role="status">{{ store.failure()?.kind === 'stale' ? copy.staleNote : copy.failed }}</p>
+        }
+        <div class="review-actions">
+          <ki-button variant="quaternary" size="xs" [disabled]="store.busy() !== null" (click)="store.keep(note.value)">{{ copy.personal }}</ki-button>
+          <ki-button variant="quaternary" size="xs" [disabled]="store.busy() !== null" (click)="store.draft.set(null)">{{ copy.cancel }}</ki-button>
+        </div>
+      </div>
+    }
+    @if (hasResolved()) {
+      <ki-button-group [label]="copy.state" class="review-actions">
+        <ki-button variant="outline" size="xs" toggle [selected]="!store.resolved()" (click)="store.resolved.set(false)">{{ copy.open }}</ki-button>
+        <ki-button variant="outline" size="xs" toggle [selected]="store.resolved()" (click)="store.resolved.set(true)">{{ copy.resolved }}</ki-button>
+      </ki-button-group>
+    }
+    @for (card of store.visible(); track card.comment.id) {
+      <vv-comment-card [card]="card" />
+    }
+    @if (store.detached().length) {
+      <button type="button" class="review-detached" [attr.aria-expanded]="store.showDetached()"
+        (click)="store.showDetached.update(toggle)">
+        <ki-icon [name]="store.showDetached() ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
+        {{ detachedLine() }}
+      </button>
+      @if (store.showDetached()) {
+        <strong class="review-detached-heading">{{ copy.detachedHeading }}</strong>
+        @for (card of store.detached(); track card.comment.id) {
+          <article class="review-card review-loose review-state">
+            <p class="vv-meta">{{ copy.cited }}: «{{ card.comment.quote }}»</p>
+            <p>{{ card.comment.rationale }}</p>
+            <p class="vv-meta" role="status" [hidden]="card.comment.proposal === null">{{ copy.stale }}</p>
+          </article>
+        }
+      }
+    }
+  </div>
+}

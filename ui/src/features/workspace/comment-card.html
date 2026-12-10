@@ -1,0 +1,38 @@
+<div class="review-card-head">
+  @if (item().label; as label) {
+    <ki-badge size="xs" [tone]="label === 'continuidad' ? 'info' : 'neutral'">{{ copy.labels[label] }}</ki-badge>
+  }
+  <span class="vv-meta" [class.review-byline]="!confirming()">{{ byline() }}</span>
+</div>
+@if (confirming()) {
+  <ki-button-group [label]="copy.reason" class="review-actions">
+    <ki-button variant="outline" size="xs" toggle (click)="store.reject(item().id, 'error')">{{ copy.errorReason }}</ki-button>
+    <ki-button variant="outline" size="xs" toggle (click)="store.reject(item().id, 'estilo')">{{ copy.styleReason }}</ki-button>
+  </ki-button-group>
+  <div class="review-actions">
+    <ki-button variant="quaternary" size="xs" (click)="store.reject(item().id, null)">{{ copy.noReason }}</ki-button>
+    <ki-button variant="quaternary" size="xs" (click)="store.confirming.set(null)">{{ copy.cancel }}</ki-button>
+  </div>
+} @else {
+  <p [class.review-quote]="!resolved()">
+    @if (item().proposal !== null) {
+      <span class="vv-del">{{ item().quote }}</span>&ngsp;<span class="vv-add">{{ item().proposal }}</span>
+    } @else {
+      «{{ item().quote }}»
+    }
+  </p>
+  @if (!resolved()) {
+    <p class="review-rationale">{{ item().rationale }}</p>
+    @if (item().author === 'ai') {
+      <div class="review-actions">
+        @if (item().proposal !== null) {
+          <ki-button variant="primary" size="sm" [disabled]="store.busy() !== null" (click)="store.accept(card())">{{ copy.accept }}</ki-button>
+        }
+        <ki-button variant="quaternary" size="sm" [disabled]="store.busy() !== null" (click)="store.confirming.set(item().id)">{{ copy.reject }}</ki-button>
+      </div>
+    }
+  }
+}
+@if (failure(); as message) {
+  <p class="vv-meta" role="status">{{ message }}</p>
+}

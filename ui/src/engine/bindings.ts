@@ -1,7 +1,7 @@
 // Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.
 // Do not edit by hand: change the Rust type and generate this file again.
 
-export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "invalid" | "io";
+export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "staleComment" | "invalid" | "io";
 
 export interface ApiError {
 /**
@@ -162,6 +162,178 @@ text: string,
  */
 rule: boolean, };
 
+export type CommentAuthor = "ai" | "author";
+
+export type CommentLabel = "norma" | "oficio" | "voz" | "continuidad" | "gusto";
+
+export type CommentStatus = "open" | "accepted" | "rejected";
+
+export type CommentReason = "error" | "estilo";
+
+export interface CommentMessage {
+/**
+ * Who wrote it.
+ */
+author: CommentAuthor,
+/**
+ * Its text.
+ */
+text: string,
+/**
+ * When it was written.
+ */
+at: string, }
+
+export interface Comment {
+/**
+ * The comment's identifier.
+ */
+id: string,
+/**
+ * Who wrote the comment.
+ */
+author: CommentAuthor,
+/**
+ * Its editorial label, if any.
+ */
+label: CommentLabel | null,
+/**
+ * The original quote.
+ */
+quote: string,
+/**
+ * Context before the quote.
+ */
+prefix: string,
+/**
+ * Context after the quote.
+ */
+suffix: string,
+/**
+ * The rationale or personal note.
+ */
+rationale: string,
+/**
+ * The suggested replacement, if any.
+ */
+proposal: string | null,
+/**
+ * Whether the author has made a decision.
+ */
+status: CommentStatus,
+/**
+ * Why the author declined it, if given.
+ */
+reason: CommentReason | null,
+/**
+ * When it was created.
+ */
+createdAt: string,
+/**
+ * Messages recorded with it.
+ */
+thread: CommentMessage[], }
+
+export interface CommentRange {
+/**
+ * The paragraph's id.
+ */
+blockId: string,
+/**
+ * First code unit.
+ */
+start: number,
+/**
+ * One past the last code unit.
+ */
+end: number, }
+
+export interface CommentPlacement {
+/**
+ * The comment's id.
+ */
+id: string,
+/**
+ * The ranges still covering the quote.
+ */
+ranges: CommentRange[], }
+
+export interface CommentEditState {
+/**
+ * Where the open comments are in the edited document.
+ */
+placements: CommentPlacement[],
+/**
+ * The revision recorded at an acceptance boundary, when one is in the editor history.
+ */
+checkpoint: string | null, }
+
+export interface CommentCard {
+/**
+ * The saved comment.
+ */
+comment: Comment,
+/**
+ * Each paragraph range it highlights. An open comment without ranges is detached.
+ */
+ranges: CommentRange[], }
+
+export type CommentAction = { "kind": "note",
+/**
+ * The id for this note.
+ */
+id: string,
+/**
+ * The current selection.
+ */
+ranges: CommentRange[],
+/**
+ * The note.
+ */
+text: string, } | { "kind": "accept",
+/**
+ * The open comment.
+ */
+id: string,
+/**
+ * The anchor as shown.
+ */
+ranges: CommentRange[],
+/**
+ * The original text shown on the card.
+ */
+quote: string,
+/**
+ * The replacement shown on the card.
+ */
+proposal: string, } | { "kind": "reject",
+/**
+ * The open comment.
+ */
+id: string,
+/**
+ * The reason, if selected.
+ */
+reason: CommentReason | null, };
+
+export interface CommentReceipt {
+/**
+ * The updated branch revision.
+ */
+revision: string,
+/**
+ * Updated cards in prose order.
+ */
+cards: CommentCard[],
+/**
+ * The updated editor document, if acceptance changed the prose.
+ */
+blocks: Block[] | null,
+/**
+ * Whether a pending decision still needs to finish writing its record.
+ */
+recorded: boolean, }
+
 export interface BranchView {
 /**
  * The branch's identifier.
@@ -198,7 +370,11 @@ revision: string,
 /**
  * When the file last changed, in seconds since 1970.
  */
-modifiedAt: number, }
+modifiedAt: number,
+/**
+ * Review cards, absent if the leaves could not be read.
+ */
+comments: CommentCard[] | null, }
 
 export interface WhereWeAre {
 /**
@@ -436,4 +612,8 @@ revision: string,
 /**
  * The file's prose when it changed outside and must be shown in place of the old text.
  */
-blocks: Block[] | null, }
+blocks: Block[] | null,
+/**
+ * The comments when a different revision has to be shown.
+ */
+comments: CommentCard[] | null, }

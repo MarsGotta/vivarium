@@ -16,6 +16,10 @@ mod store;
 mod tree;
 
 pub use bindings::bindings;
+pub use comments::{
+    Comment, CommentAction, CommentAuthor, CommentCard, CommentEditState, CommentLabel,
+    CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
+};
 pub use engine::{Engine, EngineEvent};
 pub use error::EngineError;
 pub use payload::{

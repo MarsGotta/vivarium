@@ -1,5 +1,9 @@
 use ts_rs::{Config, TS};
 
+use crate::comments::{
+    Comment, CommentAction, CommentAuthor, CommentCard, CommentEditState, CommentLabel,
+    CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
+};
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
@@ -25,6 +29,18 @@ fn declarations(cfg: &Config) -> Vec<String> {
         WorkView::decl(cfg),
         Run::decl(cfg),
         Block::decl(cfg),
+        CommentAuthor::decl(cfg),
+        CommentLabel::decl(cfg),
+        CommentStatus::decl(cfg),
+        CommentReason::decl(cfg),
+        CommentMessage::decl(cfg),
+        Comment::decl(cfg),
+        CommentRange::decl(cfg),
+        CommentPlacement::decl(cfg),
+        CommentEditState::decl(cfg),
+        CommentCard::decl(cfg),
+        CommentAction::decl(cfg),
+        CommentReceipt::decl(cfg),
         BranchView::decl(cfg),
         WhereWeAre::decl(cfg),
         Follow::decl(cfg),

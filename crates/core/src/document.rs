@@ -136,6 +136,57 @@ impl Document {
         next
     }
 
+    /// Reparse a single source splice while keeping the ids of untouched blocks.
+    pub(crate) fn reparse_splice(
+        &self,
+        source: String,
+        removed: Range<usize>,
+        added: usize,
+    ) -> Self {
+        let mut next = Self::parse(source);
+        let mut reserved: HashSet<_> = self.blocks.iter().map(|block| block.id.clone()).collect();
+        let boundary = removed.start + added;
+        for (index, block) in next.blocks.iter_mut().enumerate() {
+            if let Some(old) = self.block_before_splice(&block.span, &removed, boundary) {
+                block.id.clone_from(&old.id);
+            } else {
+                let mut id = format!("splice-{index}");
+                while !reserved.insert(id.clone()) {
+                    id.push('s');
+                }
+                block.id = id;
+            }
+        }
+        next
+    }
+
+    fn block_before_splice(
+        &self,
+        span: &Range<usize>,
+        removed: &Range<usize>,
+        boundary: usize,
+    ) -> Option<&Block> {
+        if span.end <= removed.start || span.start < removed.start {
+            return self
+                .blocks
+                .iter()
+                .find(|block| block.span.start == span.start);
+        }
+        if span.start >= boundary {
+            let at = removed.end + (span.start - boundary);
+            if let Some(old) = self.blocks.iter().find(|block| block.span.start == at) {
+                return Some(old);
+            }
+        }
+        (span.start == removed.start)
+            .then(|| {
+                self.blocks
+                    .iter()
+                    .find(|block| block.span.start == removed.start)
+            })
+            .flatten()
+    }
+
     /// The runs a paragraph block shows.
     #[must_use]
     pub fn runs_of(&self, block: &Block) -> Vec<Run> {

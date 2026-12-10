@@ -12,6 +12,7 @@ export class Engine {
   readonly closeWork = client.closeWork;
   readonly openBranch = client.openBranch;
   readonly peekBranch = client.peekBranch;
+  readonly commentAction = client.commentAction;
   readonly saveBranch = client.saveBranch;
   readonly copyForPublishing = client.copyForPublishing;
   readonly checkNorm = client.checkNorm;

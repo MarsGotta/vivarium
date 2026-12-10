@@ -4,6 +4,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::comments::CommentCard;
+
 /// A stable code the UI can switch on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -16,6 +18,8 @@ pub enum ErrorCode {
     ExternalEditConflict,
     /// The text could not be written; nothing was written.
     SaveFailed,
+    /// The comment can no longer be applied at its original quote.
+    StaleComment,
     /// The request does not make sense.
     Invalid,
     /// A file could not be read or created.
@@ -250,6 +254,8 @@ pub struct BranchView {
     pub revision: String,
     /// When the file last changed, in seconds since 1970.
     pub modified_at: u32,
+    /// Review cards, absent if the leaves could not be read.
+    pub comments: Option<Vec<CommentCard>>,
 }
 
 /// What "Dónde estamos" says, and how it came to say it.
@@ -290,7 +296,7 @@ pub struct Resume {
 }
 
 /// What the editor holds for one block.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -457,6 +463,8 @@ pub struct PublishReceipt {
     pub revision: String,
     /// The file's prose when it changed outside and must be shown in place of the old text.
     pub blocks: Option<Vec<Block>>,
+    /// The comments when a different revision has to be shown.
+    pub comments: Option<Vec<CommentCard>>,
 }
 
 impl From<&vivarium_core::Level> for LevelInfo {

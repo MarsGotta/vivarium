@@ -4,16 +4,23 @@
   } @else {
     <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" [value]="tab()" (ki-change)="chosenTab($event)">
       <ki-tab value="chat">{{ copy.chatTab }}</ki-tab>
+      @if (loaded()) {
+        <ki-tab value="comentarios">{{ copy.commentsTab }}</ki-tab>
+      }
       @if (keepsVersions()) {
-        <ki-tab class="comments-slot" value="comentarios" [disabled]="true" aria-hidden="true">{{ copy.commentsTab }}</ki-tab>
         <ki-tab value="versiones">{{ versions.tab }}</ki-tab>
       }
       <ki-tab-panel value="chat"></ki-tab-panel>
+      @if (loaded()) {
+        <ki-tab-panel value="comentarios"></ki-tab-panel>
+      }
       @if (keepsVersions()) {
         <ki-tab-panel value="versiones"></ki-tab-panel>
       }
     </ki-tabs>
-    @if (onVersions()) {
+    @if (tab() === 'comentarios') {
+      <vv-comment-panel />
+    } @else if (tab() === 'versiones') {
       <div class="head">
         <span class="title">{{ versions.title }}</span>
         <span class="vv-meta">{{ versions.hint }}</span>

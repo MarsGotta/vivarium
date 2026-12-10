@@ -3,9 +3,10 @@
 
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CopyReceipt, Engine, EngineError,
-    ErrorCode, NormReport, PublishInfo, PublishReceipt, Resume, SaveReceipt, SpaceStatus,
-    VersionList, VersionText, WorkView,
+    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CommentAction, CommentEditState,
+    CommentPlacement, CommentReceipt, CopyReceipt, Engine, EngineError, ErrorCode, NormReport,
+    PublishInfo, PublishReceipt, Resume, SaveReceipt, SpaceStatus, VersionList, VersionText,
+    WorkView,
 };
 
 use crate::{
@@ -93,9 +94,33 @@ async fn save_branch(
     blocks: Vec<BlockEdit>,
     base: String,
     keep_mine: bool,
+    review: Option<CommentEditState>,
 ) -> Reply<SaveReceipt> {
     blocking(&engine, move |engine| {
-        engine.save_branch(&work_id, &branch_id, blocks, &base, keep_mine)
+        engine.save_branch(&work_id, &branch_id, blocks, &base, keep_mine, review)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn comment_action(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    revision: String,
+    action: CommentAction,
+) -> Reply<CommentReceipt> {
+    blocking(&engine, move |engine| {
+        let at = chrono::DateTime::from_timestamp(i64::from(clock::now()), 0)
+            .map_or_else(String::new, |time| time.to_rfc3339());
+        engine.comment_action(
+            &work_id,
+            &branch_id,
+            &revision,
+            action,
+            &shell::decision_date(),
+            &at,
+        )
     })
     .await
 }
@@ -137,9 +162,10 @@ async fn fix_norm(
     work_id: String,
     branch_id: String,
     base: String,
+    placements: Option<Vec<CommentPlacement>>,
 ) -> Reply<SaveReceipt> {
     blocking(&engine, move |engine| {
-        engine.fix_norm(&work_id, &branch_id, &base)
+        engine.fix_norm(&work_id, &branch_id, &base, placements)
     })
     .await
 }
@@ -188,10 +214,11 @@ async fn publish_branch(
     branch_id: String,
     blocks: Option<Vec<BlockEdit>>,
     base: String,
+    review: Option<CommentEditState>,
 ) -> Reply<PublishReceipt> {
     let date = shell::decision_date();
     blocking(&engine, move |engine| {
-        engine.publish_branch(&work_id, &branch_id, blocks, &base, &date)
+        engine.publish_branch(&work_id, &branch_id, blocks, &base, &date, review)
     })
     .await
 }
@@ -269,6 +296,7 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         open_branch,
         peek_branch,
         save_branch,
+        comment_action,
         copy_for_publishing,
         check_norm,
         fix_norm,

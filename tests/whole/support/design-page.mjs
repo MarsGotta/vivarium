@@ -380,7 +380,7 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   d.ok('the prose shows no underline', Array.isArray(underlines) && underlines.length === 0, (underlines ?? []).join(', '));
   d.ok("the prose is not under WebKit's own spelling check, which underlines words", measure.proseSpellcheck === false, `spellcheck is ${measure.proseSpellcheck}`);
 
-  // Selecting a word of the prose brings up no selection toolbar.
+  // Comments-4 brings the selection toolbar with its working action.
   let selected = false;
   try {
     selected = await screen.ui('selectWord', expected.select.block, expected.select.word);
@@ -390,8 +390,9 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   d.ok(`a word of the prose can be selected ("${expected.select.word}")`, selected === true, String(selected));
   await sleep(800);
   const toolbars = await screen.design('selectionToolbars');
-  d.ok('selecting text shows no selection toolbar', !toolbars.includes(expected.selectionToolbar), toolbars.join(', '));
+  d.ok('selecting text shows the selection toolbar', toolbars.includes(expected.selectionToolbar), toolbars.join(', '));
   const withSelection = (await screen.ui('shownWords', null)) ?? [];
+  d.ok('the working selection action is available', showsPhrase(withSelection, expected.selectionAction));
   for (const control of expected.selectionControls) d.ok(`selecting text does not show "${control}"`, !showsPhrase(withSelection, control));
   await screen.design('clearSelection');
   d.assertNone();
