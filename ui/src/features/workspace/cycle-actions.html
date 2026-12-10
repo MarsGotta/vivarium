@@ -1,14 +1,14 @@
-<div class="cycle" role="toolbar" [attr.aria-label]="groupLabel()">
+<div class="cycle" [class.close]="closingCycle()" role="toolbar" [attr.aria-label]="groupLabel()">
   @if (branch()) {
-    <ki-button variant="quaternary" size="sm" [disabled]="!review.connections.connected() || review.busy()" (pointerdown)="$event.preventDefault()" (click)="openReview()">
+    <ki-button variant="quaternary" size="sm" [disabled]="busy() || !review.connections.connected() || review.busy()" (pointerdown)="$event.preventDefault()" (click)="openReview()">
       <ki-icon slot="start" name="list-checks" />{{ reviewCopy.action }}
     </ki-button>
   }
-  <ki-button variant="quaternary" size="sm" (click)="check()">
+  <ki-button class="check" variant="quaternary" size="sm" [disabled]="busy()" (click)="check()">
     <ki-icon slot="start" name="spell-check" />{{ normCopy.check }}
   </ki-button>
   <div class="cycle-end">
-    @if (showMarkPublished()) {
+    @if (!closingCycle() && showMarkPublished()) {
       <ki-button variant="secondary" size="sm" class="cycle-mark" (click)="markPublished()">{{ normCopy.mark }}</ki-button>
     }
     @if (branch()) {
@@ -18,6 +18,9 @@
         </ki-icon-button>
         @if (open()) {
           <div class="vv-menu cycle-menu" role="menu" [attr.aria-label]="copy.more">
+            @if (!closingCycle() && branch()?.status === 'published') {
+              <button type="button" class="vv-mi" role="menuitem" (click)="openClose()">{{ closeCopy.action }}</button>
+            }
             <button #copyItem type="button" class="vv-mi" role="menuitem" aria-keyshortcuts="Meta+Shift+C" (click)="choose()">
               <span>{{ copy.copy }}</span><span class="vv-mi-key" aria-hidden="true">{{ copy.shortcut }}</span>
             </button>

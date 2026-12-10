@@ -46,11 +46,11 @@ Feature: Marking a part as published
       And it shows "Unos 2 minutos de lectura"
 
     @brief:mark-published @id:publish-14
-    Scenario: With every comment resolved the dialog leaves out "Al marcarla"
+    Scenario: With every comment resolved the dialog leaves out the comment line under "Al marcarla"
       Given the two comments on part 2 are both resolved
       When the author opens the publish dialog
       Then it says "¿Marcar la parte (II) como publicada?" and "Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla."
-      And it shows no "Al marcarla" box and no line about comments
+      And under "Al marcarla" it shows the cycle close line and no line about comments
 
   @assumed
   Rule: The mark is dated the day the author confirms, and written into the part's file as it stands at that moment

@@ -97,6 +97,7 @@ export function publishDesignHelpers() {
       piece('copy', /^Copiar el texto para publicar$/, { withFont: false });
       piece('meta', /minutos? de lectura$/);
       piece('marking', /^Al marcarla$/);
+      piece('cycleClose', /^Se abre el cierre de ciclo/);
       piece('comments', /comentarios? abiertos?/);
       const cancel = piece('cancel', /^Cancelar$/, { withFont: false });
       piece('confirm', /^Marcar como publicada$/, { withFont: false });
@@ -133,7 +134,7 @@ const sameColor = (a, b) => {
 };
 
 /** The copy the drawing shows of what this change does not show yet. */
-const NOT_YET = ['hechos que salen de esta parte', 'cierre de ciclo'];
+const NOT_YET = ['hechos que salen de esta parte'];
 
 /**
  * Every difference between the publish dialog the app shows (`app`) and the one the artboard draws
@@ -165,8 +166,8 @@ export function dialogDifferences(app, drawn, dark, what) {
   d.equal("the space between the dialog's rows", app.dialog.gap, drawn.dialog.gap);
 
   // Where each piece sits in the dialog, its size and its type.
-  const fromTop = ['title', 'body', 'copy', 'meta', 'marking'];
-  for (const name of ['title', 'body', 'copy', 'meta', 'marking', 'comments', 'cancel', 'confirm']) {
+  const fromTop = ['title', 'body', 'copy', 'meta', 'marking', 'cycleClose'];
+  for (const name of ['title', 'body', 'copy', 'meta', 'marking', 'cycleClose', 'comments', 'cancel', 'confirm']) {
     const a = app.pieces[name];
     const b = drawn.pieces[name];
     d.ok(`the dialog shows its ${name}`, a, 'not on screen');
@@ -212,12 +213,12 @@ export function dialogDifferences(app, drawn, dark, what) {
   }
 
   // The icons of the pieces this change shows.
-  for (const name of ['copy', 'comments']) {
+  for (const name of ['copy', 'cycleClose', 'comments']) {
     d.equal(`the icon of the ${name}`, (app.icons[name] ?? []).join(', '), (drawn.icons[name] ?? []).join(', '));
   }
 
   // The copy: what the drawing says, with this part's own reading time and count of open comments,
-  // and none of the two lines later changes bring.
+  // and the cycle close line introduced by close-24.
   const shown = app.words.join(' ');
   for (const phrase of NOT_YET) d.ok(`the dialog does not show "${phrase}", which later changes bring`, !shown.includes(phrase));
   d.ok('the dialog shows its title', app.words.includes('¿Marcar la parte (II) como publicada?'));

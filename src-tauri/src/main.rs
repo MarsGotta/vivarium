@@ -62,7 +62,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             Ok(())
         })
         .on_window_event(shell::on_window_event)
-        .invoke_handler(commands::handler())
+        .invoke_handler(commands::HANDLER)
         .build(context)?;
     // Debug builds only: the accessory policy is set on the runtime before it runs. Tao applies the
     // activation policy as the app finishes launching, before the setup hook runs, so a policy set in

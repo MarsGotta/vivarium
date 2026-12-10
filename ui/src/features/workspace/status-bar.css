@@ -24,6 +24,11 @@
   gap: 6px;
 }
 
+/* The close drawing reserves this width for the dictation control and its shortcut. */
+.close {
+  padding-inline-end: 117px;
+}
+
 .glyph {
   width: 14px;
   height: 14px;

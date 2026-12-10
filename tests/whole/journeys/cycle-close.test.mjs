@@ -1,0 +1,402 @@
+// gdd:close-1, close-2, close-15, close-16, close-24, close-25, close-27, close-3, close-4, close-5,
+// close-6, close-17, close-19, close-7, close-18, close-8, close-20, close-9, close-21, close-26
+import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { waitForText } from '../support/claude-review.mjs';
+import { accept, action, authorFiles, CLOSE_FILE, closeWords, FACT, finish, later, pending, PUBLISH_LINE, publish, ready, reopen, ROOT_FILE, SECTION, UNAVAILABLE, waitForExit, withClose } from '../support/cycle-close.mjs';
+import { PART_2 } from '../support/paths.mjs';
+import { decisionLines, DECISIONS, markedBytes, openDialogFromTitleBar, pressComprobar, pressConfirm, WORK } from '../support/publish.mjs';
+import { CLOSE_PART_2, OLDER_TEXT, PART_1, TEXT, WHERE, whereWeAreFile } from '../support/resume.mjs';
+import { bytes, git, splitBranch, text } from '../support/space.mjs';
+import { closeWork, eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
+
+const latest = (space) => git(space, 'rev-parse', 'HEAD');
+const statuses = (space) => pending(space).map(({ status }) => status);
+const decisions = (space) => decisionLines(space).map(JSON.parse);
+const rootTarget = 'Iris · Personaje';
+const stateTarget = OLDER_TEXT.split('; ')[0];
+const account = 'Lía Montero <lia@example.invalid>';
+
+async function applyBoth(browser, space) {
+  await accept(browser, rootTarget);
+  await waitForText(browser, '1 de 2 aceptadas');
+  await accept(browser, stateTarget);
+  await waitForText(browser, '2 de 2 aceptadas');
+  assert.deepEqual(statuses(space), ['accepted', 'accepted']);
+}
+
+test('close-1, close-2, close-7, close-9, close-24 · publish hands over immediately and pending proposals survive leaving', () => withClose({ review: 'close-hold' }, async ({ browser, space, claude }) => {
+  const original = bytes(space, PART_2);
+  const before = authorFiles(space);
+  const head = latest(space);
+  assert.ok((await openDialogFromTitleBar(browser)).includes(PUBLISH_LINE));
+  await pressConfirm(browser);
+  await closeWords(browser);
+  await waitForText(browser, 'Parte (II) publicada hoy');
+  await waitForText(browser, 'Lo que cambió en esta parte, para no perder el hilo. Nada se escribe hasta que lo aceptes.');
+  assert.deepEqual(pending(space), []);
+  assert.deepEqual(bytes(space, PART_2), markedBytes(original, '2026-12-09'));
+  const published = authorFiles(space);
+  delete before[PART_2];
+  delete published[PART_2];
+  assert.deepEqual(published, before);
+  claude.resume();
+  await eventually(() => claude.saw('first-proposal'), Boolean, { message: 'the first MCP receipt' });
+  assert.deepEqual(statuses(space), ['pending']);
+  claude.finish();
+  await ready(browser);
+  for (const words of ['Raíces', 'Dónde estamos', FACT, 'Iris no se ha fijado en nada.', 'Iris ha visto el cordel asomar del abrigo.']) {
+    await waitForText(browser, words);
+  }
+  const proposals = pending(space);
+  const pid = claude.read('pid');
+  const settled = authorFiles(space);
+  delete settled[PART_2];
+  assert.deepEqual(settled, before);
+  assert.deepEqual(statuses(space), ['pending', 'pending']);
+  await later(browser);
+  await waitForExit(browser);
+  assert.equal(latest(space), head);
+  await reopen(browser);
+  await ready(browser);
+  assert.equal(claude.read('pid'), pid);
+  assert.deepEqual(pending(space), proposals);
+}));
+
+test('close-15, close-18 · a published part opens a fresh close and refuses other targets', () => withClose({ prepublished: true, review: 'close-outside' }, async ({ browser, space, claude }) => {
+  const before = authorFiles(space);
+  await reopen(browser);
+  await ready(browser);
+  assert.ok(claude.saw('refused'));
+  assert.deepEqual(statuses(space), ['pending', 'pending']);
+  assert.ok(!existsSync(path.join(space, 'fuera.md')));
+  assert.deepEqual(authorFiles(space), before);
+}));
+
+test('close-25, close-27 · publish works signed out and retry uses the recorded publication', () => withClose({ state: 'signedOut' }, async ({ browser, space, claude }) => {
+  const original = bytes(space, PART_2);
+  const before = authorFiles(space);
+  await publish(browser);
+  await waitForText(browser, UNAVAILABLE);
+  assert.deepEqual(pending(space), []);
+  assert.deepEqual(bytes(space, PART_2), markedBytes(original, '2026-12-09'));
+  const published = authorFiles(space);
+  delete before[PART_2];
+  const { [PART_2]: _part, ...rest } = published;
+  assert.deepEqual(rest, before);
+  await later(browser);
+  await waitForExit(browser);
+  claude.set('connected', 'close');
+  await reopen(browser);
+  await ready(browser);
+  await waitForText(browser, 'Parte (II) publicada hoy');
+  assert.deepEqual(statuses(space), ['pending', 'pending']);
+  assert.deepEqual(authorFiles(space), published);
+}));
+
+test('close-3, close-16 · accepting the fact splices its section and survives a restart exactly once', () => withClose({}, async ({ browser, space, claude, restart }) => {
+  const source = text(space, ROOT_FILE);
+  const head = latest(space);
+  await publish(browser);
+  await ready(browser);
+  await accept(browser, rootTarget);
+  await waitForText(browser, '1 de 2 aceptadas');
+  const pid = claude.read('pid');
+  await later(browser);
+  await waitForExit(browser);
+  const next = await restart({ quit: true });
+  await reopen(next);
+  await waitForText(next, '1 de 2 aceptadas');
+  assert.deepEqual(statuses(space), ['accepted', 'pending']);
+  assert.deepEqual(await next.execute(() => [...document.querySelectorAll('vv-cycle-close .vv-prop')][0].querySelectorAll('ki-button').length), 0);
+  assert.equal(text(space, ROOT_FILE), source.replace(SECTION, `${SECTION}\n\n${FACT}`));
+  assert.deepEqual(decisions(space).map(({ kind, target, proposedBy, provider, decidedBy, proposal }) => ({ kind, target, proposedBy, provider, decidedBy, proposal })), [
+    { kind: 'acceptClose', target: 'roots/characters/iris.md', proposedBy: 'ai', provider: 'claude', decidedBy: 'author', proposal: `${SECTION}\n\n${FACT}` },
+  ]);
+  assert.equal(latest(space), head);
+  assert.equal(claude.read('pid'), pid);
+}));
+
+test('close-19 · a quote moved to another root section stays pending', () => withClose({ review: 'close-sentence' }, async ({ browser, space }) => {
+  await publish(browser);
+  await ready(browser);
+  const changed = text(space, ROOT_FILE)
+    .replace(SECTION, '## Hechos')
+    .replace('Sin cambios.', 'Iris guardó el farol.');
+  writeFileSync(path.join(space, ROOT_FILE), changed);
+  await accept(browser, rootTarget);
+  await waitForText(browser, 'El texto cambió desde esta propuesta; no se ha aplicado.');
+  assert.equal(text(space, ROOT_FILE), changed);
+  assert.deepEqual(statuses(space), ['pending', 'pending']);
+  assert.deepEqual(decisions(space), []);
+}));
+
+for (const gap of ['\n\n', '']) {
+  test(`close-3 · the preview shows ${gap ? 'a new paragraph' : 'a direct join'}`, () => withClose({ review: gap ? 'close' : 'close-inline' }, async ({ browser, space }) => {
+    await publish(browser);
+    await ready(browser);
+    const preview = await browser.execute(() => {
+      const card = document.querySelector('vv-cycle-close vv-close-proposal');
+      const change = card.querySelector('.root-change');
+      return { text: change.textContent, markdown: change.title };
+    });
+    const replacement = SECTION + gap + FACT;
+    assert.ok(preview.markdown.includes(JSON.stringify(replacement)));
+    assert.equal(preview.text, gap ? FACT : replacement);
+    const source = text(space, ROOT_FILE);
+    await accept(browser, rootTarget);
+    await waitForText(browser, '1 de 2 aceptadas');
+    assert.equal(text(space, ROOT_FILE), source.replace(SECTION, replacement));
+  }));
+}
+
+test('close-7, close-16 · reopening an interrupted run keeps Iris and runs again for the missing proposal', () => withClose({ review: 'close-hold' }, async ({ browser, space, claude, restart }) => {
+  await publish(browser);
+  claude.resume();
+  await eventually(() => claude.saw('first-proposal'), Boolean, { message: 'the first proposal reaching disk' });
+  const [first] = pending(space);
+  const pid = claude.read('pid');
+  claude.set('connected', 'close');
+  const next = await restart({ quit: true });
+  await reopen(next);
+  await ready(next);
+  assert.notEqual(claude.read('pid'), pid);
+  assert.deepEqual(statuses(space), ['pending', 'pending']);
+  assert.deepEqual(pending(space)[0], first);
+}));
+
+test('close-8, close-9 · finishing waits for pending decisions', () => withClose({}, async ({ browser, space }) => {
+  const head = latest(space);
+  await publish(browser);
+  await ready(browser);
+  await accept(browser, rootTarget);
+  await waitForText(browser, '1 de 2 aceptadas');
+  await finish(browser);
+  await waitForText(browser, 'Para guardar el cierre, acepta o rechaza las propuestas pendientes.');
+  assert.equal(latest(space), head);
+  assert.deepEqual(statuses(space), ['accepted', 'pending']);
+  await accept(browser, stateTarget);
+  await waitForText(browser, '2 de 2 aceptadas');
+  await finish(browser);
+  await waitForExit(browser);
+  assertVersion(space, head);
+}));
+
+for (const edited of [false, true]) {
+  test(`close-${edited ? '6' : '4'} · Where we are preserves its front matter`, () => withClose({}, async ({ browser, space }) => {
+    await publish(browser);
+    await ready(browser);
+    const before = splitBranch(bytes(space, WHERE));
+    const expected = edited ? TEXT.replace('asomar', 'salir') : TEXT;
+    if (edited) {
+      await action(browser, 'Editar', stateTarget);
+      const input = await browser.$('vv-cycle-close textarea');
+      await input.setValue(expected);
+    }
+    await accept(browser, stateTarget);
+    await waitForText(browser, '1 de 2 aceptadas');
+    assert.equal(text(space, WHERE), before.frontMatter + before.body.replace(OLDER_TEXT, expected));
+    const [decision] = decisions(space);
+    assert.deepEqual([decision.kind, decision.target, decision.proposedBy, decision.provider, decision.decidedBy, decision.proposal, decision.edited], [
+      'acceptClose', 'where-we-are.md', 'ai', 'claude', 'author', expected, edited,
+    ]);
+    assert.equal(decision.originalProposal, edited ? TEXT : undefined);
+  }));
+}
+
+for (const reason of ['Todavía no lo ha visto', '']) {
+  test(`close-${reason ? '5' : '17'} · rejection records ${reason ? 'the author’s reason' : 'no reason'}`, () => withClose({}, async ({ browser, space }) => {
+    await publish(browser);
+    await ready(browser);
+    const before = authorFiles(space);
+    await action(browser, 'Rechazar', rootTarget);
+    if (reason) await (await browser.$('vv-cycle-close textarea')).setValue(reason);
+    await action(browser, 'Rechazar', rootTarget);
+    await waitForText(browser, 'Rechazada');
+    assert.deepEqual(authorFiles(space), before);
+    const [decision] = decisions(space);
+    assert.deepEqual([decision.kind, decision.proposedBy, decision.provider, decision.decidedBy, decision.reason ?? null], ['rejectClose', 'ai', 'claude', 'author', reason || null]);
+  }));
+}
+
+test('close-19 · a stale proposal stays pending and leaves the outside edit and log alone', () => withClose({}, async ({ browser, space }) => {
+  await publish(browser);
+  await ready(browser);
+  const changed = whereWeAreFile('Nora quema las cartas.');
+  writeFileSync(path.join(space, WHERE), changed);
+  await accept(browser, stateTarget);
+  await waitForText(browser, 'El texto cambió desde esta propuesta; no se ha aplicado.');
+  assert.equal(text(space, WHERE), changed);
+  assert.deepEqual(statuses(space), ['pending', 'pending']);
+  assert.deepEqual(decisions(space), []);
+}));
+
+const assertVersion = (space, head) => {
+  assert.equal(git(space, 'log', '-1', '--format=%s%n%an <%ae>').trim(), `${CLOSE_PART_2}\n${account}`);
+  assert.equal(git(space, 'rev-list', '--count', `${head.trim()}..HEAD`).trim(), '1');
+  const files = git(space, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD').trim().split('\n');
+  for (const file of [PART_2, ROOT_FILE, WHERE, DECISIONS]) assert.ok(files.includes(file), file);
+  assert.ok(files.every((file) => file.startsWith(`${WORK}/`) && !file.includes('index.sqlite')), files.join('\n'));
+};
+
+test('close-8, close-20 · only Tidewater joins the named version and other staging survives', () => withClose({}, async ({ browser, space }) => {
+  writeFileSync(path.join(space, '.git/info/exclude'), '\n.vivarium/\n', { flag: 'a' });
+  writeFileSync(path.join(space, ROOT_FILE), '\nNota del autor.\n', { flag: 'a' });
+  git(space, 'add', ROOT_FILE);
+  await publish(browser);
+  await ready(browser);
+  await applyBoth(browser, space);
+  const head = latest(space);
+  cpSync(path.join(space, WORK), path.join(space, 'saltmarsh'), { recursive: true, filter: (file) => !file.includes('.vivarium') });
+  git(space, 'add', 'saltmarsh');
+  git(space, 'commit', '-qm', 'Prepare another work', '--only', '--', 'saltmarsh');
+  const before = latest(space);
+  assert.notEqual(before, head);
+  const staged = PART_1.replace(WORK, 'saltmarsh');
+  const unstaged = WHERE.replace(WORK, 'saltmarsh');
+  writeFileSync(path.join(space, staged), 'Una nota.\n', { flag: 'a' });
+  git(space, 'add', staged);
+  writeFileSync(path.join(space, unstaged), whereWeAreFile('Edición en curso.'));
+  writeFileSync(path.join(space, 'notas.md'), 'Idea suelta');
+  const outside = Object.fromEntries(Object.entries(authorFiles(space)).filter(([name]) => !name.startsWith(WORK)));
+  await finish(browser);
+  await waitForExit(browser);
+  assertVersion(space, before);
+  assert.equal(git(space, 'show', `HEAD:${ROOT_FILE}`), text(space, ROOT_FILE));
+  assert.equal(git(space, 'show', `HEAD:${DECISIONS}`), text(space, DECISIONS));
+  assert.deepEqual(Object.fromEntries(Object.entries(authorFiles(space)).filter(([name]) => !name.startsWith(WORK))), outside);
+  assert.equal(git(space, 'diff', '--cached', '--name-only').trim(), staged);
+  assert.equal(git(space, 'diff', '--name-only').trim(), unstaged);
+  assert.deepEqual(git(space, 'status', '--porcelain').trimEnd().split('\n').sort(), [` M ${unstaged}`, `M  ${staged}`, '?? notas.md'].sort());
+}));
+
+for (const point of ['before', 'after']) {
+  test(`close-${point === 'before' ? '21' : '26'} · finishing recovers after interruption ${point} the named version`, async () => {
+    const hold = mkdtempSync(path.join(tmpdir(), 'vivarium-close-hold-'));
+    const mark = path.join(hold, point);
+    try {
+      await withClose({ env: { VIVARIUM_DEBUG_CLOSE_HOLD: mark } }, async ({ app, browser, space, restart }) => {
+        await publish(browser);
+        await ready(browser);
+        await applyBoth(browser, space);
+        const head = latest(space);
+        await finish(browser);
+        await eventually(() => existsSync(mark), Boolean, { message: `finish holding ${point} the commit` });
+        assert.ok(existsSync(path.join(space, '.git/index.lock')));
+        const interruptedHead = latest(space);
+        assert.equal(interruptedHead === head, point === 'before');
+        await app.crash();
+        writeFileSync(`${mark}.released`, '');
+        const next = await restart({ crashed: true });
+        await reopen(next);
+        await finish(next);
+        await waitForExit(next);
+        assertVersion(space, head);
+        if (point === 'after') assert.equal(latest(space), interruptedHead);
+        assert.equal(git(space, 'status', '--porcelain'), '');
+        const resumed = await restart({ resume: true });
+        await openWork(resumed);
+        await waitForText(resumed, 'escrito al cerrar el ciclo, hoy');
+      });
+    } finally {
+      rmSync(hold, { recursive: true, force: true });
+    }
+  });
+}
+
+test('close-8 · finishing part III keeps a deferred close out of its version', () => withClose({}, async ({ browser, space, claude }) => {
+  const part3 = PART_2.replace('part-2.md', 'part-3.md');
+  const close3 = CLOSE_FILE.replace('part-2.md', 'part-3.md');
+  const draft = text(space, PART_2).replace('x-vivarium-order: 2', 'x-vivarium-order: 3');
+  writeFileSync(path.join(space, part3), draft);
+  git(space, 'add', part3);
+  git(space, 'commit', '-qm', 'Prepare part III');
+  const head = latest(space).trim();
+  const root = text(space, ROOT_FILE);
+  await publish(browser);
+  await ready(browser);
+  await accept(browser, rootTarget);
+  await waitForText(browser, '1 de 2 aceptadas');
+  await later(browser);
+  await waitForExit(browser);
+
+  claude.set('connected', 'close-third', part3.slice(WORK.length + 1));
+  await closeWork(browser);
+  await openWork(browser);
+  await expandAll(browser);
+  await openBranch(browser, 'Parte (III)');
+  await page(browser, 'click', 'Marcar como publicada', 'titleBar');
+  await waitForText(browser, '¿Marcar la parte (III) como publicada?', 'topDialog');
+  await pressConfirm(browser);
+  await ready(browser);
+  await accept(browser, rootTarget);
+  await waitForText(browser, '1 de 2 aceptadas');
+  await action(browser, 'Rechazar', stateTarget);
+  await action(browser, 'Rechazar', stateTarget);
+  await waitForText(browser, 'Rechazada');
+  const finish3 = 'Terminar y guardar «Ciclo cerrado: capítulo 5, parte III»';
+  await page(browser, 'click', finish3);
+  await waitForExit(browser);
+
+  assert.deepEqual(git(space, 'diff', '--name-only', head, 'HEAD').trim().split('\n').sort(), [part3, close3, ROOT_FILE, DECISIONS].sort());
+  assert.equal(git(space, 'show', `HEAD:${ROOT_FILE}`), root.replace('Sin cambios.', 'Sin cambios.\n\nIris vuelve al muelle.'));
+  assert.ok(text(space, ROOT_FILE).includes(FACT));
+  const log = git(space, 'show', `HEAD:${DECISIONS}`).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(log.map(({ branch }) => branch), [part3, part3].map((file) => file.slice(WORK.length + 1)));
+
+  await openBranch(browser, 'Parte (II)');
+  await reopen(browser);
+  await waitForText(browser, '1 de 2 aceptadas');
+  await accept(browser, stateTarget);
+  await waitForText(browser, '2 de 2 aceptadas');
+  await finish(browser);
+  await waitForExit(browser);
+  assert.equal(git(space, 'show', `HEAD:${ROOT_FILE}`), text(space, ROOT_FILE));
+  assert.equal(git(space, 'show', `HEAD:${DECISIONS}`), text(space, DECISIONS));
+  assert.equal(git(space, 'status', '--porcelain'), '');
+}));
+
+test('close-9 · quitting versions other parts while a close is deferred', () => withClose({}, async ({ browser, space, restart }) => {
+  const head = latest(space).trim();
+  await publish(browser);
+  await ready(browser);
+  await accept(browser, rootTarget);
+  await waitForText(browser, '1 de 2 aceptadas');
+  await later(browser);
+  await waitForExit(browser);
+
+  await openBranch(browser, 'Parte (I)');
+  const edit = ' Las gaviotas volvieron.';
+  await typeAtEnd(browser, -1, edit);
+  const saved = await eventually(() => text(space, PART_1), (source) => source.includes(edit));
+  await pressComprobar(browser);
+  await restart({ quit: true });
+
+  assert.equal(git(space, 'log', '-1', '--format=%s').trim(), 'Automática');
+  assert.deepEqual(git(space, 'diff', '--name-only', head, 'HEAD').trim().split('\n').sort(), [PART_1, DECISIONS].sort());
+  assert.equal(git(space, 'show', `HEAD:${PART_1}`), saved);
+  const log = git(space, 'show', `HEAD:${DECISIONS}`).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(log.map(({ kind, branch }) => [kind, branch]), [['check', PART_1.slice(WORK.length + 1)]]);
+}));
+
+test('close-6 · editing one word keeps the other bytes in a multiline proposal', () => withClose({ review: 'close-crlf' }, async ({ browser, space }) => {
+  const before = text(space, WHERE);
+  await publish(browser);
+  await ready(browser);
+  const original = 'Nora no suelta las cartas;\r\nIris ha visto el cordel asomar\r\ndel abrigo.';
+  await action(browser, 'Editar', stateTarget);
+  await browser.execute(() => {
+    const input = document.querySelector('vv-cycle-close textarea');
+    const start = input.value.indexOf('asomar');
+    input.setRangeText('salir', start, start + 'asomar'.length);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await accept(browser, stateTarget);
+  await waitForText(browser, '1 de 2 aceptadas');
+  const expected = original.replace('asomar', 'salir');
+  assert.equal(text(space, WHERE), before.replace(OLDER_TEXT, expected));
+  assert.equal(decisions(space)[0].proposal, expected);
+}));

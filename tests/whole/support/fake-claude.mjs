@@ -76,18 +76,53 @@ async function review() {
   }
   const call = await connect(url, headers);
   out({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'vivarium', status: 'connected' }] });
-  await reviewTools(call);
+  if (config.review.startsWith('close')) await closeTools(call);
+  else await reviewTools(call);
 }
 
-async function reviewTools(call) {
+function reportingTools(call) {
   let turn = 0;
-  const tool = async (name, arguments_) => {
+  return async (name, arguments_) => {
     const id = `tool-${++turn}`;
     out({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: `mcp__vivarium__${name}` }] } });
     const answer = await call(name, arguments_);
     out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: answer.isError }] } });
     return answer;
   };
+}
+
+async function closeTools(call) {
+  const tool = reportingTools(call);
+  const root = 'roots/characters/iris.md';
+  const third = config.review === 'close-third';
+  const fact = third ? 'Iris vuelve al muelle.' : 'Se fija en el cordel del abrigo; lo deja estar.';
+  assert.equal((await tool('read_branch', { branch: config.BRANCH })).isError, false);
+  assert.match((await tool('read_root', { root })).content[0].text, /## Hechos/);
+  const old = 'Nora no suelta las cartas; Iris no se ha fijado en nada.';
+  assert.match((await tool('read_where_we_are', {})).content[0].text, /Nora no suelta las cartas/);
+  if (config.review === 'close-hold') await waitFor('resume');
+  const propose = (path, quote, replacement) => tool('propose_change', { path, quote, replacement });
+  // The fake models the CLI's direct file tools. They must be disabled for the close too.
+  if (option('--tools') !== '') writeFileSync(root, 'Unaccepted text');
+  const section = third ? '## Notas\n\nSin cambios.' : config.review === 'close-sentence' ? 'Iris guardó el farol.' : '## Hechos\n\nIris guardó el farol.';
+  const gap = config.review === 'close-inline' ? '' : '\n\n';
+  assert.equal((await propose(root, section, `${section}${gap}${fact}`)).isError, false);
+  writeFileSync(file('first-proposal'), '');
+  if (config.review === 'close-hold') await waitFor('finish');
+  if (config.review === 'close-outside') {
+    assert.equal((await propose('../fuera.md', section, 'Nota suelta.')).isError, true);
+    assert.equal((await propose(config.BRANCH, 'El muelle olía a sal', 'Nota suelta.')).isError, true);
+    writeFileSync(file('refused'), '');
+  }
+  const state = config.review === 'close-crlf'
+    ? 'Nora no suelta las cartas;\r\nIris ha visto el cordel asomar\r\ndel abrigo.'
+    : 'Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo.';
+  assert.equal((await propose('where-we-are.md', old, state)).isError, false);
+  out({ type: 'result', subtype: 'success', is_error: false });
+}
+
+async function reviewTools(call) {
+  const tool = reportingTools(call);
   const branch = config.BRANCH;
   const read = await tool('read_branch', { branch: config.review === 'failed-tool' ? 'missing.md' : branch });
   if (config.review === 'failed-tool') {

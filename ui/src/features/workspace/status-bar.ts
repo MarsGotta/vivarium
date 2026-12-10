@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { KiButton, KiIcon, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { ListenStore } from '../../state/listen.store';
@@ -15,6 +15,9 @@ import { WorkStore } from '../../state/work.store';
   styleUrl: './status-bar.css',
 })
 export class StatusBar {
+  readonly closingCycle = input(false);
+  readonly closeReady = input(false);
+  protected readonly closeCopy = es.cycleClose;
   protected readonly store = inject(WorkStore);
   private readonly spelling = inject(SpellingStore);
   protected readonly spellingStatus = computed(() =>

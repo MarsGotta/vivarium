@@ -10,6 +10,8 @@ import type {
   BranchView,
   CopyReceipt,
   ClaudeStatus,
+  CloseDecision,
+  CycleClose,
   CommentAction,
   CommentCard,
   CommentCreated,
@@ -31,6 +33,7 @@ import type {
   ReviewLens,
   ReviewProgress,
   ReviewSelection,
+  ReviewStage,
   RootCatalogue,
   RootEdits,
   RootView,
@@ -158,6 +161,11 @@ export const client = {
   restoreVersion: (workId: string, branchId: string, versionId: string) => call<BranchView>('restore_version', { workId, branchId, versionId }),
   /** Calls `handler` each time the engine records a version in the author space. Returns how to stop. */
   onVersionsChanged: (handler: () => void): Promise<() => void> => listen('versions-changed', () => handler()),
+  cycleClose: (workId: string, branchId: string) => call<CycleClose>('cycle_close', { workId, branchId }),
+  runCycleClose: (workId: string, branchId: string) => call<ReviewStage>('run_cycle_close', { workId, branchId }),
+  decideCycleClose: (workId: string, branchId: string, id: string, choice: CloseDecision) =>
+    call<void>('decide_cycle_close', { workId, branchId, id, choice }),
+  finishCycleClose: (workId: string, branchId: string) => call<void>('finish_cycle_close', { workId, branchId }),
   /** The appearance the space is shown in, or the one it is changed to. */
   appearance: (next: Appearance | null = null) => call<Appearance>('appearance', { next }),
   /** Calls `handler` each time the space's appearance is chosen, in this window or another. Returns how to stop. */

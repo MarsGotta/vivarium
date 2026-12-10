@@ -1,4 +1,4 @@
-<footer class="vv-window bar">
+<footer class="vv-window bar" [class.close]="closingCycle()">
   @if (store.roots.active() ? !store.roots.unsaved() : store.saveState() === 'saved') {
     <span class="item"><ki-icon name="check" class="glyph" aria-hidden="true" />{{ copy.saved }}</span>
   } @else {
@@ -8,7 +8,11 @@
     <span class="item"><ki-icon name="spell-check" class="glyph" aria-hidden="true" />{{ status }}</span>
   }
   <div class="grow"></div>
-  @if (reviewActivity(); as status) {
+  @if (closingCycle()) {
+    @if (closeReady()) {
+      <span class="item"><ki-status tone="success" />{{ closeCopy.ready }}</span>
+    }
+  } @else if (reviewActivity(); as status) {
     <span class="item" role="status"><ki-status [tone]="status.tone" />{{ status.text }}</span>
     @if (review.busy()) {
       <ki-button variant="quaternary" size="sm" [disabled]="!review.canCancel()" (click)="review.cancel()">{{ reviewCopy.cancel }}</ki-button>

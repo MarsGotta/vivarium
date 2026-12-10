@@ -1,0 +1,58 @@
+<vv-title-bar [work]="work()" [crumb]="crumb()" [closingCycle]="true" [busy]="loading() || saving()"
+  (returnToEditor)="closed.emit()" (closed)="!saving() && backToLibrary.emit()" />
+<main>
+  <div class="content">
+    <div class="intro">
+      <p class="vv-eyebrow">{{ publication() }}</p>
+      <h1 #heading tabindex="-1">{{ copy.title }}</h1>
+      <p class="description">{{ copy.intro }}</p>
+    </div>
+
+    @if (loading()) {
+      <p class="message" role="status">{{ copy.running }}</p>
+    } @else if (stage() === 'signedOut' || stage() === 'missing' || stage() === 'outdated') {
+      <p class="message" role="status">{{ unavailable() }}</p>
+    } @else {
+      @if (stage() === 'integrityError') {
+        <p class="message" role="status">{{ copy.integrity }}</p>
+      } @else if (stage() !== 'done') {
+        <p class="message" role="status">{{ copy.failed }}</p>
+      } @else if (!view()?.proposals?.length) {
+        <p class="message" role="status">{{ copy.empty }}</p>
+      }
+      <div class="columns">
+        <div class="groups">
+          @for (group of groups(); track group.title) {
+            @if (group.items.length) {
+              <section>
+                <div class="group-heading"><h2>{{ group.title }} <span class="vv-meta">{{ group.items.length }}</span></h2></div>
+                @for (proposal of group.items; track proposal.id) {
+                  <vv-close-proposal [proposal]="proposal" [busy]="saving()"
+                    (decision)="choose(proposal.id, $event)" />
+                }
+              </section>
+            }
+          }
+        </div>
+      </div>
+    }
+    @if (notice(); as message) {
+      <p class="message" role="status">{{ message }}</p>
+    }
+  </div>
+</main>
+<div class="finish">
+  <div class="finish-row">
+    @if (!loading() && view()?.proposals?.length) {
+      <span class="vv-meta">{{ count() }}</span>
+    }
+    <div class="grow"></div>
+    <ki-button variant="quaternary" size="sm" [disabled]="saving()" (click)="closed.emit()">{{ copy.later }}</ki-button>
+    @if (view(); as close) {
+      @if (!loading() && close.prepared && close.keepsVersions && stage() !== 'integrityError') {
+        <ki-button variant="primary" size="sm" [disabled]="saving()" (click)="finish()">{{ finishText(close.version) }}</ki-button>
+      }
+    }
+  </div>
+</div>
+<vv-status-bar [closingCycle]="true" [closeReady]="stage() === 'done'" />

@@ -671,6 +671,82 @@ blocks: Block[] | null,
  */
 comments: CommentCard[] | null, }
 
+export type CloseStatus = "pending" | "accepted" | "rejected";
+
+export type CloseDecision = { "kind": "accept",
+/**
+ * The author's replacement if they made an edit.
+ */
+edited: string | null, } | { "kind": "reject",
+/**
+ * The author's reason in their own words, if provided.
+ */
+reason: string | null, };
+
+export interface CloseProposal {
+/**
+ * Identifies this proposal in the close and the decision log.
+ */
+id: string,
+/**
+ * Work-relative file identifier.
+ */
+target: string,
+/**
+ * The root's title, when this proposal is for a root.
+ */
+title: string | null,
+/**
+ * The root's type label, when known to the kit.
+ */
+rootType: string | null,
+/**
+ * The heading surrounding the quote, when present.
+ */
+section: string | null,
+/**
+ * Exact saved text that the replacement would change.
+ */
+quote: string,
+/**
+ * The replacement initially proposed by the agent.
+ */
+replacement: string,
+/**
+ * The author's replacement when they edited and accepted the proposal.
+ */
+edited: string | null,
+/**
+ * The author's decision, if any.
+ */
+status: CloseStatus, }
+
+export interface CycleClose {
+/**
+ * The branch's recorded publication date, when present.
+ */
+published: string | null,
+/**
+ * The label of the branch's immediate parent, when it has one.
+ */
+parent: string | null,
+/**
+ * The subject of the close's named version.
+ */
+version: string,
+/**
+ * Whether the space keeps versions.
+ */
+keepsVersions: boolean,
+/**
+ * Whether an existing close can be resumed without another run.
+ */
+prepared: boolean,
+/**
+ * The proposals received so far.
+ */
+proposals: CloseProposal[], }
+
 export interface RootCatalogue {
 /**
  * Types in the kit's order.

@@ -19,8 +19,8 @@ export const ACCOUNT = 'author@example.test';
 export function fakeClaude({ state = 'connected', review = 'success', useZsh = false } = {}) {
   const folder = mkdtempSync(path.join(tmpdir(), 'vivarium-claude-'));
   const config = path.join(folder, 'config.json');
-  const set = (next, outcome) => writeFileSync(config, JSON.stringify({
-    state: next, review: outcome, BRANCH, QUOTE, PROPOSAL, RATIONALE, ACCOUNT,
+  const set = (next, outcome, branch = BRANCH) => writeFileSync(config, JSON.stringify({
+    state: next, review: outcome, BRANCH: branch, QUOTE, PROPOSAL, RATIONALE, ACCOUNT,
     ROOT, ROOT_NAME, MENTIONED_ROOT, INCOMING_ROOT, OUTSIDE_SELECTION_ROOT,
   }));
   set(state, review);

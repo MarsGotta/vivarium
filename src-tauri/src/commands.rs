@@ -4,11 +4,12 @@
 use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, ApiError, Appearance, BlockEdit, BranchView, ClaudeStatus,
-    CommentAction, CommentCard, CommentEditState, CommentPlacement, CommentReceipt, CopyReceipt,
-    Engine, EngineError, ErrorCode, ListenSettings, NormReport, PlannedReceipt, PublishInfo,
-    PublishReceipt, Resume, ReviewLens, ReviewSelection, RootCatalogue, RootEdits, RootView,
-    SaveReceipt, SpaceStatus, SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit,
-    SpellingParagraph, SpellingSettings, VersionList, VersionText, WorkView,
+    CloseDecision, CommentAction, CommentCard, CommentEditState, CommentPlacement, CommentReceipt,
+    CopyReceipt, CycleClose, Engine, EngineError, ErrorCode, ListenSettings, NormReport,
+    PlannedReceipt, PublishInfo, PublishReceipt, Resume, ReviewLens, ReviewSelection, ReviewStage,
+    RootCatalogue, RootEdits, RootView, SaveReceipt, SpaceStatus, SpeechControl, SpeechVoice,
+    SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings, VersionList, VersionText,
+    WorkView,
 };
 
 use crate::{
@@ -353,6 +354,56 @@ async fn claude_setup(engine: State<'_, Engine>) -> Reply<()> {
 }
 
 #[tauri::command]
+async fn cycle_close(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<CycleClose> {
+    blocking(&engine, move |engine| {
+        engine.cycle_close(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn run_cycle_close(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<ReviewStage> {
+    blocking(&engine, move |engine| {
+        engine.run_cycle_close(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn decide_cycle_close(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    id: String,
+    choice: CloseDecision,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.decide_cycle_close(&work_id, &branch_id, &id, choice)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn finish_cycle_close(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.finish_cycle_close(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn start_review(
     engine: State<'_, Engine>,
     work_id: String,
@@ -499,57 +550,59 @@ async fn save_root(
 }
 
 /// Every command the UI may call.
-pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
-        space_status,
-        confirm_close,
-        open_work,
-        serve_work,
-        resume,
-        clock_now,
-        close_work,
-        open_branch,
-        peek_branch,
-        branch_comments,
-        save_branch,
-        comment_action,
-        copy_for_publishing,
-        check_norm,
-        fix_norm,
-        publish_info,
-        publish_branch,
-        add_options,
-        add_branch,
-        branch_versions,
-        version_text,
-        restore_version,
-        check_spelling,
-        spelling_settings,
-        claude_status,
-        claude_auth,
-        cancel_claude_auth,
-        claude_setup,
-        start_review,
-        cancel_review,
-        listen_settings,
-        speech_voices,
-        speech_control,
-        list_roots,
-        open_root,
-        branch_mentions,
-        mention_preview,
-        root_mentions,
-        dismiss_mention,
-        preview_root,
-        create_root,
-        save_root,
-        appearance,
-        set_branch_planned,
-        open_settings,
-        #[cfg(debug_assertions)]
-        debug_appearance
-    ]
-}
+pub(crate) const HANDLER: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
+    space_status,
+    confirm_close,
+    open_work,
+    serve_work,
+    resume,
+    clock_now,
+    close_work,
+    open_branch,
+    peek_branch,
+    branch_comments,
+    save_branch,
+    comment_action,
+    copy_for_publishing,
+    check_norm,
+    fix_norm,
+    publish_info,
+    publish_branch,
+    add_options,
+    add_branch,
+    branch_versions,
+    version_text,
+    restore_version,
+    check_spelling,
+    spelling_settings,
+    claude_status,
+    claude_auth,
+    cancel_claude_auth,
+    claude_setup,
+    cycle_close,
+    run_cycle_close,
+    decide_cycle_close,
+    finish_cycle_close,
+    start_review,
+    cancel_review,
+    listen_settings,
+    speech_voices,
+    speech_control,
+    list_roots,
+    open_root,
+    branch_mentions,
+    mention_preview,
+    root_mentions,
+    dismiss_mention,
+    preview_root,
+    create_root,
+    save_root,
+    appearance,
+    set_branch_planned,
+    open_settings,
+    #[cfg(debug_assertions)]
+    debug_appearance
+];
 
 #[tauri::command]
 pub(crate) async fn branch_mentions(

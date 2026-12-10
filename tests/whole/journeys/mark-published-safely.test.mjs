@@ -18,6 +18,7 @@ import {
   TYPED,
   TODAY,
   dialogWords,
+  dismissCycleClose,
   fixturePart2,
   frontMatterOf,
   holdPublish,
@@ -166,6 +167,7 @@ test('publish-19 · pressing again once the part can be written marks it, with t
       timeout: 5000,
       message: 'the dialog closing after the mark was written',
     });
+    await dismissCycleClose(browser);
     const row = await part2Row(browser);
     assert.equal(row?.status, 'publicada', 'the navigator shows part 2 marked "publicada"');
   } finally {

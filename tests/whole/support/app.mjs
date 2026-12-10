@@ -20,6 +20,7 @@
 // Each launch gets its own port, its own HOME and a fresh WebKit data store. State survives
 // from one launch to the next only in the author space.
 import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -165,6 +166,15 @@ export async function launchApp(folder, { appearance, env: extra = {}, sandbox }
       output,
       async close() {
         await browser.deleteSession().catch(() => {});
+        await stop();
+      },
+      /** Requests the normal window close and waits for the application's save and exit. */
+      async quit() {
+        const exited = once(child, 'exit', { signal: AbortSignal.timeout(15_000) });
+        const closing = browser.closeWindow().catch(() => {});
+        const [code, signal] = await exited;
+        await closing;
+        if (code !== 0 || signal !== null) throw new Error(`The app exited with ${code ?? signal}`);
         await stop();
       },
       /** Ends the process at once, as a crash would: nothing is closed and nothing is saved. */

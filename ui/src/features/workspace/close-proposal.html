@@ -1,0 +1,46 @@
+@let diff = changes();
+@let active = form();
+<div class="vv-prop">
+  <div class="vv-prop-body">
+    @if (proposal().title) {
+      <span><strong>{{ proposal().title ?? proposal().target }}</strong><span class="vv-meta">{{ detail() ? ' · ' + detail() : '' }}</span></span>
+      @if (newParagraph(); as paragraph) {
+        <span class="vv-add root-change" [title]="markdown()">{{ paragraph }}</span>
+      } @else {
+        <span class="root-change" [title]="markdown()">{{ diff.lead }}<span [hidden]="!diff.removed" class="vv-del">{{ diff.removed }}</span><span [hidden]="!diff.added" class="vv-add">{{ diff.added }}</span></span>
+      }
+    } @else {
+      <span class="state-change" [class.verbatim]="preserveWhitespace()" [title]="markdown()">{{ diff.lead }}@if (diff.removed) {<span class="vv-del">{{ diff.removed }}</span>{{ ' ' }}}@if (diff.added) {<span class="vv-add">{{ diff.added }}</span>}</span>
+    }
+    @if (active && proposal().status === 'pending') {
+      <label class="form">
+        {{ active.kind === 'accept' ? copy.replacement : copy.reason }}
+        <textarea rows="3" [value]="active.text" (input)="setText($event)" spellcheck="false"
+          autocorrect="off" autocapitalize="off"></textarea>
+      </label>
+    }
+  </div>
+  @if (proposal().status === 'accepted') {
+    <span class="accepted"><ki-icon name="check" aria-hidden="true" />{{ copy.accepted }}</span>
+  } @else if (proposal().status === 'rejected') {
+    <span class="rejected">{{ copy.rejected }}</span>
+  } @else {
+    <div class="vv-prop-actions">
+      @switch (active?.kind) {
+        @case ('accept') {
+          <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose('accept')">{{ copy.accept }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="form.set(null)">{{ copy.cancel }}</ki-button>
+        }
+        @case ('reject') {
+          <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="form.set(null)">{{ copy.cancel }}</ki-button>
+        }
+        @default {
+          <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose('accept')">{{ copy.accept }}</ki-button>
+          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="edit()">{{ copy.edit }}</ki-button>
+          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>
+        }
+      }
+    </div>
+  }
+</div>

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::os::unix::fs::MetadataExt;
@@ -6,12 +7,14 @@ use std::sync::{Mutex, PoisonError};
 
 use rustix::fs::{FlockOperation, Mode, OFlags, flock, mkdirat, open, openat};
 use rustix::io::Errno;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::SavedFile;
 use crate::comments::{CommentAuthor, CommentReason};
 
 static APPENDS: Mutex<()> = Mutex::new(());
+
+pub(super) const LOG: &str = ".vivarium/decisions.jsonl";
 
 #[derive(Serialize)]
 pub(crate) struct Decision<'a> {
@@ -42,6 +45,28 @@ pub(crate) enum Action<'a> {
         reason: Option<CommentReason>,
         decided_by: CommentAuthor,
     },
+    AcceptClose {
+        proposal_id: &'a str,
+        target: &'a str,
+        quote: &'a str,
+        proposal: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        original_proposal: Option<&'a str>,
+        proposed_by: CommentAuthor,
+        provider: &'static str,
+        decided_by: CommentAuthor,
+        edited: bool,
+    },
+    RejectClose {
+        proposal_id: &'a str,
+        target: &'a str,
+        quote: &'a str,
+        proposal: &'a str,
+        proposed_by: CommentAuthor,
+        provider: &'static str,
+        decided_by: CommentAuthor,
+        reason: Option<&'a str>,
+    },
     Check {
         norm_warnings: usize,
         consistency: bool,
@@ -60,13 +85,10 @@ pub(super) fn append(
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     let before = super::integrity::digest(&bytes);
-    if !comment_id.is_some_and(|id| has_comment_decision(&bytes, decision.branch, id)) {
+    if !comment_id.is_some_and(|id| has_decision(&bytes, decision.branch, id)) {
         append_line(&mut file, &mut bytes, serde_json::to_vec(decision)?)?;
     }
-    Ok((
-        SavedFile::new(&work_path.join(".vivarium/decisions.jsonl"), bytes),
-        before,
-    ))
+    Ok((SavedFile::new(&work_path.join(LOG), bytes), before))
 }
 
 fn open_log(work_path: &Path) -> io::Result<File> {
@@ -98,10 +120,11 @@ fn open_log(work_path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
-fn has_comment_decision(bytes: &[u8], branch: &str, id: &str) -> bool {
+fn has_decision(bytes: &[u8], branch: &str, id: &str) -> bool {
     bytes.split(|byte| *byte == b'\n').any(|line| {
-        serde_json::from_slice::<serde_json::Value>(line)
-            .is_ok_and(|value| value["branch"] == branch && value["commentId"] == id)
+        serde_json::from_slice::<serde_json::Value>(line).is_ok_and(|value| {
+            value["branch"] == branch && (value["commentId"] == id || value["proposalId"] == id)
+        })
     })
 }
 
@@ -125,6 +148,77 @@ fn append_line(file: &mut File, bytes: &mut Vec<u8>, mut line: Vec<u8>) -> io::R
     file.sync_data()?;
     bytes.extend(line);
     Ok(())
+}
+
+#[derive(Deserialize)]
+pub(super) struct CloseEntry {
+    pub(super) branch: String,
+    #[serde(flatten)]
+    pub(super) action: CloseAction,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub(super) enum CloseAction {
+    AcceptClose {
+        proposal_id: String,
+        target: String,
+        quote: String,
+        proposal: String,
+    },
+    RejectClose {
+        proposal_id: String,
+    },
+}
+
+impl CloseEntry {
+    pub(super) fn id(&self) -> &str {
+        match &self.action {
+            CloseAction::AcceptClose { proposal_id, .. }
+            | CloseAction::RejectClose { proposal_id } => proposal_id,
+        }
+    }
+}
+
+/// Keep the parent's decisions and select new lines in the order they were written. A queued
+/// automatic save can predate entries already in the parent, so keep those entries as well.
+pub(super) fn version_bytes(
+    parent: &[u8],
+    source: &[u8],
+    include: impl Fn(Option<&CloseEntry>) -> bool,
+) -> Vec<u8> {
+    let mut missing = BTreeMap::<_, usize>::new();
+    for line in parent.split_inclusive(|byte| *byte == b'\n') {
+        *missing
+            .entry(line.strip_suffix(b"\n").unwrap_or(line))
+            .or_default() += 1;
+    }
+    let mut ordered = Vec::new();
+    let mut added = Vec::new();
+    for line in source.split_inclusive(|byte| *byte == b'\n') {
+        let content = line.strip_suffix(b"\n").unwrap_or(line);
+        if let Some(count) = missing.get_mut(content).filter(|count| **count > 0) {
+            *count -= 1;
+        } else if include(serde_json::from_slice::<CloseEntry>(content).ok().as_ref()) {
+            added.extend_from_slice(line);
+        } else {
+            continue;
+        }
+        ordered.extend_from_slice(line);
+    }
+    if missing.values().all(|count| *count == 0) {
+        return ordered;
+    }
+    let mut version = parent.to_vec();
+    if !added.is_empty() && parent.last().is_some_and(|last| *last != b'\n') {
+        version.push(b'\n');
+    }
+    version.extend(added);
+    version
 }
 
 #[cfg(test)]

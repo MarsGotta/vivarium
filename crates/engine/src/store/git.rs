@@ -40,6 +40,7 @@ pub(crate) struct Writing<'a> {
     pub(crate) index: Option<&'a Path>,
     /// Who the version is recorded under.
     pub(crate) identity: Option<&'a Identity>,
+    pub(crate) date: Option<&'a str>,
 }
 
 /// Git, pointed at one author space.
@@ -197,13 +198,7 @@ impl Git {
         if let Some(index) = writing.index {
             command.env("GIT_INDEX_FILE", index);
         }
-        if let Some(identity) = writing.identity {
-            command
-                .env("GIT_AUTHOR_NAME", &identity.name)
-                .env("GIT_AUTHOR_EMAIL", &identity.email)
-                .env("GIT_COMMITTER_NAME", &identity.name)
-                .env("GIT_COMMITTER_EMAIL", &identity.email);
-        }
+        configure_commit(&mut command, writing);
         command
     }
 
@@ -212,6 +207,21 @@ impl Git {
         self.root
             .parent()
             .map_or_else(|| self.root.clone(), Path::to_path_buf)
+    }
+}
+
+fn configure_commit(command: &mut Command, writing: Writing<'_>) {
+    if let Some(identity) = writing.identity {
+        command
+            .env("GIT_AUTHOR_NAME", &identity.name)
+            .env("GIT_AUTHOR_EMAIL", &identity.email)
+            .env("GIT_COMMITTER_NAME", &identity.name)
+            .env("GIT_COMMITTER_EMAIL", &identity.email);
+    }
+    if let Some(date) = writing.date {
+        command
+            .env("GIT_AUTHOR_DATE", date)
+            .env("GIT_COMMITTER_DATE", date);
     }
 }
 

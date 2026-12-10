@@ -102,7 +102,7 @@ impl ReviewIntegrity {
         };
         metadata == Path::new("decisions.jsonl")
             || metadata == Path::new(review::MENTION_DISMISSALS)
-            || ["leaves", "comment-anchors", "comment-decisions"]
+            || ["leaves", "comment-anchors", "comment-decisions", "close"]
                 .iter()
                 .any(|folder| {
                     metadata

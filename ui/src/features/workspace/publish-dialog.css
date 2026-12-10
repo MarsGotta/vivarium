@@ -66,16 +66,22 @@
   font-weight: 600;
 }
 
-.comment-line {
+.marking-line {
   display: flex;
   gap: 8px;
   color: var(--vv-ink-2);
-  /* The box keeps its drawn size: the two lines drawn above this one wait for the changes that make
-     them work (facts and the cycle close), and this line stays where the drawing puts it. */
-  margin-top: 76px;
+
 }
 
-.comment-line ki-icon {
+.close-line {
+  color: var(--vv-ink);
+}
+
+.close-line ki-icon {
+  color: var(--vv-moss);
+}
+
+.marking-line ki-icon {
   width: 14px;
   height: 14px;
   flex: none;

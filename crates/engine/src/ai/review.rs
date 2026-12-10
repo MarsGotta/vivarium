@@ -21,19 +21,19 @@ use crate::store::ReviewIntegrity;
 const DEADLINE: Duration = Duration::from_secs(900);
 const AUDIT_INTERVAL: Duration = Duration::from_millis(250);
 
-pub(crate) struct ReviewRun {
+pub(crate) struct AgentRun {
     cancel: CancellationToken,
     thread: Option<JoinHandle<()>>,
     active: Arc<AtomicBool>,
 }
 
-impl ReviewRun {
+impl AgentRun {
     pub(crate) fn active(&self) -> bool {
         self.active.load(Ordering::Acquire)
     }
 }
 
-impl Drop for ReviewRun {
+impl Drop for AgentRun {
     fn drop(&mut self) {
         self.cancel.cancel();
         if let Some(thread) = self.thread.take() {
@@ -56,33 +56,40 @@ pub(crate) fn start(
     events: Sender<EngineEvent>,
     target: ReviewTarget,
     audit: Arc<ReviewIntegrity>,
-) -> io::Result<ReviewRun> {
+) -> io::Result<AgentRun> {
     let work = target.work_id.clone();
     let scope = Arc::new(Scope::new(target));
     let cancel = scope.stop.clone();
+    spawn(cancel, move |running, runtime| {
+        let report = |stage| {
+            let (lens, comments_by_lens) = scope.progress();
+            let _ = events.send(EngineEvent::ReviewProgress(ReviewProgress {
+                work_id: work.clone(),
+                branch_id: scope.branch.clone(),
+                stage,
+                lens,
+                comments_by_lens,
+            }));
+        };
+        let stage = runtime.block_on(run(server, &jobs.claude, &scope, &audit, &report));
+        running.store(false, Ordering::Release);
+        report(stage);
+    })
+}
+
+pub(super) fn spawn(
+    cancel: CancellationToken,
+    job: impl FnOnce(Arc<AtomicBool>, tokio::runtime::Runtime) + Send + 'static,
+) -> io::Result<AgentRun> {
     let active = Arc::new(AtomicBool::new(true));
     let running = active.clone();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
     let thread = thread::Builder::new()
-        .name("vivarium-review".to_owned())
-        .spawn(move || {
-            let report = |stage| {
-                let (lens, comments_by_lens) = scope.progress();
-                let _ = events.send(EngineEvent::ReviewProgress(ReviewProgress {
-                    work_id: work.clone(),
-                    branch_id: scope.branch.clone(),
-                    stage,
-                    lens,
-                    comments_by_lens,
-                }));
-            };
-            let stage = runtime.block_on(run(server, &jobs.claude, &scope, &audit, &report));
-            running.store(false, Ordering::Release);
-            report(stage);
-        })?;
-    Ok(ReviewRun {
+        .name("vivarium-editorial".to_owned())
+        .spawn(move || job(running, runtime))?;
+    Ok(AgentRun {
         cancel,
         thread: Some(thread),
         active,
@@ -106,29 +113,51 @@ async fn run(
         return ReviewStage::McpUnavailable;
     };
     let prompt = scope.prompt();
+    let stage = audited_run(
+        server,
+        claude,
+        &prompt,
+        &scope.stop,
+        audit,
+        &|stage| {
+            if stage == ReviewStage::ReadingBranch {
+                scope.ready();
+            }
+            report(stage);
+        },
+        false,
+    )
+    .await;
+    scope.outcome(stage, stage == ReviewStage::Cancelled)
+}
+
+pub(super) async fn audited_run(
+    server: super::Running,
+    claude: &claude::Claude,
+    prompt: &str,
+    stop: &CancellationToken,
+    audit: &Arc<ReviewIntegrity>,
+    report: &impl Fn(ReviewStage),
+    close: bool,
+) -> ReviewStage {
     let token = server.token.clone();
-    let review = claude.review(server.address, &token, &prompt, &scope.stop, |stage| {
-        if stage == ReviewStage::ReadingBranch {
-            scope.ready();
-        }
-        report(stage);
-    });
-    tokio::pin!(review);
-    let (stage, cancelled) = tokio::select! {
+    let run = claude.run_editorial(server.address, &token, prompt, stop, report, close);
+    tokio::pin!(run);
+    let stage = tokio::select! {
         biased;
-        result = monitor(audit, &server.stop, &scope.stop) => {
-            scope.stop.cancel();
-            review.await;
-            (result, false)
+        result = monitor(audit, &server.stop, stop) => {
+            stop.cancel();
+            run.await;
+            result
         }
-        stage = &mut review => (stage, scope.stop.is_cancelled()),
+        stage = &mut run => stage,
     };
-    scope.stop.cancel();
+    stop.cancel();
     drop(server);
     if audit.check(&CancellationToken::new()).is_err() {
         return ReviewStage::IntegrityError;
     }
-    scope.outcome(stage, cancelled)
+    stage
 }
 
 fn interrupted_baseline(stop: &CancellationToken) -> ReviewStage {

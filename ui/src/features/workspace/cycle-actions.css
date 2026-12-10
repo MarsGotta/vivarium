@@ -9,6 +9,11 @@
   gap: 2px;
 }
 
+/* Keep the space drawn for the draft action between Review and Check. */
+.close .check {
+  margin-inline-start: 100px;
+}
+
 /* Keep unavailable actions legible against the title bar in either appearance. */
 .cycle ki-button {
   --ki-button-quaternary-neutral-disabled-fg: var(--vv-ink-3);
