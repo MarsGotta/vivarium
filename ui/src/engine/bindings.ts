@@ -246,7 +246,11 @@ runs: Run[], } | { "kind": "fixed",
 /**
  * The block's identifier.
  */
-id: string, };
+id: string,
+/**
+ * The block's text as the editor holds it.
+ */
+text: string, };
 
 export interface SaveReceipt {
 /**
@@ -301,3 +305,51 @@ branchId: string,
  * When the file last changed, in seconds since 1970.
  */
 modifiedAt: number, }
+
+export type NormKind = "dash" | "quotes" | "dots" | "space";
+
+export interface NormPiece {
+/**
+ * Where the replacement starts in the block's shown text.
+ */
+start: number,
+/**
+ * Where it ends.
+ */
+end: number,
+/**
+ * The text that goes there.
+ */
+replacement: string, }
+
+export interface NormSlip {
+/**
+ * The block the slip is in.
+ */
+blockId: string,
+/**
+ * Which slip it is.
+ */
+kind: NormKind,
+/**
+ * Where the underline starts in the block's shown text, in UTF-16 code units.
+ */
+markStart: number,
+/**
+ * Where the underline ends.
+ */
+markEnd: number,
+/**
+ * The replacements that fix it.
+ */
+pieces: NormPiece[], }
+
+export interface NormReport {
+/**
+ * A token for the bytes the check read, opaque to the UI.
+ */
+revision: string,
+/**
+ * The slips, in the order the blocks hold them.
+ */
+slips: NormSlip[], }

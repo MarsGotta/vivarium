@@ -69,6 +69,45 @@ fn block_at(body: &str, all: &[Line], first: usize) -> (usize, Kind) {
     )
 }
 
+/// Whether a block the editor cannot model still holds prose the norm check reads. A hard-wrapped
+/// paragraph is prose, and so is a lone `-` list line that reads as dialogue. Code, headings,
+/// quotes, tables, HTML, definitions, thematic breaks and runs of list items are Markdown
+/// structure, not prose, and the norm leaves every byte of them alone.
+pub(crate) fn fixed_is_prose(source: &str) -> bool {
+    let rows: Vec<&str> = source.lines().collect();
+    let Some(first) = rows.first() else {
+        return false;
+    };
+    if non_prose_start(first) || rows.iter().any(|row| is_table_row(row)) {
+        return false;
+    }
+    list_or_paragraph(&rows, first.trim_start())
+}
+
+/// A first line that opens Markdown structure rather than prose: code, a heading, a quote, HTML or a
+/// footnote definition.
+fn non_prose_start(first: &str) -> bool {
+    if fence_open(first).is_some() || indent(first) >= 4 {
+        return true;
+    }
+    let rest = first.trim_start();
+    is_heading(rest) || rest.starts_with('>') || is_html(rest) || is_definition(rest)
+}
+
+/// A list reads as prose only as a lone `-` item that may be dialogue; anything else that is left is a
+/// paragraph the editor cannot model only for its hard line break.
+fn list_or_paragraph(rows: &[&str], rest: &str) -> bool {
+    if is_bullet(rest) {
+        return rows.len() == 1 && rest.starts_with('-');
+    }
+    if is_ordered(rest) {
+        return false;
+    }
+    !rows
+        .iter()
+        .any(|row| is_setext(row) || starts_block(row, false))
+}
+
 /// Tells what one block (consecutive non-blank lines) is.
 pub(crate) fn classify(block: &str) -> Kind {
     let rows: Vec<&str> = block.lines().collect();

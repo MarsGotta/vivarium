@@ -8,10 +8,13 @@ import Text from '@tiptap/extension-text';
 import { Placeholder, UndoRedo } from '@tiptap/extensions';
 import { Node as ProseNode } from '@tiptap/pm/model';
 import { EditorState } from '@tiptap/pm/state';
-import type { Block, BlockEdit } from '../engine/bindings';
+import { DecorationSet } from '@tiptap/pm/view';
+import type { Block, BlockEdit, NormSlip } from '../engine/bindings';
 import { type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
 import { FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
+import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-marks';
+import { closeHistory } from '@tiptap/pm/history';
 
 export interface ProseEditorOptions {
   element: HTMLElement;
@@ -25,6 +28,7 @@ export class ProseEditor {
   private readonly editor: Editor;
   private readonly element: HTMLElement;
   private known = new Set<string>();
+  private suppressEdit = false;
 
   constructor(options: ProseEditorOptions) {
     this.element = options.element;
@@ -41,6 +45,7 @@ export class ProseEditor {
         UndoRedo,
         UniqueBlockIds,
         KeepFixedBlocks,
+        NormMarks,
         Placeholder.configure({ placeholder: options.placeholder }),
       ],
       editorProps: {
@@ -53,7 +58,9 @@ export class ProseEditor {
           autocapitalize: 'off',
         },
       },
-      onUpdate: () => options.onEdit(),
+      onUpdate: () => {
+        if (!this.suppressEdit) options.onEdit();
+      },
     });
   }
 
@@ -89,6 +96,31 @@ export class ProseEditor {
   /** The plain text of each block, to put two versions side by side. */
   texts(): string[] {
     return docTexts(this.json());
+  }
+
+  /** Draws a check's slips as wavy underlines. A decoration, not an edit: nothing is saved or undone. */
+  markNorm(slips: readonly NormSlip[]): void {
+    const set = normDecorations(this.editor.state.doc, slips);
+    this.editor.view.dispatch(this.editor.state.tr.setMeta(NORM_KEY, set));
+  }
+
+  /** Takes the underlines away. */
+  clearNorm(): void {
+    this.editor.view.dispatch(this.editor.state.tr.setMeta(NORM_KEY, DecorationSet.empty));
+  }
+
+  /** Applies a fix as one undo step. The file is already written, so this is not a new edit to save.
+   * The undo group is closed right after so a later keystroke starts its own — one undo never takes
+   * back what the author typed after a fix. */
+  applyNormFix(slips: readonly NormSlip[]): void {
+    const tr = fixTransaction(this.editor.state, slips);
+    this.suppressEdit = true;
+    this.editor.view.dispatch(tr);
+    this.editor.view.dispatch(closeHistory(this.editor.state.tr));
+    this.suppressEdit = false;
+    // The fix button is gone now; give the editor the focus back so the author's Command-Z reaches
+    // its undo handler instead of falling on whatever held the button.
+    this.editor.view.focus();
   }
 
   /** Puts the caret at the end of the text and takes the focus now, as the author expects of a new part. */

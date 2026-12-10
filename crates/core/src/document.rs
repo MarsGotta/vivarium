@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use crate::blocks::{Kind, split_blocks};
+use crate::blocks::{Kind, classify, split_blocks};
 use crate::error::EditError;
 use crate::frontmatter::split;
 use crate::inline::{Run, apply, parse_runs, write_new};
@@ -39,17 +39,21 @@ pub enum Edit {
         /// The paragraph's text with its marks.
         runs: Vec<Run>,
     },
-    /// A block the editor cannot model, untouched.
+    /// A block the editor cannot model, with the text the editor holds for it. When that text is
+    /// the block's own, its bytes are kept; when the author's undo of a norm fix restores other
+    /// bytes, those are written in their place.
     Fixed {
         /// The block's identifier.
         id: String,
+        /// The block's text as the editor holds it.
+        text: String,
     },
 }
 
 impl Edit {
     fn id(&self) -> &str {
         match self {
-            Edit::Paragraph { id, .. } | Edit::Fixed { id } => id,
+            Edit::Paragraph { id, .. } | Edit::Fixed { id, .. } => id,
         }
     }
 }
@@ -109,6 +113,27 @@ impl Document {
     #[must_use]
     pub fn text_of(&self, block: &Block) -> &str {
         &self.source[block.span.clone()]
+    }
+
+    /// Where a block's first byte sits in the file.
+    #[must_use]
+    pub fn start_of(&self, block: &Block) -> usize {
+        block.span.start
+    }
+
+    /// The same file after a fix spliced only within its blocks: every block keeps the id the editor
+    /// knows, and each block is read afresh so a fix that turned a list line into prose is a paragraph
+    /// again. A norm splice never adds or removes a block, so the ids line up by position; were the
+    /// number ever to differ, the blocks would be named afresh rather than mislabelled.
+    #[must_use]
+    pub fn resplice(&self, source: String) -> Document {
+        let mut next = Document::parse(source);
+        if next.blocks.len() == self.blocks.len() {
+            for (block, old) in next.blocks.iter_mut().zip(&self.blocks) {
+                block.id = old.id.clone();
+            }
+        }
+        next
     }
 
     /// The runs a paragraph block shows.
@@ -209,7 +234,7 @@ impl Document {
             .position(|block| block.id == edit.id())
             .filter(|at| !used.contains(at));
         match (edit, found) {
-            (Edit::Fixed { id }, None) => Err(EditError::UnknownBlock(id.clone())),
+            (Edit::Fixed { id, .. }, None) => Err(EditError::UnknownBlock(id.clone())),
             _ => Ok(found),
         }
     }
@@ -220,25 +245,55 @@ impl Document {
         origin: Option<usize>,
     ) -> Result<Option<(String, BlockKind)>, EditError> {
         let original = origin.map(|at| &self.blocks[at]);
-        match (edit, original) {
-            (Edit::Fixed { .. }, Some(block)) => {
+        match edit {
+            Edit::Fixed { id, text } => self.fixed_text(id, text, original),
+            Edit::Paragraph { id, runs } => self.paragraph_text(id, runs, original),
+        }
+    }
+
+    /// A block the editor cannot model: its own bytes when the text is unchanged, the author's
+    /// restored bytes when an undo changed them.
+    fn fixed_text(
+        &self,
+        id: &str,
+        text: &str,
+        original: Option<&Block>,
+    ) -> Result<Option<(String, BlockKind)>, EditError> {
+        match original {
+            Some(block) if text == self.text_of(block) => {
                 Ok(Some((self.text_of(block).to_owned(), block.kind)))
             }
-            (Edit::Paragraph { id, .. }, Some(block)) if block.kind != BlockKind::Paragraph => {
-                Err(EditError::UnknownBlock(id.clone()))
+            Some(_) => Ok(Some((text.to_owned(), rekind(text)))),
+            None => Err(EditError::UnknownBlock(id.to_owned())),
+        }
+    }
+
+    fn paragraph_text(
+        &self,
+        id: &str,
+        runs: &[Run],
+        original: Option<&Block>,
+    ) -> Result<Option<(String, BlockKind)>, EditError> {
+        match original {
+            Some(block) if block.kind != BlockKind::Paragraph => {
+                Err(EditError::UnknownBlock(id.to_owned()))
             }
-            (Edit::Paragraph { runs, .. }, _) if runs.iter().all(|run| run.text.is_empty()) => {
-                Ok(None)
-            }
-            (Edit::Paragraph { runs, .. }, Some(block)) => Ok(Some((
+            _ if runs.iter().all(|run| run.text.is_empty()) => Ok(None),
+            Some(block) => Ok(Some((
                 apply(self.text_of(block), runs)?,
                 BlockKind::Paragraph,
             ))),
-            (Edit::Paragraph { runs, .. }, None) => {
-                Ok(Some((write_new(runs)?, BlockKind::Paragraph)))
-            }
-            (Edit::Fixed { id }, None) => Err(EditError::UnknownBlock(id.clone())),
+            None => Ok(Some((write_new(runs)?, BlockKind::Paragraph))),
         }
+    }
+}
+
+/// What the editor can do with a block whose text the author's undo restored: read it afresh, so a
+/// dialogue line the fix turned into prose is a block the editor cannot model again.
+fn rekind(text: &str) -> BlockKind {
+    match classify(text) {
+        Kind::Paragraph => BlockKind::Paragraph,
+        Kind::Fixed { rule } => BlockKind::Fixed { rule },
     }
 }
 
@@ -247,4 +302,101 @@ fn unique_id(wanted: &str, blocks: &[Block]) -> String {
         return wanted.to_owned();
     }
     format!("{wanted}-{}", blocks.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SRC: &str = "---\ntype: Branch\n---\n\nUn párrafo.\n\n- ¿Vienes?\n";
+
+    fn edit_of(doc: &Document, block: &Block) -> Edit {
+        match block.kind {
+            BlockKind::Paragraph => Edit::Paragraph {
+                id: block.id.clone(),
+                runs: doc.runs_of(block),
+            },
+            BlockKind::Fixed { .. } => Edit::Fixed {
+                id: block.id.clone(),
+                text: doc.text_of(block).to_owned(),
+            },
+        }
+    }
+
+    #[test]
+    fn an_unchanged_fixed_block_keeps_its_bytes() {
+        let doc = Document::parse(SRC.to_owned());
+        let edits: Vec<Edit> = doc.blocks().iter().map(|b| edit_of(&doc, b)).collect();
+        assert_eq!(
+            doc.compose(&edits).map(|d| d.source().to_owned()),
+            Ok(SRC.to_owned())
+        );
+    }
+
+    #[test]
+    fn the_undo_of_a_norm_fix_restores_the_fixed_block_text() {
+        // After the fix the dialogue line is prose; the author's undo holds the list line again.
+        let doc = Document::parse(SRC.replace("- ¿Vienes?", "—¿Vienes?"));
+        let edits: Vec<Edit> = doc
+            .blocks()
+            .iter()
+            .map(|b| {
+                if doc.text_of(b).contains("¿Vienes?") {
+                    Edit::Fixed {
+                        id: b.id.clone(),
+                        text: "- ¿Vienes?".to_owned(),
+                    }
+                } else {
+                    edit_of(&doc, b)
+                }
+            })
+            .collect();
+        assert_eq!(
+            doc.compose(&edits).map(|d| d.source().to_owned()),
+            Ok(SRC.to_owned())
+        );
+    }
+
+    #[test]
+    fn a_fix_keeps_the_block_ids_the_editor_knows() {
+        // The author inserted a paragraph (a fresh id) before the read-only line, so the ids the
+        // editor holds are not the sequential ones a fresh parse would give.
+        let doc = Document::parse(SRC.to_owned());
+        let edits = vec![
+            Edit::Paragraph {
+                id: "b0".to_owned(),
+                runs: doc.runs_of(&doc.blocks()[0]),
+            },
+            Edit::Paragraph {
+                id: "nuevo".to_owned(),
+                runs: vec![Run {
+                    text: "Otro párrafo.".to_owned(),
+                    bold: false,
+                    italic: false,
+                }],
+            },
+            Edit::Fixed {
+                id: "b1".to_owned(),
+                text: "- ¿Vienes?".to_owned(),
+            },
+        ];
+        let got = doc.compose(&edits).map(|inserted| {
+            let fixed = inserted.source().replace("- ¿Vienes?", "—¿Vienes?");
+            let re = inserted.resplice(fixed);
+            (
+                re.blocks().iter().map(|b| b.id.clone()).collect::<Vec<_>>(),
+                re.blocks()
+                    .last()
+                    .map(|b| (b.kind, re.text_of(b).to_owned())),
+            )
+        });
+        // The ids survive, and the line the fix turned into prose is a paragraph again under its own id.
+        assert_eq!(
+            got,
+            Ok((
+                vec!["b0".to_owned(), "nuevo".to_owned(), "b1".to_owned()],
+                Some((BlockKind::Paragraph, "—¿Vienes?".to_owned())),
+            ))
+        );
+    }
 }

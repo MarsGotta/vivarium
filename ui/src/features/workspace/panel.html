@@ -1,11 +1,15 @@
-<aside class="panel" [attr.aria-label]="copy.label">
-  <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" value="chat">
-    <ki-tab value="chat">{{ copy.chatTab }}</ki-tab>
-    <ki-tab-panel value="chat"></ki-tab-panel>
-  </ki-tabs>
-  <div class="empty">
-    <ki-icon name="messages-square" class="glyph" aria-hidden="true" />
-    <span class="title">{{ copy.chatTitle }}</span>
-    <span class="body">{{ copy.chatBody }}</span>
-  </div>
+<aside class="panel" [class.check-open]="norm.open()" [attr.aria-label]="norm.open() ? normHeading : copy.label">
+  @if (norm.open()) {
+    <vv-check-panel />
+  } @else {
+    <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" value="chat">
+      <ki-tab value="chat">{{ copy.chatTab }}</ki-tab>
+      <ki-tab-panel value="chat"></ki-tab-panel>
+    </ki-tabs>
+    <div class="empty">
+      <ki-icon name="messages-square" class="glyph" aria-hidden="true" />
+      <span class="title">{{ copy.chatTitle }}</span>
+      <span class="body">{{ copy.chatBody }}</span>
+    </div>
+  }
 </aside>

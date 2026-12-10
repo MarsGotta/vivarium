@@ -4,7 +4,7 @@
 use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, ApiError, BlockEdit, BranchView, Engine, EngineError, ErrorCode,
-    Resume, SaveReceipt, SpaceStatus, WorkView,
+    NormReport, Resume, SaveReceipt, SpaceStatus, WorkView,
 };
 
 use crate::clock;
@@ -97,6 +97,31 @@ async fn save_branch(
 }
 
 #[tauri::command]
+async fn check_norm(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<NormReport> {
+    blocking(&engine, move |engine| {
+        engine.check_norm(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn fix_norm(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    base: String,
+) -> Reply<SaveReceipt> {
+    blocking(&engine, move |engine| {
+        engine.fix_norm(&work_id, &branch_id, &base)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn add_options(
     engine: State<'_, Engine>,
     work_id: String,
@@ -140,6 +165,8 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         open_branch,
         peek_branch,
         save_branch,
+        check_norm,
+        fix_norm,
         add_options,
         add_branch
     ]

@@ -264,10 +264,12 @@ pub enum BlockEdit {
         /// Its text.
         runs: Vec<Run>,
     },
-    /// A block the editor cannot model, untouched.
+    /// A block the editor cannot model, with the text the editor holds for it.
     Fixed {
         /// The block's identifier.
         id: String,
+        /// The block's text as the editor holds it.
+        text: String,
     },
 }
 
@@ -321,6 +323,58 @@ pub struct OutsideChange {
     pub branch_id: String,
     /// When the file last changed, in seconds since 1970.
     pub modified_at: u32,
+}
+
+/// Which of the four norm slips a warning is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum NormKind {
+    /// A dialogue line opening with `-` or `--` instead of an em dash.
+    Dash,
+    /// A pair of straight double quotes instead of «».
+    Quotes,
+    /// Three dots instead of an ellipsis.
+    Dots,
+    /// Two or more spaces between two words.
+    Space,
+}
+
+/// One replacement of a norm fix, placed on the block's shown text in UTF-16 code units.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NormPiece {
+    /// Where the replacement starts in the block's shown text.
+    pub start: u32,
+    /// Where it ends.
+    pub end: u32,
+    /// The text that goes there.
+    pub replacement: String,
+}
+
+/// One norm slip as the panel and the editor read it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NormSlip {
+    /// The block the slip is in.
+    pub block_id: String,
+    /// Which slip it is.
+    pub kind: NormKind,
+    /// Where the underline starts in the block's shown text, in UTF-16 code units.
+    pub mark_start: u32,
+    /// Where the underline ends.
+    pub mark_end: u32,
+    /// The replacements that fix it.
+    pub pieces: Vec<NormPiece>,
+}
+
+/// What a norm check found: the bytes it read and the slips in them.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NormReport {
+    /// A token for the bytes the check read, opaque to the UI.
+    pub revision: String,
+    /// The slips, in the order the blocks hold them.
+    pub slips: Vec<NormSlip>,
 }
 
 impl From<&vivarium_core::Level> for LevelInfo {

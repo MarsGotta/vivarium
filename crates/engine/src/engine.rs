@@ -6,14 +6,16 @@ use std::thread;
 use std::time::Duration;
 
 use vivarium_core::{
-    Block as CoreBlock, BlockKind, Document, Edit, Kit, Run as CoreRun, field, split,
+    Block as CoreBlock, BlockKind, Document, Edit, Kit, Run as CoreRun, Slip as CoreSlip,
+    check as norm_check, field, split,
 };
 
 use crate::error::EngineError;
 use crate::kit::default_kit;
 use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, Follow,
-    LevelInfo, OutsideChange, Resume, Run, SaveReceipt, SpaceStatus, WorkView,
+    LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, Resume, Run, SaveReceipt,
+    SpaceStatus, WorkView,
 };
 use crate::roots;
 use crate::space::{self, Launch};
@@ -267,6 +269,63 @@ impl Engine {
         Ok(SaveReceipt { revision })
     }
 
+    /// Checks the open branch against the Spanish norm: the slips in the bytes as saved, with no
+    /// model and no network. Nothing is written.
+    ///
+    /// # Errors
+    /// When the branch is not the open one.
+    pub fn check_norm(&self, work_id: &str, branch_id: &str) -> Result<NormReport, EngineError> {
+        let state = lock(&self.state);
+        let open = state
+            .open
+            .as_ref()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+        let slips = norm_check(&open.document);
+        Ok(NormReport {
+            revision: open.hash.clone(),
+            slips: slips.iter().map(norm_slip).collect(),
+        })
+    }
+
+    /// Fixes every norm slip of the open branch in one change, splicing only the slips' bytes, and
+    /// only over the bytes the check read. Nothing is written when the file holds anything else.
+    ///
+    /// # Errors
+    /// When the branch is not the open one, or the file changed since the check (nothing is written).
+    pub fn fix_norm(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        base: &str,
+    ) -> Result<SaveReceipt, EngineError> {
+        let mut state = lock(&self.state);
+        let open = state
+            .open
+            .as_mut()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+        let on_disk = fs::read(&open.path).ok();
+        if open.hash != base || on_disk.as_deref().map(store::hash).as_deref() != Some(base) {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        let slips = norm_check(&open.document);
+        let source = splice_slips(open.document.source(), &slips);
+        store::write_atomic(&open.path, source.as_bytes(), base).map_err(|error| match error {
+            WriteError::Changed => EngineError::ExternalEditConflict,
+            WriteError::Io(error) => EngineError::SaveFailed(error.to_string()),
+        })?;
+        // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
+        // or undo would name the wrong one.
+        let document = open.document.resplice(source);
+        open.document = document;
+        open.hash = store::hash(open.document.source().as_bytes());
+        open.stamp = Stamp::of(&open.path)?;
+        let revision = open.hash.clone();
+        state.reported = None;
+        Ok(SaveReceipt { revision })
+    }
+
     /// What the «Añadir rama» menu offers around `around`, nearest first.
     ///
     /// # Errors
@@ -414,8 +473,48 @@ fn edit(edit: BlockEdit) -> Edit {
                 })
                 .collect(),
         },
-        BlockEdit::Fixed { id } => Edit::Fixed { id },
+        BlockEdit::Fixed { id, text } => Edit::Fixed { id, text },
     }
+}
+
+fn norm_slip(slip: &CoreSlip) -> NormSlip {
+    NormSlip {
+        block_id: slip.block_id.clone(),
+        kind: match slip.kind {
+            vivarium_core::SlipKind::Dash => NormKind::Dash,
+            vivarium_core::SlipKind::Quotes => NormKind::Quotes,
+            vivarium_core::SlipKind::Dots => NormKind::Dots,
+            vivarium_core::SlipKind::Space => NormKind::Space,
+        },
+        mark_start: unit(slip.mark.start),
+        mark_end: unit(slip.mark.end),
+        pieces: slip
+            .pieces
+            .iter()
+            .map(|piece| NormPiece {
+                start: unit(piece.plain.start),
+                end: unit(piece.plain.end),
+                replacement: piece.replacement.clone(),
+            })
+            .collect(),
+    }
+}
+
+fn unit(offset: usize) -> u32 {
+    u32::try_from(offset).unwrap_or(u32::MAX)
+}
+
+/// The source with every slip's pieces spliced in, last first, so each offset stays valid and every
+/// byte outside the slips keeps its value.
+fn splice_slips(source: &str, slips: &[CoreSlip]) -> String {
+    let mut pieces: Vec<&vivarium_core::Piece> =
+        slips.iter().flat_map(|slip| &slip.pieces).collect();
+    pieces.sort_by_key(|piece| std::cmp::Reverse(piece.source.start));
+    let mut out = source.to_owned();
+    for piece in pieces {
+        out.replace_range(piece.source.clone(), &piece.replacement);
+    }
+    out
 }
 
 #[cfg(test)]

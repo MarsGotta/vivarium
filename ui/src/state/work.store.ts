@@ -59,6 +59,8 @@ export class WorkStore {
   readonly conflict = signal<Conflict | null>(null);
   readonly resume = signal<Resuming | null>(null);
   readonly focusSerial = signal(0);
+  /** Counts the author's edits, so a check can notice the text changed after it read. */
+  readonly editSerial = signal(0);
   readonly current = computed(() => this.loaded()?.view ?? null);
   readonly rows = computed(() => visibleNodes(this.work()?.nodes ?? [], this.expanded()));
 
@@ -195,7 +197,13 @@ export class WorkStore {
 
   /** The author changed the text. */
   edited(): void {
+    this.editSerial.update((count) => count + 1);
     this.scheduler.edited();
+  }
+
+  /** Saves what is unsaved before a check reads the branch, as a pause would. False when a conflict waits. */
+  async flushPending(): Promise<boolean> {
+    return this.settle();
   }
 
   /** The author chose the other program's version: the editor shows it and the text the author typed is let go. */

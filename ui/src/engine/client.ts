@@ -8,6 +8,7 @@ import type {
   BlockEdit,
   BranchView,
   ErrorCode,
+  NormReport,
   OutsideChange,
   Resume,
   SaveReceipt,
@@ -62,6 +63,9 @@ export const client = {
   // `base` is the revision of the version the author chose to replace; without it the text replaces what it was read from.
   saveBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[], base: string | null) =>
     call<SaveReceipt>('save_branch', { workId, branchId, blocks, base }),
+  // The norm check reads the branch as saved; the fix splices only the slips over the bytes it read.
+  checkNorm: (workId: string, branchId: string) => call<NormReport>('check_norm', { workId, branchId }),
+  fixNorm: (workId: string, branchId: string, base: string) => call<SaveReceipt>('fix_norm', { workId, branchId, base }),
   addOptions: (workId: string, aroundId: string | null) => call<AddOption[]>('add_options', { workId, aroundId }),
   // Without a parent the branch goes at the top of the work.
   addBranch: (workId: string, parentId: string | null, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),

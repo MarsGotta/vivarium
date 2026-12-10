@@ -64,3 +64,17 @@
   flex: 1 1 auto;
   align-self: stretch;
 }
+
+/* The "Ciclo de la parte" group, where BarraTitulo.dc.html draws it. Only "Comprobar" works yet. */
+.cycle {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+/* The space the drawing reserves to the right of "Comprobar" for the remaining cycle controls
+ * and the panel toggle, which later changes bring. The design test checks this width. */
+.cycle-right {
+  flex: none;
+  width: 250px;
+}

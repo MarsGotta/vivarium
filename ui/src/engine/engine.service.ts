@@ -13,6 +13,8 @@ export class Engine {
   readonly openBranch = client.openBranch;
   readonly peekBranch = client.peekBranch;
   readonly saveBranch = client.saveBranch;
+  readonly checkNorm = client.checkNorm;
+  readonly fixNorm = client.fixNorm;
   readonly addOptions = client.addOptions;
   readonly addBranch = client.addBranch;
   readonly onBranchChangedOutside = client.onBranchChangedOutside;
