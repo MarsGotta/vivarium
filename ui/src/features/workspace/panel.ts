@@ -1,15 +1,19 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { KiIcon, KiTab, KiTabPanel, KiTabs } from '@kimen/angular';
 import { es } from '../../copy/es';
+import { NormStore } from '../../state/norm.store';
+import { CheckPanel } from './check-panel';
 
-/** The side panel: the chat, which needs an AI that is not connected. */
+/** The side panel: the norm check when it is open, otherwise the chat, which needs an AI. */
 @Component({
   selector: 'vv-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiTab, KiTabPanel, KiTabs],
+  imports: [KiIcon, KiTab, KiTabPanel, KiTabs, CheckPanel],
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })
 export class Panel {
   protected readonly copy = es.panel;
+  protected readonly normHeading = es.norm.heading;
+  protected readonly norm = inject(NormStore);
 }

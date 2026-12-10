@@ -1,0 +1,139 @@
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import type { NormSlip } from '../engine/bindings';
+import { EngineError } from '../engine/client';
+import { Engine } from '../engine/engine.service';
+import { EditorBridge } from './editor-bridge';
+import { type Loaded, WorkStore } from './work.store';
+
+/** The check of one branch: the bytes it read, the slips it found, and whether the text has moved on. */
+interface NormState {
+  branchId: string;
+  revision: string;
+  slips: NormSlip[];
+  stale: boolean;
+}
+
+/**
+ * The norm check: "Comprobar" reads the branch as saved and marks its slips; "Arreglar" fixes them in
+ * one change the author can undo. The check writes nothing of its own. Any edit after the check, or a
+ * change from outside, makes the result stale; opening another branch closes it.
+ */
+@Injectable({ providedIn: 'root' })
+export class NormStore {
+  private readonly engine = inject(Engine);
+  private readonly work = inject(WorkStore);
+  private readonly bridge = inject(EditorBridge);
+
+  private readonly state = signal<NormState | null>(null);
+
+  /** Whether the check panel is open. */
+  readonly open = computed(() => this.state() !== null);
+  /** Whether the part changed since the check, so the panel asks for a new check and offers no fix. */
+  readonly stale = computed(() => this.state()?.stale ?? false);
+  /** The slips still on offer: none once the result is stale. */
+  readonly slips = computed(() => {
+    const current = this.state();
+    return current !== null && !current.stale ? current.slips : [];
+  });
+  /** How many slips the check found, for the panel's line and its fix button. */
+  readonly count = computed(() => this.slips().length);
+
+  constructor() {
+    // The author edited the text: the check no longer describes what is on screen.
+    effect(() => {
+      this.work.editSerial();
+      untracked(() => this.markStale());
+    });
+    // A branch was loaded: another one closes the check, the same one reloading means it changed.
+    effect(() => {
+      const loaded = this.work.loaded();
+      untracked(() => this.onLoaded(loaded));
+    });
+  }
+
+  /** "Comprobar": save any typing not yet saved, then check the part as saved. */
+  async check(): Promise<void> {
+    const work = this.work.work();
+    const view = this.work.current();
+    if (!work || !view) return;
+    if (!(await this.work.flushPending())) return;
+    // The check is async; the author may type before the result arrives. Capture the editor's
+    // revision here so a late result is dropped when the text has moved on.
+    const checkedAt = this.work.editSerial();
+    await this.runCheck(work.id, view.id, checkedAt);
+  }
+
+  /**
+   * "Arreglar": fix every slip over the bytes the check read, then read the part again. A stale result
+   * is never fixed: typing not yet saved would leave the file's revision unchanged, so only this guard
+   * keeps the old offsets off the new text. The engine's own revision check covers outside changes.
+   */
+  async fix(): Promise<void> {
+    const current = this.state();
+    const work = this.work.work();
+    const view = this.work.current();
+    if (!current || current.stale || !work || !view || view.id !== current.branchId) return;
+    const serial = this.work.loaded()?.serial;
+    const edits = this.work.editSerial();
+    const receipt = await this.engine.fixNorm(work.id, view.id, current.revision).catch((error: unknown) => this.fixRefused(error));
+    if (!receipt) return;
+    // The write took time; apply it to the editor only while the editor still holds the very text the
+    // check read. Typing shifts the offsets and another part reuses the block ids, so either would make
+    // the old slips land on the wrong characters. When the text moved on, the result is stale instead.
+    if (this.textMovedOn(current, serial, edits)) {
+      this.markStale();
+      return;
+    }
+    this.bridge.editor?.applyNormFix(current.slips);
+    await this.runCheck(work.id, view.id, this.work.editSerial());
+  }
+
+  /** A fix the engine refused: an outside change makes the result stale; anything else leaves it as it was. */
+  private fixRefused(error: unknown): null {
+    if (error instanceof EngineError && error.code === 'externalEditConflict') this.markStale();
+    return null;
+  }
+
+  /** Whether the editor no longer holds the text the check read: another result, another part, a reload or an edit. */
+  private textMovedOn(current: NormState, serial: number | undefined, edits: number): boolean {
+    return (
+      this.state() !== current ||
+      this.work.current()?.id !== current.branchId ||
+      this.work.loaded()?.serial !== serial ||
+      this.work.editSerial() !== edits
+    );
+  }
+
+  /** The panel's close button. */
+  close(): void {
+    this.state.set(null);
+    this.bridge.editor?.clearNorm();
+  }
+
+  private async runCheck(workId: string, branchId: string, checkedAt: number): Promise<void> {
+    const report = await this.engine.checkNorm(workId, branchId).catch(() => null);
+    if (!report || this.work.current()?.id !== branchId) return;
+    // The author may have typed while the check ran: the result belongs to the text as it was,
+    // and accepting it would offer fixes with offsets that no longer match.
+    if (this.work.editSerial() !== checkedAt) {
+      this.markStale();
+      return;
+    }
+    this.state.set({ branchId, revision: report.revision, slips: report.slips, stale: false });
+    this.bridge.editor?.markNorm(report.slips);
+  }
+
+  private markStale(): void {
+    const current = this.state();
+    if (!current || current.stale) return;
+    this.state.set({ ...current, stale: true });
+    this.bridge.editor?.clearNorm();
+  }
+
+  private onLoaded(loaded: Loaded | null): void {
+    const current = this.state();
+    if (!current) return;
+    if (!loaded || loaded.view.id !== current.branchId) this.close();
+    else this.markStale();
+  }
+}

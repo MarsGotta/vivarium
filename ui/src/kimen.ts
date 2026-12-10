@@ -6,3 +6,5 @@ import '@kimen/elements/icons/circle-help';
 import '@kimen/elements/icons/map-pin';
 import '@kimen/elements/icons/messages-square';
 import '@kimen/elements/icons/plus';
+import '@kimen/elements/icons/spell-check';
+import '@kimen/elements/icons/x';

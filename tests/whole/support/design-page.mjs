@@ -324,11 +324,20 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   checkRegionsAsDrawn(measure, drawn, d);
 
   // The title bar: the window controls and the crumb, and nothing else.
+  // Corrected for norm-check (norm-9: "the title bar's "Comprobar" matches the design canvas"): once that change ships, the
+  // title bar also shows "Comprobar" where BarraTitulo.dc.html draws it. `expected.titleBarMay` lists the controls that
+  // later changes show: each may follow the crumb, and no other control may.
   const titleWords = (await screen.ui('shownWords', 'titleBar')) ?? [];
-  d.equal('what the title bar shows', titleWords.join(' ').replace(/\s+/g, ' ').trim(), expected.titleBar);
+  const titleText = titleWords.join(' ').replace(/\s+/g, ' ').trim();
+  const may = expected.titleBarMay ?? [];
+  d.ok(
+    'what the title bar shows',
+    titleText === expected.titleBar || (may.length > 0 && titleText === `${expected.titleBar} ${may.join(' ')}`),
+    `it shows ${JSON.stringify(titleText)}, expected ${JSON.stringify(expected.titleBar)}${may.length ? ` with ${may.map((m) => JSON.stringify(m)).join(', ')} after it` : ''}`,
+  );
   const titleControls = await screen.design('controls', 'titleBar');
-  const others = titleControls.filter((c) => c.text !== expected.work);
-  d.ok(`the title bar has no control but the crumb "${expected.work}"`, others.length === 0, others.map((c) => `<${c.tag}> "${c.text}"`).join(', '));
+  const others = titleControls.filter((c) => c.text !== expected.work && !may.includes(c.text));
+  d.ok(`the title bar has no control but the crumb "${expected.work}"${may.length ? ` and ${may.map((m) => `"${m}"`).join(', ')}` : ''}`, others.length === 0, others.map((c) => `<${c.tag}> "${c.text}"`).join(', '));
   const crumb = await screen.design('boxesOf', expected.work, 'titleBar');
   d.ok(`the title bar shows "${expected.work}" once`, crumb.length === 1, `found ${crumb.length}`);
   if (crumb.length && drawn.windowControlsEnd != null) {

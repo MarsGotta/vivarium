@@ -5,8 +5,10 @@ import Paragraph from '@tiptap/extension-paragraph';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
+import type { Decoration, NodeView } from '@tiptap/pm/view';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
+import type { FixedMarks } from './norm-marks';
 
 /** A paragraph that remembers which block of the file it came from. */
 export const IdentifiedParagraph = Paragraph.extend({
@@ -36,7 +38,65 @@ export const FixedBlock = Node.create({
     if (node.attrs['rule'] === true) return ['hr', { class: 'vv-fixed vv-rule' }];
     return ['div', { class: 'vv-fixed' }, String(node.attrs['text'])];
   },
+  addNodeView() {
+    return ({ node, decorations }) => new FixedBlockView(node, decorations);
+  },
 });
+
+/** Draws a read-only block, underlining only the stretches a norm slip marks, never the whole block. */
+class FixedBlockView implements NodeView {
+  readonly dom: HTMLElement;
+  private node: ProseNode;
+
+  constructor(node: ProseNode, decorations: readonly Decoration[]) {
+    this.node = node;
+    this.dom = document.createElement(node.attrs['rule'] === true ? 'hr' : 'div');
+    this.render(node, decorations);
+  }
+
+  update(node: ProseNode, decorations: readonly Decoration[]): boolean {
+    if (node.type !== this.node.type) return false;
+    this.node = node;
+    this.render(node, decorations);
+    return true;
+  }
+
+  private render(node: ProseNode, decorations: readonly Decoration[]): void {
+    if (node.attrs['rule'] === true) {
+      this.dom.className = 'vv-fixed vv-rule';
+      return;
+    }
+    this.dom.className = 'vv-fixed';
+    const text = String(node.attrs['text'] ?? '');
+    this.dom.textContent = '';
+    let at = 0;
+    for (const [from, to] of markedRanges(decorations)) {
+      const start = Math.max(from, at);
+      if (to <= start) continue;
+      if (start > at) this.dom.append(text.slice(at, start));
+      const span = document.createElement('span');
+      span.className = 'vv-spell';
+      span.textContent = text.slice(start, to);
+      this.dom.append(span);
+      at = to;
+    }
+    if (at < text.length) this.dom.append(text.slice(at));
+  }
+
+  ignoreMutation(): boolean {
+    return true;
+  }
+}
+
+/** The slip ranges a read-only block's node decorations carry, in order. */
+function markedRanges(decorations: readonly Decoration[]): [number, number][] {
+  const ranges: [number, number][] = [];
+  for (const deco of decorations) {
+    const { marks } = deco.spec as FixedMarks;
+    if (marks) ranges.push(...marks);
+  }
+  return ranges.sort((a, b) => a[0] - b[0]);
+}
 
 const IDS_KEY = new PluginKey('vivarium-block-ids');
 const FIXED_KEY = new PluginKey('vivarium-fixed-blocks');

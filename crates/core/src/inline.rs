@@ -71,6 +71,15 @@ pub fn parse_runs(source: &str) -> Vec<Run> {
     runs_of(&atoms(source))
 }
 
+/// Each shown character of a paragraph with the source bytes it stands for, in order. The map the
+/// norm rules use to place a slip found in the source onto the text the editor shows.
+pub(crate) fn plain_map(source: &str) -> Vec<(char, Range<usize>)> {
+    atoms(source)
+        .into_iter()
+        .map(|atom| (atom.ch, atom.src))
+        .collect()
+}
+
 fn atoms(source: &str) -> Vec<Atom> {
     let (tokens, mut delims) = tokenize(source);
     let emphasis = emphasis(tokens.len(), &mut delims);

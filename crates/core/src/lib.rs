@@ -16,6 +16,7 @@ mod frontmatter;
 mod inline;
 mod kit;
 mod lines;
+mod norm;
 mod numerals;
 
 pub use branch::{BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch};
@@ -24,3 +25,4 @@ pub use error::EditError;
 pub use frontmatter::{Split, field, split};
 pub use inline::{Run, parse_runs};
 pub use kit::{Gender, Kit, Level, Numerals};
+pub use norm::{Piece, Slip, SlipKind, check};

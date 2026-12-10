@@ -1,5 +1,7 @@
 // gdd:writing-18 — Until a change brings a feature, the controls drawn for it are not shown; each
 // region keeps its drawn size, and each branch is labelled with its kit label and number as drawn.
+// Corrected in the checks of norm-check: that change shows "Comprobar" in the title bar (norm-9), so it is no
+// longer listed among what is not shown, and may follow the crumb.
 //
 // The drawing is design/canvas/SinIA.dc.html, rendered in WebKit at 1440×900 for the regions' sizes and
 // the place of the window controls. The copy below is the scenario's, which is the drawing's.
@@ -10,6 +12,9 @@ import { checkOnlyWhatWorks, drawnMeasures, openPart2 } from '../support/design-
 const EXPECTED = {
   work: 'Tidewater',
   titleBar: 'Tidewater / Episodio 3 · Capítulo 5 · Parte (II)',
+  // Corrected for norm-check, citing its norm-9 ("the title bar's "Comprobar" match the design canvas"): "Comprobar" is
+  // shown once that change ships, so it may follow the crumb; norm-9's own check requires it and measures it.
+  titleBarMay: ['Comprobar'],
   navigator: ['Ramas', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama'],
   rows: ['Episodio 3', 'Capítulo 5', 'Parte (I) + publicada', 'Parte (II) + borrador'],
   title: 'Parte (II)',
@@ -17,7 +22,7 @@ const EXPECTED = {
   panel: ['Chat', 'El chat necesita una IA', 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.'],
   statusBar: ['Guardado', 'Sin IA conectada'],
   notShown: [
-    'Mapa', 'Métricas', 'Revisar', 'Comprobar', 'Marcar como publicada', 'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Raíces',
+    'Mapa', 'Métricas', 'Revisar', 'Marcar como publicada', 'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Raíces',
     'Tu voz', 'Guía de práctica', 'Ajustes', 'Comentarios', 'Versiones', 'Conectar una IA', 'Dictar',
   ],
   // The selection toolbar as drawn in SinIA: it must not come up when the author selects a word.

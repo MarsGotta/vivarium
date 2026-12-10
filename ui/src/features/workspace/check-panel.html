@@ -1,0 +1,18 @@
+<div class="check-head">
+  <ki-icon name="spell-check" class="head-glyph" aria-hidden="true" />
+  <span class="head-title">{{ copy.heading }}</span>
+  <ki-icon-button variant="quaternary" size="xs" [label]="copy.close" class="head-close" (click)="close()">
+    <ki-icon name="x" />
+  </ki-icon-button>
+</div>
+<div class="check-body">
+  <section class="vv-phase">
+    <div class="vv-phase-h"><span class="vv-phase-n"><ki-icon name="check" class="phase-glyph" aria-hidden="true" /></span>{{ copy.step }}<span class="vv-meta phase-done">{{ copy.done }}</span></div>
+    <div class="norm-row">
+      <span>{{ line() }}</span>
+      @if (count() > 0) {
+        <ki-button variant="ghost" size="xs" (click)="fix()">{{ fixText() }}</ki-button>
+      }
+    </div>
+  </section>
+</div>

@@ -82,7 +82,7 @@ export function toEdits(doc: DocJson, knownIds: ReadonlySet<string>, newId: () =
   for (const node of doc.content) {
     const id = idOf(node, newId);
     if (node.type === FIXED) {
-      edits.push({ kind: 'fixed', id });
+      edits.push({ kind: 'fixed', id, text: String(node.attrs?.['text'] ?? '') });
     } else if (node.type === PARAGRAPH) {
       const runs = runsOf(node);
       if (isBlank(runs) && !knownIds.has(id)) continue;
