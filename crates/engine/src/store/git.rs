@@ -1,0 +1,349 @@
+//! The one way Vivarium runs git: in the author space's own repository, and never anywhere else.
+//!
+//! Git is told which repository and which work tree to use and where to stop looking for one, so it never
+//! walks up into a repository that encloses the space. It is never asked to fetch. The author's hooks,
+//! filters, file system monitor and commit signing are left out of what Vivarium does, and nothing git
+//! prints is shown to the author.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::{fs, io};
+
+/// Variables that would send git to another repository, another index or another object store, or make
+/// it read the paths it is given from somewhere else.
+const REDIRECTING: [&str; 8] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+];
+
+/// Who a version is recorded under.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Identity {
+    pub(crate) name: String,
+    pub(crate) email: String,
+}
+
+/// What a git command that writes needs besides its arguments.
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct Writing<'a> {
+    /// The bytes fed to it.
+    pub(crate) input: Option<&'a [u8]>,
+    /// The index it works on: Vivarium's own, never the author's.
+    pub(crate) index: Option<&'a Path>,
+    /// Who the version is recorded under.
+    pub(crate) identity: Option<&'a Identity>,
+}
+
+/// Git, pointed at one author space.
+pub(crate) struct Git {
+    root: PathBuf,
+    local: io::Result<bool>,
+}
+
+impl Git {
+    pub(crate) fn new(root: &Path) -> Self {
+        Git {
+            root: root.to_path_buf(),
+            local: local_repository(&root.join(".git")),
+        }
+    }
+
+    /// Whether the space keeps versions: there is a repository at its root.
+    pub(crate) fn keeps(&self) -> bool {
+        matches!(self.local, Ok(true))
+    }
+
+    /// An I/O error prevented checking whether the repository is local.
+    pub(crate) fn unavailable(&self) -> bool {
+        self.local.is_err()
+    }
+
+    pub(crate) fn idle(&self) -> bool {
+        [
+            "MERGE_HEAD",
+            "CHERRY_PICK_HEAD",
+            "REVERT_HEAD",
+            "rebase-merge",
+            "rebase-apply",
+            "BISECT_LOG",
+            "sequencer",
+        ]
+        .iter()
+        .all(|path| absent(&self.dir().join(path)))
+    }
+
+    pub(crate) fn dir(&self) -> PathBuf {
+        self.root.join(".git")
+    }
+
+    pub(crate) fn missing_ref(&self, reference: &str) -> bool {
+        self.keeps()
+            && self
+                .command(
+                    &["show-ref", "--exists", reference],
+                    &[],
+                    Writing::default(),
+                )
+                .status()
+                .is_ok_and(|status| status.code() == Some(2))
+    }
+
+    /// Asks git something that leaves the repository as it was, about `paths` inside the space. None when
+    /// git refused.
+    pub(crate) fn read(&self, args: &[&str], paths: &[&str]) -> Option<Vec<u8>> {
+        if !self.keeps() {
+            return None;
+        }
+        let mut command = self.command(args, paths, Writing::default());
+        command.env("GIT_OPTIONAL_LOCKS", "0");
+        output(&mut command, None)
+    }
+
+    /// Asks git to write something. None when git refused: nothing of Vivarium's was lost.
+    pub(crate) fn write(
+        &self,
+        args: &[&str],
+        paths: &[&str],
+        writing: Writing<'_>,
+    ) -> Option<Vec<u8>> {
+        if !self.keeps() {
+            return None;
+        }
+        let mut command = self.command(args, paths, writing);
+        output(&mut command, writing.input)
+    }
+
+    /// Locks the destination before confirming the checked-out ref still matches. An OID match
+    /// alone can replace a symbolic HEAD with a detached one if both point at the same commit.
+    pub(crate) fn advance(
+        &self,
+        reference: &str,
+        new: &str,
+        old: &str,
+        ready: impl FnOnce() -> bool,
+    ) -> Option<()> {
+        if !matches!(local_repository(&self.dir()), Ok(true)) {
+            return None;
+        }
+        let mut child = self
+            .command(&["update-ref", "--stdin", "-z"], &[], Writing::default())
+            .stdin(Stdio::piped())
+            .spawn()
+            .ok()?;
+        let committed = (|| {
+            let mut input = child.stdin.take()?;
+            let mut output = BufReader::new(child.stdout.take()?);
+            prepare_ref(&mut input, &mut output, reference, new, old)?;
+            ready().then_some(())?;
+            input.write_all(b"commit\0").ok()?;
+            confirmed(&mut output, "commit: ok\n")
+        })();
+        let status = child.wait().ok()?;
+        committed.filter(|()| status.success())
+    }
+
+    fn command(&self, args: &[&str], paths: &[&str], writing: Writing<'_>) -> Command {
+        let mut command = Command::new("git");
+        restrict_environment(&mut command);
+        command
+            .arg("--literal-pathspecs")
+            .arg("--no-pager")
+            .args([
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "splitIndex.sharedIndexExpire=never",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args);
+        if !paths.is_empty() {
+            command.arg("--").args(paths);
+        }
+        command
+            .current_dir(&self.root)
+            .env("GIT_DIR", self.dir())
+            .env("GIT_WORK_TREE", &self.root)
+            .env("GIT_CEILING_DIRECTORIES", self.ceiling())
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_NO_LAZY_FETCH", "1")
+            .env("GIT_NO_REPLACE_OBJECTS", "1")
+            .env("GIT_TRACE2", "0")
+            .env("GIT_TRACE2_EVENT", "0")
+            .env("GIT_TRACE2_PERF", "0")
+            .env("GIT_ALLOW_PROTOCOL", "")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        if let Some(index) = writing.index {
+            command.env("GIT_INDEX_FILE", index);
+        }
+        if let Some(identity) = writing.identity {
+            command
+                .env("GIT_AUTHOR_NAME", &identity.name)
+                .env("GIT_AUTHOR_EMAIL", &identity.email)
+                .env("GIT_COMMITTER_NAME", &identity.name)
+                .env("GIT_COMMITTER_EMAIL", &identity.email);
+        }
+        command
+    }
+
+    /// The folder above the space: git is told not to look for a repository in it or above it.
+    fn ceiling(&self) -> PathBuf {
+        self.root
+            .parent()
+            .map_or_else(|| self.root.clone(), Path::to_path_buf)
+    }
+}
+
+fn restrict_environment(command: &mut Command) {
+    for name in REDIRECTING {
+        command.env_remove(name);
+    }
+    for (name, _) in std::env::vars_os() {
+        if name.as_encoded_bytes().starts_with(b"GIT_TRACE") {
+            command.env_remove(name);
+        }
+    }
+}
+
+fn prepare_ref(
+    input: &mut impl Write,
+    output: &mut impl BufRead,
+    reference: &str,
+    new: &str,
+    old: &str,
+) -> Option<()> {
+    write!(
+        input,
+        "start\0option no-deref\0update {reference}\0{new}\0{old}\0prepare\0"
+    )
+    .ok()?;
+    confirmed(output, "start: ok\n")?;
+    confirmed(output, "prepare: ok\n")
+}
+
+fn confirmed(output: &mut impl BufRead, expected: &str) -> Option<()> {
+    let mut line = String::new();
+    output.read_line(&mut line).ok()?;
+    (line == expected).then_some(())
+}
+
+fn absent(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+}
+
+fn local_repository(dir: &Path) -> io::Result<bool> {
+    if !metadata(dir)?.is_some_and(|meta| meta.is_dir()) || !local_shared_indexes(dir)? {
+        return Ok(false);
+    }
+    if !metadata(&dir.join("HEAD"))?.is_some_and(|meta| meta.is_file()) {
+        return Ok(false);
+    }
+    Ok(local_storage(dir)? && local_control_files(dir)?)
+}
+
+fn local_control_files(dir: &Path) -> io::Result<bool> {
+    for name in ["index", "config", "packed-refs", "shallow"] {
+        if metadata(&dir.join(name))?.is_some_and(|meta| !meta.is_file()) {
+            return Ok(false);
+        }
+    }
+    Ok(metadata(&dir.join("commondir"))?.is_none()
+        && metadata(&dir.join("objects/info/alternates"))?.is_none())
+}
+
+fn local_storage(dir: &Path) -> io::Result<bool> {
+    Ok(local_directory(&dir.join("refs"), false, false)?
+        && local_directory(&dir.join("objects"), true, false)?
+        && local_directory(&dir.join("logs"), true, true)?
+        && local_directory(&dir.join("reftable"), false, true)?)
+}
+
+fn metadata(path: &Path) -> io::Result<Option<fs::Metadata>> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) => Ok(Some(meta)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn local_directory(path: &Path, single_link: bool, may_be_missing: bool) -> io::Result<bool> {
+    let Some(meta) = metadata(path)? else {
+        return Ok(may_be_missing);
+    };
+    Ok(meta.is_dir() && directory_contents_are_local(path, single_link)?)
+}
+
+fn directory_contents_are_local(path: &Path, single_link: bool) -> io::Result<bool> {
+    for entry in fs::read_dir(path)? {
+        if !local_entry(&entry?.path(), single_link)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn local_entry(path: &Path, single_link: bool) -> io::Result<bool> {
+    // Git maintenance can release a lock while we are reading the directory.
+    let Some(meta) = metadata(path)? else {
+        return Ok(true);
+    };
+    if meta.is_dir() {
+        return local_directory(path, single_link, true);
+    }
+    Ok(meta.is_file() && (!single_link || meta.nlink() == 1))
+}
+
+/// Git appends to reflogs and updates the timestamps of reused objects and shared indexes.
+fn local_shared_indexes(dir: &Path) -> io::Result<bool> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry
+            .file_name()
+            .as_encoded_bytes()
+            .starts_with(b"sharedindex.")
+            && !metadata(&entry.path())?.is_some_and(|meta| meta.is_file() && meta.nlink() == 1)
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Runs the command, feeding it `input` when it takes any, and returns what it printed; none when it failed.
+fn output(command: &mut Command, input: Option<&[u8]>) -> Option<Vec<u8>> {
+    if input.is_some() {
+        command.stdin(Stdio::piped());
+    }
+    let mut child = command.spawn().ok()?;
+    if let Some(bytes) = input {
+        child.stdin.take()?.write_all(bytes).ok()?;
+    }
+    let finished = child.wait_with_output().ok()?;
+    finished.status.success().then_some(finished.stdout)
+}
+
+/// The identity the space's configuration holds, when it has both a name and an address; `fallback` otherwise.
+pub(crate) fn identity(git: &Git, fallback: Identity) -> Identity {
+    let configured = |key: &str| {
+        git.read(&["config", "--get", key], &[])
+            .and_then(|out| String::from_utf8(out).ok())
+            .map(|text| text.trim().to_owned())
+            .filter(|text| !text.is_empty())
+    };
+    match (configured("user.name"), configured("user.email")) {
+        (Some(name), Some(email)) => Identity { name, email },
+        _ => fallback,
+    }
+}

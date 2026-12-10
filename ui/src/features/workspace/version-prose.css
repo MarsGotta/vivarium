@@ -1,0 +1,5 @@
+/* A block of prose, as the canvas draws it; a version is read in a quieter ink than the text being written. */
+:host {
+  display: block;
+  color: var(--vv-ink-2);
+}

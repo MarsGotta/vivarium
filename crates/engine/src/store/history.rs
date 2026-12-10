@@ -2,7 +2,8 @@
 //! saved. Nothing here writes: git is only asked questions that leave the repository as it was.
 
 use std::path::Path;
-use std::process::{Command, Stdio};
+
+use super::git::Git;
 
 /// The first words of the message of the version a finished cycle close makes.
 const CLOSE_VERSION: &str = "Ciclo cerrado: ";
@@ -28,56 +29,27 @@ impl Saved {
 /// The last version that changed `file`, a path inside the space, and what it saved there. None when
 /// the space is no git repository, no version has changed the file, or the last one removed it.
 pub(crate) fn last_saved(root: &Path, file: &Path) -> Option<Saved> {
-    let listing = git(
-        root,
+    let git = Git::new(root);
+    let relative = file.to_str()?;
+    let listing = git.read(
         &[
             "log",
             "-1",
             "--no-show-signature",
             "--format=%H%x00%ct%x00%s",
-            "--",
         ],
-        Some(file),
+        &[relative],
     )?;
     let listing = String::from_utf8(listing).ok()?;
     let mut fields = listing.trim_end().splitn(3, '\0');
     let version = fields.next().filter(|version| !version.is_empty())?;
     let committed = fields.next()?.parse().ok()?;
     let subject = fields.next()?.to_owned();
-    let bytes = git(
-        root,
-        &[
-            "cat-file",
-            "blob",
-            &format!("{version}:./{}", file.display()),
-        ],
-        None,
-    )?;
+    let blob = format!("{version}:./{relative}");
+    let bytes = git.read(&["cat-file", "blob", blob.as_str()], &[])?;
     Some(Saved {
         committed,
         subject,
         bytes,
     })
-}
-
-/// Runs git in the space and returns what it printed, or none when it failed. Git never asks
-/// anything, never takes a lock the author's own git would wait for, and reads the repository of
-/// the space and no other.
-fn git(root: &Path, args: &[&str], path: Option<&Path>) -> Option<Vec<u8>> {
-    let mut command = Command::new("git");
-    command
-        .arg("--literal-pathspecs")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .args(path)
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env_remove("GIT_INDEX_FILE")
-        .stdin(Stdio::null())
-        .stderr(Stdio::null());
-    let output = command.output().ok()?;
-    output.status.success().then_some(output.stdout)
 }

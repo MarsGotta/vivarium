@@ -39,11 +39,14 @@ test('writing-14 · a session that adds part 3 and writes "El faro seguía apaga
   }
   const { body } = splitBranch(bytes(space, `${CHAPTER_5}/part-3.md`));
   assert.match(body, /^(\r?\n)*El faro seguía apagado\.(\r?\n)?$/, `the prose of part-3.md after its front matter is exactly that paragraph: ${JSON.stringify(body)}`);
+  // Corrected for versions-2: closing the work records what was saved as a version, so the new part is no longer
+  // untracked. The session still writes nothing but the author's changes: that version holds the new part alone.
   const statusAfter = git(space, ...STATUS);
-  assert.equal(
-    statusAfter,
-    `${statusBefore}?? ${CHAPTER_5}/part-3.md\n`,
-    'git status prints the lines it printed before the session plus exactly one, the new part',
+  assert.equal(statusAfter, statusBefore, 'git status prints a line it did not print before the session');
+  assert.deepEqual(
+    git(space, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean),
+    [`${CHAPTER_5}/part-3.md`],
+    'the version recorded when the work closed holds the new part, and nothing else',
   );
   removeSpace(space);
 });

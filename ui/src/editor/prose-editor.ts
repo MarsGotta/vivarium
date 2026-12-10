@@ -74,6 +74,10 @@ export class ProseEditor {
     this.element.hidden = false;
   }
 
+  setEditable(editable: boolean): void {
+    this.editor.setEditable(editable, false);
+  }
+
   /** Shows a branch's blocks. Neither an edit nor an undo step: the history starts again. */
   load(blocks: readonly Block[]): void {
     const doc = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));

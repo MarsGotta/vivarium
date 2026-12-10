@@ -1,9 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { AddOption, BlockEdit, BranchNode, BranchStatus, BranchView, CopyReceipt, Follow, OutsideChange, PublishReceipt, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CopyReceipt, Follow, OutsideChange, PublishReceipt, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, type Timers } from '../rules/autosave';
 import { ancestorsOf, placeToResume, visibleNodes } from '../rules/tree';
+import { NOW, versionName, versionRows, type VersionRow } from '../rules/versions';
 import { EditorBridge } from './editor-bridge';
 
 export type SaveState = 'saved' | 'unsaved';
@@ -34,6 +35,29 @@ export interface Resuming {
   now: number;
 }
 
+/** What the Versions tab lists for the open branch. */
+export interface Versions {
+  /** "Ahora", then each version that changed the open branch, newest first. */
+  rows: VersionRow[];
+  /** The versions as the engine lists them. */
+  list: VersionInfo[];
+  /** The moment the rows were worded for, in seconds since 1970. */
+  now: number;
+  /** The list could not be read. */
+  failed: boolean;
+}
+
+/** A version of the open branch, read in place of the editor. */
+export interface Reading {
+  id: string;
+  /** What the bar calls it: "Automática · hoy, 14:20". */
+  name: string;
+  /** Its prose, once read. */
+  blocks: Block[] | null;
+  /** Why nothing can be done from here: the version could not be read, or could not be recovered. */
+  issue: 'unreadable' | 'notRestored' | null;
+}
+
 const WINDOW_TIMERS: Timers = {
   set: (callback, milliseconds) => window.setTimeout(callback, milliseconds),
   clear: (handle) => window.clearTimeout(handle as number),
@@ -50,8 +74,12 @@ export class WorkStore {
   private opens = 0;
   private resumeBranchOpening = Promise.resolve();
   private reads = 0;
+  private versionReads = 0;
   private publishing = false;
-  private outsideDuringPublish: OutsideChange | null = null;
+  private deferredOutside: OutsideChange | null = null;
+  private editorTransition: Promise<void> | null = null;
+  private readonly changingEditor = signal(false);
+  readonly editorBusy = this.changingEditor.asReadonly();
   private readonly branchStatus = signal<BranchStatus | null>(null);
 
   readonly work = signal<WorkView | null>(null);
@@ -60,6 +88,8 @@ export class WorkStore {
   readonly saveState = signal<SaveState>('saved');
   readonly conflict = signal<Conflict | null>(null);
   readonly resume = signal<Resuming | null>(null);
+  readonly versions = signal<Versions | null>(null);
+  readonly reading = signal<Reading | null>(null);
   readonly focusSerial = signal(0);
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
@@ -68,10 +98,15 @@ export class WorkStore {
     return view ? { ...view, status: this.branchStatus() } : null;
   });
   readonly rows = computed(() => visibleNodes(this.work()?.nodes ?? [], this.expanded()));
+  /** Whether the author space keeps versions: the panel's tab that lists them is shown then, and only then. */
+  readonly keepsVersions = computed(() => this.work()?.keepsVersions === true);
+  /** The row of the list that is chosen: "Ahora", or the version being read. */
+  readonly selectedVersion = computed(() => this.reading()?.id ?? NOW);
 
   constructor() {
     this.engine.onBranchChangedOutside((change) => void this.onOutside(change)).catch(() => undefined);
     this.engine.onCloseRequested(() => void this.closeApp()).catch(() => undefined);
+    this.engine.onVersionsChanged(() => void this.loadVersions()).catch(() => undefined);
   }
 
   /**
@@ -83,13 +118,14 @@ export class WorkStore {
    * Only the latest open may publish its result or reveal the previous branch on failure.
    */
   async openWork(id: string): Promise<void> {
+    if (this.editorBusy()) return;
     const open = (this.opens += 1);
     this.bridge.editor?.hide();
     try {
       const [work, resume, now] = await Promise.all([this.engine.openWork(id), this.engine.resume(id), this.engine.clockNow()]);
       const view = await this.loadResumeBranch(open, id, resume.follow);
       if (open !== this.opens) return;
-      if (view === undefined || this.scheduler.unsaved || this.conflict()) {
+      if (view === undefined || !this.editorSaved()) {
         this.bridge.editor?.reveal();
         return;
       }
@@ -123,6 +159,8 @@ export class WorkStore {
     this.loaded.set(null);
     this.conflict.set(null);
     this.saveState.set('saved');
+    this.reading.set(null);
+    this.versions.set(null);
     if (view) this.show(view);
     this.resume.set(resume.whereWeAre || resume.follow ? resume : null);
   }
@@ -135,27 +173,28 @@ export class WorkStore {
 
   /** Saves what is unsaved, closes the work in the engine and goes back to the library. */
   async closeWork(): Promise<void> {
-    if (!(await this.settle())) return;
-    await this.engine.closeWork();
-    this.work.set(null);
-    this.loaded.set(null);
-    this.resume.set(null);
+    await this.withSettledEditor(async () => {
+      await this.engine.closeWork();
+      this.work.set(null);
+      this.loaded.set(null);
+      this.resume.set(null);
+      this.reading.set(null);
+      void this.loadVersions();
+    });
   }
 
   async openBranch(id: string): Promise<void> {
     const work = this.work();
-    if (!work) return;
+    if (!work || this.editorBusy() || this.publishing) return;
     this.bridge.editor?.hide();
-    if (!(await this.settle())) {
+    try {
+      await this.withSettledEditor(async () => {
+        this.resume.set(null);
+        this.show(await this.engine.openBranch(work.id, id));
+      });
+    } finally {
       this.bridge.editor?.reveal();
-      return;
     }
-    this.resume.set(null);
-    const view = await this.engine.openBranch(work.id, id).catch((error: unknown) => {
-      this.bridge.editor?.reveal();
-      throw error;
-    });
-    this.show(view);
   }
 
   /** A row was chosen: containers open out, and the branch opens in the editor. */
@@ -192,12 +231,46 @@ export class WorkStore {
   /** Adds a branch where the option says, shows it in the editor and puts the caret in it. */
   async addBranch(option: AddOption): Promise<void> {
     const work = this.work();
-    if (!work || !(await this.settle())) return;
-    this.resume.set(null);
-    const added = await this.engine.addBranch(work.id, option.parent?.id ?? null, option.level.id);
-    this.work.set(await this.engine.openWork(work.id));
-    this.show(await this.engine.openBranch(work.id, added.id));
-    this.focusSerial.update((count) => count + 1);
+    if (!work) return;
+    await this.withSettledEditor(async () => {
+      this.resume.set(null);
+      const added = await this.engine.addBranch(work.id, option.parent?.id ?? null, option.level.id);
+      this.work.set(await this.engine.openWork(work.id));
+      this.show(await this.engine.openBranch(work.id, added.id));
+      this.focusSerial.update((count) => count + 1);
+    });
+  }
+
+  /** The author chose a row of the versions: "Ahora" is the branch as it is now, to edit; any other is read in its place. */
+  chooseVersion(id: string): void {
+    if (this.editorBusy()) return;
+    if (id === NOW) this.backToNow();
+    else void this.readVersion(id);
+  }
+
+  /** The author goes back to the branch as it is now: the editor's text again, to edit. */
+  backToNow(): void {
+    if (!this.editorBusy()) this.reading.set(null);
+  }
+
+  /**
+   * The author asked to recover the version being read. What is typed and not saved yet is saved
+   * first, so that it goes into a version before the file changes; the version's exact bytes are then
+   * written to the file and recorded as a new version. When the file changed outside since it was
+   * read, the question a save asks is asked instead, and nothing is written.
+   */
+  async recover(): Promise<void> {
+    const work = this.work();
+    const view = this.current();
+    const reading = this.reading();
+    if (!work || !view || !reading?.blocks) return;
+    await this.withSettledEditor(async () => {
+      try {
+        this.show(await this.engine.restoreVersion(work.id, view.id, reading.id));
+      } catch (error) {
+        this.refusedRecovery(error);
+      }
+    });
   }
 
   /** Flushes typing through the usual save path before asking the engine to read the saved file. */
@@ -226,7 +299,7 @@ export class WorkStore {
 
   /** Saves what is unsaved before a check reads the branch, as a pause would. False when a conflict waits. */
   async flushPending(): Promise<boolean> {
-    return this.settle();
+    return !this.editorBusy() && this.settle();
   }
 
   /** A check may read an outside edit before the watcher. Show that revision before marking its slips. */
@@ -246,7 +319,10 @@ export class WorkStore {
    */
   writtenOutsideSave(branchId: string, revision: string): void {
     const loaded = this.loaded();
-    if (loaded?.view.id === branchId) loaded.revision = revision;
+    if (loaded?.view.id !== branchId) return;
+    loaded.revision = revision;
+    // The file changed just now: "Ahora" says when.
+    void this.loadVersions();
   }
 
   /** Keep pending typing available for the confirmation while the publish dialog is open. */
@@ -259,7 +335,7 @@ export class WorkStore {
   }
 
   async publishCurrent(workId: string, branchId: string): Promise<'published' | 'outside' | 'failed'> {
-    if (this.publishing) return 'failed';
+    if (this.publishing || this.editorBusy()) return 'failed';
     this.publishing = true;
     try {
       await this.scheduler.hold();
@@ -270,9 +346,7 @@ export class WorkStore {
       return 'outside';
     } finally {
       this.publishing = false;
-      const outside = this.outsideDuringPublish;
-      this.outsideDuringPublish = null;
-      if (outside) void this.onOutside(outside).catch(() => undefined);
+      this.replayOutside();
     }
   }
 
@@ -358,6 +432,7 @@ export class WorkStore {
     this.conflict.set(null);
     this.scheduler.reset();
     this.saveState.set('saved');
+    void this.loadVersions();
   }
 
   /** The author asked to see, or to stop seeing, what differs between the two versions. */
@@ -367,17 +442,49 @@ export class WorkStore {
 
   /** The app is closing: what is unsaved is saved first, and the window stays open when it cannot be. */
   private async closeApp(): Promise<void> {
-    if (await this.settle()) await this.engine.confirmClose();
+    await this.editorTransition?.catch(() => undefined);
+    await this.withSettledEditor(() => this.engine.confirmClose());
+  }
+
+  /** Keeps the editor read-only from before the save flush until the operation has settled. */
+  private async withSettledEditor(action: () => Promise<void>): Promise<void> {
+    if (this.editorBusy() || this.publishing) return;
+    this.changingEditor.set(true);
+    const editor = this.bridge.editor;
+    editor?.setEditable(false);
+    const pending = this.settle().then(async (ready) => {
+      if (ready) await action();
+    });
+    this.editorTransition = pending;
+    try {
+      await pending;
+    } finally {
+      this.editorTransition = null;
+      this.changingEditor.set(false);
+      if (this.bridge.editor === editor) editor?.setEditable(true);
+      this.replayOutside();
+    }
+  }
+
+  private replayOutside(): void {
+    const outside = this.deferredOutside;
+    this.deferredOutside = null;
+    if (outside) void this.onOutside(outside).catch(() => undefined);
   }
 
   /** Saves what is unsaved. False when something is left that must not be lost by leaving. */
   private async settle(): Promise<boolean> {
     if (this.publishing) return false;
     await this.scheduler.flush();
+    return this.editorSaved();
+  }
+
+  private editorSaved(): boolean {
     return !this.scheduler.unsaved && this.conflict() === null;
   }
 
   private show(view: BranchView): void {
+    if (this.loaded()?.view.id !== view.id) this.versions.set(null);
     this.scheduler.reset();
     this.saveState.set('saved');
     // Load the prose and its revision together before another action can take an editor snapshot.
@@ -386,6 +493,59 @@ export class WorkStore {
     this.showBranchStatus(view, view.status);
     const nodes = this.work()?.nodes ?? [];
     this.expanded.update((open) => new Set([...open, ...ancestorsOf(nodes, view.id)]));
+    this.reading.set(null);
+    void this.loadVersions();
+  }
+
+  /** Reads a version of the open branch to show it in place of the editor. Nothing is written. */
+  private async readVersion(id: string): Promise<void> {
+    const work = this.work();
+    const loaded = this.loaded();
+    const listed = this.versions();
+    const version = listed?.list.find((entry) => entry.id === id);
+    if (!work || !loaded || !listed || !version) return;
+    const request: Reading = { id, name: versionName(version, listed.now), blocks: null, issue: null };
+    this.reading.set(request);
+    try {
+      const text = await this.engine.versionText(work.id, loaded.view.id, id);
+      this.reading.update((reading) => (reading === request && this.loaded() === loaded ? { ...reading, blocks: text.blocks } : reading));
+    } catch {
+      this.reading.update((reading) => (reading === request && this.loaded() === loaded ? { ...reading, issue: 'unreadable' } : reading));
+    }
+  }
+
+  /** What became of a recovery the engine refused: the file is as it was. */
+  private refusedRecovery(error: unknown): void {
+    if (error instanceof EngineError && error.code === 'externalEditConflict') {
+      this.reading.set(null);
+      this.askWhichToKeep(nowInSeconds());
+      return;
+    }
+    this.reading.update((reading) => (reading ? { ...reading, issue: 'notRestored' } : reading));
+  }
+
+  /** Reads again the versions of the open branch: the engine is the only one that knows them. */
+  private async loadVersions(): Promise<void> {
+    const read = ++this.versionReads;
+    const work = this.work();
+    const view = this.current();
+    if (!work || !view || !work.keepsVersions) {
+      this.versions.set(null);
+      return;
+    }
+    const loaded = await this.engine
+      .branchVersions(work.id, view.id)
+      .then(async (list) => ({ list, now: await this.engine.clockNow().catch(() => nowInSeconds()) }))
+      .catch((): null => null);
+    if (read !== this.versionReads) return;
+    this.versions.set(this.worded(loaded));
+  }
+
+  /** The rows of a list that was read, or the same list saying it could not be read. */
+  private worded(loaded: { list: VersionList; now: number } | null): Versions {
+    if (!loaded) return { rows: [], list: [], now: nowInSeconds(), failed: true };
+    const { list, now } = loaded;
+    return { rows: versionRows(list.versions, list.modifiedAt, now), list: list.versions, now, failed: false };
   }
 
   private async saveNow(): Promise<SaveResult> {
@@ -402,6 +562,8 @@ export class WorkStore {
     }
     editor.acknowledge(edits);
     this.saveState.set('saved');
+    // The file changed just now: "Ahora" says when.
+    void this.loadVersions();
     return 'saved';
   }
 
@@ -418,8 +580,8 @@ export class WorkStore {
     const work = this.work();
     const loaded = this.loaded();
     if (!work || !loaded || change.workId !== work.id || change.branchId !== loaded.view.id) return;
-    if (this.publishing) {
-      this.outsideDuringPublish = change;
+    if (this.publishing || this.editorBusy()) {
+      this.deferredOutside = change;
       return;
     }
     if (this.conflict()) {
@@ -438,8 +600,16 @@ export class WorkStore {
     const revision = loaded.revision;
     const fresh = await this.engine.openBranch(workId, loaded.view.id);
     if (this.loaded() !== loaded || loaded.revision !== revision || (this.publishing && !afterRefusal)) return;
+    this.showOutside(workId, loaded, fresh, modifiedAt ?? fresh.modifiedAt);
+  }
+
+  private showOutside(workId: string, loaded: Loaded, fresh: BranchView, modifiedAt: number): void {
+    if (this.editorBusy()) {
+      this.deferredOutside = { workId, branchId: loaded.view.id, modifiedAt };
+      return;
+    }
     if (this.scheduler.unsaved || this.scheduler.waitingForConflict) {
-      this.askWhichToKeep(modifiedAt ?? fresh.modifiedAt);
+      this.askWhichToKeep(modifiedAt);
     } else if (loaded.revision !== fresh.revision) {
       this.show(fresh);
     }

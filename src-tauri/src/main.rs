@@ -15,6 +15,7 @@ use tauri::{Emitter, Manager};
 use vivarium_engine::{Engine, EngineEvent};
 
 const OUTSIDE_CHANGE_EVENT: &str = "branch-changed-outside";
+const VERSIONS_CHANGED_EVENT: &str = "versions-changed";
 
 fn main() {
     if let Err(error) = run() {
@@ -71,8 +72,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
     std::thread::spawn(move || {
         for event in inbox {
-            let EngineEvent::BranchChangedOutside(change) = event;
-            let _ = handle.emit(OUTSIDE_CHANGE_EVENT, change);
+            match event {
+                EngineEvent::BranchChangedOutside(change) => {
+                    let _ = handle.emit(OUTSIDE_CHANGE_EVENT, change);
+                }
+                EngineEvent::VersionsChanged => {
+                    let _ = handle.emit(VERSIONS_CHANGED_EVENT, ());
+                }
+            }
         }
     });
 }

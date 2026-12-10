@@ -1,5 +1,24 @@
-<main class="pane" [class.vv-resuming]="resuming()">
-  <div class="column">
+<main class="pane" [class.reading]="reading()" [class.vv-resuming]="resuming()">
+  @if (reading(); as version) {
+    <div class="version-bar" role="status">
+      <ki-icon class="version-icon" name="history" aria-hidden="true" />
+      <span class="version-text"><strong>{{ version.name }}</strong>{{ ' ' }}<span class="version-dim">· {{ copy.readOnly }}</span></span>
+      <div class="grow"></div>
+      <ki-button variant="quaternary" size="sm" [disabled]="editorBusy()" (click)="back()">{{ copy.back }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="version.blocks === null || editorBusy()" (click)="recover()">{{ copy.restore }}</ki-button>
+    </div>
+    <div class="version-body">
+      <div class="version-column">
+        <h1>{{ view()?.label }}</h1>
+        @if (version.blocks; as blocks) {
+          <vv-version-prose [blocks]="blocks" />
+        }
+        <p class="vv-meta version-note">{{ version.issue ? words(version.issue) : copy.note }}</p>
+      </div>
+    </div>
+  }
+  <!-- The editor stays where it is, with its text, its history and what is not saved yet: it is only covered while a version is read. -->
+  <div class="column" [hidden]="reading()">
     <vv-resume-section />
     <div class="part">
       @if (view(); as current) {

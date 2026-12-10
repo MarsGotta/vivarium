@@ -119,7 +119,12 @@ levels: LevelInfo[],
 /**
  * Its branches in tree order.
  */
-nodes: BranchNode[], }
+nodes: BranchNode[],
+/**
+ * Whether the author space keeps versions: it has a repository at its root. When it does not, no
+ * version is recorded and there is nothing to list.
+ */
+keepsVersions: boolean, }
 
 export interface Run {
 /**
@@ -367,6 +372,45 @@ revision: string,
  * The slips, in the order the blocks hold them.
  */
 slips: NormSlip[], }
+
+export interface VersionInfo {
+/**
+ * A token for the version, opaque to the UI: it is never shown.
+ */
+id: string,
+/**
+ * When it was made, in seconds since 1970.
+ */
+at: number,
+/**
+ * Its name: the first line of its message.
+ */
+subject: string,
+/**
+ * Whether Vivarium recorded it by itself, after a pause, at a close or on leaving. When not, it
+ * has a name of its own.
+ */
+automatic: boolean, }
+
+export interface VersionList {
+/**
+ * When the branch's file last changed, in seconds since 1970.
+ */
+modifiedAt: number,
+/**
+ * The versions that changed the branch's file, newest first.
+ */
+versions: VersionInfo[], }
+
+export interface VersionText {
+/**
+ * A token for the version, opaque to the UI: it is never shown.
+ */
+id: string,
+/**
+ * The version's prose, as the editor holds it.
+ */
+blocks: Block[], }
 
 export interface PublishInfo {
 /**

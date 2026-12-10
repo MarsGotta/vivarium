@@ -64,3 +64,74 @@ h1 {
   line-height: 40px;
   font-weight: 500;
 }
+
+/* While a version is read, as Versiones draws it: the panel's colour instead of paper, a sunk bar
+   on top, and the version under it in a column 640 wide with 40 of air above and 32 at the sides.
+   The bar stays and the version scrolls beneath it. */
+.reading {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: var(--vv-panel);
+}
+
+.column[hidden] {
+  display: none;
+}
+
+.version-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px 12px 32px;
+  background: var(--vv-sunk);
+  border-bottom: 1px solid var(--vv-line);
+}
+
+.version-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-ink-2);
+}
+
+.version-text {
+  font-size: 13px;
+}
+
+.version-dim {
+  color: var(--vv-ink-2);
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+.version-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 40px 32px 0;
+}
+
+.version-body::-webkit-scrollbar {
+  display: none;
+}
+
+.version-column {
+  max-width: 640px;
+  margin: 0 auto;
+  padding-bottom: 96px;
+}
+
+.version-column h1 {
+  margin: 0 0 28px;
+  color: var(--vv-ink-2);
+}
+
+.version-note {
+  margin: 16px 0 0;
+}

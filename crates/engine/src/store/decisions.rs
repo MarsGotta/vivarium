@@ -8,6 +8,8 @@ use rustix::fs::{FlockOperation, Mode, OFlags, flock, mkdirat, open, openat};
 use rustix::io::Errno;
 use serde::Serialize;
 
+use super::SavedFile;
+
 static APPENDS: Mutex<()> = Mutex::new(());
 
 #[derive(Serialize)]
@@ -33,10 +35,20 @@ pub(crate) enum Action {
 }
 
 /// Appends a complete record while holding the file lock shared by all Vivarium log writers.
-pub(crate) fn append(work: &Path, decision: &Decision<'_>) -> io::Result<()> {
+pub(super) fn append(work_path: &Path, decision: &Decision<'_>) -> io::Result<SavedFile> {
     let _append = APPENDS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut file = open_log(work_path)?;
+    lock_file(&file)?;
+    let bytes = append_line(&mut file, serde_json::to_vec(decision)?)?;
+    Ok(SavedFile::new(
+        &work_path.join(".vivarium/decisions.jsonl"),
+        bytes,
+    ))
+}
+
+fn open_log(work_path: &Path) -> io::Result<File> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let work = open(work, flags, Mode::empty())?;
+    let work = open(work_path, flags, Mode::empty())?;
     match mkdirat(&work, ".vivarium", Mode::from_raw_mode(0o700)) {
         Ok(()) | Err(Errno::EXIST) => {}
         Err(error) => return Err(error.into()),
@@ -48,7 +60,7 @@ pub(crate) fn append(work: &Path, decision: &Decision<'_>) -> io::Result<()> {
         | OFlags::NOFOLLOW
         | OFlags::NONBLOCK
         | OFlags::CLOEXEC;
-    let mut file = File::from(openat(
+    let file = File::from(openat(
         &dir,
         "decisions.jsonl",
         file_flags,
@@ -60,8 +72,7 @@ pub(crate) fn append(work: &Path, decision: &Decision<'_>) -> io::Result<()> {
             "the decision log is not a regular file owned by the work",
         ));
     }
-    lock_file(&file)?;
-    append_line(&mut file, serde_json::to_vec(decision)?)
+    Ok(file)
 }
 
 fn lock_file(file: &File) -> io::Result<()> {
@@ -75,18 +86,18 @@ fn lock_file(file: &File) -> io::Result<()> {
     }
 }
 
-fn append_line(file: &mut File, mut line: Vec<u8>) -> io::Result<()> {
-    if file.metadata()?.len() > 0 {
-        file.seek(SeekFrom::End(-1))?;
-        let mut last = [0];
-        file.read_exact(&mut last)?;
-        if last[0] != b'\n' {
-            line.insert(0, b'\n');
-        }
+fn append_line(file: &mut File, mut line: Vec<u8>) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    file.seek(SeekFrom::Start(0))?;
+    file.read_to_end(&mut bytes)?;
+    if bytes.last().is_some_and(|last| *last != b'\n') {
+        line.insert(0, b'\n');
     }
     line.push(b'\n');
     file.write_all(&line)?;
-    file.sync_data()
+    file.sync_data()?;
+    bytes.extend(line);
+    Ok(bytes)
 }
 
 #[cfg(test)]

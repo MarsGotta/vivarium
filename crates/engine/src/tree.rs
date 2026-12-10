@@ -36,13 +36,36 @@ struct Entry {
 
 /// Every branch of a work, in tree order.
 pub(crate) fn scan(work: &Path, kit: &Kit) -> Vec<Node> {
+    scan_with(work, kit, None)
+}
+
+/// Shows how the work's branches will look after replacing one branch's source.
+pub(crate) fn scan_with_source(work: &Path, kit: &Kit, file: &Path, source: &str) -> Vec<Node> {
+    scan_with(work, kit, Some((file, source)))
+}
+
+fn scan_with(work: &Path, kit: &Kit, replacement: Option<(&Path, &str)>) -> Vec<Node> {
     let mut out = Vec::new();
-    scan_dir(&work.join("branches"), work, None, kit, &mut out);
+    scan_dir(
+        &work.join("branches"),
+        work,
+        None,
+        kit,
+        replacement,
+        &mut out,
+    );
     out
 }
 
-fn scan_dir(dir: &Path, work: &Path, parent: Option<usize>, kit: &Kit, out: &mut Vec<Node>) {
-    let mut entries = entries(dir, kit);
+fn scan_dir(
+    dir: &Path,
+    work: &Path,
+    parent: Option<usize>,
+    kit: &Kit,
+    replacement: Option<(&Path, &str)>,
+    out: &mut Vec<Node>,
+) {
+    let mut entries = entries(dir, kit, replacement);
     entries.sort_by(|a, b| order_cmp((a.info.order, &a.name), (b.info.order, &b.name)));
     let depth = parent.map_or(0, |at| out[at].depth + 1);
     for (position, entry) in entries.into_iter().enumerate() {
@@ -51,7 +74,7 @@ fn scan_dir(dir: &Path, work: &Path, parent: Option<usize>, kit: &Kit, out: &mut
         if let Some(node) = node(entry, position, depth, parent, work, kit) {
             out.push(node);
             if let Some(sub) = sub {
-                scan_dir(&sub, work, Some(index), kit, out);
+                scan_dir(&sub, work, Some(index), kit, replacement, out);
                 out[index].shown = derived(out, index);
             }
         }
@@ -110,16 +133,16 @@ fn derived(nodes: &[Node], index: usize) -> Option<NodeStatus> {
         .then_some(NodeStatus::Published)
 }
 
-fn entries(dir: &Path, kit: &Kit) -> Vec<Entry> {
+fn entries(dir: &Path, kit: &Kit, replacement: Option<(&Path, &str)>) -> Vec<Entry> {
     let Ok(read) = fs::read_dir(dir) else {
         return Vec::new();
     };
     read.filter_map(Result::ok)
-        .filter_map(|item| entry(&item, kit))
+        .filter_map(|item| entry(&item, kit, replacement))
         .collect()
 }
 
-fn entry(item: &fs::DirEntry, kit: &Kit) -> Option<Entry> {
+fn entry(item: &fs::DirEntry, kit: &Kit, replacement: Option<(&Path, &str)>) -> Option<Entry> {
     let name = item.file_name().to_string_lossy().into_owned();
     if name.starts_with('.') {
         return None;
@@ -128,7 +151,7 @@ fn entry(item: &fs::DirEntry, kit: &Kit) -> Option<Entry> {
     if kind.is_dir() {
         let dir = item.path();
         let file = dir.join("branch.md");
-        let info = info_of(&file, kit)?;
+        let info = info_of(&file, kit, replacement)?;
         return Some(Entry {
             name,
             file,
@@ -141,7 +164,7 @@ fn entry(item: &fs::DirEntry, kit: &Kit) -> Option<Entry> {
         return None;
     }
     let file = item.path();
-    let info = info_of(&file, kit)?;
+    let info = info_of(&file, kit, replacement)?;
     Some(Entry {
         name,
         file,
@@ -150,7 +173,10 @@ fn entry(item: &fs::DirEntry, kit: &Kit) -> Option<Entry> {
     })
 }
 
-fn info_of(file: &Path, kit: &Kit) -> Option<BranchInfo> {
+fn info_of(file: &Path, kit: &Kit, replacement: Option<(&Path, &str)>) -> Option<BranchInfo> {
+    if let Some((_, source)) = replacement.filter(|(path, _)| *path == file) {
+        return read_branch(split(source).front, kit);
+    }
     let source = fs::read_to_string(file).ok()?;
     read_branch(split(&source).front, kit)
 }
@@ -256,6 +282,7 @@ fn levels_inside<'a>(nodes: &[Node], index: usize, kit: &'a Kit) -> Vec<&'a Leve
 /// Creates an empty branch of `level_id` inside the container `parent_id`, or at the top of the work
 /// when there is none, and returns its identifier.
 pub(crate) fn add_branch(
+    store: &mut store::Store,
     work: &Path,
     nodes: &[Node],
     parent_id: Option<&str>,
@@ -277,7 +304,7 @@ pub(crate) fn add_branch(
     let order = next_order(&siblings);
     inside_work(work, &dir)?;
     store::create_dir(&dir).map_err(|error| EngineError::SaveFailed(error.to_string()))?;
-    let file = create_file(&dir, level, order)?;
+    let file = create_file(store, &dir, level, order)?;
     let relative = file
         .strip_prefix(work)
         .map_err(|_| EngineError::Invalid("the new branch is outside the work".to_owned()))?;
@@ -321,11 +348,16 @@ fn container(nodes: &[Node], id: &str) -> Result<(Option<usize>, PathBuf), Engin
     Ok((Some(at), dir))
 }
 
-fn create_file(dir: &Path, level: &Level, order: u32) -> Result<PathBuf, EngineError> {
+fn create_file(
+    store: &mut store::Store,
+    dir: &Path,
+    level: &Level,
+    order: u32,
+) -> Result<PathBuf, EngineError> {
     let bytes = new_branch_file(level, order);
     for n in order..order.saturating_add(1000) {
         let file = dir.join(format!("{}-{n}.md", level.id));
-        match store::create_new(&file, bytes.as_bytes()) {
+        match store.create(&file, bytes.as_bytes()) {
             Ok(()) => return Ok(file),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(EngineError::SaveFailed(error.to_string())),

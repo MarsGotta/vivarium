@@ -4,7 +4,8 @@ use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
     NormReport, NormSlip, OutsideChange, PublishInfo, PublishOutcome, PublishReceipt, Resume, Run,
-    SaveReceipt, SpaceStatus, WhereWeAre, WorkSummary, WorkView,
+    SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary,
+    WorkView,
 };
 
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
@@ -39,6 +40,9 @@ fn declarations(cfg: &Config) -> Vec<String> {
         NormPiece::decl(cfg),
         NormSlip::decl(cfg),
         NormReport::decl(cfg),
+        VersionInfo::decl(cfg),
+        VersionList::decl(cfg),
+        VersionText::decl(cfg),
         PublishInfo::decl(cfg),
         PublishOutcome::decl(cfg),
         PublishReceipt::decl(cfg),

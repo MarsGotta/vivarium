@@ -1,0 +1,31 @@
+@for (block of blocks(); track $index) {
+  @switch (block.kind) {
+    @case ('paragraph') {
+      <p>
+        @for (run of block.runs; track $index) {
+          @switch (markOf(run)) {
+            @case ('bold') {
+              <strong>{{ run.text }}</strong>
+            }
+            @case ('italic') {
+              <em>{{ run.text }}</em>
+            }
+            @case ('both') {
+              <strong><em>{{ run.text }}</em></strong>
+            }
+            @default {
+              <span>{{ run.text }}</span>
+            }
+          }
+        }
+      </p>
+    }
+    @default {
+      @if (block.rule) {
+        <hr class="vv-fixed vv-rule" />
+      } @else {
+        <div class="vv-fixed">{{ block.text }}</div>
+      }
+    }
+  }
+}
