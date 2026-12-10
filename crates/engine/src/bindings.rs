@@ -2,9 +2,9 @@ use ts_rs::{Config, TS};
 
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
-    BranchView, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece, NormReport,
-    NormSlip, OutsideChange, Resume, Run, SaveReceipt, SpaceStatus, WhereWeAre, WorkSummary,
-    WorkView,
+    BranchView, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
+    NormReport, NormSlip, OutsideChange, Resume, Run, SaveReceipt, SpaceStatus, WhereWeAre,
+    WorkSummary, WorkView,
 };
 
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
@@ -30,6 +30,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
         Resume::decl(cfg),
         BlockEdit::decl(cfg),
         SaveReceipt::decl(cfg),
+        CopyReceipt::decl(cfg),
         AddParent::decl(cfg),
         AddOption::decl(cfg),
         AddedBranch::decl(cfg),

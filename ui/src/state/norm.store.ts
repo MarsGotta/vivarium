@@ -7,7 +7,7 @@ import { type Loaded, WorkStore } from './work.store';
 
 /** The check of one branch: the bytes it read, the slips it found, and whether the text has moved on. */
 interface NormState {
-  branchId: string;
+  loaded: Loaded;
   revision: string;
   slips: NormSlip[];
   stale: boolean;
@@ -15,8 +15,8 @@ interface NormState {
 
 /**
  * The norm check: "Comprobar" reads the branch as saved and marks its slips; "Arreglar" fixes them in
- * one change the author can undo. The check writes nothing of its own. Any edit after the check, or a
- * change from outside, makes the result stale; opening another branch closes it.
+ * one change the author can undo. The engine records every check in the work's decision log. Any edit
+ * after the check, or a change from outside, makes the result stale; opening another branch closes it.
  */
 @Injectable({ providedIn: 'root' })
 export class NormStore {
@@ -51,16 +51,17 @@ export class NormStore {
     });
   }
 
-  /** "Comprobar": save any typing not yet saved, then check the part as saved. */
+  /** "Comprobar": save any typing not yet saved, then check the part as saved. The engine records the check. */
   async check(): Promise<void> {
     const work = this.work.work();
-    const view = this.work.current();
-    if (!work || !view) return;
+    const loaded = this.work.loaded();
+    if (!work || !loaded) return;
     if (!(await this.work.flushPending())) return;
+    if (this.work.work()?.id !== work.id || this.work.loaded() !== loaded) return;
     // The check is async; the author may type before the result arrives. Capture the editor's
     // revision here so a late result is dropped when the text has moved on.
     const checkedAt = this.work.editSerial();
-    await this.runCheck(work.id, view.id, checkedAt);
+    await this.runCheck(work.id, loaded, checkedAt);
   }
 
   /**
@@ -71,21 +72,23 @@ export class NormStore {
   async fix(): Promise<void> {
     const current = this.state();
     const work = this.work.work();
-    const view = this.work.current();
-    if (!current || current.stale || !work || !view || view.id !== current.branchId) return;
-    const serial = this.work.loaded()?.serial;
+    const editor = this.bridge.editor;
+    if (!current || current.stale || !work || !editor || this.work.loaded() !== current.loaded) return;
+    const { loaded } = current;
+    const branchId = loaded.view.id;
     const edits = this.work.editSerial();
-    const receipt = await this.engine.fixNorm(work.id, view.id, current.revision).catch((error: unknown) => this.fixRefused(error));
+    const receipt = await this.engine.fixNorm(work.id, branchId, current.revision).catch((error: unknown) => this.fixRefused(error));
     if (!receipt) return;
     // The write took time; apply it to the editor only while the editor still holds the very text the
     // check read. Typing shifts the offsets and another part reuses the block ids, so either would make
     // the old slips land on the wrong characters. When the text moved on, the result is stale instead.
-    if (this.textMovedOn(current, serial, edits)) {
+    if (this.textMovedOn(current, edits) || this.bridge.editor !== editor) {
       this.markStale();
       return;
     }
-    this.bridge.editor?.applyNormFix(current.slips);
-    await this.runCheck(work.id, view.id, this.work.editSerial());
+    editor.applyNormFix(current.slips);
+    this.work.writtenOutsideSave(branchId, receipt.revision);
+    await this.runCheck(work.id, loaded, edits);
   }
 
   /** A fix the engine refused: an outside change makes the result stale; anything else leaves it as it was. */
@@ -95,11 +98,10 @@ export class NormStore {
   }
 
   /** Whether the editor no longer holds the text the check read: another result, another part, a reload or an edit. */
-  private textMovedOn(current: NormState, serial: number | undefined, edits: number): boolean {
+  private textMovedOn(current: NormState, edits: number): boolean {
     return (
       this.state() !== current ||
-      this.work.current()?.id !== current.branchId ||
-      this.work.loaded()?.serial !== serial ||
+      this.work.loaded() !== current.loaded ||
       this.work.editSerial() !== edits
     );
   }
@@ -110,16 +112,21 @@ export class NormStore {
     this.bridge.editor?.clearNorm();
   }
 
-  private async runCheck(workId: string, branchId: string, checkedAt: number): Promise<void> {
-    const report = await this.engine.checkNorm(workId, branchId).catch(() => null);
-    if (!report || this.work.current()?.id !== branchId) return;
+  private async runCheck(workId: string, checked: Loaded, checkedAt: number): Promise<void> {
+    const report = await this.engine.checkNorm(workId, checked.view.id).catch(() => null);
+    if (!report || this.work.current()?.id !== checked.view.id) return;
     // The author may have typed while the check ran: the result belongs to the text as it was,
     // and accepting it would offer fixes with offsets that no longer match.
     if (this.work.editSerial() !== checkedAt) {
       this.markStale();
       return;
     }
-    this.state.set({ branchId, revision: report.revision, slips: report.slips, stale: false });
+    const loaded = await this.work.showCheckedRevision(workId, checked, report.revision);
+    if (!loaded || this.work.loaded() !== loaded || this.work.editSerial() !== checkedAt) {
+      this.markStale();
+      return;
+    }
+    this.state.set({ loaded, revision: report.revision, slips: report.slips, stale: false });
     this.bridge.editor?.markNorm(report.slips);
   }
 
@@ -133,7 +140,7 @@ export class NormStore {
   private onLoaded(loaded: Loaded | null): void {
     const current = this.state();
     if (!current) return;
-    if (!loaded || loaded.view.id !== current.branchId) this.close();
-    else this.markStale();
+    if (!loaded || loaded.view.id !== current.loaded.view.id) this.close();
+    else if (loaded !== current.loaded) this.markStale();
   }
 }

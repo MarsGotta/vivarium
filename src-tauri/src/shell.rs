@@ -73,3 +73,15 @@ fn debug_appearance(window: &WebviewWindow) -> tauri::Result<()> {
     };
     window.set_theme(theme)
 }
+
+/// The local calendar date used by the decision log.
+pub(crate) fn decision_date() -> String {
+    #[cfg(debug_assertions)]
+    if let Some(now) = std::env::var("VIVARIUM_DEBUG_NOW")
+        .ok()
+        .and_then(|value| chrono::DateTime::parse_from_rfc3339(&value).ok())
+    {
+        return now.date_naive().to_string();
+    }
+    chrono::Local::now().date_naive().to_string()
+}

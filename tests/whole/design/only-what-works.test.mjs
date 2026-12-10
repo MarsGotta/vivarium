@@ -15,6 +15,8 @@ const EXPECTED = {
   // Corrected for norm-check, citing its norm-9 ("the title bar's "Comprobar" match the design canvas"): "Comprobar" is
   // shown once that change ships, so it may follow the crumb; norm-9's own check requires it and measures it.
   titleBarMay: ['Comprobar'],
+  // Copy-1 opens the publishing menu through the button drawn in BarraTitulo.dc.html.
+  titleBarRequired: ['Más acciones del ciclo'],
   navigator: ['Ramas', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama'],
   rows: ['Episodio 3', 'Capítulo 5', 'Parte (I) + publicada', 'Parte (II) + borrador'],
   title: 'Parte (II)',

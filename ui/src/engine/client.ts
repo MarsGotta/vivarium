@@ -7,6 +7,7 @@ import type {
   ApiError,
   BlockEdit,
   BranchView,
+  CopyReceipt,
   ErrorCode,
   NormReport,
   OutsideChange,
@@ -60,9 +61,11 @@ export const client = {
   openBranch: (workId: string, branchId: string) => call<BranchView>('open_branch', { workId, branchId }),
   // Reads the file as it is now without making it the open one: the version that came from outside.
   peekBranch: (workId: string, branchId: string) => call<BranchView>('peek_branch', { workId, branchId }),
-  // `base` is the revision of the version the author chose to replace; without it the text replaces what it was read from.
-  saveBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[], base: string | null) =>
-    call<SaveReceipt>('save_branch', { workId, branchId, blocks, base }),
+  // `base` is the editor's revision, or the outside revision the author chose to replace.
+  saveBranch: (workId: string, branchId: string, blocks: readonly BlockEdit[], target: { base: string; keepMine?: boolean }) =>
+    call<SaveReceipt>('save_branch', { workId, branchId, blocks, base: target.base, keepMine: target.keepMine ?? false }),
+  copyForPublishing: (workId: string, branchId: string, revision: string) =>
+    call<CopyReceipt>('copy_for_publishing', { workId, branchId, revision }),
   // The norm check reads the branch as saved; the fix splices only the slips over the bytes it read.
   checkNorm: (workId: string, branchId: string) => call<NormReport>('check_norm', { workId, branchId }),
   fixNorm: (workId: string, branchId: string, base: string) => call<SaveReceipt>('fix_norm', { workId, branchId, base }),

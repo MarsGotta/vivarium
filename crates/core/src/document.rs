@@ -26,7 +26,7 @@ pub struct Block {
     pub id: String,
     /// What the editor can do with it.
     pub kind: BlockKind,
-    span: Range<usize>,
+    pub(crate) span: Range<usize>,
 }
 
 /// What the author's editor holds for one block, in order.
@@ -62,7 +62,7 @@ impl Edit {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Document {
     source: String,
-    body_start: usize,
+    pub(crate) body_start: usize,
     blocks: Vec<Block>,
 }
 

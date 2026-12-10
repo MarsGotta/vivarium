@@ -179,6 +179,10 @@ trail: string[],
  */
 status: BranchStatus | null,
 /**
+ * Whether this branch is the kit’s publishable level.
+ */
+publishable: boolean,
+/**
  * Its prose.
  */
 blocks: Block[],
@@ -257,6 +261,16 @@ export interface SaveReceipt {
  * A token for the bytes now on disk.
  */
 revision: string, }
+
+export interface CopyReceipt {
+/**
+ * Reading time in minutes.
+ */
+minutes: number,
+/**
+ * Whether the copy was recorded in the work's decision log.
+ */
+recorded: boolean, }
 
 export interface AddParent {
 /**

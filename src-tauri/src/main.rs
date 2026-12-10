@@ -1,6 +1,7 @@
 //! Vivarium's Tauri wiring: starts the engine, hands it the folder the app was launched on, forwards
 //! its events to the window and exposes its capabilities as commands. No product logic lives here.
 
+mod clipboard;
 mod clock;
 mod commands;
 #[cfg(debug_assertions)]

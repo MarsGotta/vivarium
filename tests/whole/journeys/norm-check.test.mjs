@@ -8,6 +8,12 @@
 // scenario says it appears: the check panel's lines, the underlines drawn in the editor's text, and the
 // bytes of the files of the space. The expected bytes after a fix are written here, slip by slip, from
 // the fixture's own text; nothing in this file reads the product's rules.
+//
+// Corrected for copy-for-publishing, citing its copy-3 ("A check that finds nothing is recorded"): every check
+// adds one dated entry to the work's decision log, tidewater/.vivarium/decisions.jsonl, which the prepared
+// space does not hold. That file is the one thing a check may add to the space (norm-1's clause about the
+// decision log, which copy-for-publishing's brief records as replaced), so every comparison of the whole
+// space counts it besides the part the scenario lets change.
 import assert from 'node:assert/strict';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
@@ -115,6 +121,22 @@ async function waitForBytes(space, rel, expected, what, timeout = 8000) {
   assertSameBytes(last, expected, what);
 }
 
+const LOG = 'tidewater/.vivarium/decisions.jsonl';
+
+/** What the space holds after a check changed `changed`: the same, and the decision log the check created. */
+const withLog = (...changed) => [...changed, 'added tidewater/.vivarium/', `added ${LOG}`].join('\n');
+
+/** The decision log's entries, each one JSON object with its date. */
+function logEntries(space) {
+  const source = bytes(space, LOG).toString();
+  assert.ok(source.endsWith('\n'), 'each entry of the decision log ends in a newline');
+  return source.slice(0, -1).split('\n').map((line) => {
+    const entry = JSON.parse(line);
+    assert.match(entry.date, /^\d{4}-\d{2}-\d{2}$/, 'each entry of the decision log holds its date');
+    return entry;
+  });
+}
+
 /** Part 2 open and saved; the space as it is, to compare with later. */
 async function opened(browser, space) {
   await openPart2(browser);
@@ -132,7 +154,7 @@ const noFix = async (browser, message) => assert.equal(await offersFix(browser),
 
 // ── norm-1, norm-2, norm-10: the three slips of part 2, with no AI and with a silent one ───────────
 
-test('norm-1 · "Comprobar" on part 2 says "3 avisos de norma: 2 rayas, 1 comillas", marks the three slips and leaves every file of the space as it was', async () => {
+test('norm-1 · "Comprobar" on part 2 says "3 avisos de norma: 2 rayas, 1 comillas", marks the three slips and leaves every file of the space as it was, the decision log aside', async () => {
   await session({}, async ({ space, browser }) => {
     const { before, commits } = await opened(browser, space);
     const status = await page(browser, 'shownText', 'statusBar');
@@ -142,8 +164,17 @@ test('norm-1 · "Comprobar" on part 2 says "3 avisos de norma: 2 rayas, 1 comill
     assertMarks(await blocksOf(browser), MARKS_2, 'the check marks the two dashes and the quotes of part 2, and nothing else');
 
     await sleep(3000); // anything the check writes of its own, at once or after a pause, is on disk by now
-    assert.equal(snapshotDiff(before, snapshot(space)), '', 'the check changed a file of the space');
-    assert.equal(git(space, 'status', '--porcelain', '--untracked-files=all'), '', 'the check left uncommitted changes');
+    assert.equal(snapshotDiff(before, snapshot(space)), withLog(), 'the check changed a file of the space other than the decision log');
+    assert.deepEqual(
+      logEntries(space).map(({ date, ...entry }) => entry),
+      [{ branch: PART_2.slice('tidewater/'.length), kind: 'check', normWarnings: 3, consistency: false }],
+      'the decision log holds exactly the check of part 2: its three norm warnings and no consistency pass',
+    );
+    assert.deepEqual(
+      git(space, 'status', '--porcelain', '--untracked-files=all').split('\n').filter((line) => line !== '' && !line.endsWith(LOG)),
+      [],
+      'the check left uncommitted changes other than its entry in the decision log',
+    );
     assert.equal(git(space, 'rev-list', '--count', 'HEAD'), commits, 'the check made a commit');
   });
 });
@@ -265,7 +296,7 @@ test('norm-5 · "Arreglar los 3" turns the two "-" lines into "—" lines and "e
     assertNoMarks(await blocksOf(browser), 'after the fix nothing is marked');
     await sleep(2500); // a later save of the editor's text must not change the file either
     assertSameBytes(bytes(space, PART_2), FIXED_2, 'part-2.md two seconds after the fix');
-    assert.equal(snapshotDiff(before, snapshot(space)), `changed ${PART_2}`, 'the fix changed something besides part-2.md');
+    assert.equal(snapshotDiff(before, snapshot(space)), withLog(`changed ${PART_2}`), 'the fix changed something besides part-2.md and the decision log');
   });
 });
 
@@ -312,7 +343,7 @@ test('norm-7 · fixing "--No lo sé...", "- ¿Vienes?" and "La campana  sonó." 
     assert.ok(shown.includes('—No lo sé…') && shown.includes('—¿Vienes?') && shown.includes('La campana sonó.'), `the editor shows the fixed lines; it shows ${JSON.stringify(shown)}`);
     await sleep(2500);
     assertSameBytes(bytes(space, PART_2), FIXED_N3, 'the part of norm-3 two seconds after the fix');
-    assert.equal(snapshotDiff(before, snapshot(space)), `changed ${PART_2}`, 'the fix changed something besides the part');
+    assert.equal(snapshotDiff(before, snapshot(space)), withLog(`changed ${PART_2}`), 'the fix changed something besides the part and the decision log');
   });
 });
 
@@ -383,8 +414,7 @@ test('norm-7 · variation: seeded parts with a "-" or "--" with and without spac
       await sleep(2500);
       assertSameBytes(bytes(space, rel), variant.after, `${label} two seconds after the fix`);
     }
-    const changed = ['part-3.md', 'part-4.md'].map((f) => `changed ${CHAPTER_5}/${f}`).join('\n');
-    assert.equal(snapshotDiff(before, snapshot(space)), changed, 'the fixes changed something besides the two parts');
+    assert.equal(snapshotDiff(before, snapshot(space)), withLog(...['part-3.md', 'part-4.md'].map((f) => `changed ${CHAPTER_5}/${f}`)), 'the fixes changed something besides the two parts and the decision log');
   });
 });
 
@@ -480,6 +510,6 @@ test('norm-11 · pressing "Comprobar" less than 2 seconds after typing "Y luego.
     assertMarks(await blocksOf(browser), [...MARKS_2, MARK_11], 'the three slips of part 2 and the dots just typed are marked');
     await sleep(3000);
     assertSameBytes(bytes(space, PART_2), EXPECTED_11, 'part-2.md holds the typed words and nothing else of its own');
-    assert.equal(snapshotDiff(before, snapshot(space)), `changed ${PART_2}`, 'the check changed something besides part-2.md');
+    assert.equal(snapshotDiff(before, snapshot(space)), withLog(`changed ${PART_2}`), 'the check changed something besides part-2.md and the decision log');
   });
 });
