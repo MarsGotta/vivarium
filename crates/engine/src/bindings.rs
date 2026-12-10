@@ -14,6 +14,9 @@ use crate::payload::{
     VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
 };
 
+use crate::language::{
+    SpellingCheck, SpellingEdit, SpellingParagraph, SpellingRange, SpellingResult, SpellingSettings,
+};
 use crate::{MentionDraft, MentionMark, MentionParagraph, MentionRow, PreviewRoot, RootMentions};
 
 use crate::listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
@@ -161,6 +164,12 @@ pub fn bindings() -> String {
     let body: Vec<String> = declarations(&cfg)
         .into_iter()
         .chain([
+            SpellingSettings::decl(&cfg),
+            SpellingEdit::decl(&cfg),
+            SpellingParagraph::decl(&cfg),
+            SpellingRange::decl(&cfg),
+            SpellingResult::decl(&cfg),
+            SpellingCheck::decl(&cfg),
             ListenSettings::decl(&cfg),
             SpeechVoice::decl(&cfg),
             SpeechControl::decl(&cfg),

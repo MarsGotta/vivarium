@@ -4,6 +4,9 @@
   } @else {
     <span class="item" role="status">{{ copy.unsaved }}</span>
   }
+  @if (spellingStatus(); as status) {
+    <span class="item"><ki-icon name="spell-check" class="glyph" aria-hidden="true" />{{ status }}</span>
+  }
   <div class="grow"></div>
   @if (reviewActivity(); as status) {
     <span class="item" role="status"><ki-status [tone]="status.tone" />{{ status.text }}</span>

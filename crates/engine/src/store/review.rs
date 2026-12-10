@@ -9,8 +9,11 @@ use std::{
 
 use rustix::fs::{AtFlags, unlinkat};
 use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
 
 use super::{Directory, SavedFile, Store, WriteError, create_new, hash, write_stamped};
+
+pub(super) const SPACE_SETTINGS: &str = ".vivarium/space.json";
 
 /// Serializes a branch write and its review records with other instances of Vivarium.
 pub(crate) fn lock(work: &Path) -> io::Result<File> {
@@ -32,6 +35,14 @@ pub(crate) struct Sidecar {
 impl Sidecar {
     pub(crate) fn exists(&self) -> bool {
         self.bytes.is_some()
+    }
+
+    pub(super) fn holds_json(&self, bytes: &[u8]) -> bool {
+        self.bytes.as_deref() == Some(bytes)
+            || serde_json::from_slice::<Value>(bytes).is_ok_and(|saved| {
+                self.decode::<Value>()
+                    .is_ok_and(|current| current == Some(saved))
+            })
     }
 
     pub(crate) fn clear(&mut self, store: &Store) -> io::Result<()> {
@@ -101,11 +112,16 @@ fn sidecar(work: &Directory, branch: &Path, folder: &str) -> io::Result<Sidecar>
     read_sidecar(work, Path::new(".vivarium").join(folder).join(name))
 }
 
-pub(crate) fn space_settings(root: &Path) -> io::Result<Sidecar> {
-    read_sidecar(
-        &Directory::open(root)?,
-        PathBuf::from(".vivarium/space.json"),
-    )
+pub(crate) fn space_settings(root: &Path) -> io::Result<(File, Sidecar)> {
+    let dir = Directory::open(root)?;
+    let lock = lock_at(&dir)?;
+    let path = PathBuf::from(SPACE_SETTINGS);
+    let mut file = read_sidecar(&dir, path.clone())?;
+    if !file.exists() {
+        super::restore_space_settings(&dir);
+        file = read_sidecar(&dir, path)?;
+    }
+    Ok((lock, file))
 }
 
 pub(crate) const MENTION_DISMISSALS: &str = "mention-dismissals.json";

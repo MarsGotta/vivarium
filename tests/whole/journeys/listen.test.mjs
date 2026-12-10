@@ -53,7 +53,9 @@ test('listen-1 · the headphones and the shortcut start a controllable reading',
 });
 
 test('listen-1 · macOS resumes the same paused utterance', async (t) => {
-  const first = 'La marea sube y las olas rompen contra los pilotes mientras Nora busca las cartas perdidas en la arena.';
+  // Keep the first utterance active across a slow WebDriver round trip in the parallel gate.
+  const clause = 'las olas rompen contra los pilotes mientras Nora busca las cartas perdidas en la arena';
+  const first = `La marea sube, ${Array(11).fill(clause).join(', ')} y vuelve el silencio.`;
   const second = 'Iris espera.';
   const app = await inPart(t, { env: { VIVARIUM_DEBUG_LISTEN: 'muted' } }, { body: `${first} ${second}\n`, first });
   const { browser } = app;
@@ -62,13 +64,17 @@ test('listen-1 · macOS resumes the same paused utterance', async (t) => {
   assert.equal(utterance.text, first);
   assert.match(utterance.voice, /^com\.apple\./);
   assert.equal(utterance.speed, 1);
-  // The start callback can precede playback. Pause once the voice reaches the next word.
-  await waitForSpeech(app, ({ id, phase }) => id === utterance.id && phase === 'speaking');
+  // The start callback can precede playback. Let the voice cross several word boundaries.
+  const phases = () => speechTrace(app).filter(({ id }) => id === utterance.id).map(({ phase }) => phase);
+  await eventually(() => phases().filter((phase) => phase === 'speaking').length,
+    (count) => count >= 4, { interval: 25, message: 'the first utterance speaking' });
   await page(browser, 'click', 'Pausar', 'editor');
-  await waitForSpeech(app, ({ id, phase }) => id === utterance.id && phase === 'paused');
+  await eventually(() => phases().slice(-8), (recent) => recent.includes('paused'),
+    { interval: 25, message: 'macOS pausing the first utterance' });
   await page(browser, 'click', 'Reanudar', 'editor');
   await waitForSpeech(app, ({ id, phase }) => id === utterance.id && phase === 'resumed');
-  await waitForSpeech(app, ({ phase, text }) => phase === 'started' && text === second);
+  await waitForSpeech(app, ({ phase, text }) => phase === 'started' && text === second,
+    { timeout: 120_000, message: 'the next utterance after natural playback' });
   assert.deepEqual(speechTrace(app).filter(({ phase }) => phase === 'started').map(({ text }) => text), [first, second]);
 });
 

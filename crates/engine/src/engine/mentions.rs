@@ -12,7 +12,8 @@ use crate::{
     EngineError, EngineEvent, MentionDraft, MentionMark, MentionParagraph, RootMentions,
     index::{DraftBranch, Mentions},
     payload::RootType,
-    roots, store,
+    roots::{self, RootNames},
+    store,
 };
 
 use super::{Engine, lock};
@@ -75,9 +76,21 @@ impl Engine {
         let draft = draft
             .zip(base)
             .map(|(draft, document)| DraftBranch::new(draft, &document));
-        let catalogue = roots::catalogue(&work, self.root_types_for(&work))?;
-        Mentions::read(&work, &catalogue)
+        self.refresh_mentions(&work, work_id);
+        let names = self.root_names(&work)?;
+        Mentions::read(&work, names)
             .map(|mentions| mentions.report(&space, &self.kit, root_id, draft.as_ref()))
+    }
+
+    pub(super) fn root_names(&self, path: &Path) -> Result<Arc<RootNames>, EngineError> {
+        let work = lock(&self.mention_work)
+            .clone()
+            .filter(|work| work.path == path);
+        if let Some(names) = work.and_then(|work| lock(&work.rules).names.clone()) {
+            return Ok(names);
+        }
+        roots::catalogue(path, self.root_types_for(path))
+            .map(|catalogue| Arc::new(RootNames::new(catalogue)))
     }
 
     /// Reads the card for a preview without replacing the open root.
@@ -126,14 +139,12 @@ impl Engine {
         mark: MentionMark,
     ) -> Result<(), EngineError> {
         let work = self.work(work_id)?;
-        let catalogue = roots::catalogue(&work, self.root_types_for(&work))?;
+        let names = Arc::new(RootNames::new(roots::catalogue(
+            &work,
+            self.root_types_for(&work),
+        )?));
         let directory = store::Directory::open(&work)?;
-        self.save_dismissal(
-            &directory,
-            (work_id, branch_id, revision),
-            &catalogue,
-            &mark,
-        )?;
+        self.save_dismissal(&directory, (work_id, branch_id, revision), names, &mark)?;
         self.refresh_mentions(&work, work_id);
         Ok(())
     }
@@ -142,7 +153,7 @@ impl Engine {
         &self,
         work: &store::Directory,
         editor: (&str, &str, &str),
-        catalogue: &crate::RootCatalogue,
+        names: Arc<RootNames>,
         mark: &MentionMark,
     ) -> Result<(), EngineError> {
         let (work_id, branch_id, revision) = editor;
@@ -159,15 +170,15 @@ impl Engine {
             })
             .ok_or(EngineError::ExternalEditConflict)?;
         open.read_revision(revision)?;
-        Mentions::read_at(work.clone(), catalogue)?.dismiss(store, branch_id, &open.document, mark)
+        Mentions::read_at(work.clone(), names)?.dismiss(store, branch_id, &open.document, mark)
     }
 
-    fn refresh_mentions(&self, work: &Path, work_id: &str) {
+    pub(super) fn refresh_mentions(&self, work: &Path, work_id: &str) {
         let watched = lock(&self.mention_work)
             .clone()
             .filter(|watched| watched.path == work);
         if let Some(watched) = watched
-            && watched.refresh().is_some()
+            && watched.refresh()
         {
             let _ = self
                 .events
@@ -203,6 +214,7 @@ pub(super) struct Work {
 #[derive(Default)]
 struct Rules {
     stamps: Vec<(PathBuf, FileStamp)>,
+    names: Option<Arc<RootNames>>,
     mentions: Option<Arc<Mentions>>,
 }
 
@@ -252,8 +264,35 @@ impl Work {
     }
 
     /// Only the watcher reads changed rules. Editor requests take the current immutable snapshot.
-    pub(super) fn refresh(&self) -> Option<Arc<Mentions>> {
-        let stamps = self.stamps().ok()?;
+    pub(super) fn refresh(&self) -> bool {
+        let Ok(stamps) = self.stamps() else {
+            return false;
+        };
+        let Some((before, names, mentions)) = self.read_rules(&stamps) else {
+            return false;
+        };
+        if !self.stamps().is_ok_and(|after| after == stamps) {
+            return false;
+        }
+        let mut rules = lock(&self.rules);
+        if rules.stamps != before {
+            return false;
+        }
+        let names_changed = rules
+            .names
+            .as_ref()
+            .is_none_or(|old| old.entries() != names.entries());
+        rules.names = Some(names);
+        if mentions.is_some() {
+            rules.stamps = stamps;
+        }
+        let previous = rules.mentions.as_deref().map(Mentions::fingerprint);
+        let mentions_changed = previous != mentions.as_deref().map(Mentions::fingerprint);
+        rules.mentions = mentions;
+        names_changed || mentions_changed
+    }
+
+    fn read_rules(&self, stamps: &[(PathBuf, FileStamp)]) -> Option<ReadRules> {
         let before = {
             let rules = lock(&self.rules);
             if rules.mentions.is_some() && rules.stamps == stamps {
@@ -262,26 +301,17 @@ impl Work {
             rules.stamps.clone()
         };
         let catalogue = roots::catalogue(&self.path, &self.types).ok()?;
-        let mentions = Arc::new(Mentions::read(&self.path, &catalogue).ok()?);
-        if self.stamps().ok()? != stamps {
-            return None;
-        }
-        let mut rules = lock(&self.rules);
-        if rules.stamps != before {
-            return None;
-        }
-        rules.stamps = stamps;
-        if rules
-            .mentions
-            .as_ref()
-            .is_some_and(|current| current.fingerprint() == mentions.fingerprint())
-        {
-            return None;
-        }
-        rules.mentions = Some(mentions.clone());
-        Some(mentions)
+        let names = Arc::new(RootNames::new(catalogue));
+        let mentions = Mentions::read(&self.path, names.clone()).ok().map(Arc::new);
+        Some((before, names, mentions))
     }
 }
+
+type ReadRules = (
+    Vec<(PathBuf, FileStamp)>,
+    Arc<RootNames>,
+    Option<Arc<Mentions>>,
+);
 
 pub(super) fn watch(events: Sender<EngineEvent>) -> io::Result<CurrentWork> {
     let current = CurrentWork::default();
@@ -296,7 +326,7 @@ pub(super) fn watch(events: Sender<EngineEvent>) -> io::Result<CurrentWork> {
                 };
                 let work = lock(&current).clone();
                 if let Some(work) = work
-                    && work.refresh().is_some()
+                    && work.refresh()
                     && events
                         .send(EngineEvent::MentionRulesChanged(work.id.clone()))
                         .is_err()

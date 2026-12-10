@@ -3,6 +3,7 @@ import { KiButton, KiIcon, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { ListenStore } from '../../state/listen.store';
 import { ReviewStore } from '../../state/review.store';
+import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
 
 /** The status bar shows the save state and the current workspace activity. */
@@ -15,6 +16,10 @@ import { WorkStore } from '../../state/work.store';
 })
 export class StatusBar {
   protected readonly store = inject(WorkStore);
+  private readonly spelling = inject(SpellingStore);
+  protected readonly spellingStatus = computed(() =>
+    this.store.current() && !this.store.roots.active() && !this.store.reading() ? this.spelling.status() : null,
+  );
   private readonly listen = inject(ListenStore);
   protected readonly review = inject(ReviewStore);
   private readonly playing = computed(() => {

@@ -8,6 +8,7 @@ mod commands;
 mod debug_window;
 mod shell;
 mod speech;
+mod spelling;
 
 use std::path::PathBuf;
 use std::sync::mpsc;

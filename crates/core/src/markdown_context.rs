@@ -3,6 +3,7 @@
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 
 /// Projects saved Markdown to prose without including link destinations or code blocks.
+#[must_use]
 pub fn markdown_prose(markdown: &str) -> String {
     let mut prose = String::new();
     let mut code = false;

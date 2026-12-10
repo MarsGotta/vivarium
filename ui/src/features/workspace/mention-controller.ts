@@ -40,6 +40,7 @@ export class MentionController {
   readonly candidates = signal<Candidate[]>([]);
   readonly report = signal<RootMentions | null>(null);
   readonly failed = signal(false);
+  readonly rulesRevision = signal(0);
 
   constructor() {
     this.destroy.onDestroy(() => {
@@ -50,6 +51,7 @@ export class MentionController {
     });
     this.engine.onMentionRulesChanged((work) => {
       if (work === this.work && this.editor && this.loaded) {
+        this.rulesRevision.update((value) => value + 1);
         this.checked.clear();
         this.update(this.editor, work, this.loaded);
       }

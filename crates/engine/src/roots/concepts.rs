@@ -384,7 +384,7 @@ fn read_agent_root(work: &store::Directory, id: &str) -> Option<AgentRoot> {
     let source = String::from_utf8(work.read(path).ok()?).ok()?;
     let root = summary(id, Some(&RootHeader::read(split(&source).front)?), &[]);
     work.is_current().then_some(AgentRoot {
-        id: id.to_owned(),
+        id: root.id,
         name: root.name,
         source,
         aliases: root.aliases,

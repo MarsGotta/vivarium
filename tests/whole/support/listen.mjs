@@ -46,8 +46,8 @@ export function speechTrace(app) {
     .map((line) => JSON.parse(line.slice(prefix.length)));
 }
 
-export function waitForSpeech(app, predicate) {
-  return eventually(() => speechTrace(app).find(predicate), Boolean, { interval: 25, message: 'synthesizer trace' });
+export function waitForSpeech(app, predicate, options) {
+  return eventually(() => speechTrace(app).find(predicate), Boolean, { interval: 25, message: 'synthesizer trace', ...options });
 }
 
 export async function openListenPart(browser, first = FIRST) {

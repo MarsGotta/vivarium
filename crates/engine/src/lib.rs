@@ -10,6 +10,7 @@ mod engine;
 mod error;
 mod index;
 mod kit;
+mod language;
 mod listen;
 mod payload;
 mod publish;
@@ -27,6 +28,12 @@ pub use comments::{
 pub use engine::{Engine, EngineEvent, PreviewRoot};
 pub use error::EngineError;
 pub use index::{MentionDraft, MentionMark, MentionParagraph, MentionRow, RootMentions};
+#[cfg(debug_assertions)]
+pub use language::fixed_misspellings;
+pub use language::{
+    SpellingCheck, SpellingContext, SpellingEdit, SpellingParagraph, SpellingRange, SpellingResult,
+    SpellingSettings,
+};
 pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,

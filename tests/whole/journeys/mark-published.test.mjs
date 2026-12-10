@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { assertSameBytes } from '../support/bytes.mjs';
+import { saveClipboard } from '../support/pasteboard.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import {
   COPY,
@@ -267,8 +268,11 @@ test('publish-6 · copying from the publish dialog puts the prose on the clipboa
   const space = makePublishSpace();
   const before = snapshot(space);
   const original = bytes(space, PART_2);
-  const app = await launchApp(space, { env: publishEnv() });
+  let app;
+  let restoreClipboard;
   try {
+    restoreClipboard = await saveClipboard();
+    app = await launchApp(space, { env: publishEnv() });
     const { browser } = app;
     await openPart2(browser);
     await openDialogFromTitleBar(browser);
@@ -304,7 +308,14 @@ test('publish-6 · copying from the publish dialog puts the prose on the clipboa
     const changed = outside.filter((rel) => before[rel] !== after[rel]);
     assert.deepEqual(changed, [], 'every file outside ".vivarium/" is byte for byte as it was');
   } finally {
-    await app.close();
-    removeSpace(space);
+    try {
+      await app?.close();
+    } finally {
+      try {
+        await restoreClipboard?.();
+      } finally {
+        removeSpace(space);
+      }
+    }
   }
 });

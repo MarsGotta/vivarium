@@ -1,5 +1,8 @@
 // Read the real macOS pasteboard, including its HTML flavor, without opening another app window.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 const script = `
 ObjC.import('AppKit');
@@ -44,7 +47,34 @@ function pasteboard(action, input = '') {
 
 export const clipboard = () => JSON.parse(pasteboard('read'));
 export const seedClipboard = (text) => pasteboard('seed', text);
-export const saveClipboard = () => {
-  const snapshot = pasteboard('snapshot');
-  return () => pasteboard('restore', snapshot);
-};
+
+/** Snapshot and restore under a lock shared by every test using the macOS pasteboard. */
+export async function saveClipboard() {
+  const file = path.join(tmpdir(), 'vivarium-whole-pasteboard.lock');
+  // The child holds the lock until the runner closes its stdin, even if the runner exits early.
+  const lock = spawn('/usr/bin/lockf', ['-k', file, '/bin/sh', '-c', 'printf ready; exec /bin/cat >/dev/null'], {
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const exited = once(lock, 'close');
+  const release = async () => {
+    lock.stdin.end();
+    await exited;
+  };
+  try {
+    await Promise.race([
+      once(lock.stdout, 'data'),
+      exited.then(([code]) => { throw new Error(`The pasteboard lock exited before acquisition (${code})`); }),
+    ]);
+    const snapshot = pasteboard('snapshot');
+    return async () => {
+      try {
+        pasteboard('restore', snapshot);
+      } finally {
+        await release();
+      }
+    };
+  } catch (error) {
+    await release();
+    throw error;
+  }
+}

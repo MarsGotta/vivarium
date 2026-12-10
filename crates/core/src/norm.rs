@@ -329,12 +329,8 @@ fn in_code(spans: &[Range<usize>], pos: usize) -> bool {
 
 // ── Placing a slip on the shown text ────────────────────────────────────────────────────────────
 
-/// The shown characters of a block with the source bytes each stands for, and the running count of
-/// UTF-16 code units, so a source byte offset can be read as a shown-text offset.
-struct PlainMap {
-    /// Each entry: where a shown character's source bytes end, and the UTF-16 units up to there.
-    ends: Vec<(usize, usize)>,
-}
+/// The shown characters of a block with the source bytes each stands for.
+struct PlainMap(crate::TextOffsets);
 
 impl PlainMap {
     fn of(block: &Block, source: &str) -> Self {
@@ -345,24 +341,13 @@ impl PlainMap {
                 .map(|(at, c)| (c, at..at + c.len_utf8()))
                 .collect(),
         };
-        let mut units = 0;
-        let ends = chars
-            .into_iter()
-            .map(|(c, src)| {
-                units += c.len_utf16();
-                (src.end, units)
-            })
-            .collect();
-        Self { ends }
+        Self(crate::TextOffsets::from_char_ends(
+            chars.into_iter().map(|(ch, source)| (ch, source.end)),
+        ))
     }
 
     fn range(&self, bytes: &Range<usize>) -> Range<usize> {
-        self.at(bytes.start)..self.at(bytes.end)
-    }
-
-    fn at(&self, byte: usize) -> usize {
-        let n = self.ends.partition_point(|(end, _)| *end <= byte);
-        self.ends[..n].last().map_or(0, |(_, units)| *units)
+        self.0.units_at(bytes.start)..self.0.units_at(bytes.end)
     }
 }
 

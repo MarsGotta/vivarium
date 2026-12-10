@@ -38,6 +38,10 @@ import type {
   SpeechControl,
   SpeechEvent,
   SpeechVoice,
+  SpellingCheck,
+  SpellingEdit,
+  SpellingParagraph,
+  SpellingSettings,
   VersionList,
   VersionText,
   WorkView,
@@ -84,6 +88,9 @@ function speechControl(control: SpeechControl): Promise<void> {
 }
 
 export const client = {
+  spellingSettings: (edit: SpellingEdit | null = null) => call<SpellingSettings>('spelling_settings', { edit }),
+  checkSpelling: (workId: string, paragraphs: SpellingParagraph[]) =>
+    call<SpellingCheck>('check_spelling', { workId, paragraphs }),
   claudeStatus: () => call<ClaudeStatus>('claude_status'),
   claudeAuth: (signIn: boolean) => call<ClaudeStatus>('claude_auth', { signIn }),
   cancelClaudeAuth: () => call<void>('cancel_claude_auth'),

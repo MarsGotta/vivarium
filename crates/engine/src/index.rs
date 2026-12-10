@@ -3,16 +3,17 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
+    sync::Arc,
 };
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use vivarium_core::{BlockKind, Document, Kit, MentionNames, Quote};
+use vivarium_core::{BlockKind, Document, Kit, Quote};
 
 use crate::{
     engine::refused,
     error::EngineError,
-    payload::RootCatalogue,
+    roots::RootNames,
     store::{self, Directory, Store, index::Cache, review::Sidecar},
     tree::{self, Node},
 };
@@ -156,46 +157,32 @@ struct Dismissal {
 }
 
 pub(crate) struct Mentions {
-    names: MentionNames,
+    names: Arc<RootNames>,
     dismissals: Vec<Dismissal>,
     dismissal_file: Sidecar,
     fingerprint: String,
     directory: Directory,
-    has_roots: bool,
 }
 
 impl Mentions {
-    pub(crate) fn read(work: &Path, catalogue: &RootCatalogue) -> Result<Self, EngineError> {
-        Self::read_at(Directory::open(work)?, catalogue)
+    pub(crate) fn read(work: &Path, names: Arc<RootNames>) -> Result<Self, EngineError> {
+        Self::read_at(Directory::open(work)?, names)
     }
 
     pub(crate) fn read_at(
         directory: Directory,
-        catalogue: &RootCatalogue,
+        names: Arc<RootNames>,
     ) -> Result<Self, EngineError> {
         let dismissal_file = store::review::mention_dismissals(&directory)?;
         let dismissals = dismissal_file.decode()?.unwrap_or_default();
-        let roots: Vec<_> = catalogue
-            .roots
-            .iter()
-            .filter(|root| !root.malformed)
-            .collect();
-        let names: Vec<_> = roots
-            .iter()
-            .flat_map(|root| {
-                std::iter::once(root.name.as_str())
-                    .chain(root.aliases.iter().map(String::as_str))
-                    .map(|name| (root.id.as_str(), name))
-            })
-            .collect();
-        let rules = serde_json::to_vec(&(2, &names, &dismissals)).map_err(std::io::Error::other)?;
+        let rules = serde_json::to_vec(&(2, names.entries(), &dismissals))
+            .map_err(std::io::Error::other)?;
         Ok(Self {
-            names: MentionNames::new(names),
+            names,
             dismissals,
             dismissal_file,
             fingerprint: store::hash(&rules),
             directory,
-            has_roots: !roots.is_empty(),
         })
     }
 
@@ -252,7 +239,7 @@ impl Mentions {
     }
 
     pub(crate) fn rebuild(&self, space: &Path, kit: &Kit) {
-        if !self.has_roots {
+        if self.names.entries().is_empty() {
             return;
         }
         let Some(cache) = Cache::open(space, &self.directory) else {
@@ -283,8 +270,7 @@ impl Mentions {
             noun: grouping.map_or_else(String::new, |level| level.noun.clone()),
             plural: grouping.map_or_else(String::new, |level| level.plural.clone()),
         };
-        let cache = self
-            .has_roots
+        let cache = (!self.names.entries().is_empty())
             .then(|| Cache::open(space, &self.directory))
             .flatten();
         let mut groups = BTreeSet::new();
@@ -610,7 +596,7 @@ impl Dismissal {
 mod tests {
     use std::{fs, path::PathBuf};
 
-    use crate::payload::RootSummary;
+    use crate::payload::{RootCatalogue, RootSummary};
 
     use super::*;
 
@@ -618,8 +604,8 @@ mod tests {
     const ROOT: &str = "roots/note.md";
     const PARAGRAPH: &str = "Vi el papel al salir.";
 
-    fn catalogue() -> RootCatalogue {
-        RootCatalogue {
+    fn names() -> Arc<RootNames> {
+        Arc::new(RootNames::new(RootCatalogue {
             types: Vec::new(),
             roots: vec![RootSummary {
                 id: ROOT.to_owned(),
@@ -628,7 +614,7 @@ mod tests {
                 aliases: vec!["el papel".to_owned()],
                 malformed: false,
             }],
-        }
+        }))
     }
 
     fn document(text: &str) -> Document {
@@ -636,7 +622,7 @@ mod tests {
     }
 
     fn marks(work: &Path, doc: &Document) -> Result<Vec<MentionMark>, EngineError> {
-        Ok(Mentions::read(work, &catalogue())?.marks(BRANCH, &paragraphs_of(doc), doc))
+        Ok(Mentions::read(work, names())?.marks(BRANCH, &paragraphs_of(doc), doc))
     }
 
     fn dismissal_path(work: &Path) -> PathBuf {
@@ -650,7 +636,7 @@ mod tests {
         doc: &Document,
         mark: &MentionMark,
     ) -> Result<(), EngineError> {
-        Mentions::read(work, &catalogue())?.dismiss(store, BRANCH, doc, mark)
+        Mentions::read(work, names())?.dismiss(store, BRANCH, doc, mark)
     }
 
     #[test]
@@ -664,7 +650,7 @@ mod tests {
         let [first, second, third] = marks(work, &doc)?.try_into().map_err(|_| stale())?;
         dismiss(work, &mut store, &doc, &first)?;
 
-        let mut earlier = Mentions::read(work, &catalogue())?;
+        let mut earlier = Mentions::read(work, names())?;
         dismiss(work, &mut store, &doc, &second)?;
         let outside = fs::read(dismissal_path(work))?;
         let refused = earlier.dismiss(&mut store, BRANCH, &doc, &third);

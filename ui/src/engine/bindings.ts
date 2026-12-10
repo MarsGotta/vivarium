@@ -988,6 +988,18 @@ export interface ReviewSelection { revision: string, ranges: CommentRange[], }
 
 export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, lens: ReviewLens | null, commentsByLens: number[], }
 
+export interface SpellingSettings { enabled: boolean, words: string[], }
+
+export type SpellingEdit = { "kind": "enable", enabled: boolean, } | { "kind": "add", word: string, } | { "kind": "remove", word: string, };
+
+export interface SpellingParagraph { id: string, text: string, }
+
+export interface SpellingRange { start: number, end: number, word: string, }
+
+export interface SpellingResult { id: string, ranges: SpellingRange[], }
+
+export interface SpellingCheck { context: string, enabled: boolean, results: SpellingResult[], }
+
 export interface ListenSettings { voice: string | null, speed: number, }
 
 export interface SpeechVoice { id: string, name: string, language: string, }

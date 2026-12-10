@@ -18,6 +18,8 @@ serde_json = { version = "1", features = ["raw_value"] }
 rustix = { version = "1", default-features = false, features = ["fs", "process", "std"] }
 sha2 = "0.11"
 thiserror = "2"
+unicode-normalization = "=0.1.26"
+unicode-segmentation = "=1.13.3"
 ts-rs = "12"
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 # The MCP server the agents reach Vivarium through: the official Rust SDK, pinned exactly because it

@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { holdSaveOf } from '../support/hold-rename.mjs';
+import { watchListenNetwork } from '../support/listen-network.mjs';
+import { INDEX } from '../support/mentions.mjs';
+import { pressComprobar, pressInPanel, waitForResult } from '../support/norm.mjs';
+import { PART_2 } from '../support/paths.mjs';
+import { editInput } from '../support/roots.mjs';
+import { bytes, git, snapshot, snapshotDiff } from '../support/space.mjs';
+import { BODY, FIRST, MATCHING, SETTINGS, WORD, openSpellingPart, openSpellingSettings, spellingApp, spellingSpace, waitForMarks, writeDictionary } from '../support/spelling.mjs';
+import { closeWork, eventually, page } from '../support/ui.mjs';
+
+test('spelling-1 · root matching keeps accents and word boundaries and accepts decomposed aliases', async (t) => {
+  const space = spellingSpace(t, `${MATCHING}\n\n${WORD}.\n`);
+  const { browser } = await spellingApp(t, space);
+  await openSpellingPart(browser);
+  await waitForMarks(browser, ['vigia', 'Iriszal', WORD]);
+  assert.equal(await browser.execute(() => document.querySelector('.vv-prose[contenteditable]').spellcheck), false);
+});
+
+test('spelling-1 and spelling-2 · a check after a disk change updates earlier occurrences too', async (t) => {
+  const space = spellingSpace(t);
+  const { browser } = await spellingApp(t, space);
+  await openSpellingPart(browser);
+  await waitForMarks(browser, [WORD, WORD]);
+  const root = 'tidewater/roots/characters/iris-calloway.md';
+  writeFileSync(path.join(space, root), bytes(space, root).toString().replace('La vigía', WORD));
+  await page(browser, 'selectBetween', '—Sí', 0, '—Sí', 0);
+  await browser.execute(() => document.execCommand('insertText', false, '🪶 '));
+  await waitForMarks(browser, ['vigía']);
+  writeFileSync(path.join(space, root), bytes(space, root).toString().replace(WORD, 'La vigía'));
+  await page(browser, 'selectBetween', '—Sí', 0, '—Sí', 0);
+  await browser.execute(() => document.execCommand('insertText', false, '🪶 '));
+  await waitForMarks(browser, [WORD, WORD]);
+  writeDictionary(space, [WORD]);
+  await page(browser, 'selectBetween', '—Sí', 0, '—Sí', 0);
+  await browser.execute(() => document.execCommand('insertText', false, '🪶 '));
+  await waitForMarks(browser, []);
+});
+
+test('spelling-2 · adding from a mark versions the word and accepts it everywhere after reopening', async (t) => {
+  const other = 'tristessazz';
+  const space = spellingSpace(t, `${BODY}\n${other}.\n`);
+  const before = bytes(space, PART_2);
+  const app = await spellingApp(t, space, { env: { VIVARIUM_DEBUG_VERSION_PAUSE_MS: '100' } });
+  const { browser } = app;
+  await openSpellingPart(browser);
+  await waitForMarks(browser, [WORD, WORD, other]);
+  await browser.execute(() => document.querySelector('[data-spelling]').dispatchEvent(new MouseEvent('contextmenu', {
+    bubbles: true, cancelable: true, button: 2,
+  })));
+  await page(browser, 'click', 'Añadir al diccionario propio');
+  await waitForMarks(browser, [other]);
+  await eventually(() => git(space, 'ls-tree', 'HEAD', SETTINGS), Boolean);
+  assert.ok(JSON.parse(git(space, 'show', `HEAD:${SETTINGS}`)).spelling.words.includes(WORD));
+  assert.deepEqual(bytes(space, PART_2), before);
+  await app.close();
+
+  const reopened = await spellingApp(t, space);
+  await openSpellingPart(reopened.browser);
+  await waitForMarks(reopened.browser, [other]);
+
+  // The settings section edits the same dictionary as the context menu.
+  await closeWork(reopened.browser);
+  await page(reopened.browser, 'click', 'Ajustes');
+  await page(reopened.browser, 'click', `Quitar ${WORD}`, 'dialog');
+  await eventually(() => page(reopened.browser, 'find', `Quitar ${WORD}`, 'dialog'), (hits) => hits.length === 0);
+  await editInput(reopened.browser, 'ki-input[name="word"]', WORD);
+  await page(reopened.browser, 'click', 'Añadir', 'dialog');
+  await eventually(() => page(reopened.browser, 'find', `Quitar ${WORD}`, 'dialog'), (hits) => hits.length > 0);
+});
+
+test('spelling-3 · marks follow UTF-16 edits while autosave keeps the other bytes', async (t) => {
+  const space = spellingSpace(t);
+  const before = bytes(space, PART_2);
+  const { browser } = await spellingApp(t, space);
+  await openSpellingPart(browser);
+  await waitForMarks(browser, [WORD, WORD]);
+  assert.deepEqual(bytes(space, PART_2), before);
+  const edit = async (target, start, end, value) => {
+    await page(browser, 'selectBetween', target, start, target, end);
+    return browser.execute((value) => {
+      const inserted = document.execCommand('insertText', false, value);
+      const shown = () => document.querySelectorAll('[data-spelling]')[0]?.closest('p')?.textContent;
+      const immediate = shown();
+      return new Promise((resolve) => setTimeout(() => resolve({ inserted, immediate, nextTask: shown() }), 0));
+    }, value);
+  };
+  assert.deepEqual(await edit('—Sí', 0, 0, '🪶 '), {
+    inserted: true, immediate: '🪶 —Sí, 🪶 una tristesa.', nextTask: '🪶 —Sí, 🪶 una tristesa.',
+  });
+  await edit(WORD, 0, WORD.length, 'tristeza');
+  await waitForMarks(browser, [WORD]);
+  const after = before.toString().replace(BODY, BODY.replace('—Sí', '🪶 —Sí').replace(WORD, 'tristeza'));
+  await eventually(() => bytes(space, PART_2).toString(), (text) => text === after);
+  assert.ok(after.includes(FIRST));
+});
+
+test('spelling-3 · the norm panel keeps spelling marks and their menu available', async (t) => {
+  const space = spellingSpace(t, `Una "${WORD}".\n`);
+  const { browser } = await spellingApp(t, space);
+  await openSpellingPart(browser);
+  await waitForMarks(browser, [WORD]);
+  await pressComprobar(browser);
+  assert.match((await waitForResult(browser)).line, /comillas/);
+  // design/canvas/Comprobar.dc.html:36 draws the misspelling underlined beside the open panel.
+  await waitForMarks(browser, [WORD]);
+  await browser.execute(() => document.querySelector('[data-spelling]').dispatchEvent(new MouseEvent('contextmenu', {
+    bubbles: true, cancelable: true, button: 2,
+  })));
+  await eventually(() => page(browser, 'find', 'Añadir al diccionario propio'), (hits) => hits.length > 0);
+  await page(browser, 'selectBetween', 'Una', 0, 'Una', 0);
+  await browser.execute(() => document.execCommand('insertText', false, '🪶 '));
+  await pressInPanel(browser, 'Cerrar');
+  await waitForMarks(browser, [WORD]);
+});
+
+test('spelling-2 · a dictionary receipt preserves the next word entered during the save', async (t) => {
+  const space = spellingSpace(t);
+  writeDictionary(space, []);
+  const hold = holdSaveOf(path.basename(SETTINGS));
+  const input = 'ki-input[name="word"]';
+  const app = await spellingApp(t, space, { env: hold.env });
+  try {
+    await openSpellingSettings(app.browser);
+    await editInput(app.browser, input, WORD);
+    await page(app.browser, 'click', 'Añadir', 'dialog');
+    await hold.reached();
+    await editInput(app.browser, input, 'caleta');
+    hold.releaseAll();
+    await eventually(() => page(app.browser, 'find', `Quitar ${WORD}`, 'dialog'), (hits) => hits.length > 0);
+    assert.equal(await app.browser.execute((selector) => document.querySelector(selector).value, input), 'caleta');
+  } finally {
+    hold.releaseAll();
+    await app.close();
+    hold.dispose();
+  }
+});
+
+test('spelling-4 · Settings versions each toggle and the preference survives a restart', async (t) => {
+  const space = spellingSpace(t, `${FIRST}\n\n${WORD}.\n`);
+  const launch = () => spellingApp(t, space, { env: { VIVARIUM_DEBUG_VERSION_PAUSE_MS: '100' } });
+  const check = async ({ browser }, enabled) => {
+    await openSpellingPart(browser);
+    await eventually(() => page(browser, 'shownText', 'statusBar'),
+      (text) => text.includes(enabled ? '1 falta' : 'Ortografía desactivada'));
+    await waitForMarks(browser, enabled ? [WORD] : []);
+  };
+  let app = await launch();
+  await check(app, true);
+  for (const enabled of [false, true]) {
+    await closeWork(app.browser);
+    await openSpellingSettings(app.browser);
+    await page(app.browser, 'click', 'Revisar ortografía al escribir', 'dialog');
+    await eventually(() => git(space, 'ls-tree', 'HEAD', SETTINGS) &&
+      JSON.parse(git(space, 'show', `HEAD:${SETTINGS}`)).spelling.enabled === enabled, Boolean);
+    await app.close();
+    app = await launch();
+    await check(app, enabled);
+  }
+});
+
+test('spelling-5 · the macOS Spanish checker uses no network and writes no author files', async (t) => {
+  const word = 'tristessazz';
+  const network = watchListenNetwork(t);
+  const space = spellingSpace(t, `Pingüino y acción. Una ${word}.\n`, false);
+  const { browser, home } = await spellingApp(t, space, {
+    sandbox: network.sandbox, env: { ...network.env, VIVARIUM_DEBUG_SPELLING: '' },
+  });
+  const before = snapshot(space);
+  await network.start(browser);
+  await openSpellingPart(browser, word);
+  await waitForMarks(browser, [word]);
+  await network.assertQuiet(browser, { outboundOnly: true, startupShell: path.join(home, 'login-shell') });
+  // mentions-6 rebuilds the derived cache when the work opens. spelling-5 still checks every author file.
+  const cacheAdditions = new Set([`added ${INDEX}`, `added ${path.posix.dirname(INDEX)}/`]);
+  const changes = snapshotDiff(before, snapshot(space)).split('\n').filter((change) => !cacheAdditions.has(change));
+  assert.equal(changes.join('\n'), '');
+});

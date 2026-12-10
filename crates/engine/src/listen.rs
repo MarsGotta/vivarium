@@ -74,11 +74,7 @@ pub(crate) fn settings(
     store: &mut Store,
     next: Option<ListenSettings>,
 ) -> Result<ListenSettings, EngineError> {
-    let _lock = next
-        .as_ref()
-        .map(|_| store::review::lock(root))
-        .transpose()?;
-    let mut file = store::review::space_settings(root)?;
+    let (_lock, mut file) = store::review::space_settings(root)?;
     let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
     if let Some(next) = next {
         if !(0.75..=1.5).contains(&next.speed) {

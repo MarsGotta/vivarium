@@ -27,9 +27,14 @@ export function watchListenNetwork(t) {
         document.addEventListener('securitypolicyviolation', (event) => window.listenViolations.push(event.blockedURI));
       });
     },
-    async assertQuiet(browser) {
-      assert.equal(readFileSync(log, 'utf8').slice(baseline.length), '',
-        'the native app opened no socket, sent no IP data and started no helper during playback');
+    async assertQuiet(browser, { outboundOnly = false, startupShell } = {}) {
+      const traffic = readFileSync(log, 'utf8').slice(baseline.length).split('\n').filter(Boolean);
+      // Work startup may open local descriptors and run the harness's inert login shell.
+      // Continue observing every IP connection, send, and other helper during the spelling check.
+      const observedTraffic = outboundOnly
+        ? traffic.filter((event) => /connect|send|helper/.test(event) && event !== `helper process: ${startupShell}`)
+        : traffic;
+      assert.deepEqual(observedTraffic, [], 'the native app made no network request and started no unexpected helper');
       const observed = await browser.execute(() => ({
         requests: performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) =>
           /^https?:/.test(name) && new URL(name).hostname !== 'ipc.localhost'),
