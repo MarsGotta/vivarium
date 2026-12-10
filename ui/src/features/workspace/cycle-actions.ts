@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
@@ -42,6 +42,12 @@ export class CycleActions {
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private copying = false;
 
+  readonly cycleClose = output<void>();
+  readonly closingCycle = input(false);
+  readonly busy = input(false);
+  readonly returnToEditor = output<void>();
+  protected readonly closeCopy = es.cycleClose;
+
   readonly publish = output<void>();
 
   protected readonly copy = es.cycle;
@@ -75,12 +81,14 @@ export class CycleActions {
   /** "Comprobar": the group's menu closes, then the open branch is checked. */
   protected check(): void {
     this.closeMenu(false);
+    this.returnToEditor.emit();
     this.listen.stop();
     void this.norm.check();
   }
 
   protected openReview(): void {
     this.closeMenu(false);
+    this.returnToEditor.emit();
     this.review.open();
   }
 
@@ -88,6 +96,11 @@ export class CycleActions {
   protected markPublished(): void {
     this.closeMenu(false);
     this.publish.emit();
+  }
+
+  protected openClose(): void {
+    this.closeMenu(false);
+    this.cycleClose.emit();
   }
 
   protected toggleMenu(): void {

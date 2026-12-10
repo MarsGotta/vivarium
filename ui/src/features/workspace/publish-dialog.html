@@ -9,12 +9,13 @@
         </ki-button>
         <span class="vv-meta">{{ reading() }}</span>
       </div>
-      @if (commentText(); as comments) {
-        <div class="marking-box">
-          <span class="marking-label">{{ copy.marking }}</span>
-          <span class="comment-line"><ki-icon name="info" aria-hidden="true" />{{ comments }}</span>
-        </div>
-      }
+      <div class="marking-box">
+        <span class="marking-label">{{ copy.marking }}</span>
+        <span class="marking-line close-line"><ki-icon name="check" aria-hidden="true" />{{ closeLine }}</span>
+        @if (commentText(); as comments) {
+          <span class="marking-line"><ki-icon name="info" aria-hidden="true" />{{ comments }}</span>
+        }
+      </div>
       @if (failureText(); as message) {
         <span class="body" role="status">{{ message }}</span>
       }

@@ -6,12 +6,13 @@ use crate::comments::{
 };
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
-    BranchView, ClaudeStatus, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo,
-    NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PlannedReceipt,
-    PublishInfo, PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress,
-    ReviewSelection, ReviewStage, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit,
-    RootRecordEdit, RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt,
-    SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
+    BranchView, ClaudeStatus, CloseDecision, CloseProposal, CloseStatus, CommentCreated,
+    CopyReceipt, CycleClose, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
+    NormReport, NormSlip, OutsideChange, PlannedReceipt, PublishInfo, PublishOutcome,
+    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage,
+    RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootRecordEdit, RootReference,
+    RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo,
+    VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
 };
 use crate::space::Appearance;
 
@@ -65,6 +66,10 @@ fn declarations(cfg: &Config) -> Vec<String> {
         PublishInfo::decl(cfg),
         PublishOutcome::decl(cfg),
         PublishReceipt::decl(cfg),
+        CloseStatus::decl(cfg),
+        CloseDecision::decl(cfg),
+        CloseProposal::decl(cfg),
+        CycleClose::decl(cfg),
     ])
     .chain(root_declarations(cfg))
     .chain(mention_declarations(cfg))

@@ -734,3 +734,73 @@ pub struct RootEdits {
     /// Aliases explicitly added to the root.
     pub aliases: Vec<String>,
 }
+
+/// The published branch and proposals displayed in its cycle close.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CycleClose {
+    /// The branch's recorded publication date, when present.
+    pub published: Option<String>,
+    /// The label of the branch's immediate parent, when it has one.
+    pub parent: Option<String>,
+    /// The subject of the close's named version.
+    pub version: String,
+    /// Whether the space keeps versions.
+    pub keeps_versions: bool,
+    /// Whether an existing close can be resumed without another run.
+    pub prepared: bool,
+    /// The proposals received so far.
+    pub proposals: Vec<CloseProposal>,
+}
+
+/// An exact edit proposed for the author to decide.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CloseProposal {
+    /// Identifies this proposal in the close and the decision log.
+    pub id: String,
+    /// Work-relative file identifier.
+    pub target: String,
+    /// The root's title, when this proposal is for a root.
+    pub title: Option<String>,
+    /// The root's type label, when known to the kit.
+    pub root_type: Option<String>,
+    /// The heading surrounding the quote, when present.
+    pub section: Option<String>,
+    /// Exact saved text that the replacement would change.
+    pub quote: String,
+    /// The replacement initially proposed by the agent.
+    pub replacement: String,
+    /// The author's replacement when they edited and accepted the proposal.
+    pub edited: Option<String>,
+    /// The author's decision, if any.
+    pub status: CloseStatus,
+}
+
+/// A close proposal's state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CloseStatus {
+    /// Waiting for the author's decision.
+    Pending,
+    /// Applied by the author.
+    Accepted,
+    /// Declined by the author.
+    Rejected,
+}
+
+/// The decision the author makes on a close proposal.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum CloseDecision {
+    /// Apply the proposal, optionally with the author's wording.
+    Accept {
+        /// The author's replacement if they made an edit.
+        edited: Option<String>,
+    },
+    /// Decline the proposal.
+    Reject {
+        /// The author's reason in their own words, if provided.
+        reason: Option<String>,
+    },
+}

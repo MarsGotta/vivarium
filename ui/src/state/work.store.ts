@@ -463,7 +463,7 @@ export class WorkStore {
     this.scheduler.release();
   }
 
-  async publishCurrent(workId: string, branchId: string): Promise<'published' | 'outside' | 'failed'> {
+  async publishCurrent(workId: string, branchId: string): Promise<'published' | 'alreadyPublished' | 'outside' | 'failed'> {
     if (this.publishing || this.editorBusy()) return 'failed';
     this.publishing = true;
     try {
@@ -479,7 +479,7 @@ export class WorkStore {
     }
   }
 
-  private async confirmPublish(workId: string, branchId: string): Promise<'published' | 'failed'> {
+  private async confirmPublish(workId: string, branchId: string): Promise<'published' | 'alreadyPublished' | 'failed'> {
     const loaded = this.loadedBranch(workId, branchId);
     const editor = this.bridge.editor;
     if (!loaded || !editor) return 'failed';
@@ -489,7 +489,7 @@ export class WorkStore {
     if (this.loadedBranch(workId, branchId) !== loaded) return 'failed';
     this.showPublication(loaded, receipt);
     if (receipt.outcome === 'marked' && edits) this.acknowledgePublication(edits);
-    return 'published';
+    return receipt.outcome === 'marked' ? 'published' : 'alreadyPublished';
   }
 
   private showPublication(loaded: Loaded, receipt: PublishReceipt): void {

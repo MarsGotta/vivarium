@@ -35,3 +35,7 @@
 .row > vv-panel[hidden] {
   display: none;
 }
+
+.workspace.hidden {
+  display: none;
+}

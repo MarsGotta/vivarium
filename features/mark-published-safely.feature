@@ -98,4 +98,4 @@ Feature: Marking a part as published without losing anything
       When the author presses "Marcar como publicada" in the title bar
       Then the publish dialog and the veil it lays over the window match "design/canvas/Publicar.dc.html" in light and "design/canvas/OscuroPublicar.dc.html" in dark in layout, spacing, sizes, type, colors, icons and copy
       And where the drawings show their own reading time and count of open comments, the dialog shows, in the same place and style, "Unos 2 minutos de lectura" and "Quedan 2 comentarios abiertos. No bloquean nada."
-      And under "Al marcarla" it shows neither the line about facts going from draft to firm nor the line about the cycle close, because later changes bring them
+      And under "Al marcarla" it shows the line about the cycle close, with the line about facts going from draft to firm waiting for a later change

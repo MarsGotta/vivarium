@@ -48,6 +48,10 @@ export class Engine {
   readonly versionText = client.versionText;
   readonly restoreVersion = client.restoreVersion;
   readonly onVersionsChanged = client.onVersionsChanged;
+  readonly cycleClose = client.cycleClose;
+  readonly runCycleClose = client.runCycleClose;
+  readonly decideCycleClose = client.decideCycleClose;
+  readonly finishCycleClose = client.finishCycleClose;
   readonly appearance = client.appearance;
   readonly onAppearanceChanged = client.onAppearanceChanged;
   readonly setBranchPlanned = client.setBranchPlanned;

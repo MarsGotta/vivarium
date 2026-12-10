@@ -25,8 +25,10 @@ export class PublishDialog {
   readonly workId = input.required<string>();
   readonly branch = input.required<BranchView>();
   readonly closed = output<void>();
+  readonly published = output<void>();
 
   protected readonly copy = es.publish;
+  protected readonly closeLine = es.publish.cycleClose;
   protected readonly copyLabel = es.cycle.copy;
   protected readonly info = signal<PublishInfo | null>(null);
   protected readonly notice = signal<string | null>(null);
@@ -81,7 +83,8 @@ export class PublishDialog {
     this.notice.set(null);
     const result = await this.store.publishCurrent(this.workId(), this.branch().id);
     this.busy.set(false);
-    if (result === 'published') this.closed.emit();
+    if (result === 'published') this.published.emit();
+    else if (result === 'alreadyPublished') this.closed.emit();
     else this.failure.set(result);
   }
 

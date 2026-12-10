@@ -3,6 +3,10 @@
 //! Versions use a private index built from one parent and the store's saved bytes. Git never runs
 //! the author's filters. The real index is refreshed only for entries that still match the parent.
 
+mod named;
+pub(crate) use named::{close_saved, record_close};
+
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -195,7 +199,9 @@ pub(crate) fn record(root: &Path, files: &[SavedFile], expected: bool) -> Outcom
     let git = Git::new(root);
     let files: Vec<_> = files
         .iter()
+        .filter(|file| !named::unversioned_publication(root, file))
         .filter_map(|file| Some((inside(root, &file.path)?, file)))
+        .filter(|(path, file)| named::automatic_path(root, &git, path, file))
         .filter(|(path, file)| {
             path != super::review::SPACE_SETTINGS
                 || settings
@@ -227,6 +233,11 @@ pub(crate) fn recover(
     current: SavedFile,
     selected: Vec<u8>,
 ) -> Result<Stamp, WriteError> {
+    if named::branch_has_close(root, &current.path) != Some(false)
+        || named::unversioned_publication(root, &current)
+    {
+        return Err(version_refused());
+    }
     let git = Git::new(root);
     let path = inside(root, &current.path).ok_or_else(version_refused)?;
     let base = hash(&current.bytes);
@@ -302,16 +313,24 @@ struct Prepared {
 
 impl Prepared {
     fn finish(self, git: &Git, lock: IndexLock) -> Outcome {
-        self.publish(git, lock)
+        self.publish(git, lock, |_| {}, false)
             .map_or(Outcome::Failed, Outcome::Recorded)
     }
 
-    fn publish(self, git: &Git, mut lock: IndexLock) -> Option<String> {
+    fn publish(
+        self,
+        git: &Git,
+        mut lock: IndexLock,
+        checkpoint: impl Fn(&str),
+        named: bool,
+    ) -> Option<String> {
         if Head::read(git)? != self.head || !git.idle() {
             return None;
         }
-        let refresh = refresh_index(git, &self, &mut lock)?;
+        let refresh = refresh_index(git, &self, &mut lock, named)?;
+        checkpoint("before");
         advance(git, &self.id, &self.head)?;
+        checkpoint("after");
         if refresh {
             lock.install().ok()?;
         }
@@ -338,7 +357,14 @@ fn prepare(
         .filter(|path| !changes.iter().any(|change| change.path == path.as_bytes()))
         .map(recovery_marker);
     let tree = tree_of(git, &index)?;
-    let id = commit(git, &tree, head.oid.as_deref(), marker.as_deref())?;
+    let id = commit(
+        git,
+        &tree,
+        head.oid.as_deref(),
+        AUTOMATIC,
+        marker.as_deref(),
+        None,
+    )?;
     Some(Some(Prepared {
         head,
         id,
@@ -354,7 +380,9 @@ fn stage_saved(
     files: &[(String, &SavedFile)],
 ) -> Option<Vec<Change>> {
     let mut parents = base_tree(git, index, parent)?;
-    let mut changes = changes_of(git, files, &mut parents)?;
+    let projected = automatic_files(git, files, &parents)?;
+    let files = projected.iter().map(|(path, file)| (*path, file.as_ref()));
+    let mut changes = changes_of(git, files, &mut parents, false)?;
     changes.extend(parents.into_iter().filter_map(|(path, entry)| {
         own_path(&path).then_some(Change {
             path,
@@ -362,14 +390,46 @@ fn stage_saved(
             before: Some(entry),
         })
     }));
+    stage_changes(git, index, &changes)?;
+    Some(changes)
+}
+
+fn automatic_files<'a>(
+    git: &Git,
+    files: &'a [(String, &'a SavedFile)],
+    parents: &BTreeMap<Vec<u8>, Entry>,
+) -> Option<Vec<(&'a str, Cow<'a, SavedFile>)>> {
+    let mut projected = Vec::new();
+    for (path, file) in files {
+        if !Path::new(path).ends_with(super::decisions::LOG) {
+            projected.push((path.as_str(), Cow::Borrowed(*file)));
+            continue;
+        }
+        let parent = parents.get(path.as_bytes());
+        let base = named::blob(git, parent)?;
+        let bytes = super::decisions::version_bytes(&base, &file.bytes, |entry| entry.is_none());
+        if !bytes.is_empty() || parent.is_some() {
+            projected.push((
+                path.as_str(),
+                Cow::Owned(SavedFile {
+                    bytes,
+                    ..(*file).clone()
+                }),
+            ));
+        }
+    }
+    Some(projected)
+}
+
+fn stage_changes(git: &Git, index: &Path, changes: &[Change]) -> Option<()> {
     let mut feed = Vec::new();
-    for change in &changes {
+    for change in changes {
         change.append_to(&mut feed)?;
     }
     if !feed.is_empty() {
         update_index(git, index, &feed, true)?;
     }
-    Some(changes)
+    Some(())
 }
 
 /// Fills the private index from the captured parent and reads its entries.
@@ -397,10 +457,11 @@ fn base_tree(git: &Git, index: &Path, parent: Option<&str>) -> Option<BTreeMap<V
     )
 }
 
-fn changes_of(
+fn changes_of<'a>(
     git: &Git,
-    saved: &[(String, &SavedFile)],
+    saved: impl IntoIterator<Item = (&'a str, &'a SavedFile)>,
     before: &mut BTreeMap<Vec<u8>, Entry>,
+    include_unchanged: bool,
 ) -> Option<Vec<Change>> {
     let mut changes = Vec::new();
     for (path, file) in saved {
@@ -420,7 +481,7 @@ fn changes_of(
         )?);
         let entry = Entry::new(file.mode, blob);
         let was = before.insert(path.to_vec(), entry.clone());
-        if Some(&entry) != was.as_ref() {
+        if include_unchanged || Some(&entry) != was.as_ref() {
             changes.push(Change {
                 path: path.to_vec(),
                 entry: Some(entry),
@@ -457,18 +518,26 @@ fn tree_of(git: &Git, index: &Path) -> Option<String> {
     git.write(&["write-tree"], &[], writing).map(text)
 }
 
-fn commit(git: &Git, tree: &str, parent: Option<&str>, marker: Option<&str>) -> Option<String> {
+fn commit(
+    git: &Git,
+    tree: &str,
+    parent: Option<&str>,
+    subject: &str,
+    marker: Option<&str>,
+    date: Option<&str>,
+) -> Option<String> {
     let who = identity(git, own_identity());
     let mut args = vec!["commit-tree", tree];
     if let Some(parent) = parent {
         args.extend(["-p", parent]);
     }
-    args.extend(["-m", AUTOMATIC]);
+    args.extend(["-m", subject]);
     if let Some(marker) = marker {
         args.extend(["-m", marker]);
     }
     let writing = Writing {
         identity: Some(&who),
+        date,
         ..Writing::default()
     };
     git.write(&args, &[], writing).map(text)
@@ -494,13 +563,13 @@ fn null_oid(git: &Git) -> Option<String> {
 }
 
 /// Prepares and flushes the updated index before the ref can move.
-fn refresh_index(git: &Git, version: &Prepared, lock: &mut IndexLock) -> Option<bool> {
+fn refresh_index(git: &Git, version: &Prepared, lock: &mut IndexLock, named: bool) -> Option<bool> {
     if version.changes.is_empty() {
         return Some(false);
     }
     let copy = version.scratch.index();
     lock.copy_index(&copy).ok()?;
-    let feed = unstaged_updates(git, &copy, &version.changes)?;
+    let feed = index_updates(git, &copy, &version.changes, named)?;
     if feed.is_empty() {
         return Some(false);
     }
@@ -509,7 +578,7 @@ fn refresh_index(git: &Git, version: &Prepared, lock: &mut IndexLock) -> Option<
     Some(true)
 }
 
-fn unstaged_updates(git: &Git, index: &Path, changes: &[Change]) -> Option<Vec<u8>> {
+fn index_updates(git: &Git, index: &Path, changes: &[Change], named: bool) -> Option<Vec<u8>> {
     let reading = Writing {
         index: Some(index),
         ..Writing::default()
@@ -520,7 +589,8 @@ fn unstaged_updates(git: &Git, index: &Path, changes: &[Change]) -> Option<Vec<u
     for change in changes {
         let path = change.path.as_slice();
         let own = staged.get(path);
-        if own.map(|(entry, _)| entry) != change.before.as_ref() {
+        let entry = own.map(|(entry, _)| entry);
+        if entry == change.entry.as_ref() || (!named && entry != change.before.as_ref()) {
             continue;
         }
         // Leaving an unchanged entry behind would stage a reversal of this version.
@@ -552,6 +622,7 @@ struct IndexLock {
     path: PathBuf,
     index: PathBuf,
     file: Option<File>,
+    owner: Option<PathBuf>,
 }
 
 impl IndexLock {
@@ -566,6 +637,27 @@ impl IndexLock {
             path,
             index: git.dir().join("index"),
             file: Some(file),
+            owner: None,
+        })
+    }
+
+    /// The named close leaves a hard link proving which index.lock belongs to it after a crash.
+    fn named(git: &Git, owner: PathBuf) -> Option<Self> {
+        let path = git.dir().join("index.lock");
+        let file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&owner)
+            .ok()?;
+        if fs::hard_link(&owner, &path).is_err() {
+            let _ = fs::remove_file(owner);
+            return None;
+        }
+        Some(Self {
+            path,
+            index: git.dir().join("index"),
+            file: Some(file),
+            owner: Some(owner),
         })
     }
 
@@ -600,6 +692,9 @@ impl Drop for IndexLock {
     fn drop(&mut self) {
         if self.file.take().is_some() {
             let _ = fs::remove_file(&self.path);
+        }
+        if let Some(owner) = self.owner.take() {
+            let _ = fs::remove_file(owner);
         }
     }
 }

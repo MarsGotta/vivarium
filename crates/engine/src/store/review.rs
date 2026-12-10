@@ -33,6 +33,10 @@ pub(crate) struct Sidecar {
 }
 
 impl Sidecar {
+    pub(crate) fn relative(&self) -> &Path {
+        &self.relative
+    }
+
     pub(crate) fn exists(&self) -> bool {
         self.bytes.is_some()
     }
@@ -105,7 +109,7 @@ impl Sidecar {
     }
 }
 
-fn sidecar(work: &Directory, branch: &Path, folder: &str) -> io::Result<Sidecar> {
+pub(crate) fn sidecar(work: &Directory, branch: &Path, folder: &str) -> io::Result<Sidecar> {
     let relative = branch.strip_prefix(work.path()).map_err(io::Error::other)?;
     let mut name = relative.as_os_str().to_os_string();
     name.push(".json");

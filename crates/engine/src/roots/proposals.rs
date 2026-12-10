@@ -1,0 +1,411 @@
+//! Saved proposals for roots and the work's state, and their decision journal.
+
+use std::{collections::BTreeMap, io, path::Path};
+
+use serde::{Deserialize, Serialize};
+use vivarium_core::{field, quoted_body_range, split};
+
+use super::{WHERE_WE_ARE, agent_root};
+use crate::ai::close::Change;
+use crate::comments::CommentAuthor;
+use crate::error::EngineError;
+use crate::payload::{CloseDecision, CloseProposal, CloseStatus, RootType};
+use crate::store::{self, Action, Decision, Directory, Store, review::Sidecar};
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Proposals {
+    id: String,
+    proposals: Vec<CloseProposal>,
+    #[serde(default)]
+    prepared: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    targets: BTreeMap<String, Target>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    deciding: Option<Deciding>,
+}
+
+#[derive(PartialEq, Eq, Serialize, Deserialize)]
+enum Target {
+    Missing,
+    State,
+    Root {
+        section_hash: String,
+        ordinal: usize,
+        offset: usize,
+    },
+}
+
+#[derive(Serialize, Deserialize)]
+struct Deciding {
+    id: String,
+    at: String,
+    choice: CloseDecision,
+    /// The resulting file hash for an acceptance, or none for a rejection.
+    result: Option<String>,
+}
+
+pub(crate) struct Record {
+    file: Sidecar,
+    data: Option<Proposals>,
+}
+
+impl Record {
+    pub(crate) fn read(work: &Directory, branch: &str) -> io::Result<Self> {
+        let file = store::review::sidecar(work, &work.path().join(branch), "close")?;
+        let data = file.decode()?;
+        Ok(Self { file, data })
+    }
+
+    pub(crate) fn proposals(&self) -> Option<&[CloseProposal]> {
+        self.data.as_ref().map(|record| record.proposals.as_slice())
+    }
+
+    pub(crate) fn id(&self) -> Option<&str> {
+        self.data.as_ref().map(|data| data.id.as_str())
+    }
+
+    pub(crate) fn prepared(&self) -> bool {
+        self.data.as_ref().is_some_and(|data| data.prepared)
+    }
+
+    pub(crate) fn visible_proposals(&self, saved: bool) -> Vec<CloseProposal> {
+        self.proposals()
+            .unwrap_or_default()
+            .iter()
+            .filter(|item| !saved || item.status != CloseStatus::Pending)
+            .cloned()
+            .collect()
+    }
+
+    pub(crate) fn check_finish(&self, saved: bool) -> Result<(), EngineError> {
+        if saved
+            || (self.prepared()
+                && self
+                    .proposals()
+                    .unwrap_or_default()
+                    .iter()
+                    .all(|item| item.status != CloseStatus::Pending))
+        {
+            return Ok(());
+        }
+        Err(EngineError::Invalid(
+            "decide every close proposal before saving".to_owned(),
+        ))
+    }
+
+    pub(crate) fn version_paths(&self) -> Vec<&Path> {
+        let mut paths = vec![self.file.relative()];
+        paths.extend(
+            self.proposals()
+                .unwrap_or_default()
+                .iter()
+                .filter(|item| item.status == CloseStatus::Accepted)
+                .map(|item| Path::new(&item.target)),
+        );
+        paths
+    }
+
+    pub(crate) fn prepare(&mut self, store: &mut Store) -> Result<(), EngineError> {
+        self.initialize()?.prepared = true;
+        self.save(store)
+    }
+
+    pub(crate) fn propose(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        mut change: Change,
+        types: &[RootType],
+    ) -> Result<String, EngineError> {
+        if self.prepared() {
+            return Err(invalid());
+        }
+        if change.path == WHERE_WE_ARE {
+            change.quote = change.quote.trim().to_owned();
+            change.replacement = change.replacement.trim().to_owned();
+        }
+        // A retried MCP request has the same receipt and leaves one card.
+        if let Some(prior) = self.proposals().unwrap_or_default().iter().find(|prior| {
+            prior.target == change.path
+                && prior.quote == change.quote
+                && prior.replacement == change.replacement
+        }) {
+            return Ok(prior.id.clone());
+        }
+        let (proposal, target) = proposal(work, change, types)?;
+        let id = proposal.id.clone();
+        let data = self.initialize()?;
+        data.targets.insert(id.clone(), target);
+        data.proposals.push(proposal);
+        self.save(store)?;
+        Ok(id)
+    }
+
+    pub(crate) fn decide(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        branch: &str,
+        id: &str,
+        choice: CloseDecision,
+        at: String,
+    ) -> Result<(), EngineError> {
+        self.recover(store, work, branch)?;
+        let proposal = self.pending(id)?;
+        let write = match &choice {
+            CloseDecision::Accept { edited } => {
+                let target = self.data.as_ref().and_then(|data| data.targets.get(id));
+                Some(accepted_text(work, proposal, target, edited.as_deref())?)
+            }
+            CloseDecision::Reject { .. } => None,
+        };
+        let target = proposal.target.clone();
+        self.data_mut()?.deciding = Some(Deciding {
+            id: id.to_owned(),
+            at,
+            choice,
+            result: write.as_ref().map(|(text, _)| store::hash(text.as_bytes())),
+        });
+        self.save(store)?;
+        if let Some((text, base)) = write {
+            store.write_proposal(work, Path::new(&target), text.as_bytes(), base.as_deref())?;
+        }
+        self.complete(store, work, branch)
+    }
+
+    /// Reconcile an interrupted decision before displaying it or attempting another one.
+    pub(crate) fn recover(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        branch: &str,
+    ) -> Result<(), EngineError> {
+        let Some(deciding) = self.data.as_ref().and_then(|data| data.deciding.as_ref()) else {
+            return Ok(());
+        };
+        let written = if let Some(result) = &deciding.result {
+            let path = &self.pending(&deciding.id)?.target;
+            match work.read(Path::new(path)) {
+                Ok(bytes) => store::hash(&bytes) == *result,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+                Err(error) => return Err(error.into()),
+            }
+        } else {
+            true
+        };
+        if written {
+            self.complete(store, work, branch)
+        } else {
+            self.data_mut()?.deciding = None;
+            self.save(store)
+        }
+    }
+
+    fn complete(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        branch: &str,
+    ) -> Result<(), EngineError> {
+        let data = self.data_mut()?;
+        let deciding = data.deciding.take().ok_or_else(invalid)?;
+        let proposal = data
+            .proposals
+            .iter_mut()
+            .find(|item| item.id == deciding.id)
+            .ok_or_else(invalid)?;
+        let action = logged_action(proposal, &deciding.choice);
+        let decision = Decision {
+            date: &deciding.at,
+            branch,
+            action,
+        };
+        store.append_review_decision(work.path(), &decision, &proposal.id)?;
+        match deciding.choice {
+            CloseDecision::Accept { edited } => {
+                proposal.edited = edited.filter(|text| *text != proposal.replacement);
+                proposal.status = CloseStatus::Accepted;
+            }
+            CloseDecision::Reject { .. } => proposal.status = CloseStatus::Rejected,
+        }
+        self.save(store)
+    }
+
+    fn pending(&self, id: &str) -> Result<&CloseProposal, EngineError> {
+        self.proposals()
+            .unwrap_or_default()
+            .iter()
+            .find(|item| item.id == id && item.status == CloseStatus::Pending)
+            .ok_or_else(invalid)
+    }
+
+    fn data_mut(&mut self) -> Result<&mut Proposals, EngineError> {
+        self.data.as_mut().ok_or_else(invalid)
+    }
+
+    fn initialize(&mut self) -> Result<&mut Proposals, EngineError> {
+        if self.data.is_none() {
+            self.data = Some(new_close()?);
+        }
+        self.data_mut()
+    }
+
+    fn save(&mut self, store: &mut Store) -> Result<(), EngineError> {
+        let data = self.data.as_ref().ok_or_else(invalid)?;
+        self.file.save(store, data).map_err(EngineError::from)
+    }
+}
+
+fn logged_action<'a>(proposal: &'a CloseProposal, choice: &'a CloseDecision) -> Action<'a> {
+    match choice {
+        CloseDecision::Accept { edited } => Action::AcceptClose {
+            proposal_id: &proposal.id,
+            target: &proposal.target,
+            quote: &proposal.quote,
+            proposal: edited.as_deref().unwrap_or(&proposal.replacement),
+            original_proposal: edited
+                .as_ref()
+                .filter(|text| **text != proposal.replacement)
+                .map(|_| proposal.replacement.as_str()),
+            edited: edited
+                .as_ref()
+                .is_some_and(|text| *text != proposal.replacement),
+            proposed_by: CommentAuthor::Ai,
+            provider: "claude",
+            decided_by: CommentAuthor::Author,
+        },
+        CloseDecision::Reject { reason } => Action::RejectClose {
+            proposal_id: &proposal.id,
+            target: &proposal.target,
+            quote: &proposal.quote,
+            proposal: &proposal.replacement,
+            proposed_by: CommentAuthor::Ai,
+            provider: "claude",
+            decided_by: CommentAuthor::Author,
+            reason: reason.as_deref().filter(|reason| !reason.trim().is_empty()),
+        },
+    }
+}
+
+fn proposal(
+    work: &Directory,
+    change: Change,
+    types: &[RootType],
+) -> Result<(CloseProposal, Target), EngineError> {
+    let source = source(work, &change.path)?;
+    let text = source.as_deref().unwrap_or_default();
+    let parts = split(text);
+    let is_root = change.path != WHERE_WE_ARE;
+    let Change {
+        quote, replacement, ..
+    } = change;
+    let range = quoted_body_range(text, &quote, !is_root).ok_or_else(invalid)?;
+    if quote == replacement || replacement.trim().is_empty() {
+        return Err(invalid());
+    }
+    let at = range.start - (text.len() - parts.body.len());
+    let title = is_root.then(|| field(parts.front, "title").unwrap_or_else(|| change.path.clone()));
+    let root_type = field(parts.front, "type")
+        .and_then(|name| types.iter().find(|kind| kind.id == name))
+        .map(|kind| kind.label.clone());
+    let (section, target) = match (is_root, source.is_some()) {
+        (true, _) => section_target(parts.body, at),
+        (false, true) => (None, Target::State),
+        (false, false) => (None, Target::Missing),
+    };
+    Ok((
+        CloseProposal {
+            id: crate::random::uuid()?,
+            target: change.path,
+            title,
+            root_type,
+            section,
+            quote,
+            replacement,
+            edited: None,
+            status: CloseStatus::Pending,
+        },
+        target,
+    ))
+}
+
+fn section_target(body: &str, at: usize) -> (Option<String>, Target) {
+    let (section, ordinal, range) = vivarium_core::proposal_section(body, at);
+    let offset = at - range.start;
+    (
+        section,
+        Target::Root {
+            section_hash: store::hash(&body.as_bytes()[range]),
+            ordinal,
+            offset,
+        },
+    )
+}
+
+fn source(work: &Directory, target: &str) -> Result<Option<String>, EngineError> {
+    if target != WHERE_WE_ARE {
+        return agent_root(work, target).map(Some).ok_or_else(invalid);
+    }
+    match work.read(Path::new(target)) {
+        Ok(bytes) => {
+            let source = String::from_utf8(bytes).map_err(io::Error::other)?;
+            if field(split(&source).front, "type").as_deref() != Some("State") {
+                return Err(invalid());
+            }
+            Ok(Some(source))
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn accepted_text(
+    work: &Directory,
+    proposal: &CloseProposal,
+    target: Option<&Target>,
+    edited: Option<&str>,
+) -> Result<(String, Option<String>), EngineError> {
+    let current = source(work, &proposal.target).map_err(|error| match error {
+        EngineError::Invalid(_) | EngineError::NotFound(_) => EngineError::ExternalEditConflict,
+        other => other,
+    })?;
+    let replacement = edited.unwrap_or(&proposal.replacement);
+    let Some(mut source) = current else {
+        return if target == Some(&Target::Missing) {
+            Ok((format!("---\ntype: State\n---\n\n{replacement}\n"), None))
+        } else {
+            Err(EngineError::ExternalEditConflict)
+        };
+    };
+    let base = store::hash(source.as_bytes());
+    let state = proposal.target == WHERE_WE_ARE;
+    let range = quoted_body_range(&source, &proposal.quote, state)
+        .ok_or(EngineError::ExternalEditConflict)?;
+    let body = split(&source).body;
+    let actual = if state {
+        Target::State
+    } else {
+        section_target(body, range.start - (source.len() - body.len())).1
+    };
+    if Some(&actual) != target {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    source.replace_range(range, replacement);
+    Ok((source, Some(base)))
+}
+
+fn new_close() -> io::Result<Proposals> {
+    Ok(Proposals {
+        id: crate::random::uuid()?,
+        proposals: Vec::new(),
+        prepared: false,
+        targets: BTreeMap::new(),
+        deciding: None,
+    })
+}
+
+fn invalid() -> EngineError {
+    EngineError::Invalid(
+        "expected a pending proposal with an exact quote in a root or the work's state".to_owned(),
+    )
+}

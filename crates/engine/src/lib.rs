@@ -38,11 +38,12 @@ pub use language::{
 pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
-    BranchView, ClaudeStatus, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo,
-    NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PlannedReceipt,
-    PublishInfo, PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress,
-    ReviewSelection, ReviewStage, RootCatalogue, RootEdits, RootField, RootFieldEdit, RootSummary,
-    RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList,
-    VersionText, WhereWeAre, WorkSummary, WorkView,
+    BranchView, ClaudeStatus, CloseDecision, CloseProposal, CloseStatus, CommentCreated,
+    CopyReceipt, CycleClose, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
+    NormReport, NormSlip, OutsideChange, PlannedReceipt, PublishInfo, PublishOutcome,
+    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage,
+    RootCatalogue, RootEdits, RootField, RootFieldEdit, RootSummary, RootType, RootValue, RootView,
+    Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary,
+    WorkView,
 };
 pub use space::Appearance;

@@ -44,7 +44,9 @@ pub(crate) use decisions::{Action, Decision};
 pub(crate) use directory::Directory;
 pub(crate) use history::last_saved;
 pub(crate) use integrity::ReviewIntegrity;
-pub(crate) use versions::{Outcome, SavedFile, bytes_of, list, record, recover};
+pub(crate) use versions::{
+    Outcome, SavedFile, bytes_of, close_saved, list, record, record_close, recover,
+};
 
 /// When the files that are waiting may be put into a version.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -54,6 +56,10 @@ pub(crate) enum Moment {
 }
 
 /// The write path for an open space and the saved bytes waiting for its next version.
+pub(crate) fn keeps(root: &Path) -> bool {
+    git::Git::new(root).keeps()
+}
+
 #[derive(Default)]
 pub(crate) struct Store {
     pending: BTreeMap<PathBuf, SavedFile>,
@@ -89,6 +95,49 @@ impl Store {
         Ok(())
     }
 
+    /// Applies a root or state splice relative to the held work directory.
+    pub(crate) fn write_proposal(
+        &mut self,
+        work: &Directory,
+        relative: &Path,
+        bytes: &[u8],
+        base: Option<&str>,
+    ) -> Result<(), WriteError> {
+        if !work.is_current() {
+            return Err(WriteError::Changed);
+        }
+        let parent = work.parent_of(relative, false)?;
+        let name = relative
+            .file_name()
+            .ok_or_else(|| io::Error::other("missing file name"))?;
+        let path = work.path().join(relative);
+        let proof = self.review_write(&path);
+        if let Some(base) = base {
+            write_stamped(parent.as_fd(), Path::new(name), bytes, base)?;
+        } else {
+            create_new(parent.as_fd(), Path::new(name), bytes).map_err(|error| {
+                if error.kind() == io::ErrorKind::AlreadyExists {
+                    WriteError::Changed
+                } else {
+                    WriteError::Io(error)
+                }
+            })?;
+        }
+        // The named version captures this accepted text along with its publication and log.
+        // Keep it out of an automatic version until the author finishes the close.
+        if let Some(proof) = proof {
+            proof.record(Some(&SavedFile::new(&path, bytes.to_vec())));
+        }
+        self.pending.remove(&path);
+        Ok(())
+    }
+
+    pub(crate) fn versioned_paths(&mut self, work: &Path, paths: &[&Path]) {
+        for path in paths {
+            self.pending.remove(&work.join(path));
+        }
+    }
+
     pub(crate) fn append_decision(
         &mut self,
         work: &Path,
@@ -113,7 +162,7 @@ impl Store {
         decision: &Decision<'_>,
         comment_id: Option<&str>,
     ) -> io::Result<()> {
-        let proof = self.review_write(&work.join(".vivarium/decisions.jsonl"));
+        let proof = self.review_write(&work.join(decisions::LOG));
         let (file, before) = decisions::append(work, decision, comment_id)?;
         if let Some(proof) = proof {
             proof.appended(&file, before);
@@ -406,13 +455,14 @@ impl Backup {
 /// where they are. Nothing is ever put over a file that is there.
 ///
 /// Only ordinary files under the work are recovered. Of the hidden directories, only the review
-/// sidecar folders and known standalone metadata are scanned. Symbolic links and unreadable folders are skipped.
+/// and close sidecar folders and known standalone metadata are scanned. Symbolic links and
+/// unreadable folders are skipped.
 pub(crate) fn restore_interrupted_saves(dir: &Path) {
     restore_folder(dir);
     let metadata = dir.join(".vivarium");
     if is_real_directory(&metadata) {
         restore_newest_first(standalone_backups(&metadata));
-        for folder in ["leaves", "comment-anchors", "comment-decisions"] {
+        for folder in ["leaves", "comment-anchors", "comment-decisions", "close"] {
             let path = metadata.join(folder);
             if is_real_directory(&path) {
                 restore_folder(&path);

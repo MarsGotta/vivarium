@@ -1,6 +1,7 @@
 //! The MCP server serves the open work and keeps the comments agents propose.
 
 pub(crate) mod claude;
+pub(crate) mod close;
 pub(crate) mod review;
 mod server;
 #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]

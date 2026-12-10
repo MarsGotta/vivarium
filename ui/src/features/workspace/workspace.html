@@ -1,5 +1,5 @@
-<div class="vv-window workspace" [attr.inert]="publication() ? '' : null">
-  <vv-title-bar [work]="title()" [crumb]="crumb()" [rootOpen]="store.roots.active()" (closed)="close()" (openPublish)="openPublish()" />
+<div class="vv-window workspace" [class.hidden]="cycleClose()" [attr.inert]="publication() || cycleClose() ? '' : null">
+  <vv-title-bar [work]="title()" [crumb]="crumb()" [rootOpen]="store.roots.active()" (closed)="close()" (openPublish)="openPublish()" (openCycleClose)="openCycleClose()" />
   <div class="row">
     <vv-navigator />
     @if (store.roots.active()) {
@@ -14,8 +14,11 @@
   </div>
   <vv-status-bar />
 </div>
-@if (publication(); as target) {
-  <vv-publish-dialog [workId]="target.workId" [branch]="target.branch" (closed)="closePublish()" />
+@if (cycleClose(); as target) {
+  <vv-cycle-close [workId]="target.workId" [work]="title()" [branch]="target.branch" [justPublished]="target.justPublished" [run]="runClose"
+    (closed)="cycleClose.set(null)" (backToLibrary)="close()" />
+} @else if (publication(); as target) {
+  <vv-publish-dialog [workId]="target.workId" [branch]="target.branch" (closed)="closePublish()" (published)="closePublish(); openCycleClose(true)" />
 } @else if (review.dialog(); as target) {
   <vv-review-dialog [branch]="target.branch" />
 } @else if (store.conflict()) {

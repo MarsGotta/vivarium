@@ -10,6 +10,7 @@
   </div>
   <div class="grow" data-tauri-drag-region></div>
   @if (!rootOpen()) {
-    <vv-cycle-actions (publish)="openPublish.emit()" />
+    <vv-cycle-actions [closingCycle]="closingCycle()" [busy]="busy()" (returnToEditor)="returnToEditor.emit()"
+      (publish)="openPublish.emit()" (cycleClose)="openCycleClose.emit()" />
   }
 </header>

@@ -41,6 +41,7 @@ pub(crate) struct Vivarium {
     pub(super) write: CommentWriter,
     tools: Arc<Vec<Tool>>,
     pub(super) scope: Option<Arc<Scope>>,
+    pub(super) close: Option<Arc<super::close::Scope>>,
 }
 
 impl Vivarium {
@@ -61,6 +62,7 @@ impl Vivarium {
             write,
             tools: Arc::new(tools::all(false)?),
             scope: None,
+            close: None,
         })
     }
 
@@ -74,12 +76,22 @@ impl Vivarium {
         Some(self)
     }
 
+    pub(super) fn for_close(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
+        self.close = Some(scope);
+        self.tools = Arc::new(tools::for_close()?);
+        Some(self)
+    }
+
     /// The folder of the open work, when it is still there.
     pub(super) fn work_dir(&self) -> Option<&Directory> {
         (self
             .scope
             .as_ref()
             .is_none_or(|scope| !scope.stop.is_cancelled())
+            && self
+                .close
+                .as_ref()
+                .is_none_or(|scope| !scope.stop.is_cancelled())
             && self.directory.is_current())
         .then_some(&self.directory)
     }
@@ -105,7 +117,11 @@ impl Vivarium {
 impl ServerHandler for Vivarium {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(if self.close.is_some() {
+                "Read the work with Vivarium's tools. Submit root and state changes with propose_change for the author's decision."
+            } else {
+                INSTRUCTIONS
+            })
     }
 
     async fn list_tools(

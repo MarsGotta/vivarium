@@ -133,6 +133,17 @@ fn review_tools() -> Option<[Tool; 4]> {
     ])
 }
 
+pub(super) fn for_close() -> Option<Vec<Tool>> {
+    let mut tools = all(true)?;
+    tools.retain(|tool| !matches!(tool.name.as_ref(), PROPOSE_COMMENT | BEGIN_LENS));
+    tools.push(Tool::new(
+        "propose_change",
+        "Proposes an exact replacement in the body of a root or where-we-are.md. For an addition, include the original quote in its replacement. An empty quote is allowed only for a missing or empty where-we-are.md.",
+        schema::<super::close::Change>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    Some(tools)
+}
+
 /// A tool that only reads, and says so.
 fn read_tool(name: &'static str, description: &'static str, input_schema: Arc<JsonObject>) -> Tool {
     Tool::new(name, description, input_schema)
@@ -149,12 +160,42 @@ fn empty_schema() -> Arc<JsonObject> {
 
 /// What the tool called `name` answers with.
 pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+    if server.close.is_some() {
+        return call_close(server, name, arguments);
+    }
     match name {
         LIST_BRANCHES => list_branches(server),
         READ_BRANCH => read_branch(server, arguments),
         READ_WHERE_WE_ARE => read_where_we_are(server),
         PROPOSE_COMMENT => propose_comment(server, arguments),
         other => call_review(server, other, arguments),
+    }
+}
+
+fn call_close(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+    match name {
+        LIST_BRANCHES => list_branches(server),
+        READ_BRANCH => read_branch(server, arguments),
+        READ_WHERE_WE_ARE => read_where_we_are(server),
+        LIST_ROOTS => list_roots(server),
+        READ_ROOT => read_root(server, arguments),
+        QUERY_GRAPH => query_graph(server, arguments),
+        "propose_change" => {
+            let (Some(scope), Some(work), Ok(change)) = (
+                &server.close,
+                server.work_dir(),
+                parse::<super::close::Change>(arguments),
+            ) else {
+                return refused(
+                    "propose_change needs an active close, a path, an exact quote and a replacement",
+                );
+            };
+            match (scope.write)(work, change) {
+                Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
+                Err(error) => refused(error.to_string()),
+            }
+        }
+        other => refused(format!("there is no tool called {other}")),
     }
 }
 
@@ -208,6 +249,10 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         .scope
         .as_ref()
         .is_some_and(|scope| !scope.permits(&asked.branch))
+        || server
+            .close
+            .as_ref()
+            .is_some_and(|scope| scope.branch != asked.branch)
         || server.branch_file(work, &asked.branch).is_none()
     {
         return refused(format!(
@@ -254,15 +299,27 @@ fn query_graph(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     if !arguments.is_empty() {
         return refused("query_graph takes no arguments");
     }
-    let (Some(work), Some(scope)) = (server.work_dir(), &server.scope) else {
-        return refused("that tool needs an active review");
+    let Some(work) = server.work_dir() else {
+        return refused("no work is open");
     };
-    let passage = branch_source(work, &scope.branch).and_then(|source| scope.passage(source));
+    let (passage, selection) = if let Some(scope) = &server.scope {
+        (
+            branch_source(work, &scope.branch).and_then(|source| scope.passage(source)),
+            scope.selection().is_some(),
+        )
+    } else if let Some(scope) = &server.close {
+        (
+            branch_source(work, &scope.branch).map(|source| split(&source).body.to_owned()),
+            false,
+        )
+    } else {
+        return refused("that tool needs an active editorial run");
+    };
     let passage = match passage {
         Ok(passage) => passage,
         Err(error) => return refused(error.to_string()),
     };
-    let prose = if scope.selection().is_some() {
+    let prose = if selection {
         passage
     } else {
         markdown_prose(&passage)

@@ -18,6 +18,7 @@ import {
   commentsOf,
   decisionLines,
   dialogWords,
+  dismissCycleClose,
   frontMatterOf,
   holdPublish,
   makePublishSpace,
@@ -83,6 +84,7 @@ test('publish-2 · confirming with every finding still open marks the part publi
     assert.ok(found.includes(COPY.normThree), `the check panel says "${COPY.normThree}"; it shows: ${found.join(' | ')}`);
     await openDialogFromCheckPanel(browser);
     await pressConfirm(browser);
+    await dismissCycleClose(browser);
 
     await eventually(() => frontMatterOf(space), (fields) => fields.status === 'stable', {
       timeout: 10_000,
@@ -112,6 +114,7 @@ test('publish-3 · marking part 2 as published on 9 December 2026 changes only i
     await openPart2(browser);
     await openDialogFromTitleBar(browser);
     await pressConfirm(browser);
+    await dismissCycleClose(browser);
 
     await eventually(() => part2Row(browser), (row) => row?.status === 'publicada', {
       timeout: 10_000,
@@ -168,7 +171,7 @@ test('publish-5 · with two comments open the dialog says what marking does and 
   }
 });
 
-test('publish-14 · with every comment resolved the dialog leaves out the "Al marcarla" box and says nothing about comments', async () => {
+test('publish-14 · with every comment resolved the dialog shows the cycle close line and says nothing about comments', async () => {
   const space = makePublishSpace({ comments: commentsOf(0) });
   const app = await launchApp(space, { env: publishEnv() });
   try {
@@ -177,7 +180,8 @@ test('publish-14 · with every comment resolved the dialog leaves out the "Al ma
     const words = await openDialogFromTitleBar(browser);
     assert.ok(words.includes(COPY.title), `the dialog says "${COPY.title}"; it shows: ${words.join(' | ')}`);
     assert.ok(words.includes(COPY.body), `the dialog says "${COPY.body}"; it shows: ${words.join(' | ')}`);
-    assert.equal(words.includes(COPY.marking), false, `the dialog shows no "${COPY.marking}" box; it shows: ${words.join(' | ')}`);
+    assert.ok(words.includes(COPY.marking), 'the dialog tells the author what happens when they publish');
+    assert.ok(words.includes('Se abre el cierre de ciclo para dejar escrito lo que cambió.'));
     assert.equal(commentsLine(words), null, `the dialog says nothing about comments; it shows: ${words.join(' | ')}`);
   } finally {
     await app.close();
@@ -204,6 +208,7 @@ test('publish-13 · another program adds a line to part 2 while the dialog is op
     });
 
     await pressConfirm(browser);
+    await dismissCycleClose(browser);
     await eventually(() => part2Row(browser), (row) => row?.status === 'publicada', {
       timeout: 10_000,
       message: 'the navigator showing part 2 marked "publicada"',

@@ -44,7 +44,11 @@ impl Stream {
         false
     }
 
-    pub(super) async fn finish(&mut self, mut report: impl FnMut(ReviewStage)) -> ReviewStage {
+    pub(super) async fn finish(
+        &mut self,
+        mut report: impl FnMut(ReviewStage),
+        close: bool,
+    ) -> ReviewStage {
         let mut pending = HashSet::new();
         while let Some(event) = self.next().await {
             match event["type"].as_str() {
@@ -52,10 +56,10 @@ impl Stream {
                 Some("rate_limit_event") if event["rate_limit_info"]["status"] == "rejected" => {
                     return ReviewStage::UsageLimit;
                 }
-                Some("assistant") if !register_tools(&event, &mut pending, &mut report) => {
+                Some("assistant") if !register_tools(&event, &mut pending, &mut report, close) => {
                     return ReviewStage::McpUnavailable;
                 }
-                Some("user") if !tool_results(&event, &mut pending) => {
+                Some("user") if !tool_results(&event, &mut pending, close) => {
                     return ReviewStage::McpUnavailable;
                 }
                 _ => {}
@@ -82,6 +86,7 @@ fn register_tools(
     event: &Value,
     pending: &mut HashSet<String>,
     report: &mut impl FnMut(ReviewStage),
+    close: bool,
 ) -> bool {
     content(event)
         .filter(|part| part["type"] == "tool_use")
@@ -89,7 +94,7 @@ fn register_tools(
             let Some(id) = part["id"].as_str() else {
                 return false;
             };
-            let Some(stage) = tool_stage(part) else {
+            let Some(stage) = tool_stage(part, close) else {
                 return false;
             };
             report(stage);
@@ -98,14 +103,14 @@ fn register_tools(
         })
 }
 
-fn tool_results(event: &Value, pending: &mut HashSet<String>) -> bool {
+fn tool_results(event: &Value, pending: &mut HashSet<String>, close: bool) -> bool {
     content(event)
         .filter(|part| part["type"] == "tool_result")
         .all(|part| {
             let known = part["tool_use_id"]
                 .as_str()
                 .is_some_and(|id| pending.remove(id));
-            known && part["is_error"] != true
+            known && (close || part["is_error"] != true)
         })
 }
 
@@ -117,7 +122,7 @@ fn connected(event: &Value) -> bool {
     })
 }
 
-fn tool_stage(part: &Value) -> Option<ReviewStage> {
+fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {
     match part["name"].as_str()? {
         "mcp__vivarium__read_branch" => Some(ReviewStage::ReadingBranch),
         "mcp__vivarium__list_branches"
@@ -125,6 +130,7 @@ fn tool_stage(part: &Value) -> Option<ReviewStage> {
         | "mcp__vivarium__list_roots"
         | "mcp__vivarium__read_root"
         | "mcp__vivarium__query_graph" => Some(ReviewStage::ReadingContext),
+        "mcp__vivarium__propose_change" if close => Some(ReviewStage::Reviewing),
         "mcp__vivarium__begin_lens" | "mcp__vivarium__propose_comment" => {
             Some(ReviewStage::Reviewing)
         }

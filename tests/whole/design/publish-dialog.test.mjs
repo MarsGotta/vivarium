@@ -3,8 +3,8 @@
 // The drawing is design/canvas/Publicar.dc.html (light) and OscuroPublicar.dc.html (dark), rendered
 // in WebKit at 1440×900. The app is opened on a prepared space whose part 2 has two open comments,
 // with a 1440×900 web view and the appearance asked through the debug build's setting
-// VIVARIUM_DEBUG_APPEARANCE, and the dialog is opened from the title bar. The two lines the drawing
-// shows under "Al marcarla" for later changes are not compared: this change does not show them.
+// VIVARIUM_DEBUG_APPEARANCE, and the dialog is opened from the title bar. Close-24 adds the cycle
+// close line. The drawing’s line about draft facts is removed for this comparison.
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
@@ -20,7 +20,12 @@ for (const [appearance, artboard] of [['Light', 'Publicar'], ['Dark', 'OscuroPub
     const renderer = await artboardRenderer();
     let drawn;
     try {
-      drawn = await publishDesignOnDrawing((await renderer.render(artboard)).page, 'dialog');
+      const { page } = await renderer.render(artboard);
+      await page.evaluate(() => {
+        const dialog = document.querySelector('[aria-labelledby="pub-title"]');
+        [...dialog.querySelectorAll('span')].find((item) => item.textContent.startsWith('2 hechos que salen')).remove();
+      });
+      drawn = await publishDesignOnDrawing(page, 'dialog');
     } finally {
       await renderer.close();
     }

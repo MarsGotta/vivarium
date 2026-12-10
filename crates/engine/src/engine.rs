@@ -1,3 +1,4 @@
+mod cycle;
 mod mentions;
 pub use mentions::PreviewRoot;
 
@@ -510,12 +511,22 @@ pub struct Engine {
 
 #[derive(Default)]
 struct WorkServer {
-    review: Option<ai::review::ReviewRun>,
+    review: Option<ai::review::AgentRun>,
+    close: Option<ai::review::AgentRun>,
     vivarium: Option<ai::Vivarium>,
     work_id: Option<String>,
     opening: Option<(String, store::Directory)>,
     #[cfg(any(test, all(debug_assertions, feature = "e2e-webdriver")))]
     test_server: Option<ai::Running>,
+}
+
+impl WorkServer {
+    fn editorial_busy(&self) -> bool {
+        [self.review.as_ref(), self.close.as_ref()]
+            .into_iter()
+            .flatten()
+            .any(ai::review::AgentRun::active)
+    }
 }
 
 impl Engine {
@@ -642,6 +653,7 @@ impl Engine {
             return;
         };
         drop(server.review.take());
+        drop(server.close.take());
         server.work_id = Some(id.clone());
         server.vivarium = self.work_tools(id, work);
         #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
@@ -742,10 +754,7 @@ impl Engine {
         if self.claude.stopping()
             || server.work_id.as_ref() != Some(&work_id)
             || lenses.is_empty()
-            || server
-                .review
-                .as_ref()
-                .is_some_and(ai::review::ReviewRun::active)
+            || server.editorial_busy()
         {
             return Err(EngineError::Invalid(
                 "a review cannot start on this branch".to_owned(),
@@ -2412,8 +2421,9 @@ mod tests {
     }
 
     #[test]
-    fn publishing_versions_the_prose_written_with_the_publication_mark() -> Tested {
+    fn close_9_keeps_publication_and_pending_prose_out_of_automatic_versions() -> Tested {
         let space = Space::open("publish-version", true)?;
+        let head = space.git(&["rev-parse", "HEAD"])?;
         space.engine.publish_branch(
             "work",
             PART,
@@ -2427,10 +2437,8 @@ mod tests {
 
         space.engine.close_work();
 
-        assert_eq!(
-            space.git(&["show", &format!("HEAD:work/{PART}")])?,
-            published
-        );
+        assert_eq!(space.git(&["rev-parse", "HEAD"])?, head);
+        assert_eq!(space.read()?, published);
         Ok(())
     }
 

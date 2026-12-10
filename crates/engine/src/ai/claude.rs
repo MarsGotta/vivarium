@@ -96,13 +96,14 @@ impl Claude {
         }
     }
 
-    pub(super) async fn review(
+    pub(super) async fn run_editorial(
         &self,
         address: SocketAddr,
         token: &str,
         prompt: &str,
         stop: &CancellationToken,
         report: impl FnMut(ReviewStage),
+        close: bool,
     ) -> ReviewStage {
         match self.status(stop).await {
             ClaudeStatus::Connected { .. } => {}
@@ -124,6 +125,7 @@ impl Claude {
             review_command(command, directory.path(), address, token, prompt),
             stop,
             report,
+            close,
         )
         .await
     }
@@ -227,6 +229,7 @@ async fn observe(
     mut command: Command,
     stop: &CancellationToken,
     report: impl FnMut(ReviewStage),
+    close: bool,
 ) -> ReviewStage {
     let Ok(mut child) = process::spawn(command.stdout(Stdio::piped()), stop) else {
         return ReviewStage::Error;
@@ -234,7 +237,7 @@ async fn observe(
     let stage = tokio::select! {
         biased;
         () = stop.cancelled() => ReviewStage::Cancelled,
-        stage = read_review(&mut child, report) => stage,
+        stage = read_review(&mut child, report, close) => stage,
     };
     if stage != ReviewStage::Done {
         process::terminate(&mut child).await;
@@ -242,7 +245,11 @@ async fn observe(
     stage
 }
 
-async fn read_review(child: &mut Child, mut report: impl FnMut(ReviewStage)) -> ReviewStage {
+async fn read_review(
+    child: &mut Child,
+    mut report: impl FnMut(ReviewStage),
+    close: bool,
+) -> ReviewStage {
     let Some(stdout) = child.stdout.take() else {
         return ReviewStage::Error;
     };
@@ -251,7 +258,7 @@ async fn read_review(child: &mut Child, mut report: impl FnMut(ReviewStage)) -> 
         return ReviewStage::McpUnavailable;
     }
     report(ReviewStage::ReadingBranch);
-    let result = stream.finish(report).await;
+    let result = stream.finish(report, close).await;
     if result == ReviewStage::Done && !child.wait().await.is_ok_and(|status| status.success()) {
         return ReviewStage::Error;
     }

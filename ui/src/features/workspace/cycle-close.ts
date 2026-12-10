@@ -1,0 +1,143 @@
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { KiButton } from '@kimen/angular';
+import { agree, es, fill } from '../../copy/es';
+import type { BranchView, CloseDecision, CycleClose, ReviewStage } from '../../engine/bindings';
+import { EngineError } from '../../engine/client';
+import { Engine } from '../../engine/engine.service';
+import { dayWords } from '../../rules/phrases';
+import { CloseProposalCard } from './close-proposal';
+import { StatusBar } from './status-bar';
+import { TitleBar } from './title-bar';
+
+@Component({
+  selector: 'vv-cycle-close',
+  imports: [KiButton, StatusBar, TitleBar, CloseProposalCard],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './cycle-close.html',
+  styleUrl: './cycle-close.css',
+  host: { class: 'vv-window', '(keydown.escape)': 'escape()' },
+})
+export class CycleCloseScreen {
+  private readonly engine = inject(Engine);
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+
+  readonly workId = input.required<string>();
+  readonly work = input.required<string>();
+  readonly branch = input.required<BranchView>();
+  readonly justPublished = input(false);
+  readonly run = input.required<(workId: string, branchId: string, prepared: boolean) => Promise<ReviewStage>>();
+  readonly closed = output<void>();
+  readonly backToLibrary = output<void>();
+
+  protected readonly copy = es.cycleClose;
+  protected readonly view = signal<CycleClose | null>(null);
+  protected readonly stage = signal<ReviewStage | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly saving = signal(false);
+  protected readonly notice = signal<string | null>(null);
+  protected readonly now = signal(Math.floor(Date.now() / 1000));
+  protected readonly groups = computed(() => {
+    const proposals = this.view()?.proposals ?? [];
+    return [
+      { title: es.roots.tab, items: proposals.filter((proposal) => proposal.title !== null) },
+      { title: es.resume.heading, items: proposals.filter((proposal) => proposal.title === null) },
+    ];
+  });
+  protected readonly crumb = computed(() => {
+    const parent = this.view()?.parent ?? this.branch().trail.at(-2);
+    return [this.copy.crumb, parent, this.branch().label].filter(Boolean).join(es.titleBar.crumbSeparator);
+  });
+  protected readonly publication = computed(() => {
+    const branch = this.branch();
+    const date = this.view()?.published;
+    const when = date ? dayWords(new Date(`${date}T12:00:00`).getTime() / 1000, this.now())
+      : this.justPublished() ? es.when.today : null;
+    return fill(when ? this.copy.dated : this.copy.published, {
+      label: branch.label, published: agree(this.copy.gender, branch.level.gender), when: when ?? '',
+    });
+  });
+  protected readonly unavailable = computed(() => {
+    const { level, label } = this.branch();
+    const lower = label.charAt(0).toLowerCase() + label.slice(1);
+    const article = agree(es.resume.article, level.gender);
+    return fill(this.copy.unavailable, {
+      article: article.charAt(0).toUpperCase() + article.slice(1),
+      label: lower, published: agree(this.copy.gender, level.gender),
+    });
+  });
+  protected readonly count = computed(() => {
+    const proposals = this.view()?.proposals ?? [];
+    return fill(this.copy.count, {
+      accepted: String(proposals.filter((item) => item.status === 'accepted').length),
+      total: String(proposals.length),
+    });
+  });
+
+  constructor() {
+    afterNextRender(() => {
+      this.heading().nativeElement.focus();
+      void this.load();
+    });
+  }
+
+  protected finishText(version: string): string {
+    return fill(this.copy.finish, { version });
+  }
+
+  protected async load(): Promise<void> {
+    try {
+      const [view, now] = await Promise.all([this.reload(), this.engine.clockNow()]);
+      this.now.set(now);
+      const result = await this.run()(this.workId(), this.branch().id, view.prepared);
+      await this.reload();
+      this.stage.set(result);
+    } catch {
+      this.stage.set('error');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected async choose(id: string, choice: CloseDecision): Promise<void> {
+    if (this.saving()) return;
+    this.notice.set(null);
+    this.saving.set(true);
+    try {
+      await this.engine.decideCycleClose(this.workId(), this.branch().id, id, choice);
+      await this.reload();
+    } catch (error) {
+      this.notice.set(error instanceof EngineError && error.code === 'externalEditConflict'
+        ? this.copy.stale : this.copy.decisionFailed);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected escape(): void {
+    if (!this.saving()) this.closed.emit();
+  }
+
+  protected async finish(): Promise<void> {
+    if (this.saving()) return;
+    if (this.view()?.proposals.some((proposal) => proposal.status === 'pending')) {
+      this.notice.set(this.copy.pendingBeforeFinish);
+      return;
+    }
+    this.notice.set(null);
+    this.saving.set(true);
+    try {
+      await this.engine.finishCycleClose(this.workId(), this.branch().id);
+      this.closed.emit();
+    } catch {
+      this.notice.set(this.copy.versionFailed);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private async reload(): Promise<CycleClose> {
+    const view = await this.engine.cycleClose(this.workId(), this.branch().id);
+    this.view.set(view);
+    return view;
+  }
+}
