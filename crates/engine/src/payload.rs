@@ -204,6 +204,8 @@ pub struct BranchView {
     pub trail: Vec<String>,
     /// The status its file records.
     pub status: Option<BranchStatus>,
+    /// Whether this branch is the kit’s publishable level.
+    pub publishable: bool,
     /// Its prose.
     pub blocks: Vec<Block>,
     /// A token for the bytes read, opaque to the UI.
@@ -279,6 +281,16 @@ pub enum BlockEdit {
 pub struct SaveReceipt {
     /// A token for the bytes now on disk.
     pub revision: String,
+}
+
+/// Result of writing both clipboard flavors for a branch.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CopyReceipt {
+    /// Reading time in minutes.
+    pub minutes: u32,
+    /// Whether the copy was recorded in the work's decision log.
+    pub recorded: bool,
 }
 
 /// The branch a new branch goes into.

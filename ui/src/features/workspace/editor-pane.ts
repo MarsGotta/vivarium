@@ -16,7 +16,7 @@ import { es } from '../../copy/es';
 import { ProseEditor } from '../../editor/prose-editor';
 import { badgeWord } from '../../rules/phrases';
 import { EditorBridge } from '../../state/editor-bridge';
-import { type Loaded, WorkStore } from '../../state/work.store';
+import { WorkStore } from '../../state/work.store';
 import { ResumeSection } from './resume-section';
 
 /**
@@ -36,7 +36,6 @@ export class EditorPane {
   private readonly injector = inject(Injector);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   private prose: ProseEditor | null = null;
-  private shown: Loaded | null = null;
   private focused = 0;
 
   protected readonly view = this.store.current;
@@ -48,10 +47,6 @@ export class EditorPane {
 
   constructor() {
     afterNextRender(() => this.start());
-    effect(() => {
-      this.store.loaded();
-      untracked(() => this.sync());
-    });
     effect(() => {
       const serial = this.store.focusSerial();
       untracked(() => this.focusOn(serial));
@@ -67,20 +62,14 @@ export class EditorPane {
       onEdit: () => this.store.edited(),
     });
     this.bridge.editor = this.prose;
-    this.sync();
+    const loaded = this.store.loaded();
+    if (loaded) this.prose.load(loaded.view.blocks);
   }
 
   private stop(): void {
     this.bridge.editor = null;
     this.prose?.destroy();
     this.prose = null;
-  }
-
-  private sync(): void {
-    const loaded = this.store.loaded();
-    if (!this.prose || !loaded || loaded === this.shown) return;
-    this.shown = loaded;
-    this.prose.load(loaded.view.blocks);
   }
 
   private focusOn(serial: number): void {

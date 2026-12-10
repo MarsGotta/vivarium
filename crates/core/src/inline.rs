@@ -104,17 +104,36 @@ fn atoms(source: &str) -> Vec<Atom> {
 }
 
 fn runs_of(atoms: &[Atom]) -> Vec<Run> {
+    collect_runs(atoms, |atom, text| text.push(atom.ch))
+}
+
+pub(crate) fn publishing_runs(source: &str) -> Vec<Run> {
+    collect_runs(&atoms(source), |atom, text| {
+        let bytes = &source[atom.src.clone()];
+        if bytes.contains('\n') {
+            text.push_str(bytes);
+        } else {
+            text.push(atom.ch);
+        }
+    })
+}
+
+fn collect_runs(atoms: &[Atom], append: impl Fn(&Atom, &mut String)) -> Vec<Run> {
     let mut runs: Vec<Run> = Vec::new();
     for atom in atoms {
-        match runs.last_mut() {
-            Some(last) if last.bold == atom.bold && last.italic == atom.italic => {
-                last.text.push(atom.ch)
-            }
-            _ => runs.push(Run {
-                text: atom.ch.to_string(),
+        if let Some(last) = runs.last_mut()
+            && last.bold == atom.bold
+            && last.italic == atom.italic
+        {
+            append(atom, &mut last.text);
+        } else {
+            let mut text = String::new();
+            append(atom, &mut text);
+            runs.push(Run {
+                text,
                 bold: atom.bold,
                 italic: atom.italic,
-            }),
+            });
         }
     }
     runs

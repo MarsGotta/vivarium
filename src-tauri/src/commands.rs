@@ -3,12 +3,14 @@
 
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, Engine, EngineError, ErrorCode,
-    NormReport, Resume, SaveReceipt, SpaceStatus, WorkView,
+    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CopyReceipt, Engine, EngineError,
+    ErrorCode, NormReport, Resume, SaveReceipt, SpaceStatus, WorkView,
 };
 
-use crate::clock;
-use crate::shell::Closing;
+use crate::{
+    clipboard, clock,
+    shell::{self, Closing},
+};
 
 type Reply<T> = Result<T, ApiError>;
 
@@ -88,10 +90,30 @@ async fn save_branch(
     work_id: String,
     branch_id: String,
     blocks: Vec<BlockEdit>,
-    base: Option<String>,
+    base: String,
+    keep_mine: bool,
 ) -> Reply<SaveReceipt> {
     blocking(&engine, move |engine| {
-        engine.save_branch(&work_id, &branch_id, blocks, base.as_deref())
+        engine.save_branch(&work_id, &branch_id, blocks, &base, keep_mine)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn copy_for_publishing(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    revision: String,
+) -> Reply<CopyReceipt> {
+    blocking(&engine, move |engine| {
+        engine.copy_for_publishing(
+            &work_id,
+            &branch_id,
+            &revision,
+            &shell::decision_date(),
+            clipboard::write,
+        )
     })
     .await
 }
@@ -103,7 +125,7 @@ async fn check_norm(
     branch_id: String,
 ) -> Reply<NormReport> {
     blocking(&engine, move |engine| {
-        engine.check_norm(&work_id, &branch_id)
+        engine.check_norm(&work_id, &branch_id, &shell::decision_date())
     })
     .await
 }
@@ -165,6 +187,7 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         open_branch,
         peek_branch,
         save_branch,
+        copy_for_publishing,
         check_norm,
         fix_norm,
         add_options,

@@ -18,6 +18,7 @@ mod kit;
 mod lines;
 mod norm;
 mod numerals;
+mod publishing;
 
 pub use branch::{BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch};
 pub use document::{Block, BlockKind, Document, Edit};
@@ -26,3 +27,4 @@ pub use frontmatter::{Split, field, split};
 pub use inline::{Run, parse_runs};
 pub use kit::{Gender, Kit, Level, Numerals};
 pub use norm::{Piece, Slip, SlipKind, check};
+pub use publishing::PublishingCopy;

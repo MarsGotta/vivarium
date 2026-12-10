@@ -9,10 +9,12 @@ use crate::error::EngineError;
 const LONG_FORM_NARRATIVE: &str = include_str!("../kits/long-form-narrative.json");
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct KitFile {
     id: String,
     name: String,
     levels: Vec<LevelFile>,
+    publishable_level: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -47,6 +49,7 @@ pub(crate) fn default_kit() -> Result<Kit, EngineError> {
         id: file.id,
         name: file.name,
         levels: file.levels.into_iter().map(level).collect(),
+        publishable_level: file.publishable_level,
     })
 }
 

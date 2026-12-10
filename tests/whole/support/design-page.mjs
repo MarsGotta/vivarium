@@ -327,8 +327,7 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   // Corrected for norm-check (norm-9: "the title bar's "Comprobar" matches the design canvas"): once that change ships, the
   // title bar also shows "Comprobar" where BarraTitulo.dc.html draws it. `expected.titleBarMay` lists the controls that
   // later changes show: each may follow the crumb, and no other control may.
-  const titleWords = (await screen.ui('shownWords', 'titleBar')) ?? [];
-  const titleText = titleWords.join(' ').replace(/\s+/g, ' ').trim();
+  const titleText = (await screen.ui('shownText', 'titleBar')) ?? '';
   const may = expected.titleBarMay ?? [];
   d.ok(
     'what the title bar shows',
@@ -336,8 +335,14 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
     `it shows ${JSON.stringify(titleText)}, expected ${JSON.stringify(expected.titleBar)}${may.length ? ` with ${may.map((m) => JSON.stringify(m)).join(', ')} after it` : ''}`,
   );
   const titleControls = await screen.design('controls', 'titleBar');
-  const others = titleControls.filter((c) => c.text !== expected.work && !may.includes(c.text));
-  d.ok(`the title bar has no control but the crumb "${expected.work}"${may.length ? ` and ${may.map((m) => `"${m}"`).join(', ')}` : ''}`, others.length === 0, others.map((c) => `<${c.tag}> "${c.text}"`).join(', '));
+  // Copy-1 requires the labeled menu button in addition to the title bar's visible text.
+  const required = expected.titleBarRequired ?? [];
+  const allowed = [expected.work, ...may, ...required];
+  const others = titleControls.filter((c) => !allowed.includes(c.text));
+  d.ok('the title bar has only the controls that work', others.length === 0, others.map((c) => `<${c.tag}> "${c.text}"`).join(', '));
+  for (const label of required) {
+    d.equal(`the title bar shows "${label}" once`, titleControls.filter((c) => c.text === label).length, 1);
+  }
   const crumb = await screen.design('boxesOf', expected.work, 'titleBar');
   d.ok(`the title bar shows "${expected.work}" once`, crumb.length === 1, `found ${crumb.length}`);
   if (crumb.length && drawn.windowControlsEnd != null) {

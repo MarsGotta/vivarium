@@ -1,0 +1,63 @@
+:host {
+  display: contents;
+}
+
+/* The "Ciclo de la parte" group, where BarraTitulo.dc.html draws it. The menu opens under the group. */
+.cycle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Keep the drawn space for publishing and the panel toggle around the ellipsis. */
+.cycle-end {
+  display: flex;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  inline-size: 252px;
+  padding-inline-end: calc(var(--ki-icon-button-sm-size) + var(--vv-s2));
+}
+
+.cycle-options {
+  position: relative;
+  display: flex;
+}
+
+.cycle-menu {
+  position: absolute;
+  inset: calc(100% + var(--ki-space-sm)) 0 auto auto;
+  z-index: 4;
+  width: 260px;
+}
+
+.vv-mi:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: -2px;
+}
+
+.notice-region {
+  position: fixed;
+  inset: auto auto 48px 50%;
+  z-index: 11;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--vv-inverse);
+  color: var(--vv-inverse-ink);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+.notice ki-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-moss-3);
+}

@@ -28,6 +28,11 @@ export class SaveScheduler {
     return this.dirty || this.running !== null || this.timer !== null;
   }
 
+  /** An outside edit must be resolved before saving again. */
+  get waitingForConflict(): boolean {
+    return this.paused;
+  }
+
   /** The author edited the text. */
   edited(): void {
     this.dirty = true;

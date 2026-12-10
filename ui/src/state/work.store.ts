@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { AddOption, BranchNode, BranchView, Follow, OutsideChange, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, BranchNode, BranchView, CopyReceipt, Follow, OutsideChange, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, type Timers } from '../rules/autosave';
@@ -11,7 +11,7 @@ export type SaveState = 'saved' | 'unsaved';
 /** A branch shown in the editor; a new object each time it is loaded, so the editor knows to show it. */
 export interface Loaded {
   view: BranchView;
-  serial: number;
+  revision: string;
 }
 
 /** The author's text and the file disagree: another program changed the file. */
@@ -47,7 +47,6 @@ export class WorkStore {
   private readonly engine = inject(Engine);
   private readonly bridge = inject(EditorBridge);
   private readonly scheduler = new SaveScheduler(() => this.saveNow(), WINDOW_TIMERS);
-  private serial = 0;
   private opens = 0;
   private resumeBranchOpening = Promise.resolve();
   private reads = 0;
@@ -195,6 +194,19 @@ export class WorkStore {
     this.focusSerial.update((count) => count + 1);
   }
 
+  /** Flushes typing through the usual save path before asking the engine to read the saved file. */
+  async copyForPublishing(): Promise<CopyReceipt | 'outside' | 'failed'> {
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || !loaded?.view.publishable) return 'failed';
+    if (!(await this.settle())) return this.scheduler.waitingForConflict ? 'outside' : 'failed';
+    if (loaded !== this.loaded()) {
+      return loaded.view.id === this.current()?.id ? 'outside' : 'failed';
+    }
+    return this.engine.copyForPublishing(work.id, loaded.view.id, loaded.revision).catch((error: unknown) =>
+      error instanceof EngineError && error.code === 'externalEditConflict' ? 'outside' : 'failed');
+  }
+
   /** The author changed the text. */
   edited(): void {
     this.editSerial.update((count) => count + 1);
@@ -204,6 +216,26 @@ export class WorkStore {
   /** Saves what is unsaved before a check reads the branch, as a pause would. False when a conflict waits. */
   async flushPending(): Promise<boolean> {
     return this.settle();
+  }
+
+  /** A check may read an outside edit before the watcher. Show that revision before marking its slips. */
+  async showCheckedRevision(workId: string, checked: Loaded, revision: string): Promise<Loaded | null> {
+    const work = this.work();
+    if (work?.id !== workId) return null;
+    if (this.loaded() === checked && checked.revision !== revision && !this.scheduler.unsaved) {
+      await this.reloadOutside(workId, checked).catch(() => undefined);
+    }
+    const loaded = this.loaded();
+    return this.work() === work && loaded?.view.id === checked.view.id && loaded.revision === revision ? loaded : null;
+  }
+
+  /**
+   * The engine wrote the open branch outside a save, as a fix does: `revision` is what the file holds
+   * now, and the next read of the saved file, as the copy makes, starts from it.
+   */
+  writtenOutsideSave(branchId: string, revision: string): void {
+    const loaded = this.loaded();
+    if (loaded?.view.id === branchId) loaded.revision = revision;
   }
 
   /** The author chose the other program's version: the editor shows it and the text the author typed is let go. */
@@ -223,10 +255,10 @@ export class WorkStore {
    */
   async keepMine(): Promise<void> {
     const work = this.work();
-    const view = this.current();
+    const loaded = this.loaded();
     const editor = this.bridge.editor;
     const theirs = this.conflict()?.theirs;
-    if (!work || !view || !editor) return;
+    if (!work || !loaded || !editor) return;
     if (!theirs) {
       // Nothing was presented to choose against: present it, and the author chooses again.
       await this.present();
@@ -234,7 +266,8 @@ export class WorkStore {
     }
     const edits = editor.edits();
     try {
-      await this.engine.saveBranch(work.id, view.id, edits, theirs.revision);
+      const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: theirs.revision, keepMine: true });
+      loaded.revision = receipt.revision;
     } catch (error) {
       if (error instanceof EngineError && error.code === 'externalEditConflict') await this.present();
       else this.saveState.set('unsaved');
@@ -265,20 +298,22 @@ export class WorkStore {
   private show(view: BranchView): void {
     this.scheduler.reset();
     this.saveState.set('saved');
-    this.serial += 1;
-    this.loaded.set({ view, serial: this.serial });
+    // Load the prose and its revision together before another action can take an editor snapshot.
+    this.bridge.editor?.load(view.blocks);
+    this.loaded.set({ view, revision: view.revision });
     const nodes = this.work()?.nodes ?? [];
     this.expanded.update((open) => new Set([...open, ...ancestorsOf(nodes, view.id)]));
   }
 
   private async saveNow(): Promise<SaveResult> {
     const work = this.work();
-    const view = this.current();
+    const loaded = this.loaded();
     const editor = this.bridge.editor;
-    if (!work || !view || !editor) return 'saved';
+    if (!work || !loaded || !editor) return 'saved';
     const edits = editor.edits();
     try {
-      await this.engine.saveBranch(work.id, view.id, edits, null);
+      const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: loaded.revision });
+      loaded.revision = receipt.revision;
     } catch (error) {
       return this.saveRefused(error);
     }
@@ -298,8 +333,8 @@ export class WorkStore {
 
   private async onOutside(change: OutsideChange): Promise<void> {
     const work = this.work();
-    const view = this.current();
-    if (!work || !view || change.workId !== work.id || change.branchId !== view.id) return;
+    const loaded = this.loaded();
+    if (!work || !loaded || change.workId !== work.id || change.branchId !== loaded.view.id) return;
     if (this.conflict()) {
       // The question is open and the file changed again: the question presents the newer version.
       await this.present(change.modifiedAt);
@@ -309,9 +344,17 @@ export class WorkStore {
       this.askWhichToKeep(change.modifiedAt);
       return;
     }
-    const fresh = await this.engine.openBranch(work.id, view.id);
-    if (this.scheduler.unsaved) this.askWhichToKeep(change.modifiedAt);
-    else this.show(fresh);
+    await this.reloadOutside(work.id, loaded, change.modifiedAt);
+  }
+
+  private async reloadOutside(workId: string, loaded: Loaded, modifiedAt?: number): Promise<void> {
+    const fresh = await this.engine.openBranch(workId, loaded.view.id);
+    if (this.loaded() !== loaded) return;
+    if (this.scheduler.unsaved || this.scheduler.waitingForConflict) {
+      this.askWhichToKeep(modifiedAt ?? fresh.modifiedAt);
+    } else if (loaded.revision !== fresh.revision) {
+      this.show(fresh);
+    }
   }
 
   private askWhichToKeep(modifiedAt: number): void {

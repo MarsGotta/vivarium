@@ -1,6 +1,7 @@
 {
   "id": "long-form-narrative",
   "name": "Narrativa larga",
+  "publishableLevel": "part",
   "levels": [
     { "id": "episode", "label": "Episodio", "noun": "episodio", "plural": "episodios", "gender": "masculine", "numerals": "arabic" },
     { "id": "chapter", "label": "Capítulo", "noun": "capítulo", "plural": "capítulos", "gender": "masculine", "numerals": "arabic" },

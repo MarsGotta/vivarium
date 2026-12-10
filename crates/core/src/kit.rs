@@ -55,6 +55,8 @@ pub struct Kit {
     pub name: String,
     /// The levels, outermost first.
     pub levels: Vec<Level>,
+    /// The branch level copied for publication.
+    pub publishable_level: Option<String>,
 }
 
 impl Kit {

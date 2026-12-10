@@ -25,6 +25,18 @@ export const es = {
     separator: '/',
     crumbSeparator: ' · ',
   },
+  cycle: {
+    toolbar: 'Ciclo {of}',
+    of: { masculine: 'del', feminine: 'de la' } satisfies ByGender,
+    more: 'Más acciones del ciclo',
+    copy: 'Copiar el texto para publicar',
+    shortcut: '⇧⌘C',
+    copied: { masculine: 'copiado', feminine: 'copiada' } satisfies ByGender,
+    success: '{label} {copied} · unos {minutes} min de lectura',
+    unrecorded: '{label} {copied}, pero no se ha podido anotar en el registro',
+    outside: 'No se ha copiado: {article} {noun} ha cambiado fuera de Vivarium',
+    failed: 'No se ha podido copiar el texto',
+  },
   navigator: {
     label: 'Navegador del árbol',
     tabsLabel: 'Ramas y raíces',
@@ -73,7 +85,6 @@ export const es = {
   },
   norm: {
     check: 'Comprobar',
-    cycle: 'Ciclo de la parte',
     heading: 'Comprobar antes de publicar',
     step: 'Sin IA',
     done: 'hecho',

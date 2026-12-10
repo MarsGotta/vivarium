@@ -13,12 +13,13 @@ use vivarium_core::{
 use crate::error::EngineError;
 use crate::kit::default_kit;
 use crate::payload::{
-    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, Follow,
-    LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, Resume, Run, SaveReceipt,
-    SpaceStatus, WorkView,
+    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CopyReceipt,
+    Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, Resume, Run,
+    SaveReceipt, SpaceStatus, WorkView,
 };
 use crate::roots;
 use crate::space::{self, Launch};
+use crate::store::decisions::{self, Action, Decision};
 use crate::store::{self, Stamp, WriteError};
 use crate::tree::{self, Node};
 
@@ -39,6 +40,24 @@ struct Open {
     document: Document,
     hash: String,
     stamp: Stamp,
+    publishable: bool,
+}
+
+impl Open {
+    fn read_revision(&self, revision: &str) -> Result<Vec<u8>, EngineError> {
+        let bytes = fs::read(&self.path).map_err(|_| EngineError::ExternalEditConflict)?;
+        if store::hash(&bytes) != revision {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        Ok(bytes)
+    }
+
+    fn write_from(&self, source: &str, base: &str) -> Result<(), EngineError> {
+        store::write_atomic(&self.path, source.as_bytes(), base).map_err(|error| match error {
+            WriteError::Changed => EngineError::ExternalEditConflict,
+            WriteError::Io(error) => EngineError::SaveFailed(error.to_string()),
+        })
+    }
 }
 
 struct State {
@@ -207,8 +226,13 @@ impl Engine {
     /// # Errors
     /// When the work or the branch is not there, or the file is not text.
     pub fn open_branch(&self, work_id: &str, branch_id: &str) -> Result<BranchView, EngineError> {
-        let (view, open) = self.read_branch(work_id, branch_id)?;
         let mut state = lock(&self.state);
+        let (view, open) = self.read_branch(
+            &state.work(work_id)?,
+            work_id,
+            branch_id,
+            state.open.as_ref(),
+        )?;
         state.open = Some(open);
         state.reported = None;
         Ok(view)
@@ -220,14 +244,15 @@ impl Engine {
     /// # Errors
     /// When the work or the branch is not there, or the file is not text.
     pub fn peek_branch(&self, work_id: &str, branch_id: &str) -> Result<BranchView, EngineError> {
-        Ok(self.read_branch(work_id, branch_id)?.0)
+        Ok(self
+            .read_branch(&self.work(work_id)?, work_id, branch_id, None)?
+            .0)
     }
 
     /// Saves what the editor holds for the open branch.
     ///
-    /// The text is written only over the bytes it was based on: the ones the branch was opened with
-    /// or, when the author has chosen between two versions, `base`, the revision of the version the
-    /// author was shown. Nothing is written when the file holds anything else.
+    /// The text is written only over the editor's revision, or the outside revision the author
+    /// chose to replace with their own version. Nothing is written when the file holds anything else.
     ///
     /// # Errors
     /// When the file changed outside (nothing is written), when the folder does not let the file be
@@ -237,7 +262,8 @@ impl Engine {
         work_id: &str,
         branch_id: &str,
         edits: Vec<BlockEdit>,
-        base: Option<&str>,
+        base: &str,
+        keep_mine: bool,
     ) -> Result<SaveReceipt, EngineError> {
         let mut state = lock(&self.state);
         let open = state
@@ -245,21 +271,15 @@ impl Engine {
             .as_mut()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+        if !keep_mine && open.hash != base {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        let on_disk = open.read_revision(base)?;
         let composed = open
             .document
             .compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?;
-        let base = base.unwrap_or(open.hash.as_str()).to_owned();
-        let on_disk = fs::read(&open.path).ok();
-        if on_disk.as_deref().map(store::hash).as_deref() != Some(base.as_str()) {
-            return Err(EngineError::ExternalEditConflict);
-        }
-        if on_disk.as_deref() != Some(composed.source().as_bytes()) {
-            store::write_atomic(&open.path, composed.source().as_bytes(), &base).map_err(
-                |error| match error {
-                    WriteError::Changed => EngineError::ExternalEditConflict,
-                    WriteError::Io(error) => EngineError::SaveFailed(error.to_string()),
-                },
-            )?;
+        if on_disk != composed.source().as_bytes() {
+            open.write_from(composed.source(), base)?;
         }
         open.hash = store::hash(composed.source().as_bytes());
         open.stamp = Stamp::of(&open.path)?;
@@ -269,23 +289,90 @@ impl Engine {
         Ok(SaveReceipt { revision })
     }
 
-    /// Checks the open branch against the Spanish norm: the slips in the bytes as saved, with no
-    /// model and no network. Nothing is written.
+    /// Copies the saved, open branch to the clipboard and records the successful copy.
     ///
     /// # Errors
-    /// When the branch is not the open one.
-    pub fn check_norm(&self, work_id: &str, branch_id: &str) -> Result<NormReport, EngineError> {
+    /// If this branch is no longer open, the on-disk bytes have changed, or the clipboard write fails.
+    pub fn copy_for_publishing(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        revision: &str,
+        date: &str,
+        write_clipboard: impl FnOnce(&str, &str) -> Result<(), EngineError>,
+    ) -> Result<CopyReceipt, EngineError> {
+        let work = self.work(work_id)?;
         let state = lock(&self.state);
         let open = state
             .open
             .as_ref()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        let slips = norm_check(&open.document);
-        Ok(NormReport {
-            revision: open.hash.clone(),
-            slips: slips.iter().map(norm_slip).collect(),
+        if !open.publishable {
+            return Err(EngineError::Invalid(
+                "the branch is not publishable".to_owned(),
+            ));
+        }
+        if open.hash != revision {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        let bytes = open.read_revision(revision)?;
+        let source = String::from_utf8(bytes)
+            .map_err(|_| EngineError::Invalid("the branch is not UTF-8 text".to_owned()))?;
+        let copy = Document::parse(source).publishing_copy();
+        write_clipboard(&copy.plain, &copy.html)?;
+        drop(state);
+        let recorded = decisions::append(
+            &work,
+            &Decision {
+                date,
+                branch: branch_id,
+                action: Action::Copy,
+            },
+        )
+        .is_ok();
+        Ok(CopyReceipt {
+            minutes: u32::try_from(copy.minutes).unwrap_or(u32::MAX),
+            recorded,
         })
+    }
+
+    /// Checks the open branch against the Spanish norm: the slips in the bytes as saved, with no
+    /// model and no network. The branch is not written. The check adds one dated entry to the work's
+    /// decision log with the count of slips it found, a clean result included; no consistency pass
+    /// has run.
+    ///
+    /// # Errors
+    /// When the branch is not the open one or its saved text cannot be read.
+    pub fn check_norm(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        date: &str,
+    ) -> Result<NormReport, EngineError> {
+        let (work, report) = {
+            let state = lock(&self.state);
+            let open = state
+                .open
+                .as_ref()
+                .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+                .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+            (state.work(work_id)?, saved_norm_report(open)?)
+        };
+        // The check matters more than its record, as a copy does. A decision log that cannot take the
+        // entry leaves the check as it is: the author still sees the slips.
+        drop(decisions::append(
+            &work,
+            &Decision {
+                date,
+                branch: branch_id,
+                action: Action::Check {
+                    norm_warnings: report.slips.len(),
+                    consistency: false,
+                },
+            },
+        ));
+        Ok(report)
     }
 
     /// Fixes every norm slip of the open branch in one change, splicing only the slips' bytes, and
@@ -311,10 +398,7 @@ impl Engine {
         }
         let slips = norm_check(&open.document);
         let source = splice_slips(open.document.source(), &slips);
-        store::write_atomic(&open.path, source.as_bytes(), base).map_err(|error| match error {
-            WriteError::Changed => EngineError::ExternalEditConflict,
-            WriteError::Io(error) => EngineError::SaveFailed(error.to_string()),
-        })?;
+        open.write_from(&source, base)?;
         // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
         // or undo would name the wrong one.
         let document = open.document.resplice(source);
@@ -359,23 +443,28 @@ impl Engine {
 
     fn read_branch(
         &self,
+        work: &Path,
         work_id: &str,
         branch_id: &str,
+        previous: Option<&Open>,
     ) -> Result<(BranchView, Open), EngineError> {
-        let work = self.work(work_id)?;
-        let nodes = tree::scan(&work, &self.kit);
+        let nodes = tree::scan(work, &self.kit);
         let index = nodes
             .iter()
             .position(|node| node.id == branch_id)
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
-        let path = tree::resolve(&work, branch_id)
+        let path = tree::resolve(work, branch_id)
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
-        let bytes = fs::read(&path)?;
-        let stamp = Stamp::of(&path)?;
-        let source = String::from_utf8(bytes.clone())
+        let source = String::from_utf8(fs::read(&path)?)
             .map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
-        let document = Document::parse(source);
-        let view = branch_view(&nodes, index, &document, store::hash(&bytes), stamp);
+        let stamp = Stamp::of(&path)?;
+        let revision = store::hash(source.as_bytes());
+        // A watcher reload of bytes the editor already has must keep the block ids from its saves.
+        let document = previous
+            .filter(|open| open.path == path && open.hash == revision)
+            .map_or_else(|| Document::parse(source), |open| open.document.clone());
+        let publishable = self.kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
+        let view = branch_view(&nodes, index, &document, revision, stamp, publishable);
         let open = Open {
             work_id: work_id.to_owned(),
             branch_id: branch_id.to_owned(),
@@ -383,6 +472,7 @@ impl Engine {
             document,
             hash: view.revision.clone(),
             stamp,
+            publishable,
         };
         Ok((view, open))
     }
@@ -394,6 +484,21 @@ impl Engine {
     fn work(&self, work_id: &str) -> Result<PathBuf, EngineError> {
         lock(&self.state).work(work_id)
     }
+}
+
+fn saved_norm_report(open: &Open) -> Result<NormReport, EngineError> {
+    let source = fs::read_to_string(&open.path)?;
+    let revision = store::hash(source.as_bytes());
+    // Keep the editor's block ids when its document matches the file.
+    let slips = if revision == open.hash {
+        norm_check(&open.document)
+    } else {
+        norm_check(&Document::parse(source))
+    };
+    Ok(NormReport {
+        revision,
+        slips: slips.iter().map(norm_slip).collect(),
+    })
 }
 
 fn branch_node(nodes: &[Node], node: &Node) -> BranchNode {
@@ -414,6 +519,7 @@ fn branch_view(
     document: &Document,
     revision: String,
     stamp: Stamp,
+    publishable: bool,
 ) -> BranchView {
     let node = &nodes[index];
     let status =
@@ -428,6 +534,7 @@ fn branch_view(
         label: node.label.clone(),
         trail: tree::trail(nodes, index),
         status,
+        publishable,
         blocks: document
             .blocks()
             .iter()
@@ -526,6 +633,8 @@ mod tests {
     /// The text of the part an interrupted save left aside in [`space_with_a_part_moved_aside`].
     const ORIGINAL: &str =
         "---\ntype: Branch\nx-vivarium-level: part\nx-vivarium-order: 2\n---\n\nLa marea subía.";
+    const WORK: &str = "tidewater";
+    const BRANCH: &str = "branches/part-2.md";
 
     /// An author space with the work "tidewater", whose branches folder holds a part that an
     /// interrupted save moved aside: the space, the branches folder and the name it was moved to.
@@ -549,6 +658,53 @@ mod tests {
         fs::write(folder.join("notes.md"), "Notas")?;
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o000))?;
         Ok(folder)
+    }
+
+    #[test]
+    fn copy_flush_refuses_a_snapshot_older_than_the_reloaded_file()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (space, branches, backup) = space_with_a_part_moved_aside()?;
+        let path = branches.join("part-2.md");
+        fs::rename(backup, &path)?;
+        let (events, _receiver) = std::sync::mpsc::channel();
+        let engine = Engine::start(events)?;
+        engine.open_space(space.path());
+        let shown = engine.open_branch(WORK, BRANCH)?;
+        let outside = format!("{ORIGINAL}\n\nNota del margen.");
+        fs::write(&path, &outside)?;
+        engine.open_branch(WORK, BRANCH)?;
+
+        let save = engine.save_branch(WORK, BRANCH, Vec::new(), &shown.revision, false);
+
+        assert!(matches!(save, Err(EngineError::ExternalEditConflict)));
+        assert_eq!(fs::read_to_string(path)?, outside);
+        Ok(())
+    }
+
+    #[test]
+    fn check_records_an_outside_edit_before_the_branch_is_reloaded()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (space, branches, backup) = space_with_a_part_moved_aside()?;
+        let path = branches.join("part-2.md");
+        fs::rename(backup, &path)?;
+        let (events, _receiver) = std::sync::mpsc::channel();
+        let engine = Engine::start(events)?;
+        engine.open_space(space.path());
+        engine.open_branch(WORK, BRANCH)?;
+        let outside = format!("{ORIGINAL} Y entonces...");
+        fs::write(&path, &outside)?;
+
+        let report = engine.check_norm(WORK, BRANCH, "2026-12-09")?;
+        let log = fs::read_to_string(space.path().join(WORK).join(".vivarium/decisions.jsonl"))?;
+
+        assert_eq!(report.revision, store::hash(outside.as_bytes()));
+        assert_eq!(report.slips.len(), 1);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&log)?["normWarnings"],
+            1
+        );
+        assert_eq!(fs::read_to_string(path)?, outside);
+        Ok(())
     }
 
     #[test]
