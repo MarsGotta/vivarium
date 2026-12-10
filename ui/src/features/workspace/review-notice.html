@@ -1,0 +1,30 @@
+@if (review.notice(); as notice) {
+  <div class="notice">
+    <ki-alert tone="warning" [heading]="notice.heading">
+      {{ notice.body }}
+      @switch (notice.action) {
+        @case ('connect') {
+          <ki-button slot="actions" variant="secondary" size="sm" (click)="review.connections.open()">{{ reviewCopy.connections }}</ki-button>
+        }
+        @case ('later') {
+          <ki-button slot="actions" variant="quaternary" size="sm" (click)="review.dismiss()">{{ reviewCopy.later }}</ki-button>
+        }
+        @case ('retry') {
+          <ki-button slot="actions" variant="secondary" size="sm" (click)="review.retry()">{{ reviewCopy.retry }}</ki-button>
+        }
+      }
+    </ki-alert>
+    @if (notice.action === 'later') {
+      <div class="lens-summary">
+        @for (item of notice.completed; track item.lens) {
+          <ki-badge size="sm" [tone]="item.lens === 'continuity' ? 'info' : 'neutral'">
+            {{ fill(reviewCopy.lensCount, { lens: reviewCopy.lensName[item.lens], count: item.count.toString() }) }}
+          </ki-badge>
+        }
+        @if (notice.unfinished; as lens) {
+          <ki-badge size="sm">{{ fill(reviewCopy.unfinishedLens, { lens: reviewCopy.lensName[lens] }) }}</ki-badge>
+        }
+      </div>
+    }
+  </div>
+}

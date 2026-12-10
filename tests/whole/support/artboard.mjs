@@ -85,6 +85,27 @@ function fill(root, vals) {
   }
 }
 
+// Expand state-card lists and conditions before filling text that uses their local bindings (review-8).
+function expandControls(root, vals) {
+  const controls = 'sc-for, sc-if';
+  for (const control of [...root.querySelectorAll(controls)]) {
+    if (control.parentElement.closest(controls)) continue;
+    const loop = control.localName === 'sc-for';
+    const binding = control.getAttribute(loop ? 'list' : 'value');
+    const value = evaluate(binding.slice(2, -2), vals);
+    const contexts = loop ? value.map((item) => ({ ...vals, [control.getAttribute('as')]: item })) : value ? [vals] : [];
+    const nodes = contexts.flatMap((context) => {
+      const clone = control.cloneNode(true);
+      const holder = document.createElement('div');
+      holder.append(...clone.childNodes);
+      expandControls(holder, context);
+      fill(holder, context);
+      return [...holder.childNodes];
+    });
+    control.replaceWith(...nodes);
+  }
+}
+
 async function instantiate(name, props) {
   const { xdc, script } = await artboard(name);
   let vals = {};
@@ -105,6 +126,7 @@ async function instantiate(name, props) {
     }
     holder.append(document.importNode(child, true));
   }
+  expandControls(holder, vals);
   fill(holder, vals);
   for (const imp of [...holder.querySelectorAll('dc-import')]) {
     const childProps = {};

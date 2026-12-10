@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use serde::Serialize;
 use vivarium_core::{Document, RootHeader, quote, split};
 
 use crate::engine::{blocks_of, edit, refused};
@@ -10,6 +11,9 @@ use crate::payload::{
     RootType, RootValue, RootView,
 };
 use crate::store::{self, Store};
+
+mod graph;
+pub(crate) use graph::review_graph;
 
 const DIRECTORY: &str = "roots";
 
@@ -130,11 +134,7 @@ impl OpenRoot {
     }
 
     fn reference_name(&self, value: &str) -> Option<String> {
-        let path = match value.strip_prefix('/') {
-            Some(relative) => PathBuf::from(relative),
-            None => Path::new(&self.id).parent()?.join(value),
-        };
-        let relative = package_path(&path)?;
+        let relative = reference_path(&self.id, value)?;
         if !concept(&relative)
             || !relative.starts_with(DIRECTORY) && !relative.starts_with("branches")
         {
@@ -295,6 +295,14 @@ fn summary(id: &str, header: Option<&RootHeader<'_>>, types: &[RootType]) -> Roo
     }
 }
 
+fn reference_path(id: &str, value: &str) -> Option<PathBuf> {
+    let path = match value.strip_prefix('/') {
+        Some(relative) => PathBuf::from(relative),
+        None => Path::new(id).parent()?.join(value),
+    };
+    package_path(&path)
+}
+
 fn package_path(path: &Path) -> Option<PathBuf> {
     let mut relative = PathBuf::new();
     for part in path.components() {
@@ -348,6 +356,59 @@ fn checked_path(work: &Path, relative: &Path) -> Result<PathBuf, EngineError> {
         }
     }
     Ok(path)
+}
+
+fn visible_component(component: Component<'_>) -> bool {
+    matches!(component, Component::Normal(name) if name.to_str().is_some_and(|name| !name.starts_with('.') && !name.contains('\\')))
+}
+
+#[derive(Serialize)]
+pub(crate) struct AgentRoot {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    source: String,
+}
+
+/// Reads a root through the held work directory and validates its concept header.
+pub(crate) fn agent_root(work: &store::Directory, id: &str) -> Option<String> {
+    read_agent_root(work, id).map(|root| root.source)
+}
+
+fn read_agent_root(work: &store::Directory, id: &str) -> Option<AgentRoot> {
+    let path = Path::new(id);
+    if !path.starts_with(DIRECTORY) || !concept(path) || !path.components().all(visible_component) {
+        return None;
+    }
+    let source = String::from_utf8(work.read(path).ok()?).ok()?;
+    let name = summary(id, Some(&RootHeader::read(split(&source).front)?), &[]).name;
+    work.is_current().then_some(AgentRoot {
+        id: id.to_owned(),
+        name,
+        source,
+    })
+}
+
+pub(crate) fn agent_roots(work: &store::Directory) -> Vec<AgentRoot> {
+    let mut roots = Vec::new();
+    scan_agent_roots(work, Path::new(DIRECTORY), &mut roots);
+    roots.sort_by(|left, right| left.id.cmp(&right.id));
+    roots
+}
+
+fn scan_agent_roots(work: &store::Directory, folder: &Path, roots: &mut Vec<AgentRoot>) {
+    for (name, directory) in work.entries(folder).unwrap_or_default() {
+        if !visible_component(Component::Normal(&name)) {
+            continue;
+        }
+        let path = folder.join(name);
+        if directory {
+            scan_agent_roots(work, &path, roots);
+        } else if let Some(id) = path.to_str()
+            && let Some(root) = read_agent_root(work, id)
+        {
+            roots.push(root);
+        }
+    }
 }
 
 pub(crate) fn catalogue(work: &Path, types: &[RootType]) -> Result<RootCatalogue, EngineError> {

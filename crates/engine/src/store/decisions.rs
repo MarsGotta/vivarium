@@ -53,18 +53,19 @@ pub(super) fn append(
     work_path: &Path,
     decision: &Decision<'_>,
     comment_id: Option<&str>,
-) -> io::Result<SavedFile> {
+) -> io::Result<(SavedFile, [u8; 32])> {
     let _append = APPENDS.lock().unwrap_or_else(PoisonError::into_inner);
     let mut file = open_log(work_path)?;
     lock_file(&file)?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
+    let before = super::integrity::digest(&bytes);
     if !comment_id.is_some_and(|id| has_comment_decision(&bytes, decision.branch, id)) {
         append_line(&mut file, &mut bytes, serde_json::to_vec(decision)?)?;
     }
-    Ok(SavedFile::new(
-        &work_path.join(".vivarium/decisions.jsonl"),
-        bytes,
+    Ok((
+        SavedFile::new(&work_path.join(".vivarium/decisions.jsonl"), bytes),
+        before,
     ))
 }
 

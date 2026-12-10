@@ -6,11 +6,12 @@ use crate::comments::{
 };
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
-    BranchView, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo, NodeStatus,
-    NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo, PublishOutcome,
-    PublishReceipt, Resume, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit,
-    RootRecordEdit, RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt,
-    SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
+    BranchView, ClaudeStatus, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo,
+    NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo,
+    PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection,
+    ReviewStage, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootRecordEdit,
+    RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus,
+    VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
 };
 
 use crate::listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
@@ -59,6 +60,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
         PublishReceipt::decl(cfg),
     ])
     .chain(root_declarations(cfg))
+    .chain(review_declarations(cfg))
     .collect()
 }
 
@@ -94,6 +96,16 @@ fn root_declarations(cfg: &Config) -> Vec<String> {
         RootType::decl(cfg),
         RootValue::decl(cfg),
         RootView::decl(cfg),
+    ]
+}
+
+fn review_declarations(cfg: &Config) -> [String; 5] {
+    [
+        ClaudeStatus::decl(cfg),
+        ReviewLens::decl(cfg),
+        ReviewStage::decl(cfg),
+        ReviewSelection::decl(cfg),
+        ReviewProgress::decl(cfg),
     ]
 }
 

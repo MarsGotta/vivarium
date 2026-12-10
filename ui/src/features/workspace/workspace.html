@@ -16,6 +16,8 @@
 </div>
 @if (publication(); as target) {
   <vv-publish-dialog [workId]="target.workId" [branch]="target.branch" (closed)="closePublish()" />
+} @else if (review.dialog(); as target) {
+  <vv-review-dialog [branch]="target.branch" />
 } @else if (store.conflict()) {
   <vv-conflict-dialog />
 }

@@ -12,9 +12,10 @@ workspace = true
 
 [dependencies]
 vivarium-core = { path = "../core" }
+percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
-rustix = { version = "1", default-features = false, features = ["fs", "std"] }
+rustix = { version = "1", default-features = false, features = ["fs", "process", "std"] }
 sha2 = "0.11"
 thiserror = "2"
 ts-rs = "12"
@@ -22,17 +23,17 @@ ts-rs = "12"
 # changes its API between majors, and the HTTP pieces its Streamable HTTP transport is mounted on.
 rmcp = { version = "=3.12.1", features = ["transport-streamable-http-server"] }
 axum = "0.8"
-tokio = { version = "1", features = ["rt", "net", "macros", "sync", "time"] }
+tokio = { version = "1", features = ["rt", "net", "macros", "sync", "time", "io-util", "process"] }
 # The cancellation token rmcp's Streamable HTTP server stops with, which the engine names to stop it.
 tokio-util = "0.7"
 # The JSON Schema of a tool's arguments, from the type that parses them; the same crate rmcp derives with.
 schemars = "1"
+tempfile = "3"
 
 [features]
 e2e-webdriver = []
 
 [dev-dependencies]
-tempfile = "3"
 # The integration tests speak MCP to the server over HTTP with the SDK's own client.
 rmcp = { version = "=3.12.1", features = ["client", "transport-streamable-http-client-reqwest"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

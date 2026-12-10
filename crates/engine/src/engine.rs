@@ -19,10 +19,11 @@ use crate::error::EngineError;
 use crate::kit::{default_kit, matches_kit};
 use crate::listen::{self, ListenSettings, SpeechEvent};
 use crate::payload::{
-    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentCreated,
-    CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange,
-    PublishInfo, PublishReceipt, Resume, RootCatalogue, RootEdits, RootType, RootView, Run,
-    SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText, WorkView,
+    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, ClaudeStatus,
+    CommentCreated, CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip,
+    OutsideChange, PublishInfo, PublishReceipt, Resume, ReviewLens, ReviewProgress, RootCatalogue,
+    RootEdits, RootType, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList,
+    VersionText, WorkView,
 };
 use crate::publish;
 use crate::roots;
@@ -42,7 +43,9 @@ pub enum EngineEvent {
     /// The open branch's file changed on disk in a way Vivarium did not write.
     BranchChangedOutside(OutsideChange),
     /// An agent left a review comment on a branch.
-    CommentCreated(CommentCreated),
+    CommentCreated(Box<CommentCreated>),
+    /// A review has changed stage.
+    ReviewProgress(ReviewProgress),
     /// A version was recorded in the author space: the versions of the open branch may have grown.
     VersionsChanged,
     /// A macOS speech utterance began or ended.
@@ -84,6 +87,42 @@ impl Open {
 }
 
 impl Open {
+    fn review_target(
+        &self,
+        work_id: String,
+        branch_id: String,
+        lenses: Vec<ReviewLens>,
+        selection: Option<crate::payload::ReviewSelection>,
+    ) -> Result<ai::review::ReviewTarget, EngineError> {
+        let selection = selection
+            .map(|selection| {
+                let spans = selection
+                    .ranges
+                    .iter()
+                    .cloned()
+                    .map(vivarium_core::CommentSpan::from)
+                    .collect::<Vec<_>>();
+                if selection.revision != self.hash
+                    || vivarium_core::CommentProse::new(&self.document)
+                        .range(&spans)
+                        .is_none()
+                {
+                    return Err(EngineError::Invalid(
+                        "the selected passage is no longer available".to_owned(),
+                    ));
+                }
+                Ok(selection.ranges)
+            })
+            .transpose()?;
+        Ok(ai::review::ReviewTarget {
+            work_id,
+            branch_id,
+            lenses,
+            selection,
+            revision: self.hash.clone(),
+        })
+    }
+
     pub(crate) fn review_cards(
         &self,
         store: &mut Store,
@@ -280,7 +319,7 @@ impl Open {
         let next = splice.document;
         if self.hash != target {
             if let Err(error) = self.write_from(store, next.source(), &self.hash) {
-                drop(review.cancel());
+                drop(review.cancel(store));
                 drop(review.advance(store, &self.hash));
                 return Err(error);
             }
@@ -364,7 +403,7 @@ impl State {
     }
 }
 
-fn lock<T>(state: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(state: &Mutex<T>) -> MutexGuard<'_, T> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -454,12 +493,17 @@ pub struct Engine {
     // Keep the listener outside State so stopping it can wait for writes that need State.
     server: Arc<Mutex<WorkServer>>,
     now: ai::Now,
+    claude: Arc<ai::claude::Jobs>,
 }
 
 #[derive(Default)]
 struct WorkServer {
+    review: Option<ai::review::ReviewRun>,
+    vivarium: Option<ai::Vivarium>,
+    work_id: Option<String>,
     opening: Option<(String, store::Directory)>,
-    running: Option<ai::Running>,
+    #[cfg(any(test, all(debug_assertions, feature = "e2e-webdriver")))]
+    test_server: Option<ai::Running>,
 }
 
 impl Engine {
@@ -499,6 +543,7 @@ impl Engine {
             root_types: root_types.into(),
             server: Arc::new(Mutex::new(WorkServer::default())),
             now: Arc::new(now),
+            claude: Arc::default(),
         })
     }
 
@@ -572,25 +617,48 @@ impl Engine {
         let Some((id, work)) = server.opening.take_if(|(id, _)| id == work_id) else {
             return;
         };
-        drop(server.running.take());
+        drop(server.review.take());
+        server.work_id = Some(id.clone());
+        server.vivarium = self.work_tools(id, work);
+        #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
+        {
+            server.test_server = None;
+            if std::env::var_os("VIVARIUM_DEBUG_MCP_AGENT").is_some() {
+                server.test_server = server.vivarium.clone().and_then(ai::start);
+                if let Some(running) = &server.test_server {
+                    ai::test_agent::launch(running.address, &running.token);
+                }
+            }
+        }
+    }
+
+    fn work_tools(&self, id: String, work: store::Directory) -> Option<ai::Vivarium> {
         if !work.is_current() {
-            return;
+            return None;
         }
         let state = Arc::downgrade(&self.state);
         let write = Arc::new(
-            move |work: &store::Directory, file: &Path, proposal: &comments::Proposal<'_>| {
+            move |work: &store::Directory,
+                  file: &Path,
+                  proposal: &comments::Proposal<'_>,
+                  scope: Option<&ai::review::Scope>| {
                 let state = state
                     .upgrade()
                     .ok_or_else(|| EngineError::Invalid("the engine is closing".to_owned()))?;
                 let mut state = lock(&state);
-                if !work.is_current() {
-                    return Err(EngineError::Invalid("the open work has moved".to_owned()));
-                }
                 let _files = store::review::lock_at(work)?;
+                let branch = file
+                    .strip_prefix(work.path())
+                    .map_err(std::io::Error::other)?;
+                if !work.is_current() || scope.is_some_and(|scope| !scope.permits_write(branch)) {
+                    return Err(EngineError::Invalid(
+                        "the branch is outside the active review".to_owned(),
+                    ));
+                }
                 comments::propose(&mut state.store, work, file, proposal)
             },
         );
-        server.running = ai::Vivarium::new(
+        ai::Vivarium::new(
             id,
             work,
             self.kit.clone(),
@@ -598,7 +666,92 @@ impl Engine {
             self.now.clone(),
             write,
         )
-        .and_then(ai::start);
+    }
+
+    /// Checks the author's own Claude Code session through the CLI.
+    pub async fn claude_status(&self) -> ClaudeStatus {
+        self.claude.run(None).await
+    }
+
+    /// Uses the CLI's official sign-in or sign-out. The browser and session belong to the CLI.
+    pub async fn claude_auth(&self, sign_in: bool) -> ClaudeStatus {
+        self.claude.run(Some(sign_in)).await
+    }
+
+    /// Stops waiting for a browser sign-in that the author cancelled.
+    pub fn cancel_claude_auth(&self) {
+        self.claude.cancel_auth();
+    }
+
+    /// Stops and reaps the current review process, if any.
+    pub fn cancel_review(&self) {
+        drop(lock(&self.server).review.take());
+    }
+
+    /// Opens Anthropic's own setup instructions in the default browser.
+    ///
+    /// # Errors
+    /// When macOS cannot open the instructions.
+    pub fn claude_setup(&self) -> Result<(), EngineError> {
+        ai::claude::setup()?;
+        Ok(())
+    }
+
+    /// Starts a review in the background. Progress and comments arrive through the event channel.
+    ///
+    /// # Errors
+    /// When the branch is no longer open, another review is active, or the worker cannot start.
+    pub fn start_review(
+        &self,
+        work_id: String,
+        branch_id: String,
+        lenses: Vec<ReviewLens>,
+        selection: Option<crate::payload::ReviewSelection>,
+    ) -> Result<(), EngineError> {
+        let mut server = lock(&self.server);
+        let mut state = lock(&self.state);
+        let open = state
+            .open
+            .as_ref()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id);
+        let open = open.ok_or_else(|| EngineError::NotFound(branch_id.clone()))?;
+        if self.claude.stopping()
+            || server.work_id.as_ref() != Some(&work_id)
+            || lenses.is_empty()
+            || server
+                .review
+                .as_ref()
+                .is_some_and(ai::review::ReviewRun::active)
+        {
+            return Err(EngineError::Invalid(
+                "a review cannot start on this branch".to_owned(),
+            ));
+        }
+        let Some(vivarium) = server.vivarium.clone() else {
+            let _ = self
+                .events
+                .send(EngineEvent::ReviewProgress(ReviewProgress {
+                    work_id,
+                    branch_id,
+                    stage: crate::payload::ReviewStage::McpUnavailable,
+                    lens: lenses.first().copied(),
+                    comments_by_lens: Vec::new(),
+                }));
+            return Ok(());
+        };
+        let target = open.review_target(work_id, branch_id, lenses, selection)?;
+        let audit = state
+            .store
+            .review_integrity(vivarium.directory().clone(), &target.branch_id);
+        drop(state);
+        server.review = Some(ai::review::start(
+            vivarium,
+            self.claude.clone(),
+            self.events.clone(),
+            target,
+            audit,
+        )?);
+        Ok(())
     }
 
     /// What opening a work offers to pick up: "Dónde estamos", and the branch whose file changed
@@ -633,7 +786,9 @@ impl Engine {
 
     /// Stops the listener, drains its writes and records the last version before quitting.
     pub fn shutdown(&self) {
+        self.claude.stop();
         self.close_work();
+        self.claude.wait();
     }
 
     /// Lists the work's roots and the types provided by its kit.
@@ -685,6 +840,7 @@ impl Engine {
     ) -> Result<RootView, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
         let kind = self.root_type(&work, type_id)?;
         let root = roots::create(&mut state.store, &work, kind, name, date)?;
         let view = root.view(self.root_types_for(&work));
@@ -705,6 +861,7 @@ impl Engine {
     ) -> Result<RootView, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
         let State {
             open_root, store, ..
         } = &mut *state;
@@ -994,6 +1151,7 @@ impl Engine {
     ) -> Result<CopyReceipt, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
         let open = state
             .open
             .as_ref()
@@ -1053,17 +1211,19 @@ impl Engine {
         };
         // The check matters more than its record, as a copy does. A decision log that cannot take the
         // entry leaves the check as it is: the author still sees the slips.
-        drop(state.store.append_decision(
-            &work,
-            &Decision {
-                date,
-                branch: branch_id,
-                action: Action::Check {
-                    norm_warnings: report.slips.len(),
-                    consistency: false,
+        if let Ok(_files) = store::review::lock(&work) {
+            drop(state.store.append_decision(
+                &work,
+                &Decision {
+                    date,
+                    branch: branch_id,
+                    action: Action::Check {
+                        norm_warnings: report.slips.len(),
+                        consistency: false,
+                    },
                 },
-            },
-        ));
+            ));
+        }
         Ok(report)
     }
 
@@ -1130,6 +1290,7 @@ impl Engine {
     ) -> Result<AddedBranch, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
         let nodes = tree::scan(&work, &self.kit);
         let id = tree::add_branch(
             &mut state.store,

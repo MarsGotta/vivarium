@@ -14,6 +14,7 @@
 
 mod git;
 mod history;
+mod integrity;
 mod versions;
 
 mod decisions;
@@ -29,7 +30,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Instant, UNIX_EPOCH};
 
 use rustix::fs::{
@@ -41,6 +42,7 @@ use sha2::{Digest, Sha256};
 pub(crate) use decisions::{Action, Decision};
 pub(crate) use directory::Directory;
 pub(crate) use history::last_saved;
+pub(crate) use integrity::ReviewIntegrity;
 pub(crate) use versions::{Outcome, SavedFile, bytes_of, list, record, recover};
 
 /// When the files that are waiting may be put into a version.
@@ -56,6 +58,7 @@ pub(crate) struct Store {
     pending: BTreeMap<PathBuf, SavedFile>,
     saved_at: Option<Instant>,
     expects_repository: bool,
+    review_writes: Weak<ReviewIntegrity>,
 }
 
 impl Store {
@@ -72,14 +75,16 @@ impl Store {
         bytes: &[u8],
         base: &str,
     ) -> Result<(), WriteError> {
+        let proof = self.review_write(path);
         write_stamped(CWD, path, bytes, base)?;
-        self.remember(SavedFile::new(path, bytes.to_vec()));
+        self.remember_write(SavedFile::new(path, bytes.to_vec()), proof);
         Ok(())
     }
 
     pub(crate) fn create(&mut self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        let proof = self.review_write(path);
         create_new(CWD, path, bytes)?;
-        self.remember(SavedFile::new(path, bytes.to_vec()));
+        self.remember_write(SavedFile::new(path, bytes.to_vec()), proof);
         Ok(())
     }
 
@@ -107,9 +112,35 @@ impl Store {
         decision: &Decision<'_>,
         comment_id: Option<&str>,
     ) -> io::Result<()> {
-        let file = decisions::append(work, decision, comment_id)?;
+        let proof = self.review_write(&work.join(".vivarium/decisions.jsonl"));
+        let (file, before) = decisions::append(work, decision, comment_id)?;
+        if let Some(proof) = proof {
+            proof.appended(&file, before);
+        }
         self.remember(file);
         Ok(())
+    }
+
+    /// Observes writes only for the open work and while its review is active.
+    pub(crate) fn review_integrity(
+        &mut self,
+        work: Directory,
+        branch: &str,
+    ) -> Arc<ReviewIntegrity> {
+        let audit = Arc::new(ReviewIntegrity::new(work, branch));
+        self.review_writes = Arc::downgrade(&audit);
+        audit
+    }
+
+    fn review_write(&self, path: &Path) -> Option<integrity::ReviewWrite> {
+        self.review_writes.upgrade()?.writing(path)
+    }
+
+    fn remember_write(&mut self, file: SavedFile, proof: Option<integrity::ReviewWrite>) {
+        if let Some(proof) = proof {
+            proof.record(Some(&file));
+        }
+        self.remember(file);
     }
 
     fn remember(&mut self, file: SavedFile) {

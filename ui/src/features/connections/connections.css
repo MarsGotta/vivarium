@@ -1,0 +1,219 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: auto;
+}
+
+.screen.welcome {
+  background: var(--vv-paper);
+}
+
+.bar {
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+}
+
+.welcome h1, .welcome p, .connections-page h1, .description {
+  margin: 0;
+}
+
+
+.intro-page {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px 48px;
+}
+
+.intro-column {
+  width: 100%;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.sprout {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--vv-moss);
+  color: var(--vv-ink-inverse);
+  display: grid;
+  place-items: center;
+}
+
+.sprout ki-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.intro-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: var(--vv-font-prose);
+}
+
+.intro-heading h1 {
+  font-size: 56px;
+  line-height: 64px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.intro-heading p {
+  font-size: 20px;
+  line-height: 32px;
+  color: var(--vv-ink-2);
+}
+
+.promises {
+  list-style: none;
+  margin: 0;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--vv-line);
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink-2);
+}
+
+.promises li {
+  display: flex;
+  gap: 12px;
+}
+
+.promises ki-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 3px;
+  color: var(--vv-moss);
+}
+
+.vocabulary {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+
+.vocabulary dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+}
+
+.vocabulary dl div {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--vv-line);
+}
+
+.vocabulary dt {
+  font: 500 16px/22px var(--vv-font-prose);
+}
+
+.vocabulary dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+
+.connections-page {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: center;
+  padding: 48px 24px 64px;
+}
+
+.connections-page.connected {
+  padding-top: 56px;
+}
+
+.connection-column {
+  width: 100%;
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.connected .connection-column {
+  gap: 32px;
+}
+
+.connection-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.connected .connection-heading {
+  gap: 14px;
+}
+
+.connection-heading .sprout {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.connection-heading .sprout ki-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.connection-heading h1 {
+  font: 500 36px/44px var(--vv-font-prose);
+  letter-spacing: -0.015em;
+}
+
+.description {
+  color: var(--vv-ink-2);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* Keep the service region the height drawn for all three cards. */
+.services {
+  min-height: 256px;
+}
+
+.connected .services {
+  min-height: 255px;
+}
+
+.continue {
+  margin-top: 68px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.connected .continue {
+  margin-top: 100px;
+}
+
+.continue .vv-meta {
+  margin-left: auto;
+}

@@ -165,17 +165,25 @@ impl<'a> CommentProse<'a> {
     /// An exact Markdown occurrence takes precedence when both forms appear.
     #[must_use]
     pub fn proposal_range(&self, quote: &str) -> Option<Range<usize>> {
+        self.proposal_in(quote, 0..self.text.len())
+    }
+
+    /// Locates a proposal within the passage the author chose to review.
+    #[must_use]
+    pub fn proposal_in(&self, quote: &str, scope: Range<usize>) -> Option<Range<usize>> {
         if quote.is_empty() || quote.contains('\0') {
             return None;
         }
         let body = self.document.body_start;
         self.document.source()[body..]
             .match_indices(quote)
-            .find_map(|(start, _)| self.project_range(body + start..body + start + quote.len()))
+            .filter_map(|(start, _)| self.project_range(body + start..body + start + quote.len()))
+            .find(|range| scope.start <= range.start && range.end <= scope.end)
             .or_else(|| {
                 self.text
+                    .get(scope.clone())?
                     .find(quote)
-                    .map(|start| start..start + quote.len())
+                    .map(|start| scope.start + start..scope.start + start + quote.len())
             })
     }
 

@@ -17,10 +17,10 @@
 // journeys, design) opens the app off screen. Only a debug build reads it: the installed app opens on
 // screen as always.
 //
-// Each launch gets its own port and its own HOME, so no state survives from one launch to the next
-// except what the space itself holds.
+// Each launch gets its own port, its own HOME and a fresh WebKit data store. State survives
+// from one launch to the next only in the author space.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -99,10 +99,14 @@ export async function launchApp(folder, { appearance, env: extra = {}, sandbox }
   const binary = appBinary();
   const port = await freePort();
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-home-')));
+  // Test launches have no login-shell Claude unless the test installs its own fake.
+  const shell = path.join(home, 'login-shell');
+  writeFileSync(shell, '#!/bin/sh\nprintf "\\000%s\\000" "${0%/*}"\n', { mode: 0o700 });
   const output = [];
   const env = {
     ...process.env,
     HOME: home,
+    SHELL: shell,
     TAURI_WEBDRIVER_PORT: String(port),
     WDIO_EMBEDDED_SERVER: 'true',
     VIVARIUM_DEBUG_WINDOW: 'offscreen',
@@ -110,11 +114,12 @@ export async function launchApp(folder, { appearance, env: extra = {}, sandbox }
   delete env.VIVARIUM_DEBUG_APPEARANCE;
   if (appearance) env.VIVARIUM_DEBUG_APPEARANCE = appearance;
   Object.assign(env, extra);
+  const appArgs = folder ? [folder] : [];
   // Pass the interposer setting after sandbox-exec, which cannot inherit DYLD settings.
   const command = sandbox ? '/usr/bin/sandbox-exec' : binary;
   const args = sandbox
-    ? ['-p', sandbox, '/usr/bin/env', ...Object.entries(extra).map(([name, value]) => `${name}=${value}`), binary, folder]
-    : [folder];
+    ? ['-p', sandbox, '/usr/bin/env', ...Object.entries(extra).map(([name, value]) => `${name}=${value}`), binary, ...appArgs]
+    : appArgs;
   const child = spawn(command, args, {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],

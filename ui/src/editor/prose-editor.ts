@@ -195,6 +195,11 @@ export class ProseEditor {
     }
   }
 
+  reviewSelection(): CommentRange[] | null {
+    const { doc, selection } = this.editor.state;
+    return selection.empty ? null : rangesOf(doc, selection.from, selection.to);
+  }
+
   commentSelection(): { ranges: CommentRange[]; quote: string; top: number; left: number } | null {
     if (!this.editor.isEditable) return null;
     const { doc, selection } = this.editor.state;

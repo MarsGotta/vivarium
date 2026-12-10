@@ -3,11 +3,11 @@
 
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CommentAction, CommentCard,
-    CommentEditState, CommentPlacement, CommentReceipt, CopyReceipt, Engine, EngineError,
-    ErrorCode, ListenSettings, NormReport, PublishInfo, PublishReceipt, Resume, RootCatalogue,
-    RootEdits, RootView, SaveReceipt, SpaceStatus, SpeechControl, SpeechVoice, VersionList,
-    VersionText, WorkView,
+    AddOption, AddedBranch, ApiError, BlockEdit, BranchView, ClaudeStatus, CommentAction,
+    CommentCard, CommentEditState, CommentPlacement, CommentReceipt, CopyReceipt, Engine,
+    EngineError, ErrorCode, ListenSettings, NormReport, PublishInfo, PublishReceipt, Resume,
+    ReviewLens, ReviewSelection, RootCatalogue, RootEdits, RootView, SaveReceipt, SpaceStatus,
+    SpeechControl, SpeechVoice, VersionList, VersionText, WorkView,
 };
 
 use crate::{
@@ -309,6 +309,49 @@ async fn restore_version(
 }
 
 #[tauri::command]
+async fn claude_status(engine: State<'_, Engine>) -> Reply<ClaudeStatus> {
+    Ok(engine.claude_status().await)
+}
+
+#[tauri::command]
+async fn claude_auth(engine: State<'_, Engine>, sign_in: bool) -> Reply<ClaudeStatus> {
+    Ok(engine.claude_auth(sign_in).await)
+}
+
+#[tauri::command]
+fn cancel_claude_auth(engine: State<'_, Engine>) {
+    engine.cancel_claude_auth();
+}
+
+#[tauri::command]
+async fn claude_setup(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, |engine| engine.claude_setup()).await
+}
+
+#[tauri::command]
+async fn start_review(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    lenses: Vec<ReviewLens>,
+    selection: Option<ReviewSelection>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.start_review(work_id, branch_id, lenses, selection)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn cancel_review(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, |engine| {
+        engine.cancel_review();
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
 async fn listen_settings(
     engine: State<'_, Engine>,
     next: Option<ListenSettings>,
@@ -403,6 +446,12 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         branch_versions,
         version_text,
         restore_version,
+        claude_status,
+        claude_auth,
+        cancel_claude_auth,
+        claude_setup,
+        start_review,
+        cancel_review,
         listen_settings,
         speech_voices,
         speech_control,
@@ -410,6 +459,6 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         open_root,
         preview_root,
         create_root,
-        save_root
+        save_root,
     ]
 }

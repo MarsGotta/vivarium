@@ -2,7 +2,10 @@
   <p class="review-empty vv-meta" role="status">{{ copy.unavailable }}</p>
 } @else {
   <div class="review-head">
-    <strong>{{ openLine() }}</strong>
+    <div class="review-summary">
+      <strong>{{ openLine() }}</strong>
+      <span class="vv-meta" [hidden]="!review.description()">{{ review.description() }}</span>
+    </div>
     @if (store.labels().length) {
       <div class="review-actions" role="group" [attr.aria-label]="copy.filter">
         <ki-button variant="outline" size="xs" toggle [selected]="store.label() === null" (click)="store.label.set(null)">{{ copy.all }}</ki-button>
@@ -13,6 +16,7 @@
     }
   </div>
   <div class="review-list">
+    <vv-review-notice />
     @if (store.draft(); as draft) {
       <div class="review-card review-state">
         <label class="vv-meta" for="comment-note">{{ copy.own }}</label>

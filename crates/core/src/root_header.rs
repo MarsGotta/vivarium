@@ -105,6 +105,14 @@ impl<'a> RootHeader<'a> {
         values
     }
 
+    /// The decoded strings in the header, including nested field values.
+    #[must_use]
+    pub fn field_values(&self) -> Vec<String> {
+        let mut values = Vec::new();
+        collect_text(&self.mapping, &mut values);
+        values
+    }
+
     /// Whether a string can be edited without touching anchors, comments or other fields.
     #[must_use]
     pub fn can_edit_text(&self, key: &str) -> bool {

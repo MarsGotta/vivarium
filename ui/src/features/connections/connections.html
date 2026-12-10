@@ -1,0 +1,52 @@
+<div class="vv-window screen" [class.welcome]="store.screen() === 'welcome'">
+  <header class="bar" data-tauri-drag-region><div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div></header>
+  @if (store.screen() === 'welcome') {
+    <main class="intro-page">
+      <div class="intro-column">
+        <div class="sprout" aria-hidden="true"><ki-icon name="sprout" /></div>
+        <div class="intro-heading">
+          <h1>{{ welcome.title }}</h1>
+          <p>{{ welcome.body }}</p>
+        </div>
+        <ul class="promises">
+          @for (promise of welcome.promises; track promise.icon) {
+            <li><ki-icon [name]="promise.icon" aria-hidden="true" />{{ promise.text }}</li>
+          }
+        </ul>
+        <section class="vocabulary" [attr.aria-label]="welcome.vocabulary">
+          <p class="vv-eyebrow">{{ welcome.vocabulary }}</p>
+          <dl>
+            @for (entry of welcome.terms; track entry.term) {
+              <div><dt>{{ entry.term }}</dt><dd>{{ entry.meaning }}</dd></div>
+            }
+          </dl>
+        </section>
+        <ki-button variant="primary" (click)="store.open()">{{ welcome.start }}</ki-button>
+      </div>
+    </main>
+  } @else {
+    <main class="connections-page" [class.connected]="store.connected()">
+      <div class="connection-column">
+        <div class="connection-heading">
+          @if (store.connected()) {
+            <div class="sprout" aria-hidden="true"><ki-icon name="sprout" /></div>
+          } @else if (store.firstUse()) {
+            <p class="vv-eyebrow">{{ copy.firstStep }}</p>
+          } @else {
+            <p class="vv-eyebrow">{{ copy.open }}</p>
+          }
+          <h1>{{ copy.heading }}</h1>
+          <p class="description">{{ store.connected() ? copy.connectedIntro : copy.intro }}</p>
+        </div>
+        <div class="services">
+          <vv-claude-card />
+        </div>
+        <div class="continue">
+          <ki-button variant="primary" [disabled]="!store.connected()" (click)="store.close()">{{ copy.next }}</ki-button>
+          <ki-button variant="quaternary" (click)="store.close()">{{ copy.without }}</ki-button>
+          <span class="vv-meta">{{ copy.withoutNote }}</span>
+        </div>
+      </div>
+    </main>
+  }
+</div>

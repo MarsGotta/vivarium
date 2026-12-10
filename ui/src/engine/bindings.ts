@@ -198,6 +198,10 @@ author: CommentAuthor,
  */
 label: CommentLabel | null,
 /**
+ * The work-relative root contradicted by this comment, if supplied.
+ */
+root: string | null,
+/**
  * The original quote.
  */
 quote: string,
@@ -853,6 +857,16 @@ unreadable: string | null,
  * The file token a save must match.
  */
 revision: string, }
+
+export type ClaudeStatus = { "kind": "missing" } | { "kind": "outdated" } | { "kind": "signedOut" } | { "kind": "connected", account: string | null, } | { "kind": "error" };
+
+export type ReviewLens = "craft" | "voice" | "tone" | "continuity" | "norm";
+
+export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "reviewing" | "done" | "missing" | "outdated" | "signedOut" | "mcpUnavailable" | "usageLimit" | "integrityError" | "error";
+
+export interface ReviewSelection { revision: string, ranges: CommentRange[], }
+
+export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, lens: ReviewLens | null, commentsByLens: number[], }
 
 export interface ListenSettings { voice: string | null, speed: number, }
 

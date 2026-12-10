@@ -34,10 +34,14 @@ impl Sidecar {
         self.bytes.is_some()
     }
 
-    pub(crate) fn clear(&mut self) -> io::Result<()> {
+    pub(crate) fn clear(&mut self, store: &Store) -> io::Result<()> {
         if self.bytes.is_some() {
             let (parent, name) = self.destination(false)?;
+            let proof = store.review_write(&self.work.path().join(&self.relative));
             unlinkat(&parent, name, AtFlags::empty())?;
+            if let Some(proof) = proof {
+                proof.record(None);
+            }
             self.bytes = None;
         }
         Ok(())
@@ -61,6 +65,8 @@ impl Sidecar {
         if self.bytes.as_ref() == Some(&bytes) {
             return Ok(());
         }
+        let path = self.work.path().join(&self.relative);
+        let proof = store.review_write(&path);
         let (parent, name) = self.destination(self.bytes.is_none())?;
         match &self.bytes {
             Some(old) => {
@@ -68,10 +74,7 @@ impl Sidecar {
             }
             None => create_new(parent.as_fd(), name, &bytes)?,
         }
-        store.remember(SavedFile::new(
-            &self.work.path().join(&self.relative),
-            bytes.clone(),
-        ));
+        store.remember_write(SavedFile::new(&path, bytes.clone()), proof);
         self.bytes = Some(bytes);
         Ok(())
     }

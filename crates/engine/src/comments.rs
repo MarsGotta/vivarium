@@ -87,6 +87,9 @@ pub struct Comment {
     pub author: CommentAuthor,
     /// Its editorial label, if any.
     pub label: Option<CommentLabel>,
+    /// The work-relative root contradicted by this comment, if supplied.
+    #[serde(default)]
+    pub root: Option<String>,
     /// The original quote.
     pub quote: String,
     /// Context before the quote.
@@ -236,6 +239,8 @@ struct Leaves {
 pub(crate) struct Proposal<'a> {
     pub(crate) quote: &'a str,
     pub(crate) label: Option<CommentLabel>,
+    pub(crate) root: Option<&'a str>,
+    pub(crate) selection: Option<(&'a str, &'a [CommentSpan])>,
     pub(crate) rationale: &'a str,
     pub(crate) proposal: Option<&'a str>,
     pub(crate) at: &'a str,
@@ -255,15 +260,14 @@ pub(crate) fn propose(
     let revision = hash(source.as_bytes());
     let document = Document::parse(source);
     let prose = CommentProse::new(&document);
-    let range = prose
-        .proposal_range(proposal.quote)
-        .ok_or_else(missing_quote)?;
+    let range = proposal_range(&prose, &revision, proposal).ok_or_else(missing_quote)?;
     let anchor = prose.quote(range.clone()).ok_or_else(missing_quote)?;
     let mut review = Review::read_at(work, branch, &revision)?;
     let comment = Comment {
         id: random::uuid()?,
         author: CommentAuthor::Ai,
         label: proposal.label,
+        root: proposal.root.map(str::to_owned),
         quote: anchor.quote,
         prefix: anchor.prefix,
         suffix: anchor.suffix,
@@ -281,6 +285,20 @@ pub(crate) fn propose(
     review.comments.push(comment.clone());
     review.save_leaves(store)?;
     Ok(comment)
+}
+
+fn proposal_range(
+    prose: &CommentProse<'_>,
+    revision: &str,
+    proposal: &Proposal<'_>,
+) -> Option<Range<usize>> {
+    match proposal.selection {
+        Some((base, spans)) if base == revision => {
+            prose.proposal_in(proposal.quote, prose.range(spans)?)
+        }
+        Some(_) => None,
+        None => prose.proposal_range(proposal.quote),
+    }
 }
 
 fn missing_quote() -> EngineError {
@@ -418,8 +436,8 @@ impl Review {
         Ok(())
     }
 
-    pub(crate) fn cancel(&mut self) -> Result<(), EngineError> {
-        self.pending.clear()?;
+    pub(crate) fn cancel(&mut self, store: &Store) -> Result<(), EngineError> {
+        self.pending.clear(store)?;
         Ok(())
     }
 
@@ -446,7 +464,7 @@ impl Review {
             return self.finish(store, work, branch, pending);
         }
         // A different revision supplies no proof that an unconfirmed splice was installed.
-        self.cancel()
+        self.cancel(store)
     }
 
     pub(crate) fn finish(
@@ -466,7 +484,7 @@ impl Review {
             &pending.comment.id,
         )?;
         self.record(store, pending.comment)?;
-        self.cancel()
+        self.cancel(store)
     }
 
     pub(crate) fn cards(&self, document: &Document) -> Vec<CommentCard> {
@@ -676,6 +694,7 @@ impl Review {
             id,
             author: CommentAuthor::Author,
             label: None,
+            root: None,
             quote: anchor.quote,
             prefix: anchor.prefix,
             suffix: anchor.suffix,

@@ -16,6 +16,7 @@ use tauri::{Emitter, Manager};
 use vivarium_engine::{Engine, EngineEvent};
 
 const OUTSIDE_CHANGE_EVENT: &str = "branch-changed-outside";
+const REVIEW_PROGRESS_EVENT: &str = "review-progress";
 const COMMENT_CREATED_EVENT: &str = "comment-created";
 const VERSIONS_CHANGED_EVENT: &str = "versions-changed";
 
@@ -83,6 +84,9 @@ fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
                 }
                 EngineEvent::CommentCreated(created) => {
                     let _ = handle.emit(COMMENT_CREATED_EVENT, created);
+                }
+                EngineEvent::ReviewProgress(progress) => {
+                    let _ = handle.emit(REVIEW_PROGRESS_EVENT, progress);
                 }
                 EngineEvent::VersionsChanged => {
                     let _ = handle.emit(VERSIONS_CHANGED_EVENT, ());

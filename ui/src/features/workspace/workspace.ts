@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { es } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
 import { ListenStore } from '../../state/listen.store';
+import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
 import { RootPane } from '../roots';
 import { ConflictDialog } from './conflict-dialog';
@@ -9,6 +10,7 @@ import { EditorPane } from './editor-pane';
 import { Navigator } from './navigator';
 import { Panel } from './panel';
 import { PublishDialog } from './publish-dialog';
+import { ReviewDialog } from './review-dialog';
 import { StatusBar } from './status-bar';
 import { TitleBar } from './title-bar';
 
@@ -17,13 +19,14 @@ import { TitleBar } from './title-bar';
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ListenStore],
-  imports: [TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane],
+  imports: [TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, ReviewDialog],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
 })
 export class Workspace {
   protected readonly listen = inject(ListenStore);
   protected readonly store = inject(WorkStore);
+  protected readonly review = inject(ReviewStore);
   protected readonly title = computed(() => this.store.work()?.title ?? '');
   protected readonly crumb = computed(() => {
     const roots = this.store.roots;

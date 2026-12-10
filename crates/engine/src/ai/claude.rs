@@ -1,0 +1,259 @@
+//! Claude Code owns login. A review starts with only Vivarium's MCP tools.
+
+mod jobs;
+mod process;
+mod stream;
+#[cfg(test)]
+mod tests;
+
+pub(crate) use jobs::Jobs;
+
+use std::ffi::OsString;
+use std::io;
+use std::net::SocketAddr;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{ExitStatus, Stdio};
+use std::time::Duration;
+
+use serde::Deserialize;
+use tokio::process::{Child, Command};
+use tokio::sync::Mutex;
+use tokio_util::sync::CancellationToken;
+
+use crate::payload::{ClaudeStatus, ReviewStage};
+
+const TOKEN: &str = "VIVARIUM_MCP_TOKEN";
+const MIN_VERSION: (u32, u32, u32) = (2, 1, 302);
+const SHELL_TIMEOUT: Duration = Duration::from_secs(3);
+const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
+
+#[derive(Default)]
+pub(crate) struct Claude(Mutex<Option<OsString>>);
+
+impl Claude {
+    async fn command(&self, stop: &CancellationToken) -> io::Result<Command> {
+        let mut cached = tokio::select! {
+            biased;
+            () = stop.cancelled() => return Err(io::ErrorKind::Interrupted.into()),
+            cache = self.0.lock() => cache,
+        };
+        if let Some(path) = cached.as_deref()
+            && let Some(program) = executable(path)
+        {
+            return Ok(process::command(program, path));
+        }
+        *cached = None;
+        let path = process::login_path(stop, SHELL_TIMEOUT)
+            .await
+            .map_err(io::Error::other)?;
+        let program = executable(&path).ok_or(io::ErrorKind::NotFound)?;
+        let command = process::command(program, &path);
+        *cached = Some(path);
+        Ok(command)
+    }
+
+    async fn status(&self, stop: &CancellationToken) -> ClaudeStatus {
+        let mut command = match self.command(stop).await {
+            Ok(command) => command,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return ClaudeStatus::Missing,
+            Err(_) => return ClaudeStatus::Error,
+        };
+        let found = process::output(command.arg("--version"), stop, STATUS_TIMEOUT).await;
+        match found {
+            Ok((exit, stdout)) if exit.success() => match version(&stdout) {
+                Some(found) if found < MIN_VERSION => ClaudeStatus::Outdated,
+                Some(_) => self.account_status(stop).await,
+                None => ClaudeStatus::Error,
+            },
+            _ => ClaudeStatus::Error,
+        }
+    }
+
+    async fn account_status(&self, stop: &CancellationToken) -> ClaudeStatus {
+        let Ok(mut command) = self.command(stop).await else {
+            return ClaudeStatus::Error;
+        };
+        match process::output(command.args(["auth", "status"]), stop, STATUS_TIMEOUT).await {
+            Ok((exit, stdout)) => account(exit, &stdout),
+            Err(_) => ClaudeStatus::Error,
+        }
+    }
+
+    async fn auth(&self, sign_in: bool, stop: &CancellationToken) -> ClaudeStatus {
+        let action = if sign_in { "login" } else { "logout" };
+        let Ok(mut command) = self.command(stop).await else {
+            return ClaudeStatus::Error;
+        };
+        let result = process::output(command.args(["auth", action]), stop, LOGIN_TIMEOUT).await;
+        if stop.is_cancelled() {
+            return ClaudeStatus::SignedOut;
+        }
+        match result {
+            Ok((exit, _)) if exit.success() => self.account_status(stop).await,
+            _ => ClaudeStatus::Error,
+        }
+    }
+
+    pub(super) async fn review(
+        &self,
+        address: SocketAddr,
+        token: &str,
+        prompt: &str,
+        stop: &CancellationToken,
+        report: impl FnMut(ReviewStage),
+    ) -> ReviewStage {
+        match self.status(stop).await {
+            ClaudeStatus::Connected { .. } => {}
+            ClaudeStatus::Missing => return ReviewStage::Missing,
+            ClaudeStatus::Outdated => return ReviewStage::Outdated,
+            ClaudeStatus::SignedOut => return ReviewStage::SignedOut,
+            ClaudeStatus::Error => return ReviewStage::Error,
+        }
+        let Ok(directory) = tempfile::Builder::new()
+            .prefix("vivarium-review-")
+            .tempdir_in("/private/tmp")
+        else {
+            return ReviewStage::Error;
+        };
+        let Ok(command) = self.command(stop).await else {
+            return ReviewStage::Error;
+        };
+        observe(
+            review_command(command, directory.path(), address, token, prompt),
+            stop,
+            report,
+        )
+        .await
+    }
+}
+
+fn executable(path: &std::ffi::OsStr) -> Option<PathBuf> {
+    std::env::split_paths(path)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join("claude"))
+        .find(|file| {
+            file.metadata()
+                .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+        })
+}
+
+fn version(stdout: &[u8]) -> Option<(u32, u32, u32)> {
+    let version = std::str::from_utf8(stdout)
+        .ok()?
+        .split_whitespace()
+        .next()?;
+    let mut parts = version.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts.next()?.split('-').next()?.parse().ok()?;
+    Some((major, minor, patch))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Account {
+    logged_in: bool,
+    auth_method: Option<String>,
+    email: Option<String>,
+}
+
+fn account(exit: ExitStatus, stdout: &[u8]) -> ClaudeStatus {
+    let Ok(account) = serde_json::from_slice::<Account>(stdout) else {
+        return ClaudeStatus::Error;
+    };
+    match (
+        exit.code(),
+        account.logged_in,
+        account.auth_method.as_deref(),
+    ) {
+        (Some(0), true, Some("claude.ai")) => ClaudeStatus::Connected {
+            account: account.email,
+        },
+        (Some(0), true, _) | (Some(1 | 0), false, _) => ClaudeStatus::SignedOut,
+        _ => ClaudeStatus::Error,
+    }
+}
+
+pub(crate) fn setup() -> io::Result<()> {
+    let status = std::process::Command::new("/usr/bin/open")
+        .arg("https://code.claude.com/docs/en/setup")
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other("could not open Claude Code setup"))
+    }
+}
+
+fn review_command(
+    mut command: Command,
+    directory: &Path,
+    address: SocketAddr,
+    token: &str,
+    prompt: &str,
+) -> Command {
+    let mcp = serde_json::json!({"mcpServers": {"vivarium": {
+        "type": "http",
+        "url": format!("http://{address}{}", super::server::PATH),
+        "headers": {"Authorization": "Bearer ${VIVARIUM_MCP_TOKEN}"}
+    }}});
+    command.env(TOKEN, token).current_dir(directory).args([
+        "-p",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--strict-mcp-config",
+        "--mcp-config",
+        &mcp.to_string(),
+        "--setting-sources=",
+        "--settings",
+        r#"{"disableAllHooks":true,"autoMemoryEnabled":false}"#,
+        "--tools",
+        "",
+        "--allowedTools",
+        "mcp__vivarium__*",
+        "--permission-mode",
+        "dontAsk",
+        "--no-session-persistence",
+        "--",
+        prompt,
+    ]);
+    command
+}
+
+async fn observe(
+    mut command: Command,
+    stop: &CancellationToken,
+    report: impl FnMut(ReviewStage),
+) -> ReviewStage {
+    let Ok(mut child) = process::spawn(command.stdout(Stdio::piped()), stop) else {
+        return ReviewStage::Error;
+    };
+    let stage = tokio::select! {
+        biased;
+        () = stop.cancelled() => ReviewStage::Cancelled,
+        stage = read_review(&mut child, report) => stage,
+    };
+    if stage != ReviewStage::Done {
+        process::terminate(&mut child).await;
+    }
+    stage
+}
+
+async fn read_review(child: &mut Child, mut report: impl FnMut(ReviewStage)) -> ReviewStage {
+    let Some(stdout) = child.stdout.take() else {
+        return ReviewStage::Error;
+    };
+    let mut stream = stream::Stream::new(stdout);
+    if !stream.init().await {
+        return ReviewStage::McpUnavailable;
+    }
+    report(ReviewStage::ReadingBranch);
+    let result = stream.finish(report).await;
+    if result == ReviewStage::Done && !child.wait().await.is_ok_and(|status| status.success()) {
+        return ReviewStage::Error;
+    }
+    result
+}

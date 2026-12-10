@@ -4,7 +4,7 @@ use std::io::Write;
 use std::net::SocketAddr;
 use std::process::{Command, Stdio};
 
-pub(super) fn launch(address: SocketAddr, token: &str) {
+pub(crate) fn launch(address: SocketAddr, token: &str) {
     let Some(program) = std::env::var_os("VIVARIUM_DEBUG_MCP_AGENT") else {
         return;
     };
