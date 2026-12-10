@@ -88,7 +88,7 @@ export class NormStore {
       return;
     }
     editor.applyNormFix(current.slips);
-    this.work.writtenOutsideSave(branchId, receipt.revision);
+    this.work.writtenOutsideSave(branchId, receipt.revision, receipt.readingMinutes);
     await this.runCheck(work.id, loaded, edits);
   }
 

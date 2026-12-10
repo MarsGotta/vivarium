@@ -42,6 +42,7 @@ tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
 # set in. The copy for publishing puts its text on the pasteboard with them too.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVSpeechSynthesis", "std"] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSPasteboard", "NSPasteboardItem", "std"] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSString", "std"] }
 

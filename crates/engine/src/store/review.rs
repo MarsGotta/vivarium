@@ -95,7 +95,17 @@ fn sidecar(work: &Directory, branch: &Path, folder: &str) -> io::Result<Sidecar>
     let relative = branch.strip_prefix(work.path()).map_err(io::Error::other)?;
     let mut name = relative.as_os_str().to_os_string();
     name.push(".json");
-    let relative = Path::new(".vivarium").join(folder).join(name);
+    read_sidecar(work, Path::new(".vivarium").join(folder).join(name))
+}
+
+pub(crate) fn space_settings(root: &Path) -> io::Result<Sidecar> {
+    read_sidecar(
+        &Directory::open(root)?,
+        PathBuf::from(".vivarium/space.json"),
+    )
+}
+
+fn read_sidecar(work: &Directory, relative: PathBuf) -> io::Result<Sidecar> {
     let bytes = match work.read(&relative) {
         Ok(source) => Some(source),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,

@@ -90,12 +90,12 @@ async function waitForServer(port, child, output) {
 
 /**
  * Starts the app on `folder` and opens a WebDriver session to it. `env` adds variables to the app's own
- * (support/hold-rename.mjs uses it to load its interposer).
+ * (support/hold-rename.mjs uses it to load its interposer). `sandbox` is an optional macOS sandbox profile.
  * Returns `{ browser, pid, home, output, close, crash }`; `pid` is the app's process, `close()` ends the session
  * and the process, and `crash()` ends the process at once, as a crash would. The app opens off screen, with
  * VIVARIUM_DEBUG_WINDOW=offscreen, whatever the caller's own environment holds.
  */
-export async function launchApp(folder, { appearance, env: extra = {} } = {}) {
+export async function launchApp(folder, { appearance, env: extra = {}, sandbox } = {}) {
   const binary = appBinary();
   const port = await freePort();
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-home-')));
@@ -110,7 +110,12 @@ export async function launchApp(folder, { appearance, env: extra = {} } = {}) {
   delete env.VIVARIUM_DEBUG_APPEARANCE;
   if (appearance) env.VIVARIUM_DEBUG_APPEARANCE = appearance;
   Object.assign(env, extra);
-  const child = spawn(binary, [folder], {
+  // Pass the interposer setting after sandbox-exec, which cannot inherit DYLD settings.
+  const command = sandbox ? '/usr/bin/sandbox-exec' : binary;
+  const args = sandbox
+    ? ['-p', sandbox, '/usr/bin/env', ...Object.entries(extra).map(([name, value]) => `${name}=${value}`), binary, folder]
+    : [folder];
+  const child = spawn(command, args, {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });

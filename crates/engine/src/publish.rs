@@ -25,7 +25,7 @@ use std::{
 use vivarium_core::{Document, is_published, mark_published, split};
 
 use crate::comments::{CommentEditState, CommentPlacement};
-use crate::engine::{Open, advance_review, blocks_of};
+use crate::engine::{Open, advance_review, blocks_of, reading_minutes};
 use crate::error::EngineError;
 use crate::payload::{BlockEdit, PublishOutcome, PublishReceipt};
 use crate::store::{self, Stamp, Store};
@@ -77,6 +77,7 @@ pub(crate) fn publish(
     Ok(PublishReceipt {
         outcome,
         revision: open.hash.clone(),
+        reading_minutes: reading_minutes(&open.document),
         blocks: reload.then(|| blocks_of(&open.document)),
         comments: reload
             .then(|| open.review_cards(store, work).ok())

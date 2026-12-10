@@ -8,7 +8,7 @@
       <vv-editor-pane />
       <!-- Retomar gives the editor's paper the whole width beside the navigator. -->
       @if (!store.resume()) {
-        <vv-panel (publish)="openPublish()" />
+        <vv-panel [hidden]="listen.session() !== null" (publish)="openPublish()" />
       }
     }
   </div>

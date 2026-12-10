@@ -5,13 +5,15 @@ use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CommentAction, CommentCard,
     CommentEditState, CommentPlacement, CommentReceipt, CopyReceipt, Engine, EngineError,
-    ErrorCode, NormReport, PublishInfo, PublishReceipt, Resume, RootCatalogue, RootEdits, RootView,
-    SaveReceipt, SpaceStatus, VersionList, VersionText, WorkView,
+    ErrorCode, ListenSettings, NormReport, PublishInfo, PublishReceipt, Resume, RootCatalogue,
+    RootEdits, RootView, SaveReceipt, SpaceStatus, SpeechControl, SpeechVoice, VersionList,
+    VersionText, WorkView,
 };
 
 use crate::{
     clipboard, clock,
     shell::{self, Closing},
+    speech,
 };
 
 type Reply<T> = Result<T, ApiError>;
@@ -307,6 +309,25 @@ async fn restore_version(
 }
 
 #[tauri::command]
+async fn listen_settings(
+    engine: State<'_, Engine>,
+    next: Option<ListenSettings>,
+) -> Reply<ListenSettings> {
+    blocking(&engine, move |engine| engine.listen_settings(next)).await
+}
+
+// Synchronous Tauri commands run on the main thread, which owns the system synthesizer.
+#[tauri::command]
+fn speech_voices() -> Reply<Vec<SpeechVoice>> {
+    speech::voices().map_err(|error| error.to_api())
+}
+
+#[tauri::command]
+fn speech_control(engine: State<'_, Engine>, control: SpeechControl) -> Reply<()> {
+    speech::control(&engine, control).map_err(|error| error.to_api())
+}
+
+#[tauri::command]
 async fn list_roots(engine: State<'_, Engine>, work_id: String) -> Reply<RootCatalogue> {
     blocking(&engine, move |engine| engine.list_roots(&work_id)).await
 }
@@ -382,6 +403,9 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         branch_versions,
         version_text,
         restore_version,
+        listen_settings,
+        speech_voices,
+        speech_control,
         list_roots,
         open_root,
         preview_root,

@@ -1,4 +1,4 @@
-<main #pane class="pane" [class.reading]="reading()" [class.vv-resuming]="resuming()">
+<main #pane class="pane" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()">
   @if (reading(); as version) {
     <div class="version-bar" role="status">
       <ki-icon class="version-icon" name="history" aria-hidden="true" />
@@ -17,27 +17,57 @@
       </div>
     </div>
   }
-  <!-- The editor stays where it is, with its text, its history and what is not saved yet: it is only covered while a version is read. -->
-  <div class="column" [hidden]="reading()">
-    <vv-resume-section />
-    <div class="part">
-      @if (view(); as current) {
-        <div class="heading">
-          <h1>{{ current.label }}</h1>
-          @if (badge(); as word) {
-            <ki-badge size="sm">{{ word }}</ki-badge>
-          }
-        </div>
-      }
-      <div #host class="prose-host" [hidden]="!view()"></div>
+  <div #scroller class="listen-scroll">
+    @if (listening()) {
+      <div class="listen-header">
+        <p class="vv-meta">{{ listenTrail() }}</p>
+      </div>
+    } @else if (canStart()) {
+      <div class="listen-header">
+        <ki-tooltip [label]="listenCopy.shortcut" placement="bottom">
+          <ki-icon-button variant="quaternary" size="sm" [label]="listenCopy.start" aria-keyshortcuts="Alt+Meta+L"
+            [disabled]="editorBusy()" (click)="startListen(false)">
+            <ki-icon name="headphones" />
+          </ki-icon-button>
+        </ki-tooltip>
+      </div>
+    }
+    <!-- The editor stays where it is, with its text, its history and what is not saved yet: it is only covered while a version is read. -->
+    <div class="column" [hidden]="reading()">
+      <vv-resume-section />
+      <div class="part">
+        @if (view(); as current) {
+          <div class="heading">
+            <h1>{{ current.label }}</h1>
+            @if (badge(); as word) {
+              <ki-badge size="sm">{{ word }}</ki-badge>
+            }
+            @if (listening()) {
+              <span class="vv-meta">{{ readingTime() }}</span>
+            }
+          </div>
+        }
+        <div #host class="prose-host" [hidden]="!view()"></div>
+      </div>
     </div>
+    @if (visibleSelection(); as point) {
+      <div class="vv-pop selection-actions" role="toolbar" [attr.aria-label]="commentCopy.selection"
+        [style.top.px]="point.top" [style.left.px]="point.left">
+        @if (point.comment) {
+          <ki-button variant="quaternary" size="sm" (pointerdown)="preserveSelection($event)" (click)="comment()">
+            <ki-icon slot="start" name="message-square-plus" />{{ commentCopy.comment }}
+          </ki-button>
+        }
+        @if (point.listen) {
+          <ki-button variant="quaternary" size="sm" (pointerdown)="preserveSelection($event)" (click)="startListen(true)">
+            <ki-icon slot="start" name="headphones" />{{ listenCopy.selection }}
+          </ki-button>
+        }
+      </div>
+    }
   </div>
-  @if (!reading() && selection(); as point) {
-    <div class="vv-pop selection-actions" role="toolbar" [attr.aria-label]="commentCopy.selection"
-      [style.top.px]="point.top" [style.left.px]="point.left">
-      <ki-button variant="quaternary" size="sm" (pointerdown)="preserveSelection($event)" (click)="comment()">
-        <ki-icon slot="start" name="message-square-plus" />{{ commentCopy.comment }}
-      </ki-button>
-    </div>
+  <vv-listen-player #player />
+  @if (listen.error(); as error) {
+    <p class="vv-pop listen-error" role="status">{{ error === 'settings' ? listenCopy.settingsError : listenCopy.playbackError }}</p>
   }
 </main>

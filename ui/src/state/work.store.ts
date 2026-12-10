@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
 import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, OutsideChange, PublishReceipt, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
@@ -15,6 +15,7 @@ type ReviewResult = 'done' | 'stale' | 'failed' | 'pending';
 export interface Loaded {
   view: BranchView;
   revision: string;
+  readingMinutes: WritableSignal<number>;
 }
 
 /** The author's text and the file disagree: another program changed the file. */
@@ -99,6 +100,7 @@ export class WorkStore {
     const view = this.loaded()?.view;
     return view ? { ...view, status: this.branchStatus() } : null;
   });
+  readonly readingMinutes = computed(() => this.loaded()?.readingMinutes() ?? null);
   readonly rows = computed(() => visibleNodes(this.work()?.nodes ?? [], this.expanded()));
   /** Whether the author space keeps versions: the panel's tab that lists them is shown then, and only then. */
   readonly keepsVersions = computed(() => this.work()?.keepsVersions === true);
@@ -338,10 +340,11 @@ export class WorkStore {
    * The engine wrote the open branch outside a save, as a fix does: `revision` is what the file holds
    * now, and the next read of the saved file, as the copy makes, starts from it.
    */
-  writtenOutsideSave(branchId: string, revision: string): void {
+  writtenOutsideSave(branchId: string, revision: string, readingMinutes: number): void {
     const loaded = this.loaded();
     if (loaded?.view.id !== branchId) return;
     loaded.revision = revision;
+    loaded.readingMinutes.set(readingMinutes);
     this.refreshCommentPlacements();
     void this.loadVersions();
   }
@@ -398,6 +401,7 @@ export class WorkStore {
     const before = loaded.revision;
     loaded.revision = receipt.revision;
     if (receipt.blocks && action.kind === 'accept') {
+      if (receipt.reading_minutes !== null) loaded.readingMinutes.set(receipt.reading_minutes);
       this.bridge.editor?.applyCommentBlocks(receipt.blocks, action.ranges, before, receipt.revision);
       this.editSerial.update((count) => count + 1);
       this.savedEditSerial.set(this.editSerial());
@@ -446,9 +450,10 @@ export class WorkStore {
 
   private showPublication(loaded: Loaded, receipt: PublishReceipt): void {
     if (receipt.blocks) {
-      this.show({ ...loaded.view, status: 'published', blocks: receipt.blocks, comments: receipt.comments, revision: receipt.revision });
+      this.show({ ...loaded.view, status: 'published', blocks: receipt.blocks, comments: receipt.comments,
+        revision: receipt.revision, readingMinutes: receipt.readingMinutes });
     } else {
-      this.writtenOutsideSave(loaded.view.id, receipt.revision);
+      this.writtenOutsideSave(loaded.view.id, receipt.revision, receipt.readingMinutes);
       this.showBranchStatus(loaded.view, 'published');
     }
   }
@@ -506,6 +511,7 @@ export class WorkStore {
     try {
       const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: theirs.revision, keepMine: true, review: editor.reviewEdits() });
       loaded.revision = receipt.revision;
+      loaded.readingMinutes.set(receipt.readingMinutes);
     } catch (error) {
       if (error instanceof EngineError && error.code === 'externalEditConflict') await this.present();
       else this.saveState.set('unsaved');
@@ -579,7 +585,7 @@ export class WorkStore {
     this.bridge.editor?.load(view.blocks);
     this.setCommentCards(view.comments);
     this.savedEditSerial.set(this.editSerial());
-    this.loaded.set({ view, revision: view.revision });
+    this.loaded.set({ view, revision: view.revision, readingMinutes: signal(view.readingMinutes) });
     this.showBranchStatus(view, view.status);
     const nodes = this.work()?.nodes ?? [];
     this.expanded.update((open) => new Set([...open, ...ancestorsOf(nodes, view.id)]));
@@ -648,6 +654,7 @@ export class WorkStore {
     try {
       const receipt = await this.engine.saveBranch(work.id, loaded.view.id, edits, { base: loaded.revision, review: editor.reviewEdits() });
       loaded.revision = receipt.revision;
+      loaded.readingMinutes.set(receipt.readingMinutes);
     } catch (error) {
       return this.saveRefused(error);
     }

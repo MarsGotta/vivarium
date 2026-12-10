@@ -14,6 +14,7 @@ import type { Block, BlockEdit, CommentCard, CommentEditState, CommentPlacement,
 import { type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
 import { FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
+import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
 import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-marks';
 import { closeHistory } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
@@ -31,6 +32,12 @@ export interface ProseEditorOptions {
   onEdit: () => void;
   onSelection: () => void;
   onComment: (id: string) => void;
+  listen?: {
+    reset: () => void;
+    edited: () => void;
+    jump: (position: number, fixedOffset?: number) => void;
+    viewport: () => { scroller: HTMLElement; player: Element | null };
+  };
 }
 
 export class ProseEditor {
@@ -39,10 +46,13 @@ export class ProseEditor {
   private known = new Set<string>();
   private suppressEdit = false;
   private readonly selectionChanged: () => void;
+  private readonly listen: ProseEditorOptions['listen'];
 
   constructor(options: ProseEditorOptions) {
     this.element = options.element;
     this.selectionChanged = options.onSelection;
+    const listen = options.listen;
+    this.listen = listen;
     this.editor = new Editor({
       element: options.element,
       injectCSS: false,
@@ -57,6 +67,7 @@ export class ProseEditor {
         UniqueBlockIds,
         KeepFixedBlocks,
         NormMarks,
+        ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
         CommentMarks.configure({ select: options.onComment }),
         Placeholder.configure({ placeholder: options.placeholder }),
       ],
@@ -71,6 +82,9 @@ export class ProseEditor {
         },
       },
       onSelectionUpdate: options.onSelection,
+      onTransaction: ({ transaction }) => {
+        if (transaction.docChanged) listen?.edited();
+      },
       onUpdate: () => {
         if (!this.suppressEdit) options.onEdit();
       },
@@ -79,6 +93,7 @@ export class ProseEditor {
 
   /** Takes the editor off the screen at once, so what is shown is never a branch the author has left. */
   hide(): void {
+    this.listen?.reset();
     this.element.hidden = true;
   }
 
@@ -89,6 +104,7 @@ export class ProseEditor {
 
   /** Shows a branch's blocks. Neither an edit nor an undo step: the history starts again. */
   load(blocks: readonly Block[]): void {
+    this.listen?.reset();
     const doc = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));
     const state = EditorState.create({ schema: this.editor.schema, doc, plugins: this.editor.state.plugins });
     this.editor.view.updateState(state);
@@ -133,6 +149,50 @@ export class ProseEditor {
   reviewEdits(): CommentEditState {
     const checkpoint: unknown = this.editor.state.doc.attrs[CHECKPOINT];
     return { placements: this.commentPlacements(), checkpoint: typeof checkpoint === 'string' ? checkpoint : null };
+  }
+
+  listenMarks(): ReturnType<typeof LISTEN_KEY.getState> {
+    return LISTEN_KEY.getState(this.editor.state) ?? null;
+  }
+
+  showListen(marks: ListenMarksState | null): void {
+    this.editor.view.dispatch(this.editor.state.tr.setMeta(LISTEN_KEY, marks));
+  }
+
+  hasListenText(): boolean {
+    return hasListenText(this.editor.state.doc);
+  }
+
+  listenSentences(selection = this.listenMarks()?.selection ?? null): Sentence[] {
+    return sentencesOf(this.editor.state.doc, selection);
+  }
+
+  listenSelection(): { from: number; to: number } | null {
+    const { from, to } = this.editor.state.selection;
+    return from < to ? { from, to } : null;
+  }
+
+  selectionPoint(): { top: number; left: number } | null {
+    const selection = this.listenSelection();
+    return selection ? this.editor.view.coordsAtPos(selection.from) : null;
+  }
+
+  revealListenSentence(): void {
+    if (this.editor.view.hasFocus()) return;
+    const targets = this.listen?.viewport();
+    if (!targets?.player) return;
+    const { scroller, player } = targets;
+    const marked = Array.from(this.element.querySelectorAll('.vv-reading'), (node) => Array.from(node.getClientRects())).flat();
+    if (!marked.length) return;
+    const viewport = scroller.getBoundingClientRect();
+    const top = Math.min(...marked.map((rect) => rect.top));
+    const bottom = Math.max(...marked.map((rect) => rect.bottom));
+    const visibleBottom = Math.min(viewport.bottom, player.getBoundingClientRect().top);
+    if (top < viewport.top || bottom - top > visibleBottom - viewport.top) {
+      scroller.scrollTop += top - viewport.top;
+    } else if (bottom > visibleBottom) {
+      scroller.scrollTop += Math.ceil(bottom - visibleBottom);
+    }
   }
 
   commentSelection(): { ranges: CommentRange[]; quote: string; top: number; left: number } | null {

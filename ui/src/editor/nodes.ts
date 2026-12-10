@@ -9,6 +9,7 @@ import type { Decoration, NodeView } from '@tiptap/pm/view';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
 import type { FixedMarks } from './norm-marks';
+import type { FixedListenMark } from './listen-marks';
 
 /** A paragraph that remembers which block of the file it came from. */
 export const IdentifiedParagraph = Paragraph.extend({
@@ -69,18 +70,21 @@ class FixedBlockView implements NodeView {
     this.dom.className = 'vv-fixed';
     const text = String(node.attrs['text'] ?? '');
     this.dom.textContent = '';
-    let at = 0;
-    for (const [from, to] of markedRanges(decorations)) {
-      const start = Math.max(from, at);
-      if (to <= start) continue;
-      if (start > at) this.dom.append(text.slice(at, start));
-      const span = document.createElement('span');
-      span.className = 'vv-spell';
-      span.textContent = text.slice(start, to);
-      this.dom.append(span);
-      at = to;
+    const marks = markedRanges(decorations);
+    const edges = [...new Set([0, text.length, ...marks.flatMap(({ from, to }) => [from, to])])].sort((a, b) => a - b);
+    for (let index = 1; index < edges.length; index += 1) {
+      const from = edges[index - 1];
+      const to = edges[index];
+      const classes = marks.filter((mark) => from >= mark.from && to <= mark.to).map((mark) => mark.className);
+      if (classes.length) {
+        const span = document.createElement('span');
+        span.className = classes.join(' ');
+        span.textContent = text.slice(from, to);
+        this.dom.append(span);
+      } else {
+        this.dom.append(text.slice(from, to));
+      }
     }
-    if (at < text.length) this.dom.append(text.slice(at));
   }
 
   ignoreMutation(): boolean {
@@ -88,14 +92,15 @@ class FixedBlockView implements NodeView {
   }
 }
 
-/** The slip ranges a read-only block's node decorations carry, in order. */
-function markedRanges(decorations: readonly Decoration[]): [number, number][] {
-  const ranges: [number, number][] = [];
-  for (const deco of decorations) {
-    const { marks } = deco.spec as FixedMarks;
-    if (marks) ranges.push(...marks);
-  }
-  return ranges.sort((a, b) => a[0] - b[0]);
+/** Inline ranges carried by the read-only block's node decorations. */
+function markedRanges(decorations: readonly Decoration[]): FixedListenMark[] {
+  return decorations.flatMap((deco) => {
+    const { marks, listen } = deco.spec as Partial<FixedMarks & { listen: FixedListenMark[] }>;
+    return [
+      ...(marks ?? []).map(([from, to]) => ({ from, to, className: 'vv-spell' })),
+      ...(listen ?? []),
+    ];
+  });
 }
 
 const IDS_KEY = new PluginKey('vivarium-block-ids');

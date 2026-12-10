@@ -214,6 +214,8 @@ pub enum CommentAction {
 pub struct CommentReceipt {
     /// The updated branch revision.
     pub revision: String,
+    /// Reading time when acceptance changed the prose.
+    pub reading_minutes: Option<u32>,
     /// Updated cards in prose order.
     pub cards: Vec<CommentCard>,
     /// The updated editor document, if acceptance changed the prose.

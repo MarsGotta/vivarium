@@ -250,6 +250,8 @@ pub struct BranchView {
     pub publishable: bool,
     /// Its prose.
     pub blocks: Vec<Block>,
+    /// Reading time of the saved prose in minutes.
+    pub reading_minutes: u32,
     /// A token for the bytes read, opaque to the UI.
     pub revision: String,
     /// When the file last changed, in seconds since 1970.
@@ -325,6 +327,8 @@ pub enum BlockEdit {
 pub struct SaveReceipt {
     /// A token for the bytes now on disk.
     pub revision: String,
+    /// Reading time of the saved prose in minutes.
+    pub reading_minutes: u32,
 }
 
 /// Result of writing both clipboard flavors for a branch.
@@ -461,6 +465,8 @@ pub struct PublishReceipt {
     pub outcome: PublishOutcome,
     /// A token for the bytes now on disk, opaque to the UI.
     pub revision: String,
+    /// Reading time of the saved prose in minutes.
+    pub reading_minutes: u32,
     /// The file's prose when it changed outside and must be shown in place of the old text.
     pub blocks: Option<Vec<Block>>,
     /// The comments when a different revision has to be shown.
