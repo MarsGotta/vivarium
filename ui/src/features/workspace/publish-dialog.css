@@ -1,0 +1,90 @@
+:host {
+  display: contents;
+}
+
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(var(--vv-scrim-rgb), 0.32);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  overflow: auto;
+  /* As drawn: 480 of content inside the 24 of padding, so the dialog is 528 wide. */
+  box-sizing: content-box;
+  background: var(--vv-raised);
+  border-radius: 18px;
+  box-shadow: 0 24px 64px -16px rgba(var(--vv-shadow-rgb), 0.4);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: var(--vv-font-ui);
+  color: var(--vv-ink);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+}
+
+.body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+.copy-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.marking-box {
+  border-top: 1px solid var(--vv-line);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.marking-label {
+  font-weight: 600;
+}
+
+.comment-line {
+  display: flex;
+  gap: 8px;
+  color: var(--vv-ink-2);
+  /* The box keeps its drawn size: the two lines drawn above this one wait for the changes that make
+     them work (facts and the cycle close), and this line stays where the drawing puts it. */
+  margin-top: 76px;
+}
+
+.comment-line ki-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 3px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}

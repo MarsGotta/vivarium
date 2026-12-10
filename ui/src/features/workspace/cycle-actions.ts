@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, output, signal, viewChild } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
-import type { BranchView, CopyReceipt } from '../../engine/bindings';
+import type { BranchView } from '../../engine/bindings';
+import { copyNotice } from '../../rules/phrases';
 import { NormStore } from '../../state/norm.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -40,12 +41,19 @@ export class CycleActions {
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private copying = false;
 
+  readonly publish = output<void>();
+
   protected readonly copy = es.cycle;
   protected readonly normCopy = es.norm;
   /** The open branch when it is one that can be published: only then does the "…" menu have something to offer. */
   protected readonly branch = computed(() => {
     const view = this.store.current();
     return view?.publishable ? view : null;
+  });
+  /** Whether "Marcar como publicada" is shown: the branch is publishable and is not already published. */
+  protected readonly showMarkPublished = computed(() => {
+    const view = this.branch();
+    return view !== null && view.status !== 'published';
   });
   /** The group's name, as BarraTitulo.dc.html draws it, with the open branch's own level. */
   protected readonly groupLabel = computed(() => {
@@ -67,6 +75,12 @@ export class CycleActions {
   protected check(): void {
     this.closeMenu(false);
     void this.norm.check();
+  }
+
+  /** "Marcar como publicada": opens the publish dialog. */
+  protected markPublished(): void {
+    this.closeMenu(false);
+    this.publish.emit();
   }
 
   protected toggleMenu(): void {
@@ -94,33 +108,23 @@ export class CycleActions {
 
   protected shortcut(event: Event): void {
     if (!(event instanceof KeyboardEvent) || !this.branch() || event.repeat || event.isComposing) return;
+    if (this.root.nativeElement.closest('[inert]')) return;
     event.preventDefault();
     void this.choose(false);
   }
 
   protected async choose(restoreFocus = true): Promise<void> {
     this.closeMenu(restoreFocus);
+    const workId = this.store.work()?.id;
     const branch = this.branch();
-    if (!branch || this.copying) return;
+    if (!workId || !branch || this.copying) return;
     this.copying = true;
     clearTimeout(this.noticeTimer);
     this.notice.set(null);
-    const result = await this.store.copyForPublishing();
+    const result = await this.store.copyForPublishing(workId, branch.id);
     this.copying = false;
-    this.notice.set({ text: this.message(branch, result), copied: typeof result !== 'string' });
+    this.notice.set({ text: copyNotice(branch, result), copied: typeof result !== 'string' });
     this.noticeTimer = setTimeout(() => this.notice.set(null), NOTICE_MS);
   }
 
-  private message(branch: BranchView, result: CopyReceipt | 'outside' | 'failed'): string {
-    const { level, label } = branch;
-    if (result === 'failed') return this.copy.failed;
-    if (result === 'outside') {
-      return fill(this.copy.outside, { article: agree(es.outside.article, level.gender).toLowerCase(), noun: level.noun });
-    }
-    return fill(result.recorded ? this.copy.success : this.copy.unrecorded, {
-      label,
-      copied: agree(this.copy.copied, level.gender),
-      minutes: String(result.minutes),
-    });
-  }
 }

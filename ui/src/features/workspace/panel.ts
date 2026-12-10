@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { KiIcon, KiTab, KiTabPanel, KiTabs } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { NormStore } from '../../state/norm.store';
@@ -16,4 +16,5 @@ export class Panel {
   protected readonly copy = es.panel;
   protected readonly normHeading = es.norm.heading;
   protected readonly norm = inject(NormStore);
+  readonly publish = output<void>();
 }

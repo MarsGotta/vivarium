@@ -10,13 +10,15 @@ use vivarium_core::{
     check as norm_check, field, split,
 };
 
+use crate::comments;
 use crate::error::EngineError;
 use crate::kit::default_kit;
 use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CopyReceipt,
-    Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, Resume, Run,
-    SaveReceipt, SpaceStatus, WorkView,
+    Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo,
+    PublishReceipt, Resume, Run, SaveReceipt, SpaceStatus, WorkView,
 };
+use crate::publish;
 use crate::roots;
 use crate::space::{self, Launch};
 use crate::store::decisions::{self, Action, Decision};
@@ -33,14 +35,15 @@ pub enum EngineEvent {
     BranchChangedOutside(OutsideChange),
 }
 
-struct Open {
-    work_id: String,
-    branch_id: String,
-    path: PathBuf,
-    document: Document,
-    hash: String,
-    stamp: Stamp,
-    publishable: bool,
+/// The branch in the editor: its file, the text it was read as, and the token for those bytes.
+pub(crate) struct Open {
+    pub(crate) work_id: String,
+    pub(crate) branch_id: String,
+    pub(crate) path: PathBuf,
+    pub(crate) document: Document,
+    pub(crate) hash: String,
+    pub(crate) stamp: Stamp,
+    pub(crate) publishable: bool,
 }
 
 impl Open {
@@ -52,7 +55,7 @@ impl Open {
         Ok(bytes)
     }
 
-    fn write_from(&self, source: &str, base: &str) -> Result<(), EngineError> {
+    pub(crate) fn write_from(&self, source: &str, base: &str) -> Result<(), EngineError> {
         store::write_atomic(&self.path, source.as_bytes(), base).map_err(|error| match error {
             WriteError::Changed => EngineError::ExternalEditConflict,
             WriteError::Io(error) => EngineError::SaveFailed(error.to_string()),
@@ -484,6 +487,48 @@ impl Engine {
     fn work(&self, work_id: &str) -> Result<PathBuf, EngineError> {
         lock(&self.state).work(work_id)
     }
+
+    /// What the publish dialog tells the author about the branch before they confirm.
+    ///
+    /// # Errors
+    /// When the work or the branch is not there, or the file cannot be read.
+    pub fn publish_info(&self, work_id: &str, branch_id: &str) -> Result<PublishInfo, EngineError> {
+        let work = self.work(work_id)?;
+        let file = tree::resolve(&work, branch_id)
+            .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        let source = fs::read_to_string(&file)?;
+        let minutes = Document::parse(source).publishing_copy().minutes;
+        Ok(PublishInfo {
+            open_comments: comments::open_comments(&work, &file),
+            reading_minutes: u32::try_from(minutes).unwrap_or(u32::MAX),
+        })
+    }
+
+    /// Marks the open branch as published, with the words the editor holds, in one write.
+    ///
+    /// # Errors
+    /// When the branch is not the open one, when the file changed outside since it was read and the
+    /// editor holds unsaved words, or since the read made to mark it (nothing is written), or when
+    /// the folder does not let the file be written (nothing is written).
+    pub fn publish_branch(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        edits: Option<Vec<BlockEdit>>,
+        base: &str,
+        date: &str,
+    ) -> Result<PublishReceipt, EngineError> {
+        let mut state = lock(&self.state);
+        let open = state
+            .open
+            .as_mut()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .filter(|open| open.publishable)
+            .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+        let receipt = publish::publish(open, edits, base, date)?;
+        state.reported = None;
+        Ok(receipt)
+    }
 }
 
 fn saved_norm_report(open: &Open) -> Result<NormReport, EngineError> {
@@ -535,14 +580,18 @@ fn branch_view(
         trail: tree::trail(nodes, index),
         status,
         publishable,
-        blocks: document
-            .blocks()
-            .iter()
-            .map(|block| block_view(document, block))
-            .collect(),
+        blocks: blocks_of(document),
         revision,
         modified_at: stamp.seconds(),
     }
+}
+
+pub(crate) fn blocks_of(document: &Document) -> Vec<Block> {
+    document
+        .blocks()
+        .iter()
+        .map(|block| block_view(document, block))
+        .collect()
 }
 
 fn block_view(document: &Document, block: &CoreBlock) -> Block {
@@ -567,7 +616,7 @@ fn run(run: CoreRun) -> Run {
     }
 }
 
-fn edit(edit: BlockEdit) -> Edit {
+pub(crate) fn edit(edit: BlockEdit) -> Edit {
     match edit {
         BlockEdit::Paragraph { id, runs } => Edit::Paragraph {
             id: id.unwrap_or_default(),

@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { AddOption, BranchNode, BranchView, CopyReceipt, Follow, OutsideChange, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, BlockEdit, BranchNode, BranchStatus, BranchView, CopyReceipt, Follow, OutsideChange, PublishReceipt, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, type Timers } from '../rules/autosave';
@@ -50,6 +50,9 @@ export class WorkStore {
   private opens = 0;
   private resumeBranchOpening = Promise.resolve();
   private reads = 0;
+  private publishing = false;
+  private outsideDuringPublish: OutsideChange | null = null;
+  private readonly branchStatus = signal<BranchStatus | null>(null);
 
   readonly work = signal<WorkView | null>(null);
   readonly expanded = signal<ReadonlySet<string>>(new Set());
@@ -60,7 +63,10 @@ export class WorkStore {
   readonly focusSerial = signal(0);
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
-  readonly current = computed(() => this.loaded()?.view ?? null);
+  readonly current = computed(() => {
+    const view = this.loaded()?.view;
+    return view ? { ...view, status: this.branchStatus() } : null;
+  });
   readonly rows = computed(() => visibleNodes(this.work()?.nodes ?? [], this.expanded()));
 
   constructor() {
@@ -195,16 +201,21 @@ export class WorkStore {
   }
 
   /** Flushes typing through the usual save path before asking the engine to read the saved file. */
-  async copyForPublishing(): Promise<CopyReceipt | 'outside' | 'failed'> {
-    const work = this.work();
-    const loaded = this.loaded();
-    if (!work || !loaded?.view.publishable) return 'failed';
-    if (!(await this.settle())) return this.scheduler.waitingForConflict ? 'outside' : 'failed';
-    if (loaded !== this.loaded()) {
-      return loaded.view.id === this.current()?.id ? 'outside' : 'failed';
-    }
-    return this.engine.copyForPublishing(work.id, loaded.view.id, loaded.revision).catch((error: unknown) =>
+  async copyForPublishing(workId: string, branchId: string): Promise<CopyReceipt | 'outside' | 'failed'> {
+    const loaded = this.loadedBranch(workId, branchId);
+    if (!loaded?.view.publishable) return 'failed';
+    const settled = await this.settle();
+    const current = this.loadedBranch(workId, branchId);
+    if (!current) return 'failed';
+    if (!settled) return this.scheduler.waitingForConflict ? 'outside' : 'failed';
+    if (loaded !== current) return 'outside';
+    return this.engine.copyForPublishing(workId, branchId, loaded.revision).catch((error: unknown) =>
       error instanceof EngineError && error.code === 'externalEditConflict' ? 'outside' : 'failed');
+  }
+
+  private loadedBranch(workId: string, branchId: string): Loaded | null {
+    const loaded = this.loaded();
+    return this.work()?.id === workId && loaded?.view.id === branchId ? loaded : null;
   }
 
   /** The author changed the text. */
@@ -236,6 +247,76 @@ export class WorkStore {
   writtenOutsideSave(branchId: string, revision: string): void {
     const loaded = this.loaded();
     if (loaded?.view.id === branchId) loaded.revision = revision;
+  }
+
+  /** Keep pending typing available for the confirmation while the publish dialog is open. */
+  holdForPublish(): void {
+    this.scheduler.hold();
+  }
+
+  releasePublish(): void {
+    this.scheduler.release();
+  }
+
+  async publishCurrent(workId: string, branchId: string): Promise<'published' | 'outside' | 'failed'> {
+    if (this.publishing) return 'failed';
+    this.publishing = true;
+    try {
+      await this.scheduler.hold();
+      return await this.confirmPublish(workId, branchId);
+    } catch (error) {
+      if (!(error instanceof EngineError) || error.code !== 'externalEditConflict') return 'failed';
+      await this.publishConflict(workId, branchId);
+      return 'outside';
+    } finally {
+      this.publishing = false;
+      const outside = this.outsideDuringPublish;
+      this.outsideDuringPublish = null;
+      if (outside) void this.onOutside(outside).catch(() => undefined);
+    }
+  }
+
+  private async confirmPublish(workId: string, branchId: string): Promise<'published' | 'failed'> {
+    const loaded = this.loadedBranch(workId, branchId);
+    const editor = this.bridge.editor;
+    if (!loaded || !editor) return 'failed';
+    const edits = this.scheduler.unsaved ? editor.edits() : null;
+    const receipt = await this.engine.publishBranch(workId, branchId, edits, loaded.revision);
+    if (this.loadedBranch(workId, branchId) !== loaded) return 'failed';
+    this.showPublication(loaded, receipt);
+    if (receipt.outcome === 'marked' && edits) this.acknowledgePublication(edits);
+    return 'published';
+  }
+
+  private showPublication(loaded: Loaded, receipt: PublishReceipt): void {
+    if (receipt.blocks) {
+      this.show({ ...loaded.view, status: 'published', blocks: receipt.blocks, revision: receipt.revision });
+    } else {
+      loaded.revision = receipt.revision;
+      this.showBranchStatus(loaded.view, 'published');
+    }
+  }
+
+  private acknowledgePublication(edits: BlockEdit[]): void {
+    this.bridge.editor?.acknowledge(edits);
+    this.scheduler.reset();
+    this.saveState.set('saved');
+  }
+
+  private async publishConflict(workId: string, branchId: string): Promise<void> {
+    const loaded = this.loadedBranch(workId, branchId);
+    if (!loaded) return;
+    if (this.scheduler.unsaved) this.askWhichToKeep(nowInSeconds());
+    else await this.reloadOutside(workId, loaded, undefined, true).catch(() => undefined);
+  }
+
+  private showBranchStatus(view: BranchView, status: BranchStatus | null): void {
+    this.branchStatus.set(status);
+    if (!view.publishable || !status) return;
+    this.work.update((work) => {
+      if (!work || !work.nodes.some((node) => node.id === view.id && node.status !== status)) return work;
+      return { ...work, nodes: work.nodes.map((node) => node.id === view.id ? { ...node, status } : node) };
+    });
   }
 
   /** The author chose the other program's version: the editor shows it and the text the author typed is let go. */
@@ -291,6 +372,7 @@ export class WorkStore {
 
   /** Saves what is unsaved. False when something is left that must not be lost by leaving. */
   private async settle(): Promise<boolean> {
+    if (this.publishing) return false;
     await this.scheduler.flush();
     return !this.scheduler.unsaved && this.conflict() === null;
   }
@@ -301,6 +383,7 @@ export class WorkStore {
     // Load the prose and its revision together before another action can take an editor snapshot.
     this.bridge.editor?.load(view.blocks);
     this.loaded.set({ view, revision: view.revision });
+    this.showBranchStatus(view, view.status);
     const nodes = this.work()?.nodes ?? [];
     this.expanded.update((open) => new Set([...open, ...ancestorsOf(nodes, view.id)]));
   }
@@ -335,6 +418,10 @@ export class WorkStore {
     const work = this.work();
     const loaded = this.loaded();
     if (!work || !loaded || change.workId !== work.id || change.branchId !== loaded.view.id) return;
+    if (this.publishing) {
+      this.outsideDuringPublish = change;
+      return;
+    }
     if (this.conflict()) {
       // The question is open and the file changed again: the question presents the newer version.
       await this.present(change.modifiedAt);
@@ -347,9 +434,10 @@ export class WorkStore {
     await this.reloadOutside(work.id, loaded, change.modifiedAt);
   }
 
-  private async reloadOutside(workId: string, loaded: Loaded, modifiedAt?: number): Promise<void> {
+  private async reloadOutside(workId: string, loaded: Loaded, modifiedAt?: number, afterRefusal = false): Promise<void> {
+    const revision = loaded.revision;
     const fresh = await this.engine.openBranch(workId, loaded.view.id);
-    if (this.loaded() !== loaded) return;
+    if (this.loaded() !== loaded || loaded.revision !== revision || (this.publishing && !afterRefusal)) return;
     if (this.scheduler.unsaved || this.scheduler.waitingForConflict) {
       this.askWhichToKeep(modifiedAt ?? fresh.modifiedAt);
     } else if (loaded.revision !== fresh.revision) {

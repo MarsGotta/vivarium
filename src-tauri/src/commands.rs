@@ -4,7 +4,7 @@
 use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, ApiError, BlockEdit, BranchView, CopyReceipt, Engine, EngineError,
-    ErrorCode, NormReport, Resume, SaveReceipt, SpaceStatus, WorkView,
+    ErrorCode, NormReport, PublishInfo, PublishReceipt, Resume, SaveReceipt, SpaceStatus, WorkView,
 };
 
 use crate::{
@@ -168,6 +168,33 @@ async fn add_branch(
     .await
 }
 
+#[tauri::command]
+async fn publish_info(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<PublishInfo> {
+    blocking(&engine, move |engine| {
+        engine.publish_info(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn publish_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    blocks: Option<Vec<BlockEdit>>,
+    base: String,
+) -> Reply<PublishReceipt> {
+    let date = shell::decision_date();
+    blocking(&engine, move |engine| {
+        engine.publish_branch(&work_id, &branch_id, blocks, &base, &date)
+    })
+    .await
+}
+
 /// The UI has saved what the author typed, or had nothing to save: the app may close now.
 #[tauri::command]
 fn confirm_close(app: AppHandle, closing: State<'_, Closing>) {
@@ -190,6 +217,8 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         copy_for_publishing,
         check_norm,
         fix_norm,
+        publish_info,
+        publish_branch,
         add_options,
         add_branch
     ]

@@ -1,0 +1,33 @@
+<div class="veil">
+  @if (info()) {
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pub-title">
+      <h2 class="title" id="pub-title">{{ title() }}</h2>
+      <p class="body">{{ copy.body }}</p>
+      <div class="copy-row">
+        <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="copyToClipboard()">
+          <ki-icon slot="start" name="copy" />{{ copyLabel }}
+        </ki-button>
+        <span class="vv-meta">{{ reading() }}</span>
+      </div>
+      @if (commentText(); as comments) {
+        <div class="marking-box">
+          <span class="marking-label">{{ copy.marking }}</span>
+          <span class="comment-line"><ki-icon name="info" aria-hidden="true" />{{ comments }}</span>
+        </div>
+      }
+      @if (failureText(); as message) {
+        <span class="body" role="status">{{ message }}</span>
+      }
+      @if (notice(); as message) {
+        <span class="body" role="status">{{ message }}</span>
+      }
+      @if (conflict()) {
+        <vv-conflict-dialog [embedded]="true" (resolved)="cancel()" />
+      }
+      <div class="actions">
+        <ki-button #cancelButton variant="quaternary" size="sm" [disabled]="busy()" (click)="cancel()">{{ copy.cancel }}</ki-button>
+        <ki-button variant="primary" size="sm" [disabled]="busy()" (click)="confirm()">{{ copy.confirm }}</ki-button>
+      </div>
+    </div>
+  }
+</div>

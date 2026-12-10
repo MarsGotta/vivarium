@@ -389,6 +389,38 @@ pub struct NormReport {
     pub slips: Vec<NormSlip>,
 }
 
+/// What the publish dialog tells the author before they confirm.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishInfo {
+    /// How many of the branch's comments are open.
+    pub open_comments: u32,
+    /// How many minutes the branch's prose takes to read.
+    pub reading_minutes: u32,
+}
+
+/// What confirming the publish dialog did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum PublishOutcome {
+    /// The mark was written to the branch's file.
+    Marked,
+    /// The branch already said it was published: nothing was written.
+    AlreadyPublished,
+}
+
+/// What marking a branch as published returns.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishReceipt {
+    /// What was done.
+    pub outcome: PublishOutcome,
+    /// A token for the bytes now on disk, opaque to the UI.
+    pub revision: String,
+    /// The file's prose when it changed outside and must be shown in place of the old text.
+    pub blocks: Option<Vec<Block>>,
+}
+
 impl From<&vivarium_core::Level> for LevelInfo {
     fn from(level: &vivarium_core::Level) -> Self {
         LevelInfo {

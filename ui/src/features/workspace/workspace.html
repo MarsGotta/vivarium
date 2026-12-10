@@ -1,15 +1,17 @@
-<div class="vv-window workspace">
-  <vv-title-bar [work]="title()" [crumb]="crumb()" (closed)="close()" />
+<div class="vv-window workspace" [attr.inert]="publication() ? '' : null">
+  <vv-title-bar [work]="title()" [crumb]="crumb()" (closed)="close()" (openPublish)="openPublish()" />
   <div class="row">
     <vv-navigator />
     <vv-editor-pane />
     <!-- Retomar gives the editor's paper the whole width beside the navigator: the panel returns once the offer is gone. -->
     @if (!store.resume()) {
-      <vv-panel />
+      <vv-panel (publish)="openPublish()" />
     }
   </div>
   <vv-status-bar />
 </div>
-@if (store.conflict()) {
+@if (publication(); as target) {
+  <vv-publish-dialog [workId]="target.workId" [branch]="target.branch" (closed)="closePublish()" />
+} @else if (store.conflict()) {
   <vv-conflict-dialog />
 }

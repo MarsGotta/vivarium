@@ -1,6 +1,6 @@
 // Plain TypeScript, no framework: sentences built from the copy catalog and the kit's levels.
 import { agree, es, fill } from '../copy/es';
-import type { AddOption, BranchNode, BranchStatus, Follow, LevelInfo, NodeStatus, WhereWeAre } from '../engine/bindings';
+import type { AddOption, BranchNode, BranchStatus, BranchView, CopyReceipt, Follow, LevelInfo, NodeStatus, WhereWeAre } from '../engine/bindings';
 import { calendarOf, clockOf, daysBefore } from './time';
 
 function capitalize(text: string): string {
@@ -65,6 +65,31 @@ export function badgeWord(status: BranchStatus | null, level: LevelInfo): string
 /** The title of the question about a branch that changed outside: "La parte (II) cambió fuera de Vivarium". */
 export function outsideTitle(label: string, level: LevelInfo): string {
   return fill(es.outside.title, { Article: agree(es.outside.article, level.gender), label: lowerFirst(label) });
+}
+
+export function publishWords(branch: BranchView, template: string): string {
+  const { gender } = branch.level;
+  const article = agree(es.outside.article, gender);
+  return fill(template, {
+    Article: article,
+    article: lowerFirst(article),
+    label: lowerFirst(branch.label),
+    published: agree(es.status.published, gender),
+  });
+}
+
+export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' | 'failed'): string {
+  const { level, label } = branch;
+  const copy = es.cycle;
+  if (result === 'failed') return copy.failed;
+  if (result === 'outside') {
+    return fill(copy.outside, { article: lowerFirst(agree(es.outside.article, level.gender)), noun: level.noun });
+  }
+  return fill(result.recorded ? copy.success : copy.unrecorded, {
+    label,
+    copied: agree(copy.copied, level.gender),
+    minutes: String(result.minutes),
+  });
 }
 
 /** "Otro programa la editó a las 14:52. Elige con cuál sigues." */
