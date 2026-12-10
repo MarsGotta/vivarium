@@ -32,3 +32,4 @@ import '@kimen/elements/icons/quote';
 import '@kimen/elements/icons/search';
 import '@kimen/elements/icons/triangle-alert';
 import '@kimen/elements/icons/user';
+import '@kimen/elements/icons/settings';

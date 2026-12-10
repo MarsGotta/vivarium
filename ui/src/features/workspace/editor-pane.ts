@@ -21,11 +21,13 @@ import { CommentsStore } from '../../state/comments.store';
 import { EditorBridge } from '../../state/editor-bridge';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
+import { SpellingStore } from '../../state/spelling.store';
 import { type Reading, WorkStore } from '../../state/work.store';
+import { ListenPlayer } from './listen-player';
 import { MentionController } from './mention-controller';
 import { MentionOverlay } from './mention-overlay';
-import { ListenPlayer } from './listen-player';
 import { ResumeSection } from './resume-section';
+import { SpellingMenu } from './spelling-menu';
 import { VersionProse } from './version-prose';
 
 /**
@@ -37,7 +39,7 @@ import { VersionProse } from './version-prose';
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController],
-  imports: [MentionOverlay, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, ListenPlayer, ResumeSection, VersionProse],
+  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, ListenPlayer, MentionOverlay, ResumeSection, SpellingMenu, VersionProse],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
@@ -50,6 +52,9 @@ export class EditorPane {
   private readonly store = inject(WorkStore);
   private readonly comments = inject(CommentsStore);
   private readonly norm = inject(NormStore);
+  private readonly spelling = inject(SpellingStore);
+  private readonly spellingMenu = viewChild(SpellingMenu);
+  private readonly proseRevision = signal(0);
   protected readonly mentions = inject(MentionController);
   protected readonly listen = inject(ListenStore);
   private readonly bridge = inject(EditorBridge);
@@ -107,6 +112,7 @@ export class EditorPane {
     effect(() => {
       if (this.reading() || this.store.conflict()) untracked(() => this.listen.stop());
     });
+    this.trackSpelling();
     this.followMentions();
     this.followMentionDestination();
     this.destroy.onDestroy(() => this.stop());
@@ -160,6 +166,18 @@ export class EditorPane {
       onEdit: () => this.store.edited(),
       mentionsChanged: () => this.mentionSerial.update((serial) => serial + 1),
       onSelection: () => this.positionSelection(),
+      spelling: {
+        open: (target) => {
+          this.mentions.close();
+          this.spellingMenu()?.open(target);
+        },
+        edited: (loaded) => {
+          if (loaded) this.spelling.reset();
+          else this.spelling.invalidate();
+          this.spellingMenu()?.dismiss();
+          this.proseRevision.update((revision) => revision + 1);
+        },
+      },
       listen: {
         reset: () => this.listen.stop(),
         edited: () => this.listen.edited(),
@@ -244,7 +262,22 @@ export class EditorPane {
     });
   }
 
+  private trackSpelling(): void {
+    effect((onCleanup) => {
+      this.proseRevision();
+      const rules = this.mentions.rulesRevision();
+      const work = this.store.work();
+      if (!this.editorReady() || !this.prose || !work || !this.view() || this.reading()) return;
+      onCleanup(this.spelling.refresh(this.prose, work.id, rules));
+    });
+  }
+
+  protected focusProse(): void {
+    this.prose?.focusCaret();
+  }
+
   private stop(): void {
+    this.spelling.reset();
     this.listen.stop();
     this.bridge.editor = null;
     this.prose?.destroy();

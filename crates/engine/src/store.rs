@@ -26,8 +26,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Write};
-use std::os::fd::BorrowedFd;
-use std::os::unix::fs::MetadataExt;
+use std::os::fd::{AsFd, BorrowedFd};
+use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -418,6 +418,33 @@ pub(crate) fn restore_interrupted_saves(dir: &Path) {
                 restore_folder(&path);
             }
         }
+    }
+}
+
+fn restore_space_settings(root: &Directory) {
+    let path = Path::new(review::SPACE_SETTINGS);
+    let (Ok(parent), Some(target)) = (root.parent_of(path, false), path.file_name()) else {
+        return;
+    };
+    let Ok(entries) = rustix::fs::Dir::read_from(&parent) else {
+        return;
+    };
+    let newest = entries
+        .filter_map(Result::ok)
+        .filter_map(|item| {
+            let name = Path::new(std::ffi::OsStr::from_bytes(item.file_name().to_bytes()));
+            let saved = aside_target(name.to_str()?)?;
+            if Path::new(saved) != Path::new(target) {
+                return None;
+            }
+            let stamp = statat(&parent, name, AtFlags::SYMLINK_NOFOLLOW).ok()?;
+            (rustix::fs::FileType::from_raw_mode(stamp.st_mode)
+                == rustix::fs::FileType::RegularFile)
+                .then(|| (stamp.st_mtime, stamp.st_mtime_nsec, name.to_path_buf()))
+        })
+        .max();
+    if let Some((_, _, newest)) = newest {
+        let _ = move_if_absent(parent.as_fd(), &newest, Path::new(target));
     }
 }
 

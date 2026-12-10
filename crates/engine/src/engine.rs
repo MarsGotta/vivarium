@@ -20,6 +20,7 @@ use crate::comments::{
 };
 use crate::error::EngineError;
 use crate::kit::{default_kit, matches_kit};
+use crate::language::{self, SpellingContext, SpellingEdit, SpellingSettings};
 use crate::listen::{self, ListenSettings, SpeechEvent};
 use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, ClaudeStatus,
@@ -864,6 +865,9 @@ impl Engine {
         let root = roots::create(&mut state.store, &work, kind, name, date)?;
         let view = root.view(self.root_types_for(&work));
         state.open_root = Some(root);
+        drop(_files);
+        drop(state);
+        self.refresh_mentions(&work, work_id);
         Ok(view)
     }
 
@@ -888,7 +892,11 @@ impl Engine {
             .as_mut()
             .filter(|root| root.matches(&work, id))
             .ok_or_else(|| EngineError::Invalid("the root is not the open one".to_owned()))?;
-        root.save(store, self.root_types_for(&work), base, changes)
+        let view = root.save(store, self.root_types_for(&work), base, changes)?;
+        drop(_files);
+        drop(state);
+        self.refresh_mentions(&work, work_id);
+        Ok(view)
     }
 
     fn root_type(&self, work: &Path, type_id: &str) -> Result<&RootType, EngineError> {
@@ -1427,6 +1435,24 @@ impl Engine {
 
     fn work(&self, work_id: &str) -> Result<PathBuf, EngineError> {
         lock(&self.state).work(work_id)
+    }
+
+    /// Reads or updates the author space dictionary and spelling preference.
+    pub fn spelling_settings(
+        &self,
+        edit: Option<SpellingEdit>,
+    ) -> Result<SpellingSettings, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        language::settings(&root, &mut state.store, edit)
+    }
+
+    /// Loads the accepted words before invoking the native checker.
+    pub fn spelling_context(&self, work_id: &str) -> Result<SpellingContext, EngineError> {
+        Ok(SpellingContext::new(
+            self.spelling_settings(None)?,
+            self.root_names(&self.work(work_id)?)?,
+        ))
     }
 
     /// Reads the space's Listen preferences, or changes them through the store.

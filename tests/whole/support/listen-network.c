@@ -1,6 +1,7 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <spawn.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -86,15 +87,21 @@ static ssize_t watched_sendto(int fd, const void *bytes, size_t size, int flags,
     return sendto(fd, bytes, size, flags, address, length);
 }
 
+static void record_spawn(const char *path) {
+    char event[4096];
+    int size = snprintf(event, sizeof(event), "helper process: %s\n", path);
+    record(size >= 0 && (size_t)size < sizeof(event) ? event : "helper process\n");
+}
+
 static int watched_posix_spawn(pid_t *pid, const char *path, const posix_spawn_file_actions_t *actions,
                                const posix_spawnattr_t *attrs, char *const argv[], char *const envp[]) {
-    record("helper process\n");
+    record_spawn(path);
     return posix_spawn(pid, path, actions, attrs, argv, envp);
 }
 
 static int watched_posix_spawnp(pid_t *pid, const char *path, const posix_spawn_file_actions_t *actions,
                                 const posix_spawnattr_t *attrs, char *const argv[], char *const envp[]) {
-    record("helper process\n");
+    record_spawn(path);
     return posix_spawnp(pid, path, actions, attrs, argv, envp);
 }
 

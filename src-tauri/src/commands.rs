@@ -7,13 +7,14 @@ use vivarium_engine::{
     CommentCard, CommentEditState, CommentPlacement, CommentReceipt, CopyReceipt, Engine,
     EngineError, ErrorCode, ListenSettings, NormReport, PublishInfo, PublishReceipt, Resume,
     ReviewLens, ReviewSelection, RootCatalogue, RootEdits, RootView, SaveReceipt, SpaceStatus,
-    SpeechControl, SpeechVoice, VersionList, VersionText, WorkView,
+    SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings,
+    VersionList, VersionText, WorkView,
 };
 
 use crate::{
     clipboard, clock,
     shell::{self, Closing},
-    speech,
+    speech, spelling,
 };
 
 type Reply<T> = Result<T, ApiError>;
@@ -309,6 +310,29 @@ async fn restore_version(
 }
 
 #[tauri::command]
+async fn spelling_settings(
+    engine: State<'_, Engine>,
+    edit: Option<SpellingEdit>,
+) -> Reply<SpellingSettings> {
+    blocking(&engine, move |engine| engine.spelling_settings(edit)).await
+}
+
+#[tauri::command]
+async fn check_spelling(
+    app: AppHandle,
+    engine: State<'_, Engine>,
+    work_id: String,
+    paragraphs: Vec<SpellingParagraph>,
+) -> Reply<SpellingCheck> {
+    blocking(&engine, move |engine| {
+        let context = engine.spelling_context(&work_id)?;
+        let results = spelling::check(&app, &context, paragraphs)?;
+        Ok(context.checked(results))
+    })
+    .await
+}
+
+#[tauri::command]
 async fn claude_status(engine: State<'_, Engine>) -> Reply<ClaudeStatus> {
     Ok(engine.claude_status().await)
 }
@@ -446,6 +470,8 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         branch_versions,
         version_text,
         restore_version,
+        check_spelling,
+        spelling_settings,
         claude_status,
         claude_auth,
         cancel_claude_auth,

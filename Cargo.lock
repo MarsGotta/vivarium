@@ -4193,6 +4193,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "vivarium-app"
 version = "0.0.0"
 dependencies = [
+ "block2",
  "chrono",
  "objc2",
  "objc2-app-kit",
@@ -4236,6 +4237,8 @@ dependencies = [
  "tokio",
  "tokio-util",
  "ts-rs",
+ "unicode-normalization",
+ "unicode-segmentation",
  "vivarium-core",
 ]
 

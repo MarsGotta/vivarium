@@ -5,6 +5,7 @@ use std::ops::Range;
 
 use crate::document::{Block, BlockKind, Document};
 use crate::inline::{escaped, plain_map};
+use crate::offsets::{byte_at_utf16, utf16_len};
 
 /// A range in one editor paragraph, measured in UTF-16 code units.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,8 +33,8 @@ impl Quote {
     /// Captures a range of plain paragraph text using the editor's UTF-16 offsets.
     #[must_use]
     pub fn from_paragraph(text: &str, start: u32, end: u32) -> Option<Self> {
-        let start = byte_offset(text, start)?;
-        let end = byte_offset(text, end)?;
+        let start = byte_at_utf16(text, start as usize)?;
+        let end = byte_at_utf16(text, end as usize)?;
         Some(quote_with_context(
             text.get(start..end)?,
             &text[..start],
@@ -48,10 +49,12 @@ impl Quote {
             .match_indices(&self.quote)
             .filter(|(at, quote)| matches_context(&text[..*at], &text[at + quote.len()..], self));
         let (start, quote) = matches.next()?;
-        matches
-            .next()
-            .is_none()
-            .then(|| (utf16(&text[..start]), utf16(&text[..start + quote.len()])))
+        matches.next().is_none().then(|| {
+            (
+                utf16_len(&text[..start]),
+                utf16_len(&text[..start + quote.len()]),
+            )
+        })
     }
 }
 
@@ -250,8 +253,8 @@ impl<'a> CommentProse<'a> {
                 let to = range.end.min(paragraph.range.end);
                 (from < to).then(|| CommentSpan {
                     block_id: paragraph.block.id.clone(),
-                    start: utf16(&self.text[paragraph.range.start..from]),
-                    end: utf16(&self.text[paragraph.range.start..to]),
+                    start: utf16_len(&self.text[paragraph.range.start..from]),
+                    end: utf16_len(&self.text[paragraph.range.start..to]),
                 })
             })
             .collect()
@@ -297,8 +300,8 @@ impl<'a> CommentProse<'a> {
             .paragraphs
             .iter()
             .find(|paragraph| paragraph.block.id == id)?;
-        let local = byte_offset(&self.text[paragraph.range.clone()], units)?;
-        Some(paragraph.range.start + local)
+        byte_at_utf16(&self.text[paragraph.range.clone()], units as usize)
+            .map(|offset| paragraph.range.start + offset)
     }
 
     fn source_edge(&self, offset: usize, end: bool) -> Option<usize> {
@@ -324,21 +327,6 @@ fn quote_with_context(quote: &str, before: &str, after: &str) -> Quote {
         prefix: before[start..].to_owned(),
         suffix: after.chars().take(32).collect(),
     }
-}
-
-fn byte_offset(text: &str, units: u32) -> Option<usize> {
-    let mut remaining = units as usize;
-    for (index, ch) in text.char_indices() {
-        if remaining == 0 {
-            return Some(index);
-        }
-        remaining = remaining.checked_sub(ch.len_utf16())?;
-    }
-    (remaining == 0).then_some(text.len())
-}
-
-fn utf16(text: &str) -> u32 {
-    u32::try_from(text.encode_utf16().count()).unwrap_or(u32::MAX)
 }
 
 fn fixed_ids(document: &Document) -> impl Iterator<Item = &str> {

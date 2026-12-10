@@ -41,10 +41,11 @@ tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
 # them, and `objc2-foundation` carries the NSRect/NSPoint/NSSize types the window's frame is read and
 # set in. The copy for publishing puts its text on the pasteboard with them too.
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "=0.6.2"
 objc2 = "=0.6.5"
 objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVSpeechSynthesis", "std"] }
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSPasteboard", "NSPasteboardItem", "std"] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSString", "std"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSPasteboard", "NSPasteboardItem", "NSSpellChecker", "block2", "std"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSDictionary", "NSOrthography", "NSString", "NSTextCheckingResult", "std"] }
 
 [features]
 e2e-webdriver = ["dep:tauri-plugin-wdio-webdriver", "vivarium-engine/e2e-webdriver"]

@@ -1,0 +1,11 @@
+@if (target(); as target) {
+  <div class="vv-menu spelling-menu" role="menu" [attr.aria-label]="copy.heading"
+    [style.--menu-top]="target.top + 'px'" [style.--menu-left]="target.left + 'px'">
+    <button #item type="button" class="vv-mi" role="menuitem" (click)="keep(target.word)">
+      {{ copy.addMarked }}
+    </button>
+  </div>
+}
+@if (failed()) {
+  <p class="vv-pop error" role="status">{{ copy.failed }}</p>
+}

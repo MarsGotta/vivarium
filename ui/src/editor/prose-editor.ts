@@ -7,10 +7,10 @@ import Italic from '@tiptap/extension-italic';
 import Text from '@tiptap/extension-text';
 import { Placeholder, UndoRedo } from '@tiptap/extensions';
 import { Node as ProseNode } from '@tiptap/pm/model';
-import { EditorState } from '@tiptap/pm/state';
+import { EditorState, type Transaction } from '@tiptap/pm/state';
 import { DocAttrStep } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
-import type { Block, BlockEdit, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip } from '../engine/bindings';
+import type { Block, BlockEdit, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip, SpellingRange } from '../engine/bindings';
 import { textPosition } from '../engine/offsets';
 import { PARAGRAPH, type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
@@ -20,6 +20,8 @@ import { MENTION_KEY, MentionMarks, type MentionGroup, mentionDecoration, mentio
 import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-marks';
 import { closeHistory } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
+
+import { SPELLING_KEY, SpellingChanges, SpellingMarks, type PositionedParagraph, type SpellingTarget } from './spelling-marks';
 
 const CHECKPOINT = 'commentCheckpoint';
 const ProseDocument = Document.extend({
@@ -34,6 +36,10 @@ export interface ProseEditorOptions {
   onEdit: () => void;
   onSelection: () => void;
   onComment: (id: string) => void;
+  spelling?: {
+    open: (target: SpellingTarget) => void;
+    edited: (loaded?: boolean) => void;
+  };
   mentionsChanged?: () => void;
   listen?: {
     reset: () => void;
@@ -51,12 +57,15 @@ export class ProseEditor {
   private readonly selectionChanged: () => void;
   private readonly mentionBase: Map<string, string> | null;
   private readonly listen: ProseEditorOptions['listen'];
+  private readonly spelling: ProseEditorOptions['spelling'];
+  private readonly spellingChanges = new SpellingChanges();
 
   constructor(options: ProseEditorOptions) {
     this.element = options.element;
     this.selectionChanged = options.onSelection;
     const listen = options.listen;
     this.listen = listen;
+    const spelling = this.spelling = options.spelling;
     this.mentionBase = options.mentionsChanged ? new Map() : null;
     this.editor = new Editor({
       element: options.element,
@@ -72,6 +81,7 @@ export class ProseEditor {
         UniqueBlockIds,
         KeepFixedBlocks,
         NormMarks,
+        ...(spelling ? [SpellingMarks.configure({ open: spelling.open })] : []),
         ...(options.mentionsChanged ? [MentionMarks] : []),
         ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
         CommentMarks.configure({ select: options.onComment }),
@@ -88,16 +98,21 @@ export class ProseEditor {
         },
       },
       onSelectionUpdate: options.onSelection,
-      onTransaction: ({ transaction }) => {
-        if (transaction.docChanged) {
-          listen?.edited();
-          options.mentionsChanged?.();
-        }
-      },
+      onTransaction: ({ transaction }) => this.trackTransaction(transaction, options.mentionsChanged),
       onUpdate: () => {
         if (!this.suppressEdit) options.onEdit();
       },
     });
+  }
+
+  private trackTransaction(transaction: Transaction, mentionsChanged?: () => void): void {
+    if (!transaction.docChanged) return;
+    this.listen?.edited();
+    if (this.spelling && transaction.changedRange()) {
+      this.spellingChanges.edited(transaction);
+      this.spelling.edited();
+    }
+    mentionsChanged?.();
   }
 
   mentionParagraphs(): MentionParagraph[] {
@@ -161,6 +176,8 @@ export class ProseEditor {
     this.known = knownIdsOf(blocks);
     this.setMentionBase(blocks);
     this.reveal();
+    this.spellingChanges.reset();
+    this.spelling?.edited(true);
     this.selectionChanged();
   }
 
@@ -298,6 +315,21 @@ export class ProseEditor {
     this.known = knownIdsOf(blocks);
     this.setMentionBase(blocks);
     view.focus();
+  }
+
+  spellingParagraphs(whole: boolean): { whole: boolean; paragraphs: PositionedParagraph[] } {
+    return this.spellingChanges.collect(this.editor.state.doc, whole);
+  }
+
+  showSpelling(whole: boolean, paragraphs: readonly PositionedParagraph[], ranges: ReadonlyMap<string, SpellingRange[]>): number {
+    const { state, view } = this.editor;
+    view.dispatch(state.tr.setMeta(SPELLING_KEY, { whole, paragraphs, ranges }));
+    this.spellingChanges.reset(false);
+    return SPELLING_KEY.getState(this.editor.state)?.count ?? 0;
+  }
+
+  focusCaret(): void {
+    this.editor.view.focus();
   }
 
   /** Draws a check's slips as wavy underlines. A decoration, not an edit: nothing is saved or undone. */

@@ -44,7 +44,7 @@ async function session({ chapter = 5, earlier, usesClipboard = true, prepare } =
   };
   try {
     prepare?.(space);
-    if (usesClipboard) restore = saveClipboard();
+    if (usesClipboard) restore = await saveClipboard();
     if (earlier) {
       mkdirSync(path.dirname(log), { recursive: true });
       writeFileSync(log, earlier);
@@ -52,8 +52,11 @@ async function session({ chapter = 5, earlier, usesClipboard = true, prepare } =
     await run({ browser: await open(chapter), space, log, reopen: open });
   } finally {
     try {
-      await app?.close();
-      restore?.();
+      try {
+        await app?.close();
+      } finally {
+        await restore?.();
+      }
     } finally {
       removeSpace(space);
     }

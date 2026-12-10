@@ -121,7 +121,7 @@ test('versions-1 · the next automatic version holds the decision log written by
   let app;
   let restoreClipboard;
   try {
-    restoreClipboard = saveClipboard();
+    restoreClipboard = await saveClipboard();
     app = await launchVersions(space, { pauseMs: SOON, now: moment(2026, 12, 9, 15, 10) });
     const { browser } = app;
     await openPart2(browser);
@@ -149,7 +149,7 @@ test('versions-1 · the next automatic version holds the decision log written by
       await app?.close();
     } finally {
       try {
-        restoreClipboard?.();
+        await restoreClipboard?.();
       } finally {
         removeSpace(space);
       }

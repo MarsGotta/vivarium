@@ -151,8 +151,8 @@ export function normHelpers() {
     pageWords() {
       return wordsOf(document.documentElement);
     },
-    // The editor's blocks as drawn: each block's text as it is (spaces kept) and the underlined stretches
-    // inside it, with where each starts and ends in that text.
+    // The editor's blocks as drawn: each block's text (spaces kept) and the ranges of its norm underlines.
+    // design/canvas/Comprobar.dc.html:36 also shows a spelling underline alongside the norm check.
     blocks() {
       const ed = editorRoot();
       if (!ed) return null;
@@ -163,6 +163,7 @@ export function normHelpers() {
         whole.selectNodeContents(block);
         const marks = [];
         for (const el of [block, ...block.querySelectorAll('*')]) {
+          if (el.hasAttribute('data-spelling')) continue;
           const cs = getComputedStyle(el);
           if (!/underline/.test(cs.textDecorationLine)) continue;
           const inside = document.createRange();

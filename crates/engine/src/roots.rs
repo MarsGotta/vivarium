@@ -9,10 +9,49 @@ pub(crate) use concepts::{
 use std::fs;
 use std::path::Path;
 
-use vivarium_core::split;
+use vivarium_core::{Appearance, MentionNames, split};
 
-use crate::payload::WhereWeAre;
+use crate::payload::{RootCatalogue, WhereWeAre};
 use crate::store::{self, Stamp};
+
+/// One list of the declared names, with the matcher built from that same list.
+pub(crate) struct RootNames {
+    entries: Vec<(String, String)>,
+    matcher: MentionNames,
+}
+
+impl RootNames {
+    pub(crate) fn new(catalogue: RootCatalogue) -> Self {
+        let entries: Vec<_> = catalogue
+            .roots
+            .into_iter()
+            .filter(|root| !root.malformed)
+            .flat_map(|root| {
+                std::iter::once(root.name)
+                    .chain(root.aliases)
+                    .map(move |name| (root.id.clone(), name))
+            })
+            .collect();
+        let matcher = MentionNames::new(
+            entries
+                .iter()
+                .map(|(id, name)| (id.as_str(), name.as_str())),
+        );
+        Self { entries, matcher }
+    }
+
+    pub(crate) fn entries(&self) -> &[(String, String)] {
+        &self.entries
+    }
+
+    pub(crate) fn appearances<'a>(&'a self, text: &'a str) -> Vec<Appearance<'a>> {
+        if self.entries.is_empty() {
+            Vec::new()
+        } else {
+            self.matcher.appearances(text)
+        }
+    }
+}
 
 /// The file at the root of a work that says where the work stands.
 const WHERE_WE_ARE: &str = "where-we-are.md";

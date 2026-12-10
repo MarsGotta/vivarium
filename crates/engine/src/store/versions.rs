@@ -180,10 +180,28 @@ impl SavedFile {
 
 /// Records one automatic version from the store's saved bytes.
 pub(crate) fn record(root: &Path, files: &[SavedFile], expected: bool) -> Outcome {
+    let settings_path = root.join(super::review::SPACE_SETTINGS);
+    // Both instances must see the latest saved settings while deciding whether to publish a
+    // queued snapshot. Formatting does not supersede a save. The lock stays held through HEAD's advance.
+    let settings = match files
+        .iter()
+        .any(|file| file.path == settings_path)
+        .then(|| super::review::space_settings(root))
+        .transpose()
+    {
+        Ok(settings) => settings,
+        Err(_) => return Outcome::Failed,
+    };
     let git = Git::new(root);
     let files: Vec<_> = files
         .iter()
         .filter_map(|file| Some((inside(root, &file.path)?, file)))
+        .filter(|(path, file)| {
+            path != super::review::SPACE_SETTINGS
+                || settings
+                    .as_ref()
+                    .is_some_and(|(_, sidecar)| sidecar.holds_json(&file.bytes))
+        })
         .collect();
     if files.is_empty() {
         return Outcome::Nothing;
@@ -871,6 +889,82 @@ mod tests {
         saved.map_or(Outcome::Failed, |files| {
             record_snapshots(root, &files, false)
         })
+    }
+
+    #[test]
+    fn spelling_2_and_4_a_late_version_cannot_revert_shared_settings() -> Tested {
+        use crate::store::review::SPACE_SETTINGS;
+
+        let space = Space::new("shared-settings")?.with_repository()?;
+        let root = &space.0;
+        let older = queued_spelling_edit(root, "noray", false)?;
+        let newer = queued_spelling_edit(root, "caleta", true)?;
+        let head = recorded(record_snapshots(root, &newer, true))?;
+        assert_eq!(record_snapshots(root, &older, true), Outcome::Nothing);
+        assert_eq!(space.ask(&["rev-parse", "HEAD"])?.trim(), head);
+        let latest = space.ask(&["show", &format!("HEAD:{SPACE_SETTINGS}")])?;
+        assert_eq!(latest.as_bytes(), fs::read(space.file(SPACE_SETTINGS))?);
+        let decoded: serde_json::Value = serde_json::from_str(&latest)?;
+        assert_eq!(
+            decoded["spelling"],
+            serde_json::json!({"enabled": true, "words": ["noray", "caleta"]})
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn spelling_2_reformatting_settings_keeps_the_queued_dictionary_version() -> Tested {
+        use crate::store::review::SPACE_SETTINGS;
+
+        let space = Space::new("reformatted-settings")?.with_repository()?;
+        let files = queued_spelling_edit(&space.0, "noray", true)?;
+        let reformatted = "{\n  \"spelling\": {\"words\": [\"noray\"], \"enabled\": true}\n}\n";
+        space.write(SPACE_SETTINGS, reformatted)?;
+
+        recorded(record_snapshots(&space.0, &files, true))?;
+        let latest = space.ask(&["show", &format!("HEAD:{SPACE_SETTINGS}")])?;
+        assert_eq!(latest.as_bytes(), files[0].bytes);
+        assert_eq!(fs::read_to_string(space.file(SPACE_SETTINGS))?, reformatted);
+        Ok(())
+    }
+
+    fn queued_spelling_edit(
+        root: &Path,
+        word: &str,
+        enabled: bool,
+    ) -> Result<Vec<SavedFile>, Box<dyn std::error::Error>> {
+        use crate::{
+            SpellingEdit,
+            language::settings,
+            store::{Moment, Store},
+        };
+
+        let mut store = Store::default();
+        settings(
+            root,
+            &mut store,
+            Some(SpellingEdit::Add { word: word.into() }),
+        )?;
+        settings(root, &mut store, Some(SpellingEdit::Enable { enabled }))?;
+        let (files, _) = store.take(Moment::Now).ok_or("missing queued settings")?;
+        Ok(files)
+    }
+
+    #[test]
+    fn spelling_2_interrupted_replacement_restores_settings_with_the_original_bytes() -> Tested {
+        use crate::{
+            language::settings,
+            store::{Store, review::SPACE_SETTINGS},
+        };
+
+        let space = Space::new("aside-settings")?;
+        let original = "{\"spelling\":{\"enabled\":false,\"words\":[\"noray\"]}}\n";
+        space.write(".vivarium/.space.json.vivarium-old-123-1", original)?;
+        let restored = settings(&space.0, &mut Store::default(), None)?;
+        assert!(!restored.enabled);
+        assert_eq!(restored.words, ["noray"]);
+        assert_eq!(fs::read_to_string(space.file(SPACE_SETTINGS))?, original);
+        Ok(())
     }
 
     /// The identifier of the version `outcome` recorded; fails the test when none was.
