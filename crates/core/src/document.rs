@@ -97,6 +97,12 @@ impl Document {
         &self.source
     }
 
+    /// The original Markdown body, without front matter or the byte order mark.
+    #[must_use]
+    pub fn body(&self) -> &str {
+        &self.source[self.body_start..]
+    }
+
     /// The front matter with its `---` lines, or nothing.
     #[must_use]
     pub fn front(&self) -> &str {

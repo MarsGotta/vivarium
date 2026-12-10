@@ -36,6 +36,10 @@ export class SpellingStore {
     return count === 1 ? copy.one : fill(copy.many, { count: String(count) });
   });
 
+  constructor() {
+    void this.engine.onSpellingSettingsChanged(() => this.settings.reload()).catch(() => undefined);
+  }
+
   async change(edit: SpellingEdit): Promise<boolean> {
     if (this.busy()) return false;
     this.busy.set(true);

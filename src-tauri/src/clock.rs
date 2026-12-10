@@ -30,6 +30,30 @@ fn fixed() -> Option<u32> {
     None
 }
 
+/// Sets the same clock in the webview before any page script runs.
+#[cfg(debug_assertions)]
+pub(crate) fn webview<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    let Some(seconds) = fixed() else {
+        return builder;
+    };
+    let millis = u64::from(seconds) * 1000;
+    builder.append_invoke_initialization_script(format!(
+        r#"
+        ;(() => {{
+            const now = {millis};
+            const NativeDate = globalThis.Date;
+            globalThis.Date = new Proxy(NativeDate, {{
+                apply: () => new NativeDate(now).toString(),
+                construct: (target, args, newTarget) =>
+                    Reflect.construct(target, args.length ? args : [now], newTarget),
+                get: (target, key, receiver) =>
+                    key === 'now' ? () => now : Reflect.get(target, key, receiver)
+            }});
+        }})();
+        "#
+    ))
+}
+
 /// The moment `VIVARIUM_DEBUG_NOW` names, when it is set to one the app can read.
 #[cfg(debug_assertions)]
 fn fixed() -> Option<u32> {

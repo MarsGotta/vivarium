@@ -7,12 +7,13 @@ use crate::comments::{
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, ClaudeStatus, CommentCreated, CopyReceipt, ErrorCode, Follow, Gender, LevelInfo,
-    NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PublishInfo,
-    PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection,
-    ReviewStage, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootRecordEdit,
-    RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus,
-    VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
+    NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PlannedReceipt,
+    PublishInfo, PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress,
+    ReviewSelection, ReviewStage, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit,
+    RootRecordEdit, RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt,
+    SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
 };
+use crate::space::Appearance;
 
 use crate::language::{
     SpellingCheck, SpellingEdit, SpellingParagraph, SpellingRange, SpellingResult, SpellingSettings,
@@ -48,6 +49,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
         Resume::decl(cfg),
         BlockEdit::decl(cfg),
         SaveReceipt::decl(cfg),
+        PlannedReceipt::decl(cfg),
         CopyReceipt::decl(cfg),
         AddParent::decl(cfg),
         AddOption::decl(cfg),
@@ -65,14 +67,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
         PublishReceipt::decl(cfg),
     ])
     .chain(root_declarations(cfg))
-    .chain([
-        MentionDraft::decl(cfg),
-        MentionMark::decl(cfg),
-        MentionParagraph::decl(cfg),
-        MentionRow::decl(cfg),
-        PreviewRoot::decl(cfg),
-        RootMentions::decl(cfg),
-    ])
+    .chain(mention_declarations(cfg))
     .chain(review_declarations(cfg))
     .collect()
 }
@@ -109,6 +104,17 @@ fn root_declarations(cfg: &Config) -> Vec<String> {
         RootType::decl(cfg),
         RootValue::decl(cfg),
         RootView::decl(cfg),
+    ]
+}
+
+fn mention_declarations(cfg: &Config) -> [String; 6] {
+    [
+        MentionDraft::decl(cfg),
+        MentionMark::decl(cfg),
+        MentionParagraph::decl(cfg),
+        MentionRow::decl(cfg),
+        PreviewRoot::decl(cfg),
+        RootMentions::decl(cfg),
     ]
 }
 
@@ -164,6 +170,7 @@ pub fn bindings() -> String {
     let body: Vec<String> = declarations(&cfg)
         .into_iter()
         .chain([
+            Appearance::decl(&cfg),
             SpellingSettings::decl(&cfg),
             SpellingEdit::decl(&cfg),
             SpellingParagraph::decl(&cfg),

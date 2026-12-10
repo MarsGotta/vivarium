@@ -223,15 +223,20 @@ if ! grep -a -q -- "$PROBE_ASSET" "$binary"; then
   echo "release: $binary embeds no frontend asset (no \"$PROBE_ASSET\" key), so it is not the build the author installs (tauri build enables tauri/custom-protocol); what it lacks says nothing" >&2
   exit 2
 fi
-for debug_setting in "$SETTING" VIVARIUM_DEBUG_LISTEN; do
+for debug_setting in "$SETTING" VIVARIUM_DEBUG_LISTEN VIVARIUM_DEBUG_APPEARANCE VIVARIUM_DEBUG_NOW; do
   if grep -a -q -- "$debug_setting" "$binary"; then
     line=$(grep -rn -- "$debug_setting" src-tauri/src 2>/dev/null | head -1 | cut -d: -f1,2)
     fail "${line:-src-tauri/src:1}: the release binary contains the string \"$debug_setting\": the code that reads it is compiled into the author's app"
   fi
 done
 
+if grep -a -q -- 'debug_appearance' "$binary"; then
+  line=$(grep -n 'fn debug_appearance' src-tauri/src/commands.rs | head -1 | cut -d: -f1)
+  fail "src-tauri/src/commands.rs:${line:-1}: the release binary contains the debug_appearance command"
+fi
+
 if [ "$broken" -gt 0 ]; then
   echo "release: failed: $broken rule(s) broken"
   exit 1
 fi
-echo "release: passed: no WebDriver crate or debug window and Listen settings, with bundling and a centered, focused window"
+echo "release: passed: production bundle and window verified, WebDriver and debug settings and commands absent"

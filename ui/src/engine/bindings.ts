@@ -53,7 +53,12 @@ title: string,
 /**
  * The name of the work's kit.
  */
-kitName: string | null, }
+kitName: string | null,
+/**
+ * The day of the work's next planned delivery, as `YYYY-MM-DD`, when a branch that is not
+ * published has one. A day that has passed is kept: nothing here knows what day it is.
+ */
+nextPlanned: string | null, }
 
 export type SpaceStatus = { "kind": "none" } | { "kind": "notASpace",
 /**
@@ -378,6 +383,10 @@ trail: string[],
  */
 status: BranchStatus | null,
 /**
+ * The day it is planned to be delivered, as `YYYY-MM-DD`, when its file holds one.
+ */
+planned: string | null,
+/**
  * Whether this branch is the kit’s publishable level.
  */
 publishable: boolean,
@@ -472,6 +481,16 @@ revision: string,
  * Reading time of the saved prose in minutes.
  */
 readingMinutes: number, }
+
+export interface PlannedReceipt {
+/**
+ * A token for the bytes now on disk.
+ */
+revision: string,
+/**
+ * The day the branch is planned to be delivered now, as `YYYY-MM-DD`, when it has one.
+ */
+planned: string | null, }
 
 export interface CopyReceipt {
 /**
@@ -987,6 +1006,8 @@ export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "re
 export interface ReviewSelection { revision: string, ranges: CommentRange[], }
 
 export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, lens: ReviewLens | null, commentsByLens: number[], }
+
+export type Appearance = "light" | "dark" | "system";
 
 export interface SpellingSettings { enabled: boolean, words: string[], }
 

@@ -1,49 +1,33 @@
-<dialog #dialog class="vv-window settings" aria-labelledby="spelling-settings-title" (close)="closed.emit()">
-  <header class="bar" data-tauri-drag-region>
-    <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
-    <span id="spelling-settings-title">{{ copy.settings }}</span>
-    <ki-icon-button variant="quaternary" size="sm" [attr.label]="copy.close" [label]="copy.close" (click)="close()">
-      <ki-icon name="x" />
-    </ki-icon-button>
-  </header>
-  <div class="body">
-    <nav [attr.aria-label]="copy.sections">
-      <span class="vv-row" aria-current="page"><ki-icon name="spell-check" aria-hidden="true" />{{ copy.heading }}</span>
-    </nav>
-    <main>
-      <section>
-        <h2>{{ copy.heading }}</h2>
-        @if (spelling.settings.hasValue()) {
-          <span class="intro">{{ copy.dictionary }}</span>
-          @if (spelling.settings.value().words.length) {
-            <div class="words">
-              @for (word of spelling.settings.value().words; track $index) {
-                <span class="word">
-                  {{ word }}<ki-icon-button variant="quaternary" size="xs" [label]="removeLabel(word)"
-                    [disabled]="spelling.busy()" (click)="remove(word)"><ki-icon name="x" /></ki-icon-button>
-                </span>
-              }
-            </div>
-          }
-          <form (submit)="add($event)">
-            <ki-input #wordInput name="word" [attr.label]="copy.addLabel" [label]="copy.addLabel"
-              [value]="draft().value" (input)="editWord(wordInput.value)"
-              size="sm" [placeholder]="copy.placeholder" [spellcheck]="false" autocorrect="off" autocapitalize="off" required>
-              <ki-button slot="action" variant="secondary" size="sm" type="submit" [disabled]="spelling.busy()">{{ copy.add }}</ki-button>
-            </ki-input>
-          </form>
-          <div class="preference">
-            <label for="spell-while-typing">{{ copy.toggle }}</label>
-            <ki-switch id="spell-while-typing" [attr.aria-label]="copy.toggle" [checked]="spelling.settings.value().enabled"
-              [disabled]="spelling.busy()" (change)="toggle($event)" />
-          </div>
-          @if (spelling.failed()) {
-            <p class="vv-meta" role="status">{{ copy.failed }}</p>
-          }
-        } @else {
-          <p class="vv-meta" role="status">{{ spelling.settings.error() ? copy.unavailable : copy.loading }}</p>
+<section>
+  <h2>{{ copy.heading }}</h2>
+  @if (spelling.settings.hasValue()) {
+    <span class="intro">{{ copy.dictionary }}</span>
+    @if (spelling.settings.value().words.length) {
+      <div class="words">
+        @for (word of spelling.settings.value().words; track $index) {
+          <span class="word">
+            {{ word }}<ki-icon-button variant="quaternary" size="xs" [label]="removeLabel(word)"
+              [disabled]="spelling.busy()" (click)="remove(word)"><ki-icon name="x" /></ki-icon-button>
+          </span>
         }
-      </section>
-    </main>
-  </div>
-</dialog>
+      </div>
+    }
+    <form (submit)="add($event)">
+      <ki-input #wordInput name="word" [attr.label]="copy.addLabel" [label]="copy.addLabel"
+        [value]="draft().value" (input)="editWord(wordInput.value)"
+        size="sm" [placeholder]="copy.placeholder" [spellcheck]="false" autocorrect="off" autocapitalize="off" required>
+        <ki-button slot="action" variant="secondary" size="sm" type="submit" [disabled]="spelling.busy()">{{ copy.add }}</ki-button>
+      </ki-input>
+    </form>
+    <div class="preference">
+      <label for="spell-while-typing">{{ copy.toggle }}</label>
+      <ki-switch id="spell-while-typing" [attr.aria-label]="copy.toggle" [checked]="spelling.settings.value().enabled"
+        [disabled]="spelling.busy()" (change)="toggle($event)" />
+    </div>
+    @if (spelling.failed()) {
+      <p class="vv-meta" role="status">{{ copy.failed }}</p>
+    }
+  } @else {
+    <p class="vv-meta" role="status">{{ spelling.settings.error() ? copy.unavailable : copy.loading }}</p>
+  }
+</section>

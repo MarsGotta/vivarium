@@ -5,6 +5,7 @@ import { client } from './client';
 @Injectable({ providedIn: 'root' })
 export class Engine {
   readonly spellingSettings = client.spellingSettings;
+  readonly onSpellingSettingsChanged = client.onSpellingSettingsChanged;
   readonly checkSpelling = client.checkSpelling;
   readonly claudeStatus = client.claudeStatus;
   readonly claudeAuth = client.claudeAuth;
@@ -47,6 +48,10 @@ export class Engine {
   readonly versionText = client.versionText;
   readonly restoreVersion = client.restoreVersion;
   readonly onVersionsChanged = client.onVersionsChanged;
+  readonly appearance = client.appearance;
+  readonly onAppearanceChanged = client.onAppearanceChanged;
+  readonly setBranchPlanned = client.setBranchPlanned;
+  readonly openSettings = client.openSettings;
   readonly publishInfo = client.publishInfo;
   readonly publishBranch = client.publishBranch;
   readonly onMentionRulesChanged = client.onMentionRulesChanged;

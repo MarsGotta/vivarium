@@ -5,6 +5,7 @@ import type {
   AddedBranch,
   AddOption,
   ApiError,
+  Appearance,
   BlockEdit,
   BranchView,
   CopyReceipt,
@@ -23,6 +24,7 @@ import type {
   RootMentions,
   NormReport,
   OutsideChange,
+  PlannedReceipt,
   PublishInfo,
   PublishReceipt,
   Resume,
@@ -89,6 +91,7 @@ function speechControl(control: SpeechControl): Promise<void> {
 
 export const client = {
   spellingSettings: (edit: SpellingEdit | null = null) => call<SpellingSettings>('spelling_settings', { edit }),
+  onSpellingSettingsChanged: (handler: () => void): Promise<() => void> => listen('spelling-settings-changed', () => handler()),
   checkSpelling: (workId: string, paragraphs: SpellingParagraph[]) =>
     call<SpellingCheck>('check_spelling', { workId, paragraphs }),
   claudeStatus: () => call<ClaudeStatus>('claude_status'),
@@ -155,6 +158,16 @@ export const client = {
   restoreVersion: (workId: string, branchId: string, versionId: string) => call<BranchView>('restore_version', { workId, branchId, versionId }),
   /** Calls `handler` each time the engine records a version in the author space. Returns how to stop. */
   onVersionsChanged: (handler: () => void): Promise<() => void> => listen('versions-changed', () => handler()),
+  /** The appearance the space is shown in, or the one it is changed to. */
+  appearance: (next: Appearance | null = null) => call<Appearance>('appearance', { next }),
+  /** Calls `handler` each time the space's appearance is chosen, in this window or another. Returns how to stop. */
+  onAppearanceChanged: (handler: (appearance: Appearance) => void): Promise<() => void> =>
+    listen<Appearance>('appearance-changed', (event) => handler(event.payload)),
+  // The branch's front matter gets the planned day, or loses its line: nothing else is written.
+  setBranchPlanned: (workId: string, branchId: string, planned: string | null, base: string) =>
+    call<PlannedReceipt>('set_branch_planned', { workId, branchId, planned, base }),
+  /** Opens the Settings window beside this one, or brings it to the front when it is open. */
+  openSettings: () => call<void>('open_settings'),
   publishInfo: (workId: string, branchId: string) => call<PublishInfo>('publish_info', { workId, branchId }),
   publishBranch: (workId: string, branchId: string, target: { edits: readonly BlockEdit[] | null; base: string; review: CommentEditState | null }) =>
     call<PublishReceipt>('publish_branch', { workId, branchId, blocks: target.edits, base: target.base, review: target.review }),

@@ -4,7 +4,7 @@
 //! Every other byte of the file, the front matter's comments and its key spellings included, keeps
 //! its value.
 
-use crate::frontmatter::{field, key_value, scalar, split};
+use crate::frontmatter::{eol_of, field, holds, is_closing, key_value, push_value, split};
 use crate::lines::lines;
 
 /// The key that says a branch is published.
@@ -39,7 +39,9 @@ pub fn mark_published(source: &str, date: &str) -> Option<String> {
         let text = &front[line.start..line.content_end];
         if at > 0 && is_closing(text) {
             for key in missing.drain(..) {
-                out.push_str(&format!("{key}: {}{eol}", value_of(key, date)));
+                if let Some(value) = value_of(key, date) {
+                    out.push_str(&format!("{key}: {value}{eol}"));
+                }
             }
         }
         push_replaced(&mut out, text, date);
@@ -55,61 +57,23 @@ pub fn is_published(source: &str) -> bool {
     field(split(source).front, STATUS).is_some_and(|value| value == STABLE)
 }
 
-fn value_of<'a>(key: &str, date: &'a str) -> &'a str {
-    if key == STATUS { STABLE } else { date }
+fn value_of<'a>(key: &str, date: &'a str) -> Option<&'a str> {
+    match key {
+        STATUS => Some(STABLE),
+        PUBLISHED => Some(date),
+        _ => None,
+    }
 }
 
 /// Copy a line, changing only the value of a publication field.
 fn push_replaced(out: &mut String, text: &str, date: &str) {
-    let Some((name, rest)) = key_value(text) else {
+    let Some((name, _)) = key_value(text) else {
         out.push_str(text);
         return;
     };
-    let value = match name.as_str() {
-        STATUS => STABLE,
-        PUBLISHED => date,
-        _ => {
-            out.push_str(text);
-            return;
-        }
-    };
-    let (_, source) = scalar(rest);
-    let colon_end = text.len() - rest.len();
-    if source.is_empty() {
-        out.push_str(&text[..colon_end]);
-        out.push(' ');
-        out.push_str(value);
-        out.push_str(rest);
-        return;
-    }
-    let start = colon_end + rest.len() - rest.trim_start_matches([' ', '\t']).len();
-    out.push_str(&text[..start]);
-    let quote = if source.starts_with(['"', '\'']) {
-        &source[..1]
-    } else {
-        ""
-    };
-    out.push_str(quote);
-    out.push_str(value);
-    out.push_str(quote);
-    out.push_str(&text[start + source.len()..]);
-}
-
-/// Whether the front matter holds the top-level key `key`.
-fn holds(front: &str, key: &str) -> bool {
-    front
-        .lines()
-        .any(|line| key_value(line).is_some_and(|(name, _)| name == key))
-}
-
-fn is_closing(text: &str) -> bool {
-    matches!(text.trim_end(), "---" | "...")
-}
-
-fn eol_of(text: &str) -> &'static str {
-    match text.find('\n') {
-        Some(at) if at > 0 && text.as_bytes()[at - 1] == b'\r' => "\r\n",
-        _ => "\n",
+    match value_of(&name, date) {
+        Some(value) => push_value(out, text, &name, value),
+        None => out.push_str(text),
     }
 }
 

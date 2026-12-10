@@ -1,0 +1,103 @@
+:host {
+  display: inline-flex;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* The header's control, as Main.dc.html draws it; with no date it takes the sunk surface of the state board. */
+.control {
+  anchor-name: --vv-planned-control;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--vv-r-sm);
+  background: transparent;
+  font: inherit;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-2);
+  cursor: pointer;
+}
+
+.control.without {
+  background: var(--vv-sunk);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+}
+
+.control ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Keep the drawn alignment when it fits. The top layer lets the calendar overhang the editor. */
+.popover {
+  --planned-width: 318px;
+  position: fixed;
+  position-anchor: --vv-planned-control;
+  inset: auto;
+  top: calc(anchor(bottom) + 8px);
+  left: min(anchor(left), calc(100% - var(--planned-width) - 8px));
+  box-sizing: border-box;
+  width: var(--planned-width);
+  margin: 0;
+  border: 0;
+  padding: 14px;
+  color: inherit;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 20px;
+  --ki-button-primary-neutral-disabled-fg: var(--vv-ink-2);
+  --ki-button-quaternary-neutral-disabled-fg: var(--vv-ink-2);
+}
+
+.popover:popover-open {
+  display: flex;
+}
+
+.popover-title {
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+}
+
+/* Kimen's input does not support a native date field. Use its small field tokens. */
+.date-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ki-input-label-gap);
+}
+
+.date-field span {
+  padding-inline: var(--ki-input-label-padding-inline);
+  font-size: var(--ki-input-sm-label-font-size);
+  line-height: var(--ki-input-sm-label-line-height);
+  font-weight: var(--ki-input-label-font-weight);
+  color: var(--ki-input-rest-label-fg);
+}
+
+.date-field input {
+  box-sizing: border-box;
+  min-height: var(--ki-input-sm-height);
+  color-scheme: inherit;
+  padding: 0 calc(var(--ki-input-sm-padding-inline) + var(--ki-input-sm-text-padding-inline));
+  border: 1px solid var(--ki-input-rest-border);
+  border-radius: var(--ki-input-sm-outlined-radius);
+  background: var(--ki-input-rest-bg);
+  color: var(--ki-input-rest-fg);
+  font: inherit;
+  font-size: var(--ki-input-sm-font-size);
+  font-weight: var(--ki-input-font-weight);
+  line-height: var(--ki-input-sm-line-height);
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}

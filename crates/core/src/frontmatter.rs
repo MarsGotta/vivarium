@@ -120,6 +120,60 @@ pub(crate) fn scalar(value: &str) -> (String, &str) {
     (source.to_owned(), source)
 }
 
+/// Whether the front matter holds the top-level key `key`.
+pub(crate) fn holds(front: &str, key: &str) -> bool {
+    front
+        .lines()
+        .any(|line| key_value(line).is_some_and(|(name, _)| name == key))
+}
+
+/// Whether a line of a front matter closes it.
+pub(crate) fn is_closing(text: &str) -> bool {
+    matches!(text.trim_end(), "---" | "...")
+}
+
+/// The line ending `text` uses, by the first one it holds.
+pub(crate) fn eol_of(text: &str) -> &'static str {
+    match text.find('\n') {
+        Some(at) if at > 0 && text.as_bytes()[at - 1] == b'\r' => "\r\n",
+        _ => "\n",
+    }
+}
+
+/// Copies a front-matter line to `out`, changing only the value of the top-level key `key` to `value`:
+/// the line keeps its place, the key's spelling, the quoting of its value and any comment after it.
+/// A line that is not that key's is copied as it is.
+pub(crate) fn push_value(out: &mut String, text: &str, key: &str, value: &str) {
+    let Some((name, rest)) = key_value(text) else {
+        out.push_str(text);
+        return;
+    };
+    if name != key {
+        out.push_str(text);
+        return;
+    }
+    let (_, source) = scalar(rest);
+    let colon_end = text.len() - rest.len();
+    if source.is_empty() {
+        out.push_str(&text[..colon_end]);
+        out.push(' ');
+        out.push_str(value);
+        out.push_str(rest);
+        return;
+    }
+    let start = colon_end + rest.len() - rest.trim_start_matches([' ', '\t']).len();
+    out.push_str(&text[..start]);
+    let quote = if source.starts_with(['"', '\'']) {
+        &source[..1]
+    } else {
+        ""
+    };
+    out.push_str(quote);
+    out.push_str(value);
+    out.push_str(quote);
+    out.push_str(&text[start + source.len()..]);
+}
+
 /// The text of a quoted scalar whose opening quote has been taken off, and what follows its closing quote.
 fn quoted(inner: &str, quote: char) -> (String, &str) {
     let mut out = String::new();

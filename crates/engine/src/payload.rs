@@ -94,6 +94,9 @@ pub struct WorkSummary {
     pub title: String,
     /// The name of the work's kit.
     pub kit_name: Option<String>,
+    /// The day of the work's next planned delivery, as `YYYY-MM-DD`, when a branch that is not
+    /// published has one. A day that has passed is kept: nothing here knows what day it is.
+    pub next_planned: Option<String>,
 }
 
 /// What the app was launched on.
@@ -246,6 +249,8 @@ pub struct BranchView {
     pub trail: Vec<String>,
     /// The status its file records.
     pub status: Option<BranchStatus>,
+    /// The day it is planned to be delivered, as `YYYY-MM-DD`, when its file holds one.
+    pub planned: Option<String>,
     /// Whether this branch is the kit’s publishable level.
     pub publishable: bool,
     /// Its prose.
@@ -329,6 +334,16 @@ pub struct SaveReceipt {
     pub revision: String,
     /// Reading time of the saved prose in minutes.
     pub reading_minutes: u32,
+}
+
+/// What setting or clearing the planned delivery date of the open branch returns.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedReceipt {
+    /// A token for the bytes now on disk.
+    pub revision: String,
+    /// The day the branch is planned to be delivered now, as `YYYY-MM-DD`, when it has one.
+    pub planned: Option<String>,
 }
 
 /// Result of writing both clipboard flavors for a branch.

@@ -153,7 +153,7 @@
 
 /* El tema lo decide Vivarium (Ajustes › Apariencia), no el sistema por su cuenta:
    la raíz queda en claro y .vv-dark (al final) pasa a oscuro su sub-árbol. */
-:root, html, body { color-scheme: light; }
+:root { color-scheme: light; }
 
 /* ——— Piezas propias de Vivarium (lo que Kimen aún no tiene) ——— */
 

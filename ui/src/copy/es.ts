@@ -105,14 +105,37 @@ export const es = {
     eyebrow: 'Espacio de autoría',
     trees: 'Tus árboles',
     treesLabel: 'Árboles de este espacio',
+    settings: 'Ajustes',
+  },
+  settings: {
+    heading: 'Ajustes',
+    sections: 'Secciones de ajustes',
+    appearance: 'Apariencia',
+    theme: 'Tema',
+    light: 'Claro',
+    dark: 'Oscuro',
+    system: 'Como el sistema',
+    failed: 'No se ha podido guardar la apariencia. Puedes volver a intentarlo.',
+  },
+  planned: {
+    short: 'Prevista: {weekday} {day} {month}',
+    long: 'Próxima entrega prevista: {date}',
+    date: '{weekday} {day} de {month}',
+    name: 'Entrega prevista: {date}. Cambiar fecha',
+    none: 'Sin fecha',
+    dialog: 'Entrega prevista',
+    field: 'Fecha',
+    note: 'Solo se muestra en la rama y en la biblioteca. Vivarium no te avisará ni te contará días.',
+    save: 'Guardar',
+    clear: 'Quitar fecha',
+    // The states the canvas does not draw. Proposed with the planned date; the person may rewrite them.
+    failed: 'No se ha podido guardar la fecha.',
   },
   notASpace: {
     // The copy the canvas does not draw, decided by the orchestrator under the product owner's delegation.
     message: 'Esta carpeta no es un espacio de Vivarium.',
   },
   spelling: {
-    settings: 'Ajustes',
-    sections: 'Secciones de ajustes',
     heading: 'Ortografía',
     dictionary: 'Local y sin IA. Conoce los nombres y alias de tus raíces. Tu diccionario propio:',
     addLabel: 'Añadir una palabra',
@@ -121,7 +144,6 @@ export const es = {
     remove: 'Quitar {word}',
     addMarked: 'Añadir al diccionario propio',
     toggle: 'Revisar ortografía al escribir',
-    close: 'Cerrar',
     one: '1 falta',
     many: '{count} faltas',
     off: 'Ortografía desactivada',
@@ -376,6 +398,7 @@ export const es = {
     atOne: '{day} a la {time}',
     // Indexed as Date.getDay() does: Sunday first.
     weekdays: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
+    shortWeekdays: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'],
     months: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
   },
   outside: {

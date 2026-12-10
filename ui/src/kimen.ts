@@ -30,6 +30,8 @@ import '@kimen/elements/icons/link-2';
 import '@kimen/elements/icons/lock';
 import '@kimen/elements/icons/quote';
 import '@kimen/elements/icons/search';
+import '@kimen/elements/icons/settings';
 import '@kimen/elements/icons/triangle-alert';
+import '@kimen/elements/icons/type';
 import '@kimen/elements/icons/user';
 import '@kimen/elements/icons/settings';

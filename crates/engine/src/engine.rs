@@ -25,13 +25,14 @@ use crate::listen::{self, ListenSettings, SpeechEvent};
 use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, ClaudeStatus,
     CommentCreated, CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip,
-    OutsideChange, PublishInfo, PublishReceipt, Resume, ReviewLens, ReviewProgress, RootCatalogue,
-    RootEdits, RootType, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList,
-    VersionText, WorkView,
+    OutsideChange, PlannedReceipt, PublishInfo, PublishReceipt, Resume, ReviewLens, ReviewProgress,
+    RootCatalogue, RootEdits, RootType, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo,
+    VersionList, VersionText, WorkView,
 };
+use crate::planned;
 use crate::publish;
 use crate::roots;
-use crate::space::{self, Launch};
+use crate::space::{self, Appearance, Launch};
 use crate::store::{self, Action, Decision, Moment, Outcome, SavedFile, Stamp, Store, WriteError};
 use crate::tree::{self, Node};
 
@@ -54,6 +55,10 @@ pub enum EngineEvent {
     MentionRulesChanged(String),
     /// A version was recorded in the author space: the versions of the open branch may have grown.
     VersionsChanged,
+    /// The space's appearance was chosen: every window takes it at once.
+    AppearanceChanged(Appearance),
+    /// A window changed the spelling preference or author dictionary.
+    SpellingSettingsChanged,
     /// A macOS speech utterance began or ended.
     Speech(SpeechEvent),
 }
@@ -72,7 +77,7 @@ pub(crate) struct Open {
 }
 
 impl Open {
-    fn read_revision(&self, revision: &str) -> Result<Vec<u8>, EngineError> {
+    pub(crate) fn read_revision(&self, revision: &str) -> Result<Vec<u8>, EngineError> {
         let bytes = fs::read(&self.path).map_err(|_| EngineError::ExternalEditConflict)?;
         if store::hash(&bytes) != revision {
             return Err(EngineError::ExternalEditConflict);
@@ -125,7 +130,7 @@ impl Open {
             branch_id,
             lenses,
             selection,
-            revision: self.hash.clone(),
+            body_revision: comments::prose_revision(self.document.body()),
         })
     }
 
@@ -1444,7 +1449,12 @@ impl Engine {
     ) -> Result<SpellingSettings, EngineError> {
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
-        language::settings(&root, &mut state.store, edit)
+        let edited = edit.is_some();
+        let settings = language::settings(&root, &mut state.store, edit)?;
+        if edited {
+            let _ = self.events.send(EngineEvent::SpellingSettingsChanged);
+        }
+        Ok(settings)
     }
 
     /// Loads the accepted words before invoking the native checker.
@@ -1463,6 +1473,57 @@ impl Engine {
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
         listen::settings(&root, &mut state.store, next)
+    }
+
+    /// Reads the appearance the space is shown in, or changes it through the store. A change is
+    /// announced to every window, which takes it at once.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, or the space's settings cannot be read or written.
+    pub fn appearance(&self, next: Option<Appearance>) -> Result<Appearance, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        let appearance = space::appearance(&root, &mut state.store, next)?;
+        if next.is_some() {
+            let _ = self.events.send(EngineEvent::AppearanceChanged(appearance));
+        }
+        Ok(appearance)
+    }
+
+    /// Sets the planned delivery date of the open branch, or clears it when `planned` is `None`:
+    /// the branch's front matter holds the day as `YYYY-MM-DD`, and no other byte changes.
+    ///
+    /// # Errors
+    /// When the branch is not the open one, when its file changed outside since it was read (nothing
+    /// is written), when the date is not a day, or when the folder does not let the file be written
+    /// (nothing is written).
+    pub fn set_branch_planned(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        planned: Option<&str>,
+        base: &str,
+    ) -> Result<PlannedReceipt, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let State {
+            open,
+            reported,
+            store,
+            ..
+        } = &mut *state;
+        let open = open
+            .as_mut()
+            .filter(|open| {
+                open.work_id == work_id && open.branch_id == branch_id && open.publishable
+            })
+            .ok_or_else(|| {
+                EngineError::Invalid("the open branch is not a publishable branch".to_owned())
+            })?;
+        let receipt = planned::set(store, open, planned, base)?;
+        *reported = None;
+        Ok(receipt)
     }
 
     /// Sends a native speech callback through the engine's event channel.
@@ -1572,6 +1633,7 @@ fn branch_view(
         label: node.label.clone(),
         trail: tree::trail(nodes, index),
         status,
+        planned: node.planned.clone(),
         publishable,
         blocks: blocks_of(document),
         reading_minutes: reading_minutes(document),

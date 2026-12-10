@@ -5,9 +5,9 @@ use std::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 use vivarium_core::{CommentProse, CommentSpan, Document};
 
+use crate::comments::prose_revision;
 use crate::engine::lock;
 use crate::payload::{ReviewLens, ReviewStage};
-use crate::store;
 
 pub(crate) struct Scope {
     pub(in crate::ai) branch: String,
@@ -19,7 +19,7 @@ pub(crate) struct Scope {
 }
 
 struct Selection {
-    revision: String,
+    body_revision: String,
     spans: Vec<CommentSpan>,
 }
 
@@ -36,7 +36,7 @@ impl Scope {
         Self {
             branch: target.branch_id,
             selection: target.selection.map(|ranges| Selection {
-                revision: target.revision,
+                body_revision: target.body_revision,
                 spans: ranges.into_iter().map(CommentSpan::from).collect(),
             }),
             lenses: target.lenses,
@@ -66,15 +66,16 @@ impl Scope {
     pub(in crate::ai) fn selection(&self) -> Option<(&str, &[CommentSpan])> {
         self.selection
             .as_ref()
-            .map(|selection| (selection.revision.as_str(), selection.spans.as_slice()))
+            .map(|selection| (selection.body_revision.as_str(), selection.spans.as_slice()))
     }
 
     pub(in crate::ai) fn passage(&self, source: String) -> io::Result<String> {
-        let missing = || io::Error::other("the selected passage is no longer available");
-        let Some((revision, spans)) = self.selection() else {
-            return Ok(vivarium_core::split(&source).body.to_owned());
+        let body = vivarium_core::split(&source).body;
+        let Some((body_revision, spans)) = self.selection() else {
+            return Ok(body.to_owned());
         };
-        if store::hash(source.as_bytes()) != revision {
+        let missing = || io::Error::other("the selected passage is no longer available");
+        if prose_revision(body) != body_revision {
             return Err(missing());
         }
         let document = Document::parse(source);

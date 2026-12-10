@@ -45,7 +45,7 @@ impl Drop for ReviewRun {
 pub(crate) struct ReviewTarget {
     pub(crate) work_id: String,
     pub(crate) branch_id: String,
-    pub(crate) revision: String,
+    pub(crate) body_revision: String,
     pub(crate) selection: Option<Vec<CommentRange>>,
     pub(crate) lenses: Vec<ReviewLens>,
 }

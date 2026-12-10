@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton, KiInput, KiSwitch } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { SpellingStore } from '../../state/spelling.store';
@@ -14,16 +14,6 @@ export class SpellingSettingsPane {
   protected readonly spelling = inject(SpellingStore);
   protected readonly copy = es.spelling;
   protected readonly draft = signal({ value: '' });
-  readonly closed = output<void>();
-  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-
-  constructor() {
-    afterNextRender(() => this.dialog().nativeElement.showModal());
-  }
-
-  protected close(): void {
-    this.dialog().nativeElement.close();
-  }
 
   protected async toggle(event: Event): Promise<void> {
     const control = event.currentTarget as HTMLKiSwitchElement;

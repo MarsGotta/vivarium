@@ -114,12 +114,12 @@ export async function launchApp(folder, { appearance, env: extra = {}, sandbox }
   delete env.VIVARIUM_DEBUG_APPEARANCE;
   if (appearance) env.VIVARIUM_DEBUG_APPEARANCE = appearance;
   Object.assign(env, extra);
-  const appArgs = folder ? [folder] : [];
   // Pass the interposer setting after sandbox-exec, which cannot inherit DYLD settings.
   const command = sandbox ? '/usr/bin/sandbox-exec' : binary;
+  const launchArgs = folder === undefined ? [] : [folder];
   const args = sandbox
-    ? ['-p', sandbox, '/usr/bin/env', ...Object.entries(extra).map(([name, value]) => `${name}=${value}`), binary, ...appArgs]
-    : appArgs;
+    ? ['-p', sandbox, '/usr/bin/env', ...Object.entries(extra).map(([name, value]) => `${name}=${value}`), binary, ...launchArgs]
+    : launchArgs;
   const child = spawn(command, args, {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],

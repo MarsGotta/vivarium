@@ -1,7 +1,8 @@
 use std::cmp::Ordering;
 
-use crate::frontmatter::field;
+use crate::frontmatter::{field, yaml_text};
 use crate::kit::{Kit, Level};
+use crate::planned::{PLANNED, is_iso_date};
 
 /// The status a branch file records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,6 +22,8 @@ pub struct BranchInfo {
     pub order: Option<u32>,
     /// Its status, when it is one the app knows.
     pub status: Option<Status>,
+    /// The day it is planned to be delivered, `x-vivarium-planned`, when it is a day that exists.
+    pub planned: Option<String>,
 }
 
 /// Reads a front matter as a branch: only a file with `type: Branch` and a level the kit defines is one.
@@ -41,6 +44,13 @@ pub fn read_branch(front: &str, kit: &Kit) -> Option<BranchInfo> {
         level,
         order,
         status,
+        planned: field(front, PLANNED).and_then(|value| {
+            if is_iso_date(&value) {
+                Some(value)
+            } else {
+                yaml_text(front, PLANNED).filter(|date| is_iso_date(date))
+            }
+        }),
     })
 }
 

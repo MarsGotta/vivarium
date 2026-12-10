@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchApp } from './app.mjs';
+import { openSettings } from './appearance.mjs';
 import { PART_2 } from './paths.mjs';
 import { ROOTS } from './roots.mjs';
 import { bytes, git, makeSpace, removeSpace, splitBranch } from './space.mjs';
@@ -51,8 +52,9 @@ export async function openSpellingPart(browser, word = WORD) {
 export async function openSpellingSettings(browser) {
   await eventually(() => page(browser, 'find', 'Ajustes', 'library'), (hits) => hits.length > 0,
     { message: 'the library Settings control' });
-  await page(browser, 'click', 'Ajustes', 'library');
-  await eventually(() => page(browser, 'find', 'Añadir una palabra', 'dialog'), (hits) => hits.length > 0,
+  await openSettings(browser, 'Ortografía');
+  await page(browser, 'click', 'Ortografía');
+  await eventually(() => page(browser, 'find', 'Añadir una palabra', 'editor'), (hits) => hits.length > 0,
     { message: 'the dictionary input in Settings' });
 }
 

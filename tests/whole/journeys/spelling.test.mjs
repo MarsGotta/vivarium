@@ -64,12 +64,12 @@ test('spelling-2 · adding from a mark versions the word and accepts it everywhe
 
   // The settings section edits the same dictionary as the context menu.
   await closeWork(reopened.browser);
-  await page(reopened.browser, 'click', 'Ajustes');
-  await page(reopened.browser, 'click', `Quitar ${WORD}`, 'dialog');
-  await eventually(() => page(reopened.browser, 'find', `Quitar ${WORD}`, 'dialog'), (hits) => hits.length === 0);
+  await openSpellingSettings(reopened.browser);
+  await page(reopened.browser, 'click', `Quitar ${WORD}`, 'editor');
+  await eventually(() => page(reopened.browser, 'find', `Quitar ${WORD}`, 'editor'), (hits) => hits.length === 0);
   await editInput(reopened.browser, 'ki-input[name="word"]', WORD);
-  await page(reopened.browser, 'click', 'Añadir', 'dialog');
-  await eventually(() => page(reopened.browser, 'find', `Quitar ${WORD}`, 'dialog'), (hits) => hits.length > 0);
+  await page(reopened.browser, 'click', 'Añadir', 'editor');
+  await eventually(() => page(reopened.browser, 'find', `Quitar ${WORD}`, 'editor'), (hits) => hits.length > 0);
 });
 
 test('spelling-3 · marks follow UTF-16 edits while autosave keeps the other bytes', async (t) => {
@@ -126,11 +126,11 @@ test('spelling-2 · a dictionary receipt preserves the next word entered during 
   try {
     await openSpellingSettings(app.browser);
     await editInput(app.browser, input, WORD);
-    await page(app.browser, 'click', 'Añadir', 'dialog');
+    await page(app.browser, 'click', 'Añadir', 'editor');
     await hold.reached();
     await editInput(app.browser, input, 'caleta');
     hold.releaseAll();
-    await eventually(() => page(app.browser, 'find', `Quitar ${WORD}`, 'dialog'), (hits) => hits.length > 0);
+    await eventually(() => page(app.browser, 'find', `Quitar ${WORD}`, 'editor'), (hits) => hits.length > 0);
     assert.equal(await app.browser.execute((selector) => document.querySelector(selector).value, input), 'caleta');
   } finally {
     hold.releaseAll();
@@ -153,9 +153,16 @@ test('spelling-4 · Settings versions each toggle and the preference survives a 
   for (const enabled of [false, true]) {
     await closeWork(app.browser);
     await openSpellingSettings(app.browser);
-    await page(app.browser, 'click', 'Revisar ortografía al escribir', 'dialog');
+    await app.browser.switchToWindow('main');
+    await openSpellingPart(app.browser);
+    await app.browser.switchToWindow('settings');
+    await page(app.browser, 'click', 'Revisar ortografía al escribir', 'editor');
     await eventually(() => git(space, 'ls-tree', 'HEAD', SETTINGS) &&
       JSON.parse(git(space, 'show', `HEAD:${SETTINGS}`)).spelling.enabled === enabled, Boolean);
+    await app.browser.switchToWindow('main');
+    await eventually(() => page(app.browser, 'shownText', 'statusBar'),
+      (text) => text.includes(enabled ? '1 falta' : 'Ortografía desactivada'));
+    await waitForMarks(app.browser, enabled ? [WORD] : []);
     await app.close();
     app = await launch();
     await check(app, enabled);
