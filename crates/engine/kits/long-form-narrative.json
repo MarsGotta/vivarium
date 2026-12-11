@@ -23,7 +23,7 @@
     "practiceNow": "Ahora",
     "practiceLog": "practice/practice-log.md",
     "practiceLogTitle": "Bitácora de práctica",
-    "practiceSeed": "# Guía de práctica\n\n## Ahora\n\n<!-- Escribe aquí, en una frase, lo que practicas ahora. Vivarium la muestra en tu biblioteca y al preparar una parte. -->\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien.\n",
+    "practiceSeed": "# Guía de práctica\n\n## Ahora\n\n<!-- Escribe aquí, en una frase, lo que practicas ahora como escritor. Por ejemplo: «subtexto en el diálogo». Vivarium la muestra en tu biblioteca y al preparar una parte, y al cerrarla propone qué apuntar en tu bitácora de práctica. -->\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».\n",
     "relationshipMembers": "x-vivarium-between",
     "relationshipLabel": "x-vivarium-label",
     "knowledge": "x-vivarium-known-by",

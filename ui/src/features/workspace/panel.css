@@ -4,7 +4,7 @@
 
 /* The panel, as SinIA and Versiones draw it: 340 wide to start with, a line on its left, the window's colour. */
 .panel {
-  flex: 1 1 340px;
+  flex: 1 1 var(--vv-panel-width, 340px);
   min-width: 0;
   overflow: hidden;
   border-left: 1px solid var(--vv-line);
@@ -15,7 +15,7 @@
 
 /* The check panel is drawn a little wider than the chat (Comprobar.dc.html). */
 .panel.check-open {
-  flex: 1 1 360px;
+  flex: 1 1 var(--vv-panel-width, 360px);
 }
 
 .tabs {
@@ -90,4 +90,4 @@
   padding: 4px 8px;
 }
 
-.panel.chat-open { flex-basis: var(--vv-chat-width); }
+.panel.chat-open { flex-basis: var(--vv-panel-width, var(--vv-chat-width)); }

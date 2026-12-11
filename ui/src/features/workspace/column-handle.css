@@ -1,0 +1,60 @@
+/* A handle takes no width of its own: it stands on the line between a side column and the editor. */
+:host {
+  display: block;
+  position: relative;
+  flex: none;
+  width: 0;
+  z-index: 2;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* Nine points to grab, centred on the line; the line is the column's own 1-point border. */
+.hit {
+  position: absolute;
+  inset: 0 auto 0 -5px;
+  width: 9px;
+  cursor: col-resize;
+  outline: none;
+  touch-action: none;
+}
+
+.hit.navigator {
+  left: -4px;
+}
+
+/* The hairline is drawn over the border the column already has, and only while it is the handle that matters. */
+.hit::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 1px;
+  background: transparent;
+}
+
+.hit.navigator::after {
+  left: 3px;
+}
+
+.hit:hover::after,
+.hit.dragging::after {
+  background: var(--vv-moss);
+}
+
+.hit:focus-visible::after,
+.hit.keyed::after {
+  left: 4px;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--vv-moss);
+  border-radius: 2px;
+}
+
+.hit.navigator:focus-visible::after,
+.hit.navigator.keyed::after {
+  left: 2px;
+}

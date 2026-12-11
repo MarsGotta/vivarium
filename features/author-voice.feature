@@ -101,3 +101,26 @@ Feature: The author's voice grows from what they accept and mark as their own
       When the author marks the first paragraph of part 2 as "this is it"
       Then the screen says "No se pudo añadir a tu voz ideal."
       And every file of the space outside ".vivarium/" is byte for byte as it was, and the work in "voice" is still listed in the library
+
+  Rule: An empty voice explains itself and every button works (owner's report of 2026-12-11: "Editar" did nothing on an empty voice and nothing said how the voice fills)
+
+    @brief:author-voice @id:voice-8
+    Scenario: Editing an empty voice by hand
+      Given the space holds no voice files
+      When the author opens "Tu voz" and presses "Editar" under "Voz actual"
+      Then a field opens, empty, and the author writes "Diálogo con raya." and presses "Guardar"
+      And "voice/current/narrative.md" holds that trait as a list item and "voice/log.md" has its dated line
+      When the author presses "Editar" under "Voz ideal", writes "Que el final no se explique." and presses "Guardar"
+      Then "voice/ideal/narrative.md" declares that text
+
+    @brief:author-voice @id:voice-9
+    Scenario: An empty voice says what each column holds and how it fills
+      Given the space holds no voice files
+      When the author opens "Tu voz"
+      Then under "Voz actual" a calm sentence says it grows from what the author writes and accepts as theirs at a close, and that its traits can be written with "Editar"
+      And under "Voz ideal" a sentence says it holds what the author declares and the passages marked "Esto es" in the editor, with the action "Escribir mi voz ideal"
+      And under "La distancia" a sentence says it appears once both voices exist, from a close
+      And the title is followed by a line on how the screen works, and the way back to the library is on screen
+      When the author presses "Escribir mi voz ideal"
+      Then the field opens, empty
+      And the empty states are laid out inside their columns in the light and the dark appearance, with no counter and no pressure

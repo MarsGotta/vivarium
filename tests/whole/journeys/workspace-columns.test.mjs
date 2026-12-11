@@ -1,0 +1,123 @@
+// gdd:shell-3, shell-4, shell-5 — The navigator and the panel are resized by dragging a handle on their inner edge, from the
+// keyboard, and by a double click that brings back the drawn width; the widths are kept in the space and come back.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { launchApp } from '../support/app.mjs';
+import { makeSpace, removeSpace } from '../support/space.mjs';
+import { eventually, openWork } from '../support/ui.mjs';
+
+const SETTINGS = '.vivarium/space.json';
+
+const widths = (browser) => browser.execute(() => {
+  const width = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().width);
+  return {
+    navigator: width('vv-navigator .wrap'),
+    panel: width('vv-panel .panel'),
+    column: Math.round(document.querySelector('vv-editor-pane .column').getBoundingClientRect().width),
+    row: Math.round(document.querySelector('.row').getBoundingClientRect().width),
+  };
+});
+
+/** Drags the handle of `column` to `x`, in points from the left of the window, with the pointer events a mouse makes. */
+const drag = (browser, column, x) => browser.execute((column, x) => {
+  const handle = [...document.querySelectorAll('vv-column-handle')][column === 'navigator' ? 0 : 1].querySelector('[role="separator"]');
+  const box = handle.getBoundingClientRect();
+  const at = { bubbles: true, composed: true, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientY: box.top + box.height / 2 };
+  handle.dispatchEvent(new PointerEvent('pointerdown', { ...at, clientX: box.left + box.width / 2, buttons: 1 }));
+  document.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: x, buttons: 1 }));
+  document.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: x }));
+}, column, x);
+
+const press = (browser, column, key, extra = {}) => browser.execute((column, key, extra) => {
+  const handle = [...document.querySelectorAll('vv-column-handle')][column === 'navigator' ? 0 : 1].querySelector('[role="separator"]');
+  handle.focus();
+  handle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }));
+}, column, key, extra);
+
+const doubleClick = (browser, column) => browser.execute((column) => {
+  const handle = [...document.querySelectorAll('vv-column-handle')][column === 'navigator' ? 0 : 1].querySelector('[role="separator"]');
+  handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+}, column);
+
+const within = (actual, expected, message) => assert.ok(Math.abs(actual - expected) <= 1, `${message}: ${actual}, expected ${expected}`);
+
+async function withWork(run) {
+  const space = makeSpace();
+  const app = await launchApp(space, { appearance: 'light' });
+  try {
+    await openWork(app.browser);
+    await eventually(() => widths(app.browser), (found) => found.navigator > 0, { message: 'the workspace laid out' });
+    await run({ browser: app.browser, space });
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+}
+
+test('shell-3 · dragging the handle between the navigator and the editor widens it within its limits, and the text column keeps its measure', () => withWork(async ({ browser }) => {
+  const drawn = await widths(browser);
+  within(drawn.navigator, 248, 'the navigator has the drawn width to start with');
+  within(drawn.panel, 340, 'the panel has the drawn width to start with');
+  await drag(browser, 'navigator', 330);
+  const wider = await eventually(() => widths(browser), (found) => found.navigator > 300, { message: 'the navigator widened' });
+  within(wider.navigator, 330, 'the navigator follows the pointer');
+  await drag(browser, 'navigator', 5);
+  within((await widths(browser)).navigator, 200, 'and stops at its least width');
+  await drag(browser, 'navigator', 900);
+  const widest = await widths(browser);
+  assert.ok(widest.navigator <= 420, `and at its greatest: ${widest.navigator}`);
+  assert.ok(widest.column >= 640, `the editor's text column keeps the 640 points drawn: ${widest.column}`);
+  await drag(browser, 'panel', 300);
+  const panel = await widths(browser);
+  assert.ok(panel.panel <= 520 && panel.panel >= 280, `the panel stays within its limits: ${panel.panel}`);
+  assert.ok(panel.column >= 640, `and the text column keeps its measure: ${panel.column}`);
+}));
+
+test('shell-4 · the handles work from the keyboard and a double click brings back the drawn width', () => withWork(async ({ browser }) => {
+  const label = await browser.execute(() => [...document.querySelectorAll('vv-column-handle [role="separator"]')].map((handle) => [handle.getAttribute('aria-label'), handle.tabIndex, handle.getAttribute('aria-orientation')]));
+  assert.deepEqual(label, [['Cambiar el ancho del navegador', 0, 'vertical'], ['Cambiar el ancho del panel', 0, 'vertical']]);
+  await press(browser, 'navigator', 'ArrowRight');
+  within((await widths(browser)).navigator, 264, 'Right widens the navigator by a step');
+  await press(browser, 'navigator', 'ArrowLeft', { shiftKey: true });
+  within((await widths(browser)).navigator, 200, 'Shift and Left narrows it by a big step, to its least');
+  await press(browser, 'navigator', 'End');
+  assert.ok((await widths(browser)).navigator > 300, 'End widens it as far as it goes');
+  await press(browser, 'navigator', 'Home');
+  within((await widths(browser)).navigator, 200, 'Home takes it to its least');
+  await press(browser, 'panel', 'ArrowLeft');
+  within((await widths(browser)).panel, 356, 'Left widens the panel by a step: the handle moves toward the editor');
+  await doubleClick(browser, 'navigator');
+  await doubleClick(browser, 'panel');
+  const back = await widths(browser);
+  within(back.navigator, 248, 'a double click brings the navigator back');
+  within(back.panel, 340, 'and the panel');
+}));
+
+test('shell-5 · the widths the author chose are kept in the space and come back when the app is opened again', async () => {
+  const space = makeSpace();
+  const first = await launchApp(space, { appearance: 'light' });
+  try {
+    await openWork(first.browser);
+    await drag(first.browser, 'navigator', 300);
+    await drag(first.browser, 'panel', 1440 - 400);
+    await eventually(() => existsSync(path.join(space, SETTINGS)) && readFileSync(path.join(space, SETTINGS), 'utf8'), (text) => text.includes('"layout"') && text.includes('"panel":400'), { message: 'the widths written to the space settings' });
+    assert.match(readFileSync(path.join(space, SETTINGS), 'utf8'), /"layout":\{"navigator":300,"panel":400\}/);
+  } finally {
+    await first.close();
+  }
+  const second = await launchApp(space, { appearance: 'light' });
+  try {
+    await openWork(second.browser);
+    const back = await eventually(() => widths(second.browser), (found) => Math.abs(found.navigator - 300) <= 1, { message: 'the navigator at the width the author chose' });
+    within(back.navigator, 300, 'the navigator');
+    within(back.panel, 400, 'the panel');
+    await doubleClick(second.browser, 'navigator');
+    await doubleClick(second.browser, 'panel');
+    await eventually(() => readFileSync(path.join(space, SETTINGS), 'utf8'), (text) => !text.includes('layout'), { message: 'the drawn widths leave nothing in the settings' });
+  } finally {
+    await second.close();
+    removeSpace(space);
+  }
+});

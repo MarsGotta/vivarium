@@ -233,6 +233,12 @@ export const settingsCopy = {
     distance: 'La distancia',
     distanceHint: 'Dónde la actual aún no llega a la ideal',
     log: 'Registro',
+    empty: {
+      current: 'Aquí se irá reuniendo cómo escribes: crece con lo que escribes y con lo que aceptas como tuyo al cerrar un ciclo. También puedes escribir sus rasgos a mano con «Editar».',
+      ideal: 'Aquí va lo que declaras con tus palabras y los pasajes que marques con «Esto es» en el editor: selecciona un pasaje y púlsalo.',
+      idealAction: 'Escribir mi voz ideal',
+      distance: 'Aparecerá cuando existan la voz actual y la ideal, a partir de un cierre.',
+    },
     edit: 'Editar',
     save: 'Guardar',
     cancel: 'Cancelar',

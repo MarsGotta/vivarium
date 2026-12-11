@@ -30,6 +30,7 @@ impl Closing {
 /// Takes focus at start, so the web view is never treated as hidden while it is being driven. A debug
 /// build the checks opened off screen takes none: the author's own app keeps it.
 pub(crate) fn prepare(window: &WebviewWindow) -> tauri::Result<()> {
+    crate::window_controls::keep_placed(&window.as_ref().window());
     #[cfg(debug_assertions)]
     {
         debug_appearance(window)?;
@@ -74,6 +75,7 @@ fn set_window_controls(window: *mut std::ffi::c_void, focused: bool) {
 /// answers with `confirm_close`, or leaves the window open when something could not be saved. Any
 /// other window of the app, such as Settings, closes as any window does.
 pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {
+    crate::window_controls::on_event(window, event);
     if window.label() != MAIN_WINDOW {
         return;
     }

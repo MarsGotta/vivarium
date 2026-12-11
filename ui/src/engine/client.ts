@@ -14,6 +14,7 @@ import type {
   ModelSettings,
   Task,
   TextSettings,
+  LayoutSettings,
   BlockEdit,
   BranchView,
   BranchMove,
@@ -378,6 +379,8 @@ export const client = {
   /** Calls `handler` each time the text's look is chosen, in this window or another. Returns how to stop. */
   onTextChanged: (handler: (text: TextSettings) => void): Promise<() => void> =>
     listen<TextSettings>('text-changed', (event) => handler(event.payload)),
+  /** The widths of the workspace's side columns, or what they are changed to. */
+  layoutSettings: (next: LayoutSettings | null = null) => call<LayoutSettings>('layout_settings', { next }),
   spaceFolder: () => call<string>('space_folder'),
   keepsVersions: () => call<boolean>('keeps_versions'),
   /** Shows what the target names in the Finder. The engine resolves the path: the UI names the target and never builds one. */

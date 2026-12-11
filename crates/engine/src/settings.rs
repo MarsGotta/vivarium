@@ -215,6 +215,74 @@ pub(crate) fn text(
         .unwrap_or_default())
 }
 
+/// The width of the workspace's two side columns, in points, as the author dragged them. A value the
+/// author never changed is the width the design draws.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(default)]
+pub struct LayoutSettings {
+    /// The navigator, on the left.
+    pub navigator: u16,
+    /// The panel on the right: the chat, the comments and the versions.
+    pub panel: u16,
+}
+
+impl LayoutSettings {
+    /// The widths the design draws, which the double click on a handle brings back.
+    pub const DRAWN: Self = Self {
+        navigator: 248,
+        panel: 340,
+    };
+    /// What the navigator may be dragged to.
+    pub const NAVIGATOR_RANGE: std::ops::RangeInclusive<u16> = 200..=420;
+    /// What the panel may be dragged to.
+    pub const PANEL_RANGE: std::ops::RangeInclusive<u16> = 280..=520;
+
+    fn valid(&self) -> bool {
+        Self::NAVIGATOR_RANGE.contains(&self.navigator) && Self::PANEL_RANGE.contains(&self.panel)
+    }
+}
+
+impl Default for LayoutSettings {
+    fn default() -> Self {
+        Self::DRAWN
+    }
+}
+
+/// Reads the widths of the side columns, or changes them. A saved value outside the range the columns may
+/// take reads as the drawn width.
+pub(crate) fn layout(
+    root: &Path,
+    store: &mut Store,
+    next: Option<LayoutSettings>,
+) -> Result<LayoutSettings, EngineError> {
+    let (_lock, mut file) = store::review::space_settings(root)?;
+    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    if let Some(next) = next {
+        if !next.valid() {
+            return Err(EngineError::Invalid(
+                "a column width is outside what the column may take".into(),
+            ));
+        }
+        let kept = (next != LayoutSettings::DRAWN)
+            .then(|| serde_json::to_value(next))
+            .transpose()
+            .map_err(std::io::Error::other)?;
+        if data.get("layout") != kept.as_ref() {
+            match kept {
+                Some(value) => data.insert("layout".into(), value),
+                None => data.remove("layout"),
+            };
+            file.save(store, &data)?;
+        }
+        return Ok(next);
+    }
+    Ok(data
+        .remove("layout")
+        .and_then(|value| serde_json::from_value::<LayoutSettings>(value).ok())
+        .filter(LayoutSettings::valid)
+        .unwrap_or_default())
+}
+
 /// What the author chose for dictation, kept in the space settings.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(default)]
@@ -375,6 +443,36 @@ mod tests {
         assert_eq!(text(space.path(), &mut store, None)?, next);
         let refused = TextSettings { size: 19, ..next };
         assert!(text(space.path(), &mut store, Some(refused)).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn the_columns_default_to_the_drawn_widths_and_keep_what_the_author_dragged() -> Tested {
+        let space = space()?;
+        let mut store = Store::default();
+        assert_eq!(
+            layout(space.path(), &mut store, None)?,
+            LayoutSettings::DRAWN
+        );
+        let next = LayoutSettings {
+            navigator: 300,
+            panel: 400,
+        };
+        assert_eq!(layout(space.path(), &mut store, Some(next))?, next);
+        assert_eq!(layout(space.path(), &mut store, None)?, next);
+        let saved = std::fs::read_to_string(space.path().join(".vivarium/space.json"))?;
+        assert!(saved.contains(r#""layout":{"navigator":300,"panel":400}"#));
+        let outside = LayoutSettings {
+            navigator: 100,
+            ..next
+        };
+        assert!(layout(space.path(), &mut store, Some(outside)).is_err());
+        layout(space.path(), &mut store, Some(LayoutSettings::DRAWN))?;
+        let saved = std::fs::read_to_string(space.path().join(".vivarium/space.json"))?;
+        assert!(
+            !saved.contains("layout"),
+            "the drawn widths leave nothing behind"
+        );
         Ok(())
     }
 

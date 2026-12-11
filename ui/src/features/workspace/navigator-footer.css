@@ -15,3 +15,8 @@
 .footer .vv-eyebrow {
   padding: 0 8px 4px;
 }
+
+/* The hint on the guide's row wraps the row without changing its box. */
+.guide-tip {
+  display: block;
+}

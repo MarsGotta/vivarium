@@ -1,4 +1,4 @@
-// gdd:voice-1, voice-2, voice-3, voice-4, voice-5, voice-6, voice-7
+// gdd:voice-1, voice-2, voice-3, voice-4, voice-5, voice-6, voice-7, voice-8, voice-9
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -221,3 +221,34 @@ test('voice-7 · a work called voice stays in the library and the voice is not k
     removeSpace(space);
   }
 });
+
+test('voice-8 · an empty voice opens its fields and saves what the author writes through the store', () => withVoiceApp({ voice: false }, async ({ browser, space }) => {
+  const before = snapshot(space);
+  await openVoice(browser);
+  assert.deepEqual(snapshotDiff(before, snapshot(space)), '');
+  await press(browser, 'Editar', 0);
+  await eventually(() => browser.execute(() => document.querySelector('vv-voice textarea')?.value), (value) => value === '', { message: 'the empty traits field' });
+  await writeInField(browser, 'Diálogo con raya.');
+  await press(browser, 'Guardar');
+  await eventually(() => existsSync(path.join(space, CURRENT)) && text(space, CURRENT), (source) => source.includes('- Diálogo con raya.\n'), { message: 'the trait saved' });
+  assert.ok(logOf(text(space, LOG)).some(([, kind, line]) => kind === 'current' && line === 'Diálogo con raya.'));
+  await waitForText(browser, 'Diálogo con raya.');
+  await press(browser, 'Editar', 1);
+  await eventually(() => browser.execute(() => document.querySelector('vv-voice textarea')?.value), (value) => value === '', { message: 'the empty declared field' });
+  await writeInField(browser, 'Que el final no se explique.');
+  await press(browser, 'Guardar');
+  await eventually(() => existsSync(path.join(space, IDEAL)) && text(space, IDEAL), (source) => source.includes('Que el final no se explique.'), { message: 'the declared text saved' });
+  await waitForText(browser, 'Que el final no se explique.');
+}));
+
+test('voice-9 · an empty voice says how each column fills, and the ideal action opens its editor', () => withVoiceApp({ voice: false }, async ({ browser }) => {
+  await openVoice(browser);
+  const words = await page(browser, 'shownWords', null);
+  for (const expected of [
+    'Sale de lo que escribes', 'crece con lo que escribes y con lo que aceptas como tuyo al cerrar un ciclo', '«Editar»',
+    'los pasajes que marques con «Esto es» en el editor', 'Escribir mi voz ideal', 'Aparecerá cuando existan la voz actual y la ideal',
+  ]) assert.ok(words.some((word) => word.includes(expected)), `the screen shows "${expected}"`);
+  assert.equal(await browser.execute(() => document.querySelector('vv-voice .crumb-home').textContent.trim().length > 0), true);
+  await press(browser, 'Escribir mi voz ideal');
+  await eventually(() => browser.execute(() => document.querySelector('vv-voice vv-voice-ideal textarea')?.value), (value) => value === '', { message: 'the editor of the ideal voice' });
+}));

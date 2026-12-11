@@ -4,6 +4,7 @@ import { es, fill } from '../../copy/es';
 import type { BranchView, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { BranchDialogs } from '../../state/branch-dialogs';
+import { LayoutStore } from '../../state/layout.store';
 import { EditorBridge } from '../../state/editor-bridge';
 import { MetricsStore } from '../../state/metrics.store';
 import { ShellActions } from '../../state/shell-actions';
@@ -16,6 +17,7 @@ import { WorkStore } from '../../state/work.store';
 import { WorkMap } from '../maps';
 import { MetricsPane } from '../metrics';
 import { RootDialogs, RootNameDialog, RootPane } from '../roots';
+import { ColumnHandle } from './column-handle';
 import { CycleCloseScreen } from './cycle-close';
 import { BranchDialog } from './branch-dialog';
 import { ConflictDialog } from './conflict-dialog';
@@ -35,12 +37,15 @@ import { Toast } from './toast';
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ListenStore, MetricsStore, DraftStore],
-  imports: [BranchDialog, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, CycleCloseScreen, DraftDialog, DictationPill],
+  imports: [BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, CycleCloseScreen, DraftDialog, DictationPill],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
   host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'dictationShortcut($event)' },
 })
 export class Workspace {
+  protected readonly layout = inject(LayoutStore);
+  /** The widths the author gave the side columns come back with the workspace. */
+  private readonly layoutLoaded = this.layout.load();
   protected readonly metrics = inject(MetricsStore);
   protected readonly branchDialogs = inject(BranchDialogs);
   private readonly engine = inject(Engine);

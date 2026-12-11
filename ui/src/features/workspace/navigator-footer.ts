@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiIcon } from '@kimen/angular';
+import { KiIcon, KiTooltip } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { PracticeStore } from '../../state/practice.store';
@@ -14,7 +14,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-navigator-footer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon],
+  imports: [KiIcon, KiTooltip],
   templateUrl: './navigator-footer.html',
   styleUrl: './navigator-footer.css',
 })
@@ -27,6 +27,7 @@ export class NavigatorFooter {
   protected readonly copy = es.library;
   protected readonly label = es.navigator.footerLabel;
   protected readonly guide = es.practice.guide;
+  protected readonly hint = es.practice.hint;
   protected readonly author = computed(() => {
     const status = this.space.status();
     return status?.kind === 'space' ? status.folder : '';

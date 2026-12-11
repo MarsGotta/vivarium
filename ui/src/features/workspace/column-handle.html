@@ -1,0 +1,4 @@
+<div class="hit" [class.navigator]="column() === 'navigator'" [class.dragging]="dragging()" [class.keyed]="keyed()" role="separator" aria-orientation="vertical" tabindex="0"
+  [attr.aria-label]="label()" [attr.aria-valuenow]="now()" [attr.aria-valuemin]="min()" [attr.aria-valuemax]="max()"
+  (pointerdown)="press($event)"
+  (keydown)="key($event)" (blur)="keyed.set(false)" (dblclick)="restore()"></div>

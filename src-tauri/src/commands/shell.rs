@@ -13,6 +13,8 @@ area! {
     open_settings,
     #[cfg(debug_assertions)]
     debug_appearance,
+    #[cfg(debug_assertions)]
+    debug_window_controls,
 }
 
 #[tauri::command]
@@ -56,6 +58,36 @@ fn debug_appearance(app: AppHandle, appearance: String) -> Reply<()> {
         })?;
     }
     Ok(())
+}
+
+/// Debug builds only: where the standard window buttons of every window are, in points from the top left of
+/// the window's content, so a check can compare them with the title bar's drawn line. The installed app has
+/// no such command.
+#[cfg(debug_assertions)]
+#[tauri::command]
+async fn debug_window_controls(
+    app: AppHandle,
+) -> Reply<std::collections::BTreeMap<String, crate::window_controls::Controls>> {
+    use tauri::Manager;
+
+    let (sender, receiver) = std::sync::mpsc::channel();
+    for (label, window) in app.webview_windows() {
+        let sender = sender.clone();
+        let target = window.as_ref().window();
+        window
+            .run_on_main_thread(move || {
+                let _ = sender.send((label, crate::window_controls::measure(&target)));
+            })
+            .map_err(|error| ApiError {
+                code: ErrorCode::Io,
+                detail: Some(error.to_string()),
+            })?;
+    }
+    drop(sender);
+    Ok(receiver
+        .into_iter()
+        .filter_map(|(label, controls)| controls.map(|controls| (label, controls)))
+        .collect())
 }
 
 /// Shows a file or folder of the space in the Finder. The engine resolves the target to its path.

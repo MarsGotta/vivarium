@@ -28,7 +28,8 @@ use crate::payload::{
     WorkSummary, WorkView,
 };
 use crate::settings::{
-    DictationSettings, Font, Model, ModelSettings, Task, TaskModel, TextSettings, Width,
+    DictationSettings, Font, LayoutSettings, Model, ModelSettings, Task, TaskModel, TextSettings,
+    Width,
 };
 use crate::space::{Appearance, PlannedDelivery, VersionsState};
 
@@ -378,6 +379,7 @@ pub fn bindings() -> String {
             Font::decl(&cfg),
             Width::decl(&cfg),
             TextSettings::decl(&cfg),
+            LayoutSettings::decl(&cfg),
             DictationSettings::decl(&cfg),
             SpellingSettings::decl(&cfg),
             SpellingEdit::decl(&cfg),
