@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { KiEmptyState, KiIcon, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { BranchStatus, RepeatedWord } from '../../engine/bindings';
+import type { BranchStatus, CraftRow } from '../../engine/bindings';
+import { flatNote, repeated } from '../../rules/metrics';
 import { MetricsStore } from '../../state/metrics.store';
 import { WorkStore } from '../../state/work.store';
 import { MetricCards } from './metric-cards';
@@ -46,8 +47,12 @@ export class MetricsPane {
     return lengths.join(', ');
   }
 
-  protected repetition(words: readonly RepeatedWord[]): string {
-    return words.map(({ word, count }) => fill(this.copy.repetition, { word, count: String(count) })).join(', ') || this.copy.noRepetition;
+  protected rhythmNote(part: CraftRow): string {
+    return flatNote(part.craft.flat, part.craft.rhythm.length) ?? this.copy.rhythmLabel;
+  }
+
+  protected repetition(part: CraftRow): string {
+    return repeated(part.craft.crutch, part.craft.repeats).map(({ word, count }) => fill(this.copy.repetition, { word, count: String(count) })).join(', ') || this.copy.noRepetition;
   }
 
   protected height(length: number): number {

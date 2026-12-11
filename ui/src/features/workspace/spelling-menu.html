@@ -1,9 +1,23 @@
 @if (target(); as target) {
   <div class="vv-menu spelling-menu" role="menu" [attr.aria-label]="copy.heading"
-    [style.--menu-top]="target.top + 'px'" [style.--menu-left]="target.left + 'px'">
-    <button #item type="button" class="vv-mi" role="menuitem" (click)="keep(target.word)">
-      {{ copy.addMarked }}
-    </button>
+    [style.--menu-top]="target.top + 'px'" [style.--menu-left]="target.left + 'px'" [style.--menu-height]="height() + 'px'">
+    @if (choosingType()) {
+      <span class="vv-menu-label">{{ copy.rootTypes }}</span>
+      @for (kind of types(); track kind.id) {
+        <button #item type="button" class="vv-mi" role="menuitem" (click)="createRoot(target.word, kind)">{{ kind.label }}</button>
+      }
+    } @else {
+      @for (guess of suggestions(); track guess; let first = $first) {
+        <button #item type="button" class="vv-mi" role="menuitem" [style.font-weight]="first ? 600 : null"
+          [attr.data-active]="first ? '' : null" (click)="use(target, guess)">{{ guess }}</button>
+      }
+      @if (suggestions().length) {
+        <div class="vv-sep" role="separator"></div>
+      }
+      <button #item type="button" class="vv-mi" role="menuitem" (click)="keep(target.word)">{{ copy.addMarked }}</button>
+      <button type="button" class="vv-mi" role="menuitem" (click)="ignore(target.word)">{{ copy.ignoreInTree }}</button>
+      <button type="button" class="vv-mi" role="menuitem" (click)="chooseType()">{{ createLabel() }}</button>
+    }
   </div>
 }
 @if (failed()) {

@@ -2,12 +2,13 @@ import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, Elemen
 import { KiButton, KiIcon, KiIconButton, KiPromptInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { clockOf } from '../../rules/time';
+import { DictateButton } from '../dictation';
 import { ChatStore } from '../../state/chat.store';
 
 @Component({
   selector: 'vv-chat-composer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiPromptInput],
+  imports: [DictateButton, KiButton, KiIcon, KiIconButton, KiPromptInput],
   templateUrl: './composer.html',
   styleUrl: './composer.css',
 })
@@ -23,7 +24,8 @@ export class ChatComposer {
   protected readonly usageLimit = computed(() => this.chat.turn()?.stage === 'usageLimit');
   protected readonly returns = computed(() => {
     const reset = this.chat.turn()?.resetAt;
-    return reset ? fill(this.copy.returns, { time: clockOf(reset).time }) : this.copy.limit;
+    const model = es.settings.modelNames[this.chat.model()];
+    return reset ? fill(this.copy.returns, { model, time: clockOf(reset).time }) : fill(this.copy.limit, { model });
   });
   private readonly input = viewChild<ElementRef<HTMLElement>>('input');
 

@@ -68,7 +68,7 @@
             <div class="table-row" [class.current]="part.id === active()" role="row">
               <span class="part" role="cell"><strong>{{ part.label }}</strong><span class="vv-meta">{{ status(part.status) }}</span></span>
               <span role="cell">{{ part.craft.minutes }} {{ copy.minute }}</span>
-              <div class="rhythm" role="cell" [attr.aria-label]="copy.rhythmLabel">
+              <div class="rhythm" role="cell" [attr.aria-label]="rhythmNote(part)">
                 @for (paragraph of part.craft.rhythm; track $index) {
                   <span class="sentence-group" [attr.aria-label]="wordLengths(paragraph)" role="img">
                     @for (sentence of paragraph; track $index) {
@@ -81,7 +81,7 @@
                 <span class="track" aria-hidden="true"><span [style.width.%]="part.craft.dialogue"></span></span>
                 <span class="number">{{ part.craft.dialogue }} %</span>
               </span>
-              <span class="repeats" role="cell">{{ repetition(part.craft.repeats) }}</span>
+              <span class="repeats" role="cell">{{ repetition(part) }}</span>
             </div>
           } @empty {
             <p class="empty">{{ copy.noParts }}</p>

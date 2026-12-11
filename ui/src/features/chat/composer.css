@@ -16,6 +16,12 @@
   background: var(--vv-raised);
 }
 .composer:focus-within { outline: 1px solid var(--vv-moss-line); }
+/* While the microphone of this composer listens: «Dictado activo en el chat» draws a moss border and a soft ring. */
+.composer:has(vv-dictate-button[data-listening='true']) {
+  border-color: var(--vv-moss);
+  box-shadow: 0 0 0 3px rgba(var(--vv-moss-rgb), 0.18);
+  outline: 0;
+}
 .composer.compact {
   flex-direction: row;
   align-items: center;

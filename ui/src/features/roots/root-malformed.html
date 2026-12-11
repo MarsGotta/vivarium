@@ -1,0 +1,19 @@
+<ki-alert tone="danger" [heading]="copy.malformed">{{ fault() === 'unreadable' ? copy.unreadableDetail : copy.malformedDetail }}
+  @if (fault() === 'missingType') {
+    <ki-button slot="actions" id="root-type-trigger" variant="primary" size="sm" [disabled]="roots.busy()">{{ copy.chooseType }}</ki-button>
+  }
+  <ki-button slot="actions" variant="quaternary" size="sm" (click)="openFile()">{{ copy.openFile }}</ki-button>
+</ki-alert>
+@if (fault() === 'missingType') {
+  <ki-menu #typeMenu anchor="root-type-trigger" [label]="copy.typeMenu" (ki-select)="chooseType($event)">
+    @for (kind of types(); track kind.id) {
+      <ki-menu-item [value]="kind.id"><ki-icon slot="start" [name]="kind.icon" />{{ kind.label }}</ki-menu-item>
+    }
+  </ki-menu>
+}
+@if (fileIssue()) {
+  <p class="vv-meta" role="status">{{ copy.openFileFailed }}</p>
+}
+@if (roots.issue() === 'save') {
+  <p class="vv-meta" role="status">{{ copy.typeFailed }}</p>
+}

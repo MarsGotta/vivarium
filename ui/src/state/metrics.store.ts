@@ -25,6 +25,17 @@ export class MetricsStore {
     inject(DestroyRef).onDestroy(() => window.clearInterval(timer));
   }
 
+  /** Saves the words the author tracks; the part rows and Comprobar count them from the next read. */
+  async setCrutchWords(words: readonly string[]): Promise<boolean> {
+    try {
+      await this.engine.crutchWords([...words]);
+      this.metrics.reload();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   toggle(): void {
     this.view.update((current) => current ? null : 'roots');
   }

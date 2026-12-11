@@ -122,12 +122,4 @@ input:focus-visible {
 }
 
 
-.root-path {
-  min-height: 18px;
-  padding-top: 4px;
-}
 
-.root-path span {
-  font-family: var(--vv-font-mono);
-  overflow-wrap: anywhere;
-}

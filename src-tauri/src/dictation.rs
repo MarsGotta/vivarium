@@ -77,6 +77,9 @@ pub(crate) fn forward(handle: &AppHandle, event: EngineEvent) {
     let _ = match event {
         EngineEvent::DictationModel(model) => handle.emit(MODEL_EVENT, model),
         EngineEvent::Dictation(event) => handle.emit(EVENT, event),
+        EngineEvent::DictationSettingsChanged(settings) => {
+            handle.emit("dictation-settings", settings)
+        }
         _ => Ok(()),
     };
 }
@@ -315,7 +318,11 @@ fn listen(engine: &Engine, files: &[PathBuf], stop: &Receiver<()>) {
         }
     };
     engine.report_dictation(DictationEvent::Listening);
-    let _ = stop.recv();
+    while let Err(mpsc::RecvTimeoutError::Timeout) = stop.recv_timeout(Duration::from_millis(100)) {
+        engine.report_dictation(DictationEvent::Level {
+            level: capture.level(),
+        });
+    }
     let (samples, rate) = capture.finish();
     engine.report_dictation(DictationEvent::Transcribing);
     match recognizer::transcribe(files, &samples, rate) {

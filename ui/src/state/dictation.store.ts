@@ -1,14 +1,16 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { DictationEvent, DictationFailure, DictationModel } from '../engine/bindings';
+import type { DictationEvent, DictationFailure, DictationModel, DictationSettings } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
-import { joinDictation } from '../rules/dictation';
+import { DEFAULT_SHORTCUT, joinDictation, shortcutLabel } from '../rules/dictation';
 import { EditorBridge } from './editor-bridge';
 
 type Phase = 'idle' | 'starting' | 'listening' | 'transcribing';
 
 /** What the notice above the bottom bar says, when it is up. */
-export type DictationNotice = 'noModel' | 'denied' | 'noMicrophone' | 'failed' | 'noField';
+export type DictationNotice = 'noModel' | 'denied' | 'noMicrophone' | 'failed' | 'noField' | 'otherLanguage';
 
+const QUIET = [0, 0, 0, 0, 0];
+const FIELD = 'textarea, input';
 const TEXT_INPUT = new Set(['text', 'search', 'url', 'email', 'tel', '']);
 
 function isInput(node: EventTarget | null): node is HTMLInputElement | HTMLTextAreaElement {
@@ -18,6 +20,13 @@ function isInput(node: EventTarget | null): node is HTMLInputElement | HTMLTextA
 
 function isEditable(node: EventTarget | null): node is HTMLElement {
   return node instanceof HTMLElement && node.isContentEditable;
+}
+
+/** The field a button or a Kimen element stands for: the element itself, or the field inside it. */
+function fieldOf(host: HTMLElement): HTMLElement | null {
+  const inner = host.shadowRoot?.querySelector(FIELD) ?? host.querySelector(FIELD);
+  if (isInput(host) || isEditable(host)) return host;
+  return isInput(inner) ? inner : null;
 }
 
 /**
@@ -33,16 +42,30 @@ export class DictationStore {
   readonly model = signal<DictationModel | null>(null);
   readonly phase = signal<Phase>('idle');
   readonly notice = signal<DictationNotice | null>(null);
+  readonly settings = signal<DictationSettings>({ language: 'es', shortcut: DEFAULT_SHORTCUT });
+  /** The shortcut as every hint shows it: `⌥ Espacio`. */
+  readonly shortcutText = computed(() => shortcutLabel(this.settings().shortcut));
+  /** The button of a field that started this dictation, or null when the shortcut or the bar did. */
+  readonly owner = signal<HTMLElement | null>(null);
+  /** When the microphone opened, in milliseconds. */
+  readonly startedAt = signal(0);
+  /** The last levels heard, oldest first, for the bars. */
+  readonly levels = signal<number[]>(QUIET);
+  /** The language the last text looked to be in, when it was not the one chosen. */
+  readonly otherLanguage = signal<string | null>(null);
   readonly ready = computed(() => this.model()?.kind === 'ready');
   readonly active = computed(() => this.phase() !== 'idle');
 
   constructor() {
     void this.engine.dictationModel().then((model) => this.model.set(model)).catch(() => undefined);
+    void this.engine.dictationSettings().then((settings) => this.settings.set(settings)).catch(() => undefined);
+    void this.engine.onDictationSettings((settings) => this.settings.set(settings));
     void this.engine.onDictationModel((model) => this.model.set(model));
     void this.engine.onDictation((event) => this.onEvent(event));
     // The last text field the author used is where the words go, even after the button took the focus.
     document.addEventListener('focusin', (event) => {
       const target = event.composedPath()[0] ?? null;
+      if (this.owner()) return;
       if (isInput(target) || isEditable(target)) this.field = target;
     });
   }
@@ -59,9 +82,14 @@ export class DictationStore {
     void this.engine.dictationRemove();
   }
 
-  /** The button and the shortcut: start dictating, or stop. */
-  toggle(): void {
-    if (this.phase() === 'idle') this.begin();
+  /** Keeps a language or shortcut the author chose. Rejects when the engine refuses it. */
+  async choose(next: DictationSettings): Promise<void> {
+    this.settings.set(await this.engine.dictationSettings(next));
+  }
+
+  /** The button and the shortcut: start dictating, or stop. A button of a field passes itself and the field it stands for. */
+  toggle(owner: HTMLElement | null = null, field: HTMLElement | null = null): void {
+    if (this.phase() === 'idle') this.begin(owner, field);
     else if (this.phase() === 'listening') this.finish();
   }
 
@@ -76,17 +104,25 @@ export class DictationStore {
     return this.bridge.editor?.dom() ?? null;
   }
 
-  private begin(): void {
+  private begin(owner: HTMLElement | null, explicit: HTMLElement | null): void {
     this.notice.set(null);
+    this.otherLanguage.set(null);
     if (!this.ready()) {
       this.notice.set('noModel');
       return;
     }
-    if (!this.target()) {
+    const own = explicit ? fieldOf(explicit) : null;
+    if (explicit && !own) {
       this.notice.set('noField');
       return;
     }
-    this.field = this.target();
+    if (!own && !this.target()) {
+      this.notice.set('noField');
+      return;
+    }
+    this.owner.set(owner);
+    this.field = own ?? this.target();
+    this.levels.set(QUIET);
     this.phase.set('starting');
     this.engine.dictationStart().catch(() => this.end('failed'));
   }
@@ -98,20 +134,28 @@ export class DictationStore {
 
   private end(notice: DictationNotice | null): void {
     this.phase.set('idle');
+    this.owner.set(null);
     this.notice.set(notice);
   }
 
   private onEvent(event: DictationEvent): void {
     switch (event.kind) {
       case 'listening':
+        if (this.phase() === 'starting') this.startedAt.set(Date.now());
         this.phase.update((phase) => (phase === 'starting' ? 'listening' : phase));
+        break;
+      case 'level':
+        this.levels.update((levels) => [...levels.slice(1), event.level]);
+        break;
+      case 'otherLanguage':
+        this.otherLanguage.set(event.language);
         break;
       case 'transcribing':
         this.phase.set('transcribing');
         break;
       case 'text':
         this.insert(event.text);
-        this.end(null);
+        this.end(this.otherLanguage() ? 'otherLanguage' : null);
         break;
       case 'failed':
         this.end(noticeOf(event.reason));
@@ -139,7 +183,7 @@ function insertIntoInput(field: HTMLInputElement | HTMLTextAreaElement, text: st
   if (!joined) return;
   field.focus();
   field.setRangeText(joined, start, end, 'end');
-  field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: joined }));
+  field.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: joined }));
 }
 
 function noticeOf(reason: DictationFailure): DictationNotice {

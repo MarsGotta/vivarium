@@ -1,0 +1,8 @@
+@if (roots.retired(); as retired) {
+  <ki-toaster placement="bottom-center" [label]="copy.done">
+    <ki-toast [duration]="0" [dismissible]="false">
+      {{ text(retired.name) }}
+      <ki-button slot="action" variant="ghost" size="sm" (click)="undo()">{{ copy.undo }}</ki-button>
+    </ki-toast>
+  </ki-toaster>
+}

@@ -3,11 +3,11 @@ use std::sync::Arc;
 
 use vivarium_core::{Document, split};
 
-use super::{Engine, branch_node, lock};
+use super::{Engine, archived_branches, branch_node, lock};
 use crate::error::EngineError;
 use crate::index::Mentions;
 use crate::kit::preparation;
-use crate::payload::{BranchMove, MovedBranch, Preparation};
+use crate::payload::{BranchMove, MovedBranch, Preparation, TreeEdit};
 use crate::{roots, store, tree};
 
 impl Engine {
@@ -52,6 +52,91 @@ impl Engine {
         drop(state);
         self.refresh_mentions(&work, work_id);
         Ok(MovedBranch { id, nodes })
+    }
+
+    /// Gives a branch a name of the author's own, or takes it away when `name` is `None`. The kit's
+    /// label stays; the name shows beside it.
+    ///
+    /// # Errors
+    /// If the name is too long, files changed outside Vivarium, or the store cannot complete it.
+    pub fn rename_branch(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        name: Option<&str>,
+    ) -> Result<TreeEdit, EngineError> {
+        self.edit_tree(work_id, |store, directory, kit, open| {
+            tree::rename(store, directory, kit, branch_id, name, open)
+        })
+    }
+
+    /// Archives a branch that is not published: its file stays where it is, out of the tree.
+    ///
+    /// # Errors
+    /// If the branch is published or holds a published one, files changed outside Vivarium, or the
+    /// store cannot complete it.
+    pub fn archive_branch(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        day: &str,
+    ) -> Result<TreeEdit, EngineError> {
+        self.edit_tree(work_id, |store, directory, kit, open| {
+            tree::archive(store, directory, kit, branch_id, day, open)
+        })
+    }
+
+    /// Takes an archived branch back into the tree, as a draft after its siblings.
+    ///
+    /// # Errors
+    /// If the branch is not archived, its container is not in the tree, or the store cannot
+    /// complete it.
+    pub fn restore_branch(&self, work_id: &str, branch_id: &str) -> Result<TreeEdit, EngineError> {
+        self.edit_tree(work_id, |store, directory, kit, _| {
+            tree::restore(store, directory, kit, branch_id)
+        })
+    }
+
+    /// Runs one change to the tree under the files' lock. The branch in the editor is let go, since
+    /// its file may have been written: the UI opens it again from what is saved.
+    fn edit_tree(
+        &self,
+        work_id: &str,
+        change: impl FnOnce(
+            &mut store::Store,
+            &store::Directory,
+            &vivarium_core::Kit,
+            Option<(&str, &str)>,
+        ) -> Result<(), EngineError>,
+    ) -> Result<TreeEdit, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let directory = store::Directory::open(&work)?;
+        let files = store::review::lock_at(&directory)?;
+        let kit = crate::kit::for_work(&self.kit, &work);
+        let open = state
+            .open
+            .as_ref()
+            .filter(|open| open.work_id == work_id)
+            .map(|open| (open.branch_id.clone(), open.hash.clone()));
+        let base = open.as_ref().map(|(id, hash)| (id.as_str(), hash.as_str()));
+        change(&mut state.store, &directory, &kit, base)?;
+        if open.is_some() {
+            state.open = None;
+            state.reported = None;
+        }
+        let nodes = tree::scan_open(&directory, &kit);
+        let edit = TreeEdit {
+            nodes: nodes
+                .iter()
+                .map(|node| branch_node(&nodes, node, &kit))
+                .collect(),
+            archived: archived_branches(&directory, &kit),
+        };
+        drop(files);
+        drop(state);
+        self.refresh_mentions(&work, work_id);
+        Ok(edit)
     }
 
     /// Reads the local plan, roots and practice guide for the branch currently open.

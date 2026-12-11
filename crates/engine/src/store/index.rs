@@ -79,6 +79,56 @@ impl Cache {
         }
     }
 
+    /// Opens the cache for reading only, when it exists: nothing is created, and git is not asked.
+    pub(crate) fn peek(work: &Directory) -> Option<Self> {
+        let file = work.path().join(FILE);
+        file.is_file().then_some(())?;
+        Connection::open_with_flags(
+            file,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )
+        .ok()
+        .map(Self)
+    }
+
+    /// The branches whose cached rows were made from text the file no longer has. A fingerprint ends
+    /// with the hash of the branch it was made from, so freshness is that hash against the file's now.
+    pub(crate) fn stale_branches(&self, work: &Directory) -> Vec<String> {
+        let mut stale = Vec::new();
+        for table in ["appearance_cache", "craft_cache"] {
+            let Ok(mut query) = self
+                .0
+                .prepare(&format!("SELECT branch, fingerprint FROM {table}"))
+            else {
+                continue;
+            };
+            let Ok(rows) = query.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            }) else {
+                continue;
+            };
+            for (branch, fingerprint) in rows.flatten() {
+                let revision = fingerprint.rsplit(':').next().unwrap_or_default();
+                let current = work.read(Path::new(&branch)).ok().map(|bytes| hash(&bytes));
+                if current.as_deref() != Some(revision) && !stale.contains(&branch) {
+                    stale.push(branch);
+                }
+            }
+        }
+        stale
+    }
+
+    /// Forgets the rows of `branches`: the cache fills them again from the files when it is asked.
+    pub(crate) fn forget(&self, branches: &[String]) {
+        for branch in branches {
+            for table in ["appearance_cache", "craft_cache"] {
+                let _ = self
+                    .0
+                    .execute(&format!("DELETE FROM {table} WHERE branch = ?1"), [branch]);
+            }
+        }
+    }
+
     pub(crate) fn read(&self, branch: &str, fingerprint: &str) -> Option<Vec<Edge>> {
         let edges: String = self
             .0

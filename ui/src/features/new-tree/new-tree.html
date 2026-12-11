@@ -48,7 +48,10 @@
                 <ki-message messageRole="assistant">{{ kit()?.openingQuestion }}</ki-message>
                 @for (turn of draft.turns; track $index) {
                   <ki-message messageRole="user">{{ turn.question }}</ki-message>
-                  <ki-message messageRole="assistant">{{ turn.answer }}</ki-message>
+                  <ki-message messageRole="assistant">
+                    <vv-turn-activity [turn]="turn" />
+                    {{ turn.answer }}
+                  </ki-message>
                 }
                 @if (sending()) { <ki-message messageRole="user">{{ message() }}</ki-message> }
               </ki-conversation>
@@ -68,6 +71,7 @@
               [disabled]="!connections.available()" [sendLabel]="copy.send" [writingMessage]="copy.thinking"
               (input)="message.set(messageField.value ?? '')" (ki-submit)="send()">
               <span slot="tools" class="vv-meta">{{ service() }}</span>
+              <vv-dictate-button slot="tools" />
             </ki-prompt-input>
           </div>
           @if (connections.connection() && !connections.available()) {
@@ -77,7 +81,7 @@
             </div></div>
           }
         </main>
-        <aside vv-tree-seed [zeed]="draft.zeed" [roots]="draft.roots" [types]="rootTypes()"
+        <aside vv-tree-seed [zeed]="draft.zeed" [roots]="draft.roots" [types]="rootTypes()" [changed]="changed()"
           (edited)="editZeed($event.key, $event.value)" (decided)="decide($event.index, $event.decision)"></aside>
       </div>
     }

@@ -24,10 +24,16 @@
           <ki-icon name="ellipsis" />
         </ki-icon-button>
         <ki-menu #menu anchor="cycle-more" placement="bottom-end" [label]="copy.more" (ki-select)="selected($event)">
-          @if (!closingCycle() && branch()?.status === 'published') {
+          @if (!closingCycle()) {
             <ki-menu-item value="close">{{ closeCopy.action }}</ki-menu-item>
           }
+          @if (canName()) {
+            <ki-menu-item value="named" [shortcut]="copy.namedShortcut">{{ copy.named }}</ki-menu-item>
+          }
           <ki-menu-item value="copy" [shortcut]="copy.shortcut">{{ copy.copy }}</ki-menu-item>
+          @if (store.keepsVersions() || outline()) {
+            <ki-divider />
+          }
           @if (store.keepsVersions()) {
             <ki-menu-item value="versions">{{ copy.versions }}</ki-menu-item>
           }

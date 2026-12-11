@@ -15,7 +15,7 @@
       <vv-new-tree [resumeId]="newTree()" (closed)="newTree.set(null)" />
     }
     @case ('voice') {
-      <vv-voice />
+      <vv-author-page />
     }
     @case ('library') {
       <vv-library (newTree)="newTree.set($event)" />

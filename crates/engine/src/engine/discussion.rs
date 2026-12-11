@@ -50,6 +50,8 @@ impl Engine {
             lenses: Vec::new(),
             selection: None,
             skip_commented: false,
+            copyedit: false,
+            avoid: Vec::new(),
         };
         server.review = Some(review::start(
             vivarium,

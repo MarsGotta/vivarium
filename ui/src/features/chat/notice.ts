@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { KiAlert, KiButton, KiIcon } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { es, fill } from '../../copy/es';
 import { ChatStore } from '../../state/chat.store';
 
 const ISSUE = {
   send: es.chat.sendError,
   decision: es.chat.decisionError,
   changed: es.chat.changed,
+  undo: es.chat.undoChanged,
 } as const;
 
 @Component({
@@ -20,6 +21,7 @@ export class ChatNotice {
   protected readonly chat = inject(ChatStore);
   protected readonly copy = es.chat;
   readonly limit = input.required<string>();
+  protected readonly heading = computed(() => fill(this.copy.limit, { model: es.settings.modelNames[this.chat.model()] }));
   protected readonly error = computed(() => {
     const issue = this.chat.issue();
     if (issue) return ISSUE[issue];

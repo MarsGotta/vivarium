@@ -60,6 +60,16 @@ pub fn new_index() -> String {
     "---\nokf_version: \"0.3\"\ntitle: Voz\ntype: Voice\n---\n".to_owned()
 }
 
+/// How many times a phrase is in a text, ignoring case, without counting overlaps. An empty phrase is in no text.
+#[must_use]
+pub fn occurrences(text: &str, phrase: &str) -> usize {
+    let phrase = phrase.trim().to_lowercase();
+    if phrase.is_empty() {
+        return 0;
+    }
+    text.to_lowercase().matches(phrase.as_str()).count()
+}
+
 /// The dated log, empty.
 #[must_use]
 pub fn new_log() -> String {
@@ -409,6 +419,20 @@ pub fn log_entries(source: &str) -> Vec<LogEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_phrase_is_counted_without_case_and_without_overlaps() {
+        assert_eq!(
+            occurrences("Y Nora contaba, y nora contaba.", ", y nora contaba"),
+            1
+        );
+        assert_eq!(
+            occurrences("y Nora contaba, y nora contaba.", "y nora contaba"),
+            2
+        );
+        assert_eq!(occurrences("aaaa", "aa"), 2);
+        assert_eq!(occurrences("algo", " "), 0);
+    }
 
     fn passage(text: &str) -> Passage {
         Passage {

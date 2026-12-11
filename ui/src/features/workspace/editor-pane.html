@@ -39,6 +39,7 @@
         <ng-container #draftOutlet />
         <vv-draft-limit />
         <vv-draft-notice />
+        <vv-applied-notice />
       </div>
     </div>
     <vv-comment-box />
@@ -47,7 +48,7 @@
     }
   </div>
   <vv-toast [text]="voiceNotice()" icon="bookmark-check" />
-  <vv-spelling-menu [hidden]="focusedMode()" (restoreFocus)="focusProse()" />
+  <vv-spelling-menu [hidden]="focusedMode()" (restoreFocus)="focusProse()" (replace)="replaceSpelled($event.target, $event.text)" />
   <vv-mention-overlay [hidden]="!showMentionOverlay()" />
   <vv-listen-player #player />
   <p class="vv-pop listen-error" role="status" [hidden]="!listenErrorText()">{{ listenErrorText() }}</p>

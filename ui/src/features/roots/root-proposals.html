@@ -1,0 +1,13 @@
+@for (strip of strips(); track strip.key) {
+  <div class="strip">
+    <span class="vv-add change">{{ strip.text }}</span>
+    <span class="vv-meta">{{ copy.by }}@if (strip.draft) { · {{ copy.draft }}}</span>
+    <div class="actions">
+      <ki-button variant="primary" size="xs" (click)="strip.accept()">{{ copy.accept }}</ki-button>
+      <ki-button variant="quaternary" size="xs" (click)="strip.reject()">{{ copy.reject }}</ki-button>
+    </div>
+  </div>
+}
+@if (failed() && strips().length) {
+  <span class="vv-meta" role="status">{{ copy.failed }}</span>
+}

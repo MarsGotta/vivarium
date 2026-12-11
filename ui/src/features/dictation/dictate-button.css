@@ -1,0 +1,29 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The listening state MenusEscribir draws: five bars, the time, and the way to stop. */
+.listening {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+}
+
+.bars span {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--vv-moss);
+}
+
+.status {
+  font-size: var(--vv-text-sm);
+  color: var(--vv-moss-ink);
+}

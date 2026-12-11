@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es } from '../../copy/es';
-import type { RootDecision, RootIdeaCard, RootType, Zeed } from '../../engine/bindings';
+import type { RootDecision, RootIdeaCard, RootType, Zeed, ZeedField } from '../../engine/bindings';
 
 @Component({
   selector: 'aside[vv-tree-seed]',
@@ -15,6 +15,8 @@ export class TreeSeed {
   readonly zeed = input.required<Zeed>();
   readonly roots = input.required<RootIdeaCard[]>();
   readonly types = input.required<RootType[]>();
+  /** The fields the last reply changed: drawn in moss on a tint, as the drawing marks what is new. */
+  readonly changed = input<readonly ZeedField[]>([]);
   readonly edited = output<{ key: keyof Zeed; value: string }>();
   readonly decided = output<{ index: number; decision: RootDecision }>();
   protected readonly copy = es.newTree;

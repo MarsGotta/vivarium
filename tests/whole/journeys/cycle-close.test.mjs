@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
-import { accept, action, authorFiles, CLOSE_FILE, closeWords, FACT, finish, later, pending, PUBLISH_LINE, publish, ready, reopen, ROOT_FILE, SECTION, UNAVAILABLE, waitForExit, withClose } from '../support/cycle-close.mjs';
+import { accept, action, authorFiles, CLOSE_FILE, closeWords, confirmed, FACT, finish, later, pending, PUBLISH_LINE, publish, ready, reopen, ROOT_FILE, SECTION, UNAVAILABLE, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { decisionLines, DECISIONS, markedBytes, openDialogFromTitleBar, pressComprobar, pressConfirm, WORK } from '../support/publish.mjs';
 import { CLOSE_PART_2, OLDER_TEXT, PART_1, TEXT, WHERE, whereWeAreFile } from '../support/resume.mjs';
@@ -112,7 +112,7 @@ test('close-3, close-16 · accepting the fact splices its section and survives a
   await waitForText(next, '1 de 2 aceptadas');
   assert.deepEqual(statuses(space), ['accepted', 'pending']);
   assert.deepEqual(await next.execute(() => [...document.querySelectorAll('vv-cycle-close .vv-prop')][0].querySelectorAll('ki-button').length), 0);
-  assert.equal(text(space, ROOT_FILE), source.replace(SECTION, `${SECTION}\n\n${FACT}`));
+  assert.equal(text(space, ROOT_FILE), confirmed(source.replace(SECTION, `${SECTION}\n\n${FACT}`), text(space, ROOT_FILE)));
   assert.deepEqual(decisions(space).map(({ kind, target, proposedBy, provider, decidedBy, proposal }) => ({ kind, target, proposedBy, provider, decidedBy, proposal })), [
     { kind: 'acceptClose', target: 'roots/characters/iris.md', proposedBy: 'ai', provider: 'claude', decidedBy: 'author', proposal: `${SECTION}\n\n${FACT}` },
   ]);
@@ -149,7 +149,7 @@ for (const gap of ['\n\n', '']) {
     const source = text(space, ROOT_FILE);
     await accept(browser, rootTarget);
     await waitForText(browser, '1 de 2 aceptadas');
-    assert.equal(text(space, ROOT_FILE), source.replace(SECTION, replacement));
+    assert.equal(text(space, ROOT_FILE), confirmed(source.replace(SECTION, replacement), text(space, ROOT_FILE)));
   }));
 }
 
@@ -341,7 +341,10 @@ test('close-8 · finishing part III keeps a deferred close out of its version', 
   await page(browser, 'click', finish3);
   await waitForExit(browser);
 
-  assert.deepEqual(git(space, 'diff', '--name-only', head, 'HEAD').trim().split('\n').sort(), [part3, close3, ROOT_FILE, DECISIONS].sort());
+  // A8 (owner decision of 2026-12-11): the version also holds the pre-images that let each acceptance be taken back.
+  const changed = git(space, 'diff', '--name-only', head, 'HEAD').trim().split('\n').sort();
+  assert.ok(changed.some((name) => name.includes('.vivarium/proposals/undo/')));
+  assert.deepEqual(changed.filter((name) => !name.includes('.vivarium/proposals/undo/')), [part3, close3, ROOT_FILE, DECISIONS].sort());
   assert.equal(git(space, 'show', `HEAD:${ROOT_FILE}`), root.replace('Sin cambios.', 'Sin cambios.\n\nIris vuelve al muelle.'));
   assert.ok(text(space, ROOT_FILE).includes(FACT));
   const log = git(space, 'show', `HEAD:${DECISIONS}`).trim().split('\n').map(JSON.parse);

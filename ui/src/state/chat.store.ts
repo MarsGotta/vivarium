@@ -1,10 +1,11 @@
 import { computed, inject, Injectable, linkedSignal, resource, signal } from '@angular/core';
-import type { BranchView, ChatAction, ChatProposal, ChatRequest, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
+import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
 import { es, fill } from '../copy/es';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { CommentsStore } from './comments.store';
 import { ConnectionsStore } from './connections.store';
+import { ModelsStore } from './models.store';
 import { ReviewStore } from './review.store';
 import { WorkStore } from './work.store';
 
@@ -33,6 +34,7 @@ export class ChatStore {
   private readonly comments = inject(CommentsStore);
   readonly connection = inject(ConnectionsStore);
   private readonly review = inject(ReviewStore);
+  private readonly models = inject(ModelsStore);
   private readonly served = this.work.servedWork;
   private readonly read = resource({
     params: () => this.served() ?? undefined,
@@ -95,13 +97,25 @@ export class ChatStore {
       || this.work.editSerial() !== capture.serial) return [];
     return capture.ranges;
   });
+  /** The model the author moved this conversation to, until the question that carries it is sent. */
+  private readonly moved = linkedSignal<string | null, Model | null>({ source: () => this.selectedId(), computation: () => null });
+  /** The model that answers this conversation: the one it was moved to, else the chat task's. */
+  readonly model = computed<Model>(() => this.moved() ?? this.current()?.model ?? this.models.modelOf('chat') ?? 'claude');
+  /** Whether the AI that answers this conversation is connected. */
+  private readonly modelConnected = computed(() => this.model() === 'codex' ? this.models.codexConnected() : this.connection.connected());
+  readonly codexOffered = computed(() => this.models.codexConnected() && this.model() !== 'codex');
   readonly loadFailed = computed(() => this.read.error() !== undefined);
   readonly loading = computed(() => !this.served() || this.read.isLoading());
-  readonly available = computed(() => this.connection.connected() || Boolean(this.rows().length));
-  readonly issue = signal<'send' | 'decision' | 'changed' | null>(null);
+  readonly available = computed(() => this.modelConnected() || Boolean(this.rows().length));
+  readonly issue = signal<'send' | 'decision' | 'changed' | 'undo' | null>(null);
+  /** The proposals accepted in this session that can still be taken back. */
+  readonly undoable = signal<ReadonlySet<string>>(new Set());
+  /** «Propuesta aplicada en …»: the notice that stays a few seconds after an acceptance. */
+  readonly applied = signal<{ id: string; name: string } | null>(null);
+  private appliedTimer: ReturnType<typeof setTimeout> | undefined;
   readonly disconnected = computed(() => this.turn()?.stage === 'disconnected'
     ? !this.reconnected()
-    : !this.connection.connected() && !this.running() && this.connection.state() !== 'checking');
+    : !this.modelConnected() && !this.running() && this.connection.state() !== 'checking');
   private readonly reconnected = linkedSignal({
     source: () => this.turn()?.id,
     computation: () => false,
@@ -160,13 +174,25 @@ export class ChatStore {
       return {
         kind: 'send', conversationId: this.selectedId(), branchId: branch.id,
         text, selection: selection ? { revision: loaded.revision, ranges: selection.ranges } : null,
+        model: this.moved(),
       };
     });
   }
 
   async retry(): Promise<void> {
     const conversationId = this.selectedId();
-    if (conversationId && !this.disconnected()) await this.submit(() => ({ kind: 'retry', conversationId }));
+    if (conversationId && !this.disconnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: this.moved() }));
+  }
+
+  /** Moves the conversation to Codex and answers its last question again there. */
+  async continueWithCodex(): Promise<void> {
+    const conversationId = this.selectedId();
+    if (conversationId && this.models.codexConnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: 'codex' }));
+  }
+
+  /** Answers this conversation with another model from the next question on. */
+  moveTo(model: Model): void {
+    this.moved.set(model === (this.current()?.model ?? this.models.modelOf('chat')) ? null : model);
   }
 
   private async submit(request: () => ChatRequest | Promise<ChatRequest>): Promise<void> {
@@ -233,6 +259,7 @@ export class ChatStore {
       });
       const recorded = saved && this.decisionRecorded(proposal.id);
       if (!recorded) this.issue.set('decision');
+      else if (action.kind === 'accept') this.announce(proposal);
       return recorded;
     } catch (error) {
       await this.handleDocumentError(error, work.id, id);
@@ -240,6 +267,41 @@ export class ChatStore {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private announce(proposal: ChatProposal): void {
+    this.undoable.update((ids) => new Set(ids).add(proposal.id));
+    this.applied.set({ id: proposal.id, name: proposal.label });
+    clearTimeout(this.appliedTimer);
+    this.appliedTimer = setTimeout(() => this.applied.set(null), 6000);
+  }
+
+  /** «Deshacer»: puts the file back as it was before the acceptance, if it still holds what the acceptance wrote. */
+  async undo(id: string): Promise<boolean> {
+    const work = this.served();
+    const conversationId = this.selectedId();
+    if (!work || !conversationId || this.blocked()) return false;
+    const target = this.current()?.turns.flatMap((turn) => turn.proposals).find((card) => card.id === id)?.target ?? null;
+    this.issue.set(null);
+    this.applied.set(null);
+    this.busy.set(true);
+    try {
+      const saved = await this.work.applyChatDecision(target, async () => {
+        await this.engine.undoProposal(work.id, { kind: 'chat', conversationId }, id);
+      });
+      await this.refreshConversation(work.id, conversationId);
+      return saved;
+    } catch {
+      this.issue.set('undo');
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** The versions of the work, where what changed since can be read. */
+  openVersions(): void {
+    this.comments.tab.set('versiones');
   }
 
   private async handleDocumentError(error: unknown, workId: string, id: string): Promise<void> {

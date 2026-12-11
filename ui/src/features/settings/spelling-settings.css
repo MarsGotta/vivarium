@@ -40,3 +40,9 @@ h2 {
   gap: 12px;
   font-size: var(--vv-text-ui);
 }
+
+h3 {
+  margin: 8px 0 0;
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+}

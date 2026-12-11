@@ -1,0 +1,4 @@
+:host { display: block; }
+.yours { display: flex; flex-direction: column; gap: 8px; }
+.yours h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--vv-ink-2); }
+.yours-list { display: block; max-width: 680px; }

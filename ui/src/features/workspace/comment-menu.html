@@ -1,0 +1,19 @@
+@if (shown()) {
+  <ki-icon-button class="review-more" [id]="'comment-more-' + id()" variant="quaternary" size="xs" [label]="copy.more" [disabled]="store.busy() !== null">
+    <ki-icon name="ellipsis" />
+  </ki-icon-button>
+  <ki-menu [anchor]="'comment-more-' + id()" placement="bottom-end" [label]="copy.more" (ki-select)="chose($event)">
+    <ki-menu-item value="go" [disabled]="card().ranges.length === 0">{{ copy.goTo }}</ki-menu-item>
+    <ki-menu-item value="copy">{{ copy.copyQuote }}</ki-menu-item>
+    <ki-menu-item value="resolve">{{ copy.resolve }}</ki-menu-item>
+    <ki-divider />
+    <ki-menu-item value="delete" tone="danger">{{ copy.delete }}</ki-menu-item>
+  </ki-menu>
+}
+@if (asking()) {
+  <ki-dialog open [heading]="copy.delete" (ki-close)="asking.set(false)">
+    <p class="review-rationale">{{ copy.deleteBody }}</p>
+    <ki-button slot="footer" variant="quaternary" size="sm" (click)="asking.set(false)">{{ copy.cancel }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" [disabled]="store.busy() !== null" (click)="remove()">{{ copy.deleteConfirm }}</ki-button>
+  </ki-dialog>
+}

@@ -31,8 +31,23 @@
       }
     </section>
   </div>
-} @else if (deliveries().length) {
+} @else {
   <div class="cards">
+    <section class="card flat">
+      <h2 class="vv-eyebrow">{{ copy.flat }}</h2>
+      @for (row of stretches(); track $index) {
+        <span>
+          <a href="#parrafo" class="stretch" [attr.aria-label]="openLabel(row)" (click)="$event.preventDefault(); openStretch(row)"><strong>{{ row.label }}</strong></a>{{ row.range }}
+        </span>
+        <span class="vv-meta">{{ flatCount(row.sentences) }}</span>
+      } @empty {
+        <span class="vv-meta">{{ copy.flatNone }}</span>
+      }
+    </section>
+    <section class="card crutch">
+      <vv-crutch-words [words]="crutchWords()" />
+    </section>
+    @if (deliveries().length) {
     <section class="card deliveries">
       <h2 class="vv-eyebrow">{{ copy.deliveries }}</h2>
       @for (delivery of deliveries(); track delivery.id) {
@@ -40,5 +55,6 @@
       }
       <span class="vv-meta">{{ copy.deliveriesNote }}</span>
     </section>
+    }
   </div>
 }

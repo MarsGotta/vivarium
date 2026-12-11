@@ -93,3 +93,12 @@ export const waitForExit = (browser) => eventually(
   () => browser.execute(() => document.querySelector('vv-cycle-close') === null),
   Boolean, { message: 'the close leaving the screen' },
 );
+
+/**
+ * What the root looks like once the author accepted a proposal on it: the same text with the day they confirmed it written
+ * in its header (owner decision of 2026-12-11, R6), read from the file because the day is the app's clock.
+ */
+export function confirmed(expected, actual) {
+  const day = /verified: \{ by: "human:author", at: "(\d{4}-\d{2}-\d{2})" \}/.exec(actual)?.[1];
+  return expected.replace('title: Iris\n---', `title: Iris\nverified: { by: "human:author", at: "${day}" }\n---`);
+}

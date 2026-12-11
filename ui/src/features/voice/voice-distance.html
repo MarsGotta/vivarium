@@ -6,7 +6,7 @@
     <div class="gap">
       <span class="gap-title">{{ gap.title }}</span>
       <span class="gap-example">«{{ shown.before }}<span class="vv-del" [hidden]="!shown.cut">{{ shown.cut }}</span>{{ shown.after }}»</span>
-      <span class="vv-meta">{{ gap.place }}</span>
+      <span class="vv-meta">{{ gap.frequency ? frequency(gap.frequency) : gap.place }}</span>
     </div>
   }
   @if (log().length) {

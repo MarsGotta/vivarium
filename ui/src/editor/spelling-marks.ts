@@ -30,6 +30,9 @@ export interface SpellingTarget {
   word: string;
   top: number;
   left: number;
+  /** Where the marked word sits in the editor's document, to replace it. */
+  from: number;
+  to: number;
 }
 
 export const SpellingMarks = Extension.create<{
@@ -61,7 +64,8 @@ function openFromMark(view: EditorView, event: MouseEvent, open: (target: Spelli
   if (!view.editable || !word || !mark) return false;
   event.preventDefault();
   const { left, bottom } = mark.getBoundingClientRect();
-  open({ word, left, top: bottom });
+  const from = view.posAtDOM(mark, 0);
+  open({ word, left, top: bottom, from, to: from + word.length });
   return true;
 }
 
@@ -72,7 +76,7 @@ function openAtCaret(view: EditorView, event: KeyboardEvent, open: (target: Spel
   const word: unknown = mark?.spec['word'];
   if (!mark || typeof word !== 'string') return false;
   const { left, bottom } = view.coordsAtPos(mark.from);
-  open({ word, left, top: bottom });
+  open({ word, left, top: bottom, from: mark.from, to: mark.to });
   return true;
 }
 

@@ -11,8 +11,8 @@ use super::{Engine, EngineEvent, State, lock};
 use crate::ai;
 use crate::error::EngineError;
 use crate::migration::{
-    self, Applying, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem,
-    MigrationReport, PlanKind, Record,
+    self, Applying, ConflictChoice, ConflictTexts, FileDecision, GroupDecision, GroupKind,
+    Migration, MigrationOffer, MigrationProblem, MigrationReport, PlanKind, Record,
 };
 use crate::payload::{ReviewStage, RootType};
 use crate::store::{self, WriteError};
@@ -161,6 +161,52 @@ impl Engine {
         migration::correct(&mut state.store, &space, folder, &self.kit, id, name, label)
     }
 
+    /// Says what happens to a file that cannot be read: archived as it is, or left where it is. `None`
+    /// takes the decision back.
+    ///
+    /// # Errors
+    /// If the file is not one that cannot be read, or the conversion already started.
+    pub fn decide_migration_file(
+        &self,
+        folder: &str,
+        path: &str,
+        decision: Option<FileDecision>,
+    ) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let space = state.root()?.to_path_buf();
+        migration::decide_file(&mut state.store, &space, folder, path, decision)
+    }
+
+    /// Says what happens to a file that is already in the tree and that the conversion would make
+    /// otherwise: keep the one that is there, or make the bible's after archiving it. `None` takes
+    /// the decision back.
+    ///
+    /// # Errors
+    /// If no such file is in the way, or the conversion already started.
+    pub fn decide_migration_conflict(
+        &self,
+        folder: &str,
+        path: &str,
+        choice: Option<ConflictChoice>,
+    ) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let space = state.root()?.to_path_buf();
+        migration::decide_conflict(&mut state.store, &space, folder, &self.kit, path, choice)
+    }
+
+    /// The file that is in the way and what the conversion would make in its place. Nothing is written.
+    ///
+    /// # Errors
+    /// If no such file is in the way.
+    pub fn migration_conflict_texts(
+        &self,
+        folder: &str,
+        path: &str,
+    ) -> Result<ConflictTexts, EngineError> {
+        let space = lock(&self.state).root()?.to_path_buf();
+        migration::conflict_texts(&space, folder, &self.kit, path)
+    }
+
     /// Starts the conversion, or takes it up where it stopped. The version from before is saved first. The
     /// conversion goes on in the background and tells the app as each file is done.
     ///
@@ -201,13 +247,7 @@ impl Engine {
         if record.applying.is_some() {
             return Self::continue_applying(state, space, folder, &mut record);
         }
-        if !migration::decided(&record) {
-            return Err(EngineError::Invalid(
-                "every group of the proposal needs a decision".to_owned(),
-            ));
-        }
-        let dir = migration::folder_dir(space, folder)?;
-        let built = migration::build(folder, &migration::scan(&dir)?, &record, &self.kit);
+        let built = self.built_when_decided(space, folder, &record)?;
         if migration::conflicts(space, &built.units) {
             return Ok(Some(MigrationProblem::Conflict));
         }
@@ -232,6 +272,34 @@ impl Engine {
         });
         migration::save(&mut state.store, space, folder, &record)?;
         Ok(None)
+    }
+
+    /// The conversion as planned, once the author decided every group, every file that cannot be read
+    /// and every file that is already in the tree.
+    fn built_when_decided(
+        &self,
+        space: &Path,
+        folder: &str,
+        record: &Record,
+    ) -> Result<migration::Built, EngineError> {
+        let needs = |what: &str| EngineError::Invalid(format!("{what} needs a decision"));
+        if !migration::decided(record) {
+            return Err(needs("every group of the proposal"));
+        }
+        let dir = migration::folder_dir(space, folder)?;
+        let scan = migration::scan(&dir)?;
+        if !migration::files_decided(&scan, record) {
+            return Err(needs("every file that cannot be read"));
+        }
+        let built = migration::build(space, folder, &scan, record, &self.kit);
+        if built
+            .conflicts
+            .iter()
+            .any(|found| found.conflict.choice.is_none())
+        {
+            return Err(needs("every file that is already there"));
+        }
+        Ok(built)
     }
 
     /// A conversion that started: it is taken up again unless it ended or its journal was refused.

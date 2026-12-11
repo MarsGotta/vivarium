@@ -2,6 +2,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fakeClaude } from './claude-review.mjs';
 import { mentionSpace, openMentionApp } from './mentions.mjs';
+import { installCodex } from './settings.mjs';
 import { PART_2 } from './paths.mjs';
 import { removeSpace, snapshot, splitBranch, text } from './space.mjs';
 import { eventually, page } from './ui.mjs';
@@ -16,7 +17,7 @@ export function authorFiles(space) {
   return Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.split('/').includes('.vivarium')));
 }
 
-export async function metricsFixture(t, { appearance, problems = false } = {}) {
+export async function metricsFixture(t, { appearance, problems = false, state = 'connected', codex = null } = {}) {
   const space = mentionSpace();
   let app;
   let fake;
@@ -44,7 +45,8 @@ export async function metricsFixture(t, { appearance, problems = false } = {}) {
     writeFileSync(path.join(space, DUPLICATE), text(space, DUPLICATE).replace('  - La vigía', '  - La vigía\n  - NORA'));
   }
   const before = authorFiles(space);
-  fake = fakeClaude();
+  fake = fakeClaude({ state });
+  if (codex) installCodex(fake, codex);
   app = await openMentionApp(space, { appearance, env: fake.env });
   return {
     space, fake, before, browser: app.browser,

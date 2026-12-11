@@ -76,8 +76,8 @@ test('settings-2 · with Codex connected consistency goes to it, and a choice is
     await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
     const tasks = await loadedModels(browser);
     assert.deepEqual(tasks.map(({ value }) => value), ['claude', 'claude', 'claude', 'codex', 'claude', 'claude']);
-    // Codex does the review and the consistency check; every other task is Claude's alone.
-    assert.deepEqual(tasks.map(({ options }) => options), [['Claude'], ['Claude'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude'], ['Claude']]);
+    // Owner decision of 2026-12-11: Codex also does the chat and the drafts; the close and the migration are Claude's alone.
+    assert.deepEqual(tasks.map(({ options }) => options), [['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude'], ['Claude']]);
 
     const before = snapshot(space);
     await chooseModel(browser, 'Revisión', 'Codex');
@@ -121,7 +121,7 @@ test('settings-3 · a review and a chat run with Claude when it is the model of 
   },
 ));
 
-test('settings-3 · a review whose model is Codex runs Codex, and a chat saved as Codex stays with Claude', () => withApp(
+test('settings-3 · a review whose model is Codex runs Codex, and a chat saved as Codex runs Codex too', () => withApp(
   { codex: true, settings: { models: { review: 'codex', chat: 'codex' } } },
   async ({ browser }, space, claude, codex) => {
     await openComments(browser);
@@ -130,12 +130,12 @@ test('settings-3 · a review whose model is Codex runs Codex, and a chat saved a
     assert.match(codex.prompt(), /Review these lenses in order/);
     assert.ok(!claude.saw('pid'), 'no Claude Code started for the review');
     await waitForText(browser, 'Revisión terminada');
-    claude.set('connected', 'chat-reply');
     await page(browser, 'click', 'Chat', 'panel');
     await waitForText(browser, 'Nueva conversación', 'panel');
     await sendChat(browser, '¿Qué vio Theo?');
-    await waitForText(browser, 'La campana marca la salida.', 'panel');
-    assert.ok(claude.saw('pid'), 'the chat ran with Claude Code, the only model that does a chat');
+    await waitForText(browser, 'Codex ve la campana en la salida.', 'panel');
+    assert.ok(codex.prompt().includes('¿Qué vio Theo?'), 'the chat ran with Codex, the model saved for it (owner decision of 2026-12-11)');
+    assert.ok(!claude.saw('pid'), 'no Claude Code started');
   },
 ));
 
@@ -293,6 +293,9 @@ test('settings-6 · carrying on with Codex reads the same selection and makes no
     assert.equal(await page(browser, 'selectWord', 0, QUOTE), true);
     await goToReview(browser);
     await waitForText(browser, 'Revisar la selección', 'dialog');
+    // Owner decision of 2026-12-11: the norm lens starts unchecked (the check does it); this author asks for it here.
+    await browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-checkbox')]
+      .find((item) => item.textContent.trim().startsWith('Norma')).shadowRoot.querySelector('input').click());
     await page(browser, 'click', 'Revisar', 'dialog');
     await waitForText(browser, 'Seguir con Codex');
     await page(browser, 'click', 'Seguir con Codex', 'panel');

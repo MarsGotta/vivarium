@@ -159,7 +159,9 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         thread.dispatchEvent(new Event('scroll'));
         return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(getComputedStyle(document.querySelector('vv-chat-header')).borderBottomColor))));
       }, scroll);
-      assert.equal(await app.browser.execute(() => document.querySelector('vv-chat ki-icon[name="mic"]') !== null), false);
+      // Corrected for the owner decision of 2026-12-11 (scenario E34, field-dictation-1): the canvas draws «Dictar» in the composer,
+      // so the microphone is there now; it used to be absent because dictation was not built for the composer yet.
+      assert.equal(await app.browser.execute(() => document.querySelector('vv-chat ki-icon[name="mic"]') !== null), true);
       fake.set('connected', 'chat-error');
       await send(app.browser, '¿Cómo termina?');
       await waitForText(app.browser, 'La respuesta se cortó.', 'panel');

@@ -81,6 +81,20 @@ pub(super) fn open() -> Result<Capture, DictationFailure> {
 }
 
 impl Capture {
+    /// How loud the last tenth of a second was, from 0 to 1. Only a number leaves here, never audio.
+    pub(super) fn level(&self) -> f32 {
+        let Ok(held) = self.samples.lock() else {
+            return 0.0;
+        };
+        let window = usize::try_from(self.rate / 10).unwrap_or(0).max(1);
+        let tail = &held[held.len().saturating_sub(window)..];
+        if tail.is_empty() {
+            return 0.0;
+        }
+        let power = tail.iter().map(|sample| sample * sample).sum::<f32>() / tail.len() as f32;
+        (power.sqrt() * 6.0).min(1.0)
+    }
+
     /// Stops listening and hands over what was heard, as mono samples, with their rate.
     pub(super) fn finish(self) -> (Vec<f32>, u32) {
         drop(self.stream);

@@ -1,9 +1,10 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { ChatStage, DraftAction, DraftCursor, DraftState, DraftUpdate, Run } from '../engine/bindings';
+import type { ChatStage, DraftAction, DraftCursor, DraftState, DraftUpdate, Model, Run } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 import { ChatStore } from './chat.store';
 import { CommentsStore } from './comments.store';
 import { EditorBridge } from './editor-bridge';
+import { ModelsStore } from './models.store';
 import { type Loaded, WorkStore } from './work.store';
 
 interface Target {
@@ -31,6 +32,7 @@ export class DraftStore {
   private readonly work = inject(WorkStore);
   private readonly bridge = inject(EditorBridge);
   private readonly chat = inject(ChatStore);
+  private readonly models = inject(ModelsStore);
   private readonly comments = inject(CommentsStore);
   private readonly target = computed<Target | null>(() => {
     const work = this.work.servedWork()?.id;
@@ -60,8 +62,17 @@ export class DraftStore {
   readonly busy = computed(() => this.generation() !== null);
   /** The branch a draft is being written for, while one is. */
   readonly generating = computed(() => this.generation()?.branch ?? null);
+  /** The model of the run being written, or of the last one asked for. */
+  private readonly runModel = signal<Model | null>(null);
+  private lastRun: { action: DraftAction; target: Target } | null = null;
+  /** The model that writes drafts now: the one this run was asked for, else the draft task's. */
+  readonly model = computed<Model>(() => this.runModel() ?? this.models.modelOf('draft') ?? 'claude');
+  /** Whether Codex can write the draft that was just stopped at Claude's limit, this time. */
+  readonly codexOffered = computed(() => this.models.codexConnected() && this.model() !== 'codex');
   readonly canGenerate = computed(() => !this.busy() && !this.changing()
-    && !this.chat.blocked() && this.chat.connection.connected() && !this.work.reading());
+    && !this.chat.blocked() && this.drafterConnected() && !this.work.reading());
+  private readonly drafterConnected = computed(() => (this.models.modelOf('draft') === 'codex'
+    ? this.models.codexConnected() : this.chat.connection.connected()) || this.models.codexConnected());
   readonly canRequest = computed(() => Boolean(this.through() && !this.active() && this.canGenerate()));
   readonly undoDiscard = signal<string | null>(null);
 
@@ -136,14 +147,14 @@ export class DraftStore {
     this.requestDialog.set(null);
     if (!request || request.target !== this.target()) return;
     if (await this.work.flushPending() && request.target === this.target()) {
-      await this.generate({ kind: 'request', cursor: request.cursor, direction }, request.target);
+      await this.generate({ kind: 'request', cursor: request.cursor, direction, model: null }, request.target);
     }
   }
 
   async again(id: string): Promise<void> {
     const target = this.target();
     if (target && await this.work.flushPending() && target === this.target()) {
-      await this.generate({ kind: 'again', id }, target);
+      await this.generate({ kind: 'again', id, model: null }, target);
     }
   }
 
@@ -154,8 +165,18 @@ export class DraftStore {
     this.comments.tab.set('versiones');
     const run = { work: target.work, branch: target.loaded.view.id };
     this.generation.set(run);
+    this.runModel.set('model' in action ? action.model ?? null : null);
+    this.lastRun = { action, target };
     const started = await this.change(target, action);
     if (!started && this.generation() === run) this.generation.set(null);
+  }
+
+  /** Writes the draft that stopped at Claude's limit with Codex, this time only. */
+  async useCodex(): Promise<void> {
+    const last = this.lastRun;
+    if (!last || last.target !== this.target() || !this.codexOffered()) return;
+    if (last.action.kind !== 'request' && last.action.kind !== 'again') return;
+    await this.generate({ ...last.action, model: 'codex' }, last.target);
   }
 
   async stop(): Promise<void> {

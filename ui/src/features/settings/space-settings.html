@@ -6,10 +6,13 @@
       @if (folder.hasValue()) {
         <span class="path">{{ folder.value() }}</span>
       }
+      <ki-button variant="quaternary" size="xs" (click)="reveal()">{{ copy.reveal }}</ki-button>
     </div>
     <div class="line">
       <span class="line-label">{{ copy.versions }}</span>
-      <span class="status"><ki-status tone="success" aria-hidden="true" />{{ copy.versionsKept }}</span>
+      @if (keeps.hasValue()) {
+        <span class="status"><ki-status [tone]="keeps.value() ? 'success' : 'neutral'" aria-hidden="true" />{{ keeps.value() ? copy.versionsKept : copy.versionsNotKept }}</span>
+      }
     </div>
     <div class="line">
       <span class="line-label">{{ copy.switchSpace }}</span>

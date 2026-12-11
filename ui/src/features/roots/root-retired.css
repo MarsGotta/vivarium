@@ -1,0 +1,24 @@
+ki-toaster {
+  --ki-toaster-offset: 48px;
+}
+
+ki-toast {
+  --ki-toast-bg: var(--vv-inverse);
+  --ki-toast-bg-image: none;
+  --ki-toast-border: transparent;
+  --ki-toast-border-width: 0;
+  --ki-toast-fg: var(--vv-inverse-ink);
+  --ki-toast-message-fg: var(--vv-inverse-ink);
+  --ki-toast-radius: 10px;
+  --ki-toast-padding: 10px 14px;
+  --ki-toast-gap: 10px;
+  --ki-toast-shadow: none;
+  --ki-toast-width: max-content;
+  font-family: var(--vv-font-ui);
+  font-size: 13px;
+}
+
+ki-toast ki-button {
+  --ki-button-ghost-neutral-rest-fg: var(--vv-moss-4);
+  font-weight: 600;
+}

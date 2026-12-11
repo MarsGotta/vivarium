@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiButton, KiIcon, KiProgress } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { es, fill } from '../../copy/es';
+import { DraftStore } from '../../state/draft.store';
+import { DictateButton } from '../dictation';
 
 /** A work with no branch: EstadosEditor's «Árbol vacío», centred in the editor. */
 @Component({
@@ -64,7 +66,7 @@ export class EmptyTree {
 @Component({
   selector: 'vv-empty-branch',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [DictateButton, KiButton],
   template: `
     <section class="card" [attr.aria-label]="copy.askDraft">
       <span class="title">{{ copy.askDraft }}</span>
@@ -73,6 +75,7 @@ export class EmptyTree {
       }
       <div class="actions">
         <ki-button variant="secondary" size="sm" (click)="requested.emit()">{{ drafts.request }}</ki-button>
+        <vv-dictate-button />
       </div>
     </section>
   `,
@@ -122,10 +125,10 @@ export class EmptyBranch {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiButton, KiProgress],
   template: `
-    <section class="block" [attr.aria-label]="copy.running">
+    <section class="block" [attr.aria-label]="running()">
       <div class="head">
         <ki-progress shape="circular" indeterminate [label]="copy.generating" />
-        <span class="title">{{ copy.running }}</span>
+        <span class="title">{{ running() }}</span>
         <ki-button class="stop" variant="quaternary" size="xs" (click)="stopped.emit()">{{ copy.stop }}</ki-button>
       </div>
     </section>
@@ -170,5 +173,7 @@ export class EmptyBranch {
 })
 export class Drafting {
   readonly stopped = output();
+  private readonly drafts = inject(DraftStore);
   protected readonly copy = es.drafts;
+  protected readonly running = computed(() => fill(this.copy.running, { model: es.settings.modelNames[this.drafts.model()] }));
 }

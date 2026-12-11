@@ -106,6 +106,110 @@ fn word(ch: char) -> bool {
     ch.is_alphanumeric() || is_combining_mark(ch) || ch == '_'
 }
 
+/// A capitalised word in the prose that looks like the name of a root and is not one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownName {
+    /// The word as the author wrote it the first time.
+    pub word: String,
+    /// How many times it appears in the prose, capitalised in the middle of a sentence.
+    pub count: usize,
+    /// The block of its first appearance, counting every block of the branch from 0.
+    pub block: usize,
+    /// The root whose name or alias it abbreviates, and the word of that name it sits in.
+    pub root: Option<(String, String)>,
+}
+
+/// The fewest letters a word needs to be taken for the abbreviation of a name.
+const ABBREVIATION_LETTERS: usize = 3;
+/// How many times a word the dictionary does not know has to appear before it is taken for a name.
+const REPEATED_UNKNOWN: usize = 2;
+
+/// Finds the capitalised words, in the middle of a sentence, that look like a root's name and are
+/// not one. A word qualifies when it sits inside a word of a root name or alias (Ris in Iris), or
+/// when `flagged` (the words the dictionary does not know) holds it and it appears twice or more.
+/// Names, aliases and the words in `skip` never qualify. The same text always gives the same list.
+#[must_use]
+pub fn unknown_names(
+    document: &crate::Document,
+    names: &[(&str, &str)],
+    flagged: &[String],
+    skip: &[String],
+) -> Vec<UnknownName> {
+    let known: BTreeSet<String> = names
+        .iter()
+        .flat_map(|(_, name)| name.unicode_words().map(fold))
+        .chain(skip.iter().map(|word| fold(word)))
+        .collect();
+    let flagged: BTreeSet<String> = flagged.iter().map(|word| fold(word)).collect();
+    let mut found: BTreeMap<String, UnknownName> = BTreeMap::new();
+    for (index, block) in document.blocks().iter().enumerate() {
+        if block.kind != crate::BlockKind::Paragraph
+            && !crate::blocks::fixed_is_prose(document.text_of(block))
+        {
+            continue;
+        }
+        let prose: String = crate::inline::publishing_runs(document.text_of(block))
+            .into_iter()
+            .map(|run| run.text)
+            .collect();
+        for (at, word) in prose.unicode_word_indices() {
+            if !capitalised(word) || starts_sentence(&prose[..at]) {
+                continue;
+            }
+            let key = fold(word);
+            if known.contains(&key) {
+                continue;
+            }
+            found
+                .entry(key.clone())
+                .and_modify(|entry| entry.count += 1)
+                .or_insert_with(|| UnknownName {
+                    word: word.to_owned(),
+                    count: 1,
+                    block: index,
+                    root: abbreviated(&key, names),
+                });
+        }
+    }
+    let mut list: Vec<_> = found
+        .into_iter()
+        .filter(|(key, entry)| {
+            entry.root.is_some() || (entry.count >= REPEATED_UNKNOWN && flagged.contains(key))
+        })
+        .map(|(_, entry)| entry)
+        .collect();
+    list.sort_by_key(|entry| entry.block);
+    list
+}
+
+fn capitalised(word: &str) -> bool {
+    word.chars().next().is_some_and(char::is_uppercase)
+        && word.chars().skip(1).all(char::is_lowercase)
+}
+
+/// Whether the text before a word closes a sentence, or opens the paragraph or a line of dialogue.
+fn starts_sentence(before: &str) -> bool {
+    match before
+        .trim_end_matches(|ch: char| ch.is_whitespace() || "—–-«»\"“”¿¡([".contains(ch))
+        .chars()
+        .next_back()
+    {
+        None => true,
+        Some(ch) => matches!(ch, '.' | '!' | '?' | '…' | ':'),
+    }
+}
+
+fn abbreviated(key: &str, names: &[(&str, &str)]) -> Option<(String, String)> {
+    if key.chars().count() < ABBREVIATION_LETTERS {
+        return None;
+    }
+    names.iter().find_map(|(root, name)| {
+        name.unicode_words()
+            .find(|word| fold(word).len() > key.len() && fold(word).contains(key))
+            .map(|word| ((*root).to_owned(), word.to_owned()))
+    })
+}
+
 /// Whether two spellings are equivalent to the name matcher.
 #[must_use]
 pub fn same_name(a: &str, b: &str) -> bool {
@@ -181,6 +285,57 @@ mod tests {
                 ("sigma", "ος"),
                 ("street", "STRASSE")
             ]
+        );
+    }
+}
+
+#[cfg(test)]
+mod unknown_name_tests {
+    use super::*;
+    use crate::Document;
+
+    fn document(body: &str) -> Document {
+        Document::parse(format!("---\ntype: Branch\n---\n\n{body}"))
+    }
+
+    const NAMES: [(&str, &str); 2] = [("iris", "Iris Calloway"), ("nora", "Nora")];
+
+    #[test]
+    fn an_abbreviation_of_a_name_is_found_with_its_root() {
+        let found = unknown_names(&document("—Me quedo, Ris. Iris asintió."), &NAMES, &[], &[]);
+        assert_eq!(
+            found,
+            vec![UnknownName {
+                word: "Ris".to_owned(),
+                count: 1,
+                block: 0,
+                root: Some(("iris".to_owned(), "Iris".to_owned())),
+            }]
+        );
+    }
+
+    #[test]
+    fn names_aliases_skipped_words_and_sentence_starts_never_count() {
+        let body = "Ris abrió. Dijo Nora. Vio a Iris. Era tarde. —Ris, ven.";
+        assert!(unknown_names(&document(body), &NAMES, &[], &[]).is_empty());
+        let body = "Dijo Ris.";
+        assert!(unknown_names(&document(body), &NAMES, &[], &["ris".to_owned()]).is_empty());
+    }
+
+    #[test]
+    fn a_word_the_dictionary_does_not_know_needs_two_appearances() {
+        let body = "Vio a Zeb. Luego llamó a Zeb. Y a Tomás.";
+        assert!(unknown_names(&document(body), &NAMES, &[], &[]).is_empty());
+        let flagged = ["Zeb".to_owned(), "Tomás".to_owned()];
+        let found = unknown_names(&document(body), &NAMES, &flagged, &[]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            (
+                found[0].word.as_str(),
+                found[0].count,
+                found[0].root.is_none()
+            ),
+            ("Zeb", 2, true)
         );
     }
 }

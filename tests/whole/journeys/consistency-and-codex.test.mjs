@@ -22,9 +22,10 @@ test('consistency-1 · the Codex card delegates ChatGPT sign-in to Codex', () =>
 
 for (const [kind, codex, failure, agent, notice] of [
   ['bible', 'connected', 'hold', 'codex', 'Codex'],
-  ['knowledge', 'signedOut', undefined, 'claude', 'Esta vez el mismo modelo redacta y revisa.'],
-  ['bible', 'connected', 'codex', 'claude', 'Claude continúa la comprobación.'],
-  ['bible', 'apiKey', undefined, 'claude', 'Esta vez el mismo modelo redacta y revisa.'],
+  // Owner decision of 2026-12-11 (A6, E50): the notice is an alert with the reason, not one plain sentence.
+  ['knowledge', 'signedOut', undefined, 'claude', 'Codex está desconectado, así que la consistencia la hace Claude.'],
+  ['bible', 'connected', 'codex', 'claude', 'Codex no pudo terminar la comprobación, así que la hace Claude.'],
+  ['bible', 'apiKey', undefined, 'claude', 'Codex está desconectado, así que la consistencia la hace Claude.'],
 ]) {
   test(`consistency-2 to consistency-7 · ${agent} reads and checks ${kind} (${failure ?? codex})`, () =>
     withConsistency({ kind, codex, failure }, async (browser, fake) => {
@@ -79,7 +80,7 @@ test('consistency-1 and consistency-6 · an expired subscription falls back and 
     await openPart2(browser);
     await pressComprobar(browser);
     await waitForCheck(browser, 'contradice una raíz');
-    await waitForCheck(browser, 'Claude continúa la comprobación.');
+    await waitForCheck(browser, 'La sesión de Codex caducó, así que la consistencia la hace Claude.');
     await closeWork(browser);
     await openConnections(browser);
     await waitForText(browser, 'Sesión caducada');

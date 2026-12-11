@@ -1,20 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, viewChild, type ElementRef } from '@angular/core';
 import { KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea } from '@kimen/angular';
 import { es } from '../../copy/es';
-import type { NewTreeOptions, RootDecision, TreeDraft, TreeReply, Zeed } from '../../engine/bindings';
+import type { NewTreeOptions, RootDecision, TreeDraft, TreeReply, Zeed, ZeedField } from '../../engine/bindings';
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { ConnectionsStore } from '../../state/connections.store';
 import { SpaceStore } from '../../state/space.store';
+import { DictateButton } from '../dictation';
 import { TreeDetails } from './tree-details';
 import { TreeSeed } from './tree-seed';
+import { TurnActivity } from './turn-activity';
 
 const blankZeed: Zeed = { premise: '', centralProblem: '', intention: '' };
 
 @Component({
   selector: 'vv-new-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea, TreeDetails, TreeSeed],
+  imports: [DictateButton, KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea, TreeDetails, TreeSeed, TurnActivity],
   templateUrl: './new-tree.html',
   styleUrls: ['../../styles/wizard.css', './new-tree.css'],
 })
@@ -35,6 +37,8 @@ export class NewTree {
   protected readonly manual = signal(false);
   protected readonly conversation = signal<TreeDraft | null>(null);
   protected readonly message = signal('');
+  /** The fields of the seed the last reply changed: they stay marked until the next turn or until the author edits them. */
+  protected readonly changed = signal<readonly ZeedField[]>([]);
   protected readonly sending = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal('');
@@ -89,6 +93,7 @@ export class NewTree {
   }
 
   protected editZeed(key: keyof Zeed, value: string): void {
+    this.changed.update((fields) => fields.filter((field) => field !== key));
     this.conversation.update((draft) => draft && ({
       ...draft,
       zeed: { ...draft.zeed, [key]: value },
@@ -109,9 +114,11 @@ export class NewTree {
     if (!draft || !question || this.sending() || !this.connections.available()) return;
     this.error.set('');
     this.sending.set(true);
+    this.changed.set([]);
     try {
       const reply = await this.engine.discussTree(draft, question);
       this.conversation.update((current) => current && this.withReply(current, question, reply));
+      this.changed.set(reply.changed);
       this.message.set('');
     } catch {
       this.error.set(this.copy.replyError);
@@ -134,7 +141,7 @@ export class NewTree {
       known.add(key);
       roots.push({ idea, decision: 'pending' });
     }
-    return { ...draft, zeed, roots, turns: [...draft.turns, { question, answer: reply.answer }] };
+    return { ...draft, zeed, roots, turns: [...draft.turns, { question, answer: reply.answer, changed: reply.changed, rootsProposed: reply.rootsProposed }] };
   }
 
   protected async create(): Promise<void> {

@@ -7,13 +7,15 @@ use ts_rs::TS;
 use vivarium_core::{Document, RootHeader, normalize_name};
 
 use crate::{
+    dictation::DictationModel,
     error::EngineError,
-    payload::{RootField, RootType},
+    payload::{ClaudeStatus, CodexStatus, RootField, RootType},
     roots::{link_path, reference_path, root_files},
+    settings::Model,
     store::{Directory, hash},
 };
 
-const WORK_FILES: [&str; 5] = [
+pub(crate) const WORK_FILES: [&str; 5] = [
     "index.md",
     "zeed.md",
     "tone.md",
@@ -41,7 +43,75 @@ pub enum HealthFinding {
         editable: bool,
     },
     /// The same alias is declared by different roots.
-    RepeatedAlias { alias: String, roots: Vec<String> },
+    RepeatedAlias {
+        alias: String,
+        /// The roots' names, in the order of their ids.
+        roots: Vec<String>,
+        /// The roots' ids (their paths in the work), one for each name.
+        root_ids: Vec<String>,
+    },
+    /// An AI the author connected does not answer as it should.
+    ConnectionDown {
+        service: Model,
+        problem: ConnectionProblem,
+    },
+    /// The dictation model was started and is not whole: its download stopped.
+    DictationModelPartial { received: u32, total: u32 },
+    /// The cache of mentions and craft holds rows made from text that has changed since.
+    IndexStale { branches: u32 },
+}
+
+/// What is wrong with a connection that was working.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ConnectionProblem {
+    /// The CLI is older than Vivarium needs.
+    Outdated,
+    /// The permission of the ChatGPT account ran out.
+    Expired,
+    /// The CLI did not answer.
+    Error,
+}
+
+/// The findings that come from what is connected and downloaded now, not from the work's files. A
+/// service that is missing or not signed in is not a finding: nothing was connected to lose. A model
+/// that was never downloaded is not either, because dictation is optional.
+#[must_use]
+pub fn live_findings(
+    claude: &ClaudeStatus,
+    codex: CodexStatus,
+    model: &DictationModel,
+) -> Vec<HealthFinding> {
+    let mut found = Vec::new();
+    match claude {
+        ClaudeStatus::Outdated => found.push(HealthFinding::ConnectionDown {
+            service: Model::Claude,
+            problem: ConnectionProblem::Outdated,
+        }),
+        ClaudeStatus::Error => found.push(HealthFinding::ConnectionDown {
+            service: Model::Claude,
+            problem: ConnectionProblem::Error,
+        }),
+        ClaudeStatus::Missing | ClaudeStatus::SignedOut | ClaudeStatus::Connected { .. } => {}
+    }
+    match codex {
+        CodexStatus::Expired => found.push(HealthFinding::ConnectionDown {
+            service: Model::Codex,
+            problem: ConnectionProblem::Expired,
+        }),
+        CodexStatus::Error => found.push(HealthFinding::ConnectionDown {
+            service: Model::Codex,
+            problem: ConnectionProblem::Error,
+        }),
+        CodexStatus::Missing | CodexStatus::SignedOut | CodexStatus::Connected => {}
+    }
+    if let DictationModel::Partial { received, total } = model {
+        found.push(HealthFinding::DictationModelPartial {
+            received: *received,
+            total: *total,
+        });
+    }
+    found
 }
 
 type Aliases = BTreeMap<String, (String, BTreeMap<String, String>)>;
@@ -86,6 +156,7 @@ impl HealthIndex {
         findings.extend(aliases.into_values().filter_map(|(alias, roots)| {
             (roots.len() > 1).then(|| HealthFinding::RepeatedAlias {
                 alias,
+                root_ids: roots.keys().cloned().collect(),
                 roots: roots.into_values().collect(),
             })
         }));
@@ -273,5 +344,57 @@ x-vivarium-known-by:
                 .into()
         );
         Ok(())
+    }
+
+    #[test]
+    fn only_a_connection_that_stopped_working_or_a_stopped_download_is_a_finding() {
+        let whole = DictationModel::Ready { total: 10 };
+        assert!(
+            live_findings(
+                &ClaudeStatus::Connected { account: None },
+                CodexStatus::Connected,
+                &whole
+            )
+            .is_empty()
+        );
+        // Nothing was connected to lose, and the model is optional.
+        assert!(
+            live_findings(
+                &ClaudeStatus::Missing,
+                CodexStatus::SignedOut,
+                &DictationModel::Absent { total: 10 }
+            )
+            .is_empty()
+        );
+        let found = live_findings(
+            &ClaudeStatus::Outdated,
+            CodexStatus::Expired,
+            &DictationModel::Partial {
+                received: 4,
+                total: 10,
+            },
+        );
+        assert_eq!(found.len(), 3);
+        assert!(matches!(
+            found[0],
+            HealthFinding::ConnectionDown {
+                service: Model::Claude,
+                problem: ConnectionProblem::Outdated
+            }
+        ));
+        assert!(matches!(
+            found[1],
+            HealthFinding::ConnectionDown {
+                service: Model::Codex,
+                problem: ConnectionProblem::Expired
+            }
+        ));
+        assert!(matches!(
+            found[2],
+            HealthFinding::DictationModelPartial {
+                received: 4,
+                total: 10
+            }
+        ));
     }
 }

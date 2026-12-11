@@ -155,7 +155,7 @@ const NOT_YET = ['hechos que salen de esta parte'];
  * Every difference between the publish dialog the app shows (`app`) and the one the artboard draws
  * (`drawn`), for the appearance `dark` asked of the app.
  */
-export function dialogDifferences(app, drawn, dark, what) {
+export function dialogDifferences(app, drawn, dark, what, { facts = false } = {}) {
   const d = new Differences(what);
   d.equal('the window', `${app.viewport.width}×${app.viewport.height}`, '1440×900');
   d.equal('the appearance (prefers-color-scheme dark)', app.dark, dark);
@@ -234,7 +234,8 @@ export function dialogDifferences(app, drawn, dark, what) {
   // The copy: what the drawing says, with this part's own reading time and count of open comments,
   // and the cycle close line introduced by close-24.
   const shown = app.words.join(' ');
-  for (const phrase of NOT_YET) d.ok(`the dialog does not show "${phrase}", which later changes bring`, !shown.includes(phrase));
+  // Corrected for publish-facts-1 (owner decision of 2026-12-11): a part some roots point to does show the facts line.
+  for (const phrase of facts ? [] : NOT_YET) d.ok(`the dialog does not show "${phrase}", which later changes bring`, !shown.includes(phrase));
   d.ok('the dialog shows its title', app.words.includes('¿Marcar la parte (II) como publicada?'));
   d.ok('the dialog shows what marking does not do', app.words.includes('Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla.'));
   d.ok('the dialog shows the part\'s own reading time', app.words.includes('Unos 2 minutos de lectura'));

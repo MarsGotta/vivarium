@@ -11,6 +11,7 @@ use crate::{
     ai::{chat::ChatStage, draft::DraftNote, review::AgentRun},
     error::EngineError,
     payload::Run,
+    settings::Model,
     store::{self, Directory, Moment, review::Sidecar},
 };
 
@@ -31,6 +32,8 @@ pub struct DraftVersion {
     note: DraftNote,
     paragraphs: Vec<Vec<Run>>,
     discarded: bool,
+    /// The model that wrote this version; none for the versions kept before the author could choose.
+    model: Option<Model>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, TS)]
@@ -49,9 +52,13 @@ pub enum DraftAction {
     Request {
         cursor: Option<DraftCursor>,
         direction: String,
+        /// Writes this draft with this model, only this time; the draft task keeps its own.
+        model: Option<Model>,
     },
     Again {
         id: String,
+        /// Writes this version with this model, only this time.
+        model: Option<Model>,
     },
     Stop,
     Restore {
@@ -75,6 +82,16 @@ pub struct DraftUpdate {
     work_id: String,
     branch_id: String,
     stage: ChatStage,
+}
+
+impl DraftAction {
+    /// The model the author asked for this one run.
+    fn model(&self) -> Option<Model> {
+        match self {
+            Self::Request { model, .. } | Self::Again { model, .. } => *model,
+            _ => None,
+        }
+    }
 }
 
 pub(super) struct RunningDraft {

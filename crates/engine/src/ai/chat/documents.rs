@@ -104,6 +104,23 @@ fn root_field<'a>(
     Some((kind, field))
 }
 
+/// The text of the document after the author accepts the proposal: what it changes, and, for a root,
+/// the mark that the author confirmed it that day.
+fn accepted(
+    types: &[RootType],
+    source: &str,
+    proposal: &ChatProposal,
+    replacement: &str,
+    at: &str,
+) -> Result<String, EngineError> {
+    let changed = splice(types, source, proposal, replacement)?;
+    Ok(if proposal.target.starts_with("roots/") {
+        roots::stamp_verified(&changed, at)
+    } else {
+        changed
+    })
+}
+
 fn splice(
     types: &[RootType],
     source: &str,
@@ -276,7 +293,7 @@ impl DocumentDecision<'_> {
                 if hash(source.as_bytes()) != proposal.revision {
                     return Err(EngineError::ExternalEditConflict);
                 }
-                let changed = splice(self.types, &source, proposal, text)?;
+                let changed = accepted(self.types, &source, proposal, text, &at)?;
                 Ok(hash(changed.as_bytes()))
             })
             .transpose()?;
@@ -311,7 +328,11 @@ impl DocumentDecision<'_> {
         if current != proposal.revision {
             return Err(EngineError::ExternalEditConflict);
         }
-        let changed = splice(self.types, &source, proposal, replacement)?;
+        let at = proposal
+            .pending
+            .as_ref()
+            .map_or("", |pending| pending.at.as_str());
+        let changed = accepted(self.types, &source, proposal, replacement, at)?;
         if hash(changed.as_bytes()) != result {
             return Err(EngineError::ExternalEditConflict);
         }
@@ -322,7 +343,17 @@ impl DocumentDecision<'_> {
                 changed.as_bytes(),
                 &current,
             )
-            .map_err(refused)
+            .map_err(refused)?;
+        // Without a pre-image the acceptance stands; it just cannot be taken back.
+        drop(crate::roots::undo::keep(
+            self.store,
+            self.work,
+            &proposal.id,
+            &proposal.target,
+            &source,
+            result,
+        ));
+        Ok(())
     }
 
     fn record(&mut self, proposal: &mut ChatProposal) -> Result<(), EngineError> {

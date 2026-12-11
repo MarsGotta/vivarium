@@ -26,8 +26,8 @@ Feature: Settings: which model does each task, how the text looks, the author sp
       Given Claude and Codex are both connected
       When the author opens Settings and chooses "Modelos y salud"
       Then every task shows Claude except "Consistencia", which shows Codex
-      And "Revisión" and "Consistencia" offer Claude and Codex, the runs Vivarium starts Codex for
-      And every other task offers Claude alone
+      And "Chat", "Borrador", "Revisión" and "Consistencia" offer Claude and Codex, the runs Vivarium starts Codex for (owner decision of 2026-12-11)
+      And "Cierre de ciclo" and "Migración" offer Claude alone
       When the author chooses Codex for "Revisión"
       Then the space's settings file holds "review": "codex" under "models", written through the store
       And every other byte of the space is as it was
@@ -44,7 +44,7 @@ Feature: Settings: which model does each task, how the text looks, the author sp
       Given Codex is connected and the space's settings hold Codex for "Revisión" and for "Chat"
       When the author starts a review and asks the chat
       Then the review runs with Codex through the same run the consistency check uses, and starts no Claude Code
-      And the chat runs with Claude Code, because Codex does not do a chat
+      And the chat runs with Codex too, read-only and through Vivarium's tools only (owner decision of 2026-12-11)
       And no file of the work is written by either
 
   Rule: The text's font, width and size apply to the editor at once

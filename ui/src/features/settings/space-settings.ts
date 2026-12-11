@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, resource, signal } from '@angular/core';
 import { KiButton, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
+import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 
 /** The «Espacio de autoría» panel of AjustesSecciones.dc.html: where the space is, and a way to open another. */
@@ -19,10 +20,24 @@ export class SpaceSettings {
     params: () => this.changed(),
     loader: () => this.engine.spaceFolder(),
   });
+  protected readonly keeps = resource({
+    params: () => this.changed(),
+    loader: () => this.engine.keepsVersions(),
+  });
   protected readonly notice = signal<string | null>(null);
 
   constructor() {
     void this.engine.onSpaceChanged(() => this.changed.update((count) => count + 1)).catch(() => undefined);
+  }
+
+  /** Shows the space's folder in the Finder: the engine resolves it, so no path is built here. */
+  protected async reveal(): Promise<void> {
+    this.notice.set(null);
+    try {
+      await this.engine.revealInFinder({ kind: 'space' });
+    } catch (error) {
+      this.notice.set(error instanceof EngineError && error.code === 'notFound' ? this.copy.revealMissing : this.copy.revealFailed);
+    }
   }
 
   /** Opens another folder the way the first launch picks one: nothing is moved or created in either. */

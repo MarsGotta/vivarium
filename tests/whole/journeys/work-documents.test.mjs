@@ -133,7 +133,9 @@ test('docs-5 · the foot of the navigator shows the author space and the rows "T
     await waitForOffer(browser, null, { message: 'docs-5: part 2 open below the offer' });
     const foot = await eventually(() => page(browser, 'shownWords', 'navigator'), (words) => showsPhrase(words, 'Tu voz'), { message: 'docs-5: the navigator showing "Tu voz"' });
     assert.ok(showsPhrase(foot, 'Ajustes'), 'docs-5: the foot does not show "Ajustes"');
-    assert.ok(!showsPhrase(foot, 'Guía de práctica'), 'docs-5: the foot shows "Guía de práctica", which has no screen yet');
+    // Corrected for the owner's decision of 2026-12-11 (every feature the canvas draws is in the first version): the guide has its
+    // screen now (practice-guide-1), so the foot shows "Guía de práctica" between "Tu voz" and "Ajustes".
+    assert.ok(showsPhrase(foot, 'Guía de práctica'), 'docs-5: the foot shows "Guía de práctica", as Navegador draws it');
     await page(browser, 'caret', -1, 'end');
     await sleep(100);
     await type(browser, ' Ya.', { gap: 20 });

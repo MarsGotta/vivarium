@@ -1,15 +1,19 @@
 //! Saved proposals for roots and the work's state, and their decision journal.
 
-use std::{collections::BTreeMap, io, path::Path};
+use std::{
+    collections::BTreeMap,
+    io,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
-use vivarium_core::{field, quoted_body_range, split};
+use vivarium_core::{add_practice_entry, field, new_practice_log, quoted_body_range, split};
 
 use super::{WHERE_WE_ARE, agent_root};
-use crate::ai::close::Change;
+use crate::ai::close::{Change, PlanProposal};
 use crate::comments::CommentAuthor;
 use crate::error::EngineError;
-use crate::payload::{CloseDecision, CloseProposal, CloseStatus, RootType, VoiceChange};
+use crate::payload::{CloseDecision, CloseKind, CloseProposal, CloseStatus, RootType, VoiceChange};
 use crate::store::{self, Action, Decision, Directory, Store, review::Sidecar};
 use crate::voice;
 
@@ -94,14 +98,23 @@ impl Record {
         ))
     }
 
-    pub(crate) fn version_paths(&self) -> Vec<&Path> {
-        let mut paths = vec![self.file.relative()];
+    /// What a close's version holds: its record, the files its acceptances changed and the pre-images kept
+    /// to take them back, which are plain files of the work like the rest.
+    pub(crate) fn version_paths(&self, work: &Directory) -> Vec<PathBuf> {
+        let mut paths = vec![self.file.relative().to_path_buf()];
         paths.extend(
             self.proposals()
                 .unwrap_or_default()
                 .iter()
-                .filter(|item| item.status == CloseStatus::Accepted && item.voice.is_none())
-                .map(|item| Path::new(&item.target)),
+                .filter(|item| {
+                    item.status == CloseStatus::Accepted
+                        && item.voice.is_none()
+                        && item.kind != CloseKind::Practice
+                })
+                .flat_map(|item| {
+                    std::iter::once(PathBuf::from(&item.target))
+                        .chain(super::undo::kept(work, &item.id))
+                }),
         );
         paths
     }
@@ -140,6 +153,123 @@ impl Record {
         data.proposals.push(proposal);
         self.save(store)?;
         Ok(id)
+    }
+
+    /// Keeps a change to the plan of the part's episode, quoting an exact passage of its body, with
+    /// what is still left to decide.
+    pub(crate) fn propose_plan(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        plan: &str,
+        change: PlanProposal,
+    ) -> Result<String, EngineError> {
+        if self.prepared() {
+            return Err(invalid());
+        }
+        let source = read_plan(work, plan)?;
+        let (question, range) = plan_change(&source, &change)?;
+        let PlanProposal {
+            quote, replacement, ..
+        } = change;
+        if let Some(prior) = self.prior(plan, &quote, &replacement) {
+            return Ok(prior);
+        }
+        let body = split(&source).body;
+        let at = range.start - (source.len() - body.len());
+        let (section, target) = section_target(body, at);
+        let id = crate::random::uuid()?;
+        let data = self.initialize()?;
+        data.targets.insert(id.clone(), target);
+        data.proposals.push(CloseProposal {
+            id: id.clone(),
+            target: plan.to_owned(),
+            title: None,
+            root_type: None,
+            section,
+            quote,
+            replacement,
+            edited: None,
+            status: CloseStatus::Pending,
+            voice: None,
+            kind: CloseKind::Plan,
+            note: Some(question),
+        });
+        self.save(store)?;
+        Ok(id)
+    }
+
+    /// Keeps one dated entry for the practice log of the author space, to be added when the author
+    /// accepts it. `log` is the log's path in the space and `title` its heading when it is new.
+    pub(crate) fn propose_practice(
+        &mut self,
+        store: &mut Store,
+        log: &str,
+        title: &str,
+        entry: &str,
+    ) -> Result<String, EngineError> {
+        if self.prepared() {
+            return Err(invalid());
+        }
+        let entry = entry.trim();
+        if entry.is_empty() || entry.chars().count() > 1_200 {
+            return Err(EngineError::Invalid(
+                "a practice entry is a short note of what the part showed".to_owned(),
+            ));
+        }
+        if let Some(prior) = self.prior(log, "", entry) {
+            return Ok(prior);
+        }
+        let id = crate::random::uuid()?;
+        self.initialize()?.proposals.push(CloseProposal {
+            id: id.clone(),
+            target: log.to_owned(),
+            title: None,
+            root_type: None,
+            section: Some(title.to_owned()),
+            quote: String::new(),
+            replacement: entry.to_owned(),
+            edited: None,
+            status: CloseStatus::Pending,
+            voice: None,
+            kind: CloseKind::Practice,
+            note: None,
+        });
+        self.save(store)?;
+        Ok(id)
+    }
+
+    /// Whether `id` is an accepted proposal of the work that can open again.
+    pub(crate) fn can_reopen(&self, id: &str) -> Result<(), EngineError> {
+        let data = self.data.as_ref().ok_or_else(invalid)?;
+        data.proposals
+            .iter()
+            .any(|item| {
+                item.id == id && item.status == CloseStatus::Accepted && item.voice.is_none()
+            })
+            .then_some(())
+            .ok_or_else(invalid)
+    }
+
+    /// Opens an accepted proposal again after its acceptance was taken back, under the next revision of its id.
+    pub(crate) fn reopen(&mut self, store: &mut Store, id: &str) -> Result<String, EngineError> {
+        let data = self.data_mut()?;
+        let proposal = data
+            .proposals
+            .iter_mut()
+            .find(|item| {
+                item.id == id && item.status == CloseStatus::Accepted && item.voice.is_none()
+            })
+            .ok_or_else(invalid)?;
+        let next = super::undo::next_id(id);
+        proposal.id.clone_from(&next);
+        proposal.status = CloseStatus::Pending;
+        proposal.edited = None;
+        if let Some(target) = data.targets.remove(id) {
+            data.targets.insert(next.clone(), target);
+        }
+        self.save(store)?;
+        Ok(next)
     }
 
     /// Keeps a voice change the agent proposes, quoting a passage of the branch's body.
@@ -235,11 +365,7 @@ impl Record {
         };
         let written = if let Some(result) = &deciding.result {
             let proposal = self.pending(&deciding.id)?;
-            let read = match &proposal.voice {
-                Some(change) => voice::read_target(work, change),
-                None => work.read(Path::new(&proposal.target)),
-            };
-            match read {
+            match read_decided(work, proposal) {
                 Ok(bytes) => store::hash(&bytes) == *result,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => false,
                 Err(error) => return Err(error.into()),
@@ -322,6 +448,35 @@ impl Record {
     }
 }
 
+/// The open question of a plan proposal, and where its quote is in the plan: or why it cannot stand.
+fn plan_change(
+    source: &str,
+    change: &PlanProposal,
+) -> Result<(String, std::ops::Range<usize>), EngineError> {
+    let question = change
+        .question
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let range = quoted_body_range(source, &change.quote, false).ok_or_else(invalid)?;
+    if question.is_empty()
+        || change.quote == change.replacement
+        || change.replacement.trim().is_empty()
+    {
+        return Err(invalid());
+    }
+    Ok((question, range))
+}
+
+/// What the file a proposal writes holds now: the voice's, the practice log's or the work's own.
+fn read_decided(work: &Directory, proposal: &CloseProposal) -> io::Result<Vec<u8>> {
+    match (&proposal.voice, proposal.kind) {
+        (Some(change), _) => voice::read_target(work, change),
+        (None, CloseKind::Practice) => voice::space_of(work)?.read(Path::new(&proposal.target)),
+        (None, _) => work.read(Path::new(&proposal.target)),
+    }
+}
+
 fn voice_proposal(
     id: String,
     target: String,
@@ -340,6 +495,8 @@ fn voice_proposal(
         edited: None,
         status: CloseStatus::Pending,
         voice: Some(change),
+        kind: CloseKind::Root,
+        note: None,
     }
 }
 
@@ -358,12 +515,19 @@ fn accepted_write(
     edited: Option<&str>,
     at: &str,
 ) -> Result<(String, Option<String>), EngineError> {
-    match &proposal.voice {
-        Some(change) => {
-            let day = at.get(..10).unwrap_or(at);
+    let day = at.get(..10).unwrap_or(at);
+    match (&proposal.voice, proposal.kind) {
+        (Some(change), _) => {
             voice::accepted(&voice::space_of(work)?, proposal, change, edited, day)
         }
-        None => accepted_text(work, proposal, target, edited),
+        (None, CloseKind::Practice) => accepted_practice(work, proposal, edited, day),
+        (None, _) => accepted_text(work, proposal, target, edited).map(|(text, base)| {
+            if proposal.kind != CloseKind::Root || !proposal.target.starts_with("roots/") {
+                (text, base)
+            } else {
+                (super::stamp_verified(&text, at), base)
+            }
+        }),
     }
 }
 
@@ -378,7 +542,58 @@ fn write_decided(
     if let Some(change) = &proposal.voice {
         return voice::write_accepted(store, work, change, text, base);
     }
+    if proposal.kind == CloseKind::Practice {
+        return write_practice(store, work, proposal, text, base);
+    }
+    keep_pre_image(store, work, proposal, text, base);
     Ok(store.write_proposal(work, Path::new(&proposal.target), text.as_bytes(), base)?)
+}
+
+/// Writes an accepted entry of the practice log into the author space.
+fn write_practice(
+    store: &mut Store,
+    work: &Directory,
+    proposal: &CloseProposal,
+    text: &str,
+    base: Option<&str>,
+) -> Result<(), EngineError> {
+    let space = voice::space_of(work)?;
+    let path = Path::new(&proposal.target);
+    match base {
+        Some(base) => store.write_in(&space, path, text.as_bytes(), base)?,
+        None => store.create_inside(&space, path, text.as_bytes(), true)?,
+    }
+    Ok(())
+}
+
+/// Keeps what the file holds now, so that the acceptance can be taken back. Without a pre-image the
+/// acceptance stands; it just cannot be taken back.
+fn keep_pre_image(
+    store: &mut Store,
+    work: &Directory,
+    proposal: &CloseProposal,
+    text: &str,
+    base: Option<&str>,
+) {
+    let Some(base) = base else {
+        return;
+    };
+    let Ok(before) = work.read(Path::new(&proposal.target)) else {
+        return;
+    };
+    let Ok(before) = String::from_utf8(before) else {
+        return;
+    };
+    if store::hash(before.as_bytes()) == base {
+        drop(super::undo::keep(
+            store,
+            work,
+            &proposal.id,
+            &proposal.target,
+            &before,
+            &store::hash(text.as_bytes()),
+        ));
+    }
 }
 
 fn logged_action<'a>(proposal: &'a CloseProposal, choice: &'a CloseDecision) -> Action<'a> {
@@ -417,7 +632,7 @@ fn proposal(
     change: Change,
     types: &[RootType],
 ) -> Result<(CloseProposal, Target), EngineError> {
-    let source = source(work, &change.path)?;
+    let source = source(work, &change.path, false)?;
     let text = source.as_deref().unwrap_or_default();
     let parts = split(text);
     let is_root = change.path != WHERE_WE_ARE;
@@ -450,6 +665,8 @@ fn proposal(
             edited: None,
             status: CloseStatus::Pending,
             voice: None,
+            kind: CloseKind::Root,
+            note: None,
         },
         target,
     ))
@@ -468,7 +685,14 @@ fn section_target(body: &str, at: usize) -> (Option<String>, Target) {
     )
 }
 
-fn source(work: &Directory, target: &str) -> Result<Option<String>, EngineError> {
+fn read_plan(work: &Directory, plan: &str) -> Result<String, EngineError> {
+    String::from_utf8(work.read(Path::new(plan))?).map_err(|error| io::Error::other(error).into())
+}
+
+fn source(work: &Directory, target: &str, plan: bool) -> Result<Option<String>, EngineError> {
+    if plan {
+        return read_plan(work, target).map(Some);
+    }
     if target != WHERE_WE_ARE {
         return agent_root(work, target).map(Some).ok_or_else(invalid);
     }
@@ -491,10 +715,15 @@ fn accepted_text(
     target: Option<&Target>,
     edited: Option<&str>,
 ) -> Result<(String, Option<String>), EngineError> {
-    let current = source(work, &proposal.target).map_err(|error| match error {
-        EngineError::Invalid(_) | EngineError::NotFound(_) => EngineError::ExternalEditConflict,
-        other => other,
-    })?;
+    let current =
+        source(work, &proposal.target, proposal.kind == CloseKind::Plan).map_err(|error| {
+            match error {
+                EngineError::Invalid(_) | EngineError::NotFound(_) => {
+                    EngineError::ExternalEditConflict
+                }
+                other => other,
+            }
+        })?;
     let replacement = edited.unwrap_or(&proposal.replacement);
     let Some(mut source) = current else {
         return if target == Some(&Target::Missing) {
@@ -520,6 +749,30 @@ fn accepted_text(
     Ok((source, Some(base)))
 }
 
+/// What the practice log would hold with this entry, and the hash of what it holds now.
+fn accepted_practice(
+    work: &Directory,
+    proposal: &CloseProposal,
+    edited: Option<&str>,
+    day: &str,
+) -> Result<(String, Option<String>), EngineError> {
+    let space = voice::space_of(work)?;
+    let current = match space.read(Path::new(&proposal.target)) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+    let source = match &current {
+        Some(bytes) => String::from_utf8(bytes.clone()).map_err(io::Error::other)?,
+        None => new_practice_log(proposal.section.as_deref().unwrap_or("Practice log")),
+    };
+    let entry = edited.unwrap_or(&proposal.replacement);
+    Ok((
+        add_practice_entry(&source, day, entry),
+        current.as_deref().map(store::hash),
+    ))
+}
+
 fn new_close() -> io::Result<Proposals> {
     Ok(Proposals {
         id: crate::random::uuid()?,
@@ -534,4 +787,49 @@ fn invalid() -> EngineError {
     EngineError::Invalid(
         "expected a pending proposal with an exact quote in a root or the work's state".to_owned(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CloseKind, CloseProposal, CloseStatus, Directory, accepted_write, section_target};
+
+    fn proposal(kind: CloseKind, target: &str) -> CloseProposal {
+        CloseProposal {
+            id: "p".to_owned(),
+            target: target.to_owned(),
+            title: None,
+            root_type: None,
+            section: None,
+            quote: "Hola mundo.".to_owned(),
+            replacement: "Hola faro.".to_owned(),
+            edited: None,
+            status: CloseStatus::Pending,
+            voice: None,
+            kind,
+            note: None,
+        }
+    }
+
+    /// The `verified:` stamp says the author confirmed a root; it is never written to a plan.
+    #[test]
+    fn accepting_a_plan_change_does_not_stamp_verified() -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let source = "---\ntype: Episode\ntitle: Uno\n---\n\nHola mundo.\n";
+        std::fs::write(folder.path().join("episode.md"), source)?;
+        let work = Directory::open(folder.path())?;
+        let body = super::split(source).body;
+        let at = source
+            .find("Hola mundo.")
+            .map_or(0, |start| start - (source.len() - body.len()));
+        let target = section_target(body, at).1;
+        let (text, _) = accepted_write(
+            &work,
+            &proposal(CloseKind::Plan, "episode.md"),
+            Some(&target),
+            None,
+            "2026-12-11T10:00:00Z",
+        )?;
+        assert_eq!(text, "---\ntype: Episode\ntitle: Uno\n---\n\nHola faro.\n");
+        Ok(())
+    }
 }

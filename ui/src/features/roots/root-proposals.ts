@@ -1,0 +1,88 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { KiButton } from '@kimen/angular';
+import { es } from '../../copy/es';
+import type { ChatRootProposal, CloseRootProposal } from '../../engine/bindings';
+import { Engine } from '../../engine/engine.service';
+import { RootStore } from '../../state/root.store';
+import { WorkStore } from '../../state/work.store';
+
+/** One proposal as the strip shows it: the change marked up, where it came from, and how to decide it. */
+interface Strip {
+  readonly key: string;
+  readonly text: string;
+  readonly draft: boolean;
+  readonly field: string | null;
+  readonly accept: () => Promise<void>;
+  readonly reject: () => Promise<void>;
+}
+
+/**
+ * What the AI proposed for this root and the author has not decided, as the root card draws it
+ * (Raiz.dc.html «Quién lo sabe»): the change marked up inside the field it touches, with Aceptar and
+ * Rechazar. Both call the decisions the chat card and the close call, so there is still one write path.
+ */
+@Component({
+  selector: 'vv-root-proposals',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiButton],
+  templateUrl: './root-proposals.html',
+  styleUrl: './root-proposals.css',
+})
+export class RootProposals {
+  /** The root. Empty while the card is a new root. */
+  readonly rootId = input.required<string>();
+  /** The field the strip sits in, or none for the proposals that change the root's text. */
+  readonly field = input.required<string | null>();
+  private readonly engine = inject(Engine);
+  private readonly work = inject(WorkStore);
+  private readonly roots = inject(RootStore);
+  protected readonly copy = es.roots.proposals;
+  protected readonly failed = signal(false);
+
+  protected readonly strips = computed<Strip[]>(() => {
+    const found = this.roots.proposals.hasValue() ? this.roots.proposals.value() : undefined;
+    if (!found) return [];
+    const { chat, close } = found;
+    const all = [...chat.map((item) => this.fromChat(item)), ...close.map((item) => this.fromClose(item))];
+    return all.filter((strip) => strip.field === this.field());
+  });
+
+  private fromChat(item: ChatRootProposal): Strip {
+    const { proposal } = item;
+    const workId = () => this.work.work()?.id ?? '';
+    return {
+      key: proposal.id,
+      text: proposal.replacement,
+      draft: item.draft,
+      field: proposal.field,
+      accept: () => this.decide(() => this.engine.decideChat(workId(), item.conversationId, proposal.id,
+        { kind: 'accept', shown: proposal, replacement: proposal.replacement })),
+      reject: () => this.decide(() => this.engine.decideChat(workId(), item.conversationId, proposal.id, { kind: 'reject' })),
+    };
+  }
+
+  private fromClose(item: CloseRootProposal): Strip {
+    const { proposal } = item;
+    const workId = () => this.work.work()?.id ?? '';
+    return {
+      key: proposal.id,
+      text: proposal.replacement,
+      draft: item.draft,
+      field: null,
+      accept: () => this.decide(() => this.engine.decideCycleClose(workId(), item.branchId, proposal.id, { kind: 'accept', edited: null })),
+      reject: () => this.decide(() => this.engine.decideCycleClose(workId(), item.branchId, proposal.id, { kind: 'reject', reason: null })),
+    };
+  }
+
+  /** Decides through the same engine call as the chat or the close, then reads the root again. */
+  private async decide(run: () => Promise<unknown>): Promise<void> {
+    this.failed.set(false);
+    try {
+      await run();
+      const id = this.rootId();
+      await this.work.enterRoots(() => this.roots.open(id));
+    } catch {
+      this.failed.set(true);
+    }
+  }
+}

@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, path::Path};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use vivarium_core::{Document, Kit, Status};
+use vivarium_core::{Document, Kit, Level, Status};
 
 use crate::{
     payload::{BlockEdit, BranchStatus, RootCatalogue},
@@ -34,6 +34,8 @@ pub struct WorkMetrics {
     pub(crate) part_label: String,
     pub(crate) types: Vec<MetricType>,
     pub(crate) pairs: Vec<RootPair>,
+    /// The words and phrases the author tracks, as chosen in the space.
+    pub(crate) crutch_words: Vec<String>,
 }
 
 /// Two roots of one type that are named in the same branch files, and how many files they share.
@@ -100,6 +102,22 @@ pub struct IndexedCraft {
     rhythm: Vec<Vec<usize>>,
     dialogue: usize,
     repeats: Vec<RepeatedWord>,
+    /// Stretches of consecutive sentences of nearly the same length.
+    #[serde(default)]
+    flat: Vec<FlatStretch>,
+    /// How often each tracked word or phrase appears; only those that do appear.
+    #[serde(default)]
+    crutch: Vec<RepeatedWord>,
+}
+
+/// A flat stretch of prose, placed by block and by paragraph number.
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FlatStretch {
+    block: usize,
+    first: usize,
+    last: usize,
+    sentences: usize,
 }
 
 /// A word that appears more than once.
@@ -111,8 +129,30 @@ pub struct RepeatedWord {
 
 impl From<&Document> for IndexedCraft {
     fn from(document: &Document) -> Self {
-        let craft = document.craft();
+        Self::measure(document, &[])
+    }
+}
+
+impl IndexedCraft {
+    /// Measures a branch, counting the tracked words and phrases too.
+    pub(crate) fn measure(document: &Document, tracked: &[String]) -> Self {
+        let craft = document.craft_with(tracked);
         Self {
+            flat: craft
+                .flat
+                .into_iter()
+                .map(|run| FlatStretch {
+                    block: run.block,
+                    first: run.first,
+                    last: run.last,
+                    sentences: run.sentences,
+                })
+                .collect(),
+            crutch: craft
+                .crutch
+                .into_iter()
+                .map(|(word, count)| RepeatedWord { word, count })
+                .collect(),
             minutes: craft.minutes,
             rhythm: craft.rhythm,
             dialogue: craft.dialogue,
@@ -132,6 +172,7 @@ impl Mentions {
         kit: &Kit,
         catalogue: RootCatalogue,
         draft: Option<(&str, &str, &Document)>,
+        tracked: &[String],
     ) -> WorkMetrics {
         let nodes = tree::scan_open(&self.directory, kit);
         let cache = Cache::open(space, &self.directory);
@@ -142,11 +183,7 @@ impl Mentions {
         let group = super::grouping_level(kit);
         let groups = Groups::new(&nodes, group.map(|level| level.id.as_str()));
         let mut roots = metric_roots(&catalogue, groups.labels.len());
-        let positions = roots
-            .iter()
-            .enumerate()
-            .map(|(i, row)| (row.row.id.clone(), i))
-            .collect::<BTreeMap<_, _>>();
+        let positions = positions_of(&roots);
         let mut parts = Vec::new();
         let mut together = BTreeMap::<(usize, usize), usize>::new();
         for (index, node) in nodes.iter().enumerate() {
@@ -155,6 +192,7 @@ impl Mentions {
                 mentions: self,
                 cache: cache.as_ref(),
                 trail: &trail,
+                tracked,
                 publishable: part.is_some_and(|level| level.id == node.level.id),
             };
             let (edges, craft) = query.read(draft);
@@ -178,11 +216,26 @@ impl Mentions {
             pairs,
             parts,
             groups: groups.labels,
-            group_label: group.map_or_else(String::new, |level| level.plural.clone()),
-            part_label: part.map_or_else(String::new, |level| level.label.clone()),
+            group_label: level_text(group, |level| &level.plural),
+            part_label: level_text(part, |level| &level.label),
             types: metric_types(catalogue),
+            crutch_words: tracked.to_vec(),
         }
     }
+}
+
+/// Where each root sits in the list of metric rows, by id.
+fn positions_of(roots: &[RootTally]) -> BTreeMap<String, usize> {
+    roots
+        .iter()
+        .enumerate()
+        .map(|(i, row)| (row.row.id.clone(), i))
+        .collect()
+}
+
+/// One of a level's words, or nothing when the kit has no such level.
+fn level_text(level: Option<&Level>, word: fn(&Level) -> &String) -> String {
+    level.map_or_else(String::new, |level| word(level).clone())
 }
 
 fn metric_types(catalogue: RootCatalogue) -> Vec<MetricType> {
@@ -201,6 +254,7 @@ struct BranchMetrics<'a> {
     mentions: &'a Mentions,
     cache: Option<&'a Cache>,
     trail: &'a [&'a Node],
+    tracked: &'a [String],
     publishable: bool,
 }
 
@@ -219,7 +273,7 @@ impl BranchMetrics<'_> {
             let edges = self.mentions.document_edges(id, draft);
             let craft = self
                 .publishable
-                .then(|| craft_row(node, self.trail, IndexedCraft::from(draft)));
+                .then(|| craft_row(node, self.trail, IndexedCraft::measure(draft, self.tracked)));
             return (edges, craft);
         }
         let document = std::cell::LazyCell::new(|| Document::parse(source));
@@ -228,7 +282,7 @@ impl BranchMetrics<'_> {
             .mentions
             .cached_edges(self.cache, id, &revision, document);
         let craft = self.publishable.then(|| {
-            let craft = indexed_craft(self.cache, id, &revision, document);
+            let craft = indexed_craft(self.cache, id, &revision, self.tracked, document);
             craft_row(node, self.trail, craft)
         });
         (edges, craft)
@@ -239,13 +293,17 @@ fn indexed_craft<'a>(
     cache: Option<&Cache>,
     id: &str,
     revision: &str,
+    tracked: &[String],
     document: impl FnOnce() -> &'a Document,
 ) -> IndexedCraft {
-    let fingerprint = format!("2:{revision}");
+    let fingerprint = format!(
+        "3:{revision}:{}",
+        crate::store::hash(tracked.join("\n").as_bytes())
+    );
     cache
         .and_then(|cache| cache.read_craft(id, &fingerprint))
         .unwrap_or_else(|| {
-            let craft = IndexedCraft::from(document());
+            let craft = IndexedCraft::measure(document(), tracked);
             if let Some(cache) = cache {
                 cache.replace_craft(id, &fingerprint, &craft);
             }
@@ -338,7 +396,7 @@ fn metric_roots(catalogue: &RootCatalogue, groups: usize) -> Vec<RootTally> {
     catalogue
         .roots
         .iter()
-        .filter(|root| !root.malformed)
+        .filter(|root| !root.malformed && !root.deprecated)
         .map(|root| {
             let kind = catalogue.types.iter().find(|kind| kind.id == root.type_id);
             RootTally {

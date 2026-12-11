@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, resource }
 import { es, fill } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { rootHistory, rootLinks } from '../../rules/roots';
+import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
 
 const SPAN = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long' });
@@ -18,6 +19,7 @@ export class RootAside {
   readonly rootId = input.required<string>();
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
+  private readonly roots = inject(RootStore);
   protected readonly copy = es.roots;
   private readonly map = resource({
     params: () => {
@@ -39,15 +41,16 @@ export class RootAside {
   });
   protected readonly lines = computed(() => {
     const history = this.versions.hasValue() ? rootHistory(this.versions.value()) : null;
-    if (!history) return [];
     const thisYear = new Date().getFullYear();
-    const date = (seconds: number): string => {
-      const day = new Date(seconds * 1000);
-      return (day.getFullYear() === thisYear ? SPAN : SPAN_YEAR).format(day);
-    };
+    const format = (day: Date): string => (day.getFullYear() === thisYear ? SPAN : SPAN_YEAR).format(day);
+    const date = (seconds: number): string => format(new Date(seconds * 1000));
+    // The day the author confirmed what the AI proposed, as the file's header says it («2026-11-21»).
+    const verified = this.roots.view()?.verifiedAt?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const confirmed = verified ? [fill(this.copy.verifiedOn, { date: format(new Date(+verified[1], +verified[2] - 1, +verified[3])) })] : [];
     return [
-      fill(this.copy.createdOn, { date: date(history.created) }),
-      ...(history.changed === null ? [] : [fill(this.copy.changedOn, { date: date(history.changed) })]),
+      ...(history ? [fill(this.copy.createdOn, { date: date(history.created) })] : []),
+      ...(history && history.changed !== null ? [fill(this.copy.changedOn, { date: date(history.changed) })] : []),
+      ...confirmed,
     ];
   });
 

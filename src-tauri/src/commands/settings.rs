@@ -1,0 +1,239 @@
+//! Settings, the voice, dictation, connections and project health.
+
+use super::{Reply, blocking, connections};
+use crate::dictation::Dictation;
+use tauri::State;
+use vivarium_engine::{ApiError, ErrorCode};
+use vivarium_engine::{
+    Appearance, ClaudeStatus, CodexStatus, DictationModel, DictationSettings, Engine, EngineError,
+    Model, ModelSettings, SpaceStatus, Task, TextSettings, VoicePart, VoiceView,
+};
+
+area! {
+    appearance,
+    models,
+    choose_model,
+    text_settings,
+    space_folder,
+    change_space,
+    keeps_versions,
+    voice,
+    set_voice_polish,
+    mark_voice,
+    edit_voice,
+    dictation_settings,
+    dictation_model,
+    dictation_download,
+    dictation_pause,
+    dictation_remove,
+    dictation_start,
+    dictation_stop,
+    project_health,
+    live_health,
+    codex_setup,
+    show_root_in_main,
+    rebuild_index,
+    resolve_alias,
+    recover_file,
+}
+
+/// The appearance the space is shown in, or the one it is changed to.
+#[tauri::command]
+async fn appearance(engine: State<'_, Engine>, next: Option<Appearance>) -> Reply<Appearance> {
+    blocking(&engine, move |engine| engine.appearance(next)).await
+}
+
+/// The model of each task and the models that are connected now.
+#[tauri::command]
+async fn models(engine: State<'_, Engine>) -> Reply<ModelSettings> {
+    let (claude, codex) = connections(&engine).await;
+    blocking(&engine, move |engine| engine.models(claude, codex)).await
+}
+
+/// Keeps the model the author chose for a task.
+#[tauri::command]
+async fn choose_model(engine: State<'_, Engine>, task: Task, model: Model) -> Reply<()> {
+    let (_, codex) = connections(&engine).await;
+    blocking(&engine, move |engine| {
+        engine.choose_model(task, model, codex)
+    })
+    .await
+}
+
+/// How the text looks, or what it is changed to.
+#[tauri::command]
+async fn text_settings(
+    engine: State<'_, Engine>,
+    next: Option<TextSettings>,
+) -> Reply<TextSettings> {
+    blocking(&engine, move |engine| engine.text_settings(next)).await
+}
+
+/// The folder of the author space.
+#[tauri::command]
+async fn space_folder(engine: State<'_, Engine>) -> Reply<String> {
+    blocking(&engine, |engine| engine.space_folder()).await
+}
+
+/// Whether the author space keeps versions.
+#[tauri::command]
+async fn keeps_versions(engine: State<'_, Engine>) -> Reply<bool> {
+    blocking(&engine, |engine| engine.keeps_versions()).await
+}
+
+/// Opens another folder, which the author picked, as the author space. Nothing is moved.
+#[tauri::command]
+async fn change_space(engine: State<'_, Engine>, folder: String) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| engine.change_space(&folder)).await
+}
+
+/// The author's voice, shared across their works.
+#[tauri::command]
+async fn voice(engine: State<'_, Engine>) -> Reply<VoiceView> {
+    blocking(&engine, |engine| engine.voice()).await
+}
+
+/// Turns "Polish my voice" on or off.
+#[tauri::command]
+async fn set_voice_polish(engine: State<'_, Engine>, polish: bool) -> Reply<bool> {
+    blocking(&engine, move |engine| engine.set_voice_polish(polish)).await
+}
+
+/// Marks a passage of a branch as "this is it" for the ideal voice.
+#[tauri::command]
+async fn mark_voice(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    quote: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.mark_voice(&work_id, &branch_id, &quote)
+    })
+    .await
+}
+
+/// Edits the current voice's traits, or what the ideal voice declares, by hand.
+#[tauri::command]
+async fn edit_voice(engine: State<'_, Engine>, ideal: bool, text: String) -> Reply<()> {
+    let part = if ideal {
+        VoicePart::Ideal
+    } else {
+        VoicePart::Current
+    };
+    blocking(&engine, move |engine| engine.edit_voice(part, &text)).await
+}
+
+/// What the author chose for dictation (language and shortcut), or what it is changed to.
+#[tauri::command]
+async fn dictation_settings(
+    engine: State<'_, Engine>,
+    next: Option<DictationSettings>,
+) -> Reply<DictationSettings> {
+    blocking(&engine, move |engine| engine.dictation_settings(next)).await
+}
+
+#[tauri::command]
+fn dictation_model(dictation: State<'_, Dictation>) -> DictationModel {
+    dictation.model()
+}
+
+#[tauri::command]
+fn dictation_download(engine: State<'_, Engine>, dictation: State<'_, Dictation>) {
+    dictation.download(&engine);
+}
+
+#[tauri::command]
+fn dictation_pause(dictation: State<'_, Dictation>) {
+    dictation.pause();
+}
+
+#[tauri::command]
+async fn dictation_remove(engine: State<'_, Engine>, dictation: State<'_, Dictation>) -> Reply<()> {
+    let (engine, dictation) = (engine.inner().clone(), dictation.inner().clone());
+    tauri::async_runtime::spawn_blocking(move || dictation.remove(&engine))
+        .await
+        .map_err(|error| EngineError::Io(error.to_string()).to_api())?
+        .map_err(|error| error.to_api())
+}
+
+#[tauri::command]
+fn dictation_start(engine: State<'_, Engine>, dictation: State<'_, Dictation>) {
+    dictation.start(&engine);
+}
+
+#[tauri::command]
+fn dictation_stop(dictation: State<'_, Dictation>) {
+    dictation.stop();
+}
+
+#[tauri::command]
+async fn project_health(
+    engine: State<'_, Engine>,
+    work_id: String,
+) -> Reply<Vec<vivarium_engine::HealthFinding>> {
+    blocking(&engine, move |engine| engine.project_health(&work_id)).await
+}
+
+/// What is wrong with the connections and the dictation model now, from what the app saw of them.
+#[tauri::command]
+fn live_health(
+    claude: ClaudeStatus,
+    codex: CodexStatus,
+    model: DictationModel,
+) -> Vec<vivarium_engine::HealthFinding> {
+    vivarium_engine::live_findings(&claude, codex, &model)
+}
+
+/// Forgets what the index kept of the branches that changed, so it makes it again from the files.
+#[tauri::command]
+async fn rebuild_index(engine: State<'_, Engine>, work_id: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.rebuild_index(&work_id)).await
+}
+
+/// Keeps a repeated alias in one root and takes it out of the others.
+#[tauri::command]
+async fn resolve_alias(
+    engine: State<'_, Engine>,
+    work_id: String,
+    alias: String,
+    keep: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.resolve_alias(&work_id, &alias, &keep)
+    })
+    .await
+}
+
+/// Brings a missing document of the work back from the versions.
+#[tauri::command]
+async fn recover_file(engine: State<'_, Engine>, work_id: String, path: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.recover_file(&work_id, &path)).await
+}
+
+/// Opens OpenAI's instructions to install the Codex command, in the default browser.
+#[tauri::command]
+async fn codex_setup() -> Reply<()> {
+    crate::finder::url("https://developers.openai.com/codex/cli").map_err(|error| error.to_api())
+}
+
+/// Brings the main window to the front and tells it to open a root: the Settings window has no work of
+/// its own, so a finding of the project health asks the window that has it.
+#[tauri::command]
+fn show_root_in_main(app: tauri::AppHandle, work_id: String, root_id: String) -> Reply<()> {
+    use tauri::{Emitter, Manager};
+
+    let io = |error: tauri::Error| ApiError {
+        code: ErrorCode::Io,
+        detail: Some(error.to_string()),
+    };
+    if let Some(window) = app.get_webview_window("main") {
+        window.set_focus().map_err(io)?;
+    }
+    app.emit_to(
+        "main",
+        "open-root",
+        serde_json::json!({ "workId": work_id, "rootId": root_id }),
+    )
+    .map_err(io)
+}

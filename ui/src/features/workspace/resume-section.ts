@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiButton, KiIcon } from '@kimen/angular';
+import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { paragraphsOf } from '../../rules/paragraphs';
 import { followWords, lastWrittenWords, whereWeAreWhen } from '../../rules/phrases';
@@ -14,7 +14,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-resume-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, NgTemplateOutlet],
+  imports: [KiButton, KiIcon, KiIconButton, NgTemplateOutlet],
   templateUrl: './resume-section.html',
   styleUrl: './resume-section.css',
 })
@@ -22,6 +22,7 @@ export class ResumeSection {
   private readonly store = inject(WorkStore);
   protected readonly copy = es.resume;
   protected readonly resume = this.store.resume;
+  protected readonly hidden = this.store.whereWeAreHidden;
 
   protected readonly written = computed(() => {
     const current = this.resume();
@@ -36,6 +37,10 @@ export class ResumeSection {
     const current = this.resume();
     return current?.follow ? lastWrittenWords(current.follow, current.now) : '';
   });
+
+  protected hide(): void {
+    this.store.hideWhereWeAre();
+  }
 
   protected follow(): void {
     this.store.follow();

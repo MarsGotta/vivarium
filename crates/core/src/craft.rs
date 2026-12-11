@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{BlockKind, Document, blocks::fixed_is_prose, inline::publishing_runs, mentions::fold};
@@ -16,17 +17,44 @@ pub struct Craft {
     pub dialogue: usize,
     /// Most frequent repeated words and their frequencies.
     pub repeats: Vec<(String, usize)>,
+    /// Runs of consecutive sentences of nearly the same length, in text order.
+    pub flat: Vec<FlatRun>,
+    /// The words and phrases the author tracks and how often each appears, in the author's order.
+    /// Only those that appear at least once are listed.
+    pub crutch: Vec<(String, usize)>,
+}
+
+/// The fewest consecutive sentences of similar length that count as a flat stretch.
+pub const FLAT_MIN_SENTENCES: usize = 7;
+/// How far, in words, a sentence may sit from the run's median length and still belong to it.
+pub const FLAT_BAND: usize = 2;
+
+/// A flat stretch: consecutive sentences whose lengths stay within [`FLAT_BAND`] words of the
+/// run's median. Paragraphs are counted among the paragraphs that hold sentences, from 1.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FlatRun {
+    /// The block (counting every block of the branch, from 0) where the run starts.
+    pub block: usize,
+    /// The first paragraph the run touches.
+    pub first: usize,
+    /// The last paragraph the run touches.
+    pub last: usize,
+    /// How many sentences the run holds.
+    pub sentences: usize,
 }
 
 impl Document {
     /// Measures the text of a branch, leaving its source unchanged.
     #[must_use]
     pub fn craft(&self) -> Craft {
-        let mut words = 0;
-        let mut spoken = 0;
-        let mut frequency = BTreeMap::new();
-        let mut rhythm = Vec::new();
-        for block in self.blocks() {
+        self.craft_with(&[])
+    }
+
+    /// Measures the text of a branch and counts the words and phrases the author tracks.
+    #[must_use]
+    pub fn craft_with(&self, tracked: &[String]) -> Craft {
+        let mut tally = Tally::new(tracked);
+        for (block_index, block) in self.blocks().iter().enumerate() {
             if block.kind != BlockKind::Paragraph && !fixed_is_prose(self.text_of(block)) {
                 continue;
             }
@@ -34,43 +62,157 @@ impl Document {
                 .into_iter()
                 .map(|run| run.text)
                 .collect();
-            let paragraph = prose.replace(['\n', '\r'], " ");
-            let lengths: Vec<_> = paragraph
-                .unicode_sentences()
-                .map(|sentence| sentence.unicode_words().count())
-                .filter(|&length| length != 0)
-                .collect();
-            words += lengths.iter().sum::<usize>();
-            spoken += dialogue_words(&prose);
-            for word in prose
-                .unicode_words()
-                .filter(|word| word.chars().any(char::is_alphabetic))
-            {
-                let key = fold(word);
-                if content_word(&key) {
-                    *frequency.entry(key).or_insert(0) += 1;
-                }
-            }
-            if !lengths.is_empty() {
-                rhythm.push(lengths);
+            tally.read(block_index, &prose);
+        }
+        tally.finish(self.publishing_copy().minutes)
+    }
+}
+
+/// What reading the prose block by block collects before it becomes a [`Craft`].
+struct Tally<'a> {
+    tracked: Vec<(&'a String, Vec<String>)>,
+    crutch: Vec<usize>,
+    sentences: Vec<(usize, usize, usize)>,
+    words: usize,
+    spoken: usize,
+    frequency: BTreeMap<String, usize>,
+    rhythm: Vec<Vec<usize>>,
+}
+
+impl<'a> Tally<'a> {
+    fn new(tracked: &'a [String]) -> Self {
+        let tracked: Vec<_> = tracked
+            .iter()
+            .map(|entry| (entry, phrase_words(entry)))
+            .filter(|(_, words)| !words.is_empty())
+            .collect();
+        Self {
+            crutch: vec![0; tracked.len()],
+            tracked,
+            sentences: Vec::new(),
+            words: 0,
+            spoken: 0,
+            frequency: BTreeMap::new(),
+            rhythm: Vec::new(),
+        }
+    }
+
+    fn read(&mut self, block: usize, prose: &str) {
+        let paragraph = prose.replace(['\n', '\r'], " ");
+        let lengths: Vec<_> = paragraph
+            .unicode_sentences()
+            .map(|sentence| sentence.unicode_words().count())
+            .filter(|&length| length != 0)
+            .collect();
+        self.words += lengths.iter().sum::<usize>();
+        self.spoken += dialogue_words(prose);
+        let spoken_words: Vec<&str> = prose
+            .unicode_words()
+            .filter(|word| word.chars().any(char::is_alphabetic))
+            .collect();
+        for word in &spoken_words {
+            let key = fold(word);
+            if content_word(&key) {
+                *self.frequency.entry(key).or_insert(0) += 1;
             }
         }
-        let mut repeats: Vec<_> = frequency
+        self.count_tracked(&spoken_words);
+        if !lengths.is_empty() {
+            let paragraph = self.rhythm.len() + 1;
+            self.sentences
+                .extend(lengths.iter().map(|&length| (block, paragraph, length)));
+            self.rhythm.push(lengths);
+        }
+    }
+
+    fn count_tracked(&mut self, words: &[&str]) {
+        if self.tracked.is_empty() {
+            return;
+        }
+        let keys: Vec<String> = words.iter().map(|word| fold_plain(word)).collect();
+        for ((_, wanted), total) in self.tracked.iter().zip(&mut self.crutch) {
+            *total += keys
+                .windows(wanted.len())
+                .filter(|window| window == wanted)
+                .count();
+        }
+    }
+
+    fn finish(self, minutes: usize) -> Craft {
+        let mut repeats: Vec<_> = self
+            .frequency
             .into_iter()
             .filter(|(_, count)| *count > 1)
             .collect();
         repeats.sort_by(|(a, ac), (b, bc)| bc.cmp(ac).then_with(|| a.cmp(b)));
         repeats.truncate(3);
         Craft {
-            minutes: self.publishing_copy().minutes,
-            rhythm,
-            dialogue: (spoken * 100 + words / 2)
-                .checked_div(words)
+            minutes,
+            rhythm: self.rhythm,
+            dialogue: (self.spoken * 100 + self.words / 2)
+                .checked_div(self.words)
                 .unwrap_or(0)
                 .min(100),
             repeats,
+            flat: flat_runs(&self.sentences),
+            crutch: self
+                .tracked
+                .iter()
+                .zip(self.crutch)
+                .filter(|(_, count)| *count > 0)
+                .map(|((entry, _), count)| ((*entry).clone(), count))
+                .collect(),
         }
     }
+}
+
+/// A word as the crutch counter compares it: case and accents do not matter.
+fn fold_plain(word: &str) -> String {
+    fold(word)
+        .nfd()
+        .filter(|ch| !is_combining_mark(*ch))
+        .collect()
+}
+
+fn phrase_words(phrase: &str) -> Vec<String> {
+    phrase
+        .unicode_words()
+        .filter(|word| word.chars().any(char::is_alphabetic))
+        .map(fold_plain)
+        .collect()
+}
+
+/// Finds runs of at least [`FLAT_MIN_SENTENCES`] sentences within [`FLAT_BAND`] words of their
+/// median, from the earliest start, without overlap. Each sentence is (block, paragraph, words).
+fn flat_runs(sentences: &[(usize, usize, usize)]) -> Vec<FlatRun> {
+    let within = |window: &[(usize, usize, usize)]| {
+        let mut sorted: Vec<_> = window.iter().map(|sentence| sentence.2).collect();
+        sorted.sort_unstable();
+        let median = sorted[(sorted.len() - 1) / 2];
+        sorted
+            .iter()
+            .all(|&length| length.abs_diff(median) <= FLAT_BAND)
+    };
+    let mut runs = Vec::new();
+    let mut start = 0;
+    while start < sentences.len() {
+        let mut end = start + 1;
+        while end < sentences.len() && within(&sentences[start..=end]) {
+            end += 1;
+        }
+        if end - start >= FLAT_MIN_SENTENCES {
+            runs.push(FlatRun {
+                block: sentences[start].0,
+                first: sentences[start].1,
+                last: sentences[end - 1].1,
+                sentences: end - start,
+            });
+            start = end;
+        } else {
+            start += 1;
+        }
+    }
+    runs
 }
 
 fn dialogue_words(prose: &str) -> usize {
@@ -149,7 +291,68 @@ fn content_word(word: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::FlatRun;
     use crate::Document;
+
+    fn document(body: &str) -> Document {
+        Document::parse(format!("---\ntype: Branch\n---\n\n{body}"))
+    }
+
+    #[test]
+    fn seven_sentences_of_nearly_the_same_length_are_a_flat_stretch() {
+        let flat = "Iris cruzó la puerta. Nora cerró la ventana. Theo guardó las cartas. ";
+        let varied = "Corre. La marea subió muy deprisa sobre el muelle viejo y nadie lo vio. Sí.";
+        let body = format!("{varied}\n\n{}\n\n{varied}", flat.repeat(3));
+        let craft = document(&body).craft();
+        assert_eq!(
+            craft.flat,
+            vec![FlatRun {
+                block: 1,
+                first: 2,
+                last: 2,
+                sentences: 9
+            }]
+        );
+    }
+
+    #[test]
+    fn six_similar_sentences_or_a_varied_text_are_not_flat() {
+        let six = "Iris cruzó la puerta. ".repeat(6);
+        assert!(document(&six).craft().flat.is_empty());
+        let varied = "Corre. La marea subió muy deprisa sobre el muelle viejo. Sí. No lo sé todavía, dijo. Fin.";
+        assert!(document(varied).craft().flat.is_empty());
+    }
+
+    #[test]
+    fn a_run_may_cross_paragraphs_and_reports_both_ends() {
+        let paragraph = "Iris cruzó la puerta. Nora cerró la ventana. ";
+        let body = format!("{p}\n\n{p}\n\n{p}\n\n{p}", p = paragraph);
+        let flat = document(&body).craft().flat;
+        assert_eq!(flat.len(), 1);
+        assert_eq!((flat[0].first, flat[0].last, flat[0].sentences), (1, 4, 8));
+    }
+
+    #[test]
+    fn tracked_words_and_phrases_count_whole_words_without_accents_or_case() {
+        let body = "Todavía miraba. Miraba de repente, y de Repente no miraba. Mirar es otra cosa.\n\nTODAVIA.";
+        let tracked = ["mirar", "miraba", "todavía", "de repente", "nunca"].map(String::from);
+        let craft = document(body).craft_with(&tracked);
+        assert_eq!(
+            craft.crutch,
+            vec![
+                ("mirar".to_owned(), 1),
+                ("miraba".to_owned(), 3),
+                ("todavía".to_owned(), 2),
+                ("de repente".to_owned(), 2),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_tracked_phrase_does_not_cross_a_paragraph() {
+        let craft = document("Dijo de\n\nrepente nada.").craft_with(&["de repente".to_owned()]);
+        assert!(craft.crutch.is_empty());
+    }
 
     #[test]
     fn consecutive_dialogue_lines_and_soft_wraps_are_spoken() {

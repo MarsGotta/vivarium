@@ -1,7 +1,12 @@
 //! Whole checks use a recognizer that returns fixed text, so that the journeys run with no microphone and
 //! no model weights. The model's download, its place on disk and the rest of a dictation are the real ones.
 
-use std::{path::PathBuf, sync::mpsc::Receiver, thread, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::mpsc::{Receiver, RecvTimeoutError},
+    thread,
+    time::Duration,
+};
 
 use serde_json::{Value, json};
 use vivarium_engine::{DictationEvent, DictationFailure, Engine, ModelManifest};
@@ -52,7 +57,15 @@ pub(super) fn session(engine: &Engine, mode: Mode, stop: &Receiver<()>) {
         Mode::Words(text) => {
             trace(&json!({ "phase": "listening" }));
             engine.report_dictation(DictationEvent::Listening);
-            let _ = stop.recv();
+            // A steady voice, so that a check can see the level move without a microphone.
+            let mut step = 0u8;
+            while let Err(RecvTimeoutError::Timeout) = stop.recv_timeout(Duration::from_millis(100))
+            {
+                step = step.wrapping_add(1);
+                engine.report_dictation(DictationEvent::Level {
+                    level: 0.2 + f32::from(step % 5) * 0.15,
+                });
+            }
             trace(&json!({ "phase": "transcribing" }));
             engine.report_dictation(DictationEvent::Transcribing);
             thread::sleep(Duration::from_millis(150));

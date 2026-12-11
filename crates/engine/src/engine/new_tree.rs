@@ -46,10 +46,26 @@ pub struct TreeDetails {
     pub form: String,
 }
 
+/// A field of the Zeed, as the thread and the seed name it.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ZeedField {
+    Premise,
+    CentralProblem,
+    Intention,
+}
+
 #[derive(Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct TreeTurn {
     pub question: String,
     pub answer: String,
+    /// The fields of the Zeed this turn changed, found by comparing the Zeed before and after.
+    #[serde(default)]
+    pub changed: Vec<ZeedField>,
+    /// How many roots this turn proposed that the conversation did not already hold.
+    #[serde(default)]
+    pub roots_proposed: u32,
 }
 
 #[derive(Clone, Deserialize, Serialize, TS, schemars::JsonSchema)]
@@ -91,6 +107,14 @@ pub struct TreeReply {
     pub answer: String,
     pub zeed: Zeed,
     pub roots: Vec<RootIdea>,
+    /// Filled in by the engine from the Zeed before and after: whatever the model says here is replaced.
+    #[serde(default)]
+    #[schemars(skip)]
+    pub changed: Vec<ZeedField>,
+    /// Filled in by the engine: the roots of the reply that the conversation did not hold.
+    #[serde(default)]
+    #[schemars(skip)]
+    pub roots_proposed: u32,
 }
 
 #[derive(Serialize, TS)]
@@ -164,6 +188,7 @@ impl Engine {
         reply
             .roots
             .retain(|root| valid_root(&self.root_types, &root.type_id, &root.name));
+        (reply.changed, reply.roots_proposed) = what_the_turn_changed(&draft, &reply);
         Ok(reply)
     }
 
@@ -216,6 +241,48 @@ impl Engine {
             Err(EngineError::Invalid("invalid tree details".into()))
         }
     }
+}
+
+/// What a reply changes in the conversation, found by comparing: the fields of the Zeed that take
+/// new text (a field the author wrote themselves is never replaced) and the roots not held yet.
+fn what_the_turn_changed(draft: &TreeDraft, reply: &TreeReply) -> (Vec<ZeedField>, u32) {
+    let fields = [
+        (
+            ZeedField::Premise,
+            "premise",
+            &draft.zeed.premise,
+            &reply.zeed.premise,
+        ),
+        (
+            ZeedField::CentralProblem,
+            "centralProblem",
+            &draft.zeed.central_problem,
+            &reply.zeed.central_problem,
+        ),
+        (
+            ZeedField::Intention,
+            "intention",
+            &draft.zeed.intention,
+            &reply.zeed.intention,
+        ),
+    ];
+    let changed = fields
+        .into_iter()
+        .filter(|(_, key, before, after)| {
+            !draft.authored.iter().any(|authored| authored == key)
+                && !after.trim().is_empty()
+                && before != after
+        })
+        .map(|(field, ..)| field)
+        .collect();
+    let key = |idea: &RootIdea| format!("{}:{}", idea.type_id, idea.name.trim().to_lowercase());
+    let mut known: BTreeSet<String> = draft.roots.iter().map(|card| key(&card.idea)).collect();
+    let proposed = reply
+        .roots
+        .iter()
+        .filter(|idea| known.insert(key(idea)))
+        .count();
+    (changed, u32::try_from(proposed).unwrap_or(u32::MAX))
 }
 
 fn tree_prompt(
@@ -374,5 +441,98 @@ impl super::library::Library {
         let directory = self.settings.as_ref()?.parent()?;
         let id = store::hash(root.as_os_str().as_encoded_bytes());
         Some(directory.join("new-trees").join(format!("{id}.json")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn draft(zeed: Zeed, authored: &[&str], roots: &[(&str, &str)]) -> TreeDraft {
+        TreeDraft {
+            id: "draft".into(),
+            details: TreeDetails {
+                name: "Las noches largas".into(),
+                kit_id: "long-form-narrative".into(),
+                form: "novel".into(),
+            },
+            zeed,
+            turns: Vec::new(),
+            authored: authored.iter().map(|key| (*key).to_owned()).collect(),
+            roots: roots
+                .iter()
+                .map(|(type_id, name)| RootIdeaCard {
+                    idea: idea(type_id, name),
+                    decision: RootDecision::Pending,
+                })
+                .collect(),
+        }
+    }
+
+    fn idea(type_id: &str, name: &str) -> RootIdea {
+        RootIdea {
+            type_id: type_id.into(),
+            name: name.into(),
+            description: "Una descripción.".into(),
+        }
+    }
+
+    fn reply(zeed: Zeed, roots: &[(&str, &str)]) -> TreeReply {
+        TreeReply {
+            answer: "¿Y la abuela?".into(),
+            zeed,
+            roots: roots
+                .iter()
+                .map(|(type_id, name)| idea(type_id, name))
+                .collect(),
+            changed: Vec::new(),
+            roots_proposed: 0,
+        }
+    }
+
+    fn zeed(premise: &str, central: &str) -> Zeed {
+        Zeed {
+            premise: premise.into(),
+            central_problem: central.into(),
+            intention: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_turn_names_the_zeed_fields_that_took_new_text_and_counts_the_roots_not_held_yet() {
+        let before = draft(zeed("Una farera.", ""), &[], &[("character", "La abuela")]);
+        let after = reply(
+            zeed("Una farera.", "Qué está dispuesta a dejar la nieta."),
+            &[
+                ("character", "la abuela "),
+                ("character", "La nieta"),
+                ("place", "El faro"),
+                ("place", "el faro"),
+            ],
+        );
+        assert_eq!(
+            what_the_turn_changed(&before, &after),
+            (vec![ZeedField::CentralProblem], 2),
+            "the premise is the same, the abuela was already held and the faro is counted once"
+        );
+    }
+
+    #[test]
+    fn a_turn_that_changes_nothing_has_no_fields_and_no_roots() {
+        let before = draft(zeed("Una farera.", "Un problema."), &[], &[]);
+        assert_eq!(
+            what_the_turn_changed(&before, &reply(zeed("Una farera.", ""), &[])),
+            (Vec::new(), 0)
+        );
+    }
+
+    #[test]
+    fn a_field_the_author_wrote_is_never_counted_as_changed() {
+        let before = draft(zeed("Mía.", ""), &["premise"], &[]);
+        let after = reply(zeed("Otra premisa.", "El problema."), &[]);
+        assert_eq!(
+            what_the_turn_changed(&before, &after).0,
+            vec![ZeedField::CentralProblem]
+        );
     }
 }

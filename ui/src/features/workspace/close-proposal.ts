@@ -3,10 +3,11 @@ import { KiButton, KiIcon, KiTextarea } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CloseDecision, CloseProposal } from '../../engine/bindings';
 import { closeDiff, restoreLineEndings } from '../../rules/close-proposal';
+import { CloseUndo } from './close-undo';
 
 @Component({
   selector: 'vv-close-proposal',
-  imports: [KiButton, KiIcon, KiTextarea],
+  imports: [KiButton, KiIcon, KiTextarea, CloseUndo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './close-proposal.html',
   styleUrl: './close-proposal.css',
@@ -16,6 +17,9 @@ export class CloseProposalCard {
   readonly proposal = input.required<CloseProposal>();
   readonly busy = input(false);
   readonly decision = output<CloseDecision>();
+  /** Accepted in this session, so that the acceptance can still be taken back. */
+  readonly undoable = input(false);
+  readonly undone = output();
 
   protected readonly copy = es.cycleClose;
   protected readonly replacement = computed(() => this.proposal().edited ?? this.proposal().replacement);

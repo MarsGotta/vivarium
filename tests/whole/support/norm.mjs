@@ -537,7 +537,8 @@ export function panelDifferences(app, drawn, dark, what) {
   // Publish-1, publish-2 and publish-3 add the check summary and its publish action.
   const publish = ['Nada bloquea: tú decides cuándo está lista.', 'Marcar como publicada…'];
   // The design audit's cycle fixes bring the spelling line, "Oficio de esta parte" and the Voz badge to the panel.
-  const built = ['Ir a la falta', 'Oficio de esta parte', 'Ver más', 'Ritmo de frases', 'Diálogo', 'Se repite', 'Voz 0'];
+  // Owner decision of 2026-12-11 (A5, copyedit-1): the check's third phase, «3 · Corrección», is built too.
+  const built = ['Ir a la falta', 'Oficio de esta parte', 'Ver más', 'Ritmo de frases', 'Diálogo', 'Se repite', 'Voz 0', 'Corrección', '3', 'después', 'Puntuación fina y estilo, como comentarios de norma.'];
   for (const word of notYet.filter((w) => !publish.includes(w) && !built.includes(w))) d.ok(`the panel does not show "${word}", which later changes bring`, !app.words.includes(word));
   for (const word of built) if (drawn.words.includes(word)) d.ok(`the panel shows "${word}", as drawn`, app.words.includes(word));
   for (const word of WORKS.filter((w) => w !== 'Cerrar')) d.ok(`the panel shows "${word}"`, app.words.includes(word));

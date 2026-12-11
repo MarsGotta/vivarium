@@ -1,0 +1,31 @@
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--vv-sunk-2);
+  color: var(--vv-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.trigger.open {
+  background: var(--vv-raised);
+  border-color: var(--vv-moss);
+}
+
+ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+ki-menu {
+  --ki-menu-min-inline-size: 260px;
+}

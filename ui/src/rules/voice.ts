@@ -1,5 +1,6 @@
 // Plain TypeScript, no framework: how the voice's dates and examples are worded.
-import { es, fill } from '../copy/es';
+import { agree, es, fill } from '../copy/es';
+import type { GapFrequency } from '../engine/bindings';
 
 /** "2 dic" for a day written as `YYYY-MM-DD`; the text itself when it is not one. */
 export function voiceDay(date: string): string {
@@ -24,4 +25,20 @@ export function logText(kind: string, text: string): string {
     case 'passage': return fill(copy.passage, { text });
     default: return text;
   }
+}
+
+/**
+ * «4 veces en el capítulo 5 · baja desde el 4»: how often the part to cut is in the latest chapter, and whether that is
+ * less, more or as much as in the chapter before. Only counts, never a score.
+ */
+export function gapFrequency(frequency: GapFrequency): string {
+  const copy = es.voice.frequency;
+  const times = frequency.count === 1 ? copy.once : fill(copy.times, { n: String(frequency.count) });
+  const where = fill(copy.where, {
+    article: agree({ masculine: 'el', feminine: 'la' }, frequency.level.gender), noun: frequency.level.noun, number: String(frequency.number),
+  });
+  const { since } = frequency;
+  if (!since) return `${times} ${where}`;
+  const trend = frequency.count < since.count ? copy.down : frequency.count > since.count ? copy.up : copy.same;
+  return `${times} ${where} · ${trend} ${fill(copy.since, { number: String(since.number) })}`;
 }

@@ -261,13 +261,25 @@ async fn run(
     let Some(server) = server.for_chat(scope.clone()).and_then(ai::start) else {
         return ChatStage::Error;
     };
-    let Some(claude) = agent.claude() else {
-        return ChatStage::Error;
-    };
     let token = server.token.clone();
-    let reply = claude.chat(server.address, &token, prompt, &scope.stop, |output| {
-        scope.output(output)
-    });
+    let address = server.address;
+    let reply = async {
+        if let Some(claude) = agent.claude() {
+            claude
+                .chat(address, &token, prompt, &scope.stop, |output| {
+                    scope.output(output)
+                })
+                .await
+        } else if let Some(codex) = agent.codex() {
+            codex
+                .chat(address, &token, prompt, &scope.stop, |output| {
+                    scope.output(output)
+                })
+                .await
+        } else {
+            ChatStage::Error
+        }
+    };
     tokio::pin!(reply);
     let stage = tokio::select! {
         biased;

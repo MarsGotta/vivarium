@@ -1,0 +1,228 @@
+//! The library, the entry into a space and the migration of an existing folder.
+
+use super::{Reply, blocking};
+use crate::author_folder;
+use tauri::{AppHandle, State};
+use vivarium_engine::{
+    ConflictChoice, ConflictTexts, CreatedTree, Engine, EngineError, FileDecision, FolderPreview,
+    GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem, NewTreeOptions,
+    ReviewStage, SpaceChoice, SpaceStatus, TreeDraft, TreeReply,
+};
+
+area! {
+    space_status,
+    default_author_folder,
+    pick_author_folder,
+    preview_space,
+    choose_space,
+    forget_missing_work,
+    locate_missing_work,
+    start_versions,
+    decline_versions,
+    new_tree_options,
+    save_tree_draft,
+    discard_tree_draft,
+    discuss_tree,
+    create_tree,
+    migration_offers,
+    migration,
+    run_migration_proposal,
+    decide_migration_group,
+    correct_migration_item,
+    decide_migration_file,
+    decide_migration_conflict,
+    migration_conflict_texts,
+    apply_migration,
+    undo_migration,
+}
+
+#[tauri::command]
+async fn space_status(engine: State<'_, Engine>) -> Reply<SpaceStatus> {
+    blocking(&engine, |engine| Ok(engine.space_status())).await
+}
+
+#[tauri::command]
+fn default_author_folder(app: AppHandle) -> Option<String> {
+    use tauri::Manager;
+    app.path()
+        .document_dir()
+        .ok()
+        .and_then(|path| path.into_os_string().into_string().ok())
+}
+
+#[tauri::command]
+async fn pick_author_folder(app: AppHandle) -> Reply<Option<String>> {
+    author_folder::pick(&app)
+        .await
+        .map_err(|error| EngineError::Io(error.to_string()).to_api())
+}
+
+#[tauri::command]
+async fn preview_space(engine: State<'_, Engine>, folder: String) -> Reply<FolderPreview> {
+    blocking(&engine, move |engine| engine.preview_space(&folder)).await
+}
+
+#[tauri::command]
+async fn choose_space(engine: State<'_, Engine>, choice: SpaceChoice) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| engine.choose_space(choice)).await
+}
+
+#[tauri::command]
+async fn forget_missing_work(engine: State<'_, Engine>, id: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.forget_missing_work(&id);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn locate_missing_work(engine: State<'_, Engine>, id: String, folder: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.locate_missing_work(&id, &folder)
+    })
+    .await
+}
+
+/// Starts keeping versions of the space, after the author pressed «Permitir».
+#[tauri::command]
+async fn start_versions(engine: State<'_, Engine>) -> Reply<SpaceStatus> {
+    blocking(&engine, |engine| engine.start_versions()).await
+}
+
+/// Records the author's «Ahora no» to keeping versions.
+#[tauri::command]
+async fn decline_versions(engine: State<'_, Engine>) -> Reply<SpaceStatus> {
+    blocking(&engine, |engine| engine.decline_versions()).await
+}
+
+#[tauri::command]
+async fn new_tree_options(engine: State<'_, Engine>) -> Reply<NewTreeOptions> {
+    blocking(&engine, |engine| engine.new_tree_options()).await
+}
+
+#[tauri::command]
+async fn save_tree_draft(engine: State<'_, Engine>, draft: TreeDraft) -> Reply<()> {
+    blocking(&engine, move |engine| engine.save_tree_draft(&draft)).await
+}
+
+#[tauri::command]
+async fn discard_tree_draft(engine: State<'_, Engine>, id: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.discard_tree_draft(&id)).await
+}
+
+#[tauri::command]
+async fn discuss_tree(
+    engine: State<'_, Engine>,
+    draft: TreeDraft,
+    question: String,
+) -> Reply<TreeReply> {
+    engine
+        .discuss_tree(draft, question)
+        .await
+        .map_err(|error| error.to_api())
+}
+
+#[tauri::command]
+async fn create_tree(engine: State<'_, Engine>, draft: TreeDraft) -> Reply<CreatedTree> {
+    blocking(&engine, move |engine| engine.create_tree(&draft)).await
+}
+
+#[tauri::command]
+async fn migration_offers(engine: State<'_, Engine>) -> Reply<Vec<MigrationOffer>> {
+    blocking(&engine, |engine| Ok(engine.migration_offers())).await
+}
+
+#[tauri::command]
+async fn migration(engine: State<'_, Engine>, folder: String) -> Reply<Migration> {
+    blocking(&engine, move |engine| engine.migration(&folder)).await
+}
+
+#[tauri::command]
+async fn run_migration_proposal(engine: State<'_, Engine>, folder: String) -> Reply<ReviewStage> {
+    blocking(&engine, move |engine| {
+        engine.run_migration_proposal(&folder)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn decide_migration_group(
+    engine: State<'_, Engine>,
+    folder: String,
+    kind: GroupKind,
+    decision: GroupDecision,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.decide_migration_group(&folder, kind, decision)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn correct_migration_item(
+    engine: State<'_, Engine>,
+    folder: String,
+    id: String,
+    name: String,
+    label: Option<String>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.correct_migration_item(&folder, &id, &name, label)
+    })
+    .await
+}
+
+/// Says what happens to a file that cannot be read; `None` takes the decision back.
+#[tauri::command]
+async fn decide_migration_file(
+    engine: State<'_, Engine>,
+    folder: String,
+    path: String,
+    decision: Option<FileDecision>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.decide_migration_file(&folder, &path, decision)
+    })
+    .await
+}
+
+/// Says what happens to a file that is already in the tree; `None` takes the decision back.
+#[tauri::command]
+async fn decide_migration_conflict(
+    engine: State<'_, Engine>,
+    folder: String,
+    path: String,
+    choice: Option<ConflictChoice>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.decide_migration_conflict(&folder, &path, choice)
+    })
+    .await
+}
+
+/// The file in the tree and what the conversion would make in its place.
+#[tauri::command]
+async fn migration_conflict_texts(
+    engine: State<'_, Engine>,
+    folder: String,
+    path: String,
+) -> Reply<ConflictTexts> {
+    blocking(&engine, move |engine| {
+        engine.migration_conflict_texts(&folder, &path)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn apply_migration(
+    engine: State<'_, Engine>,
+    folder: String,
+) -> Reply<Option<MigrationProblem>> {
+    blocking(&engine, move |engine| engine.apply_migration(&folder)).await
+}
+
+#[tauri::command]
+async fn undo_migration(engine: State<'_, Engine>, folder: String) -> Reply<Vec<String>> {
+    blocking(&engine, move |engine| engine.undo_migration(&folder)).await
+}

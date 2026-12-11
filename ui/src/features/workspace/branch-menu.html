@@ -1,0 +1,9 @@
+<div class="vv-menu branch-menu" role="menu" tabindex="-1" [attr.aria-label]="label()" [style.left.px]="left()" [style.top.px]="top()">
+  @for (item of items(); track item.id) {
+    @if (item.separated) {
+      <div class="vv-sep"></div>
+    }
+    <button type="button" class="vv-mi" role="menuitem" [class.vv-mi-danger]="item.danger" [attr.data-menu]="item.id"
+      [attr.aria-disabled]="item.blocked ? 'true' : null" [attr.title]="item.blocked" (click)="chosen.emit(item)">{{ item.label }}</button>
+  }
+</div>

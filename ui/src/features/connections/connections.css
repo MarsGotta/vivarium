@@ -204,10 +204,6 @@
   gap: 12px;
 }
 
-.connected .services {
-  min-height: 255px;
-}
-
 .one-is-enough {
   margin: 0;
   font-size: 13px;
@@ -222,9 +218,6 @@
   gap: 12px;
 }
 
-.connected .continue {
-  margin-top: 100px;
-}
 
 .continue .vv-meta {
   margin-left: auto;

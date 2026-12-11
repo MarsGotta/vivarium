@@ -6,7 +6,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 const file = (name) => new URL(name, import.meta.url);
 const args = process.argv.slice(2);
 const state = existsSync(file('codex.json')) ? JSON.parse(readFileSync(file('codex.json'))).state : 'connected';
-const proposals = existsSync(file('codex.json')) ? JSON.parse(readFileSync(file('codex.json'))).proposals ?? [] : [];
+const config = existsSync(file('codex.json')) ? JSON.parse(readFileSync(file('codex.json'))) : {};
+const proposals = config.proposals ?? [];
 const features = [
   ['shell_tool', 'stable', true], ['view_image', 'stable', true], ['memories', 'stable', true],
   ['mcp_connection_sharing', 'stable', true], ['sqlite', 'removed', true],
@@ -21,9 +22,49 @@ if (args[0] === 'features' && args[1] === 'list') {
   console.log('codex-cli 0.174.0');
 } else {
   const prompt = args.at(-1);
+  // Like the real CLI, a run is read-only and reaches only the MCP server it was given.
+  for (const flag of ['--sandbox', 'read-only', '--ephemeral', '--ignore-user-config']) if (!args.includes(flag)) throw new Error(`codex exec without ${flag}`);
   writeFileSync(file('codex-run'), prompt);
-  await review(prompt);
-  console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } }));
+  const event = (value) => console.log(JSON.stringify(value));
+  event({ type: 'thread.started', thread_id: 'fake-thread' });
+  const chatting = prompt.includes('editorial conversation partner');
+  const drafting = prompt.startsWith('Draft a short passage');
+  if (config.run === 'limit') {
+    event({ type: 'error', message: "You've hit your usage limit. Try again later." });
+    event({ type: 'turn.failed', error: { message: "You've hit your usage limit." } });
+    process.exitCode = 1;
+  } else if (config.run === 'expired') {
+    event({ type: 'error', message: '401 Unauthorized' });
+    event({ type: 'turn.failed', error: { message: '401 Unauthorized' } });
+    process.exitCode = 1;
+  } else {
+    if (chatting) await chat(prompt);
+    else if (drafting) await draft(prompt);
+    else await review(prompt);
+    event({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } });
+  }
+}
+
+/** A chat turn: Codex reads the active branch, as the chat prompt asks, and answers. */
+async function chat(prompt) {
+  const url = args.find((item) => item.startsWith('mcp_servers=')).match(/url="([^"]+)"/)[1];
+  const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
+  const branch = prompt.match(/branch id "([^"]+)"/)[1];
+  await call('tools/list');
+  await call('tools/call', { name: 'read_branch', arguments: { branch } });
+  console.log(JSON.stringify({ type: 'item.completed', item: { id: 'item_0', type: 'agent_message', text: config.answer ?? 'Codex ve la campana en la salida.' } }));
+}
+
+/** A draft: Codex submits it through the draft tool only, like Claude's draft agent. */
+async function draft(prompt) {
+  const url = args.find((item) => item.startsWith('mcp_servers=')).match(/url="([^"]+)"/)[1];
+  const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
+  const branch = prompt.match(/read_branch for "([^"]+)"/)[1];
+  await call('tools/list');
+  await call('tools/call', { name: 'read_branch', arguments: { branch } });
+  await call('tools/call', { name: 'propose_draft', arguments: {
+    prose: config.draft ?? 'Iris dejó el farol, dijo Codex.', advances: 'Iris deja el farol.', invented: 'Nada nuevo.', decided: 'Nada sin preguntar.',
+  } });
 }
 
 async function review(prompt) {

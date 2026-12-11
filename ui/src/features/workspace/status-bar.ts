@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { KiButton, KiIcon, KiIconButton, KiStatus } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { KiButton, KiIcon, KiIconButton, KiProgress, KiStatus } from '@kimen/angular';
+import { es, fill } from '../../copy/es';
 import { ConnectionsStore } from '../../state/connections.store';
 import { ConsistencyStore } from '../../state/consistency.store';
 import { ChatStore } from '../../state/chat.store';
@@ -16,7 +16,7 @@ import { ProjectHealth } from '../metrics';
 @Component({
   selector: 'vv-status-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiStatus, ProjectHealth],
+  imports: [KiButton, KiIcon, KiIconButton, KiProgress, KiStatus, ProjectHealth],
   templateUrl: './status-bar.html',
   styleUrl: './status-bar.css',
   host: {
@@ -40,9 +40,14 @@ export class StatusBar {
       case 'noMicrophone': return this.dictationCopy.noMicrophone;
       case 'noField': return this.dictationCopy.noField;
       case 'failed': return this.dictationCopy.failed;
+      case 'otherLanguage': return fill(this.dictationCopy.otherLanguage, { language: this.languageName() });
       default: return '';
     }
   });
+  private languageName(): string {
+    const code = this.dictation.otherLanguage() ?? '';
+    return (this.dictationCopy.languages as Readonly<Record<string, string>>)[code] ?? code;
+  }
   private readonly spelling = inject(SpellingStore);
   protected readonly spellingStatus = computed(() =>
     this.store.current() && !this.store.roots.active() && !this.store.reading() ? this.spelling.status() : null,
@@ -50,7 +55,8 @@ export class StatusBar {
   private readonly listen = inject(ListenStore);
   protected readonly consistency = inject(ConsistencyStore);
   protected readonly chat = inject(ChatStore);
-  protected readonly chatBusy = es.chat.busy;
+  protected readonly chatBusy = computed(() => fill(es.chat.busy, { model: es.settings.modelNames[this.chat.model()] }));
+  protected readonly draftRunning = computed(() => fill(es.drafts.running, { model: es.settings.modelNames[this.drafts.model()] }));
   protected readonly drafts = inject(DraftStore);
   protected readonly draftsCopy = es.drafts;
   protected readonly review = inject(ReviewStore);

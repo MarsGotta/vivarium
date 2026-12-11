@@ -23,7 +23,10 @@ export class CommentsStore {
   private branch: string | null = null;
   private workId: string | null = null;
   readonly tab = signal<'chat' | 'comentarios' | 'versiones'>('chat');
-  readonly label = signal<CommentLabel | null>(null);
+  /** The labels the list is narrowed to; none picked shows them all. */
+  readonly label = signal<readonly CommentLabel[]>([]);
+  /** The labels the «Etiquetas» menu lists, in the order EstadosRevision draws them. */
+  readonly allLabels: readonly CommentLabel[] = ['continuidad', 'norma', 'oficio', 'voz', 'gusto'];
   readonly resolved = signal(false);
   readonly showDetached = signal(false);
   readonly confirming = signal<Comment | null>(null);
@@ -32,10 +35,31 @@ export class CommentsStore {
   readonly draft = signal<Draft | null>(null);
   readonly cards = this.work.commentCards;
   readonly active = this.work.activeComment;
-  readonly openCount = computed(() => this.cards()?.filter(({ comment, ranges }) => comment.status === 'open' && ranges.length > 0).length ?? 0);
+  readonly openCount = computed(() => this.filtered().filter(({ comment, ranges }) => comment.status === 'open' && ranges.length > 0).length);
   readonly labels = computed(() => LABELS.filter((label) => this.cards()?.some(({ comment }) => commentLabel(comment) === label)));
   private readonly filtered = computed(() =>
-    (this.cards() ?? []).filter(({ comment }) => this.label() === null || commentLabel(comment) === this.label()));
+    (this.cards() ?? []).filter(({ comment }) => this.label().length === 0 || this.label().includes(commentLabel(comment) as CommentLabel)));
+  /** How many comments each label has in the list now: the open ones, or the decided ones, as the list shows. */
+  readonly counts = computed(() => {
+    const counts = new Map<CommentLabel, number>(LABELS.map((label) => [label, 0]));
+    for (const { comment, ranges } of this.cards() ?? []) {
+      const label = commentLabel(comment);
+      const shown = this.resolved() ? comment.status !== 'open' : comment.status === 'open' && ranges.length > 0;
+      if (label && shown) counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return counts;
+  });
+  /** Whether a label is among those shown: all are, until the author picks some. */
+  includes(label: CommentLabel): boolean {
+    return this.label().length === 0 || this.label().includes(label);
+  }
+
+  /** Adds or takes away one label of the filter; every label, or none, is the same as no filter. */
+  toggleLabel(label: CommentLabel): void {
+    const shown = this.label().length === 0 ? LABELS : this.label();
+    const next = shown.includes(label) ? shown.filter((item) => item !== label) : [...shown, label];
+    this.label.set(next.length === LABELS.length ? [] : next);
+  }
   readonly visible = computed(() => this.filtered().filter(({ comment, ranges }) =>
     this.resolved() ? comment.status !== 'open' : comment.status === 'open' && ranges.length > 0));
   /** Whether any comment is no longer open: only then is there a second list to switch to. */
@@ -58,7 +82,7 @@ export class CommentsStore {
     this.branch = id;
     this.draft.set(null);
     this.confirming.set(null);
-    this.label.set(null);
+    this.label.set([]);
     this.resolved.set(false);
     this.showDetached.set(false);
     this.failure.set(null);
@@ -67,7 +91,7 @@ export class CommentsStore {
   select(id: string): void {
     this.tab.set('comentarios');
     this.resolved.set(false);
-    this.label.set(null);
+    this.label.set([]);
     this.work.selectComment(id);
   }
 
@@ -104,6 +128,16 @@ export class CommentsStore {
 
   accept({ comment: { id, quote, proposal }, ranges }: CommentCard): void {
     if (proposal !== null) void this.perform({ kind: 'accept', id, ranges, quote, proposal });
+  }
+
+  /** «Marcar como resuelto»: closes the comment without applying or rejecting it. */
+  resolve({ comment: { id } }: CommentCard): void {
+    void this.perform({ kind: 'resolve', id });
+  }
+
+  /** «Borrar comentario»: removes the comment's record, never the prose. */
+  async remove({ comment: { id } }: CommentCard): Promise<boolean> {
+    return (await this.perform({ kind: 'delete', id })) === 'done';
   }
 
   reject(reason: CommentReason | null): void {

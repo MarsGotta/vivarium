@@ -10,6 +10,8 @@
 // the status bar shows "Dictar" with its shortcut, so it is no longer listed among what is not shown.
 // Comments-4 and comments-8 add the Comments tab and the selection toolbar's Comment action.
 // Metrics-6 adds the working Metrics action and project health status.
+// Corrected for the owner's decision of 2026-12-11 (every feature the canvas draws belongs to the first version): the navigator's
+// foot shows "Guía de práctica" (practice-guide-1), so it is no longer listed among what is not shown.
 // Corrected for author-voice, citing voice-1 ("the author selects a paragraph and chooses Mark as \"this is it\""): the
 // selection toolbar now offers "Esto es", so it is no longer listed among the controls that are not shown.
 //
@@ -31,7 +33,7 @@ const EXPECTED = {
   // Corrected for docs-6: the title bar draws the buttons that hide and show the navigator and the panel, and they work.
   titleBarRequired: ['Mapa', 'Métricas', 'Revisar', 'Borrador', 'Más acciones del ciclo', 'Mostrar u ocultar el navegador', 'Mostrar u ocultar el panel'],
   // roots-1 makes the Roots tab an available navigator control.
-  navigator: ['Ramas', 'Raíces', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama', 'Tu voz', 'Ajustes'],
+  navigator: ['Ramas', 'Raíces', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama', 'Tu voz', 'Guía de práctica', 'Ajustes'],
   rows: ['Episodio 3', 'Capítulo 5', 'Parte (I) + publicada', 'Parte (II) + borrador'],
   title: 'Parte (II)',
   badge: 'Borrador',
@@ -41,7 +43,7 @@ const EXPECTED = {
   notShown: [
     // Corrected for docs-1 and docs-5: the navigator lists the work's documents that exist (this work has none), and its foot
     // offers "Tu voz" and "Ajustes", so those two are shown; "Guía de práctica" has no screen yet.
-    'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Guía de práctica',
+    'Semilla', 'Tono', 'Escaleta', 'Dónde estamos',
   ],
   // Comments-4 brings the selection toolbar with one working action.
   select: { block: 2, word: 'quedo' },

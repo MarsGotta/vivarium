@@ -13,8 +13,21 @@
           <span>{{ description(finding) }}</span>
           <span class="vv-meta">{{ detail(finding) }}</span>
         </span>
-        @if (finding.kind === 'brokenLink' && finding.editable) {
-          <ki-button variant="secondary" size="xs" (click)="details.hidePopover(); openRoot.emit(finding.rootId)">{{ copy.repair }}</ki-button>
+        @switch (finding.kind) {
+          @case ('brokenLink') {
+            @if (finding.editable) {
+              <ki-button variant="secondary" size="xs" (click)="details.hidePopover(); openRoot.emit(finding.rootId)">{{ copy.repair }}</ki-button>
+            }
+          }
+          @case ('connectionDown') {
+            <ki-button variant="secondary" size="xs" (click)="details.hidePopover(); reconnect()">{{ copy.reconnect }}</ki-button>
+          }
+          @case ('dictationModelPartial') {
+            <ki-button variant="secondary" size="xs" (click)="download()">{{ copy.download }}</ki-button>
+          }
+          @case ('indexStale') {
+            <ki-button variant="secondary" size="xs" (click)="rebuild()">{{ copy.rebuild }}</ki-button>
+          }
         }
       </div>
     } @empty {

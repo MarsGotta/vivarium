@@ -5,7 +5,9 @@ import type { MapView } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { WorkStore } from '../../state/work.store';
 import { MapControls } from './controls';
+import { MapAlone } from './alone';
 import { MapGraph } from './graph';
+import { MapKnowledge } from './knowledge';
 import { mapLayout, neighbours, type MapLayout, type PlacedNode, rootConnections } from './layout';
 
 const ORIGIN = { x: 0, y: 0, scale: 1 };
@@ -14,7 +16,7 @@ const PANS = new Map([['ArrowLeft', [-40, 0]], ['ArrowRight', [40, 0]], ['ArrowU
 @Component({
   selector: 'vv-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState, KiIcon, KiIconButton, MapControls, MapGraph],
+  imports: [KiButton, KiEmptyState, KiIcon, KiIconButton, MapAlone, MapControls, MapGraph, MapKnowledge],
   templateUrl: './work-map.html',
   styleUrl: './work-map.css',
 })
@@ -39,6 +41,8 @@ export class WorkMap {
     this.selection.set(request.root);
     this.only.set(request.only ? request.root : null);
   });
+  /** The root whose knowledge chapter by chapter the author asked to see, from the node menu. */
+  protected readonly knowledgeRoot = signal<{ readonly id: string; readonly name: string } | null>(null);
   private readonly camera = signal(ORIGIN);
   private readonly revision = signal(0);
   private readonly listening = this.listenForChanges();
@@ -114,6 +118,34 @@ export class WorkMap {
     this.selection.set(id);
     this.only.set(id);
   }
+
+  protected relate(id: string): void {
+    this.work.roots.dialog.set({ kind: 'relation', first: id, open: false });
+  }
+
+  protected showKnowledge(id: string): void {
+    const node = this.view()?.nodes.find(({ root }) => root.id === id)?.root;
+    if (node) this.knowledgeRoot.set({ id, name: node.name });
+  }
+
+  /** A chapter chosen in the knowledge list opens that chapter's map. */
+  protected showChapter(id: string): void {
+    this.knowledgeRoot.set(null);
+    this.showScope(id);
+  }
+
+  /** The root alone on the map, with nothing drawn to it: the words that say so, and the way to add a relation. */
+  protected readonly alone = computed(() => {
+    const layout = this.layout();
+    const root = this.only();
+    if (!layout || !root || layout.nodes.length !== 1 || layout.edges.length) return null;
+    const node = layout.nodes[0].node;
+    const level = this.view()?.groupLevel;
+    const text = node.groups && level
+      ? fill(this.copy.noRelations, { count: String(node.groups), group: node.groups === 1 ? level.noun : level.plural })
+      : this.copy.noRelationsAnywhere;
+    return { id: node.root.id, text };
+  });
 
   protected select(id: string): void {
     this.selection.set(id);

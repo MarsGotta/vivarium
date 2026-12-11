@@ -73,7 +73,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       assert.deepEqual(await browser.execute(buttons, 'ki-button-group[label="Estado"]'), statuses);
 
       await goToReview(browser);
-      assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-checkbox')].map((item) => item.checked)), Array(5).fill(true));
+      assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-checkbox')].map((item) => item.checked)), [true, true, true, true, false]); // Owner decision of 2026-12-11: the norm lens is left to the check, as drawn.
       await page(browser, 'click', 'Cancelar', 'dialog');
       assert.equal(await page(browser, 'selectWord', 2, 'quedo'), true);
       await eventually(() => page(browser, 'find', 'Comentar', 'editor'), (matches) => matches.length > 0, { message: 'Comentar on the selection' });

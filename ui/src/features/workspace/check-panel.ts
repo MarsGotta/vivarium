@@ -3,8 +3,12 @@ import { KiBadge, KiButton, KiIcon, KiIconButton, KiProgress } from '@kimen/angu
 import { es, fill } from '../../copy/es';
 import { fixLabel, normLine } from '../../rules/norm';
 import { ConsistencyStore } from '../../state/consistency.store';
+import { CopyeditStore } from '../../state/copyedit.store';
 import { ConsistencyFinding } from './consistency-finding';
+import { CopyeditPhase } from './copyedit-phase';
+import { SameModelNotice } from './same-model-notice';
 import { CraftCard } from './craft-card';
+import { UnknownNameCards } from './unknown-name-cards';
 import { NormStore } from '../../state/norm.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
@@ -12,7 +16,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-check-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiProgress, ConsistencyFinding, CraftCard],
+  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiProgress, ConsistencyFinding, CopyeditPhase, CraftCard, SameModelNotice, UnknownNameCards],
   templateUrl: './check-panel.html',
   styleUrl: './check-panel.css',
 })
@@ -21,6 +25,7 @@ export class CheckPanel {
   protected readonly consistencyCopy = es.consistency;
   protected readonly consistency = inject(ConsistencyStore);
   protected readonly norm = inject(NormStore);
+  protected readonly copyedit = inject(CopyeditStore);
   private readonly store = inject(WorkStore);
   private readonly spelling = inject(SpellingStore);
 
@@ -30,7 +35,7 @@ export class CheckPanel {
   protected readonly line = computed(() => (this.norm.stale() ? es.norm.stale : normLine(this.norm.slips())));
   protected readonly fixText = computed(() => fixLabel(this.count()));
 
-  protected readonly countLine = computed(() => fill(this.copy.count, { n: String(this.count()) }));
+  protected readonly countLine = computed(() => fill(this.copy.count, { n: String(this.count() + this.copyedit.count()) }));
   protected readonly publishable = computed(() => this.store.current()?.publishable === true);
 
   protected readonly findings = computed(() => {
@@ -61,12 +66,8 @@ export class CheckPanel {
     const continuity = this.findings().length ? [{ text: this.continuityCount(), tone: 'info' as const }] : [];
     return [...continuity, { text: this.countLine(), tone: 'neutral' as const }, { text: this.voiceCount(), tone: 'neutral' as const }];
   });
-  protected readonly providerNotice = computed(() => {
-    const run = this.consistency.result();
-    if (run?.provider !== 'claude') return null;
-    const { fallback, sameModel } = this.consistencyCopy;
-    return run.fallback ? `${fallback} ${sameModel}` : sameModel;
-  });
+  /** The third phase is on offer once the part can be published and the check is fresh. */
+  protected readonly copyeditShown = computed(() => this.publishable() && !this.norm.stale());
   protected readonly consistencyNotice = computed(() => {
     const run = this.consistency.result();
     if (run?.stage === 'integrityError') return this.consistencyCopy.integrity;

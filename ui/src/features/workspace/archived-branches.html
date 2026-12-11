@@ -1,0 +1,18 @@
+@if (store.archived().length > 0) {
+  <div class="archived" role="group" [attr.aria-label]="copy.list">
+    <button type="button" class="vv-row vv-row-link archived-head" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+      <ki-icon class="chevron" [name]="open() ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />{{ copy.section }}
+    </button>
+    @if (open()) {
+      @for (branch of store.archived(); track branch.id) {
+        <div class="vv-row archived-row" [attr.data-archived]="branch.id">
+          <span class="archived-label">{{ branch.label }}@if (branch.name) {<span class="vv-row-sub">{{ branch.name }}</span>}</span>
+          <button type="button" class="archived-restore" [attr.aria-label]="restoreLabel(branch)" [disabled]="store.editorBusy()" (click)="restore(branch)">{{ copy.restore }}</button>
+        </div>
+      }
+      @if (failed()) {
+        <p class="vv-meta" role="status">{{ copy.restoreFailed }}</p>
+      }
+    }
+  </div>
+}

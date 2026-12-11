@@ -147,10 +147,13 @@ fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {
         | "mcp__vivarium__list_roots"
         | "mcp__vivarium__read_root"
         | "mcp__vivarium__read_voice"
+        | "mcp__vivarium__read_practice_guide"
         | "mcp__vivarium__query_graph" => Some(ReviewStage::ReadingContext),
         "mcp__vivarium__propose_change"
         | "mcp__vivarium__propose_group"
         | "mcp__vivarium__propose_voice"
+        | "mcp__vivarium__propose_plan"
+        | "mcp__vivarium__propose_practice_entry"
             if close =>
         {
             Some(ReviewStage::Reviewing)

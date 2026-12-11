@@ -22,11 +22,34 @@ pub(crate) struct PreparationConfig {
     pub(crate) plan_level: String,
     pub(crate) plan_label: String,
     pub(crate) practice_guide: String,
+    /// The heading of the guide whose first paragraph says what the author practises now.
+    pub(crate) practice_now: String,
+    /// The author's log of what they practised, in the same folder of the author space.
+    pub(crate) practice_log: String,
+    /// The title of that log, for the close's entries and for a new log.
+    pub(crate) practice_log_title: String,
+    /// What a new guide holds when the author asks for one.
+    pub(crate) practice_seed: String,
     pub(crate) relationship_members: String,
     pub(crate) relationship_label: String,
     pub(crate) knowledge: String,
     pub(crate) knowledge_columns: Vec<String>,
     pub(crate) unaware: String,
+}
+
+/// How the publish dialog words the facts a part establishes, as the kit writes them.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PublishFacts {
+    /// A root known by someone since the part; `{who}` and `{what}` are the two roots' names.
+    pub(crate) known_by: String,
+    /// A root that names the part as its source; `{name}` is the root's name.
+    pub(crate) sourced: String,
+}
+
+pub(crate) fn publish_facts(kit: &Kit) -> Option<PublishFacts> {
+    let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).ok()?;
+    (file.id == kit.id).then_some(file.publish_facts)
 }
 
 pub(crate) fn preparation(kit: &Kit) -> Option<PreparationConfig> {
@@ -48,6 +71,8 @@ struct KitFile {
     publishable_level: Option<String>,
     root_types: Vec<RootType>,
     preparation: PreparationConfig,
+    #[serde(default)]
+    publish_facts: PublishFacts,
     review_lenses: Vec<ReviewCriterion>,
     voice: VoiceKind,
 }

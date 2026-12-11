@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { KiButton } from '@kimen/angular';
+import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { ChatProposal } from '../../engine/bindings';
 import { type ChatProseCard, ChatStore } from '../../state/chat.store';
@@ -23,7 +23,7 @@ function diff(quote: string, replacement: string): { prefix: string; removed: st
 @Component({
   selector: 'vv-chat-proposal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, KiIcon],
   templateUrl: './proposal.html',
   styleUrl: './proposal.css',
 })
@@ -41,6 +41,16 @@ export class ChatProposalCard {
       : fill(this.copy.proseProposal, { target, paragraph: String(paragraph) });
   });
   protected readonly status = computed(() => this.proposal()?.status ?? this.prose()?.card.comment.status);
+  /** «Aceptada · la raíz cambió y el mapa se recalculó», «Rechazada · ningún archivo cambió». */
+  protected readonly decidedLine = computed(() => {
+    if (this.status() !== 'accepted') return this.copy.rejectedNothing;
+    return this.proposal() ? this.copy.appliedRoot : this.copy.appliedHere;
+  });
+  /** A proposal accepted in this session can be taken back while the file is as the acceptance left it. */
+  protected readonly undoable = computed(() => {
+    const id = this.proposal()?.id;
+    return this.status() === 'accepted' && id !== undefined && this.chat.undoable().has(id);
+  });
   protected readonly pending = computed(() => this.proposal()?.pending);
   protected readonly placed = computed(() => !this.prose() || Boolean(this.prose()?.card.ranges.length));
   protected readonly edited = signal<string | null>(null);

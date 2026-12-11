@@ -88,7 +88,8 @@ function measureSettings() {
   const heading = [...document.querySelectorAll('h2')].find((item) => item.textContent.trim() === 'Dictado');
   const frame = heading.parentElement;
   const css = (element) => [getComputedStyle(element).fontSize, getComputedStyle(element).fontWeight, getComputedStyle(element).lineHeight];
-  const children = [...frame.children];
+  // The rows of the shortcut and of the language are components of their own, laid out as if they were the panel's own children.
+  const children = [...frame.children].flatMap((child) => (child.localName.startsWith('vv-') ? [...child.children] : [child]));
   const lines = children.filter((child) => child !== heading && child.localName !== 'span');
   return {
     heading: [heading.textContent.trim(), ...css(heading)],
@@ -97,13 +98,16 @@ function measureSettings() {
   };
 }
 
-const withoutSettingsExtras = (measured) => {
-  const keep = measured.lines.filter((line) => !line.leaves.some((leaf) => ['Idioma', 'Español'].includes(leaf.text)))
-    .map((line) => ({ ...line, leaves: line.leaves.filter((leaf) => leaf.text !== 'Cambiar') }));
-  // The drawing's first line holds a button that does not work yet, which makes it taller than ours.
-  const heights = keep.map(({ height, leaves: inside }) => (inside.some((leaf) => leaf.text === 'Atajo para dictar') ? null : height));
-  return { ...measured, lines: keep.map(({ border }, i) => ({ height: heights[i], border })), texts: keep.map((line) => line.leaves.map((leaf) => leaf.text)) };
-};
+// Corrected for the owner decision of 2026-12-11 (S1, S2: dictation-settings-1 and dictation-settings-4): «Cambiar» and the
+// «Idioma» row now work, so they are compared with the drawing like the rest. The drawn «Español» is plain text and ours is
+// the select of the languages the model understands (24 px tall), so that row's value and height are not compared: its label is.
+const settingsLines = (measured) => ({
+  ...measured,
+  lines: measured.lines.map((line) => {
+    const language = line.leaves.some((leaf) => leaf.text === 'Idioma');
+    return { height: language ? null : line.height, border: line.border, texts: language ? ['Idioma'] : line.leaves.map((leaf) => leaf.text) };
+  }),
+});
 
 /** Every place two measures differ, as `path: actual, drawn`. */
 function differences(actual, drawn, at = '') {
@@ -143,7 +147,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     const bar = await named('Main', measureBar);
     const pill = await named('MenusEscribir', measurePill, 'Dictando en');
     const missing = await named('EstadosEditor', measureMissing);
-    const settings = withoutSettingsExtras(await named('AjustesSecciones', measureSettings));
+    const settings = settingsLines(await named('AjustesSecciones', measureSettings));
 
     const server = await serveModel({ slow: true });
     const model = modelFolder(server.manifest());
@@ -196,7 +200,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     await openSettings(browser, 'Apariencia');
     await page(browser, 'click', 'Dictado');
     await eventually(() => page(browser, 'find', 'Borrar'), (hits) => hits.length > 0);
-    same('the settings', withoutSettingsExtras(await browser.execute(inPage(measureSettings))), settings);
+    same('the settings', settingsLines(await browser.execute(inPage(measureSettings))), settings);
     await page(browser, 'click', 'Borrar');
     await eventually(() => page(browser, 'find', 'Descargar'), (hits) => hits.length > 0);
     await browser.switchToWindow(main);

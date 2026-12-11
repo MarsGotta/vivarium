@@ -63,9 +63,10 @@ impl Engine {
                 "another editorial run is active".to_owned(),
             ));
         }
-        let model = self.model_for(Task::Chat)?;
+        let default = self.model_for(Task::Chat)?;
         let tools = server.tools(&work_id)?.clone();
         let conversation = self.prepare_chat(&tools, &work_id, request)?;
+        let model = conversation.model.unwrap_or(default);
         let work = tools.directory().clone();
         let audit = lock(&self.state).store.review_integrity(work.clone());
         let id = conversation.id.clone();
@@ -99,6 +100,88 @@ impl Engine {
         let mut server = lock(&self.server);
         if server.work_id.as_deref() == Some(work_id) {
             drop(server.chat.take_if(|chat| chat.id == conversation_id));
+        }
+    }
+
+    /// Takes back an accepted proposal: the file is put back as it was, only when it still holds exactly what
+    /// the acceptance wrote (otherwise nothing changes and the author is told it changed since). The proposal
+    /// opens again under the next revision of its id, and the undo is a decision of its own in the log.
+    ///
+    /// # Errors
+    /// If the file changed since the acceptance, or there is no pre-image kept for this proposal.
+    pub fn undo_proposal(
+        &self,
+        work_id: &str,
+        scope: chat::UndoScope,
+        proposal_id: &str,
+    ) -> Result<(), EngineError> {
+        let server = lock(&self.server);
+        let work = server.tools(work_id)?.directory().clone();
+        let mut state = lock(&self.state);
+        let _files = store::review::lock_at(&work)?;
+        // The proposal must be able to open again before the file is put back, so an undo never
+        // leaves the file reverted with the card still saying Accepted.
+        Self::can_reopen(&work, &scope, proposal_id)?;
+        let target = crate::roots::undo::restore(&mut state.store, &work, proposal_id)?;
+        self.reopen_proposal(&mut state.store, &work, scope, proposal_id)?;
+        drop(state.store.append_decision(
+            work.path(),
+            &crate::store::Decision {
+                date: &(self.now)(),
+                branch: &target,
+                action: crate::store::Action::UndoProposal {
+                    proposal_id,
+                    target: &target,
+                    decided_by: comments::CommentAuthor::Author,
+                },
+            },
+        ));
+        drop(state);
+        self.version(Moment::Now);
+        self.refresh_mentions(work.path(), work_id);
+        Ok(())
+    }
+
+    /// Whether the accepted proposal can open again where it was decided; nothing is written.
+    fn can_reopen(
+        work: &Directory,
+        scope: &chat::UndoScope,
+        proposal_id: &str,
+    ) -> Result<(), EngineError> {
+        match scope {
+            chat::UndoScope::Chat { conversation_id } => {
+                let file = chat::file(work, conversation_id)?;
+                load(&file, conversation_id)?
+                    .reopen(proposal_id)
+                    .map(|_| ())
+                    .ok_or_else(missing_turn)
+            }
+            chat::UndoScope::Close { branch_id } => {
+                crate::roots::proposals::Record::read(work, branch_id)?.can_reopen(proposal_id)
+            }
+        }
+    }
+
+    /// Opens an accepted proposal again, under the next revision of its id, where it was decided.
+    fn reopen_proposal(
+        &self,
+        store: &mut store::Store,
+        work: &Directory,
+        scope: chat::UndoScope,
+        proposal_id: &str,
+    ) -> Result<(), EngineError> {
+        match scope {
+            chat::UndoScope::Chat { conversation_id } => {
+                let mut file = chat::file(work, &conversation_id)?;
+                let mut conversation = load(&file, &conversation_id)?;
+                conversation.reopen(proposal_id).ok_or_else(missing_turn)?;
+                file.save(store, &conversation).map_err(refused)
+            }
+            chat::UndoScope::Close { branch_id } => {
+                crate::roots::proposals::Record::read(work, &branch_id)?
+                    .reopen(store, proposal_id)
+                    .map(|_| ())
+            }
         }
     }
 
@@ -152,12 +235,15 @@ impl Engine {
         let work = tools.directory();
         let _files = store::review::lock_at(work)?;
         let now = (self.now)();
+        let (ChatRequest::Send { model, .. } | ChatRequest::Retry { model, .. }) = &request;
+        let model = *model;
         let (mut file, mut conversation) = match request {
             ChatRequest::Send {
                 conversation_id,
                 branch_id,
                 text,
                 selection,
+                ..
             } => {
                 let open = state
                     .open
@@ -174,8 +260,13 @@ impl Engine {
                     .ok_or(EngineError::NotFound(branch_id))?;
                 new_turn(work, &now, conversation_id, text, branch, open, selection)?
             }
-            ChatRequest::Retry { conversation_id } => retry(work, &conversation_id)?,
+            ChatRequest::Retry {
+                conversation_id, ..
+            } => retry(work, &conversation_id)?,
         };
+        if model.is_some() {
+            conversation.model = model;
+        }
         conversation.updated_at = now;
         file.save(&mut state.store, &conversation)
             .map_err(refused)?;
@@ -194,7 +285,8 @@ impl WorkServer {
     }
 
     pub(super) fn agent_active(&self) -> bool {
-        self.chat.as_ref().is_some_and(RunningChat::active)
+        self.filling.load(std::sync::atomic::Ordering::SeqCst)
+            || self.chat.as_ref().is_some_and(RunningChat::active)
             || self.review.as_ref().is_some_and(AgentRun::active)
             || self.close.as_ref().is_some_and(AgentRun::active)
             || self.migration.as_ref().is_some_and(AgentRun::active)
@@ -274,6 +366,7 @@ fn conversation_for(
             id,
             title,
             updated_at: now.to_owned(),
+            model: None,
             turns: Vec::new(),
         },
     ))

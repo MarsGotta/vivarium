@@ -73,6 +73,13 @@ function measureMenu() {
     width: box.width, height: box.height,
     item: [row.left - box.left, row.top - box.top, row.width, row.height],
     style: [css.backgroundColor, css.borderRadius, css.boxShadow, css.fontSize],
+    // Every row, as the artboard lays them out: guesses first (the first bold and tinted), a divider, then the three actions.
+    rows: [...menu.querySelectorAll('[role="menuitem"]')].map((entry) => {
+      const box = entry.getBoundingClientRect();
+      const look = getComputedStyle(entry);
+      return [entry.textContent.trim(), box.top - menu.getBoundingClientRect().top, box.height, look.fontWeight, look.backgroundColor, look.color];
+    }),
+    dividers: [...menu.querySelectorAll('.vv-sep')].map((line) => line.getBoundingClientRect().top - menu.getBoundingClientRect().top),
   };
 }
 
@@ -93,7 +100,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     const menuDrawing = (await renderer.render(`${prefix}MenusEscribir`)).page;
     const space = spellingSpace(t, 'Una tristesa.\n');
     writeDictionary(space, ['Calloway', 'Ris', 'porfa']);
-    const { browser } = await spellingApp(t, space, { appearance });
+    // «tristes» is the drawn second guess; the fixed dictionary of the debug build knows it, as the Mac's does.
+    const { browser } = await spellingApp(t, space, { appearance, env: { VIVARIUM_DEBUG_SPELLING: 'vio a y la dijo sí una otra tristeza tristes' } });
     await sizeViewport(browser, 1440, 900);
     await openSpellingPart(browser);
     await waitForMarks(browser, [WORD]);
@@ -106,7 +114,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     assert.deepEqual(await browser.execute(measureMenu), await menuDrawing.evaluate(measureMenu));
     assert.deepEqual(await browser.execute(() =>
       [...document.querySelectorAll('.spelling-menu [role="menuitem"]')].map((item) => item.textContent.trim())),
-    ['Añadir al diccionario propio']);
+    // Corrected for the owner decision of 2026-12-11 (spelling-suggestions-1): the menu now shows every row the artboard draws.
+    ['tristeza', 'tristes', 'Añadir al diccionario propio', 'Ignorar en este árbol', 'Crear raíz «tristesa»…']);
     await closeWork(browser);
     await openSpellingSettings(browser);
     assert.deepEqual(await browser.execute(measureSettings), await settingsDrawing.evaluate(measureSettings));

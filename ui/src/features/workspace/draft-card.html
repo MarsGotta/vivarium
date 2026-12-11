@@ -3,7 +3,7 @@
     <div class="draft-header">
       <div class="draft-title">
         <ki-icon class="draft-pen" name="pen-line" aria-hidden="true" />
-        <span>{{ copy.model }}</span>
+        <span>{{ title(draft.model) }}</span>
         <span class="vv-meta">{{ versionLabel() }}</span>
         <div class="draft-navigation">
           <ki-icon-button variant="quaternary" size="xs" [label]="copy.previous" [disabled]="disabled() || drafts.activeIndex() <= 0" (click)="step(-1)">

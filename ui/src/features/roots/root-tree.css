@@ -83,3 +83,8 @@
   width: 14px;
   height: 14px;
 }
+
+.root-row-name.obsolete {
+  text-decoration: line-through;
+  color: var(--vv-ink-3);
+}

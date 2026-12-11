@@ -1,0 +1,51 @@
+.panel {
+  position: absolute;
+  right: var(--vv-s5);
+  top: 200px;
+  width: 300px;
+  max-height: calc(100% - 240px);
+  overflow: auto;
+  padding: var(--vv-s4);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+li + li {
+  border-top: 1px solid var(--vv-line);
+}
+
+button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.where {
+  font-weight: 600;
+}

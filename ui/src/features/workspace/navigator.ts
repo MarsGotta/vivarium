@@ -1,25 +1,38 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
-import { KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiTab, KiTabPanel, KiTabs, KiTooltip } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { AddOption, BranchMove, BranchNode } from '../../engine/bindings';
-import { addTip, branchHelp, levelsHeading, newBranchLabel, statusWord } from '../../rules/phrases';
-import { type RowAction, indentOf, neighbour, rowKey } from '../../rules/tree';
+import type { BranchMove, BranchNode } from '../../engine/bindings';
+import { Engine } from '../../engine/engine.service';
+import { branchHelp, levelsHeading, statusWord } from '../../rules/phrases';
+import { type BranchMenuItem, type RowAction, branchMenu, indentOf, neighbour, rowKey } from '../../rules/tree';
 import { ChatStore } from '../../state/chat.store';
+import { BranchDialogs } from '../../state/branch-dialogs';
 import { CommentsStore } from '../../state/comments.store';
+import { ReviewStore } from '../../state/review.store';
+import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
 import { RootNavigator } from '../roots';
+import { ArchivedBranches } from './archived-branches';
+import { BranchMenu } from './branch-menu';
+import { NavigatorAdd } from './navigator-add';
 import { NavigatorDocuments } from './navigator-documents';
 import { NavigatorFooter } from './navigator-footer';
+
+/** ⌥↑ and ⌥↓ move the branch that has the focus. */
+function isAltArrow(event: KeyboardEvent): boolean {
+  return event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+}
 
 /** The navigator: the work's branches nested by level, and the «+» that adds one. */
 @Component({
   selector: 'vv-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiTab, KiTabPanel, KiTabs, KiTooltip, NavigatorDocuments, NavigatorFooter, RootNavigator],
+  imports: [KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip, ArchivedBranches, BranchMenu, NavigatorAdd, NavigatorDocuments, NavigatorFooter, RootNavigator],
   templateUrl: './navigator.html',
   styleUrl: './navigator.css',
   host: {
     '(document:keydown.escape)': 'cancel()',
+    '(document:pointerdown)': 'closeOutside($event)',
   },
 })
 export class Navigator {
@@ -29,27 +42,37 @@ export class Navigator {
   protected readonly rootsTab = es.roots.tab;
   protected readonly chat = inject(ChatStore);
   private readonly comments = inject(CommentsStore);
-  /** Where a branch can be added, around the open one: kept current so the menu opens at once. */
-  protected readonly options = signal<AddOption[]>([]);
-
+  private readonly engine = inject(Engine);
+  private readonly injector = inject(Injector);
+  private readonly review = inject(ReviewStore);
+  private readonly shell = inject(ShellActions);
+  private readonly dialogs = inject(BranchDialogs);
+  protected readonly menuCopy = es.branchMenu;
+  /** The row whose menu is open, and where the menu stands. */
+  private readonly tabs = viewChild<ElementRef<HTMLElement & { value: string }>>('tabs');
+  private readonly rootNavigator = viewChild(RootNavigator);
+  protected readonly menu = signal<{ node: BranchNode; trigger: HTMLElement; left: number; top: number } | null>(null);
+  protected readonly menuItems = computed<BranchMenuItem[]>(() => {
+    const open = this.menu();
+    const nodes = this.store.work()?.nodes ?? [];
+    return open ? branchMenu(open.node, nodes, { connected: this.chat.connection.connected(), lenses: this.review.hasLenses() }) : [];
+  });
   protected readonly dragged = signal<BranchNode | null>(null);
   protected readonly dropTarget = signal<{ id: string; kind: 'into' | 'before' | 'after' } | null>(null);
   protected readonly moveFailed = signal(false);
 
-  private readonly levels = computed(() => this.store.work()?.levels ?? []);
+  protected readonly levels = computed(() => this.store.work()?.levels ?? []);
   protected readonly heading = computed(() => levelsHeading(this.levels()));
   protected readonly help = computed(() => branchHelp(this.levels()));
-  protected readonly addHelp = computed(() => addTip(this.levels()));
-  protected readonly near = computed(() => fill(this.copy.near, { label: this.store.current()?.label ?? '' }));
 
   constructor() {
-    effect((onCleanup) => {
-      let current = true;
-      onCleanup(() => { current = false; });
-      void this.store.optionsAround().then((options) => {
-        if (current) this.options.set(options);
-      }).catch(() => undefined);
-    });
+    // «Nueva raíz…» of the macOS menu shows the roots tab and opens its menu of new roots.
+    const release = this.shell.register('newRoot', () => {
+      const tabs = this.tabs()?.nativeElement;
+      if (tabs) tabs.value = 'raices';
+      setTimeout(() => this.rootNavigator()?.openAddMenu(), 80);
+    }, () => !this.store.editorBusy() && this.rootNavigator()?.canAdd() === true);
+    inject(DestroyRef).onDestroy(release);
   }
 
   protected indent(node: BranchNode): number {
@@ -72,14 +95,6 @@ export class Navigator {
     return fill(this.isOpen(node) ? this.copy.collapse : this.copy.expand, { label: node.label });
   }
 
-  protected optionLabel(option: AddOption): string {
-    return newBranchLabel(option);
-  }
-
-  protected optionKey(option: AddOption): string {
-    return `${option.parent?.id ?? ''}/${option.level.id}`;
-  }
-
   protected open(node: BranchNode): void {
     void this.store.activate(node);
   }
@@ -89,8 +104,11 @@ export class Navigator {
   }
 
   protected onKey(event: KeyboardEvent, node: BranchNode): void {
-    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
-        (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      this.rowMenu(event, node);
+      return;
+    }
+    if (isAltArrow(event)) {
       event.preventDefault();
       if (node.movable) void this.move(node, { kind: event.key === 'ArrowUp' ? 'up' : 'down' });
       return;
@@ -149,6 +167,95 @@ export class Navigator {
 
   protected cancel(): void {
     this.endDrag();
+    this.closeMenu(true);
+  }
+
+  /** The «+» that shows on a container row: it adds the branch the kit puts inside it. */
+  protected addInside(node: BranchNode): void {
+    void this.store.addInside(node);
+  }
+
+  protected rowAddLabel(node: BranchNode): string {
+    const levels = this.levels();
+    const below = levels[levels.findIndex((level) => level.id === node.level.id) + 1];
+    return fill(this.copy.rowAdd, { noun: below?.noun ?? '', label: node.label });
+  }
+
+  protected rowMenu(event: Event, node: BranchNode): void {
+    event.preventDefault();
+    const row = event.currentTarget;
+    if (!(row instanceof HTMLElement)) return;
+    this.closeMenu();
+    const box = row.getBoundingClientRect();
+    this.menu.set({
+      node,
+      trigger: row.querySelector<HTMLElement>('.vv-row-open') ?? row,
+      left: Math.max(8, Math.min(box.left + 60, window.innerWidth - 250)),
+      top: Math.max(8, Math.min(box.bottom, window.innerHeight - 330)),
+    });
+    afterNextRender(() => this.root.nativeElement.querySelector<HTMLElement>('.branch-menu .vv-mi')?.focus(), { injector: this.injector });
+  }
+
+  protected closeMenu(restoreFocus = false): void {
+    const open = this.menu();
+    this.menu.set(null);
+    if (restoreFocus && open) open.trigger.focus();
+  }
+
+  protected closeOutside(event: Event): void {
+    if (this.menu() && event.target instanceof Element && !event.target.closest('.branch-menu')) this.closeMenu();
+  }
+
+  protected menuKey(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const items = [...this.root.nativeElement.querySelectorAll<HTMLElement>('.branch-menu .vv-mi')];
+    const at = items.findIndex((item) => item === event.target);
+    if (at < 0) return;
+    event.preventDefault();
+    items[(at + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length]?.focus();
+  }
+
+  /** An entry of the row menu: each one runs what the same action does elsewhere. */
+  protected choose(item: BranchMenuItem): void {
+    const open = this.menu();
+    if (!open || item.blocked) return;
+    const node = open.node;
+    this.closeMenu(item.id === 'open');
+    if (item.id === 'open') void this.store.activate(node);
+    else if (item.id === 'after') void this.addAfter(node);
+    else if (item.id === 'rename') this.dialogs.show({ kind: 'rename', node });
+    else if (item.id === 'archive') this.dialogs.show({ kind: 'archive', node });
+    else if (item.id === 'reveal') void this.reveal(node);
+    else void this.act(node, item.id);
+  }
+
+  /** Draft, review and publish work on the open branch: the row's branch opens first. */
+  private async act(node: BranchNode, id: 'draft' | 'review' | 'publish'): Promise<void> {
+    await this.store.openBranch(node.id);
+    if (this.store.current()?.id === node.id) this.shell.run(id);
+  }
+
+  private async reveal(node: BranchNode): Promise<void> {
+    const workId = this.store.work()?.id;
+    if (workId) await this.engine.revealInFinder({ kind: 'branch', workId, branchId: node.id }).catch(() => this.moveFailed.set(true));
+  }
+
+  /** «Nueva … después»: another branch of the same level in the same container, next to this one. */
+  private async addAfter(node: BranchNode): Promise<void> {
+    const nodes = this.store.work()?.nodes ?? [];
+    const parent = nodes.find((row) => row.id === node.parentId);
+    const added = await this.store.addBranch({
+      parent: parent ? { id: parent.id, label: parent.label, number: '', level: parent.level } : null,
+      level: node.level,
+    });
+    const placed = added ? this.store.work()?.nodes.find((row) => row.id === added) : undefined;
+    if (!placed?.movable) return;
+    const last = nodes.filter((row) => row.parentId === node.parentId && row.level.id === node.level.id).at(-1);
+    if (last?.id !== node.id) await this.store.moveBranch(placed, { kind: 'after', target: node.id }).catch(() => undefined);
+  }
+
+  protected menuLabel(node: BranchNode): string {
+    return fill(this.menuCopy.label, { label: node.label });
   }
 
   /** The kit's level directly above the node's: the only container it can be dropped into. */
@@ -175,18 +282,6 @@ export class Navigator {
     } catch {
       this.moveFailed.set(true);
     }
-  }
-
-  /** What the «+» menu chose: a place for a new branch, or the outline asked of the AI. */
-  protected chosen(event: Event): void {
-    const { value } = (event as CustomEvent<{ value: string }>).detail;
-    if (value === 'outline') {
-      this.chat.setText(es.editor.outlinePrompt);
-      this.comments.tab.set('chat');
-      return;
-    }
-    const option = this.options().find((candidate) => this.optionKey(candidate) === value);
-    if (option) void this.store.addBranch(option);
   }
 
   private apply(action: Exclude<RowAction, 'none'>, node: BranchNode): void {

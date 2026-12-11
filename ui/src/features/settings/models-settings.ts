@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { KiOption, KiSelect, KiSwitch } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { Model, Task } from '../../engine/bindings';
@@ -22,6 +22,8 @@ export class ModelsSettings {
   protected readonly copy = es.settings;
   protected readonly voiceCopy = es.voice;
   protected readonly tasks = TASKS;
+  /** The health asks for the Connections section. */
+  readonly connect = output();
 
   constructor() {
     this.models.refresh();

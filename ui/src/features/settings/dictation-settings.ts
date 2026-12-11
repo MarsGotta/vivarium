@@ -3,12 +3,14 @@ import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { progressOf, sizeOf } from '../../rules/dictation';
 import { DictationStore } from '../../state/dictation.store';
+import { DictationLanguage } from './dictation-language';
+import { DictationShortcut } from './dictation-shortcut';
 
 /** The Dictado section of Settings, as AjustesSecciones.dc.html draws it, with what does not work left out. */
 @Component({
   selector: 'vv-dictation-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [DictationLanguage, DictationShortcut, KiButton],
   templateUrl: './dictation-settings.html',
   styleUrl: './dictation-settings.css',
 })
@@ -17,6 +19,7 @@ export class DictationSettings {
   protected readonly copy = es.dictation;
   protected readonly settingsCopy = es.settings;
   protected readonly progress = progressOf;
+
   protected withSize(template: string, total: number): string {
     return fill(template, { size: sizeOf(total) });
   }

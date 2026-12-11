@@ -1,14 +1,23 @@
 //! The roots of a work and the work document that says where it stands.
 
+mod actions;
 mod concepts;
+mod fill;
 pub(crate) mod proposals;
+pub(crate) use actions::declarations;
+pub use actions::{
+    ChatRootProposal, CloseRootProposal, FilledField, NewRelation, RootFault, RootFill,
+    RootProposals,
+};
+pub(crate) mod undo;
 pub(crate) use concepts::{folder_slug, proposed_root, root_slug};
 
 pub(crate) use concepts::{
-    OpenRoot, RootSource, agent_root, catalogue, create, create_group, edit_text, link_path,
-    live_id, move_to_group, preparation_roots, preview, reference_path, reorder, review_graph,
-    root_files, root_sources,
+    OpenRoot, RootSource, agent_root, catalogue, create, create_group, create_relation, edit_text,
+    link_path, live_id, move_to_group, preparation_roots, preview, reference_path, reorder,
+    review_graph, root_files, root_sources, stamp_verified,
 };
+pub(crate) use fill::{clean as clean_fill, passages, prompt as fill_prompt};
 
 use std::fs;
 use std::path::Path;
@@ -34,7 +43,7 @@ impl RootNames {
         let former = FormerNames::new(&roots);
         let entries: Vec<_> = roots
             .into_iter()
-            .filter(|root| !root.malformed)
+            .filter(|root| !root.malformed && !root.deprecated)
             .flat_map(|root| {
                 std::iter::once(root.name)
                     .chain(root.aliases)
@@ -81,7 +90,7 @@ impl FormerNames {
     pub(crate) fn new(roots: &[crate::RootSummary]) -> Self {
         let entries: Vec<_> = roots
             .iter()
-            .filter(|root| !root.malformed)
+            .filter(|root| !root.malformed && !root.deprecated)
             .flat_map(|root| {
                 root.former_names
                     .iter()

@@ -16,8 +16,10 @@ export class ReviewDialog {
   protected readonly store = inject(ReviewStore);
   protected readonly copy = es.review;
   readonly lenses = input.required<ReviewLens[]>();
-  private readonly omitted = signal<string[]>([]);
-  protected readonly selected = computed(() => this.lenses().map(({ id }) => id).filter((id) => !this.omitted().includes(id)));
+  /** The lenses whose choice the author flipped: every lens is on at first, except the one the check does. */
+  private readonly flipped = signal<string[]>([]);
+  protected readonly selected = computed(() => this.lenses()
+    .filter(({ id, atCheck }) => !atCheck !== this.flipped().includes(id)).map(({ id }) => id));
   private readonly article = { masculine: 'el', feminine: 'la' } as const;
   protected readonly title = computed(() => this.store.dialog()?.selection ? this.copy.selectionTitle : fill(this.copy.title, {
     article: agree(this.article, this.branch().level.gender),
@@ -25,6 +27,11 @@ export class ReviewDialog {
   }));
 
   protected toggle(id: string): void {
-    this.omitted.update((omitted) => omitted.includes(id) ? omitted.filter((item) => item !== id) : [...omitted, id]);
+    this.flipped.update((flipped) => flipped.includes(id) ? flipped.filter((item) => item !== id) : [...flipped, id]);
+  }
+
+  /** A lens the check does is named with that, as the artboard draws «Norma · se hace al comprobar». */
+  protected label(lens: ReviewLens): string {
+    return lens.atCheck ? fill(this.copy.atCheck, { label: lens.label }) : lens.label;
   }
 }

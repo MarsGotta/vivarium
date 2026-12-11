@@ -1,7 +1,7 @@
 <ki-dialog open [heading]="title()" (ki-close)="store.dialog.set(null)">
   <ki-checkbox-group [label]="copy.lensesLabel">
     @for (lens of lenses(); track lens.id) {
-      <ki-checkbox [checked]="selected().includes(lens.id)" [controlled]="true" (ki-activate)="toggle(lens.id)">{{ lens.label }}</ki-checkbox>
+      <ki-checkbox [checked]="selected().includes(lens.id)" [controlled]="true" (ki-activate)="toggle(lens.id)">{{ label(lens) }}</ki-checkbox>
     }
   </ki-checkbox-group>
   <ki-button slot="footer" variant="quaternary" size="sm" (click)="store.dialog.set(null)">{{ copy.cancel }}</ki-button>

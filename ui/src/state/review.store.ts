@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { es, fill } from '../copy/es';
+import { agree, es, fill } from '../copy/es';
 import type { BranchView, CommentRange, Model, ReviewLens, ReviewProgress, ReviewStage } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 import { clockOf } from '../rules/time';
@@ -106,8 +106,20 @@ export class ReviewStore {
 
   private progressText(run: Run): string {
     if (run.stage === 'readingBranch') return fill(es.review.readingBranch, { branch: run.branch.label });
+    if (run.stage === 'reviewing' && run.lens && run.lenses.includes(run.lens)) return this.lensProgress(run, run.lens);
     if (run.stage === 'readingContext' || run.stage === 'reviewing') return es.review[run.stage];
     return es.review.starting;
+  }
+
+  /** «Codex revisando la parte (II) · 2 de 5 lentes»: the model, the part and how far the lenses have gone. */
+  private lensProgress(run: Run, lens: string): string {
+    const { level, label } = run.branch;
+    const part = label.startsWith(level.label) ? `${level.noun.toLocaleLowerCase('es')}${label.slice(level.label.length)}` : label;
+    const model = es.settings.modelNames[run.model === 'codex' && !run.codexOff ? 'codex' : 'claude'];
+    return fill(es.review.lensProgress, {
+      model, article: agree({ masculine: 'el', feminine: 'la' }, level.gender), branch: part,
+      at: String(run.lenses.indexOf(lens) + 1), total: String(run.lenses.length),
+    });
   }
 
   private stoppedNotice(run: Run) {
@@ -242,7 +254,7 @@ export class ReviewStore {
     this.launching.set(true);
     this.run.set({ ...target, lenses, stage: 'starting', lens: lenses[0] ?? null, commentsByLens: [], resetAt: null, model: this.modelFor(model) });
     this.comments.tab.set('comentarios');
-    this.comments.label.set(null);
+    this.comments.label.set([]);
     this.comments.resolved.set(false);
     try {
       if (!(await this.listener) || !(await this.work.flushPending())) throw new Error('Review cannot start');
@@ -252,7 +264,7 @@ export class ReviewStore {
         this.run.update((run) => run && { ...run, stage: 'error', selectionChanged: true });
         return;
       }
-      this.receive({ workId: target.workId, branchId: target.branch.id, commentId: null, stage: 'error', lens: null, commentsByLens: [], consistency: false, provider: null, fallback: false, resetAt: null });
+      this.receive({ workId: target.workId, branchId: target.branch.id, commentId: null, stage: 'error', lens: null, commentsByLens: [], consistency: false, provider: null, fallback: false, copyedit: false, sameModelReason: null, resetAt: null });
     } finally {
       this.launching.set(false);
     }
@@ -272,13 +284,13 @@ export class ReviewStore {
     return { revision: resume ? capture.revision : loaded.revision, ranges: capture.ranges };
   }
 
-  private receive({ workId, branchId, commentId, stage, lens, commentsByLens, consistency, fallback, resetAt }: ReviewProgress): void {
+  private receive({ workId, branchId, commentId, stage, lens, commentsByLens, consistency, copyedit, fallback, resetAt }: ReviewProgress): void {
     if (commentId !== null) {
       this.receiveDiscussion({ workId, branchId, commentId, stage });
       return;
     }
     const run = this.run();
-    if (consistency || !run || run.workId !== workId || run.branch.id !== branchId) return;
+    if (consistency || copyedit || !run || run.workId !== workId || run.branch.id !== branchId) return;
     if (CONNECTION_NOTICES[stage]) this.connections.refresh();
     if (stage === 'usageLimit') this.models.refresh();
     this.run.set({ ...run, stage, lens, commentsByLens, resetAt, codexOff: run.codexOff || fallback });

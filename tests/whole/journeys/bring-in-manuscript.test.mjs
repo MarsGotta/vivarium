@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
 import {
-  acceptEverything, authorFiles, disabled, FILES_OF_THE_TREE, fill, finished, hasVivariumFolder, NAME, openGroup, openTheFolder, planRows, press, pressInCard,
+  acceptEverything, archiveWhatCannotBeRead, authorFiles, disabled, FILES_OF_THE_TREE, fill, finished, hasVivariumFolder, NAME, openGroup, openTheFolder, planRows, press, pressInCard,
   screenText, withBringIn,
 } from '../support/bring-in.mjs';
 import { git, snapshot, snapshotDiff, text } from '../support/space.mjs';
@@ -101,7 +101,10 @@ test('bring-3 · the author decides each group of the proposal', () => withBring
   await openGroup(browser, 'Secretos');
   await press(browser, 'Descartar el grupo');
   await waitForText(browser, '4 de 4 grupos revisados');
-  assert.equal(await disabled(browser, 'Aplicar la migración'), false);
+  // The owner's decision of 2026-12-11 (E4): the file that is not Markdown waits for a choice, so the button stays off until then.
+  assert.equal(await disabled(browser, 'Aplicar la migración'), true);
+  await archiveWhatCannotBeRead(browser);
+  await eventually(() => disabled(browser, 'Aplicar la migración'), (off) => off === false, { message: 'the button on once the file is decided' });
   assert.equal(snapshotDiff(before, authorFiles(space)), '');
 }));
 

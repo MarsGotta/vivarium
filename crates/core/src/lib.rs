@@ -27,18 +27,20 @@ mod norm;
 mod numerals;
 mod offsets;
 mod planned;
+mod practice;
 mod proposals;
 mod publish;
 mod publishing;
+mod relation;
 mod root_header;
 mod voice;
 
 pub use branch::{
     BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch, read_branch_header,
-    with_order,
+    with_archived, with_name, with_order,
 };
 pub use comments::{CommentProse, CommentSpan, Quote};
-pub use craft::Craft;
+pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun};
 pub use document::{Block, BlockKind, Document, Edit};
 pub use draft::insert_draft;
 pub use error::EditError;
@@ -51,18 +53,22 @@ pub use legacy::{
     index_file, numbered, read_part, relative, root_file, slug, work_title,
 };
 pub use markdown_context::{markdown_links, markdown_prose};
-pub use mentions::{Appearance, MentionNames, fold as normalize_name, same_name};
+pub use mentions::{
+    Appearance, MentionNames, UnknownName, fold as normalize_name, same_name, unknown_names,
+};
 pub use norm::{Piece, Slip, SlipKind, check};
 pub use offsets::TextOffsets;
 pub use planned::{PLANNED, is_iso_date, with_planned};
+pub use practice::{add_practice_entry, new_practice_log, practice_now};
 pub use proposals::{proposal_section, quoted_body_range, splice_quoted_body};
 pub use publish::{is_published, mark_published};
 pub use publishing::PublishingCopy;
-pub use root_header::{RootHeader, quote};
+pub use relation::relation_title;
+pub use root_header::{HeaderFault, RootHeader, quote};
 pub use voice::{
     Gap, LogEntry, PASSAGES_HEADING, Passage, add_gap, add_passage, add_trait, append_log,
-    declared, gaps, log_entries, log_line, new_file, new_index, new_log, passages, traits,
-    with_declared, with_traits,
+    declared, gaps, log_entries, log_line, new_file, new_index, new_log, occurrences, passages,
+    traits, with_declared, with_traits,
 };
 
 mod proposal;

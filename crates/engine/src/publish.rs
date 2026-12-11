@@ -22,13 +22,78 @@ use std::{
     time::{Duration, Instant},
 };
 
-use vivarium_core::{Document, is_published, mark_published, split};
+use vivarium_core::{Document, Kit, RootHeader, is_published, mark_published, split};
 
 use crate::comments::{CommentEditState, CommentPlacement};
 use crate::engine::{Open, advance_review, blocks_of, reading_minutes};
 use crate::error::EngineError;
+use crate::kit::{preparation, publish_facts};
 use crate::payload::{BlockEdit, PublishOutcome, PublishReceipt};
+use crate::roots::{link_path, reference_path, root_sources};
 use crate::store::{self, Stamp, Store};
+
+/// The facts the open branch's saved text establishes, worded by the kit: what the roots declare
+/// as known since this branch, and the roots that name it as their source. They turn from draft
+/// to firm with the branch, so the dialog tells the author which ones that is. Nothing is written.
+pub(crate) fn established_facts(
+    work: &store::Directory,
+    branch_id: &str,
+    kit: &Kit,
+) -> Vec<String> {
+    let (Some(words), Some(preparation)) = (publish_facts(kit), preparation(kit)) else {
+        return Vec::new();
+    };
+    let roots = root_sources(work);
+    let name_of = |id: &str| {
+        roots
+            .iter()
+            .find(|root| root.id == id)
+            .map_or_else(|| id.to_owned(), |root| root.name.clone())
+    };
+    let columns = preparation.knowledge_columns;
+    let sources = ["resource".to_owned()];
+    let mut facts: Vec<String> = Vec::new();
+    for root in &roots {
+        let Some(header) = RootHeader::read(split(&root.source).front) else {
+            continue;
+        };
+        let known = header
+            .records(&preparation.knowledge, &columns)
+            .into_iter()
+            .filter_map(|row| match row.as_slice() {
+                [Some(who), Some(since)]
+                    if reference(&root.id, since).as_deref() == Some(branch_id) =>
+                {
+                    reference(&root.id, who)
+                }
+                _ => None,
+            })
+            .map(|who| {
+                words
+                    .known_by
+                    .replace("{who}", &name_of(&who))
+                    .replace("{what}", &root.name)
+            });
+        let sourced = header
+            .records("sources", &sources)
+            .into_iter()
+            .filter_map(|row| row.into_iter().flatten().next().map(str::to_owned))
+            .filter_map(link_path)
+            .filter(|path| reference(&root.id, path).as_deref() == Some(branch_id))
+            .map(|_| words.sourced.replace("{name}", &root.name));
+        for fact in known.chain(sourced) {
+            if !facts.contains(&fact) {
+                facts.push(fact);
+            }
+        }
+    }
+    facts
+}
+
+fn reference(from: &str, to: &str) -> Option<String> {
+    let id = reference_path(from, to)?.to_str()?.to_owned();
+    (id != from).then_some(id)
+}
 
 /// How long a debug build holds the write for a check that changes the file in between.
 #[cfg(debug_assertions)]
@@ -154,3 +219,56 @@ fn hold_write() {
 
 #[cfg(not(debug_assertions))]
 fn hold_write() {}
+
+#[cfg(test)]
+mod facts_tests {
+    use std::fs;
+
+    use super::*;
+    use crate::kit::default_kit;
+
+    const PART: &str = "branches/part-2.md";
+
+    fn work() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
+        let work = tempfile::tempdir()?;
+        for (path, text) in [
+            (
+                "roots/characters/theo.md",
+                "---\ntype: Character\ntitle: Theo\n---\n\nUn amigo.\n",
+            ),
+            (
+                "roots/secrets/letters.md",
+                "---\ntype: Secret\ntitle: Las cartas\nx-vivarium-known-by:\n  - who: ../characters/theo.md\n    since: ../../branches/part-2.md\n  - who: ../characters/theo.md\n    since: ../../branches/part-1.md\n---\n\nEl fajo.\n",
+            ),
+            (
+                "roots/details/cord.md",
+                "---\ntype: Detail\ntitle: El cordel del abrigo\nsources:\n  - resource: ../../branches/part-2.md\n---\n\nUn cordel.\n",
+            ),
+            (
+                "roots/details/other.md",
+                "---\ntype: Detail\ntitle: Otro\nsources:\n  - resource: ../../branches/part-1.md\n---\n\nNada.\n",
+            ),
+        ] {
+            let file = work.path().join(path);
+            fs::create_dir_all(file.parent().ok_or("no parent")?)?;
+            fs::write(file, text)?;
+        }
+        Ok(work)
+    }
+
+    #[test]
+    fn a_part_lists_the_facts_that_name_it_in_the_kits_words()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let work = work()?;
+        let kit = default_kit()?.kit;
+        let facts = established_facts(&store::Directory::open(work.path())?, PART, &kit);
+        assert_eq!(facts, ["El cordel del abrigo", "Theo sabe de Las cartas"]);
+        let none = established_facts(
+            &store::Directory::open(work.path())?,
+            "branches/part-3.md",
+            &kit,
+        );
+        assert!(none.is_empty());
+        Ok(())
+    }
+}

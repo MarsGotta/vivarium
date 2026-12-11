@@ -7,6 +7,9 @@ import { copyNotice, publishWords } from '../../rules/phrases';
 import { WorkStore } from '../../state/work.store';
 import { ConflictDialog } from './conflict-dialog';
 
+/** How many facts the dialog names before it says how many more there are. */
+const MOST_FACTS = 3;
+
 /** The confirmation and its publication details, as drawn in Publicar.dc.html. */
 @Component({
   selector: 'vv-publish-dialog',
@@ -36,6 +39,13 @@ export class PublishDialog {
   protected readonly reading = computed(() => {
     const minutes = this.info()?.readingMinutes ?? 0;
     return minutes === 1 ? this.copy.oneMinute : fill(this.copy.reading, { minutes: String(minutes) });
+  });
+  protected readonly factsText = computed(() => {
+    const facts = this.info()?.facts ?? [];
+    if (facts.length === 0) return null;
+    const shown = facts.slice(0, MOST_FACTS);
+    const list = [...shown, ...(facts.length > shown.length ? [fill(this.copy.moreFacts, { count: String(facts.length - shown.length) })] : [])].join('; ');
+    return fill(facts.length === 1 ? this.copy.oneFact : this.copy.facts, { count: String(facts.length), list });
   });
   protected readonly commentText = computed(() => {
     const count = this.info()?.openComments ?? 0;

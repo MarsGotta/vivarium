@@ -31,6 +31,9 @@
             <ki-menu-item type="radio" [value]="voice.id" [shortcut]="region(voice) ?? ''" [checked]="voice.id === listen.voice()?.id">{{ voice.name }}</ki-menu-item>
           }
         </ki-menu-group>
+        <ki-menu-group>
+          <ki-menu-item [value]="moreVoices">{{ copy.moreVoices }}</ki-menu-item>
+        </ki-menu-group>
       </ki-menu>
       <ki-icon-button variant="quaternary" size="sm" [label]="copy.stop" (click)="listen.stop()">
         <ki-icon name="x" />

@@ -1,0 +1,229 @@
+// gdd:relations-6 obsolete-5 malformed-4 picker-4
+import assert from 'node:assert/strict';
+import { rmSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { artboardRenderer } from '../support/artboard.mjs';
+import { Differences, sizeViewport } from '../support/design-page.mjs';
+import { inMaps, openMap, selectChapter, write } from '../support/maps.mjs';
+import { choosePlace, editInput, openRoot } from '../support/roots.mjs';
+import { chooseFromRootMenu, inRootActions } from '../support/root-actions.mjs';
+import { seedProposals } from '../support/root-proposals.mjs';
+import { eventually, page } from '../support/ui.mjs';
+
+// Each measure runs on the drawing and on the app, so what the app must have is read from the drawing.
+function relationDialog() {
+  const dialog = document.querySelector('[role="dialog"][aria-label="Nueva relación"], dialog[aria-label="Nueva relación"]');
+  const css = getComputedStyle(dialog);
+  const input = dialog.querySelector('ki-input');
+  return {
+    box: [css.backgroundColor, css.borderRadius, css.padding, css.rowGap, css.boxShadow],
+    title: getComputedStyle(dialog.querySelector('h2, span')).fontSize,
+    selects: [...dialog.querySelectorAll('ki-select')].map((select) => [select.label ?? select.getAttribute('label'), select.getAttribute('size')]),
+    input: [input.label ?? input.getAttribute('label'), input.helpText ?? input.getAttribute('help-text'), input.getAttribute('size')],
+    buttons: [...dialog.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size')]),
+  };
+}
+
+function rootMenu() {
+  const menu = [...document.querySelectorAll('.vv-menu[role="menu"]')].find((item) => item.textContent.includes('Renombrar…'));
+  const css = getComputedStyle(menu);
+  return {
+    box: [css.backgroundColor, css.borderRadius, css.padding],
+    items: [...menu.querySelectorAll('.vv-mi')].map((item) => [item.textContent.trim(), item.classList.contains('vv-mi-danger')]),
+    separators: menu.querySelectorAll('.vv-sep').length,
+    danger: getComputedStyle(menu.querySelector('.vv-mi-danger')).color,
+  };
+}
+
+function malformed() {
+  const alert = document.querySelector('ki-alert[tone="danger"]');
+  const title = alert.previousElementSibling ?? alert.parentElement.previousElementSibling;
+  const font = getComputedStyle(title);
+  return {
+    title: [font.fontSize, font.lineHeight, font.fontWeight, font.fontFamily],
+    alert: [alert.getAttribute('tone'), alert.heading ?? alert.getAttribute('heading'), [...alert.childNodes].filter((node) => node.nodeType === 3).map((node) => node.data).join(' ').replace(/\s+/g, ' ').trim()],
+    buttons: [...alert.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size')]),
+  };
+}
+
+function strip() {
+  const row = [...document.querySelectorAll('div')].find((item) => item.querySelector(':scope > .vv-add') && /Propuesta de Claude/.test(item.textContent));
+  const css = getComputedStyle(row);
+  const change = getComputedStyle(row.querySelector(':scope > .vv-add'));
+  return {
+    box: [css.display, css.backgroundColor, css.borderRadius, css.padding, css.columnGap, css.alignItems, css.flexWrap],
+    change: [change.backgroundColor, change.color, change.padding],
+    note: /Propuesta de Claude/.test(row.textContent),
+    buttons: [...row.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size')]),
+  };
+}
+
+function history() {
+  const line = [...document.querySelectorAll('span')].find((item) => item.textContent.trim().startsWith('Verificada por ti el'));
+  return [getComputedStyle(line).fontSize, getComputedStyle(line).color, line.classList.contains('vv-meta'), line.textContent.trim().replace(/ el .*$/, ' el')];
+}
+
+function fillRow() {
+  const meta = [...document.querySelectorAll('.vv-meta')].find((item) => item.textContent.includes('Se guarda como'));
+  const row = meta.closest('.root-path') ?? meta.parentElement;
+  const css = getComputedStyle(row);
+  const button = [...row.querySelectorAll('ki-button')].find((item) => item.textContent.trim() === 'Pedir a la IA que la rellene');
+  return { box: [css.display, css.flexWrap, css.alignItems, css.columnGap, css.paddingTop], button: [button.getAttribute('variant'), button.getAttribute('size')] };
+}
+
+function alone() {
+  const button = [...document.querySelectorAll('ki-button')].find((item) => item.textContent.trim() === 'Añadir una relación');
+  const text = [...document.querySelectorAll('span')].find((item) => item.textContent.trim().startsWith('No tiene relaciones ni enlaces todavía'));
+  const css = getComputedStyle(text);
+  return { button: [button.getAttribute('variant'), button.getAttribute('size'), button.querySelector('ki-icon')?.getAttribute('name')], text: [css.color, css.fontSize, css.lineHeight, css.textAlign] };
+}
+
+function trigger() {
+  const open = document.querySelector('vv-map-picker button') ?? [...document.querySelectorAll('.st-trigger')].find((item) => item.textContent.includes('Episodio 3 · Capítulo 5'));
+  const css = getComputedStyle(open);
+  return [open.textContent.trim(), css.height, css.paddingLeft, css.borderRadius, css.backgroundColor, css.borderTopColor, css.fontSize, css.fontWeight, css.display];
+}
+
+function pickerRows() {
+  const own = (item) => {
+    const copy = item.cloneNode(true);
+    copy.querySelectorAll('.vv-mi-key, .vv-mi-check').forEach((node) => node.remove());
+    return copy.textContent.trim();
+  };
+  const menu = document.querySelector('vv-map-picker ki-menu');
+  if (menu) {
+    return [...menu.querySelectorAll('ki-menu-group')].map((group) => [group.label, ...[...group.querySelectorAll('ki-menu-item')].map((item) => [item.textContent.trim(), item.shortcut || '', item.checked, item.disabled])]);
+  }
+  const list = document.querySelector('[role="listbox"][aria-label="Capítulo"]');
+  const groups = [];
+  for (const child of list.children) {
+    if (child.classList.contains('vv-menu-label')) groups.push([child.textContent.trim()]);
+    else groups.at(-1).push([own(child), child.querySelector('.vv-mi-key')?.textContent.trim() ?? '', child.getAttribute('aria-selected') === 'true', child.getAttribute('aria-disabled') === 'true']);
+  }
+  return groups;
+}
+
+const stable = (value) => JSON.stringify(value, (key, item) => (item && typeof item === 'object' && !Array.isArray(item)
+  ? Object.fromEntries(Object.entries(item).sort(([left], [right]) => left.localeCompare(right))) : item));
+
+function compare(differences, state, actual, expected) {
+  differences.equal(state, stable(actual), stable(expected));
+}
+
+for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
+  test(`relations-6, obsolete-5, malformed-4 · the new controls of the roots match their artboards in ${appearance}`, async () => {
+    const renderer = await artboardRenderer();
+    try {
+      const menus = await renderer.render(`${prefix}MenusRaices`);
+      const states = await renderer.render(`${prefix}EstadosRaiz`);
+      const card = await renderer.render(`${prefix}Raiz`);
+      const fresh = await renderer.render(`${prefix}RaizNueva`);
+      const drawn = {
+        dialog: await menus.page.evaluate(relationDialog),
+        menu: await menus.page.evaluate(rootMenu),
+        malformed: await states.page.evaluate(malformed),
+        alone: await states.page.evaluate(alone),
+        strip: await card.page.evaluate(strip),
+        history: await card.page.evaluate(history),
+        fill: await fresh.page.evaluate(fillRow),
+      };
+      await inRootActions(async ({ browser }) => {
+        await sizeViewport(browser, 1440, 900);
+        const differences = new Differences(`Root controls in ${appearance}`);
+        await openRoot(browser, 'Nora Vance');
+        await eventually(() => browser.execute(() => document.querySelectorAll('vv-root-pane .strip').length), (count) => count > 0, { message: 'the proposal strip' });
+        compare(differences, 'proposal strip', await browser.execute(strip), drawn.strip);
+        // The drawing's history says a date; the app's says today's. The style and the words before the date must match.
+        await browser.execute(() => document.querySelector('vv-root-pane .strip ki-button').click());
+        await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-root-pane span')].some((item) => item.textContent.trim().startsWith('Verificada por ti el'))), Boolean, { message: 'the history line' });
+        compare(differences, 'verified line', await browser.execute(history), drawn.history);
+        await chooseFromRootMenu(browser, 'Theo', 'Nueva relación desde Theo…');
+        await eventually(() => page(browser, 'find', 'Crear relación', 'dialog'), (hits) => hits.length > 0);
+        compare(differences, 'relation dialog', await browser.execute(relationDialog), drawn.dialog);
+        await page(browser, 'click', 'Cancelar', 'dialog');
+        await eventually(() => page(browser, 'regionExists', 'dialog'), (open) => open === false);
+        await browser.execute((name) => [...document.querySelectorAll('.root-row')].find((row) => row.textContent.trim() === name)
+          .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), 'Theo');
+        await eventually(() => page(browser, 'find', 'Marcar como obsoleta…', 'navigator'), (hits) => hits.length > 0);
+        compare(differences, 'root menu', await browser.execute(rootMenu), drawn.menu);
+        await openRoot(browser, 'La madre de Theo');
+        compare(differences, 'malformed root', await browser.execute(malformed), drawn.malformed);
+        await choosePlace(browser);
+        await editInput(browser, 'input[aria-label="Nombre de la raíz"]', 'Casa de Iris');
+        compare(differences, 'new root foot', await browser.execute(fillRow), drawn.fill);
+        differences.assertNone();
+      }, { appearance, prepare: seedProposals });
+    } finally {
+      await renderer.close();
+    }
+  });
+
+  test(`picker-4 · the chapter picker and the lonely root match their artboards in ${appearance}`, async () => {
+    const renderer = await artboardRenderer();
+    try {
+      const menus = await renderer.render(`${prefix}MenusRaices`);
+      const states = await renderer.render(`${prefix}EstadosRaiz`);
+      const drawnTrigger = await menus.page.evaluate(trigger);
+      const drawnRows = await menus.page.evaluate(pickerRows);
+      const drawnAlone = await states.page.evaluate(alone);
+      await inMaps(async (browser) => {
+        await sizeViewport(browser, 1440, 900);
+        const differences = new Differences(`Chapter picker in ${appearance}`);
+        await openMap(browser);
+        await browser.execute(() => [...document.querySelectorAll('vv-map ki-button')].find((button) => button.textContent.trim().startsWith('Capítulo')).click());
+        await selectChapter(browser, 'Capítulo 5', 'Episodio 3');
+        await browser.execute(() => document.querySelector('vv-map-picker button').click());
+        await eventually(() => browser.execute(() => document.querySelector('vv-map-picker ki-menu')?.open && document.querySelector('vv-map-picker button').classList.contains('open')), Boolean, { message: 'the open picker' });
+        compare(differences, 'picker trigger', await browser.execute(trigger), drawnTrigger);
+        compare(differences, 'picker rows', await browser.execute(pickerRows), drawnRows);
+        differences.assertNone();
+      }, { appearance }, seedPicker);
+      await inMaps(async (browser) => {
+        await sizeViewport(browser, 1440, 900);
+        const differences = new Differences(`Root alone on the map in ${appearance}`);
+        await page(browser, 'click', 'Mapa', 'titleBar');
+        await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map .vv-node button'))), Boolean);
+        await browser.execute(() => {
+          const node = [...document.querySelectorAll('vv-map .vv-node button')].find((item) => item.textContent.trim() === 'La campana');
+          node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        });
+        await eventually(() => browser.execute(() => {
+          const menu = document.querySelector('vv-map ki-menu');
+          if (!menu?.open) return false;
+          menu.querySelector('ki-menu-item[value="only"]').shadowRoot.querySelector('[part~=item]').click();
+          return true;
+        }), Boolean, { message: 'the node menu' });
+        await eventually(() => page(browser, 'find', 'Añadir una relación', null), (hits) => hits.length > 0);
+        const text = await page(browser, 'shownText', null);
+        assert.match(text, /No tiene relaciones ni enlaces todavía/);
+        const found = await browser.execute(alone);
+        compare(differences, 'lonely root', found, drawnAlone);
+        differences.assertNone();
+      }, { appearance }, (space) => {
+        // «La campana» is linked to nobody in this map once the work has no other root.
+        rmSync(path.join(space, 'tidewater/roots/characters'), { recursive: true, force: true });
+        rmSync(path.join(space, 'tidewater/roots/secrets'), { recursive: true, force: true });
+        rmSync(path.join(space, 'tidewater/roots/relationships'), { recursive: true, force: true });
+        rmSync(path.join(space, 'tidewater/roots/places'), { recursive: true, force: true });
+      });
+    } finally {
+      await renderer.close();
+    }
+  });
+}
+
+/** The work of the artboard: episode 3 with chapters 4 to 6 (5 not published, 6 with nothing in it) and episode 2 with chapters 1 to 5. */
+function seedPicker(space) {
+  const episode = 'tidewater/branches/ep3-harvest-festival';
+  for (const old of ['ch-02', 'ch-03']) rmSync(path.join(space, episode, old), { recursive: true, force: true });
+  write(space, `${episode}/ch-04/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 4\ntitle: Antes');
+  write(space, `${episode}/ch-04/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable\ntitle: Un recuerdo', 'Iris miraba el mar.');
+  write(space, `${episode}/ch-05-iris/part-2.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 2\nstatus: draft\ntitle: Aparte', 'Theo vio Las cartas.');
+  write(space, `${episode}/ch-06-vacio/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 6\nstatus: draft\ntitle: Vacío');
+  write(space, 'tidewater/branches/ep2-start/branch.md', 'type: Branch\nx-vivarium-level: episode\nx-vivarium-order: 2\ntitle: Inicio', 'El pueblo antes de la fiesta.');
+  for (const order of [1, 2, 3, 4, 5]) {
+    write(space, `tidewater/branches/ep2-start/ch-0${order}/branch.md`, `type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: ${order}\ntitle: Antes`);
+    write(space, `tidewater/branches/ep2-start/ch-0${order}/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable\ntitle: Un recuerdo', 'Iris miraba el mar.');
+  }
+}

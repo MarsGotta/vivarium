@@ -11,7 +11,10 @@ use std::time::{Duration, Instant};
 
 use super::Engine;
 use crate::ai::migration::{Group, Item, KnownBy, Proposal};
-use crate::migration::{self, GroupDecision, GroupKind, MigrationStage};
+use crate::migration::{
+    self, ConflictChoice, ConflictKind, FileDecision, GroupDecision, GroupKind, HandReason,
+    MigrationStage,
+};
 
 type Test = Result<(), Box<dyn Error>>;
 
@@ -152,7 +155,13 @@ fn propose(engine: &Engine, space: &Path) -> Test {
     Ok(())
 }
 
+const DOCX: &str = "bible/13-chronology.docx";
+const NORA: &str = "tidewater/roots/characters/nora-vance.md";
+
+/// Accepts every group and, as the product owner's decision of 2026-12-11 asks (E4), says that the
+/// file that is not Markdown is archived as it is: no file that cannot be read is converted unasked.
 fn accept_all(engine: &Engine) -> Test {
+    engine.decide_migration_file(FOLDER, DOCX, Some(FileDecision::Archive))?;
     for kind in [
         GroupKind::Characters,
         GroupKind::Relationships,
@@ -522,5 +531,299 @@ fn undo_leaves_a_file_the_author_edited_after_the_conversion() -> Test {
         before["tidewater/tone.md"].clone(),
     );
     assert_eq!(after, before);
+    Ok(())
+}
+
+/// A root of the tree that the bible's profile of Nora Vance would collide with, committed so that the
+/// version from before holds it.
+fn plant_nora(space: &Path) -> Test {
+    fs::create_dir_all(space.join("tidewater/roots/characters"))?;
+    fs::write(
+        space.join(NORA),
+        "---\ntype: Character\ntitle: \"Nora Vance\"\n---\n\nLa que ya estaba en el árbol.\n",
+    )?;
+    git(space, &["add", "-A"])?;
+    git(space, &["commit", "-q", "-m", "A root of the tree"])?;
+    Ok(())
+}
+
+fn decide_groups_only(engine: &Engine, space: &Path) -> Test {
+    propose(engine, space)?;
+    for kind in [
+        GroupKind::Characters,
+        GroupKind::Relationships,
+        GroupKind::Secrets,
+        GroupKind::Branches,
+    ] {
+        engine.decide_migration_group(FOLDER, kind, GroupDecision::Accepted)?;
+    }
+    Ok(())
+}
+
+/// A converted space: its folder, the space, the engine and the bytes of the file the author decided about.
+type Converted = (tempfile::TempDir, PathBuf, Engine, Vec<u8>);
+
+/// The legacy folder converted with `decision` for the file that is not Markdown.
+fn converted_with(decision: FileDecision) -> Result<Converted, Box<dyn Error>> {
+    let (dir, space, engine) = started()?;
+    let original = fs::read(space.join("tidewater").join(DOCX))?;
+    decide_groups_only(&engine, &space)?;
+    engine.decide_migration_file(FOLDER, DOCX, Some(decision))?;
+    engine.apply_migration(FOLDER)?;
+    wait_for(&engine, MigrationStage::Done)?;
+    Ok((dir, space, engine, original))
+}
+
+fn why_by_hand(engine: &Engine, path: &str) -> Result<Option<HandReason>, Box<dyn Error>> {
+    let report = engine.migration(FOLDER)?.report.ok_or("no report")?;
+    Ok(report
+        .by_hand
+        .iter()
+        .find(|file| file.path == path)
+        .map(|file| file.reason))
+}
+
+#[test]
+fn a_file_that_is_not_markdown_waits_for_the_author_and_nothing_converts_before_it() -> Test {
+    let (_dir, space, engine) = started()?;
+    let before = files(&space)?;
+    decide_groups_only(&engine, &space)?;
+    let view = engine.migration(FOLDER)?;
+    let waiting: Vec<_> = view
+        .unreadable
+        .iter()
+        .map(|file| (file.path.as_str(), file.decision))
+        .collect();
+    assert_eq!(
+        waiting,
+        [(DOCX, None)],
+        "only the .docx cannot be read; the loose Markdown note is merely unrecognized"
+    );
+    assert!(
+        engine.apply_migration(FOLDER).is_err(),
+        "the conversion needs the decision first"
+    );
+    assert_eq!(files(&space)?, before, "nothing was converted");
+    Ok(())
+}
+
+#[test]
+fn archiving_a_file_that_is_not_markdown_keeps_its_bytes_in_the_archive() -> Test {
+    let (_dir, space, engine, original) = converted_with(FileDecision::Archive)?;
+    assert!(!space.join("tidewater").join(DOCX).exists());
+    assert_eq!(
+        fs::read(space.join("tidewater/archive").join(DOCX))?,
+        original
+    );
+    assert_eq!(why_by_hand(&engine, DOCX)?, Some(HandReason::Archived));
+    Ok(())
+}
+
+#[test]
+fn skipping_a_file_that_is_not_markdown_leaves_it_where_it_is() -> Test {
+    let (_dir, space, engine, original) = converted_with(FileDecision::Skip)?;
+    assert!(!space.join("tidewater/archive").join(DOCX).exists());
+    assert_eq!(fs::read(space.join("tidewater").join(DOCX))?, original);
+    assert_eq!(why_by_hand(&engine, DOCX)?, Some(HandReason::Left));
+    Ok(())
+}
+
+#[test]
+fn a_decision_about_a_file_that_cannot_be_read_can_be_taken_back() -> Test {
+    let (_dir, space, engine) = started()?;
+    decide_groups_only(&engine, &space)?;
+    engine.decide_migration_file(FOLDER, DOCX, Some(FileDecision::Skip))?;
+    engine.decide_migration_file(FOLDER, DOCX, None)?;
+    assert_eq!(engine.migration(FOLDER)?.unreadable[0].decision, None);
+    Ok(())
+}
+
+#[test]
+fn only_a_file_that_cannot_be_read_can_be_decided_that_way() -> Test {
+    let (_dir, space, engine) = started()?;
+    decide_groups_only(&engine, &space)?;
+    let skip = Some(FileDecision::Skip);
+    assert!(
+        engine
+            .decide_migration_file(FOLDER, "notes-loose.md", skip)
+            .is_err()
+    );
+    assert!(
+        engine
+            .decide_migration_file(FOLDER, "../x.docx", skip)
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn a_root_already_in_the_tree_is_a_conflict_the_author_sees_with_both_versions() -> Test {
+    let (_dir, space, engine) = started()?;
+    plant_nora(&space)?;
+    let view = engine.migration(FOLDER)?;
+    let [conflict] = view.conflicts.as_slice() else {
+        return Err(format!("expected one conflict, got {:?}", view.conflicts).into());
+    };
+    assert_eq!(conflict.path, "roots/characters/nora-vance.md");
+    assert_eq!(
+        (conflict.name.as_str(), conflict.kind),
+        ("Nora Vance", ConflictKind::Root)
+    );
+    assert_eq!(conflict.choice, None);
+    let texts = engine.migration_conflict_texts(FOLDER, &conflict.path)?;
+    assert!(texts.current.contains("La que ya estaba en el árbol."));
+    assert!(texts.incoming.contains("type: Character"));
+    Ok(())
+}
+
+#[test]
+fn nothing_converts_while_a_file_in_the_way_is_undecided() -> Test {
+    let (_dir, space, engine) = started()?;
+    plant_nora(&space)?;
+    decide_groups_only(&engine, &space)?;
+    engine.decide_migration_file(FOLDER, DOCX, Some(FileDecision::Archive))?;
+    let before = files(&space)?;
+    assert!(
+        engine.apply_migration(FOLDER).is_err(),
+        "the conflict is undecided"
+    );
+    assert_eq!(files(&space)?, before);
+    Ok(())
+}
+
+/// The legacy folder with a root in the way, converted with `choice` for it.
+fn converted_with_root_in_the_way(choice: ConflictChoice) -> Result<Converted, Box<dyn Error>> {
+    let (dir, space, engine) = started()?;
+    plant_nora(&space)?;
+    let planted = fs::read(space.join(NORA))?;
+    decide_groups_only(&engine, &space)?;
+    engine.decide_migration_file(FOLDER, DOCX, Some(FileDecision::Archive))?;
+    engine.decide_migration_conflict(FOLDER, "roots/characters/nora-vance.md", Some(choice))?;
+    engine.apply_migration(FOLDER)?;
+    wait_for(&engine, MigrationStage::Done)?;
+    Ok((dir, space, engine, planted))
+}
+
+#[test]
+fn keeping_the_root_that_is_there_leaves_it_untouched_and_archives_the_profile() -> Test {
+    let (_dir, space, _engine, planted) = converted_with_root_in_the_way(ConflictChoice::Keep)?;
+    assert_eq!(
+        fs::read(space.join(NORA))?,
+        planted,
+        "the root that was there is untouched"
+    );
+    assert!(
+        space
+            .join("tidewater/archive/bible/04-nora-vance.md")
+            .exists()
+    );
+    Ok(())
+}
+
+#[test]
+fn the_archive_links_the_profile_to_the_root_that_was_kept() -> Test {
+    let (_dir, space, _engine, _planted) = converted_with_root_in_the_way(ConflictChoice::Keep)?;
+    let index = fs::read_to_string(space.join("tidewater/archive/index.md"))?;
+    let link = "bible/04-nora-vance.md](bible/04-nora-vance.md) → [roots/characters/nora-vance.md]";
+    assert!(index.contains(link), "{index}");
+    Ok(())
+}
+
+#[test]
+fn undoing_a_conversion_that_kept_a_root_leaves_the_space_as_it_was() -> Test {
+    let (_dir, space, engine, planted) = converted_with_root_in_the_way(ConflictChoice::Keep)?;
+    engine.undo_migration(FOLDER)?;
+    assert_eq!(fs::read(space.join(NORA))?, planted);
+    assert_eq!(git(&space, &["status", "--porcelain"])?.trim(), "");
+    Ok(())
+}
+
+#[test]
+fn using_the_bible_makes_its_root_and_archives_the_old_one_byte_for_byte() -> Test {
+    let (_dir, space, _engine, planted) = converted_with_root_in_the_way(ConflictChoice::UseBible)?;
+    let made = fs::read_to_string(space.join(NORA))?;
+    assert!(made.contains("type: Character") && !made.contains("La que ya estaba"));
+    let kept = space.join("tidewater/archive/roots/characters/nora-vance.md");
+    assert_eq!(fs::read(kept)?, planted);
+    Ok(())
+}
+
+/// A conversion cut off after a unit's files were made and before its journal was kept does that unit again.
+fn run_the_replacing_unit_again(space: &Path) -> Test {
+    let journal = migration::load(space, FOLDER)?
+        .applying
+        .ok_or("no journal")?;
+    let unit = journal
+        .units
+        .iter()
+        .find(|unit| unit.moves.iter().any(|path| path == NORA))
+        .ok_or("no unit replaces the root")?;
+    migration::run(&mut crate::store::Store::default(), space, FOLDER, unit)
+        .map_err(|problem| format!("{problem:?}"))?;
+    Ok(())
+}
+
+#[test]
+fn a_unit_that_replaced_a_root_and_runs_again_leaves_the_new_root_and_the_archived_one() -> Test {
+    let (_dir, space, _engine, planted) = converted_with_root_in_the_way(ConflictChoice::UseBible)?;
+    let made = fs::read(space.join(NORA))?;
+    run_the_replacing_unit_again(&space)?;
+    assert_eq!(fs::read(space.join(NORA))?, made, "the new root stays");
+    let kept = space.join("tidewater/archive/roots/characters/nora-vance.md");
+    assert_eq!(
+        fs::read(kept)?,
+        planted,
+        "and the old one where it was archived"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_version_from_before_holds_the_root_that_using_the_bible_replaced() -> Test {
+    let (_dir, space, _engine, planted) = converted_with_root_in_the_way(ConflictChoice::UseBible)?;
+    let saved = git(&space, &["log", "--format=%H", "--grep=Antes de traer"])?;
+    let version = saved.lines().next().ok_or("no version from before")?;
+    let held = git(&space, &["show", &format!("{version}:{NORA}")])?;
+    assert_eq!(held.as_bytes(), planted);
+    Ok(())
+}
+
+#[test]
+fn undoing_a_conversion_that_used_the_bible_brings_the_old_root_back() -> Test {
+    let (_dir, space, engine, planted) = converted_with_root_in_the_way(ConflictChoice::UseBible)?;
+    engine.undo_migration(FOLDER)?;
+    assert_eq!(fs::read(space.join(NORA))?, planted);
+    assert!(!space.join("tidewater/archive").exists());
+    assert_eq!(git(&space, &["status", "--porcelain"])?.trim(), "");
+    Ok(())
+}
+
+/// A root in the way that the space's own rules ignore, so that no version holds it.
+fn plant_an_ignored_root(space: &Path) -> Test {
+    fs::write(space.join(".gitignore"), "tidewater/roots/\n")?;
+    git(space, &["add", ".gitignore"])?;
+    git(space, &["commit", "-q", "-m", "Ignore the roots"])?;
+    fs::create_dir_all(space.join("tidewater/roots/characters"))?;
+    fs::write(space.join(NORA), "Not in any version.")?;
+    Ok(())
+}
+
+#[test]
+fn a_file_the_version_from_before_cannot_hold_is_not_offered_for_replacing() -> Test {
+    let (_dir, space, engine) = started()?;
+    plant_an_ignored_root(&space)?;
+    assert!(engine.migration(FOLDER)?.conflicts.is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_file_the_version_from_before_cannot_hold_still_stops_the_conversion() -> Test {
+    let (_dir, space, engine) = started()?;
+    plant_an_ignored_root(&space)?;
+    decide_groups_only(&engine, &space)?;
+    engine.decide_migration_file(FOLDER, DOCX, Some(FileDecision::Archive))?;
+    let problem = engine.apply_migration(FOLDER)?;
+    assert_eq!(problem, Some(crate::migration::MigrationProblem::Conflict));
+    assert_eq!(fs::read(space.join(NORA))?, b"Not in any version.".to_vec());
     Ok(())
 }

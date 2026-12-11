@@ -24,7 +24,8 @@ Feature: Discuss review comments
 
   @discuss-4
   Scenario: Choose lenses before reviewing (P8)
-    Given the review offers craft, voice, tone, continuity and norm, all checked
+    Given the review offers craft, voice, tone, continuity and norm, with the first four checked
+    And norm reads "Norma · se hace al comprobar" and starts unchecked, because the check does it (owner decision of 2026-12-11, following the canvas)
     When the author unchecks a lens and starts the review
     Then the review uses only the checked lenses
 

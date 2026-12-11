@@ -28,10 +28,7 @@
     </dd>
   }
   @if (roots.draft(); as draft) {
-    @for (field of draft.fields; track field.key) {
-      <dt>{{ field.label }}</dt>
-      <dd>{{ field.hint }}</dd>
-    }
+    <vv-root-draft-fields [fields]="draft.fields" />
   } @else {
     @for (row of roots.view()?.fields; track row.field.key) {
       <dt>
@@ -52,6 +49,7 @@
         } @else {
           <span class="field-text">{{ row.values.join(' · ') }}</span>
         }
+        <vv-root-proposals [rootId]="roots.view()?.summary?.id ?? ''" [field]="row.field.key" />
       </dd>
     }
   }

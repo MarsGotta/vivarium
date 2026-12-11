@@ -1,7 +1,7 @@
 <div class="wrap">
   <nav class="vv-window nav" [attr.aria-label]="copy.label">
     <vv-navigator-documents />
-    <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" [value]="store.roots.active() ? 'raices' : 'ramas'">
+    <ki-tabs #tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" [value]="store.roots.active() ? 'raices' : 'ramas'">
       <ki-tab value="ramas">{{ copy.tab }}</ki-tab>
       <ki-tab value="raices">{{ rootsTab }}</ki-tab>
       <ki-tab-panel value="ramas">
@@ -12,28 +12,7 @@
               <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
             </ki-tooltip>
             <span class="grow"></span>
-            <ki-tooltip [label]="addHelp()" placement="bottom">
-              <ki-icon-button id="navigator-add" variant="quaternary" size="xs" [label]="copy.add">
-                <ki-icon name="plus" />
-              </ki-icon-button>
-            </ki-tooltip>
-            <ki-menu anchor="navigator-add" placement="bottom-end" [label]="copy.addMenu" (ki-select)="chosen($event)">
-              @if (store.current()) {
-                <ki-menu-group [label]="near()">
-                  @for (option of options(); track optionKey(option)) {
-                    <ki-menu-item [value]="optionKey(option)">{{ optionLabel(option) }}</ki-menu-item>
-                  }
-                </ki-menu-group>
-              } @else {
-                @for (option of options(); track optionKey(option)) {
-                  <ki-menu-item [value]="optionKey(option)">{{ optionLabel(option) }}</ki-menu-item>
-                }
-              }
-              @if (chat.connection.connected()) {
-                <ki-divider />
-                <ki-menu-item value="outline">{{ copy.askOutline }}</ki-menu-item>
-              }
-            </ki-menu>
+            <vv-navigator-add [levels]="levels()" />
           </div>
 
           @for (row of store.rows(); track row.id) {
@@ -49,7 +28,9 @@
               [attr.aria-keyshortcuts]="row.movable ? 'Alt+ArrowUp Alt+ArrowDown' : null"
               [class.vv-drag-origin]="dragged()?.id === row.id"
               [attr.data-drop]="dropTarget()?.id === row.id ? dropTarget()?.kind : null"
+              [attr.aria-haspopup]="'menu'"
               (keydown)="onKey($event, row)"
+              (contextmenu)="rowMenu($event, row)"
               (dragover)="dragOver($event, row)"
               (dragleave)="dragLeave($event, row)"
               (drop)="drop($event, row)"
@@ -65,9 +46,14 @@
                   <ki-icon class="chevron" [name]="isOpen(row) ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
                 </button>
               }
-              <button type="button" class="vv-row-open" (click)="open(row)">{{ row.label }}</button>
+              <button type="button" class="vv-row-open" [class.named]="row.name" (click)="open(row)">{{ row.label }}@if (row.name) {<span class="vv-row-sub">{{ row.name }}</span>}</button>
               @if (word(row); as status) {
                 <span class="vv-row-meta">{{ status }}</span>
+              }
+              @if (row.container) {
+                <button type="button" class="vv-row-add" [attr.aria-label]="rowAddLabel(row)" [disabled]="store.editorBusy()" (click)="addInside(row)">
+                  <ki-icon name="plus" aria-hidden="true" />
+                </button>
               }
               @if (dropTarget()?.id === row.id) {
                 <span class="vv-drop-line" [style.left.px]="indent(row) + (row.container ? 22 : 0)" aria-hidden="true"></span>
@@ -77,6 +63,7 @@
           @if (moveFailed()) {
             <p class="vv-meta" role="status">{{ copy.moveError }}</p>
           }
+          <vv-archived-branches />
         </div>
       </ki-tab-panel>
       <ki-tab-panel value="raices">
@@ -86,3 +73,7 @@
     <vv-navigator-footer />
   </nav>
 </div>
+@if (menu(); as open) {
+  <vv-branch-menu [label]="menuLabel(open.node)" [left]="open.left" [top]="open.top" [items]="menuItems()"
+    (chosen)="choose($event)" (keydown)="menuKey($event)" />
+}

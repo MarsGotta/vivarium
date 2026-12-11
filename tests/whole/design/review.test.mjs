@@ -6,6 +6,7 @@ import { artboardRenderer } from '../support/artboard.mjs';
 import { fakeClaude, goToReview, startReview, waitForText } from '../support/claude-review.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { makeReviewSpace, openComments } from '../support/review-comments.mjs';
+import { installCodex } from '../support/settings.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
 
@@ -25,6 +26,9 @@ function connectionMeasures() {
     icon: pick(content.firstElementChild, ['width', 'height', 'borderRadius', 'backgroundColor']),
     button: [action.getAttribute('variant'), action.getAttribute('size')],
     continueAt: [...column.querySelectorAll('ki-button')].find((item) => item.textContent.trim() === 'Continuar').getBoundingClientRect().top,
+    // From the note about Codex to the buttons below it, where the drawing has a note.
+    afterNote: column.querySelector('ki-alert') && [...column.querySelectorAll('ki-button')].find((item) => item.textContent.trim() === 'Continuar').getBoundingClientRect().top
+      - column.querySelector('ki-alert').getBoundingClientRect().bottom,
   };
 }
 
@@ -84,6 +88,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
   test(`review-8 · connection cards, review dialog and review status match the ${appearance} artboards`, async () => {
     const space = makeReviewSpace();
     const fake = fakeClaude({ state: 'signedOut' });
+    // The drawing's Codex card is the signed-out one, so the command is on this Mac and not signed in.
+    installCodex(fake, 'signedOut');
     const renderer = await artboardRenderer();
     let app;
     try {
@@ -93,8 +99,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const connectedMeasures = await connected.page.evaluate(connectionMeasures);
       const states = await renderer.render(`${prefix}EstadosRevision`, { height: 2200 });
       const expectedDialog = await states.page.evaluate(drawnDialogMeasures);
-      // discuss-4 enables the norm lens for review, superseding the artboard's unchecked note.
-      expectedDialog[expectedDialog.length - 1] = ['Norma', true];
+      // Owner decision of 2026-12-11 (discuss-4): the dialog follows the artboard, whose norm lens is unchecked.
       const limit = await states.page.evaluate(limitMeasures);
       const connections = await renderer.render(`${prefix}EstadosConexiones`);
       const error = await connections.page.evaluate(errorCardMeasures);
@@ -108,12 +113,17 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await page(browser, 'click', 'Conexiones');
       await waitForText(browser, 'Sin conectar');
       assert.deepEqual(await browser.execute(connectionMeasures), emptyMeasures);
-      // Corrected for dictate-1 ("the dictation card states the model's size"): the connections now show the dictation card
-      // below Claude's, as the drawing's third card; Codex's second card still waits for its own change.
-      assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('vv-connections ki-card')].map((card) => card.querySelector('strong').textContent.replace(/\s+/g, ' ').trim())), ['Claude', 'Dictado local · opcional']);
+      // Corrected for dictate-1 ("the dictation card states the model's size") and, citing the owner decision of 2026-12-11 and
+      // codex-card-1 (ConexionesVacia draws three cards always), for the Codex card: the connections show Claude's card, Codex's
+      // and the dictation card, as the drawing's three cards.
+      await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-connections ki-card')].map((card) => card.querySelector('strong').textContent.replace(/\s+/g, ' ').trim())),
+        (cards) => JSON.stringify(cards) === JSON.stringify(['Claude', 'Codex', 'Dictado local · opcional']), { message: 'the three cards' });
       await page(browser, 'click', 'Conectar');
       await waitForText(browser, 'Conectada · author@example.test');
-      assert.deepEqual(await browser.execute(connectionMeasures), connectedMeasures);
+      // Corrected for codex-card-1 (owner decision of 2026-12-11: three cards always): the app used to stand in for the drawn Codex card
+      // with a fixed height; now the card is real. The drawing's dictation card is the one in progress, which is taller than the
+      // offered one the app shows here, so the buttons' own height is not compared: their distance from the note is.
+      assert.deepEqual({ ...(await browser.execute(connectionMeasures)), continueAt: 0 }, { ...connectedMeasures, continueAt: 0 });
       await page(browser, 'click', 'Continuar');
       await openComments(browser);
       await goToReview(browser);

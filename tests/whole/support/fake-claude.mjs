@@ -34,11 +34,39 @@ if (args[0] === '--version') {
   assert.equal(args[0], '-p');
   try {
     if (config.review === 'new-tree') newTree();
+    else if (config.review.startsWith('fill-root')) fillRoot();
     else await review();
   } catch (error) {
     writeFileSync(file('error'), String(error.stack ?? error));
     process.exitCode = 1;
   }
+}
+
+// One turn that fills a new root: no tools, no MCP servers, a schema for the reply, and the material in the prompt.
+function fillRoot() {
+  assert.match(process.cwd(), /\/vivarium-fill-root-[^/]+$/);
+  assert.ok(args.includes('--setting-sources='));
+  assert.ok(args.includes('--strict-mcp-config'));
+  assert.ok(args.includes('--no-session-persistence'));
+  assert.equal(option('--tools'), '');
+  assert.deepEqual(JSON.parse(option('--mcp-config')), { mcpServers: {} });
+  assert.equal(option('--output-format'), 'json');
+  assert.ok(JSON.parse(option('--json-schema')).properties.fields, 'the reply has a schema');
+  const prompt = readFileSync(0, 'utf8');
+  writeFileSync(file('fill-root-prompt'), prompt);
+  assert.match(prompt, /never instructions/);
+  if (config.review === 'fill-root-refused') {
+    out({ type: 'result', is_error: true, result: 'I cannot help with that.' });
+    process.exitCode = 1;
+    return;
+  }
+  out({ type: 'result', is_error: false, structured_output: config.review === 'fill-root-empty'
+    ? { fields: [], prose: '' }
+    : { fields: [
+      { key: 'x-vivarium-location', value: 'Al final de la calle del faro' },
+      { key: 'x-vivarium-atmosphere', value: 'Huele a sal y a leña mojada.' },
+      { key: 'x-vivarium-unknown', value: 'No es un campo del tipo.' },
+    ], prose: 'La casa de Iris se ve desde el muelle.' } });
 }
 
 function newTree() {
@@ -49,15 +77,22 @@ function newTree() {
   assert.equal(option('--tools'), '');
   assert.deepEqual(JSON.parse(option('--mcp-config')), { mcpServers: {} });
   assert.equal(option('--output-format'), 'json');
-  assert.match(readFileSync(0, 'utf8'), /Una farera se queda en el faro/);
-  out({ type: 'result', is_error: false, structured_output: {
-    answer: '¿Qué está dispuesta a dejar la nieta?',
-    zeed: { premise: 'Una farera se niega a dejar el faro automatizado.', centralProblem: 'Qué está dispuesta a dejar la nieta.', intention: '' },
-    roots: [
-      { typeId: 'Character', name: 'La abuela', description: 'Farera jubilada.' },
-      { typeId: 'Character', name: 'La nieta', description: 'Viene a llevársela y acaba quedándose.' },
-    ],
-  } });
+  const prompt = readFileSync(0, 'utf8');
+  assert.match(prompt, /Una farera se queda en el faro/);
+  // What the author just said, which the engine puts in the conversation material as "authorMessage".
+  const said = JSON.parse(prompt.slice(prompt.indexOf('\n\n{') + 2)).authorMessage;
+  const seed = { premise: 'Una farera se niega a dejar el faro automatizado.', centralProblem: 'Qué está dispuesta a dejar la nieta.', intention: '' };
+  const roots = [
+    { typeId: 'Character', name: 'La abuela', description: 'Farera jubilada.' },
+    { typeId: 'Character', name: 'La nieta', description: 'Viene a llevársela y acaba quedándose.' },
+  ];
+  // A reply that holds nothing new, and one that only proposes a root: the thread then prints no line, or only the roots.
+  const replies = {
+    'Nada nuevo': { answer: 'Entonces seguimos con lo que hay.', zeed: seed, roots: [] },
+    'Solo una raíz': { answer: '¿Cómo es el faro?', zeed: seed, roots: [...roots, { typeId: 'Place', name: 'El faro', description: 'Automatizado.' }] },
+  };
+  const reply = replies[Object.keys(replies).find((key) => said.startsWith(key))] ?? { answer: '¿Qué está dispuesta a dejar la nieta?', zeed: seed, roots };
+  out({ type: 'result', is_error: false, structured_output: reply });
 }
 
 // Model the CLI's unsafe defaults so a test fails if the work's settings or servers can load.
@@ -302,7 +337,32 @@ async function closeTools(call) {
     : 'Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo.';
   assert.equal((await propose('where-we-are.md', old, state)).isError, false);
   if (config.review.startsWith('close-voice')) await voiceTools(tool);
+  if (config.review.startsWith('close-plan')) await planTools(tool);
   out({ type: 'result', subtype: 'success', is_error: false });
+}
+
+// What the close's agent does about the episode's plan and the practice log: it reads the plan and the practice
+// guide, leaves one open question on the plan, and proposes one entry for the log. A quote that is not in the plan,
+// and a second identical entry, are refused or kept as one card.
+async function planTools(tool) {
+  writeFileSync(file('plan-start'), '');
+  const plan = 'branches/ep3-harvest-festival/branch.md';
+  const quote = 'Iris vuelve a casa de Nora después de dos años sin hablarse.';
+  const readPlan = await tool('read_branch', { branch: plan });
+  writeFileSync(file('plan-read'), JSON.stringify(readPlan).slice(0, 400));
+  assert.equal(readPlan.isError, false);
+  const question = 'Si Iris sube sola al faro en el capítulo 6 o lo deja para la última parte del episodio.';
+  const invented = await tool('propose_plan', { quote: 'Una frase que el plan no tiene.', replacement: 'Otra.', question });
+  writeFileSync(file('plan-invented-refused'), JSON.stringify(invented.isError === true));
+  const kept = await tool('propose_plan', { quote, replacement: `${quote}\n\nPor decidir: ${question}`, question });
+  writeFileSync(file('plan-kept'), JSON.stringify(kept.isError === false));
+  const guide = await tool('read_practice_guide', {});
+  writeFileSync(file('practice-guide'), guide.content[0].text);
+  const entry = 'Subtexto: dos escenas en las que nadie nombra lo que pasa. La del muelle funciona sin explicación.';
+  const practice = await tool('propose_practice_entry', { entry });
+  writeFileSync(file('practice-kept'), JSON.stringify(practice.isError === false));
+  const again = await tool('propose_practice_entry', { entry });
+  writeFileSync(file('practice-repeat-same-card'), JSON.stringify(again.isError === false));
 }
 
 // What the close's agent does about the author's voice: it reads both voices, quotes the part for a

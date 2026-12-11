@@ -1,0 +1,284 @@
+//! What the author does to a root besides editing it: relate two roots, retire one and bring it
+//! back, give a root without a type its type, ask the AI to fill a new one, and see what is waiting
+//! for a decision on it or what it knows.
+
+use std::path::Path;
+
+use vivarium_core::{RootHeader, Status};
+
+use super::{Engine, lock};
+use crate::error::EngineError;
+use crate::index::{RootKnowledge, read_knowledge};
+use crate::payload::{CloseStatus, RootView};
+use crate::roots::{
+    self, ChatRootProposal, CloseRootProposal, NewRelation, RootFill, RootProposals,
+    proposals::Record,
+};
+use crate::{ChatDecision, store, tree};
+
+impl Engine {
+    /// Makes the relationship between two roots with a label, or opens the one the pair has.
+    ///
+    /// # Errors
+    /// If the roots are the same or cannot be related, or the relationship cannot be written.
+    pub fn create_relation(
+        &self,
+        work_id: &str,
+        first: &str,
+        second: &str,
+        label: &str,
+        date: &str,
+    ) -> Result<NewRelation, EngineError> {
+        let config = crate::kit::preparation(&self.kit)
+            .ok_or_else(|| EngineError::Invalid("this kit has no relationships".to_owned()))?;
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let types = self.root_types_for(&work);
+        let (root, existing) = roots::create_relation(
+            &mut state.store,
+            &work,
+            types,
+            &config,
+            (first, second),
+            label,
+            date,
+        )?;
+        let view = root.view(types);
+        state.open_root = Some(root);
+        drop(_files);
+        drop(state);
+        if !existing {
+            self.refresh_mentions(&work, work_id);
+        }
+        Ok(NewRelation { view, existing })
+    }
+
+    /// Marks a root obsolete: the file stays, and the root leaves mentions, the map and the metrics.
+    /// With a replacement, the old root points to it and opens as it.
+    ///
+    /// # Errors
+    /// If the root changed since the author saw it, is already obsolete, or its header cannot be edited.
+    pub fn deprecate_root(
+        &self,
+        work_id: &str,
+        id: &str,
+        base: &str,
+        replacement: Option<&str>,
+    ) -> Result<RootView, EngineError> {
+        let replacement = replacement.map(|target| format!("/{target}"));
+        self.change_root(work_id, id, base, |front| {
+            RootHeader::read(front)?.deprecated(replacement.as_deref())
+        })
+    }
+
+    /// Brings an obsolete root back to the status it had.
+    ///
+    /// # Errors
+    /// If the root changed since the author saw it, is not obsolete, or its header cannot be edited.
+    pub fn reactivate_root(
+        &self,
+        work_id: &str,
+        id: &str,
+        base: &str,
+    ) -> Result<RootView, EngineError> {
+        self.change_root(work_id, id, base, |front| {
+            RootHeader::read(front)?.reactivated()
+        })
+    }
+
+    /// Gives a root whose header names no type the type the author chose, keeping every other byte.
+    ///
+    /// # Errors
+    /// If the type is not the kit's, the root changed since the author saw it, or it has a type.
+    pub fn set_root_type(
+        &self,
+        work_id: &str,
+        id: &str,
+        base: &str,
+        type_id: &str,
+    ) -> Result<RootView, EngineError> {
+        let work = self.work(work_id)?;
+        let kind = self.root_type(&work, type_id)?.id.clone();
+        self.change_root(work_id, id, base, |front| {
+            RootHeader::with_type(front, &kind)
+        })
+    }
+
+    fn change_root(
+        &self,
+        work_id: &str,
+        id: &str,
+        base: &str,
+        edit: impl FnOnce(&str) -> Option<String>,
+    ) -> Result<RootView, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let mut root = roots::OpenRoot::read(&work, id)?;
+        let view = root.change_front(&mut state.store, self.root_types_for(&work), base, edit)?;
+        state.open_root = Some(root);
+        drop(_files);
+        drop(state);
+        self.refresh_mentions(&work, work_id);
+        Ok(view)
+    }
+
+    /// What the AI proposes for a root the author is creating. Nothing is written: the author
+    /// reads it in the form and creates the root, or does not.
+    ///
+    /// # Errors
+    /// If the chat does not run on Claude, Claude is unavailable, or its reply is not usable.
+    pub async fn fill_root(
+        &self,
+        work_id: &str,
+        type_id: &str,
+        name: &str,
+    ) -> Result<RootFill, EngineError> {
+        if name.trim().is_empty() {
+            return Err(EngineError::Invalid("a root needs a name".to_owned()));
+        }
+        // The fill always runs on Claude, whatever the chat uses, and is one run at a time.
+        let _running = {
+            let server = lock(&self.server);
+            if self.claude.stopping() || server.agent_active() {
+                return Err(EngineError::Invalid(
+                    "another editorial run is active".to_owned(),
+                ));
+            }
+            Filling::start(&server.filling)
+        };
+        let (kind, prompt) = {
+            let state = lock(&self.state);
+            let path = state.work(work_id)?;
+            let work = store::Directory::open(&path)?;
+            let kind = self.root_type(&path, type_id)?.clone();
+            let catalogue = roots::catalogue(&path, self.root_types_for(&path))?;
+            let others: Vec<_> = catalogue
+                .roots
+                .iter()
+                .filter(|root| !root.malformed && !root.deprecated)
+                .map(|root| (root.type_id.clone(), root.name.clone()))
+                .collect();
+            let branches = tree::scan_open(&work, &self.kit);
+            let passages = roots::passages(&work, &branches, name);
+            let prompt = roots::fill_prompt(&kind, name, &others, &passages);
+            (kind, prompt)
+        };
+        let reply = self.claude.fill_root(prompt).await?;
+        Ok(roots::clean_fill(&kind, reply))
+    }
+
+    /// The proposals of the AI for a root that the author has not decided: those of the chat and
+    /// those of the close of a part. Deciding one is the same decision it is where it came from.
+    ///
+    /// # Errors
+    /// If the work is not open.
+    pub fn root_proposals(
+        &self,
+        work_id: &str,
+        root_id: &str,
+    ) -> Result<RootProposals, EngineError> {
+        let path = self.work(work_id)?;
+        let work = store::Directory::open(&path)?;
+        let nodes = tree::scan_open(&work, &self.kit);
+        let published = |branch: &str| {
+            nodes
+                .iter()
+                .find(|node| node.id == branch)
+                .is_some_and(|node| node.saved_status == Some(Status::Stable))
+        };
+        let mut found = RootProposals::default();
+        for conversation in self.conversations(work_id).unwrap_or_default() {
+            for turn in &conversation.turns {
+                let open = turn
+                    .proposals
+                    .iter()
+                    .filter(|item| item.status == ChatDecision::Open && item.target == root_id);
+                found.chat.extend(open.map(|proposal| ChatRootProposal {
+                    conversation_id: conversation.id.clone(),
+                    proposal: proposal.clone(),
+                    draft: !published(&turn.branch.id),
+                }));
+            }
+        }
+        let _files = store::review::lock_at(&work)?;
+        found
+            .close
+            .extend(self.close_proposals(&work, &nodes, root_id, &published));
+        Ok(found)
+    }
+
+    fn close_proposals(
+        &self,
+        work: &store::Directory,
+        nodes: &[tree::Node],
+        root_id: &str,
+        published: &dyn Fn(&str) -> bool,
+    ) -> Vec<CloseRootProposal> {
+        let level = self.kit.publishable_level.as_deref();
+        let mut found = Vec::new();
+        for node in nodes
+            .iter()
+            .filter(|node| Some(node.level.id.as_str()) == level)
+        {
+            let Ok(record) = Record::read(work, &node.id) else {
+                continue;
+            };
+            let pending = record
+                .proposals()
+                .unwrap_or_default()
+                .iter()
+                .filter(|item| {
+                    item.status == CloseStatus::Pending
+                        && item.voice.is_none()
+                        && item.target == root_id
+                });
+            found.extend(pending.map(|proposal| CloseRootProposal {
+                branch_id: node.id.clone(),
+                proposal: proposal.clone(),
+                draft: !published(&node.id),
+            }));
+        }
+        found
+    }
+
+    /// What the root knows at the end of each scope of the work, in the order of the work, or for a
+    /// root others know, who knows it.
+    ///
+    /// # Errors
+    /// If the work cannot be read.
+    pub fn root_knowledge(
+        &self,
+        work_id: &str,
+        root_id: &str,
+    ) -> Result<Vec<RootKnowledge>, EngineError> {
+        let (space, work) = {
+            let state = lock(&self.state);
+            (state.root()?.to_owned(), state.work(work_id)?)
+        };
+        let id = {
+            let directory = store::Directory::open(&work)?;
+            roots::live_id(&directory, root_id)
+                .filter(|id| directory.read(Path::new(id)).is_ok())
+                .ok_or_else(|| EngineError::NotFound(root_id.to_owned()))?
+        };
+        read_knowledge(&space, &work, &self.kit, &id)
+    }
+}
+
+/// Marks the fill of a root as a run while it lasts.
+struct Filling(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl Filling {
+    fn start(flag: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> Self {
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        Self(flag.clone())
+    }
+}
+
+impl Drop for Filling {
+    fn drop(&mut self) {
+        self.0.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}

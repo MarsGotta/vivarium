@@ -19,6 +19,7 @@ use serde::Deserialize;
 use vivarium_core::{field, is_published, splice_quoted_body, split};
 
 const CLOSE_FOLDER: &str = ".vivarium/close";
+const PRE_IMAGES: &str = ".vivarium/proposals/undo";
 
 pub(crate) fn record_close(
     root: &Path,
@@ -104,13 +105,23 @@ struct JournalDecision {
 impl CloseJournal {
     fn holds(&self, path: &Path) -> bool {
         self.proposals.iter().any(|item| {
-            Path::new(&item.target) == path
+            (Path::new(&item.target) == path || is_pre_image_of(path, &item.id))
                 && (item.status == CloseStatus::Accepted
                     || self.deciding.as_ref().is_some_and(|decision| {
                         decision.id == item.id && decision.result.is_some()
                     }))
         })
     }
+}
+
+/// Whether the path is the pre-image kept to take back the acceptance of a proposal, whatever revision of its id.
+fn is_pre_image_of(path: &Path, id: &str) -> bool {
+    let base = |name: &str| name.split('~').next().map(str::to_owned);
+    path.starts_with(PRE_IMAGES)
+        && path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .is_some_and(|stem| base(stem) == base(id))
 }
 
 fn journals(work: &Directory, folder: &Path, found: &mut Vec<CloseJournal>) -> io::Result<()> {
@@ -164,6 +175,13 @@ pub(super) fn automatic_path(root: &Path, git: &Git, path: &str, file: &SavedFil
     let relative = Path::new(relative);
     if relative.starts_with(CLOSE_FOLDER) {
         return false;
+    }
+    if relative.starts_with(PRE_IMAGES) {
+        // A close holds back the pre-images of what it accepted, with the files it changed.
+        return Directory::open(&root.join(work))
+            .ok()
+            .and_then(|work| pending_at(git, &work, relative, None))
+            == Some(false);
     }
     if relative
         .extension()
@@ -379,7 +397,7 @@ fn read_log(work: &Directory, journal: &CloseJournal) -> io::Result<Vec<u8>> {
     }
 }
 
-fn scoped_path(scope: &str, path: &Path) -> Option<String> {
+pub(super) fn scoped_path(scope: &str, path: &Path) -> Option<String> {
     let path_text = path.to_str()?;
     if path_text.is_empty()
         || !path

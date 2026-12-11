@@ -97,3 +97,15 @@
   background: var(--vv-inverse);
   color: var(--vv-inverse-ink);
 }
+
+/* The third phase while it waits, as Comprobar.dc.html draws it: quieter, with an outlined step. */
+.vv-phase-h.waiting {
+  color: var(--vv-ink-3);
+}
+
+.pending-step {
+  box-sizing: border-box;
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(var(--vv-ink-rgb), 0.2);
+}

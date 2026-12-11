@@ -78,8 +78,9 @@ test('drafts-6 · the request dialog is a Kimen dialog as wide and as serif as P
   });
 });
 
-// EstadosEditor draws «Usar Codex esta vez» beside «Esperar», but only the review and the consistency check can run
-// with Codex (Task::runs_on_codex), so the alert offers «Esperar» alone until a draft can.
+// EstadosEditor draws «Usar Codex esta vez» beside «Esperar». Since the owner decision of 2026-12-11 a draft can run
+// with Codex, so the button is there whenever Codex is connected; this test has no Codex, so the alert offers
+// «Esperar» alone (journey codexai-3 covers the button).
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
   test(`drafts-6 · the usage limit is the ${appearance} artboard's warning with its note`, async () => {
     const renderer = await artboardRenderer();

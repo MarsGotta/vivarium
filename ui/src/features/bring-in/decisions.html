@@ -1,0 +1,44 @@
+@if (store.view(); as view) {
+  @for (file of view.unreadable; track file.path) {
+    @if (file.decision === null) {
+      <ki-alert tone="warning" [heading]="copy.unreadable.heading">
+        <span class="path">{{ file.path }}</span> {{ copy.unreadable.body }}
+        <ki-button slot="actions" variant="secondary" size="sm" (click)="store.decideFile(file.path, 'archive')">{{ copy.unreadable.archive }}</ki-button>
+        <ki-button slot="actions" variant="quaternary" size="sm" (click)="store.decideFile(file.path, 'skip')">{{ copy.unreadable.skip }}</ki-button>
+      </ki-alert>
+    } @else {
+      <div class="settled">
+        <ki-status tone="warning" />
+        <span class="path grow">{{ file.path }}</span>
+        <span class="vv-meta">{{ file.decision === 'archive' ? copy.unreadable.archived : copy.unreadable.skipped }}</span>
+        <ki-button variant="quaternary" size="xs" (click)="store.decideFile(file.path, null)">{{ copy.unreadable.change }}</ki-button>
+      </div>
+    }
+  }
+  @for (conflict of view.conflicts; track conflict.path) {
+    @if (conflict.choice === null) {
+      <section class="sheet" [class.wide]="shown()?.path === conflict.path" role="group" [attr.aria-label]="copy.conflict.label">
+        <span class="sheet-title">{{ title(conflict) }}</span>
+        <span class="sheet-body"><span class="path">{{ conflict.path }}</span> {{ copy.conflict.body }}</span>
+        @if (shown(); as both) {
+          @if (both.path === conflict.path) {
+            <ki-diff layout="split" [label]="copy.conflict.diff" [filename]="conflict.path" [old]="both.texts.current" [new]="both.texts.incoming" />
+            <span class="vv-meta">{{ copy.conflict.current }} · {{ copy.conflict.incoming }}</span>
+          }
+        }
+        <div class="sheet-actions">
+          <ki-button variant="primary" size="sm" (click)="toggle(conflict)">{{ shown()?.path === conflict.path ? copy.conflict.hide : copy.conflict.see }}</ki-button>
+          <ki-button variant="secondary" size="sm" (click)="store.decideConflict(conflict.path, 'keep')">{{ copy.conflict.keep }}</ki-button>
+          <ki-button variant="quaternary" size="sm" (click)="store.decideConflict(conflict.path, 'useBible')">{{ copy.conflict.use }}</ki-button>
+        </div>
+      </section>
+    } @else {
+      <div class="settled">
+        <ki-status tone="warning" />
+        <span class="grow">{{ title(conflict) }}</span>
+        <span class="vv-meta">{{ chosen(conflict.choice) }}</span>
+        <ki-button variant="quaternary" size="xs" (click)="store.decideConflict(conflict.path, null)">{{ copy.unreadable.change }}</ki-button>
+      </div>
+    }
+  }
+}

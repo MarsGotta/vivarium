@@ -1,14 +1,11 @@
 .spelling-menu {
   --menu-width: 270px;
-  --menu-height: 149px;
   position: fixed;
   z-index: 4;
   top: clamp(0px, var(--menu-top), 100dvh - var(--menu-height));
   left: clamp(0px, var(--menu-left), 100dvw - var(--menu-width));
   width: var(--menu-width);
   height: var(--menu-height);
-  /* The drawing leaves two rows and a divider above this action, and two rows below it. */
-  padding-block-start: 66px;
   box-sizing: border-box;
 }
 

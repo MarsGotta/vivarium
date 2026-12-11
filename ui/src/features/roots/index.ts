@@ -1,3 +1,4 @@
 export { RootNavigator } from './root-navigator';
 export { RootPane } from './root-pane';
 export { RootNameDialog } from './root-name-dialog';
+export { RootDialogs } from './root-dialog';

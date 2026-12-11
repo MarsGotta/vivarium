@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiButton, KiButtonGroup, KiIcon } from '@kimen/angular';
+import { KiButton, KiButtonGroup, KiIcon, KiMenu, KiMenuGroup, KiMenuItem } from '@kimen/angular';
+import type { CommentLabel } from '../../engine/bindings';
 import { es } from '../../copy/es';
 import { CommentsStore } from '../../state/comments.store';
 import { ReviewNotice } from './review-notice';
@@ -10,7 +11,7 @@ import { DetachedComment } from './detached-comment';
 @Component({
   selector: 'vv-comment-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiButtonGroup, KiIcon, CommentCard, DetachedComment, ReviewNotice],
+  imports: [KiButton, KiButtonGroup, KiIcon, KiMenu, KiMenuGroup, KiMenuItem, CommentCard, DetachedComment, ReviewNotice],
   templateUrl: './comment-panel.html',
   styleUrl: './comment-panel.css',
   host: { class: 'review-panel' },
@@ -18,6 +19,10 @@ import { DetachedComment } from './detached-comment';
 export class CommentPanel {
   protected readonly store = inject(CommentsStore);
   protected readonly review = inject(ReviewStore);
+  protected pickLabel(event: Event): void {
+    this.store.toggleLabel((event as CustomEvent<{ value: string }>).detail.value as CommentLabel);
+  }
+
   protected readonly toggle = (open: boolean): boolean => !open;
   protected readonly copy = es.comments;
 

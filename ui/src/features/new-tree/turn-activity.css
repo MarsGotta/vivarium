@@ -1,0 +1,3 @@
+:host { display: contents; }
+.activity { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-weight: 400; }
+.activity ki-icon { width: 14px; height: 14px; color: var(--vv-moss); }

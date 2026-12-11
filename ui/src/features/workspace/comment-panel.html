@@ -8,10 +8,20 @@
     </div>
     @if (store.labels().length) {
       <div class="review-actions" role="group" [attr.aria-label]="copy.filter">
-        <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="store.label() === null" (ki-activate)="store.label.set(null)">{{ copy.all }}</ki-button>
+        <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="store.label().length === 0" (ki-activate)="store.label.set([])">{{ copy.all }}</ki-button>
         @for (label of store.labels(); track label) {
-          <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="store.label() === label" (ki-activate)="store.label.set(label)">{{ copy.labels[label] }}</ki-button>
+          <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="store.label().length === 1 && store.label()[0] === label" (ki-activate)="store.label.set([label])">{{ copy.labels[label] }}</ki-button>
         }
+        <ki-button id="comment-labels" variant="quaternary" size="xs" [attr.aria-label]="copy.labelsMenu">
+          {{ copy.labelsMenu }}<ki-icon slot="end" name="chevron-down" />
+        </ki-button>
+        <ki-menu anchor="comment-labels" placement="bottom-start" [label]="copy.labelsMenu" (ki-select)="pickLabel($event)">
+          <ki-menu-group [label]="copy.labelsMenu">
+            @for (label of store.allLabels; track label) {
+              <ki-menu-item type="checkbox" [value]="label" [checked]="store.includes(label)" [shortcut]="'' + (store.counts().get(label) ?? 0)">{{ copy.labels[label] }}</ki-menu-item>
+            }
+          </ki-menu-group>
+        </ki-menu>
       </div>
     }
   </div>

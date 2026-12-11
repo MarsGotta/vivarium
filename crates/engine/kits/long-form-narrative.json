@@ -20,11 +20,19 @@
     "planLevel": "episode",
     "planLabel": "Plan del episodio",
     "practiceGuide": "practice/narrative-guide.md",
+    "practiceNow": "Ahora",
+    "practiceLog": "practice/practice-log.md",
+    "practiceLogTitle": "Bitácora de práctica",
+    "practiceSeed": "# Guía de práctica\n\n## Ahora\n\n<!-- Escribe aquí, en una frase, lo que practicas ahora. Vivarium la muestra en tu biblioteca y al preparar una parte. -->\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien.\n",
     "relationshipMembers": "x-vivarium-between",
     "relationshipLabel": "x-vivarium-label",
     "knowledge": "x-vivarium-known-by",
     "knowledgeColumns": ["who", "since"],
     "unaware": "x-vivarium-unknown-by"
+  },
+  "publishFacts": {
+    "knownBy": "{who} sabe de {what}",
+    "sourced": "{name}"
   },
   "reviewLenses": [
     {
@@ -54,6 +62,7 @@
     {
       "id": "norm",
       "label": "Norma",
+      "atCheck": true,
       "labels": ["norma"],
       "criteria": "Check the work's language norms. Preserve deliberate usage and the author's style."
     }
@@ -61,6 +70,7 @@
   "rootTypes": [
     {
       "id": "Character",
+      "relationMember": true,
       "label": "Personaje",
       "plural": "Personajes",
       "icon": "user",
@@ -160,6 +170,7 @@
     },
     {
       "id": "Relationship",
+      "relation": true,
       "label": "Relación",
       "plural": "Relaciones",
       "icon": "link-2",

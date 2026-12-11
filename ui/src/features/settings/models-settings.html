@@ -26,5 +26,5 @@
         [helpText]="copy.polishHint" (change)="togglePolish($event)">{{ voiceCopy.polish }}</ki-switch>
     }
   </section>
-  <vv-health-settings />
+  <vv-health-settings (connect)="connect.emit()" />
 </div>

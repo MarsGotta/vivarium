@@ -92,8 +92,11 @@ vv-root {
   color: inherit;
 }
 
+/* The dashed underline of a name that looks like a root's and is not one (Comprobar.dc.html). */
+.vv-unknown-name { text-decoration: underline dashed var(--vv-ink-4) 1px; text-underline-offset: 4px; }
+
 /* The focus layout keeps the editor alive and presents its text without review decorations. */
-.focus-mode .tiptap :is(.vv-mention, .vv-spell, .vv-leaf) {
+.focus-mode .tiptap :is(.vv-unknown-name, .vv-mention, .vv-spell, .vv-leaf) {
   color: inherit;
   background: transparent;
   cursor: text;

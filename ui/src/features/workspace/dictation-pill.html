@@ -1,9 +1,9 @@
-@if (dictation.phase() === 'listening' || dictation.phase() === 'transcribing') {
+@if (!dictation.owner() && (dictation.phase() === 'listening' || dictation.phase() === 'transcribing')) {
   <div class="vv-pop pill" role="status">
     <span class="dot" aria-hidden="true"></span>
     @if (dictation.phase() === 'listening') {
       <span class="words">{{ words() }}</span>
-      <span class="vv-kbd">{{ copy.shortcut }}</span>
+      <span class="vv-kbd">{{ dictation.shortcutText() }}</span>
       <ki-button variant="quaternary" size="xs" (click)="dictation.toggle()">{{ copy.stop }}</ki-button>
     } @else {
       <span class="words">{{ copy.transcribing }}</span>

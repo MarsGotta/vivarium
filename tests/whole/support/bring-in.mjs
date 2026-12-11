@@ -139,7 +139,14 @@ export async function fill(browser, label, value) {
   );
 }
 
-/** Asks for the proposal and accepts every group, as step 3 offers. */
+/**
+ * Says that the file that is not Markdown is archived as it is. Since the product owner's decision of 2026-12-11 (E4),
+ * a file that cannot be read waits for the author's choice before the conversion, so everything that applies the
+ * migration decides it first.
+ */
+export const archiveWhatCannotBeRead = (browser) => press(browser, 'Archivar tal cual');
+
+/** Asks for the proposal, accepts every group and decides the file that cannot be read, as step 3 offers. */
 export async function acceptEverything(browser) {
   await press(browser, 'Ver el plan');
   await press(browser, 'Pedir la propuesta a la IA');
@@ -149,6 +156,7 @@ export async function acceptEverything(browser) {
     await press(browser, 'Aceptar el grupo');
   }
   await waitForText(browser, '4 de 4 grupos revisados');
+  await archiveWhatCannotBeRead(browser);
 }
 
 export const openTheFolder = async (browser) => {

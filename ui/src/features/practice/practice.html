@@ -1,0 +1,44 @@
+<header class="bar" data-tauri-drag-region>
+  <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+  <button type="button" class="crumb-home" [attr.aria-label]="copy.back" (click)="practice.hide()">{{ author() }}</button>
+  <span class="crumb-separator">/</span>
+  <span class="crumb-here">{{ isLog() ? copy.log : copy.guide }}</span>
+  <div class="grow" data-tauri-drag-region></div>
+</header>
+<main>
+  <div class="content">
+    <div class="intro">
+      <h1>{{ isLog() ? copy.log : copy.guide }}</h1>
+      <p>{{ isLog() ? copy.logIntro : copy.intro }}</p>
+    </div>
+    @if (practice.failed()) {
+      <p class="vv-meta" role="status">{{ copy.failed }}</p>
+    }
+    @if (practice.conflict()) {
+      <section class="outside" role="alert">
+        <span>{{ isLog() ? copy.outsideLog : copy.outside }}</span>
+        <ki-button variant="primary" size="sm" (click)="practice.followOutside()">{{ copy.followOutside }}</ki-button>
+        <ki-button variant="secondary" size="sm" (click)="practice.keepMine()">{{ copy.keepMine }}</ki-button>
+      </section>
+    }
+    @if (practice.view(); as view) {
+      @if (!view.exists && practice.draft() === null) {
+        <section class="missing">
+          <h2>{{ copy.missingTitle }}</h2>
+          <p>{{ copy.missingBody }}</p>
+          @if (view.canCreate) {
+            <ki-button variant="primary" size="sm" (click)="practice.create()">{{ copy.create }}</ki-button>
+          }
+        </section>
+      } @else {
+        <textarea class="document" [attr.aria-label]="isLog() ? copy.logField : copy.field" spellcheck="true"
+          [value]="text()" (input)="type($event)"></textarea>
+        @if (!isLog() && view.logExists) {
+          <button type="button" class="link" (click)="practice.switchTo('practiceLog')">{{ copy.openLog }}</button>
+        } @else if (isLog()) {
+          <button type="button" class="link" (click)="practice.switchTo('practiceGuide')">{{ copy.openGuide }}</button>
+        }
+      }
+    }
+  </div>
+</main>

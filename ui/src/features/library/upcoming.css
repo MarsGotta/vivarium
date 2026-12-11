@@ -1,0 +1,14 @@
+:host { display: block; }
+.upcoming {
+  display: flex; flex-direction: column; gap: 2px; max-width: 680px; padding: 14px 16px; font-size: 13px; line-height: 20px;
+  background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px;
+}
+.upcoming-title { font-size: 13px; font-weight: 600; padding-bottom: 6px; }
+.upcoming-line {
+  display: flex; align-items: center; gap: 10px; padding: 8px 0; margin: 0; border: 0;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09); background: transparent;
+  font: inherit; font-size: 13px; line-height: 20px; color: inherit; text-align: left; cursor: pointer;
+}
+.upcoming-line:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
+.upcoming-line ki-icon { width: 14px; height: 14px; color: var(--vv-ink-3); flex: none; }
+.upcoming-what { flex: 1 1 auto; }

@@ -1,7 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { es, fill } from '../copy/es';
-import type { ReviewProgress, ReviewStage } from '../engine/bindings';
+import type { ReviewProgress, ReviewStage, SameModelReason } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
+import { ModelsStore } from './models.store';
 import { ReviewStore } from './review.store';
 import { type Loaded, WorkStore } from './work.store';
 
@@ -12,6 +13,7 @@ export class ConsistencyStore {
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
   private readonly review = inject(ReviewStore);
+  private readonly models = inject(ModelsStore);
   private readonly run = signal<ReviewProgress | null>(null);
   private readonly target = signal<Loaded | null>(null);
   private readonly starting = signal(false);
@@ -37,6 +39,16 @@ export class ConsistencyStore {
       default: return null;
     }
   });
+  /**
+   * Why the model that checks is also one of the models that write, when it is: Claude checks and Claude drafts or
+   * answers the chat (the pair "one writes, another reviews" is broken for this run).
+   */
+  readonly sameModel = computed<SameModelReason | null>(() => {
+    const run = this.result();
+    if (run?.provider !== 'claude') return null;
+    const writers = [this.models.modelOf('draft') ?? 'claude', this.models.modelOf('chat') ?? 'claude'];
+    return writers.includes('claude') ? run.sameModelReason ?? 'chosen' : null;
+  });
   readonly activity = computed(() => {
     const provider = this.provider();
     return this.busy() && provider ? fill(es.consistency.activity, { provider }) : null;
@@ -57,7 +69,7 @@ export class ConsistencyStore {
       await this.engine.startConsistency(workId, branchId, loaded.revision);
     } catch {
       this.receive({
-        workId, branchId, commentId: null, stage: 'error', provider: null, fallback: false, consistency: true,
+        workId, branchId, commentId: null, stage: 'error', provider: null, fallback: false, copyedit: false, sameModelReason: null, consistency: true,
         lens: null, commentsByLens: [], resetAt: null,
       });
     }

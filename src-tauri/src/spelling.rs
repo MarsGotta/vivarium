@@ -42,3 +42,26 @@ pub(crate) fn check(
         Err(EngineError::Io("spelling requires macOS".into()))
     }
 }
+
+/// The checker's guesses for one misspelt word, shaped for the spelling menu. Offline, and only on
+/// the main thread, which owns the system checker.
+pub(crate) fn suggestions(app: &AppHandle, word: &str) -> Result<Vec<String>, EngineError> {
+    #[cfg(debug_assertions)]
+    if let Ok(words) = std::env::var("VIVARIUM_DEBUG_SPELLING")
+        && !words.is_empty()
+    {
+        return Ok(vivarium_engine::suggestions(
+            word,
+            vivarium_engine::fixed_suggestions(word, &words),
+        ));
+    }
+
+    #[cfg(target_os = "macos")]
+    return mac::suggestions(app, word).map(|guesses| vivarium_engine::suggestions(word, guesses));
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, word);
+        Err(EngineError::Io("spelling requires macOS".into()))
+    }
+}

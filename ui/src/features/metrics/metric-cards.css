@@ -32,6 +32,26 @@
   grid-column: 1;
 }
 
+.card.flat {
+  grid-column: 1;
+}
+
+.card.crutch {
+  grid-column: 2;
+}
+
+/* MetricasOficio.dc.html spaces the three cards of the craft view by 6px. */
+.card.flat,
+.card.crutch,
+.card.deliveries {
+  gap: 6px;
+}
+
+.stretch {
+  text-decoration: none;
+  color: inherit;
+}
+
 .card.pairs,
 .card.deliveries {
   grid-column: 3;
@@ -48,6 +68,8 @@ strong {
 
   .card,
   .card.dormant,
+  .card.flat,
+  .card.crutch,
   .card.pairs,
   .card.deliveries {
     grid-column: 1;

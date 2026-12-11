@@ -245,6 +245,72 @@ pub struct HandFile {
     pub reason: HandReason,
 }
 
+/// What the author decided about a file that cannot be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum FileDecision {
+    /// Archive it as it is, to pass it by hand later.
+    Archive,
+    /// Leave it where it is, untouched.
+    Skip,
+}
+
+/// A file of the folder that is not Markdown or not text, and what the author decided about it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadableFile {
+    /// The file, relative to the folder.
+    pub path: String,
+    /// What the author decided, once they did.
+    pub decision: Option<FileDecision>,
+}
+
+/// What the author decided about a file that is already there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ConflictChoice {
+    /// Keep the file that is there; the one the bible brings is not made.
+    Keep,
+    /// Make the one the bible brings; the file that was there is archived first.
+    UseBible,
+}
+
+/// What a file that is already there would be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ConflictKind {
+    /// A root.
+    Root,
+    /// A branch.
+    Branch,
+    /// Anything else the conversion makes.
+    Document,
+}
+
+/// A file the conversion would make and that is already there with other bytes.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MigrationConflict {
+    /// The file, relative to the folder.
+    pub path: String,
+    /// What it is called: the title it has.
+    pub name: String,
+    /// What it is.
+    pub kind: ConflictKind,
+    /// What the author decided, once they did.
+    pub choice: Option<ConflictChoice>,
+}
+
+/// The two versions of a file that is already there: the one in the tree and the one the bible brings.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictTexts {
+    /// What the file in the tree says.
+    pub current: String,
+    /// What the conversion would make of it.
+    pub incoming: String,
+}
+
 /// What the migration did.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -277,6 +343,10 @@ pub struct Migration {
     pub plan: Vec<PlanRow>,
     /// The proposal, once the AI made it.
     pub groups: Vec<MigrationGroup>,
+    /// The files that cannot be read, which wait for the author to say what happens to them.
+    pub unreadable: Vec<UnreadableFile>,
+    /// The files that are already in the tree and that the conversion would make otherwise.
+    pub conflicts: Vec<MigrationConflict>,
     /// Files converted.
     pub done: u32,
     /// Files to convert.

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { KiButton, KiCard, KiIcon, KiProgress, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
+import { Engine } from '../../engine/engine.service';
 import { ConnectionsStore } from '../../state/connections.store';
 
 @Component({
@@ -11,6 +12,7 @@ import { ConnectionsStore } from '../../state/connections.store';
   styleUrl: './connection-card.css',
 })
 export class CodexCard {
+  private readonly engine = inject(Engine);
   protected readonly store = inject(ConnectionsStore);
   protected readonly copy = es.codex;
   protected readonly connections = es.connections;
@@ -19,6 +21,8 @@ export class CodexCard {
     switch (this.state()) {
       case 'connecting':
         return { status: this.connections.connecting, body: this.copy.connectingBody, tone: 'info' } as const;
+      case 'missing':
+        return { status: this.connections.missing, body: this.connections.codexMissingBody, tone: 'neutral' } as const;
       case 'expired':
         return { status: this.copy.expired, body: this.copy.expiredBody, tone: 'warning' } as const;
       case 'error':
@@ -27,4 +31,15 @@ export class CodexCard {
         return null;
     }
   });
+  protected readonly setupFailed = signal(false);
+
+  /** Opens OpenAI's instructions for the Codex command, as Claude's card does for Claude Code. */
+  protected async install(): Promise<void> {
+    this.setupFailed.set(false);
+    try {
+      await this.engine.codexSetup();
+    } catch {
+      this.setupFailed.set(true);
+    }
+  }
 }

@@ -18,7 +18,9 @@ use crate::{
 };
 
 mod declared;
+mod knowledge;
 use declared::{Declared, read_declared};
+pub(crate) use knowledge::read_knowledge;
 
 /// A map scope supplied by the work's kit and tree.
 #[derive(Serialize, TS)]
@@ -27,6 +29,36 @@ pub struct MapGroup {
     pub id: String,
     pub label: String,
     pub trail: String,
+    /// The label of the branch this scope sits in (its episode), when it sits in one.
+    pub parent_label: Option<String>,
+    /// Whether some branch in the scope is not published.
+    pub draft: bool,
+    /// Whether any root is mentioned in the scope, so that its map would show something.
+    pub has_mentions: bool,
+}
+
+/// One root or fact as the knowledge of a root lists it.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeFact {
+    pub root_id: String,
+    pub name: String,
+    pub type_id: String,
+    /// Whether it is known only through a branch that is not published.
+    pub draft: bool,
+}
+
+/// What a root knows, or who knows it, at the end of one scope of the work.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootKnowledge {
+    pub group_id: String,
+    pub label: String,
+    pub parent_label: Option<String>,
+    /// Whether the root is itself what others know, so that the lists say who knows it.
+    pub declares: bool,
+    pub knows: Vec<KnowledgeFact>,
+    pub unaware: Vec<KnowledgeFact>,
 }
 
 /// A named fact and where it stands at the end of the scope.
@@ -114,8 +146,10 @@ pub struct MapView {
     pub group_level: Option<LevelInfo>,
 }
 
-pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 7] {
+pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 9] {
     [
+        KnowledgeFact::decl(config),
+        RootKnowledge::decl(config),
         MapGroup::decl(config),
         MapKnowledge::decl(config),
         MapFact::decl(config),
@@ -154,7 +188,7 @@ pub(crate) fn read_map(
         nodes,
         edges,
         types: kit.map_or_else(Vec::new, |_| types.to_vec()),
-        groups: scope.options(),
+        groups: scope.options(&appearances.owners),
         group_id: group_id.map(str::to_owned),
         suggested_group: scope.suggested(),
         group_level: scope.level.map(LevelInfo::from),
@@ -215,7 +249,7 @@ impl<'a> Scope<'a> {
         self.group.is_none() || self.owners[index] == self.group
     }
 
-    fn options(&self) -> Vec<MapGroup> {
+    fn options(&self, mentioned: &BTreeSet<usize>) -> Vec<MapGroup> {
         self.branches
             .iter()
             .enumerate()
@@ -224,6 +258,11 @@ impl<'a> Scope<'a> {
                 id: node.id.clone(),
                 label: node.label.clone(),
                 trail: trail(self.branches, index).join(" · "),
+                parent_label: node.parent.map(|at| self.branches[at].label.clone()),
+                draft: self.branches.iter().enumerate().any(|(at, branch)| {
+                    self.owners[at] == Some(index) && branch.saved_status == Some(Status::Draft)
+                }),
+                has_mentions: mentioned.contains(&index),
             })
             .collect()
     }
@@ -262,6 +301,8 @@ fn group_owners(branches: &[Node], level: Option<&str>) -> Vec<Option<usize>> {
 
 #[derive(Default)]
 struct Appearances {
+    /// The scopes any root is mentioned in, whichever scope the map shows.
+    owners: BTreeSet<usize>,
     counts: BTreeMap<String, usize>,
     groups: BTreeMap<String, BTreeSet<usize>>,
     first: BTreeMap<String, (usize, usize, u32)>,
@@ -284,16 +325,21 @@ impl Appearances {
             .map(|root| root.summary.clone())
             .collect();
         let mentions = Mentions::read_at(directory, Arc::new(RootNames::from_roots(names)))?;
-        for (index, branch) in scope
-            .branches
-            .iter()
-            .enumerate()
-            .filter(|(at, _)| scope.includes(*at))
-        {
+        for (index, branch) in scope.branches.iter().enumerate() {
             let Some((_, edges)) = mentions.branch_edges(cache, &branch.id, None) else {
                 continue;
             };
-            for edge in edges.into_iter().filter(|edge| edge.former_name.is_none()) {
+            let edges: Vec<_> = edges
+                .into_iter()
+                .filter(|edge| edge.former_name.is_none())
+                .collect();
+            if let (Some(owner), false) = (scope.owners[index], edges.is_empty()) {
+                result.owners.insert(owner);
+            }
+            if !scope.includes(index) {
+                continue;
+            }
+            for edge in edges {
                 *result.counts.entry(edge.root.clone()).or_default() += 1;
                 if let Some(owner) = scope.owners[index] {
                     result

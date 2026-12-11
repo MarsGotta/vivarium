@@ -1,0 +1,420 @@
+//! The open work, its tree of branches and their versions.
+
+use super::{Reply, blocking};
+use crate::{
+    clock,
+    shell::{self, Closing},
+};
+use tauri::{AppHandle, State};
+use vivarium_engine::{
+    AddOption, AddedBranch, BlockEdit, BranchMove, BranchView, CommentAction, CommentCard,
+    CommentEditState, CommentReceipt, Engine, MovedBranch, NamedOutcome, PlannedReceipt,
+    PracticeGuide, Preparation, Resume, SaveReceipt, SpaceDocument, SpaceDocumentView, TreeEdit,
+    VersionList, VersionText, WorkView,
+};
+
+area! {
+    open_work,
+    serve_work,
+    resume,
+    clock_now,
+    close_work,
+    open_branch,
+    peek_branch,
+    branch_comments,
+    save_branch,
+    comment_action,
+    add_options,
+    add_branch,
+    move_branch,
+    rename_branch,
+    archive_branch,
+    restore_branch,
+    branch_preparation,
+    confirm_close,
+    branch_versions,
+    root_versions,
+    version_text,
+    restore_version,
+    save_named_version,
+    keep_unsaved_text,
+    set_menu_state,
+    menu_state,
+    practice_guide,
+    open_space_document,
+    save_space_document,
+    create_space_document,
+    set_branch_planned,
+}
+
+#[tauri::command]
+async fn open_work(engine: State<'_, Engine>, work_id: String) -> Reply<WorkView> {
+    blocking(&engine, move |engine| engine.open_work(&work_id)).await
+}
+
+#[tauri::command]
+async fn serve_work(engine: State<'_, Engine>, work_id: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.serve_work(&work_id);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn resume(engine: State<'_, Engine>, work_id: String) -> Reply<Resume> {
+    blocking(&engine, move |engine| engine.resume(&work_id)).await
+}
+
+/// What moment it is for the app, in seconds since 1970: the system's, or the one the debug build
+/// was told to read.
+#[tauri::command]
+fn clock_now() -> u32 {
+    clock::now()
+}
+
+#[tauri::command]
+async fn close_work(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, |engine| {
+        engine.close_work();
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn open_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<BranchView> {
+    blocking(&engine, move |engine| {
+        engine.open_branch(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn peek_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<BranchView> {
+    blocking(&engine, move |engine| {
+        engine.peek_branch(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn branch_comments(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    revision: String,
+) -> Reply<Vec<CommentCard>> {
+    blocking(&engine, move |engine| {
+        engine.branch_comments(&work_id, &branch_id, &revision)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn save_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    blocks: Vec<BlockEdit>,
+    base: String,
+    keep_mine: bool,
+    review: Option<CommentEditState>,
+) -> Reply<SaveReceipt> {
+    blocking(&engine, move |engine| {
+        engine.save_branch(&work_id, &branch_id, blocks, &base, keep_mine, review)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn comment_action(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    revision: String,
+    action: CommentAction,
+) -> Reply<CommentReceipt> {
+    blocking(&engine, move |engine| {
+        let at = chrono::DateTime::from_timestamp(i64::from(clock::now()), 0)
+            .map_or_else(String::new, |time| time.to_rfc3339());
+        engine.comment_action(
+            &work_id,
+            &branch_id,
+            &revision,
+            action,
+            &shell::decision_date(),
+            &at,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn add_options(
+    engine: State<'_, Engine>,
+    work_id: String,
+    around_id: Option<String>,
+) -> Reply<Vec<AddOption>> {
+    blocking(&engine, move |engine| {
+        engine.add_options(&work_id, around_id.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn add_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    parent_id: Option<String>,
+    level: String,
+) -> Reply<AddedBranch> {
+    blocking(&engine, move |engine| {
+        engine.add_branch(&work_id, parent_id.as_deref(), &level)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn move_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    action: BranchMove,
+) -> Reply<MovedBranch> {
+    blocking(&engine, move |engine| {
+        engine.move_branch(&work_id, &branch_id, &action)
+    })
+    .await
+}
+
+/// Gives a branch a name of the author's own, or takes it away when no name is given.
+#[tauri::command]
+async fn rename_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    name: Option<String>,
+) -> Reply<TreeEdit> {
+    blocking(&engine, move |engine| {
+        engine.rename_branch(&work_id, &branch_id, name.as_deref())
+    })
+    .await
+}
+
+/// Archives a branch that is not published: its file stays where it is, out of the tree.
+#[tauri::command]
+async fn archive_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<TreeEdit> {
+    blocking(&engine, move |engine| {
+        engine.archive_branch(&work_id, &branch_id, &shell::decision_date())
+    })
+    .await
+}
+
+/// Takes an archived branch back into the tree.
+#[tauri::command]
+async fn restore_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<TreeEdit> {
+    blocking(&engine, move |engine| {
+        engine.restore_branch(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn branch_preparation(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<Option<Preparation>> {
+    blocking(&engine, move |engine| {
+        engine.branch_preparation(&work_id, &branch_id)
+    })
+    .await
+}
+
+/// The UI has saved what the author typed, or had nothing to save. What was saved and is in no
+/// version yet goes into one, and then the app may close.
+#[tauri::command]
+async fn confirm_close(
+    app: AppHandle,
+    engine: State<'_, Engine>,
+    closing: State<'_, Closing>,
+) -> Reply<()> {
+    blocking(&engine, |engine| {
+        engine.shutdown();
+        Ok(())
+    })
+    .await?;
+    closing.allow();
+    app.exit(0);
+    Ok(())
+}
+
+/// What the Versions tab lists for a branch: when its file last changed, and the versions that
+/// changed it, newest first. Nothing is written.
+#[tauri::command]
+async fn branch_versions(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<VersionList> {
+    blocking(&engine, move |engine| {
+        engine.branch_versions(&work_id, &branch_id)
+    })
+    .await
+}
+
+/// What the root card's history lists for a root file. Nothing is written.
+#[tauri::command]
+async fn root_versions(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+) -> Reply<VersionList> {
+    blocking(&engine, move |engine| {
+        engine.root_versions(&work_id, &root_id)
+    })
+    .await
+}
+
+/// A version of a branch as blocks, to be read without editing. Nothing is written.
+#[tauri::command]
+async fn version_text(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    version_id: String,
+) -> Reply<VersionText> {
+    blocking(&engine, move |engine| {
+        engine.version_text(&work_id, &branch_id, &version_id)
+    })
+    .await
+}
+
+/// Puts a version's exact bytes back into the open branch's file and records the result as a new
+/// version.
+#[tauri::command]
+async fn restore_version(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    version_id: String,
+) -> Reply<BranchView> {
+    blocking(&engine, move |engine| {
+        engine.restore_version(&work_id, &branch_id, &version_id)
+    })
+    .await
+}
+
+/// Records the branch as it is saved as a version with the author's name.
+#[tauri::command]
+async fn save_named_version(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    name: String,
+) -> Reply<NamedOutcome> {
+    blocking(&engine, move |engine| {
+        engine.save_named_version(&work_id, &branch_id, &name)
+    })
+    .await
+}
+
+/// Keeps the text the author typed and has not saved as a version, without writing the file, while
+/// they are asked which of two versions to keep.
+#[tauri::command]
+async fn keep_unsaved_text(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    blocks: Vec<BlockEdit>,
+) -> Reply<bool> {
+    blocking(&engine, move |engine| {
+        engine.keep_unsaved_text(&work_id, &branch_id, blocks)
+    })
+    .await
+}
+
+/// Tells the macOS menu which of its actions the screen can do now; the rest are unavailable.
+#[tauri::command]
+fn set_menu_state(app: AppHandle, enabled: Vec<String>) {
+    crate::menu::enable(&app, &enabled);
+}
+
+/// The items of the macOS menu with whether each is available now.
+#[tauri::command]
+fn menu_state(app: AppHandle) -> Vec<(String, bool)> {
+    crate::menu::state(&app)
+}
+
+/// What the author practises now, read from the practice guide.
+#[tauri::command]
+async fn practice_guide(engine: State<'_, Engine>) -> Reply<PracticeGuide> {
+    blocking(&engine, |engine| engine.practice_guide()).await
+}
+
+/// Reads a document the author keeps in the space itself: the practice guide or its log.
+#[tauri::command]
+async fn open_space_document(
+    engine: State<'_, Engine>,
+    document: SpaceDocument,
+) -> Reply<SpaceDocumentView> {
+    blocking(&engine, move |engine| engine.open_space_document(document)).await
+}
+
+/// Saves the text of a document of the space, only over the bytes it was read from.
+#[tauri::command]
+async fn save_space_document(
+    engine: State<'_, Engine>,
+    document: SpaceDocument,
+    text: String,
+    base: String,
+) -> Reply<SpaceDocumentView> {
+    blocking(&engine, move |engine| {
+        engine.save_space_document(document, &text, &base)
+    })
+    .await
+}
+
+/// Creates a document of the space from the kit's starting text, unless it exists.
+#[tauri::command]
+async fn create_space_document(
+    engine: State<'_, Engine>,
+    document: SpaceDocument,
+) -> Reply<SpaceDocumentView> {
+    blocking(&engine, move |engine| {
+        engine.create_space_document(document)
+    })
+    .await
+}
+
+/// Sets the planned delivery date of the open branch, or clears it when no date is given.
+#[tauri::command]
+async fn set_branch_planned(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    planned: Option<String>,
+    base: String,
+) -> Reply<PlannedReceipt> {
+    blocking(&engine, move |engine| {
+        engine.set_branch_planned(&work_id, &branch_id, planned.as_deref(), &base)
+    })
+    .await
+}

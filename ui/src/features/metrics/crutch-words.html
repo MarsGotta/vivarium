@@ -1,0 +1,27 @@
+<div class="head">
+  <h2 class="vv-eyebrow">{{ copy.crutch }}</h2>
+  <button type="button" class="change" (click)="editing.set(!editing())">{{ editing() ? copy.crutchDone : copy.crutchChange }}</button>
+</div>
+@if (editing()) {
+  <div class="words">
+    @for (word of words(); track word) {
+      <span class="word">
+        {{ quoted(word) }}<ki-icon-button variant="quaternary" size="xs" [label]="removeLabel(word)" (click)="removeWord(word)"><ki-icon name="x" /></ki-icon-button>
+      </span>
+    }
+  </div>
+  <form (submit)="addWord($event)">
+    <ki-input #wordInput name="crutch" [attr.label]="copy.crutchLabel" [label]="copy.crutchLabel" [value]="draft().value"
+      (input)="typeWord(wordInput.value)" size="sm" [placeholder]="copy.crutchPlaceholder" [spellcheck]="false" autocorrect="off" autocapitalize="off">
+      <ki-button slot="action" variant="secondary" size="sm" type="submit">{{ copy.crutchAdd }}</ki-button>
+    </ki-input>
+  </form>
+} @else if (words().length) {
+  <span>{{ words().map(quoted).join(', ') }}</span>
+} @else {
+  <span class="vv-meta">{{ copy.crutchNone }}</span>
+}
+<span class="vv-meta">{{ copy.crutchNote }}</span>
+@if (failed()) {
+  <span class="vv-meta" role="status">{{ copy.crutchFailed }}</span>
+}

@@ -9,14 +9,20 @@
     </ki-button>
   </ki-alert>
 } @else if (chat.turn()?.stage === 'usageLimit') {
-  <ki-alert tone="warning" [heading]="copy.limit">{{ limit() }}
-    <ki-button slot="actions" variant="secondary" size="sm" [disabled]="chat.blocked()" (click)="chat.retry()">{{ copy.retry }}</ki-button>
+  <ki-alert tone="warning" [heading]="heading()">{{ limit() }}@if (chat.codexOffered()) { {{ copy.limitContinue }}}
+    @if (chat.codexOffered()) {
+      <ki-button slot="actions" variant="secondary" size="sm" [disabled]="chat.blocked()" (click)="chat.continueWithCodex()">{{ copy.continueCodex }}</ki-button>
+    } @else {
+      <ki-button slot="actions" variant="secondary" size="sm" [disabled]="chat.blocked()" (click)="chat.retry()">{{ copy.retry }}</ki-button>
+    }
   </ki-alert>
 } @else if (error()) {
   <div class="error">
     <ki-icon name="circle-alert" aria-hidden="true" />
     <span role="status">{{ error() }}</span>
-    @if (!chat.issue()) {
+    @if (chat.issue() === 'undo') {
+      <ki-button variant="secondary" size="xs" (click)="chat.openVersions()">{{ copy.openVersions }}</ki-button>
+    } @else if (!chat.issue()) {
       <ki-button variant="secondary" size="xs" [disabled]="chat.blocked()" (click)="chat.retry()">{{ copy.retry }}</ki-button>
     }
   </div>

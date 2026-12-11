@@ -24,6 +24,7 @@ import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-mar
 import { closeHistory } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
 
+import { UNKNOWN_NAME_KEY, UnknownNameMarks, unknownNameDecorations } from './unknown-name-marks';
 import { SPELLING_KEY, SpellingChanges, SpellingMarks, type PositionedParagraph, type SpellingTarget } from './spelling-marks';
 
 const CHECKPOINT = 'commentCheckpoint';
@@ -84,6 +85,7 @@ export class ProseEditor {
         UniqueBlockIds,
         KeepFixedBlocks,
         NormMarks,
+        UnknownNameMarks,
         ...(spelling ? [SpellingMarks.configure({ open: spelling.open })] : []),
         ...(options.mentionsChanged ? [MentionMarks] : []),
         ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
@@ -363,6 +365,21 @@ export class ProseEditor {
     view.focus();
   }
 
+  /** The words the spelling check marks right now, one entry per mark. */
+  spellingWords(): string[] {
+    const marks = SPELLING_KEY.getState(this.editor.state)?.decorations.find() ?? [];
+    return marks.flatMap((mark) => typeof mark.spec['word'] === 'string' ? [mark.spec['word'] as string] : []);
+  }
+
+  /** Replaces a marked word with the author's choice, as one undoable step; false when the text has moved on. */
+  replaceSpelled(target: SpellingTarget, text: string): boolean {
+    const { state, view } = this.editor;
+    if (target.to > state.doc.content.size || state.doc.textBetween(target.from, target.to) !== target.word) return false;
+    view.dispatch(state.tr.insertText(text, target.from, target.to));
+    view.focus();
+    return true;
+  }
+
   spellingParagraphs(whole: boolean): { whole: boolean; paragraphs: PositionedParagraph[] } {
     return this.spellingChanges.collect(this.editor.state.doc, whole);
   }
@@ -372,6 +389,12 @@ export class ProseEditor {
     view.dispatch(state.tr.setMeta(SPELLING_KEY, { whole, paragraphs, ranges }));
     this.spellingChanges.reset(false);
     return SPELLING_KEY.getState(this.editor.state)?.count ?? 0;
+  }
+
+  /** Underlines, dashed, the names the check says look like a root's and are not one. Only a decoration: no byte of the text changes. */
+  showUnknownNames(words: readonly string[]): void {
+    const { state, view } = this.editor;
+    view.dispatch(state.tr.setMeta(UNKNOWN_NAME_KEY, unknownNameDecorations(state.doc, words)));
   }
 
   focusCaret(): void {

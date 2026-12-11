@@ -1,0 +1,83 @@
+//! The window and the system around the app.
+
+use super::{Reply, blocking};
+use crate::{finder, shell};
+use tauri::{AppHandle, State};
+use vivarium_engine::{ApiError, Engine, ErrorCode, RevealTarget, SystemPane};
+
+area! {
+    reveal_in_finder,
+    open_in_default_app,
+    open_system_settings,
+    set_focus_chrome,
+    open_settings,
+    #[cfg(debug_assertions)]
+    debug_appearance,
+}
+
+#[tauri::command]
+fn set_focus_chrome<R: tauri::Runtime>(
+    window: tauri::WebviewWindow<R>,
+    focused: bool,
+) -> Reply<()> {
+    shell::set_focus_chrome(&window, focused).map_err(|detail| ApiError {
+        code: ErrorCode::Io,
+        detail: Some(detail.to_string()),
+    })
+}
+
+/// Opens the Settings window beside the main one, or brings it to the front when it is open.
+#[tauri::command]
+fn open_settings(app: AppHandle) -> Reply<()> {
+    crate::settings_window::open(&app).map_err(|detail| ApiError {
+        code: ErrorCode::Io,
+        detail: Some(detail),
+    })
+}
+
+/// Debug builds only: switches every window of the app to the appearance named, as macOS does to
+/// them when the system changes, so a check can watch the app follow the system. The installed app
+/// has no such command: it takes the appearance from the system and from Settings.
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn debug_appearance(app: AppHandle, appearance: String) -> Reply<()> {
+    use tauri::Manager;
+
+    let Some(theme) = shell::debug_theme(&appearance) else {
+        return Err(ApiError {
+            code: ErrorCode::Invalid,
+            detail: Some(format!("unknown appearance {appearance}")),
+        });
+    };
+    for window in app.webview_windows().values() {
+        window.set_theme(Some(theme)).map_err(|error| ApiError {
+            code: ErrorCode::Io,
+            detail: Some(error.to_string()),
+        })?;
+    }
+    Ok(())
+}
+
+/// Shows a file or folder of the space in the Finder. The engine resolves the target to its path.
+#[tauri::command]
+async fn reveal_in_finder(engine: State<'_, Engine>, target: RevealTarget) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        finder::reveal(&engine.reveal_path(&target)?)
+    })
+    .await
+}
+
+/// Opens a file of the space in the program the Mac assigns to it.
+#[tauri::command]
+async fn open_in_default_app(engine: State<'_, Engine>, target: RevealTarget) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        finder::open(&engine.reveal_path(&target)?)
+    })
+    .await
+}
+
+/// Opens a page of System Settings.
+#[tauri::command]
+async fn open_system_settings(pane: SystemPane) -> Reply<()> {
+    finder::settings(pane).map_err(|error| error.to_api())
+}

@@ -46,7 +46,7 @@
       </span>
     }
     <ki-icon [name]="icon" aria-hidden="true" />
-    <span class="root-row-name">{{ root.name }}</span>
+    <span class="root-row-name" [class.obsolete]="root.deprecated">{{ root.name }}</span>
     @if (root.malformed) {
       <ki-icon class="root-mark" name="triangle-alert" aria-hidden="true" />
     }

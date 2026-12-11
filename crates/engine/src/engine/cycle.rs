@@ -1,6 +1,10 @@
-use std::{io, path::Path, sync::mpsc};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    sync::mpsc,
+};
 
-use vivarium_core::{field, is_published, split};
+use vivarium_core::{field, split};
 
 use super::{Engine, EngineEvent, WorkServer, lock};
 use crate::ai;
@@ -30,6 +34,7 @@ impl Engine {
             version,
             keeps_versions,
             prepared: record.prepared() || saved,
+            plan_label: crate::kit::preparation(&self.kit).map(|config| config.plan_label),
             proposals: record.visible_proposals(saved),
         })
     }
@@ -85,6 +90,8 @@ impl Engine {
         let write = self.close_writer(&work, branch.to_owned());
         let voice = self.close_voice_writer(&work, branch.to_owned());
         let read_voice = self.close_voice_reader();
+        let plan = self.close_plan(&work, branch);
+        let practice = self.close_practice(&work, branch);
         let complete = self.close_completion(work, branch.to_owned());
         let (send, receive) = mpsc::channel();
         server.close = Some(ai::close::start(
@@ -95,6 +102,8 @@ impl Engine {
                 write,
                 voice,
                 read_voice,
+                plan,
+                practice,
                 complete,
                 audit,
                 result: send,
@@ -128,6 +137,66 @@ impl Engine {
             }
             Record::read(work, &branch)?.propose(&mut state.store, work, change, &types)
         })
+    }
+
+    /// The plan of the part's episode, by the level the kit says holds the plan, with the writer of
+    /// its proposals.
+    fn close_plan(
+        &self,
+        work: &store::Directory,
+        branch: &str,
+    ) -> Option<(String, ai::close::PlanWriter)> {
+        let config = crate::kit::preparation(&self.kit)?;
+        let nodes = tree::scan_open(work, &self.kit);
+        let at = nodes.iter().position(|node| node.id == branch)?;
+        let plan = std::iter::successors(Some(at), |&index| nodes[index].parent)
+            .find(|&index| nodes[index].level.id == config.plan_level)
+            .map(|index| nodes[index].id.clone())?;
+        let weak = std::sync::Arc::downgrade(&self.state);
+        let (branch, path) = (branch.to_owned(), plan.clone());
+        let write: ai::close::PlanWriter = Box::new(move |work, change| {
+            let state = weak.upgrade().ok_or_else(missing)?;
+            let mut state = lock(&state);
+            let _files = store::review::lock_at(work)?;
+            if !work.is_current() {
+                return Err(missing());
+            }
+            Record::read(work, &branch)?.propose_plan(&mut state.store, work, &path, change)
+        });
+        Some((plan, write))
+    }
+
+    /// The practice guide's reader and the writer of practice log entries, when the author space
+    /// has a guide to read.
+    fn close_practice(
+        &self,
+        work: &store::Directory,
+        branch: &str,
+    ) -> Option<(ai::close::VoiceReader, ai::close::PracticeWriter)> {
+        let config = crate::kit::preparation(&self.kit)?;
+        let guide = std::path::PathBuf::from(&config.practice_guide);
+        crate::voice::space_of(work).ok()?.read(&guide).ok()?;
+        let read: ai::close::VoiceReader = Box::new(move |work| {
+            let bytes = crate::voice::space_of(work)?.read(&guide)?;
+            String::from_utf8(bytes).map_err(|error| io::Error::other(error).into())
+        });
+        let weak = std::sync::Arc::downgrade(&self.state);
+        let branch = branch.to_owned();
+        let write: ai::close::PracticeWriter = Box::new(move |work, change| {
+            let state = weak.upgrade().ok_or_else(missing)?;
+            let mut state = lock(&state);
+            let _files = store::review::lock_at(work)?;
+            if !work.is_current() {
+                return Err(missing());
+            }
+            Record::read(work, &branch)?.propose_practice(
+                &mut state.store,
+                &config.practice_log,
+                &config.practice_log_title,
+                &change.entry,
+            )
+        });
+        Some((read, write))
     }
 
     fn close_completion(&self, work: store::Directory, branch: String) -> ai::close::Completion {
@@ -190,8 +259,9 @@ impl Engine {
         let root = state.root()?;
         record.check_finish(saved_close(root, &record))?;
         let id = record.id().ok_or_else(missing)?;
-        let mut paths = record.version_paths();
-        paths.push(Path::new(branch));
+        let mut paths = record.version_paths(work);
+        paths.push(Path::new(branch).to_path_buf());
+        let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
         let saved = store::record_close(root, work, &subject, branch, id, &(self.now)(), &paths)
             .ok_or_else(|| {
                 EngineError::SaveFailed("the named version could not be saved".to_owned())
@@ -228,9 +298,8 @@ impl Engine {
             })
             .ok_or_else(missing)?;
         let source = String::from_utf8(work.read(Path::new(branch))?).map_err(io::Error::other)?;
-        if !is_published(&source) {
-            return Err(missing());
-        }
+        // A part that is still a draft may be closed too (owner decision 2026-12-11): it has no
+        // publication day, and the version still says which part the cycle closed.
         let parent = node.parent.and_then(|index| nodes.get(index));
         let name = parent.map_or_else(
             || version_label(node),
@@ -268,5 +337,5 @@ fn version_label(node: &tree::Node) -> String {
 }
 
 fn missing() -> EngineError {
-    EngineError::Invalid("the published branch or its close is no longer available".to_owned())
+    EngineError::Invalid("the branch or its close is no longer available".to_owned())
 }
