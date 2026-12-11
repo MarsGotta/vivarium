@@ -21,6 +21,7 @@ mod versions;
 mod decisions;
 mod directory;
 pub(crate) mod review;
+mod root_move;
 
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsString;
@@ -88,10 +89,61 @@ impl Store {
         Ok(())
     }
 
+    pub(crate) fn write_in(
+        &mut self,
+        directory: &Directory,
+        relative: &Path,
+        bytes: &[u8],
+        base: &str,
+    ) -> Result<(), WriteError> {
+        let path = directory.path().join(relative);
+        let proof = self.review_write(&path);
+        let parent = directory.parent_of(relative, false)?;
+        let name = relative
+            .file_name()
+            .ok_or_else(|| io::Error::other("missing document name"))?;
+        if !directory.is_current() {
+            return Err(WriteError::Changed);
+        }
+        write_stamped(parent.as_fd(), Path::new(name), bytes, base)?;
+        self.remember_write(SavedFile::new(&path, bytes.to_vec()), proof);
+        Ok(())
+    }
+
     pub(crate) fn create(&mut self, path: &Path, bytes: &[u8]) -> io::Result<()> {
         let proof = self.review_write(path);
         create_new(CWD, path, bytes)?;
         self.remember_write(SavedFile::new(path, bytes.to_vec()), proof);
+        Ok(())
+    }
+
+    pub(crate) fn write_inside(
+        &mut self,
+        work: &Directory,
+        relative: &Path,
+        bytes: &[u8],
+        base: &str,
+    ) -> Result<(), WriteError> {
+        let (parent, name) = destination(work, relative, false)?;
+        let path = work.path().join(relative);
+        let proof = self.review_write(&path);
+        write_stamped(parent.as_fd(), name, bytes, base)?;
+        self.remember_write(SavedFile::new(&path, bytes.to_vec()), proof);
+        Ok(())
+    }
+
+    pub(crate) fn create_inside(
+        &mut self,
+        work: &Directory,
+        relative: &Path,
+        bytes: &[u8],
+        parents: bool,
+    ) -> io::Result<()> {
+        let (parent, name) = destination(work, relative, parents)?;
+        let path = work.path().join(relative);
+        let proof = self.review_write(&path);
+        create_new(parent.as_fd(), name, bytes)?;
+        self.remember_write(SavedFile::new(&path, bytes.to_vec()), proof);
         Ok(())
     }
 
@@ -172,12 +224,8 @@ impl Store {
     }
 
     /// Observes writes only for the open work and while its review is active.
-    pub(crate) fn review_integrity(
-        &mut self,
-        work: Directory,
-        branch: &str,
-    ) -> Arc<ReviewIntegrity> {
-        let audit = Arc::new(ReviewIntegrity::new(work, branch));
+    pub(crate) fn review_integrity(&mut self, work: Directory) -> Arc<ReviewIntegrity> {
+        let audit = Arc::new(ReviewIntegrity::new(work));
         self.review_writes = Arc::downgrade(&audit);
         audit
     }
@@ -225,6 +273,30 @@ impl Store {
     #[cfg(test)]
     pub(crate) fn finish_pause(&mut self) {
         self.saved_at = Instant::now().checked_sub(versions::pause());
+    }
+}
+
+fn destination<'a>(
+    work: &Directory,
+    path: &'a Path,
+    parents: bool,
+) -> io::Result<(File, &'a Path)> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| io::Error::other("no file name"))?;
+    if !work.is_current() {
+        return Err(io::Error::other("the work's directory changed"));
+    }
+    Ok((work.parent_of(path, parents)?, Path::new(name)))
+}
+
+fn discard_written(dir: BorrowedFd<'_>, path: &Path, base: &str) -> Result<(), WriteError> {
+    still_holds(dir, path, base)?;
+    let aside = move_aside(dir, path)?;
+    if still_holds(dir, &aside, base).is_ok() {
+        unlinkat(dir, &aside, AtFlags::empty()).map_err(failed)
+    } else {
+        put_back(dir, path, &aside)
     }
 }
 
@@ -462,7 +534,13 @@ pub(crate) fn restore_interrupted_saves(dir: &Path) {
     let metadata = dir.join(".vivarium");
     if is_real_directory(&metadata) {
         restore_newest_first(standalone_backups(&metadata));
-        for folder in ["leaves", "comment-anchors", "comment-decisions", "close"] {
+        for folder in [
+            "leaves",
+            "comment-anchors",
+            "comment-decisions",
+            "conversations",
+            "close",
+        ] {
             let path = metadata.join(folder);
             if is_real_directory(&path) {
                 restore_folder(&path);
@@ -683,6 +761,43 @@ mod tests {
         store.retry(&taken);
         assert!(store.take(Moment::AfterPause).is_none());
         assert_eq!(store.take(Moment::Now), Some((taken, true)));
+        Ok(())
+    }
+
+    #[test]
+    fn root_move_reuses_its_reserved_redirect_after_an_interruption() -> io::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let work = Directory::open(temp.path())?;
+        let from = Path::new("roots/terms/paper.md");
+        let to = Path::new("roots/terms/materials/paper.md");
+        let original = "---\ntype: Term\n---\n\nPaper.";
+        let stub = "---\ntype: Term\nstatus: deprecated\nsuperseded_by: /roots/terms/materials/paper.md\n---\n";
+        let mut store = Store::default();
+        store.create_inside(&work, from, original.as_bytes(), true)?;
+        store.create_inside(&work, to, stub.as_bytes(), true)?;
+
+        let conflict = store.relocate_root(
+            &work,
+            (from, to),
+            &hash(b"outside"),
+            original.into(),
+            stub.into(),
+        );
+        assert!(matches!(conflict, Err(WriteError::Changed)));
+        assert_eq!(work.read(from)?, original.as_bytes());
+        assert_eq!(work.read(to)?, stub.as_bytes());
+
+        store
+            .relocate_root(
+                &work,
+                (from, to),
+                &hash(original.as_bytes()),
+                original.into(),
+                stub.into(),
+            )
+            .map_err(|error| io::Error::other(format!("{error:?}")))?;
+        assert_eq!(work.read(from)?, stub.as_bytes());
+        assert_eq!(work.read(to)?, original.as_bytes());
         Ok(())
     }
 

@@ -7,7 +7,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use vivarium_core::{
-    BranchInfo, Kit, Level, Status, new_branch_file, next_order, order_cmp, read_branch, split,
+    BranchInfo, Gender, Kit, Level, Numerals, Status, new_branch_file, next_order, order_cmp,
+    read_branch, read_branch_header, split, yaml_text,
 };
 
 use crate::error::EngineError;
@@ -35,13 +36,14 @@ struct Entry {
     file: PathBuf,
     dir: Option<PathBuf>,
     info: BranchInfo,
+    title: Option<String>,
 }
 
 /// Every branch of a work, in tree order.
 pub(crate) fn scan(work: &Path, kit: &Kit) -> Vec<Node> {
     Scan {
         work,
-        kit,
+        kit: Some(kit),
         replacement: None,
         directory: None,
     }
@@ -50,6 +52,11 @@ pub(crate) fn scan(work: &Path, kit: &Kit) -> Vec<Node> {
 
 /// Every branch read relative to the work's opened directory, without following links.
 pub(crate) fn scan_open(work: &store::Directory, kit: &Kit) -> Vec<Node> {
+    scan_package(work, Some(kit))
+}
+
+/// Reads the tree for a read-only view, using the branch's own metadata without a kit definition.
+pub(crate) fn scan_package(work: &store::Directory, kit: Option<&Kit>) -> Vec<Node> {
     Scan {
         work: work.path(),
         kit,
@@ -63,7 +70,7 @@ pub(crate) fn scan_open(work: &store::Directory, kit: &Kit) -> Vec<Node> {
 pub(crate) fn scan_with_source(work: &Path, kit: &Kit, file: &Path, source: &str) -> Vec<Node> {
     Scan {
         work,
-        kit,
+        kit: Some(kit),
         replacement: Some((file, source)),
         directory: None,
     }
@@ -72,7 +79,7 @@ pub(crate) fn scan_with_source(work: &Path, kit: &Kit, file: &Path, source: &str
 
 struct Scan<'a> {
     work: &'a Path,
-    kit: &'a Kit,
+    kit: Option<&'a Kit>,
     replacement: Option<(&'a Path, &'a str)>,
     directory: Option<&'a store::Directory>,
 }
@@ -143,25 +150,36 @@ impl Scan<'_> {
             }
             (path, None)
         };
-        let info = self.info_of(&file)?;
+        let (info, title) = self.info_of(&file)?;
         Some(Entry {
             name,
             file,
             dir,
             info,
+            title,
         })
     }
 
-    fn info_of(&self, file: &Path) -> Option<BranchInfo> {
+    fn info_of(&self, file: &Path) -> Option<(BranchInfo, Option<String>)> {
+        let source = self.source_of(file)?;
+        let front = split(&source).front;
+        if let Some(kit) = self.kit {
+            Some((read_branch(front, kit)?, None))
+        } else {
+            Some((read_branch_header(front)?, yaml_text(front, "title")))
+        }
+    }
+
+    fn source_of(&self, file: &Path) -> Option<std::borrow::Cow<'_, str>> {
         if let Some((_, source)) = self.replacement.filter(|(path, _)| *path == file) {
-            return read_branch(split(source).front, self.kit);
+            return Some(source.into());
         }
         let source = if let Some(directory) = self.directory {
-            String::from_utf8(directory.read(file.strip_prefix(self.work).ok()?).ok()?).ok()?
+            String::from_utf8(directory.read(file.strip_prefix(self.work).ok()?).ok()?).ok()
         } else {
-            fs::read_to_string(file).ok()?
+            fs::read_to_string(file).ok()
         };
-        read_branch(split(&source).front, self.kit)
+        source.map(Into::into)
     }
 }
 
@@ -171,9 +189,12 @@ fn node(
     depth: u32,
     parent: Option<usize>,
     work: &Path,
-    kit: &Kit,
+    kit: Option<&Kit>,
 ) -> Option<Node> {
-    let level = kit.level(&entry.info.level)?.clone();
+    let level = kit
+        .and_then(|kit| kit.level(&entry.info.level))
+        .cloned()
+        .unwrap_or_else(|| unconfigured_level(entry.info.level));
     let number = entry
         .info
         .order
@@ -188,7 +209,7 @@ fn node(
         id,
         parent,
         depth,
-        label: level.label_for(number),
+        label: entry.title.unwrap_or_else(|| level.label_for(number)),
         level,
         order: entry.info.order,
         number,
@@ -197,6 +218,18 @@ fn node(
         planned: entry.info.planned,
         dir: entry.dir,
     })
+}
+
+fn unconfigured_level(id: String) -> Level {
+    Level {
+        label: id.clone(),
+        noun: id.clone(),
+        plural: id.clone(),
+        id,
+        gender: Gender::Feminine,
+        compact_label: None,
+        numerals: Numerals::Arabic,
+    }
 }
 
 fn file_status(status: Status) -> NodeStatus {

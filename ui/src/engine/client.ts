@@ -8,6 +8,10 @@ import type {
   Appearance,
   BlockEdit,
   BranchView,
+  ChatAction,
+  ChatRequest,
+  ChatUpdate,
+  Conversation,
   CopyReceipt,
   ClaudeStatus,
   CloseDecision,
@@ -19,7 +23,10 @@ import type {
   CommentPlacement,
   CommentReceipt,
   ErrorCode,
+  MapView,
+  HealthFinding,
   MentionDraft,
+  MetricsDraft,
   MentionMark,
   MentionParagraph,
   PreviewRoot,
@@ -30,12 +37,13 @@ import type {
   PublishInfo,
   PublishReceipt,
   Resume,
-  ReviewLens,
+  DiscussionRequest,
   ReviewProgress,
   ReviewSelection,
   ReviewStage,
   RootCatalogue,
   RootEdits,
+  RootSummary,
   RootView,
   SaveReceipt,
   SpaceStatus,
@@ -49,6 +57,7 @@ import type {
   SpellingSettings,
   VersionList,
   VersionText,
+  WorkMetrics,
   WorkView,
 } from './bindings';
 
@@ -101,11 +110,20 @@ export const client = {
   claudeAuth: (signIn: boolean) => call<ClaudeStatus>('claude_auth', { signIn }),
   cancelClaudeAuth: () => call<void>('cancel_claude_auth'),
   claudeSetup: () => call<void>('claude_setup'),
-  startReview: (workId: string, branchId: string, lenses: ReviewLens[], selection: ReviewSelection | null) =>
+  startReview: (workId: string, branchId: string, lenses: string[], selection: ReviewSelection | null) =>
     call<void>('start_review', { workId, branchId, lenses, selection }),
+  discussComment: (workId: string, branchId: string, request: DiscussionRequest) =>
+    call<void>('discuss_comment', { workId, branchId, request }),
   cancelReview: () => call<void>('cancel_review'),
   onReviewProgress: (handler: (progress: ReviewProgress) => void): Promise<() => void> =>
     listen<ReviewProgress>('review-progress', (event) => handler(event.payload)),
+  conversations: (workId: string) => call<Conversation[]>('conversations', { workId }),
+  startChat: (workId: string, request: ChatRequest) => call<string>('start_chat', { workId, request }),
+  stopChat: (workId: string, conversationId: string) => call<void>('stop_chat', { workId, conversationId }),
+  decideChat: (workId: string, conversationId: string, proposalId: string, action: ChatAction) =>
+    call<Conversation>('decide_chat', { workId, conversationId, proposalId, action }),
+  onChatUpdated: (handler: (update: ChatUpdate) => void): Promise<() => void> =>
+    listen<ChatUpdate>('chat-updated', (event) => handler(event.payload)),
   listenSettings: (next: ListenSettings | null = null) => call<ListenSettings>('listen_settings', { next }),
   speechVoices: () => call<SpeechVoice[]>('speech_voices'),
   speechControl,
@@ -121,17 +139,27 @@ export const client = {
   // The app's clock, in seconds since 1970: the system's, or the one a debug build was told to read.
   clockNow: () => call<number>('clock_now'),
   closeWork: () => call<void>('close_work'),
+  workMap: (workId: string, group: string | null, current: string | null) => call<MapView>('work_map', { workId, group, current }),
   listRoots: (workId: string) => call<RootCatalogue>('list_roots', { workId }),
   openRoot: (workId: string, rootId: string) => call<RootView>('open_root', { workId, rootId }),
   branchMentions: (workId: string, branchId: string, paragraphs: readonly MentionParagraph[]) =>
     call<MentionMark[]>('branch_mentions', { workId, branchId, paragraphs }),
   mentionPreview: (workId: string, rootId: string) => call<PreviewRoot>('mention_preview', { workId, rootId }),
+  workMetrics: (workId: string, draft: MetricsDraft | null): Promise<WorkMetrics> => call<WorkMetrics>('work_metrics', { workId, draft }),
+  projectHealth: (workId: string): Promise<HealthFinding[]> => call<HealthFinding[]>('project_health', { workId }),
+
   rootMentions: (workId: string, rootId: string, draft: MentionDraft | null = null) =>
     call<RootMentions>('root_mentions', { workId, rootId, draft }),
   dismissMention: (workId: string, branchId: string, revision: string, mark: MentionMark) =>
     call<void>('dismiss_mention', { workId, branchId, revision, mark }),
-  previewRoot: (workId: string, typeId: string, name: string) => call<string>('preview_root', { workId, typeId, name }),
-  createRoot: (workId: string, typeId: string, name: string) => call<RootView>('create_root', { workId, typeId, name }),
+  previewRoot: (workId: string, typeId: string, name: string, groupId: string | null) => call<string>('preview_root', { workId, typeId, name, groupId }),
+  createRoot: (workId: string, typeId: string, name: string, groupId: string | null) => call<RootView>('create_root', { workId, typeId, name, groupId }),
+  renameRoot: (workId: string, rootId: string, base: string, name: string) => call<RootView>('rename_root', { workId, rootId, base, name }),
+  createRootGroup: (workId: string, typeId: string, name: string) => call<void>('create_root_group', { workId, typeId, name }),
+  reorderRoots: (workId: string, order: [string, string][]) =>
+    call<RootSummary[]>('reorder_roots', { workId, order }),
+  moveRootToGroup: (workId: string, root: Pick<RootSummary, 'typeId' | 'id'>, groupId: string, base: string) =>
+    call<RootView>('move_root_to_group', { workId, typeId: root.typeId, rootId: root.id, groupId, base }),
   saveRoot: (workId: string, rootId: string, base: string, changes: RootEdits) =>
     call<RootView>('save_root', { workId, rootId, base, changes }),
   openBranch: (workId: string, branchId: string) => call<BranchView>('open_branch', { workId, branchId }),
@@ -186,6 +214,8 @@ export const client = {
     listen<OutsideChange>('branch-changed-outside', (event) => handler(event.payload)),
   onMentionRulesChanged: (handler: (workId: string) => void): Promise<() => void> =>
     listen<string>('mention-rules-changed', (event) => handler(event.payload)),
+  onGraphChanged: (handler: (workId: string) => void): Promise<() => void> =>
+    listen<string>('graph-changed', (event) => handler(event.payload)),
   onCommentCreated: (handler: (change: CommentCreated) => void): Promise<() => void> =>
     listen<CommentCreated>('comment-created', (event) => handler(event.payload)),
 };

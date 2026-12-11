@@ -1,0 +1,17 @@
+<div class="folder-header vv-row">
+  <button type="button" class="folder-toggle" [attr.aria-expanded]="expanded()" (click)="toggle()">
+    <ki-icon class="disclosure" [name]="expanded() ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
+    <ki-icon class="folder-icon" name="folder" aria-hidden="true" />
+    {{ folder().name }}
+  </button>
+  <span class="vv-row-meta">{{ folder().roots.length }}</span>
+  <button type="button" class="vv-row-add" [attr.aria-label]="addLabel()" (click)="add.emit()">
+    <ki-icon name="plus" />
+  </button>
+</div>
+<div class="folder-roots" [hidden]="!expanded()">
+  <ng-content />
+  @if (!folder().roots.length) {
+    <div class="vv-row empty">{{ empty }}</div>
+  }
+</div>

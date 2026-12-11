@@ -3,6 +3,7 @@ import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
 import { copyNotice } from '../../rules/phrases';
+import { ChatStore } from '../../state/chat.store';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
 import { ReviewStore } from '../../state/review.store';
@@ -35,6 +36,7 @@ export class CycleActions {
   private readonly store = inject(WorkStore);
   private readonly listen = inject(ListenStore);
   private readonly norm = inject(NormStore);
+  protected readonly chat = inject(ChatStore);
   protected readonly review = inject(ReviewStore);
   protected readonly reviewCopy = es.review;
   private readonly trigger = viewChild('trigger', { read: ElementRef<HTMLElement> });

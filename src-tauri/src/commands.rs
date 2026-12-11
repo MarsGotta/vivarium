@@ -3,13 +3,13 @@
 
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    AddOption, AddedBranch, ApiError, Appearance, BlockEdit, BranchView, ClaudeStatus,
-    CloseDecision, CommentAction, CommentCard, CommentEditState, CommentPlacement, CommentReceipt,
-    CopyReceipt, CycleClose, Engine, EngineError, ErrorCode, ListenSettings, NormReport,
-    PlannedReceipt, PublishInfo, PublishReceipt, Resume, ReviewLens, ReviewSelection, ReviewStage,
-    RootCatalogue, RootEdits, RootView, SaveReceipt, SpaceStatus, SpeechControl, SpeechVoice,
-    SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings, VersionList, VersionText,
-    WorkView,
+    AddOption, AddedBranch, ApiError, Appearance, BlockEdit, BranchView, ChatAction, ChatRequest,
+    ClaudeStatus, CloseDecision, CommentAction, CommentCard, CommentEditState, CommentPlacement,
+    CommentReceipt, Conversation, CopyReceipt, CycleClose, DiscussionRequest, Engine, EngineError,
+    ErrorCode, ListenSettings, MapView, NormReport, PlannedReceipt, PublishInfo, PublishReceipt,
+    Resume, ReviewSelection, ReviewStage, RootCatalogue, RootEdits, RootView, SaveReceipt,
+    SpaceStatus, SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph,
+    SpellingSettings, VersionList, VersionText, WorkView,
 };
 
 use crate::{
@@ -408,7 +408,7 @@ async fn start_review(
     engine: State<'_, Engine>,
     work_id: String,
     branch_id: String,
-    lenses: Vec<ReviewLens>,
+    lenses: Vec<String>,
     selection: Option<ReviewSelection>,
 ) -> Reply<()> {
     blocking(&engine, move |engine| {
@@ -418,10 +418,64 @@ async fn start_review(
 }
 
 #[tauri::command]
+async fn discuss_comment(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    request: DiscussionRequest,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.discuss_comment(work_id, branch_id, request)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn cancel_review(engine: State<'_, Engine>) -> Reply<()> {
     blocking(&engine, |engine| {
         engine.cancel_review();
         Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn conversations(engine: State<'_, Engine>, work_id: String) -> Reply<Vec<Conversation>> {
+    blocking(&engine, move |engine| engine.conversations(&work_id)).await
+}
+
+#[tauri::command]
+async fn start_chat(
+    engine: State<'_, Engine>,
+    work_id: String,
+    request: ChatRequest,
+) -> Reply<String> {
+    blocking(&engine, move |engine| engine.start_chat(work_id, request)).await
+}
+
+#[tauri::command]
+async fn stop_chat(
+    engine: State<'_, Engine>,
+    work_id: String,
+    conversation_id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.stop_chat(&work_id, &conversation_id);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn decide_chat(
+    engine: State<'_, Engine>,
+    work_id: String,
+    conversation_id: String,
+    proposal_id: String,
+    action: ChatAction,
+) -> Reply<Conversation> {
+    blocking(&engine, move |engine| {
+        engine.decide_chat(&work_id, &conversation_id, &proposal_id, action)
     })
     .await
 }
@@ -514,9 +568,10 @@ async fn preview_root(
     work_id: String,
     type_id: String,
     name: String,
+    group_id: Option<String>,
 ) -> Reply<String> {
     blocking(&engine, move |engine| {
-        engine.preview_root(&work_id, &type_id, &name)
+        engine.preview_root(&work_id, &type_id, &name, group_id.as_deref())
     })
     .await
 }
@@ -527,10 +582,65 @@ async fn create_root(
     work_id: String,
     type_id: String,
     name: String,
+    group_id: Option<String>,
 ) -> Reply<RootView> {
     let date = shell::decision_date();
     blocking(&engine, move |engine| {
-        engine.create_root(&work_id, &type_id, &name, &date)
+        engine.create_root(&work_id, &type_id, &name, &date, group_id.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn rename_root(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+    name: String,
+) -> Reply<RootView> {
+    blocking(&engine, move |engine| {
+        engine.rename_root(&work_id, &root_id, &base, &name)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn create_root_group(
+    engine: State<'_, Engine>,
+    work_id: String,
+    type_id: String,
+    name: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.create_root_group(&work_id, &type_id, &name)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn reorder_roots(
+    engine: State<'_, Engine>,
+    work_id: String,
+    order: Vec<(String, String)>,
+) -> Reply<Vec<vivarium_engine::RootSummary>> {
+    blocking(&engine, move |engine| {
+        engine.reorder_roots(&work_id, &order)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn move_root_to_group(
+    engine: State<'_, Engine>,
+    work_id: String,
+    type_id: String,
+    root_id: String,
+    group_id: String,
+    base: String,
+) -> Reply<RootView> {
+    blocking(&engine, move |engine| {
+        engine.move_root_to_group(&work_id, &type_id, &root_id, &group_id, &base)
     })
     .await
 }
@@ -579,11 +689,16 @@ pub(crate) const HANDLER: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handl
     claude_auth,
     cancel_claude_auth,
     claude_setup,
+    start_review,
+    discuss_comment,
+    conversations,
+    start_chat,
+    stop_chat,
+    decide_chat,
     cycle_close,
     run_cycle_close,
     decide_cycle_close,
     finish_cycle_close,
-    start_review,
     cancel_review,
     listen_settings,
     speech_voices,
@@ -593,16 +708,40 @@ pub(crate) const HANDLER: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handl
     branch_mentions,
     mention_preview,
     root_mentions,
+    work_map,
+    work_metrics,
+    project_health,
     dismiss_mention,
     preview_root,
     create_root,
     save_root,
+    rename_root,
+    create_root_group,
+    reorder_roots,
+    move_root_to_group,
     appearance,
     set_branch_planned,
     open_settings,
     #[cfg(debug_assertions)]
     debug_appearance
 ];
+
+#[tauri::command]
+async fn work_metrics(
+    engine: State<'_, Engine>,
+    work_id: String,
+    draft: Option<vivarium_engine::MetricsDraft>,
+) -> Reply<vivarium_engine::WorkMetrics> {
+    blocking(&engine, move |engine| engine.work_metrics(&work_id, draft)).await
+}
+
+#[tauri::command]
+async fn project_health(
+    engine: State<'_, Engine>,
+    work_id: String,
+) -> Reply<Vec<vivarium_engine::HealthFinding>> {
+    blocking(&engine, move |engine| engine.project_health(&work_id)).await
+}
 
 #[tauri::command]
 pub(crate) async fn branch_mentions(
@@ -652,6 +791,19 @@ pub(crate) async fn dismiss_mention(
 ) -> Reply<()> {
     blocking(&engine, move |engine| {
         engine.dismiss_mention(&work_id, &branch_id, &revision, mark)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn work_map(
+    engine: State<'_, Engine>,
+    work_id: String,
+    group: Option<String>,
+    current: Option<String>,
+) -> Reply<MapView> {
+    blocking(&engine, move |engine| {
+        engine.work_map(&work_id, group.as_deref(), current.as_deref())
     })
     .await
 }

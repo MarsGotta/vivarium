@@ -2,18 +2,17 @@
 
 use std::collections::BTreeSet;
 
-use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use vivarium_core::{MentionNames, RootHeader, markdown_links, split};
 
-use super::{AgentRoot, agent_roots, reference_path};
+use super::{RootSource, live_id, reference_path, root_sources};
 use crate::store::Directory;
 
 #[derive(Serialize)]
 struct Context<'a> {
     mentions: BTreeSet<String>,
     links: Vec<Link<'a>>,
-    roots: Vec<&'a AgentRoot>,
+    roots: Vec<&'a RootSource>,
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -23,12 +22,12 @@ struct Link<'a> {
 }
 
 pub(crate) fn review_graph(work: &Directory, passage: &str) -> Option<serde_json::Value> {
-    let roots = agent_roots(work);
+    let roots = root_sources(work);
     work.is_current()
-        .then(|| serde_json::json!(context(&roots, passage)))
+        .then(|| serde_json::json!(context(work, &roots, passage)))
 }
 
-fn context<'a>(roots: &'a [AgentRoot], passage: &str) -> Context<'a> {
+fn context<'a>(work: &Directory, roots: &'a [RootSource], passage: &str) -> Context<'a> {
     let mentions = mentioned_roots(roots, passage);
     let mut links = BTreeSet::new();
     for root in roots {
@@ -36,7 +35,7 @@ fn context<'a>(roots: &'a [AgentRoot], passage: &str) -> Context<'a> {
         let Some(header) = RootHeader::read(parts.front) else {
             continue;
         };
-        links.extend(root_links(roots, root, &header, parts.body));
+        links.extend(root_links(work, roots, root, &header, parts.body));
     }
     let links: Vec<_> = links
         .into_iter()
@@ -54,7 +53,7 @@ fn context<'a>(roots: &'a [AgentRoot], passage: &str) -> Context<'a> {
     }
 }
 
-fn mentioned_roots(roots: &[AgentRoot], passage: &str) -> BTreeSet<String> {
+fn mentioned_roots(roots: &[RootSource], passage: &str) -> BTreeSet<String> {
     let names = MentionNames::new(roots.iter().flat_map(|root| {
         std::iter::once(root.name.as_str())
             .chain(root.aliases.iter().map(String::as_str))
@@ -68,8 +67,9 @@ fn mentioned_roots(roots: &[AgentRoot], passage: &str) -> BTreeSet<String> {
 }
 
 fn root_links<'a>(
-    roots: &'a [AgentRoot],
-    root: &'a AgentRoot,
+    work: &Directory,
+    roots: &'a [RootSource],
+    root: &'a RootSource,
     header: &RootHeader<'_>,
     body: &str,
 ) -> impl Iterator<Item = Link<'a>> {
@@ -82,19 +82,20 @@ fn root_links<'a>(
             let target = target.to_str()?;
             let index = roots
                 .binary_search_by(|root| root.id.as_str().cmp(target))
-                .ok()?;
+                .ok()
+                .or_else(|| {
+                    let current = live_id(work, target)?;
+                    roots.binary_search_by(|root| root.id.cmp(&current)).ok()
+                })?;
             let to = roots[index].id.as_str();
             (root.id != to).then_some(Link { from: &root.id, to })
         })
 }
 
-fn link_path(link: String) -> Option<String> {
+pub(crate) fn link_path(link: String) -> Option<String> {
     let path = link.split(['#', '?']).next()?;
     if path.contains(':') || path.starts_with("//") {
         return None;
     }
-    percent_decode_str(path)
-        .decode_utf8()
-        .ok()
-        .map(|path| path.into_owned())
+    Some(path.to_owned())
 }

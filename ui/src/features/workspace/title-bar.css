@@ -64,3 +64,15 @@
   flex: 1 1 auto;
   align-self: stretch;
 }
+
+.divider {
+  width: 1px;
+  height: var(--vv-s5);
+  background: var(--vv-line-2);
+  margin: 0 var(--vv-s2);
+}
+
+nav {
+  display: flex;
+  gap: 2px;
+}

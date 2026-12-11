@@ -1,0 +1,78 @@
+// gdd:metrics-1 metrics-2 metrics-3 metrics-4 metrics-5
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { INDEX } from '../support/mentions.mjs';
+import { authorFiles, BROKEN, metricsFixture, openHealth, openMetrics, TARGET, TONE } from '../support/metrics.mjs';
+import { PART_2 } from '../support/paths.mjs';
+import { text } from '../support/space.mjs';
+import { eventually, page, typeAtEnd } from '../support/ui.mjs';
+
+async function table(browser, label) {
+  return eventually(() => browser.execute((label) => {
+    const table = document.querySelector(`main [role=table][aria-label="${label}"]`);
+    return table && [...table.querySelectorAll('[role=row]')].map((row) => row.innerText.trim());
+  }, label), (rows) => rows?.length > 1, { message: label });
+}
+
+test('metrics-1 · an object with no later mention is listed until it returns', async (t) => {
+  const { browser, space } = await metricsFixture(t);
+  await openMetrics(browser);
+  const roots = await table(browser, 'Menciones por raíz');
+  assert.match(roots.find((row) => row.includes('La brújula')), /La brújula\s+1\s+Ep\. 3 · Cap\. 4/);
+  const planted = () => browser.execute(() => [...document.querySelectorAll('main section')]
+    .find((section) => section.textContent.includes('Plantados que no han vuelto'))?.innerText);
+  assert.match(await planted(), /La brújula · desde Ep\. 3 · Cap\. 4\s+Objeto con 1 mención/);
+  assert.match(await page(browser, 'shownText', 'editor'), /Menciones por nombre y alias/);
+  const source = text(space, PART_2);
+  await browser.execute(() => {
+    const button = [...document.querySelectorAll('vv-title-bar nav ki-button')]
+      .find((control) => control.textContent.trim() === 'Métricas');
+    button.shadowRoot.querySelector('button').click();
+  });
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists, { message: 'the editor to return' });
+  await typeAtEnd(browser, -1, ' La brújula volvió.', { gap: 0 });
+  await openMetrics(browser);
+  await eventually(planted, (value) => value && !value.includes('La brújula'), { message: 'the object to return in the draft' });
+  assert.equal(text(space, PART_2), source, 'the draft is counted before autosave');
+  await eventually(() => text(space, PART_2), (saved) => saved.includes('La brújula volvió.'));
+  writeFileSync(path.join(space, PART_2), source);
+  await eventually(planted, (value) => value?.includes('La brújula'), { message: 'the external edit to reach the index' });
+});
+
+test('metrics-2 and metrics-5 · craft is descriptive and survives a cache rebuild without changing the work', async (t) => {
+  const fixture = await metricsFixture(t, { problems: true });
+  const { before } = fixture;
+  await openMetrics(fixture.browser, true);
+  const craft = await table(fixture.browser, 'Oficio por parte');
+  const current = craft.find((row) => row.includes('Cap. 5 · Parte (II)'));
+  assert.match(current, /1 min\s+40 %\s+«corre» ×2/);
+  assert.equal(await fixture.browser.execute(() => document.querySelector('main [aria-label="Longitud de las frases"]') !== null), true);
+  assert.ok(!craft.some((row) => /puntuación|objetivo|comparación/i.test(row)));
+  const health = await openHealth(fixture.browser);
+  assert.deepEqual(authorFiles(fixture.space), before);
+  const browser = await fixture.rebuild(INDEX);
+  await openMetrics(browser, true);
+  assert.deepEqual(await table(browser, 'Oficio por parte'), craft);
+  assert.equal(await openHealth(browser), health);
+  assert.deepEqual(authorFiles(fixture.space), before);
+  assert.equal(fixture.fake.saw('pid'), false);
+});
+
+test('metrics-3 and metrics-4 · the health dot names each issue and its fix', async (t) => {
+  const { browser, space } = await metricsFixture(t, { problems: true });
+  const health = await openHealth(browser);
+  for (const detail of [/tone\.md/, /shell\.md/, /Nora e Iris/, new RegExp(TARGET.replaceAll('.', '\\.')), /NORA/i,
+    /Recupera el archivo/, /Corrige el YAML/, /Corrige el destino/, /Distingue los alias/]) {
+    assert.match(health, detail);
+  }
+  assert.ok((await page(browser, 'editor')).text.includes('Corre'));
+  writeFileSync(path.join(space, TONE), '---\ntype: Tone\n---\n');
+  await eventually(() => browser.execute(() => document.querySelector('footer [role=region]')?.innerText),
+    (value) => value?.includes('shell.md') && !value.includes('tone.md'), { message: 'health after restoring the file' });
+  const source = text(space, BROKEN);
+  await page(browser, 'click', 'Arreglar', 'statusBar');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Nora e Iris');
+  assert.equal(text(space, BROKEN), source);
+});

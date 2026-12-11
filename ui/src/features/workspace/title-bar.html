@@ -9,7 +9,20 @@
     }
   </div>
   <div class="grow" data-tauri-drag-region></div>
-  @if (!rootOpen()) {
+  @if (!closingCycle()) {
+    <nav [attr.aria-label]="copy.workViews">
+      <ki-button variant="quaternary" size="sm" toggle [controlled]="true" [selected]="mapOpen()" (click)="mapToggled.emit()">
+        <ki-icon slot="start" name="waypoints" />{{ mapCopy.title }}
+      </ki-button>
+      <ki-button variant="quaternary" size="sm" toggle [controlled]="true" [selected]="metricsOpen()" (click)="toggleMetrics.emit()">
+        <ki-icon slot="start" name="chart-column" />{{ metrics.title }}
+      </ki-button>
+    </nav>
+  }
+  @if (!rootOpen() && !mapOpen() && !metricsOpen()) {
+    @if (!closingCycle()) {
+      <span class="divider" aria-hidden="true"></span>
+    }
     <vv-cycle-actions [closingCycle]="closingCycle()" [busy]="busy()" (returnToEditor)="returnToEditor.emit()"
       (publish)="openPublish.emit()" (cycleClose)="openCycleClose.emit()" />
   }

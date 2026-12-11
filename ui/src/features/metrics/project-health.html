@@ -1,0 +1,26 @@
+<button type="button" class="health" popovertarget="project-health-details"
+  aria-controls="project-health-details" [attr.aria-expanded]="open()">
+  <ki-status [tone]="findings()?.length ? 'warning' : findings() ? 'success' : 'neutral'" aria-hidden="true" />
+  {{ label() }}
+</button>
+<div #details class="vv-pop checks" id="project-health-details" popover="auto"
+  role="region" [attr.aria-label]="copy.title" (toggle)="open.set(details.matches(':popover-open'))">
+  @if (findings(); as report) {
+    @for (finding of report; track $index) {
+      <div class="check">
+        <ki-status tone="warning" aria-hidden="true" />
+        <span class="finding">
+          <span>{{ description(finding) }}</span>
+          <span class="vv-meta">{{ detail(finding) }}</span>
+        </span>
+        @if (finding.kind === 'brokenLink' && finding.editable) {
+          <ki-button variant="secondary" size="xs" (click)="details.hidePopover(); openRoot.emit(finding.rootId)">{{ copy.repair }}</ki-button>
+        }
+      </div>
+    } @empty {
+      <div class="check in-order"><ki-status tone="success" aria-hidden="true" />{{ copy.healthyDetails }}</div>
+    }
+  } @else {
+    <p class="check in-order" role="status">{{ failed() ? copy.failedDetails : copy.loadingDetails }}</p>
+  }
+</div>

@@ -1,0 +1,291 @@
+import { computed, inject, Injectable, linkedSignal, resource, signal } from '@angular/core';
+import type { BranchView, ChatAction, ChatProposal, ChatRequest, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
+import { EngineError } from '../engine/client';
+import { Engine } from '../engine/engine.service';
+import { CommentsStore } from './comments.store';
+import { ConnectionsStore } from './connections.store';
+import { ReviewStore } from './review.store';
+import { WorkStore } from './work.store';
+
+interface Selection {
+  branch: BranchView;
+  serial: number;
+  quote: string;
+  ranges: CommentRange[];
+}
+interface Draft {
+  text: string;
+  selection: Selection | null;
+}
+
+export interface ChatProseCard {
+  id: string;
+  branch: string;
+  paragraph: number | null;
+  card: CommentCard;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ChatStore {
+  private readonly engine = inject(Engine);
+  private readonly work = inject(WorkStore);
+  private readonly comments = inject(CommentsStore);
+  readonly connection = inject(ConnectionsStore);
+  private readonly review = inject(ReviewStore);
+  private readonly served = this.work.servedWork;
+  private readonly read = resource({
+    params: () => this.served() ?? undefined,
+    loader: ({ params }) => this.engine.conversations(params.id),
+  });
+  private readonly updates = linkedSignal<ReadonlyMap<string, Conversation>>(() => {
+    this.served();
+    return new Map();
+  });
+  private readonly listening = this.engine.onChatUpdated((update) => this.receive(update)).catch(() => null);
+  private readonly selected = linkedSignal<string | null | undefined>(() => {
+    this.served();
+    return undefined;
+  });
+  private readonly drafts = linkedSignal<ReadonlyMap<string, Draft>>(() => {
+    this.served();
+    return new Map();
+  });
+  readonly rows = computed(() => {
+    const rows = new Map((this.read.hasValue() ? this.read.value() : []).map((row) => [row.id, row]));
+    for (const [id, row] of this.updates()) rows.set(id, row);
+    return [...rows.values()].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id));
+  });
+  readonly selectedId = computed(() => this.selected() === undefined ? this.rows()[0]?.id ?? null : this.selected() ?? null);
+  readonly current = computed(() => this.rows().find((row) => row.id === this.selectedId()) ?? null);
+  readonly turn = computed(() => this.current()?.turns.at(-1) ?? null);
+  private readonly sent = linkedSignal<ReadonlyMap<string, Selection>>(() => {
+    this.served();
+    return new Map();
+  });
+  private readonly otherBranches = computed(() => [...new Set(
+    (this.current()?.turns ?? []).filter((turn) => turn.branchProposals.length
+      && turn.branch.id !== this.work.loaded()?.view.id).map((turn) => turn.branch.id),
+  )], { equal: (left, right) => left.length === right.length && left.every((id, i) => id === right[i]) });
+  private readonly otherProse = resource({
+    params: () => {
+      const work = this.served();
+      const branches = this.otherBranches();
+      return work && branches.length ? { work, branches } : undefined;
+    },
+    loader: async ({ params }) => new Map(await Promise.all(params.branches.map(async (branch) => [
+      branch, await this.engine.peekBranch(params.work.id, branch).catch(() => null),
+    ] as const))),
+  });
+  readonly running = computed(() => this.rows().some((row) => row.turns.at(-1)?.stage === 'thinking'));
+  readonly busy = signal(false);
+  readonly blocked = computed(() => this.busy() || this.running() || this.review.busy() || this.work.editorBusy());
+  readonly draft = computed(() => this.drafts().get(this.selectedId() ?? '') ?? { text: '', selection: null });
+  readonly branch = computed(() => this.draft().selection?.branch ?? this.work.current());
+  readonly quotedRanges = computed(() => {
+    const capture = this.draft().selection ?? this.sent().get(this.selectedId() ?? '');
+    if (this.comments.tab() !== 'chat' || !capture || this.work.loaded()?.view !== capture.branch
+      || this.work.editSerial() !== capture.serial) return [];
+    return capture.ranges;
+  });
+  readonly loadFailed = computed(() => this.read.error() !== undefined);
+  readonly loading = computed(() => !this.served() || this.read.isLoading());
+  readonly available = computed(() => this.connection.connected() || Boolean(this.rows().length));
+  readonly issue = signal<'send' | 'decision' | 'changed' | null>(null);
+  readonly disconnected = computed(() => this.turn()?.stage === 'disconnected'
+    ? !this.reconnected()
+    : !this.connection.connected() && !this.running() && this.connection.state() !== 'checking');
+  private readonly reconnected = linkedSignal({
+    source: () => this.turn()?.id,
+    computation: () => false,
+  });
+
+  private receive({ workId, conversation }: ChatUpdate): void {
+    if (this.served()?.id === workId) this.remember(conversation);
+  }
+
+  private remember(conversation: Conversation): void {
+    this.updates.update((rows) => new Map(rows).set(conversation.id, conversation));
+  }
+
+  choose(id: string | null): void {
+    if (this.busy()) return;
+    this.issue.set(null);
+    this.selected.set(id);
+    if (id === null) this.saveDraft({ text: '', selection: null });
+  }
+
+  private saveDraft(draft: Draft): void {
+    this.drafts.update((drafts) => new Map(drafts).set(this.selectedId() ?? '', draft));
+  }
+
+  setText(text: string): void {
+    this.saveDraft({ ...this.draft(), text });
+  }
+
+  ask(quote: string, ranges: CommentRange[]): void {
+    const branch = this.work.loaded()?.view;
+    if (!branch) return;
+    this.saveDraft({ ...this.draft(), selection: { branch, serial: this.work.editSerial(), quote, ranges } });
+    this.work.backToNow();
+    this.work.resume.set(null);
+    this.comments.tab.set('chat');
+  }
+
+  async send(): Promise<void> {
+    const branch = this.branch();
+    const { text, selection } = this.draft();
+    if (!branch || !text.trim() || this.disconnected()) return;
+    await this.submit(async () => {
+      if (!await this.work.flushPending()) throw new Error('Pending editor save');
+      const loaded = this.work.loaded();
+      if (loaded?.view.id !== branch.id || (selection &&
+        (loaded.view !== selection.branch || this.work.editSerial() !== selection.serial))) {
+        throw new Error('Selection changed');
+      }
+      return {
+        kind: 'send', conversationId: this.selectedId(), branchId: branch.id,
+        text, selection: selection ? { revision: loaded.revision, ranges: selection.ranges } : null,
+      };
+    });
+  }
+
+  async retry(): Promise<void> {
+    const conversationId = this.selectedId();
+    if (conversationId && !this.disconnected()) await this.submit(() => ({ kind: 'retry', conversationId }));
+  }
+
+  private async submit(request: () => ChatRequest | Promise<ChatRequest>): Promise<void> {
+    const work = this.served();
+    if (!work || this.blocked()) return;
+    this.issue.set(null);
+    this.busy.set(true);
+    try {
+      await this.listening;
+      const input = await request();
+      // The first reply event can arrive before IPC returns. Keep the draft selected until it is sent.
+      if (input.kind === 'send') this.selected.set(input.conversationId);
+      const id = await this.engine.startChat(work.id, input);
+      if (this.served() !== work) return;
+      if (input.kind === 'send') {
+        const selection = this.draft().selection;
+        this.sent.update((sent) => {
+          const captures = new Map(sent);
+          if (selection) captures.set(id, selection);
+          else captures.delete(id);
+          return captures;
+        });
+        this.saveDraft({ text: '', selection: null });
+      }
+      this.selected.set(id);
+      // A quick result can arrive before IPC returns. Keep that event and refresh the disk snapshot.
+      this.read.reload();
+    } catch {
+      if (this.served() === work) this.issue.set('send');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async stop(): Promise<void> {
+    const work = this.served();
+    const id = this.selectedId();
+    if (!work || !id) return;
+    try {
+      await this.engine.stopChat(work.id, id);
+    } catch {
+      this.issue.set('send');
+    }
+  }
+
+  async reconnect(): Promise<void> {
+    await this.connection.authenticate(true);
+    this.reconnected.set(this.connection.connected());
+  }
+
+  reload(): void {
+    this.read.reload();
+  }
+
+  async decide(proposal: ChatProposal, action: ChatAction): Promise<boolean> {
+    const work = this.served();
+    const id = this.selectedId();
+    if (!work || !id || this.blocked()) return false;
+    this.issue.set(null);
+    this.busy.set(true);
+    try {
+      const saved = await this.work.applyChatDecision(action.kind === 'accept' ? proposal.target : null, async () => {
+        this.remember(await this.engine.decideChat(work.id, id, proposal.id, action));
+      });
+      const recorded = saved && this.decisionRecorded(proposal.id);
+      if (!recorded) this.issue.set('decision');
+      return recorded;
+    } catch (error) {
+      await this.handleDocumentError(error, work.id, id);
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async handleDocumentError(error: unknown, workId: string, id: string): Promise<void> {
+    const changed = error instanceof EngineError && error.code === 'externalEditConflict';
+    if (changed) await this.refreshConversation(workId, id);
+    this.issue.set(changed ? 'changed' : 'decision');
+  }
+
+  private decisionRecorded(id: string): boolean {
+    return this.current()?.turns.some((turn) => turn.proposals.some(
+      (card) => card.id === id && card.status !== 'open',
+    )) ?? false;
+  }
+
+  private async refreshConversation(workId: string, id: string): Promise<void> {
+    const rows = await this.engine.conversations(workId).catch(() => []);
+    const current = rows.find((row) => row.id === id);
+    if (current && this.served()?.id === workId) this.remember(current);
+  }
+
+  proseCards(turn: ChatTurn): ChatProseCard[] {
+    const branch = turn.branch.id;
+    const loaded = this.work.loaded()?.view;
+    const active = branch === loaded?.id;
+    const view = active ? loaded : this.otherProse.value()?.get(branch);
+    const cards = active ? this.work.commentCards() : view?.comments;
+    const paragraphs = view?.blocks.filter((block) => block.kind === 'paragraph') ?? [];
+    return turn.branchProposals.flatMap((id) => {
+      const card = cards?.find(({ comment }) => comment.id === id);
+      if (!card || card.comment.proposal === null) return [];
+      const block = card.ranges[0]?.blockId;
+      const paragraph = active && block
+        ? this.work.paragraphNumber(block)
+        : paragraphs.findIndex(({ id }) => id === block) + 1;
+      return [{ id, branch, card, paragraph: paragraph || null }];
+    });
+  }
+
+  async decideProse(card: ChatProseCard, replacement: string | null): Promise<boolean> {
+    const { quote, proposal } = card.card.comment;
+    if (proposal === null || this.blocked()) return false;
+    this.issue.set(null);
+    this.busy.set(true);
+    try {
+      const result = await this.writeProseDecision(card, quote, proposal, replacement);
+      if (result !== 'done') this.issue.set(result === 'stale' ? 'changed' : 'decision');
+      return result === 'done';
+    } catch {
+      this.issue.set('decision');
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  private async writeProseDecision({ branch, id }: ChatProseCard, quote: string, proposal: string, replacement: string | null) {
+    if (this.work.loaded()?.view.id !== branch) await this.work.openBranch(branch);
+    if (this.work.loaded()?.view.id !== branch) return 'failed';
+    const ranges = this.work.commentCards()?.find(({ comment }) => comment.id === id)?.ranges ?? [];
+    return this.work.review(replacement === null
+      ? { kind: 'reject', id, proposal, reason: null }
+      : { kind: 'accept', id, ranges, quote, proposal, replacement });
+  }
+
+}

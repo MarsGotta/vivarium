@@ -373,8 +373,6 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   for (const phrase of expected.notShown) d.ok(`the screen does not show "${phrase}"`, !showsPhrase(words, phrase));
   const spelling = words.filter((w) => /(^|\s)(\d+|Sin) faltas?(\s|$)/i.test(w));
   d.ok('the screen does not show the spelling count', spelling.length === 0, spelling.join(', '));
-  const health = words.filter((w) => /^Salud\b/.test(w));
-  d.ok('the screen does not show the project health', health.length === 0, health.join(', '));
   const underlines = await screen.ui('underlinesInProse');
   d.ok('the editor shows prose to look at for underlines', Array.isArray(underlines));
   d.ok('the prose shows no underline', Array.isArray(underlines) && underlines.length === 0, (underlines ?? []).join(', '));

@@ -1,0 +1,14 @@
+<dialog #modal role="dialog" [attr.aria-label]="copy.rename" (cancel)="close($event)">
+  <h2>{{ title() }}</h2>
+  <ki-input [attr.label]="copy.newName" [label]="copy.newName" [value]="target().name" size="sm"
+    [disabled]="busy()" (input)="inputName($event)" (keydown.enter)="confirm()" />
+  <span class="vv-meta">{{ hint() }}</span>
+  @if (failed()) {
+    <span class="vv-meta" role="status">{{ copy.renameFailed }}</span>
+  }
+  <div class="actions">
+    <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ copy.cancelRecord }}</ki-button>
+    <ki-button variant="primary" size="sm" [disabled]="busy() || !edited()?.trim() || edited()?.trim() === target().name"
+      (click)="confirm()">{{ copy.rename }}</ki-button>
+  </div>
+</dialog>

@@ -1,0 +1,91 @@
+.vv-node button:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: -2px;
+}
+
+svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+svg .link { stroke: var(--vv-ink-4); stroke-width: 1px; stroke-dasharray: 4 4; }
+svg .relationship { stroke: var(--vv-ink-2); stroke-width: 1.25px; }
+svg .relationship.accent { stroke: var(--vv-moss); stroke-width: 1.5px; }
+svg .draft { stroke: var(--vv-moss); stroke-width: 1px; stroke-dasharray: 2 4; }
+
+.vv-node,
+.vv-edge-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.vv-node button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vv-r-sm);
+  height: var(--vv-s8);
+  padding: 0 var(--vv-s3) 0 10px;
+  border-radius: var(--vv-r-md);
+  background: var(--vv-raised);
+  border: 1px solid var(--node-line);
+  font: inherit;
+  font-size: var(--vv-text-ui);
+  color: var(--vv-ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vv-node button:hover { border-color: var(--node-hover); }
+.vv-node button.shaded { background: var(--vv-panel); }
+.vv-node button.dashed { border-style: dashed; }
+
+.vv-node button.selected {
+  box-shadow: 0 0 0 2px var(--vv-moss);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.vv-node ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.vv-node :is(.shaded, .dashed) ki-icon { color: var(--vv-ink-2); }
+
+.vv-node.grouped {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--vv-r-sm);
+}
+
+.vv-knows {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--vv-s1) var(--vv-s2);
+  background: var(--vv-paper);
+  border: 1px solid var(--fact-line);
+  border-radius: var(--vv-r-sm);
+  font-size: var(--vv-text-sm);
+  line-height: var(--vv-s4);
+  color: var(--vv-ink-2);
+  white-space: nowrap;
+}
+
+.vv-knows.draft { border-style: dashed; }
+
+.vv-edge-label {
+  font-size: var(--vv-text-xs);
+  line-height: var(--vv-s4);
+  color: var(--vv-ink-2);
+  background: var(--vv-paper);
+  padding: 0 var(--vv-r-sm);
+  border-radius: var(--vv-s1);
+  white-space: nowrap;
+}
+
+.vv-edge-label.draft,
+.vv-edge-label.accent { color: var(--vv-moss-ink); }

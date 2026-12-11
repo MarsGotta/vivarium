@@ -1,0 +1,4 @@
+:host { display: contents; }
+.error { display: flex; align-items: center; gap: var(--vv-chat-inset); color: var(--vv-ink-2); }
+ki-icon { width: var(--vv-s4); height: var(--vv-s4); color: var(--vv-spell); flex: none; }
+ki-button { flex: none; }

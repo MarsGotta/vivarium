@@ -1,0 +1,158 @@
+//! Chat-only reads and proposals. Tool calls can stage a suggestion but cannot save a file.
+
+use std::path::Path;
+
+use rmcp::model::{CallToolResult, JsonObject, Tool, ToolAnnotations};
+use schemars::JsonSchema;
+use serde::Deserialize;
+use vivarium_core::{CommentProse, Document, markdown_prose, split};
+
+use super::{ChatAnchor, Scope, documents, run::ProseProposal};
+use crate::ai::Vivarium;
+use crate::ai::tools::{answer, empty_schema, parse, read_tool, refused, schema};
+use crate::{roots, store};
+
+const READ_OUTLINE: &str = "read_outline";
+const PROPOSE_DOCUMENT: &str = "propose_document";
+const PROPOSE_PROSE: &str = "propose_prose";
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ProseArgs {
+    /// Exact, unambiguous wording in the active branch or the author's quoted selection.
+    quote: String,
+    /// The proposed replacement.
+    replacement: String,
+    /// A short explanation for the author.
+    rationale: String,
+}
+
+pub(in crate::ai) fn definitions() -> Option<[Tool; 3]> {
+    Some([
+        read_tool(READ_OUTLINE, "Reads the work's Outline.", empty_schema()),
+        Tool::new(
+            PROPOSE_DOCUMENT,
+            "Offer a card to replace an exact Markdown quote in the body of a root, a branch plan or the Outline, or to change a kit-defined text field of a root. Read the document first. The card waits for the author.",
+            schema::<documents::DocumentProposal>()?,
+        ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+        Tool::new(
+            PROPOSE_PROSE,
+            "Offer an exact replacement on the active branch, only if the author requests a prose fix. With a selection, the change must fall inside the quote.",
+            schema::<ProseArgs>()?,
+        ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+    ])
+}
+
+pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+    let (Some(work), Some(scope)) = (server.work_dir(), &server.chat) else {
+        return refused("no conversation is open");
+    };
+    match name {
+        READ_OUTLINE if arguments.is_empty() => {
+            if documents::label(work, &server.kit, documents::OUTLINE).is_none() {
+                return refused("this work has no Outline");
+            }
+            match work
+                .read(Path::new(documents::OUTLINE))
+                .ok()
+                .and_then(|bytes| String::from_utf8(bytes).ok())
+            {
+                Some(source) => {
+                    scope.reading(["Escaleta".to_owned()]);
+                    answer(split(&source).body)
+                }
+                None => refused("the Outline cannot be read"),
+            }
+        }
+        PROPOSE_DOCUMENT => propose_document(server, work, scope, arguments),
+        PROPOSE_PROSE => {
+            let result = propose_prose(work, scope, arguments);
+            if result.is_error == Some(true) {
+                scope.prose_refused();
+            }
+            result
+        }
+        _ => refused("unknown chat tool or arguments"),
+    }
+}
+
+fn propose_document(
+    server: &Vivarium,
+    work: &store::Directory,
+    scope: &Scope,
+    arguments: JsonObject,
+) -> CallToolResult {
+    let Ok(input) = parse::<documents::DocumentProposal>(arguments) else {
+        return refused("provide a target, exact quote, replacement, and rationale");
+    };
+    match documents::proposal(work, &server.kit, &scope.root_types, input) {
+        Ok(proposal) => {
+            scope.stage_document(proposal);
+            answer("proposal staged for the author")
+        }
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn propose_prose(work: &store::Directory, scope: &Scope, arguments: JsonObject) -> CallToolResult {
+    let Ok(input) = parse::<ProseArgs>(arguments) else {
+        return refused("provide an exact quote, replacement, and rationale");
+    };
+    let Ok(source) = documents::source(work, &scope.branch.id) else {
+        return refused("the branch cannot be read");
+    };
+    let revision = store::hash(source.as_bytes());
+    let document = Document::parse(source);
+    let prose = CommentProse::new(&document);
+    let range = ChatAnchor::proposal_range(
+        scope.selection.as_ref(),
+        scope.anchor.as_ref(),
+        scope.quote.as_deref(),
+        &prose,
+        &revision,
+        &input.quote,
+    );
+    if input.rationale.trim().is_empty()
+        || input.replacement.contains('\0')
+        || range
+            .and_then(|range| prose.splice(range, &input.replacement))
+            .is_none()
+    {
+        return refused("the quote does not identify a safe change in the branch passage");
+    }
+    let Ok(id) = crate::random::uuid() else {
+        return refused("could not identify the proposal");
+    };
+    scope.stage_prose(ProseProposal {
+        id,
+        quote: input.quote,
+        rationale: input.rationale,
+        replacement: input.replacement,
+        revision,
+    });
+    answer("proposal staged on the branch")
+}
+
+pub(in crate::ai) fn graph(server: &Vivarium, scope: &Scope) -> CallToolResult {
+    let Some(work) = server.work_dir() else {
+        return refused("no conversation is open");
+    };
+    let Ok(source) = documents::source(work, &scope.branch.id) else {
+        return refused("the branch cannot be read");
+    };
+    let text = scope
+        .quote
+        .clone()
+        .unwrap_or_else(|| markdown_prose(split(&source).body));
+    let Some(context) = roots::review_graph(work, &text) else {
+        return refused("the open work has moved");
+    };
+    scope.reading(
+        context["roots"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|root| root["name"].as_str().map(str::to_owned)),
+    );
+    answer(context.to_string())
+}

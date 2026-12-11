@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use crate::blocks::{Kind, classify, split_blocks};
+use crate::blocks::{Kind, classify, fixed_is_prose, split_blocks};
 use crate::error::EditError;
 use crate::frontmatter::split;
 use crate::inline::{Run, apply, parse_runs, write_new};
@@ -133,6 +133,13 @@ impl Document {
     #[must_use]
     pub fn text_of(&self, block: &Block) -> &str {
         &self.source[block.span.clone()]
+    }
+
+    /// The text shown for a read-only block that contains manuscript prose.
+    #[must_use]
+    pub fn fixed_prose_of(&self, block: &Block) -> Option<&str> {
+        let text = self.text_of(block);
+        (block.kind == BlockKind::Fixed { rule: false } && fixed_is_prose(text)).then_some(text)
     }
 
     /// Where a block's first byte sits in the file.

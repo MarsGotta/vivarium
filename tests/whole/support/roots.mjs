@@ -37,7 +37,7 @@ export async function openRootView(browser, name) {
 }
 
 export async function choosePlace(browser) {
-  await page(browser, 'click', 'Añadir raíz', 'navigator');
+  await page(browser, 'click', 'Añadir raíz o grupo', 'navigator');
   await page(browser, 'click', 'Lugar', 'navigator');
   await eventually(() => page(browser, 'find', 'Nombre de la raíz', 'editor'), (hits) => hits.length > 0, {
     message: 'the new root name field to appear',

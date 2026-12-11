@@ -4,12 +4,20 @@ import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { CommentCard, CommentPlacement, CommentRange } from '../engine/bindings';
 import { textOffset, textPosition } from '../engine/offsets';
-import { BLOCK_ID } from '../rules/blocks';
+import { BLOCK_ID, FIXED } from '../rules/blocks';
 
 export interface Anchor {
   id: string;
   quote: string;
   range: { from: number; to: number } | null;
+  fixed?: CommentRange;
+}
+
+export interface FixedCommentMark {
+  from: number;
+  to: number;
+  className: string;
+  commentId: string;
 }
 
 interface CommentMarksState {
@@ -39,12 +47,10 @@ export const CommentMarks = Extension.create<{ select: (id: string) => void }>({
         decorations: (state) => {
           const marks = COMMENT_KEY.getState(state);
           if (!marks) return DecorationSet.empty;
-          return DecorationSet.create(state.doc, marks.anchors.flatMap(({ id, range }) => range ? [
-            Decoration.inline(range.from, range.to, {
-              class: id === marks.active ? 'vv-leaf vv-leaf-on' : 'vv-leaf',
-              'data-comment-id': id,
-            }),
-          ] : []));
+          return DecorationSet.create(state.doc, marks.anchors.flatMap((anchor) => {
+            const decoration = drawAnchor(anchor, marks.active);
+            return decoration ? [decoration] : [];
+          }));
         },
         handleDOMEvents: {
           click: (_view, event) => {
@@ -64,7 +70,11 @@ export function mapAnchor(anchor: Anchor, tr: Transaction): Anchor {
   if (!anchor.range) return anchor;
   const from = tr.mapping.map(anchor.range.from, 1);
   const to = tr.mapping.map(anchor.range.to, -1);
-  const range = from < to && quoteIn(tr.doc, from, to) === anchor.quote ? { from, to } : null;
+  if (from >= to) return { ...anchor, range: null };
+  const valid = anchor.fixed
+    ? fixedQuote(tr.doc.nodeAt(from), anchor.fixed) === anchor.quote
+    : quoteIn(tr.doc, from, to) === anchor.quote;
+  const range = valid ? { from, to } : null;
   return { ...anchor, range };
 }
 
@@ -73,14 +83,41 @@ function quoteIn(doc: ProseNode, from: number, to: number): string {
 }
 
 export function readAnchors(doc: ProseNode, cards: readonly CommentCard[]): Anchor[] {
+  const fixed = new Map<string, { node: ProseNode; pos: number }>();
+  doc.forEach((node, pos) => {
+    if (node.type.name === FIXED) fixed.set(String(node.attrs[BLOCK_ID]), { node, pos });
+  });
   return cards.filter(({ comment }) => comment.status === 'open').map(({ comment, ranges }) => {
     const first = ranges[0];
     const last = ranges.at(-1);
-    const from = first ? positionOf(doc, first.blockId, first.start) : null;
-    const to = last ? positionOf(doc, last.blockId, last.end) : null;
-    const range = from !== null && to !== null && from < to && quoteIn(doc, from, to) === comment.quote ? { from, to } : null;
-    return { id: comment.id, quote: comment.quote, range };
+    const block = first && first === last ? fixed.get(first.blockId) : undefined;
+    if (block && fixedQuote(block.node, first) === comment.quote) {
+      return { id: comment.id, quote: comment.quote, fixed: first, range: { from: block.pos, to: block.pos + block.node.nodeSize } };
+    }
+    return { id: comment.id, quote: comment.quote, range: proseRange(doc, first, last, comment.quote) };
   });
+}
+
+function proseRange(doc: ProseNode, first: CommentRange | undefined, last: CommentRange | undefined, quote: string): Anchor['range'] {
+  if (!first || !last) return null;
+  const from = positionOf(doc, first.blockId, first.start);
+  const to = positionOf(doc, last.blockId, last.end);
+  return from !== null && to !== null && from < to && quoteIn(doc, from, to) === quote ? { from, to } : null;
+}
+
+function fixedQuote(node: ProseNode | null, range: CommentRange): string | undefined {
+  if (node?.type.name !== FIXED || node.attrs[BLOCK_ID] !== range.blockId) return undefined;
+  return String(node.attrs['text']).slice(range.start, range.end);
+}
+
+function drawAnchor({ id, range, fixed }: Anchor, active: string | null): Decoration | null {
+  if (!range) return null;
+  const className = id === active ? 'vv-leaf vv-leaf-on' : 'vv-leaf';
+  if (fixed) {
+    const comment = { from: fixed.start, to: fixed.end, className, commentId: id } satisfies FixedCommentMark;
+    return Decoration.node(range.from, range.to, {}, { comment });
+  }
+  return Decoration.inline(range.from, range.to, { class: className, 'data-comment-id': id });
 }
 
 export function positionOf(doc: ProseNode, id: string, units: number): number | null {
@@ -105,5 +142,5 @@ export function rangesOf(doc: ProseNode, from: number, to: number): CommentRange
 }
 
 export function placementsOf(doc: ProseNode, anchors: readonly Anchor[]): CommentPlacement[] {
-  return anchors.map(({ id, range }) => ({ id, ranges: range ? rangesOf(doc, range.from, range.to) : [] }));
+  return anchors.map(({ id, range, fixed }) => ({ id, ranges: range ? fixed ? [fixed] : rangesOf(doc, range.from, range.to) : [] }));
 }

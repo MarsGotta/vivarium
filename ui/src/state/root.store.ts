@@ -4,6 +4,7 @@ import type { Block, RootEdits, RootRecordEdit, RootSummary, RootType, RootValue
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
+import { reorderSiblings } from '../rules/roots';
 
 export interface RootRecordTarget {
   readonly rootId: string;
@@ -38,6 +39,9 @@ export class RootStore {
     loader: ({ params }) => this.engine.listRoots(params),
   });
   readonly draft = signal<RootType | null>(null);
+  private readonly draftGroup = signal<string | null>(null);
+  readonly aliasRequest = signal<string | null>(null);
+  readonly renameTarget = signal<RootSummary | null>(null);
   readonly view = signal<RootView | null>(null);
   readonly loaded = signal<Block[] | null>(null);
   readonly active = computed(() => this.draft() !== null || this.view() !== null);
@@ -53,17 +57,18 @@ export class RootStore {
       const work = this.workId();
       const type = this.draft()?.id;
       const name = this.name().trim();
-      return work && type && name ? { work, type, name } : undefined;
+      return work && type && name ? { work, type, name, group: this.draftGroup() } : undefined;
     },
-    loader: ({ params }) => this.engine.previewRoot(params.work, params.type, params.name),
+    loader: ({ params }) => this.engine.previewRoot(params.work, params.type, params.name, params.group),
   });
   readonly kitName = signal('');
-  readonly issue = signal<'open' | 'create' | 'conflict' | 'save' | null>(null);
+  readonly issue = signal<'open' | 'create' | 'conflict' | 'save' | 'move' | null>(null);
   readonly unsaved = signal(false);
   readonly displayedAliases = computed(() => [...new Set([...(this.view()?.summary.aliases ?? []), ...this.aliases()])]);
 
   setWork(id: string | null, kit = ''): void {
     this.leave();
+    this.renameTarget.set(null);
     this.workId.set(id);
     this.kitName.set(kit);
   }
@@ -74,10 +79,12 @@ export class RootStore {
     this.aliases.set([]);
     this.records.set([]);
     this.editingRecord.set(null);
+    this.aliasRequest.set(null);
     this.savedProse = this.proseSerial;
     this.unsaved.set(false);
     this.issue.set(null);
     this.draft.set(null);
+    this.draftGroup.set(null);
     this.view.set(null);
     this.loaded.set(null);
   }
@@ -109,9 +116,10 @@ export class RootStore {
     }
   }
 
-  prepare(kind: RootType): void {
+  prepare(kind: RootType, group: string | null): void {
     this.leave();
     this.name.set('');
+    this.draftGroup.set(group);
     this.draft.set(kind);
   }
 
@@ -122,13 +130,67 @@ export class RootStore {
     if (!workId || !kind || !name || this.busy()) return;
     this.busy.set(true);
     try {
-      const view = await this.engine.createRoot(workId, kind.id, name);
+      const view = await this.engine.createRoot(workId, kind.id, name, this.draftGroup());
       this.updateCatalogue(view.summary);
       this.show(view);
     } catch {
       this.issue.set('create');
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  async rename(root: RootSummary, name: string): Promise<void> {
+    const workId = this.workId();
+    if (!workId) throw new Error('No open work');
+    const before = this.view();
+    const base = before?.summary.id === root.id ? before.revision : root.revision;
+    const saved = await this.engine.renameRoot(workId, root.id, base, name);
+    this.updateCatalogue(saved.summary);
+    if (before?.summary.id === root.id) this.view.set(saved);
+    else this.show(saved);
+  }
+
+  async createGroup(type: string, name: string): Promise<void> {
+    const workId = this.workId();
+    if (!workId) throw new Error('No open work');
+    await this.engine.createRootGroup(workId, type, name);
+    this.catalogue.reload();
+  }
+
+  async reorder(id: string, target: string, before: boolean): Promise<void> {
+    const workId = this.workId();
+    if (!workId || !this.catalogue.hasValue()) return;
+    const order = reorderSiblings(this.catalogue.value().roots, id, target, before);
+    if (!order.length) return;
+    try {
+      const changed = await this.engine.reorderRoots(workId, order.map((root) => [root.id, root.revision]));
+      changed.forEach((root) => this.updateCatalogue(root));
+      const view = this.view();
+      const summary = changed.find((root) => root.id === view?.summary.id);
+      if (view && summary) this.view.set({ ...view, summary, revision: summary.revision });
+      this.issue.set(null);
+    } catch {
+      this.issue.set('move');
+      this.catalogue.reload();
+    }
+  }
+
+  async moveToGroup(root: RootSummary, groupId: string): Promise<boolean> {
+    const workId = this.workId();
+    if (!workId || root.groupId === groupId) return false;
+    const before = this.view();
+    const base = before?.summary.id === root.id ? before.revision : root.revision;
+    try {
+      const saved = await this.engine.moveRootToGroup(workId, root, groupId, base);
+      this.updateCatalogue(saved.summary, root.id);
+      if (before?.summary.id === root.id) this.show(saved);
+      else this.issue.set(null);
+      return true;
+    } catch {
+      this.issue.set('move');
+      this.catalogue.reload();
+      return false;
     }
   }
 
@@ -275,10 +337,10 @@ export class RootStore {
     this.unsaved.set(this.proseSerial !== this.savedProse || this.fields().size > 0 || this.aliases().length > 0 || this.records().length > 0);
   }
 
-  private updateCatalogue(root: RootSummary): void {
+  private updateCatalogue(root: RootSummary, oldId = root.id): void {
     if (!this.catalogue.hasValue()) return;
     const catalogue = this.catalogue.value();
-    const roots = catalogue.roots.map((old) => old.id === root.id ? root : old);
+    const roots = catalogue.roots.map((old) => old.id === oldId ? root : old);
     if (!roots.includes(root)) roots.push(root);
     this.catalogue.set({ ...catalogue, roots });
   }

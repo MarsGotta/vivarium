@@ -10,8 +10,10 @@ use vivarium_core::{CommentProse, CommentSpan, Document, Quote};
 
 use crate::{
     error::EngineError,
+    index::{fixed_paragraphs, paragraphs_of, units},
     payload::Block,
     random,
+    roots::{self, FormerNames},
     store::{
         Action, Decision, Directory, Store, hash,
         review::{self, Sidecar},
@@ -26,6 +28,8 @@ pub enum CommentAuthor {
     Ai,
     /// The author of the work.
     Author,
+    /// A deterministic continuity flag derived from a root’s former names.
+    Vivarium,
 }
 
 /// The review lens that produced a comment.
@@ -67,7 +71,7 @@ pub enum CommentReason {
 }
 
 /// A message saved with the comment.
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CommentMessage {
     /// Who wrote it.
     pub author: CommentAuthor,
@@ -78,7 +82,7 @@ pub struct CommentMessage {
 }
 
 /// A version 1 comment as recorded in a leaves file.
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Comment {
     /// The comment's identifier.
@@ -100,6 +104,11 @@ pub struct Comment {
     pub rationale: String,
     /// The suggested replacement, if any.
     pub proposal: Option<String>,
+    /// Whether the proposal from a discussion replaced an earlier one.
+    /// Absent when the proposal did not come from a discussion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub proposal_updated: Option<bool>,
     /// Whether the author has made a decision.
     pub status: CommentStatus,
     /// Why the author declined it, if given.
@@ -107,10 +116,23 @@ pub struct Comment {
     /// When it was created.
     pub created_at: String,
     /// Messages recorded with it.
+    #[serde(default)]
     pub thread: Vec<CommentMessage>,
 }
 
 impl Comment {
+    fn pending_reply(&self) -> Option<&str> {
+        self.thread
+            .last()
+            .filter(|last| last.author == CommentAuthor::Author)
+            .map(|last| last.text.as_str())
+    }
+
+    fn can_resend(&self) -> bool {
+        self.pending_reply().is_some()
+            || (self.author == CommentAuthor::Author && self.thread.is_empty())
+    }
+
     fn original_anchor(&self) -> Quote {
         Quote {
             quote: self.quote.clone(),
@@ -202,11 +224,16 @@ pub enum CommentAction {
         quote: String,
         /// The replacement shown on the card.
         proposal: String,
+        /// The author's edited wording, when accepting from the chat card.
+        #[ts(optional)]
+        replacement: Option<String>,
     },
     /// Reject a comment.
     Reject {
         /// The open comment.
         id: String,
+        /// The replacement shown on the card, if it had one.
+        proposal: Option<String>,
         /// The reason, if selected.
         reason: Option<CommentReason>,
     },
@@ -253,6 +280,16 @@ pub(crate) fn propose(
     branch: &Path,
     proposal: &Proposal<'_>,
 ) -> Result<Comment, EngineError> {
+    propose_with_id(store, work, branch, proposal, random::uuid()?)
+}
+
+pub(crate) fn propose_with_id(
+    store: &mut Store,
+    work: &Directory,
+    branch: &Path,
+    proposal: &Proposal<'_>,
+    id: String,
+) -> Result<Comment, EngineError> {
     let relative = branch
         .strip_prefix(work.path())
         .map_err(std::io::Error::other)?;
@@ -264,8 +301,11 @@ pub(crate) fn propose(
     let range = proposal_range(&prose, &body_revision, proposal).ok_or_else(missing_quote)?;
     let anchor = prose.quote(range.clone()).ok_or_else(missing_quote)?;
     let mut review = Review::read_at(work, branch, &revision)?;
+    if let Some(comment) = review.comments.iter().find(|comment| comment.id == id) {
+        return Ok(comment.clone());
+    }
     let comment = Comment {
-        id: random::uuid()?,
+        id,
         author: CommentAuthor::Ai,
         label: proposal.label,
         root: proposal.root.map(str::to_owned),
@@ -274,6 +314,7 @@ pub(crate) fn propose(
         suffix: anchor.suffix,
         rationale: proposal.rationale.to_owned(),
         proposal: proposal.proposal.map(str::to_owned),
+        proposal_updated: None,
         status: CommentStatus::Open,
         reason: None,
         created_at: proposal.at.to_owned(),
@@ -352,28 +393,51 @@ pub(crate) struct Pending {
     target: String,
     date: String,
     comment: Comment,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    proposed: Option<String>,
     #[serde(default)]
     applied: bool,
 }
 
 impl Pending {
-    pub(crate) fn new(target: String, date: &str, comment: Comment) -> Self {
+    pub(crate) fn new(
+        target: String,
+        date: &str,
+        comment: Comment,
+        proposed: Option<String>,
+    ) -> Self {
         Self {
             target,
             date: date.to_owned(),
             comment,
+            proposed,
             applied: false,
         }
     }
 
     fn action(&self) -> Action<'_> {
         let comment = &self.comment;
+        if let Some(proposed) = &self.proposed {
+            return Action::AcceptChatProposal {
+                proposal_id: &comment.id,
+                quote: &comment.quote,
+                proposed,
+                accepted: comment.proposal.as_deref().unwrap_or_default(),
+                rewritten: true,
+                proposed_by: comment.author,
+                decided_by: CommentAuthor::Author,
+            };
+        }
         if comment.status == CommentStatus::Accepted {
             Action::AcceptComment {
                 comment_id: &comment.id,
                 quote: &comment.quote,
                 proposal: comment.proposal.as_deref().unwrap_or_default(),
-                proposed_by: comment.author,
+                proposed_by: if comment.proposal_updated.is_some() {
+                    CommentAuthor::Ai
+                } else {
+                    comment.author
+                },
                 decided_by: CommentAuthor::Author,
             }
         } else {
@@ -388,6 +452,7 @@ impl Pending {
 }
 
 pub(crate) struct Review {
+    work: Directory,
     pending: Sidecar,
     leaves: Sidecar,
     tracking: Sidecar,
@@ -402,7 +467,11 @@ impl Review {
         Self::read_at(&Directory::open(work)?, branch, revision)
     }
 
-    fn read_at(work: &Directory, branch: &Path, revision: &str) -> Result<Self, EngineError> {
+    pub(crate) fn read_at(
+        work: &Directory,
+        branch: &Path,
+        revision: &str,
+    ) -> Result<Self, EngineError> {
         let leaves = review::leaves(work, branch)?;
         let tracking = review::tracking(work, branch)?;
         let saved = leaves.decode::<Leaves>()?.unwrap_or(Leaves {
@@ -418,6 +487,7 @@ impl Review {
             .unwrap_or_default()
             .at_revision(revision);
         Ok(Self {
+            work: work.clone(),
             pending: review::pending(work, branch)?,
             leaves,
             tracking,
@@ -484,34 +554,52 @@ impl Review {
             },
             &pending.comment.id,
         )?;
-        self.record(store, pending.comment)?;
+        self.record(store, pending.comment, pending.proposed.as_deref())?;
         self.cancel(store)
     }
 
     pub(crate) fn cards(&self, document: &Document) -> Vec<CommentCard> {
         let prose = CommentProse::new(document);
         let body = prose_revision(document.body());
+        let order: BTreeMap<_, _> = document
+            .blocks()
+            .iter()
+            .enumerate()
+            .map(|(index, block)| (block.id.as_str(), index))
+            .collect();
+        let mut live_roots = BTreeMap::new();
         let mut cards: Vec<_> = self
             .comments
             .iter()
             .map(|comment| {
-                let at = self.resolve(&prose, comment, &body);
-                let ranges = at.clone().map_or_else(Vec::new, |range| {
-                    prose
-                        .spans(range)
-                        .into_iter()
-                        .map(CommentRange::from)
-                        .collect()
-                });
+                let ranges: Vec<_> =
+                    self.resolve(&prose, comment, &body)
+                        .map_or_else(Vec::new, |range| {
+                            prose
+                                .spans(range)
+                                .into_iter()
+                                .map(CommentRange::from)
+                                .collect()
+                        });
+                let at = ranges
+                    .first()
+                    .and_then(|range| Some((*order.get(range.block_id.as_str())?, range.start)));
+                let mut comment = comment.clone();
+                if let Some(id) = &comment.root {
+                    let live = live_roots
+                        .entry(id.clone())
+                        .or_insert_with(|| roots::live_id(&self.work, id));
+                    if let Some(live) = live {
+                        comment.root = Some(live.clone());
+                    }
+                }
                 (
-                    at.map_or(usize::MAX, |range| range.start),
-                    CommentCard {
-                        comment: comment.clone(),
-                        ranges,
-                    },
+                    at.unwrap_or((usize::MAX, 0)),
+                    CommentCard { comment, ranges },
                 )
             })
             .collect();
+        cards.extend(continuity_cards(&self.work, document));
         cards.sort_by_key(|(start, _)| *start);
         cards.into_iter().map(|(_, card)| card).collect()
     }
@@ -706,19 +794,100 @@ impl Review {
         self.comments.push(Comment {
             id,
             author: CommentAuthor::Author,
-            label: None,
+            label: Some(CommentLabel::Gusto),
             root: None,
             quote: anchor.quote,
             prefix: anchor.prefix,
             suffix: anchor.suffix,
             rationale: text,
             proposal: None,
+            proposal_updated: None,
             status: CommentStatus::Open,
             reason: None,
             created_at: at.to_owned(),
             thread: Vec::new(),
         });
         self.save_leaves(store)
+    }
+
+    pub(crate) fn begin_discussion(
+        &mut self,
+        store: &mut Store,
+        document: &Document,
+        id: &str,
+        text: Option<String>,
+        at: &str,
+    ) -> Result<Comment, EngineError> {
+        let comment = self.open(id)?;
+        self.resolve(
+            &CommentProse::new(document),
+            comment,
+            &prose_revision(document.body()),
+        )
+        .ok_or(EngineError::StaleComment)?;
+        match text {
+            None if comment.can_resend() => Ok(comment.clone()),
+            Some(text) if comment.pending_reply() == Some(text.as_str()) => Ok(comment.clone()),
+            Some(text) if !text.trim().is_empty() && text.len() <= 16_384 => {
+                let mut comment = comment.clone();
+                comment.thread.push(CommentMessage {
+                    author: CommentAuthor::Author,
+                    text,
+                    at: at.to_owned(),
+                });
+                self.save_discussion(store, comment)
+            }
+            _ => Err(EngineError::Invalid(
+                "there is no message to send".to_owned(),
+            )),
+        }
+    }
+
+    pub(crate) fn finish_discussion(
+        &mut self,
+        store: &mut Store,
+        document: &Document,
+        sent: &Comment,
+        text: String,
+        proposal: Option<String>,
+        at: &str,
+    ) -> Result<Comment, EngineError> {
+        let comment = self.open(&sent.id)?;
+        if comment != sent {
+            return Err(EngineError::StaleComment);
+        }
+        let mut comment = comment.clone();
+        if let Some(proposal) = proposal.filter(|proposal| {
+            let prose = CommentProse::new(document);
+            self.resolve(&prose, &comment, &prose_revision(document.body()))
+                .and_then(|range| prose.splice(range, proposal))
+                .is_some()
+        }) && comment.proposal.as_ref() != Some(&proposal)
+        {
+            comment.proposal_updated = Some(comment.proposal.is_some());
+            comment.proposal = Some(proposal);
+        }
+        comment.thread.push(CommentMessage {
+            author: CommentAuthor::Ai,
+            text,
+            at: at.to_owned(),
+        });
+        self.save_discussion(store, comment)
+    }
+
+    fn save_discussion(
+        &mut self,
+        store: &mut Store,
+        updated: Comment,
+    ) -> Result<Comment, EngineError> {
+        let comment = self
+            .comments
+            .iter_mut()
+            .find(|comment| comment.id == updated.id)
+            .ok_or(EngineError::StaleComment)?;
+        *comment = updated.clone();
+        self.save_leaves(store)?;
+        Ok(updated)
     }
 
     pub(crate) fn plan_accept(
@@ -728,6 +897,7 @@ impl Review {
         ranges: Vec<CommentRange>,
         quote: &str,
         proposal: &str,
+        replacement: &str,
     ) -> Result<AcceptedSplice, EngineError> {
         let comment = self.open(id)?;
         if comment.quote != quote || comment.proposal.as_deref() != Some(proposal) {
@@ -745,17 +915,29 @@ impl Review {
         {
             return Err(EngineError::StaleComment);
         }
-        let document = if quote == proposal {
+        let document = if quote == replacement {
             document.clone()
         } else {
             prose
-                .splice(range.clone(), proposal)
+                .splice(range.clone(), replacement)
                 .ok_or(EngineError::StaleComment)?
         };
         Ok(AcceptedSplice {
             document,
             replaced: range,
         })
+    }
+
+    pub(crate) fn plan_reject(
+        &self,
+        id: &str,
+        proposal: Option<&str>,
+        reason: Option<CommentReason>,
+    ) -> Result<Comment, EngineError> {
+        if self.open(id)?.proposal.as_deref() != proposal {
+            return Err(EngineError::StaleComment);
+        }
+        self.decide(id, CommentStatus::Rejected, reason)
     }
 
     pub(crate) fn decide(
@@ -770,7 +952,12 @@ impl Review {
         Ok(comment)
     }
 
-    fn record(&mut self, store: &mut Store, updated: Comment) -> Result<(), EngineError> {
+    fn record(
+        &mut self,
+        store: &mut Store,
+        updated: Comment,
+        proposed: Option<&str>,
+    ) -> Result<(), EngineError> {
         let Some(saved) = self
             .comments
             .iter_mut()
@@ -780,12 +967,13 @@ impl Review {
         };
         if saved.status != CommentStatus::Open
             || saved.quote != updated.quote
-            || saved.proposal != updated.proposal
+            || saved.proposal.as_deref() != proposed.or(updated.proposal.as_deref())
         {
             return Ok(());
         }
         saved.status = updated.status;
         saved.reason = updated.reason;
+        saved.proposal = updated.proposal;
         self.save_leaves(store)
     }
 
@@ -806,6 +994,61 @@ impl Review {
             },
         )?;
         Ok(())
+    }
+}
+
+fn continuity_cards(work: &Directory, document: &Document) -> Vec<((usize, u32), CommentCard)> {
+    let Ok(catalogue) = roots::catalogue(work.path(), &[]) else {
+        return Vec::new();
+    };
+    let names = FormerNames::new(&catalogue.roots);
+    if names.entries().is_empty() {
+        return Vec::new();
+    }
+    let mut cards = Vec::new();
+    for paragraph in paragraphs_of(document)
+        .into_iter()
+        .chain(fixed_paragraphs(document))
+    {
+        cards.extend(names.appearances(&paragraph.text).map(|(hit, root, _)| {
+            let span = CommentSpan {
+                block_id: paragraph.block_id.clone(),
+                start: units(&paragraph.text[..hit.range.start]),
+                end: units(&paragraph.text[..hit.range.end]),
+            };
+            let quote = paragraph.text[hit.range].to_owned();
+            let id = format!(
+                "former:{root}:{}:{}:{}",
+                span.block_id, span.start, span.end
+            );
+            (
+                (paragraph.index, span.start),
+                continuity_card(id, root, quote, span),
+            )
+        }));
+    }
+    cards
+}
+
+fn continuity_card(id: String, root: &str, quote: String, span: CommentSpan) -> CommentCard {
+    CommentCard {
+        comment: Comment {
+            id,
+            author: CommentAuthor::Vivarium,
+            label: Some(CommentLabel::Continuidad),
+            root: Some(root.to_owned()),
+            quote,
+            prefix: String::new(),
+            suffix: String::new(),
+            rationale: String::new(),
+            proposal: None,
+            proposal_updated: None,
+            status: CommentStatus::Open,
+            reason: None,
+            created_at: String::new(),
+            thread: Vec::new(),
+        },
+        ranges: vec![CommentRange::from(span)],
     }
 }
 

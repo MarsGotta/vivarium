@@ -7,19 +7,25 @@ use crate::comments::{
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, ClaudeStatus, CloseDecision, CloseProposal, CloseStatus, CommentCreated,
-    CopyReceipt, CycleClose, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
-    NormReport, NormSlip, OutsideChange, PlannedReceipt, PublishInfo, PublishOutcome,
-    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage,
-    RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootRecordEdit, RootReference,
-    RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo,
-    VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
+    CopyReceipt, CycleClose, DiscussionRequest, ErrorCode, Follow, Gender, LevelInfo, NodeStatus,
+    NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PlannedReceipt, PublishInfo,
+    PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection,
+    ReviewStage, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootGroup,
+    RootRecordEdit, RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt,
+    SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
 };
 use crate::space::Appearance;
+
+use crate::{MapStyle, index::map_declarations};
 
 use crate::language::{
     SpellingCheck, SpellingEdit, SpellingParagraph, SpellingRange, SpellingResult, SpellingSettings,
 };
-use crate::{MentionDraft, MentionMark, MentionParagraph, MentionRow, PreviewRoot, RootMentions};
+use crate::{
+    CraftRow, HealthFinding, IndexedCraft, MentionDraft, MentionMark, MentionParagraph, MentionRow,
+    MetricType, MetricsDraft, Presence, PreviewRoot, RepeatedWord, RootMentions, RootMetrics,
+    WorkMetrics,
+};
 
 use crate::listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
 
@@ -74,7 +80,22 @@ fn declarations(cfg: &Config) -> Vec<String> {
     .chain(root_declarations(cfg))
     .chain(mention_declarations(cfg))
     .chain(review_declarations(cfg))
+    .chain(metrics_declarations(cfg))
     .collect()
+}
+
+fn metrics_declarations(cfg: &Config) -> [String; 9] {
+    [
+        HealthFinding::decl(cfg),
+        Presence::decl(cfg),
+        RepeatedWord::decl(cfg),
+        IndexedCraft::decl(cfg),
+        CraftRow::decl(cfg),
+        RootMetrics::decl(cfg),
+        MetricType::decl(cfg),
+        WorkMetrics::decl(cfg),
+        MetricsDraft::decl(cfg),
+    ]
 }
 
 fn comment_declarations(cfg: &Config) -> [String; 13] {
@@ -103,10 +124,12 @@ fn root_declarations(cfg: &Config) -> Vec<String> {
         RootEdits::decl(cfg),
         RootField::decl(cfg),
         RootFieldEdit::decl(cfg),
+        RootGroup::decl(cfg),
         RootRecordEdit::decl(cfg),
         RootReference::decl(cfg),
         RootSummary::decl(cfg),
         RootType::decl(cfg),
+        MapStyle::decl(cfg),
         RootValue::decl(cfg),
         RootView::decl(cfg),
     ]
@@ -123,13 +146,30 @@ fn mention_declarations(cfg: &Config) -> [String; 6] {
     ]
 }
 
-fn review_declarations(cfg: &Config) -> [String; 5] {
+fn review_declarations(cfg: &Config) -> [String; 6] {
     [
         ClaudeStatus::decl(cfg),
         ReviewLens::decl(cfg),
         ReviewStage::decl(cfg),
         ReviewSelection::decl(cfg),
         ReviewProgress::decl(cfg),
+        DiscussionRequest::decl(cfg),
+    ]
+}
+
+fn chat_declarations(cfg: &Config) -> [String; 10] {
+    use crate::ai::chat::*;
+    [
+        ChatBranch::decl(cfg),
+        ChatStage::decl(cfg),
+        ChatDecision::decl(cfg),
+        ChatPending::decl(cfg),
+        ChatProposal::decl(cfg),
+        ChatTurn::decl(cfg),
+        Conversation::decl(cfg),
+        ChatRequest::decl(cfg),
+        ChatAction::decl(cfg),
+        ChatUpdate::decl(cfg),
     ]
 }
 
@@ -174,6 +214,7 @@ pub fn bindings() -> String {
     let cfg = Config::new();
     let body: Vec<String> = declarations(&cfg)
         .into_iter()
+        .chain(map_declarations(&cfg))
         .chain([
             Appearance::decl(&cfg),
             SpellingSettings::decl(&cfg),
@@ -188,6 +229,7 @@ pub fn bindings() -> String {
             SpeechPhase::decl(&cfg),
             SpeechEvent::decl(&cfg),
         ])
+        .chain(chat_declarations(&cfg))
         .map(|decl| format!("export {}\n", as_interface(&short_arrays(&decl))))
         .collect();
     without_trailing_spaces(&format!("{HEADER}\n{}", body.join("\n")))

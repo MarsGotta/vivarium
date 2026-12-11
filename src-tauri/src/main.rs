@@ -77,33 +77,37 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 /// Hands each engine event to the window as a Tauri event.
 fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
     std::thread::spawn(move || {
-        for event in inbox {
-            match event {
-                EngineEvent::BranchChangedOutside(change) => {
-                    let _ = handle.emit(OUTSIDE_CHANGE_EVENT, change);
-                }
-                EngineEvent::Speech(event) => {
-                    let _ = handle.emit("speech-phase", event);
-                }
-                EngineEvent::CommentCreated(created) => {
-                    let _ = handle.emit(COMMENT_CREATED_EVENT, created);
-                }
-                EngineEvent::MentionRulesChanged(work) => {
-                    let _ = handle.emit("mention-rules-changed", work);
-                }
-                EngineEvent::ReviewProgress(progress) => {
-                    let _ = handle.emit(REVIEW_PROGRESS_EVENT, progress);
-                }
-                EngineEvent::VersionsChanged => {
-                    let _ = handle.emit(VERSIONS_CHANGED_EVENT, ());
-                }
-                EngineEvent::AppearanceChanged(appearance) => {
-                    let _ = handle.emit(APPEARANCE_CHANGED_EVENT, appearance);
-                }
-                EngineEvent::SpellingSettingsChanged => {
-                    let _ = handle.emit("spelling-settings-changed", ());
-                }
+        inbox.into_iter().for_each(|event| match event {
+            EngineEvent::BranchChangedOutside(change) => {
+                let _ = handle.emit(OUTSIDE_CHANGE_EVENT, change);
             }
-        }
+            EngineEvent::Speech(event) => {
+                let _ = handle.emit("speech-phase", event);
+            }
+            EngineEvent::CommentCreated(created) => {
+                let _ = handle.emit(COMMENT_CREATED_EVENT, created);
+            }
+            EngineEvent::MentionRulesChanged(work) => {
+                let _ = handle.emit("mention-rules-changed", work);
+            }
+            EngineEvent::GraphChanged(work) => {
+                let _ = handle.emit("graph-changed", work);
+            }
+            EngineEvent::ReviewProgress(progress) => {
+                let _ = handle.emit(REVIEW_PROGRESS_EVENT, progress);
+            }
+            EngineEvent::ChatUpdated(update) => {
+                let _ = handle.emit("chat-updated", update);
+            }
+            EngineEvent::VersionsChanged => {
+                let _ = handle.emit(VERSIONS_CHANGED_EVENT, ());
+            }
+            EngineEvent::AppearanceChanged(appearance) => {
+                let _ = handle.emit(APPEARANCE_CHANGED_EVENT, appearance);
+            }
+            EngineEvent::SpellingSettingsChanged => {
+                let _ = handle.emit("spelling-settings-changed", ());
+            }
+        });
     });
 }

@@ -84,3 +84,8 @@ h2 {
 
 .mention-skeleton span:nth-child(2) { inline-size: 92%; }
 .mention-skeleton span:nth-child(3) { inline-size: 70%; }
+
+.renamed-mentions {
+  display: block;
+  padding-top: 0;
+}

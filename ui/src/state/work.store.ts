@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, OutsideChange, PublishReceipt, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, MetricsDraft, OutsideChange, PublishReceipt, RootSummary, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -88,6 +88,7 @@ export class WorkStore {
   private readonly savedEditSerial = signal(0);
 
   readonly work = signal<WorkView | null>(null);
+  readonly servedWork = signal<WorkView | null>(null);
   readonly expanded = signal<ReadonlySet<string>>(new Set());
   readonly loaded = signal<Loaded | null>(null);
   readonly saveState = signal<SaveState>('saved');
@@ -117,32 +118,47 @@ export class WorkStore {
     this.engine.onBranchChangedOutside((change) => void this.onOutside(change)).catch(() => undefined);
     this.engine.onCloseRequested(() => void this.closeApp()).catch(() => undefined);
     this.engine.onVersionsChanged(() => void this.loadVersions()).catch(() => undefined);
-    this.engine.onCommentCreated(({ workId, branchId }) => {
-      const key = JSON.stringify([workId, branchId]);
-      this.commentUpdates.update((updates) => new Map(updates).set(key, (updates.get(key) ?? 0) + 1));
-    }).catch(() => undefined);
+    this.engine.onCommentCreated(({ workId, branchId }) => this.commentsChanged(workId, branchId)).catch(() => undefined);
     this.followCommentUpdates();
+  }
+
+  private commentsChanged(workId: string, branchId: string): void {
+    const key = JSON.stringify([workId, branchId]);
+    this.commentUpdates.update((updates) => new Map(updates).set(key, (updates.get(key) ?? 0) + 1));
   }
 
   /** Refresh saved ranges only when they describe the document currently in the editor. */
   private followCommentUpdates(): void {
-    let refreshed: { loaded: Loaded; update: number } | null = null;
+    let refreshed: { loaded: Loaded; update: number; revision: string } | null = null;
     effect((onCleanup) => {
-      const work = this.work();
-      const loaded = this.loaded();
-      const stamp = this.editSerial();
-      if (!work || !loaded || this.editorBusy() || stamp !== this.savedEditSerial()) return;
-      const update = this.commentUpdates().get(JSON.stringify([work.id, loaded.view.id]));
-      if (!update || (refreshed?.loaded === loaded && refreshed.update === update)) return;
+      const editor = this.savedCommentEditor();
+      if (!editor) return;
+      const { work, loaded, stamp } = editor;
+      const update = this.commentUpdates().get(JSON.stringify([work.id, loaded.view.id])) ?? 0;
       const revision = loaded.revision;
+      if (!update && !this.formerCommentsNeedRefresh(loaded)) return;
+      if (refreshed?.loaded === loaded && refreshed.update === update && refreshed.revision === revision) return;
       let current = true;
       onCleanup(() => { current = false; });
       void this.engine.branchComments(work.id, loaded.view.id, revision).then((cards) => {
         if (!current || loaded !== this.loaded() || loaded.revision !== revision || stamp !== this.editSerial() || this.editorBusy()) return;
         this.setCommentCards(cards);
-        refreshed = { loaded, update };
+        refreshed = { loaded, update, revision };
       }).catch(() => undefined);
     });
+  }
+
+  private savedCommentEditor(): { work: WorkView; loaded: Loaded; stamp: number } | null {
+    const work = this.work();
+    const loaded = this.loaded();
+    const stamp = this.editSerial();
+    return work && loaded && !this.editorBusy() && stamp === this.savedEditSerial() ? { work, loaded, stamp } : null;
+  }
+
+  private formerCommentsNeedRefresh(loaded: Loaded): boolean {
+    const catalogue = this.roots.catalogue;
+    return loaded.revision !== loaded.view.revision && catalogue.hasValue()
+      && catalogue.value().roots.some((root) => root.formerNames.length > 0);
   }
 
   /** Opens the latest library selection, then makes the committed work available to agents. */
@@ -158,7 +174,11 @@ export class WorkStore {
         if (request !== this.opens) return;
         this.showWork(work, view, { ...resume, now });
       });
-      if (this.work()?.id === id) await this.engine.serveWork(id);
+      const work = this.work();
+      if (work?.id === id) {
+        await this.engine.serveWork(id);
+        if (this.work() === work) this.servedWork.set(work);
+      }
     });
     this.workOpening = opening.catch(() => undefined);
     await opening;
@@ -191,6 +211,7 @@ export class WorkStore {
     await this.workOpening;
     await this.withSettledEditor(async () => {
       await this.engine.closeWork();
+      this.servedWork.set(null);
       await this.space.load();
       this.work.set(null);
       this.roots.setWork(null);
@@ -217,6 +238,13 @@ export class WorkStore {
     }
   }
 
+  metricsDraft(): MetricsDraft | null {
+    const loaded = this.loaded();
+    const editor = this.bridge.editor;
+    if (!loaded || !editor || this.roots.active() || this.editSerial() === this.savedEditSerial()) return null;
+    return { branchId: loaded.view.id, base: loaded.revision, edits: editor.edits() };
+  }
+
   async openMentionBranch(row: MentionRow): Promise<void> {
     await this.openBranch(row.branchId);
     const loaded = this.loaded();
@@ -234,6 +262,15 @@ export class WorkStore {
     await this.withSettledEditor(async () => {
       this.resume.set(null);
       await action();
+    });
+  }
+
+  moveRootToGroup(root: RootSummary, groupId: string): Promise<void> {
+    return this.enterRoots(async () => {
+      if (!await this.roots.moveToGroup(root, groupId)) return;
+      const work = this.work();
+      const loaded = this.loaded();
+      if (work && loaded) this.commentsChanged(work.id, loaded.view.id);
     });
   }
 
@@ -369,6 +406,21 @@ export class WorkStore {
     return !this.editorBusy() && this.settle();
   }
 
+  /** Refreshes an open plan after a chat proposal writes its new revision. */
+  async applyChatDecision(target: string | null, decide: () => Promise<void>): Promise<boolean> {
+    let saved = false;
+    await this.withSettledEditor(async () => {
+      const current = this.loaded();
+      const work = this.work();
+      await decide();
+      if (target && work && current?.view.id === target) {
+        this.show(await this.engine.openBranch(work.id, target));
+      }
+      saved = true;
+    });
+    return saved;
+  }
+
   /** A check may read an outside edit before the watcher. Show that revision before marking its slips. */
   async showCheckedRevision(workId: string, checked: Loaded, revision: string): Promise<Loaded | null> {
     const work = this.work();
@@ -409,6 +461,11 @@ export class WorkStore {
     const placements = this.bridge.editor?.commentPlacements() ?? [];
     const ranges = new Map(placements.map((placement) => [placement.id, placement.ranges]));
     this.commentCards.set(cards.map((card) => ({ ...card, ranges: ranges.get(card.comment.id) ?? card.ranges })));
+  }
+
+  paragraphNumber(blockId: string): number | null {
+    this.editSerial();
+    return this.bridge.editor?.paragraphNumber(blockId) ?? null;
   }
 
   /** Flushes typing and mirrors a saved review action while holding the editor's revision still. */

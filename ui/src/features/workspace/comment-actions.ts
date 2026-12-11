@@ -1,0 +1,62 @@
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, signal, viewChild } from '@angular/core';
+import { KiButton } from '@kimen/angular';
+import { es } from '../../copy/es';
+import type { CommentCard } from '../../engine/bindings';
+import { ChatStore } from '../../state/chat.store';
+import { CommentsStore } from '../../state/comments.store';
+import { ReviewStore } from '../../state/review.store';
+import { WorkStore } from '../../state/work.store';
+
+@Component({
+  selector: 'vv-comment-actions',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiButton],
+  templateUrl: './comment-actions.html',
+  styleUrl: './comment-panel.css',
+  host: { class: 'review-card-actions' },
+})
+export class CommentActions {
+  readonly card = input.required<CommentCard>();
+  private readonly work = inject(WorkStore);
+  private readonly composeField = viewChild<ElementRef<HTMLTextAreaElement>>('replyText');
+  protected readonly store = inject(CommentsStore);
+  protected readonly review = inject(ReviewStore);
+  protected readonly chat = inject(ChatStore);
+  protected readonly copy = es.comments;
+  protected readonly retryLabel = es.review.retry;
+  protected readonly composing = signal(false);
+  protected readonly item = computed(() => this.card().comment);
+  protected readonly actionSize = computed(() => this.item().thread.length ? 'xs' : 'sm');
+  protected readonly discussionStage = computed(() => this.review.discussionStage(this.item().id));
+  protected readonly waiting = computed(() => this.discussionStage() !== null && this.review.busy());
+  protected readonly retry = computed(() => {
+    const stage = this.discussionStage();
+    const pending = this.item().thread.at(-1)?.author === 'author';
+    return stage !== 'done' && (pending || (this.privateNote() && stage !== null));
+  });
+  protected readonly failed = computed(() => {
+    const stage = this.discussionStage();
+    if (stage === 'cancelled' || stage === 'done' || (stage === null && !this.retry())) return null;
+    if (stage === 'integrityError' || stage === 'usageLimit') return es.review[stage];
+    return this.copy.discussionFailed;
+  });
+  protected readonly privateNote = computed(() => this.item().author === 'author' && this.item().thread.length === 0);
+  protected readonly root = computed(() => {
+    const id = this.item().root;
+    const catalogue = this.work.roots.catalogue;
+    return id && catalogue.hasValue() ? catalogue.value().roots.find((root) => root.id === id) : undefined;
+  });
+
+  constructor() {
+    afterRenderEffect(() => this.composeField()?.nativeElement.focus());
+  }
+
+  protected openRoot(id: string): void {
+    void this.work.enterRoots(() => this.work.roots.open(id));
+  }
+
+  protected async send(words: string | null): Promise<void> {
+    if (words !== null && !words.trim()) return;
+    if (await this.review.discuss(this.item().id, words)) this.composing.set(false);
+  }
+}

@@ -1,0 +1,52 @@
+<main class="map" [attr.aria-label]="mapLabel()" tabindex="0"
+  (keydown)="keyboardPan($event)" (pointerdown)="startPan($event)" (pointermove)="movePan($event)"
+  (lostpointercapture)="stopPan()">
+  @if (layout(); as drawing) {
+    <div class="graph" [style.transform]="transform()">
+      <vv-map-graph [drawing]="drawing" [general]="general()" [selected]="selected()"
+        (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" />
+    </div>
+    @if (!drawing.nodes.length) {
+      <p class="message vv-meta" role="status">{{ general() ? copy.empty : copy.emptyScope }}</p>
+    }
+    @if (general()) {
+      @if (selected(); as root) {
+        <aside class="vv-pop detail" [attr.aria-label]="copy.rootDetail">
+          <p class="vv-eyebrow">{{ root.type?.label ?? root.node.root.typeId }}</p>
+          <span class="root-title">{{ root.node.root.name }}</span>
+          <div class="details">
+            @if (summary(root); as summaryText) { <span>{{ summaryText }}</span> }
+            @if (connections(root, drawing); as counts) { <span>{{ counts }}</span> }
+            <span class="vv-meta">{{ mentionSummary(root) }}</span>
+          </div>
+          <div><ki-button variant="secondary" size="sm" (click)="openRoot.emit(root.node.root.id)">{{ copy.openRoot }}</ki-button></div>
+        </aside>
+      }
+      @if (drawing.nodes.length) {
+        <div class="legend">
+          <span><i class="relationship" aria-hidden="true"></i>{{ copy.relationship }}</span>
+          <span><i class="link" aria-hidden="true"></i>{{ copy.link }}</span>
+          <span><i class="draft" aria-hidden="true"></i>{{ copy.draftFact }}</span>
+          <span class="vv-meta">{{ copy.automatic }}</span>
+        </div>
+      }
+    }
+  } @else if (graph.error()) {
+    <div class="message" role="status">
+      <p>{{ copy.failed }}</p>
+      <ki-button size="sm" variant="secondary" (click)="graph.reload()">{{ copy.retry }}</ki-button>
+    </div>
+  } @else {
+    <p class="message vv-meta" role="status">{{ copy.loading }}</p>
+  }
+
+  @if (view(); as data) {
+    <vv-map-controls [view]="data" [general]="general()" [groupOption]="groupOption()" [filters]="filters()"
+      (scope)="showScope($event)" (typeToggled)="toggle($event)" />
+  }
+  <div class="vv-pop zoom" role="toolbar" [attr.aria-label]="copy.zoom">
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.zoomOut" (click)="zoom(0.8)"><ki-icon name="zoom-out" /></ki-icon-button>
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.zoomIn" (click)="zoom(1.25)"><ki-icon name="zoom-in" /></ki-icon-button>
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.center" (click)="center()"><ki-icon name="locate" /></ki-icon-button>
+  </div>
+</main>

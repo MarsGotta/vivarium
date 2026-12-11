@@ -6,18 +6,24 @@
     </ki-tooltip>
     <span class="grow"></span>
     @if (catalogue()?.types?.length) {
-      <ki-tooltip [label]="copy.add" placement="bottom">
-        <ki-icon-button class="root-add" variant="quaternary" size="xs" [label]="copy.add" [expanded]="menu()" (click)="toggleMenu()">
+      <ki-tooltip [label]="copy.addTip" placement="bottom">
+        <ki-icon-button class="root-add" variant="quaternary" size="xs" [attr.label]="copy.add" [label]="copy.add" [expanded]="menu() !== null" (click)="toggleMenu()">
           <ki-icon name="plus" />
         </ki-icon-button>
       </ki-tooltip>
     }
-    @if (menu()) {
-      <div class="vv-menu root-menu" role="menu" tabindex="-1" [attr.aria-label]="copy.menu" (keydown)="move($event, '.vv-mi')">
-        <div class="vv-menu-label">{{ copy.menu }}</div>
+    @if (menu(); as step) {
+      <div class="vv-menu root-menu" role="menu" tabindex="-1" [attr.aria-label]="step === 'add' ? copy.menu : copy.newGroup" (keydown)="moveFocus($event, '.vv-mi')">
+        <div class="vv-menu-label">{{ step === 'add' ? copy.menu : copy.newGroup }}</div>
         @for (kind of catalogue()?.types; track kind.id) {
           <button type="button" class="vv-mi" role="menuitem" (click)="choose(kind)">
-            <ki-icon [name]="kind.icon" aria-hidden="true" />{{ kind.label }}
+            <ki-icon [name]="kind.icon" aria-hidden="true" />{{ step === 'add' ? kind.label : kind.plural }}
+          </button>
+        }
+        @if (step === 'add') {
+          <div class="vv-sep"></div>
+          <button type="button" class="vv-mi" role="menuitem" aria-haspopup="menu" (click)="showMenu('group')">
+            <ki-icon name="folder-plus" aria-hidden="true" />{{ copy.groupMenu }}
           </button>
         }
       </div>
@@ -33,26 +39,19 @@
   } @else if (!groups().length) {
     <p class="vv-meta" role="status">{{ query() ? copy.noMatches : copy.empty }}</p>
   }
-  @if (roots.issue() === 'open') {
-    <p class="vv-meta" role="status">{{ copy.openFailed }}</p>
+  @if (roots.issue() === 'open' || roots.issue() === 'move') {
+    <p class="vv-meta" role="status">{{ roots.issue() === 'open' ? copy.openFailed : copy.moveFailed }}</p>
   }
-  <div class="root-list">
-    @for (group of groups(); track group.id) {
-      <div class="root-group" role="group" [attr.aria-label]="group.label">
-        <div class="vv-group-h"><p class="vv-eyebrow">{{ group.label }}</p></div>
-        @for (root of group.roots; track root.id) {
-          <button type="button" class="vv-row root-row" [attr.aria-current]="roots.view()?.summary?.id === root.id ? 'page' : null"
-            [attr.title]="root.malformed ? copy.malformedMark : null"
-            [attr.aria-label]="root.malformed ? root.name + ' · ' + copy.malformedMark : null"
-            (click)="selected.emit(root.id)" (keydown)="move($event, '.root-row')">
-            <ki-icon [name]="group.icon" aria-hidden="true" />
-            <span>{{ root.name }}</span>
-            @if (root.malformed) {
-              <ki-icon class="root-mark" name="triangle-alert" aria-hidden="true" />
-            }
-          </button>
-        }
-      </div>
+  <vv-root-tree [groups]="groups()" [groupDraft]="groupDraft()" (selected)="open($event)" (groupCreated)="newGroup($event)"
+    (draftClosed)="groupDraft.set(null)" (template)="prepare($event.kind, $event.groupId)" (menu)="rootMenu($event.root, $event.trigger)" />
+</div>
+@if (context(); as item) {
+  <div class="vv-menu root-context" role="menu" tabindex="-1" [attr.aria-label]="copy.rootMenu"
+    [style.left.px]="item.left" [style.top.px]="item.top" (keydown)="moveFocus($event, '.vv-mi')">
+    <button type="button" class="vv-mi" role="menuitem" (click)="open(item.root.id)">{{ copy.open }}</button>
+    @if (!item.root.malformed) {
+      <button type="button" class="vv-mi" role="menuitem" (click)="rename(item.root)">{{ copy.renameMenu }}</button>
+      <button type="button" class="vv-mi" role="menuitem" (click)="alias(item.root.id)">{{ copy.addAliasMenu }}</button>
     }
   </div>
-</div>
+}

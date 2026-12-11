@@ -1,0 +1,183 @@
+//! Work-owned chat history and the data exchanged with the desktop.
+
+mod documents;
+mod run;
+mod selection;
+mod tools;
+
+pub use documents::ChatPending;
+pub(crate) use documents::DocumentDecision;
+pub(super) use run::Scope;
+pub(crate) use run::{ProseProposal, start};
+pub(crate) use selection::ChatAnchor;
+pub(super) use tools::{call, definitions, graph};
+
+use std::io;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::payload::ReviewSelection;
+use crate::store::{Directory, review::Sidecar};
+
+pub(crate) const FOLDER: &str = ".vivarium/conversations";
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Conversation {
+    #[ts(skip)]
+    pub(crate) version: u8,
+    pub id: String,
+    pub title: String,
+    pub updated_at: String,
+    pub turns: Vec<ChatTurn>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatTurn {
+    pub id: String,
+    pub branch: ChatBranch,
+    pub quote: Option<String>,
+    pub question: String,
+    pub model: Option<String>,
+    pub reading: Vec<String>,
+    pub answer: String,
+    pub stage: ChatStage,
+    #[ts(type = "number | null")]
+    pub reset_at: Option<u64>,
+    pub proposals: Vec<ChatProposal>,
+    pub branch_proposals: Vec<String>,
+    #[ts(skip)]
+    pub(crate) selection: Option<ReviewSelection>,
+    #[ts(skip)]
+    #[serde(default)]
+    pub(crate) anchor: Option<ChatAnchor>,
+}
+
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ChatStage {
+    Thinking,
+    Done,
+    Stopped,
+    UsageLimit,
+    Disconnected,
+    Error,
+    IntegrityError,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatBranch {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatProposal {
+    pub id: String,
+    pub target: String,
+    pub label: String,
+    pub quote: String,
+    pub replacement: String,
+    pub rationale: String,
+    pub status: ChatDecision,
+    revision: String,
+    #[serde(default)]
+    field: Option<String>,
+    #[serde(default)]
+    pending: Option<ChatPending>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ChatDecision {
+    Open,
+    Accepted,
+    Rejected,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ChatRequest {
+    Send {
+        conversation_id: Option<String>,
+        branch_id: String,
+        text: String,
+        selection: Option<ReviewSelection>,
+    },
+    Retry {
+        conversation_id: String,
+    },
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ChatAction {
+    Accept {
+        shown: Box<ChatProposal>,
+        replacement: String,
+    },
+    Reject,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatUpdate {
+    pub work_id: String,
+    pub conversation: Conversation,
+}
+
+pub(crate) fn file(work: &Directory, id: &str) -> io::Result<Sidecar> {
+    if id.len() != 36
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+    {
+        return Err(io::Error::other("invalid conversation id"));
+    }
+    crate::store::review::read_sidecar(work, Path::new(FOLDER).join(format!("{id}.json")))
+}
+
+pub(crate) fn list(work: &Directory, active: Option<&str>) -> io::Result<Vec<Conversation>> {
+    let entries = match work.entries(Path::new(FOLDER)) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let mut conversations = entries
+        .into_iter()
+        .filter_map(|(name, folder)| {
+            let id = name.to_str().filter(|_| !folder)?.strip_suffix(".json")?;
+            read_conversation(work, id, active)
+        })
+        .collect::<Vec<_>>();
+    conversations.sort_by(|left, right| {
+        right
+            .updated_at
+            .cmp(&left.updated_at)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    Ok(conversations)
+}
+
+fn read_conversation(work: &Directory, id: &str, active: Option<&str>) -> Option<Conversation> {
+    let mut conversation = file(work, id).ok()?.decode::<Conversation>().ok()??;
+    if conversation.id != id || conversation.version != 1 {
+        return None;
+    }
+    if let Some(turn) = conversation.turns.last_mut()
+        && turn.stage == ChatStage::Thinking
+        && active != Some(id)
+    {
+        turn.stage = ChatStage::Error;
+    }
+    Some(conversation)
+}

@@ -12,8 +12,9 @@ import { DocAttrStep } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
 import type { Block, BlockEdit, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip, SpellingRange } from '../engine/bindings';
 import { textPosition } from '../engine/offsets';
-import { PARAGRAPH, type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
+import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
+import { CHAT_SELECTION, ChatSelection } from './chat-selection';
 import { FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
 import { MENTION_KEY, MentionMarks, type MentionGroup, mentionDecoration, mentionDecorations, mentionParagraphs } from './mention-marks';
@@ -84,6 +85,7 @@ export class ProseEditor {
         ...(spelling ? [SpellingMarks.configure({ open: spelling.open })] : []),
         ...(options.mentionsChanged ? [MentionMarks] : []),
         ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
+        ChatSelection,
         CommentMarks.configure({ select: options.onComment }),
         Placeholder.configure({ placeholder: options.placeholder }),
       ],
@@ -127,12 +129,19 @@ export class ProseEditor {
       order.push(paragraph.blockId);
       if (this.mentionBase?.get(paragraph.blockId) !== paragraph.text) changed.push(paragraph);
     }
+    while (order.length < this.editor.state.doc.childCount) order.push(null);
     return { branchId, revision, order, changed };
   }
 
   goToMention(row: MentionRow): void {
     this.editor.state.doc.forEach((node, pos, index) => {
-      if (row.paragraph !== index || node.type.name !== PARAGRAPH || row.end > node.content.size) return;
+      if (row.paragraph !== index) return;
+      if (node.type.name === FIXED && row.formerName !== null) {
+        const block = this.editor.view.nodeDOM(pos);
+        if (block instanceof HTMLElement) block.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      if (node.type.name !== PARAGRAPH || row.end > node.content.size) return;
       this.editor.commands.setTextSelection(textPosition(pos, row.start));
       this.editor.view.focus();
       this.editor.view.dispatch(this.editor.state.tr.scrollIntoView());
@@ -270,6 +279,27 @@ export class ProseEditor {
     } else if (bottom > visibleBottom) {
       scroller.scrollTop += Math.ceil(bottom - visibleBottom);
     }
+  }
+
+  paragraphNumber(blockId: string): number | null {
+    let count = 0;
+    let found: number | null = null;
+    this.editor.state.doc.forEach((node) => {
+      if (found !== null || node.type.name !== PARAGRAPH) return;
+      count += 1;
+      if (node.attrs[BLOCK_ID] === blockId) found = count;
+    });
+    return found;
+  }
+
+  showChatSelection(ranges: readonly CommentRange[]): void {
+    const { state, view } = this.editor;
+    const first = ranges[0];
+    const last = ranges.at(-1);
+    const from = first ? positionOf(state.doc, first.blockId, first.start) : null;
+    const to = last ? positionOf(state.doc, last.blockId, last.end) : null;
+    const bounds = from !== null && to !== null && from < to ? { from, to } : null;
+    view.dispatch(state.tr.setMeta(CHAT_SELECTION, bounds));
   }
 
   reviewSelection(): CommentRange[] | null {

@@ -11,7 +11,7 @@
   padding: 24px 32px;
 }
 
-.root-paper.new-root {
+.root-paper.new-root, .root-paper.renamed-root {
   padding-top: 28px;
   padding-bottom: 28px;
 }
@@ -24,7 +24,7 @@
   gap: 24px;
 }
 
-.new-root .root-card {
+.new-root .root-card, .renamed-root .root-card {
   gap: 22px;
 }
 
@@ -55,7 +55,7 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-.new-root h1 {
+.new-root h1, .renamed-root h1 {
   letter-spacing: normal;
 }
 

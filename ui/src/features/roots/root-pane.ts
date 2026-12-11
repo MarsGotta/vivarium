@@ -1,6 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, resource, untracked, viewChild } from '@angular/core';
 import { KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
+import type { MentionRow } from '../../engine/bindings';
+import { Engine } from '../../engine/engine.service';
+import { CommentsStore } from '../../state/comments.store';
+import { WorkStore } from '../../state/work.store';
 import { ProseEditor } from '../../editor/prose-editor';
 import { RootStore } from '../../state/root.store';
 import { RootFields } from './root-fields';
@@ -15,6 +19,31 @@ import { RootMentions } from './root-mentions';
 })
 export class RootPane {
   protected readonly roots = inject(RootStore);
+  private readonly engine = inject(Engine);
+  private readonly work = inject(WorkStore);
+  private readonly comments = inject(CommentsStore);
+  protected readonly report = resource({
+    params: () => {
+      const work = this.work.work()?.id;
+      const view = this.roots.view();
+      return work && view && !view.summary.malformed
+        ? { work, root: view.summary.id, revision: view.revision } : undefined;
+    },
+    loader: ({ params }) => this.engine.rootMentions(params.work, params.root),
+  });
+  protected readonly formerMentions = computed(() => {
+    const rows = this.report.hasValue() ? this.report.value().rows : [];
+    return (this.roots.view()?.summary.formerNames ?? []).flatMap((name) => {
+      const matches = rows.filter((row) => row.formerName === name);
+      const first = matches[0];
+      if (!first) return [];
+      const count = String(matches.length);
+      const single = matches.length === 1;
+      return [{ name, first, heading: fill(single ? this.copy.formerWarningOne : this.copy.formerWarning, { name, count }),
+        action: fill(single ? this.copy.formerReviewOne : this.copy.formerReview, { count }) }];
+    });
+  });
+  protected readonly renamed = computed(() => Boolean(this.roots.view()?.summary.formerNames.length));
   protected readonly copy = es.roots;
   protected readonly kit = computed(() => this.roots.kitName());
   private readonly prose = viewChild<ElementRef<HTMLElement>>('prose');
@@ -22,6 +51,7 @@ export class RootPane {
   protected readonly eyebrow = computed(() => {
     const type = this.roots.type()?.label ?? this.roots.view()?.summary.typeId;
     if (!type) return this.copy.noType;
+    if (this.renamed()) return type;
     return this.roots.draft() ? fill(this.copy.template, { type, kit: this.kit() }) : fill(this.copy.type, { type });
   });
   protected readonly badge = computed(() => {
@@ -65,6 +95,11 @@ export class RootPane {
   protected async create(event: Event): Promise<void> {
     event.preventDefault();
     await this.roots.create();
+  }
+
+  protected openComments(row: MentionRow): void {
+    const rootId = this.roots.view()?.summary.id;
+    if (rootId) void this.comments.openFormerMention(row, rootId);
   }
 
   protected retry(): void {

@@ -88,3 +88,5 @@
   margin: 0;
   padding: 4px 8px;
 }
+
+.panel.chat-open { flex-basis: var(--vv-chat-width); }

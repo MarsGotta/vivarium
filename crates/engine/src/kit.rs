@@ -4,8 +4,9 @@
 use serde::Deserialize;
 use vivarium_core::{Gender, Kit, Level, Numerals, yaml_text};
 
+use crate::comments::CommentLabel;
 use crate::error::EngineError;
-use crate::payload::RootType;
+use crate::payload::{ReviewLens, RootType};
 
 const LONG_FORM_NARRATIVE: &str = include_str!("../kits/long-form-narrative.json");
 
@@ -21,6 +22,21 @@ struct KitFile {
     levels: Vec<LevelFile>,
     publishable_level: Option<String>,
     root_types: Vec<RootType>,
+    review_lenses: Vec<ReviewCriterion>,
+}
+
+pub(crate) struct KitData {
+    pub(crate) kit: Kit,
+    pub(crate) root_types: Vec<RootType>,
+    pub(crate) review_lenses: Vec<ReviewCriterion>,
+}
+
+#[derive(Clone, Deserialize)]
+pub(crate) struct ReviewCriterion {
+    #[serde(flatten)]
+    pub(crate) lens: ReviewLens,
+    pub(crate) labels: Vec<CommentLabel>,
+    pub(crate) criteria: String,
 }
 
 #[derive(Deserialize)]
@@ -49,7 +65,7 @@ enum NumeralsFile {
 }
 
 /// The kit every work uses in this version: «Narrativa larga», the long-form narrative kit.
-pub(crate) fn default_kit() -> Result<(Kit, Vec<RootType>), EngineError> {
+pub(crate) fn default_kit() -> Result<KitData, EngineError> {
     let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE)
         .map_err(|error| EngineError::Invalid(format!("the kit file: {error}")))?;
     let kit = Kit {
@@ -58,7 +74,11 @@ pub(crate) fn default_kit() -> Result<(Kit, Vec<RootType>), EngineError> {
         levels: file.levels.into_iter().map(level).collect(),
         publishable_level: file.publishable_level,
     };
-    Ok((kit, file.root_types))
+    Ok(KitData {
+        kit,
+        root_types: file.root_types,
+        review_lenses: file.review_lenses,
+    })
 }
 
 fn level(file: LevelFile) -> Level {
@@ -85,7 +105,7 @@ mod tests {
 
     #[test]
     fn the_work_selects_its_kit_through_yaml_scalar_syntax() -> Result<(), EngineError> {
-        let (kit, _) = default_kit()?;
+        let KitData { kit, .. } = default_kit()?;
         for value in [
             "long-form-narrative",
             "'long-form-narrative'",

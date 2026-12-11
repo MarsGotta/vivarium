@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { CycleActions } from './cycle-actions';
 
@@ -6,7 +7,7 @@ import { CycleActions } from './cycle-actions';
 @Component({
   selector: 'vv-title-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CycleActions],
+  imports: [CycleActions, KiButton, KiIcon],
   templateUrl: './title-bar.html',
   styleUrl: './title-bar.css',
 })
@@ -14,11 +15,17 @@ export class TitleBar {
   readonly work = input.required<string>();
   readonly crumb = input<string>('');
   readonly rootOpen = input(false);
+  readonly mapOpen = input(false);
+  readonly metricsOpen = input(false);
+  readonly mapToggled = output<void>();
+  readonly toggleMetrics = output<void>();
   readonly closingCycle = input(false);
   readonly busy = input(false);
   readonly openCycleClose = output<void>();
   readonly closed = output<void>();
   readonly openPublish = output<void>();
   readonly returnToEditor = output<void>();
+  protected readonly mapCopy = es.maps;
+  protected readonly metrics = es.metrics;
   protected readonly copy = es.titleBar;
 }

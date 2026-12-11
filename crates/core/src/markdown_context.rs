@@ -1,6 +1,8 @@
 //! Read-only CommonMark text and links for review context.
 
-use pulldown_cmark::{Event, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, LinkType, Parser, Tag, TagEnd};
+
+use crate::{BlockKind, Document};
 
 /// Projects saved Markdown to prose without including link destinations or code blocks.
 #[must_use]
@@ -26,4 +28,33 @@ pub fn markdown_links(body: &str) -> impl Iterator<Item = String> {
         Event::Start(Tag::Link { dest_url, .. }) => Some(dest_url.into_string()),
         _ => None,
     })
+}
+
+impl Document {
+    /// Body links and whether their destination is in an editable prose block.
+    pub fn body_links(&self) -> impl Iterator<Item = (String, bool)> + '_ {
+        Parser::new(self.body())
+            .into_offset_iter()
+            .filter_map(|(event, span)| {
+                let Event::Start(Tag::Link {
+                    link_type,
+                    dest_url,
+                    ..
+                }) = event
+                else {
+                    return None;
+                };
+                let start = span.start + self.body_start;
+                let end = span.end + self.body_start;
+                let blocks = self.blocks();
+                let at = blocks.partition_point(|block| block.span.end <= start);
+                let editable = link_type == LinkType::Inline
+                    && blocks.get(at).is_some_and(|block| {
+                        block.kind == BlockKind::Paragraph
+                            && block.span.start <= start
+                            && end <= block.span.end
+                    });
+                Some((dest_url.into_string(), editable))
+            })
+    }
 }

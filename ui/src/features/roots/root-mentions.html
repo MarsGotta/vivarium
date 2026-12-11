@@ -1,7 +1,6 @@
-@if (report.hasValue()) {
-  @if (report.value(); as mentions) {
+@if (data(); as mentions) {
     @if (mentions.rows.length) {
-      <div class="root-mention-grid">
+      <div class="root-mention-grid" [class.renamed-mentions]="renamed()">
         <section class="root-mentions">
           <div class="mention-heading">
             <h2>{{ copy.title }}</h2>
@@ -11,7 +10,7 @@
             @for (row of mentions.rows; track $index) {
               <a href="#" (click)="open($event, row)">
                 <span class="vv-meta">{{ row.location }}</span>
-                <span class="mention-sentence">{{ row.sentence }}</span>
+                <span class="mention-sentence">@if (row.excerpt; as excerpt) {<span>{{ excerpt[0] }}</span><span class="vv-leaf">{{ excerpt[1] }}</span><span>{{ excerpt[2] }}</span>} @else { {{ row.sentence }} }</span>
               </a>
             }
           </div>
@@ -26,11 +25,10 @@
         }
       </section>
     }
-  }
 } @else {
-  <section class="root-mentions mention-empty mention-pending" [attr.aria-busy]="report.isLoading()">
+  <section class="root-mentions mention-empty mention-pending" [attr.aria-busy]="loading()">
     <h2>{{ copy.title }}</h2>
-    @if (report.isLoading()) {
+    @if (loading()) {
       <div class="mention-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
       <span class="vv-meta" role="status">{{ copy.loading }}</span>
     } @else {

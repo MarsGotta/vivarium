@@ -1,0 +1,374 @@
+//! Exact replacements in a document body or a kit-defined text field.
+
+use std::{io, path::Path};
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+use vivarium_core::{Kit, RootHeader, field, replace_body_quote, split};
+
+use super::{ChatAction, ChatDecision, ChatProposal, Conversation};
+use crate::comments::CommentAuthor;
+use crate::engine::refused;
+use crate::error::EngineError;
+use crate::payload::{RootField, RootFieldEdit, RootType};
+use crate::store::{Action, Decision, Directory, Store, hash, review::Sidecar};
+use crate::{random, roots, tree};
+
+pub(super) const OUTLINE: &str = "outline.md";
+
+pub(super) fn label(work: &Directory, kit: &Kit, id: &str) -> Option<String> {
+    if id == OUTLINE {
+        let source = source(work, id).ok()?;
+        return (field(split(&source).front, "type").as_deref() == Some("Outline"))
+            .then(|| field(split(&source).front, "title").unwrap_or_default());
+    }
+    if let Some(root) = roots::root_sources(work)
+        .into_iter()
+        .find(|root| root.id == id)
+    {
+        return Some(root.name);
+    }
+    tree::scan_open(work, kit)
+        .into_iter()
+        .find(|node| node.id == id && kit.publishable_level.as_ref() != Some(&node.level.id))
+        .map(|node| node.label)
+}
+
+pub(super) fn source(work: &Directory, id: &str) -> io::Result<String> {
+    String::from_utf8(work.read(Path::new(id))?).map_err(io::Error::other)
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DocumentProposal {
+    /// Root id from list_roots, plan id from list_branches, or outline.md.
+    target: String,
+    /// Exact saved Markdown in the body, once only, or the current decoded field value.
+    quote: String,
+    /// Markdown for a body quote, or plain text for a field.
+    replacement: String,
+    /// A short explanation for the author.
+    rationale: String,
+    /// For a root text field, its kit-defined YAML key. Omit for a body change.
+    field: Option<String>,
+}
+
+pub(super) fn proposal(
+    work: &Directory,
+    kit: &Kit,
+    types: &[RootType],
+    input: DocumentProposal,
+) -> Result<ChatProposal, EngineError> {
+    let mut label = label(work, kit, &input.target)
+        .ok_or_else(|| EngineError::NotFound(input.target.clone()))?;
+    let source = source(work, &input.target)?;
+    if let Some(key) = &input.field {
+        roots::agent_root(work, &input.target).ok_or_else(bad_quote)?;
+        let (_, field) = root_field(types, &source, key).ok_or_else(bad_quote)?;
+        label = format!("{label} · {}", field.label);
+    }
+    let proposal = ChatProposal {
+        id: random::uuid()?,
+        target: input.target,
+        label,
+        quote: input.quote,
+        replacement: input.replacement,
+        rationale: input.rationale,
+        revision: hash(source.as_bytes()),
+        status: ChatDecision::Open,
+        pending: None,
+        field: input.field,
+    };
+    if splice(types, &source, &proposal, &proposal.replacement)? == source
+        || proposal.rationale.trim().is_empty()
+    {
+        return Err(bad_quote());
+    }
+    Ok(proposal)
+}
+
+fn root_field<'a>(
+    types: &'a [RootType],
+    source: &str,
+    key: &str,
+) -> Option<(&'a RootType, &'a RootField)> {
+    let header = RootHeader::read(split(source).front)?;
+    let kind = types
+        .iter()
+        .find(|kind| Some(kind.id.as_str()) == header.text("type"))?;
+    let field = kind
+        .fields
+        .iter()
+        .find(|field| field.key == key && !field.structured)?;
+    Some((kind, field))
+}
+
+fn splice(
+    types: &[RootType],
+    source: &str,
+    proposal: &ChatProposal,
+    replacement: &str,
+) -> Result<String, EngineError> {
+    let Some(key) = &proposal.field else {
+        return replace_body_quote(source, &proposal.quote, replacement).ok_or_else(bad_quote);
+    };
+    let (kind, _) = root_field(types, source, key).ok_or_else(bad_quote)?;
+    let parts = split(source);
+    let header = RootHeader::read(parts.front).ok_or_else(bad_quote)?;
+    if header.text(key).unwrap_or_default() != proposal.quote || replacement.contains('\0') {
+        return Err(bad_quote());
+    }
+    let edit = RootFieldEdit {
+        key: key.clone(),
+        value: replacement.to_owned(),
+    };
+    let front = roots::edit_text(parts.front, Some(kind), &edit)?;
+    Ok(format!("{}{front}{}", parts.bom, parts.body))
+}
+
+fn bad_quote() -> EngineError {
+    EngineError::Invalid(
+        "the quote must identify one change in the document body or root field".to_owned(),
+    )
+}
+
+// The intent precedes the write. If the file changed but the log or status could not be saved,
+// the same decision can finish on retry without applying the replacement a second time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ChatPending {
+    replacement: Option<String>,
+    result: Option<String>,
+    at: String,
+    #[serde(default)]
+    applied: bool,
+}
+
+pub(crate) struct DocumentDecision<'a> {
+    pub(crate) work: &'a Directory,
+    pub(crate) kit: &'a Kit,
+    pub(crate) types: &'a [RootType],
+    pub(crate) store: &'a mut Store,
+}
+
+fn find<'a>(
+    conversation: &'a mut Conversation,
+    id: &str,
+) -> Result<&'a mut ChatProposal, EngineError> {
+    conversation
+        .turns
+        .iter_mut()
+        .flat_map(|turn| &mut turn.proposals)
+        .find(|proposal| proposal.id == id)
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))
+}
+
+fn shown_replacement(
+    proposal: &ChatProposal,
+    action: ChatAction,
+) -> Result<Option<String>, EngineError> {
+    match action {
+        ChatAction::Accept { shown, replacement } if *shown == *proposal => Ok(Some(replacement)),
+        ChatAction::Accept { .. } => Err(EngineError::ExternalEditConflict),
+        ChatAction::Reject => Ok(None),
+    }
+}
+
+fn require_pending_choice(
+    proposal: &ChatProposal,
+    chosen: Option<&str>,
+) -> Result<(), EngineError> {
+    if chosen
+        == proposal
+            .pending
+            .as_ref()
+            .and_then(|pending| pending.replacement.as_deref())
+    {
+        Ok(())
+    } else {
+        Err(EngineError::ExternalEditConflict)
+    }
+}
+
+impl DocumentDecision<'_> {
+    pub(crate) fn decide(
+        &mut self,
+        conversation: &mut Conversation,
+        file: &mut Sidecar,
+        id: &str,
+        action: ChatAction,
+        now: String,
+    ) -> Result<(), EngineError> {
+        let proposal = find(conversation, id)?;
+        if proposal.status != ChatDecision::Open {
+            return Ok(());
+        }
+        let chosen = shown_replacement(proposal, action)?;
+        self.stage(conversation, file, id, chosen, now)?;
+        let proposal = find(conversation, id)?;
+        if self.record(proposal).is_ok() {
+            file.save(self.store, conversation).map_err(refused)?;
+        }
+        Ok(())
+    }
+
+    fn stage(
+        &mut self,
+        conversation: &mut Conversation,
+        file: &mut Sidecar,
+        id: &str,
+        chosen: Option<String>,
+        now: String,
+    ) -> Result<(), EngineError> {
+        let proposal = find(conversation, id)?;
+        if self.already_applied(proposal) {
+            return require_pending_choice(proposal, chosen.as_deref());
+        }
+        proposal.pending = Some(self.prepare(proposal, chosen, now)?);
+        file.save(self.store, conversation).map_err(refused)?;
+        self.write_pending(conversation, file, id)
+    }
+
+    fn already_applied(&self, proposal: &ChatProposal) -> bool {
+        let Some(pending) = &proposal.pending else {
+            return false;
+        };
+        pending.applied
+            || pending.replacement.is_none()
+            || pending.result.as_ref().is_some_and(|result| {
+                source(self.work, &proposal.target)
+                    .is_ok_and(|text| hash(text.as_bytes()) == *result)
+            })
+    }
+
+    fn write_pending(
+        &mut self,
+        conversation: &mut Conversation,
+        file: &mut Sidecar,
+        id: &str,
+    ) -> Result<(), EngineError> {
+        let proposal = find(conversation, id)?;
+        let pending = proposal.pending.as_ref().ok_or_else(bad_quote)?;
+        if let (Some(replacement), Some(result)) = (&pending.replacement, &pending.result) {
+            if let Err(error) = self.write(proposal, replacement, result) {
+                proposal.pending = None;
+                drop(file.save(self.store, conversation));
+                return Err(error);
+            }
+            if let Some(pending) = &mut proposal.pending {
+                pending.applied = true;
+            }
+            file.save(self.store, conversation).map_err(refused)?;
+        }
+        Ok(())
+    }
+
+    fn prepare(
+        &self,
+        proposal: &ChatProposal,
+        replacement: Option<String>,
+        at: String,
+    ) -> Result<ChatPending, EngineError> {
+        let result = replacement
+            .as_deref()
+            .map(|text| {
+                let source = self.read(proposal)?;
+                if hash(source.as_bytes()) != proposal.revision {
+                    return Err(EngineError::ExternalEditConflict);
+                }
+                let changed = splice(self.types, &source, proposal, text)?;
+                Ok(hash(changed.as_bytes()))
+            })
+            .transpose()?;
+        Ok(ChatPending {
+            replacement,
+            result,
+            at,
+            applied: false,
+        })
+    }
+
+    fn read(&self, proposal: &ChatProposal) -> Result<String, EngineError> {
+        label(self.work, self.kit, &proposal.target)
+            .ok_or_else(|| EngineError::NotFound(proposal.target.clone()))?;
+        if proposal.field.is_some() {
+            roots::agent_root(self.work, &proposal.target).ok_or_else(bad_quote)?;
+        }
+        Ok(source(self.work, &proposal.target)?)
+    }
+
+    fn write(
+        &mut self,
+        proposal: &ChatProposal,
+        replacement: &str,
+        result: &str,
+    ) -> Result<(), EngineError> {
+        let source = self.read(proposal)?;
+        let current = hash(source.as_bytes());
+        if current == result {
+            return Ok(());
+        }
+        if current != proposal.revision {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        let changed = splice(self.types, &source, proposal, replacement)?;
+        if hash(changed.as_bytes()) != result {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        self.store
+            .write_in(
+                self.work,
+                Path::new(&proposal.target),
+                changed.as_bytes(),
+                &current,
+            )
+            .map_err(refused)
+    }
+
+    fn record(&mut self, proposal: &mut ChatProposal) -> Result<(), EngineError> {
+        let pending = proposal.pending.as_ref().ok_or_else(bad_quote)?;
+        let (action, status) = if let Some(replacement) = &pending.replacement {
+            (
+                Action::AcceptChatProposal {
+                    proposal_id: &proposal.id,
+                    quote: &proposal.quote,
+                    proposed: &proposal.replacement,
+                    accepted: replacement,
+                    rewritten: replacement != &proposal.replacement,
+                    proposed_by: CommentAuthor::Ai,
+                    decided_by: CommentAuthor::Author,
+                },
+                ChatDecision::Accepted,
+            )
+        } else {
+            (
+                Action::RejectChatProposal {
+                    proposal_id: &proposal.id,
+                    quote: &proposal.quote,
+                    proposed: &proposal.replacement,
+                    decided_by: CommentAuthor::Author,
+                },
+                ChatDecision::Rejected,
+            )
+        };
+        let decision = Decision {
+            date: &pending.at,
+            branch: &proposal.target,
+            action,
+        };
+        self.store
+            .append_review_decision(self.work.path(), &decision, &proposal.id)?;
+        if let Some(replacement) = proposal
+            .pending
+            .take()
+            .and_then(|pending| pending.replacement)
+        {
+            proposal.replacement = replacement;
+        }
+        proposal.status = status;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

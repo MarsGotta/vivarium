@@ -1,9 +1,13 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { CommentAction, CommentCard, CommentLabel, CommentRange, CommentReason } from '../engine/bindings';
+import type { Comment, CommentAction, CommentCard, CommentLabel, CommentRange, CommentReason, MentionRow } from '../engine/bindings';
 import { newUuid } from '../rules/ids';
 import { type Loaded, WorkStore } from './work.store';
 
 const LABELS: readonly CommentLabel[] = ['continuidad', 'norma', 'voz', 'oficio', 'gusto'];
+
+export function commentLabel(comment: Comment): CommentLabel | null {
+  return comment.label ?? (comment.author === 'author' ? 'gusto' : null);
+}
 
 interface Draft {
   id: string;
@@ -22,20 +26,20 @@ export class CommentsStore {
   readonly label = signal<CommentLabel | null>(null);
   readonly resolved = signal(false);
   readonly showDetached = signal(false);
-  readonly confirming = signal<string | null>(null);
+  readonly confirming = signal<Comment | null>(null);
   readonly busy = signal<string | null>(null);
   readonly failure = signal<{ id: string; kind: 'stale' | 'failed' | 'pending' } | null>(null);
   readonly draft = signal<Draft | null>(null);
   readonly cards = this.work.commentCards;
   readonly active = this.work.activeComment;
   readonly openCount = computed(() => this.cards()?.filter(({ comment, ranges }) => comment.status === 'open' && ranges.length > 0).length ?? 0);
-  readonly labels = computed(() => LABELS.filter((label) => this.cards()?.some(({ comment }) => comment.label === label)));
+  readonly labels = computed(() => LABELS.filter((label) => this.cards()?.some(({ comment }) => commentLabel(comment) === label)));
   private readonly filtered = computed(() =>
-    (this.cards() ?? []).filter(({ comment }) => this.label() === null || comment.label === this.label()));
+    (this.cards() ?? []).filter(({ comment }) => this.label() === null || commentLabel(comment) === this.label()));
   readonly visible = computed(() => this.filtered().filter(({ comment, ranges }) =>
     this.resolved() ? comment.status !== 'open' : comment.status === 'open' && ranges.length > 0));
   readonly detached = computed(() => this.filtered().filter(({ comment, ranges }) =>
-    comment.status === 'open' && ranges.length === 0));
+    !this.resolved() && comment.author !== 'vivarium' && comment.status === 'open' && ranges.length === 0));
 
   constructor() {
     effect(() => {
@@ -65,6 +69,17 @@ export class CommentsStore {
     this.work.selectComment(id);
   }
 
+  async openFormerMention(row: MentionRow, rootId: string): Promise<void> {
+    await this.work.openMentionBranch(row);
+    const open = this.work.loaded();
+    if (open?.view.id !== row.branchId || open.revision !== row.revision || this.work.roots.active()) return;
+    this.tab.set('comentarios');
+    const block = open.view.blocks[row.paragraph];
+    const card = this.cards()?.find(({ comment, ranges }) => comment.author === 'vivarium' && comment.root === rootId
+      && ranges.some((range) => range.blockId === block?.id && range.start === row.start && range.end === row.end));
+    if (card) this.select(card.comment.id);
+  }
+
   begin(quote: string, ranges: CommentRange[]): void {
     const loaded = this.work.loaded();
     if (!loaded) return;
@@ -72,27 +87,28 @@ export class CommentsStore {
     this.draft.set({ id: newUuid(), loaded, quote, ranges, stamp: this.work.editSerial() });
   }
 
-  async keep(text: string): Promise<void> {
+  async keep(text: string): Promise<string | null> {
     const draft = this.draft();
-    if (!draft || !text.trim()) return;
+    if (!draft || !text.trim()) return null;
     if (draft.stamp !== this.work.editSerial() || draft.loaded !== this.work.loaded()) {
       this.failure.set({ id: draft.id, kind: 'stale' });
-      return;
+      return null;
     }
     const result = await this.perform({ kind: 'note', id: draft.id, ranges: draft.ranges, text });
-    if (result === 'done') {
-      this.draft.set(null);
-      this.select(draft.id);
-    }
+    if (result !== 'done' || this.draft() !== draft || this.work.loaded() !== draft.loaded) return null;
+    this.draft.set(null);
+    this.select(draft.id);
+    return draft.id;
   }
 
   accept({ comment: { id, quote, proposal }, ranges }: CommentCard): void {
     if (proposal !== null) void this.perform({ kind: 'accept', id, ranges, quote, proposal });
   }
 
-  reject(id: string, reason: CommentReason | null): void {
+  reject(reason: CommentReason | null): void {
+    const comment = this.confirming();
     this.confirming.set(null);
-    void this.perform({ kind: 'reject', id, reason });
+    if (comment) void this.perform({ kind: 'reject', id: comment.id, proposal: comment.proposal, reason });
   }
 
   private async perform(action: CommentAction): Promise<string> {

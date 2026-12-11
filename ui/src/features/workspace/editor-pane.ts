@@ -17,6 +17,7 @@ import { KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip } from '@kimen/angul
 import { es, fill } from '../../copy/es';
 import { ProseEditor } from '../../editor/prose-editor';
 import { badgeWord } from '../../rules/phrases';
+import { ChatStore } from '../../state/chat.store';
 import { CommentsStore } from '../../state/comments.store';
 import { EditorBridge } from '../../state/editor-bridge';
 import { ListenStore } from '../../state/listen.store';
@@ -68,6 +69,8 @@ export class EditorPane {
   private readonly player = viewChild.required('player', { read: ElementRef<HTMLElement> });
   protected readonly listenCopy = es.listen;
   protected readonly commentCopy = es.comments;
+  protected readonly chatCopy = es.chat;
+  private readonly chat = inject(ChatStore);
   private readonly selection = signal<{ top: number; left: number; comment: boolean; listen: boolean } | null>(null);
   private prose: ProseEditor | null = null;
   private readonly editorReady = signal(false);
@@ -85,7 +88,8 @@ export class EditorPane {
     const point = this.selection();
     if (!point || this.reading()) return null;
     const listen = point.listen && this.canListen();
-    return point.comment || listen ? { ...point, listen } : null;
+    const ask = point.comment && this.chat.connection.connected();
+    return point.comment || listen ? { ...point, listen, ask } : null;
   });
   protected readonly canStart = computed(() => {
     this.store.editSerial();
@@ -112,6 +116,10 @@ export class EditorPane {
     });
     effect(() => {
       if (this.reading() || this.store.conflict()) untracked(() => this.listen.stop());
+    });
+    effect(() => {
+      const ranges = this.chat.quotedRanges();
+      if (this.editorReady()) this.prose?.showChatSelection(ranges);
     });
     this.trackSpelling();
     this.followMentions();
@@ -233,6 +241,15 @@ export class EditorPane {
     this.selection.set(null);
   }
 
+  protected ask(): void {
+    const selection = this.prose?.commentSelection();
+    if (!selection || !this.chat.connection.connected()) return;
+    this.listen.stop();
+    this.norm.close();
+    this.chat.ask(selection.quote, selection.ranges);
+    this.selection.set(null);
+  }
+
   protected startListen(selectionOnly: boolean): void {
     if (!this.prose || !this.canListen() || this.store.editorBusy()) return;
     this.selection.set(null);
@@ -257,7 +274,7 @@ export class EditorPane {
     const rect = pane.getBoundingClientRect();
     this.selection.set({
       top: Math.max(0, selected.top - rect.top + pane.scrollTop - 38),
-      left: Math.max(0, Math.min(selected.left - rect.left, rect.width - (this.canListen() ? 222 : 126))),
+      left: Math.max(0, Math.min(selected.left - rect.left, rect.width - (this.canListen() ? 222 : 126) - (this.chat.connection.connected() ? 140 : 0))),
       comment: Boolean(prose.commentSelection()),
       listen: Boolean(prose.listenSentences(prose.listenSelection()).length),
     });

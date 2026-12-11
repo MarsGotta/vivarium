@@ -20,8 +20,8 @@ export class RootFields {
   constructor() {
     effect(() => this.aliasInput()?.nativeElement.focus());
     effect(() => {
-      this.roots.loaded();
-      this.aliasOpen.set(false);
+      const loaded = this.roots.loaded();
+      this.aliasOpen.set(loaded !== null && this.roots.aliasRequest() !== null);
     });
   }
 
@@ -32,6 +32,11 @@ export class RootFields {
   protected addAlias(event: Event, alias: string): void {
     event.preventDefault();
     this.roots.addAlias(alias);
+    this.closeAlias();
+  }
+
+  protected closeAlias(): void {
+    this.roots.aliasRequest.set(null);
     this.aliasOpen.set(false);
   }
 

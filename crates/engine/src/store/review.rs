@@ -134,7 +134,7 @@ pub(crate) fn mention_dismissals(work: &Directory) -> io::Result<Sidecar> {
     read_sidecar(work, Path::new(".vivarium").join(MENTION_DISMISSALS))
 }
 
-fn read_sidecar(work: &Directory, relative: PathBuf) -> io::Result<Sidecar> {
+pub(crate) fn read_sidecar(work: &Directory, relative: PathBuf) -> io::Result<Sidecar> {
     let bytes = match work.read(&relative) {
         Ok(source) => Some(source),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,

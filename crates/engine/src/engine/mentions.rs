@@ -16,7 +16,7 @@ use crate::{
     store,
 };
 
-use super::{Engine, lock};
+use super::{Engine, lock, maps::MapSources};
 
 impl Engine {
     /// Finds appearances in changed editor paragraphs without saving any of the prose.
@@ -82,10 +82,67 @@ impl Engine {
             .map(|mentions| mentions.report(&space, &self.kit, root_id, draft.as_ref()))
     }
 
+    /// Reads the open work's consistency and craft measurements.
+    ///
+    /// # Errors
+    /// If the work or its root data cannot be read.
+    pub fn work_metrics(
+        &self,
+        work_id: &str,
+        draft: Option<crate::MetricsDraft>,
+    ) -> Result<crate::WorkMetrics, EngineError> {
+        let open = self.index_work(work_id)?;
+        let space = self.root()?;
+        let catalogue = roots::catalogue(open.directory.path(), &open.types)?;
+        let names = Arc::new(RootNames::new(catalogue.clone()));
+        let index = Mentions::read_at(open.directory.clone(), names)?;
+        let draft = draft.and_then(|draft| self.compose_metrics_draft(work_id, draft));
+        let overlay = draft
+            .as_ref()
+            .map(|(id, base, document)| (id.as_str(), base.as_str(), document));
+        Ok(index.metrics(&space, &self.kit, catalogue, overlay))
+    }
+
+    fn compose_metrics_draft(
+        &self,
+        work_id: &str,
+        draft: crate::MetricsDraft,
+    ) -> Option<(String, String, vivarium_core::Document)> {
+        let document = {
+            let state = lock(&self.state);
+            let open = state.open.as_ref().filter(|open| {
+                open.work_id == work_id
+                    && open.branch_id == draft.branch_id
+                    && open.hash == draft.base
+            })?;
+            open.document.clone()
+        };
+        let edits = draft.edits.into_iter().map(super::edit).collect::<Vec<_>>();
+        let composed = document.compose(&edits).ok()?;
+        Some((draft.branch_id, draft.base, composed))
+    }
+
+    /// Reads the current health findings for the open work.
+    ///
+    /// # Errors
+    /// If the work or its root index cannot be read.
+    pub fn project_health(&self, work_id: &str) -> Result<Vec<crate::HealthFinding>, EngineError> {
+        let open = self.index_work(work_id)?;
+        lock(&open.health).query(&open.directory, &open.types)
+    }
+
+    fn index_work(&self, id: &str) -> Result<Arc<Work>, EngineError> {
+        lock(&self.mention_work)
+            .as_ref()
+            .filter(|work| work.id == id && work.directory.is_current())
+            .cloned()
+            .ok_or_else(|| EngineError::NotFound(id.to_owned()))
+    }
+
     pub(super) fn root_names(&self, path: &Path) -> Result<Arc<RootNames>, EngineError> {
         let work = lock(&self.mention_work)
             .clone()
-            .filter(|work| work.path == path);
+            .filter(|work| work.directory.path() == path);
         if let Some(names) = work.and_then(|work| lock(&work.rules).names.clone()) {
             return Ok(names);
         }
@@ -176,7 +233,7 @@ impl Engine {
     pub(super) fn refresh_mentions(&self, work: &Path, work_id: &str) {
         let watched = lock(&self.mention_work)
             .clone()
-            .filter(|watched| watched.path == work);
+            .filter(|watched| watched.directory.path() == work);
         if let Some(watched) = watched
             && watched.refresh()
         {
@@ -206,9 +263,11 @@ pub(super) type CurrentWork = Arc<Mutex<Option<Arc<Work>>>>;
 
 pub(super) struct Work {
     id: String,
-    path: PathBuf,
+    pub(super) directory: store::Directory,
     types: Vec<RootType>,
     rules: Mutex<Rules>,
+    health: Mutex<crate::index::HealthIndex>,
+    map_sources: Mutex<Option<MapSources>>,
 }
 
 #[derive(Default)]
@@ -219,9 +278,9 @@ struct Rules {
 }
 
 // Include inode and change time to catch replacements and edits that keep their modification time.
-type FileStamp = (u64, u64, i64, i64, i64, i64);
+pub(super) type FileStamp = (u64, u64, i64, i64, i64, i64);
 
-fn file_stamp(meta: &Metadata) -> FileStamp {
+pub(super) fn file_stamp(meta: &Metadata) -> FileStamp {
     (
         meta.ino(),
         meta.len(),
@@ -233,13 +292,41 @@ fn file_stamp(meta: &Metadata) -> FileStamp {
 }
 
 impl Work {
-    pub(super) fn new(id: &str, path: &Path, types: &[RootType]) -> Arc<Self> {
+    pub(super) fn new(id: &str, directory: store::Directory, types: &[RootType]) -> Arc<Self> {
         Arc::new(Self {
             id: id.to_owned(),
-            path: path.to_owned(),
+            directory,
             types: types.to_vec(),
             rules: Mutex::default(),
+            map_sources: Mutex::default(),
+            health: Mutex::default(),
         })
+    }
+
+    pub(super) fn watch_map(&self) {
+        lock(&self.map_sources).get_or_insert_with(|| MapSources::read(&self.directory));
+    }
+
+    fn map_changed(&self) -> bool {
+        let mut sources = lock(&self.map_sources);
+        let Some(previous) = sources.as_mut() else {
+            return false;
+        };
+        let current = MapSources::read(&self.directory);
+        let changed = *previous != current;
+        *previous = current;
+        changed
+    }
+
+    fn poll(&self, events: &Sender<EngineEvent>) -> bool {
+        (!self.refresh()
+            || events
+                .send(EngineEvent::MentionRulesChanged(self.id.clone()))
+                .is_ok())
+            && (!self.map_changed()
+                || events
+                    .send(EngineEvent::GraphChanged(self.id.clone()))
+                    .is_ok())
     }
 
     pub(super) fn snapshot(&self) -> Option<Arc<Mentions>> {
@@ -247,9 +334,10 @@ impl Work {
     }
 
     fn stamps(&self) -> Result<Vec<(PathBuf, FileStamp)>, EngineError> {
-        let mut paths = roots::root_files(&self.path)?;
+        let mut paths = roots::root_files(self.directory.path())?;
         paths.push(
-            self.path
+            self.directory
+                .path()
                 .join(".vivarium")
                 .join(store::review::MENTION_DISMISSALS),
         );
@@ -278,10 +366,9 @@ impl Work {
         if rules.stamps != before {
             return false;
         }
-        let names_changed = rules
-            .names
-            .as_ref()
-            .is_none_or(|old| old.entries() != names.entries());
+        let names_changed = rules.names.as_ref().is_none_or(|old| {
+            old.entries() != names.entries() || old.former().entries() != names.former().entries()
+        });
         rules.names = Some(names);
         if mentions.is_some() {
             rules.stamps = stamps;
@@ -300,9 +387,11 @@ impl Work {
             }
             rules.stamps.clone()
         };
-        let catalogue = roots::catalogue(&self.path, &self.types).ok()?;
+        let catalogue = roots::catalogue(self.directory.path(), &self.types).ok()?;
         let names = Arc::new(RootNames::new(catalogue));
-        let mentions = Mentions::read(&self.path, names.clone()).ok().map(Arc::new);
+        let mentions = Mentions::read_at(self.directory.clone(), names.clone())
+            .ok()
+            .map(Arc::new);
         Some((before, names, mentions))
     }
 }
@@ -325,12 +414,7 @@ pub(super) fn watch(events: Sender<EngineEvent>) -> io::Result<CurrentWork> {
                     return;
                 };
                 let work = lock(&current).clone();
-                if let Some(work) = work
-                    && work.refresh()
-                    && events
-                        .send(EngineEvent::MentionRulesChanged(work.id.clone()))
-                        .is_err()
-                {
+                if work.is_some_and(|work| !work.poll(&events)) {
                     return;
                 }
             }

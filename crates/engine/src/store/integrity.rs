@@ -31,7 +31,6 @@ struct Expected {
 
 pub(crate) struct ReviewIntegrity {
     root: Directory,
-    branch: PathBuf,
     expected: Mutex<Expected>,
 }
 
@@ -42,12 +41,9 @@ pub(super) struct ReviewWrite {
 }
 
 impl ReviewIntegrity {
-    pub(super) fn new(root: Directory, branch: &str) -> Self {
-        let mut sidecar = std::ffi::OsString::from(branch);
-        sidecar.push(".json");
+    pub(super) fn new(root: Directory) -> Self {
         Self {
             root,
-            branch: PathBuf::from(sidecar),
             expected: Mutex::default(),
         }
     }
@@ -85,7 +81,7 @@ impl ReviewIntegrity {
 
     pub(super) fn writing(self: &Arc<Self>, absolute: &Path) -> Option<ReviewWrite> {
         let path = absolute.strip_prefix(self.root.path()).ok()?;
-        if !visible_path(path) || !self.can_write(path) {
+        if !visible_path(path) || !can_write(path) {
             return None;
         }
         Some(ReviewWrite {
@@ -93,22 +89,6 @@ impl ReviewIntegrity {
             path: path.to_owned(),
             before: self.file(path, None, &CancellationToken::new()),
         })
-    }
-
-    fn can_write(&self, path: &Path) -> bool {
-        let Ok(metadata) = path.strip_prefix(".vivarium") else {
-            // The author can continue saving through the editor during review.
-            return true;
-        };
-        metadata == Path::new("decisions.jsonl")
-            || metadata == Path::new(review::MENTION_DISMISSALS)
-            || ["leaves", "comment-anchors", "comment-decisions", "close"]
-                .iter()
-                .any(|folder| {
-                    metadata
-                        .strip_prefix(folder)
-                        .is_ok_and(|branch| branch == self.branch)
-                })
     }
 
     fn scan(
@@ -237,6 +217,27 @@ fn change_time(meta: &Metadata) -> (i64, i64) {
     (meta.ctime(), meta.ctime_nsec())
 }
 
+fn can_write(path: &Path) -> bool {
+    let Ok(metadata) = path.strip_prefix(".vivarium") else {
+        return true;
+    };
+    metadata == Path::new("decisions.jsonl")
+        || metadata == Path::new(review::MENTION_DISMISSALS)
+        || [
+            "leaves",
+            "comment-anchors",
+            "comment-decisions",
+            "conversations",
+            "close",
+        ]
+        .iter()
+        .any(|folder| {
+            metadata
+                .strip_prefix(folder)
+                .is_ok_and(|sidecar| sidecar.extension().is_some_and(|ext| ext == "json"))
+        })
+}
+
 fn visible_path(path: &Path) -> bool {
     path.components().enumerate().all(|(index, part)| {
         matches!(part, Component::Normal(name) if
@@ -259,7 +260,7 @@ mod tests {
         let prose = work.path().join("draft.md");
         std::fs::write(&prose, b"First")?;
         let mut store = Store::default();
-        let check = store.review_integrity(Directory::open(work.path())?, "draft.md");
+        let check = store.review_integrity(Directory::open(work.path())?);
         check.check(&CancellationToken::new())?;
         assert!(store.write(&prose, b"Second", &hash(b"First")).is_ok());
         check.check(&CancellationToken::new())?;
@@ -279,7 +280,7 @@ mod tests {
         let other = sidecars.join("other.md.json");
         std::fs::write(&other, b"[]")?;
         let mut store = Store::default();
-        let check = store.review_integrity(Directory::open(work.path())?, "draft.md");
+        let check = store.review_integrity(Directory::open(work.path())?);
         check.check(&CancellationToken::new())?;
         std::fs::write(private.join("secret"), b"ignored")?;
         check.check(&CancellationToken::new())?;
@@ -287,6 +288,21 @@ mod tests {
         assert!(check.check(&CancellationToken::new()).is_err());
         Ok(())
     }
+    #[test]
+    fn discuss_1_allows_the_store_to_update_another_branchs_leaves() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let sidecars = work.path().join(".vivarium/leaves");
+        std::fs::create_dir_all(&sidecars)?;
+        let other = sidecars.join("other.md.json");
+        std::fs::write(&other, b"[]")?;
+        let mut store = Store::default();
+        let check = store.review_integrity(Directory::open(work.path())?);
+        let stop = CancellationToken::new();
+        check.check(&stop)?;
+        assert!(store.write(&other, b"{}", &hash(b"[]")).is_ok());
+        check.check(&stop)
+    }
+
     #[test]
     fn review_5_an_app_append_does_not_hide_an_outside_edit_to_the_decision_log() -> io::Result<()>
     {
@@ -297,7 +313,7 @@ mod tests {
             branch: "draft.md",
             action: crate::store::Action::Copy,
         };
-        let check = store.review_integrity(Directory::open(work.path())?, "draft.md");
+        let check = store.review_integrity(Directory::open(work.path())?);
         let stop = CancellationToken::new();
         check.check(&stop)?;
         store.append_decision(work.path(), &decision)?;

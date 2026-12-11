@@ -1,0 +1,62 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 0;
+  margin: 2px 0;
+}
+
+.folder-toggle, .vv-row-add {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.folder-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+  align-self: stretch;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.folder-header ki-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.disclosure, .empty {
+  color: var(--vv-ink-3);
+}
+
+.folder-icon {
+  color: var(--vv-moss);
+}
+
+.folder-roots:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-inline-start: var(--vv-s4);
+}
+
+.vv-row-add {
+  display: inline-flex;
+  position: absolute;
+  inset-inline-end: var(--vv-s2);
+  opacity: 0;
+}
+
+.folder-header:hover .vv-row-add, .vv-row-add:focus-visible {
+  opacity: 1;
+}
+
+.folder-header:has(.vv-row-add:focus-visible) .vv-row-meta {
+  opacity: 0;
+}
