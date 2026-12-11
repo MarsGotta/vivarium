@@ -181,7 +181,7 @@ impl Engine {
 }
 
 impl WorkServer {
-    fn tools(&self, work_id: &str) -> Result<&Vivarium, EngineError> {
+    pub(super) fn tools(&self, work_id: &str) -> Result<&Vivarium, EngineError> {
         self.vivarium
             .as_ref()
             .filter(|server| {
@@ -194,6 +194,11 @@ impl WorkServer {
         self.chat.as_ref().is_some_and(RunningChat::active)
             || self.review.as_ref().is_some_and(AgentRun::active)
             || self.close.as_ref().is_some_and(AgentRun::active)
+            || self.migration.as_ref().is_some_and(AgentRun::active)
+            || self
+                .draft
+                .as_ref()
+                .is_some_and(super::drafts::RunningDraft::active)
     }
 }
 
@@ -443,6 +448,7 @@ impl ConversationWriter {
             rationale: &raw.rationale,
             proposal: Some(&raw.replacement),
             selection: Some((&body, &spans)),
+            checked_revision: None,
             label: None,
             root: None,
             at: &(self.now)(),

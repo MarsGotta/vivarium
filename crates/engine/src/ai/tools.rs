@@ -11,7 +11,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vivarium_core::{markdown_prose, split};
 
-use super::{chat, review::Discussion, server::Vivarium};
+use super::{chat, draft, review::Discussion, server::Vivarium};
 use crate::comments::{CommentLabel, Proposal};
 use crate::engine::EngineEvent;
 use crate::payload::CommentCreated;
@@ -26,6 +26,9 @@ const READ_ROOT: &str = "read_root";
 const QUERY_GRAPH: &str = "query_graph";
 const BEGIN_LENS: &str = "begin_lens";
 const PROPOSE_COMMENT: &str = "propose_comment";
+const LIST_LEGACY_FILES: &str = "list_legacy_files";
+const READ_LEGACY_FILE: &str = "read_legacy_file";
+const PROPOSE_GROUP: &str = "propose_group";
 const READ_THREAD: &str = "read_thread";
 const REPLY: &str = "reply_to_comment";
 
@@ -54,7 +57,7 @@ struct BeginLens {
 /// What `propose_comment` takes.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct ProposeComment {
+pub(super) struct ProposeComment {
     /// The branch's identifier, as `list_branches` gives it.
     branch: String,
     /// The exact fragment of the branch's saved prose the comment is anchored to.
@@ -139,11 +142,16 @@ fn discuss(
     }
 }
 
-pub(super) fn for_chat() -> Option<Vec<Tool>> {
+pub(super) fn for_chat(drafting: bool) -> Option<Vec<Tool>> {
     let mut tools = all(false)?;
     tools.pop();
     tools.extend(context_tools()?);
-    tools.extend(chat::definitions()?);
+    if drafting {
+        tools.push(chat::outline_tool());
+        tools.push(draft::definition()?);
+    } else {
+        tools.extend(chat::definitions()?);
+    }
     Some(tools)
 }
 
@@ -188,7 +196,45 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
         "Proposes an exact replacement in the body of a root or where-we-are.md. For an addition, include the original quote in its replacement. An empty quote is allowed only for a missing or empty where-we-are.md.",
         schema::<super::close::Change>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    tools.push(read_tool(
+        "read_voice",
+        "Reads the author's voice: the current voice, the ideal voice, the gaps between them and whether polish is on. Takes no arguments.",
+        empty_schema(),
+    ));
+    tools.push(Tool::new(
+        "propose_voice",
+        "Proposes a change to the author's voice for them to decide, quoting an exact passage of the part. Toward current adds a trait of how they write today; toward ideal, which needs polish on, names a gap with an example and the part to cut.",
+        schema::<super::close::VoiceProposal>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     Some(tools)
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ReadLegacyFile {
+    /// The file's path inside the folder, as list_legacy_files gives it.
+    path: String,
+}
+
+pub(super) fn for_migration() -> Option<Vec<Tool>> {
+    Some(vec![
+        read_tool(
+            LIST_LEGACY_FILES,
+            "The files of the author's existing folder that Vivarium reads, each with what it is: character, relationships, secrets, part, tone, skill or unrecognized. Takes no arguments.",
+            empty_schema(),
+        ),
+        read_tool(
+            READ_LEGACY_FILE,
+            "The text of one Markdown file of the folder, exactly as it is saved. Takes its path from list_legacy_files.",
+            schema::<ReadLegacyFile>()?,
+        ),
+        Tool::new(
+            PROPOSE_GROUP,
+            "Proposes the relationships or the secrets one file of the bible holds, for the author to decide. Quote the bible's exact words in each item.",
+            schema::<super::migration::Proposal>()?,
+        )
+        .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+    ])
 }
 
 /// A tool that only reads, and says so.
@@ -218,6 +264,9 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     {
         return discuss(server, thread, name, arguments);
     }
+    if server.migration.is_some() {
+        return call_migration(server, name, arguments);
+    }
     if server.close.is_some() {
         return call_close(server, name, arguments);
     }
@@ -235,7 +284,61 @@ fn call_work(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolRe
         QUERY_GRAPH => query_graph(server, arguments),
         PROPOSE_COMMENT => propose_comment(server, arguments),
         BEGIN_LENS => begin_lens(server, arguments),
+        draft::PROPOSE => server.chat.as_ref().map_or_else(
+            || refused("no draft was requested"),
+            |scope| draft::propose(scope, arguments),
+        ),
         other => chat::call(server, other, arguments),
+    }
+}
+
+fn call_migration(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+    let (Some(scope), Some(folder)) = (&server.migration, server.work_dir()) else {
+        return refused("no folder is being brought in");
+    };
+    match name {
+        LIST_LEGACY_FILES => {
+            let files = scope
+                .files
+                .iter()
+                .map(|(path, role)| serde_json::json!({ "path": path, "role": role }))
+                .collect::<Vec<_>>();
+            answer(serde_json::json!({ "folder": scope.folder, "files": files }).to_string())
+        }
+        READ_LEGACY_FILE => read_legacy_file(scope, folder, arguments),
+        PROPOSE_GROUP => match parse::<super::migration::Proposal>(arguments) {
+            Ok(proposal) => match (scope.write)(proposal) {
+                Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
+                Err(error) => refused(error.to_string()),
+            },
+            Err(_) => refused("propose_group takes a group, its source file and its items"),
+        },
+        other => refused(format!("there is no tool called {other}")),
+    }
+}
+
+/// The text of one file the folder lists, and nothing outside the list.
+fn read_legacy_file(
+    scope: &super::migration::Scope,
+    folder: &crate::store::Directory,
+    arguments: JsonObject,
+) -> CallToolResult {
+    let Ok(asked) = parse::<ReadLegacyFile>(arguments) else {
+        return refused("read_legacy_file takes the path of a file, and nothing else");
+    };
+    if !scope.files.iter().any(|(path, _)| *path == asked.path) {
+        return refused(format!(
+            "there is no file called {} in this folder",
+            asked.path
+        ));
+    }
+    match folder
+        .read(std::path::Path::new(&asked.path))
+        .map(String::from_utf8)
+    {
+        Ok(Ok(text)) => answer(text),
+        Ok(Err(_)) => refused("that file is not text"),
+        Err(error) => refused(format!("the file cannot be read: {error}")),
     }
 }
 
@@ -247,22 +350,52 @@ fn call_close(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolR
         LIST_ROOTS => list_roots(server),
         READ_ROOT => read_root(server, arguments),
         QUERY_GRAPH => query_graph(server, arguments),
-        "propose_change" => {
-            let (Some(scope), Some(work), Ok(change)) = (
-                &server.close,
-                server.work_dir(),
-                parse::<super::close::Change>(arguments),
-            ) else {
-                return refused(
-                    "propose_change needs an active close, a path, an exact quote and a replacement",
-                );
-            };
-            match (scope.write)(work, change) {
-                Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
-                Err(error) => refused(error.to_string()),
-            }
-        }
+        "propose_change" => propose_change(server, arguments),
+        "read_voice" => read_voice(server),
+        "propose_voice" => propose_voice(server, arguments),
         other => refused(format!("there is no tool called {other}")),
+    }
+}
+
+fn propose_change(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let (Some(scope), Some(work), Ok(change)) = (
+        &server.close,
+        server.work_dir(),
+        parse::<super::close::Change>(arguments),
+    ) else {
+        return refused(
+            "propose_change needs an active close, a path, an exact quote and a replacement",
+        );
+    };
+    match (scope.write)(work, change) {
+        Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn read_voice(server: &Vivarium) -> CallToolResult {
+    let (Some(scope), Some(work)) = (&server.close, server.work_dir()) else {
+        return refused("read_voice needs an active close");
+    };
+    match (scope.read_voice)(work) {
+        Ok(text) => answer(text),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn propose_voice(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let (Some(scope), Some(work), Ok(change)) = (
+        &server.close,
+        server.work_dir(),
+        parse::<super::close::VoiceProposal>(arguments),
+    ) else {
+        return refused(
+            "propose_voice needs an active close, a text and an exact quote of the part",
+        );
+    };
+    match (scope.voice)(work, change) {
+        Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
+        Err(error) => refused(error.to_string()),
     }
 }
 
@@ -299,16 +432,7 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
     };
-    if server
-        .scope
-        .as_ref()
-        .is_some_and(|scope| !scope.permits(&asked.branch))
-        || server
-            .close
-            .as_ref()
-            .is_some_and(|scope| scope.branch != asked.branch)
-        || server.branch_file(work, &asked.branch).is_none()
-    {
+    if !can_read(server, work, &asked.branch) {
         return refused(format!(
             "there is no branch called {} in this work",
             asked.branch
@@ -328,10 +452,34 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
                     return answer(quote.clone());
                 }
             }
-            branch_passage(server, source)
+            branch_passage(server, &asked.branch, source)
         }
         Err(error) => refused(format!("the branch cannot be read: {error}")),
     }
+}
+
+fn can_read(server: &Vivarium, work: &crate::store::Directory, branch: &str) -> bool {
+    if server
+        .close
+        .as_ref()
+        .is_some_and(|scope| scope.branch != branch)
+    {
+        return false;
+    }
+    if server
+        .scope
+        .as_ref()
+        .is_none_or(|scope| scope.permits(branch))
+    {
+        return server.branch_file(work, branch).is_some();
+    }
+    server
+        .scope
+        .as_ref()
+        .is_some_and(|scope| scope.consistency_revision.is_some())
+        && tree::scan_open(work, &server.kit).iter().any(|node| {
+            node.id == branch && node.saved_status == Some(vivarium_core::Status::Stable)
+        })
 }
 
 fn branch_source(work: &crate::store::Directory, branch: &str) -> std::io::Result<String> {
@@ -342,8 +490,8 @@ fn branch_source(work: &crate::store::Directory, branch: &str) -> std::io::Resul
     String::from_utf8(bytes).map_err(std::io::Error::other)
 }
 
-fn branch_passage(server: &Vivarium, source: String) -> CallToolResult {
-    let Some(scope) = &server.scope else {
+fn branch_passage(server: &Vivarium, branch: &str, source: String) -> CallToolResult {
+    let Some(scope) = server.scope.as_ref().filter(|scope| scope.branch == branch) else {
         return answer(split(&source).body);
     };
     match scope.passage(source) {
@@ -481,30 +629,105 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     if let Err(message) = validate_comment_root(work, &asked) {
         return refused(message);
     }
-    let proposal = Proposal {
-        quote: &asked.quote,
-        label: Some(asked.label),
-        root: asked.root.as_deref(),
-        selection: server.scope.as_ref().and_then(|scope| scope.selection()),
-        rationale: &asked.rationale,
-        proposal: asked.proposal.as_deref(),
-        at: &(server.now)(),
-    };
-    match (server.write)(work, &file, &proposal, server.scope.as_deref()) {
-        Ok(comment) => {
-            let kept = serde_json::json!({ "id": comment.id, "status": comment.status });
-            let created = CommentCreated {
-                work_id: server.work.clone(),
-                branch_id: asked.branch,
-                comment,
+    if let Some(scope) = &server.scope
+        && let Some(revision) = &scope.consistency_revision
+    {
+        return queue_consistency(work, scope, revision, asked);
+    }
+    let at = (server.now)();
+    let proposal = as_proposal(
+        &asked,
+        server.scope.as_ref().and_then(|scope| scope.selection()),
+        None,
+        &at,
+    );
+    match (server.write)(work, &file, &[proposal], server.scope.as_deref()) {
+        Ok(comments) => {
+            let Some(comment) = comments.into_iter().next() else {
+                return refused("the comment was not saved");
             };
-            let _ = server
-                .events
-                .send(EngineEvent::CommentCreated(Box::new(created)));
+            let kept = serde_json::json!({ "id": comment.id, "status": comment.status });
+            emit_comment(server, asked.branch, comment);
             answer(kept.to_string())
         }
         Err(error) => refused(error.to_string()),
     }
+}
+
+fn queue_consistency(
+    work: &crate::store::Directory,
+    scope: &super::review::Scope,
+    revision: &str,
+    asked: ProposeComment,
+) -> CallToolResult {
+    if asked.label != CommentLabel::Continuidad || !scope.permits(&asked.branch) {
+        return refused("consistency only accepts continuity comments on the checked branch");
+    }
+    let valid = branch_source(work, &asked.branch).is_ok_and(|source| {
+        crate::comments::check_consistency_quote(source, revision, &asked.quote)
+    });
+    if !valid {
+        return refused(
+            "the quote could not be located in the checked prose; propose it again with an exact, unambiguous quote",
+        );
+    }
+    if scope.queue(asked) {
+        answer("Finding held until the integrity audit passes")
+    } else {
+        refused("read the checked branch with read_branch before proposing a finding")
+    }
+}
+
+pub(super) fn keep_consistency(server: &Vivarium, scope: &super::review::Scope) -> bool {
+    let pending = scope.take_pending();
+    if pending.is_empty() {
+        return true;
+    }
+    let work = server.directory();
+    let Some(file) = server.branch_file(work, &scope.branch) else {
+        return false;
+    };
+    let at = (server.now)();
+    let proposals = pending
+        .iter()
+        .map(|asked| as_proposal(asked, None, scope.consistency_revision.as_deref(), &at))
+        .collect::<Vec<_>>();
+    let Ok(comments) = (server.write)(work, &file, &proposals, Some(scope)) else {
+        return false;
+    };
+    for comment in comments {
+        emit_comment(server, scope.branch.clone(), comment);
+    }
+    true
+}
+
+fn as_proposal<'a>(
+    asked: &'a ProposeComment,
+    selection: Option<(&'a str, &'a [vivarium_core::CommentSpan])>,
+    checked_revision: Option<&'a str>,
+    at: &'a str,
+) -> Proposal<'a> {
+    Proposal {
+        quote: &asked.quote,
+        label: Some(asked.label),
+        root: asked.root.as_deref(),
+        selection,
+        checked_revision,
+        rationale: &asked.rationale,
+        proposal: asked.proposal.as_deref(),
+        at,
+    }
+}
+
+fn emit_comment(server: &Vivarium, branch_id: String, comment: crate::comments::Comment) {
+    let created = CommentCreated {
+        work_id: server.work.clone(),
+        branch_id,
+        comment,
+    };
+    let _ = server
+        .events
+        .send(EngineEvent::CommentCreated(Box::new(created)));
 }
 
 fn validate_comment_root(

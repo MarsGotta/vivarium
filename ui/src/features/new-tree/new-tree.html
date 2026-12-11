@@ -1,0 +1,87 @@
+<div class="vv-window wizard">
+  @if (!appeared()) {
+    <header class="wizard-bar" data-tauri-drag-region>
+      <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+      <span class="wizard-bar-title">{{ copy.title }}</span>
+    </header>
+    <main vv-tree-details [kit]="kit()" [(name)]="name" [(form)]="form"
+      [error]="error()" [ready]="ready()" [connected]="connections.available()"
+      (cancelled)="closed.emit()" (advanced)="next()"></main>
+  } @else if (conversation(); as draft) {
+    <header class="wizard-bar conversation-bar" data-tauri-drag-region>
+      <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+      <strong>{{ copy.title }}</strong><span class="slash">/</span>
+      <span class="step">{{ draft.details.name }} · {{ copy.stepTwo }}</span>
+      <span class="wizard-grow" data-tauri-drag-region></span>
+      @if (manual()) {
+        <ki-button variant="quaternary" size="sm" [disabled]="saving()" (click)="closed.emit()">{{ copy.cancel }}</ki-button>
+      } @else {
+        <ki-button variant="quaternary" size="sm" [disabled]="sending() || saving()" (click)="saveForLater()">{{ copy.save }}</ki-button>
+        <ki-button variant="primary" size="sm" [disabled]="sending() || !hasZeed()" [loading]="saving()" (click)="create()">{{ copy.create }}</ki-button>
+      }
+    </header>
+    @if (manual()) {
+      <main class="wizard-page details">
+        <div class="wizard-column">
+          <section class="manual-seed" [attr.aria-label]="copy.zeed">
+            <p>{{ copy.manual }}</p>
+            <ki-textarea #premise [label]="copy.premise" [rows]="2" [value]="draft.zeed.premise" (input)="editZeed('premise', premise.value)" />
+            <ki-textarea #central [label]="copy.centralProblem" [rows]="2" [value]="draft.zeed.centralProblem" (input)="editZeed('centralProblem', central.value)" />
+            @if (error()) { <ki-alert tone="warning">{{ error() }}</ki-alert> }
+            <div class="wizard-actions">
+              <ki-button variant="primary" size="sm" [loading]="saving()" (click)="create()">{{ copy.create }}</ki-button>
+              @if (connections.available()) {
+                <ki-button variant="quaternary" size="sm" (click)="manual.set(false)">{{ copy.next }}</ki-button>
+              } @else {
+                <ki-button variant="quaternary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
+              }
+            </div>
+          </section>
+        </div>
+      </main>
+    } @else {
+      <div class="conversation">
+        <main class="dialogue">
+          <div class="thread" #thread>
+            <div class="turns" aria-live="polite">
+              <p>{{ kit()?.openingQuestion }}</p>
+              @for (turn of draft.turns; track $index) {
+                <p class="author-turn">{{ turn.question }}</p>
+                <p>{{ turn.answer }}</p>
+              }
+              @if (sending()) { <p class="author-turn">{{ message() }}</p><p class="vv-meta">{{ copy.thinking }}</p> }
+              @if (error()) {
+                <ki-alert tone="warning">{{ error() }}</ki-alert>
+                <div class="wizard-actions">
+                  <ki-button variant="quaternary" size="sm" (click)="editDetails()">{{ esBack }}</ki-button>
+                  <ki-button variant="quaternary" size="sm" (click)="manual.set(true)">{{ copy.manualAction }}</ki-button>
+                </div>
+              }
+            </div>
+          </div>
+          <div class="composer-wrap">
+            <div class="composer">
+              <textarea #messageField [attr.aria-label]="copy.yourReply" rows="2" [placeholder]="copy.placeholder"
+                spellcheck="false" autocorrect="off" autocapitalize="off" [readOnly]="sending()"
+                [value]="message()" (input)="message.set(messageField.value)"></textarea>
+              <div class="composer-actions">
+                <span class="vv-meta">{{ service() }}</span>
+                @if (connections.connection() && !connections.available()) {
+                  <div class="wizard-actions">
+                    <ki-button variant="quaternary" size="sm" (click)="manual.set(true)">{{ copy.manualAction }}</ki-button>
+                    <ki-button variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
+                  </div>
+                } @else {
+                  <ki-icon-button variant="primary" size="sm" [label]="copy.send" [disabled]="!message().trim() || !connections.available()"
+                    [loading]="sending()" [loadingLabel]="copy.thinking" (click)="send()"><ki-icon name="arrow-up" /></ki-icon-button>
+                }
+              </div>
+            </div>
+          </div>
+        </main>
+        <aside vv-tree-seed [zeed]="draft.zeed" [roots]="draft.roots" [types]="rootTypes()"
+          (edited)="editZeed($event.key, $event.value)" (decided)="decide($event.index, $event.decision)"></aside>
+      </div>
+    }
+  }
+</div>

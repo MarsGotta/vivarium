@@ -39,8 +39,20 @@
               [attr.aria-expanded]="row.container ? isOpen(row) : null"
               [attr.aria-selected]="isCurrent(row)"
               [attr.aria-current]="isCurrent(row) ? 'page' : null"
+              [attr.aria-keyshortcuts]="row.movable ? 'Alt+ArrowUp Alt+ArrowDown' : null"
+              [class.vv-drag-origin]="dragged()?.id === row.id"
+              [attr.data-drop]="dropTarget()?.id === row.id ? dropTarget()?.kind : null"
               (keydown)="onKey($event, row)"
+              (dragover)="dragOver($event, row)"
+              (dragleave)="dragLeave($event, row)"
+              (drop)="drop($event, row)"
             >
+              @if (row.movable) {
+                <span class="vv-grip" draggable="true" aria-hidden="true"
+                  (dragstart)="dragStart($event, row)" (dragend)="endDrag()">
+                  <ki-icon name="grip-vertical" />
+                </span>
+              }
               @if (row.container) {
                 <button type="button" class="vv-row-toggle" [attr.aria-label]="toggleLabel(row)" (click)="toggle(row)">
                   <ki-icon class="chevron" [name]="isOpen(row) ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
@@ -50,7 +62,13 @@
               @if (word(row); as status) {
                 <span class="vv-row-meta">{{ status }}</span>
               }
+              @if (dropTarget()?.id === row.id) {
+                <span class="vv-drop-line" [style.left.px]="indent(row) + (row.container ? 22 : 0)" aria-hidden="true"></span>
+              }
             </div>
+          }
+          @if (moveFailed()) {
+            <p class="vv-meta" role="status">{{ copy.moveError }}</p>
           }
         </div>
       </ki-tab-panel>

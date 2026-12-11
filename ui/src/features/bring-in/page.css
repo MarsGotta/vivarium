@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--vv-line);
+  background: var(--vv-paper);
+  padding: 32px 40px 24px;
+  box-sizing: border-box;
+  scrollbar-width: none;
+}
+
+:host::-webkit-scrollbar {
+  display: none;
+}
+
+.column {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.choose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.choose h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 500;
+}

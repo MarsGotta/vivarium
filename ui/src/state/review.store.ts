@@ -113,7 +113,10 @@ export class ReviewStore {
     effect(() => {
       const workId = this.work.work()?.id;
       untracked(() => {
-        if (workId) this.connections.refresh();
+        if (workId) {
+          this.connections.refresh();
+          this.connections.refreshCodex();
+        }
         if (this.dialog()?.workId !== workId) this.dialog.set(null);
         if (this.run()?.workId !== workId) this.run.set(null);
         if (this.discussion()?.workId !== workId) this.discussion.set(null);
@@ -196,7 +199,7 @@ export class ReviewStore {
       if (!(await this.listener) || !(await this.work.flushPending())) throw new Error('Review cannot start');
       await this.launch(target, lenses);
     } catch {
-      this.receive({ workId: target.workId, branchId: target.branch.id, commentId: null, stage: 'error', lens: null, commentsByLens: [] });
+      this.receive({ workId: target.workId, branchId: target.branch.id, commentId: null, stage: 'error', lens: null, commentsByLens: [], consistency: false, provider: null, fallback: false });
     } finally {
       this.launching.set(false);
     }
@@ -211,13 +214,13 @@ export class ReviewStore {
     return this.engine.startReview(target.workId, target.branch.id, lenses, selection);
   }
 
-  private receive({ workId, branchId, commentId, stage, lens, commentsByLens }: ReviewProgress): void {
+  private receive({ workId, branchId, commentId, stage, lens, commentsByLens, consistency }: ReviewProgress): void {
     if (commentId !== null) {
       this.receiveDiscussion({ workId, branchId, commentId, stage });
       return;
     }
     const run = this.run();
-    if (!run || run.workId !== workId || run.branch.id !== branchId) return;
+    if (consistency || !run || run.workId !== workId || run.branch.id !== branchId) return;
     if (CONNECTION_NOTICES[stage]) this.connections.refresh();
     this.run.set({ ...run, stage, lens, commentsByLens });
   }

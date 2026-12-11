@@ -1,0 +1,8 @@
+@if (drafts.notice(); as notice) {
+  <div class="draft-notice" role="status">
+    {{ copy[notice] }}
+    @if (drafts.undoDiscard(); as id) {
+      <ki-button variant="quaternary" size="xs" (click)="drafts.restore(id)">{{ copy.undo }}</ki-button>
+    }
+  </div>
+}

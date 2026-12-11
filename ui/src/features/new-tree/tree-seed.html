@@ -1,0 +1,49 @@
+<section>
+  <div class="side-heading">
+    <ki-icon name="sprout" aria-hidden="true" />
+    <h2>{{ copy.zeed }}</h2>
+    <ki-tooltip [label]="help.zeed" placement="bottom">
+      <ki-icon-button variant="quaternary" size="xs" [label]="help.zeedLabel"><ki-icon name="circle-help" /></ki-icon-button>
+    </ki-tooltip>
+    <span class="vv-meta">{{ copy.editable }}</span>
+  </div>
+  <div class="zeed-card">
+    @for (key of fields; track key) {
+      <label class="zeed-field">
+        <span class="vv-eyebrow">{{ copy[key] }}</span>
+        <textarea #zeedField rows="1" spellcheck="false" autocorrect="off" autocapitalize="off" [value]="zeed()[key]"
+          [placeholder]="copy.undecided" (input)="edited.emit({ key, value: zeedField.value })"></textarea>
+      </label>
+    }
+  </div>
+</section>
+@if (roots().length) {
+  <section>
+    <h2 class="roots-heading">{{ copy.roots }}
+      <ki-tooltip [label]="help.root" placement="bottom">
+        <ki-icon-button variant="quaternary" size="xs" [label]="help.rootLabel"><ki-icon name="circle-help" /></ki-icon-button>
+      </ki-tooltip>
+    </h2>
+    @for (root of roots(); track $index; let index = $index) {
+      @if (rootType(root.idea.typeId); as kind) {
+        @if (root.decision === 'pending') {
+          <div class="root-card">
+            <div class="root-title">
+              <ki-icon [name]="kind.icon" aria-hidden="true" /><strong>{{ root.idea.name }}</strong>
+              <span class="vv-meta">{{ kind.label }}</span>
+            </div>
+            <span>{{ root.idea.description }}</span>
+            <div class="root-actions">
+              <ki-button variant="secondary" size="xs" (click)="decided.emit({ index, decision: 'accepted' })">{{ copy.accept }}</ki-button>
+              <ki-button variant="quaternary" size="xs" (click)="decided.emit({ index, decision: 'discarded' })">{{ copy.discard }}</ki-button>
+            </div>
+          </div>
+        } @else if (root.decision === 'accepted') {
+          <div class="accepted-root"><ki-icon [name]="kind.icon" aria-hidden="true" />{{ root.idea.name }}
+            <span class="vv-meta">{{ kind.label }} · {{ copy.accepted }}</span>
+          </div>
+        }
+      }
+    }
+  </section>
+}

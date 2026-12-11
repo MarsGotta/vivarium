@@ -18,7 +18,7 @@ use super::{Vivarium, claude};
 use crate::comments::CommentRange;
 use crate::engine::EngineEvent;
 use crate::kit::ReviewCriterion;
-use crate::payload::{ReviewProgress, ReviewStage};
+use crate::payload::{ClaudeStatus, CodexStatus, ConsistencyProvider, ReviewProgress, ReviewStage};
 use crate::store::ReviewIntegrity;
 
 const DEADLINE: Duration = Duration::from_secs(900);
@@ -45,13 +45,15 @@ impl Drop for AgentRun {
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct ReviewTarget {
+    pub(crate) consistency: bool,
     pub(crate) work_id: String,
     pub(crate) branch_id: String,
     pub(crate) body_revision: String,
     pub(crate) selection: Option<Vec<CommentRange>>,
     pub(crate) lenses: Vec<ReviewCriterion>,
-    pub(crate) discussion: Option<Discussion>,
+    pub(crate) discussion: Option<Arc<Discussion>>,
 }
 
 pub(crate) fn start(
@@ -61,27 +63,19 @@ pub(crate) fn start(
     target: ReviewTarget,
     audit: Arc<ReviewIntegrity>,
 ) -> io::Result<AgentRun> {
-    let work = target.work_id.clone();
-    let scope = Arc::new(Scope::new(target));
-    let cancel = scope.stop.clone();
-    spawn("vivarium-review", cancel, move |running, runtime| {
-        let report = |stage| {
-            let (lens, comments_by_lens) = scope.progress();
-            let _ = events.send(EngineEvent::ReviewProgress(ReviewProgress {
-                work_id: work.clone(),
-                branch_id: scope.branch.clone(),
-                stage,
-                comment_id: scope
-                    .discussion
-                    .as_ref()
-                    .map(|thread| thread.comment.id.clone()),
-                lens,
-                comments_by_lens,
-            }));
+    let stop = CancellationToken::new();
+    spawn("vivarium-review", stop.clone(), move |running, runtime| {
+        let session = Session {
+            server,
+            jobs,
+            events,
+            target,
+            audit,
+            stop,
         };
-        let stage = runtime.block_on(run(server, &jobs.claude, &scope, &audit, &report));
+        let (scope, stage, route) = runtime.block_on(session.run());
         running.store(false, Ordering::Release);
-        report(stage);
+        session.report(&scope, stage, route);
     })
 }
 
@@ -105,48 +99,190 @@ pub(super) fn spawn(
     })
 }
 
-async fn run(
+#[derive(Clone, Copy, Default)]
+struct Route {
+    provider: Option<ConsistencyProvider>,
+    fallback: bool,
+}
+
+impl Route {
+    const fn new(provider: ConsistencyProvider, fallback: bool) -> Self {
+        Self {
+            provider: Some(provider),
+            fallback,
+        }
+    }
+}
+
+struct Session {
     server: Vivarium,
-    claude: &claude::Claude,
-    scope: &Arc<Scope>,
-    audit: &Arc<ReviewIntegrity>,
-    report: &impl Fn(ReviewStage),
-) -> ReviewStage {
-    if scope.stop.is_cancelled() {
-        return ReviewStage::Cancelled;
+    jobs: Arc<claude::Jobs>,
+    events: Sender<EngineEvent>,
+    target: ReviewTarget,
+    audit: Arc<ReviewIntegrity>,
+    stop: CancellationToken,
+}
+
+impl Session {
+    fn scope(&self) -> Arc<Scope> {
+        Arc::new(Scope::new(self.target.clone(), self.stop.child_token()))
     }
-    if audit.check(&scope.stop).is_err() {
-        return interrupted_baseline(&scope.stop);
+
+    fn report(&self, scope: &Scope, stage: ReviewStage, route: Route) {
+        let (lens, comments_by_lens) = scope.progress();
+        let _ = self
+            .events
+            .send(EngineEvent::ReviewProgress(ReviewProgress {
+                work_id: self.target.work_id.clone(),
+                branch_id: scope.branch.clone(),
+                stage,
+                comment_id: scope
+                    .discussion
+                    .as_ref()
+                    .map(|thread| thread.comment.id.clone()),
+                lens,
+                comments_by_lens,
+                consistency: self.target.consistency,
+                provider: route.provider,
+                fallback: route.fallback,
+            }));
     }
-    let Some(server) = server.for_review(scope.clone()).and_then(super::start) else {
-        return ReviewStage::McpUnavailable;
-    };
-    let prompt = scope.prompt();
-    let stage = audited_run(
-        server,
-        claude,
-        &prompt,
-        &scope.stop,
-        audit,
-        &|stage| {
-            if stage == ReviewStage::ReadingBranch {
-                scope.ready();
+
+    async fn run(&self) -> (Arc<Scope>, ReviewStage, Route) {
+        if !self.target.consistency {
+            return self.attempt(Route::default()).await;
+        }
+        let codex = self.jobs.codex.status(&self.stop).await;
+        if codex == CodexStatus::Connected {
+            let first = self
+                .attempt(Route::new(ConsistencyProvider::Codex, false))
+                .await;
+            if matches!(
+                first.1,
+                ReviewStage::Done | ReviewStage::Cancelled | ReviewStage::IntegrityError
+            ) {
+                return first;
             }
-            report(stage);
-        },
-        false,
-    )
-    .await;
-    let stage = scope.outcome(stage, stage == ReviewStage::Cancelled);
-    if stage == ReviewStage::Done
-        && scope
-            .discussion
-            .as_ref()
-            .is_some_and(|thread| !thread.finish())
-    {
-        return ReviewStage::McpUnavailable;
+            if self.claude_connected().await {
+                return self
+                    .attempt(Route::new(ConsistencyProvider::Claude, true))
+                    .await;
+            }
+            return first;
+        }
+        if self.claude_connected().await {
+            return self
+                .attempt(Route::new(
+                    ConsistencyProvider::Claude,
+                    codex == CodexStatus::Error,
+                ))
+                .await;
+        }
+        let stage = if self.stop.is_cancelled() {
+            ReviewStage::Cancelled
+        } else {
+            ReviewStage::Missing
+        };
+        (self.scope(), stage, Route::default())
     }
-    stage
+
+    async fn claude_connected(&self) -> bool {
+        matches!(
+            self.jobs.claude.status(&self.stop).await,
+            ClaudeStatus::Connected { .. }
+        )
+    }
+
+    async fn attempt(&self, route: Route) -> (Arc<Scope>, ReviewStage, Route) {
+        let scope = self.scope();
+        let stage = self.audited(&scope, route).await;
+        (scope, stage, route)
+    }
+
+    async fn audited(&self, scope: &Arc<Scope>, route: Route) -> ReviewStage {
+        if scope.stop.is_cancelled() {
+            return ReviewStage::Cancelled;
+        }
+        if self.audit.check(&scope.stop).is_err() {
+            return interrupted_baseline(&scope.stop);
+        }
+        let Some(server) = self
+            .server
+            .clone()
+            .for_review(scope.clone())
+            .and_then(super::start)
+        else {
+            return ReviewStage::McpUnavailable;
+        };
+        let stage = self.watch(scope, &server, route).await;
+        drop(server);
+        self.finish(scope, stage)
+    }
+
+    async fn watch(&self, scope: &Scope, server: &super::Running, route: Route) -> ReviewStage {
+        let request = self.request(scope, server, route);
+        tokio::pin!(request);
+        tokio::select! {
+            biased;
+            result = monitor(&self.audit, &server.stop, &scope.stop) => {
+                scope.stop.cancel();
+                request.await;
+                result
+            }
+            stage = &mut request => stage,
+        }
+    }
+
+    async fn request(&self, scope: &Scope, server: &super::Running, route: Route) -> ReviewStage {
+        let prompt = scope.prompt();
+        if route.provider == Some(ConsistencyProvider::Codex) {
+            scope.ready();
+            self.report(scope, ReviewStage::ReadingBranch, route);
+            return self
+                .jobs
+                .codex
+                .check(server.address, &server.token, &prompt, &scope.stop)
+                .await;
+        }
+        self.jobs
+            .claude
+            .run_editorial(
+                server.address,
+                &server.token,
+                &prompt,
+                &scope.stop,
+                |stage| {
+                    if stage == ReviewStage::ReadingBranch {
+                        scope.ready();
+                    }
+                    self.report(scope, stage, route);
+                },
+                false,
+            )
+            .await
+    }
+
+    fn finish(&self, scope: &Scope, stage: ReviewStage) -> ReviewStage {
+        if self.audit.check(&CancellationToken::new()).is_err() {
+            return ReviewStage::IntegrityError;
+        }
+        let stage = scope.outcome(stage, self.stop.is_cancelled());
+        if stage == ReviewStage::Done
+            && scope
+                .discussion
+                .as_ref()
+                .is_some_and(|thread| !thread.finish())
+        {
+            return ReviewStage::McpUnavailable;
+        }
+        if self.target.consistency
+            && stage == ReviewStage::Done
+            && !super::tools::keep_consistency(&self.server, scope)
+        {
+            return ReviewStage::Error;
+        }
+        stage
+    }
 }
 
 pub(super) async fn audited_run(

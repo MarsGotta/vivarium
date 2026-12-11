@@ -223,7 +223,7 @@ if ! grep -a -q -- "$PROBE_ASSET" "$binary"; then
   echo "release: $binary embeds no frontend asset (no \"$PROBE_ASSET\" key), so it is not the build the author installs (tauri build enables tauri/custom-protocol); what it lacks says nothing" >&2
   exit 2
 fi
-for debug_setting in "$SETTING" VIVARIUM_DEBUG_LISTEN VIVARIUM_DEBUG_APPEARANCE VIVARIUM_DEBUG_NOW; do
+for debug_setting in "$SETTING" VIVARIUM_DEBUG_LISTEN VIVARIUM_DEBUG_DICTATION VIVARIUM_DEBUG_APPEARANCE VIVARIUM_DEBUG_NOW; do
   if grep -a -q -- "$debug_setting" "$binary"; then
     line=$(grep -rn -- "$debug_setting" src-tauri/src 2>/dev/null | head -1 | cut -d: -f1,2)
     fail "${line:-src-tauri/src:1}: the release binary contains the string \"$debug_setting\": the code that reads it is compiled into the author's app"
@@ -233,6 +233,21 @@ done
 if grep -a -q -- 'debug_appearance' "$binary"; then
   line=$(grep -n 'fn debug_appearance' src-tauri/src/commands.rs | head -1 | cut -d: -f1)
   fail "src-tauri/src/commands.rs:${line:-1}: the release binary contains the debug_appearance command"
+fi
+
+# 9. (dictate-4) The installed app can ask macOS for the microphone: it declares the reason macOS shows when it
+#    asks, and the entitlement the signed app needs to open it.
+if ! grep -q '<key>NSMicrophoneUsageDescription</key>' src-tauri/Info.plist 2>/dev/null; then
+  fail "src-tauri/Info.plist:1: it does not declare NSMicrophoneUsageDescription, so macOS would not ask for the microphone"
+fi
+if ! grep -q '<key>com.apple.security.device.audio-input</key>' src-tauri/Entitlements.plist 2>/dev/null; then
+  fail "src-tauri/Entitlements.plist:1: it does not grant com.apple.security.device.audio-input to the signed app"
+fi
+if ! node -e '
+  const conf = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  process.exit(((conf.bundle || {}).macOS || {}).entitlements === "Entitlements.plist" ? 0 : 1);
+' "$CONF"; then
+  fail "$CONF:1: bundle.macOS.entitlements does not name Entitlements.plist"
 fi
 
 if [ "$broken" -gt 0 ]; then

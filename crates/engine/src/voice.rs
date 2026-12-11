@@ -1,0 +1,526 @@
+//! The author's voice, kept as Markdown in the author space and shared across their works: the
+//! current voice and the ideal voice for each kind of writing, the distance between them and a dated
+//! log. Every write goes through the store.
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Map, Value};
+use vivarium_core::{
+    Gap, LogEntry, Passage, add_gap, add_passage, add_trait, append_log, declared, field, gaps,
+    log_entries, new_file, new_index, new_log, passages, split, traits, with_declared, with_traits,
+};
+
+use crate::error::EngineError;
+use crate::kit::VoiceKind;
+use crate::payload::{
+    CloseProposal, VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoiceToward,
+    VoiceView,
+};
+use crate::store::{self, Directory, Store};
+
+/// The author space's folder for the voice. A work that already has this name keeps it.
+pub(crate) const FOLDER: &str = "voice";
+const SETTING: &str = "voicePolish";
+
+fn file(role: &str, kind: &str) -> PathBuf {
+    Path::new(FOLDER).join(role).join(format!("{kind}.md"))
+}
+
+fn log_path() -> PathBuf {
+    Path::new(FOLDER).join("log.md")
+}
+
+fn index_path() -> PathBuf {
+    Path::new(FOLDER).join("index.md")
+}
+
+/// Where a change to the voice lands, relative to the author space.
+pub(crate) fn target(toward: VoiceToward, kind: &str) -> PathBuf {
+    match toward {
+        VoiceToward::Current => file("current", kind),
+        VoiceToward::Ideal => file("distance", kind),
+    }
+}
+
+fn read(space: &Directory, relative: &Path) -> io::Result<Option<String>> {
+    match space.read(relative) {
+        Ok(bytes) => String::from_utf8(bytes).map(Some).map_err(io::Error::other),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Writes `next` over what `relative` holds, or creates it, and does nothing when it is the same.
+fn put(
+    store: &mut Store,
+    space: &Directory,
+    relative: &Path,
+    next: &str,
+) -> Result<(), EngineError> {
+    match space.read(relative) {
+        Ok(old) if old == next.as_bytes() => Ok(()),
+        Ok(old) => Ok(store.write_in(space, relative, next.as_bytes(), &store::hash(&old))?),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Ok(store.create_inside(space, relative, next.as_bytes(), true)?)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Whether an `index.md` is the voice's own, which is typed `Voice`, and not a work's.
+pub(crate) fn is_voice_index(source: &str) -> bool {
+    field(split(source).front, "type").as_deref() == Some("Voice")
+}
+
+/// Whether a work already uses the voice's folder name, so the voice cannot be kept there.
+pub(crate) fn blocked(root: &Path) -> bool {
+    std::fs::read_to_string(root.join(FOLDER).join("index.md"))
+        .is_ok_and(|source| !is_voice_index(&source))
+}
+
+fn ensure_index(store: &mut Store, space: &Directory) -> Result<(), EngineError> {
+    if blocked(space.path()) {
+        return Err(EngineError::Invalid(
+            "a work already uses the folder name of the voice".to_owned(),
+        ));
+    }
+    if read(space, &index_path())?.is_none() {
+        store.create_inside(space, &index_path(), new_index().as_bytes(), true)?;
+    }
+    Ok(())
+}
+
+fn record(
+    store: &mut Store,
+    space: &Directory,
+    date: &str,
+    kind: &str,
+    text: &str,
+) -> Result<(), EngineError> {
+    let path = log_path();
+    let source = read(space, &path)?.unwrap_or_else(new_log);
+    let entry = LogEntry {
+        date: date.to_owned(),
+        kind: kind.to_owned(),
+        text: text.to_owned(),
+    };
+    put(store, space, &path, &append_log(&source, &entry))
+}
+
+/// Whether the close may propose changes toward the ideal voice, or the new choice.
+pub(crate) fn polish(
+    root: &Path,
+    store: &mut Store,
+    next: Option<bool>,
+) -> Result<bool, EngineError> {
+    let (_lock, mut file) = store::review::space_settings(root)?;
+    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    if let Some(next) = next {
+        if data.get(SETTING) != Some(&Value::Bool(next)) {
+            data.insert(SETTING.into(), Value::Bool(next));
+            file.save(store, &data)?;
+        }
+        return Ok(next);
+    }
+    Ok(data.get(SETTING).and_then(Value::as_bool).unwrap_or(false))
+}
+
+/// The dated log, newest first.
+fn log_lines(space: &Directory) -> Result<Vec<VoiceLog>, EngineError> {
+    let mut log: Vec<VoiceLog> = read(space, &log_path())?
+        .map(|source| log_entries(&source))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|entry| VoiceLog {
+            date: entry.date,
+            kind: entry.kind,
+            text: entry.text,
+        })
+        .collect();
+    log.reverse();
+    Ok(log)
+}
+
+/// The voice as it stands on disk.
+pub(crate) fn view(
+    root: &Path,
+    store: &mut Store,
+    kind: &VoiceKind,
+) -> Result<VoiceView, EngineError> {
+    let space = Directory::open(root)?;
+    if blocked(root) {
+        return Ok(VoiceView {
+            polish: polish(root, store, None)?,
+            blocked: true,
+            kinds: Vec::new(),
+            log: Vec::new(),
+        });
+    }
+    let text = |role: &str| read(&space, &file(role, &kind.id));
+    let current = text("current")?.unwrap_or_default();
+    let ideal = text("ideal")?.unwrap_or_default();
+    let distance = text("distance")?.unwrap_or_default();
+    let log = log_lines(&space)?;
+    Ok(VoiceView {
+        polish: polish(root, store, None)?,
+        blocked: false,
+        kinds: vec![VoiceKindView {
+            id: kind.id.clone(),
+            name: kind.name.clone(),
+            traits: traits(&current),
+            declared: declared(&ideal),
+            passages: passages(&ideal)
+                .into_iter()
+                .map(|passage| VoicePassage {
+                    text: passage.text,
+                    work: passage.work,
+                    place: passage.place,
+                    date: passage.date,
+                })
+                .collect(),
+            gaps: gaps(&distance)
+                .into_iter()
+                .map(|gap| VoiceGap {
+                    title: gap.title,
+                    text: gap.text,
+                    cut: gap.cut,
+                    work: gap.work,
+                    place: gap.place,
+                    date: gap.date,
+                })
+                .collect(),
+        }],
+        log,
+    })
+}
+
+fn is_logged(space: &Directory, passage: &Passage) -> Result<bool, EngineError> {
+    Ok(read(space, &log_path())?.is_some_and(|log| {
+        log_entries(&log).iter().any(|entry| {
+            entry.kind == "passage" && entry.date == passage.date && entry.text == passage.text
+        })
+    }))
+}
+
+/// Adds a passage the author marked to the ideal voice, with its work and date, and logs it.
+pub(crate) fn mark(
+    store: &mut Store,
+    root: &Path,
+    kind: &VoiceKind,
+    passage: &Passage,
+) -> Result<(), EngineError> {
+    if passage.text.trim().is_empty() {
+        return Err(EngineError::Invalid(
+            "there is no passage to mark".to_owned(),
+        ));
+    }
+    let space = Directory::open(root)?;
+    ensure_index(store, &space)?;
+    let path = file("ideal", &kind.id);
+    let source = read(&space, &path)?.unwrap_or_else(|| new_file("ideal", &kind.name));
+    let next = add_passage(&source, passage);
+    if next != source {
+        put(store, &space, &path, &next)?;
+    }
+    // The passage and its log line are two writes: a retry after a failed log write still logs it.
+    let logged = is_logged(&space, passage)?;
+    if logged {
+        return Ok(());
+    }
+    record(store, &space, &passage.date, "passage", &passage.text)
+}
+
+/// Replaces the traits of the current voice with the lines the author wrote.
+pub(crate) fn edit_current(
+    store: &mut Store,
+    root: &Path,
+    kind: &VoiceKind,
+    text: &str,
+    date: &str,
+) -> Result<(), EngineError> {
+    let space = Directory::open(root)?;
+    let path = file("current", &kind.id);
+    let source = read(&space, &path)?.unwrap_or_else(|| new_file("current", &kind.name));
+    let wanted: Vec<String> = text
+        .lines()
+        .map(|line| line.trim().trim_start_matches("- ").trim().to_owned())
+        .filter(|line| !line.is_empty())
+        .collect();
+    let old = traits(&source);
+    let next = with_traits(&source, &wanted);
+    if next == source {
+        return Ok(());
+    }
+    ensure_index(store, &space)?;
+    put(store, &space, &path, &next)?;
+    for added in wanted.iter().filter(|item| !old.contains(item)) {
+        record(store, &space, date, "current", added)?;
+    }
+    for removed in old.iter().filter(|item| !wanted.contains(item)) {
+        record(store, &space, date, "removed", removed)?;
+    }
+    Ok(())
+}
+
+/// Replaces what the author declares for the ideal voice.
+pub(crate) fn edit_declared(
+    store: &mut Store,
+    root: &Path,
+    kind: &VoiceKind,
+    text: &str,
+    date: &str,
+) -> Result<(), EngineError> {
+    let space = Directory::open(root)?;
+    let path = file("ideal", &kind.id);
+    let source = read(&space, &path)?.unwrap_or_else(|| new_file("ideal", &kind.name));
+    let old = declared(&source);
+    let next = with_declared(&source, text);
+    if next == source {
+        return Ok(());
+    }
+    ensure_index(store, &space)?;
+    put(store, &space, &path, &next)?;
+    let new = declared(&next);
+    if new.is_empty() {
+        record(store, &space, date, "removed", &old)
+    } else {
+        record(store, &space, date, "declared", &new)
+    }
+}
+
+/// What the voice would hold if the author accepted this proposal, and the hash of what it holds now.
+pub(crate) fn accepted(
+    space: &Directory,
+    proposal: &CloseProposal,
+    change: &VoiceChange,
+    edited: Option<&str>,
+    date: &str,
+) -> Result<(String, Option<String>), EngineError> {
+    let path = target(change.toward, &change.kind);
+    let current = space.read(&path).map(Some).or_else(|error| {
+        (error.kind() == io::ErrorKind::NotFound)
+            .then_some(None)
+            .ok_or(error)
+    })?;
+    let source = match &current {
+        Some(bytes) => String::from_utf8(bytes.clone()).map_err(io::Error::other)?,
+        None => match change.toward {
+            VoiceToward::Current => new_file("current", &change.kind_name),
+            VoiceToward::Ideal => new_file("distance", &change.kind_name),
+        },
+    };
+    let text = edited.unwrap_or(&proposal.replacement);
+    let next = match change.toward {
+        VoiceToward::Current => add_trait(&source, text),
+        VoiceToward::Ideal => add_gap(
+            &source,
+            &Gap {
+                title: text.to_owned(),
+                text: proposal.quote.clone(),
+                cut: change.cut.clone(),
+                work: change.work.clone(),
+                place: change.place.clone(),
+                date: date.to_owned(),
+            },
+        ),
+    };
+    Ok((next, current.as_deref().map(store::hash)))
+}
+
+/// Writes an accepted proposal into the voice.
+pub(crate) fn write_accepted(
+    store: &mut Store,
+    work: &Directory,
+    change: &VoiceChange,
+    text: &str,
+    base: Option<&str>,
+) -> Result<(), EngineError> {
+    let space = space_of(work)?;
+    ensure_index(store, &space)?;
+    let path = target(change.toward, &change.kind);
+    match base {
+        Some(base) => store.write_in(&space, &path, text.as_bytes(), base)?,
+        None => store.create_inside(&space, &path, text.as_bytes(), true)?,
+    }
+    Ok(())
+}
+
+/// Adds the line for an accepted proposal to the voice's log, once.
+pub(crate) fn log_accepted(
+    store: &mut Store,
+    work: &Directory,
+    change: &VoiceChange,
+    text: &str,
+    date: &str,
+) -> Result<(), EngineError> {
+    let space = space_of(work)?;
+    let kind = match change.toward {
+        VoiceToward::Current => "current",
+        VoiceToward::Ideal => "gap",
+    };
+    record(store, &space, date, kind, text)
+}
+
+/// What the voice's file for a proposal holds, for telling whether its write happened.
+pub(crate) fn read_target(work: &Directory, change: &VoiceChange) -> io::Result<Vec<u8>> {
+    space_of(work)?.read(&target(change.toward, &change.kind))
+}
+
+/// The author space around a work, which every work is a direct child of.
+pub(crate) fn space_of(work: &Directory) -> io::Result<Directory> {
+    Directory::open(
+        work.path()
+            .parent()
+            .ok_or_else(|| io::Error::other("the work has no author space"))?,
+    )
+}
+
+/// The voice the agent reads at a close: what is in it and whether it may propose toward the ideal.
+pub(crate) fn describe(
+    root: &Path,
+    store: &mut Store,
+    kind: &VoiceKind,
+) -> Result<String, EngineError> {
+    let voice = view(root, store, kind)?;
+    let kind = voice.kinds.into_iter().next();
+    let json = serde_json::json!({
+        "kind": kind.as_ref().map(|kind| kind.name.clone()),
+        "polish": voice.polish,
+        "current": kind.as_ref().map(|kind| kind.traits.clone()),
+        "ideal": kind.as_ref().map(|kind| serde_json::json!({
+            "declared": kind.declared,
+            "passages": kind.passages.iter().map(|passage| passage.text.clone()).collect::<Vec<_>>(),
+        })),
+        "distance": kind.as_ref().map(|kind| kind.gaps.iter().map(|gap| gap.title.clone()).collect::<Vec<_>>()),
+    });
+    Ok(json.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kind() -> VoiceKind {
+        VoiceKind {
+            id: "narrative".to_owned(),
+            name: "Ficción por entregas".to_owned(),
+        }
+    }
+
+    fn passage(text: &str) -> Passage {
+        Passage {
+            text: text.to_owned(),
+            work: "Tidewater".to_owned(),
+            place: "Ep. 3 · Cap. 5 · (II)".to_owned(),
+            date: "2026-12-09".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_marked_passage_lands_in_the_ideal_voice_with_its_work_and_day_and_in_the_log()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        let mut store = Store::default();
+        mark(
+            &mut store,
+            space.path(),
+            &kind(),
+            &passage("Ninguna estaba hecha."),
+        )?;
+        mark(
+            &mut store,
+            space.path(),
+            &kind(),
+            &passage("Ninguna estaba hecha."),
+        )?;
+        let voice = view(space.path(), &mut store, &kind())?;
+        let [only] = voice.kinds.as_slice() else {
+            return Err("one kind of writing".into());
+        };
+        assert_eq!(only.passages.len(), 1);
+        assert_eq!(only.passages[0].work, "Tidewater");
+        assert_eq!(only.passages[0].date, "2026-12-09");
+        assert_eq!(voice.log.len(), 1);
+        assert!(space.path().join("voice/index.md").is_file());
+        assert!(!voice.polish);
+        Ok(())
+    }
+
+    #[test]
+    fn a_work_called_voice_is_never_written_into() -> Result<(), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        let folder = space.path().join(FOLDER);
+        std::fs::create_dir_all(&folder)?;
+        let index = "---\nokf_version: \"0.3\"\ntitle: Mi voz\n---\n";
+        std::fs::write(folder.join("index.md"), index)?;
+        let mut store = Store::default();
+        assert!(blocked(space.path()));
+        assert!(mark(&mut store, space.path(), &kind(), &passage("Ninguna.")).is_err());
+        assert!(edit_current(&mut store, space.path(), &kind(), "Uno", "2026-12-09").is_err());
+        assert!(view(space.path(), &mut store, &kind())?.blocked);
+        assert_eq!(std::fs::read_to_string(folder.join("index.md"))?, index);
+        assert!(!folder.join("log.md").exists());
+        assert!(!folder.join("ideal").exists());
+        let works = crate::space::works(space.path(), &crate::kit::default_kit()?.kit);
+        assert_eq!(
+            works
+                .iter()
+                .map(|work| work.id.as_str())
+                .collect::<Vec<_>>(),
+            ["voice"]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_retry_after_a_failed_log_write_still_writes_the_log_line()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        let mut store = Store::default();
+        let passage = passage("Ninguna estaba hecha.");
+        mark(&mut store, space.path(), &kind(), &passage)?;
+        std::fs::remove_file(space.path().join("voice/log.md"))?;
+        mark(&mut store, space.path(), &kind(), &passage)?;
+        let voice = view(space.path(), &mut store, &kind())?;
+        assert_eq!(voice.log.len(), 1);
+        assert_eq!(voice.kinds[0].passages.len(), 1);
+        mark(&mut store, space.path(), &kind(), &passage)?;
+        assert_eq!(view(space.path(), &mut store, &kind())?.log.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn polish_is_off_until_the_author_turns_it_on() -> Result<(), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        let mut store = Store::default();
+        assert!(!polish(space.path(), &mut store, None)?);
+        assert!(polish(space.path(), &mut store, Some(true))?);
+        assert!(polish(space.path(), &mut store, None)?);
+        Ok(())
+    }
+
+    #[test]
+    fn editing_by_hand_logs_what_was_added_and_removed() -> Result<(), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        let mut store = Store::default();
+        edit_current(&mut store, space.path(), &kind(), "Uno\nDos", "2026-12-09")?;
+        edit_current(&mut store, space.path(), &kind(), "Dos\nTres", "2026-12-10")?;
+        let voice = view(space.path(), &mut store, &kind())?;
+        assert_eq!(voice.kinds[0].traits, ["Dos", "Tres"]);
+        let kinds: Vec<_> = voice.log.iter().map(|entry| entry.kind.as_str()).collect();
+        assert_eq!(kinds, ["removed", "current", "current", "current"]);
+        edit_declared(
+            &mut store,
+            space.path(),
+            &kind(),
+            "Quiero esto.",
+            "2026-12-10",
+        )?;
+        assert_eq!(
+            view(space.path(), &mut store, &kind())?.kinds[0].declared,
+            "Quiero esto."
+        );
+        Ok(())
+    }
+}

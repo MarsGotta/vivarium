@@ -1,0 +1,25 @@
+.existing { padding: 40px 24px 56px; }
+.existing .wizard-column { gap: 24px; }
+.wizard-option ki-icon { width: 18px; height: 18px; color: var(--vv-ink-2); }
+.wizard-option[aria-pressed='true'] ki-icon { color: var(--vv-moss); }
+.folder-fields { display: flex; flex-direction: column; gap: 16px; }
+.existing .folder-fields { gap: 24px; }
+.location { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.location strong { font-weight: 600; }
+.path {
+  display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 12px;
+  border: 1px solid var(--vv-line-2); border-radius: 10px; background: var(--vv-raised);
+}
+.path ki-icon, .inventory-row ki-icon { width: 16px; height: 16px; color: var(--vv-ink-3); flex: none; }
+.path span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vv-ink-2); }
+.path span, .entry-name { font: 12px var(--vv-font-mono); }
+.inventory { background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden; }
+.inventory h2 { margin: 0; padding: 12px; font-size: 13px; font-weight: 600; }
+.inventory-row {
+  display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 12px;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+  color: var(--vv-ink-2); font-size: 13px; line-height: 20px; overflow-wrap: anywhere;
+}
+.inventory-row ki-icon.work { color: var(--vv-moss); }
+.entry-name { color: var(--vv-ink); }
+.untouched { margin: 0; color: var(--vv-ink-2); font-size: 13px; line-height: 20px; }

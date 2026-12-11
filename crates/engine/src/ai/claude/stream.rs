@@ -133,11 +133,20 @@ fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {
             Some(ReviewStage::ReadingBranch)
         }
         "mcp__vivarium__list_branches"
+        | "mcp__vivarium__list_legacy_files"
+        | "mcp__vivarium__read_legacy_file"
         | "mcp__vivarium__read_where_we_are"
         | "mcp__vivarium__list_roots"
         | "mcp__vivarium__read_root"
+        | "mcp__vivarium__read_voice"
         | "mcp__vivarium__query_graph" => Some(ReviewStage::ReadingContext),
-        "mcp__vivarium__propose_change" if close => Some(ReviewStage::Reviewing),
+        "mcp__vivarium__propose_change"
+        | "mcp__vivarium__propose_group"
+        | "mcp__vivarium__propose_voice"
+            if close =>
+        {
+            Some(ReviewStage::Reviewing)
+        }
         "mcp__vivarium__begin_lens"
         | "mcp__vivarium__propose_comment"
         | "mcp__vivarium__reply_to_comment" => Some(ReviewStage::Reviewing),

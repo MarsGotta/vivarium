@@ -1,7 +1,7 @@
 // Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.
 // Do not edit by hand: change the Rust type and generate this file again.
 
-export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "staleComment" | "invalid" | "io";
+export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "staleComment" | "folderTaken" | "invalid" | "io";
 
 export interface ApiError {
 /**
@@ -55,6 +55,22 @@ title: string,
  */
 kitName: string | null,
 /**
+ * The kit label of the form selected when the tree was created.
+ */
+formName: string | null,
+/**
+ * The first line of the current state of the work.
+ */
+whereWeAre: string | null,
+/**
+ * Whether a previously seen work could no longer be found.
+ */
+missing: boolean,
+/**
+ * Whether Markdown in this work differs from the saved version.
+ */
+changedOutside: boolean,
+/**
  * The day of the work's next planned delivery, as `YYYY-MM-DD`, when a branch that is not
  * published has one. A day that has passed is kept: nothing here knows what day it is.
  */
@@ -69,6 +85,10 @@ folder: string, } | { "kind": "space",
  * The folder's name.
  */
 folder: string,
+/**
+ * The displayed location of the author folder.
+ */
+path: string,
 /**
  * The works it holds.
  */
@@ -102,7 +122,11 @@ status: NodeStatus | null,
 /**
  * Whether it holds other branches.
  */
-container: boolean, }
+container: boolean,
+/**
+ * A draft leaf that can be reordered.
+ */
+movable: boolean, }
 
 export interface WorkView {
 /**
@@ -553,6 +577,66 @@ export interface AddedBranch {
  */
 id: string, }
 
+export type BranchMove = { "kind": "up" } | { "kind": "down" } | { "kind": "before", target: string, } | { "kind": "after", target: string, } | { "kind": "into", target: string, };
+
+export interface MovedBranch {
+/**
+ * The branch at its new position.
+ */
+id: string,
+/**
+ * The tree in its new order.
+ */
+nodes: BranchNode[], }
+
+export interface Preparation {
+/**
+ * The plan of the enclosing branch at the kit's planning level.
+ */
+plan: string | null,
+/**
+ * The kit label for the plan.
+ */
+plan_label: string,
+/**
+ * Roots found in the plan or the branch.
+ */
+roots: PreparationRoot[],
+/**
+ * The author's practice guide.
+ */
+practice: string | null,
+/**
+ * Whether the record of where parts moved could not be read.
+ */
+moves_unread: boolean, }
+
+export interface PreparationRoot {
+/**
+ * The root's canonical name.
+ */
+name: string,
+/**
+ * Whether its name or alias appears in the plan.
+ */
+planned: boolean,
+/**
+ * Whether its name or alias appears in the prose.
+ */
+mentioned: boolean,
+/**
+ * Relationship labels.
+ */
+relationships: string[],
+/**
+ * Facts this root knows by this branch.
+ */
+knows: string[],
+/**
+ * Facts this root does not know at this branch.
+ */
+unaware: string[], }
+
 export interface OutsideChange {
 /**
  * The work.
@@ -688,6 +772,38 @@ blocks: Block[] | null,
  */
 comments: CommentCard[] | null, }
 
+export type FolderEntryKind = "work" | "manuscript" | "folder" | "guide" | "file";
+
+export interface FolderEntry { name: string, kind: FolderEntryKind, }
+
+export interface FolderPreview { path: string, folder: string, keepsVersions: boolean, entries: FolderEntry[], }
+
+export interface SpaceChoice { folder: string, name: string | null, versions: boolean, }
+
+export interface WorkForm { id: string, label: string, description: string, }
+
+export interface KitChoice { id: string, name: string, description: string, introduction: string, openingQuestion: string, defaultForm: string, forms: WorkForm[], }
+
+export interface Zeed { premise: string, centralProblem: string, intention: string, }
+
+export interface TreeDetails { name: string, kitId: string, form: string, }
+
+export interface TreeTurn { question: string, answer: string, }
+
+export interface RootIdea { typeId: string, name: string, description: string, }
+
+export type RootDecision = "pending" | "accepted" | "discarded";
+
+export interface RootIdeaCard { idea: RootIdea, decision: RootDecision, }
+
+export interface TreeDraft { id: string, details: TreeDetails, zeed: Zeed, turns: TreeTurn[], authored: string[], roots: RootIdeaCard[], }
+
+export interface TreeReply { answer: string, zeed: Zeed, roots: RootIdea[], }
+
+export interface NewTreeOptions { kit: KitChoice, rootTypes: RootType[], drafts: TreeDraft[], newDraftId: string, }
+
+export interface CreatedTree { library: SpaceStatus, versionPending: boolean, }
+
 export type CloseStatus = "pending" | "accepted" | "rejected";
 
 export type CloseDecision = { "kind": "accept",
@@ -736,7 +852,11 @@ edited: string | null,
 /**
  * The author's decision, if any.
  */
-status: CloseStatus, }
+status: CloseStatus,
+/**
+ * What the proposal changes in the author's voice, when it is a voice proposal.
+ */
+voice: VoiceChange | null, }
 
 export interface CycleClose {
 /**
@@ -1014,6 +1134,136 @@ unreadable: string | null,
  */
 revision: string, }
 
+export type VoiceToward = "current" | "ideal";
+
+export interface VoiceChange {
+/**
+ * The voice it moves.
+ */
+toward: VoiceToward,
+/**
+ * The kind of writing, as the kit names it.
+ */
+kind: string,
+/**
+ * The name of that kind of writing, as shown to the author.
+ */
+kindName: string,
+/**
+ * The part of the quote the author would cut, for a gap.
+ */
+cut: string | null,
+/**
+ * The title of the work the quote comes from.
+ */
+work: string,
+/**
+ * Where in the work the quote is.
+ */
+place: string, }
+
+export interface VoicePassage {
+/**
+ * The exact text.
+ */
+text: string,
+/**
+ * The work it came from.
+ */
+work: string,
+/**
+ * Where in the work, as the kit's compact labels give it.
+ */
+place: string,
+/**
+ * The day, as `YYYY-MM-DD`.
+ */
+date: string, }
+
+export interface VoiceGap {
+/**
+ * What the gap is.
+ */
+title: string,
+/**
+ * The example.
+ */
+text: string,
+/**
+ * The part of the example the author would cut.
+ */
+cut: string | null,
+/**
+ * The work it came from.
+ */
+work: string,
+/**
+ * Where in the work.
+ */
+place: string,
+/**
+ * The day, as `YYYY-MM-DD`.
+ */
+date: string, }
+
+export interface VoiceKindView {
+/**
+ * The kind's identifier, which names its files.
+ */
+id: string,
+/**
+ * The name shown to the author.
+ */
+name: string,
+/**
+ * How the author writes today.
+ */
+traits: string[],
+/**
+ * What the author declares for the ideal voice.
+ */
+declared: string,
+/**
+ * The passages marked as "this is it".
+ */
+passages: VoicePassage[],
+/**
+ * Where the current voice falls short of the ideal one.
+ */
+gaps: VoiceGap[], }
+
+export interface VoiceLog {
+/**
+ * The day, as `YYYY-MM-DD`.
+ */
+date: string,
+/**
+ * What kind of change it was.
+ */
+kind: string,
+/**
+ * What changed.
+ */
+text: string, }
+
+export interface VoiceView {
+/**
+ * Whether the close may propose changes toward the ideal voice.
+ */
+polish: boolean,
+/**
+ * Whether a work already uses the voice's folder name, so the voice cannot be kept.
+ */
+blocked: boolean,
+/**
+ * One entry per kind of writing.
+ */
+kinds: VoiceKindView[],
+/**
+ * The dated log, newest first.
+ */
+log: VoiceLog[], }
+
 export interface MentionDraft {
 /**
  * The branch still open in the editor.
@@ -1144,13 +1394,17 @@ plural: string, }
 
 export type ClaudeStatus = { "kind": "missing" } | { "kind": "outdated" } | { "kind": "signedOut" } | { "kind": "connected", account: string | null, } | { "kind": "error" };
 
+export type CodexStatus = { "kind": "missing" } | { "kind": "signedOut" } | { "kind": "connected" } | { "kind": "expired" } | { "kind": "error" };
+
+export type ConsistencyProvider = "codex" | "claude";
+
 export interface ReviewLens { id: string, label: string, }
 
 export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "reviewing" | "done" | "missing" | "outdated" | "signedOut" | "mcpUnavailable" | "usageLimit" | "integrityError" | "error";
 
 export interface ReviewSelection { revision: string, ranges: CommentRange[], }
 
-export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, commentId: string | null, lens: string | null, commentsByLens: number[], }
+export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, commentId: string | null, lens: string | null, commentsByLens: number[], consistency: boolean, provider: ConsistencyProvider | null, fallback: boolean, }
 
 export interface DiscussionRequest { revision: string, id: string, text: string | null, }
 
@@ -1171,6 +1425,256 @@ export interface MetricType { id: string, singular: string, plural: string, }
 export interface WorkMetrics { roots: RootMetrics[], parts: CraftRow[], groups: string[], groupLabel: string, partLabel: string, types: MetricType[], }
 
 export interface MetricsDraft { branchId: string, base: string, edits: BlockEdit[], }
+
+export type MigrationStage = "ready" | "proposal" | "applying" | "interrupted" | "done";
+
+export interface MigrationOffer {
+/**
+ * The folder's name inside the space.
+ */
+folder: string,
+/**
+ * The title the work will have.
+ */
+title: string,
+/**
+ * Where it stands.
+ */
+stage: MigrationStage,
+/**
+ * How many files were converted, when it was cut off.
+ */
+done: number,
+/**
+ * How many files there are to convert.
+ */
+total: number,
+/**
+ * When the conversion started.
+ */
+at: string | null, }
+
+export type PlanHow = "noAi" | "aiSplits" | "aiExtracts" | "byHand";
+
+export type PlanKind = "character" | "relationships" | "secrets" | "branches" | "document" | "skill" | "archived";
+
+export interface PlanRow {
+/**
+ * The file or folder as it is today, relative to the folder.
+ */
+from: string,
+/**
+ * What it becomes.
+ */
+to: string,
+/**
+ * What kind of thing that is.
+ */
+kind: PlanKind,
+/**
+ * How it is made.
+ */
+how: PlanHow,
+/**
+ * What it is called in the kit's words, such as "Raíz · Personaje".
+ */
+detail: string, }
+
+export interface Inventory {
+/**
+ * Files of the bible.
+ */
+bible: number,
+/**
+ * Files of the manuscript.
+ */
+manuscript: number,
+/**
+ * The tone and the skills.
+ */
+toneAndSkills: number,
+/**
+ * Files nothing recognizes, relative to the folder.
+ */
+unrecognized: string[], }
+
+export type GroupKind = "characters" | "relationships" | "secrets" | "branches";
+
+export type GroupDecision = "pending" | "accepted" | "discarded";
+
+export type ItemFieldKind = "between" | "label" | "knownBy" | "fromBible" | "level" | "published";
+
+export interface ItemField {
+/**
+ * What it says.
+ */
+kind: ItemFieldKind,
+/**
+ * Its text.
+ */
+value: string, }
+
+export interface PlaceLevel {
+/**
+ * What the kit calls the level, as a noun.
+ */
+noun: string,
+/**
+ * Its number as the kit writes it.
+ */
+number: string,
+/**
+ * The grammatical gender of the noun.
+ */
+gender: Gender, }
+
+export interface DraftFrom {
+/**
+ * The part, relative to the folder.
+ */
+path: string,
+/**
+ * Where it is in the tree, from the chapter in.
+ */
+place: PlaceLevel[], }
+
+export interface MigrationItem {
+/**
+ * Identifies it for a correction.
+ */
+id: string,
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * Whether it stays a draft.
+ */
+draft: boolean,
+/**
+ * What the proposal says of it.
+ */
+fields: ItemField[],
+/**
+ * The fact the bible marks as a draft, and the part it comes from.
+ */
+draftFrom: DraftFrom | null, }
+
+export interface MigrationGroup {
+/**
+ * Which group.
+ */
+kind: GroupKind,
+/**
+ * What the kit calls it, in the plural.
+ */
+label: string,
+/**
+ * The bible file it was extracted from, when the AI made it.
+ */
+source: string | null,
+/**
+ * Whether the AI made it.
+ */
+byAi: boolean,
+/**
+ * What the author decided.
+ */
+decision: GroupDecision,
+/**
+ * What it proposes.
+ */
+items: MigrationItem[], }
+
+export type MigrationProblem = "noVersions" | "conflict" | "failed";
+
+export type HandReason = "archived" | "left";
+
+export interface HandFile {
+/**
+ * The file, relative to the folder.
+ */
+path: string,
+/**
+ * Why.
+ */
+reason: HandReason, }
+
+export interface MigrationReport {
+/**
+ * Roots made.
+ */
+roots: number,
+/**
+ * Branches made.
+ */
+branches: number,
+/**
+ * Facts left as drafts.
+ */
+drafts: number,
+/**
+ * Files that need the author's hand.
+ */
+byHand: HandFile[], }
+
+export interface Migration {
+/**
+ * The folder's name inside the space.
+ */
+folder: string,
+/**
+ * The title the work will have.
+ */
+title: string,
+/**
+ * The folder as the author knows it, with the space's name before it.
+ */
+location: string,
+/**
+ * Where it stands.
+ */
+stage: MigrationStage,
+/**
+ * What the folder holds.
+ */
+inventory: Inventory,
+/**
+ * What becomes what.
+ */
+plan: PlanRow[],
+/**
+ * The proposal, once the AI made it.
+ */
+groups: MigrationGroup[],
+/**
+ * Files converted.
+ */
+done: number,
+/**
+ * Files to convert.
+ */
+total: number,
+/**
+ * What is being converted now.
+ */
+current: string | null,
+/**
+ * Whether the version from before was saved.
+ */
+versionSaved: boolean,
+/**
+ * When the conversion started.
+ */
+at: string | null,
+/**
+ * Why it could not go on.
+ */
+problem: MigrationProblem | null,
+/**
+ * What was done, when it ended.
+ */
+report: MigrationReport | null, }
 
 export interface MapGroup { id: string, label: string, trail: string, }
 
@@ -1210,6 +1714,12 @@ export type SpeechPhase = "started" | "finished" | "failed";
 
 export interface SpeechEvent { id: number, phase: SpeechPhase, }
 
+export type DictationModel = { "kind": "absent", total: number, } | { "kind": "partial", received: number, total: number, } | { "kind": "downloading", received: number, total: number, } | { "kind": "ready", total: number, };
+
+export type DictationFailure = "noModel" | "permissionDenied" | "noMicrophone" | "failed";
+
+export type DictationEvent = { "kind": "listening" } | { "kind": "transcribing" } | { "kind": "text", text: string, } | { "kind": "failed", reason: DictationFailure, };
+
 export interface ChatBranch { id: string, label: string, }
 
 export type ChatStage = "thinking" | "done" | "stopped" | "usageLimit" | "disconnected" | "error" | "integrityError";
@@ -1229,3 +1739,15 @@ export type ChatRequest = { "kind": "send", conversationId: string | null, branc
 export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: string, } | { "kind": "reject" };
 
 export interface ChatUpdate { workId: string, conversation: Conversation, }
+
+export interface DraftNote { advances: string, invented: string, decided: string, }
+
+export interface DraftCursor { blockId: string, offset: number, }
+
+export interface DraftVersion { id: string, createdAt: string, note: DraftNote, paragraphs: Run[][], discarded: boolean, }
+
+export interface DraftState { versions: DraftVersion[], active: string | null, cursor: DraftCursor | null, stale: boolean, stage: ChatStage | null, }
+
+export type DraftAction = { "kind": "request", cursor: DraftCursor | null, direction: string, } | { "kind": "again", id: string, } | { "kind": "stop" } | { "kind": "restore", id: string, } | { "kind": "edit", id: string, paragraphs: Run[][], } | { "kind": "accept", id: string, } | { "kind": "discard", id: string, };
+
+export interface DraftUpdate { workId: string, branchId: string, stage: ChatStage, }

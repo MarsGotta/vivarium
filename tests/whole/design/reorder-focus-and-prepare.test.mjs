@@ -1,0 +1,69 @@
+// gdd:order-7
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { artboardRenderer } from '../support/artboard.mjs';
+import { openPart2 } from '../support/design-page.mjs';
+import { eventually, page } from '../support/ui.mjs';
+
+function measure(selector) {
+  const element = document.querySelector(selector);
+  const style = getComputedStyle(element);
+  const box = element.getBoundingClientRect();
+  return {
+    color: style.color, background: style.backgroundColor, size: style.fontSize,
+    lineHeight: style.lineHeight, width: Math.round(box.width), height: Math.round(box.height), top: Math.round(box.top),
+  };
+}
+
+for (const theme of ['Light', 'Dark']) {
+  test(`order-7 · the navigator grip, Prepare card, and focus layout in ${theme.toLowerCase()}`, async () => {
+    const renderer = await artboardRenderer();
+    let opened;
+    try {
+      const dark = theme === 'Dark' ? 'Oscuro' : '';
+      const { page: main } = await renderer.render(`${dark}Main`);
+      const card = await main.evaluate(measure, 'main ki-card');
+      const header = await main.evaluate(measure, 'main ki-card [slot="header"]');
+      const context = await main.evaluate(measure, 'main ki-card [slot="header"] + div');
+      const grip = await main.evaluate(measure, '.vv-grip ki-icon');
+      const { page: states } = await renderer.render(`${dark}EstadosNavegador`);
+      const target = await states.evaluate(measure, '.vv-drop-line');
+      const { page: focus } = await renderer.render(`${dark}Foco`);
+      const prose = await focus.evaluate(measure, 'main .vv-prose');
+      const paper = await focus.evaluate(measure, '.vv-window');
+
+      opened = await openPart2(theme);
+      const { browser } = opened;
+      await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-prepare-card ki-card'))), Boolean);
+      assert.equal((await browser.execute(measure, 'vv-prepare-card ki-card')).width, card.width);
+      const body = await browser.execute(measure, '.prepare-context');
+      assert.deepEqual([body.color, body.size, body.lineHeight], [context.color, context.size, context.lineHeight]);
+      assert.equal((await browser.execute(measure, '.prepare-toggle')).width, header.width);
+      const handle = await browser.execute(measure, '[draggable="true"] ki-icon');
+      assert.deepEqual([handle.width, handle.height], [grip.width, grip.height]);
+      await browser.execute(() => {
+        const grip = document.querySelector('[draggable="true"]');
+        const row = document.querySelector('[data-branch$="/part-1.md"]');
+        const dataTransfer = new DataTransfer();
+        grip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer }));
+        row.dispatchEvent(new DragEvent('dragover', {
+          bubbles: true, cancelable: true, dataTransfer, clientY: row.getBoundingClientRect().bottom - 1,
+        }));
+      });
+      const line = await browser.execute(measure, '.vv-drop-line');
+      assert.deepEqual([line.height, line.background], [target.height, target.background]);
+      await browser.execute(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+
+      await page(browser, 'click', 'Modo foco');
+      await eventually(() => browser.execute(() => Boolean(document.querySelector('.focus-mode .tiptap'))), Boolean);
+      const focused = await browser.execute(measure, '.focus-mode .tiptap');
+      for (const property of ['top', 'width', 'size', 'lineHeight', 'color']) {
+        assert.equal(focused[property], prose[property], property);
+      }
+      assert.equal((await browser.execute(measure, '.focus-mode')).background, paper.background);
+    } finally {
+      await opened?.close();
+      await renderer.close();
+    }
+  });
+}

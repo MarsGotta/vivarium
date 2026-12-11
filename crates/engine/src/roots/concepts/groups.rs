@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 
 use vivarium_core::{RootHeader, quote, split};
 
-use super::{DIRECTORY, OpenRoot, concept, reference_path, slug, supersession, visible_component};
+use super::{
+    DIRECTORY, OpenRoot, concept, reference_path, root_slug, supersession, visible_component,
+};
 use crate::EngineError;
 use crate::engine::refused;
 use crate::payload::{RootGroup, RootType};
@@ -72,7 +74,7 @@ pub(crate) fn create_group(
     if name.is_empty() || name.chars().any(char::is_control) {
         return Err(EngineError::Invalid("invalid root group name".to_owned()));
     }
-    let folder = type_folder(kind).join(slug(name));
+    let folder = type_folder(kind).join(root_slug(name));
     match work.entries(&folder) {
         Err(error) if error.kind() == ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),

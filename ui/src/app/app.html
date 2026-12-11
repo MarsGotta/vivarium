@@ -1,5 +1,6 @@
 @if (connections.screen()) { <vv-connections /> }
-<div class="app-screen" [attr.inert]="connections.screen() ? '' : null">
+@if (migration.open()) { <vv-bring-in /> }
+<div class="app-screen" [attr.inert]="connections.screen() || migration.open() ? '' : null">
   @switch (screen()) {
     @case ('workspace') {
       <vv-workspace />
@@ -7,8 +8,17 @@
     @case ('notASpace') {
       <vv-not-a-space />
     }
+    @case ('authorSpace') {
+      @if (!connections.screen()) { <vv-author-space /> }
+    }
+    @case ('newTree') {
+      <vv-new-tree [resumeId]="newTree()" (closed)="newTree.set(null)" />
+    }
+    @case ('voice') {
+      <vv-voice />
+    }
     @case ('library') {
-      <vv-library />
+      <vv-library (newTree)="newTree.set($event)" />
     }
     @default {
       <div class="vv-window boot" aria-busy="true"></div>

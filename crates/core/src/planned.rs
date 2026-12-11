@@ -15,10 +15,19 @@ pub const PLANNED: &str = "x-vivarium-planned";
 /// Returns `None` if there is no YAML mapping to edit or the splice would leave invalid YAML.
 #[must_use]
 pub fn with_planned(source: &str, date: Option<&str>) -> Option<String> {
+    with_value(source, PLANNED, date)
+}
+
+/// Splices a numeric order into a branch header while keeping the surrounding source.
+pub(crate) fn with_order(source: &str, order: u32) -> Option<String> {
+    with_value(source, "x-vivarium-order", Some(&order.to_string()))
+}
+
+fn with_value(source: &str, key: &str, value: Option<&str>) -> Option<String> {
     let parts = split(source);
     let yaml = yaml_between_fences(parts.front)?;
-    let updated = rewrite(yaml, date, eol_of(parts.front))?;
-    if updated != yaml && !has_date(&updated, date) {
+    let updated = rewrite(yaml, key, value, eol_of(parts.front))?;
+    if updated != yaml && !has_value(&updated, key, value) {
         return None;
     }
     let start = parts.front.find('\n')? + 1;
@@ -32,33 +41,37 @@ pub fn with_planned(source: &str, date: Option<&str>) -> Option<String> {
     ))
 }
 
-fn rewrite(yaml: &str, date: Option<&str>, ending: &str) -> Option<String> {
+fn rewrite(yaml: &str, key: &str, value: Option<&str>, ending: &str) -> Option<String> {
     let documents = MarkedYaml::load_from_str(yaml).ok()?;
     let [mapping] = documents.as_slice() else {
         return None;
     };
-    let fields = mapping.data.as_mapping()?;
-    let entry = fields
+    let entry = mapping
+        .data
+        .as_mapping()?
         .iter()
-        .find(|(key, _)| key.data.as_str() == Some(PLANNED));
-    match (entry, date) {
-        (Some((_, value)), Some(date)) if value.data.as_str() == Some(date) => {
+        .find(|(node, _)| node.data.as_str() == Some(key));
+    match (entry, value) {
+        (Some((_, node)), Some(value)) if node.data.as_str() == Some(value) => {
             Some(yaml.to_owned())
         }
-        (Some((key, value)), date) => splice_entry(yaml, key, value, date),
-        (None, Some(date)) => Some(format!("{yaml}{PLANNED}: \"{date}\"{ending}")),
+        (Some((key, node)), value) => splice_entry(yaml, key, node, value),
+        (None, Some(value)) => Some(format!("{yaml}{key}: \"{value}\"{ending}")),
         (None, None) => Some(yaml.to_owned()),
     }
 }
 
-fn has_date(yaml: &str, date: Option<&str>) -> bool {
+fn has_value(yaml: &str, key: &str, value: Option<&str>) -> bool {
     let Ok(documents) = Yaml::load_from_str(yaml) else {
         return false;
     };
-    let value = documents.first().and_then(|doc| doc.get(PLANNED));
-    match date {
-        Some(date) => value.and_then(Yaml::as_str) == Some(date),
-        None => value.is_none(),
+    let field = documents.first().and_then(|doc| doc.get(key));
+    match value {
+        Some(value) => field.is_some_and(|field| {
+            field.as_str() == Some(value)
+                || field.as_integer().is_some_and(|n| n.to_string() == value)
+        }),
+        None => field.is_none(),
     }
 }
 

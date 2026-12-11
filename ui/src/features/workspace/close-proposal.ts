@@ -29,6 +29,7 @@ export class CloseProposalCard {
     const { lead, removed, added } = this.changes();
     return lead && !/\s$/.test(lead) && !removed && /^\n\n\S/.test(added) ? added.slice(2) : null;
   });
+  protected readonly voiceQuote = computed(() => fill(this.copy.voiceQuote, { quote: this.proposal().quote }));
   protected readonly form = signal<{ kind: 'accept' | 'reject'; text: string } | null>(null);
   protected readonly detail = computed(() => {
     const { rootType, section } = this.proposal();

@@ -128,6 +128,11 @@ pub(crate) fn space_settings(root: &Path) -> io::Result<(File, Sidecar)> {
     Ok((lock, file))
 }
 
+/// A file of the space's own `.vivarium/` folder, read as a record the engine keeps and saves through the store.
+pub(crate) fn space_file(space: &Directory, relative: &str) -> io::Result<Sidecar> {
+    read_sidecar(space, PathBuf::from(relative))
+}
+
 pub(crate) const MENTION_DISMISSALS: &str = "mention-dismissals.json";
 
 pub(crate) fn mention_dismissals(work: &Directory) -> io::Result<Sidecar> {

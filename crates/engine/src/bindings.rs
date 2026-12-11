@@ -1,18 +1,26 @@
+use crate::{DraftAction, DraftCursor, DraftNote, DraftState, DraftUpdate, DraftVersion};
 use ts_rs::{Config, TS};
 
 use crate::comments::{
     Comment, CommentAction, CommentAuthor, CommentCard, CommentEditState, CommentLabel,
     CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
 };
+use crate::migration::{
+    DraftFrom, GroupDecision, GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind,
+    Migration, MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem, MigrationReport,
+    MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow,
+};
 use crate::payload::{
-    AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
-    BranchView, ClaudeStatus, CloseDecision, CloseProposal, CloseStatus, CommentCreated,
-    CopyReceipt, CycleClose, DiscussionRequest, ErrorCode, Follow, Gender, LevelInfo, NodeStatus,
-    NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PlannedReceipt, PublishInfo,
-    PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection,
-    ReviewStage, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootGroup,
-    RootRecordEdit, RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt,
-    SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
+    AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchMove, BranchNode,
+    BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseProposal, CloseStatus, CodexStatus,
+    CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose, DiscussionRequest, ErrorCode,
+    Follow, Gender, LevelInfo, MovedBranch, NodeStatus, NormKind, NormPiece, NormReport, NormSlip,
+    OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome,
+    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage,
+    RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootGroup, RootRecordEdit,
+    RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus,
+    VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog,
+    VoicePassage, VoiceToward, VoiceView, WhereWeAre, WorkSummary, WorkView,
 };
 use crate::space::Appearance;
 
@@ -27,6 +35,7 @@ use crate::{
     WorkMetrics,
 };
 
+use crate::dictation::{DictationEvent, DictationFailure, DictationModel};
 use crate::listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
 
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
@@ -49,7 +58,19 @@ fn declarations(cfg: &Config) -> Vec<String> {
     ]
     .into_iter()
     .chain(comment_declarations(cfg))
-    .chain([
+    .chain(branch_declarations(cfg))
+    .chain(space_declarations(cfg))
+    .chain(close_declarations(cfg))
+    .chain(root_declarations(cfg))
+    .chain(voice_declarations(cfg))
+    .chain(mention_declarations(cfg))
+    .chain(review_declarations(cfg))
+    .chain(metrics_declarations(cfg))
+    .collect()
+}
+
+fn branch_declarations(cfg: &Config) -> [String; 26] {
+    [
         BranchView::decl(cfg),
         WhereWeAre::decl(cfg),
         Follow::decl(cfg),
@@ -61,6 +82,10 @@ fn declarations(cfg: &Config) -> Vec<String> {
         AddParent::decl(cfg),
         AddOption::decl(cfg),
         AddedBranch::decl(cfg),
+        BranchMove::decl(cfg),
+        MovedBranch::decl(cfg),
+        Preparation::decl(cfg),
+        PreparationRoot::decl(cfg),
         OutsideChange::decl(cfg),
         NormKind::decl(cfg),
         NormPiece::decl(cfg),
@@ -72,16 +97,28 @@ fn declarations(cfg: &Config) -> Vec<String> {
         PublishInfo::decl(cfg),
         PublishOutcome::decl(cfg),
         PublishReceipt::decl(cfg),
+    ]
+}
+
+fn close_declarations(cfg: &Config) -> [String; 4] {
+    [
         CloseStatus::decl(cfg),
         CloseDecision::decl(cfg),
         CloseProposal::decl(cfg),
         CycleClose::decl(cfg),
-    ])
-    .chain(root_declarations(cfg))
-    .chain(mention_declarations(cfg))
-    .chain(review_declarations(cfg))
-    .chain(metrics_declarations(cfg))
-    .collect()
+    ]
+}
+
+fn voice_declarations(cfg: &Config) -> [String; 7] {
+    [
+        VoiceToward::decl(cfg),
+        VoiceChange::decl(cfg),
+        VoicePassage::decl(cfg),
+        VoiceGap::decl(cfg),
+        VoiceKindView::decl(cfg),
+        VoiceLog::decl(cfg),
+        VoiceView::decl(cfg),
+    ]
 }
 
 fn metrics_declarations(cfg: &Config) -> [String; 9] {
@@ -95,6 +132,32 @@ fn metrics_declarations(cfg: &Config) -> [String; 9] {
         MetricType::decl(cfg),
         WorkMetrics::decl(cfg),
         MetricsDraft::decl(cfg),
+    ]
+}
+
+fn space_declarations(cfg: &Config) -> [String; 16] {
+    use crate::{
+        CreatedTree, FolderEntry, FolderEntryKind, FolderPreview, KitChoice, NewTreeOptions,
+        RootDecision, RootIdea, RootIdeaCard, SpaceChoice, TreeDetails, TreeDraft, TreeReply,
+        TreeTurn, WorkForm, Zeed,
+    };
+    [
+        FolderEntryKind::decl(cfg),
+        FolderEntry::decl(cfg),
+        FolderPreview::decl(cfg),
+        SpaceChoice::decl(cfg),
+        WorkForm::decl(cfg),
+        KitChoice::decl(cfg),
+        Zeed::decl(cfg),
+        TreeDetails::decl(cfg),
+        TreeTurn::decl(cfg),
+        RootIdea::decl(cfg),
+        RootDecision::decl(cfg),
+        RootIdeaCard::decl(cfg),
+        TreeDraft::decl(cfg),
+        TreeReply::decl(cfg),
+        NewTreeOptions::decl(cfg),
+        CreatedTree::decl(cfg),
     ]
 }
 
@@ -146,9 +209,11 @@ fn mention_declarations(cfg: &Config) -> [String; 6] {
     ]
 }
 
-fn review_declarations(cfg: &Config) -> [String; 6] {
+fn review_declarations(cfg: &Config) -> [String; 8] {
     [
         ClaudeStatus::decl(cfg),
+        CodexStatus::decl(cfg),
+        ConsistencyProvider::decl(cfg),
         ReviewLens::decl(cfg),
         ReviewStage::decl(cfg),
         ReviewSelection::decl(cfg),
@@ -170,6 +235,30 @@ fn chat_declarations(cfg: &Config) -> [String; 10] {
         ChatRequest::decl(cfg),
         ChatAction::decl(cfg),
         ChatUpdate::decl(cfg),
+    ]
+}
+
+fn migration_declarations(cfg: &Config) -> Vec<String> {
+    vec![
+        MigrationStage::decl(cfg),
+        MigrationOffer::decl(cfg),
+        PlanHow::decl(cfg),
+        PlanKind::decl(cfg),
+        PlanRow::decl(cfg),
+        Inventory::decl(cfg),
+        GroupKind::decl(cfg),
+        GroupDecision::decl(cfg),
+        ItemFieldKind::decl(cfg),
+        ItemField::decl(cfg),
+        PlaceLevel::decl(cfg),
+        DraftFrom::decl(cfg),
+        MigrationItem::decl(cfg),
+        MigrationGroup::decl(cfg),
+        MigrationProblem::decl(cfg),
+        HandReason::decl(cfg),
+        HandFile::decl(cfg),
+        MigrationReport::decl(cfg),
+        Migration::decl(cfg),
     ]
 }
 
@@ -214,6 +303,7 @@ pub fn bindings() -> String {
     let cfg = Config::new();
     let body: Vec<String> = declarations(&cfg)
         .into_iter()
+        .chain(migration_declarations(&cfg))
         .chain(map_declarations(&cfg))
         .chain([
             Appearance::decl(&cfg),
@@ -228,8 +318,19 @@ pub fn bindings() -> String {
             SpeechControl::decl(&cfg),
             SpeechPhase::decl(&cfg),
             SpeechEvent::decl(&cfg),
+            DictationModel::decl(&cfg),
+            DictationFailure::decl(&cfg),
+            DictationEvent::decl(&cfg),
         ])
         .chain(chat_declarations(&cfg))
+        .chain([
+            DraftNote::decl(&cfg),
+            DraftCursor::decl(&cfg),
+            DraftVersion::decl(&cfg),
+            DraftState::decl(&cfg),
+            DraftAction::decl(&cfg),
+            DraftUpdate::decl(&cfg),
+        ])
         .map(|decl| format!("export {}\n", as_interface(&short_arrays(&decl))))
         .collect();
     without_trailing_spaces(&format!("{HEADER}\n{}", body.join("\n")))

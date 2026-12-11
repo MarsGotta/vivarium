@@ -4,8 +4,10 @@ import { agree, es, fill } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
 import { copyNotice } from '../../rules/phrases';
 import { ChatStore } from '../../state/chat.store';
+import { DraftStore } from '../../state/draft.store';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
+import { ConsistencyStore } from '../../state/consistency.store';
 import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -36,6 +38,9 @@ export class CycleActions {
   private readonly store = inject(WorkStore);
   private readonly listen = inject(ListenStore);
   private readonly norm = inject(NormStore);
+  protected readonly drafts = inject(DraftStore);
+  protected readonly draftsCopy = es.drafts;
+  protected readonly consistency = inject(ConsistencyStore);
   protected readonly chat = inject(ChatStore);
   protected readonly review = inject(ReviewStore);
   protected readonly reviewCopy = es.review;

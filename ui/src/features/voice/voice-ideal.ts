@@ -1,0 +1,25 @@
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { KiButton } from '@kimen/angular';
+import { es, fill } from '../../copy/es';
+import type { VoiceKindView } from '../../engine/bindings';
+import { VoiceStore } from '../../state/voice.store';
+import { VoiceEdit } from './voice-edit';
+
+/** The ideal voice of one kind of writing: what the author declares and the passages marked "this is it". */
+@Component({
+  selector: 'vv-voice-ideal',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiButton],
+  templateUrl: './voice-ideal.html',
+  styleUrl: './voice-column.css',
+})
+export class VoiceIdeal {
+  readonly kind = input.required<VoiceKindView>();
+  protected readonly voice = inject(VoiceStore);
+  protected readonly copy = es.voice;
+  protected readonly editor = new VoiceEdit(this.voice, true);
+
+  protected marked(place: string): string {
+    return fill(this.copy.marked, { place });
+  }
+}

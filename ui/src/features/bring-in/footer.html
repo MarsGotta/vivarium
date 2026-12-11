@@ -1,0 +1,17 @@
+<div class="row">
+  @if (store.screen() === 'plan') {
+    @if (store.asking()) {
+      <span class="vv-meta" role="status">{{ copy.asking }}</span>
+    } @else if (store.notice(); as notice) {
+      <span class="vv-meta" role="status">{{ notice }}</span>
+    } @else {
+      <span class="vv-meta">{{ copy.archivedNote }}</span>
+    }
+    <div class="grow"></div>
+    <ki-button variant="quaternary" size="sm" [disabled]="store.asking()" (click)="store.go('inventory')">{{ copy.back }}</ki-button>
+    <ki-button variant="primary" size="sm" [disabled]="store.asking()" (click)="store.ask()">{{ copy.askProposal }}</ki-button>
+  } @else {
+    <div class="grow"></div>
+    <ki-button variant="quaternary" size="sm" (click)="store.close()">{{ copy.back }}</ki-button>
+  }
+</div>

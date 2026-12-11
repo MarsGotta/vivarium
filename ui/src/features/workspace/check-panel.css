@@ -29,7 +29,7 @@
 .check-body {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .vv-phase {
@@ -91,4 +91,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.continuity-step {
+  background: var(--vv-inverse);
+  color: var(--vv-inverse-ink);
 }

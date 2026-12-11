@@ -339,20 +339,27 @@ export function pageHelpers() {
     selectWord(index, word) {
       const ed = editorRoot();
       const block = blocksOf(ed)[index];
-      for (const n of textNodesOf(block)) {
-        const at = n.data.indexOf(word);
-        if (at >= 0) {
-          const range = document.createRange();
-          range.setStart(n, at);
-          range.setEnd(n, at + word.length);
-          ed.focus();
-          getSelection().removeAllRanges();
-          getSelection().addRange(range);
-          document.dispatchEvent(new Event('selectionchange'));
-          return true;
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node);
+      // review-4b selects a phrase that can start inside a mention decoration.
+      const at = nodes.map((node) => node.data).join('').indexOf(word);
+      if (at < 0) return false;
+      const pointAt = (offset) => {
+        for (const node of nodes) {
+          if (offset <= node.data.length) return [node, offset];
+          offset -= node.data.length;
         }
-      }
-      return false;
+        throw new Error('The selection extends beyond its block');
+      };
+      const range = document.createRange();
+      range.setStart(...pointAt(at));
+      range.setEnd(...pointAt(at + word.length));
+      ed.focus();
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      return true;
     },
     // Elements of the prose that draw a line under text: an underline, or a bottom border.
     underlinesInProse() {

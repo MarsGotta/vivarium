@@ -24,16 +24,45 @@
   gap: 6px;
 }
 
-/* The close drawing reserves this width for the dictation control and its shortcut. */
-.close {
-  padding-inline-end: 117px;
-}
-
 .glyph {
   width: 14px;
   height: 14px;
 }
 
 .grow {
+  flex: 1 1 auto;
+}
+
+/* The dictation button and its shortcut, at the end of the bar as BarraEstado.dc.html draws them. */
+.dictation {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The notice the design draws for the model that is missing: a popover over the bar. */
+.notice {
+  position: fixed;
+  z-index: 6;
+  right: 16px;
+  bottom: 40px;
+  width: 380px;
+  box-sizing: content-box;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--vv-ink);
+}
+
+.text {
   flex: 1 1 auto;
 }

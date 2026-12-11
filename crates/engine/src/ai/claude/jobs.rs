@@ -5,8 +5,9 @@ use std::sync::{Arc, Condvar, Mutex};
 use tokio_util::sync::CancellationToken;
 
 use super::Claude;
+use crate::ai::codex::Codex;
 use crate::engine::lock;
-use crate::payload::ClaudeStatus;
+use crate::payload::{ClaudeStatus, CodexStatus};
 
 #[derive(Default)]
 pub(crate) struct Jobs {
@@ -14,23 +15,24 @@ pub(crate) struct Jobs {
     state: Mutex<Active>,
     drained: Condvar,
     pub(crate) claude: Claude,
+    pub(in crate::ai) codex: Codex,
 }
 
 #[derive(Default)]
 struct Active {
     count: usize,
-    auth: Option<CancellationToken>,
+    auth: [Option<CancellationToken>; 2],
 }
 
 struct Job {
     jobs: Arc<Jobs>,
-    auth: bool,
+    auth: Option<usize>,
     cancel: CancellationToken,
 }
 
 impl Jobs {
     pub(crate) async fn run(self: &Arc<Self>, auth: Option<bool>) -> ClaudeStatus {
-        let Some(job) = self.register(auth.is_some()) else {
+        let Some(job) = self.register(auth.map(|_| 0)) else {
             return ClaudeStatus::Error;
         };
         // A dropped IPC request must not drop a running child before it is reaped.
@@ -44,14 +46,41 @@ impl Jobs {
         .unwrap_or(ClaudeStatus::Error)
     }
 
-    fn register(self: &Arc<Self>, auth: bool) -> Option<Job> {
+    pub(crate) async fn run_codex(self: &Arc<Self>, login: bool) -> CodexStatus {
+        let Some(job) = self.register(login.then_some(1)) else {
+            return CodexStatus::Error;
+        };
+        tokio::spawn(async move {
+            if login {
+                job.jobs.codex.login(&job.cancel).await
+            } else {
+                job.jobs.codex.status(&job.cancel).await
+            }
+        })
+        .await
+        .unwrap_or(CodexStatus::Error)
+    }
+
+    pub(crate) async fn discuss_tree(
+        self: &Arc<Self>,
+        prompt: String,
+    ) -> Result<crate::TreeReply, crate::EngineError> {
+        let job = self
+            .register(None)
+            .ok_or_else(|| std::io::Error::other("Claude jobs are closing"))?;
+        tokio::spawn(async move { job.jobs.claude.discuss_tree(&prompt, &job.cancel).await })
+            .await
+            .map_err(std::io::Error::other)?
+    }
+
+    fn register(self: &Arc<Self>, auth: Option<usize>) -> Option<Job> {
         let mut active = lock(&self.state);
-        if self.stop.is_cancelled() || (auth && active.auth.is_some()) {
+        if self.stop.is_cancelled() || auth.is_some_and(|index| active.auth[index].is_some()) {
             return None;
         }
         let cancel = self.stop.child_token();
-        if auth {
-            active.auth = Some(cancel.clone());
+        if let Some(index) = auth {
+            active.auth[index] = Some(cancel.clone());
         }
         active.count += 1;
         Some(Job {
@@ -61,8 +90,8 @@ impl Jobs {
         })
     }
 
-    pub(crate) fn cancel_auth(&self) {
-        if let Some(cancel) = &lock(&self.state).auth {
+    pub(crate) fn cancel_auth(&self, codex: bool) {
+        if let Some(cancel) = &lock(&self.state).auth[usize::from(codex)] {
             cancel.cancel();
         }
     }
@@ -86,8 +115,8 @@ impl Jobs {
 impl Drop for Job {
     fn drop(&mut self) {
         let mut active = lock(&self.jobs.state);
-        if self.auth {
-            active.auth = None;
+        if let Some(index) = self.auth {
+            active.auth[index] = None;
         }
         active.count -= 1;
         self.jobs.drained.notify_all();

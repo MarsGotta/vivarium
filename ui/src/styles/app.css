@@ -87,3 +87,16 @@ vv-root {
 .vv-read-done {
   color: var(--vv-ink-3);
 }
+
+.vv-prose .draft-prose .vv-prose {
+  color: inherit;
+}
+
+/* The focus layout keeps the editor alive and presents its text without review decorations. */
+.focus-mode .tiptap :is(.vv-mention, .vv-spell, .vv-leaf) {
+  color: inherit;
+  background: transparent;
+  cursor: text;
+  outline: none;
+  text-decoration: none;
+}

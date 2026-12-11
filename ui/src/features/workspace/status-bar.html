@@ -9,7 +9,12 @@
   }
   <vv-project-health (openRoot)="openRoot.emit($event)" />
   <div class="grow"></div>
-  @if (closingCycle()) {
+  @if (drafts.busy()) {
+    <span class="item" role="status"><ki-status tone="info" />{{ draftsCopy.running }}</span>
+    <ki-button variant="quaternary" size="xs" (click)="drafts.stop()">{{ draftsCopy.stop }}</ki-button>
+  } @else if (consistency.activity(); as activity) {
+    <span class="item" role="status"><ki-status tone="info" />{{ activity }}</span>
+  } @else if (closingCycle()) {
     @if (closeReady()) {
       <span class="item"><ki-status tone="success" />{{ closeCopy.ready }}</span>
     }
@@ -22,5 +27,23 @@
     }
   } @else {
     <span class="item"><ki-status tone="neutral" />{{ activity() }}</span>
+  }
+  <span class="dictation">
+    <ki-icon-button variant="quaternary" size="xs" [label]="dictation.active() ? dictationCopy.stopButton : dictationCopy.button"
+      [attr.aria-pressed]="dictation.active()" (click)="dictation.toggle()">
+      <ki-icon name="mic" />
+    </ki-icon-button>
+    <span class="vv-kbd">{{ dictationCopy.shortcut }}</span>
+  </span>
+  @if (dictation.notice()) {
+    <div class="vv-pop notice" role="status" [attr.aria-label]="dictationCopy.notice">
+      <div class="row">
+        <ki-status tone="warning" />
+        <span class="text">{{ noticeText() }}</span>
+        @if (dictation.notice() === 'noModel') {
+          <ki-button variant="secondary" size="xs" (click)="offerCard()">{{ dictationCopy.missingAction }}</ki-button>
+        }
+      </div>
+    </div>
   }
 </footer>

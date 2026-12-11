@@ -37,7 +37,10 @@ impl Engine {
         drop(state);
         self.discussion_changed(&work_id, &branch_id, comment.clone());
         let target = ReviewTarget {
-            discussion: Some(self.discussion(directory, &work_id, &branch_id, comment)),
+            consistency: false,
+            discussion: Some(Arc::new(
+                self.discussion(directory, &work_id, &branch_id, comment),
+            )),
             work_id,
             branch_id,
             body_revision,

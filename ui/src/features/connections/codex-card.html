@@ -1,0 +1,44 @@
+<ki-card variant="outlined">
+  @if (detail(); as detail) {
+    <div class="detail">
+      <div class="detail-header">
+        <div class="service-icon" aria-hidden="true"><ki-icon name="code" /></div>
+        <div class="service-name">
+          <strong>{{ copy.name }}</strong>
+          <span class="service-status" role="status"><ki-status [tone]="detail.tone" />{{ detail.status }}</span>
+        </div>
+      </div>
+      @if (state() === 'connecting') {
+        <ki-progress indeterminate [label]="detail.status" />
+      }
+      <p>{{ detail.body }}</p>
+      <div class="detail-actions">
+        @switch (state()) {
+          @case ('connecting') {
+            <ki-button variant="secondary" size="sm" (click)="store.cancelCodex()">{{ connections.cancel }}</ki-button>
+          }
+          @case ('expired') {
+            <ki-button variant="primary" size="sm" (click)="store.connectCodex()">{{ copy.reconnect }}</ki-button>
+          }
+          @case ('error') {
+            <ki-button variant="secondary" size="sm" (click)="store.refreshCodex()">{{ connections.retry }}</ki-button>
+          }
+        }
+      </div>
+    </div>
+  } @else {
+    <div class="service-row">
+      <div class="service-icon" aria-hidden="true"><ki-icon name="code" /></div>
+      <div class="service-name">
+        <strong>{{ copy.name }}</strong>
+        <span class="vv-meta">{{ copy.via }}</span>
+      </div>
+      @if (state() === 'connected') {
+        <span class="service-status" role="status"><ki-status tone="success" />{{ copy.connected }}</span>
+      } @else {
+        <span class="service-status" role="status"><ki-status tone="neutral" />{{ connections.signedOut }}</span>
+        <ki-button variant="secondary" size="sm" (click)="store.connectCodex()">{{ connections.connect }}</ki-button>
+      }
+    </div>
+  }
+</ki-card>

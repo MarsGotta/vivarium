@@ -1,0 +1,32 @@
+<section>
+  <h2>{{ settingsCopy.dictation }}</h2>
+  <div class="line">
+    <span class="grow">{{ copy.settings.shortcut }}</span>
+    <span class="keys"><span class="vv-kbd">⌥</span><span class="vv-kbd">Espacio</span></span>
+  </div>
+  @let model = dictation.model();
+  @if (model) {
+    <div class="line">
+      <span class="grow">{{ copy.settings.model }}</span>
+      @switch (model.kind) {
+        @case ('ready') {
+          <span class="vv-meta">{{ withSize(copy.settings.downloaded, model.total) }}</span>
+          <ki-button variant="quaternary" size="xs" (click)="dictation.remove()">{{ copy.settings.remove }}</ki-button>
+        }
+        @case ('absent') {
+          <span class="vv-meta">{{ withSize(copy.settings.absent, model.total) }}</span>
+          <ki-button variant="quaternary" size="xs" (click)="dictation.download()">{{ copy.download }}</ki-button>
+        }
+        @case ('downloading') {
+          <span class="vv-meta" role="status">{{ progress(model.received, model.total) }}</span>
+          <ki-button variant="quaternary" size="xs" (click)="dictation.pause()">{{ copy.pause }}</ki-button>
+        }
+        @case ('partial') {
+          <span class="vv-meta" role="status">{{ progress(model.received, model.total) }}</span>
+          <ki-button variant="quaternary" size="xs" (click)="dictation.download()">{{ copy.resume }}</ki-button>
+        }
+      }
+    </div>
+  }
+  <span class="vv-meta">{{ copy.settings.note }}</span>
+</section>

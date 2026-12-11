@@ -1,0 +1,42 @@
+import { Extension } from '@tiptap/core';
+import type { Node } from '@tiptap/pm/model';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import type { DraftCursor } from '../engine/bindings';
+import { textPosition } from '../engine/offsets';
+import { BLOCK_ID } from '../rules/blocks';
+
+export const DRAFT_SLOT = new PluginKey<DecorationSet>('vivariumDraft');
+
+export const DraftSlot = Extension.create({
+  name: 'vivariumDraft',
+  addProseMirrorPlugins: () => [new Plugin({
+    key: DRAFT_SLOT,
+    state: {
+      init: () => DecorationSet.empty,
+      apply: (transaction, previous) => {
+        const refresh = transaction.getMeta(DRAFT_SLOT) as DecorationSet | undefined;
+        return refresh ?? previous.map(transaction.mapping, transaction.doc);
+      },
+    },
+    props: { decorations: (state) => DRAFT_SLOT.getState(state) },
+  })],
+});
+
+export function draftWidget(doc: Node, element: HTMLElement | null, cursor: DraftCursor | null, stale: boolean): DecorationSet {
+  if (!element) return DecorationSet.empty;
+  let position = cursor || stale ? doc.content.size : 0;
+  if (cursor) {
+    doc.forEach((node, at) => {
+      if (node.attrs[BLOCK_ID] !== cursor.blockId) return;
+      if (cursor.offset === 0) position = at;
+      else if (cursor.offset === node.content.size) position = at + node.nodeSize;
+      else if (cursor.offset < node.content.size) position = textPosition(at, cursor.offset);
+    });
+  }
+  return DecorationSet.create(doc, [Decoration.widget(position, element, {
+    side: -1,
+    stopEvent: () => true,
+    ignoreSelection: true,
+  })]);
+}

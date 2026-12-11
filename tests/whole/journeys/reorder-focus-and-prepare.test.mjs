@@ -1,0 +1,196 @@
+// gdd:order-1, order-2, order-3, order-4, order-5, order-6
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { launchApp } from '../support/app.mjs';
+import { fakeClaude } from '../support/claude-review.mjs';
+import { CHAPTER_6, mentionSpace, openMentionBranch } from '../support/mentions.mjs';
+import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
+import { bytes, git, makeSpace, removeSpace, splitBranch } from '../support/space.mjs';
+import { eventually, expandAll, openBranch, openWork, page, rowsInside, typeAtEnd } from '../support/ui.mjs';
+
+const PART_1 = `${CHAPTER_5}/part-1.md`;
+const PART_3 = `${CHAPTER_5}/part-3.md`;
+const partInSix = `${CHAPTER_6}/part-2.md`;
+
+function reorderSpace(third = false) {
+  const space = makeSpace({ additions: [
+    ['mentions/ch-06-barca/branch.md', `${CHAPTER_6}/branch.md`],
+    ...(third ? [['space-additions/part-3-quoted-keys.md', PART_3]] : []),
+  ] });
+  return space;
+}
+
+async function withWork(space, run, env = {}) {
+  const fake = fakeClaude({ state: 'signedOut' });
+  let app;
+  try {
+    app = await launchApp(space, { env: { ...fake.env, ...env } });
+    await openWork(app.browser);
+    await expandAll(app.browser);
+    await run(app.browser);
+    assert.equal(fake.saw('pid'), false, 'no model ran');
+  } finally {
+    await app?.close();
+    fake.close();
+    removeSpace(space);
+  }
+}
+
+function moveKey(browser, file, key) {
+  return browser.execute((id, key) => {
+    const opener = document.querySelector(`[data-branch="${id}"] .vv-row-open`);
+    opener.focus();
+    opener.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, altKey: true, key }));
+  }, file.slice('tidewater/'.length), key);
+}
+
+function drag(browser, from, to) {
+  return browser.execute((source, target) => {
+    const handle = document.querySelector(`[data-branch="${source}"] [draggable="true"]`);
+    const row = document.querySelector(`[data-branch="${target}"]`);
+    const dataTransfer = new DataTransfer();
+    const send = (el, type) => el.dispatchEvent(new DragEvent(type, {
+      bubbles: true, cancelable: true, dataTransfer, clientY: row.getBoundingClientRect().top + row.offsetHeight / 2,
+    }));
+    send(handle, 'dragstart');
+    send(row, 'dragover');
+    send(row, 'drop');
+    send(handle, 'dragend');
+  }, from.slice('tidewater/'.length), to.slice('tidewater/'.length));
+}
+
+function waitForParts(browser, chapter, labels) {
+  return eventually(() => page(browser, 'rows'), (rows) =>
+    JSON.stringify(rowsInside(rows, chapter).map((row) => row.label)) === JSON.stringify(labels),
+  { message: `${chapter} contains ${labels.join(', ')}` });
+}
+
+function focused(browser, file) {
+  return eventually(() => browser.execute(() => document.activeElement?.closest('[data-branch]')?.getAttribute('data-branch')),
+    (id) => id === file.slice('tidewater/'.length), { message: 'keyboard focus follows the moved part' });
+}
+
+test('order-1 · drag into chapter 6, renumber both chapters, and preserve the prose on disk', async () => {
+  const space = reorderSpace(true);
+  const old = [PART_1, PART_2, PART_3].map((file) => bytes(space, file));
+  await withWork(space, async (browser) => {
+    await openBranch(browser, 'Parte (II)');
+    await drag(browser, PART_2, `${CHAPTER_6}/branch.md`);
+    await waitForParts(browser, 'Capítulo 6', ['Parte (I)']);
+    await waitForParts(browser, 'Capítulo 5', ['Parte (I)', 'Parte (II)']);
+    assert.equal(existsSync(path.join(space, PART_2)), false);
+    assert.deepEqual(bytes(space, PART_1), old[0]);
+    for (const [file, original, order] of [[partInSix, old[1], '1'], [PART_3, old[2], '2']]) {
+      const actual = splitBranch(bytes(space, file));
+      const before = splitBranch(original);
+      assert.equal(actual.body, before.body);
+      assert.deepEqual(actual.bom, before.bom);
+      assert.match(actual.frontMatter, new RegExp(`^(?:"x-vivarium-order"|x-vivarium-order): ${order}$`, 'm'));
+      assert.equal(actual.frontMatter.replace(/^(?:"x-vivarium-order"|x-vivarium-order):.*\n/m, ''),
+        before.frontMatter.replace(/^(?:"x-vivarium-order"|x-vivarium-order):.*\n/m, ''));
+    }
+    await eventually(() => git(space, 'ls-tree', '-r', '--name-only', 'HEAD', '--', PART_2, partInSix).trim(),
+      (files) => files === partInSix, { message: 'the version records the move as a removal and an addition' });
+    await page(browser, 'click', 'Tidewater', 'titleBar');
+    await openWork(browser);
+    await expandAll(browser);
+    await waitForParts(browser, 'Capítulo 6', ['Parte (I)']);
+  }, { VIVARIUM_DEBUG_VERSION_PAUSE_MS: '100' });
+});
+
+test('order-1 · a part dropped on an episode is refused and nothing moves', async () => {
+  const space = reorderSpace();
+  const episode = 'tidewater/branches/ep3-harvest-festival/branch.md';
+  const old = [PART_1, PART_2, episode].map((file) => bytes(space, file));
+  await withWork(space, async (browser) => {
+    await drag(browser, PART_2, episode);
+    await waitForParts(browser, 'Capítulo 5', ['Parte (I)', 'Parte (II)']);
+    assert.deepEqual([PART_1, PART_2, episode].map((file) => bytes(space, file)), old);
+  });
+});
+
+test('order-2 and order-3 · Option+Down and Option+Up cross chapter boundaries and keep focus', async () => {
+  const space = reorderSpace();
+  await withWork(space, async (browser) => {
+    await moveKey(browser, PART_2, 'ArrowDown');
+    await waitForParts(browser, 'Capítulo 6', ['Parte (I)']);
+    await focused(browser, partInSix);
+    await moveKey(browser, partInSix, 'ArrowUp');
+    await waitForParts(browser, 'Capítulo 5', ['Parte (I)', 'Parte (II)']);
+    await focused(browser, PART_2);
+  });
+});
+
+test('order-4 · a published part has no handle and stays in place', async () => {
+  const space = reorderSpace();
+  const original = bytes(space, PART_1);
+  await withWork(space, async (browser) => {
+    assert.equal(await browser.execute(() => document.querySelector('[data-branch$="/part-1.md"] [draggable="true"]') !== null), false);
+    await moveKey(browser, PART_1, 'ArrowDown');
+    await openBranch(browser, 'Parte (I)');
+    assert.deepEqual(bytes(space, PART_1), original);
+    await waitForParts(browser, 'Capítulo 5', ['Parte (I)', 'Parte (II)']);
+  });
+});
+
+test('order-5 · write with the workspace hidden and leave focus mode with Escape', async () => {
+  const space = makeSpace();
+  await withWork(space, async (browser) => {
+    await openBranch(browser, 'Parte (II)');
+    await page(browser, 'click', 'Modo foco');
+    await eventually(() => page(browser, 'find', 'Salir del modo foco'), (matches) => matches.length > 0);
+    for (const region of ['navigator', 'panel', 'titleBar', 'statusBar']) {
+      assert.equal(await page(browser, 'shownText', region), null, region);
+    }
+    await typeAtEnd(browser, 0, ' La linterna se apagó.');
+    await browser.execute(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true,
+    })));
+    await eventually(() => page(browser, 'find', 'Modo foco'), (matches) => matches.length > 0);
+    await eventually(() => splitBranch(bytes(space, PART_2)).body, (body) => body.includes('La linterna se apagó.'));
+  });
+});
+
+test('order-6 · show local plan, practice, and root context on an unfinished branch', async () => {
+  const space = mentionSpace();
+  mkdirSync(path.join(space, 'practice'));
+  writeFileSync(path.join(space, 'practice/narrative-guide.md'), 'Subtexto en el diálogo.\n');
+  const facts = 'tidewater/roots/secrets/letters.md';
+  const original = bytes(space, facts).toString().replace('since: ../../branches/ep3-harvest-festival/ch-05-iris/part-1.md',
+    'since: ../../branches/ep3-harvest-festival/ch-05-iris/part-2.md');
+  writeFileSync(path.join(space, facts), original);
+
+  await withWork(space, async (browser) => {
+    await openMentionBranch(browser);
+    const card = () => browser.execute(() => document.querySelector('vv-prepare-card')?.innerText);
+    const noraKnows = (value) => value?.split('\n').some((line) => line.includes('Nora Vance') && line.includes('sabe de Las cartas'));
+    const prepared = await eventually(card, noraKnows);
+    for (const copy of ['Preparar', 'Plan del episodio', 'El pueblo prepara', 'Quién sale', 'Nora Vance', 'Iris Calloway', 'sabe de Las cartas', 'no sabe de Las cartas', 'Practicar', 'Subtexto en el diálogo.']) {
+      assert.ok(prepared.toLocaleLowerCase('es').includes(copy.toLocaleLowerCase('es')), copy);
+    }
+    await page(browser, 'click', 'Preparar');
+    await eventually(card, (value) => value && !value.includes('El pueblo prepara'));
+    await page(browser, 'click', 'Preparar');
+    await eventually(card, (value) => value?.includes('El pueblo prepara'));
+    await openMentionBranch(browser, 'Parte (I)');
+    await eventually(card, (value) => value == null);
+    await openMentionBranch(browser);
+    await drag(browser, PART_2, `${CHAPTER_6}/branch.md`);
+    await waitForParts(browser, 'Capítulo 6', ['Parte (I)', 'Parte (II)']);
+    await eventually(card, noraKnows);
+    assert.equal(bytes(space, facts).toString(), original, 'the dated reference still works without rewriting the root');
+  });
+});
+
+test('order-6 · say so when the record of where parts moved cannot be read', async () => {
+  const space = mentionSpace();
+  mkdirSync(path.join(space, 'tidewater/.vivarium'), { recursive: true });
+  writeFileSync(path.join(space, 'tidewater/.vivarium/branch-locations.json'), '{ not json');
+  await withWork(space, async (browser) => {
+    await openMentionBranch(browser);
+    await eventually(() => browser.execute(() => document.querySelector('vv-prepare-card')?.innerText),
+      (value) => value?.includes('No se pudo leer dónde se movieron las partes'));
+  });
+});

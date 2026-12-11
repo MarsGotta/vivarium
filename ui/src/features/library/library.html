@@ -3,41 +3,92 @@
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
     <span class="bar-title">{{ copy.heading }}</span>
     <div class="grow" data-tauri-drag-region></div>
+    <ki-button variant="quaternary" size="sm" (click)="voice.show()">
+      <ki-icon slot="start" name="feather" />{{ copy.voice }}
+    </ki-button>
     <ki-button variant="quaternary" size="sm" (click)="connections.open()">{{ connectionsCopy.open }}</ki-button>
-    @if (hasSpace()) {
-      <ki-icon-button variant="quaternary" size="sm" [label]="copy.settings" (click)="openSettings()">
-        <ki-icon name="settings" />
-      </ki-icon-button>
-    }
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.settings" (click)="openSettings()"><ki-icon name="settings" /></ki-icon-button>
   </header>
 
   <main class="body">
-    <div class="column">
-      <div class="heading">
-        <p class="vv-eyebrow">{{ copy.eyebrow }}</p>
-        <h1>{{ folder() }}</h1>
-      </div>
-
-      @if (works().length > 0) {
-        <h2 class="trees">{{ copy.trees }}</h2>
-        <div class="grid">
-          @for (work of works(); track work.id) {
-            <ki-card variant="outlined" class="work">
-              <h2 slot="header" class="work-title">
-                <button type="button" class="work-open" (click)="open(work.id)">{{ work.title }}</button>
-              </h2>
-              @if (work.kitName) {
-                <div class="work-meta"><ki-badge size="sm">{{ work.kitName }}</ki-badge></div>
-              }
-              @if (work.nextPlanned; as planned) {
-                <div slot="footer" class="work-footer">
-                  <span class="delivery"><ki-icon name="calendar" aria-hidden="true" />{{ delivery(planned) }}</span>
-                </div>
-              }
-            </ki-card>
+    @if (library(); as current) {
+      <div class="column">
+        <div class="library-heading">
+          <div class="heading">
+            <p class="vv-eyebrow">{{ copy.eyebrow }}</p>
+            <h1>{{ current.folder }}</h1>
+          </div>
+          @if (works().length > 0) {
+            <ki-button variant="primary" size="sm" (click)="newTree.emit('new')"><ki-icon slot="start" name="plus" />{{ copy.newTree }}</ki-button>
+          }
+          @if (migration.candidates().length > 0) {
+            <ki-button variant="secondary" size="sm" (click)="migration.start()">{{ copy.bringIn }}</ki-button>
           }
         </div>
-      }
-    </div>
+
+        <vv-stopped-list />
+
+        @if (space.versionPending()) {
+          <ki-alert tone="warning">{{ copy.versionPending }}</ki-alert>
+        }
+        @for (work of outside(); track work.id) {
+          <ki-alert tone="info" [heading]="outsideTitle(work.title)">{{ copy.outsideNote }}</ki-alert>
+        }
+
+        @if (works().length > 0) {
+          <div class="trees">
+            <h2>{{ copy.trees }}</h2>
+            <ki-tooltip [label]="help.tree" placement="top">
+              <ki-icon-button variant="quaternary" size="xs" [label]="help.treeLabel"><ki-icon name="circle-help" /></ki-icon-button>
+            </ki-tooltip>
+          </div>
+          <div class="grid">
+            @for (work of works(); track work.id) {
+              <vv-tree-card [work]="work" [path]="current.path"
+                [class.wide]="!work.missing" [locateError]="locationError() === work.id"
+                (opened)="open(work.id)" (forgotten)="forget(work.id)" (located)="locate(work.id)" />
+            }
+            @if (connections.available()) {
+              <div class="start-together">
+                <ki-icon name="sprout" aria-hidden="true" />
+                <strong>{{ copy.startTogether }}</strong>
+                <span>{{ copy.togetherNote }}</span>
+                <div><ki-button variant="ghost" size="sm" (click)="newTree.emit('new')">{{ copy.newTree }}</ki-button></div>
+              </div>
+            }
+          </div>
+        } @else {
+          @if (offline()) {
+            <ki-alert tone="neutral" [heading]="copy.noAi">
+              {{ copy.noAiNote }}
+              <ki-button slot="actions" variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
+            </ki-alert>
+          }
+          <div class="empty">
+            <h2>{{ copy.empty }}
+              <ki-tooltip [label]="help.tree" placement="top">
+                <ki-icon-button variant="quaternary" size="xs" [label]="help.treeLabel"><ki-icon name="circle-help" /></ki-icon-button>
+              </ki-tooltip>
+            </h2>
+            <p>{{ copy.emptyStart }} <span class="display-path">{{ current.path }}</span>.</p>
+          </div>
+          <div class="empty-actions">
+            <ki-card variant="outlined" class="empty-start">
+              <h2 slot="header"><button type="button" class="work-open" (click)="newTree.emit('new')">{{ copy.emptyAction }}</button></h2>
+              <div><ki-icon name="sprout" aria-hidden="true" /><span>{{ copy.emptyNote }}</span></div>
+            </ki-card>
+          </div>
+        }
+
+        @for (saved of drafts(); track saved.id) {
+          <ki-card variant="outlined" class="saved-draft">
+            <h2 slot="header">{{ saved.details.name }}</h2>
+            <span>{{ copy.draft }}</span>
+            <ki-button slot="footer" variant="primary" size="sm" (click)="newTree.emit(saved.id)">{{ copy.resume }}</ki-button>
+            <ki-button slot="footer" variant="quaternary" size="sm" (click)="discardDraft(saved.id)">{{ copy.discard }}</ki-button>
+          </ki-card>
+        }
+      </div>
+    }
   </main>
 </div>

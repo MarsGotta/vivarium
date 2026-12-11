@@ -15,9 +15,11 @@ use crate::store::{self, Store};
 mod graph;
 mod groups;
 mod order;
+mod preparation;
 pub(crate) use graph::{link_path, review_graph};
 pub(crate) use groups::{create_group, move_to_group};
 pub(crate) use order::reorder;
+pub(crate) use preparation::preparation_roots;
 
 const DIRECTORY: &str = "roots";
 
@@ -156,10 +158,21 @@ impl OpenRoot {
 
     fn branch_reference_name(&self, relative: &Path) -> Option<String> {
         let directory = store::Directory::open(&self.work).ok()?;
-        let source = String::from_utf8(directory.read(relative).ok()?).ok()?;
+        let bytes = match directory.read(relative) {
+            Ok(bytes) => bytes,
+            Err(_) => directory.read(&self.moved_reference(relative)?).ok()?,
+        };
+        let source = String::from_utf8(bytes).ok()?;
         RootHeader::read(split(&source).front)?
             .text("title")
             .map(str::to_owned)
+    }
+
+    fn moved_reference(&self, relative: &Path) -> Option<PathBuf> {
+        let id = relative.to_str().filter(|id| crate::tree::valid_id(id))?;
+        let directory = store::Directory::open(&self.work).ok()?;
+        let locations = crate::tree::Locations::read(&directory).ok()?;
+        Some(PathBuf::from(locations.current(id)))
     }
 
     pub(crate) fn matches(&self, work: &Path, id: &str) -> bool {
@@ -634,7 +647,7 @@ fn candidates(dir: PathBuf, name: &str) -> Result<impl Iterator<Item = PathBuf>,
     if name.trim().is_empty() {
         return Err(EngineError::Invalid("a root needs a name".to_owned()));
     }
-    let stem = slug(name);
+    let stem = root_slug(name);
     Ok((1..=u32::MAX).map(move |n| {
         if n == 1 {
             dir.join(format!("{stem}.md"))
@@ -644,28 +657,60 @@ fn candidates(dir: PathBuf, name: &str) -> Result<impl Iterator<Item = PathBuf>,
     }))
 }
 
-fn slug(name: &str) -> String {
+pub(crate) fn folder_slug(name: &str) -> String {
     let stem = name
         .split(|c: char| !c.is_alphanumeric())
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join("-")
         .to_lowercase();
-    let stem = stem[..stem.floor_char_boundary(200)].trim_end_matches('-');
-    match stem {
+    stem[..stem.floor_char_boundary(200)]
+        .trim_end_matches('-')
+        .to_owned()
+}
+
+pub(crate) fn root_slug(name: &str) -> String {
+    let stem = folder_slug(name);
+    match stem.as_str() {
         "" => "root".to_owned(),
         "index" | "log" => format!("root-{stem}"),
-        _ => stem.to_owned(),
+        _ => stem,
     }
 }
 
+pub(crate) fn proposed_root(kind: &RootType, name: &str, body: &str, date: &str) -> String {
+    let mut document = root_template(kind, name, date, "ai:claude", true);
+    document.push_str(body);
+    if !document.ends_with('\n') {
+        document.push('\n');
+    }
+    document
+}
+
 fn template(kind: &RootType, name: &str, date: &str) -> String {
+    root_template(kind, name, date, "human:author", false)
+}
+
+fn root_template(
+    kind: &RootType,
+    name: &str,
+    date: &str,
+    generated_by: &str,
+    verified: bool,
+) -> String {
     let mut text = format!(
-        "---\ntype: {}\ntitle: {}\nx-vivarium-alias: []\nstatus: draft\ngenerated: {{ by: \"human:author\", at: {} }}\n",
+        "---\ntype: {}\ntitle: {}\nx-vivarium-alias: []\nstatus: draft\ngenerated: {{ by: {}, at: {} }}\n",
         quote(&kind.id),
         quote(name),
+        quote(generated_by),
         quote(date)
     );
+    if verified {
+        text.push_str(&format!(
+            "verified: {{ by: \"human:author\", at: {} }}\n",
+            quote(date)
+        ));
+    }
     for field in &kind.fields {
         let empty = if field.structured { "[]" } else { "\"\"" };
         text.push_str(&format!("{}: {empty}\n", field.key));

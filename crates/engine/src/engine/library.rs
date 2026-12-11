@@ -1,0 +1,283 @@
+use std::{
+    collections::BTreeMap,
+    fs, io,
+    path::{Path, PathBuf},
+};
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::{Engine, State, lock};
+use crate::{
+    EngineError, SpaceStatus, WorkSummary,
+    space::{self, Launch},
+    store::{self, creation},
+};
+
+#[derive(Default)]
+pub(super) struct Library {
+    pub(super) settings: Option<PathBuf>,
+    pub(super) unsaved_drafts: Vec<super::new_tree::TreeDraft>,
+    selected: Option<Selection>,
+    known: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+struct Selection {
+    folder: PathBuf,
+    name: String,
+    #[serde(default)]
+    works: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SpaceChoice {
+    pub folder: String,
+    pub name: Option<String>,
+    pub versions: bool,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderPreview {
+    pub path: String,
+    pub folder: String,
+    pub keeps_versions: bool,
+    pub entries: Vec<FolderEntry>,
+}
+
+#[derive(Serialize, TS)]
+pub struct FolderEntry {
+    pub name: String,
+    pub kind: FolderEntryKind,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum FolderEntryKind {
+    Work,
+    Manuscript,
+    Folder,
+    Guide,
+    File,
+}
+
+impl Engine {
+    /// Loads the last selected space from app settings, unless the launch explicitly names one.
+    pub fn restore_space(&self, settings: PathBuf, override_folder: Option<&Path>) {
+        if let Some(folder) = override_folder {
+            self.open_space(folder);
+        }
+        let mut state = lock(&self.state);
+        state.library.settings = Some(settings.clone());
+        if override_folder.is_none()
+            && let Ok(bytes) = fs::read(&settings)
+            && let Ok(selection) = serde_json::from_slice::<Selection>(&bytes)
+        {
+            if selection.folder.is_dir() {
+                state.launch = Launch::Space(selection.folder.clone());
+                state.library.known.clone_from(&selection.works);
+                state.library.selected = Some(selection);
+            } else {
+                // The saved folder was deleted or moved: forget it so the author chooses again.
+                let _ = fs::remove_file(&settings);
+            }
+        }
+    }
+
+    /// Lists an existing directory without writing to it.
+    ///
+    /// # Errors
+    /// If the chosen directory cannot be read.
+    pub fn preview_space(&self, folder: &str) -> Result<FolderPreview, EngineError> {
+        let root = existing_directory(folder)?;
+        let mut entries = fs::read_dir(&root)?
+            .filter_map(Result::ok)
+            .filter_map(|entry| folder_entry(&entry, &self.kit))
+            .collect::<Vec<_>>();
+        entries.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(FolderPreview {
+            path: root.to_string_lossy().into_owned(),
+            folder: space::folder_name(&root),
+            keeps_versions: creation::keeps_versions(&root),
+            entries,
+        })
+    }
+
+    /// Opens an existing folder or creates a new one, with the author's explicit version choice.
+    ///
+    /// # Errors
+    /// If the folder cannot be opened, created or remembered, or versions cannot start.
+    pub fn choose_space(&self, choice: SpaceChoice) -> Result<SpaceStatus, EngineError> {
+        let mut state = lock(&self.state);
+        if matches!(state.launch, Launch::Space(_)) {
+            return Err(EngineError::Invalid("a space is already open".into()));
+        }
+        let parent = existing_directory(&choice.folder)?;
+        let (root, name) = if let Some(name) = choice.name {
+            let name = name.trim();
+            validate_folder_name(name)?;
+            (
+                creation::new_space(&parent, name, choice.versions)?,
+                name.to_owned(),
+            )
+        } else {
+            if choice.versions {
+                creation::initialize_versions(&parent)?;
+            }
+            let name = space::folder_name(&parent);
+            (parent, name)
+        };
+        let selection = Selection {
+            folder: root.clone(),
+            name,
+            works: BTreeMap::new(),
+        };
+        state.library.save(&selection)?;
+        state.library.selected = Some(selection);
+        state.launch = Launch::Space(root.clone());
+        Ok(self.library_status(&mut state, &root))
+    }
+
+    pub(super) fn library_status(&self, state: &mut State, root: &Path) -> SpaceStatus {
+        let mut works = space::works(root, &self.kit);
+        let changed = state
+            .store
+            .outside_works(root, works.iter().map(|work| work.id.as_str()));
+        for work in &mut works {
+            work.changed_outside = changed.contains(&work.id);
+            state
+                .library
+                .known
+                .insert(work.id.clone(), work.title.clone());
+        }
+        state.library.remember_works();
+        for (id, title) in &state.library.known {
+            if !works.iter().any(|work| work.id == *id) {
+                works.push(WorkSummary::missing(id, title));
+            }
+        }
+        SpaceStatus::Space {
+            folder: state.library.selected.as_ref().map_or_else(
+                || space::folder_name(root),
+                |selection| selection.name.clone(),
+            ),
+            path: root.to_string_lossy().into_owned(),
+            works,
+        }
+    }
+
+    /// Reassociates a missing library entry with the author's selected work inside this space.
+    ///
+    /// # Errors
+    /// If either the old entry is still present or the selected folder is not a work here.
+    pub fn locate_missing_work(&self, id: &str, folder: &str) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?;
+        let target = existing_directory(folder)?;
+        let old_present = state
+            .work(id)
+            .ok()
+            .and_then(|path| space::summary(&path, &self.kit))
+            .is_some();
+        if old_present
+            || !state.library.known.contains_key(id)
+            || target.parent() != Some(root)
+            || space::summary(&target, &self.kit).is_none()
+        {
+            return Err(EngineError::Invalid(
+                "the folder does not replace a missing work inside this space".into(),
+            ));
+        }
+        state.library.known.remove(id);
+        state.library.remember_works();
+        Ok(())
+    }
+
+    /// Removes a missing tree from the library's remembered entries.
+    pub fn forget_missing_work(&self, id: &str) {
+        let mut state = lock(&self.state);
+        if state
+            .work(id)
+            .ok()
+            .and_then(|path| space::summary(&path, &self.kit))
+            .is_none()
+        {
+            state.library.known.remove(id);
+            state.library.remember_works();
+        }
+    }
+}
+
+impl Library {
+    fn save(&self, selection: &Selection) -> io::Result<()> {
+        if let Some(path) = self.settings.as_deref() {
+            store::creation::save_app_setting(path, &serde_json::to_vec(selection)?)?;
+        }
+        Ok(())
+    }
+
+    fn remember_works(&mut self) {
+        if let Some(mut selection) = self.selected.clone()
+            && selection.works != self.known
+        {
+            selection.works.clone_from(&self.known);
+            if self.save(&selection).is_ok() {
+                self.selected = Some(selection);
+            }
+        }
+    }
+}
+
+fn existing_directory(path: &str) -> io::Result<PathBuf> {
+    let path = Path::new(path);
+    if !path.is_absolute() {
+        return Err(io::Error::other("expected an absolute directory"));
+    }
+    let root = fs::canonicalize(path)?;
+    if !root.is_dir() {
+        return Err(io::Error::other("expected a directory"));
+    }
+    Ok(root)
+}
+
+fn validate_folder_name(name: &str) -> Result<(), EngineError> {
+    if name.is_empty()
+        || name.starts_with('.')
+        || name.contains(['/', '\\'])
+        || name.len() > 200
+        || name.chars().any(char::is_control)
+    {
+        return Err(EngineError::Invalid("invalid folder name".into()));
+    }
+    Ok(())
+}
+
+fn folder_entry(entry: &fs::DirEntry, kit: &vivarium_core::Kit) -> Option<FolderEntry> {
+    let mut name = entry.file_name().into_string().ok()?;
+    if name.starts_with('.') {
+        return None;
+    }
+    let file = entry.file_type().ok()?;
+    let kind = if file.is_dir() {
+        name.push('/');
+        let folder = entry.path();
+        if space::summary(&folder, kit).is_some() {
+            FolderEntryKind::Work
+        } else if folder.join("bible").is_dir() && folder.join("manuscript").is_dir() {
+            FolderEntryKind::Manuscript
+        } else {
+            FolderEntryKind::Folder
+        }
+    } else if file.is_file() {
+        if name == "AGENTS.md" {
+            FolderEntryKind::Guide
+        } else {
+            FolderEntryKind::File
+        }
+    } else {
+        return None;
+    };
+    Some(FolderEntry { name, kind })
+}

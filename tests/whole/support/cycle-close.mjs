@@ -26,7 +26,7 @@ export async function ready(browser) {
 }
 
 export async function withClose(options, run) {
-  const { prepublished, state, review = 'close', appearance, branchBody, env = {} } = options;
+  const { prepublished, state, review = 'close', appearance, branchBody, env = {}, prepare } = options;
   const space = makePublishSpace();
   const claude = fakeClaude({ state, review });
   let app;
@@ -39,6 +39,7 @@ export async function withClose(options, run) {
       const { bom, frontMatter } = splitBranch(bytes(space, PART_2));
       writeFileSync(path.join(space, PART_2), Buffer.concat([bom, Buffer.from(`${frontMatter}\n${branchBody}`)]));
     }
+    prepare?.(space);
     if (prepublished) writeFileSync(path.join(space, PART_2), markedBytes(bytes(space, PART_2), '2026-12-09'));
     git(space, 'config', 'user.name', 'Lía Montero');
     git(space, 'config', 'user.email', 'lia@example.invalid');

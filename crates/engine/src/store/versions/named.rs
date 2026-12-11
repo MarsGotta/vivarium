@@ -157,6 +157,10 @@ pub(super) fn automatic_path(root: &Path, git: &Git, path: &str, file: &SavedFil
     let Some((work, relative)) = path.split_once('/') else {
         return true;
     };
+    // The author's voice belongs to the space, not to a work: no close holds it back.
+    if work == crate::voice::FOLDER && !crate::voice::blocked(root) {
+        return true;
+    }
     let relative = Path::new(relative);
     if relative.starts_with(CLOSE_FOLDER) {
         return false;
@@ -232,7 +236,7 @@ fn metadata(path: &Path) -> io::Result<Option<fs::Metadata>> {
     }
 }
 
-fn recorded(git: &Git, head: &Head, marker: &str) -> Option<Option<String>> {
+pub(super) fn recorded(git: &Git, head: &Head, marker: &str) -> Option<Option<String>> {
     let Some(parent) = head.oid.as_deref() else {
         return Some(None);
     };

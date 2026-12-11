@@ -1,0 +1,20 @@
+<section>
+  <h2>{{ copy.distance }}</h2>
+  <span class="vv-meta kind">{{ copy.distanceHint }}</span>
+  @for (gap of kind().gaps; track $index) {
+    @let shown = example(gap.text, gap.cut);
+    <div class="gap">
+      <span class="gap-title">{{ gap.title }}</span>
+      <span class="gap-example">«{{ shown.before }}<span class="vv-del" [hidden]="!shown.cut">{{ shown.cut }}</span>{{ shown.after }}»</span>
+      <span class="vv-meta">{{ gap.place }}</span>
+    </div>
+  }
+  @if (log().length) {
+    <h2 class="log-heading">{{ copy.log }}</h2>
+    <div class="log">
+      @for (entry of log(); track $index) {
+        <div class="log-row"><span class="vv-meta">{{ day(entry.date) }}</span><span>{{ logText(entry.kind, entry.text) }}</span></div>
+      }
+    </div>
+  }
+</section>

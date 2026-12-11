@@ -1,0 +1,32 @@
+section {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-lg);
+  font-weight: 600;
+}
+
+/* The rows of the panel, as AjustesSecciones.dc.html draws them. */
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+.keys {
+  display: inline-flex;
+  gap: 4px;
+}

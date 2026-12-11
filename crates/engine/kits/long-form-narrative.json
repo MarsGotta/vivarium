@@ -1,12 +1,31 @@
 {
   "id": "long-form-narrative",
   "name": "Narrativa larga",
+  "description": "Novela y ficción por entregas",
+  "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, un personaje o una pregunta me vale.",
+  "defaultForm": "serial",
+  "introduction": "Un árbol es tu obra entera: sus ramas son los capítulos y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
+  "forms": [
+    { "id": "novel", "firstLevel": "chapter", "publishesBranches": false, "label": "Novela por capítulos", "description": "Capítulos y partes, se publica al final" },
+    { "id": "serial", "firstLevel": "episode", "publishesBranches": true, "label": "Serie por entregas", "description": "Episodios, capítulos y partes que se publican" }
+  ],
   "publishableLevel": "part",
+  "voice": { "id": "narrative", "name": "Ficción por entregas" },
   "levels": [
     { "id": "episode", "compact_label": "Ep.", "label": "Episodio", "noun": "episodio", "plural": "episodios", "gender": "masculine", "numerals": "arabic" },
     { "id": "chapter", "compact_label": "Cap.", "label": "Capítulo", "noun": "capítulo", "plural": "capítulos", "gender": "masculine", "numerals": "arabic" },
     { "id": "part", "compact_label": "", "label": "Parte", "noun": "parte", "plural": "partes", "gender": "feminine", "numerals": "roman-parenthesized" }
   ],
+  "preparation": {
+    "planLevel": "episode",
+    "planLabel": "Plan del episodio",
+    "practiceGuide": "practice/narrative-guide.md",
+    "relationshipMembers": "x-vivarium-between",
+    "relationshipLabel": "x-vivarium-label",
+    "knowledge": "x-vivarium-known-by",
+    "knowledgeColumns": ["who", "since"],
+    "unaware": "x-vivarium-unknown-by"
+  },
   "reviewLenses": [
     {
       "id": "craft",

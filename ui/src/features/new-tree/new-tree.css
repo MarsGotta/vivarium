@@ -1,0 +1,32 @@
+.details { padding: 56px 24px 48px; border-top: 1px solid var(--vv-line); background: var(--vv-paper); }
+.details .wizard-column { max-width: 640px; }
+.conversation-bar { height: auto; min-height: 52px; flex-wrap: wrap; gap: 8px; padding-right: 12px; font-size: 13px; }
+.conversation-bar strong { font-weight: 600; }
+.conversation-bar .vv-controls-slot { margin-right: 8px; }
+.slash { color: var(--vv-ink-3); }
+.step { color: var(--vv-ink-2); overflow-wrap: anywhere; }
+.conversation { flex: 1 1 auto; min-height: 0; display: flex; border-top: 1px solid var(--vv-line); }
+.dialogue { flex: 999 1 560px; min-width: 0; background: var(--vv-paper); display: flex; flex-direction: column; }
+.thread { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; justify-content: center; padding: 40px 32px 16px; }
+.turns { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 22px; font-size: 15px; line-height: 24px; }
+.turns p { flex: none; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.author-turn { align-self: flex-end; max-width: 440px; background: var(--vv-sunk); border-radius: 14px; padding: 12px 14px; }
+.composer-wrap { flex: none; display: flex; justify-content: center; padding: 8px 32px 24px; }
+.composer {
+  width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--vv-raised); border: 1px solid var(--vv-line-2); border-radius: 14px; padding: 12px 12px 10px 16px;
+}
+.composer textarea {
+  width: 100%; border: 0; resize: none; padding: 0; background: transparent;
+  color: var(--vv-ink); font: inherit; font-size: 15px; line-height: 24px;
+}
+.composer:focus-within { outline: 1px solid var(--vv-moss); }
+.composer textarea:focus { outline: none; }
+.composer-actions { display: flex; align-items: center; justify-content: space-between; }
+
+.manual-seed { display: flex; flex-direction: column; border: 1px solid rgba(var(--vv-ink-rgb), 0.09); background: var(--vv-paper); border-radius: 12px; padding: 24px; gap: 14px; }
+.manual-seed p { margin: 0; color: var(--vv-ink-2); font-size: 13px; line-height: 20px; }
+@media (max-width: 830px) {
+  .dialogue { flex-basis: 55%; }
+  .thread, .composer-wrap { padding-inline: 16px; }
+}

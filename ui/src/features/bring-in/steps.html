@@ -1,0 +1,13 @@
+<ol [attr.aria-label]="copy.steps" [class.column]="column()">
+  @for (name of copy.stepNames; track name; let i = $index) {
+    <li class="step" [class.done]="i + 1 < current()" [class.current]="i + 1 === current()" [attr.aria-current]="i + 1 === current() ? 'step' : null">
+      <span class="n">
+        @if (i + 1 < current()) {
+          <ki-icon name="check" aria-hidden="true" />
+        } @else {
+          {{ i + 1 }}
+        }
+      </span>{{ name }}
+    </li>
+  }
+</ol>

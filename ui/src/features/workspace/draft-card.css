@@ -1,0 +1,81 @@
+:host {
+  display: block;
+  white-space: normal;
+  font-family: var(--vv-font-ui);
+}
+
+section {
+  margin-top: 4px;
+  background: var(--vv-draft);
+  border: 1px dashed var(--vv-line-2);
+  border-radius: 12px;
+}
+
+.draft-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px dashed var(--vv-line-2);
+}
+
+.draft-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.draft-title .vv-meta {
+  font-weight: 400;
+}
+
+.draft-pen {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-ink-2);
+}
+
+.draft-navigation {
+  display: flex;
+  margin-left: auto;
+  gap: 2px;
+}
+
+.draft-note {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vv-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.draft-note .vv-eyebrow {
+  margin: 0;
+}
+
+.draft-note > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.draft-prose {
+  padding: 16px 16px 2px;
+  color: var(--vv-ink-soft);
+}
+
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 16px 14px;
+}
+
+.draft-actions .vv-meta {
+  margin-left: auto;
+  align-self: center;
+}

@@ -1,0 +1,63 @@
+<div class="vv-window wizard">
+  <header class="wizard-bar" data-tauri-drag-region>
+    <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+  </header>
+  <main class="wizard-page" [class.existing]="existing()">
+    <div class="wizard-column">
+      <div class="wizard-heading">
+        <p class="vv-eyebrow">{{ copy.step }}</p>
+        <h1>{{ copy.title }}</h1>
+        @if (!existing()) { <p class="wizard-description">{{ copy.description }}</p> }
+      </div>
+      <div class="wizard-options">
+        <button type="button" class="wizard-option" [attr.aria-pressed]="!existing()" [disabled]="busy()" (click)="select(false)">
+          <ki-icon name="plus" aria-hidden="true" /><strong>{{ copy.newFolder }}</strong>
+          @if (!existing()) { <span class="vv-meta">{{ copy.newHint }}</span> }
+        </button>
+        <button type="button" class="wizard-option" [attr.aria-pressed]="existing()" [disabled]="busy()" (click)="select(true)">
+          <ki-icon name="folder-open" aria-hidden="true" /><strong>{{ copy.existingFolder }}</strong>
+          @if (!existing()) { <span class="vv-meta">{{ copy.existingHint }}</span> }
+        </button>
+      </div>
+      <div class="folder-fields">
+        @if (!existing()) {
+          <ki-input #signature [label]="copy.name" [helpText]="copy.nameHint" [value]="name()" (input)="name.set(signature.value)" />
+        }
+        <div class="location">
+          @if (!existing()) { <strong>{{ copy.location }}</strong> }
+          <div class="path">
+            <ki-icon name="folder-open" aria-hidden="true" />
+            <span>{{ location() }}</span>
+            <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="pick()">{{ copy.change }}</ki-button>
+          </div>
+        </div>
+        @if (existing() && preview(); as folder) {
+          <section class="inventory">
+            <h2>{{ copy.inventory }}</h2>
+            @for (entry of folder.entries; track entry.name) {
+              <div class="inventory-row">
+                <ki-icon [name]="icons[entry.kind]" [class.work]="entry.kind === 'work' || entry.kind === 'manuscript'" aria-hidden="true" />
+                <span class="entry-name">{{ entry.name }}</span><span>{{ copy[entry.kind] }}</span>
+              </div>
+            } @empty { <p class="inventory-row">{{ copy.inventoryEmpty }}</p> }
+          </section>
+        }
+        @if (!existing() || (preview() && !preview()?.keepsVersions)) {
+          <ki-checkbox #keep [checked]="versions()" (change)="versions.set(keep.checked)"
+            [helpText]="existing() ? copy.existingVersionsHint : copy.versionsHint">
+            {{ existing() ? copy.existingVersions : copy.versions }}
+          </ki-checkbox>
+        }
+        @if (existing() && preview()) { <p class="untouched">{{ copy.untouched }}</p> }
+      </div>
+      @if (error()) { <ki-alert tone="warning">{{ error() }}</ki-alert> }
+      <div class="wizard-actions">
+        <ki-button variant="quaternary" [disabled]="busy()" (click)="connections.reopenOnboarding()">{{ copy.back }}</ki-button>
+        <span class="wizard-grow"></span>
+        <ki-button variant="primary" [disabled]="!valid()" [loading]="busy()" (click)="open()">
+          {{ existing() ? copy.open : copy.create }}
+        </ki-button>
+      </div>
+    </div>
+  </main>
+</div>

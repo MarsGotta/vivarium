@@ -8,8 +8,8 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 use vivarium_core::{Kit, Status, field, split};
 
-use crate::kit::matches_kit;
-use crate::store::{self, Store};
+use crate::kit::{for_form, form_name, matches_kit};
+use crate::store::{self, Directory, Store};
 use crate::tree::{self, Node};
 
 use crate::error::EngineError;
@@ -77,7 +77,7 @@ pub(crate) fn works(root: &Path, kit: &Kit) -> Vec<WorkSummary> {
         .collect()
 }
 
-fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
+pub(crate) fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
     let id = folder_name(folder);
     if id.starts_with('.') {
         return None;
@@ -85,12 +85,29 @@ fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
     let source = fs::read_to_string(folder.join("index.md")).ok()?;
     let front = split(&source).front;
     field(front, "okf_version")?;
+    if id == crate::voice::FOLDER && crate::voice::is_voice_index(&source) {
+        return None;
+    }
     let kit_name = matches_kit(front, kit).then(|| kit.name.clone());
+    let form = field(front, "x-vivarium-form");
+    let work_kit = for_form(kit, form.as_deref().unwrap_or_default());
+    let next_planned = next_planned(&tree::scan(folder, &work_kit), &work_kit);
     Some(WorkSummary {
         title: field(front, "title").unwrap_or_else(|| id.clone()),
         id,
         kit_name,
-        next_planned: next_planned(&tree::scan(folder, kit), kit),
+        form_name: form.as_deref().and_then(form_name),
+        where_we_are: Directory::open(folder)
+            .ok()
+            .and_then(|folder| crate::roots::where_we_are_prose(&folder))
+            .and_then(|body| {
+                body.lines()
+                    .find(|line| !line.trim().is_empty())
+                    .map(str::to_owned)
+            }),
+        missing: false,
+        changed_outside: false,
+        next_planned,
     })
 }
 
@@ -114,7 +131,10 @@ pub(crate) fn work_dir(root: &Path, work_id: &str) -> Option<PathBuf> {
         return None;
     }
     let dir = fs::canonicalize(root.join(work_id)).ok()?;
-    (dir.parent() == Some(root) && dir.join("index.md").is_file()).then_some(dir)
+    let own_voice = work_id == crate::voice::FOLDER
+        && fs::read_to_string(dir.join("index.md"))
+            .is_ok_and(|source| crate::voice::is_voice_index(&source));
+    (dir.parent() == Some(root) && dir.join("index.md").is_file() && !own_voice).then_some(dir)
 }
 
 /// Reads the space's appearance, or changes it through the store.

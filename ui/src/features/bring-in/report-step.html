@@ -1,0 +1,21 @@
+@if (store.view(); as view) {
+  <section class="frame" [attr.aria-label]="title()">
+    <h1>{{ title() }}</h1>
+    <div class="figures">
+      @for (figure of figures(); track figure.label) {
+        <div class="figure"><span class="value">{{ figure.value }}</span><span class="vv-meta">{{ figure.label }}</span></div>
+      }
+    </div>
+    @if (view.report; as report) {
+      <div class="files">
+        @for (file of report.byHand; track file.path) {
+          <div class="row"><ki-status tone="warning" /><span class="path">{{ file.path }}</span><span class="vv-meta">{{ file.reason === 'archived' ? copy.handArchived : copy.handLeft }}</span></div>
+        }
+      </div>
+    }
+    <div class="actions">
+      <ki-button variant="primary" size="sm" (click)="store.openTree()">{{ copy.openTree }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [disabled]="store.busy()" (click)="store.undo(view.folder)">{{ copy.undo }}</ki-button>
+    </div>
+  </section>
+}

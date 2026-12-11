@@ -197,6 +197,40 @@ struct Dismissal {
     branch_quote_count: Option<usize>,
 }
 
+/// Keeps prior dismissal decisions attached to a moved branch.
+pub(crate) fn move_dismissals(
+    work: &Directory,
+    from: &str,
+    to: &str,
+) -> Result<Option<store::Change>, EngineError> {
+    let path = Path::new(".vivarium").join(store::review::MENTION_DISMISSALS);
+    let before = match work.read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    let mut entries: Vec<serde_json::Value> =
+        serde_json::from_slice(&before).map_err(std::io::Error::other)?;
+    let mut changed = false;
+    for entry in &mut entries {
+        if entry.get("branch").and_then(serde_json::Value::as_str) == Some(from) {
+            entry["branch"] = to.into();
+            changed = true;
+        }
+    }
+    if !changed {
+        return Ok(None);
+    }
+    let mut after = serde_json::to_vec(&entries).map_err(std::io::Error::other)?;
+    after.push(b'\n');
+    Ok(Some(store::Change {
+        path,
+        before: Some(before),
+        after: Some(after),
+        permissions: None,
+    }))
+}
+
 pub(crate) struct Mentions {
     names: Arc<RootNames>,
     dismissals: Vec<Dismissal>,
@@ -263,6 +297,13 @@ impl Mentions {
                     .filter(|edge| edge.former_name.is_none())
                     .map(|edge| mark(paragraph, &edge))
             })
+            .collect()
+    }
+
+    pub(crate) fn mentioned_in(&self, branch: &str, document: &Document) -> BTreeSet<String> {
+        self.compute_edges(branch, &paragraphs_of(document), &[])
+            .into_iter()
+            .map(|edge| edge.root)
             .collect()
     }
 

@@ -199,3 +199,51 @@ h1 {
   padding: 8px 12px;
   font-size: 13px;
 }
+
+.heading.preparing {
+  margin-bottom: 0;
+}
+
+.focused {
+  padding: var(--vv-focus-top) var(--vv-s6) var(--vv-s12);
+  --vv-prose-size: var(--vv-focus-prose-size);
+  --vv-prose-leading: var(--vv-focus-leading);
+}
+
+.focused .column {
+  padding-bottom: 0;
+}
+
+.pane [hidden] {
+  display: none;
+}
+.voice-notice {
+  position: fixed;
+  inset: auto auto 48px 50%;
+  z-index: 11;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.voice-notice-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--vv-inverse);
+  color: var(--vv-inverse-ink);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+.voice-notice-text[hidden] {
+  display: none;
+}
+
+.voice-notice-text ki-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-moss-3);
+}

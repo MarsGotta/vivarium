@@ -1,0 +1,190 @@
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-top: 1px solid var(--vv-line);
+}
+
+.groups-nav {
+  flex: 1 1 260px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 24px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 12px;
+  border-top: 1px solid var(--vv-line);
+}
+
+.groups .vv-eyebrow {
+  padding: 0 8px 6px;
+}
+
+button.vv-row {
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+button.vv-row:not([aria-current='page']) {
+  background: transparent;
+}
+
+button.vv-row:focus-visible {
+  outline: 2px solid var(--vv-moss);
+}
+
+.vv-row ki-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-ink-2);
+}
+
+.vv-row ki-icon.accepted {
+  color: var(--vv-moss);
+}
+
+.proposal {
+  flex: 999 1 560px;
+  min-width: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--vv-line);
+  background: var(--vv-paper);
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 32px 40px 0;
+  scrollbar-width: none;
+}
+
+.scroll::-webkit-scrollbar,
+.groups-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.column {
+  max-width: 820px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 24px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 500;
+}
+
+.source {
+  font-size: 14px;
+  color: var(--vv-ink-2);
+}
+
+.mono {
+  font-family: var(--vv-font-mono);
+  font-size: 12px;
+}
+
+.decide {
+  display: flex;
+  gap: 6px;
+}
+
+.card {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.card-head ki-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-ink-2);
+}
+
+.item-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.end {
+  margin-left: auto;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  padding: 6px 0;
+}
+
+.quote {
+  font-family: var(--vv-font-prose);
+  font-size: 14px;
+  color: var(--vv-ink-2);
+}
+
+.foot {
+  height: 72px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 40px;
+  border-top: 1px solid var(--vv-line);
+}
+
+.bar {
+  width: 160px;
+}
+
+.grow {
+  flex: 1 1 auto;
+}

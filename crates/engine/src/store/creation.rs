@@ -1,0 +1,148 @@
+//! Publish newly created directories with an exclusive rename so an existing folder cannot be replaced.
+
+use std::{
+    fs, io,
+    os::fd::AsFd,
+    path::{Path, PathBuf},
+};
+
+use super::{Directory, SavedFile, Store, git::Git, move_if_absent};
+
+pub(crate) fn new_space(parent: &Path, name: &str, versions: bool) -> io::Result<PathBuf> {
+    let directory = Directory::open(parent)?;
+    let staging = staging(parent)?;
+    let marker = staging.path().join("vivarium.yml");
+    let source = b"vivarium: 1\nkind: author-space\n";
+    super::create_new(rustix::fs::CWD, &marker, source)?;
+    if versions {
+        reject_enclosing_repository(parent)?;
+        Git::new(staging.path()).init()?;
+        let files = [SavedFile::new(&marker, source.to_vec())];
+        if !super::record(staging.path(), &files, true).is_recorded() {
+            return Err(io::Error::other(
+                "the new space could not start its version history",
+            ));
+        }
+    }
+    publish(&directory, staging.path(), Path::new(name))?;
+    let _staged = staging.keep();
+    Ok(parent.join(name))
+}
+
+pub(crate) fn initialize_versions(root: &Path) -> io::Result<()> {
+    if Git::new(root).keeps() {
+        return Ok(());
+    }
+    if let Some(parent) = root.parent() {
+        reject_enclosing_repository(parent)?;
+    }
+    reject_nested_repositories(root)?;
+    let directory = Directory::open(root)?;
+    let staging = staging(root)?;
+    Git::new(staging.path()).init()?;
+    publish(&directory, &staging.path().join(".git"), Path::new(".git"))
+}
+
+fn reject_enclosing_repository(path: &Path) -> io::Result<()> {
+    for parent in path.ancestors() {
+        if entry_exists(&parent.join(".git"))? {
+            return Err(io::Error::other("the folder is inside another repository"));
+        }
+    }
+    Ok(())
+}
+
+fn reject_nested_repositories(path: &Path) -> io::Result<()> {
+    let mut folders = vec![path.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder)? {
+            let entry = entry?;
+            if entry.file_name().eq_ignore_ascii_case(".git") {
+                return Err(io::Error::other("the folder already contains a repository"));
+            }
+            if entry.file_type()?.is_dir() {
+                folders.push(entry.path());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn entry_exists(path: &Path) -> io::Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+fn staging(parent: &Path) -> io::Result<tempfile::TempDir> {
+    tempfile::Builder::new()
+        .prefix(".vivarium-new-")
+        .tempdir_in(parent)
+}
+
+fn publish(parent: &Directory, from: &Path, to: &Path) -> io::Result<()> {
+    let relative = from.strip_prefix(parent.path()).map_err(io::Error::other)?;
+    if !parent.is_current() {
+        return Err(io::Error::other("the author space moved during creation"));
+    }
+    move_if_absent(parent.reopen()?.as_fd(), relative, to)?;
+    Ok(())
+}
+
+impl Store {
+    pub(crate) fn create_work(
+        &mut self,
+        root: &Path,
+        name: &str,
+        files: Vec<(PathBuf, String)>,
+    ) -> io::Result<Vec<SavedFile>> {
+        let directory = Directory::open(root)?;
+        let staging = staging(root)?;
+        for (path, source) in &files {
+            let file = staging.path().join(path);
+            if let Some(parent) = file.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            super::create_new(rustix::fs::CWD, &file, source.as_bytes())?;
+        }
+        publish(&directory, staging.path(), Path::new(name))?;
+        let _staged = staging.keep();
+        let work = root.join(name);
+        let saved: Vec<_> = files
+            .into_iter()
+            .map(|(path, source)| SavedFile::new(&work.join(path), source.into_bytes()))
+            .collect();
+        if self.keeps_versions(root) {
+            for file in &saved {
+                self.remember_write(file.clone(), self.review_write(&file.path));
+            }
+        }
+        Ok(saved)
+    }
+
+    pub(crate) fn finish_creation(&mut self, files: &[SavedFile]) {
+        for file in files {
+            self.pending.remove(&file.path);
+        }
+    }
+}
+
+pub(crate) fn keeps_versions(root: &Path) -> bool {
+    Git::new(root).keeps()
+}
+
+/// App settings live outside the author space and have their own atomic replacement.
+pub(crate) fn save_app_setting(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::other("missing app config folder"))?;
+    fs::create_dir_all(parent)?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    temporary.write_all(bytes)?;
+    temporary.as_file().sync_all()?;
+    temporary.persist(path).map_err(|error| error.error)?;
+    Ok(())
+}

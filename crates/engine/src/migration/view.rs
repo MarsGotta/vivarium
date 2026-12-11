@@ -1,0 +1,294 @@
+//! What the interface is told about bringing in an existing folder.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::payload::Gender;
+
+/// Where a folder stands in being brought in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum MigrationStage {
+    /// Nothing was asked of the AI yet.
+    Ready,
+    /// The AI's proposal is there for the author to decide.
+    Proposal,
+    /// The conversion is running.
+    Applying,
+    /// The conversion was cut off and nothing is running it.
+    Interrupted,
+    /// The conversion ended.
+    Done,
+}
+
+/// A folder of the space that can be brought in, or one whose bringing in was cut off.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MigrationOffer {
+    /// The folder's name inside the space.
+    pub folder: String,
+    /// The title the work will have.
+    pub title: String,
+    /// Where it stands.
+    pub stage: MigrationStage,
+    /// How many files were converted, when it was cut off.
+    pub done: u32,
+    /// How many files there are to convert.
+    pub total: u32,
+    /// When the conversion started.
+    pub at: Option<String>,
+}
+
+/// How a file of the plan becomes what it becomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum PlanHow {
+    /// Without AI.
+    NoAi,
+    /// The AI separates one file into several roots.
+    AiSplits,
+    /// The AI extracts roots from a file.
+    AiExtracts,
+    /// The author reviews it by hand.
+    ByHand,
+}
+
+/// One row of the table of what becomes what.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanRow {
+    /// The file or folder as it is today, relative to the folder.
+    pub from: String,
+    /// What it becomes.
+    pub to: String,
+    /// What kind of thing that is.
+    pub kind: PlanKind,
+    /// How it is made.
+    pub how: PlanHow,
+    /// What it is called in the kit's words, such as "Raíz · Personaje".
+    pub detail: String,
+}
+
+/// What a row of the plan becomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum PlanKind {
+    /// A character root.
+    Character,
+    /// A relationship root for each pair.
+    Relationships,
+    /// A secret root.
+    Secrets,
+    /// Branches.
+    Branches,
+    /// A document of the work.
+    Document,
+    /// A skill of the author.
+    Skill,
+    /// A file archived as it is.
+    Archived,
+}
+
+/// What the inventory found, with no AI.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Inventory {
+    /// Files of the bible.
+    pub bible: u32,
+    /// Files of the manuscript.
+    pub manuscript: u32,
+    /// The tone and the skills.
+    pub tone_and_skills: u32,
+    /// Files nothing recognizes, relative to the folder.
+    pub unrecognized: Vec<String>,
+}
+
+/// The groups of the proposal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum GroupKind {
+    /// Character roots.
+    Characters,
+    /// Relationship roots.
+    Relationships,
+    /// Secret roots.
+    Secrets,
+    /// Episodes, chapters and parts.
+    Branches,
+}
+
+/// What the author decided about a group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum GroupDecision {
+    /// Not decided yet.
+    Pending,
+    /// Accepted, as proposed or corrected.
+    Accepted,
+    /// Discarded: its files stay as they are.
+    Discarded,
+}
+
+/// What a line of an item says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ItemFieldKind {
+    /// The two sides of a relationship.
+    Between,
+    /// The label of a relationship.
+    Label,
+    /// Who knows a secret.
+    KnownBy,
+    /// What the bible says.
+    FromBible,
+    /// The level of a branch.
+    Level,
+    /// The day a branch was published.
+    Published,
+}
+
+/// One line of an item.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemField {
+    /// What it says.
+    pub kind: ItemFieldKind,
+    /// Its text.
+    pub value: String,
+}
+
+/// One level of the place a part holds in the manuscript: "capítulo" and "5".
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaceLevel {
+    /// What the kit calls the level, as a noun.
+    pub noun: String,
+    /// Its number as the kit writes it.
+    pub number: String,
+    /// The grammatical gender of the noun.
+    pub gender: Gender,
+}
+
+/// The part of the manuscript a fact the bible marks as a draft comes from.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftFrom {
+    /// The part, relative to the folder.
+    pub path: String,
+    /// Where it is in the tree, from the chapter in.
+    pub place: Vec<PlaceLevel>,
+}
+
+/// One root or branch of the proposal.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MigrationItem {
+    /// Identifies it for a correction.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// Whether it stays a draft.
+    pub draft: bool,
+    /// What the proposal says of it.
+    pub fields: Vec<ItemField>,
+    /// The fact the bible marks as a draft, and the part it comes from.
+    pub draft_from: Option<DraftFrom>,
+}
+
+/// One group of the proposal.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MigrationGroup {
+    /// Which group.
+    pub kind: GroupKind,
+    /// What the kit calls it, in the plural.
+    pub label: String,
+    /// The bible file it was extracted from, when the AI made it.
+    pub source: Option<String>,
+    /// Whether the AI made it.
+    pub by_ai: bool,
+    /// What the author decided.
+    pub decision: GroupDecision,
+    /// What it proposes.
+    pub items: Vec<MigrationItem>,
+}
+
+/// Why the conversion could not go on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum MigrationProblem {
+    /// The space keeps no versions, so nothing can be undone.
+    NoVersions,
+    /// A file that would be created already exists.
+    Conflict,
+    /// Something else failed.
+    Failed,
+}
+
+/// Why a file needs the author's hand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum HandReason {
+    /// Nothing recognizes it, and it was archived as it was.
+    Archived,
+    /// Its group was discarded, so it stayed where it was.
+    Left,
+}
+
+/// A file that needs the author's hand.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HandFile {
+    /// The file, relative to the folder.
+    pub path: String,
+    /// Why.
+    pub reason: HandReason,
+}
+
+/// What the migration did.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MigrationReport {
+    /// Roots made.
+    pub roots: u32,
+    /// Branches made.
+    pub branches: u32,
+    /// Facts left as drafts.
+    pub drafts: u32,
+    /// Files that need the author's hand.
+    pub by_hand: Vec<HandFile>,
+}
+
+/// Everything the interface draws of one folder being brought in.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Migration {
+    /// The folder's name inside the space.
+    pub folder: String,
+    /// The title the work will have.
+    pub title: String,
+    /// The folder as the author knows it, with the space's name before it.
+    pub location: String,
+    /// Where it stands.
+    pub stage: MigrationStage,
+    /// What the folder holds.
+    pub inventory: Inventory,
+    /// What becomes what.
+    pub plan: Vec<PlanRow>,
+    /// The proposal, once the AI made it.
+    pub groups: Vec<MigrationGroup>,
+    /// Files converted.
+    pub done: u32,
+    /// Files to convert.
+    pub total: u32,
+    /// What is being converted now.
+    pub current: Option<String>,
+    /// Whether the version from before was saved.
+    pub version_saved: bool,
+    /// When the conversion started.
+    pub at: Option<String>,
+    /// Why it could not go on.
+    pub problem: Option<MigrationProblem>,
+    /// What was done, when it ended.
+    pub report: Option<MigrationReport>,
+}

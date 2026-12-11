@@ -53,7 +53,7 @@ fn context<'a>(work: &Directory, roots: &'a [RootSource], passage: &str) -> Cont
     }
 }
 
-fn mentioned_roots(roots: &[RootSource], passage: &str) -> BTreeSet<String> {
+pub(super) fn mentioned_roots(roots: &[RootSource], passage: &str) -> BTreeSet<String> {
     let names = MentionNames::new(roots.iter().flat_map(|root| {
         std::iter::once(root.name.as_str())
             .chain(root.aliases.iter().map(String::as_str))

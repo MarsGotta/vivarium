@@ -1,0 +1,31 @@
+<header class="bar" data-tauri-drag-region>
+  <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+  <button type="button" class="crumb-home" [attr.aria-label]="copy.back" (click)="voice.hide()">{{ author() }}</button>
+  <span class="crumb-separator">/</span>
+  <span class="crumb-here">{{ copy.title }}</span>
+  <div class="grow" data-tauri-drag-region></div>
+  @if (voice.view(); as view) {
+    <ki-switch size="sm" [checked]="view.polish" [disabled]="voice.busy() || view.blocked" (change)="togglePolish($event)">{{ copy.polish }}</ki-switch>
+  }
+</header>
+<main>
+  <div class="content">
+    <div class="intro">
+      <h1>{{ copy.title }}</h1>
+      <p>{{ copy.intro }}</p>
+    </div>
+    <p class="vv-meta" role="status" [hidden]="!voice.failed()">{{ copy.failed }}</p>
+    @if (voice.view(); as view) {
+      @if (view.blocked) {
+        <p class="vv-meta" role="status">{{ copy.blocked }}</p>
+      } @else {
+        @let kind = view.kinds[0];
+        <div class="columns">
+          <vv-voice-current [kind]="kind" />
+          <vv-voice-ideal [kind]="kind" />
+          <vv-voice-distance [kind]="kind" [log]="view.log" />
+        </div>
+      }
+    }
+  </div>
+</main>

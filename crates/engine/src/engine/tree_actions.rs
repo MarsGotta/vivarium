@@ -1,0 +1,154 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use vivarium_core::{Document, split};
+
+use super::{Engine, branch_node, lock};
+use crate::error::EngineError;
+use crate::index::Mentions;
+use crate::kit::preparation;
+use crate::payload::{BranchMove, MovedBranch, Preparation};
+use crate::{roots, store, tree};
+
+impl Engine {
+    /// Moves an unpublished leaf and returns the resulting tree.
+    ///
+    /// # Errors
+    /// If the move is invalid, files changed outside Vivarium, or the store cannot complete it.
+    pub fn move_branch(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        action: &BranchMove,
+    ) -> Result<MovedBranch, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let directory = store::Directory::open(&work)?;
+        let files = store::review::lock_at(&directory)?;
+        let open = state
+            .open
+            .as_ref()
+            .filter(|open| open.work_id == work_id)
+            .map(|open| (open.branch_id.clone(), open.hash.clone()));
+        let base = open.as_ref().map(|(id, hash)| (id.as_str(), hash.as_str()));
+        let id = tree::move_branch(
+            &mut state.store,
+            &directory,
+            &self.kit,
+            branch_id,
+            action,
+            base,
+        )?;
+        let nodes = tree::scan_open(&directory, &self.kit);
+        if base.is_some_and(|(id, _)| id == branch_id) && id != branch_id {
+            state.open = None;
+            state.reported = None;
+        }
+        let nodes = nodes
+            .iter()
+            .map(|node| branch_node(&nodes, node, &self.kit))
+            .collect();
+        drop(files);
+        drop(state);
+        self.refresh_mentions(&work, work_id);
+        Ok(MovedBranch { id, nodes })
+    }
+
+    /// Reads the local plan, roots and practice guide for the branch currently open.
+    ///
+    /// # Errors
+    /// If the branch is no longer open or its context cannot be read.
+    pub fn branch_preparation(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+    ) -> Result<Option<Preparation>, EngineError> {
+        let (space, work, document) = self.preparation_source(work_id, branch_id)?;
+        let directory = store::Directory::open(&work)?;
+        let nodes = tree::scan_open(&directory, &self.kit);
+        let Some(at) = unfinished(&nodes, branch_id) else {
+            return Ok(None);
+        };
+        let Some(config) = preparation(&self.kit) else {
+            return Ok(None);
+        };
+        let plan = plan_prose(&directory, &nodes, at, &config.plan_level);
+        let practice = read_prose(
+            &store::Directory::open(&space)?,
+            Path::new(&config.practice_guide),
+        );
+        let mentions = Mentions::read_at(directory.clone(), self.root_names(&work)?)?
+            .mentioned_in(branch_id, &document);
+        let (locations, moves_unread) = moved_parts(&directory);
+        let roots = roots::preparation_roots(
+            &directory,
+            plan.as_deref(),
+            &mentions,
+            &nodes,
+            at,
+            &config,
+            &locations,
+        );
+        let preparation = Preparation {
+            plan,
+            plan_label: config.plan_label,
+            roots,
+            practice,
+            moves_unread,
+        };
+        Ok((!is_blank(&preparation)).then_some(preparation))
+    }
+
+    fn preparation_source(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+    ) -> Result<(PathBuf, PathBuf, Arc<Document>), EngineError> {
+        let state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let open = state
+            .open
+            .as_ref()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        Ok((state.root()?.to_owned(), work, open.document.clone()))
+    }
+}
+
+fn is_blank(preparation: &Preparation) -> bool {
+    preparation.plan.is_none()
+        && preparation.practice.is_none()
+        && preparation.roots.is_empty()
+        && !preparation.moves_unread
+}
+
+/// Where parts moved, and whether that record could not be read.
+fn moved_parts(work: &store::Directory) -> (tree::Locations, bool) {
+    tree::Locations::read(work).map_or_else(
+        |_| (tree::Locations::default(), true),
+        |found| (found, false),
+    )
+}
+
+fn unfinished(nodes: &[tree::Node], branch_id: &str) -> Option<usize> {
+    nodes.iter().position(|node| {
+        node.id == branch_id && node.shown != Some(crate::payload::NodeStatus::Published)
+    })
+}
+
+fn plan_prose(
+    work: &store::Directory,
+    nodes: &[tree::Node],
+    at: usize,
+    level: &str,
+) -> Option<String> {
+    std::iter::successors(Some(at), |&i| nodes[i].parent)
+        .find(|&i| nodes[i].level.id == level)
+        .and_then(|i| read_prose(work, Path::new(&nodes[i].id)))
+}
+
+fn read_prose(dir: &store::Directory, path: &Path) -> Option<String> {
+    let source = String::from_utf8(dir.read(path).ok()?).ok()?;
+    let text = split(&source).body.trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}

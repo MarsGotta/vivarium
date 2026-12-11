@@ -1,8 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchView, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { EditorBridge } from '../../state/editor-bridge';
 import { MetricsStore } from '../../state/metrics.store';
+import { DraftStore } from '../../state/draft.store';
+import { DictationStore } from '../../state/dictation.store';
 import { ListenStore } from '../../state/listen.store';
 import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
@@ -11,6 +15,8 @@ import { MetricsPane } from '../metrics';
 import { RootNameDialog, RootPane } from '../roots';
 import { CycleCloseScreen } from './cycle-close';
 import { ConflictDialog } from './conflict-dialog';
+import { DraftDialog } from './draft-dialog';
+import { DictationPill } from './dictation-pill';
 import { EditorPane } from './editor-pane';
 import { Navigator } from './navigator';
 import { Panel } from './panel';
@@ -23,14 +29,19 @@ import { TitleBar } from './title-bar';
 @Component({
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ListenStore, MetricsStore],
-  imports: [MetricsPane, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, ReviewDialog, WorkMap, CycleCloseScreen],
+  providers: [ListenStore, MetricsStore, DraftStore],
+  imports: [KiIcon, KiIconButton, MetricsPane, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, ReviewDialog, WorkMap, CycleCloseScreen, DraftDialog, DictationPill],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
+  host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'dictationShortcut($event)' },
 })
 export class Workspace {
   protected readonly metrics = inject(MetricsStore);
   private readonly engine = inject(Engine);
+  private readonly bridge = inject(EditorBridge);
+  protected readonly focusCopy = es.focus;
+  protected readonly focused = signal(false);
+
   private readonly closeRuns = new Map<string, Promise<ReviewStage>>();
 
   protected readonly runClose = async (workId: string, branchId: string, prepared: boolean): Promise<ReviewStage> => {
@@ -42,8 +53,10 @@ export class Workspace {
     return started;
   };
 
+  private readonly dictation = inject(DictationStore);
   protected readonly listen = inject(ListenStore);
   protected readonly store = inject(WorkStore);
+  protected readonly drafts = inject(DraftStore);
   protected readonly review = inject(ReviewStore);
   protected readonly mapOpen = signal(false);
   protected readonly mapScope = signal('');
@@ -72,6 +85,31 @@ export class Workspace {
   private mapCrumb(): string {
     const scope = this.mapScope();
     return scope ? fill(es.maps.scopeTitle, { scope }) : es.maps.generalTitle;
+  }
+
+  protected enterFocus(): void {
+    if (this.store.resume()) this.store.follow();
+    this.listen.stop();
+    this.setFocus(true);
+  }
+
+  protected leaveFocus(event?: Event): void {
+    if (!this.focused() || this.store.conflict()) return;
+    event?.preventDefault();
+    this.setFocus(false);
+  }
+
+  private setFocus(focused: boolean): void {
+    this.focused.set(focused);
+    this.bridge.editor?.focusCaret();
+    void this.engine.setFocusChrome(focused).catch(() => undefined);
+  }
+
+  /** Option-Space starts and stops the dictation from any field. Nothing else is typed by it. */
+  protected dictationShortcut(event: KeyboardEvent): void {
+    if (event.code !== 'Space' || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    if (!event.repeat) this.dictation.toggle();
   }
 
   protected close(): void {

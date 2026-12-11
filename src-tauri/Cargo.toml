@@ -31,6 +31,12 @@ chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 vivarium-engine = { path = "../crates/engine" }
+# Local dictation. sherpa-onnx runs NVIDIA's Parakeet TDT multilingual model (its int8 export) on the CPU
+# through ONNX Runtime, linked statically (its build script fetches the matching prebuilt library). cpal reads
+# the microphone, and ureq downloads the model when the author asks for it.
+sherpa-onnx = "=2.0.4"
+cpal = "=0.18.2"
+ureq = "=3.6.0"
 
 # The WebDriver plugin the whole checks drive the debug build with. It is not part of the release
 # build: only the debug gates turn the feature on (gdd/checks/build-debug.sh), and the code that
@@ -43,9 +49,9 @@ tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "=0.6.2"
 objc2 = "=0.6.5"
-objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVSpeechSynthesis", "std"] }
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSPasteboard", "NSPasteboardItem", "NSSpellChecker", "block2", "std"] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSDictionary", "NSOrthography", "NSString", "NSTextCheckingResult", "std"] }
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioApplication", "AVSpeechSynthesis", "block2", "std"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSOpenPanel", "NSSavePanel", "NSWindow", "NSPasteboard", "NSPasteboardItem", "NSSpellChecker", "block2", "std"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSDictionary", "NSOrthography", "NSString", "NSURL", "NSTextCheckingResult", "std"] }
 
 [features]
 e2e-webdriver = ["dep:tauri-plugin-wdio-webdriver", "vivarium-engine/e2e-webdriver"]

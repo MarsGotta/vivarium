@@ -33,11 +33,31 @@ if (args[0] === '--version') {
 } else {
   assert.equal(args[0], '-p');
   try {
-    await review();
+    if (config.review === 'new-tree') newTree();
+    else await review();
   } catch (error) {
     writeFileSync(file('error'), String(error.stack ?? error));
     process.exitCode = 1;
   }
+}
+
+function newTree() {
+  assert.match(process.cwd(), /\/vivarium-new-tree-[^/]+$/);
+  assert.ok(args.includes('--setting-sources='));
+  assert.ok(args.includes('--strict-mcp-config'));
+  assert.ok(args.includes('--no-session-persistence'));
+  assert.equal(option('--tools'), '');
+  assert.deepEqual(JSON.parse(option('--mcp-config')), { mcpServers: {} });
+  assert.equal(option('--output-format'), 'json');
+  assert.match(readFileSync(0, 'utf8'), /Una farera se queda en el faro/);
+  out({ type: 'result', is_error: false, structured_output: {
+    answer: '¿Qué está dispuesta a dejar la nieta?',
+    zeed: { premise: 'Una farera se niega a dejar el faro automatizado.', centralProblem: 'Qué está dispuesta a dejar la nieta.', intention: '' },
+    roots: [
+      { typeId: 'Character', name: 'La abuela', description: 'Farera jubilada.' },
+      { typeId: 'Character', name: 'La nieta', description: 'Viene a llevársela y acaba quedándose.' },
+    ],
+  } });
 }
 
 // Model the CLI's unsafe defaults so a test fails if the work's settings or servers can load.
@@ -62,7 +82,8 @@ async function review() {
   assert.match(process.cwd(), chatting ? /\/vivarium-chat-[^/]+$/ : /\/vivarium-review-[^/]+$/);
   assert.ok(args.includes('--setting-sources='));
   assert.equal(option('--tools'), '');
-  if (!chatting) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const migrating = config.review.startsWith('migration');
+  if (!chatting && !migrating) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   writeFileSync(file('pid'), String(process.pid));
   const { mcpServers } = JSON.parse(option('--mcp-config'));
   assert.deepEqual(Object.keys(mcpServers), ['vivarium']);
@@ -82,10 +103,35 @@ async function review() {
   }
   const call = await connect(url, headers);
   out({ type: 'system', subtype: 'init', model: 'claude-fixture', mcp_servers: [{ name: 'vivarium', status: 'connected' }] });
-  if (chatting) await chat(call, readFileSync(0, 'utf8'));
+  if (chatting) {
+    const prompt = readFileSync(0, 'utf8');
+    if (config.review.startsWith('draft-')) await draft(call, prompt);
+    else await chat(call, prompt);
+  } else if (migrating) await migrationTools(call);
   else if (config.review.startsWith('close')) await closeTools(call);
   else if (config.review.startsWith('discuss')) await discussionTools(call);
   else await reviewTools(call);
+}
+
+async function draft(call, prompt) {
+  assert.ok(prompt.includes(config.BRANCH));
+  assert.ok(args.includes('--strict-mcp-config'));
+  assert.equal(option('--permission-mode'), 'dontAsk');
+  const tools = await call('tools/list');
+  assert.deepEqual(tools.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_draft']);
+  const branch = await call('read_branch', { branch: config.BRANCH });
+  assert.equal(branch.isError, false);
+  writeFileSync(file('prompt'), prompt);
+  const prose = config.review === 'draft-second' ? 'El farol seguía encendido.' : 'Iris dejó el farol.\n\n—Gracias por subir.';
+  if (config.review === 'draft-hold') await waitFor('finish');
+  if (config.review === 'draft-invalid') {
+    assert.equal((await call('propose_draft', { prose, advances: '', invented: '', decided: '' })).isError, true);
+  } else {
+    assert.equal((await call('propose_draft', {
+      prose, advances: 'Iris deja el farol.', invented: 'Sube la marea.', decided: 'Nora espera junto a la verja.',
+    })).isError, false);
+  }
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'Este texto no es una propuesta.' });
 }
 
 function chatText(text) {
@@ -168,6 +214,51 @@ async function proposeDocuments(call, graph, branches) {
   })).isError, true);
 }
 
+// Bringing in the author's folder: the agent reads it through the migration's tools and proposes the groups the
+// bible's prose holds. The bible of the legacy-tidewater fixture says what each quote is.
+async function migrationTools(call) {
+  const tool = reportingTools(call);
+  assert.match(args.at(-1), /list_legacy_files/);
+  assert.equal(option('--tools'), '');
+  const listed = await tool('list_legacy_files', {});
+  assert.equal(listed.isError, false);
+  const { folder, files } = JSON.parse(listed.content[0].text);
+  assert.equal(folder, 'tidewater');
+  const source = (role) => files.find((file) => file.role === role).path;
+  const read = async (path) => {
+    const answer = await tool('read_legacy_file', { path });
+    assert.equal(answer.isError, false);
+    return answer.content[0].text;
+  };
+  // A path the folder does not list is refused, and nothing outside it is read.
+  assert.equal((await tool('read_legacy_file', { path: '../redes/calendario.md' })).isError, true);
+  assert.match(await read(source('relationships')), /Theo y Nora, después/);
+  assert.match(await read(source('secrets')), /Las cartas/);
+  if (config.review === 'migration-hold') await waitFor('resume');
+  const rejected = await tool('propose_group', { group: 'relationships', source: source('relationships'), items: [{ name: 'Fuera', quote: 'No está en la biblia.' }] });
+  assert.equal(rejected.isError, true);
+  const relationships = await tool('propose_group', {
+    group: 'relationships',
+    source: source('relationships'),
+    items: [
+      { name: 'Nora e Iris', between: ['Nora Vance', 'Iris Calloway'], label: 'la marea entre ellas', quote: 'Comparten un barco desde los quince y nunca han hablado de quién lo paga.' },
+      {
+        name: 'Theo y Nora, después', between: ['Theo', 'Nora Vance'], label: 'tregua', quote: 'Theo y Nora hacen las paces.',
+        draft_from: 'manuscript/ep3-fiesta-de-la-cosecha/cap-05-iris/parte-2.md',
+      },
+    ],
+  });
+  assert.equal(relationships.isError, false);
+  const secrets = await tool('propose_group', {
+    group: 'secrets',
+    source: source('secrets'),
+    items: [{ name: 'Las cartas', known_by: [{ who: 'Nora Vance', since: 'always' }], quote: 'Nora guarda las cartas que Iris nunca recibió.' }],
+  });
+  assert.equal(secrets.isError, false);
+  writeFileSync(file('proposed'), '');
+  out({ type: 'result', subtype: 'success', is_error: false });
+}
+
 function reportingTools(call) {
   let turn = 0;
   return async (name, arguments_) => {
@@ -206,7 +297,26 @@ async function closeTools(call) {
     ? 'Nora no suelta las cartas;\r\nIris ha visto el cordel asomar\r\ndel abrigo.'
     : 'Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo.';
   assert.equal((await propose('where-we-are.md', old, state)).isError, false);
+  if (config.review.startsWith('close-voice')) await voiceTools(tool);
   out({ type: 'result', subtype: 'success', is_error: false });
+}
+
+// What the close's agent does about the author's voice: it reads both voices, quotes the part for a
+// trait of how the author writes today and, as a gap toward the ideal voice, for a habit it would cut.
+async function voiceTools(tool) {
+  const voice = JSON.parse((await tool('read_voice', {})).content[0].text);
+  writeFileSync(file('voice'), JSON.stringify(voice));
+  const quote = 'con las manos hundidas en el chaquetón, y Nora contaba';
+  const trait = await tool('propose_voice', { toward: 'current', text: 'Cortas la explicación después del gesto.', quote });
+  writeFileSync(file('trait-kept'), JSON.stringify(trait.isError === false));
+  const gap = await tool('propose_voice', {
+    toward: 'ideal', text: 'Explicar después del gesto', quote, cut: ', y Nora contaba',
+  });
+  writeFileSync(file('gap-kept'), JSON.stringify(gap.isError === false));
+  const outside = await tool('propose_voice', { toward: 'current', text: 'Una cita inventada.', quote: 'No está en la parte.' });
+  writeFileSync(file('invented-refused'), JSON.stringify(outside.isError === true));
+  const repeated = await tool('propose_voice', { toward: 'current', text: 'Cortas la explicación después del gesto.', quote });
+  writeFileSync(file('repeat-same-card'), JSON.stringify(repeated.isError === false));
 }
 
 async function reviewTools(call) {

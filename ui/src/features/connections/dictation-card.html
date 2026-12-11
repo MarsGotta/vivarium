@@ -1,0 +1,59 @@
+<ki-card variant="outlined">
+  @let model = dictation.model();
+  @if (model) {
+    @switch (model.kind) {
+      @case ('absent') {
+        <div class="service-row">
+          <div class="service-icon" aria-hidden="true"><ki-icon name="audio-lines" /></div>
+          <div class="service-name">
+            <strong>{{ copy.name }} <span class="vv-meta optional">{{ copy.optional }}</span></strong>
+            <span class="vv-meta">{{ offer(model.total) }}</span>
+          </div>
+          <ki-button variant="secondary" size="sm" (click)="dictation.download()">{{ copy.download }}</ki-button>
+        </div>
+      }
+      @case ('downloading') {
+        <div class="service-row">
+          <div class="service-icon" aria-hidden="true"><ki-icon name="audio-lines" /></div>
+          <div class="progress">
+            <div class="progress-head">
+              <strong>{{ copy.name }}</strong>
+              <span class="vv-meta" role="status">{{ progress(model.received, model.total) }}</span>
+            </div>
+            <ki-progress [value]="percent(model.received, model.total)" [label]="copy.downloading" />
+            <span class="vv-meta">{{ copy.privacy }}</span>
+          </div>
+          <ki-button variant="quaternary" size="sm" (click)="dictation.pause()">{{ copy.pause }}</ki-button>
+        </div>
+      }
+      @case ('partial') {
+        <div class="detail">
+          <div class="detail-header">
+            <div class="service-icon" aria-hidden="true"><ki-icon name="audio-lines" /></div>
+            <div class="service-name">
+              <strong>{{ copy.name }}</strong>
+              <span class="service-status" role="status"><ki-status tone="warning" />{{ interrupted(model.received, model.total) }}</span>
+            </div>
+          </div>
+          <ki-progress [value]="percent(model.received, model.total)" [label]="copy.interruptedLabel" />
+          <p>{{ copy.resumeNote }}</p>
+          <div class="detail-actions">
+            <ki-button variant="primary" size="sm" (click)="dictation.download()">{{ copy.resume }}</ki-button>
+            <ki-button variant="quaternary" size="sm" (click)="dictation.remove()">{{ copy.cancel }}</ki-button>
+          </div>
+        </div>
+      }
+      @case ('ready') {
+        <div class="service-row">
+          <div class="service-icon" aria-hidden="true"><ki-icon name="audio-lines" /></div>
+          <div class="service-name">
+            <strong>{{ copy.name }}</strong>
+            <span class="vv-meta">{{ ready(model.total) }}</span>
+          </div>
+          <span class="service-status" role="status"><ki-status tone="success" />{{ copy.ready }}</span>
+        </div>
+        <p class="attribution">{{ attribution }}</p>
+      }
+    }
+  }
+</ki-card>

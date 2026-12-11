@@ -1,0 +1,31 @@
+@if (drafts.active(); as draft) {
+  <section [attr.aria-label]="copy.label">
+    <div class="draft-header">
+      <div class="draft-title">
+        <ki-icon class="draft-pen" name="pen-line" aria-hidden="true" />
+        <span>{{ copy.model }}</span>
+        <span class="vv-meta">{{ versionLabel() }}</span>
+        <div class="draft-navigation">
+          <ki-icon-button variant="quaternary" size="xs" [label]="copy.previous" [disabled]="disabled() || drafts.activeIndex() <= 0" (click)="step(-1)">
+            <ki-icon name="chevron-left" />
+          </ki-icon-button>
+          <ki-icon-button variant="quaternary" size="xs" [label]="copy.next" [disabled]="disabled() || drafts.activeIndex() >= drafts.versions().length - 1" (click)="step(1)">
+            <ki-icon name="chevron-right" />
+          </ki-icon-button>
+        </div>
+      </div>
+      <div class="draft-note">
+        <div><p class="vv-eyebrow">{{ copy.advances }}</p><span>{{ draft.note.advances }}</span></div>
+        <div><p class="vv-eyebrow">{{ copy.invented }}</p><span>{{ draft.note.invented }}</span></div>
+        <div><p class="vv-eyebrow">{{ copy.decided }}</p><span>{{ draft.note.decided }}</span></div>
+      </div>
+    </div>
+    <div #host class="vv-prose draft-prose"></div>
+    <div class="draft-actions">
+      <ki-button variant="primary" size="sm" [disabled]="disabled() || !hasText() || drafts.through()?.stale === true" (click)="drafts.accept(draft.id)">{{ copy.accept }}</ki-button>
+      <ki-button variant="secondary" size="sm" [disabled]="!drafts.canGenerate() || disabled()" (click)="drafts.again(draft.id)">{{ copy.again }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [disabled]="disabled()" (click)="drafts.discard(draft.id)">{{ copy.discard }}</ki-button>
+      <span class="vv-meta">{{ copy.editable }}</span>
+    </div>
+  </section>
+}

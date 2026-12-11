@@ -1,0 +1,40 @@
+<ki-card variant="outlined">
+  <button slot="header" class="prepare-toggle" type="button" aria-controls="prepare-context"
+    [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+    <ki-icon name="book-open" aria-hidden="true" />
+    <strong>{{ copy.title }}</strong>
+    <span class="vv-meta">{{ summary() }}</span>
+  </button>
+  @if (expanded()) {
+    <div class="prepare-context" id="prepare-context">
+      @if (context().plan; as plan) {
+        <section>
+          <p class="vv-eyebrow">{{ context().plan_label }}</p>
+          <p class="source">{{ plan }}</p>
+        </section>
+      }
+      @if (cast().length || mentions().length) {
+        <section>
+          @if (cast().length) {
+            <p class="vv-eyebrow">{{ copy.cast }}</p>
+            @for (root of cast(); track root) {
+              <p><strong>{{ root.name }}</strong>@if (details(root); as detail) { {{ ' · ' + detail }} }</p>
+            }
+          }
+          @if (mentions().length) {
+            <p class="vv-eyebrow">{{ copy.mentions }}</p>
+            @for (root of mentions(); track root) {
+              <p><strong>{{ root.name }}</strong>@if (details(root); as detail) { {{ ' · ' + detail }} }</p>
+            }
+          }
+        </section>
+      }
+      @if (context().practice; as practice) {
+        <section>
+          <p class="vv-eyebrow">{{ copy.practice }}</p>
+          <p class="source">{{ practice }}</p>
+        </section>
+      }
+    </div>
+  }
+</ki-card>

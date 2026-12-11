@@ -2,11 +2,12 @@
 
 mod concepts;
 pub(crate) mod proposals;
+pub(crate) use concepts::{folder_slug, proposed_root, root_slug};
 
 pub(crate) use concepts::{
     OpenRoot, RootSource, agent_root, catalogue, create, create_group, edit_text, link_path,
-    live_id, move_to_group, preview, reference_path, reorder, review_graph, root_files,
-    root_sources,
+    live_id, move_to_group, preparation_roots, preview, reference_path, reorder, review_graph,
+    root_files, root_sources,
 };
 
 use std::fs;

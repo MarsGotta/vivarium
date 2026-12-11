@@ -1,0 +1,28 @@
+<div class="column">
+  @if (step() > 0) {
+    <vv-bring-in-steps [current]="step()" />
+  }
+  @if (problemText(); as text) {
+    <ki-alert tone="warning" [heading]="copy.problemHeading">{{ text }}</ki-alert>
+  }
+  @switch (store.screen()) {
+    @case ('choose') {
+      <section class="choose" [attr.aria-label]="copy.choose">
+        <h1>{{ copy.choose }}</h1>
+        @for (offer of store.candidates(); track offer.folder) {
+          <ki-button variant="secondary" size="sm" (click)="store.show(offer.folder)">{{ offer.title }}</ki-button>
+        }
+      </section>
+    }
+    @case ('inventory') { <vv-inventory-step /> }
+    @case ('plan') { <vv-plan-step /> }
+    @case ('applying') { <vv-applying-step /> }
+    @case ('interrupted') {
+      @if (store.view(); as view) {
+        <vv-stopped-card [done]="view.done" [total]="view.total" [at]="view.at" [busy]="store.busy()"
+          (resumed)="store.resume(view.folder)" (undone)="store.undo(view.folder)" />
+      }
+    }
+    @case ('report') { <vv-report-step /> }
+  }
+</div>

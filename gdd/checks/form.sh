@@ -46,6 +46,9 @@ judge clippy env CLIPPY_CONF_DIR="$(dirname "$CLIPPY")" cargo clippy --workspace
   -D warnings -D unreachable_pub -F clippy::too_many_lines
 judge cargo-deny-core "$CHECKS/.tools/cargo-deny" --manifest-path crates/core/Cargo.toml --locked --config "$DENY_CORE" check bans
 judge cargo-deny-engine "$CHECKS/.tools/cargo-deny" --manifest-path crates/engine/Cargo.toml --locked --config "$DENY_ENGINE" check bans
+# The app crate links third-party native code (sherpa-onnx, ONNX Runtime) and bundles more crates than the core and
+# the engine: its licenses must allow Apache-2.0 distribution. Its config sits beside the others.
+judge cargo-deny-app-licenses "$CHECKS/.tools/cargo-deny" --manifest-path src-tauri/Cargo.toml --locked --config "$CHECKS/deny-app.toml" check licenses
 judge lizard "$CHECKS/.venv/bin/lizard" --languages rust --CCN 10 --length 1000 --arguments 100 --warnings_only crates src-tauri/src
 judge ngc "$BIN/ngc" -p "$TSCONFIG"
 judge eslint "$BIN/eslint" --no-inline-config --max-warnings 0 --config "$ESLINT" ui/src

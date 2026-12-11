@@ -1,0 +1,42 @@
+<div class="wizard-column">
+  <div class="wizard-heading">
+    <p class="vv-eyebrow">{{ copy.stepOne }}</p>
+    <h1>{{ copy.heading }}</h1>
+    @if (kit(); as kind) { <p class="wizard-description">{{ kind.introduction }}</p> }
+  </div>
+  <ki-input #titleField [label]="copy.name" [helpText]="copy.nameHint" [value]="name()" (input)="name.set(titleField.value)" />
+  @if (kit(); as kind) {
+    <fieldset>
+      <legend>
+        {{ copy.kit }}
+        <ki-tooltip [label]="help.kit" placement="top">
+          <ki-icon-button variant="quaternary" size="xs" [label]="help.kitLabel"><ki-icon name="circle-help" /></ki-icon-button>
+        </ki-tooltip>
+      </legend>
+      <div class="wizard-options">
+        <div class="wizard-option" aria-current="true"><strong>{{ kind.name }}</strong><span class="vv-meta">{{ kind.description }}</span></div>
+        @for (later of copy.laterKits; track later) {
+          <button type="button" class="wizard-option" disabled><strong>{{ later }}</strong><span class="vv-meta">{{ copy.laterKit }}</span></button>
+        }
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>{{ copy.form }}</legend>
+      <div class="wizard-options">
+        @for (choice of kind.forms; track choice.id) {
+          <button type="button" class="wizard-option" [attr.aria-pressed]="form() === choice.id" (click)="form.set(choice.id)">
+            <strong>{{ choice.label }}</strong><span class="vv-meta">{{ choice.description }}</span>
+          </button>
+        }
+      </div>
+    </fieldset>
+  }
+  @if (error()) { <ki-alert tone="warning">{{ error() }}</ki-alert> }
+  <div class="wizard-actions details-actions">
+    <ki-button variant="quaternary" (click)="cancelled.emit()">{{ copy.cancel }}</ki-button>
+    <span class="wizard-grow"></span>
+    <ki-button variant="primary" [disabled]="!ready()" (click)="advanced.emit()">
+      {{ connected() ? copy.next : copy.manualNext }}
+    </ki-button>
+  </div>
+</div>

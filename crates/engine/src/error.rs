@@ -20,6 +20,9 @@ pub enum EngineError {
     /// The comment can no longer be applied at its original quote.
     #[error("the comment anchor has changed")]
     StaleComment,
+    /// A new folder would replace an existing entry.
+    #[error("the folder already exists")]
+    FolderTaken,
     /// The request does not make sense.
     #[error("invalid request: {0}")]
     Invalid(String),
@@ -36,6 +39,7 @@ impl EngineError {
             EngineError::NotASpace => (ErrorCode::NotASpace, None),
             EngineError::NotFound(what) => (ErrorCode::NotFound, Some(what.clone())),
             EngineError::ExternalEditConflict => (ErrorCode::ExternalEditConflict, None),
+            EngineError::FolderTaken => (ErrorCode::FolderTaken, None),
             EngineError::StaleComment => (ErrorCode::StaleComment, None),
             EngineError::SaveFailed(why) => (ErrorCode::SaveFailed, Some(why.clone())),
             EngineError::Invalid(why) => (ErrorCode::Invalid, Some(why.clone())),
@@ -48,6 +52,7 @@ impl EngineError {
 impl From<std::io::Error> for EngineError {
     fn from(error: std::io::Error) -> Self {
         match error.kind() {
+            std::io::ErrorKind::AlreadyExists => EngineError::FolderTaken,
             std::io::ErrorKind::NotFound => EngineError::NotFound(error.to_string()),
             _ => EngineError::Io(error.to_string()),
         }

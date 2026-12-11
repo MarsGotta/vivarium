@@ -4,6 +4,10 @@ import { client } from './client';
 /** The engine as the screens use it: one injectable over the typed client. */
 @Injectable({ providedIn: 'root' })
 export class Engine {
+  readonly draftState = client.draftState;
+  readonly draftDirection = client.draftDirection;
+  readonly draftAction = client.draftAction;
+  readonly onDraftUpdated = client.onDraftUpdated;
   readonly spellingSettings = client.spellingSettings;
   readonly onSpellingSettingsChanged = client.onSpellingSettingsChanged;
   readonly checkSpelling = client.checkSpelling;
@@ -11,6 +15,9 @@ export class Engine {
   readonly claudeAuth = client.claudeAuth;
   readonly cancelClaudeAuth = client.cancelClaudeAuth;
   readonly claudeSetup = client.claudeSetup;
+  readonly codexConnection = client.codexConnection;
+  readonly cancelCodexLogin = client.cancelCodexLogin;
+  readonly startConsistency = client.startConsistency;
   readonly startReview = client.startReview;
   readonly discussComment = client.discussComment;
   readonly cancelReview = client.cancelReview;
@@ -24,6 +31,25 @@ export class Engine {
   readonly speechVoices = client.speechVoices;
   readonly speechControl = client.speechControl;
   readonly onSpeech = client.onSpeech;
+  readonly defaultAuthorFolder = client.defaultAuthorFolder;
+  readonly pickAuthorFolder = client.pickAuthorFolder;
+  readonly previewSpace = client.previewSpace;
+  readonly chooseSpace = client.chooseSpace;
+  readonly locateMissingWork = client.locateMissingWork;
+  readonly forgetMissingWork = client.forgetMissingWork;
+  readonly newTreeOptions = client.newTreeOptions;
+  readonly saveTreeDraft = client.saveTreeDraft;
+  readonly discardTreeDraft = client.discardTreeDraft;
+  readonly discussTree = client.discussTree;
+  readonly createTree = client.createTree;
+  readonly dictationModel = client.dictationModel;
+  readonly dictationDownload = client.dictationDownload;
+  readonly dictationPause = client.dictationPause;
+  readonly dictationRemove = client.dictationRemove;
+  readonly dictationStart = client.dictationStart;
+  readonly dictationStop = client.dictationStop;
+  readonly onDictationModel = client.onDictationModel;
+  readonly onDictation = client.onDictation;
   readonly spaceStatus = client.spaceStatus;
   readonly confirmClose = client.confirmClose;
   readonly openWork = client.openWork;
@@ -57,6 +83,9 @@ export class Engine {
   readonly checkNorm = client.checkNorm;
   readonly fixNorm = client.fixNorm;
   readonly addOptions = client.addOptions;
+  readonly setFocusChrome = client.setFocusChrome;
+  readonly moveBranch = client.moveBranch;
+  readonly branchPreparation = client.branchPreparation;
   readonly addBranch = client.addBranch;
   readonly branchVersions = client.branchVersions;
   readonly versionText = client.versionText;
@@ -66,6 +95,18 @@ export class Engine {
   readonly runCycleClose = client.runCycleClose;
   readonly decideCycleClose = client.decideCycleClose;
   readonly finishCycleClose = client.finishCycleClose;
+  readonly migrationOffers = client.migrationOffers;
+  readonly migration = client.migration;
+  readonly runMigrationProposal = client.runMigrationProposal;
+  readonly decideMigrationGroup = client.decideMigrationGroup;
+  readonly correctMigrationItem = client.correctMigrationItem;
+  readonly applyMigration = client.applyMigration;
+  readonly undoMigration = client.undoMigration;
+  readonly onMigrationChanged = client.onMigrationChanged;
+  readonly voice = client.voice;
+  readonly setVoicePolish = client.setVoicePolish;
+  readonly markVoice = client.markVoice;
+  readonly editVoice = client.editVoice;
   readonly appearance = client.appearance;
   readonly onAppearanceChanged = client.onAppearanceChanged;
   readonly setBranchPlanned = client.setBranchPlanned;

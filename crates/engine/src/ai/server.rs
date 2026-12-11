@@ -43,6 +43,7 @@ pub(crate) struct Vivarium {
     pub(super) scope: Option<Arc<Scope>>,
     pub(super) chat: Option<Arc<chat::Scope>>,
     pub(super) close: Option<Arc<super::close::Scope>>,
+    pub(super) migration: Option<Arc<super::migration::Scope>>,
 }
 
 impl Vivarium {
@@ -65,6 +66,7 @@ impl Vivarium {
             scope: None,
             chat: None,
             close: None,
+            migration: None,
         })
     }
 
@@ -83,7 +85,7 @@ impl Vivarium {
     }
 
     pub(super) fn for_chat(mut self, scope: Arc<chat::Scope>) -> Option<Self> {
-        self.tools = Arc::new(tools::for_chat()?);
+        self.tools = Arc::new(tools::for_chat(scope.drafting)?);
         self.chat = Some(scope);
         Some(self)
     }
@@ -91,6 +93,12 @@ impl Vivarium {
     pub(super) fn for_close(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
         self.close = Some(scope);
         self.tools = Arc::new(tools::for_close()?);
+        Some(self)
+    }
+
+    pub(super) fn for_migration(mut self, scope: Arc<super::migration::Scope>) -> Option<Self> {
+        self.migration = Some(scope);
+        self.tools = Arc::new(tools::for_migration()?);
         Some(self)
     }
 
@@ -108,6 +116,10 @@ impl Vivarium {
                 .close
                 .as_ref()
                 .is_none_or(|scope| !scope.stop.is_cancelled())
+            && self
+                .migration
+                .as_ref()
+                .is_none_or(|scope| !scope.stop.is_cancelled())
             && self.directory.is_current())
         .then_some(&self.directory)
     }
@@ -116,9 +128,14 @@ impl Vivarium {
         if !self.tools.iter().any(|tool| tool.name == name) {
             return tools::refused(format!("there is no tool called {name}"));
         }
+        let read_target = self.scope.as_ref().is_some_and(|scope| {
+            name == "read_branch"
+                && arguments.get("branch").and_then(serde_json::Value::as_str)
+                    == Some(&scope.branch)
+        });
         let result = tools::call(self, name, arguments);
         if let Some(scope) = &self.scope {
-            scope.record_tool(name, result.is_error == Some(true));
+            scope.record_tool(name, read_target, result.is_error == Some(true));
         }
         result
     }
@@ -136,8 +153,10 @@ impl Vivarium {
 impl ServerHandler for Vivarium {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(if self.close.is_some() {
-                "Read the work with Vivarium's tools. Submit root and state changes with propose_change for the author's decision."
+            .with_instructions(if self.migration.is_some() {
+                "Read the author's existing folder with Vivarium's tools. Submit the relationships and the secrets with propose_group for the author's decision."
+            } else if self.close.is_some() {
+                "Read the work with Vivarium's tools. Submit root and state changes with propose_change, and voice changes with propose_voice, for the author's decision."
             } else if self.chat.is_some() {
                 "Vivarium's read-only work context and proposal tools. Proposals await the author's decision."
             } else if self.scope.as_ref().is_some_and(|scope| scope.discussion.is_some()) {

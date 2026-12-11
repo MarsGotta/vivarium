@@ -6,6 +6,10 @@
 
   <div class="row">
     <nav [attr.aria-label]="copy.sections">
+      <button type="button" class="vv-row" [attr.aria-current]="section() === 'dictation' ? 'page' : null"
+        (click)="section.set('dictation')">
+        <ki-icon name="mic" aria-hidden="true" />{{ copy.dictation }}
+      </button>
       <button type="button" class="vv-row" [attr.aria-current]="section() === 'spelling' ? 'page' : null"
         (click)="section.set('spelling')">
         <ki-icon name="spell-check" aria-hidden="true" />{{ spellingLabel }}
@@ -19,6 +23,8 @@
     <main>
       @if (section() === 'spelling') {
         <vv-spelling-settings />
+      } @else if (section() === 'dictation') {
+        <vv-dictation-settings />
       } @else {
         <div class="panel">
           <h2 class="panel-title">{{ copy.appearance }}</h2>

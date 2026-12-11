@@ -16,6 +16,12 @@ static APPENDS: Mutex<()> = Mutex::new(());
 
 pub(super) const LOG: &str = ".vivarium/decisions.jsonl";
 
+#[derive(Deserialize, Serialize)]
+pub(crate) struct DraftAuthorship {
+    pub(crate) text: String,
+    pub(crate) rewritten: bool,
+}
+
 #[derive(Serialize)]
 pub(crate) struct Decision<'a> {
     pub(crate) date: &'a str,
@@ -82,6 +88,19 @@ pub(crate) enum Action<'a> {
         decided_by: CommentAuthor,
         reason: Option<&'a str>,
     },
+    Draft {
+        decision_id: &'a str,
+        draft_id: &'a str,
+    },
+    AcceptDraft {
+        decision_id: &'a str,
+        draft_id: &'a str,
+        paragraphs: &'a [DraftAuthorship],
+    },
+    DiscardDraft {
+        decision_id: &'a str,
+        draft_id: &'a str,
+    },
     Check {
         norm_warnings: usize,
         consistency: bool,
@@ -138,7 +157,10 @@ fn open_log(work_path: &Path) -> io::Result<File> {
 fn has_decision(bytes: &[u8], branch: &str, id: &str) -> bool {
     bytes.split(|byte| *byte == b'\n').any(|line| {
         serde_json::from_slice::<serde_json::Value>(line).is_ok_and(|value| {
-            value["branch"] == branch && (value["commentId"] == id || value["proposalId"] == id)
+            value["branch"] == branch
+                && (value["commentId"] == id
+                    || value["proposalId"] == id
+                    || value["decisionId"] == id)
         })
     })
 }

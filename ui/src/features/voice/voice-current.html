@@ -1,0 +1,17 @@
+<section>
+  <div class="heading"><h2>{{ copy.current }}</h2><ki-button variant="quaternary" size="xs" [hidden]="editor.text() !== null" (click)="editor.begin(kind().traits.join('\n'))">{{ copy.edit }}</ki-button></div>
+  <span class="vv-meta kind">{{ kind().name }}</span>
+  @if (editor.text(); as text) {
+    <label class="form">{{ copy.traitsField }}
+      <textarea rows="6" [value]="text" (input)="editor.type($event)" spellcheck="false"></textarea>
+    </label>
+    <div class="form-actions">
+      <ki-button variant="secondary" size="xs" [disabled]="voice.busy()" (click)="editor.save()">{{ copy.save }}</ki-button>
+      <ki-button variant="quaternary" size="xs" (click)="editor.cancel()">{{ copy.cancel }}</ki-button>
+    </div>
+  } @else {
+    @for (trait of kind().traits; track $index) {
+      <div class="trait"><ki-icon name="check" aria-hidden="true" />{{ trait }}</div>
+    }
+  }
+</section>

@@ -1,0 +1,74 @@
+.work {
+  position: relative;
+  display: block;
+}
+
+.work-title {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 500;
+}
+
+/* The whole card opens the work: the title's button stretches over it. */
+.work-open {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.work-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.work-open:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 4px;
+}
+
+.work-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* The card's footer, as Biblioteca.dc.html draws it: the next planned delivery at its right. */
+.work-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-3);
+}
+
+.delivery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.delivery ki-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.work-detail { display: flex; flex-direction: column; gap: 16px; }
+.where { display: flex; flex-direction: column; gap: 4px; }
+.state { margin: 0; font: italic 17px/28px var(--vv-font-prose); }
+.missing { display: block; max-width: 380px; }
+.missing h2 { margin: 0; font: 500 20px/28px var(--vv-font-prose); color: var(--vv-ink-2); }
+.missing-body { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.missing-status { display: inline-flex; align-items: center; gap: 6px; color: var(--vv-ink); }
+.missing .display-path { font: 12px var(--vv-font-mono); color: var(--vv-ink-3); overflow-wrap: anywhere; }

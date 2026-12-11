@@ -12,10 +12,13 @@
 //! The reads of the space's git history are here too, in [`history`], and its versions in [`versions`]: the
 //! store owns git.
 
+pub(crate) mod creation;
 mod git;
 mod history;
 pub(crate) mod index;
 mod integrity;
+mod library;
+mod reorder;
 mod versions;
 
 mod decisions;
@@ -41,12 +44,14 @@ use rustix::fs::{
 use rustix::io::Errno;
 use sha2::{Digest, Sha256};
 
-pub(crate) use decisions::{Action, Decision};
+pub(crate) use decisions::{Action, Decision, DraftAuthorship};
 pub(crate) use directory::Directory;
 pub(crate) use history::last_saved;
 pub(crate) use integrity::ReviewIntegrity;
+pub(crate) use reorder::{Change, recover as recover_branch_move};
 pub(crate) use versions::{
-    Outcome, SavedFile, bytes_of, close_saved, list, record, record_close, recover,
+    Outcome, SavedFile, bytes_of, close_saved, is_snapshot, list, record, record_close,
+    record_snapshot, recover,
 };
 
 /// When the files that are waiting may be put into a version.
@@ -54,6 +59,19 @@ pub(crate) use versions::{
 pub(crate) enum Moment {
     AfterPause,
     Now,
+}
+
+/// The files git would track inside `scope` (folders of the space): tracked or not yet tracked, and not
+/// ignored by the space's own rules. None when git refused or the space keeps no versions.
+pub(crate) fn tracked_files(root: &Path, scope: &[&str]) -> Option<Vec<String>> {
+    let out = git::Git::new(root).read(&["ls-files", "-co", "--exclude-standard", "-z"], scope)?;
+    Some(
+        String::from_utf8_lossy(&out)
+            .split('\0')
+            .filter(|path| !path.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    )
 }
 
 /// The write path for an open space and the saved bytes waiting for its next version.
@@ -67,6 +85,7 @@ pub(crate) struct Store {
     saved_at: Option<Instant>,
     expects_repository: bool,
     review_writes: Weak<ReviewIntegrity>,
+    library_files: library::LibraryFiles,
 }
 
 impl Store {
@@ -184,6 +203,32 @@ impl Store {
         Ok(())
     }
 
+    /// Moves a file to a place where nothing is yet, making the folders above it, without ever
+    /// replacing anything: the bytes that were at `from` are the bytes at `to`.
+    pub(crate) fn archive(&mut self, from: &Path, to: &Path) -> io::Result<()> {
+        if let Some(parent) = to.parent() {
+            create_dir(parent)?;
+        }
+        move_if_absent(CWD, from, to).map_err(io::Error::from)?;
+        self.pending.remove(from);
+        Ok(())
+    }
+
+    /// Removes a file, only when it holds the bytes whose hash is `base`: what another program put there
+    /// meanwhile stays where it is.
+    pub(crate) fn remove(&mut self, path: &Path, base: &str) -> Result<(), WriteError> {
+        let aside = move_aside(CWD, path)?;
+        match directory::read_file(CWD, &aside) {
+            Ok(held) if hash(&held) == base => {
+                unlinkat(CWD, &aside, AtFlags::empty()).map_err(failed)?;
+                self.pending.remove(path);
+                Ok(())
+            }
+            Ok(_) => put_back(CWD, path, &aside).and(Err(WriteError::Changed)),
+            Err(error) => put_back(CWD, path, &aside).and(Err(WriteError::Io(error))),
+        }
+    }
+
     pub(crate) fn versioned_paths(&mut self, work: &Path, paths: &[&Path]) {
         for path in paths {
             self.pending.remove(&work.join(path));
@@ -242,6 +287,7 @@ impl Store {
     }
 
     fn remember(&mut self, file: SavedFile) {
+        self.library_files.wrote(&file);
         self.pending.insert(file.path.clone(), file);
         self.saved_at = Some(Instant::now());
     }
@@ -729,6 +775,16 @@ fn create_new(dir: BorrowedFd<'_>, path: &Path, bytes: &[u8]) -> io::Result<()> 
 #[cfg(debug_assertions)]
 pub(crate) fn signal_publish_hold(path: &Path) -> io::Result<()> {
     create_new(CWD, path, b"held")
+}
+
+/// Removes a folder when nothing is in it; a folder with anything inside stays.
+pub(crate) fn remove_empty_dir(path: &Path) -> io::Result<bool> {
+    match fs::remove_dir(path) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::DirectoryNotEmpty => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 /// Makes a folder, and the ones above it that are missing, when it is not there yet.

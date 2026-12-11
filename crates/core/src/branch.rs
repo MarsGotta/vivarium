@@ -4,6 +4,12 @@ use crate::frontmatter::{field, yaml_text};
 use crate::kit::{Kit, Level};
 use crate::planned::{PLANNED, is_iso_date};
 
+/// Replaces the order value while keeping the original branch prose and surrounding header.
+#[must_use]
+pub fn with_order(source: &str, order: u32) -> Option<String> {
+    crate::planned::with_order(source, order)
+}
+
 /// The status a branch file records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
@@ -88,4 +94,16 @@ pub fn new_branch_file(level: &Level, order: u32) -> String {
         level.id,
         level.label_for(order),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_order;
+
+    #[test]
+    fn renumbering_preserves_the_rest_of_a_quoted_crlf_header_and_prose() {
+        let before = "\u{feff}---\r\ntype: Branch\r\n'x-vivarium-order': '3' # keep this\r\nx-other: untouched\r\n---\r\n\r\n—No.  ";
+        let expected = before.replacen("'3'", "'2'", 1);
+        assert_eq!(with_order(before, 2).as_deref(), Some(expected.as_str()));
+    }
 }

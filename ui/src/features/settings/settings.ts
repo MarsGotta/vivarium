@@ -4,6 +4,7 @@ import { es } from '../../copy/es';
 import type { Appearance } from '../../engine/bindings';
 import { AppearanceStore } from '../../state/appearance.store';
 import { SpaceStore } from '../../state/space.store';
+import { DictationSettings } from './dictation-settings';
 import { SpellingSettingsPane } from './spelling-settings';
 
 /** One choice of the «Tema» control, with the word the design draws for it. */
@@ -19,7 +20,7 @@ interface Theme {
 @Component({
   selector: 'vv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, SpellingSettingsPane],
+  imports: [KiIcon, DictationSettings, SpellingSettingsPane],
   templateUrl: './settings.html',
   styleUrl: './settings.css',
 })
@@ -27,7 +28,7 @@ export class Settings {
   protected readonly appearance = inject(AppearanceStore);
   protected readonly copy = es.settings;
   protected readonly spellingLabel = es.spelling.heading;
-  protected readonly section = signal<'appearance' | 'spelling'>('appearance');
+  protected readonly section = signal<'appearance' | 'dictation' | 'spelling'>('appearance');
   protected readonly themes: readonly Theme[] = [
     { value: 'light', label: this.copy.light },
     { value: 'dark', label: this.copy.dark },

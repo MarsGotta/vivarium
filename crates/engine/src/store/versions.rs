@@ -4,7 +4,9 @@
 //! the author's filters. The real index is refreshed only for entries that still match the parent.
 
 mod named;
+mod snapshot;
 pub(crate) use named::{close_saved, record_close};
+pub(crate) use snapshot::{is_snapshot, record_snapshot};
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -171,6 +173,14 @@ pub(crate) struct SavedFile {
 impl SavedFile {
     pub(super) fn digest(&self) -> [u8; 32] {
         super::integrity::digest(&self.bytes)
+    }
+
+    pub(super) fn removed(path: &Path) -> Self {
+        Self {
+            path: path.to_owned(),
+            bytes: Vec::new(),
+            mode: "0",
+        }
     }
 
     pub(crate) fn new(path: &Path, bytes: Vec<u8>) -> Self {
@@ -470,26 +480,36 @@ fn changes_of<'a>(
         if directory_conflict(before, path) {
             return None;
         }
-        let hashing = Writing {
-            input: Some(&file.bytes),
-            ..Writing::default()
+        let entry = saved_entry(git, file)?;
+        let was = match &entry {
+            Some(entry) => before.insert(path.to_vec(), entry.clone()),
+            None => before.remove(path),
         };
-        let blob = text(git.write(
-            &["hash-object", "-w", "--no-filters", "--stdin"],
-            &[],
-            hashing,
-        )?);
-        let entry = Entry::new(file.mode, blob);
-        let was = before.insert(path.to_vec(), entry.clone());
-        if include_unchanged || Some(&entry) != was.as_ref() {
+        if include_unchanged || entry != was {
             changes.push(Change {
                 path: path.to_vec(),
-                entry: Some(entry),
+                entry,
                 before: was,
             });
         }
     }
     Some(changes)
+}
+
+fn saved_entry(git: &Git, file: &SavedFile) -> Option<Option<Entry>> {
+    if file.mode == "0" {
+        return Some(None);
+    }
+    let hashing = Writing {
+        input: Some(&file.bytes),
+        ..Writing::default()
+    };
+    let blob = text(git.write(
+        &["hash-object", "-w", "--no-filters", "--stdin"],
+        &[],
+        hashing,
+    )?);
+    Some(Some(Entry::new(file.mode, blob)))
 }
 
 fn update_index(git: &Git, index: &Path, feed: &[u8], private_tree: bool) -> Option<()> {
@@ -846,6 +866,7 @@ fn own_path(relative: &[u8]) -> bool {
         Some(first) => {
             first.starts_with(b"index.sqlite")
                 || *first == b"tmp"
+                || *first == b"migration"
                 || *first == b"comment-decisions"
                 || first.ends_with(b".lock")
         }
