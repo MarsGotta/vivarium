@@ -4,12 +4,15 @@
 //! brings. A file the version cannot put back stops the conversion as it always did.
 
 use std::collections::BTreeSet;
+
 use std::fs;
 use std::path::Path;
+use unicode_normalization::UnicodeNormalization;
 
 use vivarium_core::{field, split};
 
 use super::record::Record;
+use super::scan::nfc;
 use super::units::{Make, Unit, render};
 use super::view::{ConflictChoice, ConflictKind, ConflictTexts, MigrationConflict};
 
@@ -25,24 +28,27 @@ pub(crate) struct Found {
 /// The files each unit would make that are there already, held by the version from before, with other bytes.
 pub(crate) fn find(space: &Path, folder: &str, units: &[Unit], record: &Record) -> Vec<Found> {
     let prefix = format!("{folder}/");
-    let moved: BTreeSet<&str> = units
+    let moved: BTreeSet<String> = units
         .iter()
-        .flat_map(|unit| unit.moves.iter().map(String::as_str))
+        .flat_map(|unit| unit.moves.iter().map(|path| nfc(path)))
         .collect();
-    let held: BTreeSet<String> = crate::store::tracked_files(space, &[prefix.as_str()])
-        .unwrap_or_default()
-        .into_iter()
-        .collect();
+    let decomposed = prefix.nfd().collect::<String>();
+    let held: BTreeSet<String> =
+        crate::store::tracked_files(space, &[prefix.as_str(), decomposed.as_str()])
+            .unwrap_or_default()
+            .into_iter()
+            .map(|path| nfc(&path))
+            .collect();
     let mut found = Vec::new();
     for (unit, step) in units.iter().enumerate() {
         for (write, made) in step.writes.iter().enumerate() {
             let Some(inside) = made.target.strip_prefix(&prefix) else {
                 continue;
             };
-            if moved.contains(made.target.as_str())
+            if moved.contains(&nfc(&made.target))
                 || matches!(made.make, Make::Existing)
-                || !held.contains(&made.target)
-                || is_the_same(space, folder, &made.target, &made.make)
+                || !held.contains(&nfc(&made.target))
+                || is_the_same(space, folder, units, &made.target, &made.make)
             {
                 continue;
             }
@@ -63,9 +69,9 @@ pub(crate) fn find(space: &Path, folder: &str, units: &[Unit], record: &Record) 
 }
 
 /// Whether the file there already has exactly the bytes the conversion would make.
-fn is_the_same(space: &Path, folder: &str, target: &str, make: &Make) -> bool {
+fn is_the_same(space: &Path, folder: &str, units: &[Unit], target: &str, make: &Make) -> bool {
     let held = fs::read(space.join(target));
-    matches!((held, render(space, folder, make)), (Ok(held), Ok(made)) if held == made)
+    matches!((held, render(space, folder, units, make)), (Ok(held), Ok(made)) if held == made)
 }
 
 fn kind_of(inside: &str) -> ConflictKind {
@@ -113,6 +119,7 @@ pub(crate) fn texts(
     let current = fs::read(space.join(&conflict.target)).ok()?;
     Some(ConflictTexts {
         current: String::from_utf8_lossy(&current).into_owned(),
-        incoming: String::from_utf8_lossy(&render(space, folder, &made.make).ok()?).into_owned(),
+        incoming: String::from_utf8_lossy(&render(space, folder, units, &made.make).ok()?)
+            .into_owned(),
     })
 }

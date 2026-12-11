@@ -1,0 +1,29 @@
+.vv-thread { position: absolute; }
+
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vv-r-sm);
+  height: var(--vv-s7);
+  padding: 0 var(--vv-s2);
+  border: 1px solid transparent;
+  border-radius: var(--vv-r-md);
+  background: transparent;
+  font: inherit;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover { background: var(--vv-panel); }
+button.selected { box-shadow: 0 0 0 2px var(--vv-moss); }
+
+button:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+}
+
+ki-icon { width: 14px; height: 14px; color: var(--vv-ink-2); }
+.state { color: var(--vv-ink-3); }
+.state::before { content: '· '; }

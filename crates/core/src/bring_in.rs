@@ -1,0 +1,770 @@
+//! Reading the author's existing folder as plain functions over text: a manuscript kept in one file
+//! per episode, split by its headings into branches; the status table of a guide; the sections of a
+//! file. Nothing here reads a file, and no function gives back text it changed: every result is made of
+//! byte ranges of the text it was given, so nothing the author wrote can be altered or lost.
+
+use crate::frontmatter::{field, split};
+use crate::kit::Kit;
+
+/// One range of the text: where it starts and where it ends, in bytes.
+pub type Span = (usize, usize);
+
+/// A heading of the manuscript that opens a branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Heading {
+    /// The level of the branch it opens.
+    pub level: String,
+    /// The start of the file name, when an opening word (not a level's label) opened it.
+    pub opening: Option<String>,
+    /// Its number, when the heading gives one.
+    pub number: Option<u32>,
+    /// Its title: what follows the dot in the middle.
+    pub title: Option<String>,
+}
+
+/// A branch found in a manuscript file, with the ranges of the file that are its own text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Node {
+    /// What its heading says.
+    pub heading: Heading,
+    /// The ranges of the file that are the text of the branch itself: what follows its heading up to
+    /// the next heading, without the editorial notes when the branch is a part.
+    pub body: Vec<Span>,
+    /// The editorial notes found in the text of a part: blockquotes that open with a bold label.
+    pub notes: Vec<Span>,
+    /// The branches inside it.
+    pub children: Vec<Node>,
+}
+
+/// The text of some ranges, in order.
+#[must_use]
+pub fn text_of(text: &str, spans: &[Span]) -> String {
+    spans.iter().map(|&(from, to)| &text[from..to]).collect()
+}
+
+struct Line {
+    start: usize,
+    end: usize,
+}
+
+fn lines_of(text: &str) -> Vec<Line> {
+    let mut at = 0;
+    text.split_inclusive('\n')
+        .map(|line| {
+            let start = at;
+            at += line.len();
+            Line { start, end: at }
+        })
+        .collect()
+}
+
+fn content<'a>(text: &'a str, line: &Line) -> &'a str {
+    text[line.start..line.end].trim_end_matches(['\n', '\r'])
+}
+
+/// The lines of a text with a mark of whether each one is inside a fenced block of code.
+fn fenced(text: &str, lines: &[Line]) -> Vec<bool> {
+    let mut inside = false;
+    lines
+        .iter()
+        .map(|line| {
+            let trimmed = content(text, line).trim_start();
+            if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+                inside = !inside;
+                return true;
+            }
+            inside
+        })
+        .collect()
+}
+
+fn roman_value(text: &str) -> Option<u32> {
+    let mut total = 0;
+    let mut previous = 0;
+    for c in text.chars().rev() {
+        let value = match c.to_ascii_uppercase() {
+            'I' => 1,
+            'V' => 5,
+            'X' => 10,
+            'L' => 50,
+            'C' => 100,
+            _ => return None,
+        };
+        if value < previous {
+            total -= value;
+        } else {
+            total += value;
+            previous = value;
+        }
+    }
+    (total > 0).then_some(total)
+}
+
+fn number_of(text: &str) -> Option<u32> {
+    let text = text.trim().trim_start_matches('(').trim_end_matches(')');
+    if text.is_empty() {
+        return None;
+    }
+    if text.chars().all(|c| c.is_ascii_digit()) {
+        return text.parse().ok();
+    }
+    roman_value(text)
+}
+
+/// The word, the number and the title a heading line gives, when it has the shape of one.
+fn heading_parts(line: &str) -> Option<(String, Option<&str>, Option<String>)> {
+    let rest = line.trim_start_matches('#');
+    let depth = line.len() - rest.len();
+    if depth == 0 || depth > 6 || !rest.starts_with(' ') {
+        return None;
+    }
+    let rest = rest.trim();
+    let (left, title) = match rest.split_once('·') {
+        Some((left, right)) => (left.trim(), Some(right.trim().to_owned())),
+        None => (rest, None),
+    };
+    let mut words = left.split_whitespace();
+    let word = words.next()?.to_lowercase();
+    let number = words.next();
+    words
+        .next()
+        .is_none()
+        .then(|| (word, number, title.filter(|title| !title.is_empty())))
+}
+
+/// What a heading line opens, in the words of the kit: `Episodio 1 · La noche`, `Capítulo 2 · Anya`,
+/// `Parte I`, or an opening word such as `Víspera · Leo`.
+#[must_use]
+pub fn parse_heading(line: &str, kit: &Kit) -> Option<Heading> {
+    let (word, number, title) = heading_parts(line)?;
+    match kit
+        .levels
+        .iter()
+        .find(|level| level.label.to_lowercase() == word)
+    {
+        Some(level) => Some(Heading {
+            level: level.id.clone(),
+            opening: None,
+            number: Some(number_of(number?)?),
+            title,
+        }),
+        None => opening_heading(kit, &word, number, title),
+    }
+}
+
+fn opening_heading(
+    kit: &Kit,
+    word: &str,
+    number: Option<&str>,
+    title: Option<String>,
+) -> Option<Heading> {
+    let opening = kit
+        .bring_in
+        .opening_words
+        .iter()
+        .find(|opening| opening.word.to_lowercase() == word)?;
+    number.is_none().then(|| Heading {
+        level: opening.level.clone(),
+        opening: Some(opening.file.clone()),
+        number: None,
+        title: Some(title.map_or_else(
+            || opening.word.clone(),
+            |title| format!("{} · {title}", opening.word),
+        )),
+    })
+}
+
+/// The depth of the level in the kit: the outermost is 0.
+fn depth_of(kit: &Kit, level: &str) -> usize {
+    kit.levels
+        .iter()
+        .position(|known| known.id == level)
+        .unwrap_or(usize::MAX)
+}
+
+fn quotes(text: &str, line: &Line) -> bool {
+    content(text, line).trim_start().starts_with('>')
+}
+
+fn blank(text: &str, line: &Line) -> bool {
+    content(text, line).trim().is_empty()
+}
+
+/// Whether a line opens an editorial note: a quotation whose first words are in bold and are one of the
+/// labels the kit says the author's notes open with. Any other quotation, a line of dialogue or an epigraph
+/// in bold, is the author's text.
+fn opens_note(text: &str, line: &Line, labels: &[String]) -> bool {
+    let Some(rest) = content(text, line).trim_start().strip_prefix('>') else {
+        return false;
+    };
+    let Some(bold) = rest.trim_start().strip_prefix("**") else {
+        return false;
+    };
+    let label = bold
+        .split("**")
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
+    labels
+        .iter()
+        .any(|word| label.starts_with(&word.to_lowercase()))
+}
+
+/// The last line of the note that opens at `first`, and where it ends: a blank line on both sides goes
+/// with the note, so the prose is not left with a double gap.
+fn note_block(text: &str, inside: &[&Line], first: usize) -> (usize, usize) {
+    let mut last = first;
+    while last + 1 < inside.len() && quotes(text, inside[last + 1]) {
+        last += 1;
+    }
+    let blank_before = first == 0 || blank(text, inside[first - 1]);
+    let blank_after = inside.get(last + 1).is_some_and(|line| blank(text, line));
+    let end = if blank_before && blank_after {
+        inside[last + 1].end
+    } else {
+        inside[last].end
+    };
+    (last, end)
+}
+
+/// The editorial notes of a stretch of text, and the ranges left once they are out. A note is a
+/// blockquote whose first line opens with a bold label, such as `> **Guía.** …`; any other quotation
+/// is the author's text and stays.
+fn without_notes(
+    text: &str,
+    from: usize,
+    to: usize,
+    lines: &[Line],
+    kit: &Kit,
+) -> (Vec<Span>, Vec<Span>) {
+    let fence = fenced(text, lines);
+    let inside: Vec<&Line> = lines
+        .iter()
+        .zip(&fence)
+        .filter(|(line, _)| line.start >= from && line.end <= to)
+        .map(|(line, _)| line)
+        .collect();
+    let inside_fence: Vec<bool> = lines
+        .iter()
+        .zip(&fence)
+        .filter(|(line, _)| line.start >= from && line.end <= to)
+        .map(|(_, fence)| *fence)
+        .collect();
+    let mut kept = Vec::new();
+    let mut notes = Vec::new();
+    let mut open = from;
+    let mut i = 0;
+    while i < inside.len() {
+        if inside_fence[i] || !opens_note(text, inside[i], &kit.bring_in.note_labels) {
+            i += 1;
+            continue;
+        }
+        let (last, end) = note_block(text, &inside, i);
+        if inside[i].start > open {
+            kept.push((open, inside[i].start));
+        }
+        notes.push((inside[i].start, end));
+        open = end;
+        i = last + 1 + usize::from(end > inside[last].end);
+    }
+    if open < to {
+        kept.push((open, to));
+    }
+    (kept, notes)
+}
+
+struct Found {
+    heading: Heading,
+    at: Line,
+}
+
+fn headings(text: &str, kit: &Kit, lines: &[Line], from: usize) -> Vec<Found> {
+    let inside = fenced(text, lines);
+    lines
+        .iter()
+        .zip(inside)
+        .filter(|(line, inside)| !inside && line.start >= from)
+        .filter_map(|(line, _)| {
+            parse_heading(content(text, line), kit).map(|heading| Found {
+                heading,
+                at: Line {
+                    start: line.start,
+                    end: line.end,
+                },
+            })
+        })
+        .collect()
+}
+
+/// Closes the branches still open from the innermost out until `keep` remain, each inside the one before.
+fn close(stack: &mut Vec<(usize, Node)>, out: &mut Vec<Node>, keep: usize) {
+    while stack.len() > keep {
+        let Some((_, node)) = stack.pop() else { break };
+        match stack.last_mut() {
+            Some((_, parent)) => parent.children.push(node),
+            None => out.push(node),
+        }
+    }
+}
+
+/// The branches the headings open, nested by level, each with the text that follows its heading.
+fn nest(text: &str, kit: &Kit, found: &[Found], lines: &[Line]) -> Vec<Node> {
+    let part_depth = kit.levels.len().saturating_sub(1);
+    let mut out: Vec<Node> = Vec::new();
+    let mut stack: Vec<(usize, Node)> = Vec::new();
+    for (n, current) in found.iter().enumerate() {
+        let to = found.get(n + 1).map_or(text.len(), |next| next.at.start);
+        let depth = depth_of(kit, &current.heading.level);
+        let keep = stack
+            .iter()
+            .position(|(open, _)| *open >= depth)
+            .unwrap_or(stack.len());
+        close(&mut stack, &mut out, keep);
+        let mut node = Node {
+            heading: current.heading.clone(),
+            body: vec![(current.at.end, to)],
+            notes: Vec::new(),
+            children: Vec::new(),
+        };
+        if depth >= part_depth {
+            (node.body, node.notes) = without_notes(text, current.at.end, to, lines, kit);
+        }
+        stack.push((depth, node));
+    }
+    close(&mut stack, &mut out, 0);
+    out
+}
+
+/// Splits a file of the manuscript by its headings into the branches it holds, or none when it holds
+/// no episode or chapter heading and is not such a file. The first branches are the outermost ones.
+#[must_use]
+pub fn split_manuscript(text: &str, kit: &Kit) -> Option<Vec<Node>> {
+    let lines = lines_of(text);
+    let start = text.len() - split(text).body.len();
+    let found = headings(text, kit, &lines, start);
+    let part_depth = kit.levels.len().saturating_sub(1);
+    found.iter().find(|found| {
+        found.heading.opening.is_none() && depth_of(kit, &found.heading.level) < part_depth
+    })?;
+    let mut out = nest(text, kit, &found, &lines);
+    let preface = (start, found.first().map_or(start, |first| first.at.start));
+    if !text[preface.0..preface.1].trim().is_empty() {
+        out.first_mut()?.body.insert(0, preface);
+    }
+    for node in &mut out {
+        take_notes_of_whole_chapters(node, text, kit, &lines);
+    }
+    Some(out)
+}
+
+/// A chapter with no parts is one part: its text is prose, so its editorial notes leave it.
+fn take_notes_of_whole_chapters(node: &mut Node, text: &str, kit: &Kit, lines: &[Line]) {
+    let part_depth = kit.levels.len().saturating_sub(1);
+    if node.children.is_empty()
+        && depth_of(kit, &node.heading.level) + 1 == part_depth
+        && let [(from, to)] = node.body[..]
+    {
+        (node.body, node.notes) = without_notes(text, from, to, lines, kit);
+    }
+    for child in &mut node.children {
+        take_notes_of_whole_chapters(child, text, kit, lines);
+    }
+}
+
+/// A row of the status table of a guide.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusRow {
+    /// The chapter's number.
+    pub chapter: u32,
+    /// What the state column says, as it is.
+    pub text: String,
+    /// Whether the state starts with a word the kit says is published.
+    pub published: bool,
+    /// The day the state gives, when it gives one as `YYYY-MM-DD`.
+    pub date: Option<String>,
+}
+
+fn cells(line: &str) -> Vec<String> {
+    line.trim()
+        .trim_matches('|')
+        .split('|')
+        .map(|cell| cell.trim().to_owned())
+        .collect()
+}
+
+fn first_date(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    (0..bytes.len().saturating_sub(9)).find_map(|at| {
+        let candidate = text.get(at..at + 10)?;
+        crate::planned::is_iso_date(candidate).then(|| candidate.to_owned())
+    })
+}
+
+/// One row of a table of states: the chapter and what the state column says of it.
+fn status_row(row: &[String], chapter: usize, state: usize, kit: &Kit) -> Option<StatusRow> {
+    let number = row.get(chapter).and_then(|cell| {
+        cell.split(|c: char| !c.is_ascii_digit())
+            .find(|part| !part.is_empty())
+            .and_then(|part| part.parse().ok())
+    })?;
+    let text = row.get(state)?;
+    let lower = text.to_lowercase();
+    Some(StatusRow {
+        chapter: number,
+        published: kit
+            .bring_in
+            .published_words
+            .iter()
+            .any(|word| lower.starts_with(&word.to_lowercase())),
+        date: first_date(text),
+        text: text.clone(),
+    })
+}
+
+/// The position of the first column whose name is one of `wanted`.
+fn column_of(names: &[String], wanted: &[String]) -> Option<usize> {
+    names
+        .iter()
+        .position(|name| wanted.iter().any(|word| word.to_lowercase() == *name))
+}
+
+/// The state of each chapter, from the table of a guide whose header names a chapter column and a state
+/// column the way the kit says.
+#[must_use]
+pub fn status_table(text: &str, kit: &Kit) -> Vec<StatusRow> {
+    let all = lines_of(text);
+    let inside = fenced(text, &all);
+    let mut rows = Vec::new();
+    let mut i = 0;
+    while i + 1 < all.len() {
+        let header = content(text, &all[i]);
+        if inside[i]
+            || !header.trim_start().starts_with('|')
+            || !content(text, &all[i + 1]).contains("---")
+        {
+            i += 1;
+            continue;
+        }
+        let names: Vec<String> = cells(header)
+            .iter()
+            .map(|cell| cell.to_lowercase())
+            .collect();
+        let columns = (
+            column_of(&names, &kit.bring_in.chapter_columns),
+            column_of(&names, &kit.bring_in.status_columns),
+        );
+        i += 2;
+        let (Some(chapter), Some(state)) = columns else {
+            continue;
+        };
+        while i < all.len() && quotes_row(content(text, &all[i])) {
+            let row = cells(content(text, &all[i]));
+            rows.extend(status_row(&row, chapter, state, kit));
+            i += 1;
+        }
+    }
+    rows
+}
+
+fn quotes_row(line: &str) -> bool {
+    line.trim_start().starts_with('|')
+}
+
+/// A section of a file: a heading and what follows it up to the next heading as high or higher.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Section {
+    /// The heading's text.
+    pub title: String,
+    /// How many `#` the heading has.
+    pub depth: usize,
+    /// The heading line.
+    pub heading: Span,
+    /// What follows the heading line, to the end of the section.
+    pub body: Span,
+}
+
+/// The sections of a file whose headings have `depth` marks, or fewer when `depth` is zero.
+#[must_use]
+pub fn sections(text: &str, depth: usize) -> Vec<Section> {
+    let lines = lines_of(text);
+    let inside = fenced(text, &lines);
+    let marks = |line: &Line| {
+        let line = content(text, line);
+        let hashes = line.len() - line.trim_start_matches('#').len();
+        (hashes > 0 && hashes <= 6 && line[hashes..].starts_with(' ')).then(|| {
+            (
+                hashes,
+                line[hashes..]
+                    .trim()
+                    .trim_end_matches('#')
+                    .trim()
+                    .to_owned(),
+            )
+        })
+    };
+    let all: Vec<(usize, usize, String)> = lines
+        .iter()
+        .zip(&inside)
+        .enumerate()
+        .filter(|(_, (_, inside))| !**inside)
+        .filter_map(|(n, (line, _))| marks(line).map(|(marks, title)| (n, marks, title)))
+        .collect();
+    let mut out = Vec::new();
+    for (position, (n, marks, title)) in all.iter().enumerate() {
+        if depth != 0 && *marks != depth {
+            continue;
+        }
+        let end = all[position + 1..]
+            .iter()
+            .find(|(_, next, _)| next <= marks)
+            .map_or(text.len(), |(next, _, _)| lines[*next].start);
+        out.push(Section {
+            title: title.clone(),
+            depth: *marks,
+            heading: (lines[*n].start, lines[*n].end),
+            body: (lines[*n].end, end),
+        });
+    }
+    out
+}
+
+/// The first section whose title is one of `titles`, ignoring case, at any depth.
+#[must_use]
+pub fn section_named(text: &str, titles: &[String]) -> Option<Section> {
+    sections(text, 0).into_iter().find(|section| {
+        titles
+            .iter()
+            .any(|title| title.to_lowercase() == section.title.to_lowercase())
+    })
+}
+
+/// The `type` the front matter of a file gives it.
+#[must_use]
+pub fn type_of(text: &str) -> Option<String> {
+    field(split(text).front, "type").filter(|kind| !kind.trim().is_empty())
+}
+
+/// The value of any top-level scalar of the front matter of a file.
+#[must_use]
+pub fn front_field(text: &str, key: &str) -> Option<String> {
+    field(split(text).front, key).filter(|value| !value.trim().is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kit::{BringIn, Gender, Level, Numerals, OpeningWord};
+
+    fn level(id: &str, label: &str) -> Level {
+        Level {
+            id: id.to_owned(),
+            label: label.to_owned(),
+            noun: label.to_lowercase(),
+            plural: label.to_lowercase(),
+            gender: Gender::Masculine,
+            compact_label: None,
+            numerals: Numerals::Arabic,
+        }
+    }
+
+    fn kit() -> Kit {
+        Kit {
+            id: "k".to_owned(),
+            name: "K".to_owned(),
+            levels: vec![
+                level("episode", "Episodio"),
+                level("chapter", "Capítulo"),
+                level("part", "Parte"),
+            ],
+            publishable_level: None,
+            bring_in: BringIn {
+                opening_words: vec![OpeningWord {
+                    word: "Víspera".to_owned(),
+                    level: "part".to_owned(),
+                    file: "eve".to_owned(),
+                }],
+                status_columns: vec!["Estado".to_owned()],
+                chapter_columns: vec!["Cap.".to_owned()],
+                published_words: vec!["publicad".to_owned()],
+                note_labels: vec![
+                    "Guía".to_owned(),
+                    "Propuesta".to_owned(),
+                    "Retocado".to_owned(),
+                ],
+                ..BringIn::default()
+            },
+        }
+    }
+
+    const EPISODE: &str = "# Episodio 2 · La marea\n\nPlan del episodio.\n\n## Víspera · Leo\n\nLeo mira el mar.\n\n> **Guía.** Que no se note el truco.\n\n## Capítulo 3 · Elise\n\nElise llega.\n\n### Parte I\n\nPrimera.\n\n> **Propuesta.** Cortar aquí.\n\nSegunda frase.\n\n### Parte II\n\nSegunda parte.\n\n## Capítulo 4 · Anya\n\nAnya espera.\n";
+
+    #[test]
+    fn a_heading_is_read_with_the_words_of_the_kit() {
+        let kit = kit();
+        let episode = parse_heading("# Episodio 2 · La marea", &kit);
+        assert_eq!(
+            episode.map(|h| (h.level, h.number, h.title)),
+            Some(("episode".to_owned(), Some(2), Some("La marea".to_owned())))
+        );
+        let part = parse_heading("### Parte (II)", &kit);
+        assert_eq!(part.and_then(|h| h.number), Some(2));
+        let eve = parse_heading("## Víspera · Leo", &kit);
+        assert_eq!(
+            eve.as_ref().and_then(|h| h.opening.clone()),
+            Some("eve".to_owned())
+        );
+        assert_eq!(eve.and_then(|h| h.title), Some("Víspera · Leo".to_owned()));
+        assert_eq!(parse_heading("## Capítulo de prueba", &kit), None);
+        assert_eq!(parse_heading("Episodio 2", &kit), None);
+    }
+
+    type Test = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn a_file_is_split_into_episode_eve_chapters_and_parts() -> Test {
+        let kit = kit();
+        let nodes = split_manuscript(EPISODE, &kit).ok_or("an episode file")?;
+        assert_eq!(nodes.len(), 1);
+        let episode = &nodes[0];
+        assert_eq!(text_of(EPISODE, &episode.body), "\nPlan del episodio.\n\n");
+        let kinds: Vec<&str> = episode
+            .children
+            .iter()
+            .map(|n| n.heading.level.as_str())
+            .collect();
+        assert_eq!(kinds, ["part", "chapter", "chapter"]);
+        let chapter = &episode.children[1];
+        assert_eq!(chapter.children.len(), 2);
+        assert_eq!(
+            text_of(EPISODE, &chapter.children[1].body),
+            "\nSegunda parte.\n\n"
+        );
+        assert_eq!(episode.children[2].children.len(), 0);
+        assert_eq!(
+            text_of(EPISODE, &episode.children[2].body),
+            "\nAnya espera.\n"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn editorial_notes_leave_the_prose_and_nothing_else_does() -> Test {
+        let kit = kit();
+        let nodes = split_manuscript(EPISODE, &kit).ok_or("an episode file")?;
+        let eve = &nodes[0].children[0];
+        assert_eq!(text_of(EPISODE, &eve.body), "\nLeo mira el mar.\n\n");
+        assert_eq!(
+            text_of(EPISODE, &eve.notes),
+            "> **Guía.** Que no se note el truco.\n\n"
+        );
+        let first = &nodes[0].children[1].children[0];
+        assert_eq!(
+            text_of(EPISODE, &first.body),
+            "\nPrimera.\n\nSegunda frase.\n\n"
+        );
+        assert_eq!(
+            text_of(EPISODE, &first.notes),
+            "> **Propuesta.** Cortar aquí.\n\n"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn every_byte_of_the_file_is_in_a_body_a_note_or_a_heading() -> Test {
+        let kit = kit();
+        let nodes = split_manuscript(EPISODE, &kit).ok_or("an episode file")?;
+        fn collect(node: &Node, out: &mut usize) {
+            *out += node
+                .body
+                .iter()
+                .chain(&node.notes)
+                .map(|(a, b)| b - a)
+                .sum::<usize>();
+            for child in &node.children {
+                collect(child, out);
+            }
+        }
+        let mut total = 0;
+        collect(&nodes[0], &mut total);
+        let heading_bytes: usize = EPISODE
+            .lines()
+            .filter(|line| parse_heading(line, &kit).is_some())
+            .map(|line| line.len() + 1)
+            .sum();
+        // The blank line after a note goes with the note, so the sum still covers the file.
+        assert_eq!(total + heading_bytes, EPISODE.len());
+        Ok(())
+    }
+
+    #[test]
+    fn a_bold_quotation_that_is_dialogue_or_an_epigraph_or_sits_in_a_code_block_stays() -> Test {
+        let kit = kit();
+        let text = "# Episodio 1 · A\n\n## Capítulo 1 · B\n\n> **Nora:** hola.\n\n> **¡Corre!** gritó Nora.\n\n```\n> **Guía.** dentro de un bloque\n```\n\n> **Guía.** esta sí.\n\nFin.\n";
+        let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
+        let chapter = &nodes[0].children[0];
+        let prose = text_of(text, &chapter.body);
+        assert!(prose.contains("> **Nora:** hola.") && prose.contains("> **¡Corre!**"));
+        assert!(prose.contains("> **Guía.** dentro de un bloque"));
+        assert_eq!(text_of(text, &chapter.notes), "> **Guía.** esta sí.\n\n");
+        Ok(())
+    }
+
+    #[test]
+    fn a_quotation_without_a_bold_label_stays_in_the_prose() -> Test {
+        let kit = kit();
+        let text = "# Episodio 1 · A\n\n## Capítulo 1 · B\n\n> Dijo la carta: vuelve.\n\nFin.\n";
+        let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
+        assert!(nodes[0].children[0].notes.is_empty());
+        assert!(text_of(text, &nodes[0].children[0].body).contains("> Dijo la carta"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_with_no_episode_or_chapter_heading_is_not_split() {
+        let kit = kit();
+        assert_eq!(split_manuscript("# Guía\n\nTexto.\n", &kit), None);
+        assert_eq!(split_manuscript("### Parte I\n\nTexto.\n", &kit), None);
+    }
+
+    #[test]
+    fn a_heading_inside_a_code_block_opens_nothing() -> Test {
+        let kit = kit();
+        let text = "# Episodio 1 · A\n\n```\n## Capítulo 9 · X\n```\n";
+        let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
+        assert!(nodes[0].children.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn the_status_table_gives_each_chapter_its_state() {
+        let kit = kit();
+        let text = "| Cap. | Episodio | Estado |\n| --- | --- | --- |\n| 1 | 1 · A | Publicado |\n| 2 | 1 · A | Publicada el 2026-11-28 |\n| 3 | 2 · B | Sin empezar |\n";
+        let rows = status_table(text, &kit);
+        assert_eq!(rows.len(), 3);
+        assert!(rows[0].published && rows[0].date.is_none());
+        assert_eq!(rows[1].date.as_deref(), Some("2026-11-28"));
+        assert!(!rows[2].published);
+        assert_eq!(rows[2].chapter, 3);
+    }
+
+    #[test]
+    fn a_table_without_the_columns_of_the_kit_says_nothing() {
+        let kit = kit();
+        assert!(status_table("| Regla | Decisión |\n| --- | --- |\n| 1 | x |\n", &kit).is_empty());
+    }
+
+    #[test]
+    fn sections_run_to_the_next_heading_as_high() -> Test {
+        let text = "# T\n\n## Uno\n\na\n\n### Dentro\n\nb\n\n## Dos\n\nc\n";
+        let found = sections(text, 2);
+        assert_eq!(found.len(), 2);
+        assert_eq!(
+            &text[found[0].body.0..found[0].body.1],
+            "\na\n\n### Dentro\n\nb\n\n"
+        );
+        let named = section_named(text, &["dos".to_owned()]).ok_or("a section")?;
+        assert_eq!(&text[named.body.0..named.body.1], "\nc\n");
+        Ok(())
+    }
+}

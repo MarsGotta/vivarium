@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { es } from '../copy/es';
+import { es, fill } from '../copy/es';
 import type {
-  ConflictChoice, ConflictTexts, FileDecision, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem, ReviewStage,
+  BibleKind, ConflictChoice, ConflictTexts, FileDecision, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem, ReviewStage,
 } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 import { SpaceStore } from './space.store';
@@ -173,6 +173,46 @@ export class MigrationStore {
     }
   }
 
+  /** What a file of the bible, a section of a cast or a type of graph notes becomes. */
+  async setKind(id: string, kind: BibleKind): Promise<void> {
+    const folder = this.folder();
+    if (!folder) return;
+    try {
+      await this.engine.setMigrationKind(folder, id, kind);
+      await this.load(folder);
+    } catch {
+      this.notice.set(es.bringIn.failed);
+    }
+  }
+
+  /** The day a branch was published; empty says it is a draft. */
+  async setPublished(id: string, day: string): Promise<boolean> {
+    const folder = this.folder();
+    if (!folder) return false;
+    try {
+      await this.engine.setMigrationPublished(folder, id, day);
+      await this.load(folder);
+      return true;
+    } catch {
+      this.notice.set(es.bringIn.badDay);
+      return false;
+    }
+  }
+
+  /** The name of the work, as the author wants it. */
+  async setTitle(title: string): Promise<boolean> {
+    const folder = this.folder();
+    if (!folder) return false;
+    try {
+      await this.engine.setMigrationTitle(folder, title);
+      await this.load(folder);
+      return true;
+    } catch {
+      this.notice.set(es.bringIn.failed);
+      return false;
+    }
+  }
+
   async correct(id: string, name: string, label: string | null): Promise<boolean> {
     const folder = this.folder();
     if (!folder) return false;
@@ -211,9 +251,14 @@ export class MigrationStore {
     if (this.busy()) return;
     this.busy.set(true);
     try {
-      await this.engine.undoMigration(folder);
+      const kept = await this.engine.undoMigration(folder);
       await this.space.load();
-      await this.close();
+      if (kept.length === 0) {
+        await this.close();
+      } else {
+        await this.show(folder);
+        this.notice.set(fill(es.bringIn.undoKept, { files: kept.join(', ') }));
+      }
     } catch {
       this.notice.set(es.bringIn.failed);
     } finally {

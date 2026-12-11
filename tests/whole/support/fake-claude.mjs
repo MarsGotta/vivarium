@@ -111,6 +111,26 @@ function loadProjectConfig() {
   }
 }
 
+// What the story tools answer, kept for the journeys to read: where the story stands, the voice, the work's
+// documents, who knows what, what the author decided and the craft numbers of a part. Each must answer.
+async function storyTools(tool, run) {
+  const answer = async (name, arguments_ = {}) => {
+    const reply = await tool(name, arguments_);
+    assert.equal(reply.isError, false, `${name}: ${reply.content?.[0]?.text}`);
+    return JSON.parse(reply.content[0].text);
+  };
+  const story = {
+    state: await answer('read_story_state'),
+    voice: await answer('read_voice'),
+    documents: await answer('read_work_document'),
+    decisions: await answer('read_decisions'),
+    knowledge: await answer('read_knowledge', { branch: config.BRANCH }),
+    timeline: await answer('read_timeline'),
+  };
+  if (config.BRANCH.includes('/part-')) story.craft = await answer('read_craft_metrics', { branch: config.BRANCH });
+  writeFileSync(file(`story-${run}`), JSON.stringify(story));
+}
+
 async function review() {
   loadProjectConfig();
   const chatting = args.includes('--include-partial-messages');
@@ -154,6 +174,9 @@ async function draft(call, prompt) {
   assert.equal(option('--permission-mode'), 'dontAsk');
   const tools = await call('tools/list');
   assert.deepEqual(tools.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_draft']);
+  assert.ok(tools.tools.some(({ name }) => name === 'read_voice'));
+  for (const tool of ['read_story_state', 'read_voice', 'read_work_document']) assert.ok(prompt.includes(tool), tool);
+  await storyTools(call, 'draft');
   const branch = await call('read_branch', { branch: config.BRANCH });
   assert.equal(branch.isError, false);
   writeFileSync(file('prompt'), prompt);
@@ -182,9 +205,11 @@ async function chat(call, prompt) {
   assert.ok(prompt.includes(config.BRANCH));
   const tools = await call('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name), [
-    'list_branches', 'read_branch', 'read_where_we_are', 'list_roots', 'read_root', 'query_graph',
+    'list_branches', 'read_branch', 'read_where_we_are', 'read_story_state', 'list_roots', 'read_root', 'query_graph',
+    'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_craft_metrics', 'read_timeline',
     'read_outline', 'propose_document', 'propose_prose',
   ]);
+  for (const tool of ['read_story_state', 'read_voice', 'read_work_document']) assert.ok(prompt.includes(tool), tool);
   if (config.review === 'chat-disconnected') {
     out({ type: 'assistant', error: 'authentication_failed', message: { content: [] } });
     return;
@@ -193,6 +218,7 @@ async function chat(call, prompt) {
     out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1796922000 } });
     return;
   }
+  await storyTools(call, 'chat');
   const read = await call('read_branch', { branch: config.BRANCH });
   assert.equal(read.isError, false);
   assert.match(read.content[0].text, /El muelle olía a sal/);
@@ -256,6 +282,7 @@ async function proposeDocuments(call, graph, branches) {
 // Bringing in the author's folder: the agent reads it through the migration's tools and proposes the groups the
 // bible's prose holds. The bible of the legacy-tidewater fixture says what each quote is.
 async function migrationTools(call) {
+  if (config.review === 'migration-real') return migrationRealTools(call);
   const tool = reportingTools(call);
   assert.match(args.at(-1), /list_legacy_files/);
   assert.equal(option('--tools'), '');
@@ -298,6 +325,30 @@ async function migrationTools(call) {
   out({ type: 'result', subtype: 'success', is_error: false });
 }
 
+// The bible of the legacy-serial fixture, which has a relationships file the agent splits into one pair.
+async function migrationRealTools(call) {
+  const tool = reportingTools(call);
+  const listed = await tool('list_legacy_files', {});
+  assert.equal(listed.isError, false);
+  const { folder, files } = JSON.parse(listed.content[0].text);
+  assert.equal(folder, 'faro');
+  const source = files.find((file) => file.role === 'relationships').path;
+  assert.equal(source, 'biblia/07-relaciones.md');
+  const read = await tool('read_legacy_file', { path: source });
+  assert.match(read.content[0].text, /la barca que hundieron/);
+  const relationships = await tool('propose_group', {
+    group: 'relationships',
+    source,
+    items: [{
+      name: 'Inés y Teo', between: ['Inés Moreno', 'Teo Ramos'], label: 'la barca hundida',
+      quote: 'Comparten un secreto de infancia: la barca que hundieron.', draft_from: 'manuscrito/ep2-la-tormenta.md',
+    }],
+  });
+  assert.equal(relationships.isError, false);
+  writeFileSync(file('proposed'), '');
+  out({ type: 'result', subtype: 'success', is_error: false });
+}
+
 function reportingTools(call) {
   let turn = 0;
   return async (name, arguments_) => {
@@ -315,6 +366,8 @@ async function closeTools(call) {
   const third = config.review === 'close-third';
   const fact = third ? 'Iris vuelve al muelle.' : 'Se fija en el cordel del abrigo; lo deja estar.';
   assert.equal((await tool('read_branch', { branch: config.BRANCH })).isError, false);
+  assert.ok(args.at(-1).includes('read_story_state'));
+  await storyTools(tool, 'close');
   assert.match((await tool('read_root', { root })).content[0].text, /## Hechos/);
   const old = 'Nora no suelta las cartas; Iris no se ha fijado en nada.';
   assert.match((await tool('read_where_we_are', {})).content[0].text, /Nora no suelta las cartas/);
@@ -397,6 +450,8 @@ async function reviewTools(call) {
   if (config.review === 'hold') await waitFor('resume');
   // The real model asks for «Dónde estamos» even where the work has none; that is an answer, not an error.
   assert.equal((await tool('read_where_we_are', {})).isError, false);
+  assert.ok(args.at(-1).includes('read_story_state') && args.at(-1).includes('read_decisions'));
+  await storyTools(tool, 'review');
   // It also looks at another part for context; the review refuses it and goes on.
   assert.equal((await tool('read_branch', { branch: branch.replace('part-2', 'part-1') })).isError, true);
   const lenses = args.at(-1).match(/Review these lenses in order: ([a-z, ]+)\./)[1].split(', ');

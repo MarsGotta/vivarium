@@ -8,10 +8,10 @@ use std::sync::Arc;
 
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use vivarium_core::{markdown_prose, split};
 
-use super::{chat, draft, review::Discussion, server::Vivarium};
+use super::{chat, draft, review::Discussion, server::Vivarium, story};
 use crate::comments::{CommentLabel, Proposal};
 use crate::engine::EngineEvent;
 use crate::payload::CommentCreated;
@@ -73,21 +73,12 @@ pub(super) struct ProposeComment {
     proposal: Option<String>,
 }
 
-/// One branch, as `list_branches` answers.
-#[derive(Serialize)]
-struct BranchEntry {
-    id: String,
-    label: String,
-    level: String,
-    status: Option<&'static str>,
-}
-
 /// Every tool the server offers, in the order an agent sees them; none when a schema cannot be made.
 pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
     let mut tools = vec![
         read_tool(
             LIST_BRANCHES,
-            "The branches of the open work, in tree order, with the level and the status each one's file records. Takes no arguments.",
+            "The branches of the open work, in tree order, with the level, the status, the words, the day last saved, whether it is published and the plan of its episode. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
@@ -100,6 +91,7 @@ pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
             "What «Dónde estamos» says for the open work, exactly as it is saved on disk. Takes no arguments.",
             empty_schema(),
         ),
+        story::state_tool(),
     ];
     if review {
         tools.extend(review_tools()?);
@@ -146,6 +138,7 @@ pub(super) fn for_chat(drafting: bool) -> Option<Vec<Tool>> {
     let mut tools = all(false)?;
     tools.pop();
     tools.extend(context_tools()?);
+    tools.extend(story::context_tools()?);
     if drafting {
         tools.push(chat::outline_tool());
         tools.push(draft::definition()?);
@@ -157,6 +150,7 @@ pub(super) fn for_chat(drafting: bool) -> Option<Vec<Tool>> {
 
 fn review_tools() -> Option<Vec<Tool>> {
     let mut tools = Vec::from(context_tools()?);
+    tools.extend(story::context_tools()?);
     tools.push(
         Tool::new(
             BEGIN_LENS,
@@ -172,7 +166,7 @@ fn context_tools() -> Option<[Tool; 3]> {
     Some([
         read_tool(
             LIST_ROOTS,
-            "The ids and names of this work's roots. Takes no arguments.",
+            "The roots of this work with their type, aliases, status, first and last appearance and how often they appear. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
@@ -196,11 +190,6 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
         "Proposes an exact replacement in the body of a root or where-we-are.md. For an addition, include the original quote in its replacement. An empty quote is allowed only for a missing or empty where-we-are.md.",
         schema::<super::close::Change>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
-    tools.push(read_tool(
-        "read_voice",
-        "Reads the author's voice: the current voice, the ideal voice, the gaps between them and whether polish is on. Takes no arguments.",
-        empty_schema(),
-    ));
     tools.push(Tool::new(
         "propose_voice",
         "Proposes a change to the author's voice for them to decide, quoting an exact passage of the part. Toward current adds a trait of how they write today; toward ideal, which needs polish on, names a gap with an example and the part to cut.",
@@ -281,6 +270,9 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     }
     if server.migration.is_some() {
         return call_migration(server, name, arguments);
+    }
+    if story::handles(name) {
+        return story::call(server, name, arguments);
     }
     if server.close.is_some() {
         return call_close(server, name, arguments);
@@ -366,7 +358,6 @@ fn call_close(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolR
         READ_ROOT => read_root(server, arguments),
         QUERY_GRAPH => query_graph(server, arguments),
         "propose_change" => propose_change(server, arguments),
-        "read_voice" => read_voice(server),
         "propose_voice" => propose_voice(server, arguments),
         other => call_close_plan(server, other, arguments),
     }
@@ -441,16 +432,6 @@ fn propose_practice_entry(server: &Vivarium, arguments: JsonObject) -> CallToolR
     }
 }
 
-fn read_voice(server: &Vivarium) -> CallToolResult {
-    let (Some(scope), Some(work)) = (&server.close, server.work_dir()) else {
-        return refused("read_voice needs an active close");
-    };
-    match (scope.read_voice)(work) {
-        Ok(text) => answer(text),
-        Err(error) => refused(error.to_string()),
-    }
-}
-
 fn propose_voice(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let (Some(scope), Some(work), Ok(change)) = (
         &server.close,
@@ -471,26 +452,11 @@ fn list_branches(server: &Vivarium) -> CallToolResult {
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
     };
-    let branches = tree::scan_open(work, &server.kit)
-        .iter()
-        .map(|node| BranchEntry {
-            id: node.id.clone(),
-            label: node.label.clone(),
-            level: node.level.id.clone(),
-            status: node.saved_status.map(|status| match status {
-                vivarium_core::Status::Draft => "draft",
-                vivarium_core::Status::Stable => "stable",
-            }),
-        })
-        .collect::<Vec<_>>();
+    let listing = story::branches_listing(work, &server.kit, &server.work);
     if !work.is_current() {
         return refused("the open work has moved");
     }
-    let listing = serde_json::json!({ "work": server.work, "branches": branches });
-    match serde_json::to_string(&listing) {
-        Ok(text) => answer(text),
-        Err(error) => refused(format!("the branches cannot be shown: {error}")),
-    }
+    answer(listing.to_string())
 }
 
 fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
@@ -567,14 +533,10 @@ fn branch_passage(server: &Vivarium, branch: &str, source: String) -> CallToolRe
 }
 
 fn list_roots(server: &Vivarium) -> CallToolResult {
-    let Some(work) = server.work_dir() else {
-        return refused("no work is open");
-    };
-    let roots = roots::root_sources(work)
-        .into_iter()
-        .map(|root| serde_json::json!({ "id": root.id, "name": root.name }))
-        .collect::<Vec<_>>();
-    answer(serde_json::json!({ "roots": roots }).to_string())
+    match story::Ctx::new(server) {
+        Ok(ctx) => answer(story::roots_listing(&ctx).to_string()),
+        Err(refusal) => refusal,
+    }
 }
 
 fn query_graph(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
@@ -871,7 +833,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_allowlist_is_three_reads_and_one_comment() {
+    fn the_allowlist_is_four_reads_and_one_comment() {
         let tools = all(false).unwrap_or_default();
         let names: Vec<&str> = tools.iter().map(|tool| tool.name.as_ref()).collect();
         assert_eq!(
@@ -880,10 +842,11 @@ mod tests {
                 LIST_BRANCHES,
                 READ_BRANCH,
                 READ_WHERE_WE_ARE,
+                story::READ_STORY_STATE,
                 PROPOSE_COMMENT
             ]
         );
-        for tool in &tools[..3] {
+        for tool in &tools[..4] {
             let read_only = tool
                 .annotations
                 .as_ref()
@@ -895,7 +858,7 @@ mod tests {
                 tool.name
             );
         }
-        let proposal = tools[3]
+        let proposal = tools[4]
             .annotations
             .as_ref()
             .and_then(|notes| notes.read_only_hint);
@@ -915,14 +878,21 @@ mod tests {
                 LIST_BRANCHES,
                 READ_BRANCH,
                 READ_WHERE_WE_ARE,
+                story::READ_STORY_STATE,
                 LIST_ROOTS,
                 READ_ROOT,
                 QUERY_GRAPH,
+                story::READ_VOICE,
+                "read_work_document",
+                "read_knowledge",
+                "read_decisions",
+                "read_craft_metrics",
+                "read_timeline",
                 BEGIN_LENS,
                 PROPOSE_COMMENT
             ]
         );
-        for tool in &tools[3..6] {
+        for tool in &tools[3..13] {
             assert_eq!(
                 tool.annotations
                     .as_ref()
@@ -935,7 +905,7 @@ mod tests {
     #[test]
     fn the_arguments_of_a_comment_are_the_ones_the_schema_names() {
         let tools = all(false).unwrap_or_default();
-        let schema = tools[3].schema_as_json_value();
+        let schema = tools[4].schema_as_json_value();
         assert_eq!(
             schema["required"],
             serde_json::json!(["branch", "quote", "label", "rationale"])

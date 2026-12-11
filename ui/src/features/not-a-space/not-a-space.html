@@ -3,6 +3,11 @@
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
   </header>
   <main class="body">
-    <p class="message" role="status">{{ copy.message }}</p>
+    <div class="column">
+      <p class="message" role="status">{{ copy.message }}</p>
+      <p class="offer">{{ copy.offer }}</p>
+      @if (failed()) { <ki-alert tone="warning">{{ copy.failed }}</ki-alert> }
+      <ki-button variant="primary" [disabled]="busy()" [loading]="busy()" (click)="create()">{{ copy.create }}</ki-button>
+    </div>
   </main>
 </div>

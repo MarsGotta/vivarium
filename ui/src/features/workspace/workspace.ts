@@ -15,6 +15,7 @@ import { ListenStore } from '../../state/listen.store';
 import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
 import { WorkMap } from '../maps';
+import { WorkTimeline } from '../timeline';
 import { MetricsPane } from '../metrics';
 import { RootDialogs, RootNameDialog, RootPane } from '../roots';
 import { ColumnHandle } from './column-handle';
@@ -37,7 +38,7 @@ import { Toast } from './toast';
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ListenStore, MetricsStore, DraftStore],
-  imports: [BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, CycleCloseScreen, DraftDialog, DictationPill],
+  imports: [BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, WorkTimeline, CycleCloseScreen, DraftDialog, DictationPill],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
   host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'dictationShortcut($event)' },
@@ -71,6 +72,8 @@ export class Workspace {
   protected readonly review = inject(ReviewStore);
   protected readonly mapOpen = signal(false);
   protected readonly mapScope = signal('');
+  protected readonly timelineOpen = signal(false);
+  protected readonly timelineScope = signal('');
   /** The root card's «Abrir en el mapa» and the menus' «Ver en el mapa» open the map from wherever the author is. */
   private readonly rootPanelReset = effect(() => {
     if (!this.store.roots.active()) this.store.rootPanel.set(false);
@@ -86,7 +89,7 @@ export class Workspace {
     const owned = [
       this.shell.register('publish', () => this.openPublish(), () => when() && this.store.current()?.publishable === true && this.store.current()?.status !== 'published'),
       this.shell.register('close', () => void this.openCycleClose(), () => when() && this.closeTarget() !== null),
-      this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.mapOpen() && this.metrics.view() === null),
+      this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.mapOpen() && !this.timelineOpen() && this.metrics.view() === null),
       this.shell.register('map', () => void this.toggleMap(), when),
       this.shell.register('metrics', () => this.toggleMetrics(), when),
       this.shell.register('reveal', () => void this.revealBranch(), () => when() && this.store.current() !== null && !this.store.roots.active()),
@@ -97,6 +100,7 @@ export class Workspace {
   })();
   protected readonly crumb = computed(() => {
     if (this.mapOpen()) return this.mapCrumb();
+    if (this.timelineOpen()) return this.timelineCrumb();
     const metrics = this.metrics.view();
     if (metrics === 'roots') return es.metrics.title;
     if (metrics === 'craft') return [es.metrics.title, es.metrics.craft].join(es.titleBar.crumbSeparator);
@@ -117,6 +121,11 @@ export class Workspace {
       ? [es.roots.tab, roots.type()?.plural ?? view?.summary.typeId, view?.summary.name ?? es.roots.menu]
       : this.store.current()?.trail ?? [];
     return trail.filter(Boolean).join(es.titleBar.crumbSeparator);
+  }
+
+  private timelineCrumb(): string {
+    const scope = this.timelineScope();
+    return scope ? fill(es.timeline.scopeTitle, { scope }) : es.timeline.generalTitle;
   }
 
   private mapCrumb(): string {
@@ -163,6 +172,7 @@ export class Workspace {
   /** The cycle actions work on the open branch: a root, the map or the metrics give way to the editor first. */
   protected returnToEditor(): void {
     this.mapOpen.set(false);
+    this.timelineOpen.set(false);
     this.metrics.view.set(null);
     const current = this.store.current();
     if (this.store.roots.active() && current) void this.store.openBranch(current.id);
@@ -176,13 +186,34 @@ export class Workspace {
     if (!await this.store.flushPending()) return;
     this.listen.stop();
     this.metrics.view.set(null);
+    this.timelineOpen.set(false);
     this.mapScope.set('');
     this.mapOpen.set(true);
+  }
+
+  protected async toggleTimeline(): Promise<void> {
+    if (this.timelineOpen()) {
+      this.timelineOpen.set(false);
+      return;
+    }
+    if (!await this.store.flushPending()) return;
+    this.listen.stop();
+    this.metrics.view.set(null);
+    this.mapOpen.set(false);
+    this.timelineScope.set('');
+    this.timelineOpen.set(true);
+  }
+
+  /** A part chosen on the timeline opens in the editor. */
+  protected async openTimelinePart(id: string): Promise<void> {
+    await this.store.openBranch(id);
+    if (this.store.current()?.id === id) this.timelineOpen.set(false);
   }
 
   protected toggleMetrics(): void {
     this.listen.stop();
     this.mapOpen.set(false);
+    this.timelineOpen.set(false);
     this.metrics.toggle();
   }
 
@@ -190,6 +221,7 @@ export class Workspace {
     await this.store.openMentionRoot(id);
     if (this.store.roots.view()?.summary.id !== id) return;
     this.mapOpen.set(false);
+    this.timelineOpen.set(false);
     this.metrics.view.set(null);
   }
 

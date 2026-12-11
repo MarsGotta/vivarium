@@ -13,6 +13,10 @@ mod maps;
 mod mentions;
 mod migration;
 #[cfg(test)]
+mod migration_real_tests;
+#[cfg(test)]
+mod migration_review_tests;
+#[cfg(test)]
 mod migration_tests;
 mod named_version;
 mod new_tree;
@@ -731,7 +735,7 @@ impl Engine {
         let mut state = lock(&self.state);
         match state.launch.clone() {
             Launch::None => SpaceStatus::None,
-            Launch::NotASpace(folder) => SpaceStatus::NotASpace { folder },
+            Launch::NotASpace { name, .. } => SpaceStatus::NotASpace { folder: name },
             Launch::Space(root) => self.library_status(&mut state, &root),
         }
     }
@@ -855,6 +859,12 @@ impl Engine {
             self.now.clone(),
             write,
         )
+        .map(|tools| {
+            tools.with_story(ai::StoryHost {
+                voice_kind: (*self.voice_kind).clone(),
+                root_types: self.root_types.clone(),
+            })
+        })
     }
 
     /// Checks the author's own Claude Code session through the CLI.
@@ -1066,13 +1076,25 @@ impl Engine {
         }
     }
 
-    fn work_review_lenses(&self, work: &store::Directory) -> &[ReviewCriterion] {
+    /// The lenses the author can choose in this work: those of its kit, and the one that polishes the
+    /// voice only while «Pulir mi voz» is on.
+    fn work_review_lenses(&self, work: &store::Directory) -> Vec<ReviewCriterion> {
         let matches = work
             .read(Path::new("index.md"))
             .ok()
             .and_then(|source| String::from_utf8(source).ok())
             .is_some_and(|source| matches_kit(split(&source).front, &self.kit));
-        if matches { &self.review_lenses } else { &[] }
+        if !matches {
+            return Vec::new();
+        }
+        let polish = work.path().parent().is_some_and(|space| {
+            crate::voice::polish(space, &mut store::Store::default(), None).unwrap_or(false)
+        });
+        self.review_lenses
+            .iter()
+            .filter(|criterion| polish || !criterion.needs_polish)
+            .cloned()
+            .collect()
     }
 
     fn select_review_lenses(
@@ -3602,6 +3624,8 @@ mod tests {
     }
 }
 
+#[cfg(test)]
+mod story_tests;
 #[cfg(test)]
 mod tool_server_tests;
 

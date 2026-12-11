@@ -1,0 +1,10 @@
+@if (composed()) {
+  <ki-empty-state class="message empty" icon-name="calendar-range" [heading]="copy.emptyTitle" role="status">{{ detail() }}</ki-empty-state>
+} @else if (kind() === 'failed') {
+  <div class="message" role="status">
+    <p>{{ copy.failed }}</p>
+    <ki-button size="sm" variant="secondary" (click)="retry.emit()">{{ copy.retry }}</ki-button>
+  </div>
+} @else {
+  <p class="message vv-meta" role="status">{{ kind() === 'scope' ? copy.emptyScope : copy.loading }}</p>
+}

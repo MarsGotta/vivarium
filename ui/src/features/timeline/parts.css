@@ -1,0 +1,30 @@
+.vv-part {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+button {
+  height: var(--vv-s8);
+  padding: 0 var(--vv-s3);
+  border-radius: var(--vv-r-md);
+  background: var(--vv-panel);
+  border: 1px solid rgba(var(--vv-ink-rgb), 0.16);
+  font: inherit;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover { border-color: rgba(var(--vv-ink-rgb), 0.3); }
+button.draft { border: 1px dotted var(--vv-moss); background: var(--vv-paper); }
+
+button:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+}
+
+.chapter-label {
+  position: absolute;
+  white-space: nowrap;
+}

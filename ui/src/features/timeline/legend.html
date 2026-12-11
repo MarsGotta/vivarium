@@ -1,0 +1,8 @@
+<div class="legend">
+  <span><i class="told" aria-hidden="true"></i>{{ copy.legendTold }}</span>
+  <span><i class="arranged" aria-hidden="true"></i>{{ copy.legendArranged }}</span>
+  <span><i class="draft" aria-hidden="true"></i>{{ copy.legendDraft }}</span>
+  <span><i class="closed" aria-hidden="true"></i>{{ copy.legendClosed }}</span>
+  <span><i class="open" aria-hidden="true"></i>{{ copy.legendOpen }}</span>
+  @if (unplanted()) { <span class="vv-meta">{{ unplanted() }}</span> }
+</div>

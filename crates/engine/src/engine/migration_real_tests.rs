@@ -1,0 +1,721 @@
+//! Bringing in a folder shaped like a real author's: one file per episode, a guide with a status table, a
+//! bible of mixed kinds, a cast file, a generated graph, an index of its own, a voice skill and a narrative
+//! guide beside the folder. The fixture "legacy-serial-space" holds invented text only.
+
+use std::collections::BTreeMap;
+use std::error::Error;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use super::Engine;
+use crate::ai::migration::{Group, Item, Proposal};
+use crate::migration::{BibleKind, FileDecision, GroupDecision, GroupKind, MigrationStage};
+
+pub(super) type Test = Result<(), Box<dyn Error>>;
+
+pub(super) const FOLDER: &str = "faro";
+
+pub(super) fn copy(from: &Path, to: &Path) -> Test {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn git(space: &Path, args: &[&str]) -> Result<String, Box<dyn Error>> {
+    let out = Command::new("git")
+        .args([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+        ])
+        .args(args)
+        .current_dir(space)
+        .output()?;
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// One file of the space: its path inside it and its bytes.
+fn file_of(root: &Path, path: &Path) -> Result<(String, Vec<u8>), Box<dyn Error>> {
+    Ok((
+        path.strip_prefix(root)?.to_string_lossy().into_owned(),
+        fs::read(path)?,
+    ))
+}
+
+/// What a folder holds, without git's and Vivarium's own folders: its files and its folders.
+fn entries(folder: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), Box<dyn Error>> {
+    let (mut files, mut folders) = (Vec::new(), Vec::new());
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == ".git" || name == ".vivarium" {
+            continue;
+        }
+        if entry.file_type()?.is_dir() {
+            folders.push(entry.path());
+        } else {
+            files.push(entry.path());
+        }
+    }
+    Ok((files, folders))
+}
+
+pub(super) fn files(space: &Path) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
+    let mut out = BTreeMap::new();
+    let mut pending = vec![space.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        let (found, inner) = entries(&folder)?;
+        pending.extend(inner);
+        for path in found {
+            out.extend([file_of(space, &path)?]);
+        }
+    }
+    Ok(out)
+}
+
+pub(super) fn started() -> Result<(tempfile::TempDir, PathBuf, Engine), Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    let space = fs::canonicalize(dir.path())?;
+    copy(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/legacy-serial-space"),
+        &space,
+    )?;
+    fs::write(space.join("vivarium.yml"), "vivarium: 1\n")?;
+    git(&space, &["init", "-q", "-b", "main"])?;
+    git(&space, &["add", "-A"])?;
+    git(&space, &["commit", "-q", "-m", "Prepared space"])?;
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-11T10:00:00+01:00".to_owned())?;
+    engine.open_space(&space);
+    Ok((dir, space, engine))
+}
+
+pub(super) fn text(
+    files: &BTreeMap<String, Vec<u8>>,
+    path: &str,
+) -> Result<String, Box<dyn Error>> {
+    Ok(String::from_utf8(
+        files.get(path).ok_or(format!("{path} is missing"))?.clone(),
+    )?)
+}
+
+/// Fails when a file of the converted space lacks one of the words, or holds one it must not.
+pub(super) fn holds(
+    files: &BTreeMap<String, Vec<u8>>,
+    path: &str,
+    has: &[&str],
+    lacks: &[&str],
+) -> Test {
+    let text = text(files, path)?;
+    for word in has {
+        assert!(text.contains(word), "{path} does not say {word:?}");
+    }
+    for word in lacks {
+        assert!(!text.contains(word), "{path} says {word:?}");
+    }
+    Ok(())
+}
+
+/// A fresh space, converted as the author of the folder would convert it.
+fn converted_files() -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
+    let (_dir, space, engine) = started()?;
+    converted(&engine, &space)?;
+    files(&space)
+}
+
+fn propose(engine: &Engine, space: &Path) -> Test {
+    let mut state = super::lock(&engine.state);
+    migration_start(&mut state, space, engine)?;
+    let proposal = Proposal {
+        group: Group::Relationships,
+        source: "biblia/07-relaciones.md".to_owned(),
+        items: vec![Item {
+            name: "Inés y Teo".to_owned(),
+            between: Some(vec!["Inés Moreno".to_owned(), "Teo Ramos".to_owned()]),
+            label: Some("la barca hundida".to_owned()),
+            known_by: None,
+            quote: "Comparten un secreto de infancia: la barca que hundieron.".to_owned(),
+            draft_from: Some("manuscrito/ep2-la-tormenta.md".to_owned()),
+        }],
+    };
+    crate::migration::propose(&mut state.store, space, FOLDER, &engine.kit, proposal)?;
+    crate::migration::finish_proposal(&mut state.store, space, FOLDER)?;
+    Ok(())
+}
+
+fn migration_start(state: &mut super::State, space: &Path, engine: &Engine) -> Test {
+    crate::migration::start_proposal(&mut state.store, space, FOLDER, &engine.kit)?;
+    Ok(())
+}
+
+fn accept_all(engine: &Engine) -> Test {
+    engine.decide_migration_file(
+        FOLDER,
+        "transcripciones/t1/e01.html",
+        Some(FileDecision::Archive),
+    )?;
+    let view = engine.migration(FOLDER)?;
+    for group in &view.groups {
+        engine.decide_migration_group(FOLDER, group.kind, GroupDecision::Accepted)?;
+    }
+    Ok(())
+}
+
+pub(super) fn wait_for(engine: &Engine, stage: MigrationStage) -> Test {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while engine.migration(FOLDER)?.stage != stage {
+        assert!(
+            Instant::now() < deadline,
+            "the migration never reached {stage:?}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    Ok(())
+}
+
+/// What the author does in the proposal for this folder: the cast's last section is left out, and the
+/// relationship file of one pair is not a relationship.
+fn decide(engine: &Engine) -> Test {
+    engine.set_migration_kind(FOLDER, "bible:biblia/08-reparto.md#3", BibleKind::Archive)?;
+    engine.set_migration_kind(
+        FOLDER,
+        "bible:biblia/06-ines-y-teo.md",
+        BibleKind::Reference,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_folder_whose_index_is_okf_but_not_vivariums_is_offered() -> Test {
+    let (_dir, _space, engine) = started()?;
+    let offers = engine.migration_offers();
+    assert_eq!(offers.len(), 1);
+    assert_eq!(offers[0].folder, FOLDER);
+    assert_eq!(offers[0].title, "Las luces del muelle");
+    Ok(())
+}
+
+#[test]
+fn the_inventory_and_the_plan_read_the_folder_without_writing() -> Test {
+    let (_dir, space, engine) = started()?;
+    let before = files(&space)?;
+    let view = engine.migration(FOLDER)?;
+    assert_eq!(view.title, "Las luces del muelle");
+    // The nine numbered files, and six notes of the graph the kit maps to roots.
+    assert_eq!(view.inventory.bible, 9 + 6);
+    // Three episode files and two guides.
+    assert_eq!(view.inventory.manuscript, 5);
+    let to = |from: &str| {
+        view.plan
+            .iter()
+            .find(|row| row.from == from)
+            .map(|row| row.to.clone())
+    };
+    assert_eq!(
+        to("manuscrito/ep1-la-llegada.md").as_deref(),
+        Some(
+            "Episodio 1 · La llegada · 2 capítulos, 4 partes · 3 notas editoriales aparte, en notes.md"
+        )
+    );
+    assert_eq!(
+        to("manuscrito/00-guia-y-estado.md").as_deref(),
+        Some("Guía del manuscrito")
+    );
+    assert_eq!(to("biblia/03-escaleta.md").as_deref(), Some("outline.md"));
+    assert_eq!(to("biblia/02-temporada-2.md").as_deref(), Some("zeed.md"));
+    assert_eq!(to("biblia/08-reparto.md").as_deref(), Some("4 secciones"));
+    assert!(
+        view.plan
+            .iter()
+            .any(|row| row.from == "voice/" || row.to == "voice/")
+    );
+    assert_eq!(files(&space)?, before);
+    assert!(!space.join(".vivarium").exists());
+    Ok(())
+}
+
+/// What the Bible group of the proposal says each item of it becomes.
+fn bible_kind(engine: &Engine, id: &str) -> Result<Option<BibleKind>, Box<dyn Error>> {
+    let view = engine.migration(FOLDER)?;
+    Ok(view.groups[0]
+        .items
+        .iter()
+        .find(|item| item.id == id)
+        .and_then(|item| item.kind))
+}
+
+#[test]
+fn the_proposal_asks_about_the_bible_the_graph_and_the_documents_as_well() -> Test {
+    let (_dir, space, engine) = started()?;
+    propose(&engine, &space)?;
+    let view = engine.migration(FOLDER)?;
+    let kinds: Vec<GroupKind> = view.groups.iter().map(|group| group.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            GroupKind::Bible,
+            GroupKind::Graph,
+            GroupKind::Characters,
+            GroupKind::Relationships,
+            GroupKind::Secrets,
+            GroupKind::Branches,
+            GroupKind::Documents
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn each_file_of_the_bible_starts_as_what_the_kit_says_it_is() -> Test {
+    let (_dir, space, engine) = started()?;
+    propose(&engine, &space)?;
+    let guesses = [
+        ("01-punto-de-partida.md", BibleKind::Reference),
+        ("02-temporada-2.md", BibleKind::Seed),
+        ("03-escaleta.md", BibleKind::Outline),
+        ("04-ines-moreno.md", BibleKind::Character),
+        ("07-relaciones.md", BibleKind::Relationship),
+        ("08-reparto.md", BibleKind::Cast),
+        ("08-reparto.md#0", BibleKind::Character),
+    ];
+    for (file, kind) in guesses {
+        let id = format!("bible:biblia/{file}");
+        assert_eq!(bible_kind(&engine, &id)?, Some(kind), "{file}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_author_chooses_another_kind_and_cannot_choose_one_the_item_does_not_offer() -> Test {
+    let (_dir, space, engine) = started()?;
+    propose(&engine, &space)?;
+    let pair = "bible:biblia/06-ines-y-teo.md";
+    engine.set_migration_kind(FOLDER, pair, BibleKind::Reference)?;
+    assert_eq!(bible_kind(&engine, pair)?, Some(BibleKind::Reference));
+    let nope = engine.set_migration_kind(FOLDER, "bible:biblia/nope.md", BibleKind::Place);
+    assert!(nope.is_err());
+    let section = "bible:biblia/08-reparto.md#0";
+    assert!(
+        engine
+            .set_migration_kind(FOLDER, section, BibleKind::Seed)
+            .is_err()
+    );
+    Ok(())
+}
+
+/// Proposes and decides, as the author of this folder would, without applying.
+pub(super) fn prepare(engine: &Engine, space: &Path) -> Test {
+    propose(engine, space)?;
+    decide(engine)?;
+    engine.set_migration_title(FOLDER, "Las luces del muelle (primera edición)")?;
+    engine.set_migration_published(
+        FOLDER,
+        "branches:manuscrito/ep1-la-llegada.md#0",
+        Some(Some("2026-11-27".to_owned())),
+    )?;
+    accept_all(engine)
+}
+
+/// Accepts every group, settles the dates and applies.
+pub(super) fn converted(engine: &Engine, space: &Path) -> Test {
+    prepare(engine, space)?;
+    engine.apply_migration(FOLDER)?;
+    wait_for(engine, MigrationStage::Done)
+}
+
+#[test]
+fn the_conversion_finishes_with_an_index_of_its_own_beside_the_legacy_one() -> Test {
+    let (_dir, space, engine) = started()?;
+    let before = files(&space)?;
+    converted(&engine, &space)?;
+    let after = files(&space)?;
+    assert_eq!(engine.migration(FOLDER)?.problem, None);
+    assert_eq!(
+        after["faro/archive/legacy-index.md"],
+        before["faro/index.md"]
+    );
+    holds(&after, "faro/archive/index.md", &["legacy-index.md"], &[])?;
+    holds(
+        &after,
+        "faro/index.md",
+        &[
+            "x-vivarium-kit: long-form-narrative",
+            "title: \"Las luces del muelle (primera edición)\"",
+        ],
+        &[],
+    )
+}
+
+/// Where an original of the folder is after the conversion: archived, or still where it was.
+fn kept<'a>(after: &'a BTreeMap<String, Vec<u8>>, path: &str) -> Option<&'a Vec<u8>> {
+    let rest = path.strip_prefix("faro/")?;
+    let archived = if rest == "index.md" {
+        "faro/archive/legacy-index.md".to_owned()
+    } else {
+        format!("faro/archive/{rest}")
+    };
+    after.get(&archived).or_else(|| after.get(path))
+}
+
+#[test]
+fn every_original_is_kept_byte_for_byte_and_nothing_outside_the_folder_changes() -> Test {
+    let (_dir, space, engine) = started()?;
+    let before = files(&space)?;
+    converted(&engine, &space)?;
+    let after = files(&space)?;
+    for (path, bytes) in &before {
+        let now = if path.starts_with("faro/") {
+            kept(&after, path)
+        } else {
+            after.get(path)
+        };
+        assert_eq!(now, Some(bytes), "{path} is not kept as it was");
+    }
+    Ok(())
+}
+
+const EPISODE_1: &str = "faro/branches/ep1-la-llegada";
+
+#[test]
+fn an_episode_file_becomes_an_episode_an_eve_chapters_and_parts() -> Test {
+    let after = converted_files()?;
+    let episode = format!("{EPISODE_1}/branch.md");
+    holds(
+        &after,
+        &episode,
+        &[
+            "x-vivarium-level: episode",
+            "title: \"La llegada\"",
+            "x-vivarium-order: 1",
+            "Inés llega al muelle; Teo ya está allí",
+        ],
+        &[],
+    )?;
+    let eve = format!("{EPISODE_1}/eve-marta.md");
+    holds(
+        &after,
+        &eve,
+        &["title: \"Víspera · Marta\"", "Marta barría"],
+        &["Guía."],
+    )?;
+    let part = format!("{EPISODE_1}/ch-01-ines/part-1.md");
+    holds(
+        &after,
+        &part,
+        &["El agua estaba quieta.", "Nadie salió"],
+        &["Propuesta"],
+    )?;
+    let lone = format!("{EPISODE_1}/ch-02-teo/part-1.md");
+    holds(&after, &lone, &["Las gaviotas seguían"], &["Retocado"])?;
+    holds(
+        &after,
+        "faro/branches/ep3-el-aviso/branch.md",
+        &["Plan: llega un aviso"],
+        &[],
+    )
+}
+
+#[test]
+fn editorial_notes_are_kept_aside_and_a_quotation_of_the_author_stays() -> Test {
+    let after = converted_files()?;
+    let second = format!("{EPISODE_1}/ch-01-ines/part-2.md");
+    holds(
+        &after,
+        &second,
+        &["> Decía la carta: «Vuelve cuando quieras, pero vuelve»."],
+        &[],
+    )?;
+    let notes = format!("{EPISODE_1}/notes.md");
+    holds(
+        &after,
+        &notes,
+        &[
+            "**Guía.** Que Marta no sepa",
+            "**Propuesta.** Cortar aquí",
+            "**Retocado el 11 de diciembre.**",
+        ],
+        &[],
+    )
+}
+
+#[test]
+fn status_and_dates_come_from_the_table_of_the_guide_or_from_the_author() -> Test {
+    let after = converted_files()?;
+    let published = &["status: stable", "x-vivarium-published: 2026-11-27"];
+    for part in [
+        "ch-01-ines/part-1.md",
+        "ch-02-teo/part-1.md",
+        "eve-marta.md",
+    ] {
+        holds(&after, &format!("{EPISODE_1}/{part}"), published, &[])?;
+    }
+    let third = "faro/branches/ep2-la-tormenta/ch-03-ines/part-1.md";
+    holds(
+        &after,
+        third,
+        &["status: stable", "x-vivarium-published: 2026-11-20"],
+        &[],
+    )?;
+    let fourth = "faro/branches/ep2-la-tormenta/ch-04-teo/part-1.md";
+    holds(
+        &after,
+        fourth,
+        &["status: draft"],
+        &["x-vivarium-published"],
+    )
+}
+
+#[test]
+fn the_bible_is_classified_by_file() -> Test {
+    let after = converted_files()?;
+    holds(&after, "faro/zeed.md", &["type: Zeed"], &[])?;
+    holds(&after, "faro/outline.md", &["La tormenta."], &[])?;
+    assert!(after.contains_key("faro/roots/references/punto-de-partida.md"));
+    assert!(after.contains_key("faro/roots/references/ines-y-teo.md"));
+    holds(
+        &after,
+        "faro/roots/characters/ines-moreno.md",
+        &["Vuelve al muelle"],
+        &[],
+    )
+}
+
+#[test]
+fn the_cast_is_split_by_section_and_the_section_left_out_stays_in_the_archive() -> Test {
+    let before = files(&started()?.1)?;
+    let after = converted_files()?;
+    let diego = "faro/roots/characters/diego-y-lola.md";
+    holds(
+        &after,
+        diego,
+        &[
+            "type: Character",
+            "Pescadores.",
+            "archive/biblia/08-reparto.md",
+        ],
+        &[],
+    )?;
+    let left_out = "faro/roots/characters/lo-que-ha-hecho-cada-uno-en-la-temporada-2.md";
+    assert!(!after.contains_key(left_out));
+    assert_eq!(
+        after["faro/archive/biblia/08-reparto.md"],
+        before["faro/biblia/08-reparto.md"]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_note_of_the_graph_gives_its_file_name_as_an_alias_to_the_root_of_the_bible() -> Test {
+    let after = converted_files()?;
+    holds(
+        &after,
+        "faro/roots/characters/ines-moreno.md",
+        &["x-vivarium-alias:", "\"Ines\""],
+        &[],
+    )?;
+    holds(
+        &after,
+        "faro/roots/characters/teo-ramos.md",
+        &["\"Teo\""],
+        &[],
+    )?;
+    holds(
+        &after,
+        "faro/roots/characters/marta-ibanez.md",
+        &["\"Marta\""],
+        &[],
+    )
+}
+
+#[test]
+fn the_other_notes_of_the_graph_are_roots_and_the_deliveries_are_archived() -> Test {
+    let after = converted_files()?;
+    let muelle = "faro/roots/places/el-muelle.md";
+    holds(
+        &after,
+        muelle,
+        &["type: Place", "Madera, sal y una caseta de guardia."],
+        &[],
+    )?;
+    let pair = "faro/roots/relationships/ines-y-teo-2.md";
+    holds(
+        &after,
+        pair,
+        &[
+            "x-vivarium-between:",
+            "../characters/ines-moreno.md",
+            "../characters/teo-ramos.md",
+        ],
+        &[],
+    )?;
+    assert!(after.contains_key("faro/roots/references/t1e01-el-primer-aviso.md"));
+    assert!(after.contains_key("faro/archive/grafo/entregas/01.md"));
+    assert!(!after.keys().any(|path| path.starts_with("faro/grafo/")));
+    Ok(())
+}
+
+#[test]
+fn where_we_are_the_voice_and_the_practice_guide_have_their_places() -> Test {
+    let after = converted_files()?;
+    let here = "faro/where-we-are.md";
+    holds(
+        &after,
+        here,
+        &[
+            "type: State",
+            "Los tres primeros capítulos están publicados.",
+        ],
+        &["Cómo usar este documento"],
+    )?;
+    holds(&after, "voice/index.md", &["type: Voice"], &[])?;
+    holds(
+        &after,
+        "voice/current/narrative.md",
+        &["Tercera persona cercana, frases cortas"],
+        &[],
+    )?;
+    assert!(after.contains_key("voice/log.md"));
+    holds(
+        &after,
+        "practice/narrative-guide.md",
+        &["## Ahora\n\nEl subtexto en los diálogos"],
+        &[],
+    )
+}
+
+#[test]
+fn the_guide_the_skills_and_the_social_files_stay_where_they_are() -> Test {
+    let before = files(&started()?.1)?;
+    let after = converted_files()?;
+    for kept in [
+        "escritura/guia-narrativa.md",
+        "skills/voz-faro/SKILL.md",
+        "skills/oficio-faro/SKILL.md",
+        "redes/calendario.md",
+    ] {
+        assert_eq!(after.get(kept), before.get(kept), "{kept}");
+    }
+    Ok(())
+}
+
+#[test]
+fn going_back_leaves_the_space_as_it_was_with_no_voice_or_practice_made() -> Test {
+    let (_dir, space, engine) = started()?;
+    let before = files(&space)?;
+    converted(&engine, &space)?;
+    engine.undo_migration(FOLDER)?;
+    assert_eq!(files(&space)?, before);
+    assert!(!space.join("voice").exists() && !space.join("practice").exists());
+    assert_eq!(git(&space, &["status", "--porcelain"])?.trim(), "");
+    Ok(())
+}
+
+#[test]
+fn nothing_converts_before_every_group_that_is_asked_has_an_answer() -> Test {
+    let (_dir, space, engine) = started()?;
+    propose(&engine, &space)?;
+    for kind in [
+        GroupKind::Characters,
+        GroupKind::Relationships,
+        GroupKind::Secrets,
+        GroupKind::Branches,
+    ] {
+        engine.decide_migration_group(FOLDER, kind, GroupDecision::Accepted)?;
+    }
+    // The bible, the graph and the documents are still to decide.
+    assert!(engine.apply_migration(FOLDER).is_err());
+    Ok(())
+}
+
+#[test]
+fn a_conversion_that_was_undone_can_be_done_again_to_the_same_result() -> Test {
+    let (_dir, space, engine) = started()?;
+    converted(&engine, &space)?;
+    let done = files(&space)?;
+    engine.undo_migration(FOLDER)?;
+    converted(&engine, &space)?;
+    assert_eq!(files(&space)?, done);
+    Ok(())
+}
+
+pub(super) fn plain_folder() -> Result<(tempfile::TempDir, PathBuf, Engine), Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    let space = fs::canonicalize(dir.path())?;
+    copy(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/legacy-serial-space"),
+        &space,
+    )?;
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-11T10:00:00+01:00".to_owned())?;
+    engine.open_space(&space);
+    Ok((dir, space, engine))
+}
+
+#[test]
+fn a_plain_folder_is_not_touched_until_the_author_allows_a_space_and_versions() -> Test {
+    let (_dir, space, engine) = plain_folder()?;
+    let before = files(&space)?;
+    assert!(matches!(
+        engine.space_status(),
+        crate::SpaceStatus::NotASpace { .. }
+    ));
+    assert!(!space.join("vivarium.yml").exists() && !space.join(".git").exists());
+    assert!(engine.migration_offers().is_empty());
+    engine.create_space_here()?;
+    assert!(matches!(
+        engine.space_status(),
+        crate::SpaceStatus::Space { .. }
+    ));
+    assert_eq!(
+        fs::read_to_string(space.join("vivarium.yml"))?,
+        "vivarium: 1\nkind: author-space\n"
+    );
+    // The first version holds the marker and nothing the author wrote.
+    assert_eq!(git(&space, &["rev-list", "--count", "HEAD"])?.trim(), "1");
+    assert_eq!(
+        git(&space, &["ls-tree", "-r", "--name-only", "HEAD"])?.trim(),
+        "vivarium.yml"
+    );
+    let mut now = files(&space)?;
+    now.remove("vivarium.yml");
+    assert_eq!(now, before, "a file the author wrote changed");
+    // The folder can be brought in now, and the conversion keeps versions.
+    assert_eq!(engine.migration_offers().len(), 1);
+    Ok(())
+}
+
+#[test]
+fn a_space_cannot_be_started_where_one_already_is() -> Test {
+    let (_dir, _space, engine) = started()?;
+    assert!(engine.create_space_here().is_err());
+    Ok(())
+}
+
+#[test]
+fn a_folder_inside_a_repository_is_not_made_a_space() -> Test {
+    let (_dir, space, engine) = plain_folder()?;
+    let inner = space.join("faro");
+    git(&space, &["init", "-q", "-b", "main"])?;
+    engine.open_space(&inner);
+    assert!(engine.create_space_here().is_err());
+    assert!(!inner.join("vivarium.yml").exists());
+    Ok(())
+}

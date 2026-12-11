@@ -1,0 +1,11 @@
+<aside class="vv-pop detail" [attr.aria-label]="copy.threadDetail">
+  <p class="vv-eyebrow">{{ copy.thread }}</p>
+  <span class="detail-title">{{ thread().root.name }}</span>
+  <div class="details">
+    <span>{{ state() }}</span>
+    @if (thread().plantedIn) { <span class="vv-meta">{{ planted() }}</span> }
+    @if (thread().opened) { <span>{{ opens() }}</span> }
+    @if (thread().closes) { <span>{{ closes() }}</span> }
+  </div>
+  <div><ki-button variant="secondary" size="sm" (click)="openRoot.emit(thread().root.id)">{{ copy.openRoot }}</ki-button></div>
+</aside>

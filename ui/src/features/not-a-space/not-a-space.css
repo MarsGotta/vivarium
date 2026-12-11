@@ -28,6 +28,22 @@
   padding: 32px;
 }
 
+.column {
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.offer {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink-2);
+}
+
 .message {
   margin: 0;
   max-width: 360px;

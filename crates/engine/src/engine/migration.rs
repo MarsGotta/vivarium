@@ -10,9 +10,10 @@ use std::thread;
 use super::{Engine, EngineEvent, State, lock};
 use crate::ai;
 use crate::error::EngineError;
+use crate::migration::nfc;
 use crate::migration::{
-    self, Applying, ConflictChoice, ConflictTexts, FileDecision, GroupDecision, GroupKind,
-    Migration, MigrationOffer, MigrationProblem, MigrationReport, PlanKind, Record,
+    self, Applying, BibleKind, ConflictChoice, ConflictTexts, FileDecision, GroupDecision,
+    GroupKind, Migration, MigrationOffer, MigrationProblem, MigrationReport, PlanKind, Record,
 };
 use crate::payload::{ReviewStage, RootType};
 use crate::store::{self, WriteError};
@@ -76,7 +77,7 @@ impl Engine {
         let mut state = lock(&self.state);
         let space = state.root()?.to_path_buf();
         let dir = migration::folder_dir(&space, folder)?;
-        let files = migration::start_proposal(&mut state.store, &space, folder)?;
+        let files = migration::start_proposal(&mut state.store, &space, folder, &self.kit)?;
         let directory = store::Directory::open(&dir)?;
         let audit = state.store.review_integrity(directory.clone());
         drop(state);
@@ -121,12 +122,13 @@ impl Engine {
 
     fn migration_writer(&self, space: PathBuf, folder: String) -> ai::migration::Writer {
         let weak = Arc::downgrade(&self.state);
+        let kit = self.kit.clone();
         Box::new(move |proposal| {
             let state = weak
                 .upgrade()
                 .ok_or_else(|| EngineError::Invalid("the engine is closing".to_owned()))?;
             let mut state = lock(&state);
-            migration::propose(&mut state.store, &space, &folder, proposal)
+            migration::propose(&mut state.store, &space, &folder, &kit, proposal)
         })
     }
 
@@ -174,7 +176,7 @@ impl Engine {
     ) -> Result<(), EngineError> {
         let mut state = lock(&self.state);
         let space = state.root()?.to_path_buf();
-        migration::decide_file(&mut state.store, &space, folder, path, decision)
+        migration::decide_file(&mut state.store, &space, folder, &self.kit, path, decision)
     }
 
     /// Says what happens to a file that is already in the tree and that the conversion would make
@@ -205,6 +207,46 @@ impl Engine {
     ) -> Result<ConflictTexts, EngineError> {
         let space = lock(&self.state).root()?.to_path_buf();
         migration::conflict_texts(&space, folder, &self.kit, path)
+    }
+
+    /// Says what a file of the bible, a section of a cast or a type of graph notes becomes.
+    ///
+    /// # Errors
+    /// If there is nothing with that id to choose that for, or the conversion already started.
+    pub fn set_migration_kind(
+        &self,
+        folder: &str,
+        id: &str,
+        kind: BibleKind,
+    ) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let space = state.root()?.to_path_buf();
+        migration::set_kind(&mut state.store, &space, folder, &self.kit, id, kind)
+    }
+
+    /// Says the day a branch was published, or that it is a draft (`Some(None)`). `None` takes the word back.
+    ///
+    /// # Errors
+    /// If the branch is not in the folder or the day is not a date.
+    pub fn set_migration_published(
+        &self,
+        folder: &str,
+        id: &str,
+        day: Option<Option<String>>,
+    ) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let space = state.root()?.to_path_buf();
+        migration::set_published(&mut state.store, &space, folder, &self.kit, id, day)
+    }
+
+    /// Names the work. An empty name takes the choice back.
+    ///
+    /// # Errors
+    /// If the conversion already started or the name is not a title.
+    pub fn set_migration_title(&self, folder: &str, title: &str) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let space = state.root()?.to_path_buf();
+        migration::set_title(&mut state.store, &space, folder, title)
     }
 
     /// Starts the conversion, or takes it up where it stopped. The version from before is saved first. The
@@ -247,7 +289,7 @@ impl Engine {
         if record.applying.is_some() {
             return Self::continue_applying(state, space, folder, &mut record);
         }
-        let built = self.built_when_decided(space, folder, &record)?;
+        let (built, title) = self.built_when_decided(space, folder, &record)?;
         if migration::conflicts(space, &built.units) {
             return Ok(Some(MigrationProblem::Conflict));
         }
@@ -255,7 +297,7 @@ impl Engine {
             return Ok(Some(MigrationProblem::NoVersions));
         }
         let started_at = (self.now)();
-        let Some(version) = save_version_before(space, folder, &started_at) else {
+        let Some(version) = save_version_before(space, folder, &title, &started_at) else {
             return Ok(Some(MigrationProblem::Failed));
         };
         let before_files = migration::files_of(space, &migration::scope_of(folder))
@@ -264,6 +306,7 @@ impl Engine {
             .collect();
         record.applying = Some(Applying {
             started_at,
+            title,
             version: Some(version),
             before_files,
             report: Some(report_of(folder, &built)),
@@ -281,13 +324,14 @@ impl Engine {
         space: &Path,
         folder: &str,
         record: &Record,
-    ) -> Result<migration::Built, EngineError> {
+    ) -> Result<(migration::Built, String), EngineError> {
         let needs = |what: &str| EngineError::Invalid(format!("{what} needs a decision"));
-        if !migration::decided(record) {
+        let dir = migration::folder_dir(space, folder)?;
+        let scan = migration::scan(&dir, &self.kit)?;
+        let groups = migration::required_groups(&scan, &self.kit);
+        if !migration::decided(record, &groups) {
             return Err(needs("every group of the proposal"));
         }
-        let dir = migration::folder_dir(space, folder)?;
-        let scan = migration::scan(&dir)?;
         if !migration::files_decided(&scan, record) {
             return Err(needs("every file that cannot be read"));
         }
@@ -299,7 +343,8 @@ impl Engine {
         {
             return Err(needs("every file that is already there"));
         }
-        Ok(built)
+        let title = migration::title_of(&scan, record, folder);
+        Ok((built, title))
     }
 
     /// A conversion that started: it is taken up again unless it ended or its journal was refused.
@@ -358,10 +403,11 @@ impl Engine {
         let space = state.root().map_err(failed)?.to_path_buf();
         let mut record = migration::load(&space, folder).map_err(failed)?;
         let applying = record.applying.as_mut().ok_or(MigrationProblem::Failed)?;
-        let Some(unit) = applying.units.get(applying.next).cloned() else {
+        let units = applying.units.clone();
+        let Some(unit) = units.get(applying.next).cloned() else {
             return Ok(None);
         };
-        let did = migration::run(&mut state.store, &space, folder, &unit)?;
+        let did = migration::run(&mut state.store, &space, folder, &units, &unit)?;
         applying.created.extend(did.created);
         applying.archived.extend(did.archived);
         applying.written.extend(did.written);
@@ -396,7 +442,7 @@ impl Engine {
         let Some(applying) = &mut record.applying else {
             return;
         };
-        let title = vivarium_core::work_title(folder);
+        let title = work_title_of(applying, folder);
         let scope = migration::after_scope(folder, &applying.created);
         let files = migration::files_of(&space, &scope);
         let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
@@ -455,7 +501,15 @@ impl Engine {
         migration::forget(&mut state.store, &space, folder)?;
         if applying.after.is_some() {
             let key = format!("undo:{folder}:{}", applying.started_at);
-            save_version_after_undo(&space, folder, &key, &(self.now)(), &applying.created);
+            let title = work_title_of(&applying, folder);
+            save_version_after_undo(
+                &space,
+                folder,
+                &title,
+                &key,
+                &(self.now)(),
+                &applying.created,
+            );
         }
         let _ = self.events.send(EngineEvent::VersionsChanged);
         let _ = self
@@ -482,8 +536,14 @@ fn check_undo(space: &Path, folder: &str, applying: &Applying) -> Result<(), Eng
 }
 
 /// Saves a named version once the folder is back as it was.
-fn save_version_after_undo(space: &Path, folder: &str, key: &str, now: &str, created: &[String]) {
-    let title = vivarium_core::work_title(folder);
+fn save_version_after_undo(
+    space: &Path,
+    folder: &str,
+    title: &str,
+    key: &str,
+    now: &str,
+    created: &[String],
+) {
     let scope = migration::after_scope(folder, created);
     let files = migration::files_of(space, &scope);
     let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
@@ -512,27 +572,79 @@ fn restore(
             kept.push(rel.clone());
         }
     }
-    let before: BTreeSet<&str> = applying.before_files.iter().map(String::as_str).collect();
-    let mut made: Vec<String> = applying
-        .units
-        .iter()
-        .flat_map(|unit| {
-            unit.writes.iter().map(|write| write.target.clone()).chain(
-                unit.moves
-                    .iter()
-                    .map(|from| migration::archive_of(folder, from)),
+    removals(store, space, folder, version, applying, &mut kept)?;
+    Ok(kept)
+}
+
+/// Removes what the conversion made, but never a file whose bytes are not the ones the conversion wrote, and
+/// never the archived original of a file that could not be put back: both stay, and are given back in `kept`.
+fn removals(
+    store: &mut store::Store,
+    space: &Path,
+    folder: &str,
+    version: &str,
+    applying: &Applying,
+    kept: &mut Vec<String>,
+) -> Result<(), EngineError> {
+    let before: BTreeSet<String> = applying.before_files.iter().map(|rel| nfc(rel)).collect();
+    let mut made: Vec<(String, Option<String>)> = Vec::new();
+    for unit in &applying.units {
+        made.extend(unit.writes.iter().map(|write| (write.target.clone(), None)));
+        made.extend(unit.moves.iter().map(|from| {
+            (
+                migration::destination(&applying.units, folder, from),
+                Some(from.clone()),
             )
-        })
-        .collect();
+        }));
+    }
     made.sort();
     made.dedup();
-    for rel in made.iter().filter(|rel| !before.contains(rel.as_str())) {
-        remove_made(store, &space.join(rel))?;
+    for (rel, from) in made
+        .iter()
+        .filter(|(rel, _)| !before.contains(rel.as_str()))
+    {
+        let safe = match from {
+            Some(from) => archived_original_is_back(space, version, from, rel, kept),
+            None => written_as_made(space, applying, rel),
+        };
+        if safe {
+            remove_made(store, &space.join(rel))?;
+        } else if space.join(rel).exists() {
+            kept.push(rel.clone());
+        }
     }
-    for rel in &made {
+    for (rel, _) in &made {
         remove_empty_parents(space, rel)?;
     }
-    Ok(kept)
+    Ok(())
+}
+
+/// Whether a file of the conversion is still exactly as the conversion wrote it.
+fn written_as_made(space: &Path, applying: &Applying, rel: &str) -> bool {
+    fs::read(space.join(rel)).map_or(true, |held| {
+        applying.written.get(rel) == Some(&store::hash(&held))
+    })
+}
+
+/// Whether the original an archived file came from is back in its place with its bytes, so that the archived
+/// copy is only a copy.
+fn archived_original_is_back(
+    space: &Path,
+    version: &str,
+    from: &str,
+    archived: &str,
+    kept: &[String],
+) -> bool {
+    if kept.iter().any(|path| path == from) {
+        return false;
+    }
+    let (Some(bytes), Ok(held)) = (
+        store::bytes_of(space, version, &space.join(from)),
+        fs::read(space.join(archived)),
+    ) else {
+        return false;
+    };
+    held == bytes && fs::read(space.join(from)).is_ok_and(|now| now == bytes)
 }
 
 /// One file of the version from before, with the bytes it had. False when the author edited it after the
@@ -622,22 +734,52 @@ fn type_word(types: &[RootType], id: &str, plural: bool) -> String {
         })
 }
 
+/// What a row of the plan becomes when it is a root, in the words of the kit: the type of the root and
+/// whether the file makes one root or one for each pair or section.
+const ROOT_DETAILS: [(PlanKind, &str, &str); 7] = [
+    (PlanKind::Character, "Character", "Raíz · {}"),
+    (
+        PlanKind::Relationships,
+        "Relationship",
+        "Una raíz {} por pareja",
+    ),
+    (PlanKind::Secrets, "Secret", "Raíz · {}"),
+    (PlanKind::Place, "Place", "Raíz · {}"),
+    (PlanKind::Object, "Object", "Raíz · {}"),
+    (PlanKind::Reference, "Reference", "Raíz · {}"),
+    (PlanKind::Cast, "Character", "Una raíz {} por sección"),
+];
+
+/// What a row of the plan becomes when it is not a root.
+const DOCUMENT_DETAILS: [(PlanKind, &str); 11] = [
+    (PlanKind::Branches, "Ramas"),
+    (PlanKind::Document, "Documento del árbol"),
+    (
+        PlanKind::Skill,
+        "Skill de la autora · manda sobre la especie",
+    ),
+    (PlanKind::Archived, "Se archiva tal cual"),
+    (PlanKind::Seed, "Documento · Semilla"),
+    (PlanKind::Outline, "Documento · Escaleta"),
+    (PlanKind::State, "Documento · Dónde estamos"),
+    (PlanKind::Voice, "Tu voz · se guarda en el espacio"),
+    (
+        PlanKind::Practice,
+        "Tu guía de práctica · se guarda en el espacio",
+    ),
+    (PlanKind::Graph, "Una raíz por nota"),
+    (PlanKind::Guide, "Guía del manuscrito · se archiva tal cual"),
+];
+
 /// What a row of the plan becomes, in the words of the kit.
 fn plan_detail(kind: PlanKind, types: &[RootType]) -> String {
-    match kind {
-        PlanKind::Character => format!("Raíz · {}", type_word(types, "Character", false)),
-        PlanKind::Relationships => {
-            format!(
-                "Una raíz {} por pareja",
-                type_word(types, "Relationship", false)
-            )
-        }
-        PlanKind::Secrets => format!("Raíz · {}", type_word(types, "Secret", false)),
-        PlanKind::Branches => "Ramas".to_owned(),
-        PlanKind::Document => "Documento del árbol".to_owned(),
-        PlanKind::Skill => "Skill de la autora · manda sobre la especie".to_owned(),
-        PlanKind::Archived => "Se archiva tal cual".to_owned(),
+    if let Some((_, root, words)) = ROOT_DETAILS.iter().find(|(known, _, _)| *known == kind) {
+        return words.replace("{}", &type_word(types, root, false));
     }
+    DOCUMENT_DETAILS
+        .iter()
+        .find(|(known, _)| *known == kind)
+        .map_or_else(String::new, |(_, words)| (*words).to_owned())
 }
 
 /// What the kit calls a group of the proposal.
@@ -647,12 +789,28 @@ fn group_label(kind: GroupKind, types: &[RootType]) -> String {
         GroupKind::Relationships => type_word(types, "Relationship", true),
         GroupKind::Secrets => type_word(types, "Secret", true),
         GroupKind::Branches => "Ramas".to_owned(),
+        GroupKind::Bible => "Biblia".to_owned(),
+        GroupKind::Graph => "Notas del grafo".to_owned(),
+        GroupKind::Documents => "Documentos".to_owned(),
     }
 }
 
 /// Saves the named version of the folder as it is, before anything is converted.
-fn save_version_before(space: &Path, folder: &str, started_at: &str) -> Option<String> {
-    let title = vivarium_core::work_title(folder);
+/// The title the work had when the conversion started, as the names of its versions say.
+fn work_title_of(applying: &Applying, folder: &str) -> String {
+    if applying.title.is_empty() {
+        vivarium_core::work_title(folder)
+    } else {
+        applying.title.clone()
+    }
+}
+
+fn save_version_before(
+    space: &Path,
+    folder: &str,
+    title: &str,
+    started_at: &str,
+) -> Option<String> {
     let scope = migration::scope_of(folder);
     let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
     store::record_snapshot(
@@ -673,7 +831,9 @@ fn report_of(folder: &str, built: &migration::Built) -> MigrationReport {
             .units
             .iter()
             .flat_map(|unit| &unit.writes)
-            .filter(|write| write.target.starts_with(&prefix))
+            .filter(|write| {
+                write.target.starts_with(&prefix) && !write.target.ends_with("/notes.md")
+            })
             .count();
         u32::try_from(count).unwrap_or(u32::MAX)
     };

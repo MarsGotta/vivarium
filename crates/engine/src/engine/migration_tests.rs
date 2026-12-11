@@ -148,9 +148,9 @@ fn propose(engine: &Engine, space: &Path) -> Test {
             )
         }],
     };
-    migration::start_proposal(&mut state.store, space, FOLDER)?;
-    migration::propose(&mut state.store, space, FOLDER, relationships)?;
-    migration::propose(&mut state.store, space, FOLDER, secrets)?;
+    migration::start_proposal(&mut state.store, space, FOLDER, &engine.kit)?;
+    migration::propose(&mut state.store, space, FOLDER, &engine.kit, relationships)?;
+    migration::propose(&mut state.store, space, FOLDER, &engine.kit, secrets)?;
     migration::finish_proposal(&mut state.store, space, FOLDER)?;
     Ok(())
 }
@@ -340,7 +340,12 @@ fn tamper_with_paths(path: &Path, outside: &Path) -> Test {
     applying["finished"] = false.into();
     applying["next"] = 0.into();
     applying["units"][0]["moves"] = serde_json::json!(["../vivarium-outside-sentinel.md"]);
-    applying["units"][1]["writes"][0]["target"] = "../vivarium-outside-new.md".into();
+    // Units that only archive come first: the first unit that writes is the one to tamper with.
+    let writing = applying["units"]
+        .as_array()
+        .and_then(|units| units.iter().position(|unit| unit["writes"][0].is_object()))
+        .unwrap_or(1);
+    applying["units"][writing]["writes"][0]["target"] = "../vivarium-outside-new.md".into();
     applying["units"][2]["moves"] = serde_json::json!([outside.to_string_lossy()]);
     applying["beforeFiles"] = serde_json::json!(["../vivarium-outside-sentinel.md"]);
     fs::write(path, serde_json::to_vec(&journal)?)?;
@@ -523,9 +528,14 @@ fn undo_leaves_a_file_the_author_edited_after_the_conversion() -> Test {
     let tone = space.join("tidewater/tone.md");
     fs::write(&tone, "El tono, como lo dejé yo.\n")?;
     let kept = engine.undo_migration(FOLDER)?;
-    assert_eq!(kept, ["tidewater/tone.md"]);
+    // The edited file stays, and so does the original it replaced: both are given back to the author.
+    assert_eq!(kept, ["tidewater/tone.md", "tidewater/archive/tone.md"]);
     assert_eq!(fs::read_to_string(&tone)?, "El tono, como lo dejé yo.\n");
     let mut after = files(&space)?;
+    assert_eq!(
+        after.remove("tidewater/archive/tone.md"),
+        Some(before["tidewater/tone.md"].clone())
+    );
     after.insert(
         "tidewater/tone.md".to_owned(),
         before["tidewater/tone.md"].clone(),
@@ -758,8 +768,14 @@ fn run_the_replacing_unit_again(space: &Path) -> Test {
         .iter()
         .find(|unit| unit.moves.iter().any(|path| path == NORA))
         .ok_or("no unit replaces the root")?;
-    migration::run(&mut crate::store::Store::default(), space, FOLDER, unit)
-        .map_err(|problem| format!("{problem:?}"))?;
+    migration::run(
+        &mut crate::store::Store::default(),
+        space,
+        FOLDER,
+        &journal.units,
+        unit,
+    )
+    .map_err(|problem| format!("{problem:?}"))?;
     Ok(())
 }
 

@@ -41,6 +41,8 @@ for (const [kind, codex, failure, agent, notice] of [
       await waitForCheck(browser, 'contradice una raíz');
       await waitForCheck(browser, notice);
       assert.ok(fake.saw(`${agent}-run`));
+      // The check asked the engine who knows what instead of comparing the lines by hand (story-model-4).
+      assert.ok(JSON.parse(fake.read(`${agent}-story`)).knowledge.roots);
       if (codex !== 'connected') assert.ok(!fake.saw('codex-run'));
       assert.ok((await commentHighlights(browser)).includes(fake.story.quote));
       const { comments } = JSON.parse(text(fake.space, LEAVES));

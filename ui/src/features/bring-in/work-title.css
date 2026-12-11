@@ -1,0 +1,31 @@
+.card {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.card-head ki-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-ink-2);
+}
+
+.item-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.end {
+  margin-left: auto;
+}

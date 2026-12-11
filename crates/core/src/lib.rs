@@ -9,6 +9,7 @@
 
 mod blocks;
 mod branch;
+mod bring_in;
 mod comments;
 mod craft;
 mod diff;
@@ -33,11 +34,16 @@ mod publish;
 mod publishing;
 mod relation;
 mod root_header;
+mod story_time;
 mod voice;
 
 pub use branch::{
     BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch, read_branch_header,
     with_archived, with_name, with_order,
+};
+pub use bring_in::{
+    Heading, Node, Section, Span, StatusRow, front_field, parse_heading, section_named, sections,
+    split_manuscript, status_table, text_of, type_of,
 };
 pub use comments::{CommentProse, CommentSpan, Quote};
 pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun};
@@ -46,7 +52,7 @@ pub use draft::insert_draft;
 pub use error::EditError;
 pub use frontmatter::{Split, field, split, yaml_text};
 pub use inline::{Run, parse_runs};
-pub use kit::{Gender, Kit, Level, Numerals};
+pub use kit::{BibleHint, BringIn, Gender, GraphType, Kit, Level, Numerals, OpeningWord};
 pub use knowledge::{Knowledge, knowledge_at};
 pub use legacy::{
     BranchSpec, LegacyPart, RootSpec, after_heading, branch_file, document_file, heading,
@@ -65,6 +71,7 @@ pub use publish::{is_published, mark_published};
 pub use publishing::PublishingCopy;
 pub use relation::relation_title;
 pub use root_header::{HeaderFault, RootHeader, quote};
+pub use story_time::{ORDER_SPACE, StoryClock, StoryTime, StoryVocabulary, order_between};
 pub use voice::{
     Gap, LogEntry, PASSAGES_HEADING, Passage, add_gap, add_passage, add_trait, append_log,
     declared, gaps, log_entries, log_line, new_file, new_index, new_log, occurrences, passages,

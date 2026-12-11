@@ -1,0 +1,8 @@
+<div class="field">
+  <span class="vv-meta">{{ copy.kind }}</span>
+  <ki-select #kindSelect size="sm" [label]="copy.kind" [value]="item().kind" (change)="choose(kindSelect.value)">
+    @for (kind of item().kinds; track kind) {
+      <ki-option [value]="kind">{{ name(kind) }}</ki-option>
+    }
+  </ki-select>
+</div>

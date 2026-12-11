@@ -2,8 +2,8 @@
   @if (step() > 0) {
     <vv-bring-in-steps [current]="step()" />
   }
-  @if (problemText(); as text) {
-    <ki-alert tone="warning" [heading]="copy.problemHeading">{{ text }}</ki-alert>
+  @if (alert(); as shown) {
+    <ki-alert tone="warning" [heading]="shown.heading">{{ shown.text }}</ki-alert>
   }
   @switch (store.screen()) {
     @case ('choose') {

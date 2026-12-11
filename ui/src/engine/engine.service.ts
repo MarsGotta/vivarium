@@ -41,6 +41,7 @@ export class Engine {
   readonly pickAuthorFolder = client.pickAuthorFolder;
   readonly previewSpace = client.previewSpace;
   readonly chooseSpace = client.chooseSpace;
+  readonly createSpaceHere = client.createSpaceHere;
   readonly locateMissingWork = client.locateMissingWork;
   readonly forgetMissingWork = client.forgetMissingWork;
   readonly startVersions = client.startVersions;
@@ -69,6 +70,8 @@ export class Engine {
   readonly clockNow = client.clockNow;
   readonly closeWork = client.closeWork;
   readonly workMap = client.workMap;
+  readonly workTimeline = client.workTimeline;
+  readonly arrangeEvent = client.arrangeEvent;
   readonly onGraphChanged = client.onGraphChanged;
   readonly listRoots = client.listRoots;
   readonly branchMentions = client.branchMentions;
@@ -138,6 +141,9 @@ export class Engine {
   readonly decideMigrationGroup = client.decideMigrationGroup;
   readonly decideMigrationFile = client.decideMigrationFile;
   readonly decideMigrationConflict = client.decideMigrationConflict;
+  readonly setMigrationKind = client.setMigrationKind;
+  readonly setMigrationPublished = client.setMigrationPublished;
+  readonly setMigrationTitle = client.setMigrationTitle;
   readonly migrationConflictTexts = client.migrationConflictTexts;
   readonly correctMigrationItem = client.correctMigrationItem;
   readonly applyMigration = client.applyMigration;

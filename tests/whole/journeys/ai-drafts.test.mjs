@@ -27,6 +27,9 @@ test('drafts-1, drafts-2 · a draft starts in an empty branch and survives prose
     await page(browser, 'click', 'Pedir borrador', 'dialog');
     await waitForText(browser, DRAFT, 'editor');
     assert.match(fake.read('prompt'), /Deja el farol junto a la verja/);
+    // The draft agent read the story and the voice before writing (story-model-1, story-model-2).
+    const story = JSON.parse(fake.read('story-draft'));
+    assert.ok(story.voice.kind && story.state.currentPart && story.documents.plan.exists);
     for (const note of ['Qué mueve', 'Inventado', 'Decidido sin preguntar', 'Sube la marea.']) {
       await waitForText(browser, note, 'editor');
     }

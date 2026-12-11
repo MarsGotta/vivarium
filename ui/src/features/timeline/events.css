@@ -1,0 +1,60 @@
+.vv-event {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 148px;
+  padding: var(--vv-s2) var(--vv-s3);
+  border-radius: var(--vv-r-md);
+  background: var(--vv-raised);
+  border: 1px solid rgba(var(--vv-ink-rgb), 0.16);
+  font: inherit;
+  font-size: var(--vv-text-ui);
+  color: var(--vv-ink);
+  cursor: pointer;
+  touch-action: none;
+}
+
+button:hover { border-color: rgba(var(--vv-ink-rgb), 0.3); }
+button.arranged { border-style: dashed; border-color: var(--vv-moss); }
+button.unplaced { border-style: dotted; color: var(--vv-ink-2); }
+button.arrangeable { cursor: grab; }
+button.dragging { cursor: grabbing; box-shadow: var(--vv-shadow-pop); }
+
+button.selected {
+  box-shadow: 0 0 0 2px var(--vv-moss);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vv-r-sm);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+ki-icon { flex: none; width: 14px; height: 14px; color: var(--vv-ink-2); }
+
+.when {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--vv-text-sm);
+  font-weight: 400;
+  color: var(--vv-ink-3);
+}

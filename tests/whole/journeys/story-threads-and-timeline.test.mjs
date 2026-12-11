@@ -1,0 +1,143 @@
+// gdd:threads-1 threads-2 threads-3 timeline-1 timeline-2 timeline-3 timeline-4 timeline-5 timeline-6 timeline-7
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { openMetrics } from '../support/metrics.mjs';
+import { editInput, openRootView } from '../support/roots.mjs';
+import { snapshot, snapshotDiff, text } from '../support/space.mjs';
+import {
+  chooseChapter, detail, DISPUTA, dragEvent, eventNames, EVENTS, inTimeline, openTimeline, partIds, partXs, PARTS, pick,
+  pressInCard, pressOnEvent, threads, toldIn,
+} from '../support/timeline.mjs';
+import { eventually, page } from '../support/ui.mjs';
+
+const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.includes('/.vivarium/')));
+
+test('threads-1 · a thread is a root of the kit: the author creates it and the metrics list the planted ones that have not returned', () => inTimeline(async (browser, space) => {
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await eventually(() => page(browser, 'find', 'Añadir raíz o grupo', 'navigator'), (hits) => hits.length > 0, { message: 'the roots tab' });
+  await page(browser, 'click', 'Añadir raíz o grupo', 'navigator');
+  await page(browser, 'click', 'Hilo', 'navigator');
+  await eventually(() => page(browser, 'find', 'Nombre de la raíz', 'editor'), (hits) => hits.length > 0, { message: 'the new thread name field' });
+  await editInput(browser, 'input[aria-label="Nombre de la raíz"]', 'La carta sin abrir', true);
+  const file = 'tidewater/roots/threads/la-carta-sin-abrir.md';
+  const source = await eventually(() => {
+    try { return text(space, file); } catch (error) { if (error.code !== 'ENOENT') throw error; return ''; }
+  }, Boolean, { message: 'the thread to be written in the kit folder' });
+  assert.match(source, /^type: "?Thread"?$/m);
+  for (const key of ['x-vivarium-opened', 'x-vivarium-planted', 'x-vivarium-closes', 'x-vivarium-state']) assert.ok(source.includes(`${key}:`), key);
+  await openRootView(browser, 'La carta sin abrir');
+  const shown = await page(browser, 'shownText', 'editor');
+  for (const label of ['Qué abre', 'Dónde se planta', 'Cómo debería cerrarse', 'Estado']) assert.ok(shown.includes(label), label);
+  await openMetrics(browser);
+  const planted = await eventually(() => browser.execute(() => [...document.querySelectorAll('main section')]
+    .find((section) => section.textContent.includes('Plantados que no han vuelto'))?.innerText), Boolean, { message: 'the planted card' });
+  assert.match(planted, /Las promesas rotas/);
+  assert.match(planted, /Hilo con/);
+}));
+
+test('threads-2 and threads-3 · an open thread waits and runs on, a closed one ends where it is last named', () => inTimeline(async (browser) => {
+  await openTimeline(browser);
+  const spans = await threads(browser);
+  const open = spans.find((span) => span.label.startsWith('Las promesas rotas'));
+  const closed = spans.find((span) => span.label.startsWith('El pacto del faro'));
+  assert.equal(open.state, 'open');
+  assert.match(open.label, /Abierto, sin volver a aparecer/);
+  assert.equal(open.closing, false);
+  assert.equal(closed.state, 'closed');
+  assert.match(closed.label, /Cerrado/);
+  assert.equal(closed.closing, true);
+  const xs = await partXs(browser);
+  assert.equal(closed.from, xs[0], 'it is planted in the first part that names it');
+  assert.equal(closed.to, xs[4], 'it ends in the last part that names it');
+  assert.equal(open.from, xs[0]);
+  assert.ok(open.to > xs[4], 'an open thread runs on to the end of the telling');
+  await browser.execute(() => [...document.querySelectorAll('vv-timeline .vv-thread button')].find((button) => button.textContent.includes('Las promesas rotas')).click());
+  const card = await eventually(() => detail(browser), Boolean, { message: 'the thread card' });
+  assert.match(card.text, /hilo/i);
+  assert.match(card.text, /Abierto, sin volver a aparecer/);
+  assert.match(card.text, /Plantado en Parte \(I\)/);
+  assert.match(card.text, /Abre: Lo que Nora esperaba de Iris/);
+  assert.match(card.text, /Debería cerrarse: Una conversación en el muelle/);
+}));
+
+test('timeline-1 and timeline-2 · events come in story order, the parts in telling order, and a line joins each to the parts that tell it', () => inTimeline(async (browser) => {
+  await openTimeline(browser);
+  assert.deepEqual(await eventNames(browser), EVENTS);
+  assert.deepEqual(await partIds(browser), PARTS);
+  const told = await toldIn(browser);
+  assert.deepEqual(told, { 'El naufragio': [0, 4], 'La tormenta': [0, 1], 'La verbena': [4], 'La disputa': [1] });
+  // A flashback: the earliest event is told again after the latest one is.
+  assert.ok(told['El naufragio'].at(-1) >= told['La verbena'][0]);
+  const when = await browser.execute(() => [...document.querySelectorAll('vv-timeline .vv-event')].map((event) => event.querySelector('.when').textContent.trim()));
+  assert.deepEqual(when, ['otoño del año 1', 'invierno del año 2', 'primavera del año 3, día 3 · noche', 'Sin fecha']);
+}));
+
+test('timeline-2 · each event links to its root and to the parts that mention it', () => inTimeline(async (browser) => {
+  await openTimeline(browser);
+  await pick(browser, 'La tormenta');
+  const card = await eventually(() => detail(browser), Boolean, { message: 'the event card' });
+  assert.match(card.text, /Cuándo: invierno del año 2/);
+  assert.deepEqual(card.buttons.filter((label) => label.includes('·')), ['Episodio 3 · Capítulo 4 · Parte (I)', 'Episodio 3 · Capítulo 4 · Parte (II) · borrador']);
+  await pressInCard(browser, 'Episodio 3 · Capítulo 4 · Parte (II)');
+  await eventually(() => page(browser, 'shownText', 'titleBar'), (title) => title.includes('Capítulo 4') && title.includes('Parte (II)'), { message: 'the part to open' });
+  assert.equal(await browser.execute(() => document.querySelector('vv-timeline')), null, 'the timeline gives way to the part');
+  await openTimeline(browser);
+  await pick(browser, 'La tormenta');
+  await eventually(() => detail(browser), Boolean, { message: 'the event card again' });
+  await pressInCard(browser, 'Abrir raíz');
+  await openRootView(browser, 'La tormenta');
+}));
+
+test('timeline-4 · an event the words do not place is arranged by keyboard or by dragging, and only its own file gains one line', () => inTimeline(async (browser, space) => {
+  await openTimeline(browser);
+  const before = authorFiles(space);
+  const original = text(space, DISPUTA);
+  // The words place La tormenta: nothing moves it.
+  await pressOnEvent(browser, 'La tormenta', 'ArrowRight');
+  assert.deepEqual(await eventNames(browser), EVENTS);
+  assert.equal(snapshotDiff(before, authorFiles(space)), '');
+  await pressOnEvent(browser, 'La disputa', 'ArrowLeft');
+  await eventually(() => eventNames(browser), (names) => names.join() === ['El naufragio', 'La tormenta', 'La disputa', 'La verbena'].join(), { message: 'the dispute to sit before the party' });
+  const arranged = text(space, DISPUTA);
+  assert.match(arranged, /^x-vivarium-story-order: -?\d+$/m);
+  assert.equal(arranged.replace(/^x-vivarium-story-order: -?\d+\n/m, ''), original, 'every other byte of the file stays');
+  assert.equal(snapshotDiff(before, authorFiles(space)), `changed ${DISPUTA}`);
+  const orderAfterKey = arranged.match(/x-vivarium-story-order: (-?\d+)/)[1];
+  // Dragging it far to the left puts it first.
+  await dragEvent(browser, 'La disputa', -2000);
+  await eventually(() => eventNames(browser), (names) => names[0] === 'La disputa', { message: 'the dispute to be dragged first' });
+  assert.notEqual(text(space, DISPUTA).match(/x-vivarium-story-order: (-?\d+)/)[1], orderAfterKey);
+  assert.equal(text(space, DISPUTA).replace(/^x-vivarium-story-order: -?\d+\n/m, ''), original);
+  // The words win once they read: the author writes a time and the arranged order is not used.
+  writeFileSync(path.join(space, DISPUTA), text(space, DISPUTA).replace('hace mucho, antes de todo', 'primavera del año 3, día 4'));
+  await eventually(() => eventNames(browser), (names) => names.at(-1) === 'La disputa', { message: 'the written time to place the dispute' });
+}));
+
+test('timeline-5 and timeline-6 · a chapter keeps only what is told in it, and drafts are drawn apart from published parts', () => inTimeline(async (browser) => {
+  await openTimeline(browser);
+  const drafts = await browser.execute(() => [...document.querySelectorAll('vv-timeline .vv-part button')].map((button) => button.classList.contains('draft')));
+  assert.deepEqual(drafts, [false, true, false, true, true]);
+  await chooseChapter(browser, 'Capítulo 4');
+  await eventually(() => eventNames(browser), (names) => names.length === 3, { message: 'the events of chapter 4' });
+  assert.deepEqual(await eventNames(browser), ['El naufragio', 'La tormenta', 'La disputa']);
+  assert.deepEqual(await partIds(browser), PARTS.slice(0, 2));
+  assert.equal(await browser.execute(() => document.querySelectorAll('vv-timeline .vv-event button.arrangeable').length), 0, 'a chapter does not arrange');
+  await chooseChapter(browser, 'Capítulo 5');
+  await eventually(() => eventNames(browser), (names) => names.length === 2, { message: 'the events of chapter 5' });
+  assert.deepEqual(await eventNames(browser), ['El naufragio', 'La verbena']);
+  assert.deepEqual(await partIds(browser), PARTS.slice(2));
+  const spans = await threads(browser);
+  assert.ok(spans.some((span) => span.label.startsWith('El pacto del faro')), 'the closed thread reaches into the chapter');
+}));
+
+test('timeline-7 · opening the timeline, browsing its chapters and picking events leaves every author file alone', () => inTimeline(async (browser, space) => {
+  const before = authorFiles(space);
+  await openTimeline(browser);
+  await pick(browser, 'El naufragio');
+  await chooseChapter(browser, 'Capítulo 4');
+  await pick(browser, 'La disputa');
+  await eventually(() => detail(browser), Boolean, { message: 'the card' });
+  assert.equal(snapshotDiff(before, authorFiles(space)), '');
+}));

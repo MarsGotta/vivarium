@@ -24,8 +24,15 @@ export class BringInPage {
   protected readonly store = inject(MigrationStore);
   protected readonly copy = es.bringIn;
   protected readonly step = computed(() => STEP[this.store.screen()]);
-  protected readonly problemText = computed(() => {
+  private readonly problemText = computed(() => {
     const problem = this.store.problem() ?? this.store.view()?.problem ?? null;
     return problem ? this.copy.problems[problem] : null;
+  });
+  /** The problem that stops the conversion, or else what the store says outside the proposal, which says it in its own footer. */
+  protected readonly alert = computed(() => {
+    const problem = this.problemText();
+    if (problem) return { heading: this.copy.problemHeading, text: problem };
+    const notice = this.step() === 3 ? null : this.store.notice();
+    return notice ? { heading: '', text: notice } : null;
   });
 }

@@ -81,7 +81,8 @@ async function check() {
   if (cli === 'claude') log({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'vivarium', status: 'connected' }] });
   const tools = await mcp('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name).sort(),
-    ['begin_lens', 'list_branches', 'list_roots', 'propose_comment', 'query_graph', 'read_branch', 'read_root', 'read_where_we_are']);
+    ['begin_lens', 'list_branches', 'list_roots', 'propose_comment', 'query_graph', 'read_branch', 'read_craft_metrics',
+      'read_decisions', 'read_knowledge', 'read_root', 'read_story_state', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document']);
   if (config.failure === 'hold') await untilReleased();
   const branch = args.at(-1).match(/branch id "([^"]+)"/)[1];
   const call = async (name, arguments_ = {}) => {
@@ -99,6 +100,14 @@ async function check() {
     else log({ type: 'result', subtype: 'success', is_error: false });
     return;
   }
+  // The check asks the engine who knows what, instead of comparing the roots' lines itself.
+  assert.match(args.at(-1), /read_story_state/);
+  assert.match(args.at(-1), /read_knowledge with this branch/);
+  assert.match(args.at(-1), /read_timeline/);
+  const state = JSON.parse(await call('read_story_state'));
+  const knowledge = JSON.parse(await call('read_knowledge', { branch }));
+  const timeline = JSON.parse(await call('read_timeline'));
+  writeFileSync(file(`${cli}-story`), JSON.stringify({ state, knowledge, timeline }));
   assert.ok((await call('read_branch', { branch })).includes(config.text));
   assert.ok((await call('read_root', { root: config.root })).includes(config.evidence));
   const { branches } = JSON.parse(await call('list_branches'));

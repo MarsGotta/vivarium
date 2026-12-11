@@ -71,6 +71,12 @@ The rules are in `.agents/skills/vivarium-architecture`.
 - **The right-hand panel is shown from the first moment** (2026-12-11). When a work opens on the resume ("Dónde estamos" and "Seguir en…"), the panel with Chat, Comentarios and Versiones is shown as it is for any open branch; the resume card and the text keep their column. Retomar.dc.html draws no panel, and this decision replaces that part of the drawing.
 - **The navigator lists the work's documents** (2026-12-11), as Navegador.dc.html draws them at the top: Semilla, Tono, Escaleta and Dónde estamos, those that exist. Choosing one opens it in the editor, editable. When a work has none, the section is not shown and takes no space.
 
+## Story threads and the timeline
+
+- **Open threads are a root type of the kit** (2026-12-11). The «Narrativa larga» kit gains **Hilo** (type id `Thread`): what the story opens and must close. Its fields are what it opens, where it is planted, how it should close and its state (abierto, cerrado or abandonado). It tracks return like Object, so the metrics say when a thread is planted and never named again. Creation, the navigator groups, the maps and the metrics take it like any other type, from the kit's data.
+- **Events carry story time** (2026-12-11). An event's «Cuándo» is the author's own words («día 3 · noche», «otoño del año 2»). When the engine can read them (day, week, month, season and year numbers and ordinals, with the kit's vocabulary) the words place the event, and nothing is stored. When it cannot, the author arranges the event among the others and the engine writes the order in the event's front matter as `x-vivarium-story-order`. The words win once they read.
+- **A «Cronología» view sits beside Mapa and Métricas** (2026-12-11), drawn in the canvas's visual language: the events in story order on one axis and the parts in the order they are told below it, with a line from each event to the parts that tell it, so flashbacks and jumps show. Threads appear as spans from where they were planted to where they close; an open one runs on, marked calmly. It filters by chapter like the maps. Arranging an event by dragging or with the keyboard writes its order through the store. No artboard draws it yet, so it is designed within the same system, light and dark.
+
 ## Repository and development
 
 - **Open source.** Everything in the repository is in English: code, documentation, commits, briefs and scenarios. The product's UI ships in Spanish.

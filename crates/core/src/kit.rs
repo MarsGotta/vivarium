@@ -70,6 +70,92 @@ pub struct Kit {
     pub levels: Vec<Level>,
     /// The branch level copied for publication.
     pub publishable_level: Option<String>,
+    /// The words the kit gives to bringing in an existing folder.
+    pub bring_in: BringIn,
+}
+
+/// A word that opens a branch in the author's current manuscript without being a level's label, such as
+/// the short opening piece of an episode: it is a branch of `level`, kept in a file named `<file>-<name>.md`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpeningWord {
+    /// The word as the heading writes it.
+    pub word: String,
+    /// The level of the branch it opens.
+    pub level: String,
+    /// The start of the file name the branch is kept in.
+    pub file: String,
+}
+
+/// Words that say what a file of the bible is, by its name or by the type its front matter gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BibleHint {
+    /// Words that, found in the name or the type, say it.
+    pub words: Vec<String>,
+    /// `character`, `cast`, `place`, `reference`, `seed`, `outline` or `archive`.
+    pub kind: String,
+}
+
+/// What a typed note of a generated graph becomes: the type of root, or none when it is not migrated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GraphType {
+    /// Words that, found in the note's type, say it.
+    pub words: Vec<String>,
+    /// The root type it becomes.
+    pub root: Option<String>,
+}
+
+/// The vocabulary of a kit for bringing in the author's existing folder: how its manuscript, its guide
+/// and its bible are recognized. All of it is data of the kit.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BringIn {
+    /// Words that open a branch besides the levels' labels.
+    pub opening_words: Vec<OpeningWord>,
+    /// Titles of the section of a guide that says where the work stands.
+    pub where_we_are: Vec<String>,
+    /// Names of the column of a status table that says each chapter's state.
+    pub status_columns: Vec<String>,
+    /// Names of the column of a status table that numbers the chapters.
+    pub chapter_columns: Vec<String>,
+    /// The words a state starts with when the chapter is published.
+    pub published_words: Vec<String>,
+    /// The bold words an editorial note opens with, such as `Guía.` or `Propuesta.`: a quotation that opens
+    /// with anything else is the author's text.
+    pub note_labels: Vec<String>,
+    /// Words in the name of a manuscript file that make it a guide, not a part.
+    pub guide_words: Vec<String>,
+    /// Hints for the files of the bible.
+    pub bible_hints: Vec<BibleHint>,
+    /// What each type of a generated graph's notes becomes.
+    pub graph_types: Vec<GraphType>,
+    /// Words in the name of a skill that make it the author's voice.
+    pub voice_words: Vec<String>,
+    /// Words in the name of a file that make it the author's practice guide.
+    pub practice_guide_words: Vec<String>,
+    /// Titles of the section of a guide whose first paragraph says what the author practises now.
+    pub practice_now_sections: Vec<String>,
+    /// The folder each root type is kept in, under `roots/`.
+    pub root_folders: Vec<(String, String)>,
+    /// What the files of the author's voice for this kind of writing are called.
+    pub voice_kind: String,
+    /// The title the author's voice has for this kind of writing.
+    pub voice_name: String,
+    /// Where the practice guide lives in the space.
+    pub practice_path: String,
+    /// The heading of the guide whose first paragraph says what the author practises now.
+    pub practice_now: String,
+    /// What a new practice guide holds.
+    pub practice_seed: String,
+}
+
+impl BringIn {
+    /// The folder of the roots of a type.
+    #[must_use]
+    pub fn root_folder(&self, kind: &str) -> Option<&str> {
+        self.root_folders
+            .iter()
+            .find(|(known, _)| known == kind)
+            .map(|(_, folder)| folder.as_str())
+    }
 }
 
 impl Kit {

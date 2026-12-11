@@ -1,0 +1,5 @@
+@if (event(); as picked) {
+  <vv-timeline-event-card [event]="picked" [parts]="view().parts" [general]="general()" (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" />
+} @else if (thread(); as picked) {
+  <vv-timeline-thread-card [thread]="picked" (openRoot)="openRoot.emit($event)" />
+}

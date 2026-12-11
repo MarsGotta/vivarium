@@ -13,20 +13,21 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use vivarium_core::{Kit, work_title};
+use vivarium_core::{Kit, front_field, is_iso_date, work_title};
 
 use crate::ai::migration as ai;
 use crate::error::EngineError;
 use crate::store::{self, SavedFile, Store};
 
+pub(crate) use plan::{required_groups, title_of};
 pub(crate) use record::{AiGroup, AiItem, Applying, Correction, KnownBy, Record};
-pub(crate) use scan::{Role, is_candidate, scan};
-pub(crate) use units::{Built, Unit, archive_of, build, conflicts, run};
+pub(crate) use scan::{Role, is_candidate, nfc, scan};
+pub(crate) use units::{Built, Unit, build, conflicts, destination, run};
 pub use view::{
-    ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision, GroupKind,
-    HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration, MigrationConflict,
-    MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem, MigrationReport,
-    MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
+    BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision,
+    GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration,
+    MigrationConflict, MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem,
+    MigrationReport, MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
 };
 
 fn invalid(why: &str) -> EngineError {
@@ -82,6 +83,25 @@ pub(crate) fn forget(store: &mut Store, space: &Path, folder: &str) -> Result<()
     Ok(())
 }
 
+/// The title the work will have, before anything is read of it but its index.
+fn offered_title(space: &Path, folder: &str, record: &Record) -> String {
+    if let Some(applying) = &record.applying
+        && !applying.title.is_empty()
+    {
+        return applying.title.clone();
+    }
+    record
+        .title
+        .clone()
+        .filter(|title| !title.trim().is_empty())
+        .or_else(|| {
+            fs::read_to_string(space.join(folder).join("index.md"))
+                .ok()
+                .and_then(|text| front_field(&text, "title"))
+        })
+        .unwrap_or_else(|| work_title(folder))
+}
+
 fn counts(record: &Record) -> (u32, u32) {
     let Some(applying) = &record.applying else {
         return (0, 0);
@@ -127,7 +147,7 @@ pub(crate) fn offers(space: &Path, running: &BTreeSet<String>) -> Vec<MigrationO
             }
             let (done, total) = counts(&record);
             Some(MigrationOffer {
-                title: work_title(&folder),
+                title: offered_title(space, &folder, &record),
                 stage: stage_of(&record, running.contains(&folder)),
                 at: record.applying.as_ref().map(|a| a.started_at.clone()),
                 done,
@@ -147,7 +167,7 @@ pub(crate) fn view(
 ) -> Result<Migration, EngineError> {
     let dir = folder_dir(space, folder)?;
     let record = load(space, folder)?;
-    let scan = scan::scan(&dir)?;
+    let scan = scan::scan(&dir, kit)?;
     let (done, total) = counts(&record);
     let applying = record.applying.as_ref();
     let name = space
@@ -155,11 +175,15 @@ pub(crate) fn view(
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     Ok(Migration {
         folder: folder.to_owned(),
-        title: work_title(folder),
+        title: match applying {
+            Some(applying) if !applying.title.is_empty() => applying.title.clone(),
+            _ => plan::title_of(&scan, &record, folder),
+        },
+        titled: record.title.is_some(),
         location: format!("{name}/{folder}/"),
         stage: stage_of(&record, running.contains(folder)),
         inventory: plan::inventory(&scan),
-        plan: plan::plan(&scan, kit),
+        plan: plan::plan(&scan, &record, kit),
         groups: if record.proposed && applying.is_none() {
             plan::groups(&scan, &record, kit)
         } else {
@@ -193,22 +217,15 @@ fn unreadable_files(scan: &scan::Scan, record: &Record) -> Vec<UnreadableFile> {
 
 /// The record as the conversion would read it if every group still to decide were accepted: the
 /// files that are in the way show before the author has gone through the groups.
-fn as_if_accepted(record: &Record) -> Record {
+fn as_if_accepted(record: &Record, groups: &[GroupKind]) -> Record {
     let mut assumed = record.clone();
-    for kind in GROUPS {
-        if record.decision(kind) == GroupDecision::Pending {
-            assumed.decide(kind, GroupDecision::Accepted);
+    for kind in groups {
+        if record.decision(*kind) == GroupDecision::Pending {
+            assumed.decide(*kind, GroupDecision::Accepted);
         }
     }
     assumed
 }
-
-const GROUPS: [GroupKind; 4] = [
-    GroupKind::Characters,
-    GroupKind::Relationships,
-    GroupKind::Secrets,
-    GroupKind::Branches,
-];
 
 /// The files already in the tree that the conversion would make otherwise, with what was decided.
 fn conflicts_to_decide(
@@ -218,7 +235,8 @@ fn conflicts_to_decide(
     record: &Record,
     kit: &Kit,
 ) -> Vec<MigrationConflict> {
-    build(space, folder, scan, &as_if_accepted(record), kit)
+    let groups = required_groups(scan, kit);
+    build(space, folder, scan, &as_if_accepted(record, &groups), kit)
         .conflicts
         .into_iter()
         .map(|found| found.conflict)
@@ -230,13 +248,14 @@ pub(crate) fn decide_file(
     store: &mut Store,
     space: &Path,
     folder: &str,
+    kit: &Kit,
     path: &str,
     decision: Option<FileDecision>,
 ) -> Result<(), EngineError> {
     let dir = folder_dir(space, folder)?;
     let mut record = load(space, folder)?;
     if record.applying.is_some()
-        || scan::scan(&dir)?
+        || scan::scan(&dir, kit)?
             .of(Role::Unreadable)
             .all(|f| f.rel != path)
     {
@@ -257,7 +276,7 @@ pub(crate) fn decide_conflict(
 ) -> Result<(), EngineError> {
     let mut record = load(space, folder)?;
     let dir = folder_dir(space, folder)?;
-    let scan = scan::scan(&dir)?;
+    let scan = scan::scan(&dir, kit)?;
     if record.applying.is_some()
         || conflicts_to_decide(space, folder, &scan, &record, kit)
             .iter()
@@ -277,8 +296,9 @@ pub(crate) fn conflict_texts(
     path: &str,
 ) -> Result<ConflictTexts, EngineError> {
     let dir = folder_dir(space, folder)?;
-    let record = as_if_accepted(&load(space, folder)?);
-    let built = build(space, folder, &scan::scan(&dir)?, &record, kit);
+    let scan = scan::scan(&dir, kit)?;
+    let record = as_if_accepted(&load(space, folder)?, &required_groups(&scan, kit));
+    let built = build(space, folder, &scan, &record, kit);
     conflicts::texts(space, folder, &built.units, &built.conflicts, path)
         .ok_or_else(|| EngineError::NotFound(path.to_owned()))
 }
@@ -316,7 +336,7 @@ pub(crate) fn correct(
     if name.is_empty() || !record.proposed || record.applying.is_some() {
         return Err(invalid("there is nothing to correct"));
     }
-    let scan = scan::scan(&dir)?;
+    let scan = scan::scan(&dir, kit)?;
     if !plan::groups(&scan, &record, kit)
         .iter()
         .flat_map(|group| &group.items)
@@ -340,6 +360,7 @@ pub(crate) fn start_proposal(
     store: &mut Store,
     space: &Path,
     folder: &str,
+    kit: &Kit,
 ) -> Result<Vec<(String, &'static str)>, EngineError> {
     let dir = folder_dir(space, folder)?;
     let mut record = load(space, folder)?;
@@ -351,46 +372,65 @@ pub(crate) fn start_proposal(
     record.decisions.clear();
     record.corrections.clear();
     save(store, space, folder, &record)?;
-    Ok(scan::scan(&dir)?
+    Ok(scan::scan(&dir, kit)?
         .files
         .iter()
         .map(|found| (found.rel.clone(), role_name(found.role)))
         .collect())
 }
 
+/// What the AI is told each kind of file is.
+const ROLE_NAMES: [(Role, &str); 11] = [
+    (Role::Character, "character"),
+    (Role::Relationships, "relationships"),
+    (Role::Secrets, "secrets"),
+    (Role::Part, "part"),
+    (Role::Tone, "tone"),
+    (Role::Guide, "guide"),
+    (Role::Graph, "graph"),
+    (Role::Skill, "skill"),
+    (Role::InTree, "in-tree"),
+    (Role::Unrecognized, "unrecognized"),
+    (Role::Unreadable, "unreadable"),
+];
+
 fn role_name(role: Role) -> &'static str {
-    match role {
-        Role::Character => "character",
-        Role::Relationships => "relationships",
-        Role::Secrets => "secrets",
-        Role::Part => "part",
-        Role::Tone => "tone",
-        Role::Skill => "skill",
-        Role::InTree => "in-tree",
-        Role::Unrecognized => "unrecognized",
-        Role::Unreadable => "unreadable",
-    }
+    ROLE_NAMES
+        .iter()
+        .find(|(known, _)| *known == role)
+        .map_or("unrecognized", |(_, name)| name)
 }
 
-/// Whether a character of the bible's profiles has this name.
-fn is_character(scan: &scan::Scan, name: &str) -> bool {
-    scan.of(Role::Character).any(|found| {
-        found
-            .text
-            .as_deref()
-            .and_then(vivarium_core::heading)
-            .is_some_and(|title| title.to_lowercase() == name.to_lowercase())
-    })
+/// Whether a character of the bible's profiles, or of the notes of its graph, has this name.
+fn is_character(scan: &scan::Scan, record: &Record, kit: &Kit, name: &str) -> bool {
+    let name = name.to_lowercase();
+    plan::profiles(scan, record, kit)
+        .iter()
+        .any(|item| plan::character_name(item, record).to_lowercase() == name)
+        || plan::graph_notes(scan, record, kit)
+            .iter()
+            .filter(|note| note.kind == BibleKind::Character)
+            .any(|note| {
+                note.title.to_lowercase() == name
+                    || note
+                        .alias
+                        .as_ref()
+                        .is_some_and(|alias| alias.to_lowercase() == name)
+            })
 }
 
+/// Whether a path is a part of the manuscript: a file of it, or a place in a file that holds many.
 fn is_part(scan: &scan::Scan, path: &str) -> bool {
-    scan.find(path)
+    let file = path.split('#').next().unwrap_or(path);
+    scan.find(file)
         .is_some_and(|found| found.role == Role::Part)
 }
 
 /// Whether an item is made of what the bible says and of what the folder holds.
 fn check_item(
     scan: &scan::Scan,
+    record: &Record,
+    kit: &Kit,
     kind: GroupKind,
     text: &str,
     item: &ai::Item,
@@ -407,15 +447,24 @@ fn check_item(
         return Err(invalid("draft_from is not a part of the manuscript"));
     }
     if kind == GroupKind::Relationships {
-        check_relationship(scan, item)
+        check_relationship(scan, record, kit, item)
     } else {
-        check_secret(scan, item)
+        check_secret(scan, record, kit, item)
     }
 }
 
-fn check_relationship(scan: &scan::Scan, item: &ai::Item) -> Result<(), EngineError> {
+fn check_relationship(
+    scan: &scan::Scan,
+    record: &Record,
+    kit: &Kit,
+    item: &ai::Item,
+) -> Result<(), EngineError> {
     let between = item.between.as_deref().unwrap_or_default();
-    if between.len() == 2 && between.iter().all(|name| is_character(scan, name)) {
+    if between.len() == 2
+        && between
+            .iter()
+            .all(|name| is_character(scan, record, kit, name))
+    {
         Ok(())
     } else {
         Err(invalid(
@@ -424,7 +473,12 @@ fn check_relationship(scan: &scan::Scan, item: &ai::Item) -> Result<(), EngineEr
     }
 }
 
-fn check_secret(scan: &scan::Scan, item: &ai::Item) -> Result<(), EngineError> {
+fn check_secret(
+    scan: &scan::Scan,
+    record: &Record,
+    kit: &Kit,
+    item: &ai::Item,
+) -> Result<(), EngineError> {
     let since_ok = |since: &Option<String>| {
         since
             .as_deref()
@@ -434,7 +488,7 @@ fn check_secret(scan: &scan::Scan, item: &ai::Item) -> Result<(), EngineError> {
         .known_by
         .iter()
         .flatten()
-        .all(|who| is_character(scan, &who.who) && since_ok(&who.since));
+        .all(|who| is_character(scan, record, kit, &who.who) && since_ok(&who.since));
     if valid {
         Ok(())
     } else {
@@ -469,10 +523,12 @@ pub(crate) fn propose(
     store: &mut Store,
     space: &Path,
     folder: &str,
+    kit: &Kit,
     proposal: ai::Proposal,
 ) -> Result<String, EngineError> {
     let dir = folder_dir(space, folder)?;
-    let scan = scan::scan(&dir)?;
+    let scan = scan::scan(&dir, kit)?;
+    let record = load(space, folder)?;
     let (kind, role) = match proposal.group {
         ai::Group::Relationships => (GroupKind::Relationships, Role::Relationships),
         ai::Group::Secrets => (GroupKind::Secrets, Role::Secrets),
@@ -487,7 +543,7 @@ pub(crate) fn propose(
     let text = source.text.as_deref().unwrap_or_default();
     let mut items = Vec::new();
     for (n, item) in proposal.items.iter().enumerate() {
-        check_item(&scan, kind, text, item)?;
+        check_item(&scan, &record, kit, kind, text, item)?;
         items.push(kept_item(kind, &source.rel, n, item));
     }
     keep_group(store, space, folder, kind, source.rel.clone(), items)
@@ -533,14 +589,18 @@ pub(crate) fn scope_of(folder: &str) -> [String; 1] {
     [format!("{folder}/")]
 }
 
-/// The scope of the version of the converted work: the folder and the skills the conversion made, which are
-/// new files in the space's `skills/`.
+/// The scope of the version of the converted work: the folder and what the conversion made beside it, which
+/// are new files in the space's `skills/`, `voice/` and `practice/`.
 pub(crate) fn after_scope(folder: &str, created: &[String]) -> Vec<String> {
     let mut scope: Vec<String> = scope_of(folder).into();
     scope.extend(
         created
             .iter()
-            .filter(|path| path.starts_with("skills/"))
+            .filter(|path| {
+                ["skills/", "voice/", "practice/"]
+                    .iter()
+                    .any(|dir| path.starts_with(dir))
+            })
             .cloned(),
     );
     scope
@@ -589,15 +649,86 @@ pub(crate) fn files_decided(scan: &scan::Scan, record: &Record) -> bool {
         .all(|found| record.unreadable_decision(&found.rel).is_some())
 }
 
-/// Whether the folder is ready for its conversion: proposed and decided in every group.
-pub(crate) fn decided(record: &Record) -> bool {
+/// Whether the folder is ready for its conversion: proposed and decided in every group it asks about.
+pub(crate) fn decided(record: &Record, groups: &[GroupKind]) -> bool {
     record.proposed
-        && [
-            GroupKind::Characters,
-            GroupKind::Relationships,
-            GroupKind::Secrets,
-            GroupKind::Branches,
-        ]
-        .iter()
-        .all(|kind| record.decision(*kind) != GroupDecision::Pending)
+        && groups
+            .iter()
+            .all(|kind| record.decision(*kind) != GroupDecision::Pending)
+}
+
+/// What the author chose a file of the bible, a section of one or a type of graph notes to be.
+pub(crate) fn set_kind(
+    store: &mut Store,
+    space: &Path,
+    folder: &str,
+    kit: &Kit,
+    id: &str,
+    kind: BibleKind,
+) -> Result<(), EngineError> {
+    let dir = folder_dir(space, folder)?;
+    let mut record = load(space, folder)?;
+    let scan = scan::scan(&dir, kit)?;
+    if record.applying.is_some()
+        || !plan::groups(&scan, &record, kit)
+            .iter()
+            .flat_map(|group| &group.items)
+            .any(|item| item.id == id && item.kinds.contains(&kind))
+    {
+        return Err(invalid("there is nothing to choose that for"));
+    }
+    record.set_kind(id, kind);
+    save(store, space, folder, &record)
+}
+
+/// The day the author said a branch was published, or that it is a draft. `None` takes the word back.
+pub(crate) fn set_published(
+    store: &mut Store,
+    space: &Path,
+    folder: &str,
+    kit: &Kit,
+    id: &str,
+    day: Option<Option<String>>,
+) -> Result<(), EngineError> {
+    let dir = folder_dir(space, folder)?;
+    let mut record = load(space, folder)?;
+    let scan = scan::scan(&dir, kit)?;
+    let day = day.map(|day| {
+        day.map(|day| day.trim().to_owned())
+            .filter(|day| !day.is_empty())
+    });
+    if record.applying.is_some()
+        || day
+            .as_ref()
+            .and_then(Option::as_ref)
+            .is_some_and(|day| !is_iso_date(day))
+        || !plan::branches(&scan, &record, kit)
+            .iter()
+            .any(|branch| format!("branches:{}", branch.legacy) == id)
+    {
+        return Err(invalid("there is no such branch to date"));
+    }
+    let key = id.strip_prefix("branches:").unwrap_or(id);
+    record.say_published(key, day);
+    save(store, space, folder, &record)
+}
+
+/// The name the author gave the work. An empty name takes the choice back.
+pub(crate) fn set_title(
+    store: &mut Store,
+    space: &Path,
+    folder: &str,
+    title: &str,
+) -> Result<(), EngineError> {
+    folder_dir(space, folder)?;
+    let mut record = load(space, folder)?;
+    if record.applying.is_some() {
+        return Err(invalid("the conversion already started"));
+    }
+    let title = title.trim();
+    if title.chars().any(char::is_control) || title.len() > 200 {
+        return Err(invalid("that is not a title"));
+    }
+    record.title = (!title.is_empty()).then(|| title.to_owned());
+    save(store, space, folder, &record)
 }

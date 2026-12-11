@@ -1,23 +1,50 @@
 //! The conversion as a list of units, each one a file of the author's current folder and what it becomes.
 //! A unit can be done again after being done in part: what it already did is found and left as it is.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use vivarium_core::{
-    BranchSpec, Kit, RootSpec, after_heading, branch_file, document_file, index_file, numbered,
-    quote, read_part, relative, root_file, slug, work_title,
+    BranchSpec, Kit, RootSpec, Span, after_heading, branch_file, document_file, index_file,
+    new_file, new_index, new_log, numbered, quote, read_part, relative, root_file, section_named,
+    slug, split,
 };
 
 use super::conflicts::{self, Found};
-use super::plan::{self, accepted};
+use super::plan::{self, BranchMade, accepted};
 use super::record::{AiItem, Record};
-use super::scan::{Role, Scan};
-use super::view::{FileDecision, GroupKind, HandFile, HandReason, MigrationProblem};
+use super::scan::{ExtraKind, Role, Scan};
+use super::view::{BibleKind, FileDecision, GroupKind, HandFile, HandReason, MigrationProblem};
 use crate::store::{self, Store};
+
+/// What a root's text is made of.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "from", rename_all = "camelCase")]
+pub(crate) enum RootBody {
+    /// What follows the heading of the file the root comes from.
+    AfterHeading,
+    /// A range of the file the root comes from.
+    Span {
+        start: usize,
+        end: usize,
+        hash: String,
+    },
+    /// Text that was written when the conversion was planned.
+    Text { text: String },
+}
+
+/// A piece of a file made of ranges of another one.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "piece", rename_all = "camelCase")]
+pub(crate) enum Piece {
+    /// Text that was written when the conversion was planned.
+    Text { text: String },
+    /// A range of the source file, byte for byte.
+    Source { start: usize, end: usize },
+}
 
 /// How a file the conversion makes gets its bytes.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -25,8 +52,16 @@ use crate::store::{self, Store};
 pub(crate) enum Make {
     /// Text that was written when the conversion was planned.
     Text { text: String },
-    /// A character root made of a profile of the bible.
-    Character { source: String, title: String },
+    /// A root made of a file of the bible, of a section of one or of a note of a graph.
+    Root {
+        kind: String,
+        folder: String,
+        title: String,
+        source: String,
+        aliases: Vec<String>,
+        lines: Vec<String>,
+        body: RootBody,
+    },
     /// A part made of a part of the manuscript.
     Part {
         source: String,
@@ -34,8 +69,16 @@ pub(crate) enum Make {
         order: u32,
         published: Option<String>,
     },
-    /// The tone document.
-    Tone { source: String },
+    /// A file made of ranges of one file, with text written when the conversion was planned: the branches
+    /// of a file that holds many, and the editorial notes it gave up.
+    Compose {
+        source: String,
+        /// The hash of the source as it was when the ranges were taken.
+        hash: String,
+        pieces: Vec<Piece>,
+    },
+    /// A document of the work made of a whole file: the tone, the Zeed, the outline.
+    Document { kind: String, source: String },
     /// A copy of a file, byte for byte.
     Raw { source: String },
     /// A file that was already there and that the author kept: nothing is made.
@@ -55,6 +98,10 @@ pub(crate) struct Unit {
     pub(crate) label: String,
     /// Originals that go to the archive, relative to the space.
     pub(crate) moves: Vec<String>,
+    /// Where each original goes, relative to the space: chosen before anything moves, so that no
+    /// destination is taken. Empty in a journal that predates it: the usual path under `archive/`.
+    #[serde(default)]
+    pub(crate) to: Vec<String>,
     pub(crate) writes: Vec<Write>,
 }
 
@@ -72,12 +119,55 @@ impl Unit {
     }
 }
 
-/// Where an original goes: the same path under the folder's `archive/`.
+/// Where an original goes: the same path under the folder's `archive/`. The folder's own `index.md` is the
+/// one name the conversion's archive index needs, so it is kept as `legacy-index.md`.
 pub(crate) fn archive_of(folder: &str, original: &str) -> String {
     let rest = original
         .strip_prefix(&format!("{folder}/"))
         .unwrap_or(original);
+    if rest == "index.md" {
+        return format!("{folder}/archive/legacy-index.md");
+    }
     format!("{folder}/archive/{rest}")
+}
+
+/// Where the original of a unit was, or will be, archived.
+pub(crate) fn destination(units: &[Unit], folder: &str, original: &str) -> String {
+    units
+        .iter()
+        .find_map(|unit| {
+            let at = unit.moves.iter().position(|moved| moved == original)?;
+            unit.to.get(at).filter(|to| !to.is_empty()).cloned()
+        })
+        .unwrap_or_else(|| archive_of(folder, original))
+}
+
+/// A name for each archived original that nothing holds yet, in the space or among the other originals:
+/// a clash gets a number before its extension, so the conversion cannot stop in the middle for it.
+fn assign_destinations(space: &Path, folder: &str, units: &mut [Unit]) {
+    let mut taken: BTreeSet<String> = BTreeSet::new();
+    for unit in units.iter_mut() {
+        let mut to = Vec::new();
+        for original in &unit.moves {
+            let wanted = archive_of(folder, original);
+            let free = |path: &str| {
+                !taken.contains(&super::scan::nfc(path).to_lowercase())
+                    && fs::symlink_metadata(space.join(path)).is_err()
+            };
+            let chosen = if free(&wanted) {
+                wanted
+            } else {
+                let (stem, ext) = wanted.rsplit_once('.').unwrap_or((&wanted, "md"));
+                (2..)
+                    .map(|n| format!("{stem}-{n}.{ext}"))
+                    .find(|candidate| free(candidate))
+                    .unwrap_or(wanted)
+            };
+            taken.insert(super::scan::nfc(&chosen).to_lowercase());
+            to.push(chosen);
+        }
+        unit.to = to;
+    }
 }
 
 /// What the conversion is made of, and what it leaves for the author.
@@ -104,17 +194,42 @@ impl Names {
     }
 }
 
+/// A character root already planned: the names it answers to and where it goes.
+struct Named {
+    names: Vec<String>,
+    target: String,
+    /// Where its write is among the units.
+    at: Option<(usize, usize)>,
+}
+
 /// The conversion as it is planned, one kind of file at a time.
 struct Planner<'a> {
+    space: &'a Path,
     folder: &'a str,
     scan: &'a Scan,
     record: &'a Record,
+    kit: &'a Kit,
     taken: Names,
     units: Vec<Unit>,
     by_hand: Vec<HandFile>,
     drafts: u32,
-    characters: Vec<(String, String)>,
+    characters: Vec<Named>,
     parts: Vec<(String, String)>,
+}
+
+/// The root type a note of a graph becomes, by the kind the author chose for it.
+fn root_of(kind: BibleKind) -> &'static str {
+    match kind {
+        BibleKind::Character => "Character",
+        BibleKind::Place => "Place",
+        BibleKind::Object => "Object",
+        BibleKind::Relationship => "Relationship",
+        _ => "Reference",
+    }
+}
+
+fn hash_of(text: &str) -> String {
+    store::hash(text.as_bytes())
 }
 
 impl Planner<'_> {
@@ -123,53 +238,506 @@ impl Planner<'_> {
         format!("{}/{rel}", self.folder)
     }
 
-    fn characters(&mut self) {
-        let ok = accepted(self.record, GroupKind::Characters);
-        for found in self.scan.of(Role::Character) {
-            if !ok {
-                self.by_hand.push(left(&found.rel));
-                continue;
-            }
-            let name = plan::character_name(found, self.record);
-            let target = self
-                .taken
-                .unique(format!("roots/characters/{}.md", slug(&name)));
-            self.characters.push((name.to_lowercase(), target.clone()));
-            self.units.push(Unit {
-                label: format!("Personajes · {name}"),
-                moves: vec![self.sp(&found.rel)],
-                writes: vec![Write {
-                    target: self.sp(&target),
-                    make: Make::Character {
-                        source: self.sp(&found.rel),
-                        title: name,
-                    },
-                }],
+    /// The folder a type of root is kept in, under `roots/`.
+    fn root_folder(&self, kind: &str) -> String {
+        self.kit
+            .bring_in
+            .root_folder(kind)
+            .map_or_else(|| slug(kind), str::to_owned)
+    }
+
+    fn root_write(
+        &mut self,
+        kind: &str,
+        name: &str,
+        source: &str,
+        body: RootBody,
+    ) -> (String, Write) {
+        let folder = self.root_folder(kind);
+        let target = self
+            .taken
+            .unique(format!("roots/{folder}/{}.md", slug(name)));
+        let write = Write {
+            target: self.sp(&target),
+            make: Make::Root {
+                kind: kind.to_owned(),
+                folder,
+                title: name.to_owned(),
+                source: self.sp(source),
+                aliases: Vec::new(),
+                lines: Vec::new(),
+                body,
+            },
+        };
+        (target, write)
+    }
+
+    /// Whether the author accepted what a file of the bible becomes: the group of that kind and, for a cast
+    /// with characters, the group of characters too.
+    fn bible_accepted(&self, file: &plan::BibleItem, items: &[plan::BibleItem]) -> bool {
+        let group = if file.kind == BibleKind::Character {
+            GroupKind::Characters
+        } else {
+            GroupKind::Bible
+        };
+        let characters = file.kind == BibleKind::Cast
+            && items.iter().any(|item| {
+                item.section && item.file == file.file && item.kind == BibleKind::Character
             });
+        accepted(self.record, group)
+            && (!characters || accepted(self.record, GroupKind::Characters))
+    }
+
+    /// The bible: a root, a cast of roots, the Zeed or the outline for each file, as the author chose.
+    fn bible(&mut self) {
+        let items = plan::bible_items(self.scan, self.record, self.kit);
+        for file in items.iter().filter(|item| !item.section) {
+            match file.kind {
+                BibleKind::Relationship | BibleKind::Secret => {}
+                _ if !self.bible_accepted(file, &items) => self.by_hand.push(left(&file.file)),
+                BibleKind::Seed | BibleKind::Outline | BibleKind::Archive => {
+                    self.bible_document(file);
+                }
+                _ => self.bible_roots(file, &items),
+            }
         }
     }
 
-    fn branches(&mut self, branches: &[plan::Branch]) {
+    /// A file of the bible that is a root, or a cast of them.
+    fn bible_roots(&mut self, file: &plan::BibleItem, items: &[plan::BibleItem]) {
+        match file.kind {
+            BibleKind::Character => self.profile(file),
+            BibleKind::Cast => self.cast(file, items),
+            BibleKind::Place => self.single(file, "Place"),
+            BibleKind::Object => self.single(file, "Object"),
+            _ => self.single(file, "Reference"),
+        }
+    }
+
+    /// A file of the bible that is the Zeed or the outline of the work, or is left out.
+    fn bible_document(&mut self, file: &plan::BibleItem) {
+        let source = file.file.as_str();
+        match file.kind {
+            BibleKind::Seed => self.document(source, "Zeed", "zeed.md", "Zeed"),
+            BibleKind::Outline => self.document(source, "Outline", "outline.md", "Escaleta"),
+            _ => self.archive_as_it_is(source),
+        }
+    }
+
+    fn profile(&mut self, item: &plan::BibleItem) {
+        let name = plan::character_name(item, self.record);
+        let (target, write) =
+            self.root_write("Character", &name, &item.file, RootBody::AfterHeading);
+        self.characters.push(Named {
+            names: vec![name.to_lowercase()],
+            target,
+            at: Some((self.units.len(), 0)),
+        });
+        self.units.push(Unit {
+            to: Vec::new(),
+            label: format!("Personajes · {name}"),
+            moves: vec![self.sp(&item.file)],
+            writes: vec![write],
+        });
+    }
+
+    fn single(&mut self, item: &plan::BibleItem, kind: &str) {
+        let name = self.record.name_of(&item.id, &item.title);
+        let (_, write) = self.root_write(kind, &name, &item.file, RootBody::AfterHeading);
+        self.units.push(Unit {
+            to: Vec::new(),
+            label: format!("Biblia · {name}"),
+            moves: vec![self.sp(&item.file)],
+            writes: vec![write],
+        });
+    }
+
+    /// The root a section of a cast becomes, when the author kept it and accepted its group.
+    fn section_root(
+        &mut self,
+        section: &plan::BibleItem,
+        hash: &str,
+    ) -> Option<(&'static str, String, String, Write)> {
+        let (kind, group) = match section.kind {
+            BibleKind::Character => ("Character", GroupKind::Characters),
+            BibleKind::Place => ("Place", GroupKind::Bible),
+            BibleKind::Reference => ("Reference", GroupKind::Bible),
+            _ => return None,
+        };
+        let (start, end) = section.body?;
+        if !accepted(self.record, group) {
+            return None;
+        }
+        let name = if kind == "Character" {
+            plan::character_name(section, self.record)
+        } else {
+            self.record.name_of(&section.id, &section.title)
+        };
+        let body = RootBody::Span {
+            start,
+            end,
+            hash: hash.to_owned(),
+        };
+        let (target, write) = self.root_write(kind, &name, &section.file, body);
+        Some((kind, name, target, write))
+    }
+
+    /// A cast: the file is archived once and each of its sections becomes the root the author chose.
+    fn cast(&mut self, file: &plan::BibleItem, items: &[plan::BibleItem]) {
+        let text = self
+            .scan
+            .find(&file.file)
+            .and_then(|found| found.text.clone())
+            .unwrap_or_default();
+        let hash = hash_of(&text);
+        let mut writes = Vec::new();
+        let first = self.units.len();
+        for section in items
+            .iter()
+            .filter(|item| item.section && item.file == file.file)
+        {
+            let Some((kind, name, target, write)) = self.section_root(section, &hash) else {
+                continue;
+            };
+            if kind == "Character" {
+                self.characters.push(Named {
+                    names: vec![name.to_lowercase()],
+                    target,
+                    at: Some((first, writes.len())),
+                });
+            }
+            writes.push(write);
+        }
+        self.units.push(Unit {
+            to: Vec::new(),
+            label: format!("Reparto · {}", file.title),
+            moves: vec![self.sp(&file.file)],
+            writes,
+        });
+    }
+
+    /// A whole file that becomes a document of the work.
+    fn document(&mut self, source: &str, kind: &str, target: &str, label: &str) {
+        let target = self.taken.unique(target.to_owned());
+        self.units.push(Unit {
+            to: Vec::new(),
+            label: label.to_owned(),
+            moves: vec![self.sp(source)],
+            writes: vec![Write {
+                target: self.sp(&target),
+                make: Make::Document {
+                    kind: kind.to_owned(),
+                    source: self.sp(source),
+                },
+            }],
+        });
+    }
+
+    /// The notes of a generated graph, each one a root of the type the author chose for its kind.
+    fn graph(&mut self) {
+        let notes = plan::graph_notes(self.scan, self.record, self.kit);
+        let accepted_all = accepted(self.record, GroupKind::Graph);
+        let mut by_note: BTreeMap<String, String> = BTreeMap::new();
+        let ordered = notes
+            .iter()
+            .filter(|note| note.kind == BibleKind::Character)
+            .chain(
+                notes
+                    .iter()
+                    .filter(|note| note.kind != BibleKind::Character),
+            );
+        for note in ordered {
+            if !accepted_all {
+                self.by_hand.push(left(&note.rel));
+            } else if note.kind == BibleKind::Archive {
+                self.archive_as_it_is(&note.rel);
+            } else {
+                self.graph_note(note, &mut by_note);
+            }
+        }
+    }
+
+    /// One note of a graph: a root, or another name of a root already made.
+    fn graph_note(&mut self, note: &plan::GraphNote, by_note: &mut BTreeMap<String, String>) {
+        let moves = vec![self.sp(&note.rel)];
+        let label = format!("Notas · {}", note.title);
+        let known = (note.kind == BibleKind::Character)
+            .then(|| {
+                self.characters
+                    .iter()
+                    .position(|named| named.names.contains(&note.title.to_lowercase()))
+            })
+            .flatten();
+        if let Some(known) = known {
+            self.merge_alias(known, note);
+            by_note.insert(note.rel.clone(), self.characters[known].target.clone());
+            self.units.push(Unit {
+                to: Vec::new(),
+                label,
+                moves,
+                writes: Vec::new(),
+            });
+            return;
+        }
+        let (kind, lines) = self.graph_lines(root_of(note.kind), note, by_note);
+        let body = RootBody::Text {
+            text: note.description.clone(),
+        };
+        let (target, mut write) = self.root_write(&kind, &note.title, &note.rel, body);
+        if let Make::Root {
+            aliases,
+            lines: made,
+            ..
+        } = &mut write.make
+        {
+            aliases.extend(note.alias.clone());
+            made.extend(lines);
+        }
+        if kind == "Character" {
+            by_note.insert(note.rel.clone(), target.clone());
+            self.characters.push(Named {
+                names: std::iter::once(note.title.to_lowercase())
+                    .chain(note.alias.iter().map(|alias| alias.to_lowercase()))
+                    .collect(),
+                target,
+                at: Some((self.units.len(), 0)),
+            });
+        }
+        self.units.push(Unit {
+            to: Vec::new(),
+            label,
+            moves,
+            writes: vec![write],
+        });
+    }
+
+    /// A relationship of a graph is between the two characters its note links to; a note that does not
+    /// link to exactly two becomes a reference.
+    fn graph_lines(
+        &self,
+        kind: &str,
+        note: &plan::GraphNote,
+        by_note: &BTreeMap<String, String>,
+    ) -> (String, Vec<String>) {
+        if kind != "Relationship" {
+            return (kind.to_owned(), Vec::new());
+        }
+        let mut members: Vec<&String> = note
+            .links
+            .iter()
+            .filter_map(|link| by_note.get(link))
+            .collect();
+        members.dedup();
+        let distinct: BTreeSet<&String> = members.iter().copied().collect();
+        if distinct.len() != 2 {
+            return ("Reference".to_owned(), Vec::new());
+        }
+        let folder = format!("roots/{}", self.root_folder("Relationship"));
+        let lines = distinct
+            .iter()
+            .map(|target| format!("  - {}", relative(&folder, target)))
+            .collect::<Vec<_>>()
+            .join("\n");
+        (
+            kind.to_owned(),
+            vec![format!("x-vivarium-between:\n{lines}")],
+        )
+    }
+
+    /// Another name of a root already planned: the note's file name.
+    fn merge_alias(&mut self, known: usize, note: &plan::GraphNote) {
+        let Some(alias) = note.alias.clone() else {
+            return;
+        };
+        self.characters[known].names.push(alias.to_lowercase());
+        if let Some((unit, write)) = self.characters[known].at
+            && let Some(Make::Root { aliases, .. }) = self
+                .units
+                .get_mut(unit)
+                .and_then(|unit| unit.writes.get_mut(write))
+                .map(|write| &mut write.make)
+            && !aliases.contains(&alias)
+        {
+            aliases.push(alias);
+        }
+    }
+
+    /// The manuscript: branches, the files of a guide that is not a part, and the notes the prose gave up.
+    fn branches(&mut self, manuscript: &plan::Manuscript) {
         if !accepted(self.record, GroupKind::Branches) {
-            let parts = self.scan.of(Role::Part).map(|found| left(&found.rel));
+            let parts = self
+                .scan
+                .files
+                .iter()
+                .filter(|found| matches!(found.role, Role::Part | Role::Guide))
+                .map(|found| left(&found.rel));
             self.by_hand.extend(parts);
             return;
         }
-        for branch in branches {
-            let target = self.taken.unique(branch.target.clone());
-            let unit = match &branch.source {
-                Some(source) => {
-                    self.parts.push((branch.legacy.clone(), target.clone()));
-                    self.part_unit(branch, source, &target)
-                }
-                None => self.level_unit(branch, &target),
-            };
-            self.units.push(unit);
+        let mut file_units: BTreeMap<String, usize> = BTreeMap::new();
+        for branch in &manuscript.branches {
+            self.branch(branch, &mut file_units);
         }
+        for notes in &manuscript.notes {
+            let write = self.notes_write(notes);
+            if let Some(unit) = file_units.get(&notes.source) {
+                self.units[*unit].writes.push(write);
+            }
+        }
+        let guides: Vec<String> = self
+            .scan
+            .of(Role::Guide)
+            .map(|found| found.rel.clone())
+            .collect();
+        for guide in guides {
+            self.guide(&guide);
+        }
+    }
+
+    /// One branch: a unit of its own, or a write in the unit of the file that holds it with many others.
+    fn branch(&mut self, branch: &plan::Branch, file_units: &mut BTreeMap<String, usize>) {
+        let target = self.taken.unique(branch.target.clone());
+        let unit = match &branch.made {
+            BranchMade::Part(source) => {
+                self.parts.push((branch.legacy.clone(), target.clone()));
+                self.part_unit(branch, source, &target)
+            }
+            BranchMade::Level => self.level_unit(branch, &target),
+            BranchMade::Slice { source, spans } => {
+                self.parts.push((branch.legacy.clone(), target.clone()));
+                let write = self.slice_write(branch, source, spans, &target);
+                let unit = *file_units.entry(source.clone()).or_insert_with(|| {
+                    self.units.push(Unit {
+                        to: Vec::new(),
+                        label: format!("Ramas · {}", branch.title),
+                        moves: vec![self.sp(source)],
+                        writes: Vec::new(),
+                    });
+                    self.units.len() - 1
+                });
+                self.units[unit].writes.push(write);
+                return;
+            }
+        };
+        self.units.push(unit);
+    }
+
+    fn slice_write(
+        &self,
+        branch: &plan::Branch,
+        source: &str,
+        spans: &[Span],
+        target: &str,
+    ) -> Write {
+        let text = self
+            .scan
+            .find(source)
+            .and_then(|found| found.text.clone())
+            .unwrap_or_default();
+        let head = branch_file(&BranchSpec {
+            level: &branch.level,
+            title: &branch.title,
+            order: branch.order,
+            published: branch.published.as_deref(),
+            body: "",
+        });
+        let mut pieces = vec![Piece::Text { text: head }];
+        pieces.extend(
+            spans
+                .iter()
+                .map(|&(start, end)| Piece::Source { start, end }),
+        );
+        Write {
+            target: self.sp(target),
+            make: Make::Compose {
+                source: self.sp(source),
+                hash: hash_of(&text),
+                pieces,
+            },
+        }
+    }
+
+    /// The editorial notes of a file, kept whole beside the branches they came out of.
+    fn notes_write(&mut self, notes: &plan::NotesFile) -> Write {
+        let text = self
+            .scan
+            .find(&notes.source)
+            .and_then(|found| found.text.clone())
+            .unwrap_or_default();
+        let target = self.taken.unique(notes.target.clone());
+        let mut pieces = vec![Piece::Text {
+            text: format!(
+                "---\ntype: Reference\ntitle: {}\n---\n",
+                quote(&format!("Notas editoriales · {}", notes.title))
+            ),
+        }];
+        for (label, spans) in &notes.found {
+            pieces.push(Piece::Text {
+                text: format!("\n## {label}\n\n"),
+            });
+            pieces.extend(
+                spans
+                    .iter()
+                    .map(|&(start, end)| Piece::Source { start, end }),
+            );
+        }
+        Write {
+            target: self.sp(&target),
+            make: Make::Compose {
+                source: self.sp(&notes.source),
+                hash: hash_of(&text),
+                pieces,
+            },
+        }
+    }
+
+    /// A guide of the manuscript is archived as it is, and what it says of where the work stands is made a
+    /// document when the author accepts it.
+    fn guide(&mut self, rel: &str) {
+        let text = self
+            .scan
+            .find(rel)
+            .and_then(|found| found.text.clone())
+            .unwrap_or_default();
+        let mut writes = Vec::new();
+        let first = self.scan.of(Role::Guide).find_map(|found| {
+            found
+                .text
+                .as_deref()
+                .and_then(|text| section_named(text, &self.kit.bring_in.where_we_are))
+                .map(|_| found.rel.clone())
+        });
+        if first.as_deref() == Some(rel)
+            && accepted(self.record, GroupKind::Documents)
+            && let Some(section) = section_named(&text, &self.kit.bring_in.where_we_are)
+        {
+            let target = self.taken.unique("where-we-are.md".to_owned());
+            let body = format!(
+                "{}\n",
+                text[section.body.0..section.body.1].trim_matches('\n')
+            );
+            writes.push(Write {
+                target: self.sp(&target),
+                make: Make::Text {
+                    text: document_file("State", &body),
+                },
+            });
+        }
+        self.units.push(Unit {
+            to: Vec::new(),
+            label: "Guía".to_owned(),
+            moves: vec![self.sp(rel)],
+            writes,
+        });
+        self.by_hand.push(HandFile {
+            path: rel.to_owned(),
+            reason: HandReason::Archived,
+        });
     }
 
     fn part_unit(&self, branch: &plan::Branch, source: &str, target: &str) -> Unit {
         Unit {
+            to: Vec::new(),
             label: format!("Ramas · {}", branch.title),
             moves: vec![self.sp(source)],
             writes: vec![Write {
@@ -186,13 +754,14 @@ impl Planner<'_> {
 
     fn level_unit(&self, branch: &plan::Branch, target: &str) -> Unit {
         let text = branch_file(&BranchSpec {
-            level: branch.level,
+            level: &branch.level,
             title: &branch.title,
             order: branch.order,
             published: None,
             body: "",
         });
         Unit {
+            to: Vec::new(),
             label: format!("Ramas · {}", branch.title),
             moves: Vec::new(),
             writes: vec![Write {
@@ -204,7 +773,16 @@ impl Planner<'_> {
 
     /// The relationships and the secrets the AI proposed, one unit for each file of the bible.
     fn proposed(&mut self, role: Role, kind: GroupKind, noun: &str) {
-        for found in self.scan.of(role) {
+        let wanted = if kind == GroupKind::Relationships {
+            BibleKind::Relationship
+        } else {
+            BibleKind::Secret
+        };
+        let scan = self.scan;
+        for found in scan.of_roles(&[Role::Character, role]) {
+            if plan::kind_of(found, self.record, self.kit) != wanted {
+                continue;
+            }
             let items: Vec<&AiItem> = self
                 .record
                 .ai
@@ -221,6 +799,7 @@ impl Planner<'_> {
                 .map(|item| self.proposed_root(kind, noun, item, &found.rel))
                 .collect();
             self.units.push(Unit {
+                to: Vec::new(),
                 label: match kind {
                     GroupKind::Relationships => "Relaciones".to_owned(),
                     _ => "Secretos".to_owned(),
@@ -240,13 +819,18 @@ impl Planner<'_> {
         };
         let target = self.taken.unique(format!("{folder_of}/{}.md", slug(&name)));
         self.drafts += u32::from(item.draft_from.is_some());
+        let characters: Vec<(Vec<String>, String)> = self
+            .characters
+            .iter()
+            .map(|named| (named.names.clone(), named.target.clone()))
+            .collect();
         let text = ai_root(&AiRoot {
             noun,
             folder: folder_of,
             name: &name,
             item,
             label: self.record.label_of(&item.id, item.label.as_ref()),
-            characters: &self.characters,
+            characters: &characters,
             parts: &self.parts,
             archived: &format!("archive/{from}"),
         });
@@ -260,11 +844,13 @@ impl Planner<'_> {
         for found in self.scan.of(Role::Tone) {
             let target = self.taken.unique("tone.md".to_owned());
             self.units.push(Unit {
+                to: Vec::new(),
                 label: "Tono".to_owned(),
                 moves: vec![self.sp(&found.rel)],
                 writes: vec![Write {
                     target: self.sp(&target),
-                    make: Make::Tone {
+                    make: Make::Document {
+                        kind: "Tone".to_owned(),
                         source: self.sp(&found.rel),
                     },
                 }],
@@ -283,6 +869,7 @@ impl Planner<'_> {
         }
         for (name, files) in skills {
             let unit = Unit {
+                to: Vec::new(),
                 label: format!("Skills · {}", numbered(&name).1),
                 moves: files.iter().map(|rel| self.sp(rel)).collect(),
                 writes: files
@@ -297,6 +884,94 @@ impl Planner<'_> {
             };
             self.units.push(unit);
         }
+    }
+
+    /// What the author's skill for their voice and their guide of what to practise become in the space.
+    fn space_documents(&mut self) {
+        if !accepted(self.record, GroupKind::Documents) {
+            return;
+        }
+        let documents = plan::documents(self.scan, self.kit);
+        for extra in &self.scan.extras {
+            let id = match extra.kind {
+                ExtraKind::Voice => "documents:voice",
+                ExtraKind::Practice => "documents:practice",
+            };
+            if !documents.iter().any(|document| document.id == id) {
+                continue;
+            }
+            let writes = match extra.kind {
+                ExtraKind::Voice => self.voice(&extra.text),
+                ExtraKind::Practice => self.practice(&extra.text),
+            };
+            if writes.is_empty() {
+                continue;
+            }
+            self.units.push(Unit {
+                to: Vec::new(),
+                label: match extra.kind {
+                    ExtraKind::Voice => "Voz".to_owned(),
+                    ExtraKind::Practice => "Guía de práctica".to_owned(),
+                },
+                moves: Vec::new(),
+                writes,
+            });
+        }
+    }
+
+    fn voice(&self, skill: &str) -> Vec<Write> {
+        let words = &self.kit.bring_in;
+        if self.space.join("voice").exists() || words.voice_kind.is_empty() {
+            return Vec::new();
+        }
+        let body = split(skill).body.trim();
+        let current = format!("{}\n{body}\n", new_file("current", &words.voice_name));
+        [
+            ("voice/index.md".to_owned(), new_index()),
+            (format!("voice/current/{}.md", words.voice_kind), current),
+            ("voice/log.md".to_owned(), new_log()),
+        ]
+        .into_iter()
+        .map(|(target, text)| Write {
+            target,
+            make: Make::Text { text },
+        })
+        .collect()
+    }
+
+    fn practice(&self, guide: &str) -> Vec<Write> {
+        let words = &self.kit.bring_in;
+        if words.practice_path.is_empty() || self.space.join(&words.practice_path).exists() {
+            return Vec::new();
+        }
+        let body = split(guide).body;
+        let now = section_named(body, &words.practice_now_sections).and_then(|section| {
+            body[section.body.0..section.body.1]
+                .split("\n\n")
+                .map(str::trim)
+                .find(|paragraph| !paragraph.is_empty() && !paragraph.starts_with('#'))
+                .map(|paragraph| {
+                    paragraph
+                        .lines()
+                        .map(str::trim)
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+        });
+        let title = words
+            .practice_seed
+            .lines()
+            .next()
+            .unwrap_or("# Guía de práctica");
+        let head = match now {
+            Some(now) => format!("{title}\n\n## {}\n\n{now}\n", words.practice_now),
+            None => words.practice_seed.clone(),
+        };
+        let text = format!("{}\n{}", head.trim_end(), after_heading(body));
+        vec![Write {
+            target: words.practice_path.clone(),
+            make: Make::Text { text },
+        }]
     }
 
     fn unrecognized(&mut self) {
@@ -316,6 +991,7 @@ impl Planner<'_> {
     /// The file goes to the archive as it is, and the report says so.
     fn archive_as_it_is(&mut self, rel: &str) {
         self.units.push(Unit {
+            to: Vec::new(),
             label: "Sin reconocer".to_owned(),
             moves: vec![self.sp(rel)],
             writes: Vec::new(),
@@ -330,9 +1006,11 @@ impl Planner<'_> {
 /// Plans the conversion of the folder from the groups the author accepted.
 pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, kit: &Kit) -> Built {
     let mut planner = Planner {
+        space,
         folder,
         scan,
         record,
+        kit,
         taken: Names(BTreeSet::new()),
         units: Vec::new(),
         by_hand: Vec::new(),
@@ -340,9 +1018,10 @@ pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, ki
         characters: Vec::new(),
         parts: Vec::new(),
     };
-    planner.characters();
-    let branches = plan::branches(scan, record, kit);
-    planner.branches(&branches);
+    planner.bible();
+    planner.graph();
+    let manuscript = plan::manuscript(scan, record, kit);
+    planner.branches(&manuscript);
     planner.proposed(
         Role::Relationships,
         GroupKind::Relationships,
@@ -351,6 +1030,7 @@ pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, ki
     planner.proposed(Role::Secrets, GroupKind::Secrets, "Secret");
     planner.tone();
     planner.skills();
+    planner.space_documents();
     planner.unrecognized();
     let Planner {
         mut units,
@@ -358,11 +1038,18 @@ pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, ki
         drafts,
         ..
     } = planner;
+    // Archiving moves first, so that a file the conversion makes never meets an original of its own name.
+    units.sort_by_key(|unit| !unit.writes.is_empty());
     let conflicts = conflicts::find(space, folder, &units, record);
     conflicts::settle(&mut units, &conflicts);
+    assign_destinations(space, folder, &mut units);
     units.push(archive_index(folder, &units));
-    let serial = branches.iter().any(|branch| branch.level == "episode");
-    units.push(index_unit(folder, &kit.id, serial));
+    let serial = manuscript
+        .branches
+        .iter()
+        .any(|branch| branch.level == "episode");
+    let title = plan::title_of(scan, record, folder);
+    units.push(index_unit(folder, &kit.id, serial, &title));
     Built {
         units,
         conflicts,
@@ -372,15 +1059,16 @@ pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, ki
 }
 
 /// The index of the converted work, made last.
-fn index_unit(folder: &str, kit_id: &str, serial: bool) -> Unit {
+fn index_unit(folder: &str, kit_id: &str, serial: bool, title: &str) -> Unit {
     let form = if serial { "serial" } else { "novel" };
     Unit {
+        to: Vec::new(),
         label: "Índice".to_owned(),
         moves: Vec::new(),
         writes: vec![Write {
             target: format!("{folder}/index.md"),
             make: Make::Text {
-                text: index_file(&work_title(folder), kit_id, form),
+                text: index_file(title, kit_id, form),
             },
         }],
     }
@@ -399,7 +1087,7 @@ struct AiRoot<'a> {
     name: &'a str,
     item: &'a AiItem,
     label: Option<String>,
-    characters: &'a [(String, String)],
+    characters: &'a [(Vec<String>, String)],
     parts: &'a [(String, String)],
     archived: &'a str,
 }
@@ -407,17 +1095,24 @@ struct AiRoot<'a> {
 impl AiRoot<'_> {
     /// The root made for a character of the bible, as a link from the roots' folder.
     fn resolve(&self, who: &str) -> Option<String> {
+        let who = who.to_lowercase();
         self.characters
             .iter()
-            .find(|(name, _)| *name == who.to_lowercase())
+            .find(|(names, _)| names.contains(&who))
             .map(|(_, target)| relative(self.folder, target))
     }
 
-    /// The branch made from a part of the manuscript, as a link from the roots' folder.
+    /// The branch made from a part of the manuscript, as a link from the roots' folder. A file that holds
+    /// many stands for its first part.
     fn part(&self, legacy: &str) -> Option<String> {
         self.parts
             .iter()
             .find(|(known, _)| known == legacy)
+            .or_else(|| {
+                self.parts
+                    .iter()
+                    .find(|(known, _)| known.starts_with(&format!("{legacy}#")))
+            })
             .map(|(_, target)| relative(self.folder, target))
     }
 
@@ -480,7 +1175,7 @@ fn archive_index(folder: &str, units: &[Unit]) -> Unit {
     );
     for unit in units {
         for original in &unit.moves {
-            let kept = archive_of(folder, original);
+            let kept = destination(units, folder, original);
             let kept = kept
                 .strip_prefix(&format!("{archive}/"))
                 .unwrap_or(&kept)
@@ -508,6 +1203,7 @@ fn archive_index(folder: &str, units: &[Unit]) -> Unit {
         }
     }
     Unit {
+        to: Vec::new(),
         label: "Archivo".to_owned(),
         moves: Vec::new(),
         writes: vec![Write {
@@ -517,65 +1213,174 @@ fn archive_index(folder: &str, units: &[Unit]) -> Unit {
     }
 }
 
-fn read_source(space: &Path, folder: &str, source: &str) -> io::Result<Vec<u8>> {
+fn read_source(space: &Path, folder: &str, moved: &[Unit], source: &str) -> io::Result<Vec<u8>> {
     match fs::read(space.join(source)) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            fs::read(space.join(archive_of(folder, source)))
+            fs::read(space.join(destination(moved, folder, source)))
         }
         other => other,
     }
 }
 
-fn read_text(space: &Path, folder: &str, source: &str) -> io::Result<String> {
-    String::from_utf8(read_source(space, folder, source)?).map_err(io::Error::other)
+fn read_text(space: &Path, folder: &str, moved: &[Unit], source: &str) -> io::Result<String> {
+    String::from_utf8(read_source(space, folder, moved, source)?).map_err(io::Error::other)
 }
 
-pub(super) fn render(space: &Path, folder: &str, make: &Make) -> io::Result<Vec<u8>> {
-    let inside = |source: &str| {
-        source
-            .strip_prefix(&format!("{folder}/"))
-            .unwrap_or(source)
-            .to_owned()
-    };
-    Ok(match make {
-        Make::Existing => Vec::new(),
-        Make::Text { text } => text.clone().into_bytes(),
-        Make::Raw { source } => read_source(space, folder, source)?,
-        Make::Character { source, title } => {
-            let text = read_text(space, folder, source)?;
-            root_file(&RootSpec {
-                kind: "Character",
-                title,
-                draft: false,
-                lines: Vec::new(),
-                sources: vec![relative(
-                    "roots/characters",
-                    &format!("archive/{}", inside(source)),
-                )],
-                body: after_heading(&text),
-            })
-            .into_bytes()
+/// The bytes of one range of a source, once the source is known to be the one the range was taken from.
+fn source_bytes(
+    space: &Path,
+    folder: &str,
+    moved: &[Unit],
+    source: &str,
+    hash: &str,
+) -> io::Result<String> {
+    let text = read_text(space, folder, moved, source)?;
+    if hash_of(&text) != hash {
+        return Err(io::Error::other("the source changed since it was read"));
+    }
+    Ok(text)
+}
+
+fn aliases_line(aliases: &[String]) -> Option<String> {
+    (!aliases.is_empty()).then(|| {
+        let items: Vec<String> = aliases
+            .iter()
+            .map(|alias| format!("  - {}", quote(alias)))
+            .collect();
+        format!("x-vivarium-alias:\n{}", items.join("\n"))
+    })
+}
+
+/// A root made of a file of the bible, of a section of one or of a note of a graph.
+fn render_root(
+    space: &Path,
+    folder: &str,
+    moved: &[Unit],
+    root: &RootMake<'_>,
+) -> io::Result<Vec<u8>> {
+    let dir = format!("roots/{}", root.folder);
+    let mut lines = root.lines.to_vec();
+    lines.extend(aliases_line(root.aliases));
+    let text;
+    let prose = match root.body {
+        RootBody::AfterHeading => {
+            text = read_text(space, folder, moved, root.source)?;
+            after_heading(&text)
         }
+        RootBody::Span { start, end, hash } => {
+            text = source_bytes(space, folder, moved, root.source, hash)?;
+            &text[*start..*end]
+        }
+        RootBody::Text { text: made } => made.as_str(),
+    };
+    let archived = destination(moved, folder, root.source);
+    let archived = archived
+        .strip_prefix(&format!("{folder}/"))
+        .unwrap_or(root.source);
+    Ok(root_file(&RootSpec {
+        kind: root.kind,
+        title: root.title,
+        draft: false,
+        lines,
+        sources: vec![relative(&dir, archived)],
+        body: prose,
+    })
+    .into_bytes())
+}
+
+/// What a root is made of, as `render_root` reads it.
+struct RootMake<'a> {
+    kind: &'a str,
+    folder: &'a str,
+    title: &'a str,
+    source: &'a str,
+    aliases: &'a [String],
+    lines: &'a [String],
+    body: &'a RootBody,
+}
+
+/// A file made of ranges of one file and text written when the conversion was planned.
+fn render_compose(
+    space: &Path,
+    folder: &str,
+    moved: &[Unit],
+    source: &str,
+    hash: &str,
+    pieces: &[Piece],
+) -> io::Result<Vec<u8>> {
+    let text = source_bytes(space, folder, moved, source, hash)?;
+    let made: String = pieces
+        .iter()
+        .map(|piece| match piece {
+            Piece::Text { text } => text.as_str(),
+            Piece::Source { start, end } => &text[*start..*end],
+        })
+        .collect();
+    Ok(made.into_bytes())
+}
+
+/// The file of a part kept as the author kept it, with the front matter of the work.
+fn part_file(text: &str, title: &str, order: u32, published: Option<&str>) -> Vec<u8> {
+    branch_file(&BranchSpec {
+        level: "part",
+        title,
+        order,
+        published,
+        body: read_part(text).body,
+    })
+    .into_bytes()
+}
+
+pub(super) fn render(
+    space: &Path,
+    folder: &str,
+    moved: &[Unit],
+    make: &Make,
+) -> io::Result<Vec<u8>> {
+    match make {
+        Make::Existing => Ok(Vec::new()),
+        Make::Text { text } => Ok(text.clone().into_bytes()),
+        Make::Raw { source } => read_source(space, folder, moved, source),
+        Make::Root {
+            kind,
+            folder: root_folder,
+            title,
+            source,
+            aliases,
+            lines,
+            body,
+        } => render_root(
+            space,
+            folder,
+            moved,
+            &RootMake {
+                kind,
+                folder: root_folder,
+                title,
+                source,
+                aliases,
+                lines,
+                body,
+            },
+        ),
+        Make::Compose {
+            source,
+            hash,
+            pieces,
+        } => render_compose(space, folder, moved, source, hash, pieces),
         Make::Part {
             source,
             title,
             order,
             published,
         } => {
-            let text = read_text(space, folder, source)?;
-            branch_file(&BranchSpec {
-                level: "part",
-                title,
-                order: *order,
-                published: published.as_deref(),
-                body: read_part(&text).body,
-            })
-            .into_bytes()
+            let text = read_text(space, folder, moved, source)?;
+            Ok(part_file(&text, title, *order, published.as_deref()))
         }
-        Make::Tone { source } => {
-            document_file("Tone", &read_text(space, folder, source)?).into_bytes()
+        Make::Document { kind, source } => {
+            Ok(document_file(kind, &read_text(space, folder, moved, source)?).into_bytes())
         }
-    })
+    }
 }
 
 /// What a unit did the time it ran.
@@ -592,29 +1397,38 @@ pub(crate) fn run(
     store: &mut Store,
     space: &Path,
     folder: &str,
+    units: &[Unit],
     unit: &Unit,
 ) -> Result<Did, MigrationProblem> {
     let failed = |_: io::Error| MigrationProblem::Failed;
     let mut did = Did::default();
     for original in &unit.moves {
         let from = space.join(original);
-        let to = space.join(archive_of(folder, original));
-        if fs::symlink_metadata(&from).is_ok() && !replaced_already(space, folder, unit, original) {
+        let to = space.join(destination(units, folder, original));
+        if fs::symlink_metadata(&from).is_ok()
+            && !replaced_already(space, folder, units, unit, original)
+        {
             store.archive(&from, &to).map_err(failed)?;
             did.archived.push(original.clone());
         }
     }
     for write in unit.writes.iter().filter(|write| write.make.makes_a_file()) {
-        make(store, space, folder, write, &mut did)?;
+        make(store, space, folder, units, write, &mut did)?;
     }
     Ok(did)
 }
 
 /// Whether a file the unit replaces was already archived by an earlier run, which then made the file
 /// that stands in its place: the file there now is the new one and must not follow the old one.
-fn replaced_already(space: &Path, folder: &str, unit: &Unit, original: &str) -> bool {
+fn replaced_already(
+    space: &Path,
+    folder: &str,
+    units: &[Unit],
+    unit: &Unit,
+    original: &str,
+) -> bool {
     unit.writes.iter().any(|write| write.target == original)
-        && fs::symlink_metadata(space.join(archive_of(folder, original))).is_ok()
+        && fs::symlink_metadata(space.join(destination(units, folder, original))).is_ok()
 }
 
 /// Makes one file, unless an earlier run already made it exactly so.
@@ -622,11 +1436,12 @@ fn make(
     store: &mut Store,
     space: &Path,
     folder: &str,
+    units: &[Unit],
     write: &Write,
     did: &mut Did,
 ) -> Result<(), MigrationProblem> {
     let failed = |_: io::Error| MigrationProblem::Failed;
-    let bytes = render(space, folder, &write.make).map_err(failed)?;
+    let bytes = render(space, folder, units, &write.make).map_err(failed)?;
     let path = space.join(&write.target);
     match fs::read(&path) {
         Ok(held) if held == bytes => {
@@ -648,15 +1463,34 @@ fn make(
     }
 }
 
-/// Whether a file the conversion would make is already there and is not the original it replaces.
+/// Whether a path of the conversion goes through a link: a folder of the space that is a link would send
+/// what the conversion writes or archives outside the folder.
+fn through_link(space: &Path, rel: &str) -> bool {
+    let mut at = space.to_path_buf();
+    Path::new(rel).components().any(|part| {
+        at.push(part);
+        fs::symlink_metadata(&at).is_ok_and(|meta| meta.file_type().is_symlink())
+    })
+}
+
+/// Whether the conversion cannot go through as planned: a file it would make is already there and is not the
+/// original it replaces, or something it writes or archives would go through a link.
 pub(crate) fn conflicts(space: &Path, units: &[Unit]) -> bool {
     let moved: BTreeSet<&str> = units
         .iter()
         .flat_map(|unit| unit.moves.iter().map(String::as_str))
         .collect();
-    units.iter().flat_map(|unit| &unit.writes).any(|write| {
+    let in_the_way = units.iter().flat_map(|unit| &unit.writes).any(|write| {
         !moved.contains(write.target.as_str())
             && write.make.makes_a_file()
             && fs::symlink_metadata(space.join(&write.target)).is_ok()
-    })
+    });
+    in_the_way
+        || units.iter().any(|unit| {
+            unit.to.iter().any(|to| through_link(space, to))
+                || unit
+                    .writes
+                    .iter()
+                    .any(|write| through_link(space, &write.target))
+        })
 }

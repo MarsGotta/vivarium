@@ -1,0 +1,30 @@
+<div class="scroll" tabindex="0">
+  <div class="canvas" [style.width.px]="drawing().width" [style.height.px]="drawing().height">
+    <svg [attr.width]="drawing().width" [attr.height]="drawing().height" aria-hidden="true">
+      <line class="axis" x1="24" [attr.x2]="drawing().width - 24" [attr.y1]="geometry.eventY" [attr.y2]="geometry.eventY" />
+      <line class="axis" x1="24" [attr.x2]="drawing().width - 24" [attr.y1]="geometry.partY" [attr.y2]="geometry.partY" />
+      @for (link of drawing().links; track link.id) {
+        <path class="told" [class.lit]="lit(link.event)" [attr.d]="link.path" [attr.data-event]="link.event" [attr.data-part]="link.part" />
+      }
+      @for (chapter of drawing().chapters; track $index) {
+        <line class="chapter" [attr.x1]="chapter.from" [attr.x2]="chapter.to" [attr.y1]="geometry.partY + 40" [attr.y2]="geometry.partY + 40" />
+      }
+      @for (span of drawing().threads; track span.thread.root.id) {
+        <g [class]="'thread ' + span.thread.state" [attr.data-thread]="span.thread.root.id">
+          <line [attr.x1]="span.from" [attr.x2]="span.to" [attr.y1]="span.y" [attr.y2]="span.y" />
+          <circle class="planted" [attr.cx]="span.from" [attr.cy]="span.y" r="4" [attr.visibility]="span.thread.startsBefore ? 'hidden' : 'visible'" />
+          <circle class="end" [attr.cx]="span.to" [attr.cy]="span.y" r="4" [attr.visibility]="span.closing ? 'visible' : 'hidden'" />
+        </g>
+      }
+    </svg>
+
+    <p class="vv-eyebrow caption story">{{ copy.story }} <span class="vv-meta">{{ copy.storyHint }}</span></p>
+    <p class="vv-eyebrow caption telling">{{ copy.telling }} <span class="vv-meta">{{ copy.tellingHint }}</span></p>
+    <p class="vv-eyebrow caption threads">{{ copy.threads }} <span class="vv-meta">{{ copy.threadsHint }}</span></p>
+
+    <vv-timeline-events [layout]="drawing()" [selection]="selection()" [general]="general()"
+      (picked)="picked.emit($event)" (arranged)="arranged.emit($event)" />
+    <vv-timeline-parts [layout]="drawing()" (openPart)="openPart.emit($event)" />
+    <vv-timeline-threads [layout]="drawing()" [selection]="selection()" (picked)="picked.emit($event)" />
+  </div>
+</div>

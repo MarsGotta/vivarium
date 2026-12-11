@@ -20,15 +20,15 @@ use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig
 use rmcp::{RoleClient, ServiceExt, service::RunningService};
 use serde_json::{Value, json};
 
-type Test = Result<(), Box<dyn Error>>;
-type Client = RunningService<RoleClient, ()>;
-type FileSnapshot = Vec<(PathBuf, Vec<u8>)>;
+pub(super) type Test = Result<(), Box<dyn Error>>;
+pub(super) type Client = RunningService<RoleClient, ()>;
+pub(super) type FileSnapshot = Vec<(PathBuf, Vec<u8>)>;
 
-const WORK: &str = "tidewater";
-const EPISODE: &str = "branches/ep3-harvest-festival/branch.md";
-const CHAPTER: &str = "branches/ep3-harvest-festival/ch-05-iris/branch.md";
-const PART_1: &str = "branches/ep3-harvest-festival/ch-05-iris/part-1.md";
-const PART_2: &str = "branches/ep3-harvest-festival/ch-05-iris/part-2.md";
+pub(super) const WORK: &str = "tidewater";
+pub(super) const EPISODE: &str = "branches/ep3-harvest-festival/branch.md";
+pub(super) const CHAPTER: &str = "branches/ep3-harvest-festival/ch-05-iris/branch.md";
+pub(super) const PART_1: &str = "branches/ep3-harvest-festival/ch-05-iris/part-1.md";
+pub(super) const PART_2: &str = "branches/ep3-harvest-festival/ch-05-iris/part-2.md";
 const LEAVES: &str =
     "tidewater/.vivarium/leaves/branches/ep3-harvest-festival/ch-05-iris/part-2.md.json";
 const WHERE_WE_ARE: &str = "\nLa marea sube y el faro sigue apagado.\n";
@@ -51,7 +51,7 @@ const QUOTES: [&str; 8] = [
 // ── A space, an engine and the run's file ────────────────────────────────────────────────────────
 
 /// An author space with the work "Tidewater": an episode, a chapter, a published part and a draft.
-fn space() -> Result<tempfile::TempDir, Box<dyn Error>> {
+pub(super) fn space() -> Result<tempfile::TempDir, Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
     let work = dir.path().join(WORK);
     let chapter = work.join("branches/ep3-harvest-festival/ch-05-iris");
@@ -91,19 +91,19 @@ fn part(order: u32, status: &str, prose: &str) -> String {
 }
 
 /// An engine on a fresh space, with the channel its events come through.
-struct Run {
-    engine: Engine,
-    space: tempfile::TempDir,
-    events: Receiver<EngineEvent>,
+pub(super) struct Run {
+    pub(super) engine: Engine,
+    pub(super) space: tempfile::TempDir,
+    pub(super) events: Receiver<EngineEvent>,
 }
 
 impl Run {
-    async fn client(&self) -> Result<Client, Box<dyn Error>> {
+    pub(super) async fn client(&self) -> Result<Client, Box<dyn Error>> {
         connect(&self.config()?).await
     }
 }
 
-fn started() -> Result<Run, Box<dyn Error>> {
+pub(super) fn started() -> Result<Run, Box<dyn Error>> {
     let space = space()?;
     let (events, inbox) = mpsc::channel();
     let engine = Engine::start(events, || "2026-12-09T12:00:00Z".to_owned())?;
@@ -115,14 +115,14 @@ fn started() -> Result<Run, Box<dyn Error>> {
     })
 }
 
-fn opened() -> Result<Run, Box<dyn Error>> {
+pub(super) fn opened() -> Result<Run, Box<dyn Error>> {
     let run = started()?;
     run.open_work()?;
     Ok(run)
 }
 
 /// The bound address and the credential delivered to the MCP client in memory.
-struct Config {
+pub(super) struct Config {
     url: String,
     address: SocketAddr,
     token: String,
@@ -139,7 +139,7 @@ impl Run {
         })
     }
 
-    fn open_work(&self) -> Test {
+    pub(super) fn open_work(&self) -> Test {
         self.engine.open_work(WORK)?;
         self.engine.serve_work(WORK);
         let mut server = lock(&self.engine.server);
@@ -150,7 +150,7 @@ impl Run {
 
 // ── Talking to the server ────────────────────────────────────────────────────────────────────────
 
-async fn connect(config: &Config) -> Result<Client, Box<dyn Error>> {
+pub(super) async fn connect(config: &Config) -> Result<Client, Box<dyn Error>> {
     let mut settings = StreamableHttpClientTransportConfig::with_uri(config.url.clone());
     settings.auth_header = Some(config.token.clone());
     Ok(
@@ -165,7 +165,7 @@ fn request(name: &str, arguments: Value) -> Result<CallToolRequestParams, Box<dy
     Ok(params)
 }
 
-async fn call(
+pub(super) async fn call(
     client: &Client,
     name: &str,
     arguments: Value,
@@ -174,7 +174,7 @@ async fn call(
 }
 
 /// The text a tool answered with.
-fn text(result: &CallToolResult) -> String {
+pub(super) fn text(result: &CallToolResult) -> String {
     result
         .content
         .iter()
@@ -185,7 +185,7 @@ fn text(result: &CallToolResult) -> String {
         .collect()
 }
 
-fn names(tools: &[Tool]) -> Vec<String> {
+pub(super) fn names(tools: &[Tool]) -> Vec<String> {
     tools.iter().map(|tool| tool.name.to_string()).collect()
 }
 
@@ -223,7 +223,7 @@ fn post(
 // ── What the tests compare with ───────────────────────────────────────────────────────────────────
 
 /// The prose of a branch file: every byte after the line that closes its front matter.
-fn prose_of(file: &str) -> &str {
+pub(super) fn prose_of(file: &str) -> &str {
     let opened = file.strip_prefix("---\n").unwrap_or(file);
     opened
         .find("\n---\n")
@@ -231,7 +231,7 @@ fn prose_of(file: &str) -> &str {
 }
 
 /// Every file under `dir` with its bytes, in path order.
-fn files(dir: &Path) -> Result<FileSnapshot, Box<dyn Error>> {
+pub(super) fn files(dir: &Path) -> Result<FileSnapshot, Box<dyn Error>> {
     let mut out = Vec::new();
     let mut pending = vec![dir.to_path_buf()];
     while let Some(folder) = pending.pop() {
@@ -286,7 +286,7 @@ async fn only_the_token_of_this_run_is_answered_and_the_listener_stops() -> Test
     assert_eq!(config.address.ip(), Ipv4Addr::LOCALHOST);
     check_http_refusals(&config)?;
     let client = connect(&config).await?;
-    assert_eq!(client.peer().list_tools(None).await?.tools.len(), 4);
+    assert_eq!(client.peer().list_tools(None).await?.tools.len(), 5);
     check_no_credential(run.space.path(), &config.token)?;
     run.engine.shutdown();
     assert!(refused(port), "the listener stopped when the engine closed");
@@ -572,7 +572,7 @@ async fn tools_4_a_leaves_link_cannot_send_a_proposal_outside_the_work() -> Test
 // ── tools-5 ───────────────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
-async fn the_tools_are_three_reads_and_one_comment() -> Test {
+async fn the_tools_are_four_reads_and_one_comment() -> Test {
     let run = started()?;
     run.open_work()?;
     let client = run.client().await?;
@@ -584,11 +584,12 @@ async fn the_tools_are_three_reads_and_one_comment() -> Test {
             "list_branches",
             "read_branch",
             "read_where_we_are",
+            "read_story_state",
             "propose_comment"
         ],
         "the tools are the allowlist"
     );
-    for tool in &tools[..3] {
+    for tool in &tools[..4] {
         let read_only = tool
             .annotations
             .as_ref()
@@ -600,7 +601,7 @@ async fn the_tools_are_three_reads_and_one_comment() -> Test {
             tool.name
         );
     }
-    let proposal = &tools[3];
+    let proposal = &tools[4];
     let read_only = proposal
         .annotations
         .as_ref()

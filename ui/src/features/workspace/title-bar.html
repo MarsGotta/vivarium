@@ -19,6 +19,9 @@
     <ki-button variant="quaternary" size="sm" [attr.aria-pressed]="mapOpen()" (click)="mapToggled.emit()">
       <ki-icon slot="start" name="waypoints" />{{ mapCopy.title }}
     </ki-button>
+    <ki-button variant="quaternary" size="sm" [attr.aria-pressed]="timelineOpen()" (click)="timelineToggled.emit()">
+      <ki-icon slot="start" name="calendar-range" />{{ timelineCopy.title }}
+    </ki-button>
     <ki-button variant="quaternary" size="sm" [attr.aria-pressed]="metricsOpen()" (click)="toggleMetrics.emit()">
       <ki-icon slot="start" name="chart-column" />{{ metrics.title }}
     </ki-button>

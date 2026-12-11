@@ -51,6 +51,8 @@ import '@kimen/elements/icons/circle-check';
 import '@kimen/elements/icons/git-branch';
 import '@kimen/elements/icons/locate';
 import '@kimen/elements/icons/waypoints';
+import '@kimen/elements/icons/calendar-range';
+import '@kimen/elements/icons/spool';
 import '@kimen/elements/icons/zoom-in';
 import '@kimen/elements/icons/zoom-out';
 import '@kimen/elements/icons/chart-column';

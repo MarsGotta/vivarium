@@ -1828,7 +1828,7 @@ at: string | null, }
 
 export type PlanHow = "noAi" | "aiSplits" | "aiExtracts" | "byHand";
 
-export type PlanKind = "character" | "relationships" | "secrets" | "branches" | "document" | "skill" | "archived";
+export type PlanKind = "character" | "relationships" | "secrets" | "branches" | "document" | "skill" | "archived" | "place" | "object" | "reference" | "cast" | "seed" | "outline" | "state" | "voice" | "practice" | "graph" | "guide";
 
 export interface PlanRow {
 /**
@@ -1870,11 +1870,13 @@ toneAndSkills: number,
  */
 unrecognized: string[], }
 
-export type GroupKind = "characters" | "relationships" | "secrets" | "branches";
+export type GroupKind = "characters" | "relationships" | "secrets" | "branches" | "bible" | "graph" | "documents";
+
+export type BibleKind = "character" | "cast" | "place" | "object" | "relationship" | "secret" | "reference" | "seed" | "outline" | "archive";
 
 export type GroupDecision = "pending" | "accepted" | "discarded";
 
-export type ItemFieldKind = "between" | "label" | "knownBy" | "fromBible" | "level" | "published";
+export type ItemFieldKind = "between" | "label" | "knownBy" | "fromBible" | "level" | "published" | "status" | "source";
 
 export interface ItemField {
 /**
@@ -1930,7 +1932,27 @@ fields: ItemField[],
 /**
  * The fact the bible marks as a draft, and the part it comes from.
  */
-draftFrom: DraftFrom | null, }
+draftFrom: DraftFrom | null,
+/**
+ * What it becomes, when the author chooses it.
+ */
+kind: BibleKind | null,
+/**
+ * What the author can choose it to be.
+ */
+kinds: BibleKind[],
+/**
+ * Whether it is a section of the file above it.
+ */
+section: boolean,
+/**
+ * Whether the day it was published can be set.
+ */
+dated: boolean,
+/**
+ * The day it was published, when it was.
+ */
+published: string | null, }
 
 export interface MigrationGroup {
 /**
@@ -2044,6 +2066,10 @@ folder: string,
  */
 title: string,
 /**
+ * Whether the author chose the title: otherwise it is read from the folder.
+ */
+titled: boolean,
+/**
  * The folder as the author knows it, with the space's name before it.
  */
 location: string,
@@ -2155,6 +2181,86 @@ export type MapEdgeKind = "link" | "relationship" | "draft";
 export interface MapEdge { from: string, to: string, kind: MapEdgeKind, label: string | null, typeId: string | null, relationshipId: string | null, }
 
 export interface MapView { nodes: MapNode[], edges: MapEdge[], types: RootType[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: LevelInfo | null, }
+
+export type Placement = "words" | "arranged" | "unplaced";
+
+export type ThreadState = "open" | "closed" | "abandoned";
+
+export interface TimelineEvent { root: RootSummary,
+/**
+ * The author's own words for when it happens.
+ */
+when: string | null, placement: Placement,
+/**
+ * The sortable position in the story, when it has one.
+ */
+order: number | null,
+/**
+ * The parts that tell it, as positions in the timeline's parts, in the order they are told.
+ */
+toldIn: number[], }
+
+export interface TimelinePart { id: string, label: string, trail: string,
+/**
+ * The label of the chapter (or whatever level the maps group by) the part sits in.
+ */
+groupLabel: string | null,
+/**
+ * The part is not published.
+ */
+draft: boolean, }
+
+export interface TimelineThread { root: RootSummary, state: ThreadState,
+/**
+ * What it opens, in the author's words.
+ */
+opened: string | null,
+/**
+ * How it should close, in the author's words.
+ */
+closes: string | null,
+/**
+ * The part it is first named in, as a position in the timeline's parts.
+ */
+start: number | null,
+/**
+ * The part it closes in, or the last part that names it; open threads have none.
+ */
+end: number | null,
+/**
+ * It was planted before the first part shown.
+ */
+startsBefore: boolean,
+/**
+ * It goes on past the last part shown.
+ */
+continues: boolean,
+/**
+ * Nothing closes it yet: it runs to the end of the telling.
+ */
+openEnded: boolean,
+/**
+ * It is open, named in one stretch of the work and never again after it.
+ */
+waiting: boolean,
+/**
+ * The label of the part where it was planted.
+ */
+plantedIn: string | null, }
+
+export interface Timeline {
+/**
+ * Events in story order; those nothing places come last.
+ */
+events: TimelineEvent[],
+/**
+ * The parts, in the order they are told.
+ */
+parts: TimelinePart[], threads: TimelineThread[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: LevelInfo | null,
+/**
+ * Whether the work's kit tells time at all.
+ */
+supported: boolean, }
 
 export type RootFault = "missingType" | "unreadable";
 

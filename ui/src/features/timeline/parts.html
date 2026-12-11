@@ -1,0 +1,9 @@
+@for (placed of layout().parts; track placed.part.id) {
+  <div class="vv-part" [attr.data-part]="placed.part.id" [style.left.px]="placed.x" [style.top.px]="y">
+    <button type="button" [class.draft]="placed.part.draft" [attr.title]="placed.part.trail" [attr.aria-label]="label(placed.part)"
+      (click)="openPart.emit(placed.part.id)">{{ placed.part.label }}</button>
+  </div>
+}
+@for (chapter of layout().chapters; track $index) {
+  <span class="vv-meta chapter-label" [style.left.px]="chapter.from" [style.top.px]="y + 48">{{ chapter.label }}</span>
+}

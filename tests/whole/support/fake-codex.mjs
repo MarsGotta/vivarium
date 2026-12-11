@@ -51,6 +51,7 @@ async function chat(prompt) {
   const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
   const branch = prompt.match(/branch id "([^"]+)"/)[1];
   await call('tools/list');
+  await readStory(call, 'chat');
   await call('tools/call', { name: 'read_branch', arguments: { branch } });
   console.log(JSON.stringify({ type: 'item.completed', item: { id: 'item_0', type: 'agent_message', text: config.answer ?? 'Codex ve la campana en la salida.' } }));
 }
@@ -61,6 +62,7 @@ async function draft(prompt) {
   const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
   const branch = prompt.match(/read_branch for "([^"]+)"/)[1];
   await call('tools/list');
+  await readStory(call, 'draft');
   await call('tools/call', { name: 'read_branch', arguments: { branch } });
   await call('tools/call', { name: 'propose_draft', arguments: {
     prose: config.draft ?? 'Iris dejó el farol, dijo Codex.', advances: 'Iris deja el farol.', invented: 'Nada nuevo.', decided: 'Nada sin preguntar.',
@@ -74,6 +76,7 @@ async function review(prompt) {
   const branch = prompt.match(/branch id "([^"]+)"/)[1];
   const lenses = prompt.match(/Review these lenses in order: ([^.]+)\./)?.[1].split(', ') ?? [];
   await call('tools/list');
+  await readStory(call, 'review');
   await call('tools/call', { name: 'read_branch', arguments: { branch } });
   for (const lens of lenses) await call('tools/call', { name: 'begin_lens', arguments: { lens } });
   // What the test has this Codex propose, and whether each proposal was refused.
@@ -83,6 +86,17 @@ async function review(prompt) {
     refused.push(result?.isError === true);
   }
   if (proposals.length) writeFileSync(file('codex-proposals'), JSON.stringify(refused));
+}
+
+/** What Codex reads of the story before it works, kept for the journeys to read. */
+async function readStory(call, run) {
+  const read = async (name, arguments_ = {}) => {
+    const reply = await call('tools/call', { name, arguments: arguments_ });
+    if (reply.isError) throw new Error(`${name}: ${reply.content?.[0]?.text}`);
+    return JSON.parse(reply.content[0].text);
+  };
+  const story = { state: await read('read_story_state'), voice: await read('read_voice'), documents: await read('read_work_document') };
+  writeFileSync(file(`codex-story-${run}`), JSON.stringify(story));
 }
 
 async function connect(url, token) {

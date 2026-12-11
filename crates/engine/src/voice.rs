@@ -379,13 +379,24 @@ pub(crate) fn space_of(work: &Directory) -> io::Result<Directory> {
     )
 }
 
-/// The voice the agent reads at a close: what is in it and whether it may propose toward the ideal.
+/// The most of each list `describe` hands the agent, so a long voice stays a summary.
+const CAP: usize = 12;
+/// The longest passage `describe` quotes whole.
+const PASSAGE_CHARS: usize = 400;
+
+/// The voice an agent reads in any editorial run: what is in it and whether it may propose toward the
+/// ideal, with the examples behind each gap, the author's marked passages with their work and place,
+/// what the author confirmed or declined of the voice comments, and what the practice guide asks now.
+/// Only the summary of each is given: the full texts stay in the files.
 pub(crate) fn describe(
     root: &Path,
     store: &mut Store,
+    kit: &vivarium_core::Kit,
     kind: &VoiceKind,
+    work: &Directory,
 ) -> Result<String, EngineError> {
     let voice = view(root, store, kind)?;
+    let space = Directory::open(root)?;
     let kind = voice.kinds.into_iter().next();
     let json = serde_json::json!({
         "kind": kind.as_ref().map(|kind| kind.name.clone()),
@@ -393,11 +404,73 @@ pub(crate) fn describe(
         "current": kind.as_ref().map(|kind| kind.traits.clone()),
         "ideal": kind.as_ref().map(|kind| serde_json::json!({
             "declared": kind.declared,
-            "passages": kind.passages.iter().map(|passage| passage.text.clone()).collect::<Vec<_>>(),
+            "passages": kind.passages.iter().take(CAP).map(|passage| serde_json::json!({
+                "text": clip(&passage.text), "work": passage.work, "place": passage.place,
+            })).collect::<Vec<_>>(),
         })),
-        "distance": kind.as_ref().map(|kind| kind.gaps.iter().map(|gap| gap.title.clone()).collect::<Vec<_>>()),
+        "distance": kind.as_ref().map(|kind| kind.gaps.iter().take(CAP).map(|gap| serde_json::json!({
+            "title": gap.title, "quote": clip(&gap.text), "cut": gap.cut.as_deref().map(clip),
+            "work": gap.work, "place": gap.place,
+        })).collect::<Vec<_>>()),
+        "evidence": evidence(work),
+        "practiceNow": practice_now_line(&space, kit),
     });
     Ok(json.to_string())
+}
+
+fn clip(text: &str) -> String {
+    text.chars().take(PASSAGE_CHARS).collect()
+}
+
+/// What the author's practice guide says they practise now, when the kit has a guide and it says.
+fn practice_now_line(space: &Directory, kit: &vivarium_core::Kit) -> Option<String> {
+    let config = crate::kit::preparation(kit)?;
+    let source = read(space, Path::new(&config.practice_guide)).ok()??;
+    vivarium_core::practice_now(&source, &config.practice_now)
+}
+
+/// The author's decisions on voice comments, newest first: the ones they accepted (the departure was
+/// real and they took the fix) and the ones they declined (the passage is theirs), read from the
+/// decision journal and the comments' labels.
+fn evidence(work: &Directory) -> serde_json::Value {
+    let journal = work
+        .read(Path::new(".vivarium/decisions.jsonl"))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .unwrap_or_default();
+    let (mut confirmed, mut rejected) = (Vec::new(), Vec::new());
+    for line in journal.lines().rev() {
+        let entry: Value = serde_json::from_str(line).unwrap_or_default();
+        let kind = entry["kind"].as_str().unwrap_or_default();
+        let (list, text) = match kind {
+            "acceptComment" => (&mut confirmed, entry["proposal"].as_str()),
+            "rejectComment" => (&mut rejected, None),
+            _ => continue,
+        };
+        if list.len() < CAP && is_voice_comment(work, &entry) {
+            list.push(serde_json::json!({
+                "branch": entry["branch"], "quote": entry["quote"].as_str().map(clip),
+                "becameText": text.map(clip), "reason": entry["reason"],
+            }));
+        }
+    }
+    serde_json::json!({ "confirmed": confirmed, "rejected": rejected })
+}
+
+fn is_voice_comment(work: &Directory, entry: &Value) -> bool {
+    let (Some(branch), Some(id)) = (entry["branch"].as_str(), entry["commentId"].as_str()) else {
+        return false;
+    };
+    store::review::leaves(work, &work.path().join(branch))
+        .ok()
+        .and_then(|file| file.decode::<Value>().ok().flatten())
+        .is_some_and(|leaves| {
+            leaves["comments"].as_array().is_some_and(|comments| {
+                comments
+                    .iter()
+                    .any(|comment| comment["id"] == id && comment["label"] == "voz")
+            })
+        })
 }
 
 #[cfg(test)]

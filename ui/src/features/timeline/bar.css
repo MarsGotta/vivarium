@@ -1,0 +1,13 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s4);
+  padding: var(--vv-s3) var(--vv-s5);
+  border-bottom: 1px solid var(--vv-line);
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+}

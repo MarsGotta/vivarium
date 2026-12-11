@@ -4,9 +4,9 @@ use super::{Reply, blocking};
 use crate::author_folder;
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    ConflictChoice, ConflictTexts, CreatedTree, Engine, EngineError, FileDecision, FolderPreview,
-    GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem, NewTreeOptions,
-    ReviewStage, SpaceChoice, SpaceStatus, TreeDraft, TreeReply,
+    BibleKind, ConflictChoice, ConflictTexts, CreatedTree, Engine, EngineError, FileDecision,
+    FolderPreview, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem,
+    NewTreeOptions, ReviewStage, SpaceChoice, SpaceStatus, TreeDraft, TreeReply,
 };
 
 area! {
@@ -15,6 +15,7 @@ area! {
     pick_author_folder,
     preview_space,
     choose_space,
+    create_space_here,
     forget_missing_work,
     locate_missing_work,
     start_versions,
@@ -31,6 +32,9 @@ area! {
     correct_migration_item,
     decide_migration_file,
     decide_migration_conflict,
+    set_migration_kind,
+    set_migration_published,
+    set_migration_title,
     migration_conflict_texts,
     apply_migration,
     undo_migration,
@@ -65,6 +69,12 @@ async fn preview_space(engine: State<'_, Engine>, folder: String) -> Reply<Folde
 #[tauri::command]
 async fn choose_space(engine: State<'_, Engine>, choice: SpaceChoice) -> Reply<SpaceStatus> {
     blocking(&engine, move |engine| engine.choose_space(choice)).await
+}
+
+/// Makes the plain folder the app was opened on an author space, once the author allowed it.
+#[tauri::command]
+async fn create_space_here(engine: State<'_, Engine>) -> Reply<SpaceStatus> {
+    blocking(&engine, |engine| engine.create_space_here()).await
 }
 
 #[tauri::command]
@@ -197,6 +207,48 @@ async fn decide_migration_conflict(
 ) -> Reply<()> {
     blocking(&engine, move |engine| {
         engine.decide_migration_conflict(&folder, &path, choice)
+    })
+    .await
+}
+
+/// Says what a file of the bible, a section of a cast or a type of graph notes becomes.
+#[tauri::command]
+async fn set_migration_kind(
+    engine: State<'_, Engine>,
+    folder: String,
+    id: String,
+    kind: BibleKind,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.set_migration_kind(&folder, &id, kind)
+    })
+    .await
+}
+
+/// Says the day a branch was published; an empty day says it is a draft, and none takes the word back.
+#[tauri::command]
+async fn set_migration_published(
+    engine: State<'_, Engine>,
+    folder: String,
+    id: String,
+    day: Option<String>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        let said = day.map(|day| (!day.trim().is_empty()).then_some(day));
+        engine.set_migration_published(&folder, &id, said)
+    })
+    .await
+}
+
+/// Names the work.
+#[tauri::command]
+async fn set_migration_title(
+    engine: State<'_, Engine>,
+    folder: String,
+    title: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.set_migration_title(&folder, &title)
     })
     .await
 }

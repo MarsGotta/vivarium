@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use super::units::Unit;
 use super::view::{
-    ConflictChoice, FileDecision, GroupDecision, GroupKind, MigrationProblem, MigrationReport,
+    BibleKind, ConflictChoice, FileDecision, GroupDecision, GroupKind, MigrationProblem,
+    MigrationReport,
 };
 
 /// Who knows a secret, and since which part.
@@ -51,6 +52,8 @@ pub(crate) struct Correction {
 pub(crate) struct Applying {
     /// When it started: part of the name of the version from before.
     pub(crate) started_at: String,
+    /// The title the work had when the conversion started: the names of the versions are made of it.
+    pub(crate) title: String,
     /// The version from before.
     pub(crate) version: Option<String>,
     /// Every file the space held then, relative to the space.
@@ -90,9 +93,42 @@ pub(crate) struct Record {
     /// What the author decided about each file that is already there, by its path in the space.
     pub(crate) conflicts: Vec<(String, ConflictChoice)>,
     pub(crate) applying: Option<Applying>,
+    /// The name of the work the author chose.
+    pub(crate) title: Option<String>,
+    /// What the author chose each file of the bible, or each type of a graph's notes, to be.
+    pub(crate) kinds: Vec<(String, BibleKind)>,
+    /// The day the author said a branch was published, or that it is not: a branch with no day is a draft.
+    pub(crate) published: Vec<(String, Option<String>)>,
 }
 
 impl Record {
+    pub(crate) fn kind(&self, id: &str) -> Option<BibleKind> {
+        self.kinds
+            .iter()
+            .find(|(known, _)| known == id)
+            .map(|(_, kind)| *kind)
+    }
+
+    pub(crate) fn set_kind(&mut self, id: &str, kind: BibleKind) {
+        self.kinds.retain(|(known, _)| known != id);
+        self.kinds.push((id.to_owned(), kind));
+    }
+
+    /// What the author said of a branch: `Some(Some(day))` published, `Some(None)` a draft, `None` nothing.
+    pub(crate) fn said_published(&self, id: &str) -> Option<&Option<String>> {
+        self.published
+            .iter()
+            .find(|(known, _)| known == id)
+            .map(|(_, day)| day)
+    }
+
+    pub(crate) fn say_published(&mut self, id: &str, day: Option<Option<String>>) {
+        self.published.retain(|(known, _)| known != id);
+        if let Some(day) = day {
+            self.published.push((id.to_owned(), day));
+        }
+    }
+
     pub(crate) fn decision(&self, kind: GroupKind) -> GroupDecision {
         self.decisions
             .iter()
@@ -153,6 +189,7 @@ impl Record {
 fn safe(path: &str, folder: &str, skills: bool) -> bool {
     use std::path::{Component, Path};
     let path = Path::new(path);
+    let space_wide = ["skills", "voice", "practice"];
     let plain = path.components().count() > 1
         && path
             .components()
@@ -160,7 +197,10 @@ fn safe(path: &str, folder: &str, skills: bool) -> bool {
     let undotted = path
         .components()
         .all(|part| !part.as_os_str().as_encoded_bytes().starts_with(b"."));
-    plain && undotted && (path.starts_with(folder) || (skills && path.starts_with("skills")))
+    plain
+        && undotted
+        && (path.starts_with(folder)
+            || (skills && space_wide.iter().any(|dir| path.starts_with(dir))))
 }
 
 impl Applying {

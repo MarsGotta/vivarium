@@ -1,0 +1,22 @@
+<main class="timeline" [attr.aria-label]="label()">
+  @if (view(); as data) {
+    <vv-timeline-bar [view]="data" [general]="general()" [groupOption]="groupOption()" (scope)="showScope($event)" />
+  }
+  @if (drawing(); as drawn) {
+    @if (empty(); as kind) {
+      <vv-timeline-empty [kind]="kind" />
+    } @else {
+      <vv-timeline-canvas [drawing]="drawn" [general]="general()" [selection]="selection()"
+        (picked)="selection.set($event)" (openPart)="openPart.emit($event)" (arranged)="arrange($event)" />
+      <vv-timeline-detail [view]="drawn.view" [general]="general()" [selection]="selection()"
+        (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" />
+      <vv-timeline-legend [threads]="drawn.unplanted" />
+    }
+  } @else if (timeline.error()) {
+    <vv-timeline-empty kind="failed" (retry)="timeline.reload()" />
+  } @else {
+    <vv-timeline-empty kind="loading" />
+  }
+  <p class="sr" role="status" aria-live="polite">{{ announcement() }}</p>
+  @if (failed()) { <p class="vv-pop notice" role="status">{{ copy.moveFailed }}</p> }
+</main>
