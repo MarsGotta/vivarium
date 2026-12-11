@@ -63,6 +63,10 @@ Feature: Connect Claude Code and review a branch
     And when Claude reaches its usage limit, the stopped lens and retained comment count are shown
     And when Claude Code is missing or signed out, Review stays disabled in the toolbar
 
+  # Assumed after the owner's test with the real Claude on 2026-12-11: the model reads other branches for context.
+  @assumed
+  Rule: review-7 A read Vivarium refuses because it is outside the part under review is answered with a refusal and the review goes on. A failed comment creation, an integrity change or a lost MCP connection still stops it with retry available.
+
   Scenario: review-8 Welcome, Connections and review match their artboards
     When the author uses either appearance
     Then Welcome, Connections and review keep the drawn layout and state styling

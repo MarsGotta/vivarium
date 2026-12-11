@@ -263,6 +263,23 @@ fn restrict_agent(command: &mut Command, mcp: &str, allowed: Option<&str>) {
     command.args(["--permission-mode", "dontAsk", "--no-session-persistence"]);
 }
 
+/// Debug builds only: appends to a file in the system temp folder, never in the author's space.
+#[cfg(debug_assertions)]
+pub(super) fn debug_log(line: &str) {
+    use std::io::Write;
+    if std::env::var_os("VIVARIUM_CLAUDE_DEBUG").is_none() {
+        return;
+    }
+    let file = std::env::temp_dir().join("vivarium-claude-debug.log");
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+    {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
 async fn observe(
     mut command: Command,
     stop: &CancellationToken,
@@ -270,6 +287,17 @@ async fn observe(
     close: bool,
     reset: &AtomicU64,
 ) -> ReviewStage {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("VIVARIUM_CLAUDE_DEBUG").is_some() {
+        let file = std::env::temp_dir().join("vivarium-claude-debug.err");
+        if let Ok(file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(file)
+        {
+            command.stderr(file);
+        }
+    }
     let Ok(mut child) = process::spawn(command.stdout(Stdio::piped()), stop) else {
         return ReviewStage::Error;
     };

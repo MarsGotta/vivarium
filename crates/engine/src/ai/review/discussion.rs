@@ -45,6 +45,8 @@ impl Discussion {
         serde_json::json!({
             "author": self.comment.author,
             "quote": self.comment.quote,
+            "before": self.comment.prefix,
+            "after": self.comment.suffix,
             "rationale": self.comment.rationale,
             "label": self.comment.label,
             "root": self.comment.root,

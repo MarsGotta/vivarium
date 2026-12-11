@@ -1,6 +1,6 @@
 //! Only the protocol fields Vivarium needs. Model text is never shown or logged.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -21,6 +21,8 @@ impl Stream {
 
     pub(super) async fn next(&mut self) -> Option<Value> {
         while let Ok(Some(line)) = self.0.next_line().await {
+            #[cfg(debug_assertions)]
+            super::debug_log(&format!("stdout {line}"));
             if let Ok(value) = serde_json::from_str(&line) {
                 return Some(value);
             }
@@ -56,7 +58,7 @@ impl Stream {
         close: bool,
         reset: &AtomicU64,
     ) -> ReviewStage {
-        let mut pending = HashSet::new();
+        let mut pending = HashMap::new();
         while let Some(event) = self.next().await {
             match event["type"].as_str() {
                 Some("result") => return finish_result(&event, &pending),
@@ -78,7 +80,7 @@ impl Stream {
     }
 }
 
-fn finish_result(event: &Value, pending: &HashSet<String>) -> ReviewStage {
+fn finish_result(event: &Value, pending: &HashMap<String, bool>) -> ReviewStage {
     let stage = result(event);
     if stage == ReviewStage::Done && !pending.is_empty() {
         ReviewStage::McpUnavailable
@@ -93,7 +95,7 @@ pub(super) fn content(event: &Value) -> impl Iterator<Item = &Value> {
 
 fn register_tools(
     event: &Value,
-    pending: &mut HashSet<String>,
+    pending: &mut HashMap<String, bool>,
     report: &mut impl FnMut(ReviewStage),
     close: bool,
 ) -> bool {
@@ -107,19 +109,21 @@ fn register_tools(
                 return false;
             };
             report(stage);
-            pending.insert(id.to_owned());
+            // A read the server refuses (the model looks at another branch for context) is answered
+            // with the refusal and the run goes on; the scope still demands the reviewed branch read.
+            pending.insert(id.to_owned(), part["name"] == "mcp__vivarium__read_branch");
             true
         })
 }
 
-fn tool_results(event: &Value, pending: &mut HashSet<String>, close: bool) -> bool {
+fn tool_results(event: &Value, pending: &mut HashMap<String, bool>, close: bool) -> bool {
     content(event)
         .filter(|part| part["type"] == "tool_result")
         .all(|part| {
-            let known = part["tool_use_id"]
+            let read = part["tool_use_id"]
                 .as_str()
-                .is_some_and(|id| pending.remove(id));
-            known && (close || part["is_error"] != true)
+                .and_then(|id| pending.remove(id));
+            read.is_some_and(|read| close || read || part["is_error"] != true)
         })
 }
 

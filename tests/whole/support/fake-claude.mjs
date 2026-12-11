@@ -331,6 +331,10 @@ async function reviewTools(call) {
   assert.ok(read.content[0].text.includes(config.QUOTE));
   if (config.review === 'selection') assert.equal(read.content[0].text, config.QUOTE);
   if (config.review === 'hold') await waitFor('resume');
+  // The real model asks for «Dónde estamos» even where the work has none; that is an answer, not an error.
+  assert.equal((await tool('read_where_we_are', {})).isError, false);
+  // It also looks at another part for context; the review refuses it and goes on.
+  assert.equal((await tool('read_branch', { branch: branch.replace('part-2', 'part-1') })).isError, true);
   const lenses = args.at(-1).match(/Review these lenses in order: ([a-z, ]+)\./)[1].split(', ');
   writeFileSync(file('lenses'), JSON.stringify(lenses));
   const active = config.review === 'continuity' ? 'continuity' : lenses[0];
@@ -386,6 +390,8 @@ async function discussionTools(call) {
   assert.equal(loaded.isError, false);
   const context = JSON.parse(loaded.content[0].text);
   writeFileSync(file('thread'), JSON.stringify(context));
+  // The real model tries to read the branch the thread sits on; the discussion refuses, and the run goes on.
+  assert.equal((await tool('read_root', { root: config.BRANCH })).isError, true);
   if (config.review === 'discuss-invalid') {
     const wrong = await call('reply_to_comment', { id: config.otherComment, text: 'Wrong thread', proposal: 'Wrong proposal' });
     const extra = await call('propose_comment', {

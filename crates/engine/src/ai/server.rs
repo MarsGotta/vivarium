@@ -133,9 +133,12 @@ impl Vivarium {
                 && arguments.get("branch").and_then(serde_json::Value::as_str)
                     == Some(&scope.branch)
         });
+        // A refused read of another branch is told to the agent and is no failure of the run.
+        let outside_read = name == "read_branch" && !read_target;
         let result = tools::call(self, name, arguments);
         if let Some(scope) = &self.scope {
-            scope.record_tool(name, read_target, result.is_error == Some(true));
+            let failed = result.is_error == Some(true) && !outside_read;
+            scope.record_tool(name, read_target, failed);
         }
         result
     }
