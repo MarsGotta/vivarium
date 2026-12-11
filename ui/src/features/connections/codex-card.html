@@ -20,11 +20,16 @@
           @case ('expired') {
             <ki-button variant="primary" size="sm" (click)="store.connectCodex()">{{ copy.reconnect }}</ki-button>
           }
+          @case ('missing') {
+            <ki-button variant="primary" size="sm" (click)="install()">{{ connections.codexInstall }}</ki-button>
+            <ki-button variant="quaternary" size="sm" (click)="store.refreshCodex()">{{ connections.installed }}</ki-button>
+          }
           @case ('error') {
             <ki-button variant="secondary" size="sm" (click)="store.refreshCodex()">{{ connections.retry }}</ki-button>
           }
         }
       </div>
+      @if (setupFailed()) { <p role="status">{{ connections.codexSetupFailed }}</p> }
     </div>
   } @else {
     <div class="service-row">

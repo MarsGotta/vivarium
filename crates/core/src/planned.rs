@@ -5,7 +5,7 @@
 
 use saphyr::{LoadableYamlNode, MarkedYaml, Marker, SafelyIndex, Yaml};
 
-use crate::frontmatter::{eol_of, key_value, scalar, split, yaml_between_fences};
+use crate::frontmatter::{eol_of, key_value, scalar, split, yaml_between_fences, yaml_text};
 use crate::lines::{Line, lines};
 
 /// The key that holds the day a branch is planned to be delivered.
@@ -21,6 +21,47 @@ pub fn with_planned(source: &str, date: Option<&str>) -> Option<String> {
 /// Splices a numeric order into a branch header while keeping the surrounding source.
 pub(crate) fn with_order(source: &str, order: u32) -> Option<String> {
     with_value(source, "x-vivarium-order", Some(&order.to_string()))
+}
+
+/// Sets or removes a top-level key whose value is a plain word or a day, keeping everything else.
+pub(crate) fn with_token(source: &str, key: &str, value: Option<&str>) -> Option<String> {
+    debug_assert!(value.is_none_or(|value| {
+        value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    }));
+    with_value(source, key, value)
+}
+
+/// Sets or removes a top-level key that holds free text, written as a double-quoted YAML string.
+/// A key that was there is removed first and the new one goes last, so no old quoting is reused.
+pub(crate) fn with_text(source: &str, key: &str, value: Option<&str>) -> Option<String> {
+    let removed = with_value(source, key, None)?;
+    let Some(value) = value else {
+        return Some(removed);
+    };
+    if value.chars().any(char::is_control) {
+        return None;
+    }
+    let parts = split(&removed);
+    let yaml = yaml_between_fences(parts.front)?;
+    let ending = eol_of(parts.front);
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+    let start = parts.front.find('\n')? + 1;
+    let end = start + yaml.len();
+    let separator = if yaml.is_empty() || yaml.ends_with('\n') {
+        ""
+    } else {
+        ending
+    };
+    let updated = format!(
+        "{}{}{yaml}{separator}{key}: \"{escaped}\"{ending}{}{}",
+        parts.bom,
+        &parts.front[..start],
+        &parts.front[end..],
+        parts.body
+    );
+    (yaml_text(split(&updated).front, key).as_deref() == Some(value)).then_some(updated)
 }
 
 fn with_value(source: &str, key: &str, value: Option<&str>) -> Option<String> {

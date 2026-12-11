@@ -37,7 +37,7 @@ export class ConflictDialog {
   protected readonly body = computed(() => {
     const view = this.view();
     const conflict = this.store.conflict();
-    return view && conflict ? outsideBody(view.level, conflict.modifiedAt) : '';
+    return view && conflict ? outsideBody(view.level, conflict.modifiedAt, this.store.keepsVersions()) : '';
   });
   protected readonly followLabel = computed(() => agree(es.outside.followOutside, this.gender()));
   protected readonly keepLabel = computed(() => agree(es.outside.keepMine, this.gender()));

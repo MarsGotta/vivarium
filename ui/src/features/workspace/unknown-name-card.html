@@ -1,0 +1,20 @@
+<div class="card" role="group" [attr.aria-label]="copy.label">
+  <span>«<strong>{{ card().word }}</strong>» {{ copy.looksLike }}</span>
+  <div class="actions">
+    @if (choosing()) {
+      @for (kind of types(); track kind.id) {
+        <ki-button variant="secondary" size="xs" (click)="names.newRoot(card(), kind)">{{ kind.label }}</ki-button>
+      }
+      <ki-button variant="quaternary" size="xs" (click)="choosing.set(false)">{{ copy.cancel }}</ki-button>
+    } @else {
+      @if (card().rootId) {
+        <ki-button variant="secondary" size="xs" (click)="names.addAlias(card())">{{ aliasLabel() }}</ki-button>
+      }
+      <ki-button variant="quaternary" size="xs" (click)="choosing.set(true)">{{ copy.newRoot }}</ki-button>
+      <ki-button variant="quaternary" size="xs" (click)="names.ignore(card())">{{ copy.ignore }}</ki-button>
+    }
+  </div>
+  @if (names.failed()) {
+    <span class="vv-meta" role="status">{{ copy.failed }}</span>
+  }
+</div>

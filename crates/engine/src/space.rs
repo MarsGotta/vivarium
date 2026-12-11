@@ -28,6 +28,30 @@ pub enum Appearance {
     System,
 }
 
+/// Whether the space keeps versions: the answer the library's card waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum VersionsState {
+    /// A repository is there: every save is recorded.
+    Kept,
+    /// There is none, and the author was not asked yet or has not answered.
+    Ask,
+    /// There is none, and the author said not now: nothing asks again.
+    Declined,
+}
+
+/// A planned delivery of one branch of a work: the day, kept as it was written.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedDelivery {
+    /// The branch it belongs to.
+    pub branch_id: String,
+    /// The branch's label with its chapter, such as «Capítulo 5 · Parte (II)».
+    pub label: String,
+    /// The day, as `YYYY-MM-DD`.
+    pub date: String,
+}
+
 /// What the app was pointed at.
 #[derive(Debug, Clone)]
 pub(crate) enum Launch {
@@ -110,6 +134,7 @@ pub(crate) fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
         missing: false,
         changed_outside: false,
         next_planned,
+        deliveries: deliveries(&nodes, &work_kit),
         outline,
         following,
     })
@@ -147,6 +172,35 @@ fn next_planned(nodes: &[Node], kit: &Kit) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Every planned delivery of a branch that is not published, earliest first. A day that has passed
+/// stays in the list exactly as the others: nothing here knows what day it is.
+fn deliveries(nodes: &[Node], kit: &Kit) -> Vec<PlannedDelivery> {
+    let mut found: Vec<PlannedDelivery> = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| {
+            node.saved_status != Some(Status::Stable)
+                && kit.publishable_level.as_ref() == Some(&node.level.id)
+        })
+        .filter_map(|(at, node)| {
+            let date = node.planned.clone()?;
+            let labels = tree::trail(nodes, at);
+            let from = labels.len().saturating_sub(2);
+            Some(PlannedDelivery {
+                branch_id: node.id.clone(),
+                label: labels[from..].join(" · "),
+                date,
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| {
+        a.date
+            .cmp(&b.date)
+            .then_with(|| a.branch_id.cmp(&b.branch_id))
+    });
+    found
+}
+
 /// The folder of a work, which must be a direct child of the space.
 pub(crate) fn work_dir(root: &Path, work_id: &str) -> Option<PathBuf> {
     if work_id.is_empty() || work_id.starts_with('.') || work_id.contains(['/', '\\']) {
@@ -179,6 +233,40 @@ pub(crate) fn appearance(
         .remove("appearance")
         .and_then(|value| serde_json::from_value::<Appearance>(value).ok())
         .unwrap_or_default())
+}
+
+const VERSIONS_KEY: &str = "versions";
+const DECLINED: &str = "declined";
+
+/// Whether the author said «Ahora no» to keeping versions here, as the space's settings record it.
+/// Read without a lock: the settings are replaced whole, never edited in place.
+pub(crate) fn versions_declined(root: &Path) -> bool {
+    fs::read(root.join(".vivarium/space.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Map<String, Value>>(&bytes).ok())
+        .is_some_and(|data| data.get(VERSIONS_KEY).and_then(Value::as_str) == Some(DECLINED))
+}
+
+/// Records, through the store, that the author does not want versions here for now.
+pub(crate) fn decline_versions(root: &Path, store: &mut Store) -> Result<(), EngineError> {
+    let (_lock, mut file) = store::review::space_settings(root)?;
+    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    if data.get(VERSIONS_KEY).and_then(Value::as_str) != Some(DECLINED) {
+        data.insert(VERSIONS_KEY.into(), Value::String(DECLINED.into()));
+        file.save(store, &data)?;
+    }
+    Ok(())
+}
+
+/// Where the space stands about versions. `chosen_no` is the answer given when the folder was chosen.
+pub(crate) fn versions_state(root: &Path, chosen_no: bool) -> VersionsState {
+    if store::keeps(root) {
+        VersionsState::Kept
+    } else if chosen_no || versions_declined(root) {
+        VersionsState::Declined
+    } else {
+        VersionsState::Ask
+    }
 }
 
 #[cfg(test)]
@@ -290,6 +378,48 @@ mod tests {
         );
         let saved = fs::read_to_string(space.path().join(".vivarium/space.json"))?;
         assert_eq!(saved.trim(), r#"{"appearance":"dark"}"#);
+        Ok(())
+    }
+
+    #[test]
+    fn the_deliveries_of_a_work_are_every_planned_day_not_yet_published_earliest_first()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (_space, work) = space_with(&[
+            ("part-1.md", branch("part", "stable", Some("2026-12-05"))),
+            ("part-2.md", branch("part", "draft", Some("2031-12-19"))),
+            ("part-3.md", branch("part", "draft", Some("2020-12-05"))),
+            ("part-4.md", branch("part", "draft", None)),
+        ])?;
+        let kit = kit();
+        let found = deliveries(&tree::scan(&work, &kit), &kit);
+        let seen: Vec<(&str, &str)> = found
+            .iter()
+            .map(|delivery| (delivery.label.as_str(), delivery.date.as_str()))
+            .collect();
+        assert_eq!(
+            seen,
+            [("Parte (III)", "2020-12-05"), ("Parte (II)", "2031-12-19")],
+            "a day that has passed stays in the list, and the published part is not in it"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn saying_not_now_to_versions_is_kept_in_the_space_settings_and_survives_a_restart()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (space, _work) = space_with(&[])?;
+        assert_eq!(versions_state(space.path(), false), VersionsState::Ask);
+        assert_eq!(versions_state(space.path(), true), VersionsState::Declined);
+        decline_versions(space.path(), &mut Store::default())?;
+        assert_eq!(versions_state(space.path(), false), VersionsState::Declined);
+        let saved = fs::read_to_string(space.path().join(".vivarium/space.json"))?;
+        assert_eq!(saved.trim(), r#"{"versions":"declined"}"#);
+        store::creation::initialize_versions(space.path())?;
+        assert_eq!(
+            versions_state(space.path(), false),
+            VersionsState::Kept,
+            "a repository that exists wins over an earlier «Ahora no»"
+        );
         Ok(())
     }
 }

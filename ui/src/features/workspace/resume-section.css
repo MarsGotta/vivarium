@@ -20,6 +20,10 @@
   min-height: 24px;
 }
 
+.hide {
+  margin-inline-start: auto;
+}
+
 .pin {
   width: 16px;
   height: 16px;

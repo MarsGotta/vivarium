@@ -2,7 +2,7 @@
   <div class="root-card">
     @if (roots.view()?.summary?.malformed) {
       <h1 class="malformed">{{ roots.view()?.summary?.name }}</h1>
-      <ki-alert tone="danger" [heading]="copy.malformed">{{ copy.malformedDetail }}</ki-alert>
+      <vv-root-malformed />
       <div class="root-original">{{ roots.view()?.unreadable }}</div>
     } @else {
       <div class="root-top">
@@ -33,6 +33,9 @@
         <div class="root-actions">
           <ki-button variant="quaternary" size="sm" (click)="work.showOnMap(target.id)"><ki-icon slot="start" name="waypoints" />{{ copy.openOnMap }}</ki-button>
           <ki-button variant="secondary" size="sm" (click)="chat.askAboutRoot(target.name)"><ki-icon slot="start" name="message-circle-question" />{{ copy.askAi }}</ki-button>
+          @if (roots.view()?.summary?.deprecated) {
+            <ki-button variant="quaternary" size="sm" (click)="reactivate(target.id, roots.view()?.revision ?? '')">{{ copy.reactivate }}</ki-button>
+          }
         </div>
       }
       </div>
@@ -59,13 +62,10 @@
       <vv-root-fields #fields />
 
       @if (roots.draft(); as draft) {
-        <div class="prose-hint">{{ draft.proseHint }}</div>
-        <div class="root-path vv-meta">
-          @if (roots.preview.hasValue()) {
-            {{ copy.path }} <span>{{ roots.preview.value() }}</span>
-          }
-        </div>
+        <vv-root-prose-hint [hint]="draft.proseHint" />
+        <vv-root-fill />
       } @else {
+        <vv-root-proposals [rootId]="roots.view()?.summary?.id ?? ''" [field]="null" />
         <div class="root-prose" #prose></div>
         @if (roots.view(); as view) {
           <vv-root-mentions [rootId]="view.summary.id" [name]="view.summary.name"
@@ -78,3 +78,5 @@
     }
   </div>
 </main>
+
+<vv-root-retired />

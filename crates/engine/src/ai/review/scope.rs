@@ -17,6 +17,7 @@ pub(crate) struct Scope {
     lenses: Vec<ReviewCriterion>,
     pub(in crate::ai) discussion: Option<Arc<super::Discussion>>,
     skip_commented: bool,
+    avoid: Vec<String>,
     activity: Mutex<Activity>,
     connected: CancellationToken,
     pub(in crate::ai) stop: CancellationToken,
@@ -48,6 +49,7 @@ impl Scope {
             lenses: target.lenses,
             discussion: target.discussion,
             skip_commented: target.skip_commented,
+            avoid: target.avoid,
             activity: Mutex::new(Activity {
                 lens: None,
                 comments,
@@ -238,6 +240,16 @@ impl Scope {
             .as_ref()
             .and_then(Selection::instruction)
             .unwrap_or_else(|| "Review the whole branch returned by read_branch.".to_owned());
+        let avoid = if self.avoid.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " The fixed norm rules already report the passages in this JSON list (quotes, spaces, dashes, \
+                 punctuation marks); leave them alone and comment only on what they cannot see, such as fine \
+                 punctuation and style: {}.",
+                serde_json::json!(&self.avoid)
+            )
+        };
         format!(
             "Use read_branch on Vivarium branch id {:?}. {passage} \
              Review these lenses in order: {lenses}. Call begin_lens before each lens.\n\
@@ -248,7 +260,7 @@ impl Scope {
              Use propose_comment for concrete observations in Spanish. Give an exact, unambiguous \
              quote, a label, a rationale and a replacement when appropriate. For a continuity \
              contradiction give the contradicted root id from query_graph or list_roots. Keep the work's tone first, then the \
-             author's voice, then craft. Leave the author's text as it is.",
+             author's voice, then craft. Leave the author's text as it is.{avoid}",
             self.branch,
         )
     }
@@ -290,12 +302,15 @@ mod tests {
                     lens: crate::payload::ReviewLens {
                         id: "continuity".to_owned(),
                         label: "Continuity".to_owned(),
+                        at_check: false,
                     },
                     labels: vec![CommentLabel::Continuidad],
                     criteria: String::new(),
                 }],
                 discussion: None,
                 skip_commented: false,
+                copyedit: false,
+                avoid: Vec::new(),
             },
             CancellationToken::new(),
         )

@@ -1,0 +1,12 @@
+@if (rows().length > 0) {
+  <section class="upcoming" [attr.aria-label]="copy.upcoming">
+    <span class="upcoming-title">{{ copy.upcoming }}</span>
+    @for (delivery of rows(); track delivery.workId + delivery.branchId) {
+      <button type="button" class="upcoming-line" (click)="open(delivery)">
+        <ki-icon name="calendar" aria-hidden="true" />
+        <span class="upcoming-what">{{ text(delivery) }}</span>
+        <span class="vv-meta">{{ day(delivery.date) }}</span>
+      </button>
+    }
+  </section>
+}

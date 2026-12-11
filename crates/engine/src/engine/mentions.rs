@@ -13,7 +13,7 @@ use crate::{
     index::{DraftBranch, Mentions},
     payload::RootType,
     roots::{self, RootNames},
-    store,
+    store::{self, index::Cache},
 };
 
 use super::{Engine, lock, maps::MapSources};
@@ -100,7 +100,8 @@ impl Engine {
         let overlay = draft
             .as_ref()
             .map(|(id, base, document)| (id.as_str(), base.as_str(), document));
-        Ok(index.metrics(&space, &self.kit, catalogue, overlay))
+        let tracked = self.crutch_words(None)?;
+        Ok(index.metrics(&space, &self.kit, catalogue, overlay, &tracked))
     }
 
     fn compose_metrics_draft(
@@ -128,7 +129,37 @@ impl Engine {
     /// If the work or its root index cannot be read.
     pub fn project_health(&self, work_id: &str) -> Result<Vec<crate::HealthFinding>, EngineError> {
         let open = self.index_work(work_id)?;
-        lock(&open.health).query(&open.directory, &open.types)
+        let mut findings = lock(&open.health).query(&open.directory, &open.types)?;
+        let stale = self.stale_branches(&open).unwrap_or_default();
+        if !stale.is_empty() {
+            findings.push(crate::HealthFinding::IndexStale {
+                branches: u32::try_from(stale.len()).unwrap_or(u32::MAX),
+            });
+        }
+        Ok(findings)
+    }
+
+    /// Rebuilds what the index kept of the branches that changed since: its rows are forgotten and
+    /// the next read makes them again from the files. Nothing of the author's is written.
+    ///
+    /// # Errors
+    /// If the work is not the open one.
+    pub fn rebuild_index(&self, work_id: &str) -> Result<(), EngineError> {
+        let open = self.index_work(work_id)?;
+        let space = self.root()?;
+        if let (Some(stale), Some(cache)) = (
+            self.stale_branches(&open),
+            Cache::open(&space, &open.directory),
+        ) {
+            cache.forget(&stale);
+        }
+        Ok(())
+    }
+
+    fn stale_branches(&self, open: &Work) -> Option<Vec<String>> {
+        // Asking must not make a cache that is not there, nor ask git about it.
+        let cache = Cache::peek(&open.directory)?;
+        Some(cache.stale_branches(&open.directory))
     }
 
     fn index_work(&self, id: &str) -> Result<Arc<Work>, EngineError> {
@@ -234,12 +265,19 @@ impl Engine {
         let watched = lock(&self.mention_work)
             .clone()
             .filter(|watched| watched.directory.path() == work);
-        if let Some(watched) = watched
-            && watched.refresh()
-        {
+        let Some(watched) = watched else {
+            return;
+        };
+        if watched.refresh() {
             let _ = self
                 .events
                 .send(EngineEvent::MentionRulesChanged(work_id.to_owned()));
+        }
+        // What the author just wrote may draw a new line, so the open map need not wait for the next look.
+        if watched.map_changed() {
+            let _ = self
+                .events
+                .send(EngineEvent::GraphChanged(work_id.to_owned()));
         }
     }
 }
@@ -307,7 +345,7 @@ impl Work {
         lock(&self.map_sources).get_or_insert_with(|| MapSources::read(&self.directory));
     }
 
-    fn map_changed(&self) -> bool {
+    pub(super) fn map_changed(&self) -> bool {
         let mut sources = lock(&self.map_sources);
         let Some(previous) = sources.as_mut() else {
             return false;

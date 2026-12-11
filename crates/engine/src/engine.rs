@@ -2,22 +2,35 @@ mod chat;
 mod cycle;
 mod discussion;
 mod drafts;
+mod finder;
+mod health_fix;
+mod language_tools;
 mod library;
 pub use drafts::{DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion};
+pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
 mod maps;
 mod mentions;
 mod migration;
 #[cfg(test)]
 mod migration_tests;
+mod named_version;
 mod new_tree;
+mod outside;
+mod root_actions;
+#[cfg(test)]
+mod root_actions_tests;
 mod settings;
+mod space_documents;
 mod tree_actions;
+#[cfg(test)]
+mod tree_edit_tests;
 mod voice;
+pub use language_tools::UnknownNameCard;
 pub use mentions::PreviewRoot;
 pub use new_tree::{
     CreatedTree, KitChoice, NewTreeOptions, RootDecision, RootIdea, RootIdeaCard, TreeDetails,
-    TreeDraft, TreeReply, TreeTurn, WorkForm, Zeed,
+    TreeDraft, TreeReply, TreeTurn, WorkForm, Zeed, ZeedField,
 };
 pub use voice::VoicePart;
 
@@ -45,19 +58,20 @@ use crate::kit::{KitData, ReviewCriterion, VoiceKind, default_kit, for_work, mat
 use crate::language::{self, SpellingContext, SpellingEdit, SpellingSettings};
 use crate::listen::{self, ListenSettings, SpeechEvent};
 use crate::payload::{
-    AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, ClaudeStatus,
-    CodexStatus, CommentCreated, CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport,
-    NormSlip, OutsideChange, PlannedReceipt, PublishInfo, PublishReceipt, Resume, ReviewProgress,
-    RootCatalogue, RootEdits, RootSummary, RootType, RootView, Run, SaveReceipt, SpaceStatus,
-    VersionInfo, VersionList, VersionText, WorkView,
+    AddOption, AddedBranch, ArchivedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView,
+    ClaudeStatus, CodexStatus, CommentCreated, CopyReceipt, Follow, LevelInfo, NormKind, NormPiece,
+    NormReport, NormSlip, OutsideChange, PlannedReceipt, PublishInfo, PublishReceipt, Resume,
+    ReviewProgress, RootCatalogue, RootEdits, RootSummary, RootType, RootView, Run, SaveReceipt,
+    SpaceStatus, VersionInfo, VersionList, VersionText, WorkView,
 };
 use crate::planned;
 use crate::publish;
 use crate::roots;
-use crate::settings::{Model, Task, TextSettings};
+use crate::settings::{DictationSettings, Model, Task, TextSettings};
 use crate::space::{self, Appearance, Launch};
 use crate::store::{self, Action, Decision, Moment, Outcome, SavedFile, Stamp, Store, WriteError};
 use crate::tree::{self, Node};
+pub use space_documents::{PracticeGuide, SpaceDocument, SpaceDocumentView};
 
 /// How often the open branch's file is looked at for changes made by other programs.
 const POLL: Duration = Duration::from_millis(300);
@@ -88,6 +102,8 @@ pub enum EngineEvent {
     AppearanceChanged(Appearance),
     /// The text's font, width or size was chosen: every window applies it at once.
     TextChanged(TextSettings),
+    /// The dictation language or shortcut was chosen: every window takes it at once.
+    DictationSettingsChanged(DictationSettings),
     /// Another folder became the author space.
     SpaceChanged,
     /// A window changed the spelling preference or author dictionary.
@@ -171,6 +187,8 @@ impl Open {
             selection,
             body_revision: comments::prose_revision(self.document.body()),
             consistency: false,
+            copyedit: false,
+            avoid: Vec::new(),
             discussion: None,
             skip_commented: false,
         })
@@ -250,8 +268,9 @@ impl Open {
         work: &Path,
         base: &str,
         placements: Option<Vec<CommentPlacement>>,
+        disabled: &[NormKind],
     ) -> Result<String, EngineError> {
-        let slips = norm_check(&self.document);
+        let slips = enabled_slips(&self.document, disabled);
         let source = splice_slips(self.document.source(), &slips);
         // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
         // or undo would name the wrong one.
@@ -298,6 +317,50 @@ impl Open {
         Ok(())
     }
 
+    /// A note, or the removal of a comment: the comments change and the prose does not.
+    fn edit_records(
+        &self,
+        store: &mut Store,
+        work: &Path,
+        review: &mut Review,
+        action: CommentAction,
+        (date, at): (&str, &str),
+    ) -> Result<(), EngineError> {
+        match action {
+            CommentAction::Note { id, ranges, text } => {
+                review.note(store, &self.document, id, ranges, text, at)
+            }
+            CommentAction::Delete { id } => self.delete_comment(store, work, review, &id, date),
+            _ => Ok(()),
+        }
+    }
+
+    /// Removes a comment's record and logs it. The prose is never touched.
+    fn delete_comment(
+        &self,
+        store: &mut Store,
+        work: &Path,
+        review: &mut Review,
+        id: &str,
+        date: &str,
+    ) -> Result<(), EngineError> {
+        let quote = review.delete(store, id)?;
+        // The removal matters more than its log line, as a copy does.
+        drop(store.append_decision(
+            work,
+            &Decision {
+                date,
+                branch: &self.branch_id,
+                action: Action::DeleteComment {
+                    comment_id: id,
+                    quote: &quote,
+                    decided_by: comments::CommentAuthor::Author,
+                },
+            },
+        ));
+        Ok(())
+    }
+
     fn review_action(
         &mut self,
         store: &mut Store,
@@ -308,19 +371,13 @@ impl Open {
         at: &str,
     ) -> Result<(Option<Vec<Block>>, bool), EngineError> {
         let (updated, next, proposed) = match action {
-            CommentAction::Note { id, ranges, text } => {
-                review.note(store, &self.document, id, ranges, text, at)?;
+            CommentAction::Note { .. } | CommentAction::Delete { .. } => {
+                self.edit_records(store, work, review, action, (date, at))?;
                 return Ok((None, true));
             }
-            CommentAction::Reject {
-                id,
-                proposal,
-                reason,
-            } => (
-                review.plan_reject(&id, proposal.as_deref(), reason)?,
-                None,
-                None,
-            ),
+            CommentAction::Resolve { .. } | CommentAction::Reject { .. } => {
+                (review.plan_close(&action)?, None, None)
+            }
             CommentAction::Accept {
                 id,
                 ranges,
@@ -472,17 +529,28 @@ pub(crate) fn lock<T>(state: &Mutex<T>) -> MutexGuard<'_, T> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn watch(state: &Weak<Mutex<State>>, events: &Sender<EngineEvent>) {
+fn watch(
+    state: &Weak<Mutex<State>>,
+    recording: &Mutex<()>,
+    events: &Sender<EngineEvent>,
+    now: &ai::Now,
+) {
     loop {
         thread::sleep(POLL);
-        let Some(state) = state.upgrade() else { return };
-        let change = lock(&state).outside_change();
-        if let Some(change) = change
-            && events
+        let Some(strong) = state.upgrade() else {
+            return;
+        };
+        let change = lock(&strong).outside_change();
+        drop(strong);
+        if let Some(change) = change {
+            // The other program's bytes are kept before anything reloads them.
+            outside::keep_outside(state, recording, events, now, &change);
+            if events
                 .send(EngineEvent::BranchChangedOutside(change))
                 .is_err()
-        {
-            return;
+            {
+                return;
+            }
         }
     }
 }
@@ -573,6 +641,8 @@ struct WorkServer {
     migration: Option<ai::review::AgentRun>,
     chat: Option<chat::RunningChat>,
     draft: Option<drafts::RunningDraft>,
+    /// Set while the AI fills a new root, which is a run of its own.
+    filling: Arc<std::sync::atomic::AtomicBool>,
     vivarium: Option<ai::Vivarium>,
     work_id: Option<String>,
     opening: Option<(String, store::Directory)>,
@@ -616,9 +686,12 @@ impl Engine {
         let for_versions = events.clone();
         let for_engine = events.clone();
         let one_at_a_time = Arc::clone(&recording);
+        let watch_recording = Arc::clone(&recording);
+        let now: ai::Now = Arc::new(now);
+        let watch_now = Arc::clone(&now);
         thread::Builder::new()
             .name("vivarium-watch".to_owned())
-            .spawn(move || watch(&weak, &events))?;
+            .spawn(move || watch(&weak, &watch_recording, &events, &watch_now))?;
         thread::Builder::new()
             .name("vivarium-versions".to_owned())
             .spawn(move || version_after_pauses(&for_the_pause, &one_at_a_time, &for_versions))?;
@@ -632,7 +705,7 @@ impl Engine {
             review_lenses: review_lenses.into(),
             voice_kind: Arc::new(voice),
             server: Arc::new(Mutex::new(WorkServer::default())),
-            now: Arc::new(now),
+            now,
             claude: Arc::default(),
             migrating: Arc::default(),
         })
@@ -707,6 +780,7 @@ impl Engine {
                 .iter()
                 .map(|node| branch_node(&nodes, node, &kit))
                 .collect(),
+            archived: archived_branches(&directory, &kit),
             documents: tree::documents(&work),
             keeps_versions,
         };
@@ -835,7 +909,16 @@ impl Engine {
         selection: Option<crate::payload::ReviewSelection>,
         model: Option<Model>,
     ) -> Result<(), EngineError> {
-        self.start_agent(work_id, branch_id, lenses, selection, None, model)
+        self.start_agent(
+            work_id,
+            branch_id,
+            AgentRequest {
+                lenses,
+                selection,
+                model,
+                ..AgentRequest::default()
+            },
+        )
     }
 
     /// Checks the revision returned by the local norm phase.
@@ -851,10 +934,41 @@ impl Engine {
         self.start_agent(
             work_id,
             branch_id,
-            vec!["continuity".to_owned()],
-            None,
-            Some(revision),
-            None,
+            AgentRequest {
+                lenses: vec!["continuity".to_owned()],
+                revision: Some(revision),
+                ..AgentRequest::default()
+            },
+        )
+    }
+
+    /// Starts the check's copy-editing pass: a review with only the lens the kit gives the check,
+    /// which comments on fine punctuation and style as norm comments and leaves the passages the
+    /// fixed rules already report. It runs with the review task's model.
+    ///
+    /// # Errors
+    /// When another run is active, the checked revision is no longer open, or the kit has no such lens.
+    pub fn start_copyedit(
+        &self,
+        work_id: String,
+        branch_id: String,
+        revision: String,
+    ) -> Result<(), EngineError> {
+        let lenses: Vec<String> = self
+            .review_lenses
+            .iter()
+            .filter(|criterion| criterion.lens.at_check)
+            .map(|criterion| criterion.lens.id.clone())
+            .collect();
+        self.start_agent(
+            work_id,
+            branch_id,
+            AgentRequest {
+                lenses,
+                revision: Some(revision),
+                copyedit: true,
+                ..AgentRequest::default()
+            },
         )
     }
 
@@ -862,16 +976,20 @@ impl Engine {
         &self,
         work_id: String,
         branch_id: String,
-        lenses: Vec<String>,
-        selection: Option<crate::payload::ReviewSelection>,
-        revision: Option<String>,
-        model: Option<Model>,
+        request: AgentRequest,
     ) -> Result<(), EngineError> {
+        let AgentRequest {
+            lenses,
+            selection,
+            revision,
+            model,
+            copyedit,
+        } = request;
         let mut server = lock(&self.server);
         let mut state = lock(&self.state);
         // A model asked for by name is how a stopped review is carried on with another one.
         let resumed = matches!((model, &revision), (Some(_), None));
-        let model = self.model_in(state.root()?, run_task(revision.is_some()), model)?;
+        let model = self.model_in(state.root()?, run_task(revision.is_some(), copyedit), model)?;
         let open = state
             .open
             .as_ref()
@@ -890,8 +1008,11 @@ impl Engine {
         };
         let chosen = self.select_review_lenses(vivarium.directory(), &lenses)?;
         let mut target = open.review_target(work_id, branch_id, chosen, selection)?;
-        target.consistency = revision.is_some();
-        target.skip_commented = resumed;
+        shape_target(
+            &mut target,
+            (revision.is_some(), copyedit, resumed),
+            &open.document,
+        );
         let audit = state.store.review_integrity(vivarium.directory().clone());
         drop(state);
         server.review = Some(ai::review::start(
@@ -924,6 +1045,8 @@ impl Engine {
                 consistency,
                 provider: None,
                 fallback: false,
+                copyedit: false,
+                same_model_reason: None,
                 reset_at: None,
             }));
     }
@@ -1586,6 +1709,7 @@ impl Engine {
         branch_id: &str,
         date: &str,
     ) -> Result<NormReport, EngineError> {
+        let (disabled, tracked) = (self.norm_disabled()?, self.crutch_words(None)?);
         let mut state = lock(&self.state);
         let (work, report) = {
             let open = state
@@ -1593,7 +1717,10 @@ impl Engine {
                 .as_ref()
                 .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
                 .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-            (state.work(work_id)?, saved_norm_report(open)?)
+            (
+                state.work(work_id)?,
+                saved_norm_report(open, &disabled, &tracked)?,
+            )
         };
         // The check matters more than its record, as a copy does. A decision log that cannot take the
         // entry leaves the check as it is: the author still sees the slips.
@@ -1625,6 +1752,7 @@ impl Engine {
         base: &str,
         placements: Option<Vec<CommentPlacement>>,
     ) -> Result<SaveReceipt, EngineError> {
+        let disabled = self.norm_disabled()?;
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
@@ -1642,7 +1770,7 @@ impl Engine {
             return Err(EngineError::ExternalEditConflict);
         }
         open.read_revision(base)?;
-        let revision = open.apply_norm_fix(store, &work, base, placements)?;
+        let revision = open.apply_norm_fix(store, &work, base, placements, &disabled)?;
         *reported = None;
         Ok(SaveReceipt {
             revision,
@@ -1815,9 +1943,11 @@ impl Engine {
 
     /// Loads the accepted words before invoking the native checker.
     pub fn spelling_context(&self, work_id: &str) -> Result<SpellingContext, EngineError> {
+        let work = self.work(work_id)?;
         Ok(SpellingContext::new(
             self.spelling_settings(None)?,
-            self.root_names(&self.work(work_id)?)?,
+            self.root_names(&work)?,
+            &language::ignored(&work)?,
         ))
     }
 
@@ -1894,7 +2024,9 @@ impl Engine {
 
     /// Sends what a dictation did through the engine's event channel.
     pub fn report_dictation(&self, event: DictationEvent) {
-        let _ = self.events.send(EngineEvent::Dictation(event));
+        for event in self.dictation_events(event) {
+            let _ = self.events.send(EngineEvent::Dictation(event));
+        }
     }
 
     /// What the publish dialog tells the author about the branch before they confirm.
@@ -1909,6 +2041,11 @@ impl Engine {
         Ok(PublishInfo {
             open_comments: comments::open_comments(&work, &file),
             reading_minutes: reading_minutes(&Document::parse(source)),
+            facts: publish::established_facts(
+                &store::Directory::open(&work)?,
+                branch_id,
+                &for_work(&self.kit, &work),
+            ),
         })
     }
 
@@ -1952,8 +2089,59 @@ impl Engine {
 }
 
 /// The task a review run does: the consistency check when it carries the revision it checks.
-const fn run_task(consistency: bool) -> Task {
-    if consistency {
+/// What starts a run of the review runner: the lenses, and what makes it a consistency check, a
+/// copy-editing pass, a carried-on review or a review of a selection.
+#[derive(Default)]
+struct AgentRequest {
+    lenses: Vec<String>,
+    selection: Option<crate::payload::ReviewSelection>,
+    revision: Option<String>,
+    model: Option<Model>,
+    copyedit: bool,
+}
+
+/// Marks a review target as a consistency check, a copy-editing pass or a carried-on review.
+fn shape_target(
+    target: &mut ai::review::ReviewTarget,
+    (revision, copyedit, resumed): (bool, bool, bool),
+    document: &Document,
+) {
+    target.consistency = revision && !copyedit;
+    target.skip_commented = resumed;
+    if copyedit {
+        target.copyedit = true;
+        target.avoid = norm_passages(document);
+    }
+}
+
+/// The passages the fixed norm check marks, with a few words around each, so that the copy-editing
+/// pass does not comment on them twice.
+fn norm_passages(document: &Document) -> Vec<String> {
+    const AROUND: usize = 24;
+    let source = document.source();
+    let mut seen = Vec::new();
+    for slip in vivarium_core::check(document) {
+        for piece in &slip.pieces {
+            let start = (piece.source.start.saturating_sub(AROUND)..=piece.source.start)
+                .find(|at| source.is_char_boundary(*at));
+            let end = (piece.source.end..=(piece.source.end + AROUND).min(source.len()))
+                .rev()
+                .find(|at| source.is_char_boundary(*at));
+            if let (Some(start), Some(end)) = (start, end) {
+                let text = source[start..end].replace('\n', " ");
+                if !seen.contains(&text) {
+                    seen.push(text);
+                }
+            }
+        }
+    }
+    seen.truncate(60);
+    seen
+}
+
+/// The task a run belongs to: the copy-editing pass is a review, whatever revision it carries.
+const fn run_task(consistency: bool, copyedit: bool) -> Task {
+    if consistency && !copyedit {
         Task::Consistency
     } else {
         Task::Review
@@ -1969,7 +2157,11 @@ fn check_revision(revision: Option<&str>, open: &str) -> Result<(), EngineError>
     Ok(())
 }
 
-fn saved_norm_report(open: &Open) -> Result<NormReport, EngineError> {
+fn saved_norm_report(
+    open: &Open,
+    disabled: &[NormKind],
+    tracked: &[String],
+) -> Result<NormReport, EngineError> {
     let source = fs::read_to_string(&open.path)?;
     let revision = store::hash(source.as_bytes());
     let document = if revision == open.hash {
@@ -1979,16 +2171,33 @@ fn saved_norm_report(open: &Open) -> Result<NormReport, EngineError> {
     };
     let document = document.as_ref().unwrap_or(&open.document);
     // Keep the editor's block ids when its document matches the file.
-    let slips = norm_check(document);
+    let slips = enabled_slips(document, disabled);
     Ok(NormReport {
         revision,
         slips: slips.iter().map(norm_slip).collect(),
-        craft: IndexedCraft::from(document),
+        craft: IndexedCraft::measure(document, tracked),
     })
+}
+
+/// The branches the author archived, as the navigator lists them under «Archivadas».
+fn archived_branches(directory: &store::Directory, kit: &Kit) -> Vec<ArchivedBranch> {
+    tree::scan_archived(directory, kit)
+        .into_iter()
+        .map(|found| ArchivedBranch {
+            id: found.id,
+            level: LevelInfo::from(&found.level),
+            label: found.label,
+            name: found.name,
+            archived_on: found.archived_on,
+            container: found.container,
+        })
+        .collect()
 }
 
 fn branch_node(nodes: &[Node], node: &Node, kit: &Kit) -> BranchNode {
     BranchNode {
+        name: node.name.clone(),
+        publishable: kit.publishable_level.as_ref() == Some(&node.level.id),
         id: node.id.clone(),
         parent_id: node.parent.map(|at| nodes[at].id.clone()),
         depth: node.depth,
@@ -2111,15 +2320,26 @@ pub(crate) fn edit(edit: BlockEdit) -> Edit {
     }
 }
 
+/// The slips of the rules the author left on.
+fn enabled_slips(document: &Document, disabled: &[NormKind]) -> Vec<CoreSlip> {
+    let mut slips = norm_check(document);
+    slips.retain(|slip| !disabled.contains(&norm_kind(slip)));
+    slips
+}
+
+fn norm_kind(slip: &CoreSlip) -> NormKind {
+    match slip.kind {
+        vivarium_core::SlipKind::Dash => NormKind::Dash,
+        vivarium_core::SlipKind::Quotes => NormKind::Quotes,
+        vivarium_core::SlipKind::Dots => NormKind::Dots,
+        vivarium_core::SlipKind::Space => NormKind::Space,
+    }
+}
+
 fn norm_slip(slip: &CoreSlip) -> NormSlip {
     NormSlip {
         block_id: slip.block_id.clone(),
-        kind: match slip.kind {
-            vivarium_core::SlipKind::Dash => NormKind::Dash,
-            vivarium_core::SlipKind::Quotes => NormKind::Quotes,
-            vivarium_core::SlipKind::Dots => NormKind::Dots,
-            vivarium_core::SlipKind::Space => NormKind::Space,
-        },
+        kind: norm_kind(slip),
         mark_start: unit(slip.mark.start),
         mark_end: unit(slip.mark.end),
         pieces: slip

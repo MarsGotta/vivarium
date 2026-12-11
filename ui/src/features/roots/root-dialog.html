@@ -1,0 +1,45 @@
+<dialog #modal role="dialog" [attr.aria-label]="title()" (cancel)="close($event)">
+  <h2>{{ title() }}</h2>
+  @if (dialog().kind === 'relation') {
+    <div class="pair">
+      <ki-select [label]="relation.between" size="sm" [value]="firstId() ?? ''" [disabled]="busy()" (change)="first.set(value($event))">
+        <ki-option value="">{{ relation.pick }}</ki-option>
+        @for (root of members(); track root.id) {
+          <ki-option [value]="root.id">{{ root.name }}</ki-option>
+        }
+      </ki-select>
+      <ki-select [label]="relation.and" size="sm" [value]="second() ?? ''" [disabled]="busy()" (change)="second.set(value($event) || null)">
+        <ki-option value="">{{ relation.pick }}</ki-option>
+        @for (root of members(); track root.id) {
+          <ki-option [value]="root.id">{{ root.name }}</ki-option>
+        }
+      </ki-select>
+    </div>
+    <ki-input [attr.label]="relation.label" [label]="relation.label" size="sm" [helpText]="relation.labelHelp"
+      [disabled]="busy()" (input)="typed($event)" (keydown.enter)="createRelation()" />
+    @if (failed() === 'same') {
+      <span class="vv-meta" role="status">{{ relation.same }}</span>
+    } @else if (failed()) {
+      <span class="vv-meta" role="status">{{ relation.failed }}</span>
+    }
+    <div class="actions">
+      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ relation.cancel }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="busy() || !canCreate()" (click)="createRelation()">{{ relation.create }}</ki-button>
+    </div>
+  } @else {
+    <span class="vv-meta">{{ obsolete.detail }}</span>
+    <ki-select [label]="obsolete.replacedBy" size="sm" [value]="replacement()" [disabled]="busy()" (change)="replacement.set(value($event))">
+      <ki-option value="">{{ obsolete.nobody }}</ki-option>
+      @for (root of substitutes(); track root.id) {
+        <ki-option [value]="root.id">{{ root.name }}</ki-option>
+      }
+    </ki-select>
+    @if (failed()) {
+      <span class="vv-meta" role="status">{{ obsolete.failed }}</span>
+    }
+    <div class="actions">
+      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ cancel }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="busy()" (click)="retire()">{{ obsolete.confirm }}</ki-button>
+    </div>
+  }
+</dialog>

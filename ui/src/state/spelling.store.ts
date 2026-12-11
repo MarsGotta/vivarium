@@ -62,6 +62,26 @@ export class SpellingStore {
     }
   }
 
+  /** The checker's guesses for a marked word, never more than three; none when the checker cannot answer. */
+  async suggest(word: string): Promise<string[]> {
+    try {
+      return await this.engine.spellingSuggestions(word);
+    } catch {
+      return [];
+    }
+  }
+
+  /** Leaves the word alone in this work: the engine keeps it in the work's own file and every mark of it goes. */
+  async ignore(workId: string, word: string): Promise<boolean> {
+    try {
+      await this.engine.ignoreSpelling(workId, { kind: 'word', word });
+      return true;
+    } catch {
+      this.failed.set(true);
+      return false;
+    }
+  }
+
   invalidate(): void {
     this.active?.abort();
     this.active = null;

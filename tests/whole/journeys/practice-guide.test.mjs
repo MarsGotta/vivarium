@@ -1,0 +1,82 @@
+// gdd:practice-guide-1, practice-guide-2, practice-guide-3, practice-guide-4, practice-guide-5 — The practice guide and its
+// log: documents of the author space, opened from the foot of the navigator, saved as the author pauses.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { launchApp } from '../support/app.mjs';
+import { editInput } from '../support/roots.mjs';
+import { makeSpace, removeSpace } from '../support/space.mjs';
+import { eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
+
+const GUIDE = 'practice/narrative-guide.md';
+const LOG = 'practice/practice-log.md';
+
+async function withPart2(run) {
+  const space = makeSpace();
+  const app = await launchApp(space);
+  try {
+    await openWork(app.browser);
+    await expandAll(app.browser);
+    await openBranch(app.browser, 'Parte (II)');
+    await run({ browser: app.browser, space });
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+}
+
+const writeInGuide = (browser, text) => browser.execute((text) => {
+  const field = document.querySelector('vv-practice textarea');
+  field.value = text;
+  field.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: text }));
+}, text);
+
+test('practice-guide-1 · the foot of the navigator lists «Tu voz», «Guía de práctica» and «Ajustes» in that order', () => withPart2(async ({ browser }) => {
+  const words = await page(browser, 'shownWords', 'navigator');
+  const rows = ['Tu voz', 'Guía de práctica', 'Ajustes'].map((label) => words.indexOf(label));
+  assert.ok(rows.every((at) => at >= 0), `the foot shows the three rows: ${words.slice(-6).join(' | ')}`);
+  assert.deepEqual([...rows].sort((a, b) => a - b), rows, 'in that order');
+}));
+
+test('practice-guide-2 and practice-guide-3 · with no guide the screen offers to create it from the kit, and what is written is saved as the author pauses', () => withPart2(async ({ browser, space }) => {
+  await page(browser, 'click', 'Guía de práctica', 'navigator');
+  await eventually(() => page(browser, 'shownWords', null), (words) => words.includes('Aún no tienes una guía de práctica'), { message: 'the screen saying there is no guide' });
+  assert.ok(!existsSync(path.join(space, GUIDE)), 'opening creates nothing');
+  await page(browser, 'click', 'Crear la guía', null);
+  await eventually(() => existsSync(path.join(space, GUIDE)), Boolean, { message: 'the guide created' });
+  assert.match(readFileSync(path.join(space, GUIDE), 'utf8'), /^# Guía de práctica\n\n## Ahora\n/, 'the kit\'s starting text');
+  const text = '# Guía de práctica\n\n## Ahora\n\nSubtexto en el diálogo.\n';
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-practice textarea'))), Boolean, { message: 'the document to edit' });
+  await writeInGuide(browser, text);
+  await eventually(() => readFileSync(path.join(space, GUIDE), 'utf8'), (saved) => saved === text, { timeout: 8000, message: 'the pause saving exactly what was written' });
+}));
+
+test('practice-guide-4 · going back returns to the same work, branch and text', () => withPart2(async ({ browser, space }) => {
+  await typeAtEnd(browser, -1, ' Una frase más.', { gap: 20 });
+  await page(browser, 'click', 'Guía de práctica', 'navigator');
+  await eventually(() => page(browser, 'shownWords', null), (words) => words.includes('Bitácora de práctica') === false && words.includes('Aún no tienes una guía de práctica'), { message: 'the guide' });
+  await page(browser, 'click', 'Volver', null);
+  const shown = await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Parte (II)', { message: 'part 2 open again' });
+  assert.ok(shown.blocks.at(-1).text.endsWith('Una frase más.'), `the sentence is in the text: ${shown.blocks.at(-1).text}`);
+  await sleep(500);
+  assert.ok(readFileSync(path.join(space, 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-2.md'), 'utf8').includes('Una frase más.'), 'and it is saved');
+}));
+
+test('practice-guide-5 · the log opens from the guide once it exists', () => withPart2(async ({ browser, space }) => {
+  await page(browser, 'click', 'Guía de práctica', 'navigator');
+  await page(browser, 'click', 'Crear la guía', null);
+  await eventually(() => existsSync(path.join(space, GUIDE)), Boolean, { message: 'the guide created' });
+  assert.deepEqual((await page(browser, 'find', 'Abrir la bitácora de práctica', null)), [], 'no way into a log that does not exist');
+  // The log is made by the close, which belongs to another change: here it is as the author could have made it.
+  writeFileSync(path.join(space, LOG), '# Bitácora de práctica\n\n## 2026-12-10\n\nSubtexto: dos escenas.\n');
+  await page(browser, 'click', 'Volver', null);
+  await eventually(() => page(browser, 'rows'), (rows) => rows.length > 0, { message: 'the work again' });
+  await page(browser, 'click', 'Guía de práctica', 'navigator');
+  await page(browser, 'click', 'Abrir la bitácora de práctica', null);
+  const field = await eventually(() => browser.execute(() => document.querySelector('vv-practice textarea')?.value ?? null), (value) => value?.includes('Subtexto: dos escenas.'), { message: 'the log as a document' });
+  assert.ok(field.startsWith('# Bitácora de práctica'));
+  await editInput(browser, 'vv-practice textarea', `${field}\n- Otra línea.\n`);
+  await eventually(() => readFileSync(path.join(space, LOG), 'utf8'), (saved) => saved.includes('- Otra línea.'), { timeout: 8000, message: 'the log saved' });
+}));

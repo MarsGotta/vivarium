@@ -3,9 +3,10 @@
 use std::path::Path;
 
 use super::{Engine, EngineEvent, library, lock};
+use crate::dictation::{self, DictationEvent};
 use crate::error::EngineError;
 use crate::payload::SpaceStatus;
-use crate::settings::{self, Model, ModelSettings, Task, TextSettings};
+use crate::settings::{self, DictationSettings, Model, ModelSettings, Task, TextSettings};
 use crate::space::{self, Launch};
 
 impl Engine {
@@ -97,6 +98,47 @@ impl Engine {
         Ok(text)
     }
 
+    /// What the author chose for dictation, or what it is changed to.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, the language is not one the model understands, the
+    /// shortcut has no modifier, or the space's settings cannot be read or written.
+    pub fn dictation_settings(
+        &self,
+        next: Option<DictationSettings>,
+    ) -> Result<DictationSettings, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        let chosen = settings::dictation(&root, &mut state.store, next.clone())?;
+        if next.is_some() {
+            let _ = self
+                .events
+                .send(EngineEvent::DictationSettingsChanged(chosen.clone()));
+        }
+        Ok(chosen)
+    }
+
+    /// What a dictation reports, as the author's language writes it: the recognized text is
+    /// normalised, and a text that is clearly in another language is preceded by a note saying so.
+    pub(crate) fn dictation_events(&self, event: DictationEvent) -> Vec<DictationEvent> {
+        let DictationEvent::Text { text } = event else {
+            return vec![event];
+        };
+        let language = self
+            .dictation_settings(None)
+            .map(|chosen| chosen.language)
+            .unwrap_or_else(|_| dictation::DEFAULT_LANGUAGE.to_owned());
+        let text = dictation::normalise(&text, &language);
+        let mut events = Vec::new();
+        if let Some(other) = dictation::other_language(&text, &language) {
+            events.push(DictationEvent::OtherLanguage {
+                language: other.to_owned(),
+            });
+        }
+        events.push(DictationEvent::Text { text });
+        events
+    }
+
     /// The folder of the author space, with the home folder written as `~`.
     ///
     /// # Errors
@@ -111,6 +153,15 @@ impl Engine {
                 None => root.display().to_string(),
             },
         )
+    }
+
+    /// Whether the author space keeps versions: there is a repository inside it.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space.
+    pub fn keeps_versions(&self) -> Result<bool, EngineError> {
+        let state = lock(&self.state);
+        Ok(crate::store::keeps(state.root()?))
     }
 
     /// Opens another folder as the author space, remembering it in the app's settings the way the
@@ -134,6 +185,7 @@ impl Engine {
             folder: root.clone(),
             name: space::folder_name(&root),
             works: std::collections::BTreeMap::new(),
+            ..library::Selection::default()
         };
         // Remembered before anything changes: if it cannot be, the space the author is in stays open
         // and what the app remembers still names it.

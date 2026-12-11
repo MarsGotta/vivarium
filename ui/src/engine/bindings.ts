@@ -76,6 +76,10 @@ changedOutside: boolean,
  */
 nextPlanned: string | null,
 /**
+ * Every planned delivery of the work's branches that are not published, earliest first.
+ */
+deliveries: PlannedDelivery[],
+/**
  * How many branches the outermost level holds, with its noun, such as «3 episodios».
  */
 outline: string | null,
@@ -101,7 +105,11 @@ path: string,
 /**
  * The works it holds.
  */
-works: WorkSummary[], };
+works: WorkSummary[],
+/**
+ * Whether the space keeps versions, and whether the author was asked.
+ */
+versions: VersionsState, };
 
 export interface BranchNode {
 /**
@@ -140,7 +148,15 @@ movable: boolean,
  * The day it is planned to be delivered, as `YYYY-MM-DD`: only for a branch of the publishable
  * level that is not published.
  */
-planned: string | null, }
+planned: string | null,
+/**
+ * The name the author gave it, shown under the label; none when it has not been named.
+ */
+name: string | null,
+/**
+ * Whether it is of the kit's publishable level: the one that is drafted, reviewed and published.
+ */
+publishable: boolean, }
 
 export type DocumentKind = "zeed" | "tone" | "outline" | "whereWeAre";
 
@@ -179,6 +195,10 @@ reviewLenses: ReviewLens[],
  * Its branches in tree order.
  */
 nodes: BranchNode[],
+/**
+ * The branches the author archived, newest first.
+ */
+archived: ArchivedBranch[],
 /**
  * The documents at its root that exist, in the order the navigator lists them.
  */
@@ -229,7 +249,7 @@ export type CommentAuthor = "ai" | "author" | "vivarium";
 
 export type CommentLabel = "norma" | "oficio" | "voz" | "continuidad" | "gusto";
 
-export type CommentStatus = "open" | "accepted" | "rejected";
+export type CommentStatus = "open" | "accepted" | "rejected" | "resolved";
 
 export type CommentReason = "error" | "estilo";
 
@@ -382,7 +402,15 @@ proposal: string,
 /**
  * The author's edited wording, when accepting from the chat card.
  */
-replacement?: string, } | { "kind": "reject",
+replacement?: string, } | { "kind": "resolve",
+/**
+ * The open comment.
+ */
+id: string, } | { "kind": "delete",
+/**
+ * The comment, open or not.
+ */
+id: string, } | { "kind": "reject",
 /**
  * The open comment.
  */
@@ -781,7 +809,11 @@ openComments: number,
 /**
  * How many minutes the branch's prose takes to read.
  */
-readingMinutes: number, }
+readingMinutes: number,
+/**
+ * The facts this part establishes that go from draft to firm with it, worded by the kit.
+ */
+facts: string[], }
 
 export type PublishOutcome = "marked" | "alreadyPublished";
 
@@ -807,6 +839,90 @@ blocks: Block[] | null,
  */
 comments: CommentCard[] | null, }
 
+export type SpaceDocument = "practiceGuide" | "practiceLog";
+
+export interface SpaceDocumentView {
+/**
+ * Which document it is.
+ */
+document: SpaceDocument,
+/**
+ * Whether its file exists.
+ */
+exists: boolean,
+/**
+ * What follows its front matter: the text the author edits. Empty when the file is not there.
+ */
+text: string,
+/**
+ * A token for the bytes on disk, which a save must be based on.
+ */
+revision: string,
+/**
+ * The guide's line about what the author practises now, when it has one.
+ */
+now: string | null,
+/**
+ * Whether the practice log exists: the guide offers a way into it only then.
+ */
+logExists: boolean,
+/**
+ * Whether the kit has the text a new document starts with, so that one can be created.
+ */
+canCreate: boolean, }
+
+export interface PracticeGuide {
+/**
+ * Whether the guide exists.
+ */
+exists: boolean,
+/**
+ * What the author practises now, when the guide says.
+ */
+now: string | null,
+/**
+ * Whether the practice log exists.
+ */
+logExists: boolean, }
+
+export interface ArchivedBranch {
+/**
+ * The branch's identifier, as it was in the tree.
+ */
+id: string,
+/**
+ * Its level.
+ */
+level: LevelInfo,
+/**
+ * Its label, such as «Parte (II)».
+ */
+label: string,
+/**
+ * The name the author gave it, when it has one.
+ */
+name: string | null,
+/**
+ * The day it was archived, as `YYYY-MM-DD`, when the file says one.
+ */
+archivedOn: string | null,
+/**
+ * Whether it holds other branches.
+ */
+container: boolean, }
+
+export interface TreeEdit {
+/**
+ * The branches in tree order.
+ */
+nodes: BranchNode[],
+/**
+ * The archived branches, newest first.
+ */
+archived: ArchivedBranch[], }
+
+export type NamedOutcome = "saved" | "nameTaken" | "notKept" | "busy";
+
 export type FolderEntryKind = "work" | "manuscript" | "folder" | "guide" | "file";
 
 export interface FolderEntry { name: string, kind: FolderEntryKind, }
@@ -814,6 +930,10 @@ export interface FolderEntry { name: string, kind: FolderEntryKind, }
 export interface FolderPreview { path: string, folder: string, keepsVersions: boolean, entries: FolderEntry[], }
 
 export interface SpaceChoice { folder: string, name: string | null, versions: boolean, }
+
+export type RevealTarget = { "kind": "space" } | { "kind": "work", workId: string, } | { "kind": "branch", workId: string, branchId: string, } | { "kind": "root", workId: string, rootId: string, };
+
+export type SystemPane = "microphone" | "spokenContent";
 
 export interface WorkForm { id: string, label: string, description: string, }
 
@@ -823,7 +943,15 @@ export interface Zeed { premise: string, centralProblem: string, intention: stri
 
 export interface TreeDetails { name: string, kitId: string, form: string, }
 
-export interface TreeTurn { question: string, answer: string, }
+export interface TreeTurn { question: string, answer: string,
+/**
+ * The fields of the Zeed this turn changed, found by comparing the Zeed before and after.
+ */
+changed: ZeedField[],
+/**
+ * How many roots this turn proposed that the conversation did not already hold.
+ */
+rootsProposed: number, }
 
 export interface RootIdea { typeId: string, name: string, description: string, }
 
@@ -833,13 +961,23 @@ export interface RootIdeaCard { idea: RootIdea, decision: RootDecision, }
 
 export interface TreeDraft { id: string, details: TreeDetails, zeed: Zeed, turns: TreeTurn[], authored: string[], roots: RootIdeaCard[], }
 
-export interface TreeReply { answer: string, zeed: Zeed, roots: RootIdea[], }
+export interface TreeReply { answer: string, zeed: Zeed, roots: RootIdea[],
+/**
+ * Filled in by the engine from the Zeed before and after: whatever the model says here is replaced.
+ */
+changed: ZeedField[],
+/**
+ * Filled in by the engine: the roots of the reply that the conversation did not hold.
+ */
+rootsProposed: number, }
 
 export interface NewTreeOptions { kit: KitChoice, rootTypes: RootType[], drafts: TreeDraft[], newDraftId: string, }
 
 export interface CreatedTree { library: SpaceStatus, versionPending: boolean, }
 
 export type CloseStatus = "pending" | "accepted" | "rejected";
+
+export type CloseKind = "root" | "plan" | "practice";
 
 export type CloseDecision = { "kind": "accept",
 /**
@@ -891,7 +1029,15 @@ status: CloseStatus,
 /**
  * What the proposal changes in the author's voice, when it is a voice proposal.
  */
-voice: VoiceChange | null, }
+voice: VoiceChange | null,
+/**
+ * What the proposal changes.
+ */
+kind: CloseKind,
+/**
+ * For a plan proposal, what is still left to decide, as the card shows it.
+ */
+note: string | null, }
 
 export interface CycleClose {
 /**
@@ -914,6 +1060,10 @@ keepsVersions: boolean,
  * Whether an existing close can be resumed without another run.
  */
 prepared: boolean,
+/**
+ * The kit's name for the plan of the episode, when the kit has one.
+ */
+planLabel: string | null,
 /**
  * The proposals received so far.
  */
@@ -1079,7 +1229,11 @@ order: number | null,
 /**
  * The header could not be read.
  */
-malformed: boolean, }
+malformed: boolean,
+/**
+ * The author marked the root obsolete: it stays on disk, out of mentions, the map and the metrics.
+ */
+deprecated: boolean, }
 
 export interface RootType {
 /**
@@ -1117,7 +1271,15 @@ mapStyle: MapStyle,
 /**
  * Whether a type starts hidden in the general map's filters.
  */
-mapHidden: boolean, }
+mapHidden: boolean,
+/**
+ * Whether roots of this type can be what a relationship is between.
+ */
+relationMember: boolean,
+/**
+ * Whether this is the type that joins two roots with a label.
+ */
+relation: boolean, }
 
 export type MapStyle = "plain" | "shaded" | "dashed";
 
@@ -1167,7 +1329,95 @@ unreadable: string | null,
 /**
  * The file token a save must match.
  */
-revision: string, }
+revision: string,
+/**
+ * Why the header cannot be used, when the root is malformed.
+ */
+fault: RootFault | null,
+/**
+ * The day the author confirmed the root, when they did.
+ */
+verifiedAt: string | null, }
+
+export interface VoiceEvidence {
+/**
+ * The voice comments of the chapter on that passage the author accepted.
+ */
+accepted: number,
+/**
+ * Those they accepted or rejected.
+ */
+decided: number,
+/**
+ * The kit's level of the chapter.
+ */
+level: LevelInfo,
+/**
+ * Its number.
+ */
+number: number, }
+
+export interface VoicePending {
+/**
+ * The work whose close made it.
+ */
+workId: string,
+/**
+ * The part that was closed.
+ */
+branchId: string,
+/**
+ * The proposal, as the close decides it.
+ */
+id: string,
+/**
+ * The voice it moves.
+ */
+toward: VoiceToward,
+/**
+ * What it adds: a trait, or the name of a gap.
+ */
+text: string,
+/**
+ * The passage of the part it quotes.
+ */
+quote: string,
+/**
+ * The part of the quote the author would cut, for a gap.
+ */
+cut: string | null,
+/**
+ * How often the author accepted voice comments of that chapter that touch the same passage.
+ */
+evidence: VoiceEvidence | null, }
+
+export interface GapFrequency {
+/**
+ * Occurrences in that chapter's published parts.
+ */
+count: number,
+/**
+ * The kit's level of that chapter.
+ */
+level: LevelInfo,
+/**
+ * Its number.
+ */
+number: number,
+/**
+ * The chapter before it that has published parts, with its count.
+ */
+since: GapSince | null, }
+
+export interface GapSince {
+/**
+ * Occurrences in that chapter's published parts.
+ */
+count: number,
+/**
+ * Its number.
+ */
+number: number, }
 
 export type VoiceToward = "current" | "ideal";
 
@@ -1239,7 +1489,11 @@ place: string,
 /**
  * The day, as `YYYY-MM-DD`.
  */
-date: string, }
+date: string,
+/**
+ * How often the part to cut is in the latest published chapter, against the one before.
+ */
+frequency: GapFrequency | null, }
 
 export interface VoiceKindView {
 /**
@@ -1297,7 +1551,11 @@ kinds: VoiceKindView[],
 /**
  * The dated log, newest first.
  */
-log: VoiceLog[], }
+log: VoiceLog[],
+/**
+ * The voice proposals that closes left undecided, newest first.
+ */
+pending: VoicePending[], }
 
 export interface MentionDraft {
 /**
@@ -1433,7 +1691,13 @@ export type CodexStatus = { "kind": "missing" } | { "kind": "signedOut" } | { "k
 
 export type ConsistencyProvider = "codex" | "claude";
 
-export interface ReviewLens { id: string, label: string, }
+export type SameModelReason = "codexOff" | "codexExpired" | "codexFailed" | "chosen";
+
+export interface ReviewLens { id: string, label: string,
+/**
+ * The lens is the copy-editing pass of the check, so the review dialog leaves it unchecked.
+ */
+atCheck: boolean, }
 
 export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "reviewing" | "done" | "missing" | "outdated" | "signedOut" | "mcpUnavailable" | "usageLimit" | "integrityError" | "error";
 
@@ -1441,19 +1705,46 @@ export interface ReviewSelection { revision: string, ranges: CommentRange[], }
 
 export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, commentId: string | null, lens: string | null, commentsByLens: number[], consistency: boolean, provider: ConsistencyProvider | null, fallback: boolean,
 /**
+ * The run is the check's copy-editing pass.
+ */
+copyedit: boolean,
+/**
+ * Why Claude did the consistency check, when it did; the check is then by the model that may
+ * have written the text.
+ */
+sameModelReason: SameModelReason | null,
+/**
  * When the usage limit that stopped the review is lifted, in seconds since 1970, when Claude said.
  */
 resetAt: number | null, }
 
 export interface DiscussionRequest { revision: string, id: string, text: string | null, }
 
-export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "repeatedAlias", alias: string, roots: string[], };
+export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "repeatedAlias", alias: string,
+/**
+ * The roots' names, in the order of their ids.
+ */
+roots: string[],
+/**
+ * The roots' ids (their paths in the work), one for each name.
+ */
+rootIds: string[], } | { "kind": "connectionDown", service: Model, problem: ConnectionProblem, } | { "kind": "dictationModelPartial", received: number, total: number, } | { "kind": "indexStale", branches: number, };
+
+export type ConnectionProblem = "outdated" | "expired" | "error";
 
 export type Presence = "absent" | "draft" | "published";
 
 export interface RepeatedWord { word: string, count: number, }
 
-export interface IndexedCraft { minutes: number, rhythm: number[][], dialogue: number, repeats: RepeatedWord[], }
+export interface IndexedCraft { minutes: number, rhythm: number[][], dialogue: number, repeats: RepeatedWord[],
+/**
+ * Stretches of consecutive sentences of nearly the same length.
+ */
+flat: FlatStretch[],
+/**
+ * How often each tracked word or phrase appears; only those that do appear.
+ */
+crutch: RepeatedWord[], }
 
 export interface CraftRow { id: string, label: string, status: BranchStatus | null, craft: IndexedCraft, }
 
@@ -1463,9 +1754,49 @@ export interface RootPair { firstId: string, firstName: string, secondId: string
 
 export interface MetricType { id: string, singular: string, plural: string, }
 
-export interface WorkMetrics { roots: RootMetrics[], parts: CraftRow[], groups: string[], groupLabel: string, partLabel: string, types: MetricType[], pairs: RootPair[], }
+export interface WorkMetrics { roots: RootMetrics[], parts: CraftRow[], groups: string[], groupLabel: string, partLabel: string, types: MetricType[], pairs: RootPair[],
+/**
+ * The words and phrases the author tracks, as chosen in the space.
+ */
+crutchWords: string[], }
 
 export interface MetricsDraft { branchId: string, base: string, edits: BlockEdit[], }
+
+export interface UnknownNameCard {
+/**
+ * The word as it is written.
+ */
+word: string,
+/**
+ * How many times it appears.
+ */
+count: number,
+/**
+ * The block of its first appearance.
+ */
+block: number,
+/**
+ * The root it looks like an alias of, when it abbreviates one.
+ */
+rootId: string | null,
+/**
+ * The name of that root as it is written in the text.
+ */
+rootName: string | null, }
+
+export interface FlatStretch { block: number, first: number, last: number, sentences: number, }
+
+export interface IgnoredWords {
+/**
+ * Words the spelling check no longer marks in this work.
+ */
+words: string[],
+/**
+ * Capitalised words the check no longer offers as names in this work.
+ */
+names: string[], }
+
+export type IgnoreEdit = { "kind": "word", word: string, } | { "kind": "name", word: string, } | { "kind": "restore", word: string, };
 
 export type MigrationStage = "ready" | "proposal" | "applying" | "interrupted" | "done";
 
@@ -1641,6 +1972,50 @@ path: string,
  */
 reason: HandReason, }
 
+export type FileDecision = "archive" | "skip";
+
+export interface UnreadableFile {
+/**
+ * The file, relative to the folder.
+ */
+path: string,
+/**
+ * What the author decided, once they did.
+ */
+decision: FileDecision | null, }
+
+export type ConflictChoice = "keep" | "useBible";
+
+export type ConflictKind = "root" | "branch" | "document";
+
+export interface MigrationConflict {
+/**
+ * The file, relative to the folder.
+ */
+path: string,
+/**
+ * What it is called: the title it has.
+ */
+name: string,
+/**
+ * What it is.
+ */
+kind: ConflictKind,
+/**
+ * What the author decided, once they did.
+ */
+choice: ConflictChoice | null, }
+
+export interface ConflictTexts {
+/**
+ * What the file in the tree says.
+ */
+current: string,
+/**
+ * What the conversion would make of it.
+ */
+incoming: string, }
+
 export interface MigrationReport {
 /**
  * Roots made.
@@ -1689,6 +2064,14 @@ plan: PlanRow[],
  */
 groups: MigrationGroup[],
 /**
+ * The files that cannot be read, which wait for the author to say what happens to them.
+ */
+unreadable: UnreadableFile[],
+/**
+ * The files that are already in the tree and that the conversion would make otherwise.
+ */
+conflicts: MigrationConflict[],
+/**
  * Files converted.
  */
 done: number,
@@ -1717,7 +2100,49 @@ problem: MigrationProblem | null,
  */
 report: MigrationReport | null, }
 
-export interface MapGroup { id: string, label: string, trail: string, }
+export type ZeedField = "premise" | "centralProblem" | "intention";
+
+export interface PlannedDelivery {
+/**
+ * The branch it belongs to.
+ */
+branchId: string,
+/**
+ * The branch's label with its chapter, such as «Capítulo 5 · Parte (II)».
+ */
+label: string,
+/**
+ * The day, as `YYYY-MM-DD`.
+ */
+date: string, }
+
+export type VersionsState = "kept" | "ask" | "declined";
+
+export interface KnowledgeFact { rootId: string, name: string, typeId: string,
+/**
+ * Whether it is known only through a branch that is not published.
+ */
+draft: boolean, }
+
+export interface RootKnowledge { groupId: string, label: string, parentLabel: string | null,
+/**
+ * Whether the root is itself what others know, so that the lists say who knows it.
+ */
+declares: boolean, knows: KnowledgeFact[], unaware: KnowledgeFact[], }
+
+export interface MapGroup { id: string, label: string, trail: string,
+/**
+ * The label of the branch this scope sits in (its episode), when it sits in one.
+ */
+parentLabel: string | null,
+/**
+ * Whether some branch in the scope is not published.
+ */
+draft: boolean,
+/**
+ * Whether any root is mentioned in the scope, so that its map would show something.
+ */
+hasMentions: boolean, }
 
 export type MapKnowledge = "unknown" | "draft" | "known";
 
@@ -1730,6 +2155,76 @@ export type MapEdgeKind = "link" | "relationship" | "draft";
 export interface MapEdge { from: string, to: string, kind: MapEdgeKind, label: string | null, typeId: string | null, relationshipId: string | null, }
 
 export interface MapView { nodes: MapNode[], edges: MapEdge[], types: RootType[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: LevelInfo | null, }
+
+export type RootFault = "missingType" | "unreadable";
+
+export interface NewRelation {
+/**
+ * The relationship root, open.
+ */
+view: RootView,
+/**
+ * Whether the pair already had this relationship, so nothing was written.
+ */
+existing: boolean, }
+
+export interface FilledField {
+/**
+ * The kit's key for the field.
+ */
+key: string,
+/**
+ * The text the AI proposes for it.
+ */
+value: string, }
+
+export interface RootFill {
+/**
+ * Values for the type's text fields.
+ */
+fields: FilledField[],
+/**
+ * A short text for the root's body, in the author's language.
+ */
+prose: string, }
+
+export interface ChatRootProposal {
+/**
+ * The conversation that holds it.
+ */
+conversationId: string,
+/**
+ * The proposal as the chat shows it.
+ */
+proposal: ChatProposal,
+/**
+ * Whether the part it comes from is not published, so what it adds will be a draft.
+ */
+draft: boolean, }
+
+export interface CloseRootProposal {
+/**
+ * The part whose close holds it.
+ */
+branchId: string,
+/**
+ * The proposal as the close shows it.
+ */
+proposal: CloseProposal,
+/**
+ * Whether the part it comes from is not published, so what it adds will be a draft.
+ */
+draft: boolean, }
+
+export interface RootProposals {
+/**
+ * From the chat.
+ */
+chat: ChatRootProposal[],
+/**
+ * From the close of a part.
+ */
+close: CloseRootProposal[], }
 
 export type Appearance = "light" | "dark" | "system";
 
@@ -1759,9 +2254,23 @@ export interface TextSettings { font: Font, width: Width,
  */
 size: number, }
 
-export interface SpellingSettings { enabled: boolean, words: string[], }
+export interface DictationSettings {
+/**
+ * The language the author dictates in, as an ISO 639-1 code the model understands.
+ */
+language: string,
+/**
+ * The keys that start and stop a dictation, as `Alt+Space`: modifiers, then a `KeyboardEvent.code`.
+ */
+shortcut: string, }
 
-export type SpellingEdit = { "kind": "enable", enabled: boolean, } | { "kind": "add", word: string, } | { "kind": "remove", word: string, };
+export interface SpellingSettings { enabled: boolean, words: string[],
+/**
+ * The norm rules the author turned off, kept apart from the dictionary under `norm.disabled`.
+ */
+normDisabled: NormKind[], }
+
+export type SpellingEdit = { "kind": "enable", enabled: boolean, } | { "kind": "add", word: string, } | { "kind": "remove", word: string, } | { "kind": "normRule", rule: NormKind, enabled: boolean, };
 
 export interface SpellingParagraph { id: string, text: string, }
 
@@ -1785,7 +2294,7 @@ export type DictationModel = { "kind": "absent", total: number, } | { "kind": "p
 
 export type DictationFailure = "noModel" | "permissionDenied" | "noMicrophone" | "failed";
 
-export type DictationEvent = { "kind": "listening" } | { "kind": "transcribing" } | { "kind": "text", text: string, } | { "kind": "failed", reason: DictationFailure, };
+export type DictationEvent = { "kind": "listening" } | { "kind": "transcribing" } | { "kind": "level", level: number, } | { "kind": "otherLanguage", language: string, } | { "kind": "text", text: string, } | { "kind": "failed", reason: DictationFailure, };
 
 export interface ChatBranch { id: string, label: string, }
 
@@ -1799,11 +2308,25 @@ export interface ChatProposal { id: string, target: string, label: string, quote
 
 export interface ChatTurn { id: string, branch: ChatBranch, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[], branchProposals: string[], }
 
-export interface Conversation { id: string, title: string, updatedAt: string, turns: ChatTurn[], }
+export interface Conversation { id: string, title: string, updatedAt: string,
+/**
+ * The model the author moved this conversation to; without it, the chat task's model answers.
+ */
+model: Model | null, turns: ChatTurn[], }
 
-export type ChatRequest = { "kind": "send", conversationId: string | null, branchId: string, text: string, selection: ReviewSelection | null, } | { "kind": "retry", conversationId: string, };
+export type ChatRequest = { "kind": "send", conversationId: string | null, branchId: string, text: string, selection: ReviewSelection | null,
+/**
+ * Moves the conversation to this model, from this question on.
+ */
+model: Model | null, } | { "kind": "retry", conversationId: string,
+/**
+ * Moves the conversation to this model before the failed turn runs again.
+ */
+model: Model | null, };
 
 export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: string, } | { "kind": "reject" };
+
+export type UndoScope = { "kind": "chat", conversationId: string, } | { "kind": "close", branchId: string, };
 
 export interface ChatUpdate { workId: string, conversation: Conversation, }
 
@@ -1811,10 +2334,22 @@ export interface DraftNote { advances: string, invented: string, decided: string
 
 export interface DraftCursor { blockId: string, offset: number, }
 
-export interface DraftVersion { id: string, createdAt: string, note: DraftNote, paragraphs: Run[][], discarded: boolean, }
+export interface DraftVersion { id: string, createdAt: string, note: DraftNote, paragraphs: Run[][], discarded: boolean,
+/**
+ * The model that wrote this version; none for the versions kept before the author could choose.
+ */
+model: Model | null, }
 
 export interface DraftState { versions: DraftVersion[], active: string | null, cursor: DraftCursor | null, stale: boolean, stage: ChatStage | null, }
 
-export type DraftAction = { "kind": "request", cursor: DraftCursor | null, direction: string, } | { "kind": "again", id: string, } | { "kind": "stop" } | { "kind": "restore", id: string, } | { "kind": "edit", id: string, paragraphs: Run[][], } | { "kind": "accept", id: string, } | { "kind": "discard", id: string, };
+export type DraftAction = { "kind": "request", cursor: DraftCursor | null, direction: string,
+/**
+ * Writes this draft with this model, only this time; the draft task keeps its own.
+ */
+model: Model | null, } | { "kind": "again", id: string,
+/**
+ * Writes this version with this model, only this time.
+ */
+model: Model | null, } | { "kind": "stop" } | { "kind": "restore", id: string, } | { "kind": "edit", id: string, paragraphs: Run[][], } | { "kind": "accept", id: string, } | { "kind": "discard", id: string, };
 
 export interface DraftUpdate { workId: string, branchId: string, stage: ChatStage, }

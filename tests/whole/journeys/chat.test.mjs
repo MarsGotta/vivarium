@@ -57,7 +57,9 @@ test('chat-1, chat-2, chat-3, chat-6 · a conversation and its decisions belong 
     await (await browser.$('vv-chat-proposal textarea')).setValue(rewrite);
     await (await card.$('ki-button[variant="primary"]')).click();
     await eventually(() => readFileSync(`${space}/${root}`, 'utf8'),
-      (source) => source === original.replace('La marea entre ellas', JSON.stringify(rewrite)));
+      // Accepting a proposal confirms the root that day (owner decision of 2026-12-11, R6): its header says so.
+      (source) => source === original.replace('La marea entre ellas', JSON.stringify(rewrite))
+        .replace('\n---\n', `\nverified: { by: "human:author", at: "${/at: "(\d{4}-\d{2}-\d{2})" \}/.exec(source)?.[1]}" }\n---\n`));
     await waitForText(browser, 'Aceptada', 'panel');
     const outline = readFileSync(`${space}/tidewater/outline.md`, 'utf8');
     await (await (await browser.$$('vv-chat-proposal'))[1].$('ki-button[variant="quaternary"]')).click();

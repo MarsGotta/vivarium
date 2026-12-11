@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
-import { acceptEverything, openGroup, openTheFolder, press, screenText, withBringIn } from '../support/bring-in.mjs';
+import { acceptEverything, archiveWhatCannotBeRead, openGroup, openTheFolder, press, screenText, withBringIn } from '../support/bring-in.mjs';
 import { compare, inApp, onArtboard } from '../support/bring-in-design.mjs';
 import { waitForText } from '../support/claude-review.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
@@ -131,7 +131,10 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
           { board: drawn.states, artFrame: state('.st-frame', 0), appFrame: state('section.frame') });
         await shot(app().browser, `inventory-${appearance}`);
         const words = await screenText(browser);
-        assert.ok(!/Archivar tal cual|Omitir|Ver las dos|Quedarme con la que hay|Usar la de la biblia/.test(words), 'the screen shows a control of a state that does not work');
+        // Corrected on the product owner's decision of 2026-12-11 (E4, E5): the states «Archivo que no se puede leer» and
+        // «Conflicto con un archivo que ya existe» work, and the plan and the proposal ask them. The inventory is only a
+        // list, so it still shows none of their controls.
+        assert.ok(!/Archivar tal cual|Omitir|Ver las dos|Quedarme con la que hay|Usar la de la biblia/.test(words), 'the inventory shows a decision that belongs to the plan');
 
         // Step 2: the plan.
         await press(browser, 'Ver el plan');
@@ -158,6 +161,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await openGroup(browser, 'Relaciones');
         await press(browser, 'Aceptar el grupo');
         await waitForText(browser, '4 de 4 grupos revisados');
+        // The owner's decision of 2026-12-11 (E4): the file that is not Markdown is decided before the conversion.
+        await archiveWhatCannotBeRead(browser);
         await press(browser, 'Aplicar la migración');
         await waitForText(browser, 'Convirtiendo el árbol');
         await waitForText(browser, 'Versión de antes guardada');

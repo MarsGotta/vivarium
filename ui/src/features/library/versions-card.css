@@ -1,0 +1,9 @@
+:host { display: block; }
+.versions {
+  display: flex; flex-direction: column; gap: 12px; max-width: 420px;
+  background: var(--vv-raised); padding: 20px; border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.08), 0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);
+}
+.versions-title { font-size: 15px; font-weight: 600; }
+.versions-body { font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.versions-actions { display: flex; gap: 6px; }

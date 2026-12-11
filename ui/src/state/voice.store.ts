@@ -1,5 +1,5 @@
-import { Injectable, inject, signal } from '@angular/core';
-import type { VoiceView } from '../engine/bindings';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type { CloseDecision, VoicePending, VoiceView } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 
 /** The author's voice, shown from the library. It belongs to the author space, not to a work. */
@@ -31,6 +31,16 @@ export class VoiceStore {
 
   async edit(ideal: boolean, text: string): Promise<boolean> {
     return this.change(() => this.engine.editVoice(ideal, text));
+  }
+
+  /** The voice proposals the closes left, undecided: decided here with the close's own decision. */
+  readonly pending = computed(() => this.view()?.pending ?? []);
+
+  /** Accepts or rejects a voice proposal of a close, through the close's decision, and reads the voice again. */
+  async decide(item: VoicePending, choice: CloseDecision['kind']): Promise<boolean> {
+    return this.change(() => this.engine.decideCycleClose(
+      item.workId, item.branchId, item.id, choice === 'accept' ? { kind: 'accept', edited: null } : { kind: 'reject', reason: null },
+    ));
   }
 
   private async change(job: () => Promise<unknown>): Promise<boolean> {

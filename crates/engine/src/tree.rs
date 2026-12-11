@@ -1,8 +1,10 @@
 //! A work's branches on disk: which files are branches, how they nest, how they are ordered and
 //! numbered, and how a new one is added. The kit decides the levels; nothing here names one.
 
+mod edit;
 mod locations;
 mod reorder;
+pub(crate) use edit::{archive, rename, restore};
 pub(crate) use locations::{LOCATIONS, Locations};
 pub(crate) use reorder::{movable, move_branch};
 
@@ -34,6 +36,19 @@ pub(crate) struct Node {
     pub(crate) shown: Option<NodeStatus>,
     pub(crate) planned: Option<String>,
     pub(crate) dir: Option<PathBuf>,
+    /// The name the author gave it, besides the kit's label.
+    pub(crate) name: Option<String>,
+}
+
+/// A branch the author archived: its file stays where it is, out of the tree.
+#[derive(Debug, Clone)]
+pub(crate) struct Archived {
+    pub(crate) id: String,
+    pub(crate) level: Level,
+    pub(crate) label: String,
+    pub(crate) name: Option<String>,
+    pub(crate) archived_on: Option<String>,
+    pub(crate) container: bool,
 }
 
 struct Entry {
@@ -58,6 +73,24 @@ pub(crate) fn scan(work: &Path, kit: &Kit) -> Vec<Node> {
 /// Every branch read relative to the work's opened directory, without following links.
 pub(crate) fn scan_open(work: &store::Directory, kit: &Kit) -> Vec<Node> {
     scan_package(work, Some(kit))
+}
+
+/// The branches the author archived, newest first, read relative to the work's opened directory.
+pub(crate) fn scan_archived(work: &store::Directory, kit: &Kit) -> Vec<Archived> {
+    let scan = Scan {
+        work: work.path(),
+        kit: Some(kit),
+        replacement: None,
+        directory: Some(work),
+    };
+    let mut found = Vec::new();
+    scan.archived_in(&work.path().join("branches"), &mut found);
+    found.sort_by(|a, b| {
+        b.archived_on
+            .cmp(&a.archived_on)
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    found
 }
 
 /// Reads the tree for a read-only view, using the branch's own metadata without a kit definition.
@@ -101,6 +134,7 @@ impl Scan<'_> {
             .entries(dir)
             .into_iter()
             .filter_map(|(name, is_dir)| self.entry(dir, name, is_dir))
+            .filter(|entry| !entry.info.archived)
             .collect();
         entries.sort_by(|a, b| order_cmp((a.info.order, &a.name), (b.info.order, &b.name)));
         let depth = parent.map_or(0, |at| out[at].depth + 1);
@@ -114,6 +148,41 @@ impl Scan<'_> {
                     out[index].shown = derived(out, index);
                 }
             }
+        }
+    }
+
+    fn archived_in(&self, dir: &Path, out: &mut Vec<Archived>) {
+        for (name, is_dir) in self.entries(dir) {
+            let Some(entry) = self.entry(dir, name, is_dir) else {
+                continue;
+            };
+            let sub = entry.dir.clone();
+            if !entry.info.archived {
+                if let Some(sub) = sub {
+                    self.archived_in(&sub, out);
+                }
+                continue;
+            }
+            let Some(kit) = self.kit else { continue };
+            let Some(level) = kit.level(&entry.info.level) else {
+                continue;
+            };
+            let Ok(relative) = entry.file.strip_prefix(self.work) else {
+                continue;
+            };
+            let id = relative
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/");
+            out.push(Archived {
+                id,
+                label: level.label_for(entry.info.order.unwrap_or(1)),
+                level: level.clone(),
+                name: entry.info.name,
+                archived_on: entry.info.archived_on,
+                container: sub.is_some(),
+            });
         }
     }
 
@@ -222,6 +291,7 @@ fn node(
         shown: entry.info.status.map(file_status),
         planned: entry.info.planned,
         dir: entry.dir,
+        name: entry.info.name,
     })
 }
 

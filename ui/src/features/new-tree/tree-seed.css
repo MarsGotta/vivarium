@@ -26,3 +26,4 @@ h2 { margin: 0; font-size: 13px; font-weight: 600; }
   color: var(--vv-ink); font-size: 15px; line-height: 24px;
 }
 @media (max-width: 830px) { :host { flex-basis: 45%; } }
+.zeed-field textarea.changed { color: var(--vv-add); background: var(--vv-add-bg); border-radius: 2px; }

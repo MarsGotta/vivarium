@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
 import { KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { MapEdge, MapFact } from '../../engine/bindings';
@@ -18,8 +18,11 @@ export class MapGraph {
   readonly selectedRoot = output<string>();
   readonly openRoot = output<string>();
   readonly showOnly = output<string>();
+  readonly relate = output<string>();
+  readonly knows = output<string>();
   protected readonly menuCopy = es.maps.nodeMenu;
-  private readonly menu = viewChild<ElementRef<HTMLKiMenuElement>>('menu');
+  private readonly injector = inject(Injector);
+  private readonly menu = viewChild<string, ElementRef<HTMLKiMenuElement>>('menu', { read: ElementRef });
   private readonly menuRoot = signal<string | null>(null);
   protected readonly menuAnchor = computed(() => {
     const id = this.menuRoot();
@@ -34,10 +37,11 @@ export class MapGraph {
   protected openMenu(event: Event, root: string): void {
     event.preventDefault();
     this.menuRoot.set(root);
-    queueMicrotask(() => {
+    // The menu opens once its anchor is the node that was asked for.
+    afterNextRender(() => {
       const element = this.menu()?.nativeElement;
       if (element) element.open = true;
-    });
+    }, { injector: this.injector });
   }
 
   protected chose(event: Event): void {
@@ -46,6 +50,8 @@ export class MapGraph {
     if (!root) return;
     if (value === 'open') this.openRoot.emit(root);
     else if (value === 'only') this.showOnly.emit(root);
+    else if (value === 'relation') this.relate.emit(root);
+    else if (value === 'knows') this.knows.emit(root);
   }
 
   protected readonly accent = computed(() => {

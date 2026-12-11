@@ -1,0 +1,44 @@
+:host {
+  display: contents;
+}
+
+/* The rows of the panel, as AjustesSecciones.dc.html draws them. */
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+.keys {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.capture {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--vv-moss-ink);
+}
+
+/* The drawn row says «Idioma» on the left; the select keeps its label for assistive tools, out of sight. */
+.language {
+  min-width: 160px;
+}
+
+.language::part(label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

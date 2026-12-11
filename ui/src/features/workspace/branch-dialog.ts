@@ -1,0 +1,124 @@
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
+import { KiButton, KiInput } from '@kimen/angular';
+import { agree, es, fill } from '../../copy/es';
+import type { BranchNode } from '../../engine/bindings';
+import { BranchDialogs, type BranchDialogKind } from '../../state/branch-dialogs';
+import { WorkStore } from '../../state/work.store';
+
+/** The three questions a branch asks of the author: its name, whether to archive it, and the name of a version. */
+@Component({
+  selector: 'vv-branch-dialog',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiButton, KiInput],
+  templateUrl: './branch-dialog.html',
+  styleUrl: './branch-dialog.css',
+})
+export class BranchDialog {
+  readonly dialog = input.required<BranchDialogKind>();
+  private readonly dialogs = inject(BranchDialogs);
+  private readonly store = inject(WorkStore);
+  private readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
+  protected readonly rename = es.branchRename;
+  protected readonly archive = es.branchArchive;
+  protected readonly named = es.namedVersion;
+  protected readonly edited = signal<string | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly problem = signal<string | null>(null);
+
+  /** The branch a named version is of: the one in the editor. */
+  private readonly open = computed(() => this.store.current());
+
+  protected readonly label = computed(() => {
+    const dialog = this.dialog();
+    return dialog.kind === 'named' ? this.open()?.label ?? '' : dialog.node.label;
+  });
+  protected readonly title = computed(() => {
+    const dialog = this.dialog();
+    if (dialog.kind === 'rename') return fill(this.rename.title, { label: dialog.node.label });
+    if (dialog.kind === 'archive') {
+      return fill(this.archive.title, { article: agree(es.resume.article, dialog.node.level.gender), label: dialog.node.name ?? dialog.node.label });
+    }
+    return this.named.title;
+  });
+  protected readonly initial = computed(() => {
+    const dialog = this.dialog();
+    if (dialog.kind === 'rename') return dialog.node.name ?? '';
+    return dialog.kind === 'named' ? fill(this.named.default, { label: this.label() }) : '';
+  });
+  protected readonly hint = computed(() => {
+    const dialog = this.dialog();
+    if (dialog.kind === 'rename') return fill(this.rename.hint, { label: dialog.node.label });
+    const level = this.open()?.level;
+    return level ? fill(this.named.hint, { article: agree(es.resume.article, level.gender), noun: level.noun }) : '';
+  });
+  protected readonly value = computed(() => this.edited() ?? this.initial());
+  protected readonly canSave = computed(() => {
+    const text = this.value().trim();
+    const dialog = this.dialog();
+    if (dialog.kind === 'rename') return text !== (dialog.node.name ?? '');
+    return dialog.kind === 'archive' || text !== '';
+  });
+
+  constructor() {
+    afterNextRender(() => {
+      this.modal().nativeElement.showModal();
+      const field = this.modal().nativeElement.querySelector('ki-input');
+      if (field instanceof HTMLElement) field.focus();
+    });
+  }
+
+  protected typed(event: Event): void {
+    const field = event.target;
+    if (field instanceof HTMLElement && 'value' in field && typeof field.value === 'string') {
+      this.edited.set(field.value);
+      this.problem.set(null);
+    }
+  }
+
+  protected close(event?: Event): void {
+    event?.preventDefault();
+    if (!this.busy()) this.dialogs.close();
+  }
+
+  protected async confirm(): Promise<void> {
+    if (this.busy() || !this.canSave()) return;
+    this.busy.set(true);
+    this.problem.set(null);
+    try {
+      const dialog = this.dialog();
+      if (dialog.kind === 'rename') await this.saveName(dialog.node.id);
+      else if (dialog.kind === 'archive') await this.archiveNode(dialog.node);
+      else await this.saveVersion();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async saveName(id: string): Promise<void> {
+    const name = this.value().trim();
+    if (await this.store.renameBranch(id, name || null)) this.dialogs.close();
+    else this.problem.set(this.rename.failed);
+  }
+
+  private async archiveNode(node: BranchNode): Promise<void> {
+    if (!await this.store.archiveBranch(node.id)) {
+      this.problem.set(this.archive.failed);
+      return;
+    }
+    this.dialogs.close();
+    const label = node.name ?? node.label;
+    const text = fill(this.archive.toast, { Label: label, archived: agree(this.archive.archived, node.level.gender) });
+    this.dialogs.say(text, this.archive.undo, () => void this.store.restoreBranch(node.id));
+  }
+
+  private async saveVersion(): Promise<void> {
+    const name = this.value().trim();
+    const outcome = await this.store.saveNamedVersion(name);
+    if (outcome === 'saved') {
+      this.dialogs.close();
+      this.dialogs.say(fill(this.named.saved, { name }));
+    } else {
+      this.problem.set(outcome === 'nameTaken' ? this.named.taken : outcome === 'notKept' ? this.named.notKept : outcome === 'busy' ? this.named.busy : this.named.failed);
+    }
+  }
+}

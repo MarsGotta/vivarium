@@ -4,7 +4,9 @@
 use serde::{Deserialize, Serialize};
 
 use super::units::Unit;
-use super::view::{GroupDecision, GroupKind, MigrationProblem, MigrationReport};
+use super::view::{
+    ConflictChoice, FileDecision, GroupDecision, GroupKind, MigrationProblem, MigrationReport,
+};
 
 /// Who knows a secret, and since which part.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -83,6 +85,10 @@ pub(crate) struct Record {
     pub(crate) ai: Vec<AiGroup>,
     pub(crate) decisions: Vec<(GroupKind, GroupDecision)>,
     pub(crate) corrections: Vec<Correction>,
+    /// What the author decided about each file that cannot be read, by its path in the folder.
+    pub(crate) unreadable: Vec<(String, FileDecision)>,
+    /// What the author decided about each file that is already there, by its path in the space.
+    pub(crate) conflicts: Vec<(String, ConflictChoice)>,
     pub(crate) applying: Option<Applying>,
 }
 
@@ -97,6 +103,34 @@ impl Record {
     pub(crate) fn decide(&mut self, kind: GroupKind, decision: GroupDecision) {
         self.decisions.retain(|(group, _)| *group != kind);
         self.decisions.push((kind, decision));
+    }
+
+    pub(crate) fn unreadable_decision(&self, path: &str) -> Option<FileDecision> {
+        self.unreadable
+            .iter()
+            .find(|(file, _)| file == path)
+            .map(|(_, decision)| *decision)
+    }
+
+    pub(crate) fn decide_unreadable(&mut self, path: &str, decision: Option<FileDecision>) {
+        self.unreadable.retain(|(file, _)| file != path);
+        if let Some(decision) = decision {
+            self.unreadable.push((path.to_owned(), decision));
+        }
+    }
+
+    pub(crate) fn conflict_choice(&self, path: &str) -> Option<ConflictChoice> {
+        self.conflicts
+            .iter()
+            .find(|(file, _)| file == path)
+            .map(|(_, choice)| *choice)
+    }
+
+    pub(crate) fn choose_conflict(&mut self, path: &str, choice: Option<ConflictChoice>) {
+        self.conflicts.retain(|(file, _)| file != path);
+        if let Some(choice) = choice {
+            self.conflicts.push((path.to_owned(), choice));
+        }
     }
 
     pub(crate) fn name_of(&self, id: &str, fallback: &str) -> String {

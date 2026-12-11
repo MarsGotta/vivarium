@@ -1,0 +1,11 @@
+@if (asking()) {
+  <section class="versions" [attr.aria-label]="title()">
+    <span class="versions-title">{{ title() }}</span>
+    <span class="versions-body">{{ copy.body }}</span>
+    @if (failed()) { <span class="versions-body" role="status">{{ copy.error }}</span> }
+    <div class="versions-actions">
+      <ki-button variant="primary" size="sm" (click)="allow()">{{ copy.allow }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="later()">{{ copy.later }}</ki-button>
+    </div>
+  </section>
+}

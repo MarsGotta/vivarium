@@ -25,7 +25,12 @@ pub(crate) fn inventory(scan: &Scan) -> Inventory {
         bible: count(&[Role::Character, Role::Relationships, Role::Secrets]),
         manuscript: count(&[Role::Part]),
         tone_and_skills: count(&[Role::Tone, Role::Skill]),
-        unrecognized: scan.of(Role::Unrecognized).map(|f| f.rel.clone()).collect(),
+        unrecognized: scan
+            .files
+            .iter()
+            .filter(|found| matches!(found.role, Role::Unrecognized | Role::Unreadable))
+            .map(|found| found.rel.clone())
+            .collect(),
     }
 }
 
@@ -218,10 +223,24 @@ pub(crate) fn plan(scan: &Scan, kit: &Kit) -> Vec<PlanRow> {
             PlanHow::NoAi,
         )
     }));
-    rows.extend(rows_of(
+    rows.extend(by_hand_rows(scan));
+    rows
+}
+
+/// The files nothing recognizes and the files that cannot be read: each is archived as it is, or
+/// left where it is, by the author's hand.
+fn by_hand_rows(scan: &Scan) -> Vec<PlanRow> {
+    let mut rows = rows_of(
         scan,
         Role::Unrecognized,
         "Sin reconocer",
+        PlanKind::Archived,
+        PlanHow::ByHand,
+    );
+    rows.extend(rows_of(
+        scan,
+        Role::Unreadable,
+        "No se puede leer",
         PlanKind::Archived,
         PlanHow::ByHand,
     ));

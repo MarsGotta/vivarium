@@ -1,0 +1,25 @@
+<aside class="vv-pop panel" role="dialog" [attr.aria-label]="copy.label">
+  <div class="head">
+    <span class="vv-eyebrow">{{ heading() }}</span>
+    <ki-button variant="quaternary" size="xs" (click)="closed.emit()">{{ copy.close }}</ki-button>
+  </div>
+  @if (rows.isLoading()) {
+    <span class="vv-meta" role="status">{{ copy.loading }}</span>
+  } @else if (rows.error()) {
+    <span class="vv-meta" role="status">{{ copy.failed }}</span>
+  } @else if (nothing()) {
+    <span class="vv-meta" role="status">{{ declares() ? copy.secretNothing : copy.nothing }}</span>
+  } @else {
+    <ul>
+      @for (line of lines(); track line.group.groupId) {
+        <li>
+          <button type="button" (click)="chosen.emit(line.group.groupId)">
+            <span class="where">{{ where(line.group) }}</span>
+            @if (line.knows) { <span>{{ line.knows }}</span> }
+            @if (line.unaware) { <span class="vv-meta">{{ line.unaware }}</span> }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</aside>

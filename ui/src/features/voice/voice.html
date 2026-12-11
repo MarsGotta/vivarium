@@ -19,6 +19,12 @@
       @if (view.blocked) {
         <p class="vv-meta" role="status">{{ copy.blocked }}</p>
       } @else {
+        @for (item of voice.pending(); track item.id) {
+          <ki-alert tone="neutral" [heading]="copy.pending.one">{{ pendingText(item) }}
+            <ki-button slot="actions" variant="primary" size="sm" [disabled]="voice.busy()" (click)="voice.decide(item, 'accept')">{{ copy.pending.accept }}</ki-button>
+            <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="voice.busy()" (click)="voice.decide(item, 'reject')">{{ copy.pending.reject }}</ki-button>
+          </ki-alert>
+        }
         @let kind = view.kinds[0];
         <div class="columns">
           <vv-voice-current [kind]="kind" />

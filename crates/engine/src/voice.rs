@@ -155,6 +155,7 @@ pub(crate) fn view(
             blocked: true,
             kinds: Vec::new(),
             log: Vec::new(),
+            pending: Vec::new(),
         });
     }
     let text = |role: &str| read(&space, &file(role, &kind.id));
@@ -188,10 +189,12 @@ pub(crate) fn view(
                     work: gap.work,
                     place: gap.place,
                     date: gap.date,
+                    frequency: None,
                 })
                 .collect(),
         }],
         log,
+        pending: Vec::new(),
     })
 }
 

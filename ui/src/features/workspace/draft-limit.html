@@ -1,6 +1,9 @@
 @if (drafts.limit()) {
   <div class="limit">
-    <ki-alert tone="warning" [heading]="copy.limit">{{ copy.limitBody }}
+    <ki-alert tone="warning" [heading]="heading()">{{ copy.limitBody }}@if (drafts.codexOffered()) { {{ copy.limitCodex }}}
+      @if (drafts.codexOffered()) {
+        <ki-button slot="actions" variant="secondary" size="sm" (click)="drafts.useCodex()">{{ copy.useCodex }}</ki-button>
+      }
       <ki-button slot="actions" variant="quaternary" size="sm" (click)="drafts.limit.set(false)">{{ copy.wait }}</ki-button>
     </ki-alert>
     <span class="vv-meta">{{ copy.limitNote }}</span>

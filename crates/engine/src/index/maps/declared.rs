@@ -101,6 +101,10 @@ impl Root {
     fn read(source: &RootSource) -> Option<Self> {
         let parts = split(&source.source);
         let header = RootHeader::read(parts.front)?;
+        // An obsolete root stays on disk and leaves the map.
+        if header.status() == "deprecated" {
+            return None;
+        }
         let links = paths(
             &source.id,
             header
@@ -144,7 +148,11 @@ impl Root {
         }
     }
 
-    fn known_by(&self, scope: &Scope<'_>) -> BTreeMap<&str, Knowledge> {
+    pub(super) fn declares_knowledge(&self) -> bool {
+        !self.knowledge.is_empty()
+    }
+
+    pub(super) fn known_by(&self, scope: &Scope<'_>) -> BTreeMap<&str, Knowledge> {
         let mut states = BTreeMap::new();
         for entry in &self.knowledge {
             let state = match entry.since.as_deref() {

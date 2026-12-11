@@ -31,6 +31,26 @@ pub(crate) struct VoiceProposal {
     pub(crate) cut: Option<String>,
 }
 
+/// A change to the plan of the part's episode, quoting an exact passage of its body.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PlanProposal {
+    /// An exact passage of the plan's body.
+    pub(crate) quote: String,
+    /// What the passage becomes: the quote with the open point added or settled.
+    pub(crate) replacement: String,
+    /// In Spanish, in one sentence, what is still left for the author to decide.
+    pub(crate) question: String,
+}
+
+/// One entry for the author's practice log: what the part showed about what they practise.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PracticeProposal {
+    /// In Spanish, a short note of what the part showed about what the practice guide asks.
+    pub(crate) entry: String,
+}
+
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Toward {
@@ -43,6 +63,11 @@ pub(crate) type VoiceWriter =
 pub(crate) type VoiceReader =
     Box<dyn Fn(&store::Directory) -> Result<String, EngineError> + Send + Sync>;
 
+pub(crate) type PlanWriter =
+    Box<dyn Fn(&store::Directory, PlanProposal) -> Result<String, EngineError> + Send + Sync>;
+pub(crate) type PracticeWriter =
+    Box<dyn Fn(&store::Directory, PracticeProposal) -> Result<String, EngineError> + Send + Sync>;
+
 pub(crate) type Writer =
     Box<dyn Fn(&store::Directory, Change) -> Result<String, EngineError> + Send + Sync>;
 pub(crate) type Completion = Box<dyn FnOnce() -> Result<(), EngineError> + Send>;
@@ -52,6 +77,10 @@ pub(crate) struct Run {
     pub(crate) write: Writer,
     pub(crate) voice: VoiceWriter,
     pub(crate) read_voice: VoiceReader,
+    /// The episode's plan, as a branch path, and the writer of its proposals; none without a plan.
+    pub(crate) plan: Option<(String, PlanWriter)>,
+    /// The practice guide's text and the writer of the practice log's proposals.
+    pub(crate) practice: Option<(VoiceReader, PracticeWriter)>,
     pub(crate) complete: Completion,
     pub(crate) audit: Arc<store::ReviewIntegrity>,
     pub(crate) result: Sender<ReviewStage>,
@@ -63,6 +92,8 @@ pub(super) struct Scope {
     pub(super) write: Writer,
     pub(super) voice: VoiceWriter,
     pub(super) read_voice: VoiceReader,
+    pub(super) plan: Option<(String, PlanWriter)>,
+    pub(super) practice: Option<(VoiceReader, PracticeWriter)>,
 }
 
 pub(crate) fn start(
@@ -73,6 +104,8 @@ pub(crate) fn start(
         write,
         voice,
         read_voice,
+        plan,
+        practice,
         complete,
         audit,
         result,
@@ -85,6 +118,8 @@ pub(crate) fn start(
         write,
         voice,
         read_voice,
+        plan,
+        practice,
     });
     review::spawn("vivarium-close", stop, move |running, runtime| {
         let mut stage = match agent.claude() {
@@ -117,8 +152,19 @@ async fn run(
           author writes today (toward current), quoting an exact passage of the part. Only when read_voice
           says polish is true, also use it toward ideal, for a gap between the current voice and the ideal
           one, quoting the passage and the part to cut. Propose nothing toward ideal when polish is false.
-          Do not write any files.",
+          Do not write any files.{plan}{practice}",
         scope.branch,
+        plan = scope.plan.as_ref().map_or_else(String::new, |(path, _)| format!(
+            " The plan of this part's episode is the branch {path:?}: read it with read_branch and, only if \
+             the part leaves a point of it open, use propose_plan with an exact quote of the plan, the \
+             replacement and the question left for the author to decide."
+        )),
+        practice = if scope.practice.is_some() {
+            " Read the author's practice guide with read_practice_guide and, if the part shows something \
+             about what it asks, use propose_practice_entry once with a short note in Spanish."
+        } else {
+            ""
+        },
     );
     review::audited_run(server, claude, &prompt, &scope.stop, audit, &|_| {}, true).await
 }

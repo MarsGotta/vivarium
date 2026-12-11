@@ -1,4 +1,4 @@
-// gdd:settings-1, settings-4, settings-5, settings-6
+// gdd:settings-1, settings-4, settings-5, settings-6, reveal-in-finder-1
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
@@ -9,7 +9,7 @@ import { fakeClaude, startReview, waitForText } from '../support/claude-review.m
 import { openComments, makeReviewSpace } from '../support/review-comments.mjs';
 import { goToSection, installCodex, loadedModels, openSection, press } from '../support/settings.mjs';
 import { removeSpace } from '../support/space.mjs';
-import { eventually, waitForLibrary } from '../support/ui.mjs';
+import { eventually, page, waitForLibrary } from '../support/ui.mjs';
 
 // Where two measured values differ, one path to each difference: what a failed comparison reports.
 function differences(actual, drawn, at = '') {
@@ -138,6 +138,9 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     // Salud del proyecto is a ki-list of ki-list-item rows, as Ajustes.dc.html draws it.
     await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-health-settings ki-list ki-list-item ki-status[slot="start"]'))),
       Boolean, { message: 'the health checks as list items with a leading status' });
+    // Corrected for the live checks (project-health-live-2, owner decision of 2026-12-11): the rows for the connections and the
+    // dictation arrive a moment after the first ones, and a row that has just come in is still fading in until it is looked at.
+    await eventually(() => page(browser, 'shownText', null), (shown) => shown.includes('Dictado e índice'), { message: 'the live health rows' });
     await checkContrast(browser, 'Modelos y salud', ['Ajustes', 'Modelos y salud', 'Qué modelo hace cada tarea', 'Chat', 'Consistencia', 'Claude',
       'Pulir mi voz', 'Salud del proyecto', 'Comprobaciones sin IA. Nunca impiden escribir.']);
 
@@ -159,7 +162,11 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     assert.ok(await browser.execute(() => [...document.querySelectorAll('vv-space-settings .line')].some((line) =>
       line.textContent.includes('Versiones') && line.textContent.includes('Se guardan en esta carpeta') && line.querySelector('ki-status[tone="success"]'))),
     'the Versiones row with its green status is drawn');
-    await checkContrast(browser, 'Espacio de autoría', ['Carpeta', 'Cambiar de espacio', 'Elegir otra carpeta…', 'Todo es Markdown']);
+    // reveal-in-finder-1: the Carpeta line carries the quiet button the artboard draws (its look is compared line by line above).
+    assert.ok(await browser.execute(() => [...document.querySelectorAll('vv-space-settings .line')].some((line) =>
+      line.textContent.includes('Carpeta') && line.querySelector('ki-button[variant="quaternary"]')?.textContent.trim() === 'Mostrar en el Finder')),
+    'the Carpeta line shows «Mostrar en el Finder»');
+    await checkContrast(browser, 'Espacio de autoría', ['Carpeta', 'Mostrar en el Finder', 'Cambiar de espacio', 'Elegir otra carpeta…', 'Todo es Markdown']);
   });
 
   test(`settings-6 · the usage-limit notice matches the ${appearance} artboard and keeps its contrast`, async (t) => {

@@ -27,6 +27,11 @@ export class DraftCard {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly ready = signal(false);
   protected readonly copy = es.drafts;
+  /** Who wrote the draft: Codex when it did, Claude otherwise (the versions kept before the choice existed). */
+  protected title(model: 'claude' | 'codex' | null): string {
+    return fill(this.copy.model, { model: es.settings.modelNames[model ?? 'claude'] });
+  }
+
   protected readonly versionLabel = computed(() => fill(this.copy.version, {
     current: String(this.drafts.activeIndex() + 1), total: String(this.drafts.versions().length),
   }));

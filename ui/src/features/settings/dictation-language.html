@@ -1,0 +1,11 @@
+<div class="line">
+  <span class="grow">{{ copy.settings.language }}</span>
+  <ki-select class="language" size="xs" [label]="copy.settings.language" [value]="dictation.settings().language" (change)="choose($event)">
+    @for (language of languages; track language.code) {
+      <ki-option [value]="language.code">{{ language.name }}</ki-option>
+    }
+  </ki-select>
+</div>
+@if (failed()) {
+  <p class="vv-meta" role="status">{{ copy.settings.languageFailed }}</p>
+}

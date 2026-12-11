@@ -3,6 +3,7 @@
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
     <span class="bar-title">{{ copy.heading }}</span>
     <div class="grow" data-tauri-drag-region></div>
+    <vv-guide-button />
     <ki-button variant="quaternary" size="sm" (click)="connections.open()">{{ connectionsCopy.open }}</ki-button>
     <ki-icon-button variant="quaternary" size="sm" [label]="copy.settings" (click)="openSettings()"><ki-icon name="settings" /></ki-icon-button>
   </header>
@@ -22,6 +23,8 @@
             <ki-button variant="secondary" size="sm" (click)="migration.start()">{{ copy.bringIn }}</ki-button>
           }
         </div>
+
+        <vv-versions-card [path]="current.path" />
 
         <vv-stopped-list />
 
@@ -81,16 +84,9 @@
           </div>
         }
 
-        <section class="yours">
-          <h2>{{ copy.yours }}</h2>
-          <ki-list [label]="copy.heading" class="yours-list">
-            <ki-list-item>
-              <ki-icon slot="start" name="feather" aria-hidden="true" />
-              <a href="#" (click)="$event.preventDefault(); voice.show()">{{ copy.voice }}</a>
-              <span slot="secondary">{{ copy.voiceNote }}</span>
-            </ki-list-item>
-          </ki-list>
-        </section>
+        <vv-upcoming [works]="works()" />
+
+        <vv-yours />
 
         @for (saved of drafts(); track saved.id) {
           <ki-card variant="outlined" class="saved-draft">

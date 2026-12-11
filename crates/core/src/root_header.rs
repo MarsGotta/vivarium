@@ -12,6 +12,20 @@ mod records;
 const FORMER_NAMES: &str = "x-vivarium-former-names";
 const ALIASES: &str = "x-vivarium-alias";
 const ORDER: &str = "x-vivarium-order";
+const PREVIOUS_STATUS: &str = "x-vivarium-previous-status";
+const VERIFIED: &str = "verified";
+const AUTHOR: &str = "human:author";
+const DEPRECATED: &str = "deprecated";
+const NO_STATUS: &str = "absent";
+
+/// What is wrong with a header that cannot be used as a root's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeaderFault {
+    /// The YAML reads, but it names no type.
+    MissingType,
+    /// The YAML does not read.
+    Unreadable,
+}
 
 /// The parsed mapping and the exact YAML between the Markdown fences.
 pub struct RootHeader<'a> {
@@ -26,6 +40,26 @@ impl<'a> RootHeader<'a> {
     /// Reads an OKF front matter, rejecting invalid YAML and absent or empty types.
     #[must_use]
     pub fn read(front: &'a str) -> Option<Self> {
+        Self::parse(front).filter(Self::type_is_set)
+    }
+
+    /// Why a header that `read` refuses cannot be used, or none when it can.
+    #[must_use]
+    pub fn fault(front: &str) -> Option<HeaderFault> {
+        match RootHeader::parse(front) {
+            None => Some(HeaderFault::Unreadable),
+            Some(header) if !header.type_is_set() => Some(HeaderFault::MissingType),
+            Some(_) => None,
+        }
+    }
+
+    fn type_is_set(&self) -> bool {
+        self.text("type")
+            .is_some_and(|value| !value.trim().is_empty())
+    }
+
+    /// Reads a header whose YAML is valid, whether or not it names a type.
+    fn parse(front: &'a str) -> Option<Self> {
         let yaml = yaml_between_fences(front)?;
         let start = front.find('\n')? + 1;
         let end = start + yaml.len();
@@ -34,7 +68,7 @@ impl<'a> RootHeader<'a> {
             return None;
         }
         let mapping = read_mapping(yaml)?;
-        let header = Self {
+        Some(Self {
             yaml,
             mapping,
             offsets: yaml
@@ -44,11 +78,7 @@ impl<'a> RootHeader<'a> {
                 .collect(),
             opening: &front[..start],
             closing: &front[end..],
-        };
-        header
-            .text("type")
-            .filter(|value| !value.trim().is_empty())?;
-        Some(header)
+        })
     }
 
     /// Recognises malformed concepts while skipping Markdown without a declared concept type.
@@ -257,6 +287,55 @@ impl<'a> RootHeader<'a> {
         self.append_item(ALIASES, &quoted, |header| header.aliases() == wanted)
     }
 
+    /// Drops every entry equal to `alias` from the alias sequence, keeping each other entry and its
+    /// formatting. `None` when the list is written in a way whose spans cannot be told apart safely.
+    #[must_use]
+    pub fn without_alias(&self, alias: &str) -> Option<String> {
+        let current = self.aliases();
+        let wanted: Vec<String> = current
+            .iter()
+            .filter(|name| *name != alias)
+            .cloned()
+            .collect();
+        if wanted.len() == current.len() {
+            return Some(self.unchanged());
+        }
+        let node = self.node(ALIASES)?;
+        let flow = self.yaml[self.range(node)?.start..].starts_with('[');
+        let mut yaml = self.yaml.to_owned();
+        for item in node
+            .data
+            .as_sequence()?
+            .iter()
+            .rev()
+            .filter(|item| item.data.as_str() == Some(alias))
+        {
+            let span = self.range(item)?;
+            let cut = if flow {
+                let after = yaml[span.end..].trim_start();
+                if let Some(rest) = after.strip_prefix(',') {
+                    span.start..yaml.len() - rest.trim_start().len()
+                } else {
+                    let before = yaml[..span.start].trim_end();
+                    before
+                        .strip_suffix(',')
+                        .map_or(span.clone(), |kept| kept.len()..span.end)
+                }
+            } else {
+                let line = self.line_start(span.start);
+                if yaml[line..span.start].trim() != "-" {
+                    return None;
+                }
+                let end = yaml[span.end..]
+                    .find('\n')
+                    .map_or(yaml.len(), |at| span.end + at + 1);
+                line..end
+            };
+            yaml.replace_range(cut, "");
+        }
+        self.check(ALIASES, &yaml, |header| header.aliases() == wanted)
+    }
+
     /// The titles this root held before its current name.
     #[must_use]
     pub fn former_names(&self) -> Vec<String> {
@@ -279,6 +358,149 @@ impl<'a> RootHeader<'a> {
             })?
         };
         RootHeader::read(&front)?.with_text("title", name)
+    }
+
+    /// Who confirmed the root and when, read from `verified: { by, at }`.
+    #[must_use]
+    pub fn verified(&self) -> Option<(&str, &str)> {
+        let node = &self.node(VERIFIED)?.data;
+        Some((
+            node.as_mapping_get("by")?.data.as_str()?,
+            node.as_mapping_get("at")?.data.as_str()?,
+        ))
+    }
+
+    /// Records that the author confirmed the root on `date`, touching only that field.
+    #[must_use]
+    pub fn with_verified(&self, date: &str) -> Option<String> {
+        let value = format!("{{ by: \"{AUTHOR}\", at: {} }}", quote(date));
+        if self.verified() == Some((AUTHOR, date)) {
+            return Some(self.unchanged());
+        }
+        let yaml = match self.node(VERIFIED) {
+            None => self.insertion(&format!("{VERIFIED}: {value}"))?,
+            Some(node) if node.data.as_mapping().is_some() => {
+                let span = self.range(node)?;
+                if !self.yaml[span.start..].starts_with('{')
+                    || !self.yaml[span.end..].starts_with('}')
+                {
+                    return None;
+                }
+                self.splice(span.start..span.end + 1, &value)
+            }
+            Some(_) => return None,
+        };
+        self.check(VERIFIED, &yaml, |header| {
+            header.verified() == Some((AUTHOR, date))
+        })
+    }
+
+    /// Takes a type into a header that names none, keeping every other byte.
+    #[must_use]
+    pub fn with_type(front: &str, kind: &str) -> Option<String> {
+        let header = RootHeader::parse(front)?;
+        if header.type_is_set() {
+            return None;
+        }
+        let emptied = if header.node("type").is_some() {
+            header.without("type")?
+        } else {
+            front.to_owned()
+        };
+        let header = RootHeader::parse(&emptied)?;
+        let yaml = header.insertion(&format!("type: {}", quote(kind)))?;
+        let source = format!("{}{yaml}{}", header.opening, header.closing);
+        RootHeader::read(&source)
+            .is_some_and(|read| read.text("type") == Some(kind))
+            .then_some(source)
+    }
+
+    /// Takes a one-line top-level entry out of the header, keeping every other byte.
+    #[must_use]
+    pub fn without(&self, key: &str) -> Option<String> {
+        let (name, value) = self
+            .mapping
+            .data
+            .as_mapping()?
+            .iter()
+            .find(|(name, _)| name.data.as_str() == Some(key))?;
+        let name = self.range(name)?;
+        let start = self.line_start(name.start);
+        let after = self
+            .range(value)
+            .map_or(name.end, |span| span.end.max(name.end));
+        let end = self.yaml[after..]
+            .find('\n')
+            .map_or(self.yaml.len(), |at| after + at + 1);
+        let single = !self.yaml[start..end - usize::from(end > start)].contains('\n')
+            && !self.yaml[end..].starts_with([' ', '\t', '-']);
+        if !single || start != name.start {
+            return None;
+        }
+        let yaml = self.splice(start..end, "");
+        let source = format!("{}{yaml}{}", self.opening, self.closing);
+        let removed = {
+            let next = RootHeader::parse(&source)?;
+            let count =
+                |header: &RootHeader<'_>| header.mapping.data.as_mapping().map(|map| map.len());
+            next.node(key).is_none() && count(&next).map(|n| n + 1) == count(self)
+        };
+        removed.then_some(source)
+    }
+
+    /// Sets a one-word value, keeping the quotes and the comment the entry already has.
+    fn with_word(&self, key: &str, word: &str) -> Option<String> {
+        if self.text(key) == Some(word) {
+            return Some(self.unchanged());
+        }
+        let yaml = match self.node(key) {
+            Some(node) if node.data.is_string() => self.splice(self.scalar_span(node)?, word),
+            Some(_) => return None,
+            None => self.insertion(&format!("{key}: {word}"))?,
+        };
+        self.check(key, &yaml, |header| header.text(key) == Some(word))
+    }
+
+    /// Turns the root obsolete, remembering the status it had and, when given, what replaces it.
+    #[must_use]
+    pub fn deprecated(&self, replacement: Option<&str>) -> Option<String> {
+        if self.status() == DEPRECATED {
+            return None;
+        }
+        let previous = if self.node("status").is_some() {
+            self.status()
+        } else {
+            NO_STATUS
+        };
+        let noted = self.with_word(PREVIOUS_STATUS, previous)?;
+        let mut front = RootHeader::read(&noted)?.with_word("status", DEPRECATED)?;
+        if let Some(target) = replacement {
+            let next = RootHeader::read(&front)?.with_text("superseded_by", target)?;
+            front = next;
+        }
+        Some(front)
+    }
+
+    /// Brings an obsolete root back to the status it had, forgetting the note it left.
+    #[must_use]
+    pub fn reactivated(&self) -> Option<String> {
+        if self.status() != DEPRECATED || self.node("superseded_by").is_some() {
+            return None;
+        }
+        let previous = self
+            .text(PREVIOUS_STATUS)
+            .filter(|status| !status.is_empty() && *status != DEPRECATED)
+            .unwrap_or("draft");
+        let restored = if previous == NO_STATUS {
+            self.without("status")?
+        } else {
+            self.with_word("status", previous)?
+        };
+        Some(
+            RootHeader::read(&restored)
+                .and_then(|header| header.without(PREVIOUS_STATUS))
+                .unwrap_or(restored),
+        )
     }
 
     /// Rewrites only the path values a caller identifies, preserving scalar quoting and layout.
@@ -533,5 +755,142 @@ mod tests {
             header.and_then(|header| header.with_text("title", "New name")),
             None
         );
+    }
+    #[test]
+    fn a_header_without_a_type_takes_one_and_keeps_every_other_byte() {
+        let front = "---\r\ntitle: 'La madre de Theo' # note\r\nx-vivarium-alias: []\r\n---\r\n";
+        assert_eq!(RootHeader::fault(front), Some(HeaderFault::MissingType));
+        let fixed = RootHeader::with_type(front, "Character");
+        assert_eq!(
+            fixed.as_deref(),
+            Some(
+                "---\r\ntitle: 'La madre de Theo' # note\r\nx-vivarium-alias: []\r\ntype: \"Character\"\r\n---\r\n"
+            )
+        );
+        assert!(RootHeader::read(&fixed.unwrap_or_default()).is_some());
+        let empty = "---\ntype:\ntitle: Theo\n---\n";
+        assert_eq!(
+            RootHeader::with_type(empty, "Place").as_deref(),
+            Some("---\ntitle: Theo\ntype: \"Place\"\n---\n")
+        );
+        assert_eq!(
+            RootHeader::with_type("---\ntype: Place\n---\n", "Object"),
+            None
+        );
+        assert_eq!(
+            RootHeader::fault("---\ntitle: [missing\n---\n"),
+            Some(HeaderFault::Unreadable)
+        );
+        assert_eq!(RootHeader::fault("---\ntype: Place\n---\n"), None);
+    }
+
+    #[test]
+    fn deprecating_remembers_the_status_and_reactivating_restores_it() {
+        let front = "---\ntype: Character\ntitle: Theo\nstatus: stable # firm\n---\n";
+        let header = RootHeader::read(front);
+        let deprecated = header.and_then(|header| header.deprecated(None));
+        assert_eq!(
+            deprecated.as_deref(),
+            Some(
+                "---\ntype: Character\ntitle: Theo\nstatus: deprecated # firm\nx-vivarium-previous-status: stable\n---\n"
+            )
+        );
+        let restored = deprecated
+            .as_deref()
+            .and_then(RootHeader::read)
+            .and_then(|header| header.reactivated());
+        assert_eq!(restored.as_deref(), Some(front));
+    }
+
+    #[test]
+    fn a_root_without_a_status_comes_back_without_one() {
+        let front = "---\ntype: Character\ntitle: Theo\n---\n";
+        let deprecated = RootHeader::read(front).and_then(|header| header.deprecated(None));
+        assert_eq!(
+            deprecated.as_deref(),
+            Some(
+                "---\ntype: Character\ntitle: Theo\nx-vivarium-previous-status: absent\nstatus: deprecated\n---\n"
+            )
+        );
+        let back = deprecated
+            .as_deref()
+            .and_then(RootHeader::read)
+            .and_then(|header| header.reactivated());
+        assert_eq!(back.as_deref(), Some(front));
+    }
+
+    #[test]
+    fn a_replacement_is_written_as_superseded_by() {
+        let front = "---\ntype: Character\ntitle: Theo\n---\n";
+        let next = RootHeader::read(front)
+            .and_then(|header| header.deprecated(Some("/roots/characters/nora-vance.md")));
+        let next = next.unwrap_or_default();
+        let header = RootHeader::read(&next);
+        assert_eq!(header.as_ref().map(RootHeader::status), Some("deprecated"));
+        assert_eq!(
+            header.and_then(|header| header.text("superseded_by").map(str::to_owned)),
+            Some("/roots/characters/nora-vance.md".to_owned())
+        );
+    }
+
+    #[test]
+    fn verification_is_read_and_written_by_the_author_only_when_asked() {
+        let front = "---\ntype: Secret\ntitle: Las cartas\n---\n";
+        let header = RootHeader::read(front);
+        assert_eq!(header.as_ref().and_then(RootHeader::verified), None);
+        let stamped = header
+            .and_then(|header| header.with_verified("2026-11-21"))
+            .unwrap_or_default();
+        assert_eq!(
+            stamped,
+            "---\ntype: Secret\ntitle: Las cartas\nverified: { by: \"human:author\", at: \"2026-11-21\" }\n---\n"
+        );
+        let again =
+            RootHeader::read(&stamped).and_then(|header| header.with_verified("2026-12-01"));
+        assert_eq!(
+            again.as_deref(),
+            Some(
+                "---\ntype: Secret\ntitle: Las cartas\nverified: { by: \"human:author\", at: \"2026-12-01\" }\n---\n"
+            )
+        );
+        assert_eq!(
+            RootHeader::read(&stamped).and_then(|header| header
+                .verified()
+                .map(|(by, at)| (by.to_owned(), at.to_owned()))),
+            Some(("human:author".to_owned(), "2026-11-21".to_owned()))
+        );
+    }
+
+    #[test]
+    fn dropping_an_alias_keeps_every_other_entry_and_the_layout() {
+        let cases = [
+            (
+                "---\ntype: Place\nx-vivarium-alias: [el muelle, La lonja, \"el puerto\"] # c\n---\n",
+                "el muelle",
+                "---\ntype: Place\nx-vivarium-alias: [La lonja, \"el puerto\"] # c\n---\n",
+            ),
+            (
+                "---\ntype: Place\nx-vivarium-alias: [La lonja, el muelle]\n---\n",
+                "el muelle",
+                "---\ntype: Place\nx-vivarium-alias: [La lonja]\n---\n",
+            ),
+            (
+                "---\r\ntype: Place\r\nx-vivarium-alias:\r\n  - 'el muelle' # c\r\n  - La lonja\r\nnext: [2]\r\n---\r\n",
+                "el muelle",
+                "---\r\ntype: Place\r\nx-vivarium-alias:\r\n  - La lonja\r\nnext: [2]\r\n---\r\n",
+            ),
+            (
+                "---\ntype: Place\nx-vivarium-alias: [La lonja]\n---\n",
+                "el muelle",
+                "---\ntype: Place\nx-vivarium-alias: [La lonja]\n---\n",
+            ),
+        ];
+        for (front, alias, expected) in cases {
+            assert_eq!(
+                RootHeader::read(front).and_then(|header| header.without_alias(alias)),
+                Some(expected.to_owned()),
+                "{front}"
+            );
+        }
     }
 }

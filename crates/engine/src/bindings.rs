@@ -1,4 +1,6 @@
-use crate::{DraftAction, DraftCursor, DraftNote, DraftState, DraftUpdate, DraftVersion};
+use crate::{
+    DraftAction, DraftCursor, DraftNote, DraftState, DraftUpdate, DraftVersion, SameModelReason,
+};
 use ts_rs::{Config, TS};
 
 use crate::comments::{
@@ -6,26 +8,31 @@ use crate::comments::{
     CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
 };
 use crate::migration::{
-    DraftFrom, GroupDecision, GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind,
-    Migration, MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem, MigrationReport,
-    MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow,
+    ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision, GroupKind,
+    HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration, MigrationConflict,
+    MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem, MigrationReport,
+    MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
 };
 use crate::payload::{
-    AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchMove, BranchNode,
-    BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseProposal, CloseStatus, CodexStatus,
-    CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose, DiscussionRequest, DocumentKind,
-    ErrorCode, Follow, Gender, LevelInfo, MovedBranch, NodeStatus, NormKind, NormPiece, NormReport,
-    NormSlip, OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo,
-    PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection,
-    ReviewStage, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootGroup,
-    RootRecordEdit, RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt,
-    SpaceStatus, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView,
-    VoiceLog, VoicePassage, VoiceToward, VoiceView, WhereWeAre, WorkDocument, WorkSummary,
-    WorkView,
+    AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
+    BranchNode, BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal,
+    CloseStatus, CodexStatus, CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose,
+    DiscussionRequest, DocumentKind, ErrorCode, Follow, GapFrequency, GapSince, Gender, LevelInfo,
+    MovedBranch, NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport, NormSlip,
+    OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome,
+    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage,
+    RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootGroup, RootRecordEdit,
+    RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus,
+    TreeEdit, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView,
+    VoiceLog, VoicePassage, VoicePending, VoiceToward, VoiceView, WhereWeAre, WorkDocument,
+    WorkSummary, WorkView,
 };
-use crate::settings::{Font, Model, ModelSettings, Task, TaskModel, TextSettings, Width};
-use crate::space::Appearance;
+use crate::settings::{
+    DictationSettings, Font, Model, ModelSettings, Task, TaskModel, TextSettings, Width,
+};
+use crate::space::{Appearance, PlannedDelivery, VersionsState};
 
+use crate::payload::VoiceEvidence;
 use crate::{MapStyle, index::map_declarations};
 
 use crate::language::{
@@ -63,6 +70,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
     .into_iter()
     .chain(comment_declarations(cfg))
     .chain(branch_declarations(cfg))
+    .chain(shell_declarations(cfg))
     .chain(space_declarations(cfg))
     .chain(close_declarations(cfg))
     .chain(root_declarations(cfg))
@@ -70,7 +78,18 @@ fn declarations(cfg: &Config) -> Vec<String> {
     .chain(mention_declarations(cfg))
     .chain(review_declarations(cfg))
     .chain(metrics_declarations(cfg))
+    .chain(language_declarations(cfg))
     .collect()
+}
+
+/// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
+fn language_declarations(cfg: &Config) -> [String; 4] {
+    [
+        crate::UnknownNameCard::decl(cfg),
+        crate::FlatStretch::decl(cfg),
+        crate::IgnoredWords::decl(cfg),
+        crate::IgnoreEdit::decl(cfg),
+    ]
 }
 
 fn branch_declarations(cfg: &Config) -> [String; 26] {
@@ -104,17 +123,35 @@ fn branch_declarations(cfg: &Config) -> [String; 26] {
     ]
 }
 
-fn close_declarations(cfg: &Config) -> [String; 4] {
+/// The shapes of the workspace shell: archived branches, edits to the tree, named versions.
+fn shell_declarations(cfg: &Config) -> [String; 6] {
+    use crate::engine::{PracticeGuide, SpaceDocument, SpaceDocumentView};
+    [
+        SpaceDocument::decl(cfg),
+        SpaceDocumentView::decl(cfg),
+        PracticeGuide::decl(cfg),
+        ArchivedBranch::decl(cfg),
+        TreeEdit::decl(cfg),
+        NamedOutcome::decl(cfg),
+    ]
+}
+
+fn close_declarations(cfg: &Config) -> [String; 5] {
     [
         CloseStatus::decl(cfg),
+        CloseKind::decl(cfg),
         CloseDecision::decl(cfg),
         CloseProposal::decl(cfg),
         CycleClose::decl(cfg),
     ]
 }
 
-fn voice_declarations(cfg: &Config) -> [String; 7] {
+fn voice_declarations(cfg: &Config) -> [String; 11] {
     [
+        VoiceEvidence::decl(cfg),
+        VoicePending::decl(cfg),
+        GapFrequency::decl(cfg),
+        GapSince::decl(cfg),
         VoiceToward::decl(cfg),
         VoiceChange::decl(cfg),
         VoicePassage::decl(cfg),
@@ -125,9 +162,10 @@ fn voice_declarations(cfg: &Config) -> [String; 7] {
     ]
 }
 
-fn metrics_declarations(cfg: &Config) -> [String; 10] {
+fn metrics_declarations(cfg: &Config) -> [String; 11] {
     [
         HealthFinding::decl(cfg),
+        crate::ConnectionProblem::decl(cfg),
         Presence::decl(cfg),
         RepeatedWord::decl(cfg),
         IndexedCraft::decl(cfg),
@@ -140,17 +178,19 @@ fn metrics_declarations(cfg: &Config) -> [String; 10] {
     ]
 }
 
-fn space_declarations(cfg: &Config) -> [String; 16] {
+fn space_declarations(cfg: &Config) -> [String; 18] {
     use crate::{
         CreatedTree, FolderEntry, FolderEntryKind, FolderPreview, KitChoice, NewTreeOptions,
-        RootDecision, RootIdea, RootIdeaCard, SpaceChoice, TreeDetails, TreeDraft, TreeReply,
-        TreeTurn, WorkForm, Zeed,
+        RevealTarget, RootDecision, RootIdea, RootIdeaCard, SpaceChoice, SystemPane, TreeDetails,
+        TreeDraft, TreeReply, TreeTurn, WorkForm, Zeed,
     };
     [
         FolderEntryKind::decl(cfg),
         FolderEntry::decl(cfg),
         FolderPreview::decl(cfg),
         SpaceChoice::decl(cfg),
+        RevealTarget::decl(cfg),
+        SystemPane::decl(cfg),
         WorkForm::decl(cfg),
         KitChoice::decl(cfg),
         Zeed::decl(cfg),
@@ -214,11 +254,12 @@ fn mention_declarations(cfg: &Config) -> [String; 6] {
     ]
 }
 
-fn review_declarations(cfg: &Config) -> [String; 8] {
+fn review_declarations(cfg: &Config) -> [String; 9] {
     [
         ClaudeStatus::decl(cfg),
         CodexStatus::decl(cfg),
         ConsistencyProvider::decl(cfg),
+        SameModelReason::decl(cfg),
         ReviewLens::decl(cfg),
         ReviewStage::decl(cfg),
         ReviewSelection::decl(cfg),
@@ -227,7 +268,7 @@ fn review_declarations(cfg: &Config) -> [String; 8] {
     ]
 }
 
-fn chat_declarations(cfg: &Config) -> [String; 10] {
+fn chat_declarations(cfg: &Config) -> [String; 11] {
     use crate::ai::chat::*;
     [
         ChatBranch::decl(cfg),
@@ -239,7 +280,17 @@ fn chat_declarations(cfg: &Config) -> [String; 10] {
         Conversation::decl(cfg),
         ChatRequest::decl(cfg),
         ChatAction::decl(cfg),
+        UndoScope::decl(cfg),
         ChatUpdate::decl(cfg),
+    ]
+}
+
+/// The library's own types: versions, planned deliveries
+fn library_declarations(cfg: &Config) -> Vec<String> {
+    vec![
+        crate::ZeedField::decl(cfg),
+        PlannedDelivery::decl(cfg),
+        VersionsState::decl(cfg),
     ]
 }
 
@@ -262,6 +313,12 @@ fn migration_declarations(cfg: &Config) -> Vec<String> {
         MigrationProblem::decl(cfg),
         HandReason::decl(cfg),
         HandFile::decl(cfg),
+        FileDecision::decl(cfg),
+        UnreadableFile::decl(cfg),
+        ConflictChoice::decl(cfg),
+        ConflictKind::decl(cfg),
+        MigrationConflict::decl(cfg),
+        ConflictTexts::decl(cfg),
         MigrationReport::decl(cfg),
         Migration::decl(cfg),
     ]
@@ -309,7 +366,9 @@ pub fn bindings() -> String {
     let body: Vec<String> = declarations(&cfg)
         .into_iter()
         .chain(migration_declarations(&cfg))
+        .chain(library_declarations(&cfg))
         .chain(map_declarations(&cfg))
+        .chain(crate::roots::declarations(&cfg))
         .chain([
             Appearance::decl(&cfg),
             Task::decl(&cfg),
@@ -319,6 +378,7 @@ pub fn bindings() -> String {
             Font::decl(&cfg),
             Width::decl(&cfg),
             TextSettings::decl(&cfg),
+            DictationSettings::decl(&cfg),
             SpellingSettings::decl(&cfg),
             SpellingEdit::decl(&cfg),
             SpellingParagraph::decl(&cfg),

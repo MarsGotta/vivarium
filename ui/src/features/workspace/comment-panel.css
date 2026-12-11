@@ -181,3 +181,12 @@ textarea {
 .review-status[hidden] { display: none; }
 
 .review-status { display: flex; }
+
+/* The card's overflow menu sits at the card's right end; a byline, when there is one, pushes it there. */
+.review-more {
+  margin-inline-start: auto;
+}
+
+.review-byline ~ .review-more {
+  margin-inline-start: 0;
+}

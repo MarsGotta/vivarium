@@ -4,6 +4,8 @@ import { es, fill } from '../../copy/es';
 import type { GroupKind, MigrationGroup, MigrationItem } from '../../engine/bindings';
 import { draftNotes, hasLabel } from '../../rules/bring-in';
 import { MigrationStore } from '../../state/migration.store';
+import { BringInDecisions } from './decisions';
+import { BringInProblem } from './problem';
 import { BringInSteps } from './steps';
 
 const ICONS: Record<GroupKind, string> = { characters: 'user', relationships: 'link-2', secrets: 'lock', branches: 'git-branch' };
@@ -12,7 +14,7 @@ const ICONS: Record<GroupKind, string> = { characters: 'user', relationships: 'l
 @Component({
   selector: 'vv-proposal-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BringInSteps, KiAlert, KiButton, KiIcon, KiInput, KiProgress],
+  imports: [BringInDecisions, BringInProblem, BringInSteps, KiAlert, KiButton, KiIcon, KiInput, KiProgress],
   templateUrl: './proposal-step.html',
   styleUrl: './proposal-step.css',
 })
@@ -30,7 +32,7 @@ export class ProposalStep {
   });
   protected readonly count = computed(() => fill(this.copy.reviewedCount, { done: String(this.store.reviewed()), total: String(this.groups().length) }));
   protected readonly percent = computed(() => (this.groups().length === 0 ? 0 : Math.round((this.store.reviewed() / this.groups().length) * 100)));
-  protected readonly ready = computed(() => this.groups().length > 0 && this.store.reviewed() === this.groups().length);
+  protected readonly ready = computed(() => this.groups().length > 0 && this.store.reviewed() === this.groups().length && this.store.undecided() === 0);
   protected readonly position = computed(() => fill(this.copy.groupOf, { n: String(this.store.selected() + 1), total: String(this.groups().length) }));
 
   protected icon(group: MigrationGroup): string {

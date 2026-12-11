@@ -1,0 +1,18 @@
+<button type="button" id="map-scope-picker" class="trigger" [class.open]="open()" aria-haspopup="listbox"
+  [attr.aria-expanded]="open()" [attr.aria-label]="label()">
+  <span>{{ trigger() }}</span>
+  <ki-icon [name]="open() ? 'chevron-up' : 'chevron-down'" aria-hidden="true" />
+</button>
+<ki-menu #menu anchor="map-scope-picker" [label]="label()" (ki-select)="choose($event)">
+  @for (section of sections(); track section.heading) {
+    <ki-menu-group [label]="section.heading">
+      @for (row of section.rows; track $index) {
+        @if (row.kind === 'range') {
+          <ki-menu-item [value]="'range:' + row.parent">{{ range(row) }}</ki-menu-item>
+        } @else if (row.kind === 'option') {
+          <ki-menu-item type="radio" [value]="row.group.id" [checked]="row.current" [disabled]="row.disabled" [shortcut]="word(row)">{{ row.group.label }}</ki-menu-item>
+        }
+      }
+    </ki-menu-group>
+  }
+</ki-menu>

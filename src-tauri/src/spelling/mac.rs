@@ -122,3 +122,36 @@ fn request(
             );
     }
 }
+
+pub(super) fn suggestions(app: &AppHandle, word: &str) -> Result<Vec<String>, EngineError> {
+    let word = word.to_owned();
+    let (send, receive) = mpsc::channel();
+    app.run_on_main_thread(move || {
+        let guesses = autoreleasepool(|_| guesses(&word));
+        let _ = send.send(guesses);
+    })
+    .map_err(|error| EngineError::Io(error.to_string()))?;
+    receive
+        .recv_timeout(Duration::from_secs(10))
+        .map_err(|_| EngineError::Io("the macOS spelling checker did not respond".into()))
+}
+
+fn guesses(word: &str) -> Vec<String> {
+    let checker = NSSpellChecker::sharedSpellChecker();
+    let spanish = NSString::from_str("es");
+    if !checker.availableLanguages().containsObject(&spanish) {
+        return Vec::new();
+    }
+    let text = NSString::from_str(word);
+    let found = TAG.with(|tag| {
+        checker.guessesForWordRange_inString_language_inSpellDocumentWithTag(
+            NSRange::new(0, text.length()),
+            &text,
+            Some(&spanish),
+            **tag,
+        )
+    });
+    found
+        .map(|list| list.iter().map(|guess| guess.to_string()).collect())
+        .unwrap_or_default()
+}

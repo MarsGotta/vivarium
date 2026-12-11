@@ -169,18 +169,19 @@ test('discuss-3 · label and status filters intersect', () => visit('success', a
   await waitForText(browser, 'Norma abierta', 'panel');
 }));
 
-test('discuss-4 · all five lenses start checked and only checked lenses reach Claude', () => visit('success', async ({ fake, open }) => {
+test('discuss-4 · four lenses start checked, the norm lens is left to the check, and only checked lenses reach Claude', () => visit('success', async ({ fake, open }) => {
   const browser = await open();
   await goToReview(browser);
   assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-checkbox')].map((lens) =>
-    [lens.textContent.trim(), lens.checked])), [['Oficio', true], ['Voz', true], ['Tono', true], ['Continuidad', true], ['Norma', true]]);
+    [lens.textContent.trim(), lens.checked])), // Owner decision of 2026-12-11: the dialog follows the canvas (EstadosRevision): «Norma · se hace al comprobar» starts unchecked.
+    [['Oficio', true], ['Voz', true], ['Tono', true], ['Continuidad', true], ['Norma · se hace al comprobar', false]]);
   await browser.execute(() => {
     const tone = [...document.querySelectorAll('ki-dialog[open] ki-checkbox')].find((item) => item.textContent.trim() === 'Tono');
     tone.shadowRoot.querySelector('input').click();
   });
   await page(browser, 'click', 'Revisar', 'dialog');
   await waitForText(browser, 'Revisión terminada');
-  assert.deepEqual(JSON.parse(fake.read('lenses')), ['craft', 'voice', 'continuity', 'norm']);
+  assert.deepEqual(JSON.parse(fake.read('lenses')), ['craft', 'voice', 'continuity']);
 }));
 
 test('discuss-4 · a voice-only review cannot save a norm comment', () => visit('unchecked-lens', async ({ space, fake, open }) => {
@@ -188,7 +189,7 @@ test('discuss-4 · a voice-only review cannot save a norm comment', () => visit(
   await goToReview(browser);
   await browser.execute(() => {
     for (const lens of document.querySelectorAll('ki-dialog[open] ki-checkbox')) {
-      if (lens.textContent.trim() !== 'Voz') lens.shadowRoot.querySelector('input').click();
+      if (lens.textContent.trim() !== 'Voz' && lens.checked) lens.shadowRoot.querySelector('input').click();
     }
   });
   await page(browser, 'click', 'Revisar', 'dialog');

@@ -22,12 +22,15 @@ pub(super) struct Library {
     known: BTreeMap<String, String>,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 pub(super) struct Selection {
     pub(super) folder: PathBuf,
     pub(super) name: String,
     #[serde(default)]
     pub(super) works: BTreeMap<String, String>,
+    /// The author chose not to keep versions when the folder was chosen: nothing asks again.
+    #[serde(default)]
+    pub(super) versions_declined: bool,
 }
 
 #[derive(Deserialize, TS)]
@@ -133,6 +136,7 @@ impl Engine {
             folder: root.clone(),
             name,
             works: BTreeMap::new(),
+            versions_declined: !choice.versions,
         };
         state.library.save(&selection)?;
         state.library.selected = Some(selection);
@@ -165,7 +169,38 @@ impl Engine {
             ),
             path: root.to_string_lossy().into_owned(),
             works,
+            versions: space::versions_state(
+                root,
+                state
+                    .library
+                    .selected
+                    .as_ref()
+                    .is_some_and(|selection| selection.versions_declined),
+            ),
         }
+    }
+
+    /// Starts keeping versions of the space, once the author allowed it.
+    ///
+    /// # Errors
+    /// If the space is inside another repository or holds one of its own that cannot be set aside,
+    /// or the repository cannot be made.
+    pub fn start_versions(&self) -> Result<SpaceStatus, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        creation::initialize_versions(&root)?;
+        Ok(self.library_status(&mut state, &root))
+    }
+
+    /// Records the author's «Ahora no»: the space keeps no versions, and nothing asks again.
+    ///
+    /// # Errors
+    /// If the space's settings cannot be saved.
+    pub fn decline_versions(&self) -> Result<SpaceStatus, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        space::decline_versions(&root, &mut state.store)?;
+        Ok(self.library_status(&mut state, &root))
     }
 
     /// Reassociates a missing library entry with the author's selected work inside this space.

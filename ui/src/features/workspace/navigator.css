@@ -96,9 +96,64 @@
   color: var(--vv-ink-3);
 }
 
-/* The drawing swaps a row's status for a hover «+» that is not built yet: the status stays. */
+/* A leaf keeps its status when the pointer is over it; a container swaps it for its «+», as the drawing does. */
 .vv-row:hover .vv-row-meta {
   display: inline;
+}
+
+.vv-row:hover:has(.vv-row-add) .vv-row-meta,
+.vv-row:has(.vv-row-add:focus) .vv-row-meta {
+  display: none;
+}
+
+/* The «+» sits over the end of the row, so the status keeps the place it has when the pointer is away. */
+.vv-row .vv-row-add {
+  position: absolute;
+  inset-inline-end: var(--vv-s2);
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vv-row:hover .vv-row-add,
+.vv-row .vv-row-add:focus {
+  opacity: 1;
+}
+
+.vv-row .vv-row-add:hover {
+  background: var(--vv-sunk-2);
+}
+
+.vv-row .vv-row-add:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+}
+
+.vv-row .vv-row-add ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* A branch with a name of its own shows it under the kit's label. */
+.vv-row-open.named {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3px 0;
+}
+
+.vv-row-sub {
+  display: block;
+  font-size: var(--vv-text-xs);
+  color: var(--vv-ink-3);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tabs {

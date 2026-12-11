@@ -1,0 +1,17 @@
+@if (mine()) {
+  <span class="listening">
+    @if (listening()) {
+      <span class="bars" aria-hidden="true">
+        @for (height of bars(); track $index) { <span [style.height.px]="height"></span> }
+      </span>
+      <span class="status" role="status">{{ copy.listening }} · {{ clock() }}</span>
+      <ki-button variant="secondary" size="sm" (click)="dictation.toggle()">{{ copy.stop }}</ki-button>
+    } @else {
+      <span class="status" role="status">{{ copy.transcribing }}</span>
+    }
+  </span>
+} @else {
+  <ki-icon-button variant="quaternary" size="sm" [label]="copy.button" [disabled]="dictation.active()" (click)="start()">
+    <ki-icon name="mic" />
+  </ki-icon-button>
+}

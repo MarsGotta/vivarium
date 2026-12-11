@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton, KiInput, KiSwitch } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
+import type { NormKind } from '../../engine/bindings';
 import { SpellingStore } from '../../state/spelling.store';
 
 @Component({
@@ -20,6 +21,17 @@ export class SpellingSettingsPane {
     if (!await this.spelling.change({ kind: 'enable', enabled: control.checked })) {
       control.checked = this.spelling.settings.value()?.enabled ?? false;
     }
+  }
+
+  protected readonly rules: readonly NormKind[] = ['dash', 'quotes', 'dots', 'space'];
+
+  protected ruleOn(rule: NormKind): boolean {
+    return !this.spelling.settings.value()?.normDisabled.includes(rule);
+  }
+
+  protected async switchRule(rule: NormKind, event: Event): Promise<void> {
+    const control = event.currentTarget as HTMLKiSwitchElement;
+    if (!await this.spelling.change({ kind: 'normRule', rule, enabled: control.checked })) control.checked = this.ruleOn(rule);
   }
 
   protected editWord(value: string): void {

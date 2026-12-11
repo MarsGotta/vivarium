@@ -12,10 +12,11 @@ use vivarium_core::{
     quote, read_part, relative, root_file, slug, work_title,
 };
 
+use super::conflicts::{self, Found};
 use super::plan::{self, accepted};
 use super::record::{AiItem, Record};
 use super::scan::{Role, Scan};
-use super::view::{GroupKind, HandFile, HandReason, MigrationProblem};
+use super::view::{FileDecision, GroupKind, HandFile, HandReason, MigrationProblem};
 use crate::store::{self, Store};
 
 /// How a file the conversion makes gets its bytes.
@@ -37,6 +38,8 @@ pub(crate) enum Make {
     Tone { source: String },
     /// A copy of a file, byte for byte.
     Raw { source: String },
+    /// A file that was already there and that the author kept: nothing is made.
+    Existing,
 }
 
 /// A file the conversion makes, with its path relative to the space.
@@ -53,6 +56,13 @@ pub(crate) struct Unit {
     /// Originals that go to the archive, relative to the space.
     pub(crate) moves: Vec<String>,
     pub(crate) writes: Vec<Write>,
+}
+
+impl Make {
+    /// Whether the conversion has a file to make: a file the author kept is left as it is.
+    fn makes_a_file(&self) -> bool {
+        !matches!(self, Make::Existing)
+    }
 }
 
 impl Unit {
@@ -73,6 +83,8 @@ pub(crate) fn archive_of(folder: &str, original: &str) -> String {
 /// What the conversion is made of, and what it leaves for the author.
 pub(crate) struct Built {
     pub(crate) units: Vec<Unit>,
+    /// The files that are already there and that the author has to decide about.
+    pub(crate) conflicts: Vec<Found>,
     pub(crate) by_hand: Vec<HandFile>,
     pub(crate) drafts: u32,
 }
@@ -289,23 +301,34 @@ impl Planner<'_> {
 
     fn unrecognized(&mut self) {
         for found in self.scan.of(Role::Unrecognized) {
-            self.units.push(Unit {
-                label: "Sin reconocer".to_owned(),
-                moves: vec![self.sp(&found.rel)],
-                writes: Vec::new(),
-            });
-            self.by_hand.push(HandFile {
-                path: found.rel.clone(),
-                reason: HandReason::Archived,
-            });
+            self.archive_as_it_is(&found.rel);
+        }
+        for found in self.scan.of(Role::Unreadable) {
+            match self.record.unreadable_decision(&found.rel) {
+                Some(FileDecision::Archive) => self.archive_as_it_is(&found.rel),
+                Some(FileDecision::Skip) | None => self.by_hand.push(left(&found.rel)),
+            }
         }
         let kept = self.scan.left.iter().map(|rel| left(rel));
         self.by_hand.extend(kept);
     }
+
+    /// The file goes to the archive as it is, and the report says so.
+    fn archive_as_it_is(&mut self, rel: &str) {
+        self.units.push(Unit {
+            label: "Sin reconocer".to_owned(),
+            moves: vec![self.sp(rel)],
+            writes: Vec::new(),
+        });
+        self.by_hand.push(HandFile {
+            path: rel.to_owned(),
+            reason: HandReason::Archived,
+        });
+    }
 }
 
 /// Plans the conversion of the folder from the groups the author accepted.
-pub(crate) fn build(folder: &str, scan: &Scan, record: &Record, kit: &Kit) -> Built {
+pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, kit: &Kit) -> Built {
     let mut planner = Planner {
         folder,
         scan,
@@ -335,26 +358,31 @@ pub(crate) fn build(folder: &str, scan: &Scan, record: &Record, kit: &Kit) -> Bu
         drafts,
         ..
     } = planner;
+    let conflicts = conflicts::find(space, folder, &units, record);
+    conflicts::settle(&mut units, &conflicts);
     units.push(archive_index(folder, &units));
-    let form = if branches.iter().any(|branch| branch.level == "episode") {
-        "serial"
-    } else {
-        "novel"
-    };
-    units.push(Unit {
+    let serial = branches.iter().any(|branch| branch.level == "episode");
+    units.push(index_unit(folder, &kit.id, serial));
+    Built {
+        units,
+        conflicts,
+        by_hand,
+        drafts,
+    }
+}
+
+/// The index of the converted work, made last.
+fn index_unit(folder: &str, kit_id: &str, serial: bool) -> Unit {
+    let form = if serial { "serial" } else { "novel" };
+    Unit {
         label: "Índice".to_owned(),
         moves: Vec::new(),
         writes: vec![Write {
             target: format!("{folder}/index.md"),
             make: Make::Text {
-                text: index_file(&work_title(folder), &kit.id, form),
+                text: index_file(&work_title(folder), kit_id, form),
             },
         }],
-    });
-    Built {
-        units,
-        by_hand,
-        drafts,
     }
 }
 
@@ -502,7 +530,7 @@ fn read_text(space: &Path, folder: &str, source: &str) -> io::Result<String> {
     String::from_utf8(read_source(space, folder, source)?).map_err(io::Error::other)
 }
 
-fn render(space: &Path, folder: &str, make: &Make) -> io::Result<Vec<u8>> {
+pub(super) fn render(space: &Path, folder: &str, make: &Make) -> io::Result<Vec<u8>> {
     let inside = |source: &str| {
         source
             .strip_prefix(&format!("{folder}/"))
@@ -510,6 +538,7 @@ fn render(space: &Path, folder: &str, make: &Make) -> io::Result<Vec<u8>> {
             .to_owned()
     };
     Ok(match make {
+        Make::Existing => Vec::new(),
         Make::Text { text } => text.clone().into_bytes(),
         Make::Raw { source } => read_source(space, folder, source)?,
         Make::Character { source, title } => {
@@ -569,17 +598,23 @@ pub(crate) fn run(
     let mut did = Did::default();
     for original in &unit.moves {
         let from = space.join(original);
-        if fs::symlink_metadata(&from).is_ok() {
-            store
-                .archive(&from, &space.join(archive_of(folder, original)))
-                .map_err(failed)?;
+        let to = space.join(archive_of(folder, original));
+        if fs::symlink_metadata(&from).is_ok() && !replaced_already(space, folder, unit, original) {
+            store.archive(&from, &to).map_err(failed)?;
             did.archived.push(original.clone());
         }
     }
-    for write in &unit.writes {
+    for write in unit.writes.iter().filter(|write| write.make.makes_a_file()) {
         make(store, space, folder, write, &mut did)?;
     }
     Ok(did)
+}
+
+/// Whether a file the unit replaces was already archived by an earlier run, which then made the file
+/// that stands in its place: the file there now is the new one and must not follow the old one.
+fn replaced_already(space: &Path, folder: &str, unit: &Unit, original: &str) -> bool {
+    unit.writes.iter().any(|write| write.target == original)
+        && fs::symlink_metadata(space.join(archive_of(folder, original))).is_ok()
 }
 
 /// Makes one file, unless an earlier run already made it exactly so.
@@ -621,6 +656,7 @@ pub(crate) fn conflicts(space: &Path, units: &[Unit]) -> bool {
         .collect();
     units.iter().flat_map(|unit| &unit.writes).any(|write| {
         !moved.contains(write.target.as_str())
+            && write.make.makes_a_file()
             && fs::symlink_metadata(space.join(&write.target)).is_ok()
     })
 }

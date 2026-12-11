@@ -6,11 +6,12 @@ import { eventually, openWork, page } from './ui.mjs';
 
 const episode = 'tidewater/branches/ep3-harvest-festival';
 
-export async function inMaps(run, options) {
+export async function inMaps(run, options, extra = () => {}) {
   const space = makeSpace();
   let app;
   try {
     seedMaps(space);
+    extra(space);
     git(space, 'add', '-A');
     git(space, 'commit', '-q', '-m', 'Seed map roots and appearances');
     app = await launchApp(space, options);
@@ -47,7 +48,7 @@ function seedMaps(space) {
   write(space, `${episode}/ch-05-iris/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 5\ntitle: Iris', 'Nora, Iris y Theo oyeron La campana. Después encontraron Las cartas.');
 }
 
-function write(space, relative, header, body = '') {
+export function write(space, relative, header, body = '') {
   const file = path.join(space, relative);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `---\n${header}\n---\n\n${body}\n`);
@@ -62,14 +63,17 @@ export function nodes(browser) {
   return browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].map((node) => node.textContent.trim()).sort());
 }
 
-export async function selectChapter(browser, chapter) {
-  await browser.execute(() => document.querySelector('vv-map ki-select').shadowRoot.querySelector('[role="combobox"]').click());
-  await eventually(() => browser.execute((chapter) => {
-    const shadow = document.querySelector('vv-map ki-select').shadowRoot;
-    const option = [...shadow.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim().endsWith(chapter));
-    option?.click();
-    return Boolean(option);
-  }, chapter), Boolean, { message: 'chapter option to open' });
+/** Opens the chapter picker (a press on its trigger) and presses the row called `chapter`. */
+export async function selectChapter(browser, chapter, parent = null) {
+  await browser.execute(() => document.querySelector('vv-map-picker button').click());
+  await eventually(() => browser.execute((chapter, parent) => {
+    const menu = document.querySelector('vv-map-picker ki-menu');
+    if (!menu?.open) return false;
+    const groups = [...menu.querySelectorAll('ki-menu-group')].filter((group) => parent === null || group.label === parent);
+    const row = groups.flatMap((group) => [...group.querySelectorAll('ki-menu-item')]).find((item) => item.textContent.trim() === chapter);
+    row?.shadowRoot.querySelector('[part~=item]').click();
+    return Boolean(row);
+  }, chapter, parent), Boolean, { message: `the picker row ${chapter}` });
   await eventually(() => page(browser, 'shownText', 'titleBar'), (title) => title.includes(chapter), { message: `the ${chapter} map` });
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map .graph'))), Boolean, { message: 'the chapter graph to render' });
 }

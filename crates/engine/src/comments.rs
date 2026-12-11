@@ -58,6 +58,8 @@ pub enum CommentStatus {
     Accepted,
     /// Comment declined.
     Rejected,
+    /// Closed by the author without applying or declining it.
+    Resolved,
 }
 
 /// Optional feedback on why a comment was rejected.
@@ -227,6 +229,16 @@ pub enum CommentAction {
         /// The author's edited wording, when accepting from the chat card.
         #[ts(optional)]
         replacement: Option<String>,
+    },
+    /// Close a comment without applying or rejecting it.
+    Resolve {
+        /// The open comment.
+        id: String,
+    },
+    /// Remove a comment's record from the work. The prose is never touched.
+    Delete {
+        /// The comment, open or not.
+        id: String,
     },
     /// Reject a comment.
     Reject {
@@ -481,6 +493,12 @@ impl Pending {
                 } else {
                     comment.author
                 },
+                decided_by: CommentAuthor::Author,
+            }
+        } else if comment.status == CommentStatus::Resolved {
+            Action::ResolveComment {
+                comment_id: &comment.id,
+                quote: &comment.quote,
                 decided_by: CommentAuthor::Author,
             }
         } else {
@@ -971,6 +989,19 @@ impl Review {
         })
     }
 
+    /// The comment as it is once the author rejects it, or closes it as resolved.
+    pub(crate) fn plan_close(&self, action: &CommentAction) -> Result<Comment, EngineError> {
+        match action {
+            CommentAction::Reject {
+                id,
+                proposal,
+                reason,
+            } => self.plan_reject(id, proposal.as_deref(), *reason),
+            CommentAction::Resolve { id } => self.decide(id, CommentStatus::Resolved, None),
+            _ => Err(EngineError::StaleComment),
+        }
+    }
+
     pub(crate) fn plan_reject(
         &self,
         id: &str,
@@ -981,6 +1012,19 @@ impl Review {
             return Err(EngineError::StaleComment);
         }
         self.decide(id, CommentStatus::Rejected, reason)
+    }
+
+    /// Removes a comment's record, and where it was anchored, and keeps the quote for the decision log.
+    pub(crate) fn delete(&mut self, store: &mut Store, id: &str) -> Result<String, EngineError> {
+        let at = self
+            .comments
+            .iter()
+            .position(|comment| comment.id == id)
+            .ok_or(EngineError::StaleComment)?;
+        let removed = self.comments.remove(at);
+        self.initial_anchors.remove(id);
+        self.save_leaves(store)?;
+        Ok(removed.quote)
     }
 
     pub(crate) fn decide(

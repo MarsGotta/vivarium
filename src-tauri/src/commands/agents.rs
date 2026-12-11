@@ -1,0 +1,272 @@
+//! The AI flows the author starts: connections to Claude and Codex, review, chat, drafts, the close of a cycle and consistency.
+
+use super::{Reply, blocking, connections};
+use tauri::State;
+use vivarium_engine::{
+    ChatAction, ChatRequest, ClaudeStatus, CloseDecision, CodexStatus, Conversation, CycleClose,
+    DiscussionRequest, DraftAction, DraftState, Engine, EngineError, Model, ReviewSelection,
+    ReviewStage, UndoScope,
+};
+
+area! {
+    claude_status,
+    claude_auth,
+    cancel_claude_auth,
+    claude_setup,
+    codex_connection,
+    cancel_codex_login,
+    start_consistency,
+    start_copyedit,
+    cycle_close,
+    run_cycle_close,
+    decide_cycle_close,
+    finish_cycle_close,
+    start_review,
+    discuss_comment,
+    cancel_review,
+    conversations,
+    start_chat,
+    stop_chat,
+    decide_chat,
+    undo_proposal,
+    draft_state,
+    draft_direction,
+    draft_action,
+}
+
+#[tauri::command]
+async fn claude_status(engine: State<'_, Engine>) -> Reply<ClaudeStatus> {
+    Ok(engine.claude_status().await)
+}
+
+#[tauri::command]
+async fn claude_auth(engine: State<'_, Engine>, sign_in: bool) -> Reply<ClaudeStatus> {
+    Ok(engine.claude_auth(sign_in).await)
+}
+
+#[tauri::command]
+fn cancel_claude_auth(engine: State<'_, Engine>) {
+    engine.cancel_claude_auth();
+}
+
+#[tauri::command]
+async fn claude_setup(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, |engine| engine.claude_setup()).await
+}
+
+#[tauri::command]
+async fn codex_connection(engine: State<'_, Engine>, login: bool) -> Reply<CodexStatus> {
+    Ok(engine.codex_connection(login).await)
+}
+
+#[tauri::command]
+fn cancel_codex_login(engine: State<'_, Engine>) {
+    engine.cancel_codex_login();
+}
+
+#[tauri::command]
+async fn start_consistency(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    revision: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.start_consistency(work_id, branch_id, revision)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn start_copyedit(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    revision: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.start_copyedit(work_id, branch_id, revision)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn cycle_close(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<CycleClose> {
+    blocking(&engine, move |engine| {
+        engine.cycle_close(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn run_cycle_close(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<ReviewStage> {
+    blocking(&engine, move |engine| {
+        engine.run_cycle_close(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn decide_cycle_close(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    id: String,
+    choice: CloseDecision,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.decide_cycle_close(&work_id, &branch_id, &id, choice)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn finish_cycle_close(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.finish_cycle_close(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn start_review(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    lenses: Vec<String>,
+    selection: Option<ReviewSelection>,
+    model: Option<Model>,
+) -> Reply<()> {
+    if model == Some(Model::Codex) && !connections(&engine).await.1 {
+        return Err(EngineError::Invalid("Codex is not connected".to_owned()).to_api());
+    }
+    blocking(&engine, move |engine| {
+        engine.start_review(work_id, branch_id, lenses, selection, model)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn discuss_comment(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    request: DiscussionRequest,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.discuss_comment(work_id, branch_id, request)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn cancel_review(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, |engine| {
+        engine.cancel_review();
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn conversations(engine: State<'_, Engine>, work_id: String) -> Reply<Vec<Conversation>> {
+    blocking(&engine, move |engine| engine.conversations(&work_id)).await
+}
+
+#[tauri::command]
+async fn start_chat(
+    engine: State<'_, Engine>,
+    work_id: String,
+    request: ChatRequest,
+) -> Reply<String> {
+    blocking(&engine, move |engine| engine.start_chat(work_id, request)).await
+}
+
+#[tauri::command]
+async fn stop_chat(
+    engine: State<'_, Engine>,
+    work_id: String,
+    conversation_id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.stop_chat(&work_id, &conversation_id);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn undo_proposal(
+    engine: State<'_, Engine>,
+    work_id: String,
+    scope: UndoScope,
+    proposal_id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.undo_proposal(&work_id, scope, &proposal_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn decide_chat(
+    engine: State<'_, Engine>,
+    work_id: String,
+    conversation_id: String,
+    proposal_id: String,
+    action: ChatAction,
+) -> Reply<Conversation> {
+    blocking(&engine, move |engine| {
+        engine.decide_chat(&work_id, &conversation_id, &proposal_id, action)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn draft_state(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<DraftState> {
+    blocking(&engine, move |engine| {
+        engine.draft_state(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn draft_direction(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<String> {
+    blocking(&engine, move |engine| {
+        engine.draft_direction(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn draft_action(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    action: DraftAction,
+) -> Reply<DraftState> {
+    blocking(&engine, move |engine| {
+        engine.draft_action(&work_id, &branch_id, action)
+    })
+    .await
+}

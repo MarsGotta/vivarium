@@ -1,0 +1,21 @@
+<div class="line">
+  <span class="grow">{{ copy.settings.shortcut }}</span>
+  @if (capturing()) {
+    <span class="capture" role="status">{{ copy.settings.capture }} <span class="vv-meta">· {{ copy.settings.captureHint }}</span></span>
+    <ki-button variant="quaternary" size="xs" (click)="cancelCapture()">{{ copy.cancel }}</ki-button>
+  } @else {
+    <span class="keys">
+      @for (key of keys(); track $index) { <span class="vv-kbd">{{ key }}</span> }
+    </span>
+    <ki-button variant="quaternary" size="xs" (click)="startCapture()">{{ copy.settings.change }}</ki-button>
+    @if (!isDefault()) {
+      <ki-button variant="quaternary" size="xs" (click)="reset()">{{ copy.settings.reset }}</ki-button>
+    }
+  }
+</div>
+@if (problemText(); as message) {
+  <p class="vv-meta" role="status">{{ message }}</p>
+}
+@if (failed()) {
+  <p class="vv-meta" role="status">{{ copy.settings.shortcutFailed }}</p>
+}

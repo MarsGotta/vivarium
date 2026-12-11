@@ -11,11 +11,16 @@ import { RootFields } from './root-fields';
 import { RootAside } from './root-aside';
 import { RootMentions } from './root-mentions';
 import { ChatStore } from '../../state/chat.store';
+import { RootFill } from './root-fill';
+import { RootMalformed } from './root-malformed';
+import { RootProposals } from './root-proposals';
+import { RootProseHint } from './root-prose-hint';
+import { RootRetired } from './root-retired';
 
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootFields, RootMentions],
+  imports: [KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootProseHint, RootRetired],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })
@@ -107,6 +112,10 @@ export class RootPane {
   protected openComments(row: MentionRow): void {
     const rootId = this.roots.view()?.summary.id;
     if (rootId) void this.comments.openFormerMention(row, rootId);
+  }
+
+  protected reactivate(id: string, revision: string): void {
+    void this.work.enterRoots(() => this.roots.reactivate({ id, revision }));
   }
 
   protected retry(): void {

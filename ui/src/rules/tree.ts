@@ -1,4 +1,5 @@
 // Plain TypeScript, no framework: which rows of the navigator are on screen, and where each one sits.
+import { agree, es, fill } from '../copy/es';
 import type { BranchNode } from '../engine/bindings';
 
 /** The rows whose every ancestor is expanded, in tree order. */
@@ -66,4 +67,60 @@ export function rowKey(key: string, node: BranchNode, expanded: boolean): RowAct
   if (key === 'ArrowRight') return rightArrow(node, expanded);
   if (key === 'ArrowLeft') return leftArrow(node, expanded);
   return MOVES[key] ?? 'none';
+}
+
+export type BranchMenuId = 'open' | 'after' | 'rename' | 'draft' | 'review' | 'publish' | 'reveal' | 'archive';
+
+/** One entry of the menu a branch row opens. */
+export interface BranchMenuItem {
+  readonly id: BranchMenuId;
+  readonly label: string;
+  /** Why it cannot be chosen now, shown as its hint; null when it can. */
+  readonly blocked: string | null;
+  readonly danger: boolean;
+  /** Whether a line separates it from the entries before. */
+  readonly separated: boolean;
+}
+
+/** What the menu needs to know of the AI: the draft and the review need it. */
+export interface MenuAi {
+  readonly connected: boolean;
+  /** Whether the kit has any review lens: without them there is no «Revisar». */
+  readonly lenses: boolean;
+}
+
+/** Whether the branch, or something inside it, is published: nothing published is archived. */
+export function holdsPublished(nodes: readonly BranchNode[], node: BranchNode): boolean {
+  if (node.status === 'published' && !node.container) return true;
+  return nodes.some((other) => !other.container && other.status === 'published' && ancestorsOf(nodes, other.id).includes(node.id));
+}
+
+/**
+ * The menu of a branch row, as MenusEscribir draws it. A part that is still a draft can be drafted, reviewed
+ * and marked as published; a published part cannot be archived and says why; a container only opens, adds
+ * a sibling after it, renames, shows in the Finder and archives.
+ */
+export function branchMenu(node: BranchNode, nodes: readonly BranchNode[], ai: MenuAi): BranchMenuItem[] {
+  const copy = es.branchMenu;
+  const gender = node.level.gender;
+  const item = (id: BranchMenuId, label: string, extra: Partial<Pick<BranchMenuItem, 'blocked' | 'danger' | 'separated'>> = {}): BranchMenuItem =>
+    ({ id, label, blocked: null, danger: false, separated: false, ...extra });
+  const items: BranchMenuItem[] = [
+    item('open', copy.open),
+    item('after', fill(copy.after, { new: agree(es.newBranch.new, gender), noun: node.level.noun })),
+    item('rename', copy.rename),
+  ];
+  const needsAi = ai.connected ? null : copy.needsAi;
+  if (node.publishable && node.status !== 'published') {
+    items.push(item('draft', copy.draft, { blocked: needsAi, separated: true }));
+    if (ai.lenses) items.push(item('review', copy.review, { blocked: needsAi }));
+    items.push(item('publish', fill(copy.publish, { published: agree(es.status.published, gender) })));
+  } else if (node.publishable && ai.lenses) {
+    items.push(item('review', copy.review, { blocked: needsAi, separated: true }));
+  }
+  items.push(item('reveal', copy.reveal, { separated: true }));
+  const blocked = node.container ? (holdsPublished(nodes, node) ? copy.blockedInside : null)
+    : node.status === 'published' ? copy.blockedPublished : null;
+  items.push(item('archive', copy.archive, { danger: true, blocked }));
+  return items;
 }

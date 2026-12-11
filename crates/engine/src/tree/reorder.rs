@@ -185,7 +185,7 @@ fn neighbour(at: usize, len: usize, down: bool) -> Option<usize> {
     }
 }
 
-fn siblings(nodes: &[Node], parent: Option<usize>, level: &str) -> Vec<usize> {
+pub(super) fn siblings(nodes: &[Node], parent: Option<usize>, level: &str) -> Vec<usize> {
     nodes
         .iter()
         .enumerate()
@@ -194,14 +194,14 @@ fn siblings(nodes: &[Node], parent: Option<usize>, level: &str) -> Vec<usize> {
         .collect()
 }
 
-fn find(nodes: &[Node], id: &str) -> Result<usize, EngineError> {
+pub(super) fn find(nodes: &[Node], id: &str) -> Result<usize, EngineError> {
     nodes
         .iter()
         .position(|node| node.id == id)
         .ok_or_else(|| EngineError::NotFound(id.to_owned()))
 }
 
-fn invalid_move() -> EngineError {
+pub(super) fn invalid_move() -> EngineError {
     EngineError::Invalid("the branch cannot move to this position".to_owned())
 }
 
@@ -287,7 +287,7 @@ fn ordered_changes(
     Ok(changes)
 }
 
-fn edit_order(
+pub(super) fn edit_order(
     work: &Directory,
     kit: &Kit,
     node: &Node,
@@ -324,7 +324,7 @@ fn order_bytes(source: &str, node: &Node, order: u32) -> Result<Vec<u8>, EngineE
         .into_bytes())
 }
 
-fn checked_source<'a>(
+pub(super) fn checked_source<'a>(
     before: &'a [u8],
     node: &Node,
     kit: &Kit,
@@ -427,6 +427,7 @@ mod tests {
             shown: None,
             planned: None,
             dir: (level + 1 < kit.levels.len()).then(|| PathBuf::from(id)),
+            name: None,
         }
     }
 

@@ -49,13 +49,12 @@
 @if (context(); as item) {
   <div class="vv-menu root-context" role="menu" tabindex="-1" [attr.aria-label]="copy.rootMenu"
     [style.left.px]="item.left" [style.top.px]="item.top" (keydown)="moveFocus($event, '.vv-mi')">
-    <button type="button" class="vv-mi" role="menuitem" (click)="open(item.root.id)">{{ copy.open }}</button>
-    @if (!item.root.malformed) {
-      <button type="button" class="vv-mi" role="menuitem" (click)="rename(item.root)">{{ copy.renameMenu }}</button>
-      <button type="button" class="vv-mi" role="menuitem" (click)="alias(item.root.id)">{{ copy.addAliasMenu }}</button>
-      <div class="vv-sep"></div>
-      <button type="button" class="vv-mi" role="menuitem" (click)="onMap(item.root)">{{ copy.viewOnMap }}</button>
-      <button type="button" class="vv-mi" role="menuitem" (click)="ask(item.root)">{{ askAbout(item.root) }}</button>
+    @for (entry of menuItems(item.root); track $index) {
+      @if (entry.id === 'separator') {
+        <div class="vv-sep"></div>
+      } @else {
+        <button type="button" class="vv-mi" [class.vv-mi-danger]="entry.danger" role="menuitem" (click)="run(entry.id, item.root)">{{ entry.label }}</button>
+      }
     }
   </div>
 }

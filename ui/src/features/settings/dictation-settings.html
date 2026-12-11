@@ -1,9 +1,6 @@
 <section>
   <h2>{{ settingsCopy.dictation }}</h2>
-  <div class="line">
-    <span class="grow">{{ copy.settings.shortcut }}</span>
-    <span class="keys"><span class="vv-kbd">⌥</span><span class="vv-kbd">Espacio</span></span>
-  </div>
+  <vv-dictation-shortcut />
   @let model = dictation.model();
   @if (model) {
     <div class="line">
@@ -27,6 +24,9 @@
         }
       }
     </div>
+    @if (model.kind === 'ready') {
+      <vv-dictation-language />
+    }
   }
   <span class="vv-meta">{{ copy.settings.note }}</span>
 </section>

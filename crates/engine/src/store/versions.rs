@@ -3,8 +3,10 @@
 //! Versions use a private index built from one parent and the store's saved bytes. Git never runs
 //! the author's filters. The real index is refreshed only for entries that still match the parent.
 
+mod chosen;
 mod named;
 mod snapshot;
+pub(crate) use chosen::{PREFIX as NAMED_PREFIX, record_named, record_with};
 pub(crate) use named::{close_saved, record_close};
 pub(crate) use snapshot::{is_snapshot, record_snapshot};
 
@@ -101,7 +103,9 @@ pub(crate) fn list(root: &Path, file: &Path) -> Option<Vec<Version>> {
     ];
     let mut versions = log_versions(&git, &args, &[&path])?;
     // A recovery can leave the file identical to its parent. A path-limited log omits that version.
-    let marker = format!("--grep=^{}$", recovery_marker(&path));
+    // A version the author named is listed for the branch even when it holds the bytes of the one before.
+    let recovered = format!("--grep=^{}$", recovery_marker(&path));
+    let named = format!("--grep=^{}$", chosen::marker(&path));
     let extra = log_versions(
         &git,
         &[
@@ -109,7 +113,8 @@ pub(crate) fn list(root: &Path, file: &Path) -> Option<Vec<Version>> {
             "-z",
             "--no-show-signature",
             "--format=%H%x00%ct%x00%s",
-            &marker,
+            &recovered,
+            &named,
             &head,
         ],
         &[],

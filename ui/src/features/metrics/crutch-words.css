@@ -1,0 +1,42 @@
+:host {
+  display: contents;
+}
+
+/* The change control sits at the eyebrow's end without making its row taller than the drawing's. */
+.head {
+  position: relative;
+}
+
+.head h2 {
+  margin: 0;
+}
+
+.change {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--vv-moss-ink);
+  cursor: pointer;
+}
+
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vv-s2);
+}
+
+.word {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline-start: var(--vv-s2);
+  background: var(--vv-panel-3);
+  border-radius: var(--vv-r-md);
+}

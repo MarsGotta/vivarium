@@ -42,7 +42,7 @@ impl ModelManifest {
 }
 
 /// Where the dictation model stands.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DictationModel {
     /// Nothing has been downloaded.
@@ -81,10 +81,155 @@ pub enum DictationEvent {
     Listening,
     /// The author stopped and the recognizer is working on what they said.
     Transcribing,
+    /// How loud the microphone is now, from 0 to 1, so the button can show that it hears.
+    Level { level: f32 },
+    /// The recognized text looks like another language than the one chosen in Settings. It arrives
+    /// just before the text it is about.
+    OtherLanguage { language: String },
     /// What was recognized, to be written into the field that was active.
     Text { text: String },
     /// The dictation ended without text.
     Failed { reason: DictationFailure },
+}
+
+/// The languages the shipped model understands, as ISO 639-1 codes: Parakeet TDT 0.6B v3 covers
+/// twenty-five European languages. Their names are copy, so they live in the UI.
+pub(crate) const LANGUAGES: [&str; 25] = [
+    "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt",
+    "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk",
+];
+
+/// The language dictation assumes when the author has not chosen one: the work's, which is Spanish.
+pub(crate) const DEFAULT_LANGUAGE: &str = "es";
+
+/// Words that tell one language from the others. Each list leaves out the words that two of these
+/// languages share, so a hit means something.
+const MARKERS: [(&str, &[&str]); 6] = [
+    (
+        "es",
+        &[
+            "el", "los", "las", "una", "es", "por", "para", "como", "pero", "muy", "está", "yo",
+            "tú", "nos", "cuando", "también", "porque", "sin", "sobre", "del",
+        ],
+    ),
+    (
+        "en",
+        &[
+            "the", "and", "of", "to", "is", "that", "it", "with", "was", "are", "this", "have",
+            "but", "not", "you", "they", "there", "what", "when", "would",
+        ],
+    ),
+    (
+        "fr",
+        &[
+            "le", "les", "des", "et", "est", "une", "du", "pour", "dans", "qui", "pas", "sur",
+            "avec", "ce", "je", "nous", "vous", "mais", "très", "être",
+        ],
+    ),
+    (
+        "de",
+        &[
+            "der", "die", "das", "und", "ist", "nicht", "ein", "eine", "mit", "den", "zu", "von",
+            "für", "auf", "ich", "sie", "aber", "wir", "auch", "wenn",
+        ],
+    ),
+    (
+        "it",
+        &[
+            "il", "gli", "che", "è", "per", "non", "sono", "della", "del", "ma", "anche", "come",
+            "questo", "io", "noi", "quando", "perché", "molto", "nel", "alla",
+        ],
+    ),
+    (
+        "pt",
+        &[
+            "os", "as", "um", "uma", "não", "com", "para", "do", "da", "em", "é", "mas", "você",
+            "nós", "muito", "também", "quando", "porque", "são", "está",
+        ],
+    ),
+];
+
+/// The language of `text` when it is clearly one of the six above and not `chosen`: it needs at least
+/// five words, three markers of the other language, and twice as many as the chosen one.
+#[must_use]
+pub(crate) fn other_language(text: &str, chosen: &str) -> Option<&'static str> {
+    let words: Vec<String> = text
+        .split(|character: char| !character.is_alphabetic())
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    if words.len() < 5 {
+        return None;
+    }
+    let score = |markers: &[&str]| {
+        words
+            .iter()
+            .filter(|word| markers.contains(&word.as_str()))
+            .count()
+    };
+    let own = MARKERS
+        .iter()
+        .find(|(code, _)| *code == chosen)
+        .map_or(0, |(_, markers)| score(markers));
+    let (code, best) = MARKERS
+        .iter()
+        .filter(|(code, _)| *code != chosen)
+        .map(|(code, markers)| (*code, score(markers)))
+        .max_by_key(|(_, hits)| *hits)?;
+    (best >= 3 && best >= own.max(1) * 2).then_some(code)
+}
+
+/// The recognized text as the chosen language writes it: no doubled spaces, none before a closing
+/// mark, and, in Spanish, the opening ¿ and ¡ the recognizer leaves out.
+#[must_use]
+pub(crate) fn normalise(text: &str, language: &str) -> String {
+    let spaced = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut tight = String::with_capacity(spaced.len());
+    for character in spaced.chars() {
+        if matches!(character, ',' | '.' | ';' | ':' | '?' | '!' | '…') && tight.ends_with(' ') {
+            tight.pop();
+        }
+        tight.push(character);
+    }
+    if language == "es" {
+        open_marks(&tight)
+    } else {
+        tight
+    }
+}
+
+/// Adds ¿ or ¡ at the start of each sentence that ends with ? or ! and does not open it.
+fn open_marks(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 4);
+    let mut sentence: Vec<char> = Vec::new();
+    let flush = |sentence: &mut Vec<char>, out: &mut String| {
+        let closing = sentence
+            .iter()
+            .rev()
+            .find(|c| !c.is_whitespace() && !"\"»”)".contains(**c));
+        let opener = match closing {
+            Some('?') => Some('¿'),
+            Some('!') => Some('¡'),
+            _ => None,
+        };
+        let start = sentence
+            .iter()
+            .position(|c| !c.is_whitespace())
+            .unwrap_or(0);
+        let opened = sentence.get(start).is_some_and(|c| matches!(c, '¿' | '¡'));
+        if let (Some(mark), false) = (opener, opened) {
+            sentence.insert(start, mark);
+        }
+        out.extend(sentence.drain(..));
+    };
+    for character in text.chars() {
+        sentence.push(character);
+        if matches!(character, '.' | '?' | '!' | '…') {
+            flush(&mut sentence, &mut out);
+        }
+    }
+    flush(&mut sentence, &mut out);
+    out
 }
 
 /// How a download ended.
@@ -484,6 +629,32 @@ mod tests {
         assert_eq!(
             model_status(dir.path(), &manifest),
             DictationModel::Absent { total: 700_000 }
+        );
+    }
+
+    #[test]
+    fn spanish_gets_its_opening_marks_and_tight_punctuation() {
+        assert_eq!(
+            normalise("  qué  hora es ? Ya  voy ! Esto no , nada .", "es"),
+            "¿qué hora es? ¡Ya voy! Esto no, nada."
+        );
+        assert_eq!(normalise("¿Qué hora es?", "es"), "¿Qué hora es?");
+        assert_eq!(normalise("What time is it ?", "en"), "What time is it?");
+    }
+
+    #[test]
+    fn another_language_is_noticed_only_when_it_is_clear() {
+        let english = "I think the letter was not in the box and you have it";
+        assert_eq!(other_language(english, "es"), Some("en"));
+        assert_eq!(other_language(english, "en"), None);
+        assert_eq!(
+            other_language("Nora dejó el sobre sobre la mesa del muelle", "es"),
+            None
+        );
+        assert_eq!(other_language("the and of", "es"), None);
+        assert_eq!(
+            other_language("Nora Theo Iris Ris Casa de Nora", "es"),
+            None
         );
     }
 }

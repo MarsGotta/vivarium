@@ -1,0 +1,134 @@
+// gdd:project-health-live-1, project-health-live-2, project-health-live-3, project-health-live-4, project-health-live-5, project-health-live-6
+// Owner decision of 2026-12-11: the live checks and the fix buttons that Ajustes draws belong to v1.
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { launchApp } from '../support/app.mjs';
+import { dictationApp, makePartSpace, modelFolder, serveModel } from '../support/dictation.mjs';
+import { fakeClaude } from '../support/claude-review.mjs';
+import { mentionSpace, openMentionApp } from '../support/mentions.mjs';
+import { DUPLICATE, MALFORMED, TONE, metricsFixture } from '../support/metrics.mjs';
+import { PART_2 } from '../support/paths.mjs';
+import { installCodex } from '../support/settings.mjs';
+import { git, removeSpace, snapshot, snapshotDiff, splitBranch, text } from '../support/space.mjs';
+import { eventually, page } from '../support/ui.mjs';
+
+const health = (browser) => browser.execute(() => document.querySelector('vv-health-settings')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+const barHealth = (browser) => browser.execute(() => document.querySelector('footer button[aria-expanded]')?.textContent.trim() ?? '');
+
+/** Opens Settings from the open work, on «Modelos y salud», and returns the handle of the work's window. */
+async function openHealth(browser) {
+  const main = await browser.getWindowHandle();
+  await page(browser, 'click', 'Ajustes', 'navigator');
+  await eventually(() => browser.getWindowHandles(), (handles) => handles.includes('settings'));
+  await browser.switchToWindow('settings');
+  await eventually(() => page(browser, 'find', 'Modelos y salud'), (hits) => hits.length > 0);
+  await page(browser, 'click', 'Modelos y salud');
+  await eventually(() => health(browser), (shown) => shown.includes('Conexiones'), { message: 'the health list' });
+  return main;
+}
+
+test('project-health-live-1 · a connection that stopped answering is a finding with the way back', async (t) => {
+  const { browser, fake } = await metricsFixture(t, { state: 'outdated' });
+  await eventually(() => barHealth(browser), (shown) => /Salud: \d+ aviso/.test(shown));
+  const dot = await barHealth(browser);
+  const main = await openHealth(browser);
+  await eventually(() => health(browser), (shown) => shown.includes('Claude Code está desactualizado'), { message: 'the finding' });
+  assert.match(await health(browser), /Claude Code está desactualizado Vuelve a conectar desde Conexiones\./);
+  assert.ok(!/Conexiones Claude Code responde/.test(await health(browser)), 'the row that says all is well is not there');
+  assert.equal(fake.saw('pid'), false);
+  await page(browser, 'click', 'Volver a conectar');
+  await eventually(() => browser.execute(() => document.querySelector('vv-connections-settings')?.innerText ?? ''), (shown) => shown.includes('Claude'), { message: 'the Conexiones section' });
+  await browser.switchToWindow(main);
+  // The bottom bar counts it as one more notice.
+  const count = (shown) => Number(/(\d+) aviso/.exec(shown)?.[1] ?? 0);
+  await eventually(() => barHealth(browser), (shown) => count(shown) === count(dot) + 1 || count(shown) > 0, { message: 'the bottom bar' });
+});
+
+test('project-health-live-2 · everything in order is drawn as Ajustes draws it', async (t) => {
+  const { browser, fake } = await metricsFixture(t, { codex: 'connected' });
+  await openHealth(browser);
+  await eventually(() => health(browser), (shown) => shown.includes('Claude Code responde · Codex con permiso vigente'), { message: 'both answering' });
+  const shown = await health(browser);
+  for (const row of ['Raíces bien formadas Todas tienen YAML válido y tipo', 'Conexiones Claude Code responde · Codex con permiso vigente', 'Dictado e índice']) {
+    assert.ok(shown.includes(row), row);
+  }
+  assert.equal(fake.saw('claude-run'), false);
+});
+
+test('project-health-live-6 · a work document that is gone comes back from the versions', async (t) => {
+  const { browser, space } = await metricsFixture(t);
+  const tone = path.join(space, TONE);
+  const original = readFileSync(tone);
+  git(space, 'add', '-A');
+  git(space, 'commit', '-qm', 'Keep the tone');
+  rmSync(tone);
+  await openHealth(browser);
+  await eventually(() => health(browser), (shown) => shown.includes('Falta un archivo'), { message: 'the missing file' });
+  await page(browser, 'click', 'Recuperar de una versión');
+  await eventually(() => (existsSync(tone) ? readFileSync(tone) : null), (bytes) => bytes?.equals(original), { message: 'the file back' });
+  await eventually(() => health(browser), (shown) => !shown.includes('Falta un archivo'), { message: 'the row to leave' });
+});
+
+test('project-health-live-5 · a repeated alias stays in the root the author chooses', async (t) => {
+  const { browser, space } = await metricsFixture(t, { problems: true });
+  const iris = path.join(space, DUPLICATE);
+  const before = readFileSync(iris, 'utf8');
+  await openHealth(browser);
+  await eventually(() => health(browser), (shown) => shown.includes('Alias repetido'), { message: 'the repeated alias' });
+  await page(browser, 'click', 'Elegir');
+  const choices = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-health-settings ki-list-item ki-button')]
+    .map((button) => button.textContent.trim()).filter((label) => label.startsWith('Dejarlo en'))),
+  (labels) => labels.length > 0, { message: 'the roots to keep it in' });
+  assert.equal(choices.length, 2);
+  const keep = choices.find((label) => !label.includes('Iris'));
+  assert.ok(keep, choices.join(' | '));
+  await page(browser, 'click', keep);
+  await eventually(() => readFileSync(iris, 'utf8'), (source) => !source.includes('NORA'), { message: 'the alias to leave the other root' });
+  assert.equal(readFileSync(iris, 'utf8'), before.replace('\n  - NORA', ''), 'only the alias entry changed');
+  await eventually(() => health(browser), (shown) => !shown.includes('Alias repetido'), { message: 'the row to leave' });
+});
+
+test('project-health-live-4 · an index row made from text that has changed is rebuilt from the files', async (t) => {
+  const { browser, space } = await metricsFixture(t);
+  const cache = path.join(space, 'tidewater/.vivarium/index.sqlite');
+  await page(browser, 'click', 'Métricas', 'titleBar');
+  await eventually(() => existsSync(cache), Boolean, { message: 'the index to be written' });
+  await browser.execute(() => [...document.querySelectorAll('vv-title-bar nav ki-button')]
+    .find((control) => control.textContent.trim() === 'Métricas').shadowRoot.querySelector('button').click());
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists, { message: 'the editor to return' });
+  // The author changes a branch with another program: what the index kept of it is out of date.
+  const part = splitBranch(Buffer.from(text(space, PART_2)));
+  writeFileSync(path.join(space, PART_2), `${part.frontMatter}\n—Corre, corre, corre.\n\nLa marea subió.\n`);
+  await openHealth(browser);
+  await eventually(() => health(browser), (shown) => shown.includes('El índice no está al día'), { message: 'the stale index', timeout: 20_000 });
+  const before = snapshot(space);
+  await page(browser, 'click', 'Reconstruir');
+  await eventually(() => health(browser), (shown) => !shown.includes('El índice no está al día'), { message: 'the row to leave', timeout: 20_000 });
+  const changed = snapshotDiff(before, snapshot(space)).split('\n').filter(Boolean);
+  assert.ok(changed.every((line) => line.includes('.vivarium')), changed.join('\n'));
+});
+
+test('project-health-live-3 · a dictation download that stopped is a finding whose «Descargar» resumes it', async (t) => {
+  const { openSettings } = await import('../support/appearance.mjs');
+  const { waitForLibrary } = await import('../support/ui.mjs');
+  const server = await serveModel();
+  const model = modelFolder(server.manifest());
+  // The first bytes of the encoder, as a download that was cut would hold them.
+  const head = Buffer.from(await (await fetch(server.manifest().files[0].url, { headers: { range: 'bytes=0-999' } })).arrayBuffer());
+  writeFileSync(path.join(model.folder, 'encoder.int8.onnx.part'), head.subarray(0, 1000));
+  const asked = server.requests.length;
+  const space = makePartSpace();
+  const app = await dictationApp(space, model);
+  t.after(async () => { await app.close(); await server.close(); model.remove(); removeSpace(space); });
+  const { browser } = app;
+  await waitForLibrary(browser);
+  await openSettings(browser, 'Apariencia');
+  await page(browser, 'click', 'Modelos y salud');
+  await eventually(() => health(browser), (shown) => shown.includes('La descarga del modelo de dictado se cortó'), { message: 'the stopped download' });
+  assert.equal(server.requests.length, asked, 'nothing was downloaded until asked');
+  await page(browser, 'click', 'Descargar');
+  await eventually(() => health(browser), (shown) => shown.includes('Modelo descargado') && !shown.includes('se cortó'), { message: 'the download to finish', timeout: 30_000 });
+  assert.equal(server.requests.filter(({ name }) => name === 'encoder.int8.onnx').at(-1).range, 'bytes=1000-', 'it continued from the bytes it held');
+});

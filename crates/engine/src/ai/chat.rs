@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::payload::ReviewSelection;
+use crate::settings::Model;
 use crate::store::{Directory, review::Sidecar};
 
 pub(crate) const FOLDER: &str = ".vivarium/conversations";
@@ -31,6 +32,9 @@ pub struct Conversation {
     pub id: String,
     pub title: String,
     pub updated_at: String,
+    /// The model the author moved this conversation to; without it, the chat task's model answers.
+    #[serde(default)]
+    pub model: Option<Model>,
     pub turns: Vec<ChatTurn>,
 }
 
@@ -87,7 +91,7 @@ pub struct ChatProposal {
     pub status: ChatDecision,
     revision: String,
     #[serde(default)]
-    field: Option<String>,
+    pub(crate) field: Option<String>,
     #[serde(default)]
     pending: Option<ChatPending>,
 }
@@ -112,9 +116,13 @@ pub enum ChatRequest {
         branch_id: String,
         text: String,
         selection: Option<ReviewSelection>,
+        /// Moves the conversation to this model, from this question on.
+        model: Option<Model>,
     },
     Retry {
         conversation_id: String,
+        /// Moves the conversation to this model before the failed turn runs again.
+        model: Option<Model>,
     },
 }
 
@@ -133,6 +141,34 @@ pub enum ChatAction {
 pub struct ChatUpdate {
     pub work_id: String,
     pub conversation: Conversation,
+}
+
+impl Conversation {
+    /// Opens an accepted proposal again, as the next revision of its id, after the author took it back.
+    pub(crate) fn reopen(&mut self, id: &str) -> Option<String> {
+        let proposal = self
+            .turns
+            .iter_mut()
+            .flat_map(|turn| turn.proposals.iter_mut())
+            .find(|proposal| proposal.id == id && proposal.status == ChatDecision::Accepted)?;
+        let next = crate::roots::undo::next_id(id);
+        proposal.id.clone_from(&next);
+        proposal.status = ChatDecision::Open;
+        proposal.pending = None;
+        Some(next)
+    }
+}
+
+/// Where an accepted proposal can be taken back.
+#[derive(Debug, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum UndoScope {
+    Chat { conversation_id: String },
+    Close { branch_id: String },
 }
 
 pub(crate) fn file(work: &Directory, id: &str) -> io::Result<Sidecar> {

@@ -16,6 +16,16 @@ export class SpaceStore {
     this.status.set(status);
   }
 
+  /** The author allowed versions: the engine starts them and says how the space stands now. */
+  async startVersions(): Promise<void> {
+    this.apply(await this.engine.startVersions());
+  }
+
+  /** The author said «Ahora no»: the engine keeps that in the space's settings. */
+  async declineVersions(): Promise<void> {
+    this.apply(await this.engine.declineVersions());
+  }
+
   private pending: Promise<void> | null = null;
 
   load(): Promise<void> {

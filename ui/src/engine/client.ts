@@ -2,10 +2,14 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type {
+  IgnoreEdit,
+  IgnoredWords,
+  UnknownNameCard,
   AddedBranch,
   AddOption,
   ApiError,
   Appearance,
+  DictationSettings,
   Model,
   ModelSettings,
   Task,
@@ -13,7 +17,7 @@ import type {
   BlockEdit,
   BranchView,
   BranchMove,
-  ChatAction,
+  ChatAction, UndoScope,
   ChatRequest,
   ChatUpdate,
   Conversation,
@@ -21,6 +25,11 @@ import type {
   DraftState,
   DraftUpdate,
   MovedBranch,
+  NamedOutcome,
+  PracticeGuide,
+  SpaceDocument,
+  SpaceDocumentView,
+  TreeEdit,
   Preparation,
   CopyReceipt,
   ClaudeStatus,
@@ -36,12 +45,19 @@ import type {
   DictationEvent,
   DictationModel,
   ErrorCode,
+  ConflictChoice,
+  ConflictTexts,
+  FileDecision,
   GroupDecision,
   GroupKind,
   Migration,
   MigrationOffer,
   MigrationProblem,
   MapView,
+  NewRelation,
+  RootFill,
+  RootKnowledge,
+  RootProposals,
   HealthFinding,
   MentionDraft,
   MetricsDraft,
@@ -64,7 +80,9 @@ import type {
   RootSummary,
   RootView,
   SaveReceipt,
+  RevealTarget,
   SpaceStatus,
+  SystemPane,
   CreatedTree,
   FolderPreview,
   NewTreeOptions,
@@ -135,6 +153,11 @@ export const client = {
     listen<DraftUpdate>('draft-updated', ({ payload }) => handler(payload)),
   spellingSettings: (edit: SpellingEdit | null = null) => call<SpellingSettings>('spelling_settings', { edit }),
   onSpellingSettingsChanged: (handler: () => void): Promise<() => void> => listen('spelling-settings-changed', () => handler()),
+  spellingSuggestions: (word: string) => call<string[]>('spelling_suggestions', { word }),
+  ignoreSpelling: (workId: string, edit: IgnoreEdit) => call<IgnoredWords>('ignore_spelling', { workId, edit }),
+  unknownNames: (workId: string, branchId: string, flagged: string[]) =>
+    call<UnknownNameCard[]>('unknown_names', { workId, branchId, flagged }),
+  crutchWords: (next: string[] | null = null) => call<string[]>('crutch_words', { next }),
   checkSpelling: (workId: string, paragraphs: SpellingParagraph[]) =>
     call<SpellingCheck>('check_spelling', { workId, paragraphs }),
   claudeStatus: () => call<ClaudeStatus>('claude_status'),
@@ -145,6 +168,8 @@ export const client = {
   cancelCodexLogin: () => call<void>('cancel_codex_login'),
   startConsistency: (workId: string, branchId: string, revision: string) =>
     call<void>('start_consistency', { workId, branchId, revision }),
+  startCopyedit: (workId: string, branchId: string, revision: string) =>
+    call<void>('start_copyedit', { workId, branchId, revision }),
   startReview: (branch: { workId: string, branchId: string }, lenses: string[], selection: ReviewSelection | null, model: Model | null = null) =>
     call<void>('start_review', { ...branch, lenses, selection, model }),
   discussComment: (workId: string, branchId: string, request: DiscussionRequest) =>
@@ -155,6 +180,8 @@ export const client = {
   conversations: (workId: string) => call<Conversation[]>('conversations', { workId }),
   startChat: (workId: string, request: ChatRequest) => call<string>('start_chat', { workId, request }),
   stopChat: (workId: string, conversationId: string) => call<void>('stop_chat', { workId, conversationId }),
+  undoProposal: (workId: string, scope: UndoScope, proposalId: string) =>
+    call<void>('undo_proposal', { workId, scope, proposalId }),
   decideChat: (workId: string, conversationId: string, proposalId: string, action: ChatAction) =>
     call<Conversation>('decide_chat', { workId, conversationId, proposalId, action }),
   onChatUpdated: (handler: (update: ChatUpdate) => void): Promise<() => void> =>
@@ -170,11 +197,17 @@ export const client = {
   chooseSpace: (choice: SpaceChoice) => call<SpaceStatus>('choose_space', { choice }),
   locateMissingWork: (id: string, folder: string) => call<void>('locate_missing_work', { id, folder }),
   forgetMissingWork: (id: string) => call<void>('forget_missing_work', { id }),
+  startVersions: () => call<SpaceStatus>('start_versions'),
+  declineVersions: () => call<SpaceStatus>('decline_versions'),
+  practiceGuide: () => call<PracticeGuide>('practice_guide'),
   newTreeOptions: () => call<NewTreeOptions>('new_tree_options'),
   saveTreeDraft: (draft: TreeDraft) => call<void>('save_tree_draft', { draft }),
   discardTreeDraft: (id: string) => call<void>('discard_tree_draft', { id }),
   discussTree: (draft: TreeDraft, question: string) => call<TreeReply>('discuss_tree', { draft, question }),
   createTree: (draft: TreeDraft) => call<CreatedTree>('create_tree', { draft }),
+  dictationSettings: (next: DictationSettings | null = null) => call<DictationSettings>('dictation_settings', { next }),
+  onDictationSettings: (handler: (settings: DictationSettings) => void): Promise<() => void> =>
+    listen<DictationSettings>('dictation-settings', (event) => handler(event.payload)),
   dictationModel: () => call<DictationModel>('dictation_model'),
   dictationDownload: () => call<void>('dictation_download'),
   dictationPause: () => call<void>('dictation_pause'),
@@ -203,6 +236,16 @@ export const client = {
   mentionPreview: (workId: string, rootId: string) => call<PreviewRoot>('mention_preview', { workId, rootId }),
   workMetrics: (workId: string, draft: MetricsDraft | null): Promise<WorkMetrics> => call<WorkMetrics>('work_metrics', { workId, draft }),
   projectHealth: (workId: string): Promise<HealthFinding[]> => call<HealthFinding[]>('project_health', { workId }),
+  liveHealth: (claude: ClaudeStatus, codex: CodexStatus, model: DictationModel): Promise<HealthFinding[]> =>
+    call<HealthFinding[]>('live_health', { claude, codex, model }),
+  rebuildIndex: (workId: string) => call<void>('rebuild_index', { workId }),
+  resolveAlias: (workId: string, alias: string, keep: string) => call<void>('resolve_alias', { workId, alias, keep }),
+  recoverFile: (workId: string, path: string) => call<void>('recover_file', { workId, path }),
+  codexSetup: () => call<void>('codex_setup'),
+  /** Asks the main window to open a root, from the Settings window. */
+  showRootInMain: (workId: string, rootId: string) => call<void>('show_root_in_main', { workId, rootId }),
+  onOpenRootRequest: (handler: (request: { workId: string; rootId: string }) => void): Promise<() => void> =>
+    listen<{ workId: string; rootId: string }>('open-root', (event) => handler(event.payload)),
 
   rootMentions: (workId: string, rootId: string, draft: MentionDraft | null = null) =>
     call<RootMentions>('root_mentions', { workId, rootId, draft }),
@@ -211,6 +254,16 @@ export const client = {
   previewRoot: (workId: string, typeId: string, name: string, groupId: string | null) => call<string>('preview_root', { workId, typeId, name, groupId }),
   createRoot: (workId: string, typeId: string, name: string, groupId: string | null) => call<RootView>('create_root', { workId, typeId, name, groupId }),
   renameRoot: (workId: string, rootId: string, base: string, name: string) => call<RootView>('rename_root', { workId, rootId, base, name }),
+  createRelation: (workId: string, first: string, second: string, label: string) =>
+    call<NewRelation>('create_relation', { workId, first, second, label }),
+  deprecateRoot: (workId: string, rootId: string, base: string, replacement: string | null) =>
+    call<RootView>('deprecate_root', { workId, rootId, base, replacement }),
+  reactivateRoot: (workId: string, rootId: string, base: string) => call<RootView>('reactivate_root', { workId, rootId, base }),
+  setRootType: (workId: string, rootId: string, base: string, typeId: string) =>
+    call<RootView>('set_root_type', { workId, rootId, base, typeId }),
+  fillRoot: (workId: string, typeId: string, name: string) => call<RootFill>('fill_root', { workId, typeId, name }),
+  rootProposals: (workId: string, rootId: string) => call<RootProposals>('root_proposals', { workId, rootId }),
+  rootKnowledge: (workId: string, rootId: string) => call<RootKnowledge[]>('root_knowledge', { workId, rootId }),
   createRootGroup: (workId: string, typeId: string, name: string) => call<void>('create_root_group', { workId, typeId, name }),
   reorderRoots: (workId: string, order: [string, string][]) =>
     call<RootSummary[]>('reorder_roots', { workId, order }),
@@ -239,6 +292,31 @@ export const client = {
   setFocusChrome: (focused: boolean) => call<void>('set_focus_chrome', { focused }),
   moveBranch: (workId: string, branchId: string, action: BranchMove) =>
     call<MovedBranch>('move_branch', { workId, branchId, action }),
+  /** Gives a branch a name of the author's own; no name takes it away. */
+  renameBranch: (workId: string, branchId: string, name: string | null) =>
+    call<TreeEdit>('rename_branch', { workId, branchId, name }),
+  /** Takes a branch that is not published out of the tree: its file stays where it is. */
+  archiveBranch: (workId: string, branchId: string) => call<TreeEdit>('archive_branch', { workId, branchId }),
+  restoreBranch: (workId: string, branchId: string) => call<TreeEdit>('restore_branch', { workId, branchId }),
+  /** Records the branch as it is saved as a version with the author's name. */
+  saveNamedVersion: (workId: string, branchId: string, name: string) =>
+    call<NamedOutcome>('save_named_version', { workId, branchId, name }),
+  /** Keeps what the author typed and has not saved as a version, without writing the file. */
+  keepUnsavedText: (workId: string, branchId: string, blocks: BlockEdit[]) =>
+    call<boolean>('keep_unsaved_text', { workId, branchId, blocks }),
+  /** Tells the macOS menu which of its actions the screen can do now. */
+  setMenuState: (enabled: string[]) => call<void>('set_menu_state', { enabled }),
+  /** The items of the macOS menu with whether each is available now. */
+  menuState: () => call<[string, boolean][]>('menu_state'),
+  /** Calls `handler` with the action the author chose in the macOS menu. Returns how to stop. */
+  onAppMenu: (handler: (action: string) => void): Promise<() => void> =>
+    listen<string>('app-menu', (event) => handler(event.payload)),
+  /** What the author practises now, read from the practice guide. */
+  /** A document the author keeps in the space itself, outside any work: the practice guide or its log. */
+  openSpaceDocument: (document: SpaceDocument) => call<SpaceDocumentView>('open_space_document', { document }),
+  saveSpaceDocument: (document: SpaceDocument, text: string, base: string) =>
+    call<SpaceDocumentView>('save_space_document', { document, text, base }),
+  createSpaceDocument: (document: SpaceDocument) => call<SpaceDocumentView>('create_space_document', { document }),
   branchPreparation: (workId: string, branchId: string) =>
     call<Preparation | null>('branch_preparation', { workId, branchId }),
   addBranch: (workId: string, parentId: string | null, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),
@@ -262,6 +340,11 @@ export const client = {
   runMigrationProposal: (folder: string) => call<ReviewStage>('run_migration_proposal', { folder }),
   decideMigrationGroup: (folder: string, kind: GroupKind, decision: GroupDecision) =>
     call<void>('decide_migration_group', { folder, kind, decision }),
+  decideMigrationFile: (folder: string, path: string, decision: FileDecision | null) =>
+    call<void>('decide_migration_file', { folder, path, decision }),
+  decideMigrationConflict: (folder: string, path: string, choice: ConflictChoice | null) =>
+    call<void>('decide_migration_conflict', { folder, path, choice }),
+  migrationConflictTexts: (folder: string, path: string) => call<ConflictTexts>('migration_conflict_texts', { folder, path }),
   correctMigrationItem: (folder: string, id: string, name: string, label: string | null) =>
     call<void>('correct_migration_item', { folder, id, name, label }),
   applyMigration: (folder: string) => call<MigrationProblem | null>('apply_migration', { folder }),
@@ -296,6 +379,13 @@ export const client = {
   onTextChanged: (handler: (text: TextSettings) => void): Promise<() => void> =>
     listen<TextSettings>('text-changed', (event) => handler(event.payload)),
   spaceFolder: () => call<string>('space_folder'),
+  keepsVersions: () => call<boolean>('keeps_versions'),
+  /** Shows what the target names in the Finder. The engine resolves the path: the UI names the target and never builds one. */
+  revealInFinder: (target: RevealTarget) => call<void>('reveal_in_finder', { target }),
+  /** Opens what the target names in the program the Mac assigns to it. */
+  openInDefaultApp: (target: RevealTarget) => call<void>('open_in_default_app', { target }),
+  /** Takes the author to a page of System Settings. */
+  openSystemSettings: (pane: SystemPane) => call<void>('open_system_settings', { pane }),
   /** Asks for another folder and opens it as the author space; null when the author cancels. */
   changeSpace: (folder: string) => call<SpaceStatus>('change_space', { folder }),
   /** Calls `handler` each time another folder becomes the author space. Returns how to stop. */

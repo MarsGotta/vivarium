@@ -4,8 +4,13 @@
   @if (layout(); as drawing) {
     <div class="graph" [style.transform]="transform()">
       <vv-map-graph [drawing]="drawing" [general]="general()" [selected]="selected()"
-        (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" (showOnly)="showOnly($event)" />
+        (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" (showOnly)="showOnly($event)"
+        (relate)="relate($event)" (knows)="showKnowledge($event)" />
     </div>
+    <vv-map-alone [alone]="alone()" (relate)="relate($event)" />
+    @if (knowledgeRoot(); as target) {
+      <vv-map-knowledge [workId]="workId()" [rootId]="target.id" [name]="target.name" (chosen)="showChapter($event)" (closed)="knowledgeRoot.set(null)" />
+    }
     @if (!drawing.nodes.length) {
       @if (general()) {
         <ki-empty-state class="message empty" icon-name="waypoints" [heading]="copy.emptyTitle" role="status">{{ copy.emptyDetail }}</ki-empty-state>

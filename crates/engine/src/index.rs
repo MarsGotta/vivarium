@@ -1,16 +1,20 @@
 //! Appearance edges computed from branch prose. A missing cache is rebuilt from the work's files.
 
 mod maps;
-pub use maps::{MapEdge, MapEdgeKind, MapFact, MapGroup, MapKnowledge, MapNode, MapView};
-pub(crate) use maps::{declarations as map_declarations, read_map};
+pub use maps::{
+    KnowledgeFact, MapEdge, MapEdgeKind, MapFact, MapGroup, MapKnowledge, MapNode, MapView,
+    RootKnowledge,
+};
+pub(crate) use maps::{declarations as map_declarations, read_knowledge, read_map};
 mod health;
 mod metrics;
 
-pub use health::HealthFinding;
 pub(crate) use health::HealthIndex;
+pub(crate) use health::WORK_FILES;
+pub use health::{ConnectionProblem, HealthFinding, live_findings};
 pub use metrics::{
-    CraftRow, IndexedCraft, MetricType, MetricsDraft, Presence, RepeatedWord, RootMetrics,
-    RootPair, WorkMetrics,
+    CraftRow, FlatStretch, IndexedCraft, MetricType, MetricsDraft, Presence, RepeatedWord,
+    RootMetrics, RootPair, WorkMetrics,
 };
 
 use std::{
@@ -823,6 +827,7 @@ mod tests {
                 name: "La nota".to_owned(),
                 aliases: vec!["el papel".to_owned()],
                 malformed: false,
+                deprecated: false,
                 former_names: vec![],
                 group_id: None,
                 order: None,

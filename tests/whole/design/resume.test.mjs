@@ -9,9 +9,11 @@
 // (so that a contradiction between the scenario and the drawing is reported as such), then opens the work in the app on
 // the scenario's history and clock, with a 1440×900 web view in the appearance asked through VIVARIUM_DEBUG_APPEARANCE,
 // and compares the section, its icon, text, button and meta lines, and the title and prose below it, with the drawing's:
-// place, sizes, type, colors and copy. What the drawing shows and the change leaves for later ("Ocultar", the underlines
+// place, sizes, type, colors and copy. What the drawing shows and the change leaves for later (the underlines
 // of "Iris" and "la campana") must be absent. The reviewer and the person compare the screenshots the test writes
 // (the app, the artboard, and both side by side) in GDD_EVIDENCE_DIR, or in a new temporary folder named in the output.
+// Corrected for the owner's decision of 2026-12-11 (every feature the canvas draws belongs to the first version): "Ocultar" is
+// built (resume-dismiss-1), so the section now shows it, as Retomar draws it, and only the underlines are left for later.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,7 +43,7 @@ function prepareResume6() {
 }
 
 for (const [appearance, artboard, workspace] of [['light', 'Retomar', 'Main'], ['dark', 'OscuroRetomar', 'OscuroMain']]) {
-  test(`resume-6 · in the ${appearance} appearance at 1440×900, the resume matches ${artboard}.dc.html in layout, spacing, sizes, type, colors, icons and copy, beside the panel of ${workspace}.dc.html, and lacks only "Ocultar" and the underlines`, async (t) => {
+  test(`resume-6 · in the ${appearance} appearance at 1440×900, the resume matches ${artboard}.dc.html in layout, spacing, sizes, type, colors, icons and copy, beside the panel of ${workspace}.dc.html, and lacks only the underlines`, async (t) => {
     mkdirSync(OUT, { recursive: true });
     const renderer = await artboardRenderer();
     const space = prepareResume6();
@@ -93,7 +95,7 @@ for (const [appearance, artboard, workspace] of [['light', 'Retomar', 'Main'], [
 
       // What the drawing shows and this change leaves for later is absent.
       const words = await shownWords(browser);
-      assert.ok(!showsPhrase(words, 'Ocultar'), 'resume-6: the control "Ocultar" is shown, which a later change brings');
+      assert.ok(showsPhrase(words, 'Ocultar'), 'resume-6: the control "Ocultar" that Retomar draws is shown (resume-dismiss-1)');
       const underlines = await page(browser, 'underlinesInProse');
       assert.ok(Array.isArray(underlines) && underlines.length === 0, `resume-6: the prose shows underlines, which come with goal #5: ${(underlines ?? []).join(', ')}`);
       const view = await readResume(browser, PROSE);

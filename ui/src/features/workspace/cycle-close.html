@@ -32,14 +32,14 @@
                   }
                 </div>
                 @for (proposal of group.items; track proposal.id) {
-                  <vv-close-proposal [proposal]="proposal" [busy]="saving()"
-                    (decision)="choose(proposal.id, $event)" />
+                  <vv-close-proposal [proposal]="proposal" [busy]="saving()" [undoable]="accepted().has(proposal.id)"
+                    (decision)="choose(proposal.id, $event)" (undone)="undo(proposal.id)" />
                 }
               </section>
             }
           }
         </div>
-        <vv-close-voice [proposals]="voiceProposals()" [busy]="saving()" (decision)="choose($event.id, $event.choice)" />
+        <vv-close-side [proposals]="sideProposals()" [planLabel]="view()?.planLabel ?? null" [busy]="saving()" [accepted]="accepted()" (decision)="choose($event.id, $event.choice)" (undone)="undo($event)" />
       </div>
     }
     @if (notice(); as message) {

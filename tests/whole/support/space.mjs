@@ -57,15 +57,28 @@ export function removeSpace(dir) {
 export function snapshot(dir, { skipGit = true } = {}) {
   const entries = {};
   const walk = (rel) => {
-    for (const name of readdirSync(path.join(dir, rel)).sort()) {
+    let names;
+    try {
+      names = readdirSync(path.join(dir, rel)).sort();
+    } catch (error) {
+      if (error.code === 'ENOENT') return;
+      throw error;
+    }
+    for (const name of names) {
+      // The store's temp files of an in-flight write are not the author's files.
+      if (name.includes('.vivarium-tmp-')) continue;
       const relPath = rel ? `${rel}/${name}` : name;
       if (skipGit && relPath === '.git') continue;
-      const stat = lstatSync(path.join(dir, relPath));
-      if (stat.isDirectory()) {
-        entries[`${relPath}/`] = 'folder';
-        walk(relPath);
-      } else {
-        entries[relPath] = createHash('sha256').update(readFileSync(path.join(dir, relPath))).digest('hex');
+      try {
+        const stat = lstatSync(path.join(dir, relPath));
+        if (stat.isDirectory()) {
+          entries[`${relPath}/`] = 'folder';
+          walk(relPath);
+        } else {
+          entries[relPath] = createHash('sha256').update(readFileSync(path.join(dir, relPath))).digest('hex');
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
       }
     }
   };

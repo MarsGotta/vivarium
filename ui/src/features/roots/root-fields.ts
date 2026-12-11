@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal,
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { RootStore } from '../../state/root.store';
+import { RootDraftFields } from './root-draft-fields';
+import { RootProposals } from './root-proposals';
 import { RootRecords } from './root-records';
 
 @Component({
   selector: 'vv-root-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, RootRecords],
+  imports: [KiButton, KiIcon, RootDraftFields, RootProposals, RootRecords],
   templateUrl: './root-fields.html',
   styleUrl: './root-fields.css',
 })

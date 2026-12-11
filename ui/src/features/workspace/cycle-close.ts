@@ -6,13 +6,13 @@ import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { dayWords } from '../../rules/phrases';
 import { CloseProposalCard } from './close-proposal';
-import { CloseVoice } from './close-voice';
+import { CloseSide } from './close-side';
 import { StatusBar } from './status-bar';
 import { TitleBar } from './title-bar';
 
 @Component({
   selector: 'vv-cycle-close',
-  imports: [KiButton, StatusBar, TitleBar, CloseProposalCard, CloseVoice],
+  imports: [KiButton, StatusBar, TitleBar, CloseProposalCard, CloseSide],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cycle-close.html',
   styleUrl: './cycle-close.css',
@@ -37,6 +37,8 @@ export class CycleCloseScreen {
   protected readonly stage = signal<ReviewStage | null>(null);
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
+  /** The proposals accepted since this screen opened: the ones whose acceptance can be taken back. */
+  protected readonly accepted = signal<ReadonlySet<string>>(new Set());
   protected readonly notice = signal<string | null>(null);
   protected readonly now = signal(Math.floor(Date.now() / 1000));
   protected readonly groups = computed(() => {
@@ -44,20 +46,23 @@ export class CycleCloseScreen {
     const roots = proposals.filter((proposal) => proposal.title !== null);
     return [
       { title: es.roots.tab, counted: true, items: roots, acceptable: this.pending(roots) },
-      { title: es.resume.heading, counted: false, acceptable: false, items: proposals.filter((proposal) => proposal.title === null && proposal.voice === null) },
+      { title: es.resume.heading, counted: false, acceptable: false, items: proposals.filter((proposal) => proposal.title === null && proposal.voice === null && proposal.kind === 'root') },
     ];
   });
   protected readonly canFinish = computed(() => {
     const close = this.view();
     return !this.loading() && !!close?.prepared && !!close.keepsVersions && this.stage() !== 'integrityError';
   });
-  protected readonly voiceProposals = computed(() => (this.view()?.proposals ?? []).filter((proposal) => proposal.voice !== null));
+  /** The right column: the plan, the voice and the practice log. */
+  protected readonly sideProposals = computed(() => (this.view()?.proposals ?? []).filter((proposal) => proposal.voice !== null || proposal.kind !== 'root'));
   protected readonly crumb = computed(() => {
     const parent = this.view()?.parent ?? this.branch().trail.at(-2);
     return [this.copy.crumb, parent, this.branch().label].filter(Boolean).join(es.titleBar.crumbSeparator);
   });
   protected readonly publication = computed(() => {
     const branch = this.branch();
+    // A part that is still a draft can be closed too: its line says so where a published one says when.
+    if (branch.status !== 'published' && !this.justPublished()) return fill(es.cycle.closeDraft, { label: branch.label });
     const date = this.view()?.published;
     const when = date ? dayWords(new Date(`${date}T12:00:00`).getTime() / 1000, this.now())
       : this.justPublished() ? es.when.today : null;
@@ -66,7 +71,8 @@ export class CycleCloseScreen {
     });
   });
   protected readonly unavailable = computed(() => {
-    const { level, label } = this.branch();
+    const { level, label, status } = this.branch();
+    if (status !== 'published' && !this.justPublished()) return es.cycle.closeDraftUnavailable;
     const lower = label.charAt(0).toLowerCase() + label.slice(1);
     const article = agree(es.resume.article, level.gender);
     return fill(this.copy.unavailable, {
@@ -113,10 +119,27 @@ export class CycleCloseScreen {
     this.saving.set(true);
     try {
       await this.engine.decideCycleClose(this.workId(), this.branch().id, id, choice);
+      if (choice.kind === 'accept') this.accepted.update((ids) => new Set(ids).add(id));
       await this.reload();
     } catch (error) {
       this.notice.set(error instanceof EngineError && error.code === 'externalEditConflict'
         ? this.copy.stale : this.copy.decisionFailed);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** «Deshacer»: the file goes back as it was, if it still holds what the acceptance wrote. */
+  protected async undo(id: string): Promise<void> {
+    if (this.saving()) return;
+    this.notice.set(null);
+    this.saving.set(true);
+    try {
+      await this.engine.undoProposal(this.workId(), { kind: 'close', branchId: this.branch().id }, id);
+      this.accepted.update((ids) => new Set([...ids].filter((item) => item !== id)));
+      await this.reload();
+    } catch {
+      this.notice.set(this.copy.undoChanged);
     } finally {
       this.saving.set(false);
     }

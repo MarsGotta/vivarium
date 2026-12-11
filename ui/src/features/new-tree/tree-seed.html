@@ -11,7 +11,7 @@
     @for (key of fields; track key) {
       <label class="zeed-field">
         <span class="vv-eyebrow">{{ copy[key] }}</span>
-        <textarea #zeedField rows="1" spellcheck="false" autocorrect="off" autocapitalize="off" [value]="zeed()[key]"
+        <textarea #zeedField rows="1" [class.changed]="changed().includes(key)" spellcheck="false" autocorrect="off" autocapitalize="off" [value]="zeed()[key]"
           [placeholder]="copy.undecided" (input)="edited.emit({ key, value: zeedField.value })"></textarea>
       </label>
     }

@@ -17,7 +17,7 @@
     <main>
       @switch (section()) {
         @case ('connections') { <vv-connections-settings /> }
-        @case ('models') { <vv-models-settings /> }
+        @case ('models') { <vv-models-settings (connect)="section.set('connections')" /> }
         @case ('voice') { <vv-voice-settings /> }
         @case ('dictation') { <vv-dictation-settings /> }
         @case ('spelling') { <vv-spelling-settings /> }

@@ -205,7 +205,8 @@ test('roots-7 · the navigator, card and new-root step show the available action
   const step = await page(browser, 'shownText', 'editor');
   assert.match(step, /plantilla de Narrativa larga/);
   assert.match(step, /Cómo se siente estar ahí/);
-  assert.doesNotMatch(step, /Pedir a la IA/);
+  // Owner decision of 2026-12-11 (R3): the button the canvas draws is there, disabled until an AI is connected.
+  assert.match(step, /Pedir a la IA que la rellene/);
 }));
 
 test('roots-7 · the root card opens its place on the map and asks the AI with the root named, sending nothing (owner decision of 2026-12-11)', async () => {
@@ -245,5 +246,7 @@ test('roots-7 · the root card lists the lines the map draws to it and its conte
   const menu = await eventually(() => browser.execute(() => document.querySelector('.root-context')?.innerText ?? ''),
     (text) => text.includes('Ver en el mapa'), { message: 'the root context menu' });
   assert.match(menu, /Preguntar a la IA sobre Nora Vance/);
-  assert.doesNotMatch(menu, /Marcar como obsoleta|Nueva relación/);
+  // Owner decision of 2026-12-11 (R1, R2): the menu offers the new relation and marking the root obsolete, as MenusRaices draws.
+  assert.match(menu, /Nueva relación desde Nora Vance…/);
+  assert.match(menu, /Marcar como obsoleta…/);
 }));

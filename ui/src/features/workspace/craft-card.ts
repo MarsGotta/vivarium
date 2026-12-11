@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { es, fill } from '../../copy/es';
 import type { IndexedCraft } from '../../engine/bindings';
+import { repeated } from '../../rules/metrics';
 import { MetricsStore } from '../../state/metrics.store';
 
 const MAX_BARS = 14;
@@ -24,7 +25,7 @@ export class CraftCard {
     return Array.from({ length: wanted }, (_, i) => Math.max(2, Math.min(20, lengths[Math.floor(i * lengths.length / wanted)])));
   });
   protected readonly barsLabel = computed(() => (this.craft()?.rhythm.flat() ?? []).join(', '));
-  protected readonly repeats = computed(() => (this.craft()?.repeats ?? []).map(({ word, count }) => fill(es.metrics.repetition, { word, count: String(count) })));
+  protected readonly repeats = computed(() => repeated(this.craft()?.crutch ?? [], this.craft()?.repeats ?? []).map(({ word, count }) => fill(es.metrics.repetition, { word, count: String(count) })));
 
   protected openCraft(event: Event): void {
     event.preventDefault();

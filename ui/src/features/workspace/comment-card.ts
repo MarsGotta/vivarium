@@ -4,11 +4,12 @@ import { es, fill } from '../../copy/es';
 import type { CommentCard as Card } from '../../engine/bindings';
 import { CommentsStore, commentLabel } from '../../state/comments.store';
 import { CommentActions } from './comment-actions';
+import { CommentMenu } from './comment-menu';
 
 @Component({
   selector: 'vv-comment-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiButtonGroup, CommentActions],
+  imports: [KiBadge, KiButton, KiButtonGroup, CommentActions, CommentMenu],
   templateUrl: './comment-card.html',
   styleUrl: './comment-panel.css',
   host: {
@@ -27,6 +28,7 @@ export class CommentCard {
   protected readonly threaded = computed(() => this.item().thread.length > 0);
   protected readonly resolved = computed(() => this.item().status !== 'open');
   protected readonly confirming = computed(() => this.store.confirming()?.id === this.item().id);
+  protected readonly menuShown = computed(() => !this.confirming() && !this.resolved());
   protected readonly active = computed(() => this.store.active() === this.item().id && !this.resolved() && !this.confirming());
   protected readonly byline = computed(() => {
     if (this.confirming()) return this.copy.rejectTitle;

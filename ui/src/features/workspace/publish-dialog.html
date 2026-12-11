@@ -10,6 +10,9 @@
       </div>
       <div class="marking-box">
         <span class="marking-label">{{ copy.marking }}</span>
+        @if (factsText(); as facts) {
+          <span class="marking-line facts-line"><ki-icon name="check" aria-hidden="true" />{{ facts }}</span>
+        }
         <span class="marking-line close-line"><ki-icon name="check" aria-hidden="true" />{{ closeLine }}</span>
         @if (commentText(); as comments) {
           <span class="marking-line"><ki-icon name="info" aria-hidden="true" />{{ comments }}</span>

@@ -93,11 +93,11 @@ export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' |
   });
 }
 
-/** "Otro programa la editó a las 14:52. Elige con cuál sigues." */
-export function outsideBody(level: LevelInfo, modifiedAt: number): string {
+/** "Otro programa la editó a las 14:52. Las dos versiones se guardan; elige con cuál sigues." */
+export function outsideBody(level: LevelInfo, modifiedAt: number, kept = false): string {
   const { time, hour } = clockOf(modifiedAt);
   const at = fill(hour === 1 ? es.outside.atOne : es.outside.atMany, { time });
-  return fill(es.outside.body, { it: agree(es.outside.edited, level.gender), at });
+  return fill(kept ? es.outside.bodyKept : es.outside.body, { it: agree(es.outside.edited, level.gender), at });
 }
 
 /** The most days back that a day is named by how long ago it was, or by its weekday. */

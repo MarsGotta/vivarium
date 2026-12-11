@@ -4,6 +4,8 @@ import { es, fill } from '../../copy/es';
 import type { SpeechVoice } from '../../engine/bindings';
 import { ListenStore } from '../../state/listen.store';
 
+/** The value of the menu's last item, which is not a voice. */
+const MORE_VOICES = ':more-voices';
 const SPEEDS = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
 const regions = new Intl.DisplayNames('es', { type: 'region' });
 const numbers = new Intl.NumberFormat('es');
@@ -14,11 +16,13 @@ const numbers = new Intl.NumberFormat('es');
   imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiProgress],
   templateUrl: './listen-player.html',
   styleUrl: './listen-player.css',
+  host: { '(window:focus)': 'refreshVoices()' },
 })
 export class ListenPlayer {
   protected readonly listen = inject(ListenStore);
   protected readonly copy = es.listen;
   protected readonly speeds = SPEEDS;
+  protected readonly moreVoices = MORE_VOICES;
   protected readonly count = computed(() => {
     const state = this.listen.session();
     if (!state) return '';
@@ -42,7 +46,13 @@ export class ListenPlayer {
 
   protected chooseVoice(event: Event): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
-    void this.listen.choose({ voice: value });
+    if (value === MORE_VOICES) void this.listen.openVoiceSettings();
+    else void this.listen.choose({ voice: value });
+  }
+
+  /** The window came back from System Settings: the list may hold the voices the author downloaded. */
+  protected refreshVoices(): void {
+    if (this.listen.session()) void this.listen.refreshVoices();
   }
 
   protected chooseSpeed(event: Event): void {

@@ -206,6 +206,21 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
         "Proposes a change to the author's voice for them to decide, quoting an exact passage of the part. Toward current adds a trait of how they write today; toward ideal, which needs polish on, names a gap with an example and the part to cut.",
         schema::<super::close::VoiceProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    tools.push(Tool::new(
+        "propose_plan",
+        "Proposes a change to the plan of the part's episode for the author to decide, quoting an exact passage of the plan, with the question that is still open. Only when the part leaves a point of the plan open.",
+        schema::<super::close::PlanProposal>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    tools.push(read_tool(
+        "read_practice_guide",
+        "Reads the author's practice guide: what they practise. Takes no arguments.",
+        empty_schema(),
+    ));
+    tools.push(Tool::new(
+        "propose_practice_entry",
+        "Proposes one dated entry for the author's practice log: a short note in Spanish of what this part showed about what the practice guide asks. For the author to decide.",
+        schema::<super::close::PracticeProposal>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     Some(tools)
 }
 
@@ -353,6 +368,16 @@ fn call_close(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolR
         "propose_change" => propose_change(server, arguments),
         "read_voice" => read_voice(server),
         "propose_voice" => propose_voice(server, arguments),
+        other => call_close_plan(server, other, arguments),
+    }
+}
+
+/// The close's tools for the episode plan and the practice log.
+fn call_close_plan(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+    match name {
+        "propose_plan" => propose_plan(server, arguments),
+        "read_practice_guide" => read_practice_guide(server),
+        "propose_practice_entry" => propose_practice_entry(server, arguments),
         other => refused(format!("there is no tool called {other}")),
     }
 }
@@ -368,6 +393,49 @@ fn propose_change(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         );
     };
     match (scope.write)(work, change) {
+        Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn propose_plan(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let (Some(Some((_, write))), Some(work), Ok(change)) = (
+        server.close.as_ref().map(|scope| scope.plan.as_ref()),
+        server.work_dir(),
+        parse::<super::close::PlanProposal>(arguments),
+    ) else {
+        return refused(
+            "propose_plan needs this part's plan, an exact quote, a replacement and a question",
+        );
+    };
+    match write(work, change) {
+        Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn read_practice_guide(server: &Vivarium) -> CallToolResult {
+    let (Some(Some((read, _))), Some(work)) = (
+        server.close.as_ref().map(|scope| scope.practice.as_ref()),
+        server.work_dir(),
+    ) else {
+        return refused("read_practice_guide needs an active close with a practice guide");
+    };
+    match read(work) {
+        Ok(text) => answer(text),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn propose_practice_entry(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let (Some(Some((_, write))), Some(work), Ok(change)) = (
+        server.close.as_ref().map(|scope| scope.practice.as_ref()),
+        server.work_dir(),
+        parse::<super::close::PracticeProposal>(arguments),
+    ) else {
+        return refused("propose_practice_entry needs an active close and a short entry");
+    };
+    match write(work, change) {
         Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
         Err(error) => refused(error.to_string()),
     }
@@ -459,11 +527,9 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
 }
 
 fn can_read(server: &Vivarium, work: &crate::store::Directory, branch: &str) -> bool {
-    if server
-        .close
-        .as_ref()
-        .is_some_and(|scope| scope.branch != branch)
-    {
+    if server.close.as_ref().is_some_and(|scope| {
+        scope.branch != branch && scope.plan.as_ref().is_none_or(|(plan, _)| plan != branch)
+    }) {
         return false;
     }
     if server

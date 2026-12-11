@@ -10,7 +10,7 @@
   <vv-project-health (openRoot)="openRoot.emit($event)" />
   <div class="grow"></div>
   @if (drafts.busy()) {
-    <span class="item" role="status"><ki-status tone="info" />{{ draftsCopy.running }}</span>
+    <span class="item" role="status"><ki-status tone="info" />{{ draftRunning() }}</span>
     <ki-button variant="quaternary" size="xs" (click)="drafts.stop()">{{ draftsCopy.stop }}</ki-button>
   } @else if (consistency.activity(); as activity) {
     <span class="item" role="status"><ki-status tone="info" />{{ activity }}</span>
@@ -19,9 +19,14 @@
       <span class="item"><ki-status tone="success" />{{ closeCopy.ready }}</span>
     }
   } @else if (chat.running()) {
-    <span class="item" role="status"><ki-status tone="info" />{{ chatBusy }}</span>
+    <span class="item" role="status"><ki-status tone="info" />{{ chatBusy() }}</span>
   } @else if (reviewActivity(); as status) {
-    <span class="item" role="status"><ki-status [tone]="status.tone" />{{ status.text }}</span>
+    <span class="item" role="status">
+      @if (review.busy()) {
+        <ki-progress shape="circular" indeterminate class="working" [label]="reviewCopy.working" />
+      } @else {
+        <ki-status [tone]="status.tone" />
+      }{{ status.text }}</span>
     @if (review.busy()) {
       <ki-button variant="quaternary" size="sm" [disabled]="!review.canCancel()" (click)="review.cancel()">{{ reviewCopy.cancel }}</ki-button>
     }
@@ -33,7 +38,7 @@
       [attr.aria-pressed]="dictation.active()" (click)="dictation.toggle()">
       <ki-icon name="mic" />
     </ki-icon-button>
-    <span class="vv-kbd">{{ dictationCopy.shortcut }}</span>
+    <span class="vv-kbd">{{ dictation.shortcutText() }}</span>
   </span>
   @if (dictation.notice()) {
     <div class="vv-pop notice" role="status" [attr.aria-label]="dictationCopy.notice">

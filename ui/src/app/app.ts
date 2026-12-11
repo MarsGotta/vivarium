@@ -3,11 +3,13 @@ import { AuthorSpace } from '../features/author-space';
 import { BringIn } from '../features/bring-in';
 import { NewTree } from '../features/new-tree';
 import { Connections } from '../features/connections';
+import { AppMenu } from '../state/app-menu';
 import { ConnectionsStore } from '../state/connections.store';
 import { Engine } from '../engine/engine.service';
 import { MigrationStore } from '../state/migration.store';
 import { Library } from '../features/library';
-import { VoiceScreen } from '../features/voice';
+import { AuthorPage } from './author-page';
+import { PracticeStore } from '../state/practice.store';
 import { VoiceStore } from '../state/voice.store';
 import { NotASpace } from '../features/not-a-space';
 import { Workspace } from '../features/workspace';
@@ -19,26 +21,29 @@ type Screen = 'loading' | 'library' | 'notASpace' | 'voice' | 'workspace' | 'aut
 @Component({
   selector: 'vv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AuthorSpace, BringIn, Connections, Library, NewTree, NotASpace, VoiceScreen, Workspace],
+  imports: [AuthorSpace, BringIn, Connections, Library, NewTree, NotASpace, AuthorPage, Workspace],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
   private readonly space = inject(SpaceStore);
+  /** Starts the macOS menu bar's link with the screen. */
+  private readonly menu = inject(AppMenu);
   private readonly work = inject(WorkStore);
   protected readonly connections = inject(ConnectionsStore);
   protected readonly migration = inject(MigrationStore);
 
   protected readonly newTree = signal<string | null>(null);
   private readonly voice = inject(VoiceStore);
+  private readonly practice = inject(PracticeStore);
 
   protected readonly screen = computed<Screen>(() => {
-    if (this.work.work()) return this.voice.open() ? 'voice' : 'workspace';
+    if (this.work.work()) return this.voice.open() || this.practice.open() ? 'voice' : 'workspace';
     const status = this.space.status();
     if (status === null) return 'loading';
     if (status.kind === 'notASpace') return 'notASpace';
     if (status.kind === 'none') return 'authorSpace';
-    if (this.voice.open()) return 'voice';
+    if (this.voice.open() || this.practice.open()) return 'voice';
     return this.newTree() ? 'newTree' : 'library';
   });
 

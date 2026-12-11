@@ -7,6 +7,12 @@ import { rootGroups } from '../../rules/roots';
 import { WorkStore } from '../../state/work.store';
 import { RootTree } from './root-tree';
 
+interface MenuEntry {
+  readonly id: string;
+  readonly label: string;
+  readonly danger?: boolean;
+}
+
 interface ContextMenu {
   readonly root: RootSummary;
   readonly trigger: HTMLElement;
@@ -48,6 +54,14 @@ export class RootNavigator {
 
   protected readonly menuTop = signal(0);
   protected readonly menuLeft = signal(0);
+
+  /** Whether the «+» that adds a root is there: the kit has root types to offer. */
+  readonly canAdd = computed(() => (this.catalogue()?.types?.length ?? 0) > 0);
+
+  /** Opens the menu of new roots from outside, as «Nueva raíz…» of the macOS menu asks. */
+  openAddMenu(): void {
+    if (this.canAdd() && this.menu() === null) this.toggleMenu();
+  }
 
   protected toggleMenu(): void {
     const open = this.menu() === null;
@@ -92,6 +106,65 @@ export class RootNavigator {
 
   protected askAbout(root: RootSummary): string {
     return fill(this.copy.askAbout, { name: root.name });
+  }
+
+  /** What the root's menu offers, in the order MenusRaices draws it: a malformed root can only be opened. */
+  protected menuItems(root: RootSummary): MenuEntry[] {
+    const separator: MenuEntry = { id: 'separator', label: '' };
+    const open: MenuEntry = { id: 'open', label: this.copy.open };
+    if (root.malformed) return [open];
+    return [
+      open,
+      { id: 'rename', label: this.copy.renameMenu },
+      { id: 'alias', label: this.copy.addAliasMenu },
+      ...(this.canRelate(root) ? [{ id: 'relate', label: this.newRelation(root) }] : []),
+      separator,
+      { id: 'map', label: this.copy.viewOnMap },
+      { id: 'ask', label: this.askAbout(root) },
+      { ...separator, id: 'separator' },
+      root.deprecated
+        ? { id: 'reactivate', label: this.copy.reactivateMenu }
+        : { id: 'retire', label: this.copy.obsoleteMenu, danger: true },
+    ];
+  }
+
+  protected run(id: string, root: RootSummary): void {
+    const actions: Record<string, () => unknown> = {
+      open: () => this.open(root.id),
+      rename: () => this.rename(root),
+      alias: () => this.alias(root.id),
+      relate: () => this.relate(root),
+      map: () => this.onMap(root),
+      ask: () => this.ask(root),
+      reactivate: () => this.reactivate(root),
+      retire: () => this.retire(root),
+    };
+    void actions[id]?.();
+  }
+
+  /** A relation starts from a root the kit lets others relate to. */
+  protected canRelate(root: RootSummary): boolean {
+    const kind = this.catalogue()?.types.find((type) => type.id === root.typeId);
+    return Boolean(kind?.relationMember) && !root.deprecated;
+  }
+
+  protected newRelation(root: RootSummary): string {
+    return fill(this.copy.newRelationMenu, { name: root.name });
+  }
+
+  protected relate(root: RootSummary): void {
+    this.closeMenu();
+    this.roots.dialog.set({ kind: 'relation', first: root.id, open: true });
+  }
+
+  protected retire(root: RootSummary): void {
+    this.closeMenu();
+    this.roots.dialog.set({ kind: 'obsolete', root });
+  }
+
+  protected async reactivate(root: RootSummary): Promise<void> {
+    this.closeMenu();
+    await this.work.enterRoots(() => this.roots.reactivate(root));
   }
 
   protected onMap(root: RootSummary): void {

@@ -41,17 +41,23 @@ pub(super) fn trace(event: Value) {
 }
 
 pub(super) fn voices() -> Vec<SpeechVoice> {
-    [
+    let mut list = vec![
         ("test.monica", "Mónica", "es-ES"),
         ("test.jorge", "Jorge", "es-ES"),
-    ]
-    .into_iter()
-    .map(|(id, name, language)| SpeechVoice {
-        id: id.into(),
-        name: name.into(),
-        language: language.into(),
-    })
-    .collect()
+    ];
+    // A check stands for the author downloading another voice in System Settings by creating this file.
+    if std::env::var_os("VIVARIUM_DEBUG_LISTEN_MORE")
+        .is_some_and(|file| std::path::Path::new(&file).exists())
+    {
+        list.push(("test.paulina", "Paulina", "es-MX"));
+    }
+    list.into_iter()
+        .map(|(id, name, language)| SpeechVoice {
+            id: id.into(),
+            name: name.into(),
+            language: language.into(),
+        })
+        .collect()
 }
 
 fn run(engine: Engine, id: u32, state: Arc<AtomicU8>) {

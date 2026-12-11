@@ -69,6 +69,7 @@ import '@kimen/elements/icons/grip-vertical';
 import '@kimen/elements/icons/network';
 import '@kimen/elements/icons/key-round';
 import '@kimen/elements/icons/message-circle-question';
+import '@kimen/elements/icons/notebook-pen';
 import { defineCustomElement as defineCodeBlock } from '@kimen/elements/ki-code-block';
 import { defineCustomElement as defineDivider } from '@kimen/elements/ki-divider';
 import { defineCustomElement as defineLink } from '@kimen/elements/ki-link';

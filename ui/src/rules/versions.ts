@@ -45,11 +45,16 @@ export function nowWhen(modifiedAt: number, now: number): string {
   return `${versionDay(modifiedAt, now)}, ${clockOf(modifiedAt).time}`;
 }
 
-/** Use the names of editorial actions and keep repository messages out of the interface. */
+/** What the engine puts before the name the author gave a version. */
+const NAMED_PREFIX = 'Versión con nombre: ';
+
+/** Use the names of editorial actions and the author's own names, and keep repository messages out of the interface. */
 function versionLabel(version: VersionInfo): string {
   if (version.automatic) return es.versions.automatic;
   const subject = version.subject;
-  const editorial = subject === 'Antes de la migración' || /^(Ciclo cerrado: |Propuesta aceptada · )/.test(subject);
+  if (subject.startsWith(NAMED_PREFIX) && subject.length > NAMED_PREFIX.length) return subject.slice(NAMED_PREFIX.length);
+  const editorial = ['Antes de la migración', 'Cambio hecho fuera de Vivarium', 'Tu texto sin guardar'].includes(subject)
+    || /^(Ciclo cerrado: |Propuesta aceptada · )/.test(subject);
   const gitDetails = /\b(?:git|commit|merge branch|[a-f0-9]{40,64})\b|refs\//i.test(subject);
   return editorial && !gitDetails ? subject : capitalize(es.versions.named);
 }

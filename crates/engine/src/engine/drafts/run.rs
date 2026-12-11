@@ -60,10 +60,14 @@ impl Engine {
                 "another editorial run is active".to_owned(),
             ));
         }
-        let model = self.model_for(crate::settings::Task::Draft)?;
+        let model = match action.model() {
+            Some(model) => model,
+            None => self.model_for(crate::settings::Task::Draft)?,
+        };
         let tools = server.tools(work_id)?.clone();
         let work = tools.directory().clone();
-        let (writer, view, audit, prompt) = self.prepare_draft(work_id, branch, work, action)?;
+        let (writer, view, audit, prompt) =
+            self.prepare_draft(work_id, branch, work, action, model)?;
         let branch_info = ChatBranch {
             id: branch.to_owned(),
             label: branch.to_owned(),
@@ -89,6 +93,7 @@ impl Engine {
         branch: &str,
         work: Directory,
         action: DraftAction,
+        model: crate::settings::Model,
     ) -> Result<Prepared, EngineError> {
         let mut state = lock(&self.state);
         let _files = store::review::lock_at(&work)?;
@@ -109,6 +114,7 @@ impl Engine {
             branch: branch.to_owned(),
             now: self.now.clone(),
             events: self.events.clone(),
+            model,
         };
         Ok((writer, view, audit, prompt))
     }
@@ -128,10 +134,10 @@ fn prepare(
     action: DraftAction,
 ) -> Result<(Anchor, String, String), EngineError> {
     let (anchor, direction, previous) = match action {
-        DraftAction::Request { cursor, direction } => {
-            (Anchor::capture(open, cursor)?, direction, None)
-        }
-        DraftAction::Again { id } if history.active.as_deref() == Some(&id) => {
+        DraftAction::Request {
+            cursor, direction, ..
+        } => (Anchor::capture(open, cursor)?, direction, None),
+        DraftAction::Again { id, .. } if history.active.as_deref() == Some(&id) => {
             let entry = history.entry(&id)?;
             (
                 entry.anchor.clone(),
@@ -168,6 +174,7 @@ struct DraftWriter {
     branch: String,
     now: Now,
     events: Sender<EngineEvent>,
+    model: crate::settings::Model,
 }
 
 impl DraftWriter {
@@ -208,6 +215,7 @@ impl DraftWriter {
             paragraphs,
             discarded: false,
             recorded: false,
+            model: Some(self.model),
         })
     }
 

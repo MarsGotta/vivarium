@@ -3,7 +3,7 @@
 pub(crate) mod chat;
 pub(crate) mod claude;
 pub(crate) mod close;
-mod codex;
+pub(crate) mod codex;
 pub(crate) mod draft;
 pub(crate) mod migration;
 pub(crate) mod review;

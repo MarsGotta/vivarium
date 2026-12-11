@@ -2,8 +2,9 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
-use vivarium_core::{Document, RootHeader, quote, split};
+use vivarium_core::{Document, RootHeader, field, quote, split};
 
+use super::RootFault;
 use crate::engine::{blocks_of, edit, refused};
 use crate::error::EngineError;
 use crate::payload::{
@@ -16,10 +17,14 @@ mod graph;
 mod groups;
 mod order;
 mod preparation;
+mod relations;
+mod retire;
 pub(crate) use graph::{link_path, review_graph};
 pub(crate) use groups::{create_group, move_to_group};
 pub(crate) use order::reorder;
 pub(crate) use preparation::preparation_roots;
+pub(crate) use relations::create_relation;
+pub(crate) use retire::stamp_verified;
 
 const DIRECTORY: &str = "roots";
 
@@ -51,7 +56,10 @@ impl OpenRoot {
 
     pub(crate) fn view(&self, types: &[RootType]) -> RootView {
         let header = self.header();
-        let summary = summary(&self.id, header.as_ref(), types, self.revision.clone());
+        let mut summary = summary(&self.id, header.as_ref(), types, self.revision.clone());
+        if summary.malformed {
+            summary.name = named(&summary.name, self.document.source());
+        }
         let fields = header
             .as_ref()
             .map_or_else(Vec::new, |header| self.fields(&summary, header, types));
@@ -64,6 +72,7 @@ impl OpenRoot {
             }
             .to_owned()
         });
+        let fault = summary.malformed.then(|| self.fault()).flatten();
         RootView {
             summary,
             fields,
@@ -76,7 +85,16 @@ impl OpenRoot {
             status: header.as_ref().map(|header| header.status().to_owned()),
             alias_editable: header.as_ref().is_some_and(RootHeader::can_append_alias),
             unreadable,
+            fault,
+            verified_at: header.as_ref().and_then(verified_at),
         }
+    }
+
+    fn fault(&self) -> Option<RootFault> {
+        if self.invalid_utf8 {
+            return Some(RootFault::Unreadable);
+        }
+        RootHeader::fault(self.document.front()).map(RootFault::from)
     }
 
     fn header(&self) -> Option<RootHeader<'_>> {
@@ -236,6 +254,34 @@ impl OpenRoot {
         Ok(self.view(types))
     }
 
+    /// Rewrites only the header, through the store, when the file is still the one the author saw.
+    pub(crate) fn change_front(
+        &mut self,
+        store: &mut Store,
+        types: &[RootType],
+        base: &str,
+        edit: impl FnOnce(&str) -> Option<String>,
+    ) -> Result<RootView, EngineError> {
+        if self.invalid_utf8 {
+            return Err(unreadable());
+        }
+        let front = edit(self.document.front()).ok_or_else(unreadable)?;
+        let composed = self.document.clone().with_front(&front);
+        let work = store::Directory::open(&self.work)?;
+        let path = Path::new(&self.id);
+        if base != self.revision || store::hash(&work.read(path)?) != base {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        if composed.source() != self.document.source() {
+            store
+                .write_inside(&work, path, composed.source().as_bytes(), base)
+                .map_err(refused)?;
+            self.revision = store::hash(composed.source().as_bytes());
+        }
+        self.document = composed;
+        Ok(self.view(types))
+    }
+
     fn compose(&self, types: &[RootType], changes: RootEdits) -> Result<Document, EngineError> {
         let header = self.header().ok_or_else(unreadable)?;
         let kind = types
@@ -253,6 +299,14 @@ impl OpenRoot {
             None => composed,
         })
     }
+}
+
+/// The day the author confirmed the root, when they did: what the AI proposed and they accepted.
+fn verified_at(header: &RootHeader<'_>) -> Option<String> {
+    header
+        .verified()
+        .filter(|(by, _)| *by == "human:author")
+        .map(|(_, at)| at.to_owned())
 }
 
 fn unreadable() -> EngineError {
@@ -354,6 +408,7 @@ fn summary(
         group_id: groups::membership(path),
         order: header.and_then(RootHeader::order),
         malformed: header.is_none(),
+        deprecated: header.is_some_and(|header| header.status() == "deprecated"),
     }
 }
 
@@ -588,8 +643,37 @@ fn scanned_root(work: &Path, path: &Path, types: &[RootType]) -> Option<RootSumm
     if header.as_ref().and_then(supersession).is_some() {
         return None;
     }
-    (header.is_some() || RootHeader::is_candidate(&String::from_utf8_lossy(&bytes)))
-        .then(|| summary(id, header.as_ref(), types, store::hash(&bytes)))
+    let text = String::from_utf8_lossy(&bytes);
+    (header.is_some() || RootHeader::is_candidate(&text) || sits_in_a_type_folder(id, &text, types))
+        .then(|| {
+            let mut root = summary(id, header.as_ref(), types, store::hash(&bytes));
+            if root.malformed {
+                root.name = named(&root.name, &text);
+            }
+            root
+        })
+}
+
+/// The title a root whose header cannot be used as one still says, read line by line, in place of its file name.
+fn named(stem: &str, source: &str) -> String {
+    let front = split(source).front;
+    let readable = RootHeader::fault(front) == Some(vivarium_core::HeaderFault::MissingType);
+    field(front, "title")
+        .filter(|title| readable && !title.trim().is_empty())
+        .unwrap_or_else(|| stem.to_owned())
+}
+
+/// A file with a readable header and no type that the author left in one of the kit's type folders:
+/// it is a root that lost its type, so the navigator shows it instead of hiding it.
+fn sits_in_a_type_folder(id: &str, text: &str, types: &[RootType]) -> bool {
+    let in_folder = Path::new(id).components().nth(1).is_some_and(|part| {
+        types
+            .iter()
+            .any(|kind| part.as_os_str() == Path::new(&kind.folder).as_os_str())
+    });
+    in_folder
+        && !split(text).front.is_empty()
+        && RootHeader::fault(split(text).front) == Some(vivarium_core::HeaderFault::MissingType)
 }
 
 pub(crate) fn create(
@@ -600,10 +684,22 @@ pub(crate) fn create(
     name: &str,
     date: &str,
 ) -> Result<OpenRoot, EngineError> {
+    let text = template(kind, name.trim(), date);
+    create_text(store, work, kind, group, name, text)
+}
+
+/// Writes a new root whose whole text is given, at the first free file name for its title.
+fn create_text(
+    store: &mut Store,
+    work: &Path,
+    kind: &RootType,
+    group: Option<&str>,
+    name: &str,
+    text: String,
+) -> Result<OpenRoot, EngineError> {
     let directory = store::Directory::open(work)?;
     let folder = groups::folder_for(&directory, kind, group)?;
     let mut candidates = candidates(folder, name)?;
-    let text = template(kind, name.trim(), date);
     candidates
         .find_map(|id| {
             match store.create_inside(&directory, &id, text.as_bytes(), group.is_none()) {

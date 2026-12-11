@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import type { ProseEditor } from '../editor/prose-editor';
-import type { Block, RootEdits, RootRecordEdit, RootSummary, RootType, RootValue, RootView } from '../engine/bindings';
+import type { Block, NewRelation, RootProposals, RootEdits, RootFill, RootRecordEdit, RootSummary, RootType, RootValue, RootView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -19,6 +19,18 @@ function sameRow(left: RootRecordEdit, right: Pick<RootRecordEdit, 'key' | 'row'
 function hasValues(record: RootRecordEdit): boolean {
   return record.values.some((value) => value !== null);
 }
+
+/** A dialog the roots and the map open: a relation between two roots, or the retirement of one. */
+export type RootDialog =
+  | { readonly kind: 'relation'; readonly first: string | null; readonly open: boolean }
+  | { readonly kind: 'obsolete'; readonly root: RootSummary };
+
+/** What asking the AI to fill the root being created has come to. Nothing of it is written. */
+export type FillState =
+  | { readonly step: 'idle' }
+  | { readonly step: 'running' }
+  | { readonly step: 'proposal'; readonly fill: RootFill }
+  | { readonly step: 'failed'; readonly fill?: RootFill };
 
 @Injectable({ providedIn: 'root' })
 export class RootStore {
@@ -39,9 +51,26 @@ export class RootStore {
     loader: ({ params }) => this.engine.listRoots(params),
   });
   readonly draft = signal<RootType | null>(null);
+  /** What the AI proposed for the open root and nobody has decided, read again whenever the root is. */
+  readonly proposals = resource<RootProposals | undefined, { work: string; root: string; revision: string } | undefined>({
+    params: () => {
+      const work = this.workId();
+      const view = this.view();
+      return work && view && !view.summary.malformed ? { work, root: view.summary.id, revision: view.revision } : undefined;
+    },
+    loader: ({ params }) => params ? this.engine.rootProposals(params.work, params.root) : Promise.resolve(undefined),
+  });
   private readonly draftGroup = signal<string | null>(null);
   readonly aliasRequest = signal<string | null>(null);
   readonly renameTarget = signal<RootSummary | null>(null);
+  readonly dialog = signal<RootDialog | null>(null);
+  /** The root just marked obsolete, while «Deshacer» is offered. */
+  readonly retired = signal<{ readonly id: string; readonly name: string } | null>(null);
+  readonly fillState = signal<FillState>({ step: 'idle' });
+  private fillRun = 0;
+  /** What the author will keep of the AI's proposal: its values, which they can still change. */
+  readonly fillValues = signal(new Map<string, string>());
+  readonly fillProse = signal('');
   readonly view = signal<RootView | null>(null);
   readonly loaded = signal<Block[] | null>(null);
   readonly active = computed(() => this.draft() !== null || this.view() !== null);
@@ -69,6 +98,8 @@ export class RootStore {
   setWork(id: string | null, kit = ''): void {
     this.leave();
     this.renameTarget.set(null);
+    this.dialog.set(null);
+    this.retired.set(null);
     this.workId.set(id);
     this.kitName.set(kit);
   }
@@ -85,6 +116,8 @@ export class RootStore {
     this.issue.set(null);
     this.draft.set(null);
     this.draftGroup.set(null);
+    this.fillRun += 1;
+    this.fillState.set({ step: 'idle' });
     this.view.set(null);
     this.loaded.set(null);
   }
@@ -130,7 +163,9 @@ export class RootStore {
     if (!workId || !kind || !name || this.busy()) return;
     this.busy.set(true);
     try {
-      const view = await this.engine.createRoot(workId, kind.id, name, this.draftGroup());
+      const proposed = this.fillState().step === 'proposal';
+      let view = await this.engine.createRoot(workId, kind.id, name, this.draftGroup());
+      if (proposed) view = await this.keepFill(workId, view);
       this.updateCatalogue(view.summary);
       this.show(view);
     } catch {
@@ -138,6 +173,30 @@ export class RootStore {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The author created the root with the AI's proposal in the form: what is left of it is written now. */
+  private async keepFill(workId: string, view: RootView): Promise<RootView> {
+    const fields = [...this.fillValues()].filter(([, value]) => value.trim()).map(([key, value]) => ({ key, value: value.trim() }));
+    const prose = this.fillProse().trim();
+    const blocks = prose
+      ? prose.split(/\n{2,}/).map((text) => ({ kind: 'paragraph' as const, id: null, runs: [{ text: text.trim(), bold: false, italic: false }] }))
+      : null;
+    if (!fields.length && !blocks) return view;
+    try {
+      return await this.engine.saveRoot(workId, view.summary.id, view.revision, { blocks, fields, aliases: [], records: [] });
+    } catch {
+      return view;
+    }
+  }
+
+  /** What the AI proposed for a field of the root being created, while its proposal is shown. */
+  filled(key: string): string | undefined {
+    return this.fillState().step === 'proposal' ? this.fillValues().get(key) : undefined;
+  }
+
+  changeFill(key: string, value: string): void {
+    this.fillValues.update((values) => new Map(values).set(key, value));
   }
 
   async rename(root: RootSummary, name: string): Promise<void> {
@@ -149,6 +208,83 @@ export class RootStore {
     this.updateCatalogue(saved.summary);
     if (before?.summary.id === root.id) this.view.set(saved);
     else this.show(saved);
+  }
+
+  /** Makes the relationship between two roots, or finds the one the pair already has. */
+  async createRelation(first: string, second: string, label: string): Promise<NewRelation> {
+    const workId = this.workId();
+    if (!workId) throw new Error('No open work');
+    const made = await this.engine.createRelation(workId, first, second, label);
+    this.catalogue.reload();
+    return made;
+  }
+
+  /** Marks a root obsolete. The file stays; with a replacement it opens as the replacement. */
+  async deprecate(root: RootSummary, replacement: string | null): Promise<void> {
+    const workId = this.workId();
+    if (!workId) throw new Error('No open work');
+    const before = this.view();
+    const base = before?.summary.id === root.id ? before.revision : root.revision;
+    const saved = await this.engine.deprecateRoot(workId, root.id, base, replacement);
+    this.retired.set({ id: root.id, name: root.name });
+    this.catalogue.reload();
+    if (replacement && before?.summary.id === root.id) await this.open(replacement);
+    else if (before?.summary.id === root.id) this.show(saved);
+  }
+
+  /** Brings an obsolete root back, from its card or from the notice that offers to take it back. */
+  async reactivate(root: Pick<RootSummary, 'id' | 'revision'>): Promise<void> {
+    const workId = this.workId();
+    if (!workId) throw new Error('No open work');
+    const before = this.view();
+    const base = before?.summary.id === root.id ? before.revision : root.revision;
+    const current = base === root.revision ? base : base;
+    const saved = await this.engine.reactivateRoot(workId, root.id, current);
+    this.retired.set(null);
+    this.catalogue.reload();
+    if (before?.summary.id === root.id) this.show(saved);
+  }
+
+  /** Gives the open root, which names no type, the one the author chose. */
+  async setType(typeId: string): Promise<boolean> {
+    const workId = this.workId();
+    const view = this.view();
+    if (!workId || !view) return false;
+    try {
+      const saved = await this.engine.setRootType(workId, view.summary.id, view.revision, typeId);
+      this.catalogue.reload();
+      this.show(saved);
+      this.issue.set(null);
+      return true;
+    } catch {
+      this.issue.set('save');
+      return false;
+    }
+  }
+
+  /** Asks the AI what to write in the root being created. It only proposes. */
+  async askFill(): Promise<void> {
+    const workId = this.workId();
+    const kind = this.draft();
+    const name = this.name().trim();
+    if (!workId || !kind || !name || this.fillState().step === 'running') return;
+    const run = ++this.fillRun;
+    this.fillState.set({ step: 'running' });
+    try {
+      const fill = await this.engine.fillRoot(workId, kind.id, name);
+      if (run !== this.fillRun) return;
+      this.fillValues.set(new Map(fill.fields.map((field) => [field.key, field.value])));
+      this.fillProse.set(fill.prose);
+      this.fillState.set({ step: fill.fields.length || fill.prose ? 'proposal' : 'failed', fill });
+    } catch {
+      if (run === this.fillRun) this.fillState.set({ step: 'failed' });
+    }
+  }
+
+  /** Stops waiting for the AI; its reply, when it comes, is ignored. */
+  stopFill(): void {
+    this.fillRun += 1;
+    this.fillState.set({ step: 'idle' });
   }
 
   async createGroup(type: string, name: string): Promise<void> {

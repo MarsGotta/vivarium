@@ -14,7 +14,9 @@
       <ki-prompt-input #input [label]="copy.message" [placeholder]="chat.draft().selection ? copy.askSelection : copy.placeholder"
         [value]="chat.draft().text" [disabled]="chat.busy()" [status]="thinking() ? 'streaming' : 'idle'"
         [sendLabel]="copy.send" [stopLabel]="copy.stop" [writingMessage]="copy.thinking"
-        (input)="chat.setText(input.value ?? '')" (ki-submit)="chat.send()" (ki-stop)="chat.stop()" />
+        (input)="chat.setText(input.value ?? '')" (ki-submit)="chat.send()" (ki-stop)="chat.stop()">
+        <vv-dictate-button slot="tools" />
+      </ki-prompt-input>
     }
   </div>
 </div>

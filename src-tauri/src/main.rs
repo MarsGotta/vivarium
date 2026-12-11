@@ -8,6 +8,8 @@ mod commands;
 #[cfg(debug_assertions)]
 mod debug_window;
 mod dictation;
+mod finder;
+mod menu;
 mod settings_window;
 mod shell;
 mod speech;
@@ -58,6 +60,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .get_webview_window("main")
                 .ok_or("the main window does not exist")?;
             shell::prepare(&window)?;
+            menu::install(app.handle())?;
             Ok(())
         })
         .on_window_event(shell::on_window_event)
@@ -136,7 +139,9 @@ fn forward_settings(handle: &tauri::AppHandle, event: EngineEvent) {
         EngineEvent::SpellingSettingsChanged => {
             let _ = handle.emit("spelling-settings-changed", ());
         }
-        event @ (EngineEvent::DictationModel(_) | EngineEvent::Dictation(_)) => {
+        event @ (EngineEvent::DictationModel(_)
+        | EngineEvent::Dictation(_)
+        | EngineEvent::DictationSettingsChanged(_)) => {
             dictation::forward(handle, event);
         }
         _ => {}

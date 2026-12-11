@@ -35,6 +35,7 @@ impl Fixture {
             },
         )?;
         let conversation = Conversation {
+            model: None,
             version: 1,
             id: ID.to_owned(),
             title: "Escaleta".to_owned(),
@@ -202,5 +203,76 @@ fn finish_reopened(decision: &mut DocumentDecision<'_>, id: &str) -> Test {
         AT.to_owned(),
     )?;
     assert_eq!(find(&mut reopened, id)?.status, ChatDecision::Accepted);
+    Ok(())
+}
+
+const ROOT: &str = "roots/characters/nora.md";
+const ROOT_SOURCE: &str =
+    "---\ntype: Character\ntitle: Nora\nx-vivarium-role: Vigía\n---\n\nNora miró el agua.\n";
+
+fn root_conversation(proposal: &ChatProposal) -> Conversation {
+    Conversation {
+        version: 1,
+        id: ID.to_owned(),
+        title: "Nora".to_owned(),
+        updated_at: AT.to_owned(),
+        model: None,
+        turns: vec![ChatTurn {
+            id: "turn".to_owned(),
+            branch: ChatBranch {
+                id: String::new(),
+                label: String::new(),
+            },
+            quote: None,
+            question: String::new(),
+            model: None,
+            reading: Vec::new(),
+            answer: String::new(),
+            stage: ChatStage::Done,
+            reset_at: None,
+            proposals: vec![proposal.clone()],
+            branch_proposals: Vec::new(),
+            selection: None,
+            anchor: None,
+        }],
+    }
+}
+
+#[test]
+fn history_1_accepting_a_proposal_on_a_root_marks_it_confirmed_that_day() -> Test {
+    let folder = tempfile::tempdir()?;
+    fs::create_dir_all(folder.path().join("roots/characters"))?;
+    fs::write(folder.path().join(ROOT), ROOT_SOURCE)?;
+    let work = Directory::open(folder.path())?;
+    let kit = crate::kit::default_kit()?;
+    let input = DocumentProposal {
+        target: ROOT.to_owned(),
+        quote: "Vigía".to_owned(),
+        replacement: "Custodia".to_owned(),
+        rationale: "Lo dice el capítulo.".to_owned(),
+        field: Some("x-vivarium-role".to_owned()),
+    };
+    let proposal = proposal(&work, &kit.kit, &kit.root_types, input)?;
+    let mut conversation = root_conversation(&proposal);
+    let mut store = Store::default();
+    let mut file = super::super::file(&work, ID)?;
+    let id = proposal.id.clone();
+    let mut decision = DocumentDecision {
+        work: &work,
+        kit: &kit.kit,
+        types: &kit.root_types,
+        store: &mut store,
+    };
+    decision.decide(
+        &mut conversation,
+        &mut file,
+        &id,
+        accept(proposal, "Custodia"),
+        AT.to_owned(),
+    )?;
+    assert_eq!(
+        source(&work, ROOT)?,
+        "---\ntype: Character\ntitle: Nora\nx-vivarium-role: \"Custodia\"\nverified: { by: \"human:author\", at: \"2026-12-10\" }\n---\n\nNora miró el agua.\n"
+    );
     Ok(())
 }

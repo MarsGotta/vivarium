@@ -21,6 +21,12 @@ interface Navigation {
 let speechId = 0;
 const START_TIMEOUT_MS = 10_000;
 
+/** The Spanish voices when the Mac has any, otherwise all of them. */
+function spokenVoices(voices: SpeechVoice[]): SpeechVoice[] {
+  const spanish = voices.filter((voice) => voice.language.startsWith('es-'));
+  return spanish.length > 0 ? spanish : voices;
+}
+
 @Injectable()
 export class ListenStore {
   private readonly engine = inject(Engine);
@@ -63,9 +69,26 @@ export class ListenStore {
 
   private async prepare(): Promise<{ voices: SpeechVoice[]; stop: () => void }> {
     const voices = await this.engine.speechVoices();
-    const spanish = voices.filter((voice) => voice.language.startsWith('es-'));
     const stop = await this.engine.onSpeech((event) => this.onSpeech(event));
-    return { voices: spanish.length > 0 ? spanish : voices, stop };
+    return { voices: spokenVoices(voices), stop };
+  }
+
+  /** Reads the system's voices again, after the author may have downloaded more in System Settings. */
+  async refreshVoices(): Promise<void> {
+    try {
+      this.voices.set(spokenVoices(await this.engine.speechVoices()));
+    } catch {
+      // The list the player already shows stays.
+    }
+  }
+
+  /** Opens the macOS pane where voices are downloaded. */
+  async openVoiceSettings(): Promise<void> {
+    try {
+      await this.engine.openSystemSettings('spokenContent');
+    } catch {
+      this.error.set('settings');
+    }
   }
 
   async begin(editor: ProseEditor, selectionOnly: boolean): Promise<void> {

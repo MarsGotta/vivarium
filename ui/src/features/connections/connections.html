@@ -40,17 +40,15 @@
         </div>
         <div class="services">
           <vv-claude-card />
-          @if (store.codexState() && store.codexState() !== 'missing') {
+          @if (store.codexState()) {
             <vv-codex-card />
           }
           <vv-dictation-card />
         </div>
         @if (!store.anyConnected()) {
-          @if (store.codexState() && store.codexState() !== 'missing') {
-            <ki-alert tone="info">{{ copy.codexTrial }}</ki-alert>
-          } @else {
-            <p class="one-is-enough">{{ copy.oneIsEnough }}</p>
-          }
+          <p class="one-is-enough">{{ copy.oneIsEnough }}</p>
+        } @else if (!store.codexConnected()) {
+          <ki-alert tone="info">{{ copy.codexTrial }}</ki-alert>
         }
         <div class="continue">
           <ki-button variant="primary" [disabled]="!store.anyConnected()" (click)="store.close()">{{ copy.next }}</ki-button>

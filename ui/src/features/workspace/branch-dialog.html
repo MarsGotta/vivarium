@@ -1,0 +1,18 @@
+<dialog #modal role="dialog" [attr.aria-label]="title()" [attr.data-branch-dialog]="dialog().kind" (cancel)="close($event)">
+  <h2>{{ title() }}</h2>
+  @if (dialog().kind === 'archive') {
+    <span class="body">{{ archive.body }}</span>
+  } @else {
+    <ki-input [attr.label]="dialog().kind === 'rename' ? rename.field : named.field" [label]="dialog().kind === 'rename' ? rename.field : named.field"
+      [value]="initial()" [placeholder]="dialog().kind === 'rename' ? label() : ''" size="sm" [disabled]="busy()"
+      (input)="typed($event)" (keydown.enter)="confirm()" />
+    <span class="vv-meta">{{ hint() }}</span>
+  }
+  @if (problem(); as message) {
+    <span class="vv-meta" role="status">{{ message }}</span>
+  }
+  <div class="actions">
+    <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ dialog().kind === 'rename' ? rename.cancel : dialog().kind === 'archive' ? archive.cancel : named.cancel }}</ki-button>
+    <ki-button variant="primary" size="sm" [disabled]="busy() || !canSave()" (click)="confirm()">{{ dialog().kind === 'rename' ? rename.save : dialog().kind === 'archive' ? archive.confirm : named.save }}</ki-button>
+  </div>
+</dialog>

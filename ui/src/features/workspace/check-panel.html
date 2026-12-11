@@ -8,6 +8,7 @@
 <div class="check-body">
   <section class="vv-phase">
     <div class="vv-phase-h"><span class="vv-phase-n"><ki-icon name="check" class="phase-glyph" aria-hidden="true" /></span>{{ copy.step }}<span class="vv-meta phase-done">{{ copy.done }}</span></div>
+    <vv-unknown-name-cards />
     @if (spellingLine(); as spellingText) {
       <div class="norm-row">
         <span>{{ spellingText }}</span>
@@ -29,9 +30,7 @@
         @if (consistency.busy() && run.provider) {
           <ki-progress indeterminate [label]="consistencyCopy.reading" />
         }
-        @if (providerNotice(); as notice) {
-          <span class="vv-meta" role="status">{{ notice }}</span>
-        }
+        <vv-same-model-notice />
         @if (consistencyNotice(); as notice) {
           <span class="vv-meta" role="status">{{ notice }}</span>
         } @else if (run.stage === 'done' && !run.commentsByLens[0] && !findings().length) {
@@ -42,6 +41,9 @@
         }
       </section>
     }
+  }
+  @if (copyeditShown()) {
+    <vv-copyedit-phase />
   }
 </div>
 @if (publishable()) {

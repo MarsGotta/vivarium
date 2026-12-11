@@ -1,0 +1,16 @@
+<div class="root-path vv-meta">
+  <span class="path-line">
+    @if (roots.preview.hasValue()) {
+      {{ copy.path }} <span>{{ roots.preview.value() }}</span>
+    }
+  </span>
+  @if (step() === 'running') {
+    <span role="status">{{ copy.fill.running }}</span>
+    <ki-button variant="quaternary" size="sm" (click)="roots.stopFill()">{{ copy.fill.stop }}</ki-button>
+  } @else {
+    @if (step() === 'failed') {
+      <span role="status">{{ copy.fill.failed }}</span>
+    }
+    <ki-button variant="quaternary" size="sm" [disabled]="!canFill()" [attr.title]="canFill() ? null : copy.fill.needsAi" (click)="roots.askFill()">{{ copy.fill.ask }}</ki-button>
+  }
+</div>

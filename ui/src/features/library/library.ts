@@ -1,12 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
-import { KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiList, KiListItem, KiTooltip } from '@kimen/angular';
+import { KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { StoppedList } from '../bring-in';
 import { es } from '../../copy/es';
 import type { TreeDraft } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { TreeCard } from './tree-card';
+import { UpcomingDeliveries } from './upcoming';
+import { VersionsCard } from './versions-card';
+import { Yours } from './yours';
 import { ConnectionsStore } from '../../state/connections.store';
 import { MigrationStore } from '../../state/migration.store';
+import { PracticeStore } from '../../state/practice.store';
+import { GuideButton } from './guide-button';
 import { SpaceStore } from '../../state/space.store';
 import { VoiceStore } from '../../state/voice.store';
 import { WorkStore } from '../../state/work.store';
@@ -15,10 +20,10 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-library',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiList, KiListItem, KiTooltip, StoppedList, TreeCard],
+  imports: [KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiTooltip, StoppedList, GuideButton, TreeCard, UpcomingDeliveries, VersionsCard, Yours],
   templateUrl: './library.html',
   styleUrl: './library.css',
-  host: { '(window:focus)': 'refresh()' },
+  host: { '(window:focus)': 'refresh(); practice.refreshGuide()' },
 })
 export class Library {
   protected readonly space = inject(SpaceStore);
@@ -40,13 +45,17 @@ export class Library {
   });
   protected readonly works = computed(() => this.library()?.works ?? []);
   protected readonly outside = computed(() => this.works().filter((work) => work.changedOutside));
+  protected readonly practice = inject(PracticeStore);
   protected readonly offline = computed(() => !!this.connections.connection() && !this.connections.available());
 
+
   constructor() {
+    void this.voice.refresh();
     this.connections.refresh();
     void this.migration.refresh();
     this.refresh();
     void this.loadDraft();
+    void this.practice.refreshGuide();
     const timer = setInterval(() => this.refresh(), 1500);
     this.destroy.onDestroy(() => clearInterval(timer));
   }

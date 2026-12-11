@@ -50,8 +50,8 @@ pub(crate) use history::last_saved;
 pub(crate) use integrity::ReviewIntegrity;
 pub(crate) use reorder::{Change, recover as recover_branch_move};
 pub(crate) use versions::{
-    Outcome, SavedFile, bytes_of, close_saved, is_snapshot, list, record, record_close,
-    record_snapshot, recover,
+    NAMED_PREFIX, Outcome, SavedFile, bytes_of, close_saved, is_snapshot, list, record,
+    record_close, record_named, record_snapshot, record_with, recover,
 };
 
 /// When the files that are waiting may be put into a version.

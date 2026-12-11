@@ -100,7 +100,7 @@ test('review-4 to review-6 · a hostile work stays inert and comments arrive bef
   for (const words of ['Oficio', QUOTE, PROPOSAL, RATIONALE]) await waitForText(browser, words, 'panel');
   assert.ok((await commentHighlights(browser)).includes(QUOTE));
   assert.equal(JSON.parse(text(space, LEAVES)).comments[0].quote, QUOTE);
-  await waitForText(browser, 'Revisando con Claude…');
+  await waitForText(browser, 'Claude revisando la parte (II) · ');
   const during = files(space);
   delete during[LEAVES];
   assert.deepEqual(during, before);

@@ -26,3 +26,34 @@ textarea {
   font: inherit;
   resize: vertical;
 }
+
+.decided {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--vv-ink-2);
+}
+
+.decided.accepted {
+  color: var(--vv-moss-ink);
+}
+
+.decided ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.undo {
+  align-self: flex-start;
+}
+
+/* After a decision the card is the compact one MenusEscribir draws: its eyebrow, what happened, and «Deshacer». */
+.card.settled {
+  padding: var(--vv-s3);
+  gap: 6px;
+}
+
+.diff[hidden] {
+  display: none;
+}

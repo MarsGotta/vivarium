@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { es } from '../copy/es';
-import type { GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem, ReviewStage } from '../engine/bindings';
+import type {
+  ConflictChoice, ConflictTexts, FileDecision, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem, ReviewStage,
+} from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 import { SpaceStore } from './space.store';
 import { WorkStore } from './work.store';
@@ -40,6 +42,13 @@ export class MigrationStore {
     if (view.stage === 'interrupted') return 'interrupted';
     if (view.stage === 'done') return 'report';
     return view.groups.length > 0 && this.step() === 'proposal' ? 'proposal' : this.step() === 'plan' ? 'plan' : 'inventory';
+  });
+
+  /** How many files wait for the author to say what happens to them: files that cannot be read and files in the way. */
+  readonly undecided = computed(() => {
+    const view = this.view();
+    if (!view) return 0;
+    return view.unreadable.filter((file) => file.decision === null).length + view.conflicts.filter((conflict) => conflict.choice === null).length;
   });
 
   readonly reviewed = computed(() => (this.view()?.groups ?? []).filter((group) => group.decision !== 'pending').length);
@@ -125,6 +134,42 @@ export class MigrationStore {
       await this.load(folder);
     } catch {
       this.notice.set(es.bringIn.failed);
+    }
+  }
+
+  /** What happens to a file that cannot be read; `null` takes the decision back. */
+  async decideFile(path: string, decision: FileDecision | null): Promise<void> {
+    const folder = this.folder();
+    if (!folder) return;
+    try {
+      await this.engine.decideMigrationFile(folder, path, decision);
+      await this.load(folder);
+    } catch {
+      this.notice.set(es.bringIn.failed);
+    }
+  }
+
+  /** What happens to a file that is already in the tree; `null` takes the decision back. */
+  async decideConflict(path: string, choice: ConflictChoice | null): Promise<void> {
+    const folder = this.folder();
+    if (!folder) return;
+    try {
+      await this.engine.decideMigrationConflict(folder, path, choice);
+      await this.load(folder);
+    } catch {
+      this.notice.set(es.bringIn.failed);
+    }
+  }
+
+  /** The file that is in the way and what the conversion would make in its place. */
+  async conflictTexts(path: string): Promise<ConflictTexts | null> {
+    const folder = this.folder();
+    if (!folder) return null;
+    try {
+      return await this.engine.migrationConflictTexts(folder, path);
+    } catch {
+      this.notice.set(es.bringIn.failed);
+      return null;
     }
   }
 

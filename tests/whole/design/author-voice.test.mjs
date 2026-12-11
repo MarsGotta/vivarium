@@ -55,7 +55,7 @@ function measures(selector, author) {
     'gap title': inner('__GAP_TITLE__'),
     'gap example': inner('«__GAP_BEFORE____GAP_CUT__»'),
     'gap cut': inner('__GAP_CUT__'),
-    'gap meta': inner('__PLACE__', 0, sections[2]),
+    'gap meta': inner('0 veces en el capítulo 5', 0, sections[2]),
     ...Object.fromEntries(__LOG__.flatMap(([date, text], i) => [[`date ${i}`, inner(date)], [`log ${i}`, inner(text)]])),
   };
   const gap = named['gap title'].parentElement;
@@ -84,7 +84,9 @@ function pruneDrawing(author) {
   const crumb = [...document.querySelectorAll('header span')].find((item) => item.textContent === 'Lía Montero');
   crumb.textContent = author;
   const meta = [...document.querySelectorAll('span')].find((item) => item.textContent.startsWith('4 veces'));
-  meta.textContent = 'Ep. 3 · Cap. 5 · (II)';
+  // Owner decision of 2026-12-11 (A10, voicefreq-1): the gap says how often its cut is in the latest chapter. The fixture's
+  // only published chapter is 5, which does not hold the phrase, so there is no earlier chapter to compare with.
+  meta.textContent = '0 veces en el capítulo 5';
 }
 
 for (const [appearance, drawing] of [['light', 'Voz'], ['dark', 'OscuroVoz']]) {

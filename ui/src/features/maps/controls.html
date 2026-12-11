@@ -14,11 +14,10 @@
       </ki-checkbox-group>
     }
   } @else {
-    <ki-select size="sm" [label]="view().groupLevel?.label ?? copy.scopeLabel" [value]="groupOption()?.id ?? ''" (change)="chooseScope($event)">
-      @for (group of view().groups; track group.id) {
-        <ki-option [value]="group.id">{{ group.trail }}</ki-option>
-      }
-    </ki-select>
+    <div class="picker">
+      <span class="vv-meta">{{ view().groupLevel?.label ?? copy.scopeLabel }}</span>
+      <vv-map-picker [groups]="view().groups" [current]="groupOption()" [label]="view().groupLevel?.label ?? copy.scopeLabel" (chosen)="scope.emit($event)" />
+    </div>
     @if (scopeHint(); as hint) { <span class="vv-meta">{{ hint }}</span> }
   }
 </div>

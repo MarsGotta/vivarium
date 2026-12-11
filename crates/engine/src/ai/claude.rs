@@ -1,6 +1,7 @@
 //! Claude Code owns login. A review starts with only Vivarium's MCP tools.
 
 mod chat;
+mod fill_root;
 mod jobs;
 mod new_tree;
 pub(super) mod process;

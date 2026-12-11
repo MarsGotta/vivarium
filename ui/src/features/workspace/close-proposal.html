@@ -2,7 +2,11 @@
 @let active = form();
 <div class="vv-prop">
   <div class="vv-prop-body">
-    @if (proposal().voice) {
+    @if (proposal().kind === 'plan') {
+      <span [title]="markdown()">{{ proposal().note }}</span>
+    } @else if (proposal().kind === 'practice') {
+      <span>{{ replacement() }}</span>
+    } @else if (proposal().voice) {
       <span>{{ proposal().replacement }}</span>
       <span class="vv-meta">{{ voiceQuote() }}</span>
     } @else if (proposal().title) {
@@ -22,6 +26,7 @@
   </div>
   @if (proposal().status === 'accepted') {
     <span class="accepted"><ki-icon name="check" aria-hidden="true" />{{ copy.accepted }}</span>
+    <vv-close-undo [shown]="undoable()" [busy]="busy()" (undone)="undone.emit()" />
   } @else if (proposal().status === 'rejected') {
     <span class="rejected">{{ copy.rejected }}</span>
   } @else {

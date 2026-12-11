@@ -1,10 +1,13 @@
 @if (resume(); as current) {
-  @if (current.whereWeAre) {
+  @if (current.whereWeAre && !hidden()) {
     <section class="section" [attr.aria-label]="copy.heading">
       <div class="top">
         <ki-icon class="pin" name="map-pin" aria-hidden="true" />
         <span class="name">{{ copy.heading }}</span>
         <span class="vv-meta">{{ written() }}</span>
+        <ki-icon-button class="hide" variant="quaternary" size="xs" [label]="copy.hide" (click)="hide()">
+          <ki-icon name="x" />
+        </ki-icon-button>
       </div>
       @for (paragraph of paragraphs(); track $index) {
         <p class="text">{{ paragraph }}</p>

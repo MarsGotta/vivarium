@@ -19,7 +19,9 @@ use super::{Vivarium, claude};
 use crate::comments::CommentRange;
 use crate::engine::EngineEvent;
 use crate::kit::ReviewCriterion;
-use crate::payload::{ClaudeStatus, CodexStatus, ConsistencyProvider, ReviewProgress, ReviewStage};
+use crate::payload::{
+    ClaudeStatus, CodexStatus, ConsistencyProvider, ReviewProgress, ReviewStage, SameModelReason,
+};
 use crate::settings::Model;
 use crate::store::ReviewIntegrity;
 
@@ -59,6 +61,10 @@ pub(crate) struct ReviewTarget {
     /// A run that carries on from one that stopped keeps no second comment on a quote already
     /// commented, so what the first run made is not made twice.
     pub(crate) skip_commented: bool,
+    /// The run is the check's copy-editing pass: only its lens, as norm comments.
+    pub(crate) copyedit: bool,
+    /// Passages the fixed norm check already reports, which the copy-editing pass leaves alone.
+    pub(crate) avoid: Vec<String>,
 }
 
 pub(crate) fn start(
@@ -109,6 +115,7 @@ pub(super) fn spawn(
 struct Route {
     provider: Option<ConsistencyProvider>,
     fallback: bool,
+    reason: Option<SameModelReason>,
 }
 
 impl Route {
@@ -116,7 +123,13 @@ impl Route {
         Self {
             provider: Some(provider),
             fallback,
+            reason: None,
         }
+    }
+
+    const fn because(mut self, reason: SameModelReason) -> Self {
+        self.reason = Some(reason);
+        self
     }
 }
 
@@ -156,6 +169,8 @@ impl Session {
                 consistency: self.target.consistency,
                 provider: route.provider,
                 fallback: route.fallback,
+                copyedit: self.target.copyedit,
+                same_model_reason: route.reason,
                 reset_at,
             }));
     }
@@ -184,18 +199,28 @@ impl Session {
                 return first;
             }
             if self.claude_connected().await {
+                let reason = if first.1 == ReviewStage::SignedOut {
+                    SameModelReason::CodexExpired
+                } else {
+                    SameModelReason::CodexFailed
+                };
                 return self
-                    .attempt(Route::new(ConsistencyProvider::Claude, true))
+                    .attempt(Route::new(ConsistencyProvider::Claude, true).because(reason))
                     .await;
             }
             return first;
         }
         if self.claude_connected().await {
+            let reason = if codex == CodexStatus::Expired {
+                SameModelReason::CodexExpired
+            } else {
+                SameModelReason::CodexOff
+            };
             return self
-                .attempt(Route::new(
-                    ConsistencyProvider::Claude,
-                    codex == CodexStatus::Error,
-                ))
+                .attempt(
+                    Route::new(ConsistencyProvider::Claude, codex == CodexStatus::Error)
+                        .because(reason),
+                )
                 .await;
         }
         let stage = if self.stop.is_cancelled() {
@@ -222,7 +247,9 @@ impl Session {
     async fn claude_only(&self) -> (Arc<Scope>, ReviewStage, Route) {
         if self.claude_connected().await {
             return self
-                .attempt(Route::new(ConsistencyProvider::Claude, false))
+                .attempt(
+                    Route::new(ConsistencyProvider::Claude, false).because(SameModelReason::Chosen),
+                )
                 .await;
         }
         let stage = if self.stop.is_cancelled() {

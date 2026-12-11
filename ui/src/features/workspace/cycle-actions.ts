@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angular';
+import { KiButton, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
 import { copyNotice } from '../../rules/phrases';
+import { BranchDialogs } from '../../state/branch-dialogs';
 import { ChatStore } from '../../state/chat.store';
 import { DraftStore } from '../../state/draft.store';
 import { ListenStore } from '../../state/listen.store';
@@ -10,6 +11,7 @@ import { NormStore } from '../../state/norm.store';
 import { CommentsStore } from '../../state/comments.store';
 import { ConsistencyStore } from '../../state/consistency.store';
 import { ReviewStore } from '../../state/review.store';
+import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
 import { Toast } from './toast';
 
@@ -24,11 +26,12 @@ const NOTICE_MS = 5000;
 @Component({
   selector: 'vv-cycle-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem, Toast],
+  imports: [KiButton, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem, Toast],
   templateUrl: './cycle-actions.html',
   styleUrl: './cycle-actions.css',
   host: {
     '(document:keydown.meta.shift.c)': 'shortcut($event)',
+    '(document:keydown)': 'namedShortcut($event)',
   },
 })
 export class CycleActions {
@@ -43,6 +46,8 @@ export class CycleActions {
   protected readonly chat = inject(ChatStore);
   protected readonly review = inject(ReviewStore);
   protected readonly reviewCopy = es.review;
+  private readonly shell = inject(ShellActions);
+  private readonly dialogs = inject(BranchDialogs);
   private readonly menu = viewChild<ElementRef<HTMLKiMenuElement>>('menu');
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private copying = false;
@@ -76,8 +81,34 @@ export class CycleActions {
   protected readonly outline = computed(() => this.store.work()?.documents.find((document) => document.kind === 'outline') ?? null);
   protected readonly notice = signal<Notice | null>(null);
 
+  /** Whether a named version can be saved of the open branch: it has a place for versions and it is not a version being read. */
+  protected readonly canName = computed(() => this.branch() !== null && this.store.keepsVersions() && !this.store.reading());
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.noticeTimer));
+    const destroy = inject(DestroyRef);
+    destroy.onDestroy(() => clearTimeout(this.noticeTimer));
+    const working = (): boolean => this.busy() || this.chat.running() || this.drafts.busy() || this.consistency.busy() || this.review.busy();
+    const owned = [
+      this.shell.register('review', () => this.openReview(), () => this.branch() !== null && this.review.hasLenses() && this.review.connections.connected() && !working()),
+      this.shell.register('draft', () => this.requestDraft(), () => this.groupLabel() !== null && !this.busy() && this.drafts.canRequest()),
+      this.shell.register('check', () => this.check(), () => this.store.current() !== null && !this.busy()),
+      this.shell.register('named', () => this.openNamed(), () => this.canName()),
+      this.shell.register('copy', () => void this.choose(), () => this.branch() !== null),
+    ];
+    destroy.onDestroy(() => owned.forEach((release) => release()));
+  }
+
+  /** «Guardar versión con nombre…»: asks for the name, then records the branch as it is saved. */
+  protected openNamed(): void {
+    this.closeMenu();
+    this.dialogs.show({ kind: 'named' });
+  }
+
+  protected namedShortcut(event: KeyboardEvent): void {
+    if (event.code !== 'KeyS' || !event.altKey || !event.metaKey || event.shiftKey || event.ctrlKey || event.repeat || event.isComposing) return;
+    if (this.root.nativeElement.closest('[inert]') || !this.canName()) return;
+    event.preventDefault();
+    this.openNamed();
   }
 
   private groupName(branch: BranchView): string {
@@ -119,6 +150,7 @@ export class CycleActions {
   protected selected(event: Event): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
     if (value === 'close') this.openClose();
+    else if (value === 'named') this.openNamed();
     else if (value === 'copy') void this.choose();
     else if (value === 'versions') this.comments.tab.set('versiones');
     else if (value === 'outline') {

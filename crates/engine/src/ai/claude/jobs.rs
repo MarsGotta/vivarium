@@ -74,6 +74,18 @@ impl Jobs {
             .map_err(std::io::Error::other)?
     }
 
+    pub(crate) async fn fill_root(
+        self: &Arc<Self>,
+        prompt: String,
+    ) -> Result<crate::RootFill, crate::EngineError> {
+        let job = self
+            .register(None)
+            .ok_or_else(|| std::io::Error::other("Claude jobs are closing"))?;
+        tokio::spawn(async move { job.jobs.claude.fill_root(&prompt, &job.cancel).await })
+            .await
+            .map_err(std::io::Error::other)?
+    }
+
     fn register(self: &Arc<Self>, auth: Option<usize>) -> Option<Job> {
         let mut active = lock(&self.state);
         if self.stop.is_cancelled() || auth.is_some_and(|index| active.auth[index].is_some()) {
@@ -143,8 +155,16 @@ impl Agent {
         self.model
     }
 
-    /// The Claude Code to run with, when the model is Claude. Only the review and the consistency
-    /// check can run with Codex, so any other run for another model does not start.
+    /// The Codex to run with, when the model is Codex.
+    pub(in crate::ai) fn codex(&self) -> Option<&Codex> {
+        match self.model {
+            Model::Codex => Some(&self.jobs.codex),
+            Model::Claude => None,
+        }
+    }
+
+    /// The Claude Code to run with, when the model is Claude. A run for a model that cannot do
+    /// its task does not start.
     pub(crate) fn claude(&self) -> Option<&Claude> {
         match self.model {
             Model::Claude => Some(&self.jobs.claude),

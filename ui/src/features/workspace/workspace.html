@@ -45,8 +45,14 @@
   <vv-draft-dialog />
 } @else if (review.dialog(); as target) {
   <vv-review-dialog [branch]="target.branch" [lenses]="target.reviewLenses" />
+} @else if (branchDialogs.open(); as dialog) {
+  <vv-branch-dialog [dialog]="dialog" />
 } @else if (store.conflict()) {
   <vv-conflict-dialog />
 } @else if (store.roots.renameTarget(); as target) {
   <vv-root-name-dialog [target]="target" />
+} @else if (store.roots.dialog(); as dialog) {
+  <vv-root-dialog [dialog]="dialog" />
 }
+<vv-toast [text]="branchDialogs.notice()?.text ?? null" [action]="branchDialogs.notice()?.action ?? null"
+  (acted)="branchDialogs.notice()?.undo?.(); branchDialogs.dismiss()" />

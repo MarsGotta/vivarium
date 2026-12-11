@@ -66,3 +66,14 @@
 .text {
   flex: 1 1 auto;
 }
+
+/* The review's progress, as EstadosEditor draws it: a small circle before the words. */
+.working {
+  --ki-progress-circular-size: 14px;
+  --ki-progress-circular-track-width: 2px;
+  flex: none;
+}
+
+.item:has(.working) {
+  gap: 8px;
+}

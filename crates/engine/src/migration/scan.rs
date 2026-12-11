@@ -12,6 +12,8 @@ const OUTSIDE: [&str; 4] = ["redes", "marca", "social", "brand"];
 const BIBLE: [&str; 2] = ["bible", "biblia"];
 const MANUSCRIPT: [&str; 2] = ["manuscript", "manuscrito"];
 const TONE: [&str; 2] = ["tone.md", "tono.md"];
+/// Folders of a tree that is already in Vivarium's format: what is in them stays where it is.
+const IN_TREE: [&str; 2] = ["roots", "branches"];
 
 /// What a file of the folder is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,8 +30,14 @@ pub(crate) enum Role {
     Tone,
     /// A file of one of the author's skills.
     Skill,
-    /// A file nothing recognizes.
+    /// A Markdown file of a tree already in Vivarium's format, inside the folder: it stays where it is,
+    /// and the author decides when the conversion would make a file of the same name.
+    InTree,
+    /// A Markdown file nothing recognizes.
     Unrecognized,
+    /// A file that is not text, or not Markdown: a document, a PDF, an image. It is not read, and the
+    /// author decides whether it is archived as it is or left where it is.
+    Unreadable,
 }
 
 /// One file of the folder.
@@ -170,17 +178,24 @@ fn role_of(rel: &str, text: Option<&str>) -> Role {
     let parts: Vec<&str> = rel.split('/').collect();
     match parts.as_slice() {
         ["skills", _, ..] => Role::Skill,
-        _ if text.is_none() => Role::Unrecognized,
+        _ if text.is_none() => Role::Unreadable,
         [name] if TONE.contains(name) => Role::Tone,
-        [dir, name] if BIBLE.contains(dir) && numbered(name) => bible_role(name, text),
-        [dir, rest @ ..] => manuscript_role(dir, rest.len()),
+        [dir, name] if is_bible_file(dir, name) => bible_role(name, text),
+        [dir, rest @ ..] => folder_role(dir, rest.len()),
         [] => Role::Unrecognized,
     }
 }
 
-/// A file of the manuscript's folder, at most three folders deep.
-fn manuscript_role(dir: &str, depth: usize) -> Role {
-    if MANUSCRIPT.contains(&dir) && (1..=3).contains(&depth) {
+/// A numbered Markdown file of the bible's folder.
+fn is_bible_file(dir: &str, name: &str) -> bool {
+    BIBLE.contains(&dir) && numbered(name)
+}
+
+/// A Markdown file inside one of the folders of the top level, `depth` folders below it.
+fn folder_role(dir: &str, depth: usize) -> Role {
+    if IN_TREE.contains(&dir) {
+        Role::InTree
+    } else if MANUSCRIPT.contains(&dir) && (1..=3).contains(&depth) {
         Role::Part
     } else {
         Role::Unrecognized

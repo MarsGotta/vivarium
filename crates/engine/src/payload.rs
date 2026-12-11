@@ -107,6 +107,8 @@ pub struct WorkSummary {
     /// The day of the work's next planned delivery, as `YYYY-MM-DD`, when a branch that is not
     /// published has one. A day that has passed is kept: nothing here knows what day it is.
     pub next_planned: Option<String>,
+    /// Every planned delivery of the work's branches that are not published, earliest first.
+    pub deliveries: Vec<crate::space::PlannedDelivery>,
     /// How many branches the outermost level holds, with its noun, such as «3 episodios».
     pub outline: Option<String>,
     /// Where the author last wrote: the labels of that branch and the ones around it, such as
@@ -125,6 +127,7 @@ impl WorkSummary {
             missing: true,
             changed_outside: false,
             next_planned: None,
+            deliveries: Vec::new(),
             outline: None,
             following: None,
         }
@@ -154,6 +157,8 @@ pub enum SpaceStatus {
         path: String,
         /// The works it holds.
         works: Vec<WorkSummary>,
+        /// Whether the space keeps versions, and whether the author was asked.
+        versions: crate::space::VersionsState,
     },
 }
 
@@ -180,6 +185,37 @@ pub struct BranchNode {
     /// The day it is planned to be delivered, as `YYYY-MM-DD`: only for a branch of the publishable
     /// level that is not published.
     pub planned: Option<String>,
+    /// The name the author gave it, shown under the label; none when it has not been named.
+    pub name: Option<String>,
+    /// Whether it is of the kit's publishable level: the one that is drafted, reviewed and published.
+    pub publishable: bool,
+}
+
+/// A branch the author archived: its file stays where it is, out of the tree.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ArchivedBranch {
+    /// The branch's identifier, as it was in the tree.
+    pub id: String,
+    /// Its level.
+    pub level: LevelInfo,
+    /// Its label, such as «Parte (II)».
+    pub label: String,
+    /// The name the author gave it, when it has one.
+    pub name: Option<String>,
+    /// The day it was archived, as `YYYY-MM-DD`, when the file says one.
+    pub archived_on: Option<String>,
+    /// Whether it holds other branches.
+    pub container: bool,
+}
+
+/// The tree after the author named, archived or took back a branch.
+#[derive(Debug, Serialize, TS)]
+pub struct TreeEdit {
+    /// The branches in tree order.
+    pub nodes: Vec<BranchNode>,
+    /// The archived branches, newest first.
+    pub archived: Vec<ArchivedBranch>,
 }
 
 /// A destination relative to the branch tree.
@@ -279,11 +315,27 @@ pub struct WorkView {
     pub review_lenses: Vec<ReviewLens>,
     /// Its branches in tree order.
     pub nodes: Vec<BranchNode>,
+    /// The branches the author archived, newest first.
+    pub archived: Vec<ArchivedBranch>,
     /// The documents at its root that exist, in the order the navigator lists them.
     pub documents: Vec<WorkDocument>,
     /// Whether the author space keeps versions: it has a repository at its root. When it does not, no
     /// version is recorded and there is nothing to list.
     pub keeps_versions: bool,
+}
+
+/// What came of asking to save a named version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum NamedOutcome {
+    /// The version was recorded.
+    Saved,
+    /// The branch already has a version with that name.
+    NameTaken,
+    /// The space keeps no versions.
+    NotKept,
+    /// Git was busy, so nothing was recorded: asking again may work.
+    Busy,
 }
 
 /// A version that changed a branch's file.
@@ -525,7 +577,7 @@ pub struct OutsideChange {
 }
 
 /// Which of the four norm slips a warning is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum NormKind {
     /// A dialogue line opening with `-` or `--` instead of an em dash.
@@ -587,6 +639,8 @@ pub struct PublishInfo {
     pub open_comments: u32,
     /// How many minutes the branch's prose takes to read.
     pub reading_minutes: u32,
+    /// The facts this part establishes that go from draft to firm with it, worded by the kit.
+    pub facts: Vec<String>,
 }
 
 /// What confirming the publish dialog did.
@@ -643,7 +697,7 @@ impl From<&vivarium_core::Level> for LevelInfo {
 }
 
 /// The connection that the official Claude Code CLI reports.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ClaudeStatus {
     Missing,
@@ -654,7 +708,7 @@ pub enum ClaudeStatus {
 }
 
 /// The authentication mode reported by the official Codex CLI.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum CodexStatus {
     Missing,
@@ -674,9 +728,13 @@ pub enum ConsistencyProvider {
 
 /// A review lens the author can choose before a run.
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct ReviewLens {
     pub id: String,
     pub label: String,
+    /// The lens is the copy-editing pass of the check, so the review dialog leaves it unchecked.
+    #[serde(default)]
+    pub at_check: bool,
 }
 
 /// A stage derived from Claude's protocol, without passing raw model output to the interface.
@@ -715,6 +773,20 @@ pub struct DiscussionRequest {
     pub text: Option<String>,
 }
 
+/// Why the consistency check was made by Claude.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum SameModelReason {
+    /// Codex is not installed or not signed in.
+    CodexOff,
+    /// Codex's ChatGPT session expired.
+    CodexExpired,
+    /// Codex was started and could not finish.
+    CodexFailed,
+    /// The author chose Claude for the consistency check.
+    Chosen,
+}
+
 /// Progress belongs to the branch that started the run, even while the author navigates.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -728,6 +800,11 @@ pub struct ReviewProgress {
     pub consistency: bool,
     pub provider: Option<ConsistencyProvider>,
     pub fallback: bool,
+    /// The run is the check's copy-editing pass.
+    pub copyedit: bool,
+    /// Why Claude did the consistency check, when it did; the check is then by the model that may
+    /// have written the text.
+    pub same_model_reason: Option<SameModelReason>,
     /// When the usage limit that stopped the review is lifted, in seconds since 1970, when Claude said.
     #[ts(type = "number | null")]
     pub reset_at: Option<u64>,
@@ -760,6 +837,12 @@ pub struct RootType {
     /// Whether a type starts hidden in the general map's filters.
     #[serde(default)]
     pub map_hidden: bool,
+    /// Whether roots of this type can be what a relationship is between.
+    #[serde(default)]
+    pub relation_member: bool,
+    /// Whether this is the type that joins two roots with a label.
+    #[serde(default)]
+    pub relation: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
@@ -831,6 +914,9 @@ pub struct RootSummary {
     pub order: Option<u32>,
     /// The header could not be read.
     pub malformed: bool,
+    /// The author marked the root obsolete: it stays on disk, out of mentions, the map and the metrics.
+    #[serde(default)]
+    pub deprecated: bool,
 }
 
 /// A named subfolder of a root type.
@@ -898,6 +984,10 @@ pub struct RootView {
     pub unreadable: Option<String>,
     /// The file token a save must match.
     pub revision: String,
+    /// Why the header cannot be used, when the root is malformed.
+    pub fault: Option<crate::roots::RootFault>,
+    /// The day the author confirmed the root, when they did.
+    pub verified_at: Option<String>,
 }
 
 /// One field edited by the author.
@@ -947,8 +1037,23 @@ pub struct CycleClose {
     pub keeps_versions: bool,
     /// Whether an existing close can be resumed without another run.
     pub prepared: bool,
+    /// The kit's name for the plan of the episode, when the kit has one.
+    pub plan_label: Option<String>,
     /// The proposals received so far.
     pub proposals: Vec<CloseProposal>,
+}
+
+/// What a close proposal changes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CloseKind {
+    /// A root's text, or the work's where-we-are.
+    #[default]
+    Root,
+    /// The plan of the part's episode: what is still to decide.
+    Plan,
+    /// One dated entry in the practice log of the author space.
+    Practice,
 }
 
 /// An exact edit proposed for the author to decide.
@@ -976,6 +1081,12 @@ pub struct CloseProposal {
     /// What the proposal changes in the author's voice, when it is a voice proposal.
     #[serde(default)]
     pub voice: Option<VoiceChange>,
+    /// What the proposal changes.
+    #[serde(default)]
+    pub kind: CloseKind,
+    /// For a plan proposal, what is still left to decide, as the card shows it.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 /// Which of the two voices a change moves.
@@ -1036,6 +1147,32 @@ pub struct VoiceGap {
     pub place: String,
     /// The day, as `YYYY-MM-DD`.
     pub date: String,
+    /// How often the part to cut is in the latest published chapter, against the one before.
+    pub frequency: Option<GapFrequency>,
+}
+
+/// How often a gap's phrase is in the latest chapter with published parts, counted by the engine.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GapFrequency {
+    /// Occurrences in that chapter's published parts.
+    pub count: u32,
+    /// The kit's level of that chapter.
+    pub level: LevelInfo,
+    /// Its number.
+    pub number: u32,
+    /// The chapter before it that has published parts, with its count.
+    pub since: Option<GapSince>,
+}
+
+/// The earlier chapter a gap's frequency is compared with.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GapSince {
+    /// Occurrences in that chapter's published parts.
+    pub count: u32,
+    /// Its number.
+    pub number: u32,
 }
 
 /// The voice for one kind of writing.
@@ -1080,6 +1217,44 @@ pub struct VoiceView {
     pub kinds: Vec<VoiceKindView>,
     /// The dated log, newest first.
     pub log: Vec<VoiceLog>,
+    /// The voice proposals that closes left undecided, newest first.
+    pub pending: Vec<VoicePending>,
+}
+
+/// A voice proposal that a cycle close left for the author to decide.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoicePending {
+    /// The work whose close made it.
+    pub work_id: String,
+    /// The part that was closed.
+    pub branch_id: String,
+    /// The proposal, as the close decides it.
+    pub id: String,
+    /// The voice it moves.
+    pub toward: VoiceToward,
+    /// What it adds: a trait, or the name of a gap.
+    pub text: String,
+    /// The passage of the part it quotes.
+    pub quote: String,
+    /// The part of the quote the author would cut, for a gap.
+    pub cut: Option<String>,
+    /// How often the author accepted voice comments of that chapter that touch the same passage.
+    pub evidence: Option<VoiceEvidence>,
+}
+
+/// What the decision log says about the author and a kind of voice change, in one chapter.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceEvidence {
+    /// The voice comments of the chapter on that passage the author accepted.
+    pub accepted: u32,
+    /// Those they accepted or rejected.
+    pub decided: u32,
+    /// The kit's level of the chapter.
+    pub level: LevelInfo,
+    /// Its number.
+    pub number: u32,
 }
 
 /// A close proposal's state.

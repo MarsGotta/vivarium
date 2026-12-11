@@ -1,19 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KiIcon, KiIconButton, KiKbd } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchView, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { BranchDialogs } from '../../state/branch-dialogs';
 import { EditorBridge } from '../../state/editor-bridge';
 import { MetricsStore } from '../../state/metrics.store';
+import { ShellActions } from '../../state/shell-actions';
 import { DraftStore } from '../../state/draft.store';
+import { matchesShortcut } from '../../rules/dictation';
 import { DictationStore } from '../../state/dictation.store';
 import { ListenStore } from '../../state/listen.store';
 import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
 import { WorkMap } from '../maps';
 import { MetricsPane } from '../metrics';
-import { RootNameDialog, RootPane } from '../roots';
+import { RootDialogs, RootNameDialog, RootPane } from '../roots';
 import { CycleCloseScreen } from './cycle-close';
+import { BranchDialog } from './branch-dialog';
 import { ConflictDialog } from './conflict-dialog';
 import { DraftDialog } from './draft-dialog';
 import { DictationPill } from './dictation-pill';
@@ -24,19 +28,21 @@ import { PublishDialog } from './publish-dialog';
 import { ReviewDialog } from './review-dialog';
 import { StatusBar } from './status-bar';
 import { TitleBar } from './title-bar';
+import { Toast } from './toast';
 
 /** The workspace of an open work, as SinIA draws it: title bar, navigator, editor, panel and status bar. */
 @Component({
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ListenStore, MetricsStore, DraftStore],
-  imports: [KiIcon, KiIconButton, KiKbd, MetricsPane, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, ReviewDialog, WorkMap, CycleCloseScreen, DraftDialog, DictationPill],
+  imports: [BranchDialog, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, CycleCloseScreen, DraftDialog, DictationPill],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
   host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'dictationShortcut($event)' },
 })
 export class Workspace {
   protected readonly metrics = inject(MetricsStore);
+  protected readonly branchDialogs = inject(BranchDialogs);
   private readonly engine = inject(Engine);
   private readonly bridge = inject(EditorBridge);
   protected readonly focusCopy = es.focus;
@@ -68,6 +74,22 @@ export class Workspace {
     if (this.store.mapRequest() && !untracked(this.mapOpen)) void this.toggleMap();
   });
   protected readonly title = computed(() => this.store.work()?.title ?? '');
+  private readonly shell = inject(ShellActions);
+  /** What the buttons of the title bar do, and the macOS menu with them: both run the same handler. */
+  private readonly actions = (() => {
+    const when = (): boolean => !this.cycleClose() && !this.publication();
+    const owned = [
+      this.shell.register('publish', () => this.openPublish(), () => when() && this.store.current()?.publishable === true && this.store.current()?.status !== 'published'),
+      this.shell.register('close', () => void this.openCycleClose(), () => when() && this.closeTarget() !== null),
+      this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.mapOpen() && this.metrics.view() === null),
+      this.shell.register('map', () => void this.toggleMap(), when),
+      this.shell.register('metrics', () => this.toggleMetrics(), when),
+      this.shell.register('reveal', () => void this.revealBranch(), () => when() && this.store.current() !== null && !this.store.roots.active()),
+      this.shell.register('navigator', () => this.navigatorShown.set(!this.navigatorShown()), () => !this.focused()),
+      this.shell.register('panel', () => this.panelShown.set(!this.panelShown()), () => !this.focused()),
+    ];
+    inject(DestroyRef).onDestroy(() => owned.forEach((release) => release()));
+  })();
   protected readonly crumb = computed(() => {
     if (this.mapOpen()) return this.mapCrumb();
     const metrics = this.metrics.view();
@@ -97,6 +119,13 @@ export class Workspace {
     return scope ? fill(es.maps.scopeTitle, { scope }) : es.maps.generalTitle;
   }
 
+  /** «Mostrar en el Finder» of the macOS menu: the file of the branch that is open, which the engine resolves. */
+  private async revealBranch(): Promise<void> {
+    const workId = this.store.work()?.id;
+    const branchId = this.store.current()?.id;
+    if (workId && branchId) await this.engine.revealInFinder({ kind: 'branch', workId, branchId }).catch(() => undefined);
+  }
+
   protected enterFocus(): void {
     if (this.store.resume()) this.store.follow();
     this.listen.stop();
@@ -117,7 +146,7 @@ export class Workspace {
 
   /** Option-Space starts and stops the dictation from any field. Nothing else is typed by it. */
   protected dictationShortcut(event: KeyboardEvent): void {
-    if (event.code !== 'Space' || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
+    if (event.isComposing || !matchesShortcut(event, this.dictation.settings().shortcut)) return;
     event.preventDefault();
     if (!event.repeat) this.dictation.toggle();
   }
@@ -181,7 +210,7 @@ export class Workspace {
   private closeTarget(): { workId: string; branch: BranchView } | null {
     const workId = this.store.work()?.id;
     const branch = this.store.current();
-    return workId && branch?.status === 'published' && !this.cycleClose() ? { workId, branch } : null;
+    return workId && branch?.publishable && !this.cycleClose() ? { workId, branch } : null;
   }
 
   protected closePublish(): void {

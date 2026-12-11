@@ -51,6 +51,24 @@ pub(crate) enum Action<'a> {
         reason: Option<CommentReason>,
         decided_by: CommentAuthor,
     },
+    /// The author took back an accepted proposal: the file holds what it held before.
+    UndoProposal {
+        proposal_id: &'a str,
+        target: &'a str,
+        decided_by: CommentAuthor,
+    },
+    /// The author closed a comment without applying or rejecting it.
+    ResolveComment {
+        comment_id: &'a str,
+        quote: &'a str,
+        decided_by: CommentAuthor,
+    },
+    /// The author removed a comment's record. The prose was never touched.
+    DeleteComment {
+        comment_id: &'a str,
+        quote: &'a str,
+        decided_by: CommentAuthor,
+    },
     AcceptChatProposal {
         proposal_id: &'a str,
         quote: &'a str,

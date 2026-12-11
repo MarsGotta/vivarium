@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, MetricsDraft, OutsideChange, PublishReceipt, RootSummary, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, ArchivedBranch, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, MetricsDraft, NamedOutcome, OutsideChange, PublishReceipt, RootSummary, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { es } from '../copy/es';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
@@ -81,6 +81,8 @@ export class WorkStore {
   private versionReads = 0;
   private publishing = false;
   private deferredOutside: OutsideChange | null = null;
+  /** The edit count whose text was last put in a version for the question about which to keep. */
+  private keptTyping = -1;
   private editorTransition: Promise<void> | null = null;
   private readonly changingEditor = signal(false);
   readonly editorBusy = this.changingEditor.asReadonly();
@@ -96,6 +98,8 @@ export class WorkStore {
   readonly saveState = signal<SaveState>('saved');
   readonly conflict = signal<Conflict | null>(null);
   readonly resume = signal<Resuming | null>(null);
+  /** The author put «Dónde estamos» away for now: nothing is written, and the next opening of the work shows it again. */
+  readonly whereWeAreHidden = signal(false);
   /** Whether the navigator and the panel are shown: kept for as long as the work is open. */
   readonly navigatorShown = signal(true);
   readonly panelShown = signal(true);
@@ -123,6 +127,8 @@ export class WorkStore {
   readonly rows = computed(() => visibleNodes(this.work()?.nodes ?? [], this.expanded()));
   /** Whether the author space keeps versions: the panel's tab that lists them is shown then, and only then. */
   readonly keepsVersions = computed(() => this.work()?.keepsVersions === true);
+  /** The branches the author archived, newest first: the «Archivadas» row at the foot of the tree lists them. */
+  readonly archived = computed<readonly ArchivedBranch[]>(() => this.work()?.archived ?? []);
   /** The row of the list that is chosen: "Ahora", or the version being read. */
   readonly selectedVersion = computed(() => this.reading()?.id ?? NOW);
 
@@ -213,7 +219,13 @@ export class WorkStore {
     this.versions.set(null);
     if (view) this.show(view);
     else this.setCommentCards(null);
+    this.whereWeAreHidden.set(false);
     this.resume.set(resume.whereWeAre || resume.follow ? resume : null);
+  }
+
+  /** Hides «Dónde estamos» for the open work; the offer to follow the thread stays. */
+  hideWhereWeAre(): void {
+    this.whereWeAreHidden.set(true);
   }
 
   /** The author followed the thread: the offer ends, and the cursor goes to the end of the branch, where they left off. */
@@ -349,18 +361,105 @@ export class WorkStore {
     return work ? this.engine.addOptions(work.id, this.current()?.id ?? null) : Promise.resolve([]);
   }
 
-  /** Adds a branch where the option says, shows it in the editor and puts the caret in it. */
-  async addBranch(option: AddOption): Promise<void> {
+  /** Adds a branch where the option says, shows it in the editor and puts the caret in it. Resolves its id. */
+  async addBranch(option: AddOption): Promise<string | null> {
     const work = this.work();
-    if (!work) return;
+    if (!work) return null;
+    let id: string | null = null;
     await this.withSettledEditor(async () => {
       this.resume.set(null);
       const added = await this.engine.addBranch(work.id, option.parent?.id ?? null, option.level.id);
-      this.work.set(await this.engine.openWork(work.id));
+      const fresh = await this.engine.openWork(work.id);
+      this.work.set(fresh);
+      // The new branch is inside its container: open it out so the row can be seen.
+      const parent = option.parent?.id;
+      if (parent) this.expanded.update((open) => new Set([...open, parent, ...ancestorsOf(fresh.nodes, parent)]));
       this.show(await this.engine.openBranch(work.id, added.id));
       this.roots.leave();
       this.focusSerial.update((count) => count + 1);
+      id = added.id;
     });
+    return id;
+  }
+
+  /** The «+» of a container row: adds the branch the kit puts inside it, and shows it in the editor. */
+  async addInside(node: BranchNode): Promise<void> {
+    const work = this.work();
+    if (!work || !node.container) return;
+    const options = await this.engine.addOptions(work.id, node.id);
+    const option = options.find((candidate) => candidate.parent?.id === node.id);
+    if (option) await this.addBranch(option);
+  }
+
+  /** Gives a branch a name of the author's own, or takes it away. Resolves false when nothing was written. */
+  renameBranch(id: string, name: string | null): Promise<boolean> {
+    return this.editTree((workId) => this.engine.renameBranch(workId, id, name));
+  }
+
+  /** Takes a branch that is not published out of the tree. The file stays where it is. */
+  archiveBranch(id: string): Promise<boolean> {
+    return this.editTree((workId) => this.engine.archiveBranch(workId, id));
+  }
+
+  /** Brings an archived branch back, last among its siblings. */
+  restoreBranch(id: string): Promise<boolean> {
+    return this.editTree((workId) => this.engine.restoreBranch(workId, id));
+  }
+
+  /**
+   * Changes the tree on disk. What is typed is saved first; the branch in the editor is read again from what
+   * the file holds, since renumbering may have written it, and when it is the one that left the tree its
+   * neighbour takes its place.
+   */
+  private async editTree(change: (workId: string) => Promise<TreeEdit>): Promise<boolean> {
+    const work = this.work();
+    if (!work) return false;
+    let done = false;
+    await this.withSettledEditor(async () => {
+      const before = this.rows();
+      const current = this.current();
+      let edit: TreeEdit;
+      try {
+        edit = await change(work.id);
+      } catch {
+        return;
+      }
+      this.work.set({ ...work, nodes: edit.nodes, archived: edit.archived });
+      done = true;
+      if (!current) return;
+      const kept = edit.nodes.some((node) => node.id === current.id) || work.documents.some((document) => document.id === current.id);
+      const stay = kept ? current.id : this.neighbourKept(before, current.id, edit.nodes);
+      if (stay) {
+        this.resume.set(null);
+        this.show(await this.engine.openBranch(work.id, stay));
+      } else {
+        this.bridge.editor?.load([]);
+        this.setCommentCards(null);
+        this.loaded.set(null);
+        this.versions.set(null);
+      }
+    });
+    return done;
+  }
+
+  /** The row next to a branch that left the tree, before it first and then after it, that is still there. */
+  private neighbourKept(before: readonly BranchNode[], id: string, nodes: readonly BranchNode[]): string | null {
+    const at = before.findIndex((row) => row.id === id);
+    const around = [...before.slice(0, at).reverse(), ...before.slice(at + 1)];
+    return around.find((row) => nodes.some((node) => node.id === row.id))?.id ?? null;
+  }
+
+  /** Saves what is typed, then records the open branch as a version with the author's name. */
+  async saveNamedVersion(name: string): Promise<NamedOutcome | 'failed'> {
+    const work = this.work();
+    const view = this.current();
+    if (!work || !view || this.reading()) return 'failed';
+    let outcome: NamedOutcome | 'failed' = 'failed';
+    await this.withSettledEditor(async () => {
+      outcome = await this.engine.saveNamedVersion(work.id, view.id, name).catch(() => 'failed' as const);
+      if (outcome === 'saved') void this.loadVersions();
+    }, 'keepTyping');
+    return outcome;
   }
 
   /** The author chose a row of the versions: "Ahora" is the branch as it is now, to edit; any other is read in its place. */
@@ -892,8 +991,23 @@ export class WorkStore {
     this.reads += 1;
     const read = this.reads;
     const theirs = await this.engine.peekBranch(work.id, view.id).catch(() => null);
-    if (read === this.reads && this.current()?.id === view.id) this.conflict.set(this.questionAbout(theirs, modifiedAt));
+    if (read === this.reads && this.current()?.id === view.id) {
+      this.keepTypedText(work.id, view.id);
+      this.conflict.set(this.questionAbout(theirs, modifiedAt));
+    }
     return theirs;
+  }
+
+  /**
+   * Both texts survive whichever the author picks: the other program's bytes were put in a version when the file
+   * changed, and what the author typed and has not saved goes into one now, once for each text, without being written.
+   */
+  private keepTypedText(workId: string, branchId: string): void {
+    const editor = this.bridge.editor;
+    const serial = this.editSerial();
+    if (!editor || serial === this.savedEditSerial() || this.keptTyping === serial) return;
+    this.keptTyping = serial;
+    void this.engine.keepUnsavedText(workId, branchId, editor.edits()).catch(() => undefined);
   }
 
   /** The question as it stands once the other program's version is `theirs`. */

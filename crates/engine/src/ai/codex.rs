@@ -13,7 +13,8 @@ use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
-use super::claude::{TOKEN, executable, process};
+use super::chat::ChatStage;
+use super::claude::{ChatOutput, TOKEN, executable, process};
 use crate::payload::{CodexStatus, ReviewStage};
 
 const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
@@ -155,6 +156,143 @@ impl Codex {
     }
 }
 
+impl Codex {
+    /// One conversation turn, with the same restrictions as a review: read-only, only Vivarium's
+    /// tools, no web, no user config. What it answers is untrusted text for the chat to show.
+    pub(in crate::ai) async fn chat(
+        &self,
+        address: SocketAddr,
+        token: &str,
+        prompt: &str,
+        stop: &CancellationToken,
+        report: impl FnMut(ChatOutput<'_>),
+    ) -> ChatStage {
+        match self.status(stop).await {
+            CodexStatus::Connected => {}
+            CodexStatus::Error => return ChatStage::Error,
+            _ => return ChatStage::Disconnected,
+        }
+        let Some(disable) = self.disabled_features(stop).await else {
+            return if stop.is_cancelled() {
+                ChatStage::Stopped
+            } else {
+                ChatStage::Error
+            };
+        };
+        let Ok(directory) = tempfile::Builder::new()
+            .prefix("vivarium-chat-")
+            .tempdir_in("/private/tmp")
+        else {
+            return ChatStage::Error;
+        };
+        let Ok(mut command) = self.command(stop).await else {
+            return ChatStage::Error;
+        };
+        let mcp = format!(
+            r#"mcp_servers={{vivarium={{url="http://{address}{}",required=true,bearer_token_env_var="{TOKEN}",default_tools_approval_mode="auto"}}}}"#,
+            super::server::PATH,
+        );
+        command.current_dir(directory.path()).env(TOKEN, token);
+        command.args(arguments(&mcp, prompt, &disable));
+        let Ok(mut child) = process::spawn(command.stdout(Stdio::piped()), stop) else {
+            return ChatStage::Error;
+        };
+        let stage = tokio::select! {
+            biased;
+            () = stop.cancelled() => ChatStage::Stopped,
+            stage = converse(&mut child, report) => stage,
+        };
+        if stage == ChatStage::Disconnected {
+            self.expired.store(true, Ordering::Release);
+        }
+        if stage != ChatStage::Done {
+            process::terminate(&mut child).await;
+        }
+        stage
+    }
+}
+
+async fn converse(child: &mut Child, mut report: impl FnMut(ChatOutput<'_>)) -> ChatStage {
+    let Some(stdout) = child.stdout.take() else {
+        return ChatStage::Error;
+    };
+    let mut lines = BufReader::new(stdout).lines();
+    let mut heard = Heard::default();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let event: Value = serde_json::from_str(&line).unwrap_or_default();
+        if let Some(stage) = hear(&event, &mut heard, &mut report) {
+            return stage;
+        }
+    }
+    if heard.completed && child.wait().await.is_ok_and(|exit| exit.success()) {
+        ChatStage::Done
+    } else {
+        ChatStage::Error
+    }
+}
+
+/// What a turn has shown so far, from the events `codex exec --json` prints.
+#[derive(Default)]
+struct Heard {
+    completed: bool,
+    limited: bool,
+    expired: bool,
+    said: bool,
+}
+
+impl Heard {
+    fn note(&mut self, message: &Value) {
+        self.limited |= usage_limit(message);
+        self.expired |= expired_session(message);
+    }
+}
+
+/// One event of a turn: its text goes to the chat, and a failed turn ends it with the reason.
+fn hear(
+    event: &Value,
+    heard: &mut Heard,
+    report: &mut impl FnMut(ChatOutput<'_>),
+) -> Option<ChatStage> {
+    match event["type"].as_str() {
+        Some("thread.started") => report(ChatOutput::Connected(None)),
+        Some("item.completed") if event["item"]["type"] == "agent_message" => {
+            say(event["item"]["text"].as_str(), heard, report);
+        }
+        Some("turn.completed") => heard.completed = true,
+        Some("error") => heard.note(&event["message"]),
+        Some("turn.failed") => {
+            heard.note(&event["error"]["message"]);
+            return Some(if heard.limited {
+                ChatStage::UsageLimit
+            } else if heard.expired {
+                ChatStage::Disconnected
+            } else {
+                ChatStage::Error
+            });
+        }
+        _ => {}
+    }
+    None
+}
+
+/// What the model said in one message: it follows the earlier ones after a blank line.
+fn say(text: Option<&str>, heard: &mut Heard, report: &mut impl FnMut(ChatOutput<'_>)) {
+    let Some(text) = text else {
+        return;
+    };
+    if heard.said {
+        report(ChatOutput::Text("\n\n"));
+    }
+    report(ChatOutput::Text(text));
+    heard.said = true;
+}
+
+fn usage_limit(message: &Value) -> bool {
+    message
+        .as_str()
+        .is_some_and(|text| text.to_lowercase().contains("usage limit"))
+}
+
 /// Features that stay on because they carry no tool: transport, display and account plumbing.
 /// Everything else Codex reports as enabled is switched off for the run, so a feature a later
 /// Codex adds is off until someone decides it is harmless.
@@ -209,12 +347,10 @@ const KEPT: &[&str] = &[
     "tui_workspace",
     "ultrafast_mode",
     "unbounded_connection_retries",
-    "unified_exec",
     "unified_image_budget",
     "untrusted_as_tool_output",
     "workspace_dependencies",
     "worktrees",
-    "write_stdin_approval",
 ];
 
 /// The features to switch off, read from `codex features list`: every enabled one that is not in
@@ -330,6 +466,64 @@ mod tests {
 
     use super::{KEPT, arguments, features_to_disable};
 
+    /// What the installed Codex keeps on whatever is asked (checked by hand: neither `--disable`
+    /// nor `config.toml` switch it off). The read-only sandbox is what limits it.
+    const PINNED: &[&str] = &["unified_exec"];
+    use crate::ai::chat::ChatStage;
+    use crate::ai::claude::ChatOutput;
+
+    /// What a conversation turn makes of the events `codex exec --json` prints.
+    fn heard(lines: &str) -> Result<(ChatStage, String, bool), Box<dyn Error>> {
+        let script = format!("printf '%s\\n' '{}'", lines.replace('\'', ""));
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        runtime.block_on(async {
+            let mut child = tokio::process::Command::new("sh")
+                .args(["-c", &script])
+                .stdout(std::process::Stdio::piped())
+                .spawn()?;
+            let mut text = String::new();
+            let mut connected = false;
+            let stage = super::converse(&mut child, |output| match output {
+                ChatOutput::Text(part) => text.push_str(part),
+                ChatOutput::Connected(_) => connected = true,
+                _ => {}
+            })
+            .await;
+            Ok((stage, text, connected))
+        })
+    }
+
+    #[test]
+    fn a_codex_turn_is_its_agent_messages_and_ends_on_completion_or_the_limit()
+    -> Result<(), Box<dyn Error>> {
+        let done = heard(
+            r#"{"type":"thread.started","thread_id":"t"}
+{"type":"item.completed","item":{"type":"command_execution","text":"ls"}}
+{"type":"item.completed","item":{"type":"agent_message","text":"Primero."}}
+{"type":"item.completed","item":{"type":"agent_message","text":"Segundo."}}
+{"type":"turn.completed","usage":{}}"#,
+        )?;
+        assert_eq!(
+            done,
+            (ChatStage::Done, "Primero.\n\nSegundo.".to_owned(), true)
+        );
+        let limited = heard(
+            r#"{"type":"thread.started","thread_id":"t"}
+{"type":"error","message":"You've hit your usage limit. Try again later."}
+{"type":"turn.failed","error":{"message":"You've hit your usage limit."}}"#,
+        )?;
+        assert_eq!(limited.0, ChatStage::UsageLimit);
+        let expired = heard(
+            r#"{"type":"error","message":"401 Unauthorized"}
+{"type":"turn.failed","error":{"message":"401 Unauthorized"}}"#,
+        )?;
+        assert_eq!(expired.0, ChatStage::Disconnected);
+        assert_eq!(heard(r#"{"type":"thread.started"}"#)?.0, ChatStage::Error);
+        Ok(())
+    }
+
     const LISTING: &str = "\
 shell_tool                               stable             true
 view_image                               stable             true
@@ -393,10 +587,53 @@ mcp_connection_sharing                   stable             true
             .filter_map(|line| {
                 let words: Vec<&str> = line.split_whitespace().collect();
                 let name = words.first()?;
-                (words.last() == Some(&"true") && !KEPT.contains(name)).then(|| (*name).to_owned())
+                (words.last() == Some(&"true") && !KEPT.contains(name) && !PINNED.contains(name))
+                    .then(|| (*name).to_owned())
             })
             .collect();
         assert_eq!(left, Vec::<String>::new());
         Ok(())
+    }
+
+    /// A realistic listing: every feature that can run a command, patch or write a file ends up
+    /// switched off, whatever else the listing holds.
+    #[test]
+    fn every_exec_shell_patch_and_file_feature_is_disabled() {
+        let listing = "\
+apps                                     stable             true
+code_mode                                under development  false
+code_mode_host                           stable             true
+code_mode_interrupt                      stable             true
+exec_permission_approvals                under development  false
+hooks                                    stable             true
+image_generation                         stable             true
+js_repl                                  removed            true
+shell_snapshot                           stable             true
+shell_tool                               stable             true
+sqlite                                   stable             true
+steer                                    stable             true
+unified_exec                             stable             true
+unified_exec_tty                         stable             true
+view_image                               stable             true
+write_stdin_approval                     stable             true
+";
+        let disable = features_to_disable(listing).unwrap_or_default();
+        for feature in [
+            "apps",
+            "code_mode_host",
+            "hooks",
+            "image_generation",
+            "shell_snapshot",
+            "shell_tool",
+            "unified_exec",
+            "unified_exec_tty",
+            "view_image",
+            "write_stdin_approval",
+        ] {
+            assert!(disable.iter().any(|name| name == feature), "{feature}");
+        }
+        for kept in ["code_mode_interrupt", "sqlite", "steer", "js_repl"] {
+            assert!(!disable.iter().any(|name| name == kept), "{kept}");
+        }
     }
 }

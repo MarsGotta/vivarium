@@ -74,11 +74,13 @@ ki-dialog {
   color: var(--vv-ink-2);
 }
 
-.close-line {
+.close-line,
+.facts-line {
   color: var(--vv-ink);
 }
 
-.close-line ki-icon {
+.close-line ki-icon,
+.facts-line ki-icon {
   color: var(--vv-moss);
 }
 

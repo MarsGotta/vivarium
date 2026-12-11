@@ -30,11 +30,11 @@ export class ChatHeader {
   readonly scrolled = input(false);
   /** The panel is narrow: the conversations are a menu under the name. */
   readonly narrow = input(false);
-  protected readonly modelName = computed(() => es.settings.modelNames[this.settings.modelOf('chat') ?? 'claude']);
+  protected readonly modelName = computed(() => es.settings.modelNames[this.chat.model()]);
   /** Claude and Codex, as the model menu lists them: the one this task has, and whether each can answer the chat. */
   protected readonly models = computed(() => {
-    const current = this.settings.modelOf('chat') ?? 'claude';
-    const offered = this.settings.optionsFor('chat');
+    const current = this.chat.model();
+    const offered = this.settings.connected();
     const connected = { claude: this.chat.connection.connected(), codex: this.settings.codexConnected() };
     return (['claude', 'codex'] as const).map((model) => ({
       model, name: es.settings.modelNames[model], checked: model === current, offered: offered.includes(model),
@@ -58,6 +58,6 @@ export class ChatHeader {
   protected chose(event: Event): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
     if (value === 'settings') void this.engine.openSettings();
-    else if (value !== this.settings.modelOf('chat')) void this.settings.choose('chat', value as Model);
+    else this.chat.moveTo(value as Model);
   }
 }

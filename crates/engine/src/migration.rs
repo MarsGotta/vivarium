@@ -2,6 +2,7 @@
 //! conversion through the store and the way back. The folder stays where it is and its interior is
 //! reorganized; the originals go to its `archive/`, byte for byte.
 
+mod conflicts;
 mod plan;
 mod record;
 mod scan;
@@ -22,9 +23,10 @@ pub(crate) use record::{AiGroup, AiItem, Applying, Correction, KnownBy, Record};
 pub(crate) use scan::{Role, is_candidate, scan};
 pub(crate) use units::{Built, Unit, archive_of, build, conflicts, run};
 pub use view::{
-    DraftFrom, GroupDecision, GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind,
-    Migration, MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem, MigrationReport,
-    MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow,
+    ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision, GroupKind,
+    HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration, MigrationConflict,
+    MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem, MigrationReport,
+    MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
 };
 
 fn invalid(why: &str) -> EngineError {
@@ -163,6 +165,12 @@ pub(crate) fn view(
         } else {
             Vec::new()
         },
+        unreadable: unreadable_files(&scan, &record),
+        conflicts: if applying.is_none() {
+            conflicts_to_decide(space, folder, &scan, &record, kit)
+        } else {
+            Vec::new()
+        },
         done,
         total,
         current: applying.and_then(|a| a.current.clone()),
@@ -171,6 +179,108 @@ pub(crate) fn view(
         problem: applying.and_then(|a| a.problem),
         report: applying.and_then(|a| a.report.clone()),
     })
+}
+
+/// The files that cannot be read, each with what the author decided about it.
+fn unreadable_files(scan: &scan::Scan, record: &Record) -> Vec<UnreadableFile> {
+    scan.of(Role::Unreadable)
+        .map(|found| UnreadableFile {
+            path: found.rel.clone(),
+            decision: record.unreadable_decision(&found.rel),
+        })
+        .collect()
+}
+
+/// The record as the conversion would read it if every group still to decide were accepted: the
+/// files that are in the way show before the author has gone through the groups.
+fn as_if_accepted(record: &Record) -> Record {
+    let mut assumed = record.clone();
+    for kind in GROUPS {
+        if record.decision(kind) == GroupDecision::Pending {
+            assumed.decide(kind, GroupDecision::Accepted);
+        }
+    }
+    assumed
+}
+
+const GROUPS: [GroupKind; 4] = [
+    GroupKind::Characters,
+    GroupKind::Relationships,
+    GroupKind::Secrets,
+    GroupKind::Branches,
+];
+
+/// The files already in the tree that the conversion would make otherwise, with what was decided.
+fn conflicts_to_decide(
+    space: &Path,
+    folder: &str,
+    scan: &scan::Scan,
+    record: &Record,
+    kit: &Kit,
+) -> Vec<MigrationConflict> {
+    build(space, folder, scan, &as_if_accepted(record), kit)
+        .conflicts
+        .into_iter()
+        .map(|found| found.conflict)
+        .collect()
+}
+
+/// What the author decided about a file that cannot be read.
+pub(crate) fn decide_file(
+    store: &mut Store,
+    space: &Path,
+    folder: &str,
+    path: &str,
+    decision: Option<FileDecision>,
+) -> Result<(), EngineError> {
+    let dir = folder_dir(space, folder)?;
+    let mut record = load(space, folder)?;
+    if record.applying.is_some()
+        || scan::scan(&dir)?
+            .of(Role::Unreadable)
+            .all(|f| f.rel != path)
+    {
+        return Err(invalid("there is no such file to decide"));
+    }
+    record.decide_unreadable(path, decision);
+    save(store, space, folder, &record)
+}
+
+/// What the author decided about a file that is already in the tree.
+pub(crate) fn decide_conflict(
+    store: &mut Store,
+    space: &Path,
+    folder: &str,
+    kit: &Kit,
+    path: &str,
+    choice: Option<ConflictChoice>,
+) -> Result<(), EngineError> {
+    let mut record = load(space, folder)?;
+    let dir = folder_dir(space, folder)?;
+    let scan = scan::scan(&dir)?;
+    if record.applying.is_some()
+        || conflicts_to_decide(space, folder, &scan, &record, kit)
+            .iter()
+            .all(|conflict| conflict.path != path)
+    {
+        return Err(invalid("there is no such file in the way"));
+    }
+    record.choose_conflict(path, choice);
+    save(store, space, folder, &record)
+}
+
+/// The file in the tree and what the conversion would make in its place, to show side by side.
+pub(crate) fn conflict_texts(
+    space: &Path,
+    folder: &str,
+    kit: &Kit,
+    path: &str,
+) -> Result<ConflictTexts, EngineError> {
+    let dir = folder_dir(space, folder)?;
+    let record = as_if_accepted(&load(space, folder)?);
+    let built = build(space, folder, &scan::scan(&dir)?, &record, kit);
+    conflicts::texts(space, folder, &built.units, &built.conflicts, path)
+        .ok_or_else(|| EngineError::NotFound(path.to_owned()))
 }
 
 /// What the author decided about a group.
@@ -256,7 +366,9 @@ fn role_name(role: Role) -> &'static str {
         Role::Part => "part",
         Role::Tone => "tone",
         Role::Skill => "skill",
+        Role::InTree => "in-tree",
         Role::Unrecognized => "unrecognized",
+        Role::Unreadable => "unreadable",
     }
 }
 
@@ -469,6 +581,12 @@ pub(crate) fn relative_to(space: &Path, file: &SavedFile) -> Option<String> {
         .ok()
         .and_then(|rel| rel.to_str())
         .map(str::to_owned)
+}
+
+/// Whether the author said what happens to every file that cannot be read.
+pub(crate) fn files_decided(scan: &scan::Scan, record: &Record) -> bool {
+    scan.of(Role::Unreadable)
+        .all(|found| record.unreadable_decision(&found.rel).is_some())
 }
 
 /// Whether the folder is ready for its conversion: proposed and decided in every group.

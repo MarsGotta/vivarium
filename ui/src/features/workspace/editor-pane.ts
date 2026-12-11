@@ -29,11 +29,13 @@ import { DraftStore } from '../../state/draft.store';
 import { EditorBridge } from '../../state/editor-bridge';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
+import { ShellActions } from '../../state/shell-actions';
 import { SpellingStore } from '../../state/spelling.store';
 import { type Reading, WorkStore } from '../../state/work.store';
 import { CommentBox } from './comment-box';
 import { DraftCard } from './draft-card';
 import { DraftLimit } from './draft-limit';
+import { AppliedNotice } from './applied-notice';
 import { DraftNotice } from './draft-notice';
 import { Drafting, EmptyBranch, EmptyTree } from './editor-states';
 import { SelectionBar } from './selection-bar';
@@ -44,6 +46,7 @@ import { EditorTop } from './editor-top';
 import { PrepareCard } from './prepare-card';
 import { PlannedDate } from './planned-date';
 import { ResumeSection } from './resume-section';
+import type { SpellingTarget } from '../../editor/spelling-marks';
 import { SpellingMenu } from './spelling-menu';
 import { Toast } from './toast';
 import { VersionReader } from './version-reader';
@@ -57,7 +60,7 @@ import { VersionReader } from './version-reader';
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController],
-  imports: [KiBadge, CommentBox, DraftLimit, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, PlannedDate, PrepareCard, ResumeSection, SpellingMenu, Toast, VersionReader],
+  imports: [KiBadge, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, PlannedDate, PrepareCard, ResumeSection, SpellingMenu, Toast, VersionReader],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
@@ -92,6 +95,7 @@ export class EditorPane {
   private readonly injector = inject(Injector);
   private readonly renderer = inject(Renderer2);
   private readonly destroy = inject(DestroyRef);
+  private readonly shell = inject(ShellActions);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
   private readonly pane = viewChild.required<ElementRef<HTMLElement>>('pane');
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
@@ -180,6 +184,9 @@ export class EditorPane {
   });
 
   constructor() {
+    // «Escuchar la parte» of the macOS menu starts what ⌥⌘L starts.
+    const released = this.shell.register('listen', () => this.startListen(false), () => this.canStart() && !this.focusedMode() && !this.store.conflict());
+    this.destroy.onDestroy(released);
     afterNextRender(() => this.start());
     effect(() => {
       const serial = this.store.focusSerial();
@@ -301,7 +308,7 @@ export class EditorPane {
         open: (target) => {
           if (this.focusedMode()) return;
           this.mentions.close();
-          this.spellingMenu()?.open(target);
+          void this.spellingMenu()?.open(target);
         },
         edited: (loaded) => {
           if (loaded) this.spelling.reset();
@@ -448,6 +455,10 @@ export class EditorPane {
       if (!this.editorReady() || !this.prose || !work || !this.view() || this.reading()) return;
       onCleanup(this.spelling.refresh(this.prose, work.id, rules));
     });
+  }
+
+  protected replaceSpelled(target: SpellingTarget, text: string): void {
+    this.prose?.replaceSpelled(target, text);
   }
 
   protected focusProse(): void {

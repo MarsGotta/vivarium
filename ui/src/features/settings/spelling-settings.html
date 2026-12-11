@@ -24,6 +24,15 @@
       <ki-switch id="spell-while-typing" [attr.aria-label]="copy.toggle" [checked]="spelling.settings.value().enabled"
         [disabled]="spelling.busy()" (change)="toggle($event)" />
     </div>
+    <h3>{{ copy.normHeading }}</h3>
+    <span class="intro">{{ copy.normIntro }}</span>
+    @for (rule of rules; track rule) {
+      <div class="preference">
+        <label [attr.for]="'norm-' + rule">{{ copy.normRule[rule] }}</label>
+        <ki-switch [id]="'norm-' + rule" [attr.aria-label]="copy.normRule[rule]" [checked]="ruleOn(rule)"
+          [disabled]="spelling.busy()" (change)="switchRule(rule, $event)" />
+      </div>
+    }
     @if (spelling.failed()) {
       <p class="vv-meta" role="status">{{ copy.failed }}</p>
     }

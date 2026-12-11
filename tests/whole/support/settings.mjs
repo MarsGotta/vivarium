@@ -79,11 +79,11 @@ export function editorText(browser) {
  * Puts a fake Codex beside the fake Claude, signed in with ChatGPT. It records the prompt of each run it is
  * given, and never reaches a model.
  */
-export function installCodex(claude, state = 'connected', proposals = []) {
+export function installCodex(claude, state = 'connected', proposals = [], extra = {}) {
   const folder = path.dirname(claude.env.SHELL);
   const script = readFileSync(new URL('./fake-codex.mjs', import.meta.url), 'utf8');
   writeFileSync(path.join(folder, 'codex'), `#!${process.execPath}\n${script}`, { mode: 0o700 });
-  writeFileSync(path.join(folder, 'codex.json'), JSON.stringify({ state, proposals }));
+  writeFileSync(path.join(folder, 'codex.json'), JSON.stringify({ state, proposals, ...extra }));
   return {
     /** The prompt of the run Codex was given, or null when it was not run. */
     prompt: () => (existsSync(path.join(folder, 'codex-run')) ? readFileSync(path.join(folder, 'codex-run'), 'utf8') : null),

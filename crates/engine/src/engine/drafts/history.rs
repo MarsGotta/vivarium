@@ -30,6 +30,8 @@ pub(super) struct Entry {
     pub(super) paragraphs: Vec<Vec<Run>>,
     pub(super) discarded: bool,
     pub(super) recorded: bool,
+    #[serde(default)]
+    pub(super) model: Option<crate::settings::Model>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -266,6 +268,7 @@ impl Entry {
             note: self.note.clone(),
             paragraphs: self.paragraphs.clone(),
             discarded: self.discarded,
+            model: self.model,
         }
     }
 
@@ -356,6 +359,7 @@ mod tests {
             paragraphs,
             discarded: false,
             recorded: true,
+            model: None,
         }
     }
 

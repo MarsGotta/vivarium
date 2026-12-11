@@ -89,6 +89,16 @@ async function check() {
     assert.ok(!reply.isError, reply.content[0].text);
     return reply.content[0].text;
   };
+  // The check's copy-editing pass: only the norm lens, with the passages the fixed rules report left alone.
+  if (args.at(-1).includes('Review these lenses in order: norm.')) {
+    writeFileSync(file(`${cli}-copyedit`), args.at(-1));
+    await call('read_branch', { branch });
+    await call('begin_lens', { lens: 'norm' });
+    await call('propose_comment', { branch, quote: 'culpa suya', label: 'norma', rationale: 'Mejor una coma antes de «que era».' });
+    if (cli === 'codex') log({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } });
+    else log({ type: 'result', subtype: 'success', is_error: false });
+    return;
+  }
   assert.ok((await call('read_branch', { branch })).includes(config.text));
   assert.ok((await call('read_root', { root: config.root })).includes(config.evidence));
   const { branches } = JSON.parse(await call('list_branches'));

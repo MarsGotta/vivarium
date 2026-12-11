@@ -1,14 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { es, fill } from '../../copy/es';
 import type { RootMetrics, WorkMetrics } from '../../engine/bindings';
-import { dormantRoots, pairName } from '../../rules/metrics';
+import { dormantRoots, pairName, sentenceCount } from '../../rules/metrics';
 import { plannedDay } from '../../rules/planned';
+import { MetricsStore } from '../../state/metrics.store';
 import { WorkStore } from '../../state/work.store';
+import { CrutchWords } from './crutch-words';
 
 /** The cards of Metricas.dc.html and MetricasOficio.dc.html: what the mentions index says, and the planned deliveries. */
 @Component({
   selector: 'vv-metric-cards',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CrutchWords],
   templateUrl: './metric-cards.html',
   styleUrl: './metric-cards.css',
 })
@@ -17,7 +20,21 @@ export class MetricCards {
   readonly report = input.required<WorkMetrics>();
   readonly rows = input.required<readonly RootMetrics[]>();
   private readonly work = inject(WorkStore);
+  private readonly store = inject(MetricsStore);
   protected readonly copy = es.metrics;
+  /** The flat stretches, the latest parts first, as many as fit the card. */
+  protected readonly stretches = computed(() => this.report().parts
+    .flatMap((part) => part.craft.flat.map((stretch) => ({ part, stretch })))
+    .slice(0, 3)
+    .map(({ part, stretch }) => ({
+      id: part.id,
+      block: stretch.block,
+      first: stretch.first,
+      sentences: sentenceCount(stretch.sentences),
+      range: fill(this.copy.flatRange, { first: String(stretch.first), last: String(stretch.last) }),
+      label: part.label,
+    })));
+  protected readonly crutchWords = computed(() => this.report().crutchWords);
   protected readonly planted = computed(() => this.rows().filter((row) => row.plantedAt));
   protected readonly dormant = computed(() => dormantRoots(this.rows()));
   protected readonly pairs = computed(() => this.report().pairs.slice(0, 3));
@@ -25,6 +42,25 @@ export class MetricCards {
     .filter((node) => node.planned)
     .map((node) => ({ id: node.id, label: node.label, day: plannedDay(node.planned ?? '') })));
   protected readonly pairName = pairName;
+
+  protected async openStretch(row: { id: string; block: number }): Promise<void> {
+    await this.work.openBranch(row.id);
+    const loaded = this.work.loaded();
+    if (loaded?.view.id !== row.id || this.work.roots.active()) return;
+    this.store.view.set(null);
+    this.work.mentionDestination.set({
+      loaded,
+      row: { branchId: row.id, revision: loaded.revision, location: '', sentence: '', formerName: null, excerpt: null, paragraph: row.block, start: 0, end: 0 },
+    });
+  }
+
+  protected openLabel(row: { label: string; first: number }): string {
+    return fill(this.copy.flatOpen, { label: row.label, first: String(row.first) });
+  }
+
+  protected flatCount(count: string): string {
+    return fill(this.copy.flatSame, { count });
+  }
 
   protected lastSeen(root: RootMetrics): string {
     return fill(this.copy.lastSeen, { where: root.latest ?? this.copy.emptyValue });

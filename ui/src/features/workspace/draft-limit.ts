@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiAlert, KiButton } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { es, fill } from '../../copy/es';
 import { DraftStore } from '../../state/draft.store';
 
 /** What the editor says when Claude stops a draft at its usage limit: EstadosEditor's «Límite de uso al pedir un borrador». */
@@ -14,4 +14,5 @@ import { DraftStore } from '../../state/draft.store';
 export class DraftLimit {
   protected readonly drafts = inject(DraftStore);
   protected readonly copy = es.drafts;
+  protected readonly heading = computed(() => fill(this.copy.limit, { model: es.settings.modelNames[this.drafts.model()] }));
 }
