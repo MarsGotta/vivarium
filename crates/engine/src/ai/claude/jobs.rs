@@ -8,6 +8,7 @@ use super::Claude;
 use crate::ai::codex::Codex;
 use crate::engine::lock;
 use crate::payload::{ClaudeStatus, CodexStatus};
+use crate::settings::Model;
 
 #[derive(Default)]
 pub(crate) struct Jobs {
@@ -120,5 +121,34 @@ impl Drop for Job {
         }
         active.count -= 1;
         self.jobs.drained.notify_all();
+    }
+}
+
+/// The model that does a run, and the jobs it is started from.
+pub(crate) struct Agent {
+    jobs: Arc<Jobs>,
+    model: Model,
+}
+
+impl Agent {
+    pub(crate) fn new(jobs: Arc<Jobs>, model: Model) -> Self {
+        Self { jobs, model }
+    }
+
+    pub(crate) fn jobs(&self) -> &Jobs {
+        &self.jobs
+    }
+
+    pub(crate) fn model(&self) -> Model {
+        self.model
+    }
+
+    /// The Claude Code to run with, when the model is Claude. Only the review and the consistency
+    /// check can run with Codex, so any other run for another model does not start.
+    pub(crate) fn claude(&self) -> Option<&Claude> {
+        match self.model {
+            Model::Claude => Some(&self.jobs.claude),
+            Model::Codex => None,
+        }
     }
 }

@@ -189,7 +189,7 @@
 .vv-row .vv-row-meta { margin-inline-start: auto; font-size: var(--vv-text-xs); color: var(--vv-ink-3); font-weight: 500; }
 
 /* Prosa */
-.vv-prose { font-family: var(--vv-font-prose); font-size: var(--vv-prose-size); line-height: var(--vv-prose-leading); color: var(--vv-ink); font-optical-sizing: auto; }
+.vv-prose { font-family: var(--vv-text-font, var(--vv-font-prose)); font-size: var(--vv-prose-size); line-height: var(--vv-prose-leading); color: var(--vv-ink); font-optical-sizing: auto; }
 .vv-prose p { margin: 0 0 1em; }
 .vv-mention { color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--vv-moss-line); text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-style: dotted; }
 .vv-mention:focus-visible { outline: 1px solid var(--vv-moss); }

@@ -6,6 +6,10 @@ import type {
   AddOption,
   ApiError,
   Appearance,
+  Model,
+  ModelSettings,
+  Task,
+  TextSettings,
   BlockEdit,
   BranchView,
   BranchMove,
@@ -141,8 +145,8 @@ export const client = {
   cancelCodexLogin: () => call<void>('cancel_codex_login'),
   startConsistency: (workId: string, branchId: string, revision: string) =>
     call<void>('start_consistency', { workId, branchId, revision }),
-  startReview: (workId: string, branchId: string, lenses: string[], selection: ReviewSelection | null) =>
-    call<void>('start_review', { workId, branchId, lenses, selection }),
+  startReview: (branch: { workId: string, branchId: string }, lenses: string[], selection: ReviewSelection | null, model: Model | null = null) =>
+    call<void>('start_review', { ...branch, lenses, selection, model }),
   discussComment: (workId: string, branchId: string, request: DiscussionRequest) =>
     call<void>('discuss_comment', { workId, branchId, request }),
   cancelReview: () => call<void>('cancel_review'),
@@ -282,6 +286,19 @@ export const client = {
     call<PlannedReceipt>('set_branch_planned', { workId, branchId, planned, base }),
   /** Opens the Settings window beside this one, or brings it to the front when it is open. */
   openSettings: () => call<void>('open_settings'),
+  /** The model of each task and the models that are connected now. */
+  models: () => call<ModelSettings>('models'),
+  chooseModel: (task: Task, model: Model) => call<void>('choose_model', { task, model }),
+  /** How the text looks, or what it is changed to. */
+  textSettings: (next: TextSettings | null = null) => call<TextSettings>('text_settings', { next }),
+  /** Calls `handler` each time the text's look is chosen, in this window or another. Returns how to stop. */
+  onTextChanged: (handler: (text: TextSettings) => void): Promise<() => void> =>
+    listen<TextSettings>('text-changed', (event) => handler(event.payload)),
+  spaceFolder: () => call<string>('space_folder'),
+  /** Asks for another folder and opens it as the author space; null when the author cancels. */
+  changeSpace: (folder: string) => call<SpaceStatus>('change_space', { folder }),
+  /** Calls `handler` each time another folder becomes the author space. Returns how to stop. */
+  onSpaceChanged: (handler: () => void): Promise<() => void> => listen('space-changed', () => handler()),
   publishInfo: (workId: string, branchId: string) => call<PublishInfo>('publish_info', { workId, branchId }),
   publishBranch: (workId: string, branchId: string, target: { edits: readonly BlockEdit[] | null; base: string; review: CommentEditState | null }) =>
     call<PublishReceipt>('publish_branch', { workId, branchId, blocks: target.edits, base: target.base, review: target.review }),

@@ -1,0 +1,49 @@
+:host {
+  display: block;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-md);
+  font-weight: 600;
+}
+
+/* The list as Ajustes.dc.html draws it: a raised card with a hairline border. */
+.list {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-lg);
+  padding: 4px 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: var(--vv-s2) var(--vv-s3);
+  font-size: var(--vv-text-ui);
+  line-height: 18px;
+}
+
+.check ki-status {
+  flex: none;
+}
+
+.finding {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}

@@ -34,7 +34,7 @@
   padding-inline: var(--vv-r-sm);
   border-radius: var(--vv-s1);
   font-size: var(--vv-text-xs);
-  line-height: var(--vv-prose-size);
+  line-height: 18px;
 }
 .composer-actions { display: flex; justify-content: flex-end; }
 textarea {

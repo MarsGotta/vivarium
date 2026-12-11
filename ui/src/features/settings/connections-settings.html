@@ -1,0 +1,23 @@
+<div class="panel">
+  <h2 class="panel-title">{{ copy.connections }}</h2>
+  <div>
+    <ng-template #row let-icon="icon" let-name="name" let-via="via" let-row="row">
+      <div class="line">
+        <ki-icon class="line-icon" [name]="icon" aria-hidden="true" />
+        <span class="line-label"><strong>{{ name }}</strong>@if (via) {&ngsp;<span class="vv-meta">{{ via }}</span>}</span>
+        <span class="status" role="status"><ki-status [tone]="row.tone" />{{ row.status }}</span>
+        @if (row.action; as action) {
+          <ki-button [variant]="action.quiet ? 'quaternary' : 'secondary'" size="xs" (click)="action.run()">{{ action.label }}</ki-button>
+        }
+      </div>
+    </ng-template>
+    <ng-container *ngTemplateOutlet="row; context: { icon: 'terminal', name: connections.claude, via: copy.claudeVia, row: claude() }" />
+    @if (codex(); as codexRow) {
+      <ng-container *ngTemplateOutlet="row; context: { icon: 'code', name: codexCopy.name, via: copy.codexVia, row: codexRow }" />
+    }
+    @if (dictationRow(); as dictation) {
+      <ng-container *ngTemplateOutlet="row; context: { icon: 'audio-lines', name: dictationCopy.name, via: null, row: dictation }" />
+    }
+  </div>
+  <span class="vv-meta">{{ copy.credentials }}</span>
+</div>

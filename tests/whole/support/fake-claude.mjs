@@ -368,10 +368,11 @@ async function reviewTools(call) {
     out({ type: 'result', subtype: 'success', is_error: false });
     return;
   }
-  const limited = config.review === 'limit';
+  const limited = ['limit', 'limit-reset'].includes(config.review);
   if (limited) {
     if (lenses[1]) assert.equal((await tool('begin_lens', { lens: lenses[1] })).isError, false);
-    out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected' } });
+    const resetsAt = config.review === 'limit-reset' ? { resetsAt: config.RESETS_AT } : {};
+    out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', ...resetsAt } });
   } else {
     for (const lens of lenses.slice(index + 1)) assert.equal((await tool('begin_lens', { lens })).isError, false);
   }

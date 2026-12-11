@@ -1,0 +1,182 @@
+// gdd:settings-1, settings-4, settings-5, settings-6
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { launchApp } from '../support/app.mjs';
+import { artboardRenderer } from '../support/artboard.mjs';
+import { checkContrast } from '../support/contrast.mjs';
+import { sizeViewport } from '../support/design-page.mjs';
+import { fakeClaude, startReview, waitForText } from '../support/claude-review.mjs';
+import { openComments, makeReviewSpace } from '../support/review-comments.mjs';
+import { goToSection, installCodex, loadedModels, openSection, press } from '../support/settings.mjs';
+import { removeSpace } from '../support/space.mjs';
+import { eventually, waitForLibrary } from '../support/ui.mjs';
+
+// Where two measured values differ, one path to each difference: what a failed comparison reports.
+function differences(actual, drawn, at = '') {
+  if (actual === drawn) return [];
+  if (typeof actual !== 'object' || typeof drawn !== 'object' || actual === null || drawn === null) {
+    return [`${at}: the app has ${JSON.stringify(actual)}, the artboard ${JSON.stringify(drawn)}`];
+  }
+  return [...new Set([...Object.keys(actual), ...Object.keys(drawn)])].flatMap((key) => differences(actual[key], drawn[key], `${at}.${key}`));
+}
+
+function same(actual, drawn, what) {
+  assert.deepEqual(differences(actual, drawn), [], what);
+}
+
+// What a drawn element and its app twin are measured by, read the same way in the app and on the artboard.
+function measures(selectors) {
+  const look = (element) => {
+    const css = getComputedStyle(element);
+    const icon = element.querySelector('ki-icon');
+    const box = element.getBoundingClientRect();
+    return {
+      text: element.textContent.replace(/\s+/g, ' ').trim(),
+      color: css.color, background: css.backgroundColor, fontSize: css.fontSize, fontWeight: css.fontWeight,
+      fontFamily: css.fontFamily, lineHeight: css.lineHeight, radius: css.borderTopLeftRadius,
+      gap: [css.rowGap, css.columnGap], padding: [css.paddingTop, css.paddingRight, css.paddingBottom, css.paddingLeft],
+      border: [css.borderTopWidth, css.borderTopColor], height: Math.round(box.height),
+      icon: icon && [icon.getAttribute('name') ?? icon.name, getComputedStyle(icon).width, getComputedStyle(icon).color],
+      variant: element.getAttribute('variant'), size: element.getAttribute('size'), tone: element.getAttribute('tone'),
+      pressed: element.getAttribute('aria-pressed'),
+    };
+  };
+  const found = (selector) => [...document.querySelectorAll(selector)];
+  return Object.fromEntries(Object.entries(selectors).map(([name, selector]) => [name, found(selector).map(look)]));
+}
+
+// The rows of a panel, found by its title on the artboard (.st-frame) and in the app (.panel).
+function panel(title) {
+  const root = [...document.querySelectorAll('.st-frame, .panel')].find((frame) => frame.querySelector('h2')?.textContent.trim() === title);
+  const look = (element) => {
+    const css = getComputedStyle(element);
+    return {
+      text: element.textContent.replace(/\s+/g, ' ').trim(), color: css.color, fontSize: css.fontSize, fontWeight: css.fontWeight,
+      fontFamily: element.localName.startsWith('ki-') ? null : css.fontFamily, background: css.backgroundColor, radius: css.borderTopLeftRadius,
+      padding: [css.paddingTop, css.paddingRight, css.paddingBottom, css.paddingLeft], gap: css.columnGap,
+      border: [css.borderTopWidth, css.borderTopColor], height: Math.round(element.getBoundingClientRect().height),
+      variant: element.getAttribute('variant'), size: element.getAttribute('size'), tone: element.getAttribute('tone'),
+      pressed: element.getAttribute('aria-pressed'), label: element.getAttribute('aria-label'),
+    };
+  };
+  const lines = [...root.querySelectorAll('.st-line, .line')].map((line) => ({
+    line: look(line),
+    label: look(line.firstElementChild.localName === 'ki-icon' ? line.children[1] : line.firstElementChild),
+    segments: [...line.querySelectorAll('.st-seg, .seg')].map((group) => ({ group: look(group), buttons: [...group.querySelectorAll('button')].map(look) })),
+    buttons: [...line.querySelectorAll('ki-button')].map(look),
+    statuses: [...line.querySelectorAll('ki-status')].map(look),
+  }));
+  return { title: look(root.querySelector('h2')), frame: look(root), lines };
+}
+
+/** The panel of the app and the artboard's, line by line: each line the app draws is as drawn. */
+function samePanel(actual, drawn, title, { extra = [], stateful = [] } = {}) {
+  same(actual.title, drawn.title, `${title}: the title`);
+  for (const line of actual.lines) {
+    // A line the artboard does not draw (the local dictation model beside the connections) is checked by its own feature.
+    if (extra.includes(line.label.text)) continue;
+    const twin = drawn.lines.find((candidate) => candidate.label.text === line.label.text);
+    assert.ok(twin, `${title}: the artboard draws "${line.label.text}"`);
+    same({ ...line.line, text: '', height: 0 }, { ...twin.line, text: '', height: 0 }, `${title}: the line "${line.label.text}"`);
+    same({ ...line.label, text: '', height: 0 }, { ...twin.label, text: '', height: 0 }, `${title}: its label`);
+    // The artboard draws Codex with its session expired; the app, connected: only its frame and label are compared.
+    if (stateful.includes(line.label.text)) continue;
+    same(line.segments, twin.segments, `${title}: its choices`);
+    same(line.buttons, twin.buttons.slice(0, line.buttons.length), `${title}: its buttons`);
+    same(line.statuses, twin.statuses.slice(0, line.statuses.length), `${title}: its status`);
+  }
+}
+
+for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
+  test(`settings-1, settings-4, settings-5 · Settings matches the ${appearance} artboards and keeps its contrast`, async (t) => {
+    const space = makeReviewSpace();
+    const claude = fakeClaude();
+    installCodex(claude);
+    const renderer = await artboardRenderer();
+    const app = await launchApp(space, { appearance, env: claude.env });
+    t.after(async () => {
+      await app.close();
+      await renderer.close();
+      claude.close();
+      removeSpace(space);
+    });
+    const { browser } = app;
+    await sizeViewport(browser, 1440, 900);
+    await waitForLibrary(browser);
+
+    const frame = (await renderer.render(`${prefix}Ajustes`)).page;
+    const sectionsBoard = (await renderer.render(`${prefix}AjustesSecciones`, { height: 1500 })).page;
+    const drawnFrame = await frame.evaluate(measures, {
+      header: 'header', title: 'header > span', main: 'main', row: 'nav .vv-row', heading: 'main h1', section: 'main h2',
+      hint: 'main section > div > .vv-meta', grid: 'main section > div[style*="grid"]', select: 'main ki-select',
+    });
+
+    await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
+    await loadedModels(browser);
+    const actualFrame = await browser.execute(measures, {
+      header: 'header', title: 'header > span', main: 'main', row: 'nav .vv-row', heading: 'main h1', section: 'main h2',
+      hint: 'main .head .vv-meta', grid: 'main .grid', select: 'main ki-select',
+    });
+    for (const part of ['header', 'title', 'main', 'heading', 'section', 'hint']) {
+      const bare = (item) => ({ ...item, height: 0, text: part === 'main' ? '' : item.text });
+      same(actualFrame[part].map(bare), drawnFrame[part].slice(0, actualFrame[part].length).map(bare), `Ajustes: ${part}`);
+    }
+    // Kimen's dark theme names a typeface of its own for its controls, which the app's styles replace.
+    const control = ({ text, fontFamily, ...rest }) => rest;
+    same(actualFrame.select.map(control), drawnFrame.select.slice(0, 6).map(control), 'Ajustes: the task lists');
+    for (const grid of [actualFrame.grid[0], drawnFrame.grid[0]]) assert.deepEqual(grid.gap, ['16px', '20px']);
+    // The window lists the sections that work, as drawn: each row is as its twin on the artboard.
+    for (const row of actualFrame.row) {
+      const twin = drawnFrame.row.find((candidate) => candidate.text === row.text);
+      assert.ok(twin, `the artboard draws the section "${row.text}"`);
+      same({ ...row, color: '', icon: row.icon && row.icon.slice(0, 2) }, { ...twin, color: '', icon: twin.icon && twin.icon.slice(0, 2) }, `the section "${row.text}"`);
+    }
+    await checkContrast(browser, 'Modelos y salud', ['Ajustes', 'Modelos y salud', 'Qué modelo hace cada tarea', 'Chat', 'Consistencia', 'Claude',
+      'Pulir mi voz', 'Salud del proyecto', 'Comprobaciones sin IA. Nunca impiden escribir.']);
+
+    await goToSection(browser, 'Conexiones', 'Vivarium nunca lee ni guarda tus credenciales');
+    await eventually(() => browser.execute(() => document.querySelectorAll('.panel .status').length >= 2 && !document.querySelector('.panel ki-status[tone="info"]')), Boolean, { message: 'Claude and Codex shown' });
+    samePanel(await browser.execute(panel, 'Conexiones'), await sectionsBoard.evaluate(panel, 'Conexiones'), 'Conexiones', { extra: ['Dictado local'], stateful: ['Codex · cuenta de ChatGPT'] });
+    await checkContrast(browser, 'Conexiones', ['Conexiones', 'Claude', 'Codex', 'Conectada', 'Desconectar']);
+
+    await goToSection(browser, 'Apariencia', 'Letra del texto');
+    // The artboard draws the theme that matches its own appearance.
+    await press(browser, 'Tema', appearance === 'dark' ? 'Oscuro' : 'Claro');
+    await eventually(() => browser.execute((name) => document.querySelector('[aria-label="Tema"] [aria-pressed="true"]').textContent.trim() === name,
+      appearance === 'dark' ? 'Oscuro' : 'Claro'), Boolean, { message: 'the theme chosen' });
+    samePanel(await browser.execute(panel, 'Apariencia'), await sectionsBoard.evaluate(panel, 'Apariencia'), 'Apariencia');
+    await checkContrast(browser, 'Apariencia', ['Apariencia', 'Tema', 'Letra del texto', 'Ancho del texto', 'Tamaño', 'Literata', 'Estrecho', '18']);
+
+    await goToSection(browser, 'Espacio de autoría', 'Elegir otra carpeta…');
+    samePanel(await browser.execute(panel, 'Espacio de autoría'), await sectionsBoard.evaluate(panel, 'Espacio de autoría'), 'Espacio de autoría');
+    await checkContrast(browser, 'Espacio de autoría', ['Carpeta', 'Cambiar de espacio', 'Elegir otra carpeta…', 'Todo es Markdown']);
+  });
+
+  test(`settings-6 · the usage-limit notice matches the ${appearance} artboard and keeps its contrast`, async (t) => {
+    const space = makeReviewSpace();
+    const claude = fakeClaude({ review: 'limit' });
+    installCodex(claude);
+    const renderer = await artboardRenderer();
+    const app = await launchApp(space, { appearance, env: claude.env });
+    t.after(async () => {
+      await app.close();
+      await renderer.close();
+      claude.close();
+      removeSpace(space);
+    });
+    const { browser } = app;
+    await sizeViewport(browser, 1440, 900);
+    const drawn = (await renderer.render(`${prefix}EstadosRevision`, { height: 2200 })).page;
+    const notice = (root) => {
+      const alert = document.querySelector(root);
+      const buttons = [...alert.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size'), button.getAttribute('slot')]);
+      return [alert.getAttribute('tone'), buttons, getComputedStyle(alert).gap];
+    };
+    const expected = await drawn.evaluate(notice, 'ki-alert[heading="La revisión se detuvo en la lente Voz"]');
+    await openComments(browser);
+    await startReview(browser);
+    await waitForText(browser, 'Seguir con Codex');
+    assert.deepEqual(await browser.execute(notice, 'vv-review-notice ki-alert'), expected);
+    await checkContrast(browser, 'the usage-limit notice', ['La revisión se detuvo', 'Claude llegó a su límite de uso.', 'Seguir con Codex', 'Más tarde']);
+  });
+}

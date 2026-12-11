@@ -4,10 +4,12 @@ use std::sync::Arc;
 use vivarium_core::Document;
 
 use super::{Engine, EngineEvent, State, lock};
+use crate::ai::claude::Agent;
 use crate::ai::review::{self, Answer, Discussion, ReviewTarget};
 use crate::comments::{Comment, Review, prose_revision};
 use crate::error::EngineError;
 use crate::payload::{CommentCreated, DiscussionRequest};
+use crate::settings::Task;
 use crate::store;
 
 impl Engine {
@@ -28,6 +30,7 @@ impl Engine {
                 "a discussion cannot start on this branch".to_owned(),
             ));
         }
+        let model = self.model_for(Task::Review)?;
         let vivarium = server.vivarium.clone().ok_or(EngineError::StaleComment)?;
         let directory = vivarium.directory().clone();
         let mut state = lock(&self.state);
@@ -46,10 +49,11 @@ impl Engine {
             body_revision,
             lenses: Vec::new(),
             selection: None,
+            skip_commented: false,
         };
         server.review = Some(review::start(
             vivarium,
-            self.claude.clone(),
+            Agent::new(self.claude.clone(), model),
             self.events.clone(),
             target,
             audit,

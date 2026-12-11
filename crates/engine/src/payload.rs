@@ -689,6 +689,9 @@ pub struct ReviewProgress {
     pub consistency: bool,
     pub provider: Option<ConsistencyProvider>,
     pub fallback: bool,
+    /// When the usage limit that stopped the review is lifted, in seconds since 1970, when Claude said.
+    #[ts(type = "number | null")]
+    pub reset_at: Option<u64>,
 }
 
 /// A root type and its template, supplied by the work's kit.

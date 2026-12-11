@@ -1,38 +1,47 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
-import type { Appearance } from '../../engine/bindings';
-import { AppearanceStore } from '../../state/appearance.store';
 import { SpaceStore } from '../../state/space.store';
+import { AppearanceSettings } from './appearance-settings';
+import { ConnectionsSettings } from './connections-settings';
 import { DictationSettings } from './dictation-settings';
+import { ModelsSettings } from './models-settings';
+import { SpaceSettings } from './space-settings';
 import { SpellingSettingsPane } from './spelling-settings';
 
-/** One choice of the «Tema» control, with the word the design draws for it. */
-interface Theme {
-  value: Appearance;
+type Section = 'connections' | 'models' | 'dictation' | 'spelling' | 'appearance' | 'space';
+
+/** One entry of the window's list, with the icon the design draws for it. */
+interface Entry {
+  id: Section;
   label: string;
+  icon: string;
 }
 
 /**
- * The Settings window, as Ajustes.dc.html draws its frame and AjustesSecciones.dc.html the panels:
- * with the appearance and spelling sections.
+ * The Settings window, as Ajustes.dc.html draws its frame and AjustesSecciones.dc.html the panels. Only
+ * the sections that work are listed: the others join as their features land.
  */
 @Component({
   selector: 'vv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, DictationSettings, SpellingSettingsPane],
+  imports: [
+    AppearanceSettings, ConnectionsSettings, DictationSettings, KiIcon, ModelsSettings, SpaceSettings,
+    SpellingSettingsPane,
+  ],
   templateUrl: './settings.html',
   styleUrl: './settings.css',
 })
 export class Settings {
-  protected readonly appearance = inject(AppearanceStore);
   protected readonly copy = es.settings;
-  protected readonly spellingLabel = es.spelling.heading;
-  protected readonly section = signal<'appearance' | 'dictation' | 'spelling'>('appearance');
-  protected readonly themes: readonly Theme[] = [
-    { value: 'light', label: this.copy.light },
-    { value: 'dark', label: this.copy.dark },
-    { value: 'system', label: this.copy.system },
+  protected readonly section = signal<Section>('appearance');
+  protected readonly entries: readonly Entry[] = [
+    { id: 'connections', label: this.copy.connections, icon: 'key-round' },
+    { id: 'models', label: this.copy.models, icon: 'network' },
+    { id: 'dictation', label: this.copy.dictation, icon: 'mic' },
+    { id: 'spelling', label: es.spelling.heading, icon: 'spell-check' },
+    { id: 'appearance', label: this.copy.appearance, icon: 'type' },
+    { id: 'space', label: this.copy.space, icon: 'folder-open' },
   ];
 
   constructor() {

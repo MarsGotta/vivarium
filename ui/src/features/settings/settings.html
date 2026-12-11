@@ -6,41 +6,22 @@
 
   <div class="row">
     <nav [attr.aria-label]="copy.sections">
-      <button type="button" class="vv-row" [attr.aria-current]="section() === 'dictation' ? 'page' : null"
-        (click)="section.set('dictation')">
-        <ki-icon name="mic" aria-hidden="true" />{{ copy.dictation }}
-      </button>
-      <button type="button" class="vv-row" [attr.aria-current]="section() === 'spelling' ? 'page' : null"
-        (click)="section.set('spelling')">
-        <ki-icon name="spell-check" aria-hidden="true" />{{ spellingLabel }}
-      </button>
-      <button type="button" class="vv-row" [attr.aria-current]="section() === 'appearance' ? 'page' : null"
-        (click)="section.set('appearance')">
-        <ki-icon name="type" aria-hidden="true" />{{ copy.appearance }}
-      </button>
+      @for (entry of entries; track entry.id) {
+        <button type="button" class="vv-row" [attr.aria-current]="section() === entry.id ? 'page' : null"
+          (click)="section.set(entry.id)">
+          <ki-icon [name]="entry.icon" aria-hidden="true" />{{ entry.label }}
+        </button>
+      }
     </nav>
 
     <main>
-      @if (section() === 'spelling') {
-        <vv-spelling-settings />
-      } @else if (section() === 'dictation') {
-        <vv-dictation-settings />
-      } @else {
-        <div class="panel">
-          <h2 class="panel-title">{{ copy.appearance }}</h2>
-          <div class="line">
-            <span class="line-label">{{ copy.theme }}</span>
-            <div class="seg" role="group" [attr.aria-label]="copy.theme">
-              @for (theme of themes; track theme.value) {
-                <button type="button" [attr.aria-pressed]="appearance.choice() === theme.value"
-                  (click)="appearance.choose(theme.value)">{{ theme.label }}</button>
-              }
-            </div>
-          </div>
-          @if (appearance.failed()) {
-            <p class="vv-meta" role="status">{{ copy.failed }}</p>
-          }
-        </div>
+      @switch (section()) {
+        @case ('connections') { <vv-connections-settings /> }
+        @case ('models') { <vv-models-settings /> }
+        @case ('dictation') { <vv-dictation-settings /> }
+        @case ('spelling') { <vv-spelling-settings /> }
+        @case ('space') { <vv-space-settings /> }
+        @default { <vv-appearance-settings /> }
       }
     </main>
   </div>

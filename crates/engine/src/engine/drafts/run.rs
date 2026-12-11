@@ -60,6 +60,7 @@ impl Engine {
                 "another editorial run is active".to_owned(),
             ));
         }
+        let model = self.model_for(crate::settings::Task::Draft)?;
         let tools = server.tools(work_id)?.clone();
         let work = tools.directory().clone();
         let (writer, view, audit, prompt) = self.prepare_draft(work_id, branch, work, action)?;
@@ -69,7 +70,7 @@ impl Engine {
         };
         let worker = chat::start_draft(
             tools,
-            self.claude.clone(),
+            crate::ai::claude::Agent::new(self.claude.clone(), model),
             branch_info,
             audit,
             prompt,

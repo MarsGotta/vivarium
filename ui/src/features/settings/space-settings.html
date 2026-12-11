@@ -1,0 +1,19 @@
+<div class="panel">
+  <h2 class="panel-title">{{ copy.space }}</h2>
+  <div>
+    <div class="line">
+      <span class="line-label">{{ copy.folder }}</span>
+      @if (folder.hasValue()) {
+        <span class="path">{{ folder.value() }}</span>
+      }
+    </div>
+    <div class="line">
+      <span class="line-label">{{ copy.switchSpace }}</span>
+      <ki-button variant="secondary" size="xs" (click)="choose()">{{ copy.chooseFolder }}</ki-button>
+    </div>
+  </div>
+  @if (notice(); as message) {
+    <p class="vv-meta" role="status">{{ message }}</p>
+  }
+  <span class="vv-meta">{{ copy.markdown }}</span>
+</div>

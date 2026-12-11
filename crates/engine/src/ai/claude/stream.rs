@@ -1,6 +1,7 @@
 //! Only the protocol fields Vivarium needs. Model text is never shown or logged.
 
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -53,12 +54,15 @@ impl Stream {
         &mut self,
         mut report: impl FnMut(ReviewStage),
         close: bool,
+        reset: &AtomicU64,
     ) -> ReviewStage {
         let mut pending = HashSet::new();
         while let Some(event) = self.next().await {
             match event["type"].as_str() {
                 Some("result") => return finish_result(&event, &pending),
                 Some("rate_limit_event") if event["rate_limit_info"]["status"] == "rejected" => {
+                    let at = event["rate_limit_info"]["resetsAt"].as_u64().unwrap_or(0);
+                    reset.store(at, Ordering::Release);
                     return ReviewStage::UsageLimit;
                 }
                 Some("assistant") if !register_tools(&event, &mut pending, &mut report, close) => {

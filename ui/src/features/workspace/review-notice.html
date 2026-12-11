@@ -7,6 +7,13 @@
           <ki-button slot="actions" variant="secondary" size="sm" (click)="review.connections.open()">{{ reviewCopy.connections }}</ki-button>
         }
         @case ('later') {
+          @if (notice.codex) {
+            <ki-button slot="actions" variant="secondary" size="sm" (click)="review.continueWithCodex()">{{ reviewCopy.continueWithCodex }}</ki-button>
+          }
+          <ki-button slot="actions" variant="quaternary" size="sm" (click)="review.dismiss()">{{ reviewCopy.later }}</ki-button>
+        }
+        @case ('whole') {
+          <ki-button slot="actions" variant="secondary" size="sm" (click)="review.reviewWhole()">{{ reviewCopy.reviewWhole }}</ki-button>
           <ki-button slot="actions" variant="quaternary" size="sm" (click)="review.dismiss()">{{ reviewCopy.later }}</ki-button>
         }
         @case ('retry') {

@@ -14,6 +14,8 @@ export const MENTIONED_ROOT = 'roots/places/muelle.md';
 export const INCOMING_ROOT = 'roots/events/salida.md';
 export const OUTSIDE_SELECTION_ROOT = 'roots/characters/iris.md';
 export const ACCOUNT = 'author@example.test';
+// The moment Claude says its limit is lifted, in seconds since 1970.
+export const RESETS_AT = 1796922000;
 
 /** A PATH containing exactly the test's Claude and the system git Vivarium uses for versions. */
 export function fakeClaude({ state = 'connected', review = 'success', useZsh = false } = {}) {
@@ -21,7 +23,7 @@ export function fakeClaude({ state = 'connected', review = 'success', useZsh = f
   const config = path.join(folder, 'config.json');
   const set = (next, outcome, otherComment, branch = BRANCH) => writeFileSync(config, JSON.stringify({
     state: next, review: outcome, otherComment, BRANCH: branch, QUOTE, PROPOSAL, RATIONALE, ACCOUNT,
-    ROOT, ROOT_NAME, MENTIONED_ROOT, INCOMING_ROOT, OUTSIDE_SELECTION_ROOT,
+    ROOT, ROOT_NAME, MENTIONED_ROOT, INCOMING_ROOT, OUTSIDE_SELECTION_ROOT, RESETS_AT,
   }));
   set(state, review);
   symlinkSync('/usr/bin/git', path.join(folder, 'git'));

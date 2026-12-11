@@ -15,11 +15,13 @@ use crate::ai::{
         self, ChatAction, ChatAnchor, ChatBranch, ChatRequest, ChatStage, ChatTurn, Conversation,
         ProseProposal,
     },
+    claude::Agent,
     review::AgentRun,
 };
 use crate::comments::{self, Proposal};
 use crate::error::EngineError;
 use crate::payload::{CommentCreated, ReviewSelection};
+use crate::settings::Task;
 use crate::store::{self, Directory, Moment, review::Sidecar};
 use crate::{random, tree};
 
@@ -61,6 +63,7 @@ impl Engine {
                 "another editorial run is active".to_owned(),
             ));
         }
+        let model = self.model_for(Task::Chat)?;
         let tools = server.tools(&work_id)?.clone();
         let conversation = self.prepare_chat(&tools, &work_id, request)?;
         let work = tools.directory().clone();
@@ -77,7 +80,7 @@ impl Engine {
         };
         let worker = chat::start(
             tools,
-            self.claude.clone(),
+            Agent::new(self.claude.clone(), model),
             self.events.clone(),
             conversation,
             audit,

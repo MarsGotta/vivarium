@@ -7,6 +7,7 @@ use crate::ai;
 use crate::error::EngineError;
 use crate::payload::{CloseDecision, CycleClose, ReviewStage};
 use crate::roots::proposals::Record;
+use crate::settings::Task;
 use crate::{store, tree};
 
 impl Engine {
@@ -80,6 +81,7 @@ impl Engine {
         branch: &str,
         audit: std::sync::Arc<store::ReviewIntegrity>,
     ) -> Result<mpsc::Receiver<ReviewStage>, EngineError> {
+        let model = self.model_for(Task::Close)?;
         let write = self.close_writer(&work, branch.to_owned());
         let voice = self.close_voice_writer(&work, branch.to_owned());
         let read_voice = self.close_voice_reader();
@@ -87,7 +89,7 @@ impl Engine {
         let (send, receive) = mpsc::channel();
         server.close = Some(ai::close::start(
             vivarium,
-            self.claude.clone(),
+            ai::claude::Agent::new(self.claude.clone(), model),
             ai::close::Run {
                 branch: branch.to_owned(),
                 write,

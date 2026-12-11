@@ -1404,7 +1404,11 @@ export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "re
 
 export interface ReviewSelection { revision: string, ranges: CommentRange[], }
 
-export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, commentId: string | null, lens: string | null, commentsByLens: number[], consistency: boolean, provider: ConsistencyProvider | null, fallback: boolean, }
+export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, commentId: string | null, lens: string | null, commentsByLens: number[], consistency: boolean, provider: ConsistencyProvider | null, fallback: boolean,
+/**
+ * When the usage limit that stopped the review is lifted, in seconds since 1970, when Claude said.
+ */
+resetAt: number | null, }
 
 export interface DiscussionRequest { revision: string, id: string, text: string | null, }
 
@@ -1691,6 +1695,32 @@ export interface MapEdge { from: string, to: string, kind: MapEdgeKind, label: s
 export interface MapView { nodes: MapNode[], edges: MapEdge[], types: RootType[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: LevelInfo | null, }
 
 export type Appearance = "light" | "dark" | "system";
+
+export type Task = "chat" | "draft" | "review" | "consistency" | "close" | "migration";
+
+export type Model = "claude" | "codex";
+
+export interface TaskModel { task: Task, model: Model,
+/**
+ * The models the author can choose for this task: the connected ones that can do it.
+ */
+offers: Model[], }
+
+export interface ModelSettings { tasks: TaskModel[],
+/**
+ * The models that are connected now.
+ */
+connected: Model[], }
+
+export type Font = "literata" | "georgia" | "sans";
+
+export type Width = "narrow" | "medium" | "wide";
+
+export interface TextSettings { font: Font, width: Width,
+/**
+ * The size in points: 17, 18 or 20.
+ */
+size: number, }
 
 export interface SpellingSettings { enabled: boolean, words: string[], }
 

@@ -46,9 +46,13 @@ nav {
 }
 
 nav button {
+  font-family: inherit;
   border: 0;
-  background: transparent;
   cursor: pointer;
+}
+
+nav button:not([aria-current='page']) {
+  background: transparent;
 }
 
 nav ki-icon {
@@ -65,57 +69,4 @@ main {
   border-left: 1px solid var(--vv-line);
   padding: 32px 40px;
   box-sizing: border-box;
-}
-
-.panel {
-  max-width: 760px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  font-size: var(--vv-text-ui);
-  line-height: 20px;
-}
-
-.panel-title {
-  margin: 0;
-  font-size: var(--vv-text-lg);
-  font-weight: 600;
-}
-
-/* The rows of a panel, as AjustesSecciones.dc.html draws them. */
-.line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
-}
-
-.line-label {
-  flex: 1 1 auto;
-}
-
-.seg {
-  display: inline-flex;
-  background: var(--vv-panel-3);
-  border-radius: var(--vv-r-md);
-  padding: 2px;
-}
-
-.seg button {
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: var(--vv-text-sm);
-  padding: 4px 12px;
-  border-radius: var(--vv-r-sm);
-  color: var(--vv-ink-2);
-  cursor: pointer;
-}
-
-.seg button[aria-pressed='true'] {
-  background: var(--vv-raised);
-  color: var(--vv-ink);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(var(--vv-shadow-rgb), 0.12);
 }

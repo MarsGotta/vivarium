@@ -58,7 +58,7 @@ export class ConsistencyStore {
     } catch {
       this.receive({
         workId, branchId, commentId: null, stage: 'error', provider: null, fallback: false, consistency: true,
-        lens: null, commentsByLens: [],
+        lens: null, commentsByLens: [], resetAt: null,
       });
     }
   }

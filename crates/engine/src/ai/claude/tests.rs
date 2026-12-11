@@ -108,3 +108,23 @@ fn assert_no_credential_reference(path: &std::path::Path) -> io::Result<()> {
     }
     Ok(())
 }
+
+// settings-6. Each run keeps the time its own usage limit lifts, so a run that meets none never reads another's.
+#[tokio::test]
+async fn each_run_keeps_its_own_usage_limit_reset() {
+    let init = r#"{"type":"system","subtype":"init","mcp_servers":[{"name":"vivarium","status":"connected"}]}"#;
+    let limit = r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1900000000}}"#;
+    let run = |lines: String| {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", &format!("printf '%s\\n' '{init}' {lines}")]);
+        command
+    };
+    let (limited, quiet) = (ResetAt::default(), ResetAt::default());
+    let stop = CancellationToken::new();
+    let stage = observe(run(format!("'{limit}'")), &stop, |_| {}, false, &limited.0).await;
+    assert_eq!(stage, ReviewStage::UsageLimit);
+    let stage = observe(run(String::new()), &stop, |_| {}, false, &quiet.0).await;
+    assert_ne!(stage, ReviewStage::UsageLimit);
+    assert_eq!(limited.get(), Some(1_900_000_000));
+    assert_eq!(quiet.get(), None);
+}

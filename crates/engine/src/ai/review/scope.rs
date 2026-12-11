@@ -16,6 +16,7 @@ pub(crate) struct Scope {
     pub(in crate::ai) consistency_revision: Option<String>,
     lenses: Vec<ReviewCriterion>,
     pub(in crate::ai) discussion: Option<Arc<super::Discussion>>,
+    skip_commented: bool,
     activity: Mutex<Activity>,
     connected: CancellationToken,
     pub(in crate::ai) stop: CancellationToken,
@@ -46,6 +47,7 @@ impl Scope {
             }),
             lenses: target.lenses,
             discussion: target.discussion,
+            skip_commented: target.skip_commented,
             activity: Mutex::new(Activity {
                 lens: None,
                 comments,
@@ -74,6 +76,10 @@ impl Scope {
         self.selection
             .as_ref()
             .map(|selection| (selection.body_revision.as_str(), selection.spans.as_slice()))
+    }
+
+    pub(in crate::ai) fn skips_commented(&self) -> bool {
+        self.skip_commented
     }
 
     pub(in crate::ai) fn passage(&self, source: String) -> io::Result<String> {
@@ -288,6 +294,7 @@ mod tests {
                     criteria: String::new(),
                 }],
                 discussion: None,
+                skip_commented: false,
             },
             CancellationToken::new(),
         )

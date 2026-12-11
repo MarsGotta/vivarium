@@ -111,6 +111,13 @@ export class Engine {
   readonly onAppearanceChanged = client.onAppearanceChanged;
   readonly setBranchPlanned = client.setBranchPlanned;
   readonly openSettings = client.openSettings;
+  readonly models = client.models;
+  readonly chooseModel = client.chooseModel;
+  readonly textSettings = client.textSettings;
+  readonly onTextChanged = client.onTextChanged;
+  readonly spaceFolder = client.spaceFolder;
+  readonly changeSpace = client.changeSpace;
+  readonly onSpaceChanged = client.onSpaceChanged;
   readonly publishInfo = client.publishInfo;
   readonly publishBranch = client.publishBranch;
   readonly onMentionRulesChanged = client.onMentionRulesChanged;
