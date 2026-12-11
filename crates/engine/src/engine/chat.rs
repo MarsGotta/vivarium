@@ -1,0 +1,458 @@
+//! Chat commands, their store transactions and the connection to the open work.
+
+use std::{
+    path::Path,
+    sync::{Mutex, Weak, mpsc::Sender},
+};
+
+use serde::Deserialize;
+use vivarium_core::{CommentProse, CommentSpan, Document};
+
+use super::{Engine, EngineEvent, Open, State, WorkServer, lock, refused};
+use crate::ai::{
+    Vivarium,
+    chat::{
+        self, ChatAction, ChatAnchor, ChatBranch, ChatRequest, ChatStage, ChatTurn, Conversation,
+        ProseProposal,
+    },
+    review::AgentRun,
+};
+use crate::comments::{self, Proposal};
+use crate::error::EngineError;
+use crate::payload::{CommentCreated, ReviewSelection};
+use crate::store::{self, Directory, Moment, review::Sidecar};
+use crate::{random, tree};
+
+pub(super) struct RunningChat {
+    id: String,
+    worker: AgentRun,
+}
+
+impl RunningChat {
+    pub(super) fn active(&self) -> bool {
+        self.worker.active()
+    }
+}
+
+impl Engine {
+    /// Reads the conversations of the work that is open.
+    ///
+    /// # Errors
+    /// If this work is no longer open or its conversation directory cannot be read.
+    pub fn conversations(&self, work_id: &str) -> Result<Vec<Conversation>, EngineError> {
+        let server = lock(&self.server);
+        let work = server.tools(work_id)?.directory();
+        let active = server
+            .chat
+            .as_ref()
+            .filter(|chat| chat.active())
+            .map(|chat| chat.id.as_str());
+        Ok(chat::list(work, active)?)
+    }
+
+    /// Persists the author's question and starts its reply in the background.
+    ///
+    /// # Errors
+    /// If another run is still active, the branch has changed, or the question cannot be saved.
+    pub fn start_chat(&self, work_id: String, request: ChatRequest) -> Result<String, EngineError> {
+        let mut server = lock(&self.server);
+        if self.claude.stopping() || server.agent_active() {
+            return Err(EngineError::Invalid(
+                "another editorial run is active".to_owned(),
+            ));
+        }
+        let tools = server.tools(&work_id)?.clone();
+        let conversation = self.prepare_chat(&tools, &work_id, request)?;
+        let work = tools.directory().clone();
+        let audit = lock(&self.state).store.review_integrity(work.clone());
+        let id = conversation.id.clone();
+        let writer = ConversationWriter {
+            state: std::sync::Arc::downgrade(&self.state),
+            work,
+            work_id,
+            events: self.events.clone(),
+            now: self.now.clone(),
+            before: serde_json::to_value(conversation.turns.last().ok_or_else(missing_turn)?)
+                .map_err(std::io::Error::other)?,
+        };
+        let worker = chat::start(
+            tools,
+            self.claude.clone(),
+            self.events.clone(),
+            conversation,
+            audit,
+            self.root_types_for(writer.work.path()).into(),
+            move |conversation, proposals| writer.finish(conversation, proposals),
+        )?;
+        server.chat = Some(RunningChat {
+            id: id.clone(),
+            worker,
+        });
+        Ok(id)
+    }
+
+    /// Stops and reaps this reply, keeping any answer already received.
+    pub fn stop_chat(&self, work_id: &str, conversation_id: &str) {
+        let mut server = lock(&self.server);
+        if server.work_id.as_deref() == Some(work_id) {
+            drop(server.chat.take_if(|chat| chat.id == conversation_id));
+        }
+    }
+
+    /// Applies or rejects an open document proposal through the checked store.
+    ///
+    /// # Errors
+    /// If the conversation was moved or a proposed change no longer applies.
+    pub fn decide_chat(
+        &self,
+        work_id: &str,
+        conversation_id: &str,
+        proposal_id: &str,
+        action: ChatAction,
+    ) -> Result<Conversation, EngineError> {
+        let server = lock(&self.server);
+        let work = server.tools(work_id)?.directory().clone();
+        let conversation = self.write_chat_decision(&work, conversation_id, proposal_id, action)?;
+        self.version(Moment::Now);
+        self.refresh_mentions(work.path(), work_id);
+        Ok(conversation)
+    }
+
+    fn write_chat_decision(
+        &self,
+        work: &Directory,
+        id: &str,
+        proposal: &str,
+        action: ChatAction,
+    ) -> Result<Conversation, EngineError> {
+        let mut state = lock(&self.state);
+        let _files = store::review::lock_at(work)?;
+        let mut file = chat::file(work, id)?;
+        let mut conversation = load(&file, id)?;
+        chat::DocumentDecision {
+            work,
+            kit: &self.kit,
+            types: self.root_types_for(work.path()),
+            store: &mut state.store,
+        }
+        .decide(&mut conversation, &mut file, proposal, action, (self.now)())?;
+        Ok(conversation)
+    }
+
+    fn prepare_chat(
+        &self,
+        tools: &Vivarium,
+        work_id: &str,
+        request: ChatRequest,
+    ) -> Result<Conversation, EngineError> {
+        let mut state = lock(&self.state);
+        let work = tools.directory();
+        let _files = store::review::lock_at(work)?;
+        let now = (self.now)();
+        let (mut file, mut conversation) = match request {
+            ChatRequest::Send {
+                conversation_id,
+                branch_id,
+                text,
+                selection,
+            } => {
+                let open = state
+                    .open
+                    .as_ref()
+                    .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+                    .ok_or_else(|| EngineError::NotFound(branch_id.clone()))?;
+                let branch = tree::scan_open(work, &self.kit)
+                    .into_iter()
+                    .find(|node| node.id == branch_id)
+                    .map(|node| ChatBranch {
+                        id: node.id,
+                        label: node.label,
+                    })
+                    .ok_or(EngineError::NotFound(branch_id))?;
+                new_turn(work, &now, conversation_id, text, branch, open, selection)?
+            }
+            ChatRequest::Retry { conversation_id } => retry(work, &conversation_id)?,
+        };
+        conversation.updated_at = now;
+        file.save(&mut state.store, &conversation)
+            .map_err(refused)?;
+        Ok(conversation)
+    }
+}
+
+impl WorkServer {
+    fn tools(&self, work_id: &str) -> Result<&Vivarium, EngineError> {
+        self.vivarium
+            .as_ref()
+            .filter(|server| {
+                self.work_id.as_deref() == Some(work_id) && server.directory().is_current()
+            })
+            .ok_or_else(|| EngineError::NotFound(work_id.to_owned()))
+    }
+
+    pub(super) fn agent_active(&self) -> bool {
+        self.chat.as_ref().is_some_and(RunningChat::active)
+            || self.review.as_ref().is_some_and(AgentRun::active)
+            || self.close.as_ref().is_some_and(AgentRun::active)
+    }
+}
+
+fn new_turn(
+    work: &Directory,
+    now: &str,
+    id: Option<String>,
+    text: String,
+    branch: ChatBranch,
+    open: &Open,
+    selection: Option<ReviewSelection>,
+) -> Result<(Sidecar, Conversation), EngineError> {
+    let question = text.trim().to_owned();
+    if question.is_empty() {
+        return Err(missing_turn());
+    }
+    let captured = selection
+        .as_ref()
+        .map(|selection| selected_quote(open, selection))
+        .transpose()?;
+    let (quote, anchor) = captured.unzip();
+    let (file, mut conversation) = conversation_for(work, id, &question, now)?;
+    if let Some(last) = conversation.turns.last_mut()
+        && last.stage == ChatStage::Thinking
+    {
+        last.stage = ChatStage::Error;
+    }
+    conversation.turns.push(ChatTurn {
+        id: random::uuid()?,
+        branch,
+        quote,
+        question,
+        selection,
+        anchor,
+        model: None,
+        reading: Vec::new(),
+        answer: String::new(),
+        stage: ChatStage::Thinking,
+        reset_at: None,
+        proposals: Vec::new(),
+        branch_proposals: Vec::new(),
+    });
+    Ok((file, conversation))
+}
+
+fn conversation_for(
+    work: &Directory,
+    id: Option<String>,
+    question: &str,
+    now: &str,
+) -> Result<(Sidecar, Conversation), EngineError> {
+    if let Some(id) = id {
+        let file = chat::file(work, &id)?;
+        let conversation = load(&file, &id)?;
+        return Ok((file, conversation));
+    }
+    let id = random::uuid()?;
+    let file = chat::file(work, &id)?;
+    let title = question
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(64)
+        .collect();
+    Ok((
+        file,
+        Conversation {
+            version: 1,
+            id,
+            title,
+            updated_at: now.to_owned(),
+            turns: Vec::new(),
+        },
+    ))
+}
+
+fn selected_quote(
+    open: &Open,
+    selection: &ReviewSelection,
+) -> Result<(String, ChatAnchor), EngineError> {
+    let spans = selection
+        .ranges
+        .iter()
+        .cloned()
+        .map(CommentSpan::from)
+        .collect::<Vec<_>>();
+    let prose = CommentProse::new(&open.document);
+    if selection.revision != open.hash {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    ChatAnchor::capture(&prose, &spans).ok_or_else(missing_turn)
+}
+
+fn retry(work: &Directory, id: &str) -> Result<(Sidecar, Conversation), EngineError> {
+    let file = chat::file(work, id)?;
+    let mut conversation = load(&file, id)?;
+    let turn = conversation
+        .turns
+        .last_mut()
+        .filter(|turn| turn.stage != ChatStage::Done)
+        .ok_or_else(missing_turn)?;
+    turn.id = random::uuid()?;
+    turn.stage = ChatStage::Thinking;
+    turn.reset_at = None;
+    Ok((file, conversation))
+}
+
+fn load(file: &Sidecar, id: &str) -> Result<Conversation, EngineError> {
+    file.decode::<Conversation>()?
+        .filter(|conversation| conversation.id == id && conversation.version == 1)
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))
+}
+
+fn missing_turn() -> EngineError {
+    EngineError::Invalid("the chat question or selection is no longer available".to_owned())
+}
+
+fn unchanged_turn<'a>(
+    conversation: &'a mut serde_json::Value,
+    before: &serde_json::Value,
+) -> Result<&'a mut serde_json::Value, EngineError> {
+    conversation
+        .get_mut("turns")
+        .and_then(serde_json::Value::as_array_mut)
+        .and_then(|turns| turns.last_mut())
+        .filter(|saved| *saved == before)
+        .ok_or(EngineError::ExternalEditConflict)
+}
+
+struct ConversationWriter {
+    state: Weak<Mutex<State>>,
+    work: Directory,
+    work_id: String,
+    events: Sender<EngineEvent>,
+    now: crate::ai::Now,
+    before: serde_json::Value,
+}
+
+impl ConversationWriter {
+    fn finish(&self, conversation: &mut Conversation, proposals: Vec<ProseProposal>) {
+        let Err(error) = self.keep(conversation, proposals) else {
+            return;
+        };
+        let conflict = matches!(error, EngineError::ExternalEditConflict);
+        if conflict
+            && let Ok(current) = chat::file(&self.work, &conversation.id)
+                .map_err(EngineError::from)
+                .and_then(|file| load(&file, &conversation.id))
+        {
+            *conversation = current;
+        }
+        if let Some(turn) = conversation.turns.last_mut() {
+            if conflict || turn.stage == ChatStage::IntegrityError {
+                turn.stage = ChatStage::IntegrityError;
+            } else {
+                turn.stage = ChatStage::Error;
+            }
+            if !conflict {
+                turn.proposals.clear();
+            }
+        }
+    }
+
+    fn keep(
+        &self,
+        conversation: &mut Conversation,
+        proposals: Vec<ProseProposal>,
+    ) -> Result<(), EngineError> {
+        let shared = self.state.upgrade().ok_or_else(missing_turn)?;
+        let mut state = lock(&shared);
+        let _files = store::review::lock_at(&self.work)?;
+        let mut file = chat::file(&self.work, &conversation.id)?;
+        let mut bytes = file.decode::<serde_json::Value>()?.unwrap_or_default();
+        let saved = unchanged_turn(&mut bytes, &self.before)?;
+        let turn = conversation.turns.last_mut().ok_or_else(missing_turn)?;
+        let created = self.keep_proposals(&mut state.store, turn, proposals);
+        *saved = serde_json::to_value(&*turn).map_err(std::io::Error::other)?;
+        // Decisions on earlier turns and unrecognized fields stay as they are on disk.
+        let current = Conversation::deserialize(&bytes).map_err(std::io::Error::other)?;
+        file.save(&mut state.store, &bytes).map_err(refused)?;
+        self.announce_proposals(&turn.branch.id, created);
+        *conversation = current;
+        Ok(())
+    }
+
+    fn announce_proposals(&self, branch: &str, created: Vec<comments::Comment>) {
+        for comment in created {
+            let _ = self
+                .events
+                .send(EngineEvent::CommentCreated(Box::new(CommentCreated {
+                    work_id: self.work_id.clone(),
+                    branch_id: branch.to_owned(),
+                    comment,
+                })));
+        }
+    }
+
+    fn keep_proposals(
+        &self,
+        store: &mut store::Store,
+        turn: &mut ChatTurn,
+        proposals: Vec<ProseProposal>,
+    ) -> Vec<comments::Comment> {
+        let mut created = Vec::new();
+        for proposal in proposals {
+            match self.keep_prose(store, turn, proposal) {
+                Ok(comment) => {
+                    turn.branch_proposals.push(comment.id.clone());
+                    created.push(comment);
+                }
+                Err(_) => turn.stage = ChatStage::Error,
+            }
+        }
+        created
+    }
+
+    fn keep_prose(
+        &self,
+        store: &mut store::Store,
+        turn: &ChatTurn,
+        raw: ProseProposal,
+    ) -> Result<comments::Comment, EngineError> {
+        let bytes = self.work.read(Path::new(&turn.branch.id))?;
+        let revision = store::hash(&bytes);
+        if turn.selection.is_none() && revision != raw.revision {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        let document = Document::parse(String::from_utf8(bytes).map_err(std::io::Error::other)?);
+        let prose = CommentProse::new(&document);
+        let range = ChatAnchor::proposal_range(
+            turn.selection.as_ref(),
+            turn.anchor.as_ref(),
+            turn.quote.as_deref(),
+            &prose,
+            &revision,
+            &raw.quote,
+        )
+        .ok_or(EngineError::ExternalEditConflict)?;
+        prose
+            .splice(range.clone(), &raw.replacement)
+            .ok_or_else(missing_turn)?;
+        let spans = prose.spans(range);
+        let body = comments::prose_revision(document.body());
+        let proposal = Proposal {
+            quote: &raw.quote,
+            rationale: &raw.rationale,
+            proposal: Some(&raw.replacement),
+            selection: Some((&body, &spans)),
+            label: None,
+            root: None,
+            at: &(self.now)(),
+        };
+        comments::propose_with_id(
+            store,
+            &self.work,
+            &self.work.path().join(&turn.branch.id),
+            &proposal,
+            raw.id,
+        )
+    }
+}

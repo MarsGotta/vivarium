@@ -21,7 +21,7 @@ use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
-use super::{CommentWriter, Now, review::Scope, tools};
+use super::{CommentWriter, Now, chat, review::Scope, tools};
 use crate::engine::EngineEvent;
 use crate::{store::Directory, tree};
 
@@ -41,6 +41,7 @@ pub(crate) struct Vivarium {
     pub(super) write: CommentWriter,
     tools: Arc<Vec<Tool>>,
     pub(super) scope: Option<Arc<Scope>>,
+    pub(super) chat: Option<Arc<chat::Scope>>,
     pub(super) close: Option<Arc<super::close::Scope>>,
 }
 
@@ -62,6 +63,7 @@ impl Vivarium {
             write,
             tools: Arc::new(tools::all(false)?),
             scope: None,
+            chat: None,
             close: None,
         })
     }
@@ -71,8 +73,18 @@ impl Vivarium {
     }
 
     pub(super) fn for_review(mut self, scope: Arc<Scope>) -> Option<Self> {
+        self.tools = Arc::new(if scope.discussion.is_some() {
+            tools::discussion_tools()?
+        } else {
+            tools::all(true)?
+        });
         self.scope = Some(scope);
-        self.tools = Arc::new(tools::all(true)?);
+        Some(self)
+    }
+
+    pub(super) fn for_chat(mut self, scope: Arc<chat::Scope>) -> Option<Self> {
+        self.tools = Arc::new(tools::for_chat()?);
+        self.chat = Some(scope);
         Some(self)
     }
 
@@ -89,6 +101,10 @@ impl Vivarium {
             .as_ref()
             .is_none_or(|scope| !scope.stop.is_cancelled())
             && self
+                .chat
+                .as_ref()
+                .is_none_or(|chat| !chat.stop.is_cancelled())
+            && self
                 .close
                 .as_ref()
                 .is_none_or(|scope| !scope.stop.is_cancelled())
@@ -97,6 +113,9 @@ impl Vivarium {
     }
 
     fn run_tool(&self, name: &str, arguments: rmcp::model::JsonObject) -> CallToolResult {
+        if !self.tools.iter().any(|tool| tool.name == name) {
+            return tools::refused(format!("there is no tool called {name}"));
+        }
         let result = tools::call(self, name, arguments);
         if let Some(scope) = &self.scope {
             scope.record_tool(name, result.is_error == Some(true));
@@ -119,6 +138,10 @@ impl ServerHandler for Vivarium {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_instructions(if self.close.is_some() {
                 "Read the work with Vivarium's tools. Submit root and state changes with propose_change for the author's decision."
+            } else if self.chat.is_some() {
+                "Vivarium's read-only work context and proposal tools. Proposals await the author's decision."
+            } else if self.scope.as_ref().is_some_and(|scope| scope.discussion.is_some()) {
+                "Read the active conversation with read_thread and answer it with reply_to_comment."
             } else {
                 INSTRUCTIONS
             })
@@ -143,6 +166,14 @@ impl ServerHandler for Vivarium {
             return Ok(
                 CallToolResult::error(vec![ContentBlock::text("the review has stopped")]).into(),
             );
+        }
+        if let Some(chat) = &self.chat
+            && !chat.allows_tools().await
+        {
+            return Ok(CallToolResult::error(vec![ContentBlock::text(
+                "the conversation has stopped",
+            )])
+            .into());
         }
         let server = self.clone();
         let name = request.name.to_string();

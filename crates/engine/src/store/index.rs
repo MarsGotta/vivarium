@@ -4,7 +4,7 @@ use std::{io, os::fd::AsFd, path::Path};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
-use crate::index::Edge;
+use crate::index::{Edge, IndexedCraft};
 
 use super::{Directory, create_new, git::Git, hash, write_stamped};
 
@@ -42,10 +42,41 @@ impl Cache {
             "PRAGMA trusted_schema = OFF;
              CREATE TABLE IF NOT EXISTS appearance_cache (
                  branch TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, edges TEXT NOT NULL
+             ) STRICT;
+             CREATE TABLE IF NOT EXISTS declared_cache (
+                 singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                 fingerprint TEXT NOT NULL, graph TEXT NOT NULL
+             ) STRICT;
+             CREATE TABLE IF NOT EXISTS craft_cache (
+                 branch TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, craft TEXT NOT NULL
              ) STRICT;",
         )
         .map_err(io::Error::other)?;
         Ok(Self(db))
+    }
+
+    pub(crate) fn read_declared<T: serde::de::DeserializeOwned>(
+        &self,
+        fingerprint: &str,
+    ) -> Option<T> {
+        let graph: String = self
+            .0
+            .query_row(
+                "SELECT graph FROM declared_cache WHERE singleton = 1 AND fingerprint = ?1",
+                [fingerprint],
+                |row| row.get(0),
+            )
+            .ok()?;
+        serde_json::from_str(&graph).ok()
+    }
+
+    pub(crate) fn replace_declared(&self, fingerprint: &str, graph: &impl serde::Serialize) {
+        if let Ok(encoded) = serde_json::to_string(graph) {
+            let _ = self.0.execute(
+                "INSERT OR REPLACE INTO declared_cache VALUES (1, ?1, ?2)",
+                params![fingerprint, encoded],
+            );
+        }
     }
 
     pub(crate) fn read(&self, branch: &str, fingerprint: &str) -> Option<Vec<Edge>> {
@@ -67,6 +98,29 @@ impl Cache {
             let _ = self.0.execute(
                 "INSERT INTO appearance_cache VALUES (?1, ?2, ?3)
                  ON CONFLICT(branch) DO UPDATE SET fingerprint = excluded.fingerprint, edges = excluded.edges",
+                params![branch, fingerprint, encoded],
+            );
+        }
+    }
+    pub(crate) fn read_craft(&self, branch: &str, fingerprint: &str) -> Option<IndexedCraft> {
+        let craft: String = self
+            .0
+            .query_row(
+                "SELECT craft FROM craft_cache WHERE branch = ?1 AND fingerprint = ?2",
+                params![branch, fingerprint],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten()?;
+        serde_json::from_str(&craft).ok()
+    }
+
+    pub(crate) fn replace_craft(&self, branch: &str, fingerprint: &str, craft: &IndexedCraft) {
+        if let Ok(encoded) = serde_json::to_string(craft) {
+            let _ = self.0.execute(
+                "INSERT INTO craft_cache VALUES (?1, ?2, ?3)
+                 ON CONFLICT(branch) DO UPDATE SET fingerprint = excluded.fingerprint, craft = excluded.craft",
                 params![branch, fingerprint, encoded],
             );
         }

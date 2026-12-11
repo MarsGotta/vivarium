@@ -122,6 +122,10 @@ kitName: string | null,
  */
 levels: LevelInfo[],
 /**
+ * Review choices supplied by this work's kit.
+ */
+reviewLenses: ReviewLens[],
+/**
  * Its branches in tree order.
  */
 nodes: BranchNode[],
@@ -167,7 +171,7 @@ text: string,
  */
 rule: boolean, };
 
-export type CommentAuthor = "ai" | "author";
+export type CommentAuthor = "ai" | "author" | "vivarium";
 
 export type CommentLabel = "norma" | "oficio" | "voz" | "continuidad" | "gusto";
 
@@ -226,6 +230,11 @@ rationale: string,
  * The suggested replacement, if any.
  */
 proposal: string | null,
+/**
+ * Whether the proposal from a discussion replaced an earlier one.
+ * Absent when the proposal did not come from a discussion.
+ */
+proposalUpdated?: boolean,
 /**
  * Whether the author has made a decision.
  */
@@ -315,11 +324,19 @@ quote: string,
 /**
  * The replacement shown on the card.
  */
-proposal: string, } | { "kind": "reject",
+proposal: string,
+/**
+ * The author's edited wording, when accepting from the chat card.
+ */
+replacement?: string, } | { "kind": "reject",
 /**
  * The open comment.
  */
 id: string,
+/**
+ * The replacement shown on the card, if it had one.
+ */
+proposal: string | null,
 /**
  * The reason, if selected.
  */
@@ -755,7 +772,11 @@ types: RootType[],
 /**
  * Files in name order.
  */
-roots: RootSummary[], }
+roots: RootSummary[],
+/**
+ * Groups, including empty ones, read from the type folders.
+ */
+groups: RootGroup[], }
 
 export interface RootCell {
 /**
@@ -837,6 +858,20 @@ key: string,
  */
 value: string, }
 
+export interface RootGroup {
+/**
+ * The directory's work-relative identifier.
+ */
+id: string,
+/**
+ * The type whose roots this directory holds.
+ */
+typeId: string,
+/**
+ * The group's display name.
+ */
+name: string, }
+
 export interface RootRecordEdit {
 /**
  * The field's kit key.
@@ -859,6 +894,10 @@ export interface RootSummary {
  */
 id: string,
 /**
+ * Revision seen when listing the root, used to guard a move.
+ */
+revision: string,
+/**
  * Type from the file or the folder when the file is unreadable.
  */
 typeId: string,
@@ -870,6 +909,18 @@ name: string,
  * Names that are also searchable.
  */
 aliases: string[],
+/**
+ * Names kept when the title changed.
+ */
+formerNames: string[],
+/**
+ * The work-relative group folder, when this root is grouped.
+ */
+groupId: string | null,
+/**
+ * The position among siblings, if explicitly ordered.
+ */
+order: number | null,
 /**
  * The header could not be read.
  */
@@ -903,7 +954,17 @@ fields: RootField[],
 /**
  * The hint in the empty prose area.
  */
-proseHint: string, }
+proseHint: string,
+/**
+ * The appearance of a node in the map.
+ */
+mapStyle: MapStyle,
+/**
+ * Whether a type starts hidden in the general map's filters.
+ */
+mapHidden: boolean, }
+
+export type MapStyle = "plain" | "shaded" | "dashed";
 
 export interface RootValue {
 /**
@@ -1021,6 +1082,14 @@ location: string,
  */
 sentence: string,
 /**
+ * The former title this occurrence still uses, when applicable.
+ */
+formerName: string | null,
+/**
+ * Text before, within and after a highlighted former name in the sentence.
+ */
+excerpt: [string, string, string] | null,
+/**
  * The position of its paragraph in the branch.
  */
 paragraph: number,
@@ -1075,13 +1144,47 @@ plural: string, }
 
 export type ClaudeStatus = { "kind": "missing" } | { "kind": "outdated" } | { "kind": "signedOut" } | { "kind": "connected", account: string | null, } | { "kind": "error" };
 
-export type ReviewLens = "craft" | "voice" | "tone" | "continuity" | "norm";
+export interface ReviewLens { id: string, label: string, }
 
 export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "reviewing" | "done" | "missing" | "outdated" | "signedOut" | "mcpUnavailable" | "usageLimit" | "integrityError" | "error";
 
 export interface ReviewSelection { revision: string, ranges: CommentRange[], }
 
-export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, lens: ReviewLens | null, commentsByLens: number[], }
+export interface ReviewProgress { workId: string, branchId: string, stage: ReviewStage, commentId: string | null, lens: string | null, commentsByLens: number[], }
+
+export interface DiscussionRequest { revision: string, id: string, text: string | null, }
+
+export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "repeatedAlias", alias: string, roots: string[], };
+
+export type Presence = "absent" | "draft" | "published";
+
+export interface RepeatedWord { word: string, count: number, }
+
+export interface IndexedCraft { minutes: number, rhythm: number[][], dialogue: number, repeats: RepeatedWord[], }
+
+export interface CraftRow { id: string, label: string, status: BranchStatus | null, craft: IndexedCraft, }
+
+export interface RootMetrics { id: string, typeId: string, name: string, icon: string | null, count: number, presence: Presence[], latest: string | null, plantedAt: string | null, }
+
+export interface MetricType { id: string, singular: string, plural: string, }
+
+export interface WorkMetrics { roots: RootMetrics[], parts: CraftRow[], groups: string[], groupLabel: string, partLabel: string, types: MetricType[], }
+
+export interface MetricsDraft { branchId: string, base: string, edits: BlockEdit[], }
+
+export interface MapGroup { id: string, label: string, trail: string, }
+
+export type MapKnowledge = "unknown" | "draft" | "known";
+
+export interface MapFact { rootId: string, name: string, typeId: string, state: MapKnowledge, }
+
+export interface MapNode { root: RootSummary, facts: MapFact[], mentions: number, groups: number, }
+
+export type MapEdgeKind = "link" | "relationship" | "draft";
+
+export interface MapEdge { from: string, to: string, kind: MapEdgeKind, label: string | null, typeId: string | null, relationshipId: string | null, }
+
+export interface MapView { nodes: MapNode[], edges: MapEdge[], types: RootType[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: LevelInfo | null, }
 
 export type Appearance = "light" | "dark" | "system";
 
@@ -1106,3 +1209,23 @@ export type SpeechControl = { "kind": "speak", id: number, text: string, voice: 
 export type SpeechPhase = "started" | "finished" | "failed";
 
 export interface SpeechEvent { id: number, phase: SpeechPhase, }
+
+export interface ChatBranch { id: string, label: string, }
+
+export type ChatStage = "thinking" | "done" | "stopped" | "usageLimit" | "disconnected" | "error" | "integrityError";
+
+export type ChatDecision = "open" | "accepted" | "rejected";
+
+export interface ChatPending { replacement: string | null, result: string | null, at: string, applied: boolean, }
+
+export interface ChatProposal { id: string, target: string, label: string, quote: string, replacement: string, rationale: string, status: ChatDecision, revision: string, field: string | null, pending: ChatPending | null, }
+
+export interface ChatTurn { id: string, branch: ChatBranch, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[], branchProposals: string[], }
+
+export interface Conversation { id: string, title: string, updatedAt: string, turns: ChatTurn[], }
+
+export type ChatRequest = { "kind": "send", conversationId: string | null, branchId: string, text: string, selection: ReviewSelection | null, } | { "kind": "retry", conversationId: string, };
+
+export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: string, } | { "kind": "reject" };
+
+export interface ChatUpdate { workId: string, conversation: Conversation, }

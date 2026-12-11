@@ -21,6 +21,10 @@ mod space;
 mod store;
 mod tree;
 
+pub use ai::chat::{
+    ChatAction, ChatBranch, ChatDecision, ChatPending, ChatProposal, ChatRequest, ChatStage,
+    ChatTurn, ChatUpdate, Conversation,
+};
 pub use bindings::bindings;
 pub use comments::{
     Comment, CommentAction, CommentAuthor, CommentCard, CommentEditState, CommentLabel,
@@ -28,7 +32,11 @@ pub use comments::{
 };
 pub use engine::{Engine, EngineEvent, PreviewRoot};
 pub use error::EngineError;
-pub use index::{MentionDraft, MentionMark, MentionParagraph, MentionRow, RootMentions};
+pub use index::{
+    CraftRow, HealthFinding, IndexedCraft, MapEdge, MapEdgeKind, MapFact, MapGroup, MapKnowledge,
+    MapNode, MapView, MentionDraft, MentionMark, MentionParagraph, MentionRow, MetricType,
+    MetricsDraft, Presence, RepeatedWord, RootMentions, RootMetrics, WorkMetrics,
+};
 #[cfg(debug_assertions)]
 pub use language::fixed_misspellings;
 pub use language::{
@@ -39,11 +47,11 @@ pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, Speech
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchNode, BranchStatus,
     BranchView, ClaudeStatus, CloseDecision, CloseProposal, CloseStatus, CommentCreated,
-    CopyReceipt, CycleClose, ErrorCode, Follow, Gender, LevelInfo, NodeStatus, NormKind, NormPiece,
-    NormReport, NormSlip, OutsideChange, PlannedReceipt, PublishInfo, PublishOutcome,
-    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage,
-    RootCatalogue, RootEdits, RootField, RootFieldEdit, RootSummary, RootType, RootValue, RootView,
-    Run, SaveReceipt, SpaceStatus, VersionInfo, VersionList, VersionText, WhereWeAre, WorkSummary,
-    WorkView,
+    CopyReceipt, CycleClose, DiscussionRequest, ErrorCode, Follow, Gender, LevelInfo, MapStyle,
+    NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange, PlannedReceipt,
+    PublishInfo, PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress,
+    ReviewSelection, ReviewStage, RootCatalogue, RootEdits, RootField, RootFieldEdit, RootGroup,
+    RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo,
+    VersionList, VersionText, WhereWeAre, WorkSummary, WorkView,
 };
 pub use space::Appearance;

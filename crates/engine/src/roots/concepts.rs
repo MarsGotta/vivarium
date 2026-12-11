@@ -13,10 +13,15 @@ use crate::payload::{
 use crate::store::{self, Store};
 
 mod graph;
-pub(crate) use graph::review_graph;
+mod groups;
+mod order;
+pub(crate) use graph::{link_path, review_graph};
+pub(crate) use groups::{create_group, move_to_group};
+pub(crate) use order::reorder;
 
 const DIRECTORY: &str = "roots";
 
+#[derive(Clone)]
 pub(crate) struct OpenRoot {
     work: PathBuf,
     id: String,
@@ -27,13 +32,15 @@ pub(crate) struct OpenRoot {
 
 impl OpenRoot {
     pub(crate) fn read(work: &Path, id: &str) -> Result<Self, EngineError> {
-        let path = root_path(work, id)?;
-        let bytes = fs::read(path)?;
+        let directory = store::Directory::open(work)?;
+        let id = live_id(&directory, id).ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
+        let path = root_path(work, &id)?;
+        let bytes = directory.read(path.strip_prefix(work).map_err(std::io::Error::other)?)?;
         let text = String::from_utf8_lossy(&bytes);
         let invalid_utf8 = matches!(text, std::borrow::Cow::Owned(_));
         Ok(Self {
             work: work.to_owned(),
-            id: id.to_owned(),
+            id,
             document: Document::parse(text.into_owned()),
             revision: store::hash(&bytes),
             invalid_utf8,
@@ -42,7 +49,7 @@ impl OpenRoot {
 
     pub(crate) fn view(&self, types: &[RootType]) -> RootView {
         let header = self.header();
-        let summary = summary(&self.id, header.as_ref(), types);
+        let summary = summary(&self.id, header.as_ref(), types, self.revision.clone());
         let fields = header
             .as_ref()
             .map_or_else(Vec::new, |header| self.fields(&summary, header, types));
@@ -140,10 +147,16 @@ impl OpenRoot {
         {
             return None;
         }
-        let path = checked_path(&self.work, &relative)
-            .ok()
-            .filter(|path| path.is_file())?;
-        let source = fs::read_to_string(path).ok()?;
+        if relative.starts_with(DIRECTORY) {
+            let resolved = Self::read(&self.work, relative.to_str()?).ok()?;
+            return resolved.header()?.text("title").map(str::to_owned);
+        }
+        self.branch_reference_name(&relative)
+    }
+
+    fn branch_reference_name(&self, relative: &Path) -> Option<String> {
+        let directory = store::Directory::open(&self.work).ok()?;
+        let source = String::from_utf8(directory.read(relative).ok()?).ok()?;
         RootHeader::read(split(&source).front)?
             .text("title")
             .map(str::to_owned)
@@ -172,6 +185,37 @@ impl OpenRoot {
         if composed.source() != self.document.source() {
             store
                 .write(&path, composed.source().as_bytes(), base)
+                .map_err(refused)?;
+            self.revision = store::hash(composed.source().as_bytes());
+        }
+        self.document = composed;
+        Ok(self.view(types))
+    }
+
+    pub(crate) fn rename(
+        &mut self,
+        store: &mut Store,
+        types: &[RootType],
+        base: &str,
+        name: &str,
+    ) -> Result<RootView, EngineError> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().any(char::is_control) {
+            return Err(EngineError::Invalid("invalid root name".to_owned()));
+        }
+        let front = self
+            .header()
+            .and_then(|header| header.renamed(name, displayed_name(&self.id, Some(&header))))
+            .ok_or_else(unreadable)?;
+        let composed = self.document.clone().with_front(&front);
+        let work = store::Directory::open(&self.work)?;
+        let path = Path::new(&self.id);
+        if base != self.revision || store::hash(&work.read(path)?) != base {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        if composed.source() != self.document.source() {
+            store
+                .write_inside(&work, path, composed.source().as_bytes(), base)
                 .map_err(refused)?;
             self.revision = store::hash(composed.source().as_bytes());
         }
@@ -232,7 +276,7 @@ fn edited_header(
     Ok(Some(next))
 }
 
-fn edit_text(
+pub(crate) fn edit_text(
     front: &str,
     kind: Option<&RootType>,
     edit: &RootFieldEdit,
@@ -270,7 +314,12 @@ fn edit_record(
         })
 }
 
-fn summary(id: &str, header: Option<&RootHeader<'_>>, types: &[RootType]) -> RootSummary {
+fn summary(
+    id: &str,
+    header: Option<&RootHeader<'_>>,
+    types: &[RootType],
+    revision: String,
+) -> RootSummary {
     let path = Path::new(id);
     let fallback_type = path.components().nth(1).and_then(|part| {
         types
@@ -279,26 +328,37 @@ fn summary(id: &str, header: Option<&RootHeader<'_>>, types: &[RootType]) -> Roo
             .map(|kind| kind.id.as_str())
     });
     let text = |key| header.and_then(|header| header.text(key));
-    let name = text("title")
-        .filter(|name| !name.trim().is_empty())
-        .or_else(|| path.file_stem().and_then(|stem| stem.to_str()))
-        .unwrap_or(id);
     RootSummary {
         id: id.to_owned(),
+        revision,
         type_id: text("type")
             .or(fallback_type)
             .unwrap_or_default()
             .to_owned(),
-        name: name.to_owned(),
+        name: displayed_name(id, header).to_owned(),
         aliases: header.map_or_else(Vec::new, RootHeader::aliases),
+        former_names: header.map_or_else(Vec::new, RootHeader::former_names),
+        group_id: groups::membership(path),
+        order: header.and_then(RootHeader::order),
         malformed: header.is_none(),
     }
 }
 
-fn reference_path(id: &str, value: &str) -> Option<PathBuf> {
-    let path = match value.strip_prefix('/') {
+fn displayed_name<'a>(id: &'a str, header: Option<&'a RootHeader<'_>>) -> &'a str {
+    header
+        .and_then(|header| header.text("title"))
+        .filter(|name| !name.trim().is_empty())
+        .or_else(|| Path::new(id).file_stem().and_then(|stem| stem.to_str()))
+        .unwrap_or(id)
+}
+
+pub(crate) fn reference_path(id: &str, value: &str) -> Option<PathBuf> {
+    let decoded = percent_encoding::percent_decode_str(value)
+        .decode_utf8()
+        .ok()?;
+    let path = match decoded.strip_prefix('/') {
         Some(relative) => PathBuf::from(relative),
-        None => Path::new(id).parent()?.join(value),
+        None => Path::new(id).parent()?.join(decoded.as_ref()),
     };
     package_path(&path)
 }
@@ -308,6 +368,7 @@ fn package_path(path: &Path) -> Option<PathBuf> {
     for part in path.components() {
         match part {
             Component::Normal(name) => relative.push(name),
+            Component::CurDir => {}
             Component::ParentDir if relative.pop() => {}
             _ => return None,
         }
@@ -358,32 +419,80 @@ fn checked_path(work: &Path, relative: &Path) -> Result<PathBuf, EngineError> {
     Ok(path)
 }
 
+fn supersession<'a>(header: &'a RootHeader<'_>) -> Option<&'a str> {
+    (header.status() == "deprecated")
+        .then(|| header.text("superseded_by"))
+        .flatten()
+}
+
+pub(crate) fn live_id(directory: &store::Directory, id: &str) -> Option<String> {
+    let mut current = id.to_owned();
+    let mut visited = std::collections::BTreeSet::new();
+    while visited.insert(current.clone()) {
+        let path = Path::new(&current);
+        if !path.starts_with(DIRECTORY)
+            || !concept(path)
+            || !path.components().all(visible_component)
+        {
+            return None;
+        }
+        let source = directory.read(path).ok()?;
+        let target = std::str::from_utf8(&source)
+            .ok()
+            .and_then(|source| RootHeader::read(split(source).front))
+            .and_then(|header| {
+                supersession(&header).and_then(|target| reference_path(&current, target))
+            });
+        match target {
+            Some(target) => current = target.to_str()?.to_owned(),
+            None => return Some(current),
+        }
+    }
+    None
+}
+
 fn visible_component(component: Component<'_>) -> bool {
     matches!(component, Component::Normal(name) if name.to_str().is_some_and(|name| !name.starts_with('.') && !name.contains('\\')))
 }
 
 #[derive(Serialize)]
-pub(crate) struct AgentRoot {
+pub(crate) struct RootSource {
     pub(crate) id: String,
     pub(crate) name: String,
-    source: String,
+    pub(crate) source: String,
     #[serde(skip)]
     aliases: Vec<String>,
 }
 
-/// Reads a root through the held work directory and validates its concept header.
-pub(crate) fn agent_root(work: &store::Directory, id: &str) -> Option<String> {
-    read_agent_root(work, id).map(|root| root.source)
+impl RootSource {
+    pub(crate) fn summary(&self, header: &RootHeader<'_>) -> RootSummary {
+        summary(
+            &self.id,
+            Some(header),
+            &[],
+            store::hash(self.source.as_bytes()),
+        )
+    }
 }
 
-fn read_agent_root(work: &store::Directory, id: &str) -> Option<AgentRoot> {
+/// Reads a root through the held work directory and validates its concept header.
+pub(crate) fn agent_root(work: &store::Directory, id: &str) -> Option<String> {
+    read_root_source(work, &live_id(work, id)?).map(|root| root.source)
+}
+
+fn read_root_source(work: &store::Directory, id: &str) -> Option<RootSource> {
     let path = Path::new(id);
     if !path.starts_with(DIRECTORY) || !concept(path) || !path.components().all(visible_component) {
         return None;
     }
     let source = String::from_utf8(work.read(path).ok()?).ok()?;
-    let root = summary(id, Some(&RootHeader::read(split(&source).front)?), &[]);
-    work.is_current().then_some(AgentRoot {
+    let header = RootHeader::read(split(&source).front)?;
+    if supersession(&header).is_some() {
+        return None;
+    }
+    let root = summary(id, Some(&header), &[], String::new());
+    drop(header);
+    work.is_current().then_some(RootSource {
         id: root.id,
         name: root.name,
         source,
@@ -391,23 +500,23 @@ fn read_agent_root(work: &store::Directory, id: &str) -> Option<AgentRoot> {
     })
 }
 
-pub(crate) fn agent_roots(work: &store::Directory) -> Vec<AgentRoot> {
+pub(crate) fn root_sources(work: &store::Directory) -> Vec<RootSource> {
     let mut roots = Vec::new();
-    scan_agent_roots(work, Path::new(DIRECTORY), &mut roots);
+    scan_root_sources(work, Path::new(DIRECTORY), &mut roots);
     roots.sort_by(|left, right| left.id.cmp(&right.id));
     roots
 }
 
-fn scan_agent_roots(work: &store::Directory, folder: &Path, roots: &mut Vec<AgentRoot>) {
+fn scan_root_sources(work: &store::Directory, folder: &Path, roots: &mut Vec<RootSource>) {
     for (name, directory) in work.entries(folder).unwrap_or_default() {
         if !visible_component(Component::Normal(&name)) {
             continue;
         }
         let path = folder.join(name);
         if directory {
-            scan_agent_roots(work, &path, roots);
+            scan_root_sources(work, &path, roots);
         } else if let Some(id) = path.to_str()
-            && let Some(root) = read_agent_root(work, id)
+            && let Some(root) = read_root_source(work, id)
         {
             roots.push(root);
         }
@@ -423,6 +532,7 @@ pub(crate) fn catalogue(work: &Path, types: &[RootType]) -> Result<RootCatalogue
     Ok(RootCatalogue {
         types: types.to_vec(),
         roots,
+        groups: groups::catalogue(work, types)?,
     })
 }
 
@@ -462,28 +572,28 @@ fn scanned_root(work: &Path, path: &Path, types: &[RootType]) -> Option<RootSumm
     let header = std::str::from_utf8(&bytes)
         .ok()
         .and_then(|source| RootHeader::read(split(source).front));
+    if header.as_ref().and_then(supersession).is_some() {
+        return None;
+    }
     (header.is_some() || RootHeader::is_candidate(&String::from_utf8_lossy(&bytes)))
-        .then(|| summary(id, header.as_ref(), types))
+        .then(|| summary(id, header.as_ref(), types, store::hash(&bytes)))
 }
 
 pub(crate) fn create(
     store: &mut Store,
     work: &Path,
     kind: &RootType,
+    group: Option<&str>,
     name: &str,
     date: &str,
 ) -> Result<OpenRoot, EngineError> {
-    let mut candidates = candidates(kind, name)?;
-    let dir = Path::new(DIRECTORY).join(&kind.folder);
-    store::create_dir(&checked_path(work, &dir)?)?;
+    let directory = store::Directory::open(work)?;
+    let folder = groups::folder_for(&directory, kind, group)?;
+    let mut candidates = candidates(folder, name)?;
     let text = template(kind, name.trim(), date);
     candidates
         .find_map(|id| {
-            let path = match checked_path(work, &id) {
-                Ok(path) => path,
-                Err(error) => return Some(Err(error)),
-            };
-            match store.create(&path, text.as_bytes()) {
+            match store.create_inside(&directory, &id, text.as_bytes(), group.is_none()) {
                 Ok(()) => Some(Ok(OpenRoot {
                     work: work.to_owned(),
                     id: id.to_string_lossy().into_owned(),
@@ -498,8 +608,14 @@ pub(crate) fn create(
         .unwrap_or_else(no_filename)
 }
 
-pub(crate) fn preview(work: &Path, kind: &RootType, name: &str) -> Result<String, EngineError> {
-    candidates(kind, name)?
+pub(crate) fn preview(
+    work: &Path,
+    kind: &RootType,
+    group: Option<&str>,
+    name: &str,
+) -> Result<String, EngineError> {
+    let folder = groups::folder_for(&store::Directory::open(work)?, kind, group)?;
+    candidates(folder, name)?
         .find_map(|id| match checked_path(work, &id) {
             Ok(path) if path.exists() => None,
             Ok(_) => Some(Ok(id.to_string_lossy().into_owned())),
@@ -514,12 +630,11 @@ fn no_filename<T>() -> Result<T, EngineError> {
     ))
 }
 
-fn candidates(kind: &RootType, name: &str) -> Result<impl Iterator<Item = PathBuf>, EngineError> {
+fn candidates(dir: PathBuf, name: &str) -> Result<impl Iterator<Item = PathBuf>, EngineError> {
     if name.trim().is_empty() {
         return Err(EngineError::Invalid("a root needs a name".to_owned()));
     }
     let stem = slug(name);
-    let dir = Path::new(DIRECTORY).join(&kind.folder);
     Ok((1..=u32::MAX).map(move |n| {
         if n == 1 {
             dir.join(format!("{stem}.md"))
@@ -569,7 +684,7 @@ mod tests {
     fn one_save_splices_prose_and_fields_and_refuses_a_later_outside_edit()
     -> Result<(), EngineError> {
         let work = tempfile::tempdir()?;
-        let (_, types) = default_kit()?;
+        let types = default_kit()?.root_types;
         let id = "roots/characters/nora-vance.md";
         let path = work.path().join(id);
         let source = include_str!("../../../../fixtures/roots/characters/nora-vance.md");
@@ -632,15 +747,29 @@ mod tests {
     fn a_template_collision_creates_a_distinct_draft_and_keeps_the_first_file()
     -> Result<(), EngineError> {
         let work = tempfile::tempdir()?;
-        let (_, types) = default_kit()?;
+        let types = default_kit()?.root_types;
         let kind = types
             .iter()
             .find(|kind| kind.id == "Place")
             .ok_or_else(unreadable)?;
         let mut store = Store::default();
-        let first = create(&mut store, work.path(), kind, "El puerto", "2026-12-10")?;
-        let next_path = preview(work.path(), kind, "El puerto")?;
-        let next = create(&mut store, work.path(), kind, "El puerto", "2026-12-11")?;
+        let first = create(
+            &mut store,
+            work.path(),
+            kind,
+            None,
+            "El puerto",
+            "2026-12-10",
+        )?;
+        let next_path = preview(work.path(), kind, None, "El puerto")?;
+        let next = create(
+            &mut store,
+            work.path(),
+            kind,
+            None,
+            "El puerto",
+            "2026-12-11",
+        )?;
         assert_eq!(first.id, "roots/places/el-puerto.md");
         assert_eq!(next.id, "roots/places/el-puerto-2.md");
         assert_eq!(next_path, next.id);

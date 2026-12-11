@@ -323,7 +323,7 @@ test('close-8 · finishing part III keeps a deferred close out of its version', 
   await later(browser);
   await waitForExit(browser);
 
-  claude.set('connected', 'close-third', part3.slice(WORK.length + 1));
+  claude.set('connected', 'close-third', undefined, part3.slice(WORK.length + 1));
   await closeWork(browser);
   await openWork(browser);
   await expandAll(browser);

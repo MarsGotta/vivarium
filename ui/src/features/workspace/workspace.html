@@ -1,6 +1,9 @@
 <div class="vv-window workspace" [class.hidden]="cycleClose()" [attr.inert]="publication() || cycleClose() ? '' : null">
-  <vv-title-bar [work]="title()" [crumb]="crumb()" [rootOpen]="store.roots.active()" (closed)="close()" (openPublish)="openPublish()" (openCycleClose)="openCycleClose()" />
-  <div class="row">
+  <vv-title-bar [work]="title()" [crumb]="crumb()" [rootOpen]="store.roots.active()" [mapOpen]="mapOpen()" [metricsOpen]="metrics.view() !== null" (toggleMetrics)="toggleMetrics()" (mapToggled)="toggleMap()" (closed)="close()" (openPublish)="openPublish()" (openCycleClose)="openCycleClose()" />
+  @if (metrics.view()) {
+    <vv-metrics-pane />
+  }
+  <div class="row" [hidden]="mapOpen() || metrics.view() !== null">
     <vv-navigator />
     @if (store.roots.active()) {
       <vv-root-pane />
@@ -12,7 +15,13 @@
       }
     }
   </div>
-  <vv-status-bar />
+  @if (mapOpen()) {
+    @if (store.work(); as work) {
+      <vv-map [workId]="work.id" [current]="store.current()?.id ?? null"
+        (openRoot)="openViewRoot($event)" (scopeChanged)="mapScope.set($event)" />
+    }
+  }
+  <vv-status-bar (openRoot)="openViewRoot($event)" />
 </div>
 @if (cycleClose(); as target) {
   <vv-cycle-close [workId]="target.workId" [work]="title()" [branch]="target.branch" [justPublished]="target.justPublished" [run]="runClose"
@@ -20,7 +29,9 @@
 } @else if (publication(); as target) {
   <vv-publish-dialog [workId]="target.workId" [branch]="target.branch" (closed)="closePublish()" (published)="closePublish(); openCycleClose(true)" />
 } @else if (review.dialog(); as target) {
-  <vv-review-dialog [branch]="target.branch" />
+  <vv-review-dialog [branch]="target.branch" [lenses]="target.reviewLenses" />
 } @else if (store.conflict()) {
   <vv-conflict-dialog />
+} @else if (store.roots.renameTarget(); as target) {
+  <vv-root-name-dialog [target]="target" />
 }

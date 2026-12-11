@@ -1,5 +1,18 @@
 //! Appearance edges computed from branch prose. A missing cache is rebuilt from the work's files.
 
+mod maps;
+pub use maps::{MapEdge, MapEdgeKind, MapFact, MapGroup, MapKnowledge, MapNode, MapView};
+pub(crate) use maps::{declarations as map_declarations, read_map};
+mod health;
+mod metrics;
+
+pub use health::HealthFinding;
+pub(crate) use health::HealthIndex;
+pub use metrics::{
+    CraftRow, IndexedCraft, MetricType, MetricsDraft, Presence, RepeatedWord, RootMetrics,
+    WorkMetrics,
+};
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
@@ -8,12 +21,12 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use vivarium_core::{BlockKind, Document, Kit, Quote};
+use vivarium_core::{BlockKind, Document, Kit, Level, Quote};
 
 use crate::{
     engine::refused,
     error::EngineError,
-    roots::RootNames,
+    roots::{self, RootNames},
     store::{self, Directory, Store, index::Cache, review::Sidecar},
     tree::{self, Node},
 };
@@ -48,6 +61,7 @@ pub(crate) struct DraftBranch {
     pub(crate) branch: String,
     pub(crate) revision: String,
     paragraphs: Vec<MentionParagraph>,
+    fixed: Vec<MentionParagraph>,
 }
 
 impl DraftBranch {
@@ -57,12 +71,29 @@ impl DraftBranch {
             .chain(draft.changed)
             .map(|paragraph| (paragraph.block_id.clone(), paragraph))
             .collect();
+        let mut fixed = document
+            .blocks()
+            .iter()
+            .filter(|block| matches!(block.kind, BlockKind::Fixed { .. }));
+        let mut former_only = Vec::new();
         let ordered = draft
             .order
             .into_iter()
             .enumerate()
             .filter_map(|(index, id)| {
-                let mut paragraph = paragraphs.remove(&id?)?;
+                let Some(id) = id else {
+                    if let Some(block) = fixed.next()
+                        && let Some(text) = document.fixed_prose_of(block)
+                    {
+                        former_only.push(MentionParagraph {
+                            index,
+                            block_id: block.id.clone(),
+                            text: text.to_owned(),
+                        });
+                    }
+                    return None;
+                };
+                let mut paragraph = paragraphs.remove(&id)?;
                 paragraph.index = index;
                 Some(paragraph)
             })
@@ -71,6 +102,7 @@ impl DraftBranch {
             branch: draft.branch_id,
             revision: draft.revision,
             paragraphs: ordered,
+            fixed: former_only,
         }
     }
 }
@@ -101,6 +133,11 @@ pub struct MentionRow {
     pub location: String,
     /// The original sentence.
     pub sentence: String,
+    /// The former title this occurrence still uses, when applicable.
+    pub former_name: Option<String>,
+    /// Text before, within and after a highlighted former name in the sentence.
+    pub excerpt: Option<[String; 3]>,
+
     /// The position of its paragraph in the branch.
     pub paragraph: usize,
     /// Start of the occurrence in its paragraph.
@@ -133,6 +170,10 @@ pub(crate) struct Edge {
     pub(crate) start: u32,
     pub(crate) end: u32,
     pub(crate) sentence: String,
+    #[serde(default)]
+    former_name: Option<String>,
+    #[serde(default)]
+    excerpt: Option<[String; 3]>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,6 +200,7 @@ struct Dismissal {
 pub(crate) struct Mentions {
     names: Arc<RootNames>,
     dismissals: Vec<Dismissal>,
+    moved_roots: BTreeMap<String, String>,
     dismissal_file: Sidecar,
     fingerprint: String,
     directory: Directory,
@@ -174,12 +216,27 @@ impl Mentions {
         names: Arc<RootNames>,
     ) -> Result<Self, EngineError> {
         let dismissal_file = store::review::mention_dismissals(&directory)?;
-        let dismissals = dismissal_file.decode()?.unwrap_or_default();
-        let rules = serde_json::to_vec(&(2, names.entries(), &dismissals))
-            .map_err(std::io::Error::other)?;
+        let dismissals: Vec<Dismissal> = dismissal_file.decode()?.unwrap_or_default();
+        let dismissed_roots: BTreeSet<_> = dismissals.iter().map(|entry| &entry.root).collect();
+        let moved_roots: BTreeMap<_, _> = dismissed_roots
+            .into_iter()
+            .filter_map(|id| {
+                let live = roots::live_id(&directory, id)?;
+                (live != *id).then(|| (id.clone(), live))
+            })
+            .collect();
+        let rules = serde_json::to_vec(&(
+            4,
+            names.entries(),
+            names.former().entries(),
+            &dismissals,
+            &moved_roots,
+        ))
+        .map_err(std::io::Error::other)?;
         Ok(Self {
             names,
             dismissals,
+            moved_roots,
             dismissal_file,
             fingerprint: store::hash(&rules),
             directory,
@@ -197,13 +254,14 @@ impl Mentions {
         } else {
             Vec::new()
         };
-        let anchors = Anchors::new(&saved, &self.dismissals, branch);
+        let anchors = Anchors::new(&saved, self, branch);
         paragraphs
             .iter()
             .flat_map(|paragraph| {
                 self.edges(paragraph, &anchors)
                     .into_iter()
-                    .map(|edge| mark(paragraph, edge))
+                    .filter(|edge| edge.former_name.is_none())
+                    .map(|edge| mark(paragraph, &edge))
             })
             .collect()
     }
@@ -216,13 +274,16 @@ impl Mentions {
         mark: &MentionMark,
     ) -> Result<(), EngineError> {
         let paragraphs = paragraphs_of(document);
-        let anchors = Anchors::new(&paragraphs, &self.dismissals, branch);
+        let anchors = Anchors::new(&paragraphs, self, branch);
         let paragraph = paragraphs
             .iter()
             .find(|paragraph| paragraph.block_id == mark.block_id)
             .ok_or_else(stale)?;
         let valid = self.edges(paragraph, &anchors).into_iter().any(|edge| {
-            edge.root == mark.root_id && edge.start == mark.start && edge.end == mark.end
+            edge.former_name.is_none()
+                && edge.root == mark.root_id
+                && edge.start == mark.start
+                && edge.end == mark.end
         });
         if !valid {
             return Err(stale());
@@ -239,7 +300,7 @@ impl Mentions {
     }
 
     pub(crate) fn rebuild(&self, space: &Path, kit: &Kit) {
-        if self.names.entries().is_empty() {
+        if self.names.entries().is_empty() && self.names.former().entries().is_empty() {
             return;
         }
         let Some(cache) = Cache::open(space, &self.directory) else {
@@ -262,7 +323,7 @@ impl Mentions {
         draft: Option<&DraftBranch>,
     ) -> RootMentions {
         let nodes = tree::scan_open(&self.directory, kit);
-        let grouping = kit.levels.iter().rev().nth(1).or_else(|| kit.levels.last());
+        let grouping = grouping_level(kit);
         let mut report = RootMentions {
             rows: Vec::new(),
             groups: 0,
@@ -288,11 +349,7 @@ impl Mentions {
                 continue;
             }
             let trail = lineage(&nodes, index);
-            let location = trail
-                .iter()
-                .map(|node| node.level.compact_label_for(node.number))
-                .collect::<Vec<_>>()
-                .join(" · ");
+            let location = location(&trail);
             let group =
                 grouping.and_then(|level| trail.iter().find(|node| node.level.id == level.id));
             if let Some(group) = group {
@@ -317,48 +374,125 @@ impl Mentions {
         if let Some(draft) = draft.filter(|draft| draft.branch == branch) {
             return Some((
                 draft.revision.clone(),
-                self.compute_edges(branch, &draft.paragraphs),
+                self.compute_edges(branch, &draft.paragraphs, &draft.fixed),
             ));
         }
-        let source = String::from_utf8(self.directory.read(Path::new(branch)).ok()?).ok()?;
-        let revision = store::hash(source.as_bytes());
-        let fingerprint = format!("{}:{revision}", self.fingerprint);
-        if let Some(edges) = cache.and_then(|cache| cache.read(branch, &fingerprint)) {
-            return Some((revision, edges));
-        }
-        let paragraphs = paragraphs_of(&Document::parse(source));
-        let edges = self.compute_edges(branch, &paragraphs);
-        if let Some(cache) = cache {
-            cache.replace(branch, &fingerprint, &edges);
-        }
+        let (revision, source) = self.branch_source(branch)?;
+        let document = std::cell::OnceCell::new();
+        let edges = self.cached_edges(cache, branch, &revision, || {
+            document.get_or_init(|| Document::parse(source))
+        });
         Some((revision, edges))
     }
 
-    fn compute_edges(&self, branch: &str, paragraphs: &[MentionParagraph]) -> Vec<Edge> {
-        let anchors = Anchors::new(paragraphs, &self.dismissals, branch);
-        paragraphs
+    fn branch_source(&self, branch: &str) -> Option<(String, String)> {
+        let source = String::from_utf8(self.directory.read(Path::new(branch)).ok()?).ok()?;
+        Some((store::hash(source.as_bytes()), source))
+    }
+
+    fn cached_edges<'a>(
+        &self,
+        cache: Option<&Cache>,
+        branch: &str,
+        revision: &str,
+        document: impl FnOnce() -> &'a Document,
+    ) -> Vec<Edge> {
+        let fingerprint = format!("{}:{revision}", self.fingerprint);
+        if let Some(edges) = cache.and_then(|cache| cache.read(branch, &fingerprint)) {
+            return edges;
+        }
+        let edges = self.document_edges(branch, document());
+        if let Some(cache) = cache {
+            cache.replace(branch, &fingerprint, &edges);
+        }
+        edges
+    }
+
+    fn document_edges(&self, branch: &str, document: &Document) -> Vec<Edge> {
+        self.compute_edges(
+            branch,
+            &paragraphs_of(document),
+            &fixed_paragraphs(document),
+        )
+    }
+
+    fn compute_edges(
+        &self,
+        branch: &str,
+        paragraphs: &[MentionParagraph],
+        fixed: &[MentionParagraph],
+    ) -> Vec<Edge> {
+        let anchors = Anchors::new(paragraphs, self, branch);
+        let mut edges: Vec<_> = paragraphs
             .iter()
             .flat_map(|paragraph| self.edges(paragraph, &anchors))
-            .collect()
+            .chain(
+                fixed
+                    .iter()
+                    .flat_map(|paragraph| self.former_edges(paragraph)),
+            )
+            .collect();
+        edges.sort_by_key(|edge| (edge.paragraph, edge.start, edge.end));
+        edges
     }
 
     fn edges(&self, paragraph: &MentionParagraph, anchors: &Anchors<'_>) -> Vec<Edge> {
-        self.names
+        let mut edges: Vec<_> = self
+            .names
             .appearances(&paragraph.text)
             .into_iter()
             .filter_map(|hit| {
-                let start = units(&paragraph.text[..hit.range.start]);
-                let end = start + units(&paragraph.text[hit.range]);
-                let dismissed = anchors.is_dismissed(paragraph, hit.root, start, end);
-                (!dismissed).then(|| Edge {
-                    root: hit.root.to_owned(),
-                    paragraph: paragraph.index,
-                    start,
-                    end,
-                    sentence: hit.sentence.to_owned(),
-                })
+                let edge = edge_for(paragraph, hit.root, &hit);
+                (!anchors.is_dismissed(paragraph, hit.root, edge.start, edge.end)).then_some(edge)
             })
-            .collect()
+            .chain(self.former_edges(paragraph))
+            .collect();
+        edges.sort_by_key(|edge| {
+            (
+                edge.start,
+                edge.end,
+                edge.root.clone(),
+                edge.former_name.is_none(),
+            )
+        });
+        edges.dedup_by(|a, b| a.start == b.start && a.end == b.end && a.root == b.root);
+        edges
+    }
+    fn former_edges<'a>(
+        &'a self,
+        paragraph: &'a MentionParagraph,
+    ) -> impl Iterator<Item = Edge> + 'a {
+        self.names
+            .former()
+            .appearances(&paragraph.text)
+            .map(|(hit, root, former)| {
+                let sentence_at = hit.sentence.as_ptr().addr() - paragraph.text.as_ptr().addr();
+                let start = hit.range.start - sentence_at;
+                let end = hit.range.end - sentence_at;
+                let mut edge = edge_for(paragraph, root, &hit);
+                edge.former_name = Some(former.to_owned());
+                edge.excerpt = hit
+                    .sentence
+                    .get(..start)
+                    .zip(hit.sentence.get(start..end))
+                    .zip(hit.sentence.get(end..))
+                    .map(|((before, quote), after)| {
+                        [before.to_owned(), quote.to_owned(), after.to_owned()]
+                    });
+                edge
+            })
+    }
+}
+
+fn edge_for(paragraph: &MentionParagraph, root: &str, hit: &vivarium_core::Appearance<'_>) -> Edge {
+    Edge {
+        root: root.to_owned(),
+        paragraph: paragraph.index,
+        start: units(&paragraph.text[..hit.range.start]),
+        end: units(&paragraph.text[..hit.range.end]),
+        sentence: hit.sentence.to_owned(),
+        former_name: None,
+        excerpt: None,
     }
 }
 
@@ -372,26 +506,28 @@ fn row(node: &Node, revision: &str, location: &str, edge: Edge) -> MentionRow {
         revision: revision.to_owned(),
         location: location.to_owned(),
         sentence: edge.sentence,
+        former_name: edge.former_name,
+        excerpt: edge.excerpt,
         paragraph: edge.paragraph,
         start: edge.start,
         end: edge.end,
     }
 }
 
-fn mark(paragraph: &MentionParagraph, edge: Edge) -> MentionMark {
+fn mark(paragraph: &MentionParagraph, edge: &Edge) -> MentionMark {
     MentionMark {
-        root_id: edge.root,
+        root_id: edge.root.clone(),
         block_id: paragraph.block_id.clone(),
         start: edge.start,
         end: edge.end,
     }
 }
 
-fn units(text: &str) -> u32 {
+pub(crate) fn units(text: &str) -> u32 {
     u32::try_from(text.encode_utf16().count()).unwrap_or(u32::MAX)
 }
 
-fn paragraphs_of(document: &Document) -> Vec<MentionParagraph> {
+pub(crate) fn paragraphs_of(document: &Document) -> Vec<MentionParagraph> {
     document
         .blocks()
         .iter()
@@ -405,6 +541,33 @@ fn paragraphs_of(document: &Document) -> Vec<MentionParagraph> {
                 .into_iter()
                 .map(|run| run.text)
                 .collect(),
+        })
+        .collect()
+}
+
+fn grouping_level(kit: &Kit) -> Option<&Level> {
+    kit.levels.iter().rev().nth(1).or_else(|| kit.levels.last())
+}
+
+fn location(trail: &[&Node]) -> String {
+    trail
+        .iter()
+        .map(|node| node.level.compact_label_for(node.number))
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+pub(crate) fn fixed_paragraphs(document: &Document) -> Vec<MentionParagraph> {
+    document
+        .blocks()
+        .iter()
+        .enumerate()
+        .filter_map(|(index, block)| {
+            Some(MentionParagraph {
+                index,
+                block_id: block.id.clone(),
+                text: document.fixed_prose_of(block)?.to_owned(),
+            })
         })
         .collect()
 }
@@ -424,17 +587,20 @@ struct Anchors<'a> {
     branch: &'a str,
     saved: &'a [MentionParagraph],
     dismissals: Vec<&'a Dismissal>,
+    moved_roots: &'a BTreeMap<String, String>,
 }
 
 impl<'a> Anchors<'a> {
-    fn new(saved: &'a [MentionParagraph], dismissals: &'a [Dismissal], branch: &'a str) -> Self {
+    fn new(saved: &'a [MentionParagraph], mentions: &'a Mentions, branch: &'a str) -> Self {
         Self {
             branch,
             saved,
-            dismissals: dismissals
+            dismissals: mentions
+                .dismissals
                 .iter()
                 .filter(|entry| entry.branch == branch)
                 .collect(),
+            moved_roots: &mentions.moved_roots,
         }
     }
 
@@ -497,7 +663,8 @@ impl<'a> Anchors<'a> {
 
     fn is_dismissed(&self, paragraph: &MentionParagraph, root: &str, start: u32, end: u32) -> bool {
         self.dismissals.iter().any(|entry| {
-            entry.root == root && self.placed_range(paragraph, entry) == Some((start, end))
+            self.moved_roots.get(&entry.root).unwrap_or(&entry.root) == root
+                && self.placed_range(paragraph, entry) == Some((start, end))
         })
     }
 
@@ -607,12 +774,17 @@ mod tests {
     fn names() -> Arc<RootNames> {
         Arc::new(RootNames::new(RootCatalogue {
             types: Vec::new(),
+            groups: Vec::new(),
             roots: vec![RootSummary {
                 id: ROOT.to_owned(),
+                revision: String::new(),
                 type_id: "object".to_owned(),
                 name: "La nota".to_owned(),
                 aliases: vec!["el papel".to_owned()],
                 malformed: false,
+                former_names: vec![],
+                group_id: None,
+                order: None,
             }],
         }))
     }

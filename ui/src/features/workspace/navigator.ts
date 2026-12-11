@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { AddOption, BranchNode, RootType } from '../../engine/bindings';
+import type { AddOption, BranchNode } from '../../engine/bindings';
 import { addTip, branchHelp, levelsHeading, newBranchLabel, statusWord } from '../../rules/phrases';
 import { type RowAction, indentOf, neighbour, rowKey } from '../../rules/tree';
 import { WorkStore } from '../../state/work.store';
@@ -63,17 +63,6 @@ export class Navigator {
 
   protected open(node: BranchNode): void {
     void this.store.activate(node);
-  }
-
-  protected openRoot(id: string): void {
-    void this.store.enterRoots(() => this.store.roots.open(id));
-  }
-
-  protected prepareRoot(kind: RootType): void {
-    void this.store.enterRoots(() => {
-      this.store.roots.prepare(kind);
-      return Promise.resolve();
-    });
   }
 
   protected toggle(node: BranchNode): void {

@@ -1,0 +1,35 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { KiAlert, KiButton, KiIcon } from '@kimen/angular';
+import { es } from '../../copy/es';
+import { ChatStore } from '../../state/chat.store';
+
+const ISSUE = {
+  send: es.chat.sendError,
+  decision: es.chat.decisionError,
+  changed: es.chat.changed,
+} as const;
+
+@Component({
+  selector: 'vv-chat-notice',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiAlert, KiButton, KiIcon],
+  templateUrl: './notice.html',
+  styleUrl: './notice.css',
+})
+export class ChatNotice {
+  protected readonly chat = inject(ChatStore);
+  protected readonly copy = es.chat;
+  readonly limit = input.required<string>();
+  protected readonly error = computed(() => {
+    const issue = this.chat.issue();
+    if (issue) return ISSUE[issue];
+    const turn = this.chat.turn();
+    switch (turn?.stage) {
+      case 'integrityError': return this.copy.integrity;
+      case 'stopped': return this.copy.stopped;
+      case 'error': return turn.answer ? this.copy.interrupted : this.copy.failed;
+      case 'disconnected': return this.chat.disconnected() ? '' : this.copy.failed;
+      default: return '';
+    }
+  });
+}

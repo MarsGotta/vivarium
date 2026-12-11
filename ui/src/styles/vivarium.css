@@ -79,6 +79,14 @@
   --vv-r-window: 12px;
   --vv-shadow-pop: 0 0 0 1px rgba(30,32,28,0.08), 0 8px 24px -6px rgba(30,32,28,0.18);
 
+  --vv-chat-width: 560px;
+  --vv-chat-editor-basis: 480px;
+  --vv-chat-list: 176px;
+  --vv-chat-bubble: 300px;
+  --vv-chat-inset: 10px;
+  --vv-chat-gap: 14px;
+  --vv-chat-diff-leading: 25px;
+
   --vv-mention-width: 300px;
   --vv-mention-offset-x: 46px;
   --vv-mention-offset-y: 44px;
@@ -91,6 +99,7 @@
   --vv-mention-sentence: 14px;
   --vv-mention-sentence-leading: 22px;
   --vv-review-line: 1px;
+  --vv-review-thread-line: 2px;
   --vv-review-state-line: rgba(var(--vv-ink-rgb), 0.09);
   --vv-review-active-line: 1.5px;
   --vv-review-gap: 10px;

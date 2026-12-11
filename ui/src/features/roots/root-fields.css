@@ -116,3 +116,23 @@ textarea {
 :host(vv-root-records), :host(vv-root-record-editor) {
   display: contents;
 }
+
+.former-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vv-s2);
+}
+
+.former-names .vv-add {
+  padding: 0 var(--vv-s1);
+}
+
+.renamed, .renamed dt, .renamed dd {
+  border-color: rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.renamed .alias-chip {
+  background: none;
+  padding: 0;
+  line-height: inherit;
+}

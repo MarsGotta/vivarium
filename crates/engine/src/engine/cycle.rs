@@ -66,7 +66,7 @@ impl Engine {
         if record.prepared() || saved_close(state.root()?, &record) {
             return Ok(None);
         }
-        let audit = state.store.review_integrity(work.clone(), branch);
+        let audit = state.store.review_integrity(work.clone());
         drop(state);
         self.spawn_close(server, vivarium, work, branch, audit)
             .map(Some)
@@ -102,10 +102,7 @@ impl Engine {
         server: &WorkServer,
         work_id: &str,
     ) -> Result<ai::Vivarium, EngineError> {
-        if self.claude.stopping()
-            || server.work_id.as_deref() != Some(work_id)
-            || server.editorial_busy()
-        {
+        if self.claude.stopping() || !server.can_start_run(work_id) {
             return Err(EngineError::Invalid(
                 "an editorial run is already active or the work has closed".to_owned(),
             ));

@@ -4,7 +4,7 @@
 
 /* The artboard's editor: paper, 56 points of air above, a column 640 wide at most. */
 .pane {
-  flex: 999 1 560px;
+  flex: 999 1 var(--vv-editor-basis, 560px);
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -20,7 +20,7 @@
 }
 
 .column {
-  max-width: 640px;
+  max-width: var(--vv-editor-measure, 640px);
   margin: 0 auto;
   padding-bottom: 96px;
 }

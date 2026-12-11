@@ -18,11 +18,11 @@
       <div class="lens-summary">
         @for (item of notice.completed; track item.lens) {
           <ki-badge size="sm" [tone]="item.lens === 'continuity' ? 'info' : 'neutral'">
-            {{ fill(reviewCopy.lensCount, { lens: reviewCopy.lensName[item.lens], count: item.count.toString() }) }}
+            {{ fill(reviewCopy.lensCount, { lens: item.label, count: item.count.toString() }) }}
           </ki-badge>
         }
         @if (notice.unfinished; as lens) {
-          <ki-badge size="sm">{{ fill(reviewCopy.unfinishedLens, { lens: reviewCopy.lensName[lens] }) }}</ki-badge>
+          <ki-badge size="sm">{{ fill(reviewCopy.unfinishedLens, { lens: lens }) }}</ki-badge>
         }
       </div>
     }

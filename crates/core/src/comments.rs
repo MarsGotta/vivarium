@@ -191,6 +191,44 @@ impl<'a> CommentProse<'a> {
         Some(quote_with_context(quote, before, after))
     }
 
+    /// Captures the selection and its surrounding text within the selected paragraphs.
+    #[must_use]
+    pub fn passage(&self, range: Range<usize>) -> Option<Quote> {
+        let start = self
+            .paragraphs
+            .iter()
+            .find(|paragraph| paragraph.range.contains(&range.start))?;
+        let end = self.paragraphs.iter().find(|paragraph| {
+            paragraph.range.start < range.end && range.end <= paragraph.range.end
+        })?;
+        let quote = self.text.get(range.clone())?;
+        (!quote.is_empty() && !quote.contains('\0')).then(|| Quote {
+            quote: quote.to_owned(),
+            prefix: self.text[start.range.start..range.start].to_owned(),
+            suffix: self.text[range.end..end.range.end].to_owned(),
+        })
+    }
+
+    /// Relocates an exact, unique selection when other paragraphs changed.
+    #[must_use]
+    pub fn resolve_passage(&self, anchor: &Quote) -> Option<Range<usize>> {
+        let width = anchor.quote.chars().next()?.len_utf8();
+        let mut cursor = 0;
+        let mut found = None;
+        while let Some(at) = self.text[cursor..].find(&anchor.quote) {
+            let start = cursor + at;
+            let range = start..start + anchor.quote.len();
+            cursor = start + width;
+            if self.passage(range.clone()).as_ref() == Some(anchor) {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some(range);
+            }
+        }
+        found
+    }
+
     /// Locates a quote written as saved Markdown or as the wording shown in the editor.
     /// An exact Markdown occurrence takes precedence when both forms appear.
     #[must_use]

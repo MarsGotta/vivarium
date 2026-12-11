@@ -1,0 +1,33 @@
+<div class="review-actions">
+  @if (item().proposal !== null) {
+    <ki-button variant="primary" [size]="actionSize()" [disabled]="store.busy() !== null || waiting()" (click)="store.accept(card())">{{ copy.accept }}</ki-button>
+  }
+  @if (item().author !== 'vivarium' && review.canDiscuss() && !composing() && !waiting()) {
+    @if (retry()) {
+      <ki-button variant="secondary" [size]="actionSize()" [disabled]="review.busy() || chat.running()" (click)="send(null)">{{ retryLabel }}</ki-button>
+    } @else if (privateNote()) {
+      <ki-button variant="secondary" size="xs" [disabled]="review.busy() || chat.running()" (click)="send(null)">{{ copy.sendToAi }}</ki-button>
+    } @else {
+      <ki-button variant="secondary" [size]="actionSize()" [disabled]="review.busy() || chat.running()" (click)="composing.set(true)">{{ copy.reply }}</ki-button>
+    }
+  }
+  @if (item().author === 'ai' || item().proposal !== null) {
+    <ki-button variant="quaternary" [size]="actionSize()" [disabled]="store.busy() !== null || waiting()" (click)="store.confirming.set(item())">{{ copy.reject }}</ki-button>
+  }
+  @if (root(); as link) {
+    <ki-button class="review-root" variant="ghost" [size]="actionSize()" (click)="openRoot(link.id)">{{ link.name }}</ki-button>
+  }
+</div>
+@if (composing()) {
+  <textarea #replyText [attr.aria-label]="copy.reply" rows="2" spellcheck="false" autocorrect="off" autocapitalize="off"
+    (keydown.escape)="composing.set(false)"></textarea>
+  <div class="review-actions">
+    <ki-button variant="quaternary" size="xs" (click)="composing.set(false)">{{ copy.cancel }}</ki-button>
+    <ki-button variant="secondary" size="xs" [disabled]="!review.canDiscuss() || review.busy() || chat.running()" (click)="send(replyText.value)">{{ copy.send }}</ki-button>
+  </div>
+}
+@if (waiting()) {
+  <p class="vv-meta" role="status">{{ copy.waiting }}</p>
+} @else if (failed(); as message) {
+  <p class="vv-meta" role="status">{{ message }}</p>
+}

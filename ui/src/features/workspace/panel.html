@@ -1,4 +1,4 @@
-<aside class="panel" [class.check-open]="norm.open()" [attr.aria-label]="norm.open() ? normHeading : copy.label">
+<aside class="panel" [class.check-open]="norm.open()" [class.chat-open]="showChat()" [attr.aria-label]="norm.open() ? normHeading : copy.label">
   @if (norm.open()) {
     <vv-check-panel (publish)="publish.emit()" />
   } @else {
@@ -38,6 +38,8 @@
           }
         }
       </div>
+    } @else if (showChat()) {
+      <vv-chat />
     } @else {
       <div class="empty">
         <ki-icon name="messages-square" class="glyph" aria-hidden="true" />

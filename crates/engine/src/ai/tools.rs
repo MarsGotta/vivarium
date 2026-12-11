@@ -6,13 +6,12 @@
 
 use std::sync::Arc;
 
-use crate::payload::ReviewLens;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use vivarium_core::{markdown_prose, split};
 
-use super::server::Vivarium;
+use super::{chat, review::Discussion, server::Vivarium};
 use crate::comments::{CommentLabel, Proposal};
 use crate::engine::EngineEvent;
 use crate::payload::CommentCreated;
@@ -27,6 +26,8 @@ const READ_ROOT: &str = "read_root";
 const QUERY_GRAPH: &str = "query_graph";
 const BEGIN_LENS: &str = "begin_lens";
 const PROPOSE_COMMENT: &str = "propose_comment";
+const READ_THREAD: &str = "read_thread";
+const REPLY: &str = "reply_to_comment";
 
 /// What `read_branch` takes.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -46,7 +47,8 @@ struct ReadRoot {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct BeginLens {
-    lens: ReviewLens,
+    /// The id of the next lens listed in the review prompt.
+    lens: String,
 }
 
 /// What `propose_comment` takes.
@@ -107,7 +109,58 @@ pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
     Some(tools)
 }
 
-fn review_tools() -> Option<[Tool; 4]> {
+pub(super) fn discussion_tools() -> Option<Vec<Tool>> {
+    Some(vec![
+        read_tool(READ_THREAD, "Read the selected comment, its quote, and every message. Takes no arguments.", empty_schema()),
+        read_tool(READ_ROOT, "Read a root of the open work by the id given in the thread.", schema::<ReadRoot>()?),
+        Tool::new(REPLY, "Answer the selected thread. The optional proposal replaces only its quoted text when the author accepts it.",
+            schema::<super::review::Answer>()?)
+            .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+    ])
+}
+
+fn discuss(
+    server: &Vivarium,
+    thread: &Discussion,
+    name: &str,
+    arguments: JsonObject,
+) -> CallToolResult {
+    match name {
+        READ_THREAD if arguments.is_empty() => answer(thread.read()),
+        READ_ROOT => read_root(server, arguments),
+        REPLY => {
+            if parse(arguments).is_ok_and(|reply| thread.answer(reply)) {
+                answer("reply recorded")
+            } else {
+                refused("read the thread and send one reply with text and an optional proposal")
+            }
+        }
+        _ => refused("that tool is not available in a discussion"),
+    }
+}
+
+pub(super) fn for_chat() -> Option<Vec<Tool>> {
+    let mut tools = all(false)?;
+    tools.pop();
+    tools.extend(context_tools()?);
+    tools.extend(chat::definitions()?);
+    Some(tools)
+}
+
+fn review_tools() -> Option<Vec<Tool>> {
+    let mut tools = Vec::from(context_tools()?);
+    tools.push(
+        Tool::new(
+            BEGIN_LENS,
+            "Records which review lens is starting.",
+            schema::<BeginLens>()?,
+        )
+        .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+    );
+    Some(tools)
+}
+
+fn context_tools() -> Option<[Tool; 3]> {
     Some([
         read_tool(
             LIST_ROOTS,
@@ -124,12 +177,6 @@ fn review_tools() -> Option<[Tool; 4]> {
             "Returns the review passage's mentioned roots, their directly linked neighbors and the links between them. Includes those roots' saved Markdown. Takes no arguments.",
             empty_schema(),
         ),
-        Tool::new(
-            BEGIN_LENS,
-            "Records which review lens is starting.",
-            schema::<BeginLens>()?,
-        )
-        .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
     ])
 }
 
@@ -145,30 +192,50 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
 }
 
 /// A tool that only reads, and says so.
-fn read_tool(name: &'static str, description: &'static str, input_schema: Arc<JsonObject>) -> Tool {
+pub(super) fn read_tool(
+    name: &'static str,
+    description: &'static str,
+    input_schema: Arc<JsonObject>,
+) -> Tool {
     Tool::new(name, description, input_schema)
         .with_annotations(ToolAnnotations::new().read_only(true))
 }
 
-fn schema<T: JsonSchema + 'static>() -> Option<Arc<JsonObject>> {
+pub(super) fn schema<T: JsonSchema + 'static>() -> Option<Arc<JsonObject>> {
     rmcp::handler::server::tool::schema_for_input::<T>().ok()
 }
 
-fn empty_schema() -> Arc<JsonObject> {
+pub(super) fn empty_schema() -> Arc<JsonObject> {
     rmcp::handler::server::common::schema_for_empty_input()
 }
 
 /// What the tool called `name` answers with.
 pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
+    if let Some(thread) = server
+        .scope
+        .as_ref()
+        .and_then(|scope| scope.discussion.as_ref())
+    {
+        return discuss(server, thread, name, arguments);
+    }
     if server.close.is_some() {
         return call_close(server, name, arguments);
     }
+    call_work(server, name, arguments)
+}
+
+/// The tools of a review or a chat.
+fn call_work(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
     match name {
         LIST_BRANCHES => list_branches(server),
         READ_BRANCH => read_branch(server, arguments),
         READ_WHERE_WE_ARE => read_where_we_are(server),
+        LIST_ROOTS => list_roots(server),
+        READ_ROOT => read_root(server, arguments),
+        QUERY_GRAPH => query_graph(server, arguments),
         PROPOSE_COMMENT => propose_comment(server, arguments),
-        other => call_review(server, other, arguments),
+        BEGIN_LENS => begin_lens(server, arguments),
+        other => chat::call(server, other, arguments),
     }
 }
 
@@ -195,19 +262,6 @@ fn call_close(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolR
                 Err(error) => refused(error.to_string()),
             }
         }
-        other => refused(format!("there is no tool called {other}")),
-    }
-}
-
-fn call_review(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
-    if server.scope.is_none() && matches!(name, LIST_ROOTS | READ_ROOT | QUERY_GRAPH | BEGIN_LENS) {
-        return refused("that tool needs an active review");
-    }
-    match name {
-        LIST_ROOTS => list_roots(server),
-        READ_ROOT => read_root(server, arguments),
-        QUERY_GRAPH => query_graph(server, arguments),
-        BEGIN_LENS => begin_lens(server, arguments),
         other => refused(format!("there is no tool called {other}")),
     }
 }
@@ -261,7 +315,21 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         ));
     }
     match branch_source(work, &asked.branch) {
-        Ok(source) => branch_passage(server, source),
+        Ok(source) => {
+            if let Some(chat) = &server.chat {
+                let name = tree::scan_open(work, &server.kit)
+                    .into_iter()
+                    .find(|node| node.id == asked.branch)
+                    .map_or_else(|| asked.branch.clone(), |node| node.label);
+                chat.reading([name]);
+                if chat.branch.id == asked.branch
+                    && let Some(quote) = &chat.quote
+                {
+                    return answer(quote.clone());
+                }
+            }
+            branch_passage(server, source)
+        }
         Err(error) => refused(format!("the branch cannot be read: {error}")),
     }
 }
@@ -288,7 +356,7 @@ fn list_roots(server: &Vivarium) -> CallToolResult {
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
     };
-    let roots = roots::agent_roots(work)
+    let roots = roots::root_sources(work)
         .into_iter()
         .map(|root| serde_json::json!({ "id": root.id, "name": root.name }))
         .collect::<Vec<_>>();
@@ -298,6 +366,9 @@ fn list_roots(server: &Vivarium) -> CallToolResult {
 fn query_graph(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     if !arguments.is_empty() {
         return refused("query_graph takes no arguments");
+    }
+    if let Some(chat) = &server.chat {
+        return chat::graph(server, chat);
     }
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
@@ -334,11 +405,26 @@ fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let Ok(asked) = parse::<ReadRoot>(arguments) else {
         return refused("read_root takes a root id");
     };
+    if let Some(thread) = server
+        .scope
+        .as_ref()
+        .and_then(|scope| scope.discussion.as_ref())
+        && thread.comment.root.as_deref() != Some(asked.root.as_str())
+    {
+        return refused("that root is not part of this discussion");
+    }
     match server
         .work_dir()
         .and_then(|work| roots::agent_root(work, &asked.root))
     {
-        Some(source) => answer(source),
+        Some(source) => {
+            if let Some(chat) = &server.chat {
+                let name =
+                    vivarium_core::field(split(&source).front, "title").unwrap_or(asked.root);
+                chat.reading([name]);
+            }
+            answer(source)
+        }
         None => refused("that root cannot be read in this work"),
     }
 }
@@ -350,7 +436,7 @@ fn begin_lens(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     if server
         .scope
         .as_ref()
-        .is_some_and(|scope| scope.begin_lens(asked.lens))
+        .is_some_and(|scope| scope.begin_lens(&asked.lens))
     {
         answer("lens recorded")
     } else {
@@ -360,7 +446,12 @@ fn begin_lens(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
 
 fn read_where_we_are(server: &Vivarium) -> CallToolResult {
     match server.work_dir().and_then(roots::where_we_are_prose) {
-        Some(prose) => answer(prose),
+        Some(prose) => {
+            if let Some(chat) = &server.chat {
+                chat.reading(["Dónde estamos".to_owned()]);
+            }
+            answer(prose)
+        }
         None => refused("this work has no «Dónde estamos»"),
     }
 }
@@ -371,6 +462,13 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             "propose_comment takes a branch, the exact quote, a label, a rationale, an optional proposal and a root id required for continuidad",
         );
     };
+    if server
+        .scope
+        .as_ref()
+        .is_some_and(|scope| !scope.permits_label(asked.label))
+    {
+        return refused("that comment label is not allowed by the active lens");
+    }
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
     };
@@ -415,7 +513,7 @@ fn validate_comment_root(
 ) -> Result<(), &'static str> {
     match (asked.label, asked.root.as_deref()) {
         (CommentLabel::Continuidad, Some(id))
-            if roots::agent_roots(work).iter().any(|root| root.id == id) =>
+            if roots::root_sources(work).iter().any(|root| root.id == id) =>
         {
             Ok(())
         }
@@ -428,18 +526,20 @@ fn validate_comment_root(
 }
 
 /// The arguments of a tool call, as the tool's own type; none when they are not what it takes.
-fn parse<T: for<'de> Deserialize<'de>>(arguments: JsonObject) -> Result<T, serde_json::Error> {
+pub(super) fn parse<T: for<'de> Deserialize<'de>>(
+    arguments: JsonObject,
+) -> Result<T, serde_json::Error> {
     serde_json::from_value(serde_json::Value::Object(arguments))
 }
 
 /// What a tool answers with when it worked.
-fn answer(text: impl Into<String>) -> CallToolResult {
+pub(super) fn answer(text: impl Into<String>) -> CallToolResult {
     CallToolResult::success(vec![ContentBlock::text(text.into())])
 }
 
 /// What a tool answers with when it did not: a message the agent can read, and no error of the
 /// protocol, which would hide it.
-fn refused(why: impl Into<String>) -> CallToolResult {
+pub(super) fn refused(why: impl Into<String>) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(why.into())])
 }
 

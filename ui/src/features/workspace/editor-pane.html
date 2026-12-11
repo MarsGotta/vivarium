@@ -59,6 +59,11 @@
             <ki-icon slot="start" name="message-square-plus" />{{ commentCopy.comment }}
           </ki-button>
         }
+        <span [hidden]="!point.ask">
+          <ki-button variant="quaternary" size="sm" (pointerdown)="preserveSelection($event)" (click)="ask()">
+            {{ chatCopy.ask }}
+          </ki-button>
+        </span>
         @if (point.listen) {
           <ki-button variant="quaternary" size="sm" (pointerdown)="preserveSelection($event)" (click)="startListen(true)">
             <ki-icon slot="start" name="headphones" />{{ listenCopy.selection }}

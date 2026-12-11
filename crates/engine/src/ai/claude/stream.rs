@@ -18,7 +18,7 @@ impl Stream {
         Self(BufReader::new(output).lines())
     }
 
-    async fn next(&mut self) -> Option<Value> {
+    pub(super) async fn next(&mut self) -> Option<Value> {
         while let Ok(Some(line)) = self.0.next_line().await {
             if let Ok(value) = serde_json::from_str(&line) {
                 return Some(value);
@@ -28,20 +28,25 @@ impl Stream {
     }
 
     pub(super) async fn init(&mut self) -> bool {
-        tokio::time::timeout(INIT_TIMEOUT, self.await_init())
-            .await
-            .unwrap_or(false)
+        self.initialized().await.is_some()
     }
 
-    async fn await_init(&mut self) -> bool {
+    pub(super) async fn initialized(&mut self) -> Option<Value> {
+        tokio::time::timeout(INIT_TIMEOUT, self.await_init())
+            .await
+            .ok()
+            .flatten()
+    }
+
+    async fn await_init(&mut self) -> Option<Value> {
         while let Some(event) = self.next().await {
             match (event["type"].as_str(), event["subtype"].as_str()) {
-                (Some("system"), Some("init")) => return connected(&event),
-                (Some("result"), _) => return false,
+                (Some("system"), Some("init")) => return connected(&event).then_some(event),
+                (Some("result"), _) => return None,
                 _ => {}
             }
         }
-        false
+        None
     }
 
     pub(super) async fn finish(
@@ -78,7 +83,7 @@ fn finish_result(event: &Value, pending: &HashSet<String>) -> ReviewStage {
     }
 }
 
-fn content(event: &Value) -> impl Iterator<Item = &Value> {
+pub(super) fn content(event: &Value) -> impl Iterator<Item = &Value> {
     event["message"]["content"].as_array().into_iter().flatten()
 }
 
@@ -124,23 +129,25 @@ fn connected(event: &Value) -> bool {
 
 fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {
     match part["name"].as_str()? {
-        "mcp__vivarium__read_branch" => Some(ReviewStage::ReadingBranch),
+        "mcp__vivarium__read_branch" | "mcp__vivarium__read_thread" => {
+            Some(ReviewStage::ReadingBranch)
+        }
         "mcp__vivarium__list_branches"
         | "mcp__vivarium__read_where_we_are"
         | "mcp__vivarium__list_roots"
         | "mcp__vivarium__read_root"
         | "mcp__vivarium__query_graph" => Some(ReviewStage::ReadingContext),
         "mcp__vivarium__propose_change" if close => Some(ReviewStage::Reviewing),
-        "mcp__vivarium__begin_lens" | "mcp__vivarium__propose_comment" => {
-            Some(ReviewStage::Reviewing)
-        }
+        "mcp__vivarium__begin_lens"
+        | "mcp__vivarium__propose_comment"
+        | "mcp__vivarium__reply_to_comment" => Some(ReviewStage::Reviewing),
         // The CLI can emit this built-in terminal signal when MCP tools are enabled.
         "EndConversation" => Some(ReviewStage::Reviewing),
         _ => None,
     }
 }
 
-fn result(event: &Value) -> ReviewStage {
+pub(super) fn result(event: &Value) -> ReviewStage {
     if event["subtype"] == "success" && event["is_error"] == false {
         ReviewStage::Done
     } else if event["result"].as_str().is_some_and(|text| {

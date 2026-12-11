@@ -1,0 +1,399 @@
+//! Queries over the appearance and branch text indexes.
+
+use std::{collections::BTreeMap, path::Path};
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+use vivarium_core::{Document, Kit, Status};
+
+use crate::{
+    payload::{BlockEdit, BranchStatus, RootCatalogue},
+    store::index::Cache,
+    tree::{self, Node},
+};
+
+use super::{Mentions, lineage};
+
+/// Unsaved editor changes evaluated over the branch revision they came from.
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MetricsDraft {
+    pub(crate) branch_id: String,
+    pub(crate) base: String,
+    pub(crate) edits: Vec<BlockEdit>,
+}
+
+/// The two views of the work's indexed measurements.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkMetrics {
+    pub(crate) roots: Vec<RootMetrics>,
+    pub(crate) parts: Vec<CraftRow>,
+    pub(crate) groups: Vec<String>,
+    pub(crate) group_label: String,
+    pub(crate) part_label: String,
+    pub(crate) types: Vec<MetricType>,
+}
+
+/// A metric's root type as labelled by the kit.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MetricType {
+    id: String,
+    singular: String,
+    plural: String,
+}
+
+/// A root's name and alias appearances in branch order.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootMetrics {
+    id: String,
+    type_id: String,
+    name: String,
+    icon: Option<String>,
+    count: usize,
+    presence: Vec<Presence>,
+    latest: Option<String>,
+    planted_at: Option<String>,
+}
+
+/// The strongest appearance in one grouping branch.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Presence {
+    /// No name or alias matched.
+    Absent,
+    /// Only unpublished text matched.
+    Draft,
+    /// Published text matched.
+    Published,
+}
+
+/// The craft measurements for one publishable branch.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CraftRow {
+    id: String,
+    label: String,
+    status: Option<BranchStatus>,
+    craft: IndexedCraft,
+}
+
+/// Indexed measurements keyed by the saved branch revision.
+#[derive(Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexedCraft {
+    minutes: usize,
+    rhythm: Vec<Vec<usize>>,
+    dialogue: usize,
+    repeats: Vec<RepeatedWord>,
+}
+
+/// A word that appears more than once.
+#[derive(Deserialize, Serialize, TS)]
+pub struct RepeatedWord {
+    word: String,
+    count: usize,
+}
+
+impl From<&Document> for IndexedCraft {
+    fn from(document: &Document) -> Self {
+        let craft = document.craft();
+        Self {
+            minutes: craft.minutes,
+            rhythm: craft.rhythm,
+            dialogue: craft.dialogue,
+            repeats: craft
+                .repeats
+                .into_iter()
+                .map(|(word, count)| RepeatedWord { word, count })
+                .collect(),
+        }
+    }
+}
+
+impl Mentions {
+    pub(crate) fn metrics(
+        &self,
+        space: &Path,
+        kit: &Kit,
+        catalogue: RootCatalogue,
+        draft: Option<(&str, &str, &Document)>,
+    ) -> WorkMetrics {
+        let nodes = tree::scan_open(&self.directory, kit);
+        let cache = Cache::open(space, &self.directory);
+        let part = kit
+            .publishable_level
+            .as_deref()
+            .and_then(|id| kit.level(id));
+        let group = super::grouping_level(kit);
+        let groups = Groups::new(&nodes, group.map(|level| level.id.as_str()));
+        let mut roots = metric_roots(&catalogue, groups.labels.len());
+        let positions = roots
+            .iter()
+            .enumerate()
+            .map(|(i, row)| (row.row.id.clone(), i))
+            .collect::<BTreeMap<_, _>>();
+        let mut parts = Vec::new();
+        for (index, node) in nodes.iter().enumerate() {
+            let trail = lineage(&nodes, index);
+            let query = BranchMetrics {
+                mentions: self,
+                cache: cache.as_ref(),
+                trail: &trail,
+                publishable: part.is_some_and(|level| level.id == node.level.id),
+            };
+            let (edges, craft) = query.read(draft);
+            update_roots(&mut roots, &positions, edges, &trail, &groups);
+            parts.extend(craft);
+        }
+        parts.reverse();
+        WorkMetrics {
+            roots: roots
+                .into_iter()
+                .map(|entry| entry.finish(&groups))
+                .collect(),
+            parts,
+            groups: groups.labels,
+            group_label: group.map_or_else(String::new, |level| level.plural.clone()),
+            part_label: part.map_or_else(String::new, |level| level.label.clone()),
+            types: catalogue
+                .types
+                .into_iter()
+                .map(|kind| MetricType {
+                    id: kind.id,
+                    singular: kind.label,
+                    plural: kind.plural,
+                })
+                .collect(),
+        }
+    }
+}
+
+struct BranchMetrics<'a> {
+    mentions: &'a Mentions,
+    cache: Option<&'a Cache>,
+    trail: &'a [&'a Node],
+    publishable: bool,
+}
+
+impl BranchMetrics<'_> {
+    fn read(&self, draft: Option<(&str, &str, &Document)>) -> (Vec<super::Edge>, Option<CraftRow>) {
+        let Some(node) = self.trail.last() else {
+            return (Vec::new(), None);
+        };
+        let id = &node.id;
+        let Some((revision, source)) = self.mentions.branch_source(id) else {
+            return (Vec::new(), None);
+        };
+        if let Some((_, _, draft)) =
+            draft.filter(|(branch, base, _)| branch == id && base == &revision)
+        {
+            let edges = self.mentions.document_edges(id, draft);
+            let craft = self
+                .publishable
+                .then(|| craft_row(node, self.trail, IndexedCraft::from(draft)));
+            return (edges, craft);
+        }
+        let document = std::cell::LazyCell::new(|| Document::parse(source));
+        let document = || &*document;
+        let edges = self
+            .mentions
+            .cached_edges(self.cache, id, &revision, document);
+        let craft = self.publishable.then(|| {
+            let craft = indexed_craft(self.cache, id, &revision, document);
+            craft_row(node, self.trail, craft)
+        });
+        (edges, craft)
+    }
+}
+
+fn indexed_craft<'a>(
+    cache: Option<&Cache>,
+    id: &str,
+    revision: &str,
+    document: impl FnOnce() -> &'a Document,
+) -> IndexedCraft {
+    let fingerprint = format!("2:{revision}");
+    cache
+        .and_then(|cache| cache.read_craft(id, &fingerprint))
+        .unwrap_or_else(|| {
+            let craft = IndexedCraft::from(document());
+            if let Some(cache) = cache {
+                cache.replace_craft(id, &fingerprint, &craft);
+            }
+            craft
+        })
+}
+
+fn craft_row(node: &Node, trail: &[&Node], craft: IndexedCraft) -> CraftRow {
+    let label = if let Some(parent) = trail.iter().rev().nth(1) {
+        format!(
+            "{} · {}",
+            parent.level.compact_label_for(parent.number),
+            node.label
+        )
+    } else {
+        node.label.clone()
+    };
+    CraftRow {
+        id: node.id.clone(),
+        label,
+        status: node.saved_status.map(|status| match status {
+            Status::Draft => BranchStatus::Draft,
+            Status::Stable => BranchStatus::Published,
+        }),
+        craft,
+    }
+}
+
+struct Groups {
+    labels: Vec<String>,
+    positions: BTreeMap<String, usize>,
+}
+
+impl Groups {
+    fn new(nodes: &[Node], level: Option<&str>) -> Self {
+        let mut labels = Vec::new();
+        let mut positions = BTreeMap::new();
+        for (index, node) in nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| Some(node.level.id.as_str()) == level)
+        {
+            positions.insert(node.id.clone(), labels.len());
+            labels.push(super::location(&lineage(nodes, index)));
+        }
+        Self { labels, positions }
+    }
+
+    fn containing(&self, trail: &[&Node]) -> Option<usize> {
+        trail
+            .iter()
+            .rev()
+            .find_map(|node| self.positions.get(&node.id).copied())
+    }
+}
+
+struct RootTally {
+    row: RootMetrics,
+    tracks_return: bool,
+}
+
+impl RootTally {
+    fn finish(mut self, groups: &Groups) -> RootMetrics {
+        let mut appearances = self
+            .row
+            .presence
+            .iter()
+            .enumerate()
+            .filter(|&(_, presence)| *presence != Presence::Absent);
+        if self.tracks_return
+            && let Some((group, _)) = appearances.next()
+            && appearances.next().is_none()
+            && group + 1 < groups.labels.len()
+        {
+            self.row.planted_at = Some(groups.labels[group].clone());
+        }
+        self.row
+    }
+
+    fn record(&mut self, location: &str, group: Option<usize>, status: Presence) {
+        self.row.count += 1;
+        self.row.latest = Some(location.to_owned());
+        if let Some(group) = group {
+            self.row.presence[group] = self.row.presence[group].max(status);
+        }
+    }
+}
+
+fn metric_roots(catalogue: &RootCatalogue, groups: usize) -> Vec<RootTally> {
+    catalogue
+        .roots
+        .iter()
+        .filter(|root| !root.malformed)
+        .map(|root| {
+            let kind = catalogue.types.iter().find(|kind| kind.id == root.type_id);
+            RootTally {
+                row: RootMetrics {
+                    id: root.id.clone(),
+                    type_id: root.type_id.clone(),
+                    name: root.name.clone(),
+                    icon: kind.map(|kind| kind.icon.clone()),
+                    count: 0,
+                    presence: vec![Presence::Absent; groups],
+                    latest: None,
+                    planted_at: None,
+                },
+                tracks_return: kind.is_some_and(|kind| kind.tracks_return),
+            }
+        })
+        .collect()
+}
+
+fn update_roots(
+    roots: &mut [RootTally],
+    positions: &BTreeMap<String, usize>,
+    edges: Vec<super::Edge>,
+    trail: &[&Node],
+    groups: &Groups,
+) {
+    if edges.is_empty() {
+        return;
+    }
+    let location = super::location(trail);
+    let group = groups.containing(trail);
+    let status = if trail
+        .last()
+        .is_some_and(|node| node.saved_status == Some(Status::Stable))
+    {
+        Presence::Published
+    } else {
+        Presence::Draft
+    };
+    for edge in edges.into_iter().filter(|edge| edge.former_name.is_none()) {
+        if let Some(&index) = positions.get(&edge.root) {
+            roots[index].record(&location, group, status);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ungrouped_mentions_neither_plant_nor_return_a_root() {
+        let groups = Groups {
+            labels: vec!["Earlier".to_owned(), "Later".to_owned()],
+            positions: BTreeMap::new(),
+        };
+        let tally = |returns| {
+            let mut tally = RootTally {
+                row: RootMetrics {
+                    id: "object".to_owned(),
+                    type_id: "Object".to_owned(),
+                    name: "Compass".to_owned(),
+                    icon: None,
+                    count: 0,
+                    presence: vec![Presence::Absent; groups.labels.len()],
+                    latest: None,
+                    planted_at: None,
+                },
+                tracks_return: true,
+            };
+            tally.record("Plan", None, Presence::Draft);
+            tally.record("Earlier", Some(0), Presence::Published);
+            tally.record("Next plan", None, Presence::Draft);
+            if returns {
+                tally.record("Later", Some(1), Presence::Draft);
+            }
+            tally.finish(&groups)
+        };
+        let planted = tally(false);
+        assert_eq!(planted.planted_at.as_deref(), Some("Earlier"));
+        assert_eq!(planted.count, 3);
+        assert_eq!(tally(true).planted_at, None);
+    }
+}

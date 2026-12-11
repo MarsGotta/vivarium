@@ -8,6 +8,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Decoration, NodeView } from '@tiptap/pm/view';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
+import type { FixedCommentMark } from './comment-marks';
 import type { FixedMarks } from './norm-marks';
 import type { FixedListenMark } from './listen-marks';
 
@@ -75,10 +76,12 @@ class FixedBlockView implements NodeView {
     for (let index = 1; index < edges.length; index += 1) {
       const from = edges[index - 1];
       const to = edges[index];
-      const classes = marks.filter((mark) => from >= mark.from && to <= mark.to).map((mark) => mark.className);
-      if (classes.length) {
+      const covering = marks.filter((mark) => from >= mark.from && to <= mark.to);
+      if (covering.length) {
         const span = document.createElement('span');
-        span.className = classes.join(' ');
+        span.className = covering.map((mark) => mark.className).join(' ');
+        const commentId = covering.find((mark) => mark.commentId)?.commentId;
+        if (commentId) span.dataset['commentId'] = commentId;
         span.textContent = text.slice(from, to);
         this.dom.append(span);
       } else {
@@ -93,12 +96,13 @@ class FixedBlockView implements NodeView {
 }
 
 /** Inline ranges carried by the read-only block's node decorations. */
-function markedRanges(decorations: readonly Decoration[]): FixedListenMark[] {
+function markedRanges(decorations: readonly Decoration[]): (FixedListenMark & { commentId?: string })[] {
   return decorations.flatMap((deco) => {
-    const { marks, listen } = deco.spec as Partial<FixedMarks & { listen: FixedListenMark[] }>;
+    const { marks, listen, comment } = deco.spec as Partial<FixedMarks & { listen: FixedListenMark[]; comment: FixedCommentMark }>;
     return [
       ...(marks ?? []).map(([from, to]) => ({ from, to, className: 'vv-spell' })),
       ...(listen ?? []),
+      ...(comment ? [comment] : []),
     ];
   });
 }

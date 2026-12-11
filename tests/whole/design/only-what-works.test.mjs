@@ -7,6 +7,7 @@
 // change shows "Marcar como publicada" as well, so it too may follow the crumb.
 // Review-8 adds the disabled Review action to the title bar.
 // Comments-4 and comments-8 add the Comments tab and the selection toolbar's Comment action.
+// Metrics-6 adds the working Metrics action and project health status.
 //
 // The drawing is design/canvas/SinIA.dc.html, rendered in WebKit at 1440×900 for the regions' sizes and
 // the place of the window controls. The copy below is the scenario's, which is the drawing's.
@@ -20,18 +21,19 @@ const EXPECTED = {
   // Corrected for norm-check, citing its norm-9 ("the title bar's "Comprobar" match the design canvas"): "Comprobar" is
   // shown once that change ships, so it may follow the crumb; norm-9's own check requires it and measures it.
   // Publish-3 and publish-12 add the mark action while the part is a draft.
-  titleBarMay: ['Revisar', 'Comprobar', 'Marcar como publicada'],
+  // Maps-6 and metrics-6 bring both work views from BarraTitulo.dc.html.
+  titleBarMay: ['Mapa', 'Métricas', 'Revisar', 'Comprobar', 'Marcar como publicada'],
   // Copy-1 opens the publishing menu through the button drawn in BarraTitulo.dc.html.
-  titleBarRequired: ['Revisar', 'Más acciones del ciclo'],
+  titleBarRequired: ['Mapa', 'Métricas', 'Revisar', 'Más acciones del ciclo'],
   // roots-1 makes the Roots tab an available navigator control.
   navigator: ['Ramas', 'Raíces', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama'],
   rows: ['Episodio 3', 'Capítulo 5', 'Parte (I) + publicada', 'Parte (II) + borrador'],
   title: 'Parte (II)',
   badge: 'Borrador',
   panel: ['Chat', 'Comentarios', 'Versiones', 'El chat necesita una IA', 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.'],
-  statusBar: ['Guardado', 'Sin IA conectada'],
+  statusBar: ['Guardado', 'Salud: 4 avisos', 'Sin IA conectada'],
   notShown: [
-    'Mapa', 'Métricas', 'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Tu voz', 'Guía de práctica', 'Ajustes', 'Conectar una IA', 'Dictar',
+    'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Tu voz', 'Guía de práctica', 'Ajustes', 'Conectar una IA', 'Dictar',
   ],
   // Comments-4 brings the selection toolbar with one working action.
   select: { block: 2, word: 'quedo' },

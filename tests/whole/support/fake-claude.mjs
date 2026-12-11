@@ -32,7 +32,12 @@ if (args[0] === '--version') {
   writeFileSync(file('config.json'), JSON.stringify(config));
 } else {
   assert.equal(args[0], '-p');
-  await review();
+  try {
+    await review();
+  } catch (error) {
+    writeFileSync(file('error'), String(error.stack ?? error));
+    process.exitCode = 1;
+  }
 }
 
 // Model the CLI's unsafe defaults so a test fails if the work's settings or servers can load.
@@ -53,10 +58,11 @@ function loadProjectConfig() {
 
 async function review() {
   loadProjectConfig();
-  assert.match(process.cwd(), /\/vivarium-review-[^/]+$/);
+  const chatting = args.includes('--include-partial-messages');
+  assert.match(process.cwd(), chatting ? /\/vivarium-chat-[^/]+$/ : /\/vivarium-review-[^/]+$/);
   assert.ok(args.includes('--setting-sources='));
   assert.equal(option('--tools'), '');
-  assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  if (!chatting) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   writeFileSync(file('pid'), String(process.pid));
   const { mcpServers } = JSON.parse(option('--mcp-config'));
   assert.deepEqual(Object.keys(mcpServers), ['vivarium']);
@@ -75,9 +81,91 @@ async function review() {
     return;
   }
   const call = await connect(url, headers);
-  out({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'vivarium', status: 'connected' }] });
-  if (config.review.startsWith('close')) await closeTools(call);
+  out({ type: 'system', subtype: 'init', model: 'claude-fixture', mcp_servers: [{ name: 'vivarium', status: 'connected' }] });
+  if (chatting) await chat(call, readFileSync(0, 'utf8'));
+  else if (config.review.startsWith('close')) await closeTools(call);
+  else if (config.review.startsWith('discuss')) await discussionTools(call);
   else await reviewTools(call);
+}
+
+function chatText(text) {
+  out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } });
+}
+
+async function chat(call, prompt) {
+  assert.ok(!args.some((arg) => arg.includes('¿') || arg.includes(config.BRANCH)), 'question and branch stay off argv');
+  assert.ok(prompt.includes(config.BRANCH));
+  const tools = await call('tools/list');
+  assert.deepEqual(tools.tools.map(({ name }) => name), [
+    'list_branches', 'read_branch', 'read_where_we_are', 'list_roots', 'read_root', 'query_graph',
+    'read_outline', 'propose_document', 'propose_prose',
+  ]);
+  if (config.review === 'chat-disconnected') {
+    out({ type: 'assistant', error: 'authentication_failed', message: { content: [] } });
+    return;
+  }
+  if (config.review === 'chat-limit') {
+    out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1796922000 } });
+    return;
+  }
+  const read = await call('read_branch', { branch: config.BRANCH });
+  assert.equal(read.isError, false);
+  assert.match(read.content[0].text, /El muelle olía a sal/);
+  const graph = JSON.parse((await call('query_graph', {})).content[0].text);
+  const branches = JSON.parse((await call('list_branches', {})).content[0].text).branches;
+  const published = branches.find(({ status }) => status === 'stable');
+  assert.ok(published);
+  assert.equal((await call('read_branch', { branch: published.id })).isError, false);
+  if (config.review === 'chat-error') {
+    chatText('La campana');
+    return;
+  }
+  if (config.review === 'chat-thinking') await waitFor('finish');
+  if (config.review === 'chat-documents') {
+    await proposeDocuments(call, graph, branches);
+    await waitFor('finish');
+  }
+  if (config.review === 'chat-graph') {
+    assert.match(prompt, /¿Cómo podría Theo descubrir el plan/);
+    const changed = graph.roots.find(({ id }) => id === 'roots/relationships/nora-iris.md');
+    assert.match(changed.source, /x-vivarium-label: "El recuerdo las une"/);
+    assert.ok(graph.links.some(({ from, to }) => from === changed.id && to === 'roots/characters/iris-calloway.md'));
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'La relación ahora se llama El recuerdo las une.' });
+    return;
+  }
+  if (config.review === 'chat-prose' || config.review === 'chat-prose-held') {
+    assert.equal(read.content[0].text, config.QUOTE);
+    assert.ok(prompt.includes('Arréglalo'));
+    if (config.review === 'chat-prose-held') await waitFor('finish');
+    assert.equal((await call('propose_prose', {
+      quote: config.QUOTE, replacement: config.PROPOSAL, rationale: config.RATIONALE,
+    })).isError, false);
+  }
+  chatText('La campana ');
+  chatText('marca la salida.');
+  out({ type: 'assistant', message: { content: [{ type: 'text', text: 'La campana marca la salida.' }] } });
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'La campana marca la salida.' });
+}
+
+async function proposeDocuments(call, graph, branches) {
+  const relationship = 'roots/relationships/nora-iris.md';
+  assert.ok(graph.roots.some(({ id }) => id === relationship));
+  assert.match((await call('read_root', { root: relationship })).content[0].text, /Guardan el mismo recuerdo/);
+  const outline = await call('read_outline', {});
+  assert.equal(outline.isError, false);
+  const plan = branches.find(({ id }) => id.endsWith('ch-05-iris/branch.md')).id;
+  const proposals = [
+    [relationship, 'La marea entre ellas', 'El recuerdo las separa', 'x-vivarium-label'],
+    ['outline.md', 'La salida se prepara en el muelle.', 'La salida se prepara en la plaza.'],
+    [plan, 'Ninguna de las dos nombra las cartas.', 'Las dos hablan de las cartas.'],
+  ];
+  for (const [target, quote, replacement, field] of proposals) {
+    const result = await call('propose_document', { target, quote, replacement, field, rationale: config.RATIONALE });
+    assert.equal(result.isError, false);
+  }
+  assert.equal((await call('propose_document', {
+    target: config.BRANCH, quote: config.QUOTE, replacement: config.PROPOSAL, rationale: config.RATIONALE,
+  })).isError, true);
 }
 
 function reportingTools(call) {
@@ -134,11 +222,25 @@ async function reviewTools(call) {
   if (config.review === 'selection') assert.equal(read.content[0].text, config.QUOTE);
   if (config.review === 'hold') await waitFor('resume');
   const lenses = args.at(-1).match(/Review these lenses in order: ([a-z, ]+)\./)[1].split(', ');
-  assert.equal((await tool('begin_lens', { lens: lenses[0] })).isError, false);
+  writeFileSync(file('lenses'), JSON.stringify(lenses));
+  const active = config.review === 'continuity' ? 'continuity' : lenses[0];
+  const index = lenses.indexOf(active);
+  for (const lens of lenses.slice(0, index + 1)) assert.equal((await tool('begin_lens', { lens })).isError, false);
   if (['continuity', 'selection'].includes(config.review)) await checkGraph(tool);
   const root = config.review === 'continuity' ? await readRoot(tool) : undefined;
+  if (config.review === 'unchecked-lens') {
+    const unchecked = await call('propose_comment', {
+      branch, quote: config.QUOTE, label: 'norma', rationale: 'Unchecked lens',
+    });
+    writeFileSync(file('unchecked-lens'), JSON.stringify(unchecked?.isError === true));
+    const prompt = args.at(-1);
+    writeFileSync(file('criteria'), JSON.stringify({
+      voice: prompt.includes("Preserve the author's diction, syntax and rhythm."),
+      norm: prompt.includes("Check the work's language norms."),
+    }));
+  }
   const kept = await tool('propose_comment', {
-    branch, quote: config.QUOTE, label: root ? 'continuidad' : 'oficio',
+    branch, quote: config.QUOTE, label: root ? 'continuidad' : active === 'voice' ? 'voz' : 'oficio',
     rationale: config.RATIONALE, proposal: config.PROPOSAL, root,
   });
   assert.equal(kept.isError, false);
@@ -161,10 +263,33 @@ async function reviewTools(call) {
     if (lenses[1]) assert.equal((await tool('begin_lens', { lens: lenses[1] })).isError, false);
     out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected' } });
   } else {
-    for (const lens of lenses.slice(1)) assert.equal((await tool('begin_lens', { lens })).isError, false);
+    for (const lens of lenses.slice(index + 1)) assert.equal((await tool('begin_lens', { lens })).isError, false);
   }
   out({ type: 'result', subtype: 'success', is_error: limited });
   process.exitCode = Number(limited);
+}
+
+async function discussionTools(call) {
+  const tool = reportingTools(call);
+  const loaded = await tool('read_thread', {});
+  assert.equal(loaded.isError, false);
+  const context = JSON.parse(loaded.content[0].text);
+  writeFileSync(file('thread'), JSON.stringify(context));
+  if (config.review === 'discuss-invalid') {
+    const wrong = await call('reply_to_comment', { id: config.otherComment, text: 'Wrong thread', proposal: 'Wrong proposal' });
+    const extra = await call('propose_comment', {
+      branch: config.BRANCH, quote: config.QUOTE, label: 'oficio', rationale: 'Other comment',
+    });
+    writeFileSync(file('isolation'), JSON.stringify({ reply: wrong?.isError, proposal: extra?.isError }));
+  } else if (config.review !== 'discuss-stdout') {
+    const response = {
+      text: 'Entonces cambio la propuesta.',
+      ...(config.review === 'discuss-answer' ? {} : { proposal: 'Una propuesta distinta' }),
+    };
+    const accepted = await tool('reply_to_comment', response);
+    assert.equal(accepted.isError, false);
+  }
+  out({ type: 'result', subtype: 'success', is_error: config.review === 'discuss-interrupted', result: 'A response outside MCP' });
 }
 
 async function checkGraph(tool) {
@@ -213,5 +338,7 @@ async function connect(url, headers) {
   if (sessionId) headers['mcp-session-id'] = sessionId;
   assert.equal((await post({ method: 'notifications/initialized' })).status, 202);
   let id = 1;
-  return async (name, args) => reply(await post({ id: ++id, method: 'tools/call', params: { name, arguments: args } }));
+  return async (name, args) => reply(await post(args === undefined
+    ? { id: ++id, method: name }
+    : { id: ++id, method: 'tools/call', params: { name, arguments: args } }));
 }

@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, output } from '@a
 import { KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs } from '@kimen/angular';
 import type { KiListChangeDetail, KiListCustomEvent, KiTabsCustomEvent } from '@kimen/elements/components';
 import { es } from '../../copy/es';
+import { Chat } from '../chat';
+import { ChatStore } from '../../state/chat.store';
 import { CommentsStore } from '../../state/comments.store';
 import { versionsOf } from '../../rules/versions';
 import { NormStore } from '../../state/norm.store';
@@ -13,13 +15,14 @@ import { CommentPanel } from './comment-panel';
 @Component({
   selector: 'vv-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel],
+  imports: [KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, Chat],
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })
 export class Panel {
   private readonly store = inject(WorkStore);
   private readonly comments = inject(CommentsStore);
+  protected readonly chat = inject(ChatStore);
   protected readonly loaded = this.store.loaded;
   protected readonly tab = computed(() => {
     const tab = this.comments.tab();
@@ -27,6 +30,7 @@ export class Panel {
     if (tab === 'versiones' && this.keepsVersions()) return tab;
     return 'chat';
   });
+  protected readonly showChat = computed(() => this.tab() === 'chat' && this.chat.available() && !this.norm.open());
   protected readonly copy = es.panel;
   protected readonly versions = es.versions;
   protected readonly normHeading = es.norm.heading;

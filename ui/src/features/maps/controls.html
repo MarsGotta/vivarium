@@ -1,0 +1,24 @@
+<div class="vv-pop controls">
+  <ki-button-group [label]="copy.view">
+    <ki-button variant="outline" size="sm" toggle [controlled]="true" [selected]="general()" (click)="scope.emit(null)">{{ copy.general }}</ki-button>
+    @if (groupOption(); as group) {
+      <ki-button variant="outline" size="sm" toggle [controlled]="true" [selected]="!general()" (click)="scope.emit(group.id)">{{ group.label }}</ki-button>
+    }
+  </ki-button-group>
+  @if (general()) {
+    @if (view().types.length) {
+      <ki-checkbox-group [label]="copy.types">
+        @for (kind of view().types; track kind.id) {
+          <ki-checkbox [checked]="checked(kind)" [controlled]="true" (ki-activate)="typeToggled.emit(kind.id)">{{ kind.plural }}</ki-checkbox>
+        }
+      </ki-checkbox-group>
+    }
+  } @else {
+    <ki-select size="sm" [label]="view().groupLevel?.label ?? copy.scopeLabel" [value]="groupOption()?.id ?? ''" (change)="chooseScope($event)">
+      @for (group of view().groups; track group.id) {
+        <ki-option [value]="group.id">{{ group.trail }}</ki-option>
+      }
+    </ki-select>
+    @if (scopeHint(); as hint) { <span class="vv-meta">{{ hint }}</span> }
+  }
+</div>

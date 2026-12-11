@@ -7,11 +7,14 @@
   @if (spellingStatus(); as status) {
     <span class="item"><ki-icon name="spell-check" class="glyph" aria-hidden="true" />{{ status }}</span>
   }
+  <vv-project-health (openRoot)="openRoot.emit($event)" />
   <div class="grow"></div>
   @if (closingCycle()) {
     @if (closeReady()) {
       <span class="item"><ki-status tone="success" />{{ closeCopy.ready }}</span>
     }
+  } @else if (chat.running()) {
+    <span class="item" role="status"><ki-status tone="info" />{{ chatBusy }}</span>
   } @else if (reviewActivity(); as status) {
     <span class="item" role="status"><ki-status [tone]="status.tone" />{{ status.text }}</span>
     @if (review.busy()) {

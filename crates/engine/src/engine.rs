@@ -1,4 +1,7 @@
+mod chat;
 mod cycle;
+mod discussion;
+mod maps;
 mod mentions;
 pub use mentions::PreviewRoot;
 
@@ -20,15 +23,15 @@ use crate::comments::{
     CommentStatus, Pending, Review,
 };
 use crate::error::EngineError;
-use crate::kit::{default_kit, matches_kit};
+use crate::kit::{KitData, ReviewCriterion, default_kit, matches_kit};
 use crate::language::{self, SpellingContext, SpellingEdit, SpellingSettings};
 use crate::listen::{self, ListenSettings, SpeechEvent};
 use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, ClaudeStatus,
     CommentCreated, CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip,
-    OutsideChange, PlannedReceipt, PublishInfo, PublishReceipt, Resume, ReviewLens, ReviewProgress,
-    RootCatalogue, RootEdits, RootType, RootView, Run, SaveReceipt, SpaceStatus, VersionInfo,
-    VersionList, VersionText, WorkView,
+    OutsideChange, PlannedReceipt, PublishInfo, PublishReceipt, Resume, ReviewProgress,
+    RootCatalogue, RootEdits, RootSummary, RootType, RootView, Run, SaveReceipt, SpaceStatus,
+    VersionInfo, VersionList, VersionText, WorkView,
 };
 use crate::planned;
 use crate::publish;
@@ -52,8 +55,12 @@ pub enum EngineEvent {
     CommentCreated(Box<CommentCreated>),
     /// A review has changed stage.
     ReviewProgress(ReviewProgress),
+    /// A conversation has received input, progress or a reply.
+    ChatUpdated(Box<ai::chat::ChatUpdate>),
     /// The names, aliases or dismissals used by the open work changed.
     MentionRulesChanged(String),
+    /// A source of the open work's graph changed on disk.
+    GraphChanged(String),
     /// A version was recorded in the author space: the versions of the open branch may have grown.
     VersionsChanged,
     /// The space's appearance was chosen: every window takes it at once.
@@ -103,7 +110,7 @@ impl Open {
         &self,
         work_id: String,
         branch_id: String,
-        lenses: Vec<ReviewLens>,
+        lenses: Vec<ReviewCriterion>,
         selection: Option<crate::payload::ReviewSelection>,
     ) -> Result<ai::review::ReviewTarget, EngineError> {
         let selection = selection
@@ -132,6 +139,7 @@ impl Open {
             lenses,
             selection,
             body_revision: comments::prose_revision(self.document.body()),
+            discussion: None,
         })
     }
 
@@ -266,28 +274,39 @@ impl Open {
         date: &str,
         at: &str,
     ) -> Result<(Option<Vec<Block>>, bool), EngineError> {
-        let (updated, next) = match action {
+        let (updated, next, proposed) = match action {
             CommentAction::Note { id, ranges, text } => {
                 review.note(store, &self.document, id, ranges, text, at)?;
                 return Ok((None, true));
             }
-            CommentAction::Reject { id, reason } => {
-                (review.decide(&id, CommentStatus::Rejected, reason)?, None)
-            }
+            CommentAction::Reject {
+                id,
+                proposal,
+                reason,
+            } => (
+                review.plan_reject(&id, proposal.as_deref(), reason)?,
+                None,
+                None,
+            ),
             CommentAction::Accept {
                 id,
                 ranges,
                 quote,
                 proposal,
+                replacement,
             } => {
-                let next = review.plan_accept(&self.document, &id, ranges, &quote, &proposal)?;
-                (
-                    review.decide(&id, CommentStatus::Accepted, None)?,
-                    Some(next),
-                )
+                let text = replacement.as_deref().unwrap_or(&proposal);
+                let next =
+                    review.plan_accept(&self.document, &id, ranges, &quote, &proposal, text)?;
+                let mut updated = review.decide(&id, CommentStatus::Accepted, None)?;
+                let proposed = replacement.filter(|text| text != &proposal).map(|text| {
+                    updated.proposal = Some(text);
+                    proposal
+                });
+                (updated, Some(next), proposed)
             }
         };
-        self.write_review_decision(store, work, review, updated, next, date)
+        self.write_review_decision(store, work, review, updated, (next, proposed), date)
     }
 
     fn write_review_decision(
@@ -296,7 +315,7 @@ impl Open {
         work: &Path,
         review: &mut Review,
         updated: comments::Comment,
-        next: Option<AcceptedSplice>,
+        (next, proposed): (Option<AcceptedSplice>, Option<String>),
         date: &str,
     ) -> Result<(Option<Vec<Block>>, bool), EngineError> {
         let target = next.as_ref().map_or_else(
@@ -308,7 +327,7 @@ impl Open {
         {
             review.stage_splice(store, &self.document, splice, &target, &updated.id)?;
         }
-        let mut pending = Pending::new(target.clone(), date, updated);
+        let mut pending = Pending::new(target.clone(), date, updated, proposed);
         review.prepare(store, &pending)?;
         let changed = self.hash != target;
         let blocks = self.write_review_prose(store, review, next, target)?;
@@ -503,6 +522,7 @@ pub struct Engine {
     events: Sender<EngineEvent>,
     kit: Arc<Kit>,
     root_types: Arc<[RootType]>,
+    review_lenses: Arc<[ReviewCriterion]>,
     // Keep the listener outside State so stopping it can wait for writes that need State.
     server: Arc<Mutex<WorkServer>>,
     now: ai::Now,
@@ -513,6 +533,7 @@ pub struct Engine {
 struct WorkServer {
     review: Option<ai::review::AgentRun>,
     close: Option<ai::review::AgentRun>,
+    chat: Option<chat::RunningChat>,
     vivarium: Option<ai::Vivarium>,
     work_id: Option<String>,
     opening: Option<(String, store::Directory)>,
@@ -521,11 +542,8 @@ struct WorkServer {
 }
 
 impl WorkServer {
-    fn editorial_busy(&self) -> bool {
-        [self.review.as_ref(), self.close.as_ref()]
-            .into_iter()
-            .flatten()
-            .any(ai::review::AgentRun::active)
+    fn can_start_run(&self, work_id: &str) -> bool {
+        self.work_id.as_deref() == Some(work_id) && !self.agent_active()
     }
 }
 
@@ -538,7 +556,11 @@ impl Engine {
         events: Sender<EngineEvent>,
         now: impl Fn() -> String + Send + Sync + 'static,
     ) -> Result<Engine, EngineError> {
-        let (kit, root_types) = default_kit()?;
+        let KitData {
+            kit,
+            root_types,
+            review_lenses,
+        } = default_kit()?;
         let state = Arc::new(Mutex::new(State {
             launch: Launch::None,
             open: None,
@@ -566,6 +588,7 @@ impl Engine {
             events: for_engine,
             kit: Arc::new(kit),
             root_types: root_types.into(),
+            review_lenses: review_lenses.into(),
             server: Arc::new(Mutex::new(WorkServer::default())),
             now: Arc::new(now),
             claude: Arc::default(),
@@ -618,23 +641,31 @@ impl Engine {
         let State { launch, store, .. } = &mut *state;
         let keeps_versions = store.keeps_versions(launch.space()?);
         store::restore_interrupted_saves(&work);
+        let _ = store.recover_root_move(&directory);
         let root = state.root()?.to_path_buf();
         let summary = space::works(&root, &self.kit)
             .into_iter()
             .find(|work| work.id == work_id);
         let nodes = tree::scan(&work, &self.kit);
+        let kit_name = summary.as_ref().and_then(|work| work.kit_name.clone());
+        let review_lenses = self
+            .work_review_lenses(&directory)
+            .iter()
+            .map(|criterion| criterion.lens.clone())
+            .collect();
         let view = WorkView {
             id: work_id.to_owned(),
             title: summary
                 .as_ref()
                 .map_or_else(|| work_id.to_owned(), |work| work.title.clone()),
-            kit_name: summary.and_then(|work| work.kit_name),
+            kit_name,
+            review_lenses,
             levels: self.kit.levels.iter().map(LevelInfo::from).collect(),
             nodes: nodes.iter().map(|node| branch_node(&nodes, node)).collect(),
             keeps_versions,
         };
-        server.opening = Some((work_id.to_owned(), directory));
-        let mentions = mentions::Work::new(work_id, &work, self.root_types_for(&work));
+        server.opening = Some((work_id.to_owned(), directory.clone()));
+        let mentions = mentions::Work::new(work_id, directory, self.root_types_for(&work));
         *lock(&self.mention_work) = Some(mentions.clone());
         drop(_files);
         drop(state);
@@ -653,6 +684,7 @@ impl Engine {
             return;
         };
         drop(server.review.take());
+        drop(server.chat.take());
         drop(server.close.take());
         server.work_id = Some(id.clone());
         server.vivarium = self.work_tools(id, work);
@@ -741,7 +773,7 @@ impl Engine {
         &self,
         work_id: String,
         branch_id: String,
-        lenses: Vec<ReviewLens>,
+        lenses: Vec<String>,
         selection: Option<crate::payload::ReviewSelection>,
     ) -> Result<(), EngineError> {
         let mut server = lock(&self.server);
@@ -751,11 +783,7 @@ impl Engine {
             .as_ref()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id);
         let open = open.ok_or_else(|| EngineError::NotFound(branch_id.clone()))?;
-        if self.claude.stopping()
-            || server.work_id.as_ref() != Some(&work_id)
-            || lenses.is_empty()
-            || server.editorial_busy()
-        {
+        if self.claude.stopping() || !server.can_start_run(&work_id) || lenses.is_empty() {
             return Err(EngineError::Invalid(
                 "a review cannot start on this branch".to_owned(),
             ));
@@ -767,15 +795,15 @@ impl Engine {
                     work_id,
                     branch_id,
                     stage: crate::payload::ReviewStage::McpUnavailable,
-                    lens: lenses.first().copied(),
+                    comment_id: None,
+                    lens: lenses.first().cloned(),
                     comments_by_lens: Vec::new(),
                 }));
             return Ok(());
         };
-        let target = open.review_target(work_id, branch_id, lenses, selection)?;
-        let audit = state
-            .store
-            .review_integrity(vivarium.directory().clone(), &target.branch_id);
+        let chosen = self.select_review_lenses(vivarium.directory(), &lenses)?;
+        let target = open.review_target(work_id, branch_id, chosen, selection)?;
+        let audit = state.store.review_integrity(vivarium.directory().clone());
         drop(state);
         server.review = Some(ai::review::start(
             vivarium,
@@ -785,6 +813,36 @@ impl Engine {
             audit,
         )?);
         Ok(())
+    }
+
+    fn work_review_lenses(&self, work: &store::Directory) -> &[ReviewCriterion] {
+        let matches = work
+            .read(Path::new("index.md"))
+            .ok()
+            .and_then(|source| String::from_utf8(source).ok())
+            .is_some_and(|source| matches_kit(split(&source).front, &self.kit));
+        if matches { &self.review_lenses } else { &[] }
+    }
+
+    fn select_review_lenses(
+        &self,
+        work: &store::Directory,
+        ids: &[String],
+    ) -> Result<Vec<ReviewCriterion>, EngineError> {
+        let available = self.work_review_lenses(work);
+        ids.iter()
+            .enumerate()
+            .map(|(index, id)| {
+                available
+                    .iter()
+                    .find(|criterion| criterion.lens.id == *id)
+                    .filter(|_| !ids[..index].contains(id))
+                    .cloned()
+                    .ok_or_else(|| {
+                        EngineError::Invalid("invalid review lens for this work".to_owned())
+                    })
+            })
+            .collect()
     }
 
     /// What opening a work offers to pick up: "Dónde estamos", and the branch whose file changed
@@ -856,9 +914,10 @@ impl Engine {
         work_id: &str,
         type_id: &str,
         name: &str,
+        group: Option<&str>,
     ) -> Result<String, EngineError> {
         let work = self.work(work_id)?;
-        roots::preview(&work, self.root_type(&work, type_id)?, name)
+        roots::preview(&work, self.root_type(&work, type_id)?, group, name)
     }
 
     /// Creates a draft from a kit template and opens it.
@@ -871,12 +930,13 @@ impl Engine {
         type_id: &str,
         name: &str,
         date: &str,
+        group: Option<&str>,
     ) -> Result<RootView, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
         let kind = self.root_type(&work, type_id)?;
-        let root = roots::create(&mut state.store, &work, kind, name, date)?;
+        let root = roots::create(&mut state.store, &work, kind, group, name, date)?;
         let view = root.view(self.root_types_for(&work));
         state.open_root = Some(root);
         drop(_files);
@@ -910,6 +970,121 @@ impl Engine {
         drop(_files);
         drop(state);
         self.refresh_mentions(&work, work_id);
+        Ok(view)
+    }
+
+    /// Changes only the selected root's title and name history.
+    ///
+    /// # Errors
+    /// If the root no longer holds the selected revision or its header cannot be edited safely.
+    pub fn rename_root(
+        &self,
+        work_id: &str,
+        id: &str,
+        base: &str,
+        name: &str,
+    ) -> Result<RootView, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let mut root = match &state.open_root {
+            Some(open) if open.matches(&work, id) => open.clone(),
+            _ => roots::OpenRoot::read(&work, id)?,
+        };
+        if !root.matches(&work, id) {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        let view = root.rename(&mut state.store, self.root_types_for(&work), base, name)?;
+        state.open_root = Some(root);
+        drop(_files);
+        drop(state);
+        self.refresh_mentions(&work, work_id);
+        Ok(view)
+    }
+
+    /// Makes a named folder within the selected type.
+    ///
+    /// # Errors
+    /// If the type or name is invalid or the directory cannot be created.
+    pub fn create_root_group(
+        &self,
+        work_id: &str,
+        type_id: &str,
+        name: &str,
+    ) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let path = state.work(work_id)?;
+        let work = store::Directory::open(&path)?;
+        let _files = store::review::lock_at(&work)?;
+        roots::create_group(
+            &mut state.store,
+            &work,
+            self.root_type(&path, type_id)?,
+            name,
+        )
+    }
+
+    /// Saves the selected order of roots sharing one folder and type.
+    ///
+    /// # Errors
+    /// If the sibling set has changed or any of its metadata cannot be edited safely.
+    pub fn reorder_roots(
+        &self,
+        work_id: &str,
+        order: &[(String, String)],
+    ) -> Result<Vec<RootSummary>, EngineError> {
+        let mut state = lock(&self.state);
+        let path = state.work(work_id)?;
+        let work = store::Directory::open(&path)?;
+        let _files = store::review::lock_at(&work)?;
+        let State {
+            store, open_root, ..
+        } = &mut *state;
+        roots::reorder(
+            store,
+            &work,
+            self.root_types_for(&path),
+            open_root.as_mut(),
+            order,
+        )
+    }
+
+    /// Moves a root to a folder of its type and leaves an OKF redirect.
+    ///
+    /// # Errors
+    /// If the revisions, type or target do not match, or the move cannot be saved.
+    pub fn move_root_to_group(
+        &self,
+        work_id: &str,
+        type_id: &str,
+        root_id: &str,
+        group_id: &str,
+        base: &str,
+    ) -> Result<RootView, EngineError> {
+        let mut state = lock(&self.state);
+        let path = state.work(work_id)?;
+        let work = store::Directory::open(&path)?;
+        let _files = store::review::lock_at(&work)?;
+        state.store.recover_root_move(&work).map_err(refused)?;
+        let root = roots::move_to_group(
+            &mut state.store,
+            &work,
+            self.root_type(&path, type_id)?,
+            root_id,
+            group_id,
+            base,
+        )?;
+        let view = root.view(self.root_types_for(&path));
+        if state
+            .open_root
+            .as_ref()
+            .is_some_and(|open| open.matches(&path, root_id))
+        {
+            state.open_root = Some(root);
+        }
+        drop(_files);
+        drop(state);
+        self.refresh_mentions(&path, work_id);
         Ok(view)
     }
 
@@ -957,9 +1132,12 @@ impl Engine {
     /// # Errors
     /// When the work or the branch is not there, or the file is not text.
     pub fn peek_branch(&self, work_id: &str, branch_id: &str) -> Result<BranchView, EngineError> {
-        Ok(self
-            .read_branch(&self.work(work_id)?, work_id, branch_id, None)?
-            .0)
+        let work = self.work(work_id)?;
+        let (mut view, open) = self.read_branch(&work, work_id, branch_id, None)?;
+        view.comments = Review::read(&work, &open.path, &open.hash)
+            .ok()
+            .map(|review| review.cards(&open.document));
+        Ok(view)
     }
 
     /// Reads the review cards against the saved editor revision without writing review metadata.
@@ -1830,6 +2008,7 @@ mod tests {
                 ranges: offered_ranges(&shown),
                 quote: "marea".to_owned(),
                 proposal: "niebla".to_owned(),
+                replacement: None,
             },
             "2026-12-09",
             "2026-12-09T12:00:00Z",
@@ -1928,6 +2107,7 @@ mod tests {
                     .proposal
                     .clone()
                     .ok_or(EngineError::StaleComment)?,
+                replacement: None,
             },
             "2026-12-09",
             "2026-12-09T12:00:00Z",
@@ -2062,6 +2242,33 @@ mod tests {
     }
 
     #[test]
+    fn discuss_1_a_rejection_requires_the_proposal_the_author_saw() -> Tested {
+        let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
+        let rejected = engine.comment_action(
+            WORK,
+            BRANCH,
+            &shown.revision,
+            CommentAction::Reject {
+                id: COMMENT_ID.to_owned(),
+                proposal: Some("bruma".to_owned()),
+                reason: None,
+            },
+            "2026-12-09",
+            "2026-12-09T12:00:00Z",
+        );
+        assert!(matches!(rejected, Err(EngineError::StaleComment)));
+        assert_eq!(fs::read_to_string(path)?, ORIGINAL);
+        assert!(
+            !space
+                .path()
+                .join(WORK)
+                .join(".vivarium/decisions.jsonl")
+                .exists()
+        );
+        Ok(())
+    }
+
+    #[test]
     fn versioning_a_rejection_keeps_the_leaves_and_log_without_changing_prose() -> Tested {
         let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
         let root = space.path();
@@ -2072,6 +2279,7 @@ mod tests {
             &shown.revision,
             CommentAction::Reject {
                 id: COMMENT_ID.to_owned(),
+                proposal: Some("niebla".to_owned()),
                 reason: Some(comments::CommentReason::Estilo),
             },
             "2026-12-09",
@@ -2142,6 +2350,7 @@ mod tests {
                 ranges: offered_ranges(&shown),
                 quote: "marea".to_owned(),
                 proposal: "niebla".to_owned(),
+                replacement: None,
             },
             "2026-12-09",
             "2026-12-09T12:00:00Z",

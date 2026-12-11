@@ -4,7 +4,9 @@ mod concepts;
 pub(crate) mod proposals;
 
 pub(crate) use concepts::{
-    OpenRoot, agent_root, agent_roots, catalogue, create, preview, review_graph, root_files,
+    OpenRoot, RootSource, agent_root, catalogue, create, create_group, edit_text, link_path,
+    live_id, move_to_group, preview, reference_path, reorder, review_graph, root_files,
+    root_sources,
 };
 
 use std::fs;
@@ -19,12 +21,17 @@ use crate::store::{self, Stamp};
 pub(crate) struct RootNames {
     entries: Vec<(String, String)>,
     matcher: MentionNames,
+    former: FormerNames,
 }
 
 impl RootNames {
     pub(crate) fn new(catalogue: RootCatalogue) -> Self {
-        let entries: Vec<_> = catalogue
-            .roots
+        Self::from_roots(catalogue.roots)
+    }
+
+    pub(crate) fn from_roots(roots: Vec<crate::RootSummary>) -> Self {
+        let former = FormerNames::new(&roots);
+        let entries: Vec<_> = roots
             .into_iter()
             .filter(|root| !root.malformed)
             .flat_map(|root| {
@@ -38,11 +45,19 @@ impl RootNames {
                 .iter()
                 .map(|(id, name)| (id.as_str(), name.as_str())),
         );
-        Self { entries, matcher }
+        Self {
+            entries,
+            matcher,
+            former,
+        }
     }
 
     pub(crate) fn entries(&self) -> &[(String, String)] {
         &self.entries
+    }
+
+    pub(crate) fn former(&self) -> &FormerNames {
+        &self.former
     }
 
     pub(crate) fn appearances<'a>(&'a self, text: &'a str) -> Vec<Appearance<'a>> {
@@ -51,6 +66,54 @@ impl RootNames {
         } else {
             self.matcher.appearances(text)
         }
+    }
+}
+
+/// Former titles drive continuity checks independently of current mentions and dismissals.
+#[derive(Default)]
+pub(crate) struct FormerNames {
+    entries: Vec<(String, String)>,
+    matcher: MentionNames,
+}
+
+impl FormerNames {
+    pub(crate) fn new(roots: &[crate::RootSummary]) -> Self {
+        let entries: Vec<_> = roots
+            .iter()
+            .filter(|root| !root.malformed)
+            .flat_map(|root| {
+                root.former_names
+                    .iter()
+                    .filter(|name| !vivarium_core::same_name(name, &root.name))
+                    .map(|name| (root.id.clone(), name.clone()))
+            })
+            .collect();
+        let keys: Vec<_> = (0..entries.len()).map(|index| index.to_string()).collect();
+        let matcher = MentionNames::new(
+            keys.iter()
+                .zip(&entries)
+                .map(|(key, (_, name))| (key.as_str(), name.as_str())),
+        );
+        Self { entries, matcher }
+    }
+
+    pub(crate) fn entries(&self) -> &[(String, String)] {
+        &self.entries
+    }
+
+    pub(crate) fn appearances<'a>(
+        &'a self,
+        text: &'a str,
+    ) -> impl Iterator<Item = (Appearance<'a>, &'a str, &'a str)> {
+        let hits = if self.entries.is_empty() {
+            Vec::new()
+        } else {
+            self.matcher.appearances(text)
+        };
+        hits.into_iter().filter_map(|hit| {
+            let (root, former) = self.entries.get(hit.root.parse::<usize>().ok()?)?;
+            Some((hit, root.as_str(), former.as_str()))
+        })
     }
 }
 

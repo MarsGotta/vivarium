@@ -1,6 +1,8 @@
 //! A review owns its worker, MCP server and integrity check.
 
+mod discussion;
 mod scope;
+pub(crate) use discussion::{Answer, Discussion};
 pub(crate) use scope::Scope;
 
 use std::io;
@@ -15,7 +17,8 @@ use tokio_util::sync::CancellationToken;
 use super::{Vivarium, claude};
 use crate::comments::CommentRange;
 use crate::engine::EngineEvent;
-use crate::payload::{ReviewLens, ReviewProgress, ReviewStage};
+use crate::kit::ReviewCriterion;
+use crate::payload::{ReviewProgress, ReviewStage};
 use crate::store::ReviewIntegrity;
 
 const DEADLINE: Duration = Duration::from_secs(900);
@@ -47,7 +50,8 @@ pub(crate) struct ReviewTarget {
     pub(crate) branch_id: String,
     pub(crate) body_revision: String,
     pub(crate) selection: Option<Vec<CommentRange>>,
-    pub(crate) lenses: Vec<ReviewLens>,
+    pub(crate) lenses: Vec<ReviewCriterion>,
+    pub(crate) discussion: Option<Discussion>,
 }
 
 pub(crate) fn start(
@@ -60,13 +64,17 @@ pub(crate) fn start(
     let work = target.work_id.clone();
     let scope = Arc::new(Scope::new(target));
     let cancel = scope.stop.clone();
-    spawn(cancel, move |running, runtime| {
+    spawn("vivarium-review", cancel, move |running, runtime| {
         let report = |stage| {
             let (lens, comments_by_lens) = scope.progress();
             let _ = events.send(EngineEvent::ReviewProgress(ReviewProgress {
                 work_id: work.clone(),
                 branch_id: scope.branch.clone(),
                 stage,
+                comment_id: scope
+                    .discussion
+                    .as_ref()
+                    .map(|thread| thread.comment.id.clone()),
                 lens,
                 comments_by_lens,
             }));
@@ -78,6 +86,7 @@ pub(crate) fn start(
 }
 
 pub(super) fn spawn(
+    name: &str,
     cancel: CancellationToken,
     job: impl FnOnce(Arc<AtomicBool>, tokio::runtime::Runtime) + Send + 'static,
 ) -> io::Result<AgentRun> {
@@ -87,7 +96,7 @@ pub(super) fn spawn(
         .enable_all()
         .build()?;
     let thread = thread::Builder::new()
-        .name("vivarium-editorial".to_owned())
+        .name(name.to_owned())
         .spawn(move || job(running, runtime))?;
     Ok(AgentRun {
         cancel,
@@ -128,7 +137,16 @@ async fn run(
         false,
     )
     .await;
-    scope.outcome(stage, stage == ReviewStage::Cancelled)
+    let stage = scope.outcome(stage, stage == ReviewStage::Cancelled);
+    if stage == ReviewStage::Done
+        && scope
+            .discussion
+            .as_ref()
+            .is_some_and(|thread| !thread.finish())
+    {
+        return ReviewStage::McpUnavailable;
+    }
+    stage
 }
 
 pub(super) async fn audited_run(
@@ -168,7 +186,7 @@ fn interrupted_baseline(stop: &CancellationToken) -> ReviewStage {
     }
 }
 
-async fn monitor(
+pub(super) async fn monitor(
     audit: &Arc<ReviewIntegrity>,
     server: &CancellationToken,
     stop: &CancellationToken,

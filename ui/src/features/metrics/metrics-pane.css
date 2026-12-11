@@ -1,0 +1,276 @@
+:host {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+main {
+  height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  border-top: 1px solid var(--vv-line);
+  background: var(--vv-paper);
+  padding: var(--vv-s8) var(--vv-s10) 0;
+}
+
+.content {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s6);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--vv-s4);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 640px;
+}
+
+.craft .intro {
+  max-width: 680px;
+}
+
+h1 {
+  margin: 0;
+  font: 500 var(--vv-text-2xl)/38px var(--vv-font-prose);
+}
+
+.intro p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink-2);
+}
+
+nav {
+  display: inline-flex;
+  background: var(--vv-panel-3);
+  border-radius: var(--vv-r-md);
+  padding: 2px;
+}
+
+nav a {
+  font-size: var(--vv-text-sm);
+  padding: var(--vv-s1) var(--vv-s3);
+  border-radius: var(--vv-r-sm);
+  color: var(--vv-ink-2);
+  text-decoration: none;
+}
+
+nav a[aria-current="page"] {
+  background: var(--vv-raised);
+  color: var(--vv-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(var(--vv-shadow-rgb), 0.12);
+}
+
+ki-select {
+  width: 200px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--vv-s4);
+}
+
+.planted {
+  grid-column: 2;
+  box-sizing: border-box;
+  padding: var(--vv-s4);
+}
+
+.planted,
+.plant {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  font-size: 14px;
+}
+
+.plant strong {
+  font-weight: 700;
+}
+
+.table,
+.planted {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-lg);
+}
+
+.table {
+  overflow: auto;
+}
+
+.table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) 90px minmax(0, 2.2fr) 140px;
+  gap: var(--vv-s4);
+  align-items: center;
+  padding: 10px var(--vv-s4);
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  min-width: 540px;
+}
+
+.craft .table-row {
+  grid-template-columns: minmax(0, 1.2fr) 80px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  min-width: 660px;
+}
+
+.headings {
+  border-top: 0;
+  background: var(--vv-window);
+  font-size: var(--vv-text-sm);
+  font-weight: 600;
+  color: var(--vv-ink-3);
+}
+
+.root,
+.dialogue {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+}
+
+.root ki-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-ink-2);
+  flex: none;
+}
+
+strong {
+  font-weight: 600;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.dots,
+.rhythm,
+.sentence-group {
+  display: flex;
+  gap: var(--vv-s1);
+}
+
+.dot {
+  flex: 1 0 3px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--vv-sunk);
+}
+
+.dot[data-presence="published"] {
+  background: var(--vv-moss);
+}
+
+.dot[data-presence="draft"] {
+  background: var(--vv-moss-3);
+}
+
+.dots,
+.rhythm {
+  overflow: auto;
+}
+
+.legend {
+  display: flex;
+  gap: var(--vv-s4);
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-2);
+}
+
+.legend > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.legend .dot {
+  flex: none;
+  width: 14px;
+}
+
+.current {
+  background: var(--vv-moss-wash);
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+}
+
+.rhythm {
+  height: var(--vv-s6);
+}
+
+.sentence-group {
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.sentence {
+  width: 5px;
+  border-radius: 1px;
+  background: var(--vv-moss-2);
+}
+
+.track {
+  flex: 1 1 auto;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--vv-sunk-2);
+  overflow: hidden;
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  background: var(--vv-moss-2);
+}
+
+.dialogue .number {
+  width: 36px;
+  text-align: right;
+}
+
+.repeats,
+.empty {
+  color: var(--vv-ink-2);
+}
+
+.empty {
+  margin: var(--vv-s4);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 760px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .planted {
+    grid-column: 1;
+  }
+}

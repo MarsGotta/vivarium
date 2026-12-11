@@ -1,0 +1,10 @@
+<form class="name-field" (submit)="create($event)" (keydown.escape)="cancel()">
+  <ki-icon name="folder" aria-hidden="true" />
+  <input #field [attr.aria-label]="copy.groupName" [readOnly]="busy()"
+    spellcheck="false" autocorrect="off" autocapitalize="off" required />
+  <button class="vv-kbd" type="submit" [attr.aria-label]="copy.createGroup" [disabled]="busy()">{{ copy.groupSubmitKey }}</button>
+</form>
+<p class="vv-row vv-meta hint">{{ copy.dropRoots }}</p>
+@if (failed()) {
+  <p class="vv-meta" role="status">{{ copy.groupFailed }}</p>
+}

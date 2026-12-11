@@ -10,12 +10,14 @@
 mod blocks;
 mod branch;
 mod comments;
+mod craft;
 mod diff;
 mod document;
 mod error;
 mod frontmatter;
 mod inline;
 mod kit;
+mod knowledge;
 mod lines;
 mod markdown_context;
 mod mentions;
@@ -28,15 +30,19 @@ mod publish;
 mod publishing;
 mod root_header;
 
-pub use branch::{BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch};
+pub use branch::{
+    BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch, read_branch_header,
+};
 pub use comments::{CommentProse, CommentSpan, Quote};
+pub use craft::Craft;
 pub use document::{Block, BlockKind, Document, Edit};
 pub use error::EditError;
 pub use frontmatter::{Split, field, split, yaml_text};
 pub use inline::{Run, parse_runs};
 pub use kit::{Gender, Kit, Level, Numerals};
+pub use knowledge::{Knowledge, knowledge_at};
 pub use markdown_context::{markdown_links, markdown_prose};
-pub use mentions::{Appearance, MentionNames};
+pub use mentions::{Appearance, MentionNames, fold as normalize_name, same_name};
 pub use norm::{Piece, Slip, SlipKind, check};
 pub use offsets::TextOffsets;
 pub use planned::{PLANNED, is_iso_date, with_planned};
@@ -44,3 +50,6 @@ pub use proposals::{proposal_section, quoted_body_range, splice_quoted_body};
 pub use publish::{is_published, mark_published};
 pub use publishing::PublishingCopy;
 pub use root_header::{RootHeader, quote};
+
+mod proposal;
+pub use proposal::replace_body_quote;

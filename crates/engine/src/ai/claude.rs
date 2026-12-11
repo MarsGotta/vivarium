@@ -1,11 +1,13 @@
 //! Claude Code owns login. A review starts with only Vivarium's MCP tools.
 
+mod chat;
 mod jobs;
 mod process;
 mod stream;
 #[cfg(test)]
 mod tests;
 
+pub(super) use chat::ChatOutput;
 pub(crate) use jobs::Jobs;
 
 use std::ffi::OsString;
@@ -190,11 +192,22 @@ pub(crate) fn setup() -> io::Result<()> {
 }
 
 fn review_command(
-    mut command: Command,
+    command: Command,
     directory: &Path,
     address: SocketAddr,
     token: &str,
     prompt: &str,
+) -> Command {
+    let mut command = agent_command(command, directory, address, token);
+    command.args(["--", prompt]);
+    command
+}
+
+fn agent_command(
+    mut command: Command,
+    directory: &Path,
+    address: SocketAddr,
+    token: &str,
 ) -> Command {
     let mcp = serde_json::json!({"mcpServers": {"vivarium": {
         "type": "http",
@@ -219,8 +232,6 @@ fn review_command(
         "--permission-mode",
         "dontAsk",
         "--no-session-persistence",
-        "--",
-        prompt,
     ]);
     command
 }

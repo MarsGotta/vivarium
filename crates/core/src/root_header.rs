@@ -9,7 +9,9 @@ use crate::frontmatter::{field, scalar, yaml_between_fences};
 
 mod records;
 
+const FORMER_NAMES: &str = "x-vivarium-former-names";
 const ALIASES: &str = "x-vivarium-alias";
+const ORDER: &str = "x-vivarium-order";
 
 /// The parsed mapping and the exact YAML between the Markdown fences.
 pub struct RootHeader<'a> {
@@ -83,6 +85,34 @@ impl<'a> RootHeader<'a> {
             .map_or("stable", |node| node.data.as_str().unwrap_or(""))
     }
 
+    /// The position among this root's siblings, when the author has ordered it.
+    #[must_use]
+    pub fn order(&self) -> Option<u32> {
+        let value = &self.node(ORDER)?.data;
+        value
+            .as_integer()
+            .and_then(|order| u32::try_from(order).ok())
+            .or_else(|| value.as_str()?.parse().ok())
+    }
+
+    /// Changes only the root's position.
+    #[must_use]
+    pub fn with_order(&self, order: u32) -> Option<String> {
+        if self.order() == Some(order) {
+            return Some(self.unchanged());
+        }
+        let value = order.to_string();
+        let yaml = match self.node(ORDER) {
+            Some(node) if node.data.is_string() => self.replace_text(node, &value)?,
+            Some(node) if node.data.as_integer().is_some() => {
+                self.splice(self.scalar_span(node)?, &value)
+            }
+            Some(_) => return None,
+            None => self.insertion(&format!("{ORDER}: {order}"))?,
+        };
+        self.check(ORDER, &yaml, |header| header.order() == Some(order))
+    }
+
     /// The aliases, in source order.
     #[must_use]
     pub fn aliases(&self) -> Vec<String> {
@@ -111,6 +141,46 @@ impl<'a> RootHeader<'a> {
         let mut values = Vec::new();
         collect_text(&self.mapping, &mut values);
         values
+    }
+
+    /// Strings from declared fields, excluding fields with their own interpretation in the graph.
+    #[must_use]
+    pub fn field_values_except(&self, excluded: &[&str]) -> Vec<String> {
+        let mut values = Vec::new();
+        if let Some(fields) = self.mapping.data.as_mapping() {
+            for (key, value) in fields {
+                if key
+                    .data
+                    .as_str()
+                    .is_some_and(|key| !excluded.contains(&key))
+                {
+                    collect_text(value, &mut values);
+                }
+            }
+        }
+        values
+    }
+
+    /// Path values declared by OKF, following the schema of each field.
+    #[must_use]
+    pub fn path_values(&self) -> Vec<&str> {
+        ["resource", "computation", "superseded_by"]
+            .into_iter()
+            .filter_map(|key| self.text(key))
+            .chain(["executor", "attester"].into_iter().filter_map(|key| {
+                self.node(key)?
+                    .data
+                    .as_mapping_get("resource")?
+                    .data
+                    .as_str()
+            }))
+            .chain(
+                self.items("sources")
+                    .unwrap_or_default()
+                    .iter()
+                    .filter_map(|item| item.data.as_mapping_get("resource")?.data.as_str()),
+            )
+            .collect()
     }
 
     /// Whether a string can be edited without touching anchors, comments or other fields.
@@ -185,6 +255,90 @@ impl<'a> RootHeader<'a> {
         let quoted = quote(alias);
         wanted.push(alias.to_owned());
         self.append_item(ALIASES, &quoted, |header| header.aliases() == wanted)
+    }
+
+    /// The titles this root held before its current name.
+    #[must_use]
+    pub fn former_names(&self) -> Vec<String> {
+        self.values(FORMER_NAMES)
+    }
+
+    /// Changes the title and records the previous displayed name, splicing only the two fields.
+    #[must_use]
+    pub fn renamed(&self, name: &str, old: &str) -> Option<String> {
+        if old == name {
+            return self.with_text("title", name);
+        }
+        let mut wanted = self.former_names();
+        let front = if wanted.iter().any(|name| name == old) {
+            self.unchanged()
+        } else {
+            wanted.push(old.to_owned());
+            self.append_item(FORMER_NAMES, &quote(old), |header| {
+                header.former_names() == wanted
+            })?
+        };
+        RootHeader::read(&front)?.with_text("title", name)
+    }
+
+    /// Rewrites only the path values a caller identifies, preserving scalar quoting and layout.
+    #[must_use]
+    pub fn rewrite_paths(
+        &self,
+        field: &str,
+        columns: &[&str],
+        rebase: impl Fn(&str) -> Option<String>,
+    ) -> Option<String> {
+        let Some(node) = self.node(field) else {
+            return Some(self.unchanged());
+        };
+        let mut edits = Vec::new();
+        self.path_edits(node, columns, &rebase, &mut edits)?;
+        let mut yaml = self.yaml.to_owned();
+        edits.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
+        let mut previous = yaml.len();
+        for (span, value) in edits {
+            if span.end > previous {
+                return None;
+            }
+            previous = span.start;
+            yaml.replace_range(span, &value);
+        }
+        self.check(field, &yaml, |_| true)
+    }
+
+    fn path_edits(
+        &self,
+        node: &MarkedYaml<'_>,
+        columns: &[&str],
+        rebase: &impl Fn(&str) -> Option<String>,
+        edits: &mut Vec<(Range<usize>, String)>,
+    ) -> Option<()> {
+        if let Some(items) = node.data.as_sequence() {
+            for item in items {
+                self.path_edits(item, columns, rebase, edits)?;
+            }
+        } else if let Some(mapping) = node.data.as_mapping() {
+            for (key, value) in mapping {
+                if key.data.as_str().is_some_and(|key| columns.contains(&key)) {
+                    self.path_edits(value, columns, rebase, edits)?;
+                }
+            }
+        } else if let Some(new) = node.data.as_str().and_then(rebase) {
+            edits.push(self.path_edit(node, &new)?);
+        }
+        Some(())
+    }
+
+    fn path_edit(&self, node: &MarkedYaml<'_>, new: &str) -> Option<(Range<usize>, String)> {
+        let span = self.scalar_span(node)?;
+        let raw = &self.yaml[span.clone()];
+        let original = node.data.as_str()?;
+        let value = match raw.find(original) {
+            Some(at) => format!("{}{new}{}", &raw[..at], &raw[at + original.len()..]),
+            None => quote(new),
+        };
+        Some((span, value))
     }
 
     fn append_item(

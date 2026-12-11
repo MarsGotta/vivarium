@@ -155,6 +155,8 @@ pub struct WorkView {
     pub kit_name: Option<String>,
     /// The kit's levels, outermost first.
     pub levels: Vec<LevelInfo>,
+    /// Review choices supplied by this work's kit.
+    pub review_lenses: Vec<ReviewLens>,
     /// Its branches in tree order.
     pub nodes: Vec<BranchNode>,
     /// Whether the author space keeps versions: it has a repository at its root. When it does not, no
@@ -526,15 +528,11 @@ pub enum ClaudeStatus {
     Error,
 }
 
-/// The review lenses the author can take out of a run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum ReviewLens {
-    Craft,
-    Voice,
-    Tone,
-    Continuity,
-    Norm,
+/// A review lens the author can choose before a run.
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+pub struct ReviewLens {
+    pub id: String,
+    pub label: String,
 }
 
 /// A stage derived from Claude's protocol, without passing raw model output to the interface.
@@ -557,11 +555,20 @@ pub enum ReviewStage {
 }
 
 /// The saved revision and UTF-16 ranges the author chose to review.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewSelection {
     pub revision: String,
     pub ranges: Vec<CommentRange>,
+}
+
+/// A reply to an open comment, or a request to send a message already stored with it.
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscussionRequest {
+    pub revision: String,
+    pub id: String,
+    pub text: Option<String>,
 }
 
 /// Progress belongs to the branch that started the run, even while the author navigates.
@@ -571,7 +578,8 @@ pub struct ReviewProgress {
     pub work_id: String,
     pub branch_id: String,
     pub stage: ReviewStage,
-    pub lens: Option<ReviewLens>,
+    pub comment_id: Option<String>,
+    pub lens: Option<String>,
     pub comments_by_lens: Vec<u32>,
 }
 
@@ -579,6 +587,9 @@ pub struct ReviewProgress {
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RootType {
+    #[serde(default, skip_serializing)]
+    #[ts(skip)]
+    pub(crate) tracks_return: bool,
     /// The OKF type name.
     pub id: String,
     /// Singular and plural labels shown in the app.
@@ -593,6 +604,21 @@ pub struct RootType {
     pub fields: Vec<RootField>,
     /// The hint in the empty prose area.
     pub prose_hint: String,
+    /// The appearance of a node in the map.
+    #[serde(default)]
+    pub map_style: MapStyle,
+    /// Whether a type starts hidden in the general map's filters.
+    #[serde(default)]
+    pub map_hidden: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum MapStyle {
+    #[default]
+    Plain,
+    Shaded,
+    Dashed,
 }
 
 /// One field in a root template.
@@ -634,19 +660,39 @@ pub enum RootReference {
 }
 
 /// A root in the navigator, including the fallback for unreadable front matter.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RootSummary {
     /// The root's identifier within the work.
     pub id: String,
+    /// Revision seen when listing the root, used to guard a move.
+    pub revision: String,
     /// Type from the file or the folder when the file is unreadable.
     pub type_id: String,
     /// The title or file stem.
     pub name: String,
     /// Names that are also searchable.
     pub aliases: Vec<String>,
+    /// Names kept when the title changed.
+    pub former_names: Vec<String>,
+    /// The work-relative group folder, when this root is grouped.
+    pub group_id: Option<String>,
+    /// The position among siblings, if explicitly ordered.
+    pub order: Option<u32>,
     /// The header could not be read.
     pub malformed: bool,
+}
+
+/// A named subfolder of a root type.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootGroup {
+    /// The directory's work-relative identifier.
+    pub id: String,
+    /// The type whose roots this directory holds.
+    pub type_id: String,
+    /// The group's display name.
+    pub name: String,
 }
 
 /// The root types and roots in a work.
@@ -656,6 +702,8 @@ pub struct RootCatalogue {
     pub types: Vec<RootType>,
     /// Files in name order.
     pub roots: Vec<RootSummary>,
+    /// Groups, including empty ones, read from the type folders.
+    pub groups: Vec<RootGroup>,
 }
 
 /// One root metadata value, separate from the prose.

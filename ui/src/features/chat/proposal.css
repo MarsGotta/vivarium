@@ -1,0 +1,28 @@
+:host { display: block; }
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-chat-inset);
+  padding: var(--vv-chat-gap);
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-lg);
+}
+.diff {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--vv-text-md)/var(--vv-chat-diff-leading) var(--vv-font-prose);
+}
+ins { text-decoration: none; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--vv-r-sm); }
+textarea {
+  min-width: 0;
+  padding: var(--vv-s2);
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line-2);
+  border-radius: var(--vv-r-sm);
+  color: var(--vv-ink);
+  font: inherit;
+  resize: vertical;
+}

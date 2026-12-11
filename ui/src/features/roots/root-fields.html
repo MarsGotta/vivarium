@@ -1,4 +1,4 @@
-<dl class="root-fields" [class.template]="roots.draft()">
+<dl class="root-fields" [class.template]="roots.draft()" [class.renamed]="roots.view()?.summary?.formerNames?.length">
   <dt>{{ copy.alias }}</dt>
   <dd class="root-aliases">
     @if (roots.draft()) {
@@ -10,7 +10,7 @@
       @if (aliasOpen()) {
         <form (submit)="addAlias($event, aliasInput.value)">
           <input #aliasInput [attr.aria-label]="copy.alias" [placeholder]="copy.alias" [readOnly]="roots.busy()"
-            (keydown.escape)="aliasOpen.set(false)" spellcheck="false" autocorrect="off" autocapitalize="off" required />
+            (keydown.escape)="closeAlias()" spellcheck="false" autocorrect="off" autocapitalize="off" required />
         </form>
       } @else if (roots.view()?.aliasEditable) {
         <ki-button variant="ghost" size="xs" [disabled]="roots.busy()" (click)="openAlias()">
@@ -19,6 +19,14 @@
       }
     }
   </dd>
+  @if (roots.view()?.summary?.formerNames?.length) {
+    <dt>{{ copy.formerNames }}</dt>
+    <dd class="former-names">
+      @for (name of roots.view()?.summary?.formerNames; track name) {
+        <span class="vv-add">{{ name }}</span>
+      }
+    </dd>
+  }
   @if (roots.draft(); as draft) {
     @for (field of draft.fields; track field.key) {
       <dt>{{ field.label }}</dt>

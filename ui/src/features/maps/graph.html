@@ -1,0 +1,33 @@
+<svg aria-hidden="true" width="100%" height="100%">
+  <g fill="none" stroke-linecap="round">
+    @for (placed of drawing().edges; track placed.id) {
+      <line [attr.id]="placed.id" [class]="placed.edge.kind"
+        [class.accent]="placed.edge.kind === 'relationship' && placed.id === accent()"
+        [attr.x1]="placed.from.x" [attr.y1]="placed.from.y" [attr.x2]="placed.to.x" [attr.y2]="placed.to.y"
+        [attr.data-from]="placed.from.node.root.name" [attr.data-to]="placed.to.node.root.name" />
+    }
+  </g>
+</svg>
+@for (placed of drawing().edges; track placed.id) {
+  @if (edgeLabel(placed.edge); as label) {
+    <span class="vv-edge-label" [class.draft]="placed.edge.kind === 'draft'" [class.accent]="placed.id === accent()" [attr.data-edge]="placed.id"
+      [style.left.px]="placed.x" [style.top.px]="placed.y">{{ label }}</span>
+  }
+}
+@for (root of drawing().nodes; track root.node.root.id) {
+  @let known = general() ? [] : root.node.facts;
+  <div class="vv-node" [class.grouped]="known.length" [style.left.px]="root.x"
+    [style.top.px]="root.y + (known.length ? 20 : 0)">
+    <button type="button" [class]="root.type?.mapStyle ?? ''" [class.selected]="selected() === root"
+      (focus)="selectedRoot.emit(root.node.root.id)" (pointerenter)="selectedRoot.emit(root.node.root.id)" (click)="openRoot.emit(root.node.root.id)">
+      <ki-icon [name]="root.type?.icon ?? 'file-text'" aria-hidden="true" />{{ root.node.root.name }}
+    </button>
+    @if (known.length) {
+      <span class="vv-knows" [class.draft]="hasDraft(known)">
+        @for (fact of known; track fact.rootId) {
+          <span>{{ factText(fact) }}</span>
+        }
+      </span>
+    }
+  </div>
+}

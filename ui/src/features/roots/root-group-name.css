@@ -1,0 +1,39 @@
+.name-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 4px 4px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--vv-r-sm);
+  background: var(--vv-raised);
+  box-shadow: 0 0 0 2px rgba(var(--vv-moss-rgb), 0.35), 0 0 0 1px var(--vv-moss);
+}
+
+ki-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-moss);
+  flex: none;
+}
+
+input {
+  min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  color: inherit;
+  caret-color: var(--vv-moss);
+  background: transparent;
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.hint {
+  margin: 0;
+  padding-inline-start: var(--vv-s6);
+}

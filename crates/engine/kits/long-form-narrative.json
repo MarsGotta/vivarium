@@ -7,6 +7,38 @@
     { "id": "chapter", "compact_label": "Cap.", "label": "Capítulo", "noun": "capítulo", "plural": "capítulos", "gender": "masculine", "numerals": "arabic" },
     { "id": "part", "compact_label": "", "label": "Parte", "noun": "parte", "plural": "partes", "gender": "feminine", "numerals": "roman-parenthesized" }
   ],
+  "reviewLenses": [
+    {
+      "id": "craft",
+      "label": "Oficio",
+      "labels": ["oficio", "gusto"],
+      "criteria": "Check scene purpose, pacing, point of view and whether the prose earns its effects. Mark a matter of taste as gusto."
+    },
+    {
+      "id": "voice",
+      "label": "Voz",
+      "labels": ["voz"],
+      "criteria": "Preserve the author's diction, syntax and rhythm. Flag departures from the established voice."
+    },
+    {
+      "id": "tone",
+      "label": "Tono",
+      "labels": ["voz"],
+      "criteria": "Check whether the language and emotional register serve the tone established for this work."
+    },
+    {
+      "id": "continuity",
+      "label": "Continuidad",
+      "labels": ["continuidad"],
+      "criteria": "Check chronology, established facts and what each character can know at this point. Cite the contradicted root."
+    },
+    {
+      "id": "norm",
+      "label": "Norma",
+      "labels": ["norma"],
+      "criteria": "Check the work's language norms. Preserve deliberate usage and the author's style."
+    }
+  ],
   "rootTypes": [
     {
       "id": "Character",
@@ -42,6 +74,7 @@
     },
     {
       "id": "Place",
+      "mapStyle": "dashed",
       "label": "Lugar",
       "plural": "Lugares",
       "icon": "map-pin",
@@ -79,6 +112,8 @@
     },
     {
       "id": "Object",
+      "mapStyle": "dashed",
+      "tracksReturn": true,
       "label": "Objeto",
       "plural": "Objetos",
       "icon": "bookmark",
@@ -136,6 +171,7 @@
     },
     {
       "id": "Secret",
+      "mapStyle": "shaded",
       "label": "Secreto",
       "plural": "Secretos",
       "icon": "lock",
@@ -172,6 +208,7 @@
     },
     {
       "id": "Event",
+      "mapHidden": true,
       "label": "Evento",
       "plural": "Eventos",
       "icon": "calendar",
@@ -199,6 +236,7 @@
     },
     {
       "id": "Reference",
+      "mapHidden": true,
       "label": "Referencia",
       "plural": "Referencias",
       "icon": "quote",

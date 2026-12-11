@@ -15,8 +15,9 @@ export class ReviewDialog {
   readonly branch = input.required<BranchView>();
   protected readonly store = inject(ReviewStore);
   protected readonly copy = es.review;
-  protected readonly lenses: ReviewLens[] = ['craft', 'voice', 'tone', 'continuity', 'norm'];
-  protected readonly selected = signal<ReviewLens[]>(this.lenses.filter((lens) => lens !== 'norm'));
+  readonly lenses = input.required<ReviewLens[]>();
+  private readonly omitted = signal<string[]>([]);
+  protected readonly selected = computed(() => this.lenses().map(({ id }) => id).filter((id) => !this.omitted().includes(id)));
   private readonly article = { masculine: 'el', feminine: 'la' } as const;
   private readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
   protected readonly title = computed(() => this.store.dialog()?.selection ? this.copy.selectionTitle : fill(this.copy.title, {
@@ -28,9 +29,7 @@ export class ReviewDialog {
     afterNextRender(() => this.modal().nativeElement.showModal());
   }
 
-  protected toggle(lens: ReviewLens): void {
-    this.selected.update((selected) => selected.includes(lens)
-      ? selected.filter((item) => item !== lens)
-      : [...selected, lens]);
+  protected toggle(id: string): void {
+    this.omitted.update((omitted) => omitted.includes(id) ? omitted.filter((item) => item !== id) : [...omitted, id]);
   }
 }

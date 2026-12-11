@@ -1,4 +1,4 @@
-:host:not(.review-card) {
+:host(.review-panel) {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -98,7 +98,7 @@
   line-height: var(--vv-s5);
 }
 
-.review-loose {
+:host(.review-loose) {
   border-style: dashed;
 }
 
@@ -150,3 +150,34 @@ textarea {
 .review-root {
   margin-inline-start: auto;
 }
+
+.review-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  padding-inline-start: var(--vv-s3);
+  border-inline-start: var(--vv-review-thread-line) solid var(--vv-line-2);
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  white-space: pre-wrap;
+}
+
+.review-thread-updated { gap: var(--vv-r-sm); }
+
+:host(.review-card-actions) textarea {
+  align-self: stretch;
+  min-width: 0;
+}
+
+:host(.review-card-actions) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-review-gap);
+}
+
+:host(.review-card-actions) p { margin: 0; }
+
+.review-note-actions [hidden],
+.review-status[hidden] { display: none; }
+
+.review-status { display: flex; }

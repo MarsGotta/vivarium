@@ -106,7 +106,15 @@ fn word(ch: char) -> bool {
     ch.is_alphanumeric() || is_combining_mark(ch) || ch == '_'
 }
 
-fn fold(text: &str) -> String {
+/// Whether two spellings are equivalent to the name matcher.
+#[must_use]
+pub fn same_name(a: &str, b: &str) -> bool {
+    fold(a.trim()) == fold(b.trim())
+}
+
+/// Folds case and Unicode composition while preserving accents.
+#[must_use]
+pub fn fold(text: &str) -> String {
     let canonical: String = text.nfc().collect();
     CaseMapper::new().fold_string(&canonical).nfc().collect()
 }

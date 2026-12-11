@@ -52,7 +52,7 @@ pub(crate) fn start(
         stop: stop.clone(),
         write,
     });
-    review::spawn(stop, move |running, runtime| {
+    review::spawn("vivarium-close", stop, move |running, runtime| {
         let mut stage = runtime.block_on(run(vivarium, &jobs, &scope, &audit));
         if stage == ReviewStage::Done && complete().is_err() {
             stage = ReviewStage::Error;

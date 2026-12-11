@@ -1,0 +1,14 @@
+@let item = comment();
+<p class="vv-meta">{{ copy.cited }}: «{{ item.quote }}»</p>
+<p>{{ item.rationale }}</p>
+@if (item.thread.length) {
+  <div class="review-thread" [class.review-thread-updated]="item.proposalUpdated">
+    @for (message of item.thread; track $index) {
+      <span><strong>{{ message.author === 'author' ? copy.you : copy.claude }}</strong>&ngsp;{{ message.text }}</span>
+    }
+  </div>
+  @if (item.proposal !== null) {
+    <p class="review-quote"><span class="vv-del">{{ item.quote }}</span>&ngsp;<span class="vv-add">{{ item.proposal }}</span></p>
+  }
+}
+<p class="vv-meta" role="status" [hidden]="item.proposal === null">{{ copy.stale }}</p>

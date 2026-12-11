@@ -80,6 +80,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const connectedMeasures = await connected.page.evaluate(connectionMeasures);
       const states = await renderer.render(`${prefix}EstadosRevision`, { height: 2200 });
       const expectedDialog = await states.page.evaluate(dialogMeasures);
+      // discuss-4 enables the norm lens for review, superseding the artboard's unchecked note.
+      expectedDialog[expectedDialog.length - 1] = ['Norma', true];
       const limit = await states.page.evaluate(limitMeasures);
       const connections = await renderer.render(`${prefix}EstadosConexiones`);
       const error = await connections.page.evaluate(errorCardMeasures);

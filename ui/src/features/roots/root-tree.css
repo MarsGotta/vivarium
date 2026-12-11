@@ -1,0 +1,85 @@
+:host {
+  display: contents;
+}
+
+.root-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.root-row-name {
+  flex: 1 1 auto;
+}
+
+.root-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.root-row {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.root-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.root-row ki-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-ink-2);
+  flex: none;
+}
+
+.root-row:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: -2px;
+}
+
+.root-row:hover {
+  background: var(--vv-sunk);
+}
+
+.root-row[aria-current="page"] {
+  background: var(--vv-moss-tint);
+}
+
+.vv-grip ki-icon {
+  width: 12px;
+  height: 14px;
+  color: var(--vv-ink-3);
+}
+
+.root-row:focus-visible .vv-grip {
+  opacity: 1;
+}
+
+.vv-group-h .vv-row-add {
+  display: inline-flex;
+  opacity: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vv-group-h:hover .vv-row-add, .vv-row-add:focus-visible {
+  opacity: 1;
+}
+
+.vv-row-add:hover {
+  background: var(--vv-sunk-2);
+}
+
+.vv-row-add ki-icon {
+  width: 14px;
+  height: 14px;
+}

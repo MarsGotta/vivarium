@@ -1,0 +1,26 @@
+<div class="composer-wrap">
+  <div class="composer" [class.disconnected]="chat.disconnected()" [class.compact]="chat.disconnected() || waiting() || usageLimit()">
+    @if (chat.disconnected()) {
+      <span>{{ copy.disconnectedInput }}</span>
+      <ki-icon-button variant="primary" size="sm" [label]="copy.send" disabled><ki-icon name="arrow-up" /></ki-icon-button>
+    } @else if (waiting()) {
+      <span>{{ copy.canKeepWriting }}</span>
+      <ki-button variant="secondary" size="sm" (click)="chat.stop()">{{ copy.stop }}</ki-button>
+    } @else if (usageLimit()) {
+      <span>{{ returns() }}</span>
+    } @else {
+      @if (branchLabel()) { <span class="branch">{{ branchLabel() }}</span> }
+      @if (chat.draft().selection; as selected) { <span class="quote">«{{ selected.quote }}»</span> }
+      <textarea #input rows="2" [attr.aria-label]="copy.message" [placeholder]="chat.draft().selection ? copy.askSelection : copy.placeholder"
+        [value]="chat.draft().text" [disabled]="inputDisabled()" spellcheck="false" autocorrect="off" autocapitalize="off"
+        (input)="chat.setText(input.value)" (keydown.enter)="onKey($event)"></textarea>
+      <div class="composer-actions">
+        @if (thinking()) {
+          <ki-button variant="secondary" size="sm" (click)="chat.stop()"><ki-icon name="square" slot="start" />{{ copy.stop }}</ki-button>
+        } @else {
+          <ki-icon-button variant="primary" size="sm" [label]="copy.send" [disabled]="chat.blocked() || !chat.branch() || !chat.draft().text.trim()" (click)="chat.send()"><ki-icon name="arrow-up" /></ki-icon-button>
+        }
+      </div>
+    }
+  </div>
+</div>

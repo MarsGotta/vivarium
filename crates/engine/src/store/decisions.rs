@@ -45,6 +45,21 @@ pub(crate) enum Action<'a> {
         reason: Option<CommentReason>,
         decided_by: CommentAuthor,
     },
+    AcceptChatProposal {
+        proposal_id: &'a str,
+        quote: &'a str,
+        proposed: &'a str,
+        accepted: &'a str,
+        rewritten: bool,
+        proposed_by: CommentAuthor,
+        decided_by: CommentAuthor,
+    },
+    RejectChatProposal {
+        proposal_id: &'a str,
+        quote: &'a str,
+        proposed: &'a str,
+        decided_by: CommentAuthor,
+    },
     AcceptClose {
         proposal_id: &'a str,
         target: &'a str,

@@ -29,11 +29,18 @@ pub struct BranchInfo {
 /// Reads a front matter as a branch: only a file with `type: Branch` and a level the kit defines is one.
 #[must_use]
 pub fn read_branch(front: &str, kit: &Kit) -> Option<BranchInfo> {
+    let info = read_branch_header(front)?;
+    kit.level(&info.level)?;
+    Some(info)
+}
+
+/// Reads a branch's own metadata when its kit definition is unavailable.
+#[must_use]
+pub fn read_branch_header(front: &str) -> Option<BranchInfo> {
     if field(front, "type")? != "Branch" {
         return None;
     }
-    let level = field(front, "x-vivarium-level")?;
-    kit.level(&level)?;
+    let level = field(front, "x-vivarium-level").filter(|level| !level.trim().is_empty())?;
     let order = field(front, "x-vivarium-order").and_then(|value| value.parse().ok());
     let status = field(front, "status").and_then(|value| match value.as_str() {
         "draft" => Some(Status::Draft),

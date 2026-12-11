@@ -73,7 +73,7 @@ impl RootHeader<'_> {
         Some(next)
     }
 
-    fn items(&self, key: &str) -> Option<&[MarkedYaml<'_>]> {
+    pub(super) fn items(&self, key: &str) -> Option<&[MarkedYaml<'_>]> {
         self.node(key)?.data.as_sequence().map(Vec::as_slice)
     }
 

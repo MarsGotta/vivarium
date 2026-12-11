@@ -1,0 +1,28 @@
+<div class="card">
+  <p class="vv-eyebrow">{{ heading() }}</p>
+  @let change = markup();
+  <p class="diff">{{ change.prefix }}@if (change.removed) {<del class="vv-del">{{ change.removed }}</del>}@if (change.added) {<ins class="vv-add">{{ change.added }}</ins>}{{ change.suffix }}</p>
+  @if (edited() !== null) {
+    <textarea #replacement [attr.aria-label]="copy.replacement" [value]="edited()" rows="3"
+      spellcheck="false" autocorrect="off" autocapitalize="off" (input)="edited.set(replacement.value)"></textarea>
+  }
+  @if (status() === 'open') {
+    <div class="actions">
+      @if (pending()?.applied) {
+        <ki-button variant="primary" size="sm" [disabled]="chat.blocked()" (click)="accept()">{{ copy.retry }}</ki-button>
+      } @else if (pending()?.replacement === null) {
+        <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.retry }}</ki-button>
+      } @else {
+        <ki-button variant="primary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="accept()">{{ copy.accept }}</ki-button>
+        @if (edited() === null) {
+          <ki-button variant="secondary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="edited.set(replacement())">{{ copy.edit }}</ki-button>
+        } @else {
+          <ki-button variant="secondary" size="sm" (click)="edited.set(null)">{{ copy.cancel }}</ki-button>
+        }
+        <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.reject }}</ki-button>
+      }
+    </div>
+  } @else {
+    <span class="vv-meta">{{ status() === 'accepted' ? copy.accepted : copy.rejected }}</span>
+  }
+</div>
