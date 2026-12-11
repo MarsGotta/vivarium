@@ -12,6 +12,7 @@ use super::{ChatAnchor, ChatBranch, ChatProposal, ChatStage, ChatTurn, ChatUpdat
 use crate::ai::{
     self, Vivarium,
     claude::{ChatOutput, Jobs},
+    draft::DraftProposal,
     review::{self, AgentRun},
 };
 use crate::engine::{EngineEvent, lock};
@@ -34,6 +35,7 @@ pub(in crate::ai) struct Scope {
     pub(in crate::ai) anchor: Option<ChatAnchor>,
     pub(in crate::ai) stop: CancellationToken,
     connected: CancellationToken,
+    pub(in crate::ai) drafting: bool,
     live: Mutex<Live>,
 }
 
@@ -47,16 +49,26 @@ struct Live {
     documents: Vec<ChatProposal>,
     prose: Vec<ProseProposal>,
     prose_refused: bool,
+    draft: Option<DraftProposal>,
 }
 
 impl Scope {
     fn new(turn: &ChatTurn, root_types: Arc<[RootType]>) -> Self {
+        let mut scope = Self::bare(turn.branch.clone(), root_types, false);
+        scope.quote.clone_from(&turn.quote);
+        scope.selection.clone_from(&turn.selection);
+        scope.anchor.clone_from(&turn.anchor);
+        scope
+    }
+
+    fn bare(branch: ChatBranch, root_types: Arc<[RootType]>, drafting: bool) -> Self {
         Self {
-            branch: turn.branch.clone(),
+            branch,
             root_types,
-            quote: turn.quote.clone(),
-            selection: turn.selection.clone(),
-            anchor: turn.anchor.clone(),
+            quote: None,
+            selection: None,
+            anchor: None,
+            drafting,
             stop: CancellationToken::new(),
             connected: CancellationToken::new(),
             live: Mutex::default(),
@@ -93,6 +105,15 @@ impl Scope {
         lock(&self.live).prose_refused = true;
     }
 
+    pub(in crate::ai) fn stage_draft(&self, proposal: DraftProposal) -> bool {
+        let mut live = lock(&self.live);
+        if live.draft.is_some() {
+            return false;
+        }
+        live.draft = Some(proposal);
+        true
+    }
+
     fn output(&self, output: ChatOutput<'_>) {
         let mut live = lock(&self.live);
         match output {
@@ -100,9 +121,11 @@ impl Scope {
                 live.model = model.map(str::to_owned);
                 self.connected.cancel();
             }
-            ChatOutput::Text(text) => live.answer.push_str(text),
-            ChatOutput::ResultText(text) if live.answer.is_empty() => live.answer.push_str(text),
-            ChatOutput::ResultText(_) => {}
+            ChatOutput::Text(text) if !self.drafting => live.answer.push_str(text),
+            ChatOutput::ResultText(text) if !self.drafting && live.answer.is_empty() => {
+                live.answer.push_str(text)
+            }
+            ChatOutput::Text(_) | ChatOutput::ResultText(_) => {}
             ChatOutput::ResetAt(at) => live.reset_at = at,
         }
         live.sequence += 1;
@@ -146,6 +169,35 @@ pub(crate) fn start(
             keep(&mut conversation, prose);
             running.store(false, std::sync::atomic::Ordering::Release);
             publish(&events, &work_id, conversation);
+        },
+    )
+}
+
+pub(crate) fn start_draft(
+    server: Vivarium,
+    jobs: Arc<Jobs>,
+    branch: ChatBranch,
+    audit: Arc<ReviewIntegrity>,
+    prompt: String,
+    keep: impl FnOnce(ChatStage, Option<DraftProposal>) -> Box<dyn FnOnce()> + Send + 'static,
+) -> io::Result<AgentRun> {
+    let scope = Arc::new(Scope::bare(branch, Arc::from([]), true));
+    review::spawn(
+        "vivarium-draft",
+        scope.stop.clone(),
+        move |running, runtime| {
+            let mut stage = runtime.block_on(run(server, &jobs, &scope, &audit, &prompt, || {}));
+            let proposal = if stage == ChatStage::Done {
+                lock(&scope.live).draft.take()
+            } else {
+                None
+            };
+            if stage == ChatStage::Done && proposal.is_none() {
+                stage = ChatStage::Error;
+            }
+            let publish = keep(stage, proposal);
+            running.store(false, std::sync::atomic::Ordering::Release);
+            publish();
         },
     )
 }

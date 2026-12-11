@@ -105,9 +105,10 @@ for (const [appearance, drawing] of [['light', 'Cierre'], ['dark', 'OscuroCierre
       assert.deepEqual(shown.buttons, expected.buttons);
       assert.deepEqual(shown.trail, expected.trail);
       assert.deepEqual(shown.barIcons, expected.barIcons);
-      // These shared status items have no implementation in the app yet.
+      // The health item has no implementation in the app yet. Corrected for dictate-6 ("the bottom bar's button ... match the
+      // artboards"): the dictation button and its shortcut are shown, so the bar no longer reserves their room.
       assert.deepEqual(expected.futureStatus, [true, true]);
-      assert.deepEqual(shown.futureStatus, [false, false]);
+      assert.deepEqual(shown.futureStatus, [false, true]);
       assert.deepEqual(shown.footerButtons.map((button) => button.label), expected.footerButtons.map((button) => button.label));
       const differences = new Differences(drawing);
       shown.elements.forEach(({ box, style }, i) => {

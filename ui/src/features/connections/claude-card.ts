@@ -8,7 +8,7 @@ import { ConnectionsStore } from '../../state/connections.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiButton, KiCard, KiIcon, KiProgress, KiStatus],
   templateUrl: './claude-card.html',
-  styleUrl: './claude-card.css',
+  styleUrl: './connection-card.css',
 })
 export class ClaudeCard {
   protected readonly store = inject(ConnectionsStore);

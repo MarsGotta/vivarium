@@ -193,9 +193,15 @@
   line-height: 24px;
 }
 
-/* Keep the service region the height drawn for all three cards. */
+/* Keep the service region the height drawn for all three cards, with the cards drawn 12 points apart. */
 .services {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-height: 256px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .connected .services {

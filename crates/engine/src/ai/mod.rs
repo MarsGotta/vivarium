@@ -3,6 +3,9 @@
 pub(crate) mod chat;
 pub(crate) mod claude;
 pub(crate) mod close;
+mod codex;
+pub(crate) mod draft;
+pub(crate) mod migration;
 pub(crate) mod review;
 mod server;
 #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
@@ -26,9 +29,9 @@ pub(crate) type CommentWriter = Arc<
     dyn Fn(
             &store::Directory,
             &Path,
-            &Proposal<'_>,
+            &[Proposal<'_>],
             Option<&review::Scope>,
-        ) -> Result<Comment, EngineError>
+        ) -> Result<Vec<Comment>, EngineError>
         + Send
         + Sync,
 >;

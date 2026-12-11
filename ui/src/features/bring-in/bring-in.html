@@ -1,0 +1,14 @@
+<div class="vv-window screen">
+  <header class="bar" data-tauri-drag-region>
+    <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+    <span class="title">{{ copy.title }}</span>
+  </header>
+  @if (store.screen() === 'proposal') {
+    <vv-proposal-step />
+  } @else {
+    <vv-bring-in-page />
+    @if (store.screen() === 'inventory' || store.screen() === 'choose' || store.screen() === 'plan') {
+      <vv-bring-in-footer />
+    }
+  }
+</div>

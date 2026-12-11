@@ -1,0 +1,10 @@
+@if (store.view(); as view) {
+  <section class="frame" [attr.aria-label]="copy.applyingTitle">
+    <h1>{{ copy.applyingTitle }}</h1>
+    <ki-progress [value]="percent()" [label]="copy.applyingLabel" />
+    <div class="line"><span class="current">{{ view.current }}</span><span class="vv-meta">{{ count() }}</span></div>
+    @if (view.versionSaved) {
+      <span class="vv-meta saved"><ki-icon name="check" aria-hidden="true" />{{ copy.versionSaved }}</span>
+    }
+  </section>
+}

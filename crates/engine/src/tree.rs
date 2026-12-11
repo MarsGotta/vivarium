@@ -1,6 +1,11 @@
 //! A work's branches on disk: which files are branches, how they nest, how they are ordered and
 //! numbered, and how a new one is added. The kit decides the levels; nothing here names one.
 
+mod locations;
+mod reorder;
+pub(crate) use locations::{LOCATIONS, Locations};
+pub(crate) use reorder::{movable, move_branch};
+
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -379,7 +384,7 @@ pub(crate) fn add_branch(
     let order = next_order(&siblings);
     inside_work(work, &dir)?;
     store::create_dir(&dir).map_err(|error| EngineError::SaveFailed(error.to_string()))?;
-    let file = create_file(store, &dir, level, order)?;
+    let file = create_file(store, work, &dir, level, order)?;
     let relative = file
         .strip_prefix(work)
         .map_err(|_| EngineError::Invalid("the new branch is outside the work".to_owned()))?;
@@ -425,13 +430,23 @@ fn container(nodes: &[Node], id: &str) -> Result<(Option<usize>, PathBuf), Engin
 
 fn create_file(
     store: &mut store::Store,
+    work: &Path,
     dir: &Path,
     level: &Level,
     order: u32,
 ) -> Result<PathBuf, EngineError> {
+    let locations = Locations::read(&store::Directory::open(work)?)?;
     let bytes = new_branch_file(level, order);
     for n in order..order.saturating_add(1000) {
         let file = dir.join(format!("{}-{n}.md", level.id));
+        let id = file
+            .strip_prefix(work)
+            .ok()
+            .and_then(Path::to_str)
+            .ok_or_else(|| EngineError::Invalid("branch path is not inside the work".to_owned()))?;
+        if !locations.available(id, None) {
+            continue;
+        }
         match store.create(&file, bytes.as_bytes()) {
             Ok(()) => return Ok(file),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}

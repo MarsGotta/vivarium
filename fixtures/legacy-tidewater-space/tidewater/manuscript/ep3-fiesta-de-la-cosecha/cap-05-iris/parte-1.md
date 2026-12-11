@@ -1,0 +1,11 @@
+---
+titulo: La verja
+estado: publicada
+fecha: 2026-11-28
+---
+
+Iris dejó el farol junto a la verja y no lo apagó, como si pensara bajar la cuesta otra vez antes de que amaneciera.
+
+Nora la esperaba en la cocina, con la radio encendida y el volumen tan bajo que solo se oía el zumbido.
+
+—Llegas tarde —dijo sin volverse.

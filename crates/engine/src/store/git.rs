@@ -57,6 +57,39 @@ impl Git {
         }
     }
 
+    pub(super) fn init(&self) -> io::Result<()> {
+        let mut command = self.command(
+            &[
+                "init",
+                "--quiet",
+                "--template=",
+                "--initial-branch=main",
+                "--ref-format=files",
+            ],
+            &[],
+            Writing::default(),
+        );
+        command
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env_remove("GIT_CONFIG_PARAMETERS")
+            .env_remove("GIT_CONFIG_COUNT");
+        output(&mut command, None)
+            .ok_or_else(|| io::Error::other("git could not start versions"))?;
+        Ok(())
+    }
+
+    pub(super) fn versioned_markdown(&self) -> impl Iterator<Item = (PathBuf, String)> {
+        let listing = self
+            .read(&["ls-tree", "-r", "-z", "--full-tree", "HEAD"], &[])
+            .unwrap_or_default();
+        listing
+            .split(|byte| *byte == 0)
+            .filter_map(blob_entry)
+            .collect::<Vec<_>>()
+            .into_iter()
+    }
+
     /// Whether the space keeps versions: there is a repository at its root.
     pub(crate) fn keeps(&self) -> bool {
         matches!(self.local, Ok(true))
@@ -223,6 +256,14 @@ fn configure_commit(command: &mut Command, writing: Writing<'_>) {
             .env("GIT_AUTHOR_DATE", date)
             .env("GIT_COMMITTER_DATE", date);
     }
+}
+
+fn blob_entry(line: &[u8]) -> Option<(PathBuf, String)> {
+    let (meta, path) = std::str::from_utf8(line).ok()?.split_once('\t')?;
+    let (kind, oid) = meta.split_once(" blob ")?;
+    let path = PathBuf::from(path);
+    (matches!(kind, "100644" | "100755") && super::library::is_markdown(&path))
+        .then(|| (path, oid.to_owned()))
 }
 
 fn restrict_environment(command: &mut Command) {

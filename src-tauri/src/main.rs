@@ -1,17 +1,18 @@
 //! Vivarium's Tauri wiring: starts the engine, hands it the folder the app was launched on, forwards
 //! its events to the window and exposes its capabilities as commands. No product logic lives here.
 
+mod author_folder;
 mod clipboard;
 mod clock;
 mod commands;
 #[cfg(debug_assertions)]
 mod debug_window;
+mod dictation;
 mod settings_window;
 mod shell;
 mod speech;
 mod spelling;
 
-use std::path::PathBuf;
 use std::sync::mpsc;
 
 use tauri::{Emitter, Manager};
@@ -33,10 +34,6 @@ fn main() {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (events, inbox) = mpsc::channel();
     let engine = Engine::start(events, clock::iso_now)?;
-    // The space is the folder given at launch; without one the library is empty.
-    if let Some(folder) = std::env::args_os().nth(1) {
-        engine.open_space(&PathBuf::from(folder));
-    }
     let builder = tauri::Builder::default()
         .manage(engine)
         .manage(shell::Closing::default());
@@ -54,7 +51,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg_attr(not(debug_assertions), allow(unused_mut))]
     let mut app = builder
         .setup(move |app| {
+            author_folder::restore(app.handle())?;
             forward(app.handle().clone(), inbox);
+            app.manage(dictation::Dictation::new(&app.path().app_data_dir()?));
             let window = app
                 .get_webview_window("main")
                 .ok_or("the main window does not exist")?;
@@ -62,7 +61,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             Ok(())
         })
         .on_window_event(shell::on_window_event)
-        .invoke_handler(commands::HANDLER)
+        .invoke_handler(commands::handler())
         .build(context)?;
     // Debug builds only: the accessory policy is set on the runtime before it runs. Tao applies the
     // activation policy as the app finishes launching, before the setup hook runs, so a policy set in
@@ -96,18 +95,44 @@ fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
             EngineEvent::ReviewProgress(progress) => {
                 let _ = handle.emit(REVIEW_PROGRESS_EVENT, progress);
             }
-            EngineEvent::ChatUpdated(update) => {
-                let _ = handle.emit("chat-updated", update);
+            event @ (EngineEvent::ChatUpdated(_) | EngineEvent::DraftUpdated(_)) => {
+                editorial(&handle, event);
             }
-            EngineEvent::VersionsChanged => {
-                let _ = handle.emit(VERSIONS_CHANGED_EVENT, ());
+            EngineEvent::MigrationChanged(folder) => {
+                let _ = handle.emit("migration-changed", folder);
             }
-            EngineEvent::AppearanceChanged(appearance) => {
-                let _ = handle.emit(APPEARANCE_CHANGED_EVENT, appearance);
-            }
-            EngineEvent::SpellingSettingsChanged => {
-                let _ = handle.emit("spelling-settings-changed", ());
-            }
+            other => forward_settings(&handle, other),
         });
     });
+}
+
+fn editorial(handle: &tauri::AppHandle, event: EngineEvent) {
+    match event {
+        EngineEvent::ChatUpdated(update) => {
+            let _ = handle.emit("chat-updated", update);
+        }
+        EngineEvent::DraftUpdated(update) => {
+            let _ = handle.emit("draft-updated", update);
+        }
+        _ => {}
+    }
+}
+
+/// The events about the author's settings and saved versions.
+fn forward_settings(handle: &tauri::AppHandle, event: EngineEvent) {
+    match event {
+        EngineEvent::VersionsChanged => {
+            let _ = handle.emit(VERSIONS_CHANGED_EVENT, ());
+        }
+        EngineEvent::AppearanceChanged(appearance) => {
+            let _ = handle.emit(APPEARANCE_CHANGED_EVENT, appearance);
+        }
+        EngineEvent::SpellingSettingsChanged => {
+            let _ = handle.emit("spelling-settings-changed", ());
+        }
+        event @ (EngineEvent::DictationModel(_) | EngineEvent::Dictation(_)) => {
+            dictation::forward(handle, event);
+        }
+        _ => {}
+    }
 }

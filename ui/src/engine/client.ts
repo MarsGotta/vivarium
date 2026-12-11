@@ -8,13 +8,20 @@ import type {
   Appearance,
   BlockEdit,
   BranchView,
+  BranchMove,
   ChatAction,
   ChatRequest,
   ChatUpdate,
   Conversation,
+  DraftAction,
+  DraftState,
+  DraftUpdate,
+  MovedBranch,
+  Preparation,
   CopyReceipt,
   ClaudeStatus,
   CloseDecision,
+  CodexStatus,
   CycleClose,
   CommentAction,
   CommentCard,
@@ -22,7 +29,14 @@ import type {
   CommentEditState,
   CommentPlacement,
   CommentReceipt,
+  DictationEvent,
+  DictationModel,
   ErrorCode,
+  GroupDecision,
+  GroupKind,
+  Migration,
+  MigrationOffer,
+  MigrationProblem,
   MapView,
   HealthFinding,
   MentionDraft,
@@ -47,6 +61,12 @@ import type {
   RootView,
   SaveReceipt,
   SpaceStatus,
+  CreatedTree,
+  FolderPreview,
+  NewTreeOptions,
+  SpaceChoice,
+  TreeDraft,
+  TreeReply,
   ListenSettings,
   SpeechControl,
   SpeechEvent,
@@ -57,11 +77,12 @@ import type {
   SpellingSettings,
   VersionList,
   VersionText,
+  VoiceView,
   WorkMetrics,
   WorkView,
 } from './bindings';
 
-const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'staleComment', 'invalid', 'io'];
+const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'staleComment', 'folderTaken', 'invalid', 'io'];
 
 /** What the engine refused, with the stable code the interface switches on. */
 export class EngineError extends Error {
@@ -102,6 +123,12 @@ function speechControl(control: SpeechControl): Promise<void> {
 }
 
 export const client = {
+  draftState: (workId: string, branchId: string) => call<DraftState>('draft_state', { workId, branchId }),
+  draftDirection: (workId: string, branchId: string) => call<string>('draft_direction', { workId, branchId }),
+  draftAction: (workId: string, branchId: string, action: DraftAction) =>
+    call<DraftState>('draft_action', { workId, branchId, action }),
+  onDraftUpdated: (handler: (update: DraftUpdate) => void) =>
+    listen<DraftUpdate>('draft-updated', ({ payload }) => handler(payload)),
   spellingSettings: (edit: SpellingEdit | null = null) => call<SpellingSettings>('spelling_settings', { edit }),
   onSpellingSettingsChanged: (handler: () => void): Promise<() => void> => listen('spelling-settings-changed', () => handler()),
   checkSpelling: (workId: string, paragraphs: SpellingParagraph[]) =>
@@ -110,6 +137,10 @@ export const client = {
   claudeAuth: (signIn: boolean) => call<ClaudeStatus>('claude_auth', { signIn }),
   cancelClaudeAuth: () => call<void>('cancel_claude_auth'),
   claudeSetup: () => call<void>('claude_setup'),
+  codexConnection: (login: boolean) => call<CodexStatus>('codex_connection', { login }),
+  cancelCodexLogin: () => call<void>('cancel_codex_login'),
+  startConsistency: (workId: string, branchId: string, revision: string) =>
+    call<void>('start_consistency', { workId, branchId, revision }),
   startReview: (workId: string, branchId: string, lenses: string[], selection: ReviewSelection | null) =>
     call<void>('start_review', { workId, branchId, lenses, selection }),
   discussComment: (workId: string, branchId: string, request: DiscussionRequest) =>
@@ -129,6 +160,27 @@ export const client = {
   speechControl,
   onSpeech: (handler: (event: SpeechEvent) => void): Promise<() => void> =>
     listen<SpeechEvent>('speech-phase', (event) => handler(event.payload)),
+  defaultAuthorFolder: () => call<string | null>('default_author_folder'),
+  pickAuthorFolder: () => call<string | null>('pick_author_folder'),
+  previewSpace: (folder: string) => call<FolderPreview>('preview_space', { folder }),
+  chooseSpace: (choice: SpaceChoice) => call<SpaceStatus>('choose_space', { choice }),
+  locateMissingWork: (id: string, folder: string) => call<void>('locate_missing_work', { id, folder }),
+  forgetMissingWork: (id: string) => call<void>('forget_missing_work', { id }),
+  newTreeOptions: () => call<NewTreeOptions>('new_tree_options'),
+  saveTreeDraft: (draft: TreeDraft) => call<void>('save_tree_draft', { draft }),
+  discardTreeDraft: (id: string) => call<void>('discard_tree_draft', { id }),
+  discussTree: (draft: TreeDraft, question: string) => call<TreeReply>('discuss_tree', { draft, question }),
+  createTree: (draft: TreeDraft) => call<CreatedTree>('create_tree', { draft }),
+  dictationModel: () => call<DictationModel>('dictation_model'),
+  dictationDownload: () => call<void>('dictation_download'),
+  dictationPause: () => call<void>('dictation_pause'),
+  dictationRemove: () => call<void>('dictation_remove'),
+  dictationStart: () => call<void>('dictation_start'),
+  dictationStop: () => call<void>('dictation_stop'),
+  onDictationModel: (handler: (model: DictationModel) => void): Promise<() => void> =>
+    listen<DictationModel>('dictation-model', (event) => handler(event.payload)),
+  onDictation: (handler: (event: DictationEvent) => void): Promise<() => void> =>
+    listen<DictationEvent>('dictation', (event) => handler(event.payload)),
   spaceStatus: () => call<SpaceStatus>('space_status'),
   // The text is saved, or there was none: the app may close.
   confirmClose: () => call<void>('confirm_close'),
@@ -180,6 +232,11 @@ export const client = {
     call<SaveReceipt>('fix_norm', { workId, branchId, base, placements }),
   addOptions: (workId: string, aroundId: string | null) => call<AddOption[]>('add_options', { workId, aroundId }),
   // Without a parent the branch goes at the top of the work.
+  setFocusChrome: (focused: boolean) => call<void>('set_focus_chrome', { focused }),
+  moveBranch: (workId: string, branchId: string, action: BranchMove) =>
+    call<MovedBranch>('move_branch', { workId, branchId, action }),
+  branchPreparation: (workId: string, branchId: string) =>
+    call<Preparation | null>('branch_preparation', { workId, branchId }),
   addBranch: (workId: string, parentId: string | null, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),
   // When the open branch's file last changed, and the versions that changed it, newest first.
   branchVersions: (workId: string, branchId: string) => call<VersionList>('branch_versions', { workId, branchId }),
@@ -194,6 +251,27 @@ export const client = {
   decideCycleClose: (workId: string, branchId: string, id: string, choice: CloseDecision) =>
     call<void>('decide_cycle_close', { workId, branchId, id, choice }),
   finishCycleClose: (workId: string, branchId: string) => call<void>('finish_cycle_close', { workId, branchId }),
+  migrationOffers: () => call<MigrationOffer[]>('migration_offers'),
+  migration: (folder: string) => call<Migration>('migration', { folder }),
+  /** Asks the AI for the proposal and waits for the run to end. */
+  runMigrationProposal: (folder: string) => call<ReviewStage>('run_migration_proposal', { folder }),
+  decideMigrationGroup: (folder: string, kind: GroupKind, decision: GroupDecision) =>
+    call<void>('decide_migration_group', { folder, kind, decision }),
+  correctMigrationItem: (folder: string, id: string, name: string, label: string | null) =>
+    call<void>('correct_migration_item', { folder, id, name, label }),
+  applyMigration: (folder: string) => call<MigrationProblem | null>('apply_migration', { folder }),
+  undoMigration: (folder: string) => call<string[]>('undo_migration', { folder }),
+  /** Calls `handler` each time the conversion of a folder made progress, ended or was undone. */
+  onMigrationChanged: (handler: (folder: string) => void): Promise<() => void> =>
+    listen<string>('migration-changed', (event) => handler(event.payload)),
+  /** The author's voice, shared across their works. */
+  voice: () => call<VoiceView>('voice'),
+  /** Turns "Polish my voice" on or off. */
+  setVoicePolish: (polish: boolean) => call<boolean>('set_voice_polish', { polish }),
+  /** Marks a passage of a branch as "this is it" for the ideal voice. */
+  markVoice: (workId: string, branchId: string, quote: string) => call<void>('mark_voice', { workId, branchId, quote }),
+  /** Edits the current voice's traits (`ideal` false) or what the ideal voice declares (`ideal` true) by hand. */
+  editVoice: (ideal: boolean, text: string) => call<void>('edit_voice', { ideal, text }),
   /** The appearance the space is shown in, or the one it is changed to. */
   appearance: (next: Appearance | null = null) => call<Appearance>('appearance', { next }),
   /** Calls `handler` each time the space's appearance is chosen, in this window or another. Returns how to stop. */

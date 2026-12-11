@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, resource, signal } from '@angular/core';
-import type { ClaudeStatus } from '../engine/bindings';
+import type { ClaudeStatus, CodexStatus } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 
 @Injectable({ providedIn: 'root' })
@@ -11,13 +11,26 @@ export class ConnectionsStore {
     loader: () => this.engine.claudeStatus(),
   });
   private readonly auth = signal<'connecting' | 'disconnecting' | null>(null);
+  private readonly codexRequest = signal(0);
+  private readonly codex = resource({
+    params: () => this.codexRequest() || undefined,
+    loader: () => this.engine.codexConnection(false),
+  });
+  private readonly codexLogin = signal(false);
+  readonly codexState = computed(() => this.codexLogin() ? 'connecting' : this.codexStatus()?.kind);
+  private readonly codexStatus = computed<CodexStatus | undefined>(() =>
+    this.codex.error() ? { kind: 'error' } : this.codex.value());
+  readonly codexConnected = computed(() => this.codexStatus()?.kind === 'connected');
+  readonly anyConnected = computed(() => this.connected() || this.codexConnected());
   readonly screen = signal<'welcome' | 'connections' | null>(null);
+  private readonly withoutAi = signal(false);
   readonly firstUse = signal(false);
   readonly setupFailed = signal(false);
   readonly state = computed(() => this.auth() ?? this.connection()?.kind ?? 'checking');
   readonly connection = computed<ClaudeStatus | undefined>(() =>
     this.status.error() ? { kind: 'error' } : this.status.value());
   readonly connected = computed(() => this.connection()?.kind === 'connected');
+  readonly available = computed(() => this.connected() && !this.withoutAi());
 
   constructor() {
     effect((onCleanup) => {
@@ -25,10 +38,14 @@ export class ConnectionsStore {
       const retry = setTimeout(() => this.refresh(), 60_000);
       onCleanup(() => clearTimeout(retry));
     });
+    effect((onCleanup) => {
+      if (this.screen() !== 'connections' || this.codexState() !== 'error') return;
+      const retry = setTimeout(() => this.refreshCodex(), 60_000);
+      onCleanup(() => clearTimeout(retry));
+    });
   }
 
   welcome(): void {
-    if (localStorage.getItem('vivarium-welcome') === 'seen') return;
     this.firstUse.set(true);
     this.screen.set('welcome');
   }
@@ -36,10 +53,16 @@ export class ConnectionsStore {
   open(): void {
     this.screen.set('connections');
     this.refresh();
+    this.refreshCodex();
   }
 
-  close(): void {
-    if (this.firstUse()) localStorage.setItem('vivarium-welcome', 'seen');
+  reopenOnboarding(): void {
+    this.firstUse.set(true);
+    this.open();
+  }
+
+  close(withoutAi = false): void {
+    this.withoutAi.set(withoutAi);
     this.firstUse.set(false);
     this.screen.set(null);
   }
@@ -59,6 +82,26 @@ export class ConnectionsStore {
     } finally {
       this.auth.set(null);
     }
+  }
+
+  refreshCodex(): void {
+    if (!this.codexLogin()) this.codexRequest.update((request) => request + 1);
+  }
+
+  async connectCodex(): Promise<void> {
+    if (this.codexLogin()) return;
+    this.codexLogin.set(true);
+    try {
+      this.codex.set(await this.engine.codexConnection(true));
+    } catch {
+      this.codex.set({ kind: 'error' });
+    } finally {
+      this.codexLogin.set(false);
+    }
+  }
+
+  async cancelCodex(): Promise<void> {
+    await this.engine.cancelCodexLogin();
   }
 
   async cancel(): Promise<void> {

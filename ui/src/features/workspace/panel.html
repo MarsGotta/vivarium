@@ -26,12 +26,12 @@
         <span class="vv-meta">{{ versions.hint }}</span>
       </div>
       <div class="list-wrap">
-        @if (list(); as shown) {
-          @if (shown.failed) {
+        @if (list() || drafts.versions().length) {
+          @if (list()?.failed && drafts.versions().length === 0) {
             <p class="vv-meta issue">{{ versions.unreadableList }}</p>
           } @else {
             <ki-list class="list" [label]="listLabel()" selection="single" [value]="selected()" (ki-change)="chosen($event)">
-              @for (row of shown.rows; track row.id) {
+              @for (row of rows(); track row.id) {
                 <ki-list-item [value]="row.id">{{ row.primary }}<span slot="secondary">{{ row.secondary }}</span></ki-list-item>
               }
             </ki-list>

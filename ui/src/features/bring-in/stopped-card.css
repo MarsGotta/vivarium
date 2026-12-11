@@ -1,0 +1,22 @@
+:host {
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+ki-card {
+  display: block;
+}
+
+h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--vv-ink-2);
+}

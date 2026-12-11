@@ -3,17 +3,21 @@
 
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    AddOption, AddedBranch, ApiError, Appearance, BlockEdit, BranchView, ChatAction, ChatRequest,
-    ClaudeStatus, CloseDecision, CommentAction, CommentCard, CommentEditState, CommentPlacement,
-    CommentReceipt, Conversation, CopyReceipt, CycleClose, DiscussionRequest, Engine, EngineError,
-    ErrorCode, ListenSettings, MapView, NormReport, PlannedReceipt, PublishInfo, PublishReceipt,
-    Resume, ReviewSelection, ReviewStage, RootCatalogue, RootEdits, RootView, SaveReceipt,
-    SpaceStatus, SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph,
-    SpellingSettings, VersionList, VersionText, WorkView,
+    AddOption, AddedBranch, ApiError, Appearance, BlockEdit, BranchMove, BranchView, ChatAction,
+    ChatRequest, ClaudeStatus, CloseDecision, CodexStatus, CommentAction, CommentCard,
+    CommentEditState, CommentPlacement, CommentReceipt, Conversation, CopyReceipt, CreatedTree,
+    CycleClose, DictationModel, DiscussionRequest, DraftAction, DraftState, Engine, EngineError,
+    ErrorCode, FolderPreview, GroupDecision, GroupKind, ListenSettings, MapView, Migration,
+    MigrationOffer, MigrationProblem, MovedBranch, NewTreeOptions, NormReport, PlannedReceipt,
+    Preparation, PublishInfo, PublishReceipt, Resume, ReviewSelection, ReviewStage, RootCatalogue,
+    RootEdits, RootView, SaveReceipt, SpaceChoice, SpaceStatus, SpeechControl, SpeechVoice,
+    SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings, TreeDraft, TreeReply,
+    VersionList, VersionText, VoicePart, VoiceView, WorkView,
 };
 
 use crate::{
-    clipboard, clock,
+    author_folder, clipboard, clock,
+    dictation::Dictation,
     shell::{self, Closing},
     speech, spelling,
 };
@@ -38,6 +42,81 @@ where
 #[tauri::command]
 async fn space_status(engine: State<'_, Engine>) -> Reply<SpaceStatus> {
     blocking(&engine, |engine| Ok(engine.space_status())).await
+}
+
+#[tauri::command]
+fn default_author_folder(app: AppHandle) -> Option<String> {
+    use tauri::Manager;
+    app.path()
+        .document_dir()
+        .ok()
+        .and_then(|path| path.into_os_string().into_string().ok())
+}
+
+#[tauri::command]
+async fn pick_author_folder(app: AppHandle) -> Reply<Option<String>> {
+    author_folder::pick(&app)
+        .await
+        .map_err(|error| EngineError::Io(error.to_string()).to_api())
+}
+
+#[tauri::command]
+async fn preview_space(engine: State<'_, Engine>, folder: String) -> Reply<FolderPreview> {
+    blocking(&engine, move |engine| engine.preview_space(&folder)).await
+}
+
+#[tauri::command]
+async fn choose_space(engine: State<'_, Engine>, choice: SpaceChoice) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| engine.choose_space(choice)).await
+}
+
+#[tauri::command]
+async fn forget_missing_work(engine: State<'_, Engine>, id: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.forget_missing_work(&id);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn locate_missing_work(engine: State<'_, Engine>, id: String, folder: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.locate_missing_work(&id, &folder)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn new_tree_options(engine: State<'_, Engine>) -> Reply<NewTreeOptions> {
+    blocking(&engine, |engine| engine.new_tree_options()).await
+}
+
+#[tauri::command]
+async fn save_tree_draft(engine: State<'_, Engine>, draft: TreeDraft) -> Reply<()> {
+    blocking(&engine, move |engine| engine.save_tree_draft(&draft)).await
+}
+
+#[tauri::command]
+async fn discard_tree_draft(engine: State<'_, Engine>, id: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.discard_tree_draft(&id)).await
+}
+
+#[tauri::command]
+async fn discuss_tree(
+    engine: State<'_, Engine>,
+    draft: TreeDraft,
+    question: String,
+) -> Reply<TreeReply> {
+    engine
+        .discuss_tree(draft, question)
+        .await
+        .map_err(|error| error.to_api())
+}
+
+#[tauri::command]
+async fn create_tree(engine: State<'_, Engine>, draft: TreeDraft) -> Reply<CreatedTree> {
+    blocking(&engine, move |engine| engine.create_tree(&draft)).await
 }
 
 #[tauri::command]
@@ -222,6 +301,31 @@ async fn add_branch(
 }
 
 #[tauri::command]
+async fn move_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    action: BranchMove,
+) -> Reply<MovedBranch> {
+    blocking(&engine, move |engine| {
+        engine.move_branch(&work_id, &branch_id, &action)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn branch_preparation(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<Option<Preparation>> {
+    blocking(&engine, move |engine| {
+        engine.branch_preparation(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn publish_info(
     engine: State<'_, Engine>,
     work_id: String,
@@ -354,6 +458,29 @@ async fn claude_setup(engine: State<'_, Engine>) -> Reply<()> {
 }
 
 #[tauri::command]
+async fn codex_connection(engine: State<'_, Engine>, login: bool) -> Reply<CodexStatus> {
+    Ok(engine.codex_connection(login).await)
+}
+
+#[tauri::command]
+fn cancel_codex_login(engine: State<'_, Engine>) {
+    engine.cancel_codex_login();
+}
+
+#[tauri::command]
+async fn start_consistency(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    revision: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.start_consistency(work_id, branch_id, revision)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn cycle_close(
     engine: State<'_, Engine>,
     work_id: String,
@@ -401,6 +528,64 @@ async fn finish_cycle_close(
         engine.finish_cycle_close(&work_id, &branch_id)
     })
     .await
+}
+
+#[tauri::command]
+async fn migration_offers(engine: State<'_, Engine>) -> Reply<Vec<MigrationOffer>> {
+    blocking(&engine, |engine| Ok(engine.migration_offers())).await
+}
+
+#[tauri::command]
+async fn migration(engine: State<'_, Engine>, folder: String) -> Reply<Migration> {
+    blocking(&engine, move |engine| engine.migration(&folder)).await
+}
+
+#[tauri::command]
+async fn run_migration_proposal(engine: State<'_, Engine>, folder: String) -> Reply<ReviewStage> {
+    blocking(&engine, move |engine| {
+        engine.run_migration_proposal(&folder)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn decide_migration_group(
+    engine: State<'_, Engine>,
+    folder: String,
+    kind: GroupKind,
+    decision: GroupDecision,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.decide_migration_group(&folder, kind, decision)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn correct_migration_item(
+    engine: State<'_, Engine>,
+    folder: String,
+    id: String,
+    name: String,
+    label: Option<String>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.correct_migration_item(&folder, &id, &name, label)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn apply_migration(
+    engine: State<'_, Engine>,
+    folder: String,
+) -> Reply<Option<MigrationProblem>> {
+    blocking(&engine, move |engine| engine.apply_migration(&folder)).await
+}
+
+#[tauri::command]
+async fn undo_migration(engine: State<'_, Engine>, folder: String) -> Reply<Vec<String>> {
+    blocking(&engine, move |engine| engine.undo_migration(&folder)).await
 }
 
 #[tauri::command]
@@ -494,6 +679,43 @@ async fn appearance(engine: State<'_, Engine>, next: Option<Appearance>) -> Repl
     blocking(&engine, move |engine| engine.appearance(next)).await
 }
 
+/// The author's voice, shared across their works.
+#[tauri::command]
+async fn voice(engine: State<'_, Engine>) -> Reply<VoiceView> {
+    blocking(&engine, |engine| engine.voice()).await
+}
+
+/// Turns "Polish my voice" on or off.
+#[tauri::command]
+async fn set_voice_polish(engine: State<'_, Engine>, polish: bool) -> Reply<bool> {
+    blocking(&engine, move |engine| engine.set_voice_polish(polish)).await
+}
+
+/// Marks a passage of a branch as "this is it" for the ideal voice.
+#[tauri::command]
+async fn mark_voice(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    quote: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.mark_voice(&work_id, &branch_id, &quote)
+    })
+    .await
+}
+
+/// Edits the current voice's traits, or what the ideal voice declares, by hand.
+#[tauri::command]
+async fn edit_voice(engine: State<'_, Engine>, ideal: bool, text: String) -> Reply<()> {
+    let part = if ideal {
+        VoicePart::Ideal
+    } else {
+        VoicePart::Current
+    };
+    blocking(&engine, move |engine| engine.edit_voice(part, &text)).await
+}
+
 /// Sets the planned delivery date of the open branch, or clears it when no date is given.
 #[tauri::command]
 async fn set_branch_planned(
@@ -507,6 +729,17 @@ async fn set_branch_planned(
         engine.set_branch_planned(&work_id, &branch_id, planned.as_deref(), &base)
     })
     .await
+}
+
+#[tauri::command]
+fn set_focus_chrome<R: tauri::Runtime>(
+    window: tauri::WebviewWindow<R>,
+    focused: bool,
+) -> Reply<()> {
+    shell::set_focus_chrome(&window, focused).map_err(|detail| ApiError {
+        code: ErrorCode::Io,
+        detail: Some(detail.to_string()),
+    })
 }
 
 /// Opens the Settings window beside the main one, or brings it to the front when it is open.
@@ -550,6 +783,40 @@ fn speech_voices() -> Reply<Vec<SpeechVoice>> {
 #[tauri::command]
 fn speech_control(engine: State<'_, Engine>, control: SpeechControl) -> Reply<()> {
     speech::control(&engine, control).map_err(|error| error.to_api())
+}
+
+#[tauri::command]
+fn dictation_model(dictation: State<'_, Dictation>) -> DictationModel {
+    dictation.model()
+}
+
+#[tauri::command]
+fn dictation_download(engine: State<'_, Engine>, dictation: State<'_, Dictation>) {
+    dictation.download(&engine);
+}
+
+#[tauri::command]
+fn dictation_pause(dictation: State<'_, Dictation>) {
+    dictation.pause();
+}
+
+#[tauri::command]
+async fn dictation_remove(engine: State<'_, Engine>, dictation: State<'_, Dictation>) -> Reply<()> {
+    let (engine, dictation) = (engine.inner().clone(), dictation.inner().clone());
+    tauri::async_runtime::spawn_blocking(move || dictation.remove(&engine))
+        .await
+        .map_err(|error| EngineError::Io(error.to_string()).to_api())?
+        .map_err(|error| error.to_api())
+}
+
+#[tauri::command]
+fn dictation_start(engine: State<'_, Engine>, dictation: State<'_, Dictation>) {
+    dictation.start(&engine);
+}
+
+#[tauri::command]
+fn dictation_stop(dictation: State<'_, Dictation>) {
+    dictation.stop();
 }
 
 #[tauri::command]
@@ -659,72 +926,244 @@ async fn save_root(
     .await
 }
 
-/// Every command the UI may call.
-pub(crate) const HANDLER: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
-    space_status,
-    confirm_close,
-    open_work,
-    serve_work,
-    resume,
-    clock_now,
-    close_work,
-    open_branch,
-    peek_branch,
-    branch_comments,
-    save_branch,
-    comment_action,
-    copy_for_publishing,
-    check_norm,
-    fix_norm,
-    publish_info,
-    publish_branch,
-    add_options,
-    add_branch,
-    branch_versions,
-    version_text,
-    restore_version,
-    check_spelling,
-    spelling_settings,
-    claude_status,
-    claude_auth,
-    cancel_claude_auth,
-    claude_setup,
-    start_review,
-    discuss_comment,
-    conversations,
-    start_chat,
-    stop_chat,
-    decide_chat,
-    cycle_close,
-    run_cycle_close,
-    decide_cycle_close,
-    finish_cycle_close,
-    cancel_review,
-    listen_settings,
-    speech_voices,
-    speech_control,
-    list_roots,
-    open_root,
-    branch_mentions,
-    mention_preview,
-    root_mentions,
-    work_map,
-    work_metrics,
-    project_health,
-    dismiss_mention,
-    preview_root,
-    create_root,
-    save_root,
-    rename_root,
-    create_root_group,
-    reorder_roots,
-    move_root_to_group,
-    appearance,
-    set_branch_planned,
-    open_settings,
-    #[cfg(debug_assertions)]
-    debug_appearance
+const ROOT_COMMANDS: &[&str] = &[
+    "list_roots",
+    "open_root",
+    "preview_root",
+    "create_root",
+    "save_root",
+    "rename_root",
+    "create_root_group",
+    "reorder_roots",
+    "move_root_to_group",
+    "work_map",
+    "work_metrics",
+    "project_health",
+    "branch_mentions",
+    "mention_preview",
+    "root_mentions",
+    "dismiss_mention",
 ];
+
+const SPACE_COMMANDS: &[&str] = &[
+    "space_status",
+    "voice",
+    "set_voice_polish",
+    "mark_voice",
+    "edit_voice",
+    "dictation_model",
+    "dictation_download",
+    "dictation_pause",
+    "dictation_remove",
+    "dictation_start",
+    "dictation_stop",
+    "default_author_folder",
+    "pick_author_folder",
+    "preview_space",
+    "choose_space",
+    "forget_missing_work",
+    "locate_missing_work",
+    "new_tree_options",
+    "save_tree_draft",
+    "discard_tree_draft",
+    "discuss_tree",
+    "create_tree",
+];
+
+/// Every command the UI may call.
+pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    let agents = agent_handler();
+    let workspace = workspace_handler();
+    let roots = roots_handler();
+    let space = space_handler();
+    move |invoke| match invoke.message.command() {
+        "cycle_close"
+        | "run_cycle_close"
+        | "decide_cycle_close"
+        | "finish_cycle_close"
+        | "start_review"
+        | "cancel_review"
+        | "start_consistency"
+        | "cancel_claude_auth"
+        | "cancel_codex_login"
+        | "discuss_comment"
+        | "conversations"
+        | "start_chat"
+        | "stop_chat"
+        | "decide_chat"
+        | "draft_state"
+        | "draft_direction"
+        | "draft_action"
+        | "migration_offers"
+        | "migration"
+        | "run_migration_proposal"
+        | "decide_migration_group"
+        | "correct_migration_item"
+        | "apply_migration"
+        | "undo_migration" => agents(invoke),
+        name if name.starts_with("claude_") || name.starts_with("codex_") => agents(invoke),
+        name if ROOT_COMMANDS.contains(&name) => roots(invoke),
+        name if SPACE_COMMANDS.contains(&name) => space(invoke),
+        _ => workspace(invoke),
+    }
+}
+
+fn agent_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        claude_status,
+        claude_auth,
+        cancel_claude_auth,
+        claude_setup,
+        codex_connection,
+        cancel_codex_login,
+        start_consistency,
+        cycle_close,
+        run_cycle_close,
+        decide_cycle_close,
+        finish_cycle_close,
+        start_review,
+        cancel_review,
+        discuss_comment,
+        conversations,
+        start_chat,
+        stop_chat,
+        decide_chat,
+        draft_state,
+        draft_direction,
+        draft_action,
+        migration_offers,
+        migration,
+        run_migration_proposal,
+        decide_migration_group,
+        correct_migration_item,
+        apply_migration,
+        undo_migration,
+    ]
+}
+
+fn workspace_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        move_branch,
+        branch_preparation,
+        set_focus_chrome,
+        confirm_close,
+        open_work,
+        serve_work,
+        resume,
+        clock_now,
+        close_work,
+        open_branch,
+        peek_branch,
+        branch_comments,
+        save_branch,
+        comment_action,
+        copy_for_publishing,
+        check_norm,
+        fix_norm,
+        publish_info,
+        publish_branch,
+        add_options,
+        add_branch,
+        branch_versions,
+        version_text,
+        restore_version,
+        check_spelling,
+        spelling_settings,
+        listen_settings,
+        speech_voices,
+        speech_control,
+        appearance,
+        set_branch_planned,
+        open_settings,
+        #[cfg(debug_assertions)]
+        debug_appearance
+    ]
+}
+
+fn roots_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        list_roots,
+        open_root,
+        preview_root,
+        create_root,
+        save_root,
+        rename_root,
+        create_root_group,
+        reorder_roots,
+        move_root_to_group,
+        work_map,
+        work_metrics,
+        project_health,
+        branch_mentions,
+        mention_preview,
+        root_mentions,
+        dismiss_mention,
+    ]
+}
+
+fn space_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        space_status,
+        voice,
+        set_voice_polish,
+        mark_voice,
+        edit_voice,
+        dictation_model,
+        dictation_download,
+        dictation_pause,
+        dictation_remove,
+        dictation_start,
+        dictation_stop,
+        default_author_folder,
+        pick_author_folder,
+        preview_space,
+        choose_space,
+        forget_missing_work,
+        locate_missing_work,
+        new_tree_options,
+        save_tree_draft,
+        discard_tree_draft,
+        discuss_tree,
+        create_tree,
+    ]
+}
+
+#[tauri::command]
+async fn draft_state(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<DraftState> {
+    blocking(&engine, move |engine| {
+        engine.draft_state(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn draft_direction(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<String> {
+    blocking(&engine, move |engine| {
+        engine.draft_direction(&work_id, &branch_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn draft_action(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    action: DraftAction,
+) -> Reply<DraftState> {
+    blocking(&engine, move |engine| {
+        engine.draft_action(&work_id, &branch_id, action)
+    })
+    .await
+}
 
 #[tauri::command]
 async fn work_metrics(

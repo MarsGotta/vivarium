@@ -1,0 +1,69 @@
+:host {
+  display: block;
+  margin-top: var(--vv-s5);
+  margin-bottom: var(--vv-s8);
+}
+
+ki-card {
+  display: block;
+}
+
+.prepare-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--vv-text-ui);
+  color: var(--vv-ink);
+}
+
+.prepare-toggle ki-icon {
+  width: var(--vv-s4);
+  height: var(--vv-s4);
+  color: var(--vv-moss);
+}
+
+.prepare-toggle:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: var(--vv-s1);
+  border-radius: var(--vv-r-sm);
+}
+
+strong {
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+.prepare-context {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--vv-s5);
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  color: var(--vv-ink-2);
+  /* The card never pushes the prose off the first screen: a long plan scrolls inside it. */
+  max-height: calc(var(--vv-s5) * 4);
+  overflow-y: auto;
+}
+
+section {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s1);
+  overflow-wrap: anywhere;
+}
+
+p {
+  margin: 0;
+}
+
+.source {
+  white-space: pre-wrap;
+}

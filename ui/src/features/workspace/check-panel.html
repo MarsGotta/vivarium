@@ -15,11 +15,37 @@
       }
     </div>
   </section>
+  @if (consistency.result(); as run) {
+    @if (run.provider || consistencyNotice()) {
+      <section class="vv-phase">
+        <div class="vv-phase-h"><span class="vv-phase-n continuity-step">2</span>{{ consistencyCopy.heading }}<span class="vv-meta phase-done">{{ consistency.provider() }}</span></div>
+        @if (consistency.busy() && run.provider) {
+          <ki-progress indeterminate [label]="consistencyCopy.reading" />
+        }
+        @if (providerNotice(); as notice) {
+          <span class="vv-meta" role="status">{{ notice }}</span>
+        }
+        @if (consistencyNotice(); as notice) {
+          <span class="vv-meta" role="status">{{ notice }}</span>
+        } @else if (run.stage === 'done' && !run.commentsByLens[0] && !findings().length) {
+          <span class="vv-meta" role="status">{{ consistencyCopy.clear }}</span>
+        }
+        @for (finding of findings(); track finding.id) {
+          <vv-consistency-finding [item]="finding" />
+        }
+      </section>
+    }
+  }
 </div>
 @if (publishable()) {
   <div class="check-end">
     @if (!norm.stale()) {
-      <div class="end-summary"><ki-badge size="sm">{{ countLine() }}</ki-badge></div>
+      <div class="end-summary">
+        @if (findings().length) {
+          <ki-badge size="sm" tone="info">{{ continuityCount() }}</ki-badge>
+        }
+        <ki-badge size="sm">{{ countLine() }}</ki-badge>
+      </div>
     }
     <span class="vv-meta">{{ copy.nothingBlocks }}</span>
     <ki-button variant="primary" size="sm" (click)="markPublished()">{{ copy.markInPanel }}</ki-button>

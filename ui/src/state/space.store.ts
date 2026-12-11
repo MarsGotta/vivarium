@@ -8,11 +8,28 @@ export class SpaceStore {
   private readonly engine = inject(Engine);
   readonly status = signal<SpaceStatus | null>(null);
 
-  async load(): Promise<void> {
+  readonly versionPending = signal(false);
+  private loadId = 0;
+
+  apply(status: SpaceStatus): void {
+    this.loadId += 1;
+    this.status.set(status);
+  }
+
+  private pending: Promise<void> | null = null;
+
+  load(): Promise<void> {
+    this.pending ??= this.fetch().finally(() => { this.pending = null; });
+    return this.pending;
+  }
+
+  private async fetch(): Promise<void> {
+    const id = this.loadId;
     try {
-      this.status.set(await this.engine.spaceStatus());
+      const status = await this.engine.spaceStatus();
+      if (id === this.loadId) this.status.set(status);
     } catch {
-      this.status.set({ kind: 'none' });
+      if (id === this.loadId && this.status() === null) this.status.set({ kind: 'none' });
     }
   }
 }

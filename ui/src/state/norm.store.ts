@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import type { NormSlip } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
+import { ConsistencyStore } from './consistency.store';
 import { EditorBridge } from './editor-bridge';
 import { type Loaded, WorkStore } from './work.store';
 
@@ -22,6 +23,7 @@ interface NormState {
 export class NormStore {
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
+  private readonly consistency = inject(ConsistencyStore);
   private readonly bridge = inject(EditorBridge);
 
   private readonly state = signal<NormState | null>(null);
@@ -61,7 +63,8 @@ export class NormStore {
     // The check is async; the author may type before the result arrives. Capture the editor's
     // revision here so a late result is dropped when the text has moved on.
     const checkedAt = this.work.editSerial();
-    await this.runCheck(work.id, loaded, checkedAt);
+    const checked = await this.runCheck(work.id, loaded, checkedAt);
+    if (checked?.view.publishable) void this.consistency.start(work.id, checked);
   }
 
   /**
@@ -113,7 +116,7 @@ export class NormStore {
     this.bridge.editor?.clearNorm();
   }
 
-  private async runCheck(workId: string, checked: Loaded, checkedAt: number): Promise<void> {
+  private async runCheck(workId: string, checked: Loaded, checkedAt: number): Promise<Loaded | undefined> {
     const report = await this.engine.checkNorm(workId, checked.view.id).catch(() => null);
     if (!report || this.work.current()?.id !== checked.view.id) return;
     // The author may have typed while the check ran: the result belongs to the text as it was,
@@ -129,6 +132,7 @@ export class NormStore {
     }
     this.state.set({ loaded, checkedAt, slips: report.slips, stale: false });
     this.bridge.editor?.markNorm(report.slips);
+    return loaded;
   }
 
   private markStale(): void {

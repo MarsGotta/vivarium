@@ -1,0 +1,19 @@
+<section>
+  <div class="heading"><h2>{{ copy.ideal }}</h2><ki-button variant="quaternary" size="xs" [hidden]="editor.text() !== null" (click)="editor.begin(kind().declared)">{{ copy.edit }}</ki-button></div>
+  <span class="vv-meta kind">{{ copy.idealHint }}</span>
+  @if (editor.text(); as text) {
+    <label class="form">{{ copy.declaredField }}
+      <textarea rows="5" [value]="text" (input)="editor.type($event)" spellcheck="false"></textarea>
+    </label>
+    <div class="form-actions">
+      <ki-button variant="secondary" size="xs" [disabled]="voice.busy()" (click)="editor.save()">{{ copy.save }}</ki-button>
+      <ki-button variant="quaternary" size="xs" (click)="editor.cancel()">{{ copy.cancel }}</ki-button>
+    </div>
+  } @else {
+    <p class="declared" [hidden]="!kind().declared">{{ kind().declared }}</p>
+  }
+  @for (passage of kind().passages; track $index) {
+    <div class="quote">{{ passage.text }}</div>
+    <span class="vv-meta">{{ marked(passage.place) }}</span>
+  }
+</section>

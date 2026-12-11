@@ -1,0 +1,28 @@
+@if (store.view(); as view) {
+  <div class="head">
+    <div class="intro">
+      <h1>{{ copy.planTitle }}</h1>
+      <p>«{{ view.title }}», en <span class="mono">{{ view.location }}</span>. {{ copy.planIntro }}</p>
+    </div>
+    <div class="counts">
+      <span><strong>{{ view.inventory.bible }}</strong> {{ copy.counts[0] }}</span>
+      <span><strong>{{ view.inventory.manuscript }}</strong> {{ copy.counts[1] }}</span>
+      <span><strong>{{ view.inventory.toneAndSkills }}</strong> {{ copy.counts[2] }}</span>
+      <span><strong>{{ view.inventory.unrecognized.length }}</strong> {{ copy.counts[3] }}</span>
+    </div>
+  </div>
+
+  <div role="table" [attr.aria-label]="copy.planTable" class="table">
+    <div role="row" class="plan-row header">
+      <span role="columnheader">{{ copy.planColumns[0] }}</span><span aria-hidden="true"></span><span role="columnheader">{{ copy.planColumns[1] }}</span><span role="columnheader">{{ copy.planColumns[2] }}</span>
+    </div>
+    @for (row of view.plan; track row.from) {
+      <div role="row" class="plan-row">
+        <span role="cell" class="path">{{ row.from }}</span>
+        <ki-icon name="arrow-right" aria-hidden="true" />
+        <span role="cell" class="to"><span class="name">{{ row.to }}</span><span class="vv-meta">{{ row.detail }}</span></span>
+        <span role="cell" class="vv-meta">{{ copy.how[row.how] }}</span>
+      </div>
+    }
+  </div>
+}

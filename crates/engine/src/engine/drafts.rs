@@ -1,0 +1,264 @@
+//! Draft requests, version history and the explicit insertion into a saved branch.
+
+mod history;
+mod run;
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::{Engine, Open, State, advance_review, lock, refused};
+use crate::{
+    ai::{chat::ChatStage, draft::DraftNote, review::AgentRun},
+    error::EngineError,
+    payload::Run,
+    store::{self, Directory, Moment, review::Sidecar},
+};
+
+use history::{History, Pending, unsafe_placement};
+
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftCursor {
+    block_id: String,
+    offset: u32,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftVersion {
+    id: String,
+    created_at: String,
+    note: DraftNote,
+    paragraphs: Vec<Vec<Run>>,
+    discarded: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftState {
+    versions: Vec<DraftVersion>,
+    active: Option<String>,
+    cursor: Option<DraftCursor>,
+    stale: bool,
+    stage: Option<ChatStage>,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum DraftAction {
+    Request {
+        cursor: Option<DraftCursor>,
+        direction: String,
+    },
+    Again {
+        id: String,
+    },
+    Stop,
+    Restore {
+        id: String,
+    },
+    Edit {
+        id: String,
+        paragraphs: Vec<Vec<Run>>,
+    },
+    Accept {
+        id: String,
+    },
+    Discard {
+        id: String,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftUpdate {
+    work_id: String,
+    branch_id: String,
+    stage: ChatStage,
+}
+
+pub(super) struct RunningDraft {
+    branch: String,
+    worker: AgentRun,
+}
+
+impl RunningDraft {
+    pub(super) fn active(&self) -> bool {
+        self.worker.active()
+    }
+}
+
+impl Engine {
+    /// Reads the open branch's draft history and current generation state.
+    ///
+    /// # Errors
+    /// If this branch is no longer open or its draft file cannot be read.
+    pub fn draft_state(&self, work_id: &str, branch: &str) -> Result<DraftState, EngineError> {
+        let server = lock(&self.server);
+        let work = server.tools(work_id)?.directory();
+        let mut state = lock(&self.state);
+        let _files = store::review::lock_at(work)?;
+        let (open, store) = active(&mut state, work_id, branch)?;
+        let (mut file, mut history) = History::load(work, branch)?;
+        history.recover(&mut file, store, work, open)?;
+        let stage = server
+            .draft
+            .as_ref()
+            .filter(|run| run.branch == branch && run.active())
+            .map(|_| ChatStage::Thinking);
+        Ok(history.view(Some(open), stage))
+    }
+
+    /// Carries out an action on the branch's draft and returns its updated history.
+    ///
+    /// # Errors
+    /// If the branch or proposal changed, a run is active, or the store cannot write.
+    pub fn draft_action(
+        &self,
+        work_id: &str,
+        branch: &str,
+        action: DraftAction,
+    ) -> Result<DraftState, EngineError> {
+        match action {
+            DraftAction::Request { .. } | DraftAction::Again { .. } => {
+                self.start_draft(work_id, branch, action)
+            }
+            DraftAction::Stop => {
+                let mut server = lock(&self.server);
+                server.tools(work_id)?;
+                drop(server.draft.take_if(|run| run.branch == branch));
+                drop(server);
+                match self.draft_state(work_id, branch) {
+                    Err(EngineError::NotFound(_)) => Ok(DraftState::default()),
+                    result => result,
+                }
+            }
+            other => self.change_draft(work_id, branch, other),
+        }
+    }
+
+    fn change_draft(
+        &self,
+        work_id: &str,
+        branch: &str,
+        action: DraftAction,
+    ) -> Result<DraftState, EngineError> {
+        let path = self.work(work_id)?;
+        let work = Directory::open(&path)?;
+        let mut state = lock(&self.state);
+        let _files = store::review::lock_at(&work)?;
+        let (open, writer) = active(&mut state, work_id, branch)?;
+        let (mut file, mut history) = History::load(&work, branch)?;
+        history.recover(&mut file, writer, &work, open)?;
+        let change = Change {
+            file: &mut file,
+            writer,
+            work: &work,
+            history: &mut history,
+        };
+        let accepted = change.apply(open, action, &(self.now)())?;
+        let view = history.view(Some(open), None);
+        drop(_files);
+        drop(state);
+        if accepted {
+            self.version(Moment::Now);
+            self.refresh_mentions(&path, work_id);
+        }
+        Ok(view)
+    }
+}
+
+fn active<'a>(
+    state: &'a mut State,
+    work: &str,
+    branch: &str,
+) -> Result<(&'a mut Open, &'a mut store::Store), EngineError> {
+    let open = state
+        .open
+        .as_mut()
+        .filter(|open| open.work_id == work && open.branch_id == branch)
+        .ok_or_else(|| EngineError::NotFound(branch.to_owned()))?;
+    Ok((open, &mut state.store))
+}
+
+struct Change<'a> {
+    file: &'a mut Sidecar,
+    writer: &'a mut store::Store,
+    work: &'a Directory,
+    history: &'a mut History,
+}
+
+impl Change<'_> {
+    fn apply(
+        mut self,
+        open: &mut Open,
+        action: DraftAction,
+        date: &str,
+    ) -> Result<bool, EngineError> {
+        match action {
+            DraftAction::Edit { id, paragraphs } => {
+                let entry = self.history.active_mut(&id)?;
+                entry.paragraphs = paragraphs;
+            }
+            DraftAction::Discard { id } => self.discard(open, id, date)?,
+            DraftAction::Restore { id } => {
+                self.history.entry_mut(&id)?.discarded = false;
+                self.history.active = Some(id);
+            }
+            DraftAction::Accept { id } => return self.accept(open, &id, date),
+            _ => return Err(EngineError::Invalid("invalid draft decision".to_owned())),
+        }
+        self.file.save(self.writer, self.history).map_err(refused)?;
+        self.history
+            .recover(self.file, self.writer, self.work, open)?;
+        Ok(false)
+    }
+
+    fn discard(&mut self, open: &Open, id: String, date: &str) -> Result<(), EngineError> {
+        self.history.active_mut(&id)?.discarded = true;
+        self.history.active = None;
+        self.history.pending = Some(Pending {
+            id: crate::random::uuid()?,
+            version: id,
+            before: open.hash.clone(),
+            after: open.hash.clone(),
+            date: date.to_owned(),
+            paragraphs: None,
+        });
+        Ok(())
+    }
+
+    fn accept(&mut self, open: &mut Open, id: &str, date: &str) -> Result<bool, EngineError> {
+        open.read_revision(&open.hash)?;
+        let entry = self.history.active_mut(id)?;
+        let next = entry.insertion(open)?;
+        let target = store::hash(next.source().as_bytes());
+        self.history.pending = Some(Pending {
+            id: crate::random::uuid()?,
+            version: id.to_owned(),
+            before: open.hash.clone(),
+            after: target.clone(),
+            date: date.to_owned(),
+            paragraphs: Some(entry.authorship()),
+        });
+        self.file.save(self.writer, self.history).map_err(refused)?;
+        let review =
+            open.stage_review_edits(self.writer, self.work.path(), &next, &target, None)?;
+        open.write_from(self.writer, next.source(), &open.hash)?;
+        advance_review(review, self.writer, &target);
+        open.document = next.into();
+        open.hash = target;
+        if let Ok(stamp) = store::Stamp::of(&open.path) {
+            open.stamp = stamp;
+        }
+        self.history.active = None;
+        drop(
+            self.history
+                .recover(self.file, self.writer, self.work, open),
+        );
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests;

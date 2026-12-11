@@ -55,6 +55,19 @@
   align-self: flex-start;
 }
 
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
 .heading {
   display: flex;
   flex-direction: column;
@@ -83,21 +96,28 @@ h1 {
   gap: 20px;
 }
 
-.work {
-  position: relative;
-  display: block;
-  grid-column: span 2;
-}
+vv-tree-card.wide { grid-column: span 2; }
 
-.work-title {
-  margin: 0;
-  font-family: var(--vv-font-prose);
-  font-size: 26px;
-  line-height: 34px;
-  font-weight: 500;
+.library-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.trees { display: flex; align-items: center; gap: 4px; }
+.trees h2 { margin: 0; font: inherit; }
+.start-together {
+  border: 1px dashed var(--vv-line-2); border-radius: 12px; padding: 24px;
+  display: flex; flex-direction: column; gap: 12px; justify-content: center;
 }
-
-/* The whole card opens the work: the title's button stretches over it. */
+.start-together strong { font-size: 15px; font-weight: 600; }
+.start-together span, .empty-start div { font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.start-together ki-icon, .empty-start ki-icon { width: 22px; height: 22px; color: var(--vv-moss); }
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 40px 24px 8px; }
+.empty h2 { margin: 0; display: inline-flex; align-items: center; gap: 6px; font: 500 28px/36px var(--vv-font-prose); }
+.empty p { margin: 0; max-width: 460px; font-size: 15px; line-height: 24px; color: var(--vv-ink-2); }
+.display-path { font-family: var(--vv-font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.empty-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 760px; width: 100%; align-self: center; }
+.empty-start { display: block; position: relative; }
+.empty-start h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.empty-start div { display: flex; flex-direction: column; gap: 10px; }
+.saved-draft { display: block; max-width: 380px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.saved-draft h2 { margin: 0; font: 500 20px/28px var(--vv-font-prose); color: var(--vv-ink-2); }
 .work-open {
   margin: 0;
   padding: 0;
@@ -118,34 +138,4 @@ h1 {
 .work-open:focus-visible {
   outline: 2px solid var(--vv-moss);
   outline-offset: 4px;
-}
-
-.work-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-/* The card's footer, as Biblioteca.dc.html draws it: the next planned delivery at its right. */
-.work-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  font-size: var(--vv-text-sm);
-  color: var(--vv-ink-3);
-}
-
-.delivery {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-}
-
-.delivery ki-icon {
-  width: 13px;
-  height: 13px;
 }

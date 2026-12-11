@@ -25,10 +25,10 @@
       </div>
     </main>
   } @else {
-    <main class="connections-page" [class.connected]="store.connected()">
+    <main class="connections-page" [class.connected]="store.anyConnected()">
       <div class="connection-column">
         <div class="connection-heading">
-          @if (store.connected()) {
+          @if (store.anyConnected()) {
             <div class="sprout" aria-hidden="true"><ki-icon name="sprout" /></div>
           } @else if (store.firstUse()) {
             <p class="vv-eyebrow">{{ copy.firstStep }}</p>
@@ -36,14 +36,18 @@
             <p class="vv-eyebrow">{{ copy.open }}</p>
           }
           <h1>{{ copy.heading }}</h1>
-          <p class="description">{{ store.connected() ? copy.connectedIntro : copy.intro }}</p>
+          <p class="description">{{ store.anyConnected() ? copy.connectedIntro : copy.intro }}</p>
         </div>
         <div class="services">
           <vv-claude-card />
+          @if (store.codexState() && store.codexState() !== 'missing') {
+            <vv-codex-card />
+          }
+          <vv-dictation-card />
         </div>
         <div class="continue">
-          <ki-button variant="primary" [disabled]="!store.connected()" (click)="store.close()">{{ copy.next }}</ki-button>
-          <ki-button variant="quaternary" (click)="store.close()">{{ copy.without }}</ki-button>
+          <ki-button variant="primary" [disabled]="!store.anyConnected()" (click)="store.close()">{{ copy.next }}</ki-button>
+          <ki-button variant="quaternary" (click)="store.close(true)">{{ copy.without }}</ki-button>
           <span class="vv-meta">{{ copy.withoutNote }}</span>
         </div>
       </div>

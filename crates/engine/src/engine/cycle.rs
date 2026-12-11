@@ -81,6 +81,8 @@ impl Engine {
         audit: std::sync::Arc<store::ReviewIntegrity>,
     ) -> Result<mpsc::Receiver<ReviewStage>, EngineError> {
         let write = self.close_writer(&work, branch.to_owned());
+        let voice = self.close_voice_writer(&work, branch.to_owned());
+        let read_voice = self.close_voice_reader();
         let complete = self.close_completion(work, branch.to_owned());
         let (send, receive) = mpsc::channel();
         server.close = Some(ai::close::start(
@@ -89,6 +91,8 @@ impl Engine {
             ai::close::Run {
                 branch: branch.to_owned(),
                 write,
+                voice,
+                read_voice,
                 complete,
                 audit,
                 result: send,

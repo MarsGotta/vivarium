@@ -1,0 +1,10 @@
+:host.wizard-page { padding: 56px 24px 48px; border-top: 1px solid var(--vv-line); background: var(--vv-paper); }
+.wizard-column { max-width: 640px; }
+.wizard-heading { gap: 8px; }
+.wizard-heading h1 { font-size: 32px; line-height: 40px; }
+.wizard-options { gap: 10px; }
+.wizard-option { gap: 4px; padding: 14px 16px; }
+.wizard-option[aria-current] { border-color: transparent; box-shadow: 0 0 0 2px var(--vv-moss); background: var(--vv-moss-wash); cursor: default; }
+.details-actions { padding-top: 8px; gap: 8px; }
+fieldset { border: 0; min-width: 0; margin: 0; padding: 0; }
+legend { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; padding: 0 0 10px; }

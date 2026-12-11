@@ -1,0 +1,130 @@
+/* Each column is a grid cell that stretches to the tallest, as the drawing's sections do. */
+:host {
+  display: flex;
+}
+
+section {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-md);
+  font-weight: 600;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.kind {
+  padding-bottom: var(--vv-s1);
+}
+
+.trait {
+  display: flex;
+  gap: 10px;
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  padding: var(--vv-s2) 0;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.trait ki-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 3px;
+  color: var(--vv-moss);
+}
+
+.declared {
+  margin: 0;
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  white-space: pre-wrap;
+}
+
+.quote {
+  font-family: "Literata", Georgia, serif;
+  font-size: var(--vv-text-md);
+  line-height: 25px;
+  color: var(--vv-ink);
+  padding: 10px 14px;
+  background: var(--vv-moss-wash);
+  border-radius: var(--vv-r-md);
+  white-space: pre-wrap;
+}
+
+.gap {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+}
+
+.gap-title {
+  font-weight: 600;
+}
+
+.gap-example {
+  font-family: var(--vv-font-prose);
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink-2);
+}
+
+.log-heading {
+  margin-top: var(--vv-s3);
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+}
+
+.log-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--vv-s2);
+  padding: 6px 0;
+  border-top: 1px solid var(--vv-line);
+}
+
+.form {
+  display: grid;
+  gap: var(--vv-s1);
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-2);
+}
+
+.form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: var(--vv-s2);
+  border: 1px solid var(--vv-line-2);
+  border-radius: var(--vv-r-sm);
+  color: var(--vv-ink);
+  background: var(--vv-raised);
+  font: inherit;
+  font-size: var(--vv-text-ui);
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--vv-s1);
+}

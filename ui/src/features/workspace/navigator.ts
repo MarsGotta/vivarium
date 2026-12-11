@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { AddOption, BranchNode } from '../../engine/bindings';
+import type { AddOption, BranchMove, BranchNode } from '../../engine/bindings';
 import { addTip, branchHelp, levelsHeading, newBranchLabel, statusWord } from '../../rules/phrases';
 import { type RowAction, indentOf, neighbour, rowKey } from '../../rules/tree';
 import { WorkStore } from '../../state/work.store';
@@ -16,7 +16,7 @@ import { RootNavigator } from '../roots';
   styleUrl: './navigator.css',
   host: {
     '(document:pointerdown)': 'closeMenuOutside($event)',
-    '(document:keydown.escape)': 'closeMenu()',
+    '(document:keydown.escape)': 'cancel()',
   },
 })
 export class Navigator {
@@ -26,6 +26,10 @@ export class Navigator {
   protected readonly copy = es.navigator;
   protected readonly rootsTab = es.roots.tab;
   protected readonly menu = signal<AddOption[] | null>(null);
+
+  protected readonly dragged = signal<BranchNode | null>(null);
+  protected readonly dropTarget = signal<{ id: string; kind: 'into' | 'before' | 'after' } | null>(null);
+  protected readonly moveFailed = signal(false);
 
   private readonly levels = computed(() => this.store.work()?.levels ?? []);
   protected readonly heading = computed(() => levelsHeading(this.levels()));
@@ -70,10 +74,93 @@ export class Navigator {
   }
 
   protected onKey(event: KeyboardEvent, node: BranchNode): void {
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      if (node.movable) void this.move(node, { kind: event.key === 'ArrowUp' ? 'up' : 'down' });
+      return;
+    }
     const action = rowKey(event.key, node, this.isOpen(node));
     if (action === 'none') return;
     event.preventDefault();
     this.apply(action, node);
+  }
+
+  protected dragStart(event: DragEvent, node: BranchNode): void {
+    if (!node.movable || this.store.editorBusy() || !event.dataTransfer) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', node.label);
+    if (event.currentTarget instanceof HTMLElement) {
+      const row = event.currentTarget.closest<HTMLElement>('.vv-row');
+      if (row) event.dataTransfer.setDragImage(row, 10, row.offsetHeight / 2);
+    }
+    this.dragged.set(node);
+    this.moveFailed.set(false);
+  }
+
+  protected dragOver(event: DragEvent, node: BranchNode): void {
+    const kind = this.dropKind(event, node);
+    if (!kind) {
+      this.dropTarget.set(null);
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    this.dropTarget.set({ id: node.id, kind });
+  }
+
+  protected dragLeave(event: DragEvent, node: BranchNode): void {
+    if (event.currentTarget instanceof HTMLElement && event.relatedTarget instanceof Node &&
+        event.currentTarget.contains(event.relatedTarget)) return;
+    if (this.dropTarget()?.id === node.id) this.dropTarget.set(null);
+  }
+
+  protected drop(event: DragEvent, node: BranchNode): void {
+    const source = this.dragged();
+    const kind = this.dropKind(event, node);
+    this.endDrag();
+    if (!source || !kind) return;
+    event.preventDefault();
+    void this.move(source, { kind, target: node.id });
+  }
+
+  protected endDrag(): void {
+    this.dragged.set(null);
+    this.dropTarget.set(null);
+  }
+
+  protected cancel(): void {
+    this.closeMenu();
+    this.endDrag();
+  }
+
+  /** The kit's level directly above the node's: the only container it can be dropped into. */
+  private levelAbove(node: BranchNode): string | undefined {
+    const levels = this.levels();
+    return levels[levels.findIndex((level) => level.id === node.level.id) - 1]?.id;
+  }
+
+  private dropKind(event: DragEvent, node: BranchNode): 'into' | 'before' | 'after' | null {
+    const source = this.dragged();
+    if (!source || source.id === node.id || !(event.currentTarget instanceof HTMLElement)) return null;
+    if (node.container) return source.parentId !== node.id && this.levelAbove(source) === node.level.id ? 'into' : null;
+    if (source.level.id !== node.level.id) return null;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (event.clientY >= rect.top + rect.height / 2) return 'after';
+    return node.status === 'published' ? null : 'before';
+  }
+
+  private async move(node: BranchNode, action: BranchMove): Promise<void> {
+    this.moveFailed.set(false);
+    try {
+      const id = await this.store.moveBranch(node, action);
+      if (id) requestAnimationFrame(() => this.focusRow(this.store.rows().find((row) => row.id === id) ?? null));
+    } catch {
+      this.moveFailed.set(true);
+    }
   }
 
   protected async toggleMenu(): Promise<void> {

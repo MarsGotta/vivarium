@@ -13,11 +13,13 @@ mod comments;
 mod craft;
 mod diff;
 mod document;
+mod draft;
 mod error;
 mod frontmatter;
 mod inline;
 mod kit;
 mod knowledge;
+mod legacy;
 mod lines;
 mod markdown_context;
 mod mentions;
@@ -29,18 +31,25 @@ mod proposals;
 mod publish;
 mod publishing;
 mod root_header;
+mod voice;
 
 pub use branch::{
     BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch, read_branch_header,
+    with_order,
 };
 pub use comments::{CommentProse, CommentSpan, Quote};
 pub use craft::Craft;
 pub use document::{Block, BlockKind, Document, Edit};
+pub use draft::insert_draft;
 pub use error::EditError;
 pub use frontmatter::{Split, field, split, yaml_text};
 pub use inline::{Run, parse_runs};
 pub use kit::{Gender, Kit, Level, Numerals};
 pub use knowledge::{Knowledge, knowledge_at};
+pub use legacy::{
+    BranchSpec, LegacyPart, RootSpec, after_heading, branch_file, document_file, heading,
+    index_file, numbered, read_part, relative, root_file, slug, work_title,
+};
 pub use markdown_context::{markdown_links, markdown_prose};
 pub use mentions::{Appearance, MentionNames, fold as normalize_name, same_name};
 pub use norm::{Piece, Slip, SlipKind, check};
@@ -50,6 +59,11 @@ pub use proposals::{proposal_section, quoted_body_range, splice_quoted_body};
 pub use publish::{is_published, mark_published};
 pub use publishing::PublishingCopy;
 pub use root_header::{RootHeader, quote};
+pub use voice::{
+    Gap, LogEntry, PASSAGES_HEADING, Passage, add_gap, add_passage, add_trait, append_log,
+    declared, gaps, log_entries, log_line, new_file, new_index, new_log, passages, traits,
+    with_declared, with_traits,
+};
 
 mod proposal;
 pub use proposal::replace_body_quote;

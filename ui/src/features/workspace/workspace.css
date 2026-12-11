@@ -42,6 +42,48 @@
   --vv-editor-measure: var(--vv-chat-width);
 }
 
-.workspace.hidden {
+.workspace.hidden,
+.workspace > [hidden],
+.row > vv-navigator[hidden] {
   display: none;
+}
+
+.focus-mode {
+  background: var(--vv-paper);
+}
+
+.focus-mode .row::before {
+  display: none;
+}
+
+.focus-top {
+  position: relative;
+  height: var(--vv-focus-title-height);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.focus-top .vv-controls-slot {
+  position: absolute;
+  left: var(--vv-focus-title-inset);
+  margin: 0;
+}
+
+.focus-top ki-icon-button {
+  position: absolute;
+  right: var(--vv-s4);
+  opacity: 0.55;
+}
+
+.focus-bottom {
+  height: var(--vv-s10);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vv-s2);
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-3);
 }

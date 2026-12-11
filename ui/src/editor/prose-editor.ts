@@ -10,10 +10,12 @@ import { Node as ProseNode } from '@tiptap/pm/model';
 import { EditorState, type Transaction } from '@tiptap/pm/state';
 import { DocAttrStep } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
-import type { Block, BlockEdit, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip, SpellingRange } from '../engine/bindings';
-import { textPosition } from '../engine/offsets';
+import type { Block, BlockEdit, DraftCursor, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip, SpellingRange } from '../engine/bindings';
+import { textOffset, textPosition } from '../engine/offsets';
 import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
+import { joinDictation } from '../rules/dictation';
 import { newBlockId } from '../rules/ids';
+import { DRAFT_SLOT, DraftSlot, draftWidget } from './draft-slot';
 import { CHAT_SELECTION, ChatSelection } from './chat-selection';
 import { FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
@@ -86,6 +88,7 @@ export class ProseEditor {
         ...(options.mentionsChanged ? [MentionMarks] : []),
         ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
         ChatSelection,
+        DraftSlot,
         CommentMarks.configure({ select: options.onComment }),
         Placeholder.configure({ placeholder: options.placeholder }),
       ],
@@ -188,6 +191,19 @@ export class ProseEditor {
     this.spellingChanges.reset();
     this.spelling?.edited(true);
     this.selectionChanged();
+  }
+
+  draftCursor(): DraftCursor | null {
+    const { $head } = this.editor.state.selection;
+    const block = $head.depth ? $head.node(1) : $head.nodeAfter ?? $head.nodeBefore;
+    const id: unknown = block?.attrs[BLOCK_ID];
+    if (typeof id !== 'string') return null;
+    return { blockId: id, offset: $head.depth ? textOffset($head.before(1), $head.pos) : 0 };
+  }
+
+  showDraft(element: HTMLElement | null, cursor: DraftCursor | null, stale = false): void {
+    const { state, view } = this.editor;
+    view.dispatch(state.tr.setMeta(DRAFT_SLOT, draftWidget(state.doc, element, cursor, stale)));
   }
 
   /** The blocks as the engine saves them. */
@@ -394,6 +410,21 @@ export class ProseEditor {
     // The fix button is gone now; give the editor the focus back so the author's Command-Z reaches
     // its undo handler instead of falling on whatever held the button.
     this.editor.view.focus();
+  }
+
+  /** The element the author types in. */
+  dom(): HTMLElement {
+    return this.editor.view.dom;
+  }
+
+  /** Writes dictated text at the caret, in place of the selection: an edit like typing, which saves the same way. */
+  insertDictation(text: string): boolean {
+    if (!this.editor.isEditable) return false;
+    const { from, to } = this.editor.state.selection;
+    const before = this.editor.state.doc.textBetween(Math.max(0, from - 1), from, '\n', '\n');
+    const joined = joinDictation(before, text);
+    if (!joined) return false;
+    return this.editor.chain().focus().insertContentAt({ from, to }, joined).run();
   }
 
   /** Puts the caret at the end of the text and takes the focus now, as the author expects of a new part. */

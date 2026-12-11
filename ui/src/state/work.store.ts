@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, Block, BlockEdit, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, MetricsDraft, OutsideChange, PublishReceipt, RootSummary, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, MetricsDraft, OutsideChange, PublishReceipt, RootSummary, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -91,6 +91,7 @@ export class WorkStore {
   readonly servedWork = signal<WorkView | null>(null);
   readonly expanded = signal<ReadonlySet<string>>(new Set());
   readonly loaded = signal<Loaded | null>(null);
+  readonly savedRevision = this.savedEditSerial.asReadonly();
   readonly saveState = signal<SaveState>('saved');
   readonly conflict = signal<Conflict | null>(null);
   readonly resume = signal<Resuming | null>(null);
@@ -255,6 +256,29 @@ export class WorkStore {
 
   openMentionRoot(id: string): Promise<void> {
     return this.enterRoots(() => this.roots.open(id));
+  }
+
+  /** Saves the editor before the store changes paths or the revision of an open file. */
+  async moveBranch(node: BranchNode, action: BranchMove): Promise<string | null> {
+    const work = this.work();
+    if (!work || !node.movable) return null;
+    let moved: string | null = null;
+    await this.withSettledEditor(async () => {
+      const current = this.current();
+      const result = await this.engine.moveBranch(work.id, node.id, action);
+      this.work.set({ ...work, nodes: result.nodes });
+      this.expanded.update((open) => new Set([...open, ...ancestorsOf(result.nodes, result.id)]));
+      if (current) {
+        const id = current.id === node.id ? result.id : current.id;
+        const row = result.nodes.find((branch) => branch.id === id);
+        if (row && (id !== current.id || row.label !== current.label)) {
+          this.resume.set(null);
+          this.show(await this.engine.openBranch(work.id, id));
+        }
+      }
+      moved = result.id;
+    });
+    return moved;
   }
 
   /** A root or template takes the place of the branch once the current editor is saved. */
@@ -577,7 +601,7 @@ export class WorkStore {
     if (!view.publishable || !status) return;
     this.work.update((work) => {
       if (!work || !work.nodes.some((node) => node.id === view.id && node.status !== status)) return work;
-      return { ...work, nodes: work.nodes.map((node) => node.id === view.id ? { ...node, status } : node) };
+      return { ...work, nodes: work.nodes.map((node) => node.id === view.id ? { ...node, status, movable: status !== 'published' } : node) };
     });
   }
 
@@ -684,7 +708,7 @@ export class WorkStore {
   private async settle(): Promise<boolean> {
     if (this.publishing) return false;
     await this.scheduler.flush();
-    return this.editorSaved() && await this.roots.flush();
+    return this.editorSaved() && await this.roots.flush() && (await this.bridge.settleDraft?.() ?? true);
   }
 
   private editorSaved(): boolean {

@@ -1,0 +1,54 @@
+import { Injectable, inject, signal } from '@angular/core';
+import type { VoiceView } from '../engine/bindings';
+import { Engine } from '../engine/engine.service';
+
+/** The author's voice, shown from the library. It belongs to the author space, not to a work. */
+@Injectable({ providedIn: 'root' })
+export class VoiceStore {
+  private readonly engine = inject(Engine);
+  readonly open = signal(false);
+  readonly view = signal<VoiceView | null>(null);
+  readonly failed = signal(false);
+  readonly busy = signal(false);
+
+  async show(): Promise<void> {
+    this.open.set(true);
+    await this.load();
+  }
+
+  hide(): void {
+    this.open.set(false);
+  }
+
+  async setPolish(polish: boolean): Promise<void> {
+    await this.change(() => this.engine.setVoicePolish(polish));
+  }
+
+  async edit(ideal: boolean, text: string): Promise<boolean> {
+    return this.change(() => this.engine.editVoice(ideal, text));
+  }
+
+  private async change(job: () => Promise<unknown>): Promise<boolean> {
+    if (this.busy()) return false;
+    this.busy.set(true);
+    try {
+      await job();
+      await this.load();
+      return !this.failed();
+    } catch {
+      this.failed.set(true);
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async load(): Promise<void> {
+    try {
+      this.view.set(await this.engine.voice());
+      this.failed.set(false);
+    } catch {
+      this.failed.set(true);
+    }
+  }
+}

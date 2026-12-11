@@ -70,6 +70,12 @@
   --vv-prose-size: 18px;
   --vv-prose-leading: 1.7;
   --vv-prose-measure: 640px;
+  --vv-focus-prose-size: 19px;
+  --vv-focus-leading: 1.75;
+  --vv-focus-top: 72px;
+  --vv-focus-title-height: 52px;
+  --vv-focus-title-inset: 18px;
+  --vv-grip-height: 14px;
 
   /* Espacio (rejilla de 4) y forma */
   --vv-s1: 4px; --vv-s2: 8px; --vv-s3: 12px; --vv-s4: 16px; --vv-s5: 20px; --vv-s6: 24px; --vv-s8: 32px; --vv-s10: 40px; --vv-s12: 48px;

@@ -27,9 +27,13 @@ struct ProseArgs {
     rationale: String,
 }
 
+pub(in crate::ai) fn outline_tool() -> Tool {
+    read_tool(READ_OUTLINE, "Reads the work's Outline.", empty_schema())
+}
+
 pub(in crate::ai) fn definitions() -> Option<[Tool; 3]> {
     Some([
-        read_tool(READ_OUTLINE, "Reads the work's Outline.", empty_schema()),
+        outline_tool(),
         Tool::new(
             PROPOSE_DOCUMENT,
             "Offer a card to replace an exact Markdown quote in the body of a root, a branch plan or the Outline, or to change a kit-defined text field of a root. Read the document first. The card waits for the author.",

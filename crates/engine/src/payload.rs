@@ -20,6 +20,8 @@ pub enum ErrorCode {
     SaveFailed,
     /// The comment can no longer be applied at its original quote.
     StaleComment,
+    /// The destination folder is already taken.
+    FolderTaken,
     /// The request does not make sense.
     Invalid,
     /// A file could not be read or created.
@@ -94,9 +96,32 @@ pub struct WorkSummary {
     pub title: String,
     /// The name of the work's kit.
     pub kit_name: Option<String>,
+    /// The kit label of the form selected when the tree was created.
+    pub form_name: Option<String>,
+    /// The first line of the current state of the work.
+    pub where_we_are: Option<String>,
+    /// Whether a previously seen work could no longer be found.
+    pub missing: bool,
+    /// Whether Markdown in this work differs from the saved version.
+    pub changed_outside: bool,
     /// The day of the work's next planned delivery, as `YYYY-MM-DD`, when a branch that is not
     /// published has one. A day that has passed is kept: nothing here knows what day it is.
     pub next_planned: Option<String>,
+}
+
+impl WorkSummary {
+    pub(crate) fn missing(id: &str, title: &str) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            kit_name: None,
+            form_name: None,
+            where_we_are: None,
+            missing: true,
+            changed_outside: false,
+            next_planned: None,
+        }
+    }
 }
 
 /// What the app was launched on.
@@ -118,6 +143,8 @@ pub enum SpaceStatus {
     Space {
         /// The folder's name.
         folder: String,
+        /// The displayed location of the author folder.
+        path: String,
         /// The works it holds.
         works: Vec<WorkSummary>,
     },
@@ -141,6 +168,65 @@ pub struct BranchNode {
     pub status: Option<NodeStatus>,
     /// Whether it holds other branches.
     pub container: bool,
+    /// A draft leaf that can be reordered.
+    pub movable: bool,
+}
+
+/// A destination relative to the branch tree.
+#[derive(Debug, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum BranchMove {
+    /// Move to the previous position.
+    Up,
+    /// Move to the next position.
+    Down,
+    /// Insert before a branch of the same level.
+    Before { target: String },
+    /// Insert after a branch of the same level.
+    After { target: String },
+    /// Insert inside a branch that holds other branches.
+    Into { target: String },
+}
+
+/// The resulting branch identifier and refreshed navigator rows.
+#[derive(Debug, Serialize, TS)]
+pub struct MovedBranch {
+    /// The branch at its new position.
+    pub id: String,
+    /// The tree in its new order.
+    pub nodes: Vec<BranchNode>,
+}
+
+/// Local context for an unfinished branch.
+#[derive(Debug, Serialize, TS)]
+pub struct Preparation {
+    /// The plan of the enclosing branch at the kit's planning level.
+    pub plan: Option<String>,
+    /// The kit label for the plan.
+    pub plan_label: String,
+    /// Roots found in the plan or the branch.
+    pub roots: Vec<PreparationRoot>,
+    /// The author's practice guide.
+    pub practice: Option<String>,
+    /// Whether the record of where parts moved could not be read.
+    pub moves_unread: bool,
+}
+
+/// A root in the preparation context.
+#[derive(Debug, Serialize, TS)]
+pub struct PreparationRoot {
+    /// The root's canonical name.
+    pub name: String,
+    /// Whether its name or alias appears in the plan.
+    pub planned: bool,
+    /// Whether its name or alias appears in the prose.
+    pub mentioned: bool,
+    /// Relationship labels.
+    pub relationships: Vec<String>,
+    /// Facts this root knows by this branch.
+    pub knows: Vec<String>,
+    /// Facts this root does not know at this branch.
+    pub unaware: Vec<String>,
 }
 
 /// A work opened.
@@ -528,6 +614,25 @@ pub enum ClaudeStatus {
     Error,
 }
 
+/// The authentication mode reported by the official Codex CLI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum CodexStatus {
+    Missing,
+    SignedOut,
+    Connected,
+    Expired,
+    Error,
+}
+
+/// The provider running the prepublication consistency phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ConsistencyProvider {
+    Codex,
+    Claude,
+}
+
 /// A review lens the author can choose before a run.
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 pub struct ReviewLens {
@@ -581,6 +686,9 @@ pub struct ReviewProgress {
     pub comment_id: Option<String>,
     pub lens: Option<String>,
     pub comments_by_lens: Vec<u32>,
+    pub consistency: bool,
+    pub provider: Option<ConsistencyProvider>,
+    pub fallback: bool,
 }
 
 /// A root type and its template, supplied by the work's kit.
@@ -823,6 +931,113 @@ pub struct CloseProposal {
     pub edited: Option<String>,
     /// The author's decision, if any.
     pub status: CloseStatus,
+    /// What the proposal changes in the author's voice, when it is a voice proposal.
+    #[serde(default)]
+    pub voice: Option<VoiceChange>,
+}
+
+/// Which of the two voices a change moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum VoiceToward {
+    /// A trait of how the author writes today.
+    Current,
+    /// A gap between the current voice and the ideal one.
+    Ideal,
+}
+
+/// A change to the voice that a cycle close proposes, quoting a passage of the part.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceChange {
+    /// The voice it moves.
+    pub toward: VoiceToward,
+    /// The kind of writing, as the kit names it.
+    pub kind: String,
+    /// The name of that kind of writing, as shown to the author.
+    pub kind_name: String,
+    /// The part of the quote the author would cut, for a gap.
+    pub cut: Option<String>,
+    /// The title of the work the quote comes from.
+    pub work: String,
+    /// Where in the work the quote is.
+    pub place: String,
+}
+
+/// A passage the author marked as theirs.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoicePassage {
+    /// The exact text.
+    pub text: String,
+    /// The work it came from.
+    pub work: String,
+    /// Where in the work, as the kit's compact labels give it.
+    pub place: String,
+    /// The day, as `YYYY-MM-DD`.
+    pub date: String,
+}
+
+/// Where the current voice does not yet reach the ideal one, with an example.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceGap {
+    /// What the gap is.
+    pub title: String,
+    /// The example.
+    pub text: String,
+    /// The part of the example the author would cut.
+    pub cut: Option<String>,
+    /// The work it came from.
+    pub work: String,
+    /// Where in the work.
+    pub place: String,
+    /// The day, as `YYYY-MM-DD`.
+    pub date: String,
+}
+
+/// The voice for one kind of writing.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceKindView {
+    /// The kind's identifier, which names its files.
+    pub id: String,
+    /// The name shown to the author.
+    pub name: String,
+    /// How the author writes today.
+    pub traits: Vec<String>,
+    /// What the author declares for the ideal voice.
+    pub declared: String,
+    /// The passages marked as "this is it".
+    pub passages: Vec<VoicePassage>,
+    /// Where the current voice falls short of the ideal one.
+    pub gaps: Vec<VoiceGap>,
+}
+
+/// One dated change to the voice.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceLog {
+    /// The day, as `YYYY-MM-DD`.
+    pub date: String,
+    /// What kind of change it was.
+    pub kind: String,
+    /// What changed.
+    pub text: String,
+}
+
+/// The author's voice, shared across all their works.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceView {
+    /// Whether the close may propose changes toward the ideal voice.
+    pub polish: bool,
+    /// Whether a work already uses the voice's folder name, so the voice cannot be kept.
+    pub blocked: bool,
+    /// One entry per kind of writing.
+    pub kinds: Vec<VoiceKindView>,
+    /// The dated log, newest first.
+    pub log: Vec<VoiceLog>,
 }
 
 /// A close proposal's state.

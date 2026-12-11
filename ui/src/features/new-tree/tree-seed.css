@@ -1,0 +1,27 @@
+:host {
+  flex: 1 1 400px; min-width: 0; overflow: auto; border-left: 1px solid var(--vv-line);
+  background: var(--vv-window); padding: 24px 20px; display: flex; flex-direction: column; gap: 24px;
+}
+section, .root-card { display: flex; flex-direction: column; gap: 10px; }
+.side-heading, .root-title, .accepted-root, .roots-heading, .root-actions { display: flex; align-items: center; gap: 8px; }
+.side-heading .vv-meta, .accepted-root .vv-meta { margin-left: auto; }
+.side-heading > ki-icon { width: 16px; height: 16px; color: var(--vv-moss); }
+h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.roots-heading { gap: 4px; }
+.zeed-card, .root-card { background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; }
+.zeed-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.zeed-field { display: flex; flex-direction: column; gap: 2px; }
+.zeed-field textarea { field-sizing: content; min-height: 24px; max-height: 240px; font-family: var(--vv-font-prose); }
+.zeed-field textarea::placeholder { color: var(--vv-ink-3); opacity: 1; }
+.root-card { padding: 14px; color: var(--vv-ink-2); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.root-title { flex-wrap: wrap; }
+.root-title strong { font-size: 14px; font-weight: 600; color: var(--vv-ink); }
+.root-title ki-icon, .accepted-root ki-icon { width: 14px; height: 14px; flex: none; }
+.root-actions { gap: 6px; }
+.accepted-root { padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--vv-line-2); font-size: 13px; color: var(--vv-ink-2); }
+
+.zeed-field textarea {
+  width: 100%; border: 0; resize: none; padding: 0; background: transparent;
+  color: var(--vv-ink); font-size: 15px; line-height: 24px;
+}
+@media (max-width: 830px) { :host { flex-basis: 45%; } }

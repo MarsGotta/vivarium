@@ -2,7 +2,10 @@
 @let active = form();
 <div class="vv-prop">
   <div class="vv-prop-body">
-    @if (proposal().title) {
+    @if (proposal().voice) {
+      <span>{{ proposal().replacement }}</span>
+      <span class="vv-meta">{{ voiceQuote() }}</span>
+    } @else if (proposal().title) {
       <span><strong>{{ proposal().title ?? proposal().target }}</strong><span class="vv-meta">{{ detail() ? ' · ' + detail() : '' }}</span></span>
       @if (newParagraph(); as paragraph) {
         <span class="vv-add root-change" [title]="markdown()">{{ paragraph }}</span>
@@ -37,7 +40,9 @@
         }
         @default {
           <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose('accept')">{{ copy.accept }}</ki-button>
-          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="edit()">{{ copy.edit }}</ki-button>
+          @if (!proposal().voice) {
+            <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="edit()">{{ copy.edit }}</ki-button>
+          }
           <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>
         }
       }

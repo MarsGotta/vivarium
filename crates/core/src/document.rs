@@ -205,7 +205,7 @@ impl Document {
                 return Some(old);
             }
         }
-        (span.start == removed.start)
+        (!removed.is_empty() && span.start == removed.start)
             .then(|| {
                 self.blocks
                     .iter()

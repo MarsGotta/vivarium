@@ -41,6 +41,34 @@ pub(crate) fn prepare(window: &WebviewWindow) -> tauri::Result<()> {
     window.set_focus()
 }
 
+/// Dims the native traffic lights to match the focus layout.
+pub(crate) fn set_focus_chrome<R: tauri::Runtime>(
+    window: &WebviewWindow<R>,
+    focused: bool,
+) -> tauri::Result<()> {
+    #[cfg(target_os = "macos")]
+    window.with_webview(move |webview| set_window_controls(webview.ns_window(), focused))?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = (window, focused);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn set_window_controls(window: *mut std::ffi::c_void, focused: bool) {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    let alpha = if focused { 0.55_f64 } else { 1.0 };
+    // SAFETY: with_webview supplies the live NSWindow on AppKit's main thread.
+    unsafe {
+        let window = window.cast::<AnyObject>();
+        for index in 0_usize..3 {
+            let button: *mut AnyObject = msg_send![window, standardWindowButton: index];
+            let _: () = msg_send![button, setAlphaValue: alpha];
+        }
+    }
+}
+
 /// Closing the window, with its red button or from the program that drives it, does not close it
 /// yet: the text typed in the last two seconds is not in its file until the UI has saved it. The UI
 /// answers with `confirm_close`, or leaves the window open when something could not be saved. Any

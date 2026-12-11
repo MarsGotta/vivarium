@@ -1,9 +1,24 @@
 mod chat;
 mod cycle;
 mod discussion;
+mod drafts;
+mod library;
+pub use drafts::{DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion};
+pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
 mod maps;
 mod mentions;
+mod migration;
+#[cfg(test)]
+mod migration_tests;
+mod new_tree;
+mod tree_actions;
+mod voice;
 pub use mentions::PreviewRoot;
+pub use new_tree::{
+    CreatedTree, KitChoice, NewTreeOptions, RootDecision, RootIdea, RootIdeaCard, TreeDetails,
+    TreeDraft, TreeReply, TreeTurn, WorkForm, Zeed,
+};
+pub use voice::VoicePart;
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
@@ -22,14 +37,15 @@ use crate::comments::{
     self, AcceptedSplice, CommentAction, CommentEditState, CommentPlacement, CommentReceipt,
     CommentStatus, Pending, Review,
 };
+use crate::dictation::{DictationEvent, DictationModel};
 use crate::error::EngineError;
-use crate::kit::{KitData, ReviewCriterion, default_kit, matches_kit};
+use crate::kit::{KitData, ReviewCriterion, VoiceKind, default_kit, for_work, matches_kit};
 use crate::language::{self, SpellingContext, SpellingEdit, SpellingSettings};
 use crate::listen::{self, ListenSettings, SpeechEvent};
 use crate::payload::{
     AddOption, AddedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView, ClaudeStatus,
-    CommentCreated, CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport, NormSlip,
-    OutsideChange, PlannedReceipt, PublishInfo, PublishReceipt, Resume, ReviewProgress,
+    CodexStatus, CommentCreated, CopyReceipt, Follow, LevelInfo, NormKind, NormPiece, NormReport,
+    NormSlip, OutsideChange, PlannedReceipt, PublishInfo, PublishReceipt, Resume, ReviewProgress,
     RootCatalogue, RootEdits, RootSummary, RootType, RootView, Run, SaveReceipt, SpaceStatus,
     VersionInfo, VersionList, VersionText, WorkView,
 };
@@ -57,6 +73,8 @@ pub enum EngineEvent {
     ReviewProgress(ReviewProgress),
     /// A conversation has received input, progress or a reply.
     ChatUpdated(Box<ai::chat::ChatUpdate>),
+    /// A draft generation has changed stage.
+    DraftUpdated(DraftUpdate),
     /// The names, aliases or dismissals used by the open work changed.
     MentionRulesChanged(String),
     /// A source of the open work's graph changed on disk.
@@ -69,6 +87,12 @@ pub enum EngineEvent {
     SpellingSettingsChanged,
     /// A macOS speech utterance began or ended.
     Speech(SpeechEvent),
+    /// The conversion of a folder being brought in made progress, ended or was undone.
+    MigrationChanged(String),
+    /// The dictation model's download moved, stopped or finished.
+    DictationModel(DictationModel),
+    /// A dictation started, ended or produced text.
+    Dictation(DictationEvent),
 }
 
 /// The branch in the editor: its file, the text it was read as, and the token for those bytes.
@@ -139,6 +163,7 @@ impl Open {
             lenses,
             selection,
             body_revision: comments::prose_revision(self.document.body()),
+            consistency: false,
             discussion: None,
         })
     }
@@ -386,6 +411,7 @@ fn editor_edits(document: &Document) -> Vec<BlockEdit> {
 
 struct State {
     launch: Launch,
+    library: library::Library,
     open: Option<Open>,
     open_root: Option<roots::OpenRoot>,
     reported: Option<String>,
@@ -523,17 +549,22 @@ pub struct Engine {
     kit: Arc<Kit>,
     root_types: Arc<[RootType]>,
     review_lenses: Arc<[ReviewCriterion]>,
+    voice_kind: Arc<VoiceKind>,
     // Keep the listener outside State so stopping it can wait for writes that need State.
     server: Arc<Mutex<WorkServer>>,
     now: ai::Now,
     claude: Arc<ai::claude::Jobs>,
+    /// The folders whose conversion is running in this process.
+    migrating: Arc<Mutex<std::collections::BTreeSet<String>>>,
 }
 
 #[derive(Default)]
 struct WorkServer {
     review: Option<ai::review::AgentRun>,
     close: Option<ai::review::AgentRun>,
+    migration: Option<ai::review::AgentRun>,
     chat: Option<chat::RunningChat>,
+    draft: Option<drafts::RunningDraft>,
     vivarium: Option<ai::Vivarium>,
     work_id: Option<String>,
     opening: Option<(String, store::Directory)>,
@@ -560,9 +591,11 @@ impl Engine {
             kit,
             root_types,
             review_lenses,
+            voice,
         } = default_kit()?;
         let state = Arc::new(Mutex::new(State {
             launch: Launch::None,
+            library: library::Library::default(),
             open: None,
             open_root: None,
             reported: None,
@@ -589,9 +622,11 @@ impl Engine {
             kit: Arc::new(kit),
             root_types: root_types.into(),
             review_lenses: review_lenses.into(),
+            voice_kind: Arc::new(voice),
             server: Arc::new(Mutex::new(WorkServer::default())),
             now: Arc::new(now),
             claude: Arc::default(),
+            migrating: Arc::default(),
         })
     }
 
@@ -603,6 +638,7 @@ impl Engine {
         let mut state = lock(&self.state);
         *lock(&self.mention_work) = None;
         state.launch = space::launch(folder);
+        state.library = library::Library::default();
         state.open = None;
         state.open_root = None;
         state.store = Store::default();
@@ -611,13 +647,11 @@ impl Engine {
     /// What the app was launched on, with the works of the space.
     #[must_use]
     pub fn space_status(&self) -> SpaceStatus {
-        match lock(&self.state).launch.clone() {
+        let mut state = lock(&self.state);
+        match state.launch.clone() {
             Launch::None => SpaceStatus::None,
             Launch::NotASpace(folder) => SpaceStatus::NotASpace { folder },
-            Launch::Space(root) => SpaceStatus::Space {
-                folder: space::folder_name(&root),
-                works: space::works(&root, &self.kit),
-            },
+            Launch::Space(root) => self.library_status(&mut state, &root),
         }
     }
 
@@ -640,13 +674,13 @@ impl Engine {
         let _files = store::review::lock_at(&directory)?;
         let State { launch, store, .. } = &mut *state;
         let keeps_versions = store.keeps_versions(launch.space()?);
+        store::recover_branch_move(&directory)?;
         store::restore_interrupted_saves(&work);
         let _ = store.recover_root_move(&directory);
         let root = state.root()?.to_path_buf();
-        let summary = space::works(&root, &self.kit)
-            .into_iter()
-            .find(|work| work.id == work_id);
-        let nodes = tree::scan(&work, &self.kit);
+        let summary = space::summary(&work, &self.kit);
+        let kit = for_work(&self.kit, &work);
+        let nodes = tree::scan(&work, &kit);
         let kit_name = summary.as_ref().and_then(|work| work.kit_name.clone());
         let review_lenses = self
             .work_review_lenses(&directory)
@@ -660,8 +694,11 @@ impl Engine {
                 .map_or_else(|| work_id.to_owned(), |work| work.title.clone()),
             kit_name,
             review_lenses,
-            levels: self.kit.levels.iter().map(LevelInfo::from).collect(),
-            nodes: nodes.iter().map(|node| branch_node(&nodes, node)).collect(),
+            levels: kit.levels.iter().map(LevelInfo::from).collect(),
+            nodes: nodes
+                .iter()
+                .map(|node| branch_node(&nodes, node, &kit))
+                .collect(),
             keeps_versions,
         };
         server.opening = Some((work_id.to_owned(), directory.clone()));
@@ -686,6 +723,7 @@ impl Engine {
         drop(server.review.take());
         drop(server.chat.take());
         drop(server.close.take());
+        drop(server.draft.take());
         server.work_id = Some(id.clone());
         server.vivarium = self.work_tools(id, work);
         #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
@@ -708,7 +746,7 @@ impl Engine {
         let write = Arc::new(
             move |work: &store::Directory,
                   file: &Path,
-                  proposal: &comments::Proposal<'_>,
+                  proposals: &[comments::Proposal<'_>],
                   scope: Option<&ai::review::Scope>| {
                 let state = state
                     .upgrade()
@@ -723,7 +761,7 @@ impl Engine {
                         "the branch is outside the active review".to_owned(),
                     ));
                 }
-                comments::propose(&mut state.store, work, file, proposal)
+                comments::propose(&mut state.store, work, file, proposals)
             },
         );
         ai::Vivarium::new(
@@ -748,7 +786,17 @@ impl Engine {
 
     /// Stops waiting for a browser sign-in that the author cancelled.
     pub fn cancel_claude_auth(&self) {
-        self.claude.cancel_auth();
+        self.claude.cancel_auth(false);
+    }
+
+    /// Reads the Codex CLI's authentication mode, or starts its ChatGPT sign-in.
+    pub async fn codex_connection(&self, login: bool) -> CodexStatus {
+        self.claude.run_codex(login).await
+    }
+
+    /// Stops waiting for Codex's browser sign-in.
+    pub fn cancel_codex_login(&self) {
+        self.claude.cancel_auth(true);
     }
 
     /// Stops and reaps the current review process, if any.
@@ -776,6 +824,36 @@ impl Engine {
         lenses: Vec<String>,
         selection: Option<crate::payload::ReviewSelection>,
     ) -> Result<(), EngineError> {
+        self.start_agent(work_id, branch_id, lenses, selection, None)
+    }
+
+    /// Checks the revision returned by the local norm phase.
+    ///
+    /// # Errors
+    /// When another run is active or the checked revision is no longer open.
+    pub fn start_consistency(
+        &self,
+        work_id: String,
+        branch_id: String,
+        revision: String,
+    ) -> Result<(), EngineError> {
+        self.start_agent(
+            work_id,
+            branch_id,
+            vec!["continuity".to_owned()],
+            None,
+            Some(revision),
+        )
+    }
+
+    fn start_agent(
+        &self,
+        work_id: String,
+        branch_id: String,
+        lenses: Vec<String>,
+        selection: Option<crate::payload::ReviewSelection>,
+        revision: Option<String>,
+    ) -> Result<(), EngineError> {
         let mut server = lock(&self.server);
         let mut state = lock(&self.state);
         let open = state
@@ -783,9 +861,10 @@ impl Engine {
             .as_ref()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id);
         let open = open.ok_or_else(|| EngineError::NotFound(branch_id.clone()))?;
-        if self.claude.stopping() || !server.can_start_run(&work_id) || lenses.is_empty() {
+        self.validate_agent(&server, &work_id, &lenses)?;
+        if revision.as_ref().is_some_and(|base| base != &open.hash) {
             return Err(EngineError::Invalid(
-                "a review cannot start on this branch".to_owned(),
+                "the checked revision is no longer open".to_owned(),
             ));
         }
         let Some(vivarium) = server.vivarium.clone() else {
@@ -798,11 +877,15 @@ impl Engine {
                     comment_id: None,
                     lens: lenses.first().cloned(),
                     comments_by_lens: Vec::new(),
+                    consistency: revision.is_some(),
+                    provider: None,
+                    fallback: false,
                 }));
             return Ok(());
         };
         let chosen = self.select_review_lenses(vivarium.directory(), &lenses)?;
-        let target = open.review_target(work_id, branch_id, chosen, selection)?;
+        let mut target = open.review_target(work_id, branch_id, chosen, selection)?;
+        target.consistency = revision.is_some();
         let audit = state.store.review_integrity(vivarium.directory().clone());
         drop(state);
         server.review = Some(ai::review::start(
@@ -813,6 +896,21 @@ impl Engine {
             audit,
         )?);
         Ok(())
+    }
+
+    fn validate_agent(
+        &self,
+        server: &WorkServer,
+        work_id: &str,
+        lenses: &[String],
+    ) -> Result<(), EngineError> {
+        if self.claude.stopping() || !server.can_start_run(work_id) || lenses.is_empty() {
+            Err(EngineError::Invalid(
+                "a review cannot start on this branch".to_owned(),
+            ))
+        } else {
+            Ok(())
+        }
     }
 
     fn work_review_lenses(&self, work: &store::Directory) -> &[ReviewCriterion] {
@@ -852,7 +950,8 @@ impl Engine {
     /// When the app was not launched on a space or the work is not there.
     pub fn resume(&self, work_id: &str) -> Result<Resume, EngineError> {
         let work = self.work(work_id)?;
-        let nodes = tree::scan(&work, &self.kit);
+        let kit = for_work(&self.kit, &work);
+        let nodes = tree::scan(&work, &kit);
         Ok(Resume {
             where_we_are: roots::where_we_are(&self.root()?, &work),
             follow: tree::last_changed(&work, &nodes).map(|(at, modified_at)| Follow {
@@ -1492,8 +1591,10 @@ impl Engine {
         work_id: &str,
         around: Option<&str>,
     ) -> Result<Vec<AddOption>, EngineError> {
-        let nodes = tree::scan(&self.work(work_id)?, &self.kit);
-        Ok(tree::add_options(&nodes, around, &self.kit))
+        let work = self.work(work_id)?;
+        let kit = for_work(&self.kit, &work);
+        let nodes = tree::scan(&work, &kit);
+        Ok(tree::add_options(&nodes, around, &kit))
     }
 
     /// Adds an empty branch of `level_id` inside the container `parent_id`, or at the top of the
@@ -1510,15 +1611,9 @@ impl Engine {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
-        let nodes = tree::scan(&work, &self.kit);
-        let id = tree::add_branch(
-            &mut state.store,
-            &work,
-            &nodes,
-            parent_id,
-            level_id,
-            &self.kit,
-        )?;
+        let kit = for_work(&self.kit, &work);
+        let nodes = tree::scan(&work, &kit);
+        let id = tree::add_branch(&mut state.store, &work, &nodes, parent_id, level_id, &kit)?;
         Ok(AddedBranch { id })
     }
 
@@ -1550,8 +1645,8 @@ impl Engine {
             .as_mut()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        let nodes =
-            tree::scan_with_source(&work, &self.kit, &work.join(branch_id), document.source());
+        let kit = for_work(&self.kit, &work);
+        let nodes = tree::scan_with_source(&work, &kit, &work.join(branch_id), document.source());
         let index = nodes
             .iter()
             .position(|node| node.id == branch_id)
@@ -1562,7 +1657,7 @@ impl Engine {
         let bytes = document.source().as_bytes();
         let revision = store::hash(bytes);
         let stamp = store::recover(root, snapshot, bytes.to_vec()).map_err(refused)?;
-        open.publishable = self.kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
+        open.publishable = kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
         let mut view = branch_view(&nodes, index, &document, revision, stamp, open.publishable);
         open.hash = view.revision.clone();
         open.stamp = stamp;
@@ -1581,7 +1676,8 @@ impl Engine {
         branch_id: &str,
         previous: Option<&Open>,
     ) -> Result<(BranchView, Open), EngineError> {
-        let nodes = tree::scan(work, &self.kit);
+        let kit = for_work(&self.kit, work);
+        let nodes = tree::scan(work, &kit);
         let index = nodes
             .iter()
             .position(|node| node.id == branch_id)
@@ -1599,7 +1695,7 @@ impl Engine {
                 || Arc::new(Document::parse(source)),
                 |open| open.document.clone(),
             );
-        let publishable = self.kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
+        let publishable = kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
         let view = branch_view(&nodes, index, &document, revision, stamp, publishable);
         let open = Open {
             work_id: work_id.to_owned(),
@@ -1718,6 +1814,16 @@ impl Engine {
         let _ = self.events.send(EngineEvent::Speech(event));
     }
 
+    /// Sends where the dictation model's download stands through the engine's event channel.
+    pub fn report_dictation_model(&self, model: DictationModel) {
+        let _ = self.events.send(EngineEvent::DictationModel(model));
+    }
+
+    /// Sends what a dictation did through the engine's event channel.
+    pub fn report_dictation(&self, event: DictationEvent) {
+        let _ = self.events.send(EngineEvent::Dictation(event));
+    }
+
     /// What the publish dialog tells the author about the branch before they confirm.
     ///
     /// # Errors
@@ -1787,7 +1893,7 @@ fn saved_norm_report(open: &Open) -> Result<NormReport, EngineError> {
     })
 }
 
-fn branch_node(nodes: &[Node], node: &Node) -> BranchNode {
+fn branch_node(nodes: &[Node], node: &Node, kit: &Kit) -> BranchNode {
     BranchNode {
         id: node.id.clone(),
         parent_id: node.parent.map(|at| nodes[at].id.clone()),
@@ -1796,6 +1902,7 @@ fn branch_node(nodes: &[Node], node: &Node) -> BranchNode {
         label: node.label.clone(),
         status: node.shown,
         container: node.dir.is_some(),
+        movable: tree::movable(node, kit),
     }
 }
 
@@ -3109,3 +3216,60 @@ mod tests {
 
 #[cfg(test)]
 mod tool_server_tests;
+
+#[cfg(test)]
+mod space_restore_tests {
+    use super::*;
+
+    type Tested = Result<(), Box<dyn std::error::Error>>;
+
+    fn engine() -> Result<Engine, EngineError> {
+        let (events, _receiver) = std::sync::mpsc::channel();
+        Engine::start(events, || "2026-12-09T12:00:00Z".to_owned())
+    }
+
+    #[test]
+    fn a_saved_space_that_is_gone_shows_the_welcome_and_can_be_chosen_again() -> Tested {
+        let home = tempfile::tempdir()?;
+        let gone = home.path().join("gone");
+        fs::create_dir(&gone)?;
+        let settings = home.path().join("settings.json");
+        fs::write(
+            &settings,
+            serde_json::to_vec(&serde_json::json!({ "folder": gone, "name": "gone" }))?,
+        )?;
+        fs::remove_dir(&gone)?;
+        let engine = engine()?;
+
+        engine.restore_space(settings, None);
+
+        assert!(matches!(engine.space_status(), SpaceStatus::None));
+        let other = tempfile::tempdir()?;
+        engine.choose_space(SpaceChoice {
+            folder: other.path().to_string_lossy().into_owned(),
+            name: Some("Mi espacio".into()),
+            versions: false,
+        })?;
+        Ok(())
+    }
+
+    fn corrupt_draft_file(engine: &Engine, root: &Path) -> Tested {
+        let path = lock(&engine.state).library.draft_path_for_tests(root);
+        let path = path.ok_or("no draft path")?;
+        fs::create_dir_all(path.parent().ok_or("no parent")?)?;
+        Ok(fs::write(path, b"{ not json")?)
+    }
+
+    #[test]
+    fn a_corrupt_paused_conversation_file_is_no_draft() -> Tested {
+        let home = tempfile::tempdir()?;
+        let space = tempfile::tempdir()?;
+        fs::write(space.path().join("vivarium.yml"), "")?;
+        let engine = engine()?;
+        engine.restore_space(home.path().join("settings.json"), Some(space.path()));
+        corrupt_draft_file(&engine, &fs::canonicalize(space.path())?)?;
+
+        assert!(engine.new_tree_options()?.drafts.is_empty());
+        Ok(())
+    }
+}

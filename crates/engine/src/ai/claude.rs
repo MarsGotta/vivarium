@@ -2,7 +2,8 @@
 
 mod chat;
 mod jobs;
-mod process;
+mod new_tree;
+pub(super) mod process;
 mod stream;
 #[cfg(test)]
 mod tests;
@@ -25,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::payload::{ClaudeStatus, ReviewStage};
 
-const TOKEN: &str = "VIVARIUM_MCP_TOKEN";
+pub(super) const TOKEN: &str = "VIVARIUM_MCP_TOKEN";
 const MIN_VERSION: (u32, u32, u32) = (2, 1, 302);
 const SHELL_TIMEOUT: Duration = Duration::from_secs(3);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
@@ -42,7 +43,7 @@ impl Claude {
             cache = self.0.lock() => cache,
         };
         if let Some(path) = cached.as_deref()
-            && let Some(program) = executable(path)
+            && let Some(program) = executable(path, "claude")
         {
             return Ok(process::command(program, path));
         }
@@ -50,13 +51,13 @@ impl Claude {
         let path = process::login_path(stop, SHELL_TIMEOUT)
             .await
             .map_err(io::Error::other)?;
-        let program = executable(&path).ok_or(io::ErrorKind::NotFound)?;
+        let program = executable(&path, "claude").ok_or(io::ErrorKind::NotFound)?;
         let command = process::command(program, &path);
         *cached = Some(path);
         Ok(command)
     }
 
-    async fn status(&self, stop: &CancellationToken) -> ClaudeStatus {
+    pub(super) async fn status(&self, stop: &CancellationToken) -> ClaudeStatus {
         let mut command = match self.command(stop).await {
             Ok(command) => command,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return ClaudeStatus::Missing,
@@ -133,10 +134,10 @@ impl Claude {
     }
 }
 
-fn executable(path: &std::ffi::OsStr) -> Option<PathBuf> {
+pub(super) fn executable(path: &std::ffi::OsStr, name: &str) -> Option<PathBuf> {
     std::env::split_paths(path)
         .filter(|dir| dir.is_absolute())
-        .map(|dir| dir.join("claude"))
+        .map(|dir| dir.join(name))
         .find(|file| {
             file.metadata()
                 .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
@@ -219,21 +220,26 @@ fn agent_command(
         "--output-format",
         "stream-json",
         "--verbose",
+    ]);
+    restrict_agent(&mut command, &mcp.to_string(), Some("mcp__vivarium__*"));
+    command
+}
+
+fn restrict_agent(command: &mut Command, mcp: &str, allowed: Option<&str>) {
+    command.args([
         "--strict-mcp-config",
         "--mcp-config",
-        &mcp.to_string(),
+        mcp,
         "--setting-sources=",
         "--settings",
         r#"{"disableAllHooks":true,"autoMemoryEnabled":false}"#,
         "--tools",
         "",
-        "--allowedTools",
-        "mcp__vivarium__*",
-        "--permission-mode",
-        "dontAsk",
-        "--no-session-persistence",
     ]);
-    command
+    if let Some(allowed) = allowed {
+        command.args(["--allowedTools", allowed]);
+    }
+    command.args(["--permission-mode", "dontAsk", "--no-session-persistence"]);
 }
 
 async fn observe(

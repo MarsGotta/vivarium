@@ -7,13 +7,13 @@ use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use rustix::process::{Pid, Signal, kill_process_group};
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 use tokio_util::sync::CancellationToken;
 
 const ENVIRONMENT: [&str; 4] = ["HOME", "USER", "LANG", "TMPDIR"];
 
-pub(super) fn command(program: impl AsRef<OsStr>, path: &OsStr) -> Command {
+pub(in crate::ai) fn command(program: impl AsRef<OsStr>, path: &OsStr) -> Command {
     let mut command = Command::new(program);
     command
         .env_clear()
@@ -31,7 +31,7 @@ pub(super) fn command(program: impl AsRef<OsStr>, path: &OsStr) -> Command {
     command
 }
 
-pub(super) async fn login_path(
+pub(in crate::ai) async fn login_path(
     stop: &CancellationToken,
     timeout: Duration,
 ) -> io::Result<OsString> {
@@ -83,16 +83,47 @@ async fn login_shell(
     Err(io::Error::other("no login shell is configured"))
 }
 
-pub(super) async fn output(
+pub(in crate::ai) async fn status_output(
     command: &mut Command,
     stop: &CancellationToken,
     timeout: Duration,
+) -> io::Result<(ExitStatus, Vec<u8>)> {
+    let mut child = spawn(command.stdout(Stdio::null()).stderr(Stdio::piped()), stop)?;
+    let result = tokio::select! {
+        biased;
+        () = stop.cancelled() => Err(io::ErrorKind::Interrupted.into()),
+        result = tokio::time::timeout(timeout, async {
+            let mut stream = child.stderr.take().ok_or_else(|| io::Error::other("missing child stderr"))?;
+            let mut bytes = Vec::new();
+            stream.read_to_end(&mut bytes).await?;
+            Ok((child.wait().await?, bytes))
+        }) => result.map_err(io::Error::other).and_then(|result| result),
+    };
+    if result.is_err() {
+        terminate(&mut child).await;
+    }
+    result
+}
+
+pub(in crate::ai) async fn output(
+    command: &mut Command,
+    stop: &CancellationToken,
+    timeout: Duration,
+) -> io::Result<(ExitStatus, Vec<u8>)> {
+    output_with_input(command, stop, timeout, &[]).await
+}
+
+pub(super) async fn output_with_input(
+    command: &mut Command,
+    stop: &CancellationToken,
+    timeout: Duration,
+    input: &[u8],
 ) -> io::Result<(ExitStatus, Vec<u8>)> {
     let mut child = spawn(command.stdout(Stdio::piped()), stop)?;
     let result = tokio::select! {
         biased;
         () = stop.cancelled() => Err(io::ErrorKind::Interrupted.into()),
-        result = tokio::time::timeout(timeout, collect(&mut child)) => {
+        result = tokio::time::timeout(timeout, collect(&mut child, input)) => {
             result.map_err(io::Error::other).and_then(|result| result)
         }
     };
@@ -102,24 +133,31 @@ pub(super) async fn output(
     result
 }
 
-async fn collect(child: &mut Child) -> io::Result<(ExitStatus, Vec<u8>)> {
+async fn collect(child: &mut Child, input: &[u8]) -> io::Result<(ExitStatus, Vec<u8>)> {
+    let pipe = child.stdin.take();
+    let send = async move {
+        if let Some(mut pipe) = pipe {
+            pipe.write_all(input).await?;
+        }
+        Ok(())
+    };
     let mut stdout = child
         .stdout
         .take()
         .ok_or_else(|| io::Error::other("missing child stdout"))?;
     let mut bytes = Vec::new();
-    stdout.read_to_end(&mut bytes).await?;
+    let _ = tokio::try_join!(stdout.read_to_end(&mut bytes), send)?;
     Ok((child.wait().await?, bytes))
 }
 
-pub(super) fn spawn(command: &mut Command, stop: &CancellationToken) -> io::Result<Child> {
+pub(in crate::ai) fn spawn(command: &mut Command, stop: &CancellationToken) -> io::Result<Child> {
     if stop.is_cancelled() {
         return Err(io::ErrorKind::Interrupted.into());
     }
     command.spawn()
 }
 
-pub(super) async fn terminate(child: &mut Child) {
+pub(in crate::ai) async fn terminate(child: &mut Child) {
     if let Some(pid) = child
         .id()
         .and_then(|id| i32::try_from(id).ok())

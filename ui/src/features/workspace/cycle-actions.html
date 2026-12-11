@@ -1,7 +1,12 @@
 <div class="cycle" [class.close]="closingCycle()" role="toolbar" [attr.aria-label]="groupLabel()">
   @if (branch() && review.hasLenses()) {
-    <ki-button variant="quaternary" size="sm" [disabled]="busy() || !review.connections.connected() || review.busy() || chat.running()" (pointerdown)="$event.preventDefault()" (click)="openReview()">
+    <ki-button variant="quaternary" size="sm" [disabled]="busy() || !review.connections.connected() || review.busy() || chat.running() || drafts.busy() || consistency.busy()" (pointerdown)="$event.preventDefault()" (click)="openReview()">
       <ki-icon slot="start" name="list-checks" />{{ reviewCopy.action }}
+    </ki-button>
+  }
+  @if (groupLabel() && !closingCycle()) {
+    <ki-button variant="quaternary" size="sm" [disabled]="busy() || !drafts.canRequest()" (pointerdown)="$event.preventDefault()" (click)="drafts.openRequest()">
+      <ki-icon slot="start" name="pen-line" />{{ draftsCopy.action }}
     </ki-button>
   }
   <ki-button class="check" variant="quaternary" size="sm" [disabled]="busy()" (click)="check()">

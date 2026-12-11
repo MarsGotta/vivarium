@@ -1,0 +1,122 @@
+// gdd:space-1, gdd:space-2, gdd:space-3, gdd:space-4, gdd:space-5, gdd:space-6, gdd:space-7, gdd:space-8, gdd:space-9
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { waitForText } from '../support/claude-review.mjs';
+import { authorSession, click, existingSpace, sendIdea, title, treeDetails, typeIn, welcome } from '../support/new-tree.mjs';
+import { git, makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
+import { waitForLibrary } from '../support/ui.mjs';
+
+test('space-1, space-2, space-8 · choose an existing folder read-only and remember it', async () => {
+  const folder = makeSpace({ from: 'plain-notes', gitRepo: false });
+  const override = makeSpace();
+  const session = authorSession();
+  const before = snapshot(folder, { skipGit: false });
+  let app;
+  try {
+    app = await session.launch(folder);
+    await waitForText(app.browser, 'La IA propone');
+    await waitForText(app.browser, 'Sin contadores, rachas');
+    await welcome(app.browser);
+    await existingSpace(app.browser);
+    await waitForText(app.browser, 'Aún no hay árboles');
+    await waitForText(app.browser, folder);
+    assert.deepEqual(snapshot(folder, { skipGit: false }), before);
+    await app.close();
+    app = await session.launch(folder, override);
+    await waitForLibrary(app.browser);
+    await app.close();
+    app = await session.launch(folder);
+    await waitForText(app.browser, folder);
+    assert.deepEqual(snapshot(folder, { skipGit: false }), before);
+  } finally {
+    await app?.close();
+    session.close();
+    removeSpace(folder);
+    removeSpace(override);
+  }
+});
+
+test('space-3, space-5, space-6 · start versions and create only the accepted roots', async () => {
+  const parent = makeSpace({ from: 'plain-notes', gitRepo: false });
+  const space = path.join(parent, 'Mar');
+  const work = 'las-noches-largas';
+  const session = authorSession('connected');
+  let app;
+  try {
+    app = await session.launch(parent);
+    await welcome(app.browser, true);
+    await click(app.browser, 'Cambiar…');
+    await typeIn(app.browser, 'vv-author-space ki-input', 'Mar');
+    assert.equal(existsSync(space), false);
+    await app.browser.execute(() => document.querySelector('vv-author-space ki-checkbox').click());
+    await click(app.browser, 'Crear el espacio');
+    await waitForText(app.browser, 'Aún no hay árboles');
+    assert.equal(git(space, 'rev-parse', '--show-toplevel').trim(), space);
+    assert.equal(git(space, 'status', '--porcelain'), '');
+    await treeDetails(app.browser);
+    await click(app.browser, 'Novela por capítulos');
+    await click(app.browser, 'Continuar a la conversación');
+    await sendIdea(app.browser);
+    assert.equal(existsSync(path.join(space, work)), false);
+    await click(app.browser, 'Aceptar');
+    await click(app.browser, 'Descartar');
+    await click(app.browser, 'Guardar y seguir luego');
+    await waitForText(app.browser, 'Retomar la conversación');
+    await app.close();
+    app = await session.launch(parent);
+    await click(app.browser, 'Retomar la conversación');
+    await click(app.browser, 'Crear el árbol');
+    await waitForLibrary(app.browser, title);
+    assert.match(text(space, `${work}/index.md`), /x-vivarium-form: "novel"/);
+    assert.match(text(space, `${work}/zeed.md`), /faro automatizado/);
+    assert.match(text(space, `${work}/roots/characters/la-abuela.md`), /Farera jubilada/);
+    assert.equal(existsSync(path.join(space, work, 'roots/characters/la-nieta.md')), false);
+    assert.equal(existsSync(path.join(space, work, '.git')), false);
+    assert.match(git(space, 'show', `HEAD:${work}/zeed.md`), /faro automatizado/);
+    const decisions = text(space, `${work}/.vivarium/decisions.jsonl`).trim().split('\n').map(JSON.parse);
+    assert.deepEqual(decisions.map(({ kind }) => kind), ['acceptNewRoot', 'discardNewRoot']);
+  } finally {
+    await app?.close();
+    session.close();
+    removeSpace(parent);
+  }
+});
+
+test('space-4, space-7, space-9 · keep existing bytes, show outside changes and remember missing trees', async () => {
+  const space = makeSpace();
+  const displaced = makeSpace({ from: 'plain-notes', gitRepo: false });
+  const session = authorSession();
+  let app;
+  try {
+    writeFileSync(path.join(space, 'personal.txt'), 'Keep these bytes.\r\n');
+    mkdirSync(path.join(space, 'ocupado'));
+    const before = snapshot(space);
+    app = await session.launch(space, space);
+    await waitForLibrary(app.browser);
+    await treeDetails(app.browser, 'Ocupado');
+    await click(app.browser, 'Continuar');
+    await click(app.browser, 'Crear el árbol');
+    await waitForText(app.browser, 'Ya existe una carpeta');
+    assert.equal(snapshotDiff(before, snapshot(space)), '');
+    await click(app.browser, 'Cancelar');
+    await treeDetails(app.browser);
+    await click(app.browser, 'Continuar');
+    await click(app.browser, 'Crear el árbol');
+    await waitForLibrary(app.browser, title);
+    assert.equal(text(space, 'las-noches-largas/zeed.md').split('---').at(-1).trim(), '');
+    const paths = git(space, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD').trim().split('\n');
+    assert.ok(paths.length > 1 && paths.every((name) => name.startsWith('las-noches-largas/')));
+    writeFileSync(path.join(space, 'las-noches-largas/zeed.md'), '---\ntype: Zeed\n---\n\nOutside.');
+    renameSync(path.join(space, 'tidewater'), path.join(displaced, 'tidewater'));
+    await waitForText(app.browser, 'cambió fuera de Vivarium');
+    await waitForText(app.browser, 'No encontramos su carpeta');
+    assert.equal(text(space, 'personal.txt'), 'Keep these bytes.\r\n');
+  } finally {
+    await app?.close();
+    session.close();
+    removeSpace(space);
+    removeSpace(displaced);
+  }
+});

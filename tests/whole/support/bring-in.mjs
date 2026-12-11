@@ -1,0 +1,157 @@
+// Bringing in the author's folder: a prepared legacy space, the fake agent that proposes through Vivarium's tools,
+// and what the author presses and reads on the screens of "Traer un árbol existente".
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { launchApp } from './app.mjs';
+import { fakeClaude, waitForText } from './claude-review.mjs';
+import { iso, NOW } from './resume.mjs';
+import { git, makeSpace, removeSpace, snapshot } from './space.mjs';
+import { eventually } from './ui.mjs';
+
+export const FOLDER = 'tidewater';
+export const TITLE = 'Traer un árbol existente';
+/** What the conversion makes, as the engine lays it out. */
+export const FILES_OF_THE_TREE = [
+  'tidewater/index.md',
+  'tidewater/tone.md',
+  'tidewater/roots/characters/nora-vance.md',
+  'tidewater/roots/relationships/nora-e-iris.md',
+  'tidewater/roots/secrets/las-cartas.md',
+  'tidewater/branches/ep3-fiesta-de-la-cosecha/ch-05-iris/part-2.md',
+  'tidewater/archive/index.md',
+  'skills/oficio-narrativo/SKILL.md',
+];
+export const NAME = 'Antes de traer «Tidewater»';
+
+/** A fresh copy of the legacy space, a git repository whose author identity is set and with nothing uncommitted. */
+export function legacySpace() {
+  const space = makeSpace({ from: 'legacy-tidewater-space' });
+  git(space, 'config', 'user.name', 'Lía Montero');
+  git(space, 'config', 'user.email', 'lia@example.invalid');
+  return space;
+}
+
+/** Everything the author owns: every file of the space except `.vivarium/` and git's own. */
+export const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([name]) => !name.startsWith('.vivarium/') && name !== '.vivarium/'));
+
+export const hasVivariumFolder = (space) => existsSync(path.join(space, '.vivarium'));
+
+/** Runs `run` with the legacy space open in the app and the fake agent installed. `hold` stops the conversion after that many files. */
+export async function withBringIn(options, run) {
+  const { review = 'migration', state, appearance, hold } = options;
+  const space = options.space ?? legacySpace();
+  const claude = fakeClaude({ state, review });
+  const env = { ...claude.env, VIVARIUM_DEBUG_NOW: iso(NOW), ...(hold === undefined ? {} : { VIVARIUM_DEBUG_MIGRATION_HOLD: String(hold) }) };
+  let app = await launchApp(space, { appearance, env });
+  const start = async (settings = {}) => {
+    app = await launchApp(space, { appearance, env: { ...env, ...settings } });
+    await libraryReady(app.browser);
+    return app.browser;
+  };
+  try {
+    await libraryReady(app.browser);
+    await run({ app: () => app, browser: app.browser, space, claude, start });
+  } finally {
+    await app?.close();
+    claude.close();
+    removeSpace(space);
+  }
+}
+
+export const libraryReady = (browser) => waitForText(browser, 'Espacio de autoría', 'library');
+
+/** Presses the shown Kimen button with this text. */
+export async function press(browser, label) {
+  await eventually(
+    () => browser.execute((text) => {
+      const buttons = [...document.querySelectorAll('ki-button')].filter((b) => b.textContent.replace(/\s+/g, ' ').trim() === text && b.getClientRects().length);
+      const inner = buttons[0]?.shadowRoot?.querySelector('button');
+      if (!inner || inner.disabled) return false;
+      inner.click();
+      return true;
+    }, label),
+    Boolean,
+    { message: `pressing "${label}"` },
+  );
+}
+
+/** Whether the shown Kimen button with this text is disabled. */
+export const disabled = (browser, label) => browser.execute((text) => {
+  const found = [...document.querySelectorAll('ki-button')].find((b) => b.textContent.replace(/\s+/g, ' ').trim() === text && b.getClientRects().length);
+  return found ? found.shadowRoot.querySelector('button').disabled : null;
+}, label);
+
+/** The table of the plan: each row's cells. */
+export const planRows = (browser) => browser.execute(() => {
+  const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
+  return [...document.querySelectorAll('[role="table"] [role="row"]')]
+    .map((row) => [...row.children].flatMap((cell) => (cell.children.length > 0 ? [...cell.children].map(text) : [text(cell)])).filter(Boolean));
+});
+
+/** The text of the whole screen, one line. */
+export const screenText = (browser) => browser.execute(() => document.body.innerText.replace(/\s+/g, ' ').trim());
+
+/** Opens one group of the proposal from the list at the left. */
+export async function openGroup(browser, label) {
+  await eventually(
+    () => browser.execute((name) => {
+      const button = [...document.querySelectorAll('nav[aria-label="Grupos"] button')]
+        .find((b) => [...b.childNodes].some((n) => n.nodeType === 3 && n.data.trim() === name));
+      button?.click();
+      return Boolean(button);
+    }, label),
+    Boolean,
+    { message: `the group "${label}" in the list` },
+  );
+  await waitForText(browser, label);
+}
+
+/** Presses a button of the card of an item of the proposal. */
+export async function pressInCard(browser, card, label) {
+  await eventually(
+    () => browser.execute((name, text) => {
+      const found = [...document.querySelectorAll('.card')].find((c) => c.textContent.includes(name));
+      const button = [...(found?.querySelectorAll('ki-button') ?? [])].find((b) => b.textContent.trim() === text);
+      const inner = button?.shadowRoot?.querySelector('button');
+      if (!inner) return false;
+      inner.click();
+      return true;
+    }, card, label),
+    Boolean,
+    { message: `"${label}" in the card of "${card}"` },
+  );
+}
+
+/** Writes in a field of the proposal, as the author does. */
+export async function fill(browser, label, value) {
+  await eventually(
+    () => browser.execute((name, text) => {
+      const field = [...document.querySelectorAll('ki-input')].find((f) => f.getAttribute('label') === name && f.getClientRects().length);
+      if (!field) return false;
+      field.value = text;
+      field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      return true;
+    }, label, value),
+    Boolean,
+    { message: `the field "${label}"` },
+  );
+}
+
+/** Asks for the proposal and accepts every group, as step 3 offers. */
+export async function acceptEverything(browser) {
+  await press(browser, 'Ver el plan');
+  await press(browser, 'Pedir la propuesta a la IA');
+  await waitForText(browser, 'Aplicar la migración');
+  for (const group of ['Personajes', 'Relaciones', 'Secretos', 'Ramas']) {
+    await openGroup(browser, group);
+    await press(browser, 'Aceptar el grupo');
+  }
+  await waitForText(browser, '4 de 4 grupos revisados');
+}
+
+export const openTheFolder = async (browser) => {
+  await press(browser, TITLE);
+  await waitForText(browser, 'Esto es lo que hay');
+};
+
+export const finished = (browser) => waitForText(browser, '«Tidewater» ya está en Vivarium');

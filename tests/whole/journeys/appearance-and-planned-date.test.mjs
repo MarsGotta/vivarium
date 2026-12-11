@@ -10,6 +10,7 @@ import {
 } from '../support/appearance.mjs';
 import { assertSameBytes } from '../support/bytes.mjs';
 import { holdSaveOf } from '../support/hold-rename.mjs';
+import { welcome } from '../support/new-tree.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { launchAt } from '../support/resume.mjs';
 import { commentHighlights, reviewComment, seedComments } from '../support/review-comments.mjs';
@@ -188,8 +189,9 @@ test('look-4 · Settings applies the choice in both windows and persists it in t
 test('look-4 · Settings is absent when there is no author space', async (t) => {
   const app = await launchApp();
   t.after(() => app.close());
-  await eventually(() => page(app.browser, 'find', 'Biblioteca', 'library'), (matches) => matches.length > 0);
-  assert.deepEqual(await page(app.browser, 'find', 'Ajustes', 'library'), []);
+  // space-1 opens author space setup before the library. Settings still belongs to a chosen space.
+  await welcome(app.browser);
+  assert.deepEqual(await page(app.browser, 'find', 'Ajustes'), []);
   assert.deepEqual(await app.browser.getWindowHandles(), ['main']);
 });
 

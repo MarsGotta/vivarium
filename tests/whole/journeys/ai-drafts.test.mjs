@@ -1,0 +1,170 @@
+// gdd:drafts-1, drafts-2, drafts-3, drafts-4, drafts-5, drafts-6
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { Worker } from 'node:worker_threads';
+import { DRAFT, SECOND, openDraftRequest, requestDraft, withDrafts } from '../support/ai-drafts.mjs';
+import { waitForText } from '../support/claude-review.mjs';
+import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
+import { DECISIONS, openComments } from '../support/review-comments.mjs';
+import { replaceLastParagraph, text } from '../support/space.mjs';
+import { chooseRow } from '../support/versions.mjs';
+import { closeWork, eventually, page } from '../support/ui.mjs';
+
+const section = 'section[aria-label="Borrador de la IA"]';
+const decisions = (space) => text(space, DECISIONS).trim().split('\n').map(JSON.parse);
+
+test('drafts-1, drafts-2 · a draft starts in an empty branch and survives prose autosave as a proposal', () =>
+  withDrafts(async (browser, space, fake) => {
+    const before = text(space, PART_2);
+    await openDraftRequest(browser);
+    const field = await browser.$('dialog textarea');
+    assert.match(await field.getValue(), /La salida se prepara en el muelle/);
+    assert.match(await field.getValue(), /El plan lleva a Iris a la verja/);
+    await field.setValue('Deja el farol junto a la verja');
+    await page(browser, 'click', 'Pedir borrador', 'dialog');
+    await waitForText(browser, DRAFT, 'editor');
+    assert.match(fake.read('prompt'), /Deja el farol junto a la verja/);
+    for (const note of ['Qué mueve', 'Inventado', 'Decidido sin preguntar', 'Sube la marea.']) {
+      await waitForText(browser, note, 'editor');
+    }
+    assert.equal(text(space, PART_2), before);
+    await browser.execute(() => {
+      const prose = document.querySelector('.prose-host > .ProseMirror');
+      const range = document.createRange();
+      range.selectNodeContents(prose.querySelector(':scope > p'));
+      range.collapse(false);
+      prose.focus();
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      document.execCommand('insertText', false, 'La casa sigue vacía.');
+    });
+    await eventually(() => text(space, PART_2), (saved) => saved.includes('La casa sigue vacía.'));
+    assert.ok(!text(space, PART_2).includes(DRAFT));
+  }, { prepare: (space) => {
+    const branch = path.join(space, PART_2);
+    const original = text(space, PART_2);
+    writeFileSync(branch, original.slice(0, original.indexOf('\n---\n', 4) + 5));
+    const plan = path.join(space, path.dirname(CHAPTER_5), 'branch.md');
+    writeFileSync(plan, `${text(space, path.relative(space, plan))}\n\nEl plan lleva a Iris a la verja.\n`);
+  } }));
+
+test('drafts-3 · accepting an edited draft inserts at the cursor and records paragraph authorship', () =>
+  withDrafts(async (browser, space) => {
+    const original = text(space, PART_2);
+    await page(browser, 'caret', 0, 'beforeLast');
+    await requestDraft(browser);
+    await browser.execute((selector) => {
+      const first = document.querySelector(`${selector} .ProseMirror p`);
+      const range = document.createRange();
+      range.selectNodeContents(first);
+      range.collapse(false);
+      first.closest('[contenteditable]').focus();
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      document.execCommand('insertText', false, ' Despacio.');
+    }, section);
+    await waitForText(browser, `${DRAFT} Despacio.`, 'editor');
+    assert.equal(text(space, PART_2), original);
+    await page(browser, 'click', 'Aceptar', 'editor');
+    await eventually(() => text(space, PART_2), (saved) => saved.includes(`${DRAFT} Despacio.`));
+    const accepted = text(space, PART_2);
+    assert.equal(accepted.replace(/\n\nIris dejó el farol\. Despacio\.\n\n—Gracias por subir\.\n\n/, ''), original);
+    await eventually(() => browser.execute((selector) => Boolean(document.querySelector(selector)), section), (shown) => !shown);
+    const entry = decisions(space).find(({ kind }) => kind === 'acceptDraft');
+    assert.deepEqual(entry.paragraphs.map(({ rewritten }) => rewritten), [true, false]);
+  }));
+
+test('drafts-4, drafts-5 · each version can be restored after discarding', () =>
+  withDrafts(async (browser, space, fake) => {
+    const original = text(space, PART_2);
+    await requestDraft(browser);
+    assert.deepEqual(decisions(space).map(({ kind }) => kind), ['draft']);
+    fake.set('connected', 'draft-second');
+    await page(browser, 'click', 'Pedir otra versión', 'editor');
+    await waitForText(browser, SECOND, 'editor');
+    await page(browser, 'click', 'Versión anterior', 'editor');
+    await waitForText(browser, DRAFT, 'editor');
+    await page(browser, 'click', 'Versión siguiente', 'editor');
+    await waitForText(browser, SECOND, 'editor');
+    await page(browser, 'click', 'Descartar', 'editor');
+    await waitForText(browser, 'Borrador descartado. Se guardó en Versiones.');
+    assert.equal(text(space, PART_2), original);
+    await eventually(() => decisions(space).map(({ kind }) => kind), (kinds) => kinds.includes('discardDraft'));
+    assert.deepEqual(decisions(space).map(({ kind }) => kind), ['draft', 'draft', 'discardDraft']);
+    await closeWork(browser);
+    await openComments(browser);
+    await page(browser, 'click', 'Versiones', 'panel');
+    await waitForText(browser, 'Borrador de la IA · versión 1', 'panel');
+    await chooseRow(browser, 'Borrador de la IA · versión 1');
+    await waitForText(browser, DRAFT, 'editor');
+    assert.equal(text(space, PART_2), original);
+  }));
+
+test('drafts-6 · CLI output and invalid MCP proposals cannot become author prose or a draft', () =>
+  withDrafts(async (browser, space) => {
+    const original = text(space, PART_2);
+    await openDraftRequest(browser);
+    await page(browser, 'click', 'Pedir borrador', 'dialog');
+    await waitForText(browser, 'No se pudo preparar el borrador.');
+    assert.equal(await browser.execute((selector) => Boolean(document.querySelector(selector)), section), false);
+    assert.equal(text(space, PART_2), original);
+  }, { review: 'draft-invalid' }));
+
+test('drafts-3 · an accept refused by an outside edit writes nothing and leaves the branch\'s drafts working', () =>
+  withDrafts(async (browser, space) => {
+    const staging = mkdtempSync(path.join(tmpdir(), 'vivarium-other-program-'));
+    try {
+      const original = text(space, PART_2);
+      await page(browser, 'caret', 0, 'beforeLast');
+      await requestDraft(browser);
+      const theirs = replaceLastParagraph(Buffer.from(original), 'La marea subía.').toString();
+      const staged = path.join(staging, 'part-2.md');
+      writeFileSync(staged, theirs);
+      // The other program saves the instant Vivarium's accept starts replacing the file.
+      const watch = [path.join(space, path.dirname(PART_2)), path.join(space, path.dirname(path.dirname(PART_2))), space];
+      const worker = new Worker(new URL('../support/inject-on-save.mjs', import.meta.url), {
+        workerData: { watch, staged, target: path.join(space, PART_2), notBefore: Date.now(), giveUpAt: Date.now() + 15000 },
+      });
+      const outcome = new Promise((resolve, reject) => {
+        worker.once('message', resolve);
+        worker.once('error', reject);
+      });
+      await page(browser, 'click', 'Aceptar', 'editor');
+      assert.ok((await outcome).injected, 'the accept began a write beside part-2.md');
+      await eventually(() => text(space, PART_2), (saved) => saved.includes('La marea subía.'));
+      assert.equal(text(space, PART_2), theirs);
+      assert.ok(!decisions(space).some(({ kind }) => kind === 'acceptDraft'));
+      // The editor adopts the outside edit; the draft can still be discarded and requested again.
+      // The Prepare card of reorder-focus-and-prepare sits above the prose, so the adopted last paragraph is below the fold: scroll to it
+      // before looking for it (the scenario, drafts-3, is unchanged).
+      await eventually(async () => {
+        await browser.execute(() => [...document.querySelectorAll('vv-editor-pane .ProseMirror > p')].find((p) => p.textContent.includes('La marea subía.'))?.scrollIntoView({ block: 'end' }));
+        return page(browser, 'shownWords', 'editor');
+      }, (shown) => shown?.some((word) => word.includes('La marea subía.')), { message: 'La marea subía.' });
+      await page(browser, 'click', 'Descartar', 'editor');
+      await waitForText(browser, 'Borrador descartado. Se guardó en Versiones.');
+      assert.equal(text(space, PART_2), theirs);
+      await page(browser, 'caret', 0, 'beforeLast');
+      await requestDraft(browser);
+      assert.equal(text(space, PART_2), theirs);
+    } finally {
+      rmSync(staging, { recursive: true, force: true });
+    }
+  }));
+
+test('drafts-6 · a draft run that writes a file in the work is stopped by the integrity audit and proposes nothing', () =>
+  withDrafts(async (browser, space, fake) => {
+    const original = text(space, PART_2);
+    await openDraftRequest(browser);
+    await page(browser, 'click', 'Pedir borrador', 'dialog');
+    await eventually(() => fake.saw('prompt'), Boolean);
+    writeFileSync(path.join(space, 'tidewater/where-we-are.md'), 'Written by the run');
+    fake.finish();
+    await waitForText(browser, 'No se pudo preparar el borrador.');
+    assert.equal(await browser.execute((selector) => Boolean(document.querySelector(selector)), section), false);
+    assert.equal(text(space, PART_2), original);
+    assert.ok(!existsSync(path.join(space, DECISIONS)) || !decisions(space).some(({ kind }) => kind === 'draft'));
+  }, { review: 'draft-hold' }));

@@ -5,9 +5,13 @@
 // Corrected for versions, citing versions-3 ("the panel shows the tab "Versiones""): in a space that keeps
 // versions the panel shows that tab beside the chat's, so it is no longer listed among what is not shown. Corrected again for mark-published: that
 // change shows "Marcar como publicada" as well, so it too may follow the crumb.
-// Review-8 adds the disabled Review action to the title bar.
+// Review-8 and drafts-6 add the disabled Review and Draft actions to the title bar.
+// Corrected for dictation (dictate-2, dictate-6: "the dictation button" and "the bottom bar's button ... match the artboards"):
+// the status bar shows "Dictar" with its shortcut, so it is no longer listed among what is not shown.
 // Comments-4 and comments-8 add the Comments tab and the selection toolbar's Comment action.
 // Metrics-6 adds the working Metrics action and project health status.
+// Corrected for author-voice, citing voice-1 ("the author selects a paragraph and chooses Mark as \"this is it\""): the
+// selection toolbar now offers "Esto es", so it is no longer listed among the controls that are not shown.
 //
 // The drawing is design/canvas/SinIA.dc.html, rendered in WebKit at 1440×900 for the regions' sizes and
 // the place of the window controls. The copy below is the scenario's, which is the drawing's.
@@ -22,9 +26,9 @@ const EXPECTED = {
   // shown once that change ships, so it may follow the crumb; norm-9's own check requires it and measures it.
   // Publish-3 and publish-12 add the mark action while the part is a draft.
   // Maps-6 and metrics-6 bring both work views from BarraTitulo.dc.html.
-  titleBarMay: ['Mapa', 'Métricas', 'Revisar', 'Comprobar', 'Marcar como publicada'],
+  titleBarMay: ['Mapa', 'Métricas', 'Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada'],
   // Copy-1 opens the publishing menu through the button drawn in BarraTitulo.dc.html.
-  titleBarRequired: ['Mapa', 'Métricas', 'Revisar', 'Más acciones del ciclo'],
+  titleBarRequired: ['Mapa', 'Métricas', 'Revisar', 'Borrador', 'Más acciones del ciclo'],
   // roots-1 makes the Roots tab an available navigator control.
   navigator: ['Ramas', 'Raíces', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama'],
   rows: ['Episodio 3', 'Capítulo 5', 'Parte (I) + publicada', 'Parte (II) + borrador'],
@@ -33,13 +37,13 @@ const EXPECTED = {
   panel: ['Chat', 'Comentarios', 'Versiones', 'El chat necesita una IA', 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.'],
   statusBar: ['Guardado', 'Salud: 4 avisos', 'Sin IA conectada'],
   notShown: [
-    'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Tu voz', 'Guía de práctica', 'Ajustes', 'Conectar una IA', 'Dictar',
+    'Semilla', 'Tono', 'Escaleta', 'Dónde estamos', 'Tu voz', 'Guía de práctica', 'Ajustes', 'Conectar una IA',
   ],
   // Comments-4 brings the selection toolbar with one working action.
   select: { block: 2, word: 'quedo' },
   selectionToolbar: 'Acciones sobre la selección',
   selectionAction: 'Comentar',
-  selectionControls: ['Negrita', 'Cursiva', 'Preguntar a la IA', 'Esto es'],
+  selectionControls: ['Negrita', 'Cursiva', 'Preguntar a la IA'],
 };
 
 test('writing-18 · with part 2 open and no AI, only what works is shown, with the drawn copy and each region at its drawn size', async () => {

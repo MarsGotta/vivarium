@@ -1,0 +1,47 @@
+:host {
+  display: block;
+}
+
+.frame {
+  background: var(--vv-paper);
+  border: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+  border-radius: 12px;
+  padding: 24px 28px;
+  box-sizing: border-box;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 500;
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+}
+
+.current {
+  color: var(--vv-ink-2);
+}
+
+.saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saved ki-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-moss);
+}

@@ -9,8 +9,9 @@ use super::{WHERE_WE_ARE, agent_root};
 use crate::ai::close::Change;
 use crate::comments::CommentAuthor;
 use crate::error::EngineError;
-use crate::payload::{CloseDecision, CloseProposal, CloseStatus, RootType};
+use crate::payload::{CloseDecision, CloseProposal, CloseStatus, RootType, VoiceChange};
 use crate::store::{self, Action, Decision, Directory, Store, review::Sidecar};
+use crate::voice;
 
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Proposals {
@@ -99,7 +100,7 @@ impl Record {
             self.proposals()
                 .unwrap_or_default()
                 .iter()
-                .filter(|item| item.status == CloseStatus::Accepted)
+                .filter(|item| item.status == CloseStatus::Accepted && item.voice.is_none())
                 .map(|item| Path::new(&item.target)),
         );
         paths
@@ -141,6 +142,49 @@ impl Record {
         Ok(id)
     }
 
+    /// Keeps a voice change the agent proposes, quoting a passage of the branch's body.
+    pub(crate) fn propose_voice(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        branch: &str,
+        text: &str,
+        quote: &str,
+        change: VoiceChange,
+    ) -> Result<String, EngineError> {
+        if self.prepared() {
+            return Err(invalid());
+        }
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let source = String::from_utf8(work.read(Path::new(branch))?).map_err(io::Error::other)?;
+        if text.is_empty() || !quotes_exactly(split(&source).body, quote, change.cut.as_deref()) {
+            return Err(EngineError::Invalid(
+                "a voice proposal needs a text and an exact quote of the part".to_owned(),
+            ));
+        }
+        let target = voice::target(change.toward, &change.kind)
+            .to_string_lossy()
+            .into_owned();
+        if let Some(prior) = self.prior(&target, quote, &text) {
+            return Ok(prior);
+        }
+        let proposal = voice_proposal(crate::random::uuid()?, target, quote, text, change);
+        let id = proposal.id.clone();
+        self.initialize()?.proposals.push(proposal);
+        self.save(store)?;
+        Ok(id)
+    }
+
+    /// The card an earlier, identical request left, so that a retried request leaves one card.
+    fn prior(&self, target: &str, quote: &str, replacement: &str) -> Option<String> {
+        self.proposals()?
+            .iter()
+            .find(|prior| {
+                prior.target == target && prior.quote == quote && prior.replacement == replacement
+            })
+            .map(|prior| prior.id.clone())
+    }
+
     pub(crate) fn decide(
         &mut self,
         store: &mut Store,
@@ -155,11 +199,17 @@ impl Record {
         let write = match &choice {
             CloseDecision::Accept { edited } => {
                 let target = self.data.as_ref().and_then(|data| data.targets.get(id));
-                Some(accepted_text(work, proposal, target, edited.as_deref())?)
+                Some(accepted_write(
+                    work,
+                    proposal,
+                    target,
+                    edited.as_deref(),
+                    &at,
+                )?)
             }
             CloseDecision::Reject { .. } => None,
         };
-        let target = proposal.target.clone();
+        let proposal = proposal.clone();
         self.data_mut()?.deciding = Some(Deciding {
             id: id.to_owned(),
             at,
@@ -168,7 +218,7 @@ impl Record {
         });
         self.save(store)?;
         if let Some((text, base)) = write {
-            store.write_proposal(work, Path::new(&target), text.as_bytes(), base.as_deref())?;
+            write_decided(store, work, &proposal, &text, base.as_deref())?;
         }
         self.complete(store, work, branch)
     }
@@ -184,8 +234,12 @@ impl Record {
             return Ok(());
         };
         let written = if let Some(result) = &deciding.result {
-            let path = &self.pending(&deciding.id)?.target;
-            match work.read(Path::new(path)) {
+            let proposal = self.pending(&deciding.id)?;
+            let read = match &proposal.voice {
+                Some(change) => voice::read_target(work, change),
+                None => work.read(Path::new(&proposal.target)),
+            };
+            match read {
                 Ok(bytes) => store::hash(&bytes) == *result,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => false,
                 Err(error) => return Err(error.into()),
@@ -221,6 +275,18 @@ impl Record {
             action,
         };
         store.append_review_decision(work.path(), &decision, &proposal.id)?;
+        if let (CloseDecision::Accept { edited }, Some(change)) =
+            (&deciding.choice, &proposal.voice)
+        {
+            let text = edited.as_deref().unwrap_or(&proposal.replacement);
+            voice::log_accepted(
+                store,
+                work,
+                change,
+                text,
+                &deciding.at[..10.min(deciding.at.len())],
+            )?;
+        }
         match deciding.choice {
             CloseDecision::Accept { edited } => {
                 proposal.edited = edited.filter(|text| *text != proposal.replacement);
@@ -254,6 +320,65 @@ impl Record {
         let data = self.data.as_ref().ok_or_else(invalid)?;
         self.file.save(store, data).map_err(EngineError::from)
     }
+}
+
+fn voice_proposal(
+    id: String,
+    target: String,
+    quote: &str,
+    replacement: String,
+    change: VoiceChange,
+) -> CloseProposal {
+    CloseProposal {
+        id,
+        target,
+        title: None,
+        root_type: None,
+        section: None,
+        quote: quote.to_owned(),
+        replacement,
+        edited: None,
+        status: CloseStatus::Pending,
+        voice: Some(change),
+    }
+}
+
+/// Whether the quote is in the body exactly, and the part to cut, when there is one, is in the quote.
+fn quotes_exactly(body: &str, quote: &str, cut: Option<&str>) -> bool {
+    !quote.trim().is_empty()
+        && body.contains(quote)
+        && cut.is_none_or(|cut| !cut.is_empty() && quote.contains(cut))
+}
+
+/// What accepting a proposal would write, and the hash of what the file holds now.
+fn accepted_write(
+    work: &Directory,
+    proposal: &CloseProposal,
+    target: Option<&Target>,
+    edited: Option<&str>,
+    at: &str,
+) -> Result<(String, Option<String>), EngineError> {
+    match &proposal.voice {
+        Some(change) => {
+            let day = at.get(..10).unwrap_or(at);
+            voice::accepted(&voice::space_of(work)?, proposal, change, edited, day)
+        }
+        None => accepted_text(work, proposal, target, edited),
+    }
+}
+
+/// Writes an accepted proposal through the store: into the voice, or into the work.
+fn write_decided(
+    store: &mut Store,
+    work: &Directory,
+    proposal: &CloseProposal,
+    text: &str,
+    base: Option<&str>,
+) -> Result<(), EngineError> {
+    if let Some(change) = &proposal.voice {
+        return voice::write_accepted(store, work, change, text, base);
+    }
+    Ok(store.write_proposal(work, Path::new(&proposal.target), text.as_bytes(), base)?)
 }
 
 fn logged_action<'a>(proposal: &'a CloseProposal, choice: &'a CloseDecision) -> Action<'a> {
@@ -324,6 +449,7 @@ fn proposal(
             replacement,
             edited: None,
             status: CloseStatus::Pending,
+            voice: None,
         },
         target,
     ))

@@ -1,4 +1,4 @@
-<main #pane class="pane" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()">
+<main #pane class="pane" [class.focused]="focusedMode()" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()">
   @if (reading(); as version) {
     <div class="version-bar" role="status">
       <ki-icon class="version-icon" name="history" aria-hidden="true" />
@@ -18,37 +18,33 @@
     </div>
   }
   <div #scroller class="listen-scroll" (scroll)="mentions.close()">
-    @if (listening()) {
-      <div class="listen-header">
-        <p class="vv-meta">{{ listenTrail() }}</p>
-      </div>
-    } @else if (canStart()) {
-      <div class="listen-header">
-        <ki-tooltip [label]="listenCopy.shortcut" placement="bottom">
-          <ki-icon-button variant="quaternary" size="sm" [label]="listenCopy.start" aria-keyshortcuts="Alt+Meta+L"
-            [disabled]="editorBusy()" (click)="startListen(false)">
-            <ki-icon name="headphones" />
-          </ki-icon-button>
-        </ki-tooltip>
-      </div>
+    <div class="listen-header" [hidden]="!listening()">
+      <p class="vv-meta">{{ listenTrail() }}</p>
+    </div>
+    @if (showActions()) {
+      <vv-editor-actions class="listen-header" [canListen]="canStart()"
+        [busy]="editorBusy()" (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />
     }
     <!-- The editor stays where it is, with its text, its history and what is not saved yet: it is only covered while a version is read. -->
     <div class="column" [hidden]="reading()">
-      <vv-resume-section />
+      <vv-resume-section [hidden]="focusedMode()" />
       <div class="part">
-        @if (view(); as current) {
-          <div class="heading">
+        @if (showHeading(); as current) {
+          <div class="heading" [class.preparing]="prepareContext() !== null">
             <h1>{{ current.label }}</h1>
             @if (badge(); as word) {
               <ki-badge size="sm">{{ word }}</ki-badge>
             }
-            @if (listening()) {
-              <span class="vv-meta">{{ readingTime() }}</span>
-            }
+            <span class="vv-meta" [hidden]="!listening()">{{ readingTime() }}</span>
             <vv-planned-date [hidden]="!current.publishable" />
           </div>
         }
+        @if (prepareContext(); as context) {
+          <vv-prepare-card [hidden]="focusedMode()" [context]="context" />
+        }
         <div #host class="prose-host" [hidden]="!view()"></div>
+        <ng-container #draftOutlet />
+        <vv-draft-notice />
       </div>
     </div>
     @if (visibleSelection(); as point) {
@@ -64,6 +60,11 @@
             {{ chatCopy.ask }}
           </ki-button>
         </span>
+        <span [hidden]="!point.comment">
+          <ki-button variant="quaternary" size="sm" (pointerdown)="preserveSelection($event)" (click)="markVoice()">
+            <ki-icon slot="start" name="bookmark-check" />{{ voiceCopy.mark }}
+          </ki-button>
+        </span>
         @if (point.listen) {
           <ki-button variant="quaternary" size="sm" (pointerdown)="preserveSelection($event)" (click)="startListen(true)">
             <ki-icon slot="start" name="headphones" />{{ listenCopy.selection }}
@@ -72,10 +73,15 @@
       </div>
     }
   </div>
-  <vv-spelling-menu (restoreFocus)="focusProse()" />
+  <div class="voice-notice" role="status">
+    <div class="voice-notice-text" [hidden]="!voiceNotice()">
+      <ki-icon name="bookmark-check" aria-hidden="true" />{{ voiceNotice() }}
+    </div>
+  </div>
+  <vv-spelling-menu [hidden]="focusedMode()" (restoreFocus)="focusProse()" />
   <vv-mention-overlay [hidden]="!showMentionOverlay()" />
   <vv-listen-player #player />
-  @if (listen.error(); as error) {
+  @if (listenError(); as error) {
     <p class="vv-pop listen-error" role="status">{{ error === 'settings' ? listenCopy.settingsError : listenCopy.playbackError }}</p>
   }
 </main>

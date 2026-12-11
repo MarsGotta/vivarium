@@ -1,0 +1,20 @@
+<div class="finding-heading">
+  <ki-badge size="xs" tone="info">{{ copy.labels.continuidad }}</ki-badge>
+  <span class="vv-meta">{{ contradiction }}</span>
+</div>
+<span>{{ wording().before }}@if (root(); as root) {
+  @if (!wording().inline) {&ngsp;}<a href="#" (click)="openRoot(root.id, $event)">{{ root.name }}</a>{{ wording().after }}
+}</span>
+<div class="finding-actions">
+  @if (asking()) {
+    <ki-button variant="outline" size="xs" (click)="reject('error')">{{ copy.errorReason }}</ki-button>
+    <ki-button variant="outline" size="xs" (click)="reject('estilo')">{{ copy.styleReason }}</ki-button>
+    <ki-button variant="quaternary" size="xs" (click)="reject(null)">{{ copy.noReason }}</ki-button>
+    <ki-button variant="quaternary" size="xs" (click)="asking.set(false)">{{ copy.cancel }}</ki-button>
+  } @else {
+    <ki-button variant="quaternary" size="xs" [disabled]="comments.busy() !== null" (click)="asking.set(true)">{{ copy.reject }}</ki-button>
+  }
+</div>
+@if (comments.failure()?.id === item().id) {
+  <span class="vv-meta" role="status">{{ copy.failed }}</span>
+}

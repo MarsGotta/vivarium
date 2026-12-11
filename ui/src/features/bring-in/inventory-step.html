@@ -1,0 +1,9 @@
+<section class="frame" [attr.aria-label]="copy.inventoryTitle">
+  <h1>{{ copy.inventoryTitle }}</h1>
+  <div>
+    @for (row of rows(); track row.label) {
+      <div class="row"><ki-icon [name]="row.icon" aria-hidden="true" /><span class="label">{{ row.label }}</span><span class="vv-meta">{{ row.count }}</span></div>
+    }
+  </div>
+  <div class="action"><ki-button variant="primary" size="sm" (click)="store.go('plan')">{{ copy.seePlan }}</ki-button></div>
+</section>

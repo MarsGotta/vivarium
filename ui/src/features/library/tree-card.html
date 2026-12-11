@@ -1,0 +1,38 @@
+@if (work().missing) {
+  <ki-card variant="outlined" class="missing">
+    <h2 slot="header">{{ work().title }}</h2>
+    <div class="missing-body">
+      <span class="missing-status"><ki-status tone="warning" />{{ copy.lost }}</span>
+      <span class="display-path">{{ path() }}/{{ work().id }}/</span>
+      <span>{{ copy.lostHint }}</span>
+      @if (locateError()) { <span role="status">{{ copy.locateError }}</span> }
+    </div>
+    <ki-button slot="footer" variant="secondary" size="sm" (click)="located.emit()">{{ copy.locate }}</ki-button>
+    <ki-button slot="footer" variant="quaternary" size="sm" (click)="forgotten.emit()">{{ copy.forget }}</ki-button>
+  </ki-card>
+} @else {
+  <ki-card variant="outlined" class="work">
+    <h2 slot="header" class="work-title">
+      <button type="button" class="work-open" (click)="opened.emit()">{{ work().title }}</button>
+    </h2>
+    <div class="work-detail">
+      @if (work().kitName || work().formName) {
+        <div class="work-meta">
+          @if (work().kitName) { <ki-badge size="sm">{{ work().kitName }}</ki-badge> }
+          @if (work().formName; as label) { <span class="vv-meta">{{ label }}</span> }
+        </div>
+      }
+      @if (work().whereWeAre; as state) {
+        <div class="where">
+          <p class="vv-eyebrow">{{ copy.whereWeAre }}</p>
+          <p class="state">{{ state }}</p>
+        </div>
+      }
+    </div>
+    @if (work().nextPlanned; as planned) {
+      <div slot="footer" class="work-footer">
+        <span class="delivery"><ki-icon name="calendar" aria-hidden="true" />{{ delivery(planned) }}</span>
+      </div>
+    }
+  </ki-card>
+}

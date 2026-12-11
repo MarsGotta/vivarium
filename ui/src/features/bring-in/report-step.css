@@ -1,0 +1,67 @@
+:host {
+  display: block;
+}
+
+.frame {
+  background: var(--vv-paper);
+  border: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+  border-radius: 12px;
+  padding: 24px 28px;
+  box-sizing: border-box;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 500;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+}
+
+.value {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.path {
+  flex: 1 1 auto;
+  font-family: var(--vv-font-mono);
+  font-size: 12px;
+  color: var(--vv-ink-2);
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}

@@ -8,9 +8,9 @@ mod tools;
 pub use documents::ChatPending;
 pub(crate) use documents::DocumentDecision;
 pub(super) use run::Scope;
-pub(crate) use run::{ProseProposal, start};
+pub(crate) use run::{ProseProposal, start, start_draft};
 pub(crate) use selection::ChatAnchor;
-pub(super) use tools::{call, definitions, graph};
+pub(super) use tools::{call, definitions, graph, outline_tool};
 
 use std::io;
 use std::path::Path;

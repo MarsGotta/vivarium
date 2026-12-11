@@ -95,7 +95,9 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await page(browser, 'click', 'Conexiones');
       await waitForText(browser, 'Sin conectar');
       assert.deepEqual(await browser.execute(connectionMeasures), emptyMeasures);
-      assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('vv-connections ki-card')].map((card) => card.querySelector('strong').textContent.trim())), ['Claude']);
+      // Corrected for dictate-1 ("the dictation card states the model's size"): the connections now show the dictation card
+      // below Claude's, as the drawing's third card; Codex's second card still waits for its own change.
+      assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('vv-connections ki-card')].map((card) => card.querySelector('strong').textContent.replace(/\s+/g, ' ').trim())), ['Claude', 'Dictado local · opcional']);
       await page(browser, 'click', 'Conectar');
       await waitForText(browser, 'Conectada · author@example.test');
       assert.deepEqual(await browser.execute(connectionMeasures), connectedMeasures);

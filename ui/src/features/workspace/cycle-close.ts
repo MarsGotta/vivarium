@@ -6,12 +6,13 @@ import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { dayWords } from '../../rules/phrases';
 import { CloseProposalCard } from './close-proposal';
+import { CloseVoice } from './close-voice';
 import { StatusBar } from './status-bar';
 import { TitleBar } from './title-bar';
 
 @Component({
   selector: 'vv-cycle-close',
-  imports: [KiButton, StatusBar, TitleBar, CloseProposalCard],
+  imports: [KiButton, StatusBar, TitleBar, CloseProposalCard, CloseVoice],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cycle-close.html',
   styleUrl: './cycle-close.css',
@@ -40,9 +41,10 @@ export class CycleCloseScreen {
     const proposals = this.view()?.proposals ?? [];
     return [
       { title: es.roots.tab, items: proposals.filter((proposal) => proposal.title !== null) },
-      { title: es.resume.heading, items: proposals.filter((proposal) => proposal.title === null) },
+      { title: es.resume.heading, items: proposals.filter((proposal) => proposal.title === null && proposal.voice === null) },
     ];
   });
+  protected readonly voiceProposals = computed(() => (this.view()?.proposals ?? []).filter((proposal) => proposal.voice !== null));
   protected readonly crumb = computed(() => {
     const parent = this.view()?.parent ?? this.branch().trail.at(-2);
     return [this.copy.crumb, parent, this.branch().label].filter(Boolean).join(es.titleBar.crumbSeparator);

@@ -268,21 +268,27 @@ pub(crate) struct Proposal<'a> {
     pub(crate) label: Option<CommentLabel>,
     pub(crate) root: Option<&'a str>,
     pub(crate) selection: Option<(&'a str, &'a [CommentSpan])>,
+    pub(crate) checked_revision: Option<&'a str>,
     pub(crate) rationale: &'a str,
     pub(crate) proposal: Option<&'a str>,
     pub(crate) at: &'a str,
 }
 
-/// Keeps an agent's comment on saved prose under the same review lock and store as author notes.
+/// Keeps an agent's comments on saved prose in one write under the review lock.
 pub(crate) fn propose(
     store: &mut Store,
     work: &Directory,
     branch: &Path,
-    proposal: &Proposal<'_>,
-) -> Result<Comment, EngineError> {
-    propose_with_id(store, work, branch, proposal, random::uuid()?)
+    proposals: &[Proposal<'_>],
+) -> Result<Vec<Comment>, EngineError> {
+    let mut named = Vec::with_capacity(proposals.len());
+    for proposal in proposals {
+        named.push((proposal, random::uuid()?));
+    }
+    propose_named(store, work, branch, named)
 }
 
+/// Keeps one comment under a given identifier, so that a repeated request finds it again.
 pub(crate) fn propose_with_id(
     store: &mut Store,
     work: &Directory,
@@ -290,6 +296,17 @@ pub(crate) fn propose_with_id(
     proposal: &Proposal<'_>,
     id: String,
 ) -> Result<Comment, EngineError> {
+    propose_named(store, work, branch, vec![(proposal, id)])?
+        .pop()
+        .ok_or_else(missing_quote)
+}
+
+fn propose_named(
+    store: &mut Store,
+    work: &Directory,
+    branch: &Path,
+    proposals: Vec<(&Proposal<'_>, String)>,
+) -> Result<Vec<Comment>, EngineError> {
     let relative = branch
         .strip_prefix(work.path())
         .map_err(std::io::Error::other)?;
@@ -298,12 +315,33 @@ pub(crate) fn propose_with_id(
     let document = Document::parse(source);
     let prose = CommentProse::new(&document);
     let body_revision = prose_revision(document.body());
-    let range = proposal_range(&prose, &body_revision, proposal).ok_or_else(missing_quote)?;
-    let anchor = prose.quote(range.clone()).ok_or_else(missing_quote)?;
     let mut review = Review::read_at(work, branch, &revision)?;
+    let comments = proposals
+        .into_iter()
+        .map(|(proposal, id)| add_proposal(&mut review, &prose, &body_revision, proposal, id))
+        .collect::<Result<Vec<_>, _>>()?;
+    review.save_leaves(store)?;
+    Ok(comments)
+}
+
+pub(crate) fn check_consistency_quote(source: String, revision: &str, quote: &str) -> bool {
+    let document = Document::parse(source);
+    prose_revision(document.body()) == revision
+        && CommentProse::new(&document).proposal_range(quote).is_some()
+}
+
+fn add_proposal(
+    review: &mut Review,
+    prose: &CommentProse<'_>,
+    body_revision: &str,
+    proposal: &Proposal<'_>,
+    id: String,
+) -> Result<Comment, EngineError> {
     if let Some(comment) = review.comments.iter().find(|comment| comment.id == id) {
         return Ok(comment.clone());
     }
+    let range = proposal_range(prose, body_revision, proposal).ok_or_else(missing_quote)?;
+    let anchor = prose.quote(range.clone()).ok_or_else(missing_quote)?;
     let comment = Comment {
         id,
         author: CommentAuthor::Ai,
@@ -322,10 +360,9 @@ pub(crate) fn propose_with_id(
     };
     review.initial_anchors.insert(
         comment.id.clone(),
-        context_at(&prose, Some(range), &body_revision),
+        context_at(prose, Some(range), body_revision),
     );
     review.comments.push(comment.clone());
-    review.save_leaves(store)?;
     Ok(comment)
 }
 
@@ -334,6 +371,12 @@ fn proposal_range(
     body_revision: &str,
     proposal: &Proposal<'_>,
 ) -> Option<Range<usize>> {
+    if proposal
+        .checked_revision
+        .is_some_and(|base| base != body_revision)
+    {
+        return None;
+    }
     match proposal.selection {
         Some((base, spans)) if base == body_revision => {
             prose.proposal_in(proposal.quote, prose.range(spans)?)

@@ -1,0 +1,151 @@
+//! What Vivarium keeps of a folder being brought in, in `.vivarium/migration/<folder>.json` of the
+//! space: the AI's proposal, what the author decided and the journal of the conversion.
+
+use serde::{Deserialize, Serialize};
+
+use super::units::Unit;
+use super::view::{GroupDecision, GroupKind, MigrationProblem, MigrationReport};
+
+/// Who knows a secret, and since which part.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct KnownBy {
+    pub(crate) who: String,
+    /// `always`, or a part of the manuscript.
+    pub(crate) since: Option<String>,
+}
+
+/// One relationship or secret the AI proposed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AiItem {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) between: Vec<String>,
+    pub(crate) label: Option<String>,
+    pub(crate) known_by: Vec<KnownBy>,
+    pub(crate) quote: String,
+    pub(crate) draft_from: Option<String>,
+}
+
+/// What the AI proposed for one file of the bible.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct AiGroup {
+    pub(crate) kind: GroupKind,
+    pub(crate) source: String,
+    pub(crate) items: Vec<AiItem>,
+}
+
+/// A name or label the author corrected.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct Correction {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) label: Option<String>,
+}
+
+/// The conversion, as far as it went.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct Applying {
+    /// When it started: part of the name of the version from before.
+    pub(crate) started_at: String,
+    /// The version from before.
+    pub(crate) version: Option<String>,
+    /// Every file the space held then, relative to the space.
+    pub(crate) before_files: Vec<String>,
+    /// What is done, in order.
+    pub(crate) units: Vec<Unit>,
+    /// The first unit not done.
+    pub(crate) next: usize,
+    /// Files made, relative to the space.
+    pub(crate) created: Vec<String>,
+    /// Originals moved to the archive, relative to the space.
+    pub(crate) archived: Vec<String>,
+    /// The hash of each file the conversion made, as it made it, to tell it from what the author edited since.
+    pub(crate) written: std::collections::BTreeMap<String, String>,
+    pub(crate) problem: Option<MigrationProblem>,
+    /// The version of the converted work.
+    pub(crate) after: Option<String>,
+    pub(crate) report: Option<MigrationReport>,
+    pub(crate) finished: bool,
+    /// What the unit being done is called.
+    pub(crate) current: Option<String>,
+    /// Set on loading when the journal named a path outside what the conversion may touch.
+    #[serde(skip)]
+    pub(crate) refused: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct Record {
+    /// Whether the AI's proposal arrived.
+    pub(crate) proposed: bool,
+    pub(crate) ai: Vec<AiGroup>,
+    pub(crate) decisions: Vec<(GroupKind, GroupDecision)>,
+    pub(crate) corrections: Vec<Correction>,
+    pub(crate) applying: Option<Applying>,
+}
+
+impl Record {
+    pub(crate) fn decision(&self, kind: GroupKind) -> GroupDecision {
+        self.decisions
+            .iter()
+            .find(|(group, _)| *group == kind)
+            .map_or(GroupDecision::Pending, |(_, decision)| *decision)
+    }
+
+    pub(crate) fn decide(&mut self, kind: GroupKind, decision: GroupDecision) {
+        self.decisions.retain(|(group, _)| *group != kind);
+        self.decisions.push((kind, decision));
+    }
+
+    pub(crate) fn name_of(&self, id: &str, fallback: &str) -> String {
+        self.corrections
+            .iter()
+            .find(|item| item.id == id)
+            .map_or_else(|| fallback.to_owned(), |item| item.name.clone())
+    }
+
+    pub(crate) fn label_of(&self, id: &str, fallback: Option<&String>) -> Option<String> {
+        self.corrections
+            .iter()
+            .find(|item| item.id == id)
+            .map_or_else(|| fallback.cloned(), |item| item.label.clone())
+    }
+}
+
+/// Whether a path the journal names is a plain path inside the space, below `folder/` or, for the
+/// author's skills, below `skills/`.
+fn safe(path: &str, folder: &str, skills: bool) -> bool {
+    use std::path::{Component, Path};
+    let path = Path::new(path);
+    let plain = path.components().count() > 1
+        && path
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)));
+    let undotted = path
+        .components()
+        .all(|part| !part.as_os_str().as_encoded_bytes().starts_with(b"."));
+    plain && undotted && (path.starts_with(folder) || (skills && path.starts_with("skills")))
+}
+
+impl Applying {
+    /// Drops every stored path that could lead out of the folder, and remembers that it did.
+    pub(crate) fn sanitize(&mut self, folder: &str) {
+        let before = (self.units.len(), self.before_files.len());
+        self.units.retain(|unit| {
+            unit.moves.iter().all(|path| safe(path, folder, false))
+                && unit
+                    .writes
+                    .iter()
+                    .all(|write| safe(&write.target, folder, true))
+        });
+        self.before_files.retain(|path| safe(path, folder, true));
+        self.created.retain(|path| safe(path, folder, true));
+        self.archived.retain(|path| safe(path, folder, false));
+        if (self.units.len(), self.before_files.len()) != before {
+            self.refused = true;
+            self.next = self.next.min(self.units.len());
+        }
+    }
+}
