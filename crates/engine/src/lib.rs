@@ -55,6 +55,7 @@ pub use index::{
     MentionParagraph, MentionRow, MetricType, MetricsDraft, Presence, RepeatedWord, RootKnowledge,
     RootMentions, RootMetrics, RootPair, WorkMetrics,
 };
+pub use index::{Placement, ThreadState, Timeline, TimelineEvent, TimelinePart, TimelineThread};
 #[cfg(debug_assertions)]
 pub use language::fixed_misspellings;
 #[cfg(debug_assertions)]
@@ -66,10 +67,10 @@ pub use language::{
 };
 pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
 pub use migration::{
-    ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision, GroupKind,
-    HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration, MigrationConflict,
-    MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem, MigrationReport,
-    MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
+    BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision,
+    GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration,
+    MigrationConflict, MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem,
+    MigrationReport, MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
 };
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,

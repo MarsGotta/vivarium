@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
-import { ACCOUNT, fakeClaude, goToReview, INCOMING_ROOT, MENTIONED_ROOT, OUTSIDE_SELECTION_ROOT, PROPOSAL, QUOTE, RATIONALE, ROOT, ROOT_NAME, startReview, waitForText } from '../support/claude-review.mjs';
+import { ACCOUNT, BRANCH, fakeClaude, goToReview, INCOMING_ROOT, MENTIONED_ROOT, OUTSIDE_SELECTION_ROOT, PROPOSAL, QUOTE, RATIONALE, ROOT, ROOT_NAME, startReview, waitForText } from '../support/claude-review.mjs';
 import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { removeSpace, snapshot, text } from '../support/space.mjs';
@@ -24,8 +24,9 @@ async function withReview(options, run) {
   }
 }
 
+// The index the engine rebuilds from the files is a cache, not the author's: the story tools may make it (story-model-3).
 function files(space) {
-  return Object.fromEntries(Object.entries(snapshot(space)).filter(([, value]) => value !== 'folder'));
+  return Object.fromEntries(Object.entries(snapshot(space)).filter(([name, value]) => value !== 'folder' && !name.endsWith('.vivarium/index.sqlite')));
 }
 
 async function connections(browser) {
@@ -227,12 +228,16 @@ test('review-4b · a proposal outside the selected passage is refused', () => wi
   assert.deepEqual(JSON.parse(text(space, LEAVES)).comments.map(({ quote }) => quote), [QUOTE]);
 }));
 
-test('review-4 · a continuity comment links to the contradicted root', () => withReview({ review: 'continuity' }, async (browser, space) => {
+test('review-4 · a continuity comment links to the contradicted root', () => withReview({ review: 'continuity' }, async (browser, space, claude) => {
   writeReviewRoots(space);
   await openComments(browser);
   await startReview(browser);
   await waitForText(browser, 'Revisión terminada');
   assert.equal(JSON.parse(text(space, LEAVES)).comments[0].root, ROOT);
+  // The review began from the story the engine computes, not from raw files (story-model-1, story-model-3).
+  const story = JSON.parse(claude.read('story-review'));
+  assert.equal(story.state.currentPart.nextDraft.id, BRANCH);
+  assert.ok(story.state.tree.length > 0 && story.voice.kind && story.documents.tone && story.knowledge.roots);
   await page(browser, 'click', ROOT_NAME, 'panel');
   await waitForText(browser, 'La campana señala la salida.');
 }));

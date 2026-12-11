@@ -8,10 +8,10 @@ use crate::comments::{
     CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
 };
 use crate::migration::{
-    ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision, GroupKind,
-    HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration, MigrationConflict,
-    MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem, MigrationReport,
-    MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
+    BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision,
+    GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration,
+    MigrationConflict, MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem,
+    MigrationReport, MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
 };
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
@@ -34,7 +34,10 @@ use crate::settings::{
 use crate::space::{Appearance, PlannedDelivery, VersionsState};
 
 use crate::payload::VoiceEvidence;
-use crate::{MapStyle, index::map_declarations};
+use crate::{
+    MapStyle,
+    index::{map_declarations, timeline_declarations},
+};
 
 use crate::language::{
     SpellingCheck, SpellingEdit, SpellingParagraph, SpellingRange, SpellingResult, SpellingSettings,
@@ -304,6 +307,7 @@ fn migration_declarations(cfg: &Config) -> Vec<String> {
         PlanRow::decl(cfg),
         Inventory::decl(cfg),
         GroupKind::decl(cfg),
+        BibleKind::decl(cfg),
         GroupDecision::decl(cfg),
         ItemFieldKind::decl(cfg),
         ItemField::decl(cfg),
@@ -369,6 +373,7 @@ pub fn bindings() -> String {
         .chain(migration_declarations(&cfg))
         .chain(library_declarations(&cfg))
         .chain(map_declarations(&cfg))
+        .chain(timeline_declarations(&cfg))
         .chain(crate::roots::declarations(&cfg))
         .chain([
             Appearance::decl(&cfg),

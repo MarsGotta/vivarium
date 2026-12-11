@@ -1,0 +1,7 @@
+@for (span of layout().threads; track span.thread.root.id) {
+  <div class="vv-thread" [attr.data-thread]="span.thread.root.id" [style.left.px]="span.from" [style.top.px]="span.y - 32">
+    <button type="button" [class]="span.thread.state" [class.selected]="selected(span)" (click)="picked.emit({ kind: 'thread', id: span.thread.root.id })">
+      <ki-icon name="spool" aria-hidden="true" />{{ span.thread.root.name }}<span class="state">{{ state(span.thread) }}</span>
+    </button>
+  </div>
+}

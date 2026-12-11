@@ -10,6 +10,8 @@
 // the status bar shows "Dictar" with its shortcut, so it is no longer listed among what is not shown.
 // Comments-4 and comments-8 add the Comments tab and the selection toolbar's Comment action.
 // Metrics-6 adds the working Metrics action and project health status.
+// Corrected for the owner's decision of 2026-12-11 (a «Cronología» view beside Mapa and Métricas), citing timeline-2: the title bar shows
+// the working «Cronología» action, so it may follow the crumb.
 // Corrected for the owner's decision of 2026-12-11 (every feature the canvas draws belongs to the first version): the navigator's
 // foot shows "Guía de práctica" (practice-guide-1), so it is no longer listed among what is not shown.
 // Corrected for author-voice, citing voice-1 ("the author selects a paragraph and chooses Mark as \"this is it\""): the
@@ -28,7 +30,7 @@ const EXPECTED = {
   // shown once that change ships, so it may follow the crumb; norm-9's own check requires it and measures it.
   // Publish-3 and publish-12 add the mark action while the part is a draft.
   // Maps-6 and metrics-6 bring both work views from BarraTitulo.dc.html.
-  titleBarMay: ['Mapa', 'Métricas', 'Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada'],
+  titleBarMay: ['Mapa', 'Cronología', 'Métricas', 'Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada'],
   // Copy-1 opens the publishing menu through the button drawn in BarraTitulo.dc.html.
   // Corrected for docs-6: the title bar draws the buttons that hide and show the navigator and the panel, and they work.
   titleBarRequired: ['Mapa', 'Métricas', 'Revisar', 'Borrador', 'Más acciones del ciclo', 'Mostrar u ocultar el navegador', 'Mostrar u ocultar el panel'],

@@ -46,6 +46,7 @@ import type {
   DictationEvent,
   DictationModel,
   ErrorCode,
+  BibleKind,
   ConflictChoice,
   ConflictTexts,
   FileDecision,
@@ -55,6 +56,7 @@ import type {
   MigrationOffer,
   MigrationProblem,
   MapView,
+  Timeline,
   NewRelation,
   RootFill,
   RootKnowledge,
@@ -196,6 +198,7 @@ export const client = {
   pickAuthorFolder: () => call<string | null>('pick_author_folder'),
   previewSpace: (folder: string) => call<FolderPreview>('preview_space', { folder }),
   chooseSpace: (choice: SpaceChoice) => call<SpaceStatus>('choose_space', { choice }),
+  createSpaceHere: () => call<SpaceStatus>('create_space_here'),
   locateMissingWork: (id: string, folder: string) => call<void>('locate_missing_work', { id, folder }),
   forgetMissingWork: (id: string) => call<void>('forget_missing_work', { id }),
   startVersions: () => call<SpaceStatus>('start_versions'),
@@ -230,6 +233,9 @@ export const client = {
   clockNow: () => call<number>('clock_now'),
   closeWork: () => call<void>('close_work'),
   workMap: (workId: string, group: string | null, current: string | null) => call<MapView>('work_map', { workId, group, current }),
+  workTimeline: (workId: string, group: string | null, current: string | null) => call<Timeline>('work_timeline', { workId, group, current }),
+  // Puts an event whose words do not place it before another event (or last), writing its order in its own file.
+  arrangeEvent: (workId: string, eventId: string, base: string, before: string | null) => call<Timeline>('arrange_event', { workId, eventId, base, before }),
   listRoots: (workId: string) => call<RootCatalogue>('list_roots', { workId }),
   openRoot: (workId: string, rootId: string) => call<RootView>('open_root', { workId, rootId }),
   branchMentions: (workId: string, branchId: string, paragraphs: readonly MentionParagraph[]) =>
@@ -345,6 +351,10 @@ export const client = {
     call<void>('decide_migration_file', { folder, path, decision }),
   decideMigrationConflict: (folder: string, path: string, choice: ConflictChoice | null) =>
     call<void>('decide_migration_conflict', { folder, path, choice }),
+  setMigrationKind: (folder: string, id: string, kind: BibleKind) => call<void>('set_migration_kind', { folder, id, kind }),
+  setMigrationPublished: (folder: string, id: string, day: string | null) =>
+    call<void>('set_migration_published', { folder, id, day }),
+  setMigrationTitle: (folder: string, title: string) => call<void>('set_migration_title', { folder, title }),
   migrationConflictTexts: (folder: string, path: string) => call<ConflictTexts>('migration_conflict_texts', { folder, path }),
   correctMigrationItem: (folder: string, id: string, name: string, label: string | null) =>
     call<void>('correct_migration_item', { folder, id, name, label }),

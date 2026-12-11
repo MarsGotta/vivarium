@@ -54,11 +54,11 @@ Feature: The local server the agents read the work and leave comments through
   Rule: No tool writes the author's Markdown: the server offers no tool that writes prose, a root or any file other than a branch's comments file
 
     @brief:tool-server @id:tools-5
-    Scenario: The list of tools is the allowlist: three reads and one comment
+    Scenario: The list of tools is the allowlist: four reads and one comment
       Given the author opened the work "Tidewater"
       When an agent asks the server for its tools
-      Then the list holds exactly "list_branches", "read_branch", "read_where_we_are" and "propose_comment"
-      And the three reads say they only read, and "propose_comment" is the only tool that is not one of them
+      Then the list holds exactly "list_branches", "read_branch", "read_where_we_are", "read_story_state" and "propose_comment"
+      And the four reads say they only read, and "propose_comment" is the only tool that is not one of them
       And no tool of the list can write prose, a root or any file other than a branch's comments file
 
   @assumed

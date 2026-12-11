@@ -121,7 +121,9 @@ test('voice-4 · the close proposes a trait and a gap, quoting the part, and the
   assert.equal(saw.polish, true);
   assert.deepEqual(saw.current, TRAITS);
   assert.equal(saw.ideal.declared, DECLARED);
-  assert.deepEqual(saw.ideal.passages, PASSAGES);
+  assert.deepEqual(saw.ideal.passages.map(({ text }) => text), PASSAGES);
+  assert.ok(saw.ideal.passages.every(({ work, place }) => work && place), 'each marked passage comes with its work and place');
+  assert.ok(saw.distance.every(({ title, quote }) => title && quote), 'each gap comes with its example');
   assert.deepEqual(['invented-refused', 'repeat-same-card', 'trait-kept', 'gap-kept'].map((name) => claude.read(name)), ['true', 'true', 'true', 'true']);
   assert.deepEqual(voiceFiles(space), before);
 

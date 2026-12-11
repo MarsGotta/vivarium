@@ -1,0 +1,50 @@
+:host { display: contents; }
+
+.scroll {
+  flex: 1;
+  overflow: auto;
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: -2px;
+}
+
+.canvas {
+  position: relative;
+  min-width: 100%;
+}
+
+svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+svg .axis { stroke: var(--vv-line); stroke-width: 1px; }
+svg .chapter { stroke: var(--vv-ink-4); stroke-width: 1px; }
+svg .told { fill: none; stroke: rgba(var(--vv-ink-rgb), 0.22); stroke-width: 1px; }
+svg .told.lit { stroke: var(--vv-moss); stroke-width: 1.5px; }
+
+svg .thread line { stroke-width: 1.5px; stroke-linecap: round; }
+svg .thread.closed line { stroke: var(--vv-ink-2); }
+svg .thread.closed circle { fill: var(--vv-ink-2); }
+svg .thread.abandoned line { stroke: var(--vv-ink-4); stroke-dasharray: 1 5; }
+svg .thread.abandoned circle { fill: var(--vv-paper); stroke: var(--vv-ink-4); stroke-width: 1.5px; }
+svg .thread.open line { stroke: var(--vv-moss); stroke-dasharray: 3 6; }
+svg .thread.open circle { fill: var(--vv-moss); }
+
+.caption {
+  position: absolute;
+  left: var(--vv-s5);
+  display: flex;
+  align-items: baseline;
+  gap: var(--vv-s3);
+  margin: 0;
+}
+
+.caption .vv-meta { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.caption.story { top: 20px; }
+.caption.telling { top: 196px; }
+.caption.threads { top: 340px; }

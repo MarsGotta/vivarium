@@ -45,19 +45,26 @@
       "id": "voice",
       "label": "Voz",
       "labels": ["voz"],
-      "criteria": "Preserve the author's diction, syntax and rhythm. Flag departures from the established voice."
+      "criteria": "Preserve the author's diction, syntax and rhythm. Call read_voice first and flag departures from the established voice it describes: how they write today, their marked ideal passages and what they already confirmed or declined. read_craft_metrics gives the part's numbers beside their usual ones."
+    },
+    {
+      "id": "polish",
+      "label": "Pulir mi voz",
+      "needsPolish": true,
+      "labels": ["voz"],
+      "criteria": "Only when the author asked to polish their voice. Call read_voice and compare the passage with the ideal voice: its declared description and the marked passages. Return only voz comments, each with a replacement that moves that passage toward the ideal. Leave what already matches it alone. The author decides each replacement."
     },
     {
       "id": "tone",
       "label": "Tono",
       "labels": ["voz"],
-      "criteria": "Check whether the language and emotional register serve the tone established for this work."
+      "criteria": "Call read_work_document for the tone, and for the Semilla and the plan, then check whether the language and emotional register serve the tone established for this work."
     },
     {
       "id": "continuity",
       "label": "Continuidad",
       "labels": ["continuidad"],
-      "criteria": "Check chronology, established facts and what each character can know at this point. Cite the contradicted root."
+      "criteria": "Check chronology, established facts and what each character can know at this point. Call read_knowledge with this branch for who knows what instead of comparing the roots' lines by hand, and read_decisions for what the author already settled. Cite the contradicted root."
     },
     {
       "id": "norm",
@@ -67,6 +74,41 @@
       "criteria": "Check the work's language norms. Preserve deliberate usage and the author's style."
     }
   ],
+  "story": {
+    "eventType": "Event",
+    "threadType": "Thread",
+    "when": "x-vivarium-when",
+    "arranged": "x-vivarium-story-order",
+    "threadState": "x-vivarium-state",
+    "threadOpened": "x-vivarium-opened",
+    "threadCloses": "x-vivarium-closes",
+    "states": {
+      "closed": ["cerrado", "cerrada"],
+      "abandoned": ["abandonado", "abandonada"]
+    },
+    "time": {
+      "years": ["año", "años"],
+      "months": ["mes", "meses"],
+      "weeks": ["semana", "semanas"],
+      "days": ["día", "días"],
+      "seasons": [["primavera"], ["verano"], ["otoño"], ["invierno"]],
+      "dayParts": [["madrugada", "amanecer"], ["mañana"], ["mediodía"], ["tarde"], ["noche"]],
+      "numbers": {
+        "un": 1, "uno": 1, "una": 1, "primer": 1, "primero": 1, "primera": 1,
+        "dos": 2, "segundo": 2, "segunda": 2,
+        "tres": 3, "tercer": 3, "tercero": 3, "tercera": 3,
+        "cuatro": 4, "cuarto": 4, "cuarta": 4,
+        "cinco": 5, "quinto": 5, "quinta": 5,
+        "seis": 6, "sexto": 6, "sexta": 6,
+        "siete": 7, "séptimo": 7, "séptima": 7,
+        "ocho": 8, "octavo": 8, "octava": 8,
+        "nueve": 9, "noveno": 9, "novena": 9,
+        "diez": 10, "décimo": 10, "décima": 10,
+        "once": 11, "doce": 12
+      },
+      "fillers": ["de", "del", "la", "el", "los", "las", "en", "al", "y", "a", "por", "hacia"]
+    }
+  },
   "rootTypes": [
     {
       "id": "Character",
@@ -248,12 +290,51 @@
         {
           "key": "x-vivarium-when",
           "label": "Cuándo",
-          "hint": "Cuándo ocurre"
+          "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»"
         },
         {
           "key": "x-vivarium-where",
           "label": "Dónde",
           "hint": "Dónde ocurre"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Thread",
+      "mapStyle": "dashed",
+      "tracksReturn": true,
+      "label": "Hilo",
+      "plural": "Hilos",
+      "icon": "spool",
+      "folder": "threads",
+      "proseHint": "Escribe lo que importa de este hilo…",
+      "fields": [
+        {
+          "key": "x-vivarium-opened",
+          "label": "Qué abre",
+          "hint": "Lo que la historia deja abierto y tendrá que cerrar"
+        },
+        {
+          "key": "x-vivarium-planted",
+          "label": "Dónde se planta",
+          "hint": "En qué momento o escena se abre"
+        },
+        {
+          "key": "x-vivarium-closes",
+          "label": "Cómo debería cerrarse",
+          "hint": "Cómo piensas resolverlo"
+        },
+        {
+          "key": "x-vivarium-state",
+          "label": "Estado",
+          "hint": "abierto, cerrado o abandonado"
         },
         {
           "key": "sources",
@@ -292,5 +373,41 @@
         }
       ]
     }
-  ]
+  ],
+  "bringIn": {
+    "openingWords": [{ "word": "Víspera", "level": "part", "file": "eve" }],
+    "whereWeAre": ["Dónde estamos"],
+    "statusColumns": ["Estado"],
+    "chapterColumns": ["Cap.", "Capítulo"],
+    "publishedWords": ["publicado", "publicada"],
+    "noteLabels": ["Guía", "Lo que mueve", "Propuesta", "Retocad", "Ajustado", "Rehecho", "Rehecha", "Reescrito", "Añadido", "Cambios", "Primera vuelta", "Segunda vuelta", "Tercera vuelta", "Para que lo mires", "Nota", "Inventado", "Decidido", "Sale de"],
+    "guideWords": ["guia", "guía", "readme", "estado"],
+    "bibleHints": [
+      { "words": ["escaleta", "outline"], "kind": "outline" },
+      { "words": ["temporada", "semilla", "zeed", "premisa"], "kind": "seed" },
+      { "words": ["reparto", "elenco"], "kind": "cast" },
+      { "words": ["lugares", "ubicaciones"], "kind": "place" },
+      { "words": ["punto-de-partida", "punto de partida", "fuentes", "recomendaciones", "mood", "referencia"], "kind": "reference" },
+      { "words": ["ficha", "personaje"], "kind": "character" }
+    ],
+    "graphTypes": [
+      { "words": ["personaje"], "root": "Character" },
+      { "words": ["lugar"], "root": "Place" },
+      { "words": ["objeto"], "root": "Object" },
+      { "words": ["relación", "relacion"], "root": "Relationship" },
+      { "words": ["serie", "arco", "motivo", "grupo"], "root": "Reference" }
+    ],
+    "voiceWords": ["voz", "voice"],
+    "practiceGuideWords": ["guia-narrativa", "guía narrativa", "narrative-guide"],
+    "practiceNowSections": ["Qué practicar", "Dónde estás"],
+    "rootFolders": [
+      { "type": "Character", "folder": "characters" },
+      { "type": "Place", "folder": "places" },
+      { "type": "Object", "folder": "objects" },
+      { "type": "Relationship", "folder": "relationships" },
+      { "type": "Secret", "folder": "secrets" },
+      { "type": "Event", "folder": "events" },
+      { "type": "Reference", "folder": "references" }
+    ]
+  }
 }

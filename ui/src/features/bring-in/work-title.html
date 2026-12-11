@@ -1,0 +1,14 @@
+<div class="card">
+  <div class="card-head">
+    <ki-icon name="feather" aria-hidden="true" />
+    @if (renaming()) {
+      <ki-input #workInput size="sm" [attr.label]="copy.workName" [label]="copy.workName" [helpText]="copy.workNameHint" [value]="work()" [spellcheck]="false" (input)="work.set(workInput.value)" />
+      <ki-button variant="primary" size="xs" class="end" (click)="save()">{{ copy.save }}</ki-button>
+      <ki-button variant="quaternary" size="xs" (click)="renaming.set(false)">{{ copy.cancel }}</ki-button>
+    } @else {
+      <span class="vv-meta">{{ copy.workName }}</span>
+      <span class="item-name">{{ store.view()?.title }}</span>
+      <ki-button variant="quaternary" size="xs" class="end" (click)="rename()">{{ copy.correct }}</ki-button>
+    }
+  </div>
+</div>

@@ -50,6 +50,8 @@ test('chat-1, chat-2, chat-3, chat-6 · a conversation and its decisions belong 
     await waitForText(browser, 'Claude', 'panel');
     fake.finish();
     await waitForText(browser, 'La campana marca la salida.', 'panel');
+    const story = JSON.parse(fake.read('story-chat'));
+    assert.ok(story.state.tree.length > 0 && story.voice.kind && story.decisions.decisions && story.documents.outline);
     await waitForText(browser, 'Editar', 'panel');
     assert.equal(readFileSync(`${space}/${root}`, 'utf8'), original);
     const card = await browser.$('vv-chat-proposal');

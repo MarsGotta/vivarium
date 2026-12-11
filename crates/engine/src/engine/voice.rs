@@ -276,11 +276,12 @@ impl Engine {
     pub(super) fn close_voice_reader(&self) -> ai::close::VoiceReader {
         let weak = std::sync::Arc::downgrade(&self.state);
         let kind = self.voice_kind.clone();
-        Box::new(move |_work| {
+        let kit = self.kit.clone();
+        Box::new(move |work| {
             let state = weak.upgrade().ok_or_else(missing)?;
             let mut state = lock(&state);
             let root = state.root()?.to_path_buf();
-            voice::describe(&root, &mut state.store, &kind)
+            voice::describe(&root, &mut state.store, &kit, &kind, work)
         })
     }
 }

@@ -180,6 +180,33 @@ impl Engine {
         }
     }
 
+    /// Makes the plain folder the app was launched on an author space, once the author allowed it:
+    /// `vivarium.yml` at its root and a repository whose first version holds that file.
+    ///
+    /// # Errors
+    /// If the app was not launched on a plain folder, the folder is inside another repository or holds
+    /// one of its own, or nothing can be written there. Nothing is left half made but the repository.
+    pub fn create_space_here(&self) -> Result<SpaceStatus, EngineError> {
+        let mut state = lock(&self.state);
+        let Launch::NotASpace { path, .. } = state.launch.clone() else {
+            return Err(EngineError::Invalid(
+                "there is no plain folder to start".into(),
+            ));
+        };
+        let root = existing_directory(&path.to_string_lossy())?;
+        creation::begin_space(&root)?;
+        let selection = Selection {
+            folder: root.clone(),
+            name: space::folder_name(&root),
+            works: BTreeMap::new(),
+            versions_declined: false,
+        };
+        state.library.save(&selection)?;
+        state.library.selected = Some(selection);
+        state.launch = Launch::Space(root.clone());
+        Ok(self.library_status(&mut state, &root))
+    }
+
     /// Starts keeping versions of the space, once the author allowed it.
     ///
     /// # Errors

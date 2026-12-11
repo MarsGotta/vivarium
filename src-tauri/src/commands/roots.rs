@@ -5,7 +5,7 @@ use crate::shell;
 use tauri::State;
 use vivarium_engine::{
     Engine, MapView, NewRelation, RootCatalogue, RootEdits, RootFill, RootKnowledge, RootProposals,
-    RootView,
+    RootView, Timeline,
 };
 
 area! {
@@ -19,6 +19,8 @@ area! {
     reorder_roots,
     move_root_to_group,
     work_map,
+    work_timeline,
+    arrange_event,
     branch_mentions,
     mention_preview,
     root_mentions,
@@ -148,6 +150,33 @@ async fn work_map(
 ) -> Reply<MapView> {
     blocking(&engine, move |engine| {
         engine.work_map(&work_id, group.as_deref(), current.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn work_timeline(
+    engine: State<'_, Engine>,
+    work_id: String,
+    group: Option<String>,
+    current: Option<String>,
+) -> Reply<Timeline> {
+    blocking(&engine, move |engine| {
+        engine.work_timeline(&work_id, group.as_deref(), current.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn arrange_event(
+    engine: State<'_, Engine>,
+    work_id: String,
+    event_id: String,
+    base: String,
+    before: Option<String>,
+) -> Reply<Timeline> {
+    blocking(&engine, move |engine| {
+        engine.arrange_event(&work_id, &event_id, &base, before.as_deref())
     })
     .await
 }

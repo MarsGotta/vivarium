@@ -62,14 +62,14 @@ pub struct MetricType {
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RootMetrics {
-    id: String,
-    type_id: String,
-    name: String,
-    icon: Option<String>,
-    count: usize,
-    presence: Vec<Presence>,
-    latest: Option<String>,
-    planted_at: Option<String>,
+    pub(crate) id: String,
+    pub(crate) type_id: String,
+    pub(crate) name: String,
+    pub(crate) icon: Option<String>,
+    pub(crate) count: usize,
+    pub(crate) presence: Vec<Presence>,
+    pub(crate) latest: Option<String>,
+    pub(crate) planted_at: Option<String>,
 }
 
 /// The strongest appearance in one grouping branch.
@@ -88,43 +88,43 @@ pub enum Presence {
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct CraftRow {
-    id: String,
-    label: String,
-    status: Option<BranchStatus>,
-    craft: IndexedCraft,
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) status: Option<BranchStatus>,
+    pub(crate) craft: IndexedCraft,
 }
 
 /// Indexed measurements keyed by the saved branch revision.
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexedCraft {
-    minutes: usize,
-    rhythm: Vec<Vec<usize>>,
-    dialogue: usize,
-    repeats: Vec<RepeatedWord>,
+    pub(crate) minutes: usize,
+    pub(crate) rhythm: Vec<Vec<usize>>,
+    pub(crate) dialogue: usize,
+    pub(crate) repeats: Vec<RepeatedWord>,
     /// Stretches of consecutive sentences of nearly the same length.
     #[serde(default)]
-    flat: Vec<FlatStretch>,
+    pub(crate) flat: Vec<FlatStretch>,
     /// How often each tracked word or phrase appears; only those that do appear.
     #[serde(default)]
-    crutch: Vec<RepeatedWord>,
+    pub(crate) crutch: Vec<RepeatedWord>,
 }
 
 /// A flat stretch of prose, placed by block and by paragraph number.
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FlatStretch {
-    block: usize,
-    first: usize,
-    last: usize,
-    sentences: usize,
+    pub(crate) block: usize,
+    pub(crate) first: usize,
+    pub(crate) last: usize,
+    pub(crate) sentences: usize,
 }
 
 /// A word that appears more than once.
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 pub struct RepeatedWord {
-    word: String,
-    count: usize,
+    pub(crate) word: String,
+    pub(crate) count: usize,
 }
 
 impl From<&Document> for IndexedCraft {

@@ -143,6 +143,33 @@ impl<'a> RootHeader<'a> {
         self.check(ORDER, &yaml, |header| header.order() == Some(order))
     }
 
+    /// A whole number written at a top-level key, as a number or as digits in text.
+    #[must_use]
+    pub fn integer(&self, key: &str) -> Option<i64> {
+        let value = &self.node(key)?.data;
+        value
+            .as_integer()
+            .or_else(|| value.as_str()?.trim().parse().ok())
+    }
+
+    /// Changes only the whole number at `key`, or inserts the field.
+    #[must_use]
+    pub fn with_integer(&self, key: &str, number: i64) -> Option<String> {
+        if self.integer(key) == Some(number) {
+            return Some(self.unchanged());
+        }
+        let value = number.to_string();
+        let yaml = match self.node(key) {
+            Some(node) if node.data.is_string() => self.replace_text(node, &value)?,
+            Some(node) if node.data.as_integer().is_some() => {
+                self.splice(self.scalar_span(node)?, &value)
+            }
+            Some(_) => return None,
+            None => self.insertion(&format!("{key}: {value}"))?,
+        };
+        self.check(key, &yaml, |header| header.integer(key) == Some(number))
+    }
+
     /// The aliases, in source order.
     #[must_use]
     pub fn aliases(&self) -> Vec<String> {
@@ -690,6 +717,30 @@ pub fn quote(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_whole_number_is_inserted_or_replaced_and_every_other_byte_stays() {
+        let bare = "---\ntype: Event\ntitle: 'Llegada' # keep\n---\n";
+        let set = RootHeader::read(bare)
+            .and_then(|header| header.with_integer("x-vivarium-story-order", -2048));
+        assert_eq!(
+            set.as_deref(),
+            Some("---\ntype: Event\ntitle: 'Llegada' # keep\nx-vivarium-story-order: -2048\n---\n")
+        );
+        let again = set
+            .as_deref()
+            .and_then(RootHeader::read)
+            .and_then(|header| header.with_integer("x-vivarium-story-order", 7));
+        assert_eq!(
+            again.as_deref(),
+            Some("---\ntype: Event\ntitle: 'Llegada' # keep\nx-vivarium-story-order: 7\n---\n")
+        );
+        let quoted = "---\ntype: Event\nx-vivarium-story-order: \"5\"\n---\n";
+        assert_eq!(
+            RootHeader::read(quoted).and_then(|header| header.integer("x-vivarium-story-order")),
+            Some(5)
+        );
+    }
 
     #[test]
     fn only_the_edited_scalar_changes() {

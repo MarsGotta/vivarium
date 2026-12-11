@@ -1,0 +1,107 @@
+//! `read_timeline` and the open threads of `read_story_state`: the story's events in story time and
+//! what the story has opened and not closed, from the files alone.
+
+use serde_json::{Value, json};
+
+use super::Ctx;
+use super::clip;
+use crate::index::{Placement, ThreadState, Timeline, TimelineEvent, read_timeline};
+
+const MAX_EVENTS: usize = 60;
+const MAX_TOLD_IN: usize = 6;
+const MAX_THREADS: usize = 12;
+const WORDS_CHARS: usize = 160;
+
+fn timeline(ctx: &Ctx<'_>) -> Result<Timeline, String> {
+    read_timeline(&ctx.space, ctx.work.path(), &ctx.server.kit, None, None)
+        .map_err(|error| error.to_string())
+}
+
+/// What `read_timeline` answers: the events in story order, how each came to its place, the parts
+/// that tell it (drafts marked), capped.
+pub(super) fn read(ctx: &Ctx<'_>) -> Result<Value, String> {
+    let found = timeline(ctx)?;
+    if !found.supported {
+        return Ok(json!({ "supported": false, "events": [], "eventsTotal": 0 }));
+    }
+    let count = |placement: Placement| {
+        found
+            .events
+            .iter()
+            .filter(|event| event.placement == placement)
+            .count()
+    };
+    let events = found
+        .events
+        .iter()
+        .take(MAX_EVENTS)
+        .map(|event| event_json(&found, event))
+        .collect::<Vec<_>>();
+    Ok(json!({
+        "supported": true,
+        "events": events,
+        "eventsTotal": found.events.len(),
+        "truncated": found.events.len() > MAX_EVENTS,
+        "summary": {
+            "placedByWords": count(Placement::Words),
+            "arranged": count(Placement::Arranged),
+            "unplaced": count(Placement::Unplaced),
+            "partsTold": found.parts.len(),
+            "draftParts": found.parts.iter().filter(|part| part.draft).count(),
+        },
+    }))
+}
+
+fn event_json(found: &Timeline, event: &TimelineEvent) -> Value {
+    let parts = event
+        .told_in
+        .iter()
+        .filter_map(|at| found.parts.get(*at))
+        .collect::<Vec<_>>();
+    let told = parts
+        .iter()
+        .take(MAX_TOLD_IN)
+        .map(|part| json!({ "branch": part.id, "label": part.label, "draft": part.draft }))
+        .collect::<Vec<_>>();
+    json!({
+        "id": event.root.id, "name": event.root.name,
+        "when": event.when.as_deref().map(|words| clip(words, WORDS_CHARS).0),
+        "orderFrom": match event.placement {
+            Placement::Words => "the author's words",
+            Placement::Arranged => "the author's arrangement",
+            Placement::Unplaced => "nothing yet",
+        },
+        "toldIn": told,
+        "toldInTotal": parts.len(),
+        "toldOnlyInDrafts": !parts.is_empty() && parts.iter().all(|part| part.draft),
+    })
+}
+
+/// The threads the story has opened and not closed or given up, for `read_story_state`.
+pub(super) fn open_threads(ctx: &Ctx<'_>) -> Value {
+    let Ok(found) = timeline(ctx) else {
+        return json!({ "open": [], "openTotal": 0 });
+    };
+    let open = found
+        .threads
+        .iter()
+        .filter(|thread| thread.state == ThreadState::Open)
+        .collect::<Vec<_>>();
+    let listed = open
+        .iter()
+        .take(MAX_THREADS)
+        .map(|thread| {
+            json!({
+                "id": thread.root.id, "name": thread.root.name, "state": "open",
+                "opened": thread.opened.as_deref().map(|words| clip(words, WORDS_CHARS).0),
+                "plantedIn": thread.planted_in,
+                "plantedInDraft": thread.start
+                    .and_then(|at| found.parts.get(at))
+                    .is_some_and(|part| part.draft),
+                "expectedClose": thread.closes.as_deref().map(|words| clip(words, WORDS_CHARS).0),
+                "plantedNotReturned": thread.waiting,
+            })
+        })
+        .collect::<Vec<_>>();
+    json!({ "open": listed, "openTotal": open.len(), "truncated": open.len() > MAX_THREADS })
+}

@@ -2,10 +2,14 @@
 // copies of the tests' fixtures. Not part of any gate: it spends a little of your Claude subscription.
 //
 // Usage (from the repository root, after `sh gdd/checks/build-debug.sh gdd/checks/tauri.gate.json`):
-//   node gdd/checks/claude-live-smoke.mjs [review] [discuss] [chat] [draft] [close]   (default: all)
+//   node gdd/checks/claude-live-smoke.mjs [review] [discuss] [chat] [draft] [close] [story]   (default: all)
+//
+// `story` asks the chat to call read_story_state, read_voice, read_knowledge and read_timeline, then reads the debug log to see that
+// the real CLI called each one and got an answer, not an error.
 //
 // The app opens off screen with your real HOME, so Claude Code finds its login. VIVARIUM_CLAUDE_DEBUG=1 is set,
 // so the debug build logs the child's stream-json and stderr to vivarium-claude-debug.log/.err in the temp folder.
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchApp } from '../../tests/whole/support/app.mjs';
@@ -17,7 +21,9 @@ import { openComments } from '../../tests/whole/support/review-comments.mjs';
 import { removeSpace } from '../../tests/whole/support/space.mjs';
 import { eventually, page } from '../../tests/whole/support/ui.mjs';
 
-const KINDS = ['review', 'discuss', 'chat', 'draft', 'close'];
+const KINDS = ['review', 'discuss', 'chat', 'draft', 'close', 'story'];
+const STORY_TOOLS = ['read_story_state', 'read_voice', 'read_knowledge', 'read_timeline'];
+const DEBUG_LOG = path.join(tmpdir(), 'vivarium-claude-debug.log');
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : KINDS;
 const WAIT = 240_000;
 const FAILED = /No llegó una respuesta de Claude|Reintentar|no está disponible|No se pudo (completar|preparar)|La respuesta se cortó/i;
@@ -48,6 +54,23 @@ async function withApp(makeSpace, prepare, run) {
     await app.close();
     removeSpace(space);
   }
+}
+
+/** The story tools the real CLI called in the debug log, each with whether it was answered without an error. */
+function storyCalls() {
+  const answered = new Map();
+  const called = new Map();
+  if (!existsSync(DEBUG_LOG)) return answered;
+  for (const line of readFileSync(DEBUG_LOG, 'utf8').split('\n')) {
+    let event;
+    try { event = JSON.parse(line.slice(line.indexOf('{'))); } catch { continue; }
+    for (const part of event?.message?.content ?? []) {
+      const tool = part.type === 'tool_use' && STORY_TOOLS.find((name) => part.name === `mcp__vivarium__${name}`);
+      if (tool) called.set(part.id, tool);
+      if (part.type === 'tool_result' && called.has(part.tool_use_id)) answered.set(called.get(part.tool_use_id), part.is_error !== true);
+    }
+  }
+  return answered;
 }
 
 const checks = {
@@ -87,6 +110,21 @@ const checks = {
     await page(browser, 'click', 'Pedir borrador', 'dialog');
     return [['draft', await until(browser, null, (shown) => shown.includes('Con el borrador sin aceptar'))]];
   }),
+  // The real CLI is asked for the four tools by name and the debug log says whether each answered.
+  story: () => withApp(makeChatSpace, async (browser) => {
+    rmSync(DEBUG_LOG, { force: true });
+    await openComments(browser);
+    await page(browser, 'click', 'Chat', 'panel');
+  }, async (browser) => {
+    await (await browser.$('vv-chat textarea')).setValue(
+      'Antes de contestar, llama a read_story_state, a read_voice, a read_timeline y a read_knowledge con la rama activa. Luego dime en una frase dónde estamos.');
+    await page(browser, 'click', 'Enviar', 'panel');
+    const chat = await until(browser, 'panel', (shown) => /Leyó:/.test(shown) && !/Leyendo:/.test(shown));
+    if (chat.failed) return [['story', chat]];
+    const answered = storyCalls();
+    const missing = STORY_TOOLS.filter((name) => answered.get(name) !== true);
+    return [['story', missing.length ? { failed: `the real CLI did not get an answer from: ${missing.join(', ')}` } : { ok: `answered: ${STORY_TOOLS.join(', ')}` }]];
+  }),
   close: () => withApp(makePublishSpace, openPart2, async (browser) => {
     await openDialogFromTitleBar(browser);
     await pressConfirm(browser);
@@ -96,7 +134,7 @@ const checks = {
 
 const todo = [];
 if (wanted.some((kind) => ['review', 'discuss'].includes(kind))) todo.push('review_and_discuss');
-for (const kind of ['chat', 'draft', 'close']) if (wanted.includes(kind)) todo.push(kind);
+for (const kind of ['chat', 'draft', 'close', 'story']) if (wanted.includes(kind)) todo.push(kind);
 
 let failures = 0;
 for (const name of todo) {
@@ -110,5 +148,5 @@ for (const name of todo) {
     console.log(`FAIL ${name}: ${String(error.message ?? error).split('\n')[0]}`);
   }
 }
-console.log(`Debug log: ${path.join(tmpdir(), 'vivarium-claude-debug.log')}`);
+console.log(`Debug log: ${DEBUG_LOG}`);
 process.exitCode = failures ? 1 : 0;

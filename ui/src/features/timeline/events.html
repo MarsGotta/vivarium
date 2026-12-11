@@ -1,0 +1,14 @@
+@for (placed of layout().events; track placed.event.root.id) {
+  <div class="vv-event" [attr.data-event]="placed.event.root.id" [style.left.px]="placed.x" [style.top.px]="y" [style.transform]="shift(placed)">
+    <button type="button" [class]="placed.event.placement" [class.selected]="selected(placed)"
+      [class.arrangeable]="arrangeable(placed.event)" [class.dragging]="dragging()?.id === placed.event.root.id"
+      [attr.aria-keyshortcuts]="arrangeable(placed.event) ? 'Alt+ArrowLeft Alt+ArrowRight' : null"
+      [attr.title]="placed.event.root.name"
+      (click)="picked.emit({ kind: 'event', id: placed.event.root.id })" (keydown)="keyboard($event, placed)"
+      (pointerdown)="startDrag($event, placed)" (pointermove)="moveDrag($event)"
+      (pointerup)="endDrag($event, placed)" (pointercancel)="cancelDrag()">
+      <span class="name"><ki-icon name="calendar" aria-hidden="true" />{{ placed.event.root.name }}</span>
+      <span class="when">{{ chipWhen(placed.event) }}</span>
+    </button>
+  </div>
+}

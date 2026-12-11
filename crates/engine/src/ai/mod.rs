@@ -8,6 +8,7 @@ pub(crate) mod draft;
 pub(crate) mod migration;
 pub(crate) mod review;
 mod server;
+mod story;
 #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
 pub(crate) mod test_agent;
 mod tools;
@@ -54,6 +55,7 @@ impl Drop for Running {
 }
 
 pub(crate) use server::Vivarium;
+pub(crate) use story::Host as StoryHost;
 
 /// Starts the server on a free loopback port with a fresh, in-memory bearer token.
 pub(crate) fn start(server: Vivarium) -> Option<Running> {

@@ -1,0 +1,25 @@
+.legend {
+  position: absolute;
+  left: var(--vv-s5);
+  bottom: var(--vv-s5);
+  display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100% - 2 * var(--vv-s5));
+  gap: var(--vv-s4);
+  color: var(--vv-ink-2);
+  font-size: var(--vv-text-sm);
+  pointer-events: none;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vv-r-sm);
+}
+
+.legend i { width: var(--vv-s5); height: 0; }
+.legend .told { border-top: 1px solid rgba(var(--vv-ink-rgb), 0.4); }
+.legend .arranged { border-top: 1.5px dashed var(--vv-moss); }
+.legend .draft { border-top: 1.5px dotted var(--vv-moss); }
+.legend .closed { border-top: 1.5px solid var(--vv-ink-2); }
+.legend .open { border-top: 1.5px dashed var(--vv-moss); }

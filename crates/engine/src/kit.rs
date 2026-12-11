@@ -4,7 +4,10 @@
 use std::{borrow::Cow, fs, path::Path, sync::OnceLock};
 
 use serde::Deserialize;
-use vivarium_core::{Gender, Kit, Level, Numerals, split, yaml_text};
+use vivarium_core::{
+    BibleHint, BringIn, Gender, GraphType, Kit, Level, Numerals, OpeningWord, StoryVocabulary,
+    split, yaml_text,
+};
 
 use crate::comments::CommentLabel;
 use crate::error::EngineError;
@@ -47,6 +50,67 @@ pub(crate) struct PublishFacts {
     pub(crate) sourced: String,
 }
 
+/// How the kit tells the story's own time and what it leaves open: the types of the events and of the
+/// threads, the keys that hold the author's words and their arranged order, and the words of time.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StoryConfig {
+    pub(crate) event_type: String,
+    pub(crate) thread_type: String,
+    /// The key of the author's words for when an event happens.
+    pub(crate) when: String,
+    /// The key of the order the author arranged for an event whose words do not place it.
+    pub(crate) arranged: String,
+    /// The key of a thread's state.
+    pub(crate) thread_state: String,
+    /// The keys of what a thread opens and of how it should close.
+    pub(crate) thread_opened: String,
+    pub(crate) thread_closes: String,
+    pub(crate) states: ThreadStates,
+    time: TimeWords,
+}
+
+/// The words that say a thread is closed or given up; any other state is open.
+#[derive(Clone, Deserialize)]
+pub(crate) struct ThreadStates {
+    pub(crate) closed: Vec<String>,
+    pub(crate) abandoned: Vec<String>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TimeWords {
+    years: Vec<String>,
+    months: Vec<String>,
+    weeks: Vec<String>,
+    days: Vec<String>,
+    seasons: Vec<Vec<String>>,
+    day_parts: Vec<Vec<String>>,
+    numbers: std::collections::BTreeMap<String, u32>,
+    fillers: Vec<String>,
+}
+
+impl StoryConfig {
+    pub(crate) fn vocabulary(&self) -> StoryVocabulary {
+        let time = self.time.clone();
+        StoryVocabulary {
+            years: time.years,
+            months: time.months,
+            weeks: time.weeks,
+            days: time.days,
+            seasons: time.seasons,
+            day_parts: time.day_parts,
+            numbers: time.numbers.into_iter().collect(),
+            fillers: time.fillers,
+        }
+    }
+}
+
+pub(crate) fn story(kit: &Kit) -> Option<StoryConfig> {
+    let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).ok()?;
+    (file.id == kit.id).then_some(file.story).flatten()
+}
+
 pub(crate) fn publish_facts(kit: &Kit) -> Option<PublishFacts> {
     let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).ok()?;
     (file.id == kit.id).then_some(file.publish_facts)
@@ -73,8 +137,103 @@ struct KitFile {
     preparation: PreparationConfig,
     #[serde(default)]
     publish_facts: PublishFacts,
+    story: Option<StoryConfig>,
     review_lenses: Vec<ReviewCriterion>,
     voice: VoiceKind,
+    #[serde(default)]
+    bring_in: BringInFile,
+}
+
+/// How the kit recognizes the author's existing folder, as the kit file writes it.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct BringInFile {
+    opening_words: Vec<OpeningFile>,
+    where_we_are: Vec<String>,
+    status_columns: Vec<String>,
+    chapter_columns: Vec<String>,
+    published_words: Vec<String>,
+    guide_words: Vec<String>,
+    note_labels: Vec<String>,
+    bible_hints: Vec<HintFile>,
+    graph_types: Vec<GraphFile>,
+    voice_words: Vec<String>,
+    practice_guide_words: Vec<String>,
+    practice_now_sections: Vec<String>,
+    root_folders: Vec<FolderFile>,
+}
+
+#[derive(Deserialize)]
+struct OpeningFile {
+    word: String,
+    level: String,
+    file: String,
+}
+
+#[derive(Deserialize)]
+struct HintFile {
+    words: Vec<String>,
+    kind: String,
+}
+
+#[derive(Deserialize)]
+struct GraphFile {
+    words: Vec<String>,
+    root: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct FolderFile {
+    #[serde(rename = "type")]
+    kind: String,
+    folder: String,
+}
+
+impl From<BringInFile> for BringIn {
+    fn from(file: BringInFile) -> Self {
+        BringIn {
+            opening_words: file
+                .opening_words
+                .into_iter()
+                .map(|opening| OpeningWord {
+                    word: opening.word,
+                    level: opening.level,
+                    file: opening.file,
+                })
+                .collect(),
+            where_we_are: file.where_we_are,
+            status_columns: file.status_columns,
+            chapter_columns: file.chapter_columns,
+            published_words: file.published_words,
+            guide_words: file.guide_words,
+            note_labels: file.note_labels,
+            bible_hints: file
+                .bible_hints
+                .into_iter()
+                .map(|hint| BibleHint {
+                    words: hint.words,
+                    kind: hint.kind,
+                })
+                .collect(),
+            graph_types: file
+                .graph_types
+                .into_iter()
+                .map(|graph| GraphType {
+                    words: graph.words,
+                    root: graph.root,
+                })
+                .collect(),
+            voice_words: file.voice_words,
+            practice_guide_words: file.practice_guide_words,
+            practice_now_sections: file.practice_now_sections,
+            root_folders: file
+                .root_folders
+                .into_iter()
+                .map(|folder| (folder.kind, folder.folder))
+                .collect(),
+            ..BringIn::default()
+        }
+    }
 }
 
 /// The kind of writing a kit's works are, which names the files of the author's voice for it.
@@ -97,6 +256,9 @@ pub(crate) struct ReviewCriterion {
     pub(crate) lens: ReviewLens,
     pub(crate) labels: Vec<CommentLabel>,
     pub(crate) criteria: String,
+    /// The lens is offered only while the author has «Pulir mi voz» on.
+    #[serde(default, rename = "needsPolish")]
+    pub(crate) needs_polish: bool,
 }
 
 #[derive(Clone, Deserialize)]
@@ -202,6 +364,14 @@ pub(crate) fn default_kit() -> Result<KitData, EngineError> {
         name: file.name,
         levels: file.levels.into_iter().map(level).collect(),
         publishable_level: file.publishable_level,
+        bring_in: BringIn {
+            voice_kind: file.voice.id.clone(),
+            voice_name: file.voice.name.clone(),
+            practice_path: file.preparation.practice_guide.clone(),
+            practice_now: file.preparation.practice_now.clone(),
+            practice_seed: file.preparation.practice_seed.clone(),
+            ..file.bring_in.into()
+        },
     };
     Ok(KitData {
         kit,

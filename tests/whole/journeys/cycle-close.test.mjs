@@ -45,6 +45,9 @@ test('close-1, close-2, close-7, close-9, close-24 · publish hands over immedia
   assert.deepEqual(published, before);
   claude.resume();
   await eventually(() => claude.saw('first-proposal'), Boolean, { message: 'the first MCP receipt' });
+  // The close read where the story stands and who knows what before it proposed anything (story-model-3, story-model-4).
+  const story = JSON.parse(claude.read('story-close'));
+  assert.ok(story.state.currentPart.lastPublished && story.knowledge.roots && story.voice.kind);
   assert.deepEqual(statuses(space), ['pending']);
   claude.finish();
   await ready(browser);

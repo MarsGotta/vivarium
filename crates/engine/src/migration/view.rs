@@ -87,6 +87,28 @@ pub enum PlanKind {
     Skill,
     /// A file archived as it is.
     Archived,
+    /// A place root, made of a file of the bible.
+    Place,
+    /// An object root, made of a file of the bible.
+    Object,
+    /// A reference root, made of a file of the bible.
+    Reference,
+    /// A cast file: one character root for each of its sections.
+    Cast,
+    /// The Zeed of the work, made of a file of the bible.
+    Seed,
+    /// The outline of the work, made of a file of the bible.
+    Outline,
+    /// The note of where the work stands, made of a section of a guide.
+    State,
+    /// The author's voice, made of a voice skill.
+    Voice,
+    /// The author's practice guide, made of a narrative guide.
+    Practice,
+    /// The roots made of the notes of a generated graph.
+    Graph,
+    /// A guide of the manuscript, which is not a part.
+    Guide,
 }
 
 /// What the inventory found, with no AI.
@@ -115,6 +137,38 @@ pub enum GroupKind {
     Secrets,
     /// Episodes, chapters and parts.
     Branches,
+    /// What each file of the bible is.
+    Bible,
+    /// What each type of the notes of a generated graph becomes.
+    Graph,
+    /// The documents of the work and of the author space made of guides and skills.
+    Documents,
+}
+
+/// What a file of the bible, or a section of one, becomes. The author chooses it in the proposal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum BibleKind {
+    /// A character root: the file is one profile.
+    Character,
+    /// A cast: one character root for each section of the file.
+    Cast,
+    /// A place root.
+    Place,
+    /// An object root.
+    Object,
+    /// Relationship roots, taken by the AI from the file.
+    Relationship,
+    /// Secret roots, taken by the AI from the file.
+    Secret,
+    /// A reference root.
+    Reference,
+    /// The Zeed of the work.
+    Seed,
+    /// The outline of the work.
+    Outline,
+    /// Archived as it is: nothing is made of it.
+    Archive,
 }
 
 /// What the author decided about a group.
@@ -145,6 +199,10 @@ pub enum ItemFieldKind {
     Level,
     /// The day a branch was published.
     Published,
+    /// What the author's guide says of the state of a chapter.
+    Status,
+    /// Where it comes from: a file, or a section of one.
+    Source,
 }
 
 /// One line of an item.
@@ -193,6 +251,16 @@ pub struct MigrationItem {
     pub fields: Vec<ItemField>,
     /// The fact the bible marks as a draft, and the part it comes from.
     pub draft_from: Option<DraftFrom>,
+    /// What it becomes, when the author chooses it.
+    pub kind: Option<BibleKind>,
+    /// What the author can choose it to be.
+    pub kinds: Vec<BibleKind>,
+    /// Whether it is a section of the file above it.
+    pub section: bool,
+    /// Whether the day it was published can be set.
+    pub dated: bool,
+    /// The day it was published, when it was.
+    pub published: Option<String>,
 }
 
 /// One group of the proposal.
@@ -333,6 +401,8 @@ pub struct Migration {
     pub folder: String,
     /// The title the work will have.
     pub title: String,
+    /// Whether the author chose the title: otherwise it is read from the folder.
+    pub titled: bool,
     /// The folder as the author knows it, with the space's name before it.
     pub location: String,
     /// Where it stands.

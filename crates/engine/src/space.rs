@@ -56,7 +56,12 @@ pub struct PlannedDelivery {
 #[derive(Debug, Clone)]
 pub(crate) enum Launch {
     None,
-    NotASpace(String),
+    NotASpace {
+        /// The folder's name.
+        name: String,
+        /// The folder.
+        path: PathBuf,
+    },
     Space(PathBuf),
 }
 
@@ -81,7 +86,10 @@ pub(crate) fn folder_name(path: &Path) -> String {
 pub(crate) fn launch(folder: &Path) -> Launch {
     match fs::canonicalize(folder) {
         Ok(root) if root.join("vivarium.yml").is_file() => Launch::Space(root),
-        _ => Launch::NotASpace(folder_name(folder)),
+        _ => Launch::NotASpace {
+            name: folder_name(folder),
+            path: folder.to_path_buf(),
+        },
     }
 }
 
@@ -289,6 +297,7 @@ mod tests {
                 numerals: Numerals::RomanParenthesized,
             }],
             publishable_level: Some("part".to_owned()),
+            bring_in: vivarium_core::BringIn::default(),
         }
     }
 

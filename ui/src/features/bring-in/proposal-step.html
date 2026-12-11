@@ -34,33 +34,11 @@
         </div>
 
         @for (item of current.items; track item.id) {
-          <div class="card">
-            <div class="card-head">
-              <ki-icon [name]="itemIcon()" aria-hidden="true" />
-              @if (editing() === item.id) {
-                <ki-input #nameInput size="sm" [attr.label]="copy.name" [label]="copy.name" [value]="name()" [spellcheck]="false" (input)="name.set(nameInput.value)" />
-                @if (labeled(item)) {
-                  <ki-input #labelInput size="sm" [attr.label]="copy.label" [label]="copy.label" [value]="label()" [spellcheck]="false" (input)="label.set(labelInput.value)" />
-                }
-                <ki-button variant="primary" size="xs" class="end" (click)="save(item)">{{ copy.save }}</ki-button>
-                <ki-button variant="quaternary" size="xs" (click)="editing.set(null)">{{ copy.cancel }}</ki-button>
-              } @else {
-                <span class="item-name">{{ item.name }}</span>
-                <span class="vv-meta">{{ item.draft ? copy.draft : copy.firm }}</span>
-                <ki-button variant="quaternary" size="xs" class="end" (click)="edit(item)">{{ copy.correct }}</ki-button>
-              }
-            </div>
-            @for (field of item.fields; track $index) {
-              <div class="field">
-                <span class="vv-meta">{{ fieldName(field.kind) }}</span>
-                @if (field.kind === 'fromBible') {
-                  <span class="quote">«{{ field.value }}»</span>
-                } @else {
-                  <span>{{ field.value }}</span>
-                }
-              </div>
-            }
-          </div>
+          <vv-bring-in-item [item]="item" [icon]="itemIcon()" />
+        }
+
+        @if (current.kind === 'branches') {
+          <vv-bring-in-work-title />
         }
 
         @for (note of notes(); track note.id) {

@@ -1,0 +1,131 @@
+// Where the chronology puts things. The events and the parts each sit on an axis that spans the same width, so a
+// line from an event to a part that tells it leans left or right with the jump, and a flashback crosses the rest.
+import type { Timeline, TimelineEvent, TimelinePart, TimelineThread } from '../engine/bindings';
+
+export const PAD = 64;
+export const EVENT_Y = 92;
+export const PART_Y = 276;
+export const THREADS_Y = 396;
+export const THREAD_STEP = 48;
+const EVENT_STEP = 156;
+const PART_STEP = 116;
+const NARROWEST = 720;
+
+export interface PlacedEvent {
+  readonly event: TimelineEvent;
+  readonly x: number;
+}
+
+export interface PlacedPart {
+  readonly part: TimelinePart;
+  readonly x: number;
+}
+
+export interface Link {
+  readonly id: string;
+  readonly event: string;
+  readonly part: string;
+  /** The line, from the event down to the part. */
+  readonly path: string;
+}
+
+export interface PlacedThread {
+  readonly thread: TimelineThread;
+  readonly y: number;
+  /** Where its line starts and ends; an open one runs to the edge of the drawing. */
+  readonly from: number;
+  readonly to: number;
+  /** The span ends in a part, closing there, rather than running on. */
+  readonly closing: boolean;
+}
+
+export interface ChapterSpan {
+  readonly label: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+export interface TimelineLayout {
+  readonly width: number;
+  readonly height: number;
+  readonly events: PlacedEvent[];
+  readonly parts: PlacedPart[];
+  readonly links: Link[];
+  readonly threads: PlacedThread[];
+  /** Threads the telling has not named yet. */
+  readonly unplanted: TimelineThread[];
+  readonly chapters: ChapterSpan[];
+}
+
+function spread(count: number, from: number, width: number): number[] {
+  return Array.from({ length: count }, (_, index) => from + ((index + 0.5) * width) / count);
+}
+
+export function timelineLayout(view: Timeline): TimelineLayout {
+  const inner = Math.max(NARROWEST, view.events.length * EVENT_STEP, view.parts.length * PART_STEP);
+  const width = inner + 2 * PAD;
+  const eventsX = spread(view.events.length, PAD, inner);
+  const partsX = spread(view.parts.length, PAD, inner);
+  const events = view.events.map((event, index) => ({ event, x: eventsX[index] }));
+  const parts = view.parts.map((part, index) => ({ part, x: partsX[index] }));
+  const links = events.flatMap(({ event, x }) =>
+    event.toldIn.map((at) => {
+      const to = partsX[at];
+      const middle = (EVENT_Y + 28 + PART_Y - 22) / 2;
+      return {
+        id: `${event.root.id}>${view.parts[at].id}`,
+        event: event.root.id,
+        part: view.parts[at].id,
+        path: `M ${x} ${EVENT_Y + 28} C ${x} ${middle}, ${to} ${middle}, ${to} ${PART_Y - 22}`,
+      };
+    }),
+  );
+  const placed = view.threads.filter((thread) => thread.start !== null);
+  const threads = placed.map((thread, row) => ({
+    thread,
+    y: THREADS_Y + row * THREAD_STEP,
+    from: thread.startsBefore ? PAD / 2 : partsX[thread.start ?? 0],
+    to: thread.end === null || thread.continues ? width - PAD / 2 : partsX[thread.end],
+    closing: thread.end !== null && !thread.continues,
+  }));
+  return {
+    width,
+    height: THREADS_Y + Math.max(placed.length, 1) * THREAD_STEP + 72,
+    events,
+    parts,
+    links,
+    threads,
+    unplanted: view.threads.filter((thread) => thread.start === null),
+    chapters: chapters(parts, inner / Math.max(view.parts.length, 1)),
+  };
+}
+
+/** The runs of parts that sit in the same chapter, as the stretch of the axis each takes. */
+function chapters(parts: readonly PlacedPart[], step: number): ChapterSpan[] {
+  const runs: { label: string; first: number; last: number }[] = [];
+  for (const { part, x } of parts) {
+    const label = part.groupLabel ?? '';
+    const last = runs.at(-1);
+    if (last && last.label === label) last.last = x;
+    else runs.push({ label, first: x, last: x });
+  }
+  return runs.map(({ label, first, last }) => ({ label, from: first - step / 2 + 6, to: last + step / 2 - 6 }));
+}
+
+/**
+ * The event a moved event goes before: the first of the others whose centre lies to the right of where it was dropped,
+ * or none, which puts it after all of them.
+ */
+export function dropBefore(layout: TimelineLayout, moved: string, x: number): string | null {
+  const next = layout.events.find((placed) => placed.event.root.id !== moved && placed.x > x);
+  return next?.event.root.id ?? null;
+}
+
+/** The event to go before when the keyboard moves an event one place earlier (`-1`) or later (`1`). */
+export function stepBefore(events: readonly TimelineEvent[], moved: string, direction: -1 | 1): { before: string | null } | null {
+  const at = events.findIndex((event) => event.root.id === moved);
+  if (at < 0) return null;
+  if (direction === -1) return at === 0 ? null : { before: events[at - 1].root.id };
+  if (at === events.length - 1) return null;
+  return { before: events[at + 2]?.root.id ?? null };
+}

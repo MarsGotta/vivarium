@@ -1,0 +1,584 @@
+//! The story tools, asked through the real MCP server on a real author space: what each one answers,
+//! how much of it, and what it leaves out.
+
+use std::fs;
+
+use serde_json::{Value, json};
+
+use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+use vivarium_core::{Gap, Passage, add_gap, new_file};
+
+use super::lock;
+use super::tool_server_tests::{
+    CHAPTER, EPISODE, FileSnapshot, PART_1, PART_2, Run, Test, WORK, files, started, text,
+};
+use crate::kit::VoiceKind;
+use crate::store::Store;
+
+const KNOWN: &str = "roots/secrets/cartas.md";
+
+fn write(run: &Run, relative: &str, source: &str) -> Test {
+    let path = run.space.path().join(WORK).join(relative);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(path, source)?;
+    Ok(())
+}
+
+/// A work with two characters and a secret that Nora knows since the published part and Iris since the
+/// draft, a comment of each label and the tone, the Semilla and the outline.
+fn story() -> Result<Run, Box<dyn std::error::Error>> {
+    let run = started()?;
+    for (name, folder) in [("nora", "characters"), ("iris", "characters")] {
+        let title = name[..1].to_uppercase() + &name[1..];
+        write(
+            &run,
+            &format!("roots/{folder}/{name}.md"),
+            &format!("---\ntype: Character\ntitle: {title}\n---\n\n{title}.\n"),
+        )?;
+    }
+    write(
+        &run,
+        KNOWN,
+        &format!(
+            "---\ntype: Secret\ntitle: Las cartas\nx-vivarium-known-by:\n  - who: ../characters/nora.md\n    since: ../../{PART_1}\n  - who: ../characters/iris.md\n    since: ../../{PART_2}\n---\n\nEl fajo.\n"
+        ),
+    )?;
+    write(
+        &run,
+        "tone.md",
+        "---\ntype: Tone\n---\n\nSeco y marinero.\n",
+    )?;
+    write(
+        &run,
+        "zeed.md",
+        "---\ntype: Zeed\n---\n\nUna ciudad de mareas.\n",
+    )?;
+    write(
+        &run,
+        "outline.md",
+        "---\ntype: Outline\n---\n\nEl faro se apaga.\n",
+    )?;
+    decided(&run)?;
+    run.open_work()?;
+    Ok(run)
+}
+
+/// The comments and the decisions the author took on them, as the work records them.
+fn decided(run: &Run) -> Test {
+    write(
+        run,
+        &format!(".vivarium/leaves/{PART_2}.json"),
+        &json!({"comments": [
+            {"id": "c1", "status": "open", "label": "voz", "quote": "Iris", "rationale": "Más seco."},
+            {"id": "c2", "status": "open", "label": "continuidad", "quote": "Nora", "rationale": "Ya lo sabe."},
+            {"id": "c3", "status": "accepted", "label": "voz", "quote": "faro", "rationale": "Repite."},
+            {"id": "c4", "status": "rejected", "label": "voz", "quote": "agua", "rationale": "Estilo."},
+        ]})
+        .to_string(),
+    )?;
+    write(
+        run,
+        ".vivarium/decisions.jsonl",
+        &[
+            json!({"date": "2026-12-01", "branch": PART_2, "kind": "acceptComment", "commentId": "c3", "quote": "faro", "proposal": "luz", "proposedBy": "ai", "decidedBy": "author"}),
+            json!({"date": "2026-12-02", "branch": PART_2, "kind": "rejectComment", "commentId": "c4", "quote": "agua", "reason": "estilo", "decidedBy": "author"}),
+        ]
+        .map(|line| line.to_string())
+        .join("\n"),
+    )?;
+    Ok(())
+}
+
+fn ask(run: &Run, name: &str, arguments: Value) -> Result<Value, Box<dyn std::error::Error>> {
+    let vivarium = lock(&run.engine.server)
+        .vivarium
+        .clone()
+        .ok_or("no serving work")?;
+    let object = arguments.as_object().cloned().unwrap_or_default();
+    let answer = vivarium.try_tool(name, object);
+    let said = text(&answer);
+    assert_ne!(answer.is_error, Some(true), "{name}: {said}");
+    Ok(serde_json::from_str(&said)?)
+}
+
+fn one<'a>(list: &'a Value, key: &str, value: &str) -> &'a Value {
+    list.as_array()
+        .and_then(|items| items.iter().find(|item| item[key] == value))
+        .unwrap_or(&Value::Null)
+}
+
+#[test]
+fn the_story_state_says_where_the_story_stands() -> Test {
+    let run = story()?;
+    let day = Duration::from_secs(86_400);
+    let old = fs::File::options()
+        .write(true)
+        .open(run.space.path().join(WORK).join("where-we-are.md"))?;
+    old.set_modified(SystemTime::now() - 30 * day)?;
+    let state = ask(&run, "read_story_state", json!({}))?;
+
+    let tree = state["tree"].as_array().ok_or("no tree")?;
+    let levels: Vec<_> = tree.iter().map(|node| node["level"].as_str()).collect();
+    assert_eq!(
+        levels,
+        [Some("episode"), Some("chapter"), Some("part"), Some("part")]
+    );
+    assert_eq!(tree[2]["status"], "stable");
+    assert_eq!(tree[3]["status"], "draft");
+    assert!(
+        tree[3]["words"].as_u64() > Some(20),
+        "the draft has its words"
+    );
+    assert!(
+        tree[3]["savedAt"]
+            .as_str()
+            .is_some_and(|saved| saved.len() == 10)
+    );
+    assert_eq!(state["currentPart"]["lastPublished"]["id"], PART_1);
+    assert_eq!(state["currentPart"]["nextDraft"]["id"], PART_2);
+    assert_eq!(state["currentPart"]["plan"]["branch"], EPISODE);
+    assert_eq!(state["currentPart"]["plan"]["open"], true);
+    assert_eq!(
+        state["openComments"]["byLabel"],
+        json!({"continuidad": 1, "voz": 1})
+    );
+    assert_eq!(state["pendingProposals"], json!({"close": 0, "chat": 0}));
+    assert_eq!(state["whereWeAre"]["exists"], true);
+    assert_eq!(state["whereWeAre"]["olderThanLatestPublished"], true);
+    assert!(state["health"]["findings"].is_array());
+    assert!(state["threads"]["plantedNotReturned"].is_array());
+    Ok(())
+}
+
+#[test]
+fn the_story_state_names_a_capped_tree_and_counts_the_rest() -> Test {
+    let run = started()?;
+    for number in 3..160 {
+        write(
+            &run,
+            &format!("branches/ep3-harvest-festival/ch-05-iris/part-{number}.md"),
+            &format!(
+                "---\ntype: Branch\nx-vivarium-level: part\nstatus: draft\nx-vivarium-order: {number}\n---\n\nUna.\n"
+            ),
+        )?;
+    }
+    run.open_work()?;
+    let state = ask(&run, "read_story_state", json!({}))?;
+    assert_eq!(state["tree"].as_array().map(Vec::len), Some(150));
+    assert_eq!(state["treeTruncated"], true);
+    Ok(())
+}
+
+#[test]
+fn the_voice_comes_with_its_examples_evidence_and_practice() -> Test {
+    let run = story()?;
+    let space = run.space.path();
+    let mut store = Store::default();
+    let kind = VoiceKind {
+        id: "narrative".to_owned(),
+        name: "Ficción por entregas".to_owned(),
+    };
+    crate::voice::mark(&mut store, space, &kind, &passage())?;
+    let gap = add_gap(&new_file("distance", &kind.name), &gap());
+    fs::create_dir_all(space.join("voice/distance"))?;
+    fs::write(space.join("voice/distance/narrative.md"), gap)?;
+    fs::create_dir_all(space.join("practice"))?;
+    fs::write(
+        space.join("practice/narrative-guide.md"),
+        "# Guía\n\n## Ahora\n\nCortar los adverbios.\n",
+    )?;
+    crate::voice::polish(space, &mut store, Some(true))?;
+    let voice = ask(&run, "read_voice", json!({}))?;
+
+    assert_eq!(voice["polish"], true);
+    let marked = &voice["ideal"]["passages"][0];
+    assert_eq!(marked["text"], "La marea no pidió permiso.");
+    assert_eq!(marked["work"], "Tidewater");
+    assert_eq!(marked["place"], "Ep. 3 · Cap. 5");
+    let distance = &voice["distance"][0];
+    assert_eq!(distance["title"], "Explicar después del gesto");
+    assert_eq!(distance["quote"], "con las manos hundidas, y Nora contaba");
+    assert_eq!(distance["place"], "Ep. 3 · Cap. 5");
+    assert_eq!(voice["evidence"]["confirmed"][0]["becameText"], "luz");
+    assert_eq!(voice["evidence"]["rejected"][0]["quote"], "agua");
+    assert_eq!(voice["practiceNow"], "Cortar los adverbios.");
+    Ok(())
+}
+
+fn passage() -> Passage {
+    Passage {
+        text: "La marea no pidió permiso.".to_owned(),
+        work: "Tidewater".to_owned(),
+        place: "Ep. 3 · Cap. 5".to_owned(),
+        date: "2026-12-01".to_owned(),
+    }
+}
+
+fn gap() -> Gap {
+    Gap {
+        title: "Explicar después del gesto".to_owned(),
+        text: "con las manos hundidas, y Nora contaba".to_owned(),
+        cut: Some(", y Nora contaba".to_owned()),
+        work: "Tidewater".to_owned(),
+        place: "Ep. 3 · Cap. 5".to_owned(),
+        date: "2026-12-02".to_owned(),
+    }
+}
+
+#[test]
+fn the_documents_are_read_whole_up_to_a_cap_and_one_at_a_time() -> Test {
+    let run = story()?;
+    write(
+        &run,
+        "tone.md",
+        &format!("---\ntype: Tone\n---\n\n{}\n", "a".repeat(9_000)),
+    )?;
+    let all = ask(&run, "read_work_document", json!({}))?;
+    assert_eq!(all["seed"]["text"], "Una ciudad de mareas.");
+    assert_eq!(all["outline"]["text"], "El faro se apaga.");
+    assert_eq!(all["plan"]["text"], "Guía de la rama.");
+    assert_eq!(all["tone"]["truncated"], true);
+    assert_eq!(all["tone"]["text"].as_str().map(str::len), Some(8_000));
+    let one = ask(&run, "read_work_document", json!({"document": "outline"}))?;
+    assert_eq!(one.as_object().map(serde_json::Map::len), Some(1));
+    fs::remove_file(run.space.path().join(WORK).join("zeed.md"))?;
+    let missing = ask(&run, "read_work_document", json!({"document": "seed"}))?;
+    assert_eq!(missing["seed"]["exists"], false);
+    Ok(())
+}
+
+#[test]
+fn knowledge_tells_a_draft_from_a_published_branch_and_refuses_both_arguments() -> Test {
+    let run = story()?;
+    let secret = ask(&run, "read_knowledge", json!({"root": KNOWN}))?;
+    let knows = &secret["scopes"][0]["knows"];
+    assert_eq!(one(knows, "name", "Nora")["onlyInDraft"], false);
+    assert_eq!(one(knows, "name", "Iris")["onlyInDraft"], true);
+    let at = ask(&run, "read_knowledge", json!({"branch": PART_2}))?;
+    let iris = one(&at["roots"], "name", "Iris");
+    assert_eq!(iris["atEnd"]["knows"][0]["name"], "Las cartas");
+    assert_eq!(iris["atEnd"]["knows"][0]["onlyInDraft"], true);
+    let both = lock(&run.engine.server).vivarium.clone().ok_or("no work")?;
+    let refused = both.try_tool(
+        "read_knowledge",
+        json!({"root": KNOWN, "branch": PART_2})
+            .as_object()
+            .cloned()
+            .unwrap_or_default(),
+    );
+    assert_eq!(refused.is_error, Some(true));
+    Ok(())
+}
+
+#[test]
+fn decisions_come_newest_first_and_capped() -> Test {
+    let run = story()?;
+    let line = |day: u32| {
+        json!({"date": format!("2026-11-{day:02}"), "branch": PART_2, "kind": "rejectChatProposal", "proposalId": "p", "quote": "q", "proposed": "z", "decidedBy": "author"}).to_string()
+    };
+    let journal = (1..=45).map(line).collect::<Vec<_>>().join("\n");
+    write(&run, ".vivarium/decisions.jsonl", &journal)?;
+    let decisions = ask(&run, "read_decisions", json!({}))?;
+    assert_eq!(decisions["total"], 45);
+    assert_eq!(decisions["truncated"], true);
+    assert_eq!(decisions["decisions"].as_array().map(Vec::len), Some(40));
+    assert_eq!(decisions["decisions"][0]["date"], "2026-11-45");
+    assert_eq!(decisions["decisions"][0]["decision"], "rejected");
+    Ok(())
+}
+
+#[test]
+fn the_craft_numbers_sit_beside_the_authors_baseline() -> Test {
+    let run = started()?;
+    for (number, prose) in [
+        (
+            3,
+            "Una frase corta. Otra. Y otra más larga que las demás, con sus palabras.",
+        ),
+        (
+            4,
+            "Camina despacio por el muelle, mira el agua, y no dice nada de lo que piensa.",
+        ),
+    ] {
+        write(
+            &run,
+            &format!("branches/ep3-harvest-festival/ch-05-iris/part-{number}.md"),
+            &format!(
+                "---\ntype: Branch\nx-vivarium-level: part\nstatus: stable\nx-vivarium-order: {number}\n---\n\n{prose}\n"
+            ),
+        )?;
+    }
+    run.open_work()?;
+    let craft = ask(&run, "read_craft_metrics", json!({"branch": PART_2}))?;
+    assert_eq!(craft["published"], false);
+    assert_eq!(craft["baseline"]["publishedParts"], 3);
+    assert!(craft["baseline"]["numbers"]["meanSentenceWords"]["mean"].as_f64() > Some(0.0));
+    assert!(craft["part"]["sentences"].as_f64() > Some(3.0));
+    let vivarium = lock(&run.engine.server).vivarium.clone().ok_or("no work")?;
+    let refused = vivarium.try_tool(
+        "read_craft_metrics",
+        json!({"branch": CHAPTER})
+            .as_object()
+            .cloned()
+            .unwrap_or_default(),
+    );
+    assert_eq!(
+        refused.is_error,
+        Some(true),
+        "only the publishable level is measured"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_listings_carry_type_aliases_appearances_words_and_plan() -> Test {
+    let run = story()?;
+    let roots = ask(&run, "list_roots", json!({}))?;
+    let nora = one(&roots["roots"], "name", "Nora");
+    assert_eq!(nora["type"], "Character");
+    assert_eq!(nora["firstAppearance"], "Ep. 3 · Cap. 5");
+    assert!(nora["appearances"].as_u64() > Some(0));
+    assert_eq!(one(&roots["roots"], "name", "Las cartas")["appearances"], 0);
+    let branches = ask(&run, "list_branches", json!({}))?;
+    let part = one(&branches["branches"], "id", PART_2);
+    assert_eq!(part["published"], false);
+    assert_eq!(part["plan"], EPISODE);
+    assert!(part["words"].as_u64() > Some(20));
+    assert!(part["savedAt"].is_string());
+    Ok(())
+}
+
+#[test]
+fn no_story_tool_changes_a_file_of_the_author() -> Test {
+    let run = story()?;
+    let before = authored(run.space.path())?;
+    for (name, args) in [
+        ("read_story_state", json!({})),
+        ("read_voice", json!({})),
+        ("read_work_document", json!({})),
+        ("read_knowledge", json!({"branch": PART_2})),
+        ("read_decisions", json!({})),
+        ("read_craft_metrics", json!({"branch": PART_1})),
+        ("read_timeline", json!({})),
+        ("list_roots", json!({})),
+        ("list_branches", json!({})),
+    ] {
+        ask(&run, name, args)?;
+    }
+    assert_eq!(authored(run.space.path())?, before);
+    Ok(())
+}
+
+/// The author's own files and what the work records beside them, without the cache the engine rebuilds.
+fn authored(space: &Path) -> Result<FileSnapshot, Box<dyn std::error::Error>> {
+    Ok(files(space)?
+        .into_iter()
+        .filter(|(path, _)| {
+            let name = path.to_string_lossy();
+            name.ends_with(".md") || name.ends_with("decisions.jsonl") || name.contains("/leaves/")
+        })
+        .collect())
+}
+
+#[test]
+fn the_polish_lens_is_offered_only_while_the_author_has_polish_on() -> Test {
+    let run = story()?;
+    write(
+        &run,
+        "index.md",
+        "---\nokf_version: \"0.3\"\ntitle: Tidewater\nx-vivarium-kit: long-form-narrative\n---\n",
+    )?;
+    let lenses = |run: &Run| -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        Ok(run
+            .engine
+            .open_work(WORK)?
+            .review_lenses
+            .into_iter()
+            .map(|lens| lens.id)
+            .collect())
+    };
+    assert!(!lenses(&run)?.contains(&"polish".to_owned()));
+    let work = run.engine.work(WORK)?;
+    let chosen = |run: &Run| {
+        run.engine
+            .select_review_lenses(
+                &crate::store::Directory::open(&work)?,
+                &["polish".to_owned()],
+            )
+            .map(|found| found.len())
+    };
+    assert!(chosen(&run).is_err(), "a lens that is off cannot be chosen");
+    crate::voice::polish(run.space.path(), &mut Store::default(), Some(true))?;
+    let on = lenses(&run)?;
+    let at = |id: &str| on.iter().position(|lens| lens == id);
+    assert!(at("polish") > at("voice"));
+    assert_eq!(chosen(&run)?, 1);
+    Ok(())
+}
+
+/// The work says it is written with the long-form narrative kit, which tells story time.
+fn narrative(run: &Run) -> Test {
+    write(
+        run,
+        "index.md",
+        "---\nokf_version: \"0.3\"\ntitle: Tidewater\nx-vivarium-kit: long-form-narrative\n---\n",
+    )
+}
+
+/// An event or a thread written into the work's roots.
+fn story_root(run: &Run, folder: &str, kind: &str, title: &str, extra: &str) -> Test {
+    let file = title.to_lowercase().replace(' ', "-");
+    write(
+        run,
+        &format!("roots/{folder}/{file}.md"),
+        &format!("---\ntype: {kind}\ntitle: {title}\n{extra}---\n\n{title}.\n"),
+    )
+}
+
+/// Words the part says, after its prose.
+fn say(run: &Run, branch: &str, words: &str) -> Test {
+    let path = run.space.path().join(WORK).join(branch);
+    let mut source = fs::read_to_string(&path)?;
+    source.push_str(&format!("\n{words}\n"));
+    fs::write(path, source)?;
+    Ok(())
+}
+
+/// Four events, two of them told: part 1 (published) and part 2 (a draft) say them, and `read_timeline`
+/// answers with them.
+fn timeline_of_four_events() -> Result<Value, Box<dyn std::error::Error>> {
+    let run = started()?;
+    narrative(&run)?;
+    for (title, extra) in [
+        ("El apagon", "x-vivarium-when: día 1\n"),
+        ("La regata", "x-vivarium-when: día 3\n"),
+        ("El naufragio", "x-vivarium-story-order: 5\n"),
+        ("El pacto", ""),
+    ] {
+        story_root(&run, "events", "Event", title, extra)?;
+    }
+    say(&run, PART_1, "Todo empezó con El apagon.")?;
+    say(&run, PART_2, "Después vino La regata y El apagon.")?;
+    run.open_work()?;
+    ask(&run, "read_timeline", json!({}))
+}
+
+#[test]
+fn the_timeline_orders_the_events_and_says_where_each_place_came_from() -> Test {
+    let timeline = timeline_of_four_events()?;
+    let events = &timeline["events"];
+    let at = |name: &str| {
+        events
+            .as_array()
+            .and_then(|list| list.iter().position(|event| event["name"] == name))
+    };
+    assert!(at("El apagon") < at("La regata"), "story time, not telling");
+    for (name, from) in [
+        ("El apagon", "the author's words"),
+        ("El naufragio", "the author's arrangement"),
+        ("El pacto", "nothing yet"),
+    ] {
+        assert_eq!(one(events, "name", name)["orderFrom"], from);
+    }
+    assert_eq!(one(events, "name", "La regata")["when"], "día 3");
+    assert_eq!(
+        timeline["summary"],
+        json!({"placedByWords": 2, "arranged": 1, "unplaced": 1, "partsTold": 2, "draftParts": 1})
+    );
+    Ok(())
+}
+
+#[test]
+fn the_timeline_marks_what_only_a_draft_tells() -> Test {
+    let timeline = timeline_of_four_events()?;
+    let events = &timeline["events"];
+    let told = &one(events, "name", "El apagon")["toldIn"];
+    assert_eq!(told.as_array().map(Vec::len), Some(2));
+    assert_eq!(told[0]["draft"], false, "part 1 is published");
+    assert_eq!(told[1]["draft"], true, "part 2 is a draft");
+    assert_eq!(one(events, "name", "El apagon")["toldOnlyInDrafts"], false);
+    assert_eq!(one(events, "name", "La regata")["toldOnlyInDrafts"], true);
+    assert_eq!(one(events, "name", "El pacto")["toldIn"], json!([]));
+    Ok(())
+}
+
+#[test]
+fn the_timeline_is_capped_and_says_so() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    for number in 0..70 {
+        story_root(&run, "events", "Event", &format!("Suceso {number:02}"), "")?;
+    }
+    run.open_work()?;
+    let timeline = ask(&run, "read_timeline", json!({}))?;
+    assert_eq!(timeline["events"].as_array().map(Vec::len), Some(60));
+    assert_eq!(timeline["eventsTotal"], 70);
+    assert_eq!(timeline["truncated"], true);
+    Ok(())
+}
+
+#[test]
+fn the_story_state_lists_the_threads_the_story_left_open() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    story_root(
+        &run,
+        "threads",
+        "Thread",
+        "El farol",
+        "x-vivarium-opened: Quién apagó el farol\nx-vivarium-closes: Iris lo confiesa\n",
+    )?;
+    story_root(
+        &run,
+        "threads",
+        "Thread",
+        "La deuda",
+        "x-vivarium-state: cerrado\n",
+    )?;
+    story_root(&run, "threads", "Thread", "El mapa", "")?;
+    say(&run, PART_1, "Nadie sabe quién apagó El farol.")?;
+    say(
+        &run,
+        PART_2,
+        "En el cajón estaba El mapa. Y La deuda se saldó.",
+    )?;
+    run.open_work()?;
+    let state = ask(&run, "read_story_state", json!({}))?;
+    let open = &state["threads"]["open"];
+    assert_eq!(open["openTotal"], 2, "a closed thread is not open");
+    let farol = one(&open["open"], "name", "El farol");
+    assert_eq!(farol["opened"], "Quién apagó el farol");
+    assert_eq!(farol["expectedClose"], "Iris lo confiesa");
+    assert_eq!(farol["state"], "open");
+    assert_eq!(farol["plantedInDraft"], false);
+    assert_eq!(
+        farol["plantedNotReturned"], false,
+        "it sits in the only chapter there is, so nothing has been waiting"
+    );
+    assert_eq!(
+        one(&open["open"], "name", "El mapa")["plantedInDraft"],
+        true
+    );
+    assert_eq!(one(&open["open"], "name", "La deuda"), &Value::Null);
+    Ok(())
+}
+
+#[test]
+fn the_open_threads_are_capped_and_the_rest_counted() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    for number in 0..15 {
+        story_root(&run, "threads", "Thread", &format!("Hilo {number:02}"), "")?;
+    }
+    run.open_work()?;
+    let state = ask(&run, "read_story_state", json!({}))?;
+    let open = &state["threads"]["open"];
+    assert_eq!(open["open"].as_array().map(Vec::len), Some(12));
+    assert_eq!(open["openTotal"], 15);
+    assert_eq!(open["truncated"], true);
+    Ok(())
+}

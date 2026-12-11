@@ -29,6 +29,29 @@ pub(crate) fn new_space(parent: &Path, name: &str, versions: bool) -> io::Result
     Ok(parent.join(name))
 }
 
+/// Makes a plain folder an author space, once the author allowed it: the marker at its root and a
+/// repository whose first version holds the marker and nothing else. Nothing the author wrote is read,
+/// moved or put into the repository.
+pub(crate) fn begin_space(root: &Path) -> io::Result<()> {
+    initialize_versions(root)?;
+    let marker = root.join("vivarium.yml");
+    let source = b"vivarium: 1\nkind: author-space\n";
+    // A marker left by an attempt that did not get to record its first version is recorded now.
+    let held = match super::create_new(rustix::fs::CWD, &marker, source) {
+        Ok(()) => source.to_vec(),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => fs::read(&marker)?,
+        Err(error) => return Err(error),
+    };
+    let files = [SavedFile::new(&marker, held)];
+    if !matches!(super::record(root, &files, true), super::Outcome::Failed) {
+        Ok(())
+    } else {
+        Err(io::Error::other(
+            "the new space could not start its version history",
+        ))
+    }
+}
+
 pub(crate) fn initialize_versions(root: &Path) -> io::Result<()> {
     if Git::new(root).keeps() {
         return Ok(());

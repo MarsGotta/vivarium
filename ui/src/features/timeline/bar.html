@@ -1,0 +1,15 @@
+<div class="bar">
+  <ki-button-group [label]="copy.view">
+    <ki-button variant="outline" size="sm" toggle [controlled]="true" [selected]="general()" (click)="scope.emit(null)">{{ copy.general }}</ki-button>
+    @if (groupOption(); as option) {
+      <ki-button variant="outline" size="sm" toggle [controlled]="true" [selected]="!general()" (click)="scope.emit(option.id)">{{ option.label }}</ki-button>
+    }
+  </ki-button-group>
+  @if (!general()) {
+    <div class="picker">
+      <span class="vv-meta">{{ level() }}</span>
+      <vv-map-picker [groups]="view().groups" [current]="groupOption()" [label]="level()" (chosen)="scope.emit($event)" />
+    </div>
+    @if (hint()) { <span class="vv-meta">{{ hint() }}</span> }
+  }
+</div>

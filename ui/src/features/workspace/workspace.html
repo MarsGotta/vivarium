@@ -1,5 +1,5 @@
 <div class="vv-window workspace" [class.focus-mode]="focused()" [class.hidden]="cycleClose()" [attr.inert]="publication() || cycleClose() ? '' : null">
-  <vv-title-bar [hidden]="focused()" [navigatorShown]="navigatorShown()" [panelShown]="panelShown()" (toggleNavigator)="navigatorShown.set(!navigatorShown())" (togglePanel)="panelShown.set(!panelShown())" [work]="title()" [crumb]="crumb()" [rootOpen]="store.roots.active()" [mapOpen]="mapOpen()" [metricsOpen]="metrics.view() !== null" (toggleMetrics)="toggleMetrics()" (mapToggled)="toggleMap()" (closed)="close()" (returnToEditor)="returnToEditor()" (openPublish)="openPublish()" (openCycleClose)="openCycleClose()" />
+  <vv-title-bar [hidden]="focused()" [navigatorShown]="navigatorShown()" [panelShown]="panelShown()" (toggleNavigator)="navigatorShown.set(!navigatorShown())" (togglePanel)="panelShown.set(!panelShown())" [work]="title()" [crumb]="crumb()" [rootOpen]="store.roots.active()" [mapOpen]="mapOpen()" [timelineOpen]="timelineOpen()" [metricsOpen]="metrics.view() !== null" (toggleMetrics)="toggleMetrics()" (mapToggled)="toggleMap()" (timelineToggled)="toggleTimeline()" (closed)="close()" (returnToEditor)="returnToEditor()" (openPublish)="openPublish()" (openCycleClose)="openCycleClose()" />
   @if (focused()) {
     <div class="focus-top" data-tauri-drag-region>
       <span class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></span>
@@ -12,7 +12,7 @@
   @if (metrics.view()) {
     <vv-metrics-pane />
   }
-  <div class="row" [hidden]="mapOpen() || metrics.view() !== null" [style.--vv-navigator-width]="layout.custom('navigator') ? layout.widths().navigator + 'px' : null" [style.--vv-panel-width]="layout.custom('panel') ? layout.widths().panel + 'px' : null">
+  <div class="row" [hidden]="mapOpen() || timelineOpen() || metrics.view() !== null" [style.--vv-navigator-width]="layout.custom('navigator') ? layout.widths().navigator + 'px' : null" [style.--vv-panel-width]="layout.custom('panel') ? layout.widths().panel + 'px' : null">
     <vv-navigator [hidden]="focused() || !navigatorShown()" />
     <vv-column-handle column="navigator" [hidden]="focused() || !navigatorShown()" />
     @if (store.roots.active()) {
@@ -30,6 +30,12 @@
     @if (store.work(); as work) {
       <vv-map [workId]="work.id" [current]="store.current()?.id ?? null"
         (openRoot)="openViewRoot($event)" (scopeChanged)="mapScope.set($event)" />
+    }
+  }
+  @if (timelineOpen()) {
+    @if (store.work(); as work) {
+      <vv-timeline [workId]="work.id" [current]="store.current()?.id ?? null"
+        (openRoot)="openViewRoot($event)" (openPart)="openTimelinePart($event)" (scopeChanged)="timelineScope.set($event)" />
     }
   }
   <vv-status-bar [hidden]="focused()" (openRoot)="openViewRoot($event)" />

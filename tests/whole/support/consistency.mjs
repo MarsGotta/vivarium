@@ -55,6 +55,7 @@ export async function withConsistency(options, run) {
     await waitForLibrary(app.browser);
     await run(app.browser, {
       space, part, story, saw: (name) => existsSync(path.join(folder, name)),
+      read: (name) => readFileSync(path.join(folder, name), 'utf8'),
       release: () => writeFileSync(path.join(folder, 'release'), ''),
     });
   } finally {

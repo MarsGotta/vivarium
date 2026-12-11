@@ -1,0 +1,159 @@
+//! The facts several story tools share: each branch's words and saved day, and each root's type,
+//! aliases and appearances, read from the files and the cache.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+use vivarium_core::{Kit, Status, split};
+
+use super::{Ctx, day};
+use crate::index::{Mentions, Presence, WorkMetrics};
+use crate::roots::{self, RootNames};
+use crate::store::Directory;
+use crate::tree::{self, Node};
+
+/// The most roots a listing names; the rest stay behind `read_root`.
+const MAX_ROOTS: usize = 200;
+
+/// One branch as the tools describe it.
+pub(super) struct BranchFact {
+    pub(super) node: Node,
+    pub(super) words: usize,
+    /// Seconds since 1970 at which the file was last saved.
+    pub(super) saved: Option<u64>,
+    /// The outermost branch around it: the plan of its episode.
+    pub(super) plan: Option<String>,
+}
+
+impl BranchFact {
+    pub(super) fn published(&self) -> bool {
+        self.node.saved_status == Some(Status::Stable)
+    }
+
+    pub(super) fn status(&self) -> Option<&'static str> {
+        self.node.saved_status.map(|status| match status {
+            Status::Draft => "draft",
+            Status::Stable => "stable",
+        })
+    }
+
+    pub(super) fn saved_day(&self) -> Option<String> {
+        self.saved.map(day)
+    }
+}
+
+pub(super) fn branch_facts(work: &Directory, kit: &Kit) -> Vec<BranchFact> {
+    let nodes = tree::scan_open(work, kit);
+    let plans: Vec<Option<String>> = (0..nodes.len())
+        .map(|index| outermost(&nodes, index))
+        .collect();
+    nodes
+        .into_iter()
+        .zip(plans)
+        .map(|(node, plan)| {
+            let (words, saved) = measure(work, &node.id);
+            BranchFact {
+                node,
+                words,
+                saved,
+                plan,
+            }
+        })
+        .collect()
+}
+
+/// The id of the outermost branch around the one at `index`, when it sits inside another.
+fn outermost(nodes: &[Node], index: usize) -> Option<String> {
+    let mut at = nodes[index].parent?;
+    while let Some(parent) = nodes[at].parent {
+        at = parent;
+    }
+    Some(nodes[at].id.clone())
+}
+
+fn measure(work: &Directory, id: &str) -> (usize, Option<u64>) {
+    let words = work
+        .read(Path::new(id))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .map_or(0, |source| split(&source).body.split_whitespace().count());
+    (words, saved_seconds(work, id))
+}
+
+pub(super) fn saved_seconds(work: &Directory, relative: &str) -> Option<u64> {
+    work.open_regular(Path::new(relative))
+        .and_then(|file| file.metadata())
+        .and_then(|metadata| metadata.modified())
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|elapsed| elapsed.as_secs())
+}
+
+/// The work's measurements, read from the cache the engine rebuilds from the files.
+pub(super) fn work_metrics(ctx: &Ctx<'_>) -> Option<WorkMetrics> {
+    let catalogue = roots::catalogue(ctx.work.path(), &ctx.host.root_types).ok()?;
+    let names = Arc::new(RootNames::new(catalogue.clone()));
+    let index = Mentions::read_at(ctx.work.clone(), names).ok()?;
+    let tracked =
+        crate::language::crutch_words(&ctx.space, &mut crate::store::Store::default(), None)
+            .unwrap_or_default();
+    Some(index.metrics(&ctx.space, &ctx.server.kit, catalogue, None, &tracked))
+}
+
+/// `list_branches`' answer: each branch in tree order, with what it holds.
+pub(in crate::ai) fn branches_listing(work: &Directory, kit: &Kit, name: &str) -> Value {
+    let branches = branch_facts(work, kit)
+        .iter()
+        .map(|fact| {
+            json!({
+                "id": fact.node.id, "label": fact.node.label, "level": fact.node.level.id,
+                "status": fact.status(), "published": fact.published(),
+                "words": fact.words, "savedAt": fact.saved_day(), "plan": fact.plan,
+            })
+        })
+        .collect::<Vec<_>>();
+    json!({ "work": name, "branches": branches })
+}
+
+/// `list_roots`' answer: each root's type, aliases, status and where it appears, capped.
+pub(in crate::ai) fn roots_listing(ctx: &Ctx<'_>) -> Value {
+    let metrics = work_metrics(ctx);
+    let sources = roots::root_sources(ctx.work);
+    let catalogue = roots::catalogue(ctx.work.path(), &ctx.host.root_types).ok();
+    let total = catalogue.as_ref().map_or(0, |found| found.roots.len());
+    let listed = catalogue
+        .iter()
+        .flat_map(|found| found.roots.iter())
+        .take(MAX_ROOTS)
+        .map(|root| {
+            let status = sources
+                .iter()
+                .find(|source| source.id == root.id)
+                .and_then(|source| vivarium_core::field(split(&source.source).front, "status"));
+            let (count, first, last) = metrics
+                .as_ref()
+                .and_then(|found| appearances(found, &root.id))
+                .unwrap_or((0, None, None));
+            json!({
+                "id": root.id, "name": root.name, "type": root.type_id,
+                "aliases": root.aliases, "status": status,
+                "firstAppearance": first, "lastAppearance": last, "appearances": count,
+            })
+        })
+        .collect::<Vec<_>>();
+    json!({ "roots": listed, "total": total, "truncated": total > MAX_ROOTS })
+}
+
+/// How often a root appears and in which grouping branch it first and last does.
+fn appearances(metrics: &WorkMetrics, id: &str) -> Option<(usize, Option<String>, Option<String>)> {
+    let row = metrics.roots.iter().find(|row| row.id == id)?;
+    let present = |item: &Presence| *item != Presence::Absent;
+    let label = |index: usize| metrics.groups.get(index).cloned();
+    Some((
+        row.count,
+        row.presence.iter().position(present).and_then(label),
+        row.presence.iter().rposition(present).and_then(label),
+    ))
+}

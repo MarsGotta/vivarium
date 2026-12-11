@@ -1,0 +1,28 @@
+.detail {
+  position: absolute;
+  top: calc(var(--vv-s5) + 52px);
+  right: var(--vv-s5);
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  padding: var(--vv-s4);
+  gap: 10px;
+}
+
+.detail-title {
+  font-family: var(--vv-font-prose);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 500;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s1);
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  color: var(--vv-ink-2);
+}
+
+.parts { margin: 0; padding: 0; list-style: none; }

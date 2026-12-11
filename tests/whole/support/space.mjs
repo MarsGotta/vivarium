@@ -49,8 +49,21 @@ export function makeSpace({ from = 'tidewater-space', additions = [], gitRepo = 
   return dir;
 }
 
+/**
+ * Removes a space once nothing writes in it any more. A process that is ending, such as the app that was just
+ * closed or a git it started, may still add a file while the folder is being removed: that is retried a few
+ * times, a moment apart, instead of failing the test that already passed.
+ */
 export function removeSpace(dir) {
-  rmSync(dir, { recursive: true, force: true });
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (attempt >= 8 || !['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250 * attempt);
+    }
+  }
 }
 
 /** Every file and folder under `dir` except `.git/`, with each file's SHA-256: what "no file changed" compares. */

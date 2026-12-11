@@ -21,7 +21,7 @@ use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
-use super::{CommentWriter, Now, chat, review::Scope, tools};
+use super::{CommentWriter, Now, chat, review::Scope, story, tools};
 use crate::engine::EngineEvent;
 use crate::{store::Directory, tree};
 
@@ -44,6 +44,7 @@ pub(crate) struct Vivarium {
     pub(super) chat: Option<Arc<chat::Scope>>,
     pub(super) close: Option<Arc<super::close::Scope>>,
     pub(super) migration: Option<Arc<super::migration::Scope>>,
+    pub(super) story: Option<Arc<story::Host>>,
 }
 
 impl Vivarium {
@@ -67,7 +68,14 @@ impl Vivarium {
             chat: None,
             close: None,
             migration: None,
+            story: None,
         })
+    }
+
+    /// Lends the tools what they read of the kit's data beyond the work's folder.
+    pub(crate) fn with_story(mut self, host: story::Host) -> Self {
+        self.story = Some(Arc::new(host));
+        self
     }
 
     pub(crate) fn directory(&self) -> &Directory {
@@ -122,6 +130,16 @@ impl Vivarium {
                 .is_none_or(|scope| !scope.stop.is_cancelled())
             && self.directory.is_current())
         .then_some(&self.directory)
+    }
+
+    /// Runs a tool without asking whether the run may call it, for the tests of what it answers.
+    #[cfg(test)]
+    pub(crate) fn try_tool(
+        &self,
+        name: &str,
+        arguments: rmcp::model::JsonObject,
+    ) -> CallToolResult {
+        tools::call(self, name, arguments)
     }
 
     fn run_tool(&self, name: &str, arguments: rmcp::model::JsonObject) -> CallToolResult {

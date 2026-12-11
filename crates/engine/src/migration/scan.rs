@@ -1,11 +1,15 @@
 //! What a folder in the author's current format holds, read without any AI.
 
 use std::collections::BTreeSet;
+
 use std::fs;
 use std::io;
 use std::path::Path;
+use unicode_normalization::UnicodeNormalization;
 
-use vivarium_core::{field, heading, split};
+use vivarium_core::{
+    Kit, field, heading, section_named, split, split_manuscript, status_table, type_of,
+};
 
 /// Folders of the space that are not the tree: social media and brand. They are never read or touched.
 const OUTSIDE: [&str; 4] = ["redes", "marca", "social", "brand"];
@@ -33,6 +37,11 @@ pub(crate) enum Role {
     /// A Markdown file of a tree already in Vivarium's format, inside the folder: it stays where it is,
     /// and the author decides when the conversion would make a file of the same name.
     InTree,
+    /// A guide of the manuscript, which is not a part: it may say where the work stands and the state
+    /// of each chapter.
+    Guide,
+    /// A typed note of a graph generated from the work, which the kit maps to a root.
+    Graph,
     /// A Markdown file nothing recognizes.
     Unrecognized,
     /// A file that is not text, or not Markdown: a document, a PDF, an image. It is not read, and the
@@ -51,10 +60,31 @@ pub(crate) struct Found {
     pub(crate) text: Option<String>,
 }
 
+/// What an extra source is: a file outside the folder's own tree that the conversion makes a document of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExtraKind {
+    /// A skill that says how the author narrates.
+    Voice,
+    /// A guide of what the author practises.
+    Practice,
+}
+
+/// A file the conversion reads and makes something of without moving it: the author's voice skill and
+/// narrative guide may live in the space, beside the folder.
+#[derive(Debug, Clone)]
+pub(crate) struct Extra {
+    /// Its path, relative to the space.
+    pub(crate) rel: String,
+    pub(crate) kind: ExtraKind,
+    pub(crate) text: String,
+}
+
 /// Every file the folder holds that is part of the tree or that nothing recognizes.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Scan {
     pub(crate) files: Vec<Found>,
+    /// Sources next to the folder, in the space.
+    pub(crate) extras: Vec<Extra>,
     /// Files the conversion leaves where they are, untouched: the version from before cannot hold them
     /// (git-ignored) or they cannot be read, so they could not be put back.
     pub(crate) left: Vec<String>,
@@ -63,6 +93,12 @@ pub(crate) struct Scan {
 impl Scan {
     pub(crate) fn of(&self, role: Role) -> impl Iterator<Item = &Found> {
         self.files.iter().filter(move |found| found.role == role)
+    }
+
+    pub(crate) fn of_roles<'a>(&'a self, roles: &'a [Role]) -> impl Iterator<Item = &'a Found> {
+        self.files
+            .iter()
+            .filter(move |found| roles.contains(&found.role))
     }
 
     pub(crate) fn find(&self, rel: &str) -> Option<&Found> {
@@ -79,8 +115,10 @@ pub(crate) fn is_candidate(folder: &Path) -> bool {
     {
         return false;
     }
+    // A folder whose index is Vivarium's own is a work already: only one that is OKF but not Vivarium's
+    // (a map somebody else made of it) is still a folder to bring in.
     let source = fs::read_to_string(folder.join("index.md")).unwrap_or_default();
-    if field(split(&source).front, "okf_version").is_some() {
+    if field(split(&source).front, "x-vivarium-kit").is_some() {
         return false;
     }
     BIBLE
@@ -91,14 +129,126 @@ pub(crate) fn is_candidate(folder: &Path) -> bool {
 }
 
 /// Reads the folder.
-pub(crate) fn scan(folder: &Path) -> io::Result<Scan> {
+pub(crate) fn scan(folder: &Path, kit: &Kit) -> io::Result<Scan> {
     let mut files = Vec::new();
     let mut left = Vec::new();
     let kept = kept_by_git(folder);
-    walk(folder, "", kept.as_ref(), &mut files, &mut left)?;
+    walk(folder, "", kept.as_ref(), kit, &mut files, &mut left)?;
     files.sort_by(|a, b| a.rel.cmp(&b.rel));
     left.sort();
-    Ok(Scan { files, left })
+    let extras = extras(folder, &files, kit);
+    Ok(Scan {
+        files,
+        extras,
+        left,
+    })
+}
+
+fn read_text(path: &Path) -> Option<String> {
+    fs::read(path)
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+}
+
+/// Whether any of the words is in the text, ignoring case.
+fn has(words: &[String], text: &str) -> bool {
+    let text = text.to_lowercase();
+    words.iter().any(|word| text.contains(&word.to_lowercase()))
+}
+
+/// The first of some sources, by path, made an extra of this kind.
+fn first_of(mut found: Vec<(String, String)>, kind: ExtraKind) -> Option<Extra> {
+    found.sort();
+    found
+        .into_iter()
+        .next()
+        .map(|(rel, text)| Extra { rel, kind, text })
+}
+
+/// The voice skill and the narrative guide of the author, in the folder or in the space beside it.
+fn extras(folder: &Path, files: &[Found], kit: &Kit) -> Vec<Extra> {
+    let Some(space) = folder.parent() else {
+        return Vec::new();
+    };
+    let name = folder
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let voice = first_of(voices(space, &name, files, kit), ExtraKind::Voice);
+    let practice = first_of(guides(space, &name, files, kit), ExtraKind::Practice);
+    voice.into_iter().chain(practice).collect()
+}
+
+/// The skills whose name says they are the author's voice, in the folder's own skills or in the space's:
+/// each one's path relative to the space and its text.
+fn voices(space: &Path, name: &str, files: &[Found], kit: &Kit) -> Vec<(String, String)> {
+    let words = &kit.bring_in.voice_words;
+    let mut found: Vec<(String, String)> = files
+        .iter()
+        .filter(|found| found.role == Role::Skill)
+        .filter_map(|found| {
+            let (dir, rest) = found.rel.strip_prefix("skills/")?.split_once('/')?;
+            (rest == "SKILL.md" && has(words, dir)).then(|| {
+                (
+                    format!("{name}/{}", found.rel),
+                    found.text.clone().unwrap_or_default(),
+                )
+            })
+        })
+        .collect();
+    let entries = fs::read_dir(space.join("skills"));
+    for entry in entries.into_iter().flatten().filter_map(Result::ok) {
+        let dir = entry.file_name().to_string_lossy().into_owned();
+        if has(words, &dir)
+            && let Some(text) = read_text(&entry.path().join("SKILL.md"))
+        {
+            found.push((format!("skills/{dir}/SKILL.md"), text));
+        }
+    }
+    found
+}
+
+/// The Markdown files whose name says they are the author's practice guide, in the folder, in the space or
+/// one folder down: each one's path relative to the space and its text.
+fn guides(space: &Path, name: &str, files: &[Found], kit: &Kit) -> Vec<(String, String)> {
+    let words = &kit.bring_in.practice_guide_words;
+    let mut found: Vec<(String, String)> = files
+        .iter()
+        .filter(|found| found.rel.ends_with(".md") && found.role == Role::Unrecognized)
+        .filter(|found| has(words, &found.rel))
+        .map(|found| {
+            (
+                format!("{name}/{}", found.rel),
+                found.text.clone().unwrap_or_default(),
+            )
+        })
+        .collect();
+    let beside = fs::read_dir(space)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter(|entry| {
+            let dir = entry.file_name().to_string_lossy().into_owned();
+            !dir.starts_with('.') && !OUTSIDE.contains(&dir.as_str()) && dir != name
+        })
+        .map(|entry| entry.path());
+    for dir in std::iter::once(space.to_path_buf()).chain(beside) {
+        for entry in fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+        {
+            let file = entry.file_name().to_string_lossy().into_owned();
+            if file.ends_with(".md")
+                && has(words, &file)
+                && let Some(text) = read_text(&entry.path())
+                && let Ok(rel) = entry.path().strip_prefix(space)
+            {
+                found.push((rel.to_string_lossy().into_owned(), text));
+            }
+        }
+    }
+    found
 }
 
 /// The files of the folder the space's version would hold, as paths inside the folder. None when the space
@@ -106,14 +256,22 @@ pub(crate) fn scan(folder: &Path) -> io::Result<Scan> {
 fn kept_by_git(folder: &Path) -> Option<BTreeSet<String>> {
     let space = folder.parent()?;
     let name = folder.file_name()?.to_str()?;
-    let prefix = format!("{name}/");
-    let listed = crate::store::tracked_files(space, &[prefix.as_str()])?;
+    // The system lists a name composed, the folder may spell it decomposed: ask for both, compare composed.
+    let composed = format!("{}/", nfc(name));
+    let decomposed = format!("{}/", name.nfd().collect::<String>());
+    let listed = crate::store::tracked_files(space, &[composed.as_str(), decomposed.as_str()])?;
     Some(
         listed
             .into_iter()
-            .filter_map(|path| path.strip_prefix(&prefix).map(str::to_owned))
+            .map(|path| nfc(&path))
+            .filter_map(|path| path.strip_prefix(&composed).map(str::to_owned))
             .collect(),
     )
+}
+
+/// A name in its composed form, which is how every name is compared.
+pub(crate) fn nfc(name: &str) -> String {
+    name.nfc().collect()
 }
 
 /// Whether the walk leaves a folder or file alone: what is hidden, what is not the tree, the archive of an earlier conversion.
@@ -128,6 +286,7 @@ fn walk(
     dir: &Path,
     rel: &str,
     kept: Option<&BTreeSet<String>>,
+    kit: &Kit,
     out: &mut Vec<Found>,
     left: &mut Vec<String>,
 ) -> io::Result<()> {
@@ -141,13 +300,13 @@ fn walk(
         }
         let path = rel_join(rel, &name);
         if kind.is_dir() {
-            walk(&entry.path(), &path, kept, out, left)?;
+            walk(&entry.path(), &path, kept, kit, out, left)?;
         } else if kind.is_file() {
-            let ignored = kept.is_some_and(|kept| !kept.contains(&path));
+            let ignored = kept.is_some_and(|kept| !kept.contains(&nfc(&path)));
             if ignored || fs::File::open(entry.path()).is_err() {
                 left.push(path);
             } else {
-                out.push(read(&entry.path(), path));
+                out.push(read(&entry.path(), path, kit));
             }
         }
     }
@@ -162,7 +321,7 @@ fn rel_join(rel: &str, name: &str) -> String {
     }
 }
 
-fn read(path: &Path, rel: String) -> Found {
+fn read(path: &Path, rel: String, kit: &Kit) -> Found {
     let text = if rel.ends_with(".md") {
         fs::read(path)
             .ok()
@@ -170,20 +329,44 @@ fn read(path: &Path, rel: String) -> Found {
     } else {
         None
     };
-    let role = role_of(&rel, text.as_deref());
+    let role = role_of(&rel, text.as_deref(), kit);
     Found { rel, role, text }
 }
 
-fn role_of(rel: &str, text: Option<&str>) -> Role {
+fn role_of(rel: &str, text: Option<&str>, kit: &Kit) -> Role {
     let parts: Vec<&str> = rel.split('/').collect();
     match parts.as_slice() {
         ["skills", _, ..] => Role::Skill,
         _ if text.is_none() => Role::Unreadable,
         [name] if TONE.contains(name) => Role::Tone,
         [dir, name] if is_bible_file(dir, name) => bible_role(name, text),
-        [dir, rest @ ..] => folder_role(dir, rest.len()),
-        [] => Role::Unrecognized,
+        [dir, rest @ ..] => folder_role(dir, rest, text, kit),
+        _ => fallback(text, kit),
     }
+}
+
+/// What a file nothing else recognizes is: a typed note the kit maps to a root, or nothing.
+fn fallback(text: Option<&str>, kit: &Kit) -> Role {
+    if text.is_some_and(|text| graph_root(text, kit).is_some()) {
+        Role::Graph
+    } else {
+        Role::Unrecognized
+    }
+}
+
+/// The root type a typed note of a generated graph becomes, by the type its front matter gives it.
+pub(crate) fn graph_root(text: &str, kit: &Kit) -> Option<String> {
+    let kind = type_of(text)?.to_lowercase();
+    kit.bring_in
+        .graph_types
+        .iter()
+        .find(|graph| {
+            graph
+                .words
+                .iter()
+                .any(|word| kind.contains(&word.to_lowercase()))
+        })
+        .and_then(|graph| graph.root.clone())
 }
 
 /// A numbered Markdown file of the bible's folder.
@@ -191,15 +374,35 @@ fn is_bible_file(dir: &str, name: &str) -> bool {
     BIBLE.contains(&dir) && numbered(name)
 }
 
-/// A Markdown file inside one of the folders of the top level, `depth` folders below it.
-fn folder_role(dir: &str, depth: usize) -> Role {
+/// A Markdown file inside one of the folders of the top level, `rest` below it.
+fn folder_role(dir: &str, rest: &[&str], text: Option<&str>, kit: &Kit) -> Role {
+    let depth = rest.len();
     if IN_TREE.contains(&dir) {
         Role::InTree
     } else if MANUSCRIPT.contains(&dir) && (1..=3).contains(&depth) {
-        Role::Part
+        if depth == 1 && text.is_some_and(|text| is_guide(rest[0], text, kit)) {
+            Role::Guide
+        } else {
+            Role::Part
+        }
     } else {
-        Role::Unrecognized
+        fallback(text, kit)
     }
+}
+
+/// Whether a file at the top of the manuscript is a guide, not an episode: it holds no episode or
+/// chapter of its own and is named like a guide, says where the work stands or holds a status table.
+fn is_guide(name: &str, text: &str, kit: &Kit) -> bool {
+    if split_manuscript(text, kit).is_some() {
+        return false;
+    }
+    let lower = name.to_lowercase();
+    kit.bring_in
+        .guide_words
+        .iter()
+        .any(|word| lower.contains(&word.to_lowercase()))
+        || section_named(text, &kit.bring_in.where_we_are).is_some()
+        || !status_table(text, kit).is_empty()
 }
 
 /// What a numbered file of the bible is, by its name and then by what it says.

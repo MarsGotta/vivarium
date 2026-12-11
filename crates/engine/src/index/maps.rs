@@ -19,8 +19,11 @@ use crate::{
 
 mod declared;
 mod knowledge;
+mod timeline;
 use declared::{Declared, read_declared};
 pub(crate) use knowledge::read_knowledge;
+pub use timeline::{Placement, ThreadState, Timeline, TimelineEvent, TimelinePart, TimelineThread};
+pub(crate) use timeline::{declarations as timeline_declarations, read_timeline};
 
 /// A map scope supplied by the work's kit and tree.
 #[derive(Serialize, TS)]

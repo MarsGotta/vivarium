@@ -143,7 +143,21 @@ export const libraryCopy = {
     label: 'Etiqueta',
     firm: 'firme',
     draft: 'borrador',
-    fields: { between: 'Entre', label: 'Etiqueta', knownBy: 'Lo saben', fromBible: 'De la biblia', level: 'Nivel', published: 'Publicada' },
+    fields: {
+      between: 'Entre', label: 'Etiqueta', knownBy: 'Lo saben', fromBible: 'De la biblia', level: 'Nivel', published: 'Publicada',
+      status: 'Dice la guía', source: 'Viene de',
+    },
+    kind: 'Qué es',
+    kinds: {
+      character: 'Un personaje', cast: 'Un reparto: un personaje por sección', place: 'Un lugar', object: 'Un objeto',
+      relationship: 'Relaciones', secret: 'Secretos', reference: 'Una referencia', seed: 'La Semilla', outline: 'La Escaleta',
+      archive: 'Archivarlo tal cual',
+    },
+    publishedOn: 'Publicada el',
+    publishedHint: 'Escribe el día como AAAA-MM-DD, o déjalo vacío si sigue en borrador.',
+    badDay: 'Ese día no es una fecha. Escríbelo como AAAA-MM-DD.',
+    workName: 'Nombre de la obra',
+    workNameHint: 'Sale del índice de la carpeta, o de su nombre. Puedes cambiarlo antes de aplicar.',
     from: { masculine: 'del', feminine: 'de la' },
     draftHeading: 'Un hecho queda como borrador',
     draftBody: '«{quote}» sale {from} {place}, que aún no está publicada.',
@@ -189,11 +203,13 @@ export const libraryCopy = {
       incoming: 'La de la biblia',
       diff: 'Diferencias entre las dos',
     },
+    section: 'Sección',
     handArchived: 'archivado',
     handLeft: 'sin tocar',
     openTree: 'Abrir el árbol',
     when: '{day}, {time}',
     failed: 'No se ha podido completar. Puedes volver a intentarlo.',
+    undoKept: 'La migración se deshizo, pero {files} se quedan como están porque los editaste después. Nada se ha borrado: los originales siguen archivados.',
   },
   newTree: {
     title: 'Nuevo árbol',
@@ -243,6 +259,9 @@ export const libraryCopy = {
   notASpace: {
     // The copy the canvas does not draw, decided by the orchestrator under the product owner's delegation.
     message: 'Esta carpeta no es un espacio de Vivarium.',
+    offer: 'Vivarium puede crear aquí vivarium.yml y empezar a guardar versiones con git. No sube nada a internet y no toca ningún archivo tuyo.',
+    create: 'Crear el espacio aquí',
+    failed: 'No se ha podido crear el espacio. No se ha tocado nada de tu carpeta.',
   },
   treeHelp: {
     tree: 'Árbol (Tree) · La obra entera: una carpeta dentro de tu espacio de autoría.',
