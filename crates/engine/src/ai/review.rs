@@ -305,7 +305,9 @@ impl Session {
                     }
                     self.report(scope, stage, route);
                 },
-                false,
+                // A discussion only counts when its reply is saved, so a refused read along the way
+                // (the model often tries to read the branch) must not end the run.
+                scope.discussion.is_some(),
                 &self.reset,
             )
             .await

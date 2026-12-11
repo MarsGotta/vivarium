@@ -593,14 +593,18 @@ fn begin_lens(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
 }
 
 fn read_where_we_are(server: &Vivarium) -> CallToolResult {
-    match server.work_dir().and_then(roots::where_we_are_prose) {
+    let Some(work) = server.work_dir() else {
+        return refused("the open work has moved");
+    };
+    match roots::where_we_are_prose(work) {
         Some(prose) => {
             if let Some(chat) = &server.chat {
                 chat.reading(["Dónde estamos".to_owned()]);
             }
             answer(prose)
         }
-        None => refused("this work has no «Dónde estamos»"),
+        // A work that has none yet is a fact, not a failure: an error here would end the whole run.
+        None => answer("This work has no «Dónde estamos» yet."),
     }
 }
 
