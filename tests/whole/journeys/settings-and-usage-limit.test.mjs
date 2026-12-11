@@ -1,0 +1,304 @@
+// gdd:settings-1, settings-2, settings-3, settings-4, settings-5, settings-6
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { launchApp } from '../support/app.mjs';
+import { openPart, SETTINGS_FILE } from '../support/appearance.mjs';
+import { bytes } from '../support/space.mjs';
+import { fakeClaude, goToReview, QUOTE, startReview, waitForText } from '../support/claude-review.mjs';
+import { PART_2 } from '../support/paths.mjs';
+import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
+import {
+  chooseModel, editorText, installCodex, loadedModels, openSection, press, savedSettings, sections,
+} from '../support/settings.mjs';
+import { makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
+import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
+
+const TASKS = ['Chat', 'Borrador', 'Revisión', 'Consistencia', 'Cierre de ciclo', 'Migración'];
+
+function seedSettings(space, settings) {
+  const file = path.join(space, SETTINGS_FILE);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(settings));
+}
+
+/** An app on a prepared review space with the fake Claude, and the fake Codex installed when the test says so. */
+async function withApp({ codex = false, codexState = 'connected', proposals = [], review = 'success', settings, state }, run) {
+  const space = makeReviewSpace();
+  if (settings) seedSettings(space, settings);
+  const claude = fakeClaude({ review, state });
+  const fakeCodex = codex ? installCodex(claude, codexState, proposals) : null;
+  let app;
+  try {
+    app = await launchApp(space, { env: claude.env });
+    await run(app, space, claude, fakeCodex);
+  } finally {
+    await app?.close();
+    claude.close();
+    removeSpace(space);
+  }
+}
+
+test('settings-1 · Settings lists the six tasks with Claude, and only what works', () => withApp({}, async ({ browser }) => {
+  await waitForLibrary(browser);
+  await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
+  assert.deepEqual(await sections(browser), ['Conexiones', 'Modelos y salud', 'Dictado', 'Ortografía', 'Apariencia', 'Espacio de autoría']);
+  const tasks = await loadedModels(browser);
+  assert.deepEqual(tasks.map(({ task }) => task), TASKS);
+  assert.deepEqual(tasks.map(({ value }) => value), TASKS.map(() => 'claude'));
+  assert.deepEqual(tasks.map(({ options }) => options), TASKS.map(() => ['Claude']));
+  const shown = await browser.execute(() => document.body.textContent);
+  assert.ok(!shown.includes('Codex'), 'Codex is not installed, so nothing is drawn for it');
+  for (const drawn of ['Pulir mi voz', 'Salud del proyecto']) assert.ok(shown.includes(drawn), `${drawn} is drawn`);
+}));
+
+test('settings-1 · Settings offers nothing to choose while Claude is not connected', () => withApp({ state: 'signedOut' }, async ({ browser }) => {
+  await waitForLibrary(browser);
+  await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
+  const tasks = await loadedModels(browser);
+  assert.deepEqual(tasks.map(({ options }) => options), TASKS.map(() => ['Claude']));
+}));
+
+test('settings-2 · with Codex connected consistency goes to it, and a choice is kept through the store', async () => {
+  const space = makeReviewSpace();
+  const claude = fakeClaude();
+  installCodex(claude);
+  const env = claude.env;
+  let app;
+  try {
+    app = await launchApp(space, { env });
+    const { browser } = app;
+    await waitForLibrary(browser);
+    await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
+    const tasks = await loadedModels(browser);
+    assert.deepEqual(tasks.map(({ value }) => value), ['claude', 'claude', 'claude', 'codex', 'claude', 'claude']);
+    // Codex does the review and the consistency check; every other task is Claude's alone.
+    assert.deepEqual(tasks.map(({ options }) => options), [['Claude'], ['Claude'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude'], ['Claude']]);
+
+    const before = snapshot(space);
+    await chooseModel(browser, 'Revisión', 'Codex');
+    await eventually(() => savedSettings(space), ({ models }) => models?.review === 'codex', { message: 'the choice saved' });
+    assert.deepEqual(savedSettings(space), { models: { review: 'codex' } });
+    assert.deepEqual(snapshotDiff(before, snapshot(space)).split('\n').filter((line) => line !== 'added .vivarium/'), [`added ${SETTINGS_FILE}`]);
+    await app.close();
+
+    app = await launchApp(space, { env });
+    await waitForLibrary(app.browser);
+    await openSection(app.browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
+    assert.equal((await loadedModels(app.browser))[2].value, 'codex');
+    await app.close();
+
+    // Codex is no longer connected: the task falls back to Claude, and the file is left as it was.
+    installCodex(claude, 'signedOut');
+    app = await launchApp(space, { env });
+    await waitForLibrary(app.browser);
+    await openSection(app.browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
+    assert.equal((await loadedModels(app.browser))[2].value, 'claude');
+    assert.deepEqual(savedSettings(space), { models: { review: 'codex' } });
+  } finally {
+    await app?.close();
+    claude.close();
+    removeSpace(space);
+  }
+});
+
+test('settings-3 · a review and a chat run with Claude when it is the model of their task', () => withApp(
+  { settings: { models: { review: 'claude', chat: 'claude' } } },
+  async ({ browser }, _space, claude) => {
+    await openComments(browser);
+    await startReview(browser);
+    await waitForText(browser, 'Revisión terminada');
+    assert.ok(claude.saw('pid'), 'the review started Claude Code');
+    claude.set('connected', 'chat-reply');
+    await page(browser, 'click', 'Chat', 'panel');
+    await waitForText(browser, 'Nueva conversación', 'panel');
+    await (await browser.$('vv-chat textarea')).setValue('¿Qué vio Theo?');
+    await page(browser, 'click', 'Enviar', 'panel');
+    await waitForText(browser, 'La campana marca la salida.', 'panel');
+  },
+));
+
+test('settings-3 · a review whose model is Codex runs Codex, and a chat saved as Codex stays with Claude', () => withApp(
+  { codex: true, settings: { models: { review: 'codex', chat: 'codex' } } },
+  async ({ browser }, space, claude, codex) => {
+    await openComments(browser);
+    await startReview(browser);
+    await eventually(() => codex.prompt(), Boolean, { message: 'the review ran with Codex' });
+    assert.match(codex.prompt(), /Review these lenses in order/);
+    assert.ok(!claude.saw('pid'), 'no Claude Code started for the review');
+    await waitForText(browser, 'Revisión terminada');
+    claude.set('connected', 'chat-reply');
+    await page(browser, 'click', 'Chat', 'panel');
+    await waitForText(browser, 'Nueva conversación', 'panel');
+    await (await browser.$('vv-chat textarea')).setValue('¿Qué vio Theo?');
+    await page(browser, 'click', 'Enviar', 'panel');
+    await waitForText(browser, 'La campana marca la salida.', 'panel');
+    assert.ok(claude.saw('pid'), 'the chat ran with Claude Code, the only model that does a chat');
+  },
+));
+
+test('settings-3 · a review saved for Codex goes with Claude when Codex is not connected, as Settings shows, and says so once', async () => {
+  for (const { codex, codexState } of [{ codex: false }, { codex: true, codexState: 'signedOut' }]) {
+    await withApp({ codex, codexState, settings: { models: { review: 'codex' } } }, async ({ browser }, _space, claude, fakeCodex) => {
+      await openComments(browser);
+      await startReview(browser);
+      await waitForText(browser, 'Revisión terminada');
+      assert.ok(claude.saw('pid'), 'the review started Claude Code');
+      assert.equal(fakeCodex?.prompt() ?? null, null, 'Codex was not asked');
+      const note = await browser.execute(() => document.querySelector('vv-comment-panel .vv-meta')?.textContent.trim());
+      assert.match(note, /^Revisión con Claude · \d+ lentes · Codex no está conectado$/);
+      await closeWork(browser);
+      await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
+      const review = (await loadedModels(browser)).find(({ task }) => task === 'Revisión');
+      assert.equal(review.value, 'claude', 'Settings shows Claude for the task, as the run did');
+    });
+  }
+});
+
+test('settings-4 · the text takes the chosen font, width and size at once, and keeps them', async () => {
+  const space = makeReviewSpace();
+  const original = bytes(space, PART_2);
+  const marked = (browser) => browser.execute(() => [...document.querySelectorAll('[aria-pressed="true"]')].map((button) => button.textContent.trim()));
+  const georgia = (now) => now.family.includes('Georgia') && now.size === '20px' && now.width === '760px';
+  let app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await waitForLibrary(browser);
+    await openSection(browser, 'Apariencia', 'Letra del texto');
+    assert.deepEqual(await marked(browser), ['Como el sistema', 'Literata', 'Medio', '18']);
+    await browser.switchToWindow('main');
+    await openPart(browser);
+    const text = await editorText(browser);
+    assert.deepEqual({ ...text, family: text.family.includes('Literata') }, { family: true, size: '18px', width: '640px' });
+
+    await browser.switchToWindow('settings');
+    await press(browser, 'Letra', 'Georgia');
+    await press(browser, 'Ancho', 'Ancho');
+    await press(browser, 'Tamaño', '20');
+    await eventually(() => marked(browser), (items) => items.join() === 'Como el sistema,Georgia,Ancho,20', { message: 'the choice marked' });
+    await browser.switchToWindow('main');
+    await eventually(() => editorText(browser), georgia, { message: 'the editor with the new text, without reopening the part' });
+    assert.deepEqual(savedSettings(space).text, { font: 'georgia', width: 'wide', size: 20 });
+    assert.deepEqual(bytes(space, PART_2), original);
+  } finally {
+    await app.close();
+  }
+  app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await openPart(browser);
+    await eventually(() => editorText(browser), georgia, { message: 'the editor with the saved text' });
+    await closeWork(browser);
+    await openSection(browser, 'Apariencia', 'Letra del texto');
+    assert.deepEqual(await marked(browser), ['Como el sistema', 'Georgia', 'Ancho', '20']);
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+test('settings-5 · Settings shows the folder and opens another space without moving anything', async () => {
+  const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-home-')));
+  const space = makeSpace({ root: home });
+  const other = makeSpace({ root: home });
+  const before = [snapshot(space), snapshot(other)];
+  let app;
+  try {
+    const remembered = path.join(home, 'author-space.json');
+    app = await launchApp(space, { env: { HOME: home, VIVARIUM_DEBUG_PICK_FOLDER: other, VIVARIUM_DEBUG_SPACE_SETTINGS: remembered } });
+    const { browser } = app;
+    await waitForLibrary(browser);
+    await openSection(browser, 'Espacio de autoría', 'Elegir otra carpeta…');
+    const shown = () => browser.execute(() => document.querySelector('vv-space-settings .path')?.textContent.trim());
+    assert.equal(await eventually(shown, Boolean), `~/${path.basename(space)}`);
+    await page(browser, 'click', 'Elegir otra carpeta…');
+    await eventually(shown, (folder) => folder === `~/${path.basename(other)}`, { message: 'the other space' });
+    // The author space the app opens next time is the one chosen, remembered where the first launch keeps it.
+    assert.equal(JSON.parse(readFileSync(remembered, 'utf8')).folder, other);
+    await browser.switchToWindow('main');
+    await waitForLibrary(browser);
+    assert.deepEqual([snapshot(space), snapshot(other)], before);
+  } finally {
+    await app?.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('settings-5 · a folder that is not a space opens nothing and the space stays', async () => {
+  const space = makeSpace();
+  const empty = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-empty-')));
+  let app;
+  try {
+    app = await launchApp(space, { env: { VIVARIUM_DEBUG_PICK_FOLDER: empty, VIVARIUM_DEBUG_SPACE_SETTINGS: path.join(empty, '..', `${path.basename(empty)}.json`) } });
+    const { browser } = app;
+    await waitForLibrary(browser);
+    await openSection(browser, 'Espacio de autoría', 'Elegir otra carpeta…');
+    await page(browser, 'click', 'Elegir otra carpeta…');
+    await eventually(() => browser.execute(() => document.querySelector('vv-space-settings')?.textContent.includes('no es un espacio de autoría')),
+      Boolean, { message: 'the calm line' });
+    assert.equal(await browser.execute(() => document.querySelector('vv-space-settings .path').textContent.trim()), space);
+    await browser.switchToWindow('main');
+    await waitForLibrary(browser);
+    assert.deepEqual(readdirNames(empty), []);
+  } finally {
+    await app?.close();
+    removeSpace(space);
+    removeSpace(empty);
+  }
+});
+
+function readdirNames(folder) {
+  return snapshot(folder) ? Object.keys(snapshot(folder)) : [];
+}
+
+test('settings-6 · a usage limit keeps the comment and says when Claude comes back', () => withApp(
+  { review: 'limit-reset' },
+  async ({ browser }, space) => {
+    await openComments(browser);
+    await startReview(browser);
+    await waitForText(browser, 'Claude llegó a su límite de uso.');
+    const notice = await browser.execute(() => document.querySelector('vv-review-notice ki-alert').textContent.replace(/\s+/g, ' ').trim());
+    assert.match(notice, /^Claude llegó a su límite de uso\. El comentario ya creado se queda\. Se renueva a las \d{1,2}:\d{2}\. Más tarde$/);
+    await eventually(() => commentHighlights(browser), (marks) => marks.includes(QUOTE), { message: 'the comment is still anchored' });
+    assert.equal(JSON.parse(text(space, LEAVES)).comments.length, 1);
+  },
+));
+
+test('settings-6 · with Codex connected the notice offers to continue with it and keeps the comment', () => withApp(
+  { review: 'limit-reset', codex: true },
+  async ({ browser }, space, claude, codex) => {
+    await openComments(browser);
+    await startReview(browser);
+    await waitForText(browser, 'Claude llegó a su límite de uso.');
+    await waitForText(browser, 'Seguir con Codex');
+    assert.equal(codex.prompt(), null, 'Codex has not been asked yet');
+    const notice = await browser.execute(() => document.querySelector('vv-review-notice ki-alert').textContent.replace(/\s+/g, ' ').trim());
+    assert.equal(notice, 'Claude llegó a su límite de uso. El comentario ya creado se queda. Seguir con CodexMás tarde');
+    const pid = claude.read('pid');
+    await page(browser, 'click', 'Seguir con Codex', 'panel');
+    await eventually(() => codex.prompt(), Boolean, { message: 'Codex was asked to carry on' });
+    assert.match(codex.prompt(), /Review these lenses in order/);
+    await waitForText(browser, 'Revisión terminada');
+    assert.equal(claude.read('pid'), pid, 'Codex, not Claude Code, was asked to carry on');
+    assert.equal(JSON.parse(text(space, LEAVES)).comments.length, 1);
+  },
+));
+
+test('settings-6 · carrying on with Codex reads the same selection and makes no second comment on a quote already commented', () => withApp(
+  { review: 'limit-reset', codex: true, proposals: [{ quote: QUOTE, label: 'norma', rationale: 'Otra vez la misma cita.' }] },
+  async ({ browser }, space, claude, codex) => {
+    await openComments(browser);
+    assert.equal(await page(browser, 'selectWord', 0, QUOTE), true);
+    await goToReview(browser);
+    await waitForText(browser, 'Revisar la selección', 'dialog');
+    await page(browser, 'click', 'Revisar', 'dialog');
+    await waitForText(browser, 'Seguir con Codex');
+    await page(browser, 'click', 'Seguir con Codex', 'panel');
+    await eventually(() => codex.prompt(), Boolean, { message: 'Codex was asked to carry on' });
+    await waitForText(browser, 'Revisión terminada');
+    assert.match(codex.prompt(), /The author selected from block/);
+    assert.equal(JSON.parse(text(space, LEAVES)).comments.length, 1, 'the quote Claude commented is not commented twice');
+  },
+));

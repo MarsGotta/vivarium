@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use super::{ChatAnchor, ChatBranch, ChatProposal, ChatStage, ChatTurn, ChatUpdate, Conversation};
 use crate::ai::{
     self, Vivarium,
-    claude::{ChatOutput, Jobs},
+    claude::{Agent, ChatOutput},
     draft::DraftProposal,
     review::{self, AgentRun},
 };
@@ -143,7 +143,7 @@ impl Live {
 
 pub(crate) fn start(
     server: Vivarium,
-    jobs: Arc<Jobs>,
+    agent: Agent,
     events: Sender<EngineEvent>,
     mut conversation: Conversation,
     audit: Arc<ReviewIntegrity>,
@@ -162,7 +162,7 @@ pub(crate) fn start(
         scope.stop.clone(),
         move |running, runtime| {
             publish(&events, &work_id, conversation.clone());
-            let stage = runtime.block_on(run(server, &jobs, &scope, &audit, &message, || {
+            let stage = runtime.block_on(run(server, &agent, &scope, &audit, &message, || {
                 publish(&events, &work_id, update(&conversation, &lock(&scope.live)));
             }));
             let prose = complete(&scope, &mut conversation, stage);
@@ -175,7 +175,7 @@ pub(crate) fn start(
 
 pub(crate) fn start_draft(
     server: Vivarium,
-    jobs: Arc<Jobs>,
+    agent: Agent,
     branch: ChatBranch,
     audit: Arc<ReviewIntegrity>,
     prompt: String,
@@ -186,7 +186,7 @@ pub(crate) fn start_draft(
         "vivarium-draft",
         scope.stop.clone(),
         move |running, runtime| {
-            let mut stage = runtime.block_on(run(server, &jobs, &scope, &audit, &prompt, || {}));
+            let mut stage = runtime.block_on(run(server, &agent, &scope, &audit, &prompt, || {}));
             let proposal = if stage == ChatStage::Done {
                 lock(&scope.live).draft.take()
             } else {
@@ -245,7 +245,7 @@ fn complete(
 
 async fn run(
     server: Vivarium,
-    jobs: &Jobs,
+    agent: &Agent,
     scope: &Arc<Scope>,
     audit: &Arc<ReviewIntegrity>,
     prompt: &str,
@@ -261,12 +261,13 @@ async fn run(
     let Some(server) = server.for_chat(scope.clone()).and_then(ai::start) else {
         return ChatStage::Error;
     };
+    let Some(claude) = agent.claude() else {
+        return ChatStage::Error;
+    };
     let token = server.token.clone();
-    let reply = jobs
-        .claude
-        .chat(server.address, &token, prompt, &scope.stop, |output| {
-            scope.output(output)
-        });
+    let reply = claude.chat(server.address, &token, prompt, &scope.stop, |output| {
+        scope.output(output)
+    });
     tokio::pin!(reply);
     let stage = tokio::select! {
         biased;

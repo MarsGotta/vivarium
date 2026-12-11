@@ -22,6 +22,7 @@ use crate::payload::{
     VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog,
     VoicePassage, VoiceToward, VoiceView, WhereWeAre, WorkSummary, WorkView,
 };
+use crate::settings::{Font, Model, ModelSettings, Task, TaskModel, TextSettings, Width};
 use crate::space::Appearance;
 
 use crate::{MapStyle, index::map_declarations};
@@ -307,6 +308,13 @@ pub fn bindings() -> String {
         .chain(map_declarations(&cfg))
         .chain([
             Appearance::decl(&cfg),
+            Task::decl(&cfg),
+            Model::decl(&cfg),
+            TaskModel::decl(&cfg),
+            ModelSettings::decl(&cfg),
+            Font::decl(&cfg),
+            Width::decl(&cfg),
+            TextSettings::decl(&cfg),
             SpellingSettings::decl(&cfg),
             SpellingEdit::decl(&cfg),
             SpellingParagraph::decl(&cfg),

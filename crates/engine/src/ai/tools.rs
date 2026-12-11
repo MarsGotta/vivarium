@@ -610,21 +610,12 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             "propose_comment takes a branch, the exact quote, a label, a rationale, an optional proposal and a root id required for continuidad",
         );
     };
-    if server
-        .scope
-        .as_ref()
-        .is_some_and(|scope| !scope.permits_label(asked.label))
-    {
+    if forbids_label(server, asked.label) {
         return refused("that comment label is not allowed by the active lens");
     }
-    let Some(work) = server.work_dir() else {
-        return refused("no work is open");
-    };
-    let Some(file) = server.branch_file(work, &asked.branch) else {
-        return refused(format!(
-            "there is no branch called {} in this work",
-            asked.branch
-        ));
+    let (work, file) = match comment_target(server, &asked.branch) {
+        Ok(target) => target,
+        Err(refusal) => return refusal,
     };
     if let Err(message) = validate_comment_root(work, &asked) {
         return refused(message);
@@ -633,6 +624,9 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         && let Some(revision) = &scope.consistency_revision
     {
         return queue_consistency(work, scope, revision, asked);
+    }
+    if skips_commented(server, work, &file, &asked.quote) {
+        return answer("that quote already has a comment; go on with the next one");
     }
     let at = (server.now)();
     let proposal = as_proposal(
@@ -652,6 +646,42 @@ fn propose_comment(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         }
         Err(error) => refused(error.to_string()),
     }
+}
+
+/// The work and the branch file a comment is for, or what to tell the agent.
+fn comment_target<'a>(
+    server: &'a Vivarium,
+    branch: &str,
+) -> Result<(&'a crate::store::Directory, std::path::PathBuf), CallToolResult> {
+    let work = server
+        .work_dir()
+        .ok_or_else(|| refused("no work is open"))?;
+    let file = server
+        .branch_file(work, branch)
+        .ok_or_else(|| refused(format!("there is no branch called {branch} in this work")))?;
+    Ok((work, file))
+}
+
+/// Whether the active lens of a review does not allow the label.
+fn forbids_label(server: &Vivarium, label: CommentLabel) -> bool {
+    server
+        .scope
+        .as_ref()
+        .is_some_and(|scope| !scope.permits_label(label))
+}
+
+/// Whether the run carries on from a stopped one and the quote already has a comment.
+fn skips_commented(
+    server: &Vivarium,
+    work: &crate::store::Directory,
+    file: &std::path::Path,
+    quote: &str,
+) -> bool {
+    server
+        .scope
+        .as_ref()
+        .is_some_and(|scope| scope.skips_commented())
+        && crate::comments::is_commented(work, file, quote)
 }
 
 fn queue_consistency(

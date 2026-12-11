@@ -1,0 +1,158 @@
+//! Settings: the model of each task, how the text looks and which folder is the author space.
+
+use std::path::Path;
+
+use super::{Engine, EngineEvent, library, lock};
+use crate::error::EngineError;
+use crate::payload::SpaceStatus;
+use crate::settings::{self, Model, ModelSettings, Task, TextSettings};
+use crate::space::{self, Launch};
+
+impl Engine {
+    /// The model of each task, and the models that are connected now.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, or its settings cannot be read.
+    pub fn models(
+        &self,
+        claude_connected: bool,
+        codex_connected: bool,
+    ) -> Result<ModelSettings, EngineError> {
+        let connected: Vec<Model> = [
+            (claude_connected, Model::Claude),
+            (codex_connected, Model::Codex),
+        ]
+        .into_iter()
+        .filter_map(|(on, model)| on.then_some(model))
+        .collect();
+        let state = lock(&self.state);
+        let tasks = settings::models(state.root()?, &connected)?;
+        Ok(ModelSettings { tasks, connected })
+    }
+
+    /// Keeps the model the author chose for a task, through the store. Codex is only for the tasks
+    /// that run on it, and only while it is connected.
+    ///
+    /// # Errors
+    /// When the model cannot do the task, is not connected, or the space's settings cannot be written.
+    pub fn choose_model(
+        &self,
+        task: Task,
+        model: Model,
+        codex_connected: bool,
+    ) -> Result<(), EngineError> {
+        if model == Model::Codex && !(task.runs_on_codex() && codex_connected) {
+            return Err(EngineError::Invalid(
+                "Codex cannot do this task now".to_owned(),
+            ));
+        }
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        settings::choose_model(&root, &mut state.store, task, model)
+    }
+
+    /// The model that does `task` in the space at `root`: the `requested` one when the author asks
+    /// for it, otherwise the one chosen in Settings, otherwise the default. Whether Codex is there is
+    /// checked by the run itself, which goes on with Claude when it is not.
+    pub(crate) fn model_in(
+        &self,
+        root: &Path,
+        task: Task,
+        requested: Option<Model>,
+    ) -> Result<Model, EngineError> {
+        if let Some(model) = requested {
+            if model == Model::Codex && !task.runs_on_codex() {
+                return Err(EngineError::Invalid("Codex cannot do this task".to_owned()));
+            }
+            return Ok(model);
+        }
+        let chosen = settings::models(root, &[Model::Claude, Model::Codex])?;
+        Ok(chosen
+            .iter()
+            .find(|choice| choice.task == task)
+            .map_or(Model::Claude, |choice| choice.model))
+    }
+
+    /// The model that does `task` in the open space.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space.
+    pub(crate) fn model_for(&self, task: Task) -> Result<Model, EngineError> {
+        let state = lock(&self.state);
+        self.model_in(state.root()?, task, None)
+    }
+
+    /// Reads how the text looks, or changes it through the store. A change is announced to every
+    /// window, which applies it at once.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, or its settings cannot be read or written.
+    pub fn text_settings(&self, next: Option<TextSettings>) -> Result<TextSettings, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        let text = settings::text(&root, &mut state.store, next)?;
+        if next.is_some() {
+            let _ = self.events.send(EngineEvent::TextChanged(text));
+        }
+        Ok(text)
+    }
+
+    /// The folder of the author space, with the home folder written as `~`.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space.
+    pub fn space_folder(&self) -> Result<String, EngineError> {
+        let state = lock(&self.state);
+        let root = state.root()?;
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        Ok(
+            match home.as_ref().and_then(|home| root.strip_prefix(home).ok()) {
+                Some(rest) => Path::new("~").join(rest).display().to_string(),
+                None => root.display().to_string(),
+            },
+        )
+    }
+
+    /// Opens another folder as the author space, remembering it in the app's settings the way the
+    /// first launch does: nothing is moved, copied or created. A folder that holds no author space
+    /// is not opened and the space the author is in stays as it is. Every window is told when the
+    /// space changes.
+    ///
+    /// # Errors
+    /// When the folder cannot be read or the choice cannot be remembered.
+    pub fn change_space(&self, folder: &str) -> Result<SpaceStatus, EngineError> {
+        let root = library::existing_directory(folder)?;
+        let holds_space = matches!(space::launch(&root), Launch::Space(_))
+            || !space::works(&root, &self.kit).is_empty();
+        if !holds_space {
+            return Ok(SpaceStatus::NotASpace {
+                folder: space::folder_name(&root),
+            });
+        }
+        let app_settings = lock(&self.state).library.settings.clone();
+        let selection = library::Selection {
+            folder: root.clone(),
+            name: space::folder_name(&root),
+            works: std::collections::BTreeMap::new(),
+        };
+        // Remembered before anything changes: if it cannot be, the space the author is in stays open
+        // and what the app remembers still names it.
+        library::remember(app_settings.as_deref(), &selection)?;
+        self.open_space(&root);
+        {
+            let mut state = lock(&self.state);
+            state.launch = Launch::Space(root.clone());
+            state.library.settings = app_settings;
+            state.library.selected = Some(selection);
+        }
+        // The new space has its own settings, and every window shows them.
+        if let Ok(appearance) = self.appearance(None) {
+            let _ = self.events.send(EngineEvent::AppearanceChanged(appearance));
+        }
+        if let Ok(text) = self.text_settings(None) {
+            let _ = self.events.send(EngineEvent::TextChanged(text));
+        }
+        let _ = self.events.send(EngineEvent::SpaceChanged);
+        Ok(self.space_status())
+    }
+}

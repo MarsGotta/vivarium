@@ -14,11 +14,13 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
+use super::claude::ResetAt;
 use super::{Vivarium, claude};
 use crate::comments::CommentRange;
 use crate::engine::EngineEvent;
 use crate::kit::ReviewCriterion;
 use crate::payload::{ClaudeStatus, CodexStatus, ConsistencyProvider, ReviewProgress, ReviewStage};
+use crate::settings::Model;
 use crate::store::ReviewIntegrity;
 
 const DEADLINE: Duration = Duration::from_secs(900);
@@ -54,11 +56,14 @@ pub(crate) struct ReviewTarget {
     pub(crate) selection: Option<Vec<CommentRange>>,
     pub(crate) lenses: Vec<ReviewCriterion>,
     pub(crate) discussion: Option<Arc<Discussion>>,
+    /// A run that carries on from one that stopped keeps no second comment on a quote already
+    /// commented, so what the first run made is not made twice.
+    pub(crate) skip_commented: bool,
 }
 
 pub(crate) fn start(
     server: Vivarium,
-    jobs: Arc<claude::Jobs>,
+    agent: claude::Agent,
     events: Sender<EngineEvent>,
     target: ReviewTarget,
     audit: Arc<ReviewIntegrity>,
@@ -67,11 +72,12 @@ pub(crate) fn start(
     spawn("vivarium-review", stop.clone(), move |running, runtime| {
         let session = Session {
             server,
-            jobs,
+            agent,
             events,
             target,
             audit,
             stop,
+            reset: ResetAt::default(),
         };
         let (scope, stage, route) = runtime.block_on(session.run());
         running.store(false, Ordering::Release);
@@ -116,11 +122,12 @@ impl Route {
 
 struct Session {
     server: Vivarium,
-    jobs: Arc<claude::Jobs>,
+    agent: claude::Agent,
     events: Sender<EngineEvent>,
     target: ReviewTarget,
     audit: Arc<ReviewIntegrity>,
     stop: CancellationToken,
+    reset: ResetAt,
 }
 
 impl Session {
@@ -130,6 +137,10 @@ impl Session {
 
     fn report(&self, scope: &Scope, stage: ReviewStage, route: Route) {
         let (lens, comments_by_lens) = scope.progress();
+        let reset_at = (stage == ReviewStage::UsageLimit
+            && route.provider != Some(ConsistencyProvider::Codex))
+        .then(|| self.reset.get())
+        .flatten();
         let _ = self
             .events
             .send(EngineEvent::ReviewProgress(ReviewProgress {
@@ -145,14 +156,23 @@ impl Session {
                 consistency: self.target.consistency,
                 provider: route.provider,
                 fallback: route.fallback,
+                reset_at,
             }));
     }
 
     async fn run(&self) -> (Arc<Scope>, ReviewStage, Route) {
-        if !self.target.consistency {
-            return self.attempt(Route::default()).await;
+        let codex_chosen = self.agent.model() == Model::Codex;
+        match (self.target.consistency, codex_chosen) {
+            (false, false) => self.attempt(Route::default()).await,
+            (false, true) => self.review_with_codex().await,
+            (true, false) => self.claude_only().await,
+            (true, true) => self.consistency_with_codex().await,
         }
-        let codex = self.jobs.codex.status(&self.stop).await;
+    }
+
+    /// The consistency check, when the author chose Codex for it.
+    async fn consistency_with_codex(&self) -> (Arc<Scope>, ReviewStage, Route) {
+        let codex = self.agent.jobs().codex.status(&self.stop).await;
         if codex == CodexStatus::Connected {
             let first = self
                 .attempt(Route::new(ConsistencyProvider::Codex, false))
@@ -186,9 +206,36 @@ impl Session {
         (self.scope(), stage, Route::default())
     }
 
+    /// A review or a discussion saved for Codex. Settings shows Claude for the task while Codex is
+    /// not connected, so the run goes with Claude then, and says so once.
+    async fn review_with_codex(&self) -> (Arc<Scope>, ReviewStage, Route) {
+        if self.agent.jobs().codex.status(&self.stop).await == CodexStatus::Connected {
+            return self
+                .attempt(Route::new(ConsistencyProvider::Codex, false))
+                .await;
+        }
+        self.attempt(Route::new(ConsistencyProvider::Claude, true))
+            .await
+    }
+
+    /// The consistency check, when the author chose Claude for it.
+    async fn claude_only(&self) -> (Arc<Scope>, ReviewStage, Route) {
+        if self.claude_connected().await {
+            return self
+                .attempt(Route::new(ConsistencyProvider::Claude, false))
+                .await;
+        }
+        let stage = if self.stop.is_cancelled() {
+            ReviewStage::Cancelled
+        } else {
+            ReviewStage::Missing
+        };
+        (self.scope(), stage, Route::default())
+    }
+
     async fn claude_connected(&self) -> bool {
         matches!(
-            self.jobs.claude.status(&self.stop).await,
+            self.agent.jobs().claude.status(&self.stop).await,
             ClaudeStatus::Connected { .. }
         )
     }
@@ -239,16 +286,17 @@ impl Session {
             scope.ready();
             self.report(scope, ReviewStage::ReadingBranch, route);
             return self
-                .jobs
+                .agent
+                .jobs()
                 .codex
                 .check(server.address, &server.token, &prompt, &scope.stop)
                 .await;
         }
-        self.jobs
+        self.agent
+            .jobs()
             .claude
             .run_editorial(
-                server.address,
-                &server.token,
+                server,
                 &prompt,
                 &scope.stop,
                 |stage| {
@@ -258,6 +306,7 @@ impl Session {
                     self.report(scope, stage, route);
                 },
                 false,
+                &self.reset,
             )
             .await
     }
@@ -294,17 +343,19 @@ pub(super) async fn audited_run(
     report: &impl Fn(ReviewStage),
     close: bool,
 ) -> ReviewStage {
-    let token = server.token.clone();
-    let run = claude.run_editorial(server.address, &token, prompt, stop, report, close);
-    tokio::pin!(run);
-    let stage = tokio::select! {
-        biased;
-        result = monitor(audit, &server.stop, stop) => {
-            stop.cancel();
-            run.await;
-            result
+    let stage = {
+        let reset = ResetAt::default();
+        let run = claude.run_editorial(&server, prompt, stop, report, close, &reset);
+        tokio::pin!(run);
+        tokio::select! {
+            biased;
+            result = monitor(audit, &server.stop, stop) => {
+                stop.cancel();
+                run.await;
+                result
+            }
+            stage = &mut run => stage,
         }
-        stage = &mut run => stage,
     };
     stop.cancel();
     drop(server);

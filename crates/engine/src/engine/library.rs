@@ -18,16 +18,16 @@ use crate::{
 pub(super) struct Library {
     pub(super) settings: Option<PathBuf>,
     pub(super) unsaved_drafts: Vec<super::new_tree::TreeDraft>,
-    selected: Option<Selection>,
+    pub(super) selected: Option<Selection>,
     known: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
-struct Selection {
-    folder: PathBuf,
-    name: String,
+pub(super) struct Selection {
+    pub(super) folder: PathBuf,
+    pub(super) name: String,
     #[serde(default)]
-    works: BTreeMap<String, String>,
+    pub(super) works: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize, TS)]
@@ -211,11 +211,8 @@ impl Engine {
 }
 
 impl Library {
-    fn save(&self, selection: &Selection) -> io::Result<()> {
-        if let Some(path) = self.settings.as_deref() {
-            store::creation::save_app_setting(path, &serde_json::to_vec(selection)?)?;
-        }
-        Ok(())
+    pub(super) fn save(&self, selection: &Selection) -> io::Result<()> {
+        remember(self.settings.as_deref(), selection)
     }
 
     fn remember_works(&mut self) {
@@ -230,7 +227,15 @@ impl Library {
     }
 }
 
-fn existing_directory(path: &str) -> io::Result<PathBuf> {
+/// Writes the space the author chose into the app's settings, when the app has them.
+pub(super) fn remember(settings: Option<&Path>, selection: &Selection) -> io::Result<()> {
+    if let Some(path) = settings {
+        store::creation::save_app_setting(path, &serde_json::to_vec(selection)?)?;
+    }
+    Ok(())
+}
+
+pub(super) fn existing_directory(path: &str) -> io::Result<PathBuf> {
     let path = Path::new(path);
     if !path.is_absolute() {
         return Err(io::Error::other("expected an absolute directory"));

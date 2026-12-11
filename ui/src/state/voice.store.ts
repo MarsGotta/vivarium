@@ -16,6 +16,11 @@ export class VoiceStore {
     await this.load();
   }
 
+  /** Reads the voice without opening its screen, for the Settings window. */
+  async refresh(): Promise<void> {
+    await this.load();
+  }
+
   hide(): void {
     this.open.set(false);
   }

@@ -1,0 +1,30 @@
+<div class="models">
+  <h1>{{ copy.models }}</h1>
+  <section>
+    <div class="head">
+      <h2>{{ copy.perTask }}</h2>
+      <span class="vv-meta">{{ copy.perTaskHint }}</span>
+    </div>
+    @if (models.loaded()) {
+      <div class="grid">
+        @for (task of tasks; track task) {
+          <ki-select size="sm" [label]="copy.tasks[task]" [value]="models.modelOf(task) ?? ''" (change)="choose(task, $event)">
+            @for (option of models.optionsFor(task); track option) {
+              <ki-option [value]="option">{{ name(option) }}</ki-option>
+            }
+          </ki-select>
+        }
+      </div>
+      @if (models.failed()) {
+        <p class="vv-meta" role="status">{{ copy.modelFailed }}</p>
+      }
+    } @else {
+      <p class="vv-meta" role="status">{{ models.unavailable() ? copy.modelsUnavailable : copy.modelsLoading }}</p>
+    }
+    @if (voice.view(); as view) {
+      <ki-switch class="polish" [checked]="view.polish" [disabled]="voice.busy() || view.blocked"
+        [helpText]="copy.polishHint" (change)="togglePolish($event)">{{ voiceCopy.polish }}</ki-switch>
+    }
+  </section>
+  <vv-health-settings />
+</div>

@@ -1,0 +1,45 @@
+<div class="panel">
+  <h2 class="panel-title">{{ copy.appearance }}</h2>
+  <div class="line">
+    <span class="line-label">{{ copy.theme }}</span>
+    <div class="seg" role="group" [attr.aria-label]="copy.theme">
+      @for (theme of themes; track theme.value) {
+        <button type="button" [attr.aria-pressed]="appearance.choice() === theme.value"
+          (click)="appearance.choose(theme.value)">{{ theme.label }}</button>
+      }
+    </div>
+  </div>
+  <div class="line">
+    <span class="line-label">{{ copy.font }}</span>
+    <div class="seg" role="group" [attr.aria-label]="copy.fontLabel">
+      @for (font of fonts; track font.value) {
+        <button type="button" [attr.aria-pressed]="text.choice().font === font.value"
+          [style.font-family]="fontFamily(font.value)" (click)="text.chooseFont(font.value)">{{ font.label }}</button>
+      }
+    </div>
+  </div>
+  <div class="line">
+    <span class="line-label">{{ copy.width }}</span>
+    <div class="seg" role="group" [attr.aria-label]="copy.widthLabel">
+      @for (width of widths; track width.value) {
+        <button type="button" [attr.aria-pressed]="text.choice().width === width.value"
+          (click)="text.chooseWidth(width.value)">{{ width.label }}</button>
+      }
+    </div>
+  </div>
+  <div class="line">
+    <span class="line-label">{{ copy.size }}</span>
+    <div class="seg" role="group" [attr.aria-label]="copy.size">
+      @for (size of sizes; track size) {
+        <button type="button" [attr.aria-pressed]="text.choice().size === size"
+          (click)="text.chooseSize(size)">{{ size }}</button>
+      }
+    </div>
+  </div>
+  @if (appearance.failed()) {
+    <p class="vv-meta" role="status">{{ copy.failed }}</p>
+  }
+  @if (text.failed()) {
+    <p class="vv-meta" role="status">{{ copy.textFailed }}</p>
+  }
+</div>

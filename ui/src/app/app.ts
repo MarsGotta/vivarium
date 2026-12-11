@@ -4,6 +4,7 @@ import { BringIn } from '../features/bring-in';
 import { NewTree } from '../features/new-tree';
 import { Connections } from '../features/connections';
 import { ConnectionsStore } from '../state/connections.store';
+import { Engine } from '../engine/engine.service';
 import { MigrationStore } from '../state/migration.store';
 import { Library } from '../features/library';
 import { VoiceScreen } from '../features/voice';
@@ -42,6 +43,8 @@ export class App {
   });
 
   constructor() {
+    // Another folder became the author space: whatever was open belongs to the one it left.
+    void inject(Engine).onSpaceChanged(() => void this.work.closeWork()).catch(() => undefined);
     void this.space.load().then(() => {
       if (this.space.status()?.kind === 'none') this.connections.welcome();
     });

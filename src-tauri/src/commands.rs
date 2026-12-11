@@ -8,11 +8,12 @@ use vivarium_engine::{
     CommentEditState, CommentPlacement, CommentReceipt, Conversation, CopyReceipt, CreatedTree,
     CycleClose, DictationModel, DiscussionRequest, DraftAction, DraftState, Engine, EngineError,
     ErrorCode, FolderPreview, GroupDecision, GroupKind, ListenSettings, MapView, Migration,
-    MigrationOffer, MigrationProblem, MovedBranch, NewTreeOptions, NormReport, PlannedReceipt,
-    Preparation, PublishInfo, PublishReceipt, Resume, ReviewSelection, ReviewStage, RootCatalogue,
-    RootEdits, RootView, SaveReceipt, SpaceChoice, SpaceStatus, SpeechControl, SpeechVoice,
-    SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings, TreeDraft, TreeReply,
-    VersionList, VersionText, VoicePart, VoiceView, WorkView,
+    MigrationOffer, MigrationProblem, Model, ModelSettings, MovedBranch, NewTreeOptions,
+    NormReport, PlannedReceipt, Preparation, PublishInfo, PublishReceipt, Resume, ReviewSelection,
+    ReviewStage, RootCatalogue, RootEdits, RootView, SaveReceipt, SpaceChoice, SpaceStatus,
+    SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings,
+    Task, TextSettings, TreeDraft, TreeReply, VersionList, VersionText, VoicePart, VoiceView,
+    WorkView,
 };
 
 use crate::{
@@ -595,9 +596,13 @@ async fn start_review(
     branch_id: String,
     lenses: Vec<String>,
     selection: Option<ReviewSelection>,
+    model: Option<Model>,
 ) -> Reply<()> {
+    if model == Some(Model::Codex) && !connections(&engine).await.1 {
+        return Err(EngineError::Invalid("Codex is not connected".to_owned()).to_api());
+    }
     blocking(&engine, move |engine| {
-        engine.start_review(work_id, branch_id, lenses, selection)
+        engine.start_review(work_id, branch_id, lenses, selection, model)
     })
     .await
 }
@@ -677,6 +682,54 @@ async fn listen_settings(
 #[tauri::command]
 async fn appearance(engine: State<'_, Engine>, next: Option<Appearance>) -> Reply<Appearance> {
     blocking(&engine, move |engine| engine.appearance(next)).await
+}
+
+/// The model of each task and the models that are connected now.
+#[tauri::command]
+async fn models(engine: State<'_, Engine>) -> Reply<ModelSettings> {
+    let (claude, codex) = connections(&engine).await;
+    blocking(&engine, move |engine| engine.models(claude, codex)).await
+}
+
+/// Whether Claude and Codex are connected now.
+async fn connections(engine: &Engine) -> (bool, bool) {
+    let claude = engine.claude_status().await;
+    let codex = engine.codex_connection(false).await;
+    (
+        matches!(claude, ClaudeStatus::Connected { .. }),
+        codex == CodexStatus::Connected,
+    )
+}
+
+/// Keeps the model the author chose for a task.
+#[tauri::command]
+async fn choose_model(engine: State<'_, Engine>, task: Task, model: Model) -> Reply<()> {
+    let (_, codex) = connections(&engine).await;
+    blocking(&engine, move |engine| {
+        engine.choose_model(task, model, codex)
+    })
+    .await
+}
+
+/// How the text looks, or what it is changed to.
+#[tauri::command]
+async fn text_settings(
+    engine: State<'_, Engine>,
+    next: Option<TextSettings>,
+) -> Reply<TextSettings> {
+    blocking(&engine, move |engine| engine.text_settings(next)).await
+}
+
+/// The folder of the author space.
+#[tauri::command]
+async fn space_folder(engine: State<'_, Engine>) -> Reply<String> {
+    blocking(&engine, |engine| engine.space_folder()).await
+}
+
+/// Opens another folder, which the author picked, as the author space. Nothing is moved.
+#[tauri::command]
+async fn change_space(engine: State<'_, Engine>, folder: String) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| engine.change_space(&folder)).await
 }
 
 /// The author's voice, shared across their works.
@@ -1073,6 +1126,11 @@ fn workspace_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 's
         speech_voices,
         speech_control,
         appearance,
+        models,
+        choose_model,
+        text_settings,
+        space_folder,
+        change_space,
         set_branch_planned,
         open_settings,
         #[cfg(debug_assertions)]

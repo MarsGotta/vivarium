@@ -67,7 +67,7 @@ pub(super) struct Scope {
 
 pub(crate) fn start(
     vivarium: Vivarium,
-    jobs: Arc<claude::Jobs>,
+    agent: claude::Agent,
     Run {
         branch,
         write,
@@ -87,7 +87,10 @@ pub(crate) fn start(
         read_voice,
     });
     review::spawn("vivarium-close", stop, move |running, runtime| {
-        let mut stage = runtime.block_on(run(vivarium, &jobs, &scope, &audit));
+        let mut stage = match agent.claude() {
+            Some(claude) => runtime.block_on(run(vivarium, claude, &scope, &audit)),
+            None => ReviewStage::Error,
+        };
         if stage == ReviewStage::Done && complete().is_err() {
             stage = ReviewStage::Error;
         }
@@ -98,7 +101,7 @@ pub(crate) fn start(
 
 async fn run(
     vivarium: Vivarium,
-    jobs: &claude::Jobs,
+    claude: &claude::Claude,
     scope: &Arc<Scope>,
     audit: &Arc<store::ReviewIntegrity>,
 ) -> ReviewStage {
@@ -117,14 +120,5 @@ async fn run(
           Do not write any files.",
         scope.branch,
     );
-    review::audited_run(
-        server,
-        &jobs.claude,
-        &prompt,
-        &scope.stop,
-        audit,
-        &|_| {},
-        true,
-    )
-    .await
+    review::audited_run(server, claude, &prompt, &scope.stop, audit, &|_| {}, true).await
 }

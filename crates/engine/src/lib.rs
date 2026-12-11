@@ -19,6 +19,7 @@ mod planned;
 mod publish;
 mod random;
 mod roots;
+mod settings;
 mod space;
 mod store;
 mod tree;
@@ -74,4 +75,5 @@ pub use payload::{
     VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoiceToward,
     VoiceView, WhereWeAre, WorkSummary, WorkView,
 };
+pub use settings::{Font, Model, ModelSettings, Task, TaskModel, TextSettings, Width};
 pub use space::Appearance;

@@ -9,7 +9,7 @@ mod stream;
 mod tests;
 
 pub(super) use chat::ChatOutput;
-pub(crate) use jobs::Jobs;
+pub(crate) use jobs::{Agent, Jobs};
 
 use std::ffi::OsString;
 use std::io;
@@ -17,6 +17,7 @@ use std::net::SocketAddr;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -33,14 +34,27 @@ const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
 #[derive(Default)]
-pub(crate) struct Claude(Mutex<Option<OsString>>);
+pub(crate) struct Claude {
+    path: Mutex<Option<OsString>>,
+}
+
+/// When the usage limit a run met is lifted, in seconds since 1970, if Claude said. Each run keeps
+/// its own, so another run never reads or clears it.
+#[derive(Default)]
+pub(crate) struct ResetAt(AtomicU64);
+
+impl ResetAt {
+    pub(crate) fn get(&self) -> Option<u64> {
+        Some(self.0.load(Ordering::Acquire)).filter(|at| *at > 0)
+    }
+}
 
 impl Claude {
     async fn command(&self, stop: &CancellationToken) -> io::Result<Command> {
         let mut cached = tokio::select! {
             biased;
             () = stop.cancelled() => return Err(io::ErrorKind::Interrupted.into()),
-            cache = self.0.lock() => cache,
+            cache = self.path.lock() => cache,
         };
         if let Some(path) = cached.as_deref()
             && let Some(program) = executable(path, "claude")
@@ -101,12 +115,12 @@ impl Claude {
 
     pub(super) async fn run_editorial(
         &self,
-        address: SocketAddr,
-        token: &str,
+        server: &super::Running,
         prompt: &str,
         stop: &CancellationToken,
         report: impl FnMut(ReviewStage),
         close: bool,
+        reset: &ResetAt,
     ) -> ReviewStage {
         match self.status(stop).await {
             ClaudeStatus::Connected { .. } => {}
@@ -125,10 +139,17 @@ impl Claude {
             return ReviewStage::Error;
         };
         observe(
-            review_command(command, directory.path(), address, token, prompt),
+            review_command(
+                command,
+                directory.path(),
+                server.address,
+                &server.token,
+                prompt,
+            ),
             stop,
             report,
             close,
+            &reset.0,
         )
         .await
     }
@@ -247,6 +268,7 @@ async fn observe(
     stop: &CancellationToken,
     report: impl FnMut(ReviewStage),
     close: bool,
+    reset: &AtomicU64,
 ) -> ReviewStage {
     let Ok(mut child) = process::spawn(command.stdout(Stdio::piped()), stop) else {
         return ReviewStage::Error;
@@ -254,7 +276,7 @@ async fn observe(
     let stage = tokio::select! {
         biased;
         () = stop.cancelled() => ReviewStage::Cancelled,
-        stage = read_review(&mut child, report, close) => stage,
+        stage = read_review(&mut child, report, close, reset) => stage,
     };
     if stage != ReviewStage::Done {
         process::terminate(&mut child).await;
@@ -266,6 +288,7 @@ async fn read_review(
     child: &mut Child,
     mut report: impl FnMut(ReviewStage),
     close: bool,
+    reset: &AtomicU64,
 ) -> ReviewStage {
     let Some(stdout) = child.stdout.take() else {
         return ReviewStage::Error;
@@ -275,7 +298,7 @@ async fn read_review(
         return ReviewStage::McpUnavailable;
     }
     report(ReviewStage::ReadingBranch);
-    let result = stream.finish(report, close).await;
+    let result = stream.finish(report, close, reset).await;
     if result == ReviewStage::Done && !child.wait().await.is_ok_and(|status| status.success()) {
         return ReviewStage::Error;
     }

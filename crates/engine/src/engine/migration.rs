@@ -72,6 +72,7 @@ impl Engine {
                 "an editorial run is already active".to_owned(),
             ));
         }
+        let model = self.model_for(crate::settings::Task::Migration)?;
         let mut state = lock(&self.state);
         let space = state.root()?.to_path_buf();
         let dir = migration::folder_dir(&space, folder)?;
@@ -84,7 +85,7 @@ impl Engine {
         let (send, receive) = mpsc::channel();
         server.migration = Some(ai::migration::start(
             vivarium,
-            self.claude.clone(),
+            ai::claude::Agent::new(self.claude.clone(), model),
             ai::migration::Run {
                 folder: folder.to_owned(),
                 files,

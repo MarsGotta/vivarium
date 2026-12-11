@@ -11,6 +11,7 @@ mod migration;
 #[cfg(test)]
 mod migration_tests;
 mod new_tree;
+mod settings;
 mod tree_actions;
 mod voice;
 pub use mentions::PreviewRoot;
@@ -52,6 +53,7 @@ use crate::payload::{
 use crate::planned;
 use crate::publish;
 use crate::roots;
+use crate::settings::{Model, Task, TextSettings};
 use crate::space::{self, Appearance, Launch};
 use crate::store::{self, Action, Decision, Moment, Outcome, SavedFile, Stamp, Store, WriteError};
 use crate::tree::{self, Node};
@@ -83,6 +85,10 @@ pub enum EngineEvent {
     VersionsChanged,
     /// The space's appearance was chosen: every window takes it at once.
     AppearanceChanged(Appearance),
+    /// The text's font, width or size was chosen: every window applies it at once.
+    TextChanged(TextSettings),
+    /// Another folder became the author space.
+    SpaceChanged,
     /// A window changed the spelling preference or author dictionary.
     SpellingSettingsChanged,
     /// A macOS speech utterance began or ended.
@@ -165,6 +171,7 @@ impl Open {
             body_revision: comments::prose_revision(self.document.body()),
             consistency: false,
             discussion: None,
+            skip_commented: false,
         })
     }
 
@@ -816,15 +823,17 @@ impl Engine {
     /// Starts a review in the background. Progress and comments arrive through the event channel.
     ///
     /// # Errors
-    /// When the branch is no longer open, another review is active, or the worker cannot start.
+    /// When the branch is no longer open, another review is active, the model asked for is not
+    /// connected, or the worker cannot start.
     pub fn start_review(
         &self,
         work_id: String,
         branch_id: String,
         lenses: Vec<String>,
         selection: Option<crate::payload::ReviewSelection>,
+        model: Option<Model>,
     ) -> Result<(), EngineError> {
-        self.start_agent(work_id, branch_id, lenses, selection, None)
+        self.start_agent(work_id, branch_id, lenses, selection, None, model)
     }
 
     /// Checks the revision returned by the local norm phase.
@@ -843,6 +852,7 @@ impl Engine {
             vec!["continuity".to_owned()],
             None,
             Some(revision),
+            None,
         )
     }
 
@@ -853,49 +863,67 @@ impl Engine {
         lenses: Vec<String>,
         selection: Option<crate::payload::ReviewSelection>,
         revision: Option<String>,
+        model: Option<Model>,
     ) -> Result<(), EngineError> {
         let mut server = lock(&self.server);
         let mut state = lock(&self.state);
+        // A model asked for by name is how a stopped review is carried on with another one.
+        let resumed = matches!((model, &revision), (Some(_), None));
+        let model = self.model_in(state.root()?, run_task(revision.is_some()), model)?;
         let open = state
             .open
             .as_ref()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id);
         let open = open.ok_or_else(|| EngineError::NotFound(branch_id.clone()))?;
-        self.validate_agent(&server, &work_id, &lenses)?;
-        if revision.as_ref().is_some_and(|base| base != &open.hash) {
-            return Err(EngineError::Invalid(
-                "the checked revision is no longer open".to_owned(),
-            ));
-        }
+        self.validate_agent(&server, &work_id, &lenses)
+            .and_then(|()| check_revision(revision.as_deref(), &open.hash))?;
         let Some(vivarium) = server.vivarium.clone() else {
-            let _ = self
-                .events
-                .send(EngineEvent::ReviewProgress(ReviewProgress {
-                    work_id,
-                    branch_id,
-                    stage: crate::payload::ReviewStage::McpUnavailable,
-                    comment_id: None,
-                    lens: lenses.first().cloned(),
-                    comments_by_lens: Vec::new(),
-                    consistency: revision.is_some(),
-                    provider: None,
-                    fallback: false,
-                }));
+            self.review_unavailable(
+                work_id,
+                branch_id,
+                lenses.first().cloned(),
+                revision.is_some(),
+            );
             return Ok(());
         };
         let chosen = self.select_review_lenses(vivarium.directory(), &lenses)?;
         let mut target = open.review_target(work_id, branch_id, chosen, selection)?;
         target.consistency = revision.is_some();
+        target.skip_commented = resumed;
         let audit = state.store.review_integrity(vivarium.directory().clone());
         drop(state);
         server.review = Some(ai::review::start(
             vivarium,
-            self.claude.clone(),
+            ai::claude::Agent::new(self.claude.clone(), model),
             self.events.clone(),
             target,
             audit,
         )?);
         Ok(())
+    }
+
+    /// Tells the window a review cannot reach Vivarium's tools, so that the author can retry.
+    fn review_unavailable(
+        &self,
+        work_id: String,
+        branch_id: String,
+        lens: Option<String>,
+        consistency: bool,
+    ) {
+        let _ = self
+            .events
+            .send(EngineEvent::ReviewProgress(ReviewProgress {
+                work_id,
+                branch_id,
+                stage: crate::payload::ReviewStage::McpUnavailable,
+                comment_id: None,
+                lens,
+                comments_by_lens: Vec::new(),
+                consistency,
+                provider: None,
+                fallback: false,
+                reset_at: None,
+            }));
     }
 
     fn validate_agent(
@@ -1876,6 +1904,24 @@ impl Engine {
         *reported = None;
         Ok(receipt)
     }
+}
+
+/// The task a review run does: the consistency check when it carries the revision it checks.
+const fn run_task(consistency: bool) -> Task {
+    if consistency {
+        Task::Consistency
+    } else {
+        Task::Review
+    }
+}
+
+fn check_revision(revision: Option<&str>, open: &str) -> Result<(), EngineError> {
+    if revision.is_some_and(|base| base != open) {
+        return Err(EngineError::Invalid(
+            "the checked revision is no longer open".to_owned(),
+        ));
+    }
+    Ok(())
 }
 
 fn saved_norm_report(open: &Open) -> Result<NormReport, EngineError> {
@@ -3270,6 +3316,34 @@ mod space_restore_tests {
         corrupt_draft_file(&engine, &fs::canonicalize(space.path())?)?;
 
         assert!(engine.new_tree_options()?.drafts.is_empty());
+        Ok(())
+    }
+
+    // settings-5. A folder that cannot be remembered is not opened: memory and disk both keep the old space.
+    #[test]
+    fn a_new_space_that_cannot_be_remembered_leaves_the_current_one_open() -> Tested {
+        let home = tempfile::tempdir()?;
+        let (current, other) = (tempfile::tempdir()?, tempfile::tempdir()?);
+        for space in [&current, &other] {
+            fs::write(space.path().join("vivarium.yml"), "")?;
+        }
+        // The app's settings cannot be written: their folder is a file.
+        fs::write(home.path().join("blocked"), "")?;
+        let engine = engine()?;
+        engine.restore_space(
+            home.path().join("blocked").join("settings.json"),
+            Some(current.path()),
+        );
+        let folder = engine.space_folder()?;
+
+        assert!(
+            engine
+                .change_space(&other.path().to_string_lossy())
+                .is_err()
+        );
+
+        assert_eq!(engine.space_folder()?, folder);
+        assert!(!home.path().join("blocked").join("settings.json").exists());
         Ok(())
     }
 }

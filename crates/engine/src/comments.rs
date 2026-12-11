@@ -1157,6 +1157,20 @@ fn move_through_splice(
     None
 }
 
+/// Whether the branch already has a comment, open or decided, on exactly this quote.
+pub(crate) fn is_commented(work: &Directory, branch: &Path, quote: &str) -> bool {
+    review::leaves(work, branch)
+        .ok()
+        .and_then(|file| file.decode::<serde_json::Value>().ok())
+        .flatten()
+        .and_then(|value| {
+            value["comments"]
+                .as_array()
+                .map(|comments| comments.iter().any(|comment| comment["quote"] == quote))
+        })
+        .unwrap_or(false)
+}
+
 /// Publication also understands leaves written by earlier fixtures holding only status.
 pub(crate) fn open_comments(work: &Path, branch: &Path) -> u32 {
     let value = Directory::open(work)

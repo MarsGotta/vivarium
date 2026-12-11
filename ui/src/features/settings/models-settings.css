@@ -1,0 +1,47 @@
+:host {
+  display: block;
+}
+
+/* The panel as Ajustes.dc.html draws it: a 22 point title, then each section 32 points apart. */
+.models {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--vv-text-xl);
+  line-height: 30px;
+  font-weight: 600;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-md);
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.polish {
+  display: block;
+  padding-top: 6px;
+}

@@ -127,6 +127,12 @@ fn forward_settings(handle: &tauri::AppHandle, event: EngineEvent) {
         EngineEvent::AppearanceChanged(appearance) => {
             let _ = handle.emit(APPEARANCE_CHANGED_EVENT, appearance);
         }
+        EngineEvent::TextChanged(text) => {
+            let _ = handle.emit("text-changed", text);
+        }
+        EngineEvent::SpaceChanged => {
+            let _ = handle.emit("space-changed", ());
+        }
         EngineEvent::SpellingSettingsChanged => {
             let _ = handle.emit("spelling-settings-changed", ());
         }

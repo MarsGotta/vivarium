@@ -1,0 +1,23 @@
+<section>
+  <div class="head">
+    <h2>{{ health.title }}</h2>
+    <span class="vv-meta">{{ copy.healthHint }}</span>
+  </div>
+  <div class="list" role="list" [attr.aria-label]="health.title">
+    @if (checks.hasValue()) {
+      @for (check of checks.value(); track $index) {
+        <div class="check" role="listitem">
+          <ki-status [tone]="check.tone" aria-hidden="true" />
+          <span class="finding"><span>{{ check.title }}</span><span class="vv-meta">{{ check.detail }}</span></span>
+        </div>
+      } @empty {
+        <div class="check" role="listitem">
+          <ki-status tone="success" aria-hidden="true" />
+          <span class="finding"><span>{{ copy.healthInOrder }}</span><span class="vv-meta">{{ health.healthyDetails }}</span></span>
+        </div>
+      }
+    } @else {
+      <p class="check vv-meta" role="status">{{ checks.error() ? health.failedDetails : copy.healthChecking }}</p>
+    }
+  </div>
+</section>
