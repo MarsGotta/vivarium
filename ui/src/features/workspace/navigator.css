@@ -4,7 +4,7 @@
 
 /* The column the drawing gives the navigator: 248 wide to start with, a line on its right. */
 .wrap {
-  flex: 1 1 248px;
+  flex: 1 1 var(--vv-navigator-width, 248px);
   min-width: 0;
   border-right: 1px solid var(--vv-line);
   overflow: hidden;

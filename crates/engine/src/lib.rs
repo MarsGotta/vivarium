@@ -89,6 +89,7 @@ pub use roots::{
     RootProposals,
 };
 pub use settings::{
-    DictationSettings, Font, Model, ModelSettings, Task, TaskModel, TextSettings, Width,
+    DictationSettings, Font, LayoutSettings, Model, ModelSettings, Task, TaskModel, TextSettings,
+    Width,
 };
 pub use space::{Appearance, PlannedDelivery, VersionsState};

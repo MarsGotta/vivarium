@@ -6,7 +6,7 @@ use tauri::State;
 use vivarium_engine::{ApiError, ErrorCode};
 use vivarium_engine::{
     Appearance, ClaudeStatus, CodexStatus, DictationModel, DictationSettings, Engine, EngineError,
-    Model, ModelSettings, SpaceStatus, Task, TextSettings, VoicePart, VoiceView,
+    LayoutSettings, Model, ModelSettings, SpaceStatus, Task, TextSettings, VoicePart, VoiceView,
 };
 
 area! {
@@ -14,6 +14,7 @@ area! {
     models,
     choose_model,
     text_settings,
+    layout_settings,
     space_folder,
     change_space,
     keeps_versions,
@@ -67,6 +68,15 @@ async fn text_settings(
     next: Option<TextSettings>,
 ) -> Reply<TextSettings> {
     blocking(&engine, move |engine| engine.text_settings(next)).await
+}
+
+/// The widths of the workspace's side columns, or what they are changed to.
+#[tauri::command]
+async fn layout_settings(
+    engine: State<'_, Engine>,
+    next: Option<LayoutSettings>,
+) -> Reply<LayoutSettings> {
+    blocking(&engine, move |engine| engine.layout_settings(next)).await
 }
 
 /// The folder of the author space.

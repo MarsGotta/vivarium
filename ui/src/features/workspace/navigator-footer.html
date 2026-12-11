@@ -1,6 +1,6 @@
 <div class="footer" role="group" [attr.aria-label]="label">
   <p class="vv-eyebrow">{{ author() }}</p>
   <button type="button" class="vv-row vv-row-link" (click)="openVoice()"><ki-icon name="feather" aria-hidden="true" />{{ copy.voice }}</button>
-  <button type="button" class="vv-row vv-row-link" (click)="openGuide()"><ki-icon name="notebook-pen" aria-hidden="true" />{{ guide }}</button>
+  <ki-tooltip class="guide-tip" [label]="hint" placement="top"><button type="button" class="vv-row vv-row-link" (click)="openGuide()"><ki-icon name="notebook-pen" aria-hidden="true" />{{ guide }}</button></ki-tooltip>
   <button type="button" class="vv-row vv-row-link" (click)="openSettings()"><ki-icon name="settings" aria-hidden="true" />{{ copy.settings }}</button>
 </div>

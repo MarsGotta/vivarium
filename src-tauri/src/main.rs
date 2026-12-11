@@ -14,6 +14,7 @@ mod settings_window;
 mod shell;
 mod speech;
 mod spelling;
+mod window_controls;
 
 use std::sync::mpsc;
 

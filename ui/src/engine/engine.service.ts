@@ -155,6 +155,7 @@ export class Engine {
   readonly chooseModel = client.chooseModel;
   readonly textSettings = client.textSettings;
   readonly onTextChanged = client.onTextChanged;
+  readonly layoutSettings = client.layoutSettings;
   readonly spaceFolder = client.spaceFolder;
   readonly keepsVersions = client.keepsVersions;
   readonly revealInFinder = client.revealInFinder;

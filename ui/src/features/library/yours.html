@@ -9,8 +9,8 @@
     @if (practice.guide()?.exists) {
       <ki-list-item>
         <ki-icon slot="start" name="notebook-pen" aria-hidden="true" />
-        <a href="#" (click)="$event.preventDefault(); practice.show()">{{ copy.practice }}</a>
-        @if (practice.guide()?.now; as now) { <span slot="secondary">{{ nowLine(now) }}</span> }
+        <a href="#" [attr.title]="copy.practiceHint" (click)="$event.preventDefault(); practice.show()">{{ copy.practice }}</a>
+        @if (practice.guide()?.now; as now) { <span slot="secondary">{{ nowLine(now) }}</span> } @else { <span slot="secondary">{{ copy.practiceHint }}</span> }
       </ki-list-item>
     }
   </ki-list>

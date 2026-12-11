@@ -128,3 +128,10 @@ h2 {
   display: flex;
   gap: var(--vv-s1);
 }
+
+.empty {
+  margin: 0;
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  color: var(--vv-ink-2);
+}

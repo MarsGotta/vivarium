@@ -6,7 +6,9 @@ use super::{Engine, EngineEvent, library, lock};
 use crate::dictation::{self, DictationEvent};
 use crate::error::EngineError;
 use crate::payload::SpaceStatus;
-use crate::settings::{self, DictationSettings, Model, ModelSettings, Task, TextSettings};
+use crate::settings::{
+    self, DictationSettings, LayoutSettings, Model, ModelSettings, Task, TextSettings,
+};
 use crate::space::{self, Launch};
 
 impl Engine {
@@ -96,6 +98,20 @@ impl Engine {
             let _ = self.events.send(EngineEvent::TextChanged(text));
         }
         Ok(text)
+    }
+
+    /// Reads the widths of the workspace's side columns, or changes them through the store.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, a width is outside what its column may take, or the
+    /// space's settings cannot be read or written.
+    pub fn layout_settings(
+        &self,
+        next: Option<LayoutSettings>,
+    ) -> Result<LayoutSettings, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        settings::layout(&root, &mut state.store, next)
     }
 
     /// What the author chose for dictation, or what it is changed to.

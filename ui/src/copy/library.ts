@@ -99,6 +99,7 @@ export const libraryCopy = {
     upcomingRow: '{work} · {label}',
     upcomingDay: '{weekday} {day} {month}',
     practice: 'Guía de práctica',
+    practiceHint: 'Lo que practicas ahora como escritor, por ejemplo «subtexto en el diálogo».',
     practiceNow: 'Ahora: {now}',
     practiceError: 'No se ha podido abrir la guía de práctica.',
   },

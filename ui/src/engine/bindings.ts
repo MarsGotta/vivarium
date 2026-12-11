@@ -2254,6 +2254,16 @@ export interface TextSettings { font: Font, width: Width,
  */
 size: number, }
 
+export interface LayoutSettings {
+/**
+ * The navigator, on the left.
+ */
+navigator: number,
+/**
+ * The panel on the right: the chat, the comments and the versions.
+ */
+panel: number, }
+
 export interface DictationSettings {
 /**
  * The language the author dictates in, as an ISO 639-1 code the model understands.
