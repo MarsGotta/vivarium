@@ -2,7 +2,7 @@
 .details .wizard-column { max-width: 640px; }
 .conversation-bar { height: auto; min-height: 52px; flex-wrap: wrap; gap: 8px; padding-right: 12px; font-size: 13px; }
 .conversation-bar strong { font-weight: 600; }
-.conversation-bar .vv-controls-slot { margin-right: 8px; }
+.conversation-bar .vv-controls-slot { margin-right: 16px; }
 .slash { color: var(--vv-ink-3); }
 .step { color: var(--vv-ink-2); overflow-wrap: anywhere; }
 .conversation { flex: 1 1 auto; min-height: 0; display: flex; border-top: 1px solid var(--vv-line); }
@@ -10,19 +10,19 @@
 .thread { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; justify-content: center; padding: 40px 32px 16px; }
 .turns { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 22px; font-size: 15px; line-height: 24px; }
 .turns p { flex: none; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.author-turn { align-self: flex-end; max-width: 440px; background: var(--vv-sunk); border-radius: 14px; padding: 12px 14px; }
+.turn-list {
+  display: block; flex: none; font-size: 15px; line-height: 24px;
+  --ki-conversation-gap: 22px; --ki-conversation-max-width: none;
+  --ki-message-user-bg: var(--vv-sunk); --ki-message-radius: 14px; --ki-layout-conversation-bubble-end-radius: 14px;
+  --ki-layout-conversation-user-max-width: 440px; --ki-message-padding: 12px 14px;
+}
+.turn-list ki-message::part(avatar) { display: none; }
 .composer-wrap { flex: none; display: flex; justify-content: center; padding: 8px 32px 24px; }
-.composer {
-  width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 8px;
+.composer { width: 100%; max-width: 650px; display: block; }
+.composer::part(field) {
   background: var(--vv-raised); border: 1px solid var(--vv-line-2); border-radius: 14px; padding: 12px 12px 10px 16px;
 }
-.composer textarea {
-  width: 100%; border: 0; resize: none; padding: 0; background: transparent;
-  color: var(--vv-ink); font: inherit; font-size: 15px; line-height: 24px;
-}
-.composer:focus-within { outline: 1px solid var(--vv-moss); }
-.composer textarea:focus { outline: none; }
-.composer-actions { display: flex; align-items: center; justify-content: space-between; }
+.composer::part(textarea) { font-size: 15px; line-height: 24px; color: var(--vv-ink); }
 
 .manual-seed { display: flex; flex-direction: column; border: 1px solid rgba(var(--vv-ink-rgb), 0.09); background: var(--vv-paper); border-radius: 12px; padding: 24px; gap: 14px; }
 .manual-seed p { margin: 0; color: var(--vv-ink-2); font-size: 13px; line-height: 20px; }

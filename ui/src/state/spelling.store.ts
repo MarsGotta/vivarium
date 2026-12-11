@@ -22,6 +22,11 @@ export class SpellingStore {
     params: () => this.space.status()?.kind === 'space' ? this.space.status() : undefined,
     loader: () => this.engine.spellingSettings(),
   });
+  /** How many misspellings are marked in the open branch; zero when spelling is off or not yet read. */
+  readonly pending = computed(() => {
+    const count = this.count();
+    return typeof count === 'number' ? count : 0;
+  });
   readonly busy = signal(false);
   readonly failed = signal(false);
   readonly status = computed(() => {

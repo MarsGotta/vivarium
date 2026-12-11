@@ -1,0 +1,17 @@
+:host {
+  display: contents;
+}
+
+/* Navegador's foot: a line, 10 points of air, the author space's name and its rows 1 point apart. */
+.footer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 10px;
+  border-top: 1px solid var(--vv-line);
+}
+
+.footer .vv-eyebrow {
+  padding: 0 8px 4px;
+}

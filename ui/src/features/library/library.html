@@ -3,9 +3,6 @@
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
     <span class="bar-title">{{ copy.heading }}</span>
     <div class="grow" data-tauri-drag-region></div>
-    <ki-button variant="quaternary" size="sm" (click)="voice.show()">
-      <ki-icon slot="start" name="feather" />{{ copy.voice }}
-    </ki-button>
     <ki-button variant="quaternary" size="sm" (click)="connections.open()">{{ connectionsCopy.open }}</ki-button>
     <ki-icon-button variant="quaternary" size="sm" [label]="copy.settings" (click)="openSettings()"><ki-icon name="settings" /></ki-icon-button>
   </header>
@@ -21,7 +18,7 @@
           @if (works().length > 0) {
             <ki-button variant="primary" size="sm" (click)="newTree.emit('new')"><ki-icon slot="start" name="plus" />{{ copy.newTree }}</ki-button>
           }
-          @if (migration.candidates().length > 0) {
+          @if (works().length > 0 && migration.candidates().length > 0) {
             <ki-button variant="secondary" size="sm" (click)="migration.start()">{{ copy.bringIn }}</ki-button>
           }
         </div>
@@ -77,13 +74,29 @@
               <h2 slot="header"><button type="button" class="work-open" (click)="newTree.emit('new')">{{ copy.emptyAction }}</button></h2>
               <div><ki-icon name="sprout" aria-hidden="true" /><span>{{ copy.emptyNote }}</span></div>
             </ki-card>
+            <ki-card variant="outlined" class="empty-start">
+              <h2 slot="header"><button type="button" class="work-open" (click)="migration.start()">{{ copy.bringIn }}</button></h2>
+              <div><ki-icon name="folder-open" class="plain" aria-hidden="true" /><span>{{ copy.bringInNote }}</span></div>
+            </ki-card>
           </div>
         }
+
+        <section class="yours">
+          <h2>{{ copy.yours }}</h2>
+          <ki-list [label]="copy.heading" class="yours-list">
+            <ki-list-item>
+              <ki-icon slot="start" name="feather" aria-hidden="true" />
+              <a href="#" (click)="$event.preventDefault(); voice.show()">{{ copy.voice }}</a>
+              <span slot="secondary">{{ copy.voiceNote }}</span>
+            </ki-list-item>
+          </ki-list>
+        </section>
 
         @for (saved of drafts(); track saved.id) {
           <ki-card variant="outlined" class="saved-draft">
             <h2 slot="header">{{ saved.details.name }}</h2>
             <span>{{ copy.draft }}</span>
+            <span>{{ draftSummary(saved) }}</span>
             <ki-button slot="footer" variant="primary" size="sm" (click)="newTree.emit(saved.id)">{{ copy.resume }}</ki-button>
             <ki-button slot="footer" variant="quaternary" size="sm" (click)="discardDraft(saved.id)">{{ copy.discard }}</ki-button>
           </ki-card>

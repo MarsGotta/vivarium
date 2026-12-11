@@ -11,7 +11,7 @@
   scrollbar-width: none;
   position: relative;
   background: var(--vv-paper);
-  padding: 56px 32px 0;
+  padding: 0 32px;
   box-sizing: border-box;
 }
 
@@ -22,7 +22,16 @@
 .column {
   max-width: var(--vv-editor-measure, var(--vv-text-measure, 640px));
   margin: 0 auto;
-  padding-bottom: 96px;
+  /* The row above is 48 tall, so the title starts 56 below the top, as writing-19 says (SinIA draws 56; Main, 52). */
+  padding: 8px 0 96px;
+}
+
+.top {
+  display: flex;
+}
+
+.listening .top {
+  margin: 0;
 }
 
 .heading {
@@ -57,21 +66,18 @@
   margin-bottom: 20px;
 }
 
+.vv-resuming .column,
+.focused .column {
+  padding-top: 0;
+}
+
 h1 {
   margin: 0;
   font-family: var(--vv-font-prose);
   font-size: 30px;
   line-height: 40px;
   font-weight: 500;
-}
-
-.selection-actions {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  padding: var(--vv-s1);
-  border-radius: var(--vv-review-toolbar-radius);
-  z-index: 1;
+  letter-spacing: -0.01em;
 }
 
 /* While a version is read, as Versiones draws it: the panel's colour instead of paper, a sunk bar
@@ -89,70 +95,8 @@ h1 {
   display: none;
 }
 
-.version-bar {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px 12px 32px;
-  background: var(--vv-sunk);
-  border-bottom: 1px solid var(--vv-line);
-}
-
-.version-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--vv-ink-2);
-}
-
-.version-text {
-  font-size: 13px;
-}
-
-.version-dim {
-  color: var(--vv-ink-2);
-}
-
-.grow {
-  flex: 1 1 auto;
-}
-
-.version-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-  padding: 40px 32px 0;
-}
-
-.version-body::-webkit-scrollbar {
-  display: none;
-}
-
-.version-column {
-  max-width: var(--vv-text-measure, 640px);
-  margin: 0 auto;
-  padding-bottom: 96px;
-}
-
-.version-column h1 {
-  margin: 0 0 28px;
-  color: var(--vv-ink-2);
-}
-
-.version-note {
-  margin: 16px 0 0;
-}
-
 .listen-scroll {
   display: contents;
-}
-
-.listen-header {
-  position: absolute;
-  top: 16px;
-  right: 20px;
 }
 
 .listening {
@@ -168,22 +112,17 @@ h1 {
   scrollbar-width: none;
 }
 
-.listening .listen-header {
-  position: static;
+.listening .top {
   min-height: 36px;
-  box-sizing: border-box;
-  display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  padding: 16px 20px 0 32px;
-}
-
-.listen-header p {
-  margin: 0;
 }
 
 .listening .column {
   padding: 0 32px 140px;
+}
+
+.listening h1 {
+  letter-spacing: normal;
 }
 
 .listening .heading {
@@ -216,34 +155,4 @@ h1 {
 
 .pane [hidden] {
   display: none;
-}
-.voice-notice {
-  position: fixed;
-  inset: auto auto 48px 50%;
-  z-index: 11;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.voice-notice-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--vv-inverse);
-  color: var(--vv-inverse-ink);
-  border-radius: 10px;
-  padding: 10px 14px;
-  font-size: 13px;
-}
-
-.voice-notice-text[hidden] {
-  display: none;
-}
-
-.voice-notice-text ki-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--vv-moss-3);
 }

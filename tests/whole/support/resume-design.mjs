@@ -5,9 +5,10 @@
 // What is compared is what does not depend on the letters a font draws: the drawing is rendered without the
 // fonts the app ships (design/README.md), so the width of a word differs between the two. A box that sits
 // after a word is compared by its distance from that word, and a block of text by its place and its line box.
-// The paper's width and the place of the card, the title and the prose are also compared in the window, not
-// only inside the editor: a panel beside the editor narrows the paper and shifts all of them left, and a
-// measure taken inside the editor alone would call that shift a match.
+// The drawing Retomar draws no panel, and the owner decided on 2026-12-11 that the app shows it from the first moment
+// (resume-6). The editor's width and place are therefore compared with the workspace as it is drawn with the panel
+// (Main.dc.html), and the card, the title and the prose are compared by where they sit in the editor's column (from
+// the section's own edge and from the middle of the editor), which is what Retomar draws and does not depend on the panel.
 import { Differences } from './design-page.mjs';
 
 /** Runs inside the page, as plain source: gives the measures of the resume on whatever page it is called. */
@@ -173,7 +174,7 @@ function drawnIsDark(background) {
  * Every difference between the app's resume and the drawing's, as the scenario states them: layout, spacing, sizes,
  * type, colors, icons and copy. Collects them all before failing, so one run names each.
  */
-export function compareResume(app, drawn, { what }) {
+export function compareResume(app, drawn, { what, layout }) {
   const d = new Differences(what);
   const one = (name, a, b) => {
     d.ok(`${name} is shown in the app`, a);
@@ -206,18 +207,20 @@ export function compareResume(app, drawn, { what }) {
   }
   d.near("the editor region's height", app.main.height, drawn.main.height, 1);
   d.equal("the editor region's background", app.main.background, drawn.main.background);
-  // The paper's width and its place in the window: a panel beside the editor narrows the paper and moves
-  // everything centered in it to the left, which the drawing, with no panel, does not do. Measuring inside
-  // the editor alone hides exactly that shift, so the width and the window edges are compared here.
-  d.near("the editor region's width in the window", app.main.width, drawn.main.width, 1);
-  d.near("the editor region's left edge in the window", app.main.left, drawn.main.left, 1);
+  // The paper's width and its place in the window are the workspace's with the panel, as Main.dc.html draws it:
+  // the editor is narrowed by the panel beside it, and the card and the text keep their column inside it.
+  d.ok('the workspace with the panel is drawn (layout)', layout);
+  if (layout) {
+    d.near("the editor region's width in the window (as Main draws it, with the panel)", app.main.width, layout.width, 1);
+    d.near("the editor region's left edge in the window (as Main draws it)", app.main.left, layout.left, 1);
+  }
 
   if (one('the section "Dónde estamos"', app.section, drawn.section)) {
     geometry('the section', app.section, drawn.section, ['top', 'width', 'height']);
     const middle = (m) => m.section.box.left + m.section.box.width / 2 - m.main.width / 2;
     d.near("the section's place: its distance from the middle of the editor", middle(app), middle(drawn), 1);
-    d.near("the section's left edge in the window", app.section.win.left, drawn.section.win.left, 1);
     d.near("the section's top in the window", app.section.win.top, drawn.section.win.top, 1);
+    d.near("the section's width", app.section.win.width, drawn.section.win.width, 1);
     // How the section is built (its padding, its gap, its direction) is judged by where each of its parts lands, below.
     type('the section', app.section, drawn.section, ['background', 'radius']);
   }
@@ -262,7 +265,6 @@ export function compareResume(app, drawn, { what }) {
   if (one("the editor's title", app.title, drawn.title)) {
     d.equal('the title: copy', app.title.text, drawn.title.text);
     geometry('the title', app.title, drawn.title, ['left', 'top', 'height']);
-    d.near("the title's left edge in the window", app.title.win.left, drawn.title.win.left, 1);
     type('the title', app.title, drawn.title);
   }
   if (one("the title's badge", app.badge, drawn.badge)) {
@@ -273,7 +275,6 @@ export function compareResume(app, drawn, { what }) {
   // Where the drawing shows its own prose of part 2, the editor shows part 2's prose in the same place and style.
   if (one("the prose's first paragraph", app.firstBlock, drawn.firstBlock)) {
     geometry('the prose', app.firstBlock, drawn.firstBlock, ['left', 'top', 'width']);
-    d.near("the prose's left edge in the window", app.firstBlock.win.left, drawn.firstBlock.win.left, 1);
     type('the prose', app.firstBlock, drawn.firstBlock, ['family', 'size', 'weight', 'lineHeight']);
     // The drawing dims its earlier paragraphs (--vv-ink-2): the first paragraph must be in that dimmed ink, not
     // in the full ink of the paragraph that holds the cursor. Accepting either would pass a screen that dims nothing.

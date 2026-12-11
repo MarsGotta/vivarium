@@ -243,6 +243,7 @@ export const client = {
     call<Preparation | null>('branch_preparation', { workId, branchId }),
   addBranch: (workId: string, parentId: string | null, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),
   // When the open branch's file last changed, and the versions that changed it, newest first.
+  rootVersions: (workId: string, rootId: string) => call<VersionList>('root_versions', { workId, rootId }),
   branchVersions: (workId: string, branchId: string) => call<VersionList>('branch_versions', { workId, branchId }),
   // A version of the open branch as blocks, to be read without editing.
   versionText: (workId: string, branchId: string, versionId: string) => call<VersionText>('version_text', { workId, branchId, versionId }),

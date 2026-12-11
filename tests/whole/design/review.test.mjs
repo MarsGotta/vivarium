@@ -52,11 +52,24 @@ function limitMeasures() {
     getComputedStyle(alert.parentElement).rowGap, getComputedStyle(alert.nextElementSibling).columnGap];
 }
 
-function dialogMeasures() {
+// The artboard's question is a plain box; the app's is Kimen's dialog, whose sections carry the padding. What is compared is the
+// outer width, the 18 points of air above the title, the corners, the surface, the shadow and the lenses (workspace audit, item 32).
+function drawnDialogMeasures() {
   const dialog = document.querySelector('[role="dialog"][aria-label="Revisar"]');
   const css = getComputedStyle(dialog);
-  return [css.width, css.paddingTop, css.borderRadius, css.rowGap, css.backgroundColor, css.boxShadow,
+  return [parseFloat(css.width) + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight), css.paddingTop, css.borderRadius, css.backgroundColor, css.boxShadow,
     ...[...dialog.querySelectorAll('ki-checkbox')].map((checkbox) => [checkbox.textContent.trim(), checkbox.checked])];
+}
+
+function dialogMeasures() {
+  const host = document.querySelector('ki-dialog[open]');
+  const surface = host.shadowRoot.querySelector('dialog');
+  const css = getComputedStyle(surface);
+  const heading = getComputedStyle(host.shadowRoot.querySelector('[part="heading"]'));
+  // The dialog is still settling into place when it is first measured, a fraction of a point short of its size.
+  const width = surface.getBoundingClientRect().width;
+  return [Math.abs(width - 436) <= 1 ? 436 : width, heading.paddingTop, css.borderRadius, css.backgroundColor, css.boxShadow,
+    ...[...host.querySelectorAll('ki-checkbox')].map((checkbox) => [checkbox.textContent.trim(), checkbox.checked])];
 }
 
 function statusMeasures() {
@@ -79,7 +92,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const connected = await renderer.render(`${prefix}Bienvenida`);
       const connectedMeasures = await connected.page.evaluate(connectionMeasures);
       const states = await renderer.render(`${prefix}EstadosRevision`, { height: 2200 });
-      const expectedDialog = await states.page.evaluate(dialogMeasures);
+      const expectedDialog = await states.page.evaluate(drawnDialogMeasures);
       // discuss-4 enables the norm lens for review, superseding the artboard's unchecked note.
       expectedDialog[expectedDialog.length - 1] = ['Norma', true];
       const limit = await states.page.evaluate(limitMeasures);

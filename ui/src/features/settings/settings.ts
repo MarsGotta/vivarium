@@ -6,10 +6,11 @@ import { AppearanceSettings } from './appearance-settings';
 import { ConnectionsSettings } from './connections-settings';
 import { DictationSettings } from './dictation-settings';
 import { ModelsSettings } from './models-settings';
+import { VoiceSettings } from './voice-settings';
 import { SpaceSettings } from './space-settings';
 import { SpellingSettingsPane } from './spelling-settings';
 
-type Section = 'connections' | 'models' | 'dictation' | 'spelling' | 'appearance' | 'space';
+type Section = 'connections' | 'models' | 'voice' | 'dictation' | 'spelling' | 'appearance' | 'space';
 
 /** One entry of the window's list, with the icon the design draws for it. */
 interface Entry {
@@ -27,7 +28,7 @@ interface Entry {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppearanceSettings, ConnectionsSettings, DictationSettings, KiIcon, ModelsSettings, SpaceSettings,
-    SpellingSettingsPane,
+    SpellingSettingsPane, VoiceSettings,
   ],
   templateUrl: './settings.html',
   styleUrl: './settings.css',
@@ -38,6 +39,7 @@ export class Settings {
   protected readonly entries: readonly Entry[] = [
     { id: 'connections', label: this.copy.connections, icon: 'key-round' },
     { id: 'models', label: this.copy.models, icon: 'network' },
+    { id: 'voice', label: this.copy.voiceSection, icon: 'feather' },
     { id: 'dictation', label: this.copy.dictation, icon: 'mic' },
     { id: 'spelling', label: es.spelling.heading, icon: 'spell-check' },
     { id: 'appearance', label: this.copy.appearance, icon: 'type' },

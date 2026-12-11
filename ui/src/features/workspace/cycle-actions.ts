@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchView } from '../../engine/bindings';
 import { copyNotice } from '../../rules/phrases';
@@ -7,9 +7,11 @@ import { ChatStore } from '../../state/chat.store';
 import { DraftStore } from '../../state/draft.store';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
+import { CommentsStore } from '../../state/comments.store';
 import { ConsistencyStore } from '../../state/consistency.store';
 import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
+import { Toast } from './toast';
 
 interface Notice {
   readonly text: string;
@@ -22,20 +24,17 @@ const NOTICE_MS = 5000;
 @Component({
   selector: 'vv-cycle-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton],
+  imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem, Toast],
   templateUrl: './cycle-actions.html',
   styleUrl: './cycle-actions.css',
   host: {
-    '(document:pointerdown)': 'closeOutside($event)',
-    '(document:keydown.escape)': 'closeMenu(true)',
     '(document:keydown.meta.shift.c)': 'shortcut($event)',
-    '(focusout)': 'onFocusOut($event)',
   },
 })
 export class CycleActions {
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
-  private readonly store = inject(WorkStore);
+  protected readonly store = inject(WorkStore);
+  private readonly comments = inject(CommentsStore);
   private readonly listen = inject(ListenStore);
   private readonly norm = inject(NormStore);
   protected readonly drafts = inject(DraftStore);
@@ -44,8 +43,7 @@ export class CycleActions {
   protected readonly chat = inject(ChatStore);
   protected readonly review = inject(ReviewStore);
   protected readonly reviewCopy = es.review;
-  private readonly trigger = viewChild('trigger', { read: ElementRef<HTMLElement> });
-  private readonly copyItem = viewChild<ElementRef<HTMLButtonElement>>('copyItem');
+  private readonly menu = viewChild<ElementRef<HTMLKiMenuElement>>('menu');
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private copying = false;
 
@@ -74,7 +72,8 @@ export class CycleActions {
     const view = this.store.current();
     return view ? this.groupName(view) : null;
   });
-  protected readonly open = signal(false);
+  /** The work's outline, when its file exists. */
+  protected readonly outline = computed(() => this.store.work()?.documents.find((document) => document.kind === 'outline') ?? null);
   protected readonly notice = signal<Notice | null>(null);
 
   constructor() {
@@ -87,61 +86,61 @@ export class CycleActions {
 
   /** "Comprobar": the group's menu closes, then the open branch is checked. */
   protected check(): void {
-    this.closeMenu(false);
+    this.closeMenu();
     this.returnToEditor.emit();
     this.listen.stop();
     void this.norm.check();
   }
 
+  /** "Borrador": the request is asked in the editor, so the screen the author is on gives way first. */
+  protected requestDraft(): void {
+    this.returnToEditor.emit();
+    this.drafts.openRequest();
+  }
+
   protected openReview(): void {
-    this.closeMenu(false);
+    this.closeMenu();
     this.returnToEditor.emit();
     this.review.open();
   }
 
   /** "Marcar como publicada": opens the publish dialog. */
   protected markPublished(): void {
-    this.closeMenu(false);
+    this.closeMenu();
     this.publish.emit();
   }
 
   protected openClose(): void {
-    this.closeMenu(false);
+    this.closeMenu();
     this.cycleClose.emit();
   }
 
-  protected toggleMenu(): void {
-    if (this.open()) {
-      this.closeMenu(true);
-      return;
+  /** What the "…" menu chose. */
+  protected selected(event: Event): void {
+    const { value } = (event as CustomEvent<{ value: string }>).detail;
+    if (value === 'close') this.openClose();
+    else if (value === 'copy') void this.choose();
+    else if (value === 'versions') this.comments.tab.set('versiones');
+    else if (value === 'outline') {
+      const document = this.outline();
+      if (document) void this.store.openBranch(document.id);
     }
-    this.open.set(true);
-    afterNextRender(() => this.copyItem()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  protected closeMenu(restoreFocus: boolean): void {
-    if (!this.open()) return;
-    this.open.set(false);
-    if (restoreFocus) this.trigger()?.nativeElement.focus();
-  }
-
-  protected closeOutside(event: Event): void {
-    if (!event.composedPath().includes(this.root.nativeElement)) this.closeMenu(false);
-  }
-
-  protected onFocusOut(event: FocusEvent): void {
-    if (event.relatedTarget instanceof Node && !this.root.nativeElement.contains(event.relatedTarget)) this.closeMenu(false);
+  protected closeMenu(): void {
+    const menu = this.menu()?.nativeElement;
+    if (menu) menu.open = false;
   }
 
   protected shortcut(event: Event): void {
     if (!(event instanceof KeyboardEvent) || !this.branch() || event.repeat || event.isComposing) return;
     if (this.root.nativeElement.closest('[inert]')) return;
     event.preventDefault();
-    void this.choose(false);
+    void this.choose();
   }
 
-  protected async choose(restoreFocus = true): Promise<void> {
-    this.closeMenu(restoreFocus);
+  protected async choose(): Promise<void> {
+    this.closeMenu();
     const workId = this.store.work()?.id;
     const branch = this.branch();
     if (!workId || !branch || this.copying) return;

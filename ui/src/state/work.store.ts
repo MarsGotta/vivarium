@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
 import type { AddOption, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, MetricsDraft, OutsideChange, PublishReceipt, RootSummary, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import { es } from '../copy/es';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -95,9 +96,16 @@ export class WorkStore {
   readonly saveState = signal<SaveState>('saved');
   readonly conflict = signal<Conflict | null>(null);
   readonly resume = signal<Resuming | null>(null);
+  /** Whether the navigator and the panel are shown: kept for as long as the work is open. */
+  readonly navigatorShown = signal(true);
+  readonly panelShown = signal(true);
   readonly versions = signal<Versions | null>(null);
   readonly reading = signal<Reading | null>(null);
   readonly focusSerial = signal(0);
+  /** A root the author asked to see on the map; the map takes it and clears it. */
+  /** Whether the right panel is open beside a root card, because the author asked the AI about the root. */
+  readonly rootPanel = signal(false);
+  readonly mapRequest = signal<{ readonly root: string; readonly only: boolean } | null>(null);
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
   readonly mentionDestination = signal<{ loaded: Loaded; row: MentionRow } | null>(null);
@@ -106,7 +114,10 @@ export class WorkStore {
   readonly current = computed(() => {
     const loaded = this.loaded();
     if (!loaded) return null;
-    return { ...loaded.view, status: this.branchStatus(), planned: loaded.planned() };
+    const kind = this.work()?.documents.find((document) => document.id === loaded.view.id)?.kind;
+    // A document of the work is named in the interface's words, not by its file.
+    const named = kind ? { label: es.documents[kind], trail: [es.documents[kind]] } : {};
+    return { ...loaded.view, ...named, status: this.branchStatus(), planned: loaded.planned() };
   });
   readonly readingMinutes = computed(() => this.loaded()?.readingMinutes() ?? null);
   readonly rows = computed(() => visibleNodes(this.work()?.nodes ?? [], this.expanded()));
@@ -187,6 +198,10 @@ export class WorkStore {
 
   private showWork(work: WorkView, view: BranchView | null, resume: Resuming): void {
     this.scheduler.reset();
+    if (this.work()?.id !== work.id) {
+      this.navigatorShown.set(true);
+      this.panelShown.set(true);
+    }
     this.work.set(work);
     this.roots.setWork(work.id, work.kitName ?? '');
     const place = placeToResume(work.nodes);
@@ -252,6 +267,11 @@ export class WorkStore {
     if (loaded?.view.id === row.branchId && loaded.revision === row.revision && !this.roots.active()) {
       this.mentionDestination.set({ loaded, row });
     }
+  }
+
+  /** Asks the workspace for the map with the root selected, or with only its neighbours drawn. */
+  showOnMap(root: string, only = false): void {
+    this.mapRequest.set({ root, only });
   }
 
   openMentionRoot(id: string): Promise<void> {

@@ -15,15 +15,19 @@
             }
           </div>
         </section>
+        <ng-container [ngTemplateOutlet]="aside" />
       </div>
     } @else {
-      <section class="root-mentions mention-empty">
-        <h2>{{ copy.title }}</h2>
-        <p>{{ empty() }}</p>
-        @if (aliasEditable()) {
-          <div><ki-button variant="secondary" size="sm" (click)="addAlias.emit()"><ki-icon slot="start" name="plus" />{{ add }}</ki-button></div>
-        }
-      </section>
+      <div class="root-mention-grid plain">
+        <section class="root-mentions mention-empty">
+          <h2>{{ copy.title }}</h2>
+          <p>{{ empty() }}</p>
+          @if (aliasEditable()) {
+            <div><ki-button variant="secondary" size="sm" (click)="addAlias.emit()"><ki-icon slot="start" name="plus" />{{ add }}</ki-button></div>
+          }
+        </section>
+        <ng-container [ngTemplateOutlet]="aside" />
+      </div>
     }
 } @else {
   <section class="root-mentions mention-empty mention-pending" [attr.aria-busy]="loading()">
@@ -36,3 +40,5 @@
     }
   </section>
 }
+
+<ng-template #aside><ng-content /></ng-template>

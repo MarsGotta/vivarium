@@ -17,12 +17,12 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { KiBadge, KiButton, KiIcon } from '@kimen/angular';
+import { KiBadge } from '@kimen/angular';
 import type { Preparation } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { es, fill } from '../../copy/es';
 import { ProseEditor } from '../../editor/prose-editor';
-import { badgeWord } from '../../rules/phrases';
+import { badgeWord, branchHelp } from '../../rules/phrases';
 import { ChatStore } from '../../state/chat.store';
 import { CommentsStore } from '../../state/comments.store';
 import { DraftStore } from '../../state/draft.store';
@@ -33,15 +33,18 @@ import { SpellingStore } from '../../state/spelling.store';
 import { type Reading, WorkStore } from '../../state/work.store';
 import { DraftCard } from './draft-card';
 import { DraftNotice } from './draft-notice';
+import { Drafting, EmptyBranch, EmptyTree } from './editor-states';
+import { SelectionBar } from './selection-bar';
 import { ListenPlayer } from './listen-player';
 import { MentionController } from './mention-controller';
 import { MentionOverlay } from './mention-overlay';
-import { EditorActions } from './editor-actions';
+import { EditorTop } from './editor-top';
 import { PrepareCard } from './prepare-card';
 import { PlannedDate } from './planned-date';
 import { ResumeSection } from './resume-section';
 import { SpellingMenu } from './spelling-menu';
-import { VersionProse } from './version-prose';
+import { Toast } from './toast';
+import { VersionReader } from './version-reader';
 
 /**
  * The editor: the branch's title and status above its prose, which is edited in place, and above
@@ -52,7 +55,7 @@ import { VersionProse } from './version-prose';
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController],
-  imports: [KiBadge, KiButton, KiIcon, DraftNotice, EditorActions, ListenPlayer, MentionOverlay, PlannedDate, PrepareCard, ResumeSection, SpellingMenu, VersionProse],
+  imports: [KiBadge, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, PlannedDate, PrepareCard, ResumeSection, SpellingMenu, Toast, VersionReader],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
@@ -94,10 +97,13 @@ export class EditorPane {
   protected readonly listenCopy = es.listen;
   protected readonly commentCopy = es.comments;
   protected readonly chatCopy = es.chat;
+  protected readonly editorCopy = es.editor;
+  protected readonly draftsCopy = es.drafts;
+  protected readonly navigatorCopy = es.navigator;
   protected readonly voiceCopy = es.voice;
   protected readonly voiceNotice = signal<string | null>(null);
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly chat = inject(ChatStore);
+  protected readonly chat = inject(ChatStore);
   private readonly selection = signal<{ top: number; left: number; comment: boolean; listen: boolean } | null>(null);
   private prose: ProseEditor | null = null;
   private readonly editorReady = signal(false);
@@ -111,9 +117,42 @@ export class EditorPane {
   protected readonly listening = computed(() => this.listen.session() !== null);
   protected readonly showMentionOverlay = computed(() => !this.focusedMode() && !this.reading() && !this.listening());
   protected readonly canListen = computed(() => Boolean(this.view()?.publishable && !this.reading() && this.listen.voice()));
+  /** The row above the title: where the branch sits, and the two actions on it. The resume has none (Retomar.dc.html). */
+  protected readonly showTop = computed(() => Boolean(this.view() && !this.reading() && !this.focusedMode() && !this.resuming()));
+  protected readonly branchHelp = computed(() => branchHelp(this.store.work()?.levels ?? []));
+  /** A work with no branch at all: EstadosEditor's «Árbol vacío». */
+  protected readonly emptyTree = computed(() => {
+    const work = this.store.work();
+    return Boolean(work && work.nodes.length === 0 && !this.view() && !this.reading());
+  });
+  private readonly direction = signal<{ branchId: string; text: string } | null>(null);
+  /** An empty branch offers to ask for a draft, with what the outline says it has to move: EstadosEditor's «Rama vacía». */
+  private readonly editorFree = computed(() => Boolean(this.view() && this.editorReady() && this.prose) &&
+    !this.focusedMode() && !this.reading() && !this.listening() && !this.resuming());
+  private readonly offersDraft = computed(() => {
+    this.store.editSerial();
+    this.store.loaded();
+    if (!this.editorFree() || this.view()?.status === 'published') return false;
+    return !this.drafts.active() && this.drafts.canRequest() && !this.prose?.texts().some((text) => text.trim());
+  });
+  protected readonly emptyBranch = computed(() => {
+    if (!this.offersDraft()) return null;
+    const known = this.direction();
+    return { direction: known && known.branchId === this.view()?.id ? known.text : '' };
+  });
   protected readonly showActions = computed(() => Boolean(this.view() && !this.listening() && !this.reading() && !this.focusedMode()));
   protected readonly showHeading = computed(() => this.focusedMode() ? null : this.view());
   protected readonly listenError = computed(() => this.focusedMode() ? null : this.listen.error());
+  protected readonly listenErrorText = computed(() => {
+    const error = this.listenError();
+    if (!error) return null;
+    return error === 'settings' ? this.listenCopy.settingsError : this.listenCopy.playbackError;
+  });
+  protected readonly readingNote = computed(() => {
+    const issue = this.reading()?.issue;
+    return issue ? this.words(issue) : this.copy.note;
+  });
+  protected readonly generatingHere = computed(() => this.drafts.generating() === this.view()?.id);
   protected readonly visibleSelection = computed(() => {
     const point = this.selection();
     if (!point || this.reading() || this.focusedMode()) return null;
@@ -151,6 +190,7 @@ export class EditorPane {
       const ranges = this.chat.quotedRanges();
       if (this.editorReady()) this.prose?.showChatSelection(ranges);
     });
+    this.followDirection();
     this.followDraft();
     this.trackSpelling();
     this.followMentions();
@@ -176,6 +216,19 @@ export class EditorPane {
           this.draftCard = null;
         }
       });
+    });
+  }
+
+  private followDirection(): void {
+    effect((onCleanup) => {
+      const view = this.view();
+      const work = this.store.work();
+      if (!view || !work || !this.offersDraft()) return;
+      let active = true;
+      onCleanup(() => { active = false; });
+      void this.engine.draftDirection(work.id, view.id).then((text) => {
+        if (active) this.direction.set({ branchId: view.id, text: text.trim() });
+      }).catch(() => undefined);
     });
   }
 
@@ -298,6 +351,24 @@ export class EditorPane {
     });
   }
 
+  protected createFirstBranch(): void {
+    void this.store.optionsAround().then((options) => {
+      const first = options[0];
+      if (first) void this.store.addBranch(first);
+    });
+  }
+
+  /** Opens the chat with the request in the composer. Nothing is sent: the author does that. */
+  protected askOutline(): void {
+    if (!this.chat.connection.connected()) return;
+    this.chat.setText(this.editorCopy.outlinePrompt);
+    this.comments.tab.set('chat');
+  }
+
+  protected mark(name: 'bold' | 'italic'): void {
+    this.prose?.toggleMark(name);
+  }
+
   protected preserveSelection(event: PointerEvent): void {
     event.preventDefault();
   }
@@ -361,7 +432,7 @@ export class EditorPane {
     const rect = pane.getBoundingClientRect();
     this.selection.set({
       top: Math.max(0, selected.top - rect.top + pane.scrollTop - 38),
-      left: Math.max(0, Math.min(selected.left - rect.left, rect.width - (this.canListen() ? 222 : 126) - 96 - (this.chat.connection.connected() ? 140 : 0))),
+      left: Math.max(0, Math.min(selected.left - rect.left, rect.width - (this.canListen() ? 298 : 202) - 96 - 140)),
       comment: Boolean(prose.commentSelection()),
       listen: Boolean(prose.listenSentences(prose.listenSelection()).length),
     });

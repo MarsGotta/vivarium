@@ -28,6 +28,19 @@
   gap: 22px;
 }
 
+.root-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.root-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
 .root-header {
   display: flex;
   flex-direction: column;

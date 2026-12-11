@@ -75,19 +75,20 @@ Feature: Resuming a work where the author left it
       And it does not show "escrito al cerrar el ciclo"
 
   @assumed
-  Rule: The resume matches the design canvas, with what this change makes work
+  Rule: The resume matches the design canvas, with what this change makes work, and shows the right-hand panel as it does for any open branch (owner's decision of 2026-12-11)
 
     @brief:resume @id:resume-6
-    Scenario Outline: The resume screen looks as drawn, in <appearance>
+    Scenario Outline: The resume screen looks as drawn, with the panel, in <appearance>
       Given the appearance is <appearance>, the window is 1440 by 900 points, and the clock reads Monday 7 December 2026 at 10:00
       And the cycle close of part 1 was finished on Thursday 3 December 2026, and "where-we-are.md" is as its version saved it, with the text "Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo. Falta decidir si Iris sube al faro en el capítulo 6."
       And of the work's branch files, "part-2.md" changed last, on Thursday 3 December 2026 at 23:40
       When the author opens the work "Tidewater"
-      Then the "Dónde estamos" section and the editor below it match their drawing in "<drawing>" in layout, spacing, sizes, type, colors, icons and copy, with "escrito al cerrar el ciclo, hace 4 días" and "Lo último que escribiste, el jueves a las 23:40"
+      Then the "Dónde estamos" section and the editor below it match their drawing in "<drawing>" in layout, spacing, sizes, type, colors, icons and copy, with "escrito al cerrar el ciclo, hace 4 días" and "Lo último que escribiste, el jueves a las 23:40", each laid out in the column the drawing gives it, centered in the editor
       And where the drawing shows its own prose of part 2, the editor shows part 2's prose in the same place and style
       And of what the drawing shows there, it lacks only the control "Ocultar", which a later change brings, and the underlines of "Iris" and "la campana", which come with goal #5
+      And the right-hand panel is shown, with its tabs "Chat", "Comentarios" and "Versiones", and the regions measure and are colored as in "<workspace>", the workspace as it is drawn with the panel, so that the editor is as wide as there and the resume card and the text keep their column inside it (the drawing "<drawing>" draws no panel, and the owner decided on 2026-12-11 that the panel is shown from the first moment)
 
       Examples:
-        | appearance | drawing                             |
-        | light      | design/canvas/Retomar.dc.html       |
-        | dark       | design/canvas/OscuroRetomar.dc.html |
+        | appearance | drawing                             | workspace                        |
+        | light      | design/canvas/Retomar.dc.html       | design/canvas/Main.dc.html       |
+        | dark       | design/canvas/OscuroRetomar.dc.html | design/canvas/OscuroMain.dc.html |

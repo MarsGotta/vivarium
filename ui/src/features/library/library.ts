@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
-import { KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
+import { KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiList, KiListItem, KiTooltip } from '@kimen/angular';
 import { StoppedList } from '../bring-in';
 import { es } from '../../copy/es';
 import type { TreeDraft } from '../../engine/bindings';
@@ -15,7 +15,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-library',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiTooltip, StoppedList, TreeCard],
+  imports: [KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiList, KiListItem, KiTooltip, StoppedList, TreeCard],
   templateUrl: './library.html',
   styleUrl: './library.css',
   host: { '(window:focus)': 'refresh()' },
@@ -96,6 +96,13 @@ export class Library {
 
   protected openSettings(): void {
     void this.engine.openSettings();
+  }
+
+  protected draftSummary(draft: TreeDraft): string {
+    const seed = draft.zeed.premise.trim() ? this.copy.draftSeed.withPremise : this.copy.draftSeed.blank;
+    const count = draft.roots.length;
+    const roots = (count === 1 ? this.copy.draftRoots.one : this.copy.draftRoots.many).replace('{count}', String(count));
+    return `${seed} · ${roots}`;
   }
 
   protected outsideTitle(title: string): string {

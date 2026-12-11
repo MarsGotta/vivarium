@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { KiIcon, KiIconButton, KiInput, KiTooltip } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { es, fill } from '../../copy/es';
+import { ChatStore } from '../../state/chat.store';
 import type { RootSummary, RootType } from '../../engine/bindings';
 import { rootGroups } from '../../rules/roots';
 import { WorkStore } from '../../state/work.store';
@@ -28,12 +29,14 @@ export class RootNavigator {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly work = inject(WorkStore);
+  private readonly chat = inject(ChatStore);
   protected readonly roots = this.work.roots;
   protected readonly copy = es.roots;
   protected readonly query = signal('');
   protected readonly groupDraft = signal<string | null>(null);
   protected readonly menu = signal<'add' | 'group' | null>(null);
   protected readonly context = signal<ContextMenu | null>(null);
+  protected readonly kit = computed(() => this.roots.kitName());
   protected readonly catalogue = computed(() => this.roots.catalogue.hasValue() ? this.roots.catalogue.value() : undefined);
   protected readonly groups = computed(() => rootGroups(this.catalogue(), this.query(), this.copy.other, this.groupDraft()));
 
@@ -43,10 +46,19 @@ export class RootNavigator {
     }
   }
 
+  protected readonly menuTop = signal(0);
+  protected readonly menuLeft = signal(0);
+
   protected toggleMenu(): void {
     const open = this.menu() === null;
     this.closeMenu();
-    if (open) this.showMenu('add');
+    if (!open) return;
+    const button = this.element.nativeElement.querySelector<HTMLElement>('.root-add')?.getBoundingClientRect();
+    if (button) {
+      this.menuTop.set(button.bottom + 4);
+      this.menuLeft.set(Math.max(8, Math.min(button.right + 2 - 246, window.innerWidth - 254)));
+    }
+    this.showMenu('add');
   }
 
   protected showMenu(menu: 'add' | 'group'): void {
@@ -76,6 +88,20 @@ export class RootNavigator {
     this.closeMenu();
     await this.work.openMentionRoot(id);
     if (this.roots.view()?.summary.id === id) this.roots.aliasRequest.set(id);
+  }
+
+  protected askAbout(root: RootSummary): string {
+    return fill(this.copy.askAbout, { name: root.name });
+  }
+
+  protected onMap(root: RootSummary): void {
+    this.closeMenu();
+    this.work.showOnMap(root.id);
+  }
+
+  protected ask(root: RootSummary): void {
+    this.closeMenu();
+    this.chat.askAboutRoot(root.name);
   }
 
   protected newGroup(type: string): void {

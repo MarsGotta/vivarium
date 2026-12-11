@@ -89,3 +89,7 @@ h2 {
   display: block;
   padding-top: 0;
 }
+
+.root-mention-grid.plain {
+  padding-top: 0;
+}

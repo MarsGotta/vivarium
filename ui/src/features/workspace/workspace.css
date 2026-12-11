@@ -71,6 +71,11 @@
   margin: 0;
 }
 
+/* The drawing centres the title between its traffic lights and the exit icon, 10px right of the window's middle. */
+.focus-top .focus-title {
+  margin-inline-start: 20px;
+}
+
 .focus-top ki-icon-button {
   position: absolute;
   right: var(--vv-s4);

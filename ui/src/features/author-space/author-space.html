@@ -34,10 +34,11 @@
         @if (existing() && preview(); as folder) {
           <section class="inventory">
             <h2>{{ copy.inventory }}</h2>
-            @for (entry of folder.entries; track entry.name) {
+            @for (entry of rows(); track entry.name) {
               <div class="inventory-row">
                 <ki-icon [name]="icons[entry.kind]" [class.work]="entry.kind === 'work' || entry.kind === 'manuscript'" aria-hidden="true" />
-                <span class="entry-name">{{ entry.name }}</span><span>{{ copy[entry.kind] }}</span>
+                <span class="entry-name">{{ entry.name }}</span><span class="entry-kind">{{ copy[entry.kind] }}</span>
+                <span class="vv-meta" [hidden]="entry.kind !== 'manuscript'">{{ copy.later }}</span>
               </div>
             } @empty { <p class="inventory-row">{{ copy.inventoryEmpty }}</p> }
           </section>

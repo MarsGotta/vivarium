@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, resource, signal } from '@angular/core';
-import { KiButton } from '@kimen/angular';
+import { KiButton, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 
@@ -7,7 +7,7 @@ import { Engine } from '../../engine/engine.service';
 @Component({
   selector: 'vv-space-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, KiStatus],
   templateUrl: './space-settings.html',
   styleUrl: './panel.css',
 })

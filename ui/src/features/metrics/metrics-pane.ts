@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { KiIcon, KiOption, KiSelect } from '@kimen/angular';
+import { KiEmptyState, KiIcon, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { BranchStatus, RepeatedWord, RootMetrics } from '../../engine/bindings';
+import type { BranchStatus, RepeatedWord } from '../../engine/bindings';
 import { MetricsStore } from '../../state/metrics.store';
 import { WorkStore } from '../../state/work.store';
+import { MetricCards } from './metric-cards';
 
 @Component({
   selector: 'vv-metrics-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiOption, KiSelect],
+  imports: [KiEmptyState, KiIcon, KiOption, KiSelect, MetricCards],
   templateUrl: './metrics-pane.html',
   styleUrl: './metrics-pane.css',
 })
@@ -21,7 +22,6 @@ export class MetricsPane {
   protected readonly type = signal('');
   protected readonly report = computed(() => this.store.metrics.hasValue() ? this.store.metrics.value() : null);
   protected readonly rows = computed(() => this.report()?.roots.filter((row) => !this.type() || row.typeId === this.type()) ?? []);
-  protected readonly planted = computed(() => this.rows().filter((row) => row.plantedAt));
   private readonly part = computed(() => this.work.work()?.levels.at(-1));
 
   protected readonly craftTitle = computed(() => fill(this.copy.craftTitle, { noun: this.part()?.noun ?? this.copy.noun }));
@@ -40,15 +40,6 @@ export class MetricsPane {
   protected status(status: BranchStatus | null): string {
     if (status === 'published') return es.status.published[this.part()?.gender ?? 'feminine'];
     return status === 'draft' ? es.status.draft : '';
-  }
-
-  protected plantedCount(root: RootMetrics): string {
-    const type = this.report()?.types.find((kind) => kind.id === root.typeId)?.singular ?? this.copy.root;
-    return fill(this.copy.plantedCount, {
-      type,
-      count: String(root.count),
-      unit: root.count === 1 ? this.copy.mention : this.copy.mentionsLower,
-    });
   }
 
   protected wordLengths(lengths: readonly number[]): string {

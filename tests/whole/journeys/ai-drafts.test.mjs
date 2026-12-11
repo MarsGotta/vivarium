@@ -20,7 +20,7 @@ test('drafts-1, drafts-2 · a draft starts in an empty branch and survives prose
   withDrafts(async (browser, space, fake) => {
     const before = text(space, PART_2);
     await openDraftRequest(browser);
-    const field = await browser.$('dialog textarea');
+    const field = await browser.$('ki-dialog ki-textarea').shadow$('textarea');
     assert.match(await field.getValue(), /La salida se prepara en el muelle/);
     assert.match(await field.getValue(), /El plan lleva a Iris a la verja/);
     await field.setValue('Deja el farol junto a la verja');

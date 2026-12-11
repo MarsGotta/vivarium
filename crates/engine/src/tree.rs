@@ -17,7 +17,7 @@ use vivarium_core::{
 };
 
 use crate::error::EngineError;
-use crate::payload::{AddOption, AddParent, LevelInfo, NodeStatus};
+use crate::payload::{AddOption, AddParent, DocumentKind, LevelInfo, NodeStatus, WorkDocument};
 use crate::store;
 
 /// A branch found on disk.
@@ -265,9 +265,39 @@ pub(crate) fn valid_id(id: &str) -> bool {
         && parts.all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains('\\'))
 }
 
-/// The file a branch identifier names, when it is a Markdown file inside the work's `branches/`.
+/// The documents a work keeps at its root, in the order the navigator lists them.
+const DOCUMENTS: [(&str, DocumentKind); 4] = [
+    ("zeed.md", DocumentKind::Zeed),
+    ("tone.md", DocumentKind::Tone),
+    ("outline.md", DocumentKind::Outline),
+    ("where-we-are.md", DocumentKind::WhereWeAre),
+];
+
+/// Which document an identifier names, when it names one of the work's root documents.
+pub(crate) fn document_kind(id: &str) -> Option<DocumentKind> {
+    DOCUMENTS
+        .iter()
+        .find_map(|(name, kind)| (*name == id).then_some(*kind))
+}
+
+/// The work's documents that exist as plain files, in the order the navigator lists them.
+pub(crate) fn documents(work: &Path) -> Vec<WorkDocument> {
+    DOCUMENTS
+        .iter()
+        .filter(|(name, _)| {
+            fs::symlink_metadata(work.join(name)).is_ok_and(|found| found.file_type().is_file())
+        })
+        .map(|(name, kind)| WorkDocument {
+            id: (*name).to_owned(),
+            kind: *kind,
+        })
+        .collect()
+}
+
+/// The file an identifier names, when it is a Markdown file inside the work's `branches/` or one of
+/// the work's root documents.
 pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
-    if !valid_id(id) {
+    if !valid_id(id) && document_kind(id).is_none() {
         return None;
     }
     let path = fs::canonicalize(work.join(id)).ok()?;

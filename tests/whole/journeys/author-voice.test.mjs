@@ -134,7 +134,8 @@ test('voice-4 · the close proposes a trait and a gap, quoting the part, and the
     ['acceptClose', CURRENT, 'ai', 'claude', 'author', QUOTE, TRAIT]);
 
   await action(browser, 'Rechazar', GAP.title);
-  await (await browser.$('vv-cycle-close textarea')).setValue('Es mi estilo');
+  // voice-4: the close's reason field is a ki-textarea; its native field is in its shadow root.
+  await (await browser.$('vv-cycle-close ki-textarea').shadow$('textarea')).setValue('Es mi estilo');
   await action(browser, 'Rechazar', GAP.title);
   await waitForText(browser, 'Rechazada');
   assert.equal(text(space, DISTANCE), before[DISTANCE]);

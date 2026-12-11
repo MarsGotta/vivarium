@@ -1,31 +1,37 @@
-dialog[open] {
-  box-sizing: content-box;
-  width: 400px;
-  max-width: calc(100vw - 72px);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  border: 0;
-  border-radius: 14px;
-  padding: 18px;
-  background: var(--vv-raised);
-  color: var(--vv-ink);
+:host {
+  display: contents;
+}
+
+/* EstadosRevision.dc.html: 400 of content inside 18 of padding (436 wide), a 15-point title, 12 between rows, 14 of radius. */
+ki-dialog {
+  --ki-dialog-min-width: 436px;
+  --ki-dialog-max-width: 436px;
+  --ki-dialog-radius: 14px;
+  --ki-dialog-bg: var(--vv-raised);
+  --ki-dialog-bg-image: none;
+  --ki-dialog-border: none;
+  --ki-dialog-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.08), 0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);
+  --ki-dialog-backdrop-bg: var(--vv-dim);
+  --ki-dialog-backdrop-filter: none;
+  --ki-dialog-divider-width: 0;
+  --ki-dialog-heading-font-family: var(--vv-font-ui);
+  --ki-dialog-heading-font-size: 15px;
+  --ki-dialog-heading-line-height: 22px;
+  --ki-dialog-heading-font-weight: 600;
+  --ki-dialog-heading-padding-block-start: 18px;
+  --ki-dialog-heading-padding-block-end: 12px;
+  --ki-dialog-heading-padding-inline: 18px;
+  --ki-dialog-body-padding-block-start: 0;
+  --ki-dialog-body-padding-block-end: 0;
+  --ki-dialog-body-padding-inline: 18px;
+  --ki-dialog-footer-padding-block-start: 12px;
+  --ki-dialog-footer-padding-block-end: 18px;
+  --ki-dialog-footer-padding-inline: 18px;
+  --ki-dialog-gap: 6px;
+  --ki-dialog-fg: var(--vv-ink);
   font-family: var(--vv-font-ui);
-  box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.08), 0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);
 }
 
-dialog::backdrop {
-  background: var(--vv-dim);
-}
-
-h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+ki-dialog::part(heading) {
+  text-align: start;
 }

@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { KiIcon, KiIconButton } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { KiIcon, KiIconButton, KiKbd } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchView, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
@@ -30,7 +30,7 @@ import { TitleBar } from './title-bar';
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ListenStore, MetricsStore, DraftStore],
-  imports: [KiIcon, KiIconButton, MetricsPane, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, ReviewDialog, WorkMap, CycleCloseScreen, DraftDialog, DictationPill],
+  imports: [KiIcon, KiIconButton, KiKbd, MetricsPane, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, ReviewDialog, WorkMap, CycleCloseScreen, DraftDialog, DictationPill],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
   host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'dictationShortcut($event)' },
@@ -60,6 +60,13 @@ export class Workspace {
   protected readonly review = inject(ReviewStore);
   protected readonly mapOpen = signal(false);
   protected readonly mapScope = signal('');
+  /** The root card's «Abrir en el mapa» and the menus' «Ver en el mapa» open the map from wherever the author is. */
+  private readonly rootPanelReset = effect(() => {
+    if (!this.store.roots.active()) this.store.rootPanel.set(false);
+  });
+  private readonly mapRequested = effect(() => {
+    if (this.store.mapRequest() && !untracked(this.mapOpen)) void this.toggleMap();
+  });
   protected readonly title = computed(() => this.store.work()?.title ?? '');
   protected readonly crumb = computed(() => {
     if (this.mapOpen()) return this.mapCrumb();
@@ -68,6 +75,9 @@ export class Workspace {
     if (metrics === 'craft') return [es.metrics.title, es.metrics.craft].join(es.titleBar.crumbSeparator);
     return this.writingCrumb();
   });
+
+  protected readonly navigatorShown = this.store.navigatorShown;
+  protected readonly panelShown = this.store.panelShown;
 
   protected readonly cycleClose = signal<{ workId: string; branch: BranchView; justPublished: boolean } | null>(null);
   protected readonly publication = signal<{ workId: string; branch: BranchView } | null>(null);
@@ -114,6 +124,14 @@ export class Workspace {
 
   protected close(): void {
     void this.store.closeWork();
+  }
+
+  /** The cycle actions work on the open branch: a root, the map or the metrics give way to the editor first. */
+  protected returnToEditor(): void {
+    this.mapOpen.set(false);
+    this.metrics.view.set(null);
+    const current = this.store.current();
+    if (this.store.roots.active() && current) void this.store.openBranch(current.id);
   }
 
   protected async toggleMap(): Promise<void> {

@@ -61,7 +61,8 @@ export function fakeClaude({ state = 'connected', review = 'success', useZsh = f
 export async function goToReview(browser) {
   await eventually(async () => {
     const state = await browser.execute(() => {
-      if (document.querySelector('dialog[aria-label="Revisar"]')?.open) return 'open';
+      const asked = document.querySelector('ki-dialog[open]');
+      if (asked?.getAttribute('heading')?.startsWith('Revisar') || asked?.heading?.startsWith('Revisar')) return 'open';
       const control = document.querySelector('vv-cycle-actions ki-button');
       const button = control?.shadowRoot?.querySelector('button');
       return control?.disabled === false && button?.disabled === false ? 'ready' : 'waiting';

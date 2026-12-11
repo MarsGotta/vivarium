@@ -100,3 +100,30 @@ vv-root {
   outline: none;
   text-decoration: none;
 }
+
+/* A row of the navigator that is a button, drawn as the tree's rows are: an icon and a name. */
+.vv-row-link {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vv-row-link ki-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-ink-2);
+}
+
+.vv-row-link[aria-current='page'] {
+  background: var(--vv-moss-tint);
+}
+
+.vv-row-link:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+}

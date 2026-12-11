@@ -78,32 +78,7 @@ ki-select {
   width: 200px;
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--vv-s4);
-}
-
-.planted {
-  grid-column: 2;
-  box-sizing: border-box;
-  padding: var(--vv-s4);
-}
-
-.planted,
-.plant {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vv-s2);
-  font-size: 14px;
-}
-
-.plant strong {
-  font-weight: 700;
-}
-
-.table,
-.planted {
+.table {
   background: var(--vv-raised);
   border: 1px solid var(--vv-line);
   border-radius: var(--vv-r-lg);
@@ -266,11 +241,21 @@ strong {
 }
 
 @media (max-width: 760px) {
-  .cards {
-    grid-template-columns: 1fr;
-  }
+}
 
-  .planted {
-    grid-column: 1;
-  }
+/* El mapa está vacío / Aún no hay nada que contar, as EstadosRaiz.dc.html draws them. */
+.nothing {
+  --ki-empty-state-heading-font-family: var(--vv-font-prose);
+  --ki-empty-state-heading-size: 22px;
+  --ki-empty-state-heading-line-height: 30px;
+  --ki-empty-state-heading-weight: 500;
+  --ki-empty-state-description-fg: var(--vv-ink-2);
+  --ki-empty-state-max-width: 340px;
+  --ki-empty-state-padding: 0;
+}
+
+.nothing {
+  display: flex;
+  justify-content: center;
+  padding: var(--vv-s10) 0;
 }

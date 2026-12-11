@@ -21,11 +21,9 @@
 }
 
 .root-menu {
-  position: absolute;
-  top: 100%;
-  right: -2px;
-  width: 236px;
-  z-index: 2;
+  position: fixed;
+  width: 246px;
+  z-index: 4;
 }
 
 .root-menu ki-icon {

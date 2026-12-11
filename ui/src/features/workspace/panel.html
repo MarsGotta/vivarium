@@ -45,6 +45,7 @@
         <ki-icon name="messages-square" class="glyph" aria-hidden="true" />
         <span class="title">{{ copy.chatTitle }}</span>
         <span class="body">{{ copy.chatBody }}</span>
+        <ki-button variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
       </div>
     }
   }

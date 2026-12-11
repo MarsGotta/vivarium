@@ -172,10 +172,10 @@ test('discuss-3 · label and status filters intersect', () => visit('success', a
 test('discuss-4 · all five lenses start checked and only checked lenses reach Claude', () => visit('success', async ({ fake, open }) => {
   const browser = await open();
   await goToReview(browser);
-  assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('dialog ki-checkbox')].map((lens) =>
+  assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-checkbox')].map((lens) =>
     [lens.textContent.trim(), lens.checked])), [['Oficio', true], ['Voz', true], ['Tono', true], ['Continuidad', true], ['Norma', true]]);
   await browser.execute(() => {
-    const tone = [...document.querySelectorAll('dialog ki-checkbox')].find((item) => item.textContent.trim() === 'Tono');
+    const tone = [...document.querySelectorAll('ki-dialog[open] ki-checkbox')].find((item) => item.textContent.trim() === 'Tono');
     tone.shadowRoot.querySelector('input').click();
   });
   await page(browser, 'click', 'Revisar', 'dialog');
@@ -187,7 +187,7 @@ test('discuss-4 · a voice-only review cannot save a norm comment', () => visit(
   const browser = await open();
   await goToReview(browser);
   await browser.execute(() => {
-    for (const lens of document.querySelectorAll('dialog ki-checkbox')) {
+    for (const lens of document.querySelectorAll('ki-dialog[open] ki-checkbox')) {
       if (lens.textContent.trim() !== 'Voz') lens.shadowRoot.querySelector('input').click();
     }
   });

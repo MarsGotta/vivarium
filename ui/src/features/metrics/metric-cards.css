@@ -1,0 +1,55 @@
+:host {
+  display: contents;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--vv-s4);
+}
+
+.card {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  align-content: start;
+  box-sizing: border-box;
+  padding: var(--vv-s4);
+  font-size: 14px;
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-lg);
+}
+
+.plant {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+}
+
+.card.dormant {
+  grid-column: 1;
+}
+
+.card.pairs,
+.card.deliveries {
+  grid-column: 3;
+}
+
+strong {
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .card,
+  .card.dormant,
+  .card.pairs,
+  .card.deliveries {
+    grid-column: 1;
+  }
+}

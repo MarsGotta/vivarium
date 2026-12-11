@@ -7,6 +7,7 @@ import { StoppedCard } from './stopped-card';
   selector: 'vv-stopped-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [StoppedCard],
+  host: { style: 'display: contents' },
   template: `
     @for (offer of migration.stopped(); track offer.folder) {
       <vv-stopped-card [done]="offer.done" [total]="offer.total" [at]="offer.at" [busy]="migration.busy()"

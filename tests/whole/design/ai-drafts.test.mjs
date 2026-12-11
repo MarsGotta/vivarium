@@ -1,7 +1,7 @@
 // gdd:drafts-6
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SECOND, requestDraft, withDrafts } from '../support/ai-drafts.mjs';
+import { SECOND, openDraftRequest, requestDraft, withDrafts } from '../support/ai-drafts.mjs';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { waitForText } from '../support/claude-review.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
@@ -44,3 +44,23 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     }
   });
 }
+
+test('drafts-6 · the request dialog is a Kimen dialog as wide and as serif as Publicar draws its own, with a Kimen textarea', async () => {
+  await withDrafts(async (browser) => {
+    await sizeViewport(browser, 1440, 900);
+    await openDraftRequest(browser);
+    const dialog = await browser.execute(() => {
+      const host = document.querySelector('ki-dialog[open]');
+      const surface = host.shadowRoot.querySelector('dialog');
+      const heading = host.shadowRoot.querySelector('[part~=heading]');
+      const field = host.querySelector('ki-textarea');
+      return {
+        heading: heading.textContent.trim(), width: surface.offsetWidth, // the layout width: the box is still settling (scaled) when first measured
+        radius: getComputedStyle(surface).borderTopLeftRadius, family: getComputedStyle(heading).fontFamily.split(',')[0],
+        size: getComputedStyle(heading).fontSize, label: field.getAttribute('label'), nativeFields: host.querySelectorAll('textarea, dialog').length,
+      };
+    });
+    assert.ok(Math.abs(dialog.width - 528) <= 1, `width ${dialog.width}`);
+    assert.deepEqual({ ...dialog, width: 528 }, { heading: 'Borrador', width: 528, radius: '18px', family: 'Literata', size: '24px', label: 'Qué tiene que mover', nativeFields: 0 });
+  });
+});

@@ -49,3 +49,8 @@ export function longPlanned(date: string): string {
 export function plannedName(date: string | null): string {
   return fill(es.planned.name, { date: date ? longDate(date) : es.planned.none.toLocaleLowerCase('es') });
 }
+
+/** "viernes 12 de diciembre", the day alone. */
+export function plannedDay(date: string): string {
+  return longDate(date);
+}

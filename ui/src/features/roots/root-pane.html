@@ -5,6 +5,7 @@
       <ki-alert tone="danger" [heading]="copy.malformed">{{ copy.malformedDetail }}</ki-alert>
       <div class="root-original">{{ roots.view()?.unreadable }}</div>
     } @else {
+      <div class="root-top">
       <header class="root-header">
         <div class="root-type">
           <ki-icon class="type-icon" [name]="roots.type()?.icon ?? 'file-text'" aria-hidden="true" />
@@ -28,6 +29,13 @@
           <h1>{{ roots.view()?.summary?.name }}</h1>
         }
       </header>
+      @if (actionsFor(); as target) {
+        <div class="root-actions">
+          <ki-button variant="quaternary" size="sm" (click)="work.showOnMap(target.id)"><ki-icon slot="start" name="waypoints" />{{ copy.openOnMap }}</ki-button>
+          <ki-button variant="secondary" size="sm" (click)="chat.askAboutRoot(target.name)"><ki-icon slot="start" name="message-circle-question" />{{ copy.askAi }}</ki-button>
+        </div>
+      }
+      </div>
 
       @if (roots.issue() === 'create') {
         <ki-alert tone="danger" [heading]="copy.createFailed"></ki-alert>
@@ -62,7 +70,9 @@
         @if (roots.view(); as view) {
           <vv-root-mentions [rootId]="view.summary.id" [name]="view.summary.name"
             [aliasEditable]="view.aliasEditable" [renamed]="renamed()" [data]="report.hasValue() ? report.value() : null"
-            [loading]="report.isLoading()" (addAlias)="fields.openAlias()" />
+            [loading]="report.isLoading()" (addAlias)="fields.openAlias()">
+            <vv-root-aside [rootId]="view.summary.id" />
+          </vv-root-mentions>
         }
       }
     }

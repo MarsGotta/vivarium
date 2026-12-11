@@ -101,5 +101,14 @@ for (const [appearance, artboard] of [['light', 'Escuchar'], ['dark', 'OscuroEsc
       assert.deepEqual(shown[key], drawn[key], key);
     }
     assert.ok((await page(browser, 'shownText', 'statusBar')).includes('Leyendo en voz alta · sin IA'));
+    // The speed and voice choices are Kimen menus opening above their buttons, which keep the drawn down chevron.
+    assert.deepEqual(await browser.execute((selector) => {
+      const player = document.querySelector(selector);
+      return {
+        menus: [...player.querySelectorAll('ki-menu')].map((menu) => [menu.getAttribute('anchor'), menu.getAttribute('placement')]),
+        handBuilt: player.querySelectorAll('.vv-menu, .vv-mi').length,
+        chevrons: [...player.querySelectorAll('ki-button ki-icon')].map((icon) => icon.getAttribute('name')),
+      };
+    }, PLAYER), { menus: [['listen-speed', 'top-end'], ['listen-voice', 'top-end']], handBuilt: 0, chevrons: ['chevron-down', 'chevron-down'] });
   });
 }

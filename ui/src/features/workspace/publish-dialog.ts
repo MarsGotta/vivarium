@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { KiButton, KiIcon } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { KiButton, KiDialog, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchView, PublishInfo } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
@@ -11,16 +11,13 @@ import { ConflictDialog } from './conflict-dialog';
 @Component({
   selector: 'vv-publish-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, ConflictDialog],
+  imports: [KiButton, KiDialog, KiIcon, ConflictDialog],
   templateUrl: './publish-dialog.html',
   styleUrl: './publish-dialog.css',
-  host: { '(document:keydown.escape)': 'cancel()' },
 })
 export class PublishDialog {
   private readonly engine = inject(Engine);
   private readonly store = inject(WorkStore);
-  private readonly injector = inject(Injector);
-  private readonly cancelButton = viewChild('cancelButton', { read: ElementRef<HTMLElement> });
 
   readonly workId = input.required<string>();
   readonly branch = input.required<BranchView>();
@@ -57,7 +54,6 @@ export class PublishDialog {
   private async loadInfo(): Promise<void> {
     try {
       this.info.set(await this.engine.publishInfo(this.workId(), this.branch().id));
-      afterNextRender(() => this.cancelButton()?.nativeElement.focus(), { injector: this.injector });
     } catch {
       this.closed.emit();
     }

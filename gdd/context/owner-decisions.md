@@ -66,6 +66,11 @@ The rules are in `.agents/skills/vivarium-architecture`.
 - **A screen shows only what works** (2026-12-08). Until a change brings a feature, the controls drawn for it are not shown. Each region keeps its drawn size, and everything shown matches its drawing exactly. Each later change adds its controls where and as they are drawn. The screen never shows a button that does nothing or a figure nobody computed.
 - **Fonts ship inside the app.** Literata and Inter are bundled, although the artboards load them from Google Fonts; nothing is fetched from the network.
 
+## Workspace
+
+- **The right-hand panel is shown from the first moment** (2026-12-11). When a work opens on the resume ("Dónde estamos" and "Seguir en…"), the panel with Chat, Comentarios and Versiones is shown as it is for any open branch; the resume card and the text keep their column. Retomar.dc.html draws no panel, and this decision replaces that part of the drawing.
+- **The navigator lists the work's documents** (2026-12-11), as Navegador.dc.html draws them at the top: Semilla, Tono, Escaleta and Dónde estamos, those that exist. Choosing one opens it in the editor, editable. When a work has none, the section is not shown and takes no space.
+
 ## Repository and development
 
 - **Open source.** Everything in the repository is in English: code, documentation, commits, briefs and scenarios. The product's UI ships in Spanish.

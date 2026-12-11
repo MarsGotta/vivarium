@@ -9,13 +9,19 @@
           <div class="vv-menu-label">{{ candidate.root.name }} · {{ candidate.root.typeLabel }}</div>
           @let label = $count === 1 ? copy.open : nameLabel(copy.openNamed, candidate.root.name);
           <button #menuOpen class="vv-mi" type="button" role="menuitem" [attr.aria-keyshortcuts]="$first ? 'Meta+Enter' : null"
-            [attr.aria-label]="label" [attr.data-active]="activeMenuItem() === $index * 2 ? '' : null"
-            (focus)="activeMenuItem.set($index * 2)" (click)="mentions.open($event, candidate.mark)">{{ label }}
+            [attr.aria-label]="label" [attr.data-active]="activeMenuItem() === $index * 4 ? '' : null"
+            (focus)="activeMenuItem.set($index * 4)" (click)="mentions.open($event, candidate.mark)">{{ label }}
             @if ($first) { <span class="vv-mi-key" aria-hidden="true">{{ copy.openShortcut }}</span> }
           </button>
+          <button class="vv-mi" type="button" role="menuitem" [attr.data-active]="activeMenuItem() === $index * 4 + 1 ? '' : null"
+            (focus)="activeMenuItem.set($index * 4 + 1)" (click)="showOnMap(candidate.mark.rootId)">{{ copy.showOnMap }}</button>
+          @if (chat.connection.connected()) {
+            <button class="vv-mi" type="button" role="menuitem" [attr.data-active]="activeMenuItem() === $index * 4 + 2 ? '' : null"
+              (focus)="activeMenuItem.set($index * 4 + 2)" (click)="ask(candidate.root.name)">{{ nameLabel(copy.askAbout, candidate.root.name) }}</button>
+          }
           <div class="vv-sep" role="separator"></div>
-          <button class="vv-mi" type="button" role="menuitem" [attr.data-active]="activeMenuItem() === $index * 2 + 1 ? '' : null"
-            (focus)="activeMenuItem.set($index * 2 + 1)" (click)="mentions.dismiss(candidate.mark)">{{ nameLabel(copy.dismiss, candidate.root.name) }}</button>
+          <button class="vv-mi" type="button" role="menuitem" [attr.data-active]="activeMenuItem() === $index * 4 + 3 ? '' : null"
+            (focus)="activeMenuItem.set($index * 4 + 3)" (click)="mentions.dismiss(candidate.mark)">{{ nameLabel(copy.dismiss, candidate.root.name) }}</button>
         }
         <span class="vv-meta mention-help">{{ copy.dismissDetail }}</span>
         @if (mentions.failed()) {
@@ -42,8 +48,7 @@
         }
         <div class="mention-footer">
           <div class="mention-totals">
-            @if (count(); as total) { <span class="vv-meta">{{ total }}</span> }
-            @if (groups(); as total) { <span class="vv-meta">{{ total }}</span> }
+            @for (total of totals(); track total) { <span class="vv-meta">{{ total }}</span> }
           </div>
           <a href="#" (click)="mentions.open($event, mentions.candidates()[0]?.mark)">{{ copy.open }}</a>
         </div>

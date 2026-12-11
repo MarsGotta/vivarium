@@ -27,11 +27,15 @@ function prepareClosedWork() {
   return space;
 }
 
-/** Waits until neither "Dónde estamos" nor the offer is on the screen, and returns what is. */
+/**
+ * Waits until neither "Dónde estamos" nor the offer is in the editor's area, and returns what is. Corrected for docs-1: the
+ * navigator lists the document "Dónde estamos" as a row of its own, so the section is looked for in the editor, where the
+ * resume draws it.
+ */
 function waitForResumeToEnd(browser, message) {
   return eventually(
-    async () => ({ view: await readResume(browser, TEXT), words: await shownWords(browser) }),
-    ({ view, words }) => view.offers.length === 0 && view.headings.length === 0 && !showsPhrase(words, 'Dónde estamos') && !showsPhrase(words, OFFER),
+    async () => ({ view: await readResume(browser, TEXT), words: (await page(browser, 'shownWords', 'editor')) ?? [] }),
+    ({ view, words }) => view.offers.length === 0 && view.headings.filter((hit) => hit.inMain).length === 0 && !showsPhrase(words, 'Dónde estamos') && !showsPhrase(words, OFFER),
     { timeout: 6000, message },
   );
 }

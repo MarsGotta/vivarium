@@ -5,7 +5,7 @@
 }
 
 section {
-  margin-top: 4px;
+  margin: 4px 0 24px;
   background: var(--vv-draft);
   border: 1px dashed var(--vv-line-2);
   border-radius: 12px;

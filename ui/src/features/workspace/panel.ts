@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
-import { KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs } from '@kimen/angular';
+import { KiButton, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs } from '@kimen/angular';
 import type { KiListChangeDetail, KiListCustomEvent, KiTabsCustomEvent } from '@kimen/elements/components';
 import { es, fill } from '../../copy/es';
 import { Chat } from '../chat';
 import { ChatStore } from '../../state/chat.store';
+import { ConnectionsStore } from '../../state/connections.store';
 import { CommentsStore } from '../../state/comments.store';
 import { NOW, nowWhen, versionsOf } from '../../rules/versions';
 import { DraftStore } from '../../state/draft.store';
@@ -16,7 +17,7 @@ import { CommentPanel } from './comment-panel';
 @Component({
   selector: 'vv-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, Chat],
+  imports: [KiButton, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, Chat],
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })
@@ -25,6 +26,7 @@ export class Panel {
   private readonly comments = inject(CommentsStore);
   protected readonly drafts = inject(DraftStore);
   protected readonly chat = inject(ChatStore);
+  protected readonly connections = inject(ConnectionsStore);
   protected readonly loaded = this.store.loaded;
   protected readonly tab = computed(() => {
     const tab = this.comments.tab();

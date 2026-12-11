@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
-import type { BranchView, CloseDecision, CycleClose, ReviewStage } from '../../engine/bindings';
+import type { BranchView, CloseDecision, CloseProposal, CycleClose, ReviewStage } from '../../engine/bindings';
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { dayWords } from '../../rules/phrases';
@@ -29,6 +29,8 @@ export class CycleCloseScreen {
   readonly run = input.required<(workId: string, branchId: string, prepared: boolean) => Promise<ReviewStage>>();
   readonly closed = output<void>();
   readonly backToLibrary = output<void>();
+  readonly openMap = output<void>();
+  readonly openMetrics = output<void>();
 
   protected readonly copy = es.cycleClose;
   protected readonly view = signal<CycleClose | null>(null);
@@ -39,10 +41,15 @@ export class CycleCloseScreen {
   protected readonly now = signal(Math.floor(Date.now() / 1000));
   protected readonly groups = computed(() => {
     const proposals = this.view()?.proposals ?? [];
+    const roots = proposals.filter((proposal) => proposal.title !== null);
     return [
-      { title: es.roots.tab, items: proposals.filter((proposal) => proposal.title !== null) },
-      { title: es.resume.heading, items: proposals.filter((proposal) => proposal.title === null && proposal.voice === null) },
+      { title: es.roots.tab, counted: true, items: roots, acceptable: this.pending(roots) },
+      { title: es.resume.heading, counted: false, acceptable: false, items: proposals.filter((proposal) => proposal.title === null && proposal.voice === null) },
     ];
+  });
+  protected readonly canFinish = computed(() => {
+    const close = this.view();
+    return !this.loading() && !!close?.prepared && !!close.keepsVersions && this.stage() !== 'integrityError';
   });
   protected readonly voiceProposals = computed(() => (this.view()?.proposals ?? []).filter((proposal) => proposal.voice !== null));
   protected readonly crumb = computed(() => {
@@ -113,6 +120,28 @@ export class CycleCloseScreen {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** "Aceptar el grupo": accepts, one by one and as proposed, every proposal of the group still pending. */
+  protected async acceptGroup(items: readonly CloseProposal[]): Promise<void> {
+    if (this.saving()) return;
+    this.notice.set(null);
+    this.saving.set(true);
+    try {
+      for (const { id, status } of items) {
+        if (status === 'pending') await this.engine.decideCycleClose(this.workId(), this.branch().id, id, { kind: 'accept', edited: null });
+      }
+    } catch (error) {
+      this.notice.set(error instanceof EngineError && error.code === 'externalEditConflict'
+        ? this.copy.stale : this.copy.decisionFailed);
+    } finally {
+      await this.reload().catch(() => undefined);
+      this.saving.set(false);
+    }
+  }
+
+  protected pending(items: readonly CloseProposal[]): boolean {
+    return items.some((proposal) => proposal.status === 'pending');
   }
 
   protected escape(): void {

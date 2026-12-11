@@ -91,7 +91,9 @@ pub(crate) fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
     let kit_name = matches_kit(front, kit).then(|| kit.name.clone());
     let form = field(front, "x-vivarium-form");
     let work_kit = for_form(kit, form.as_deref().unwrap_or_default());
-    let next_planned = next_planned(&tree::scan(folder, &work_kit), &work_kit);
+    let nodes = tree::scan(folder, &work_kit);
+    let next_planned = next_planned(&nodes, &work_kit);
+    let (outline, following) = (outline(&nodes), following(folder, &nodes));
     Some(WorkSummary {
         title: field(front, "title").unwrap_or_else(|| id.clone()),
         id,
@@ -108,7 +110,27 @@ pub(crate) fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
         missing: false,
         changed_outside: false,
         next_planned,
+        outline,
+        following,
     })
+}
+
+/// The count of branches in the outermost level, with that level's noun.
+fn outline(nodes: &[Node]) -> Option<String> {
+    let top: Vec<_> = nodes.iter().filter(|node| node.parent.is_none()).collect();
+    let first = top.first()?;
+    let noun = if top.len() == 1 {
+        &first.level.noun
+    } else {
+        &first.level.plural
+    };
+    Some(format!("{} {noun}", top.len()))
+}
+
+/// The labels of the branch whose file changed last and of those around it.
+fn following(work: &Path, nodes: &[Node]) -> Option<String> {
+    let (at, _) = tree::last_changed(work, nodes)?;
+    Some(tree::trail(nodes, at).join(" · "))
 }
 
 /// The day of the work's next planned delivery: the earliest one among the branches that are not
@@ -216,6 +238,24 @@ mod tests {
         let kit = kit();
         let nodes = tree::scan(&work, &kit);
         assert_eq!(next_planned(&nodes, &kit).as_deref(), Some("2026-12-12"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_work_lists_how_many_branches_it_has_and_where_the_author_last_wrote()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (_space, work) = space_with(&[
+            ("part-1.md", branch("part", "stable", None)),
+            ("part-2.md", branch("part", "draft", None)),
+        ])?;
+        let kit = kit();
+        let work = fs::canonicalize(work)?;
+        let nodes = tree::scan(&work, &kit);
+        assert_eq!(outline(&nodes).as_deref(), Some("2 partes"));
+        let last = following(&work, &nodes).ok_or("no branch was followed")?;
+        assert!(last.starts_with("Parte ("), "{last}");
+        assert_eq!(outline(&[]), None);
+        assert_eq!(following(&work, &[]), None);
         Ok(())
     }
 

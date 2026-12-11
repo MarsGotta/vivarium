@@ -131,6 +131,13 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       assert.ok(twin, `the artboard draws the section "${row.text}"`);
       same({ ...row, color: '', icon: row.icon && row.icon.slice(0, 2) }, { ...twin, color: '', icon: twin.icon && twin.icon.slice(0, 2) }, `the section "${row.text}"`);
     }
+    // Every section row draws its glyph: an icon that is not registered stays an empty element.
+    const emptyIcons = await browser.execute(() => [...document.querySelectorAll('nav[aria-label] ki-icon')]
+      .filter((icon) => !icon.shadowRoot?.querySelector('svg')).map((icon) => icon.getAttribute('name')));
+    assert.deepEqual(emptyIcons, [], 'every settings row shows its glyph');
+    // Salud del proyecto is a ki-list of ki-list-item rows, as Ajustes.dc.html draws it.
+    await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-health-settings ki-list ki-list-item ki-status[slot="start"]'))),
+      Boolean, { message: 'the health checks as list items with a leading status' });
     await checkContrast(browser, 'Modelos y salud', ['Ajustes', 'Modelos y salud', 'Qué modelo hace cada tarea', 'Chat', 'Consistencia', 'Claude',
       'Pulir mi voz', 'Salud del proyecto', 'Comprobaciones sin IA. Nunca impiden escribir.']);
 
@@ -149,6 +156,9 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
 
     await goToSection(browser, 'Espacio de autoría', 'Elegir otra carpeta…');
     samePanel(await browser.execute(panel, 'Espacio de autoría'), await sectionsBoard.evaluate(panel, 'Espacio de autoría'), 'Espacio de autoría');
+    assert.ok(await browser.execute(() => [...document.querySelectorAll('vv-space-settings .line')].some((line) =>
+      line.textContent.includes('Versiones') && line.textContent.includes('Se guardan en esta carpeta') && line.querySelector('ki-status[tone="success"]'))),
+    'the Versiones row with its green status is drawn');
     await checkContrast(browser, 'Espacio de autoría', ['Carpeta', 'Cambiar de espacio', 'Elegir otra carpeta…', 'Todo es Markdown']);
   });
 

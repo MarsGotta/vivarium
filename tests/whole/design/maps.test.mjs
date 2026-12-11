@@ -1,9 +1,13 @@
 // gdd:maps-6
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
+import assert from 'node:assert/strict';
 import { Differences, sizeViewport } from '../support/design-page.mjs';
+import { launchApp } from '../support/app.mjs';
+import { openMetrics } from '../support/metrics.mjs';
 import { inMaps, openMap } from '../support/maps.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { makeSpace, removeSpace } from '../support/space.mjs';
+import { eventually, openWork, page } from '../support/ui.mjs';
 
 function measure() {
   const main = document.querySelector('vv-map main') ?? document.querySelector('main');
@@ -71,3 +75,34 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     }
   });
 }
+
+// EstadosRaiz draws a work without roots as a composed empty state (icon, serif title, explanation), in the map and in the metrics.
+test('maps-6 · a work without roots shows the drawn empty states in the map and in the metrics', async () => {
+  const space = makeSpace();
+  let app;
+  try {
+    app = await launchApp(space, {});
+    const { browser } = app;
+    await openWork(browser);
+    await page(browser, 'click', 'Mapa', 'titleBar');
+    const state = (selector) => eventually(() => browser.execute((selector) => {
+      const empty = document.querySelector(selector);
+      if (!empty) return null;
+      return { icon: Boolean(empty.iconName ?? empty.getAttribute('icon-name')), heading: empty.heading ?? empty.getAttribute('heading'), text: empty.textContent.trim() };
+    }, selector), Boolean, { message: `the empty state ${selector}` });
+    const map = await state('vv-map ki-empty-state');
+    assert.equal(map.heading, 'El mapa está vacío');
+    assert.match(map.text, /Las raíces aparecen aquí/);
+    assert.ok(map.icon, 'the map empty state draws its icon');
+    await openMetrics(browser);
+    const metrics = await state('vv-metrics-pane ki-empty-state');
+    assert.equal(metrics.heading, 'Aún no hay nada que contar');
+    assert.match(metrics.text, /Las métricas cuentan menciones/);
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      removeSpace(space);
+    }
+  }
+});

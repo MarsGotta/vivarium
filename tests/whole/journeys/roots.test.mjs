@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { launchApp } from '../support/app.mjs';
+import { fakeClaude } from '../support/claude-review.mjs';
 import { choosePlace, editInput, inRoots, MALFORMED, NORA, openRoot, openRootView, ROOTS } from '../support/roots.mjs';
-import { bytes, frontMatterFields, splitBranch, text } from '../support/space.mjs';
-import { closeWork, eventually, page, type } from '../support/ui.mjs';
+import { bytes, frontMatterFields, makeSpace, removeSpace, splitBranch, text } from '../support/space.mjs';
+import { closeWork, eventually, openWork, page, type } from '../support/ui.mjs';
 
 const rows = (browser) => browser.execute(() => [...document.querySelectorAll('.root-row')].map((row) => row.textContent.trim()));
 const role = 'textarea[aria-label="Papel"]';
@@ -195,10 +197,53 @@ test('roots-7 · the navigator, card and new-root step show the available action
   const card = await page(browser, 'shownText', 'editor');
   assert.match(card, /Añadir alias/);
   // mentions-5 now provides the Mentions section. roots-7 still hides the pending root features.
-  assert.doesNotMatch(card, /Enlaces|Historial|Abrir en el mapa|Preguntar a la IA/);
+  // Owner decision of 2026-12-11: a drawn part is shown whenever the app already has what it needs. The map and the chat exist,
+  // so the root card offers both; Enlaces and Historial appear when the map draws a line or the file has versions.
+  assert.match(card, /Abrir en el mapa/);
+  assert.match(card, /Preguntar a la IA/);
   await choosePlace(browser);
   const step = await page(browser, 'shownText', 'editor');
   assert.match(step, /plantilla de Narrativa larga/);
   assert.match(step, /Cómo se siente estar ahí/);
   assert.doesNotMatch(step, /Pedir a la IA/);
+}));
+
+test('roots-7 · the root card opens its place on the map and asks the AI with the root named, sending nothing (owner decision of 2026-12-11)', async () => {
+  const space = makeSpace({ additions: [['roots', ROOTS]] });
+  const fake = fakeClaude({ review: 'ok' });
+  let app;
+  try {
+    app = await launchApp(space, { env: fake.env });
+    const { browser } = app;
+    await openWork(browser);
+    await page(browser, 'click', 'Raíces', 'navigator');
+    await openRoot(browser, 'Nora Vance');
+    await browser.execute(() => [...document.querySelectorAll('vv-root-pane ki-button')].find((button) => button.textContent.includes('Preguntar a la IA')).click());
+    const composer = await eventually(() => browser.execute(() => document.querySelector('vv-chat-composer textarea')?.value ?? null),
+      (value) => value?.startsWith('Sobre «Nora Vance»'), { message: 'the composer to name the root' });
+    assert.equal(composer, 'Sobre «Nora Vance»: ');
+    await browser.execute(() => [...document.querySelectorAll('vv-root-pane ki-button')].find((button) => button.textContent.includes('Abrir en el mapa')).click());
+    await eventually(() => browser.execute(() => document.querySelector('vv-map .vv-node button.selected')?.textContent.trim() ?? null),
+      (name) => name === 'Nora Vance', { message: 'the map to open with Nora Vance selected' });
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      fake.close();
+      removeSpace(space);
+    }
+  }
+});
+
+test('roots-7 · the root card lists the lines the map draws to it and its context menu offers the map and the AI', () => inRoots(async (browser) => {
+  await openRoot(browser, 'Nora Vance');
+  const aside = await eventually(() => browser.execute(() => document.querySelector('vv-root-aside')?.innerText ?? ''),
+    (text) => text.includes('Enlaces'), { message: 'the links of the root' });
+  assert.match(aside, /Sale de|Llega a/);
+  await browser.execute(() => [...document.querySelectorAll('.root-row')].find((item) => item.textContent.trim() === 'Nora Vance')
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+  const menu = await eventually(() => browser.execute(() => document.querySelector('.root-context')?.innerText ?? ''),
+    (text) => text.includes('Ver en el mapa'), { message: 'the root context menu' });
+  assert.match(menu, /Preguntar a la IA sobre Nora Vance/);
+  assert.doesNotMatch(menu, /Marcar como obsoleta|Nueva relación/);
 }));

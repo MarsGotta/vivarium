@@ -88,6 +88,7 @@ export class Engine {
   readonly branchPreparation = client.branchPreparation;
   readonly addBranch = client.addBranch;
   readonly branchVersions = client.branchVersions;
+  readonly rootVersions = client.rootVersions;
   readonly versionText = client.versionText;
   readonly restoreVersion = client.restoreVersion;
   readonly onVersionsChanged = client.onVersionsChanged;

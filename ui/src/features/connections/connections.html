@@ -45,6 +45,13 @@
           }
           <vv-dictation-card />
         </div>
+        @if (!store.anyConnected()) {
+          @if (store.codexState() && store.codexState() !== 'missing') {
+            <ki-alert tone="info">{{ copy.codexTrial }}</ki-alert>
+          } @else {
+            <p class="one-is-enough">{{ copy.oneIsEnough }}</p>
+          }
+        }
         <div class="continue">
           <ki-button variant="primary" [disabled]="!store.anyConnected()" (click)="store.close()">{{ copy.next }}</ki-button>
           <ki-button variant="quaternary" (click)="store.close(true)">{{ copy.without }}</ki-button>

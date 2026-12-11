@@ -1,4 +1,5 @@
 :host {
+  box-sizing: border-box;
   flex: 1 1 400px; min-width: 0; overflow: auto; border-left: 1px solid var(--vv-line);
   background: var(--vv-window); padding: 24px 20px; display: flex; flex-direction: column; gap: 24px;
 }

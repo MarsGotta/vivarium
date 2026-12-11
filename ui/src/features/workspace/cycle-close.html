@@ -1,5 +1,5 @@
 <vv-title-bar [work]="work()" [crumb]="crumb()" [closingCycle]="true" [busy]="loading() || saving()"
-  (returnToEditor)="closed.emit()" (closed)="!saving() && backToLibrary.emit()" />
+  (returnToEditor)="closed.emit()" (mapToggled)="openMap.emit()" (toggleMetrics)="openMetrics.emit()" (closed)="!saving() && backToLibrary.emit()" />
 <main>
   <div class="content">
     <div class="intro">
@@ -25,7 +25,12 @@
           @for (group of groups(); track group.title) {
             @if (group.items.length) {
               <section>
-                <div class="group-heading"><h2>{{ group.title }} <span class="vv-meta">{{ group.items.length }}</span></h2></div>
+                <div class="group-heading">
+                  <h2>{{ group.title }}@if (group.counted) {&ngsp;<span class="vv-meta">{{ group.items.length }}</span>}</h2>
+                  @if (group.acceptable) {
+                    <ki-button variant="ghost" size="xs" [disabled]="saving()" (click)="acceptGroup(group.items)">{{ copy.acceptGroup }}</ki-button>
+                  }
+                </div>
                 @for (proposal of group.items; track proposal.id) {
                   <vv-close-proposal [proposal]="proposal" [busy]="saving()"
                     (decision)="choose(proposal.id, $event)" />
@@ -49,10 +54,8 @@
     }
     <div class="grow"></div>
     <ki-button variant="quaternary" size="sm" [disabled]="saving()" (click)="closed.emit()">{{ copy.later }}</ki-button>
-    @if (view(); as close) {
-      @if (!loading() && close.prepared && close.keepsVersions && stage() !== 'integrityError') {
-        <ki-button variant="primary" size="sm" [disabled]="saving()" (click)="finish()">{{ finishText(close.version) }}</ki-button>
-      }
+    @if (canFinish()) {
+      <ki-button variant="primary" size="sm" [disabled]="saving()" (click)="finish()">{{ finishText(view()?.version ?? '') }}</ki-button>
     }
   </div>
 </div>

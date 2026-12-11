@@ -193,7 +193,7 @@ for (const edited of [false, true]) {
     const expected = edited ? TEXT.replace('asomar', 'salir') : TEXT;
     if (edited) {
       await action(browser, 'Editar', stateTarget);
-      const input = await browser.$('vv-cycle-close textarea');
+      const input = await browser.$('vv-cycle-close ki-textarea').shadow$('textarea');
       await input.setValue(expected);
     }
     await accept(browser, stateTarget);
@@ -213,7 +213,7 @@ for (const reason of ['Todavía no lo ha visto', '']) {
     await ready(browser);
     const before = authorFiles(space);
     await action(browser, 'Rechazar', rootTarget);
-    if (reason) await (await browser.$('vv-cycle-close textarea')).setValue(reason);
+    if (reason) await (await browser.$('vv-cycle-close ki-textarea').shadow$('textarea')).setValue(reason);
     await action(browser, 'Rechazar', rootTarget);
     await waitForText(browser, 'Rechazada');
     assert.deepEqual(authorFiles(space), before);
@@ -389,10 +389,10 @@ test('close-6 · editing one word keeps the other bytes in a multiline proposal'
   const original = 'Nora no suelta las cartas;\r\nIris ha visto el cordel asomar\r\ndel abrigo.';
   await action(browser, 'Editar', stateTarget);
   await browser.execute(() => {
-    const input = document.querySelector('vv-cycle-close textarea');
+    const input = document.querySelector('vv-cycle-close ki-textarea').shadowRoot.querySelector('textarea');
     const start = input.value.indexOf('asomar');
     input.setRangeText('salir', start, start + 'asomar'.length);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   });
   await accept(browser, stateTarget);
   await waitForText(browser, '1 de 2 aceptadas');

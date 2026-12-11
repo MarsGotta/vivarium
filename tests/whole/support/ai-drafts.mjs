@@ -27,7 +27,7 @@ export async function withDrafts(run, { appearance, review = 'draft-first', prep
 export async function openDraftRequest(browser) {
   await eventually(async () => {
     const state = await browser.execute(() => {
-      if (document.querySelector('dialog[aria-label="Pedir borrador"]')?.open) return 'open';
+      if (document.querySelector('ki-dialog[open][heading="Borrador"]')) return 'open';
       const button = [...document.querySelectorAll('vv-cycle-actions ki-button')]
         .find((button) => button.textContent.trim() === 'Borrador');
       return button?.shadowRoot?.querySelector('button')?.disabled === false ? 'ready' : 'waiting';

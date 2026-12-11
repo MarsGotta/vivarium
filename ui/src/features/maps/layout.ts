@@ -87,3 +87,17 @@ export function rootConnections(root: PlacedNode, layout: MapLayout, types: Root
     return total ? [`${total} ${(total === 1 ? type.label : type.plural).toLocaleLowerCase('es')}`] : [];
   }).join(' · ');
 }
+
+/** The map with only one root and the roots a line joins it to. */
+export function neighbours(view: MapView, id: string): MapView {
+  const keep = new Set([id]);
+  for (const { from, to } of view.edges) {
+    if (from === id) keep.add(to);
+    if (to === id) keep.add(from);
+  }
+  return {
+    ...view,
+    nodes: view.nodes.filter(({ root }) => keep.has(root.id)),
+    edges: view.edges.filter(({ from, to }) => keep.has(from) && keep.has(to)),
+  };
+}

@@ -12,44 +12,26 @@
       </ki-icon-button>
       <span class="sentence">{{ count() }}</span>
       <div class="grow"></div>
-      <div class="choice">
-        <ki-button #speedTrigger variant="quaternary" size="xs" [expanded]="menu() === 'speed'" [disabled]="listen.saving()" (click)="toggleMenu('speed')">
-          {{ speedText(listen.settings().speed) }}<ki-icon slot="end" [name]="menu() === 'speed' ? 'chevron-up' : 'chevron-down'" />
-        </ki-button>
-        @if (menu() === 'speed') {
-          <div class="vv-menu options" role="group" [attr.aria-label]="copy.speed" #choices>
-            <div class="vv-menu-label">{{ copy.speed }}</div>
-            @for (speed of speeds; track speed) {
-              <button type="button" class="vv-mi" [attr.data-active]="speed === listen.settings().speed ? '' : null"
-                [attr.aria-pressed]="speed === listen.settings().speed" (click)="chooseSpeed(speed)">
-                <span class="vv-mi-check">
-                  @if (speed === listen.settings().speed) { <ki-icon name="check" aria-hidden="true" /> }
-                </span>
-                {{ speedText(speed) }}
-              </button>
-            }
-          </div>
-        }
-      </div>
-      <div class="choice">
-        <ki-button #voiceTrigger variant="quaternary" size="xs" [expanded]="menu() === 'voice'" [disabled]="listen.saving()" (click)="toggleMenu('voice')">
-          {{ listen.voice()?.name }}<ki-icon slot="end" [name]="menu() === 'voice' ? 'chevron-up' : 'chevron-down'" />
-        </ki-button>
-        @if (menu() === 'voice') {
-          <div class="vv-menu options voices" role="group" [attr.aria-label]="copy.voice" #choices>
-            <div class="vv-menu-label">{{ voiceMenuLabel() }}</div>
-            @for (voice of listen.voices(); track voice.id) {
-              <button type="button" class="vv-mi" [attr.data-active]="voice.id === listen.voice()?.id ? '' : null"
-                [attr.aria-pressed]="voice.id === listen.voice()?.id" (click)="chooseVoice(voice.id)">
-                <span class="vv-mi-check">
-                  @if (voice.id === listen.voice()?.id) { <ki-icon name="check" aria-hidden="true" /> }
-                </span>
-                <span>{{ voice.name }}</span><span class="vv-mi-key">{{ region(voice) }}</span>
-              </button>
-            }
-          </div>
-        }
-      </div>
+      <ki-button id="listen-speed" variant="quaternary" size="xs" [disabled]="listen.saving()">
+        {{ speedText(listen.settings().speed) }}<ki-icon slot="end" name="chevron-down" />
+      </ki-button>
+      <ki-menu anchor="listen-speed" placement="top-end" [label]="copy.speed" (ki-select)="chooseSpeed($event)">
+        <ki-menu-group [label]="copy.speed">
+          @for (speed of speeds; track speed) {
+            <ki-menu-item type="radio" [value]="'' + speed" [checked]="speed === listen.settings().speed">{{ speedText(speed) }}</ki-menu-item>
+          }
+        </ki-menu-group>
+      </ki-menu>
+      <ki-button id="listen-voice" variant="quaternary" size="xs" [disabled]="listen.saving()">
+        {{ listen.voice()?.name }}<ki-icon slot="end" name="chevron-down" />
+      </ki-button>
+      <ki-menu anchor="listen-voice" placement="top-end" [label]="copy.voice" (ki-select)="chooseVoice($event)">
+        <ki-menu-group [label]="voiceMenuLabel()">
+          @for (voice of listen.voices(); track voice.id) {
+            <ki-menu-item type="radio" [value]="voice.id" [shortcut]="region(voice) ?? ''" [checked]="voice.id === listen.voice()?.id">{{ voice.name }}</ki-menu-item>
+          }
+        </ki-menu-group>
+      </ki-menu>
       <ki-icon-button variant="quaternary" size="sm" [label]="copy.stop" (click)="listen.stop()">
         <ki-icon name="x" />
       </ki-icon-button>

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, viewChild, type ElementRef } from '@angular/core';
-import { KiAlert, KiButton, KiIcon, KiIconButton, KiTextarea } from '@kimen/angular';
+import { KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { NewTreeOptions, RootDecision, TreeDraft, TreeReply, Zeed } from '../../engine/bindings';
 import { EngineError } from '../../engine/client';
@@ -14,7 +14,7 @@ const blankZeed: Zeed = { premise: '', centralProblem: '', intention: '' };
 @Component({
   selector: 'vv-new-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiIcon, KiIconButton, KiTextarea, TreeDetails, TreeSeed],
+  imports: [KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea, TreeDetails, TreeSeed],
   templateUrl: './new-tree.html',
   styleUrls: ['../../styles/wizard.css', './new-tree.css'],
 })
