@@ -30,7 +30,12 @@ const NEVER = 600_000;
 async function openPart2(browser) {
   await openWork(browser);
   await expandAll(browser);
-  return openBranch(browser, 'Parte (II)');
+  const shown = await openBranch(browser, 'Parte (II)');
+  // Corrected for versions-3 and versions-8, which start "with the resume offer gone": part 2 is already open under the offer, so
+  // choosing it returns at once, and its reload ends the offer a moment later. With the panel now shown during the resume, the checks
+  // went on while that reload was in flight, and it closed a version being read. They wait for the offer to be gone first.
+  await eventually(() => page(browser, 'shownWords', 'editor'), (words) => !words.some((word) => /^Seguir en\b/.test(word)), { message: 'the resume offer gone' });
+  return shown;
 }
 
 /**
@@ -342,6 +347,8 @@ test('versions-8 · recovering keeps the unversioned draft and the recovered byt
     });
     assert.ok(before.every((version) => !bytesOf(space, version.id, PART_2).equals(draft)), 'the draft is already in history');
     await readVersion(browser, AUTOMATIC);
+    // The button waits for the version's text, and for the editor to be free: a click before that does nothing.
+    await eventually(() => page(browser, 'isDisabled', 'Recuperar esta versión', 'editor'), (disabled) => disabled === false, { message: 'the recover button enabled' });
     await page(browser, 'click', 'Recuperar esta versión', 'editor');
     await eventually(() => bytes(space, PART_2), (current) => current.equals(wanted), {
       timeout: 8000, message: 'part-2.md holding the selected bytes',

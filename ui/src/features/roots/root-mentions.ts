@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
@@ -8,7 +9,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-root-mentions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon],
+  imports: [KiButton, KiIcon, NgTemplateOutlet],
   templateUrl: './root-mentions.html',
   styleUrl: './root-mentions.css',
 })

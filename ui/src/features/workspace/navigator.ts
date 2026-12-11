@@ -1,31 +1,36 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
+import { KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiTab, KiTabPanel, KiTabs, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { AddOption, BranchMove, BranchNode } from '../../engine/bindings';
 import { addTip, branchHelp, levelsHeading, newBranchLabel, statusWord } from '../../rules/phrases';
 import { type RowAction, indentOf, neighbour, rowKey } from '../../rules/tree';
+import { ChatStore } from '../../state/chat.store';
+import { CommentsStore } from '../../state/comments.store';
 import { WorkStore } from '../../state/work.store';
 import { RootNavigator } from '../roots';
+import { NavigatorDocuments } from './navigator-documents';
+import { NavigatorFooter } from './navigator-footer';
 
 /** The navigator: the work's branches nested by level, and the «+» that adds one. */
 @Component({
   selector: 'vv-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip, RootNavigator],
+  imports: [KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiTab, KiTabPanel, KiTabs, KiTooltip, NavigatorDocuments, NavigatorFooter, RootNavigator],
   templateUrl: './navigator.html',
   styleUrl: './navigator.css',
   host: {
-    '(document:pointerdown)': 'closeMenuOutside($event)',
     '(document:keydown.escape)': 'cancel()',
   },
 })
 export class Navigator {
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
   protected readonly store = inject(WorkStore);
   protected readonly copy = es.navigator;
   protected readonly rootsTab = es.roots.tab;
-  protected readonly menu = signal<AddOption[] | null>(null);
+  protected readonly chat = inject(ChatStore);
+  private readonly comments = inject(CommentsStore);
+  /** Where a branch can be added, around the open one: kept current so the menu opens at once. */
+  protected readonly options = signal<AddOption[]>([]);
 
   protected readonly dragged = signal<BranchNode | null>(null);
   protected readonly dropTarget = signal<{ id: string; kind: 'into' | 'before' | 'after' } | null>(null);
@@ -36,6 +41,16 @@ export class Navigator {
   protected readonly help = computed(() => branchHelp(this.levels()));
   protected readonly addHelp = computed(() => addTip(this.levels()));
   protected readonly near = computed(() => fill(this.copy.near, { label: this.store.current()?.label ?? '' }));
+
+  constructor() {
+    effect((onCleanup) => {
+      let current = true;
+      onCleanup(() => { current = false; });
+      void this.store.optionsAround().then((options) => {
+        if (current) this.options.set(options);
+      }).catch(() => undefined);
+    });
+  }
 
   protected indent(node: BranchNode): number {
     return indentOf(node);
@@ -133,7 +148,6 @@ export class Navigator {
   }
 
   protected cancel(): void {
-    this.closeMenu();
     this.endDrag();
   }
 
@@ -163,28 +177,16 @@ export class Navigator {
     }
   }
 
-  protected async toggleMenu(): Promise<void> {
-    if (this.menu() !== null) {
-      this.closeMenu();
+  /** What the «+» menu chose: a place for a new branch, or the outline asked of the AI. */
+  protected chosen(event: Event): void {
+    const { value } = (event as CustomEvent<{ value: string }>).detail;
+    if (value === 'outline') {
+      this.chat.setText(es.editor.outlinePrompt);
+      this.comments.tab.set('chat');
       return;
     }
-    this.menu.set(await this.store.optionsAround());
-    afterNextRender(() => this.root.nativeElement.querySelector<HTMLElement>('.vv-mi')?.focus(), { injector: this.injector });
-  }
-
-  protected choose(option: AddOption): void {
-    this.closeMenu();
-    void this.store.addBranch(option);
-  }
-
-  protected closeMenu(): void {
-    this.menu.set(null);
-  }
-
-  protected closeMenuOutside(event: Event): void {
-    const target = event.target;
-    if (this.menu() === null || !(target instanceof Node)) return;
-    if (!this.root.nativeElement.querySelector('.tree-head')?.contains(target)) this.closeMenu();
+    const option = this.options().find((candidate) => this.optionKey(candidate) === value);
+    if (option) void this.store.addBranch(option);
   }
 
   private apply(action: Exclude<RowAction, 'none'>, node: BranchNode): void {

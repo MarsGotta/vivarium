@@ -8,19 +8,22 @@ import { WorkStore } from '../../state/work.store';
 import { ProseEditor } from '../../editor/prose-editor';
 import { RootStore } from '../../state/root.store';
 import { RootFields } from './root-fields';
+import { RootAside } from './root-aside';
 import { RootMentions } from './root-mentions';
+import { ChatStore } from '../../state/chat.store';
 
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootFields, RootMentions],
+  imports: [KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootFields, RootMentions],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })
 export class RootPane {
   protected readonly roots = inject(RootStore);
   private readonly engine = inject(Engine);
-  private readonly work = inject(WorkStore);
+  protected readonly work = inject(WorkStore);
+  protected readonly chat = inject(ChatStore);
   private readonly comments = inject(CommentsStore);
   protected readonly report = resource({
     params: () => {
@@ -42,6 +45,10 @@ export class RootPane {
       return [{ name, first, heading: fill(single ? this.copy.formerWarningOne : this.copy.formerWarning, { name, count }),
         action: fill(single ? this.copy.formerReviewOne : this.copy.formerReview, { count }) }];
     });
+  });
+  protected readonly actionsFor = computed(() => {
+    const summary = this.roots.draft() ? null : this.roots.view()?.summary;
+    return summary ? { id: summary.id, name: summary.name } : null;
   });
   protected readonly renamed = computed(() => Boolean(this.roots.view()?.summary.formerNames.length));
   protected readonly copy = es.roots;

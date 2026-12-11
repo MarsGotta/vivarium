@@ -20,20 +20,10 @@
     </div>
 
     @if (report(); as data) {
-      @if (store.view() === 'roots') {
-        <div class="cards">
-          <section class="planted">
-            <h2 class="vv-eyebrow">{{ copy.planted }}</h2>
-            @for (root of planted(); track root.id) {
-              <div class="plant">
-                <span><strong>{{ root.name }}</strong> · {{ copy.since }} {{ root.plantedAt }}</span>
-                <span class="vv-meta">{{ plantedCount(root) }}</span>
-              </div>
-            } @empty {
-              <span class="vv-meta">{{ copy.noPlanted }}</span>
-            }
-          </section>
-        </div>
+      @if (store.view() === 'roots' && !data.roots.length) {
+        <ki-empty-state class="nothing" icon-name="chart-column" [heading]="copy.nothingTitle" role="status">{{ copy.nothingDetail }}</ki-empty-state>
+      } @else if (store.view() === 'roots') {
+        <vv-metric-cards view="roots" [report]="data" [rows]="rows()" />
         <div class="table" role="table" [attr.aria-label]="copy.table">
           <div class="table-row headings" role="row">
             <span role="columnheader">{{ copy.root }}</span>
@@ -97,6 +87,7 @@
             <p class="empty">{{ copy.noParts }}</p>
           }
         </div>
+        <vv-metric-cards view="craft" [report]="data" [rows]="rows()" />
       }
     } @else {
       <p class="empty" role="status">{{ statusMessage() }}</p>

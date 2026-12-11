@@ -33,6 +33,18 @@ pub struct WorkMetrics {
     pub(crate) group_label: String,
     pub(crate) part_label: String,
     pub(crate) types: Vec<MetricType>,
+    pub(crate) pairs: Vec<RootPair>,
+}
+
+/// Two roots of one type that are named in the same branch files, and how many files they share.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootPair {
+    first_id: String,
+    first_name: String,
+    second_id: String,
+    second_name: String,
+    count: usize,
 }
 
 /// A metric's root type as labelled by the kit.
@@ -81,7 +93,7 @@ pub struct CraftRow {
 }
 
 /// Indexed measurements keyed by the saved branch revision.
-#[derive(Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexedCraft {
     minutes: usize,
@@ -91,7 +103,7 @@ pub struct IndexedCraft {
 }
 
 /// A word that appears more than once.
-#[derive(Deserialize, Serialize, TS)]
+#[derive(Debug, Clone, Deserialize, Serialize, TS)]
 pub struct RepeatedWord {
     word: String,
     count: usize,
@@ -136,6 +148,7 @@ impl Mentions {
             .map(|(i, row)| (row.row.id.clone(), i))
             .collect::<BTreeMap<_, _>>();
         let mut parts = Vec::new();
+        let mut together = BTreeMap::<(usize, usize), usize>::new();
         for (index, node) in nodes.iter().enumerate() {
             let trail = lineage(&nodes, index);
             let query = BranchMetrics {
@@ -145,30 +158,43 @@ impl Mentions {
                 publishable: part.is_some_and(|level| level.id == node.level.id),
             };
             let (edges, craft) = query.read(draft);
-            update_roots(&mut roots, &positions, edges, &trail, &groups);
+            update_roots(
+                &mut roots,
+                &positions,
+                edges,
+                &trail,
+                &groups,
+                &mut together,
+            );
             parts.extend(craft);
         }
         parts.reverse();
+        let pairs = most_together(&roots, together);
         WorkMetrics {
             roots: roots
                 .into_iter()
                 .map(|entry| entry.finish(&groups))
                 .collect(),
+            pairs,
             parts,
             groups: groups.labels,
             group_label: group.map_or_else(String::new, |level| level.plural.clone()),
             part_label: part.map_or_else(String::new, |level| level.label.clone()),
-            types: catalogue
-                .types
-                .into_iter()
-                .map(|kind| MetricType {
-                    id: kind.id,
-                    singular: kind.label,
-                    plural: kind.plural,
-                })
-                .collect(),
+            types: metric_types(catalogue),
         }
     }
+}
+
+fn metric_types(catalogue: RootCatalogue) -> Vec<MetricType> {
+    catalogue
+        .types
+        .into_iter()
+        .map(|kind| MetricType {
+            id: kind.id,
+            singular: kind.label,
+            plural: kind.plural,
+        })
+        .collect()
 }
 
 struct BranchMetrics<'a> {
@@ -332,12 +358,36 @@ fn metric_roots(catalogue: &RootCatalogue, groups: usize) -> Vec<RootTally> {
         .collect()
 }
 
+/// The most shared pairs, with at least two files in common, most first.
+fn most_together(roots: &[RootTally], together: BTreeMap<(usize, usize), usize>) -> Vec<RootPair> {
+    let mut pairs = together
+        .into_iter()
+        .filter(|&(_, count)| count >= 2)
+        .map(|((first, second), count)| RootPair {
+            first_id: roots[first].row.id.clone(),
+            first_name: roots[first].row.name.clone(),
+            second_id: roots[second].row.id.clone(),
+            second_name: roots[second].row.name.clone(),
+            count,
+        })
+        .collect::<Vec<_>>();
+    pairs.sort_by(|a, b| {
+        b.count
+            .cmp(&a.count)
+            .then_with(|| a.first_name.cmp(&b.first_name))
+            .then_with(|| a.second_name.cmp(&b.second_name))
+    });
+    pairs.truncate(5);
+    pairs
+}
+
 fn update_roots(
     roots: &mut [RootTally],
     positions: &BTreeMap<String, usize>,
     edges: Vec<super::Edge>,
     trail: &[&Node],
     groups: &Groups,
+    together: &mut BTreeMap<(usize, usize), usize>,
 ) {
     if edges.is_empty() {
         return;
@@ -352,9 +402,19 @@ fn update_roots(
     } else {
         Presence::Draft
     };
+    let mut named = std::collections::BTreeSet::new();
     for edge in edges.into_iter().filter(|edge| edge.former_name.is_none()) {
         if let Some(&index) = positions.get(&edge.root) {
             roots[index].record(&location, group, status);
+            named.insert(index);
+        }
+    }
+    let named = named.into_iter().collect::<Vec<_>>();
+    for (at, &first) in named.iter().enumerate() {
+        for &second in &named[at + 1..] {
+            if roots[first].row.type_id == roots[second].row.type_id {
+                *together.entry((first, second)).or_default() += 1;
+            }
         }
     }
 }
@@ -395,5 +455,36 @@ mod tests {
         assert_eq!(planted.planted_at.as_deref(), Some("Earlier"));
         assert_eq!(planted.count, 3);
         assert_eq!(tally(true).planted_at, None);
+    }
+
+    #[test]
+    fn roots_named_together_in_two_files_or_more_are_paired_most_shared_first() {
+        let tally = |id: &str, name: &str| RootTally {
+            row: RootMetrics {
+                id: id.to_owned(),
+                type_id: "Character".to_owned(),
+                name: name.to_owned(),
+                icon: None,
+                count: 0,
+                presence: Vec::new(),
+                latest: None,
+                planted_at: None,
+            },
+            tracks_return: false,
+        };
+        let roots = [tally("a", "Nora"), tally("b", "Iris"), tally("c", "Theo")];
+        let together = BTreeMap::from([((0, 1), 3), ((0, 2), 1), ((1, 2), 2)]);
+        let pairs = most_together(&roots, together);
+        let names = pairs
+            .iter()
+            .map(|pair| {
+                (
+                    pair.first_name.as_str(),
+                    pair.second_name.as_str(),
+                    pair.count,
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(names, [("Nora", "Iris", 3), ("Iris", "Theo", 2)]);
     }
 }

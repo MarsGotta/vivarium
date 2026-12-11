@@ -3,21 +3,30 @@
     <h2>{{ health.title }}</h2>
     <span class="vv-meta">{{ copy.healthHint }}</span>
   </div>
-  <div class="list" role="list" [attr.aria-label]="health.title">
-    @if (checks.hasValue()) {
+  @if (checks.hasValue()) {
+    <ki-list class="list" [label]="health.title">
       @for (check of checks.value(); track $index) {
-        <div class="check" role="listitem">
-          <ki-status [tone]="check.tone" aria-hidden="true" />
-          <span class="finding"><span>{{ check.title }}</span><span class="vv-meta">{{ check.detail }}</span></span>
-        </div>
+        <ki-list-item>
+          <ki-status slot="start" [tone]="check.tone" aria-hidden="true" />
+          {{ check.title }}
+          <span slot="secondary">{{ check.detail }}</span>
+        </ki-list-item>
       } @empty {
-        <div class="check" role="listitem">
-          <ki-status tone="success" aria-hidden="true" />
-          <span class="finding"><span>{{ copy.healthInOrder }}</span><span class="vv-meta">{{ health.healthyDetails }}</span></span>
-        </div>
+        <ki-list-item>
+          <ki-status slot="start" tone="success" aria-hidden="true" />
+          {{ copy.healthInOrder }}
+          <span slot="secondary">{{ health.healthyDetails }}</span>
+        </ki-list-item>
       }
-    } @else {
-      <p class="check vv-meta" role="status">{{ checks.error() ? health.failedDetails : copy.healthChecking }}</p>
-    }
-  </div>
+    </ki-list>
+  } @else if (checks.error()) {
+    <ki-list class="list" [label]="health.title">
+      <ki-list-item>
+        <ki-status slot="start" tone="warning" aria-hidden="true" />
+        {{ health.failedDetails }}
+      </ki-list-item>
+    </ki-list>
+  } @else {
+    <p class="list vv-meta" role="status">{{ copy.healthChecking }}</p>
+  }
 </section>

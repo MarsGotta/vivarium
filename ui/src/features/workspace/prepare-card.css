@@ -29,6 +29,11 @@ ki-card {
   color: var(--vv-moss);
 }
 
+.prepare-toggle .chevron {
+  margin-inline-start: auto;
+  color: var(--vv-ink-3);
+}
+
 .prepare-toggle:focus-visible {
   outline: 2px solid var(--vv-moss);
   outline-offset: var(--vv-s1);

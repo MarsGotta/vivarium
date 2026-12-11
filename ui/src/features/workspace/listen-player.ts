@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { KiButton, KiIcon, KiIconButton, KiProgress } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { KiButton, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiProgress } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { SpeechVoice } from '../../engine/bindings';
 import { ListenStore } from '../../state/listen.store';
 
-type Menu = 'voice' | 'speed';
 const SPEEDS = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
 const regions = new Intl.DisplayNames('es', { type: 'region' });
 const numbers = new Intl.NumberFormat('es');
@@ -12,23 +11,13 @@ const numbers = new Intl.NumberFormat('es');
 @Component({
   selector: 'vv-listen-player',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiProgress],
+  imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiProgress],
   templateUrl: './listen-player.html',
   styleUrl: './listen-player.css',
-  host: {
-    '(document:pointerdown)': 'closeOutside($event)',
-    '(document:keydown.escape)': 'closeMenu(true)',
-  },
 })
 export class ListenPlayer {
-  private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
-  private readonly menuElement = viewChild<ElementRef<HTMLElement>>('choices');
-  private readonly voiceTrigger = viewChild('voiceTrigger', { read: ElementRef<HTMLElement> });
-  private readonly speedTrigger = viewChild('speedTrigger', { read: ElementRef<HTMLElement> });
   protected readonly listen = inject(ListenStore);
   protected readonly copy = es.listen;
-  protected readonly menu = signal<Menu | null>(null);
   protected readonly speeds = SPEEDS;
   protected readonly count = computed(() => {
     const state = this.listen.session();
@@ -51,35 +40,13 @@ export class ListenPlayer {
     return region ? regions.of(region) : undefined;
   }
 
-  protected toggleMenu(kind: Menu): void {
-    if (this.menu() === kind) {
-      this.closeMenu(true);
-      return;
-    }
-    this.menu.set(kind);
-    afterNextRender(() => {
-      const menu = this.menuElement()?.nativeElement;
-      (menu?.querySelector<HTMLButtonElement>('[data-active]') ?? menu?.querySelector('button'))?.focus();
-    }, { injector: this.injector });
+  protected chooseVoice(event: Event): void {
+    const { value } = (event as CustomEvent<{ value: string }>).detail;
+    void this.listen.choose({ voice: value });
   }
 
-  protected closeOutside(event: PointerEvent): void {
-    if (!event.composedPath().includes(this.root.nativeElement)) this.closeMenu(false);
-  }
-
-  protected closeMenu(restore: boolean): void {
-    const menu = this.menu();
-    this.menu.set(null);
-    if (restore && menu) (menu === 'voice' ? this.voiceTrigger() : this.speedTrigger())?.nativeElement.focus();
-  }
-
-  protected chooseVoice(voice: string): void {
-    this.closeMenu(true);
-    void this.listen.choose({ voice });
-  }
-
-  protected chooseSpeed(speed: number): void {
-    this.closeMenu(true);
-    void this.listen.choose({ speed });
+  protected chooseSpeed(event: Event): void {
+    const { value } = (event as CustomEvent<{ value: string }>).detail;
+    void this.listen.choose({ speed: Number(value) });
   }
 }

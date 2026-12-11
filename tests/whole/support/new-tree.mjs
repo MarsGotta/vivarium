@@ -63,7 +63,8 @@ export async function existingSpace(browser, { versions = false } = {}) {
   await click(browser, 'Usar una carpeta que ya tengo');
   await click(browser, 'Cambiar…');
   await waitForText(browser, 'Lo que hay en esta carpeta');
-  if (versions) await browser.execute(() => document.querySelector('vv-author-space ki-checkbox').click());
+  // The box starts checked, as the drawing has it; the author unchecks it to keep no versions.
+  if (!versions) await browser.execute(() => document.querySelector('vv-author-space ki-checkbox').click());
   await click(browser, 'Abrir el espacio');
 }
 
@@ -74,8 +75,13 @@ export async function treeDetails(browser, name = title) {
 }
 
 export async function sendIdea(browser) {
-  await typeIn(browser, 'vv-new-tree .conversation textarea', 'Una farera se queda en el faro.');
-  await click(browser, 'Enviar');
+  await typeIn(browser, 'vv-new-tree .conversation ki-prompt-input', 'Una farera se queda en el faro.');
+  await eventually(() => browser.execute(() => {
+    const send = document.querySelector('vv-new-tree ki-prompt-input')?.shadowRoot?.querySelector('[part~="send"]');
+    if (!send || send.disabled) return false;
+    send.click();
+    return true;
+  }), Boolean, { message: 'sending the first idea' });
   await waitForText(browser, 'La abuela');
   await waitForText(browser, 'La nieta');
 }

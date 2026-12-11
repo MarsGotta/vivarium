@@ -61,14 +61,10 @@ function pruneDrawing() {
   const title = [...document.querySelectorAll('h1')].find((item) => item.textContent === 'Cerrar el ciclo');
   const main = title.closest('main');
   const [roots, state, ...later] = main.querySelectorAll('section');
-  roots.querySelector('ki-button').remove();
+  // Close-13 corrected for the design audit: the group heading keeps its "Aceptar el grupo" button, and
+  // "Dónde estamos" carries no count, as drawn.
   roots.querySelector('.vv-prop').remove();
   roots.querySelector('h2 span').textContent = '1';
-  const count = document.createElement('span');
-  count.className = 'vv-meta';
-  count.style.fontWeight = '500';
-  count.textContent = ' 1';
-  state.querySelector('h2').append(count);
   for (const section of later) section.remove();
   main.nextElementSibling.querySelector('.vv-meta').textContent = '0 de 2 aceptadas · lo que dejes pendiente sigue aquí la próxima vez';
 }
@@ -99,9 +95,11 @@ for (const [appearance, drawing] of [['light', 'Cierre'], ['dark', 'OscuroCierre
       const shown = await browser.execute(`return ${measure}('vv-cycle-close');`);
       assert.ok(shown && expected);
       assert.match(shown.words, /Raíces\s+1/);
-      assert.match(shown.words, /Dónde estamos\s+1/);
+      assert.match(shown.words, /Aceptar el grupo/);
+      assert.match(shown.words, /Dónde estamos\n/);
+      assert.doesNotMatch(shown.words, /Dónde estamos\s+1/);
       assert.match(shown.words, /0 de 2 aceptadas/);
-      assert.doesNotMatch(shown.words, /Plan del episodio|Bitácora de práctica|Aceptar el grupo|\bborrador\b|\bfirme\b/);
+      assert.doesNotMatch(shown.words, /Plan del episodio|Bitácora de práctica|\bborrador\b|\bfirme\b/);
       assert.deepEqual(shown.buttons, expected.buttons);
       assert.deepEqual(shown.trail, expected.trail);
       assert.deepEqual(shown.barIcons, expected.barIcons);

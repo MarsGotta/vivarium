@@ -1,6 +1,12 @@
 <header class="vv-window bar" data-tauri-drag-region>
   <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
-  <span class="slot" aria-hidden="true" data-tauri-drag-region></span>
+  @if (!closingCycle()) {
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.navigatorToggle" [expanded]="navigatorShown()" (click)="toggleNavigator.emit()">
+      <ki-icon name="panel-left" />
+    </ki-icon-button>
+  } @else {
+    <span class="slot" aria-hidden="true" data-tauri-drag-region></span>
+  }
   <div class="trail">
     <button type="button" class="work" (click)="closed.emit()">{{ work() }}</button>
     @if (crumb()) {
@@ -9,21 +15,22 @@
     }
   </div>
   <div class="grow" data-tauri-drag-region></div>
+  <nav [attr.aria-label]="copy.workViews">
+    <ki-button variant="quaternary" size="sm" [attr.aria-pressed]="mapOpen()" (click)="mapToggled.emit()">
+      <ki-icon slot="start" name="waypoints" />{{ mapCopy.title }}
+    </ki-button>
+    <ki-button variant="quaternary" size="sm" [attr.aria-pressed]="metricsOpen()" (click)="toggleMetrics.emit()">
+      <ki-icon slot="start" name="chart-column" />{{ metrics.title }}
+    </ki-button>
+  </nav>
+  <span class="divider" aria-hidden="true"></span>
+  <vv-cycle-actions [closingCycle]="closingCycle()" [busy]="busy()" (returnToEditor)="returnToEditor.emit()"
+    (publish)="openPublish.emit()" (cycleClose)="openCycleClose.emit()" />
   @if (!closingCycle()) {
-    <nav [attr.aria-label]="copy.workViews">
-      <ki-button variant="quaternary" size="sm" toggle [controlled]="true" [selected]="mapOpen()" (click)="mapToggled.emit()">
-        <ki-icon slot="start" name="waypoints" />{{ mapCopy.title }}
-      </ki-button>
-      <ki-button variant="quaternary" size="sm" toggle [controlled]="true" [selected]="metricsOpen()" (click)="toggleMetrics.emit()">
-        <ki-icon slot="start" name="chart-column" />{{ metrics.title }}
-      </ki-button>
-    </nav>
-  }
-  @if (!rootOpen() && !mapOpen() && !metricsOpen()) {
-    @if (!closingCycle()) {
-      <span class="divider" aria-hidden="true"></span>
-    }
-    <vv-cycle-actions [closingCycle]="closingCycle()" [busy]="busy()" (returnToEditor)="returnToEditor.emit()"
-      (publish)="openPublish.emit()" (cycleClose)="openCycleClose.emit()" />
+    <ki-icon-button class="panel-toggle" variant="quaternary" size="sm" [label]="copy.panelToggle" [expanded]="panelShown()" (click)="togglePanel.emit()">
+      <ki-icon name="panel-right" />
+    </ki-icon-button>
+  } @else {
+    <span class="slot panel-toggle" aria-hidden="true"></span>
   }
 </header>

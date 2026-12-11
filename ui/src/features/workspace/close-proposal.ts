@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { KiButton, KiIcon } from '@kimen/angular';
+import { KiButton, KiIcon, KiTextarea } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CloseDecision, CloseProposal } from '../../engine/bindings';
 import { closeDiff, restoreLineEndings } from '../../rules/close-proposal';
 
 @Component({
   selector: 'vv-close-proposal',
-  imports: [KiButton, KiIcon],
+  imports: [KiButton, KiIcon, KiTextarea],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './close-proposal.html',
   styleUrl: './close-proposal.css',
@@ -51,13 +51,10 @@ export class CloseProposalCard {
     }
   }
 
-  protected setText(event: Event): void {
-    const field = event.target;
-    if (field instanceof HTMLTextAreaElement) {
-      this.form.update((form) => form && {
-        ...form, text: form.kind === 'accept' ? restoreLineEndings(form.text, field.value) : field.value,
-      });
-    }
+  protected setText(value: string): void {
+    this.form.update((form) => form && {
+      ...form, text: form.kind === 'accept' ? restoreLineEndings(form.text, value) : value,
+    });
   }
 
   protected cancel(event: Event): void {

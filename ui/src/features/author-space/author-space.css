@@ -22,4 +22,5 @@
 }
 .inventory-row ki-icon.work { color: var(--vv-moss); }
 .entry-name { color: var(--vv-ink); }
+.entry-kind { flex: 1 1 auto; }
 .untouched { margin: 0; color: var(--vv-ink-2); font-size: 13px; line-height: 20px; }

@@ -1,9 +1,9 @@
 <div class="vv-window workspace" [class.focus-mode]="focused()" [class.hidden]="cycleClose()" [attr.inert]="publication() || cycleClose() ? '' : null">
-  <vv-title-bar [hidden]="focused()" [work]="title()" [crumb]="crumb()" [rootOpen]="store.roots.active()" [mapOpen]="mapOpen()" [metricsOpen]="metrics.view() !== null" (toggleMetrics)="toggleMetrics()" (mapToggled)="toggleMap()" (closed)="close()" (openPublish)="openPublish()" (openCycleClose)="openCycleClose()" />
+  <vv-title-bar [hidden]="focused()" [navigatorShown]="navigatorShown()" [panelShown]="panelShown()" (toggleNavigator)="navigatorShown.set(!navigatorShown())" (togglePanel)="panelShown.set(!panelShown())" [work]="title()" [crumb]="crumb()" [rootOpen]="store.roots.active()" [mapOpen]="mapOpen()" [metricsOpen]="metrics.view() !== null" (toggleMetrics)="toggleMetrics()" (mapToggled)="toggleMap()" (closed)="close()" (returnToEditor)="returnToEditor()" (openPublish)="openPublish()" (openCycleClose)="openCycleClose()" />
   @if (focused()) {
     <div class="focus-top" data-tauri-drag-region>
       <span class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></span>
-      <span class="vv-meta">{{ store.current()?.label }}</span>
+      <span class="vv-meta focus-title">{{ store.current()?.label }}</span>
       <ki-icon-button variant="quaternary" size="sm" [label]="focusCopy.leave" (click)="leaveFocus()">
         <ki-icon name="minimize-2" />
       </ki-icon-button>
@@ -13,15 +13,15 @@
     <vv-metrics-pane />
   }
   <div class="row" [hidden]="mapOpen() || metrics.view() !== null">
-    <vv-navigator [hidden]="focused()" />
+    <vv-navigator [hidden]="focused() || !navigatorShown()" />
     @if (store.roots.active()) {
       <vv-root-pane />
     } @else {
       <vv-editor-pane [focusedMode]="focused()" (focusRequested)="enterFocus()" />
-      <!-- Retomar gives the editor's paper the whole width beside the navigator. -->
-      @if (!store.resume()) {
-        <vv-panel [hidden]="focused() || listen.session() !== null" (publish)="openPublish()" />
-      }
+    }
+    <!-- The panel stands beside the editor, the resume included (owner decision 2026-12-11). A root card shows it only once the author asks the AI about it. -->
+    @if (!store.roots.active() || store.rootPanel()) {
+      <vv-panel [hidden]="focused() || !panelShown() || listen.session() !== null" (publish)="openPublish()" />
     }
   </div>
   @if (mapOpen()) {
@@ -32,13 +32,13 @@
   }
   <vv-status-bar [hidden]="focused()" (openRoot)="openViewRoot($event)" />
   @if (focused()) {
-    <div class="focus-bottom"><kbd class="vv-kbd">{{ focusCopy.escape }}</kbd> {{ focusCopy.back }}</div>
+    <div class="focus-bottom"><ki-kbd size="sm" [keys]="focusCopy.escape" /> {{ focusCopy.back }}</div>
   }
   <vv-dictation-pill />
 </div>
 @if (cycleClose(); as target) {
   <vv-cycle-close [workId]="target.workId" [work]="title()" [branch]="target.branch" [justPublished]="target.justPublished" [run]="runClose"
-    (closed)="cycleClose.set(null)" (backToLibrary)="close()" />
+    (closed)="cycleClose.set(null)" (backToLibrary)="close()" (openMap)="cycleClose.set(null); toggleMap()" (openMetrics)="cycleClose.set(null); toggleMetrics()" />
 } @else if (publication(); as target) {
   <vv-publish-dialog [workId]="target.workId" [branch]="target.branch" (closed)="closePublish()" (published)="closePublish(); openCycleClose(true)" />
 } @else if (drafts.requestDialog()) {

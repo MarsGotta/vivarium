@@ -13,8 +13,9 @@
       </ki-tooltip>
     }
     @if (menu(); as step) {
-      <div class="vv-menu root-menu" role="menu" tabindex="-1" [attr.aria-label]="step === 'add' ? copy.menu : copy.newGroup" (keydown)="moveFocus($event, '.vv-mi')">
-        <div class="vv-menu-label">{{ step === 'add' ? copy.menu : copy.newGroup }}</div>
+      <div class="vv-menu root-menu" role="menu" tabindex="-1" [attr.aria-label]="step === 'add' ? copy.menu : copy.newGroup"
+        [style.left.px]="menuLeft()" [style.top.px]="menuTop()" (keydown)="moveFocus($event, '.vv-mi')">
+        <div class="vv-menu-label">{{ step === 'add' ? copy.kitLabel : copy.newGroup }}@if (step === 'add' && kit()) { · {{ kit() }}}</div>
         @for (kind of catalogue()?.types; track kind.id) {
           <button type="button" class="vv-mi" role="menuitem" (click)="choose(kind)">
             <ki-icon [name]="kind.icon" aria-hidden="true" />{{ step === 'add' ? kind.label : kind.plural }}
@@ -52,6 +53,9 @@
     @if (!item.root.malformed) {
       <button type="button" class="vv-mi" role="menuitem" (click)="rename(item.root)">{{ copy.renameMenu }}</button>
       <button type="button" class="vv-mi" role="menuitem" (click)="alias(item.root.id)">{{ copy.addAliasMenu }}</button>
+      <div class="vv-sep"></div>
+      <button type="button" class="vv-mi" role="menuitem" (click)="onMap(item.root)">{{ copy.viewOnMap }}</button>
+      <button type="button" class="vv-mi" role="menuitem" (click)="ask(item.root)">{{ askAbout(item.root) }}</button>
     }
   </div>
 }

@@ -62,7 +62,11 @@ export function publishDesignHelpers() {
   const P = {
     // Everything the design comparison reads of the publish dialog and the veil under it.
     dialog() {
-      const dialog = all().find((e) => e.getAttribute('role') === 'dialog' && shown(e)) || null;
+      // The app's dialog is a ki-dialog: the native dialog in its shadow root is the surface, the heading and
+      // the footer are its parts, and the content is slotted. The drawing's is a plain role="dialog" element.
+      const host = all().find((e) => e.localName === 'ki-dialog' && e.hasAttribute('open') && shown(e)) || null;
+      const dialog = host ? host.shadowRoot.querySelector('dialog') : all().find((e) => e.getAttribute('role') === 'dialog' && shown(e)) || null;
+      const scope = host || dialog;
       const result = {
         viewport: { width: innerWidth, height: innerHeight },
         dark: matchMedia('(prefers-color-scheme: dark)').matches,
@@ -71,28 +75,38 @@ export function publishDesignHelpers() {
         pieces: {},
         icons: {},
         words: [],
+        kimen: Boolean(host),
       };
       if (!dialog) return result;
-      const veil = dialog.parentElement;
       const cs = getComputedStyle(dialog);
-      result.veil = veil ? { box: box(veil), background: getComputedStyle(veil).backgroundColor } : null;
+      if (host) {
+        result.veil = { box: { width: innerWidth, height: innerHeight }, background: getComputedStyle(dialog, '::backdrop').backgroundColor };
+      } else {
+        const veil = dialog.parentElement;
+        result.veil = veil ? { box: box(veil), background: getComputedStyle(veil).backgroundColor } : null;
+      }
       result.dialog = {
         box: box(dialog),
         background: cs.backgroundColor,
         radius: cs.borderTopLeftRadius,
         shadow: cs.boxShadow,
-        padding: cs.paddingTop,
-        gap: cs.rowGap,
       };
       const piece = (name, wanted, { withFont = true } = {}) => {
-        const el = byText(dialog, wanted);
+        const el = byText(scope, wanted);
         result.pieces[name] = el ? { box: textBox(el, wanted), whole: box(el), ...(withFont ? { font: fontOf(el) } : {}) } : null;
         result.icons[name] = iconsOf(el);
         return el;
       };
-      const title = dialog.querySelector('h2');
-      result.pieces.title = title ? { box: box(title), whole: box(title), font: fontOf(title) } : null;
-      const body = dialog.querySelector('p');
+      const title = all(scope).find((e) => e.localName === 'h2' && shown(e)) || null;
+      // The title's content box: the ki-dialog heading carries the dialog's padding itself.
+      const content = (el) => {
+        const r = el.getBoundingClientRect();
+        const c = getComputedStyle(el);
+        const [t, rt, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map((side) => parseFloat(c['padding' + side]));
+        return { left: r.left + l, top: r.top + t, right: r.right - rt, bottom: r.bottom - b, width: r.width - l - rt, height: r.height - t - b };
+      };
+      result.pieces.title = title ? { box: content(title), whole: box(title), font: fontOf(title) } : null;
+      const body = all(scope).find((e) => e.localName === 'p' && shown(e)) || null;
       result.pieces.body = body ? { box: box(body), whole: box(body), font: fontOf(body) } : null;
       piece('copy', /^Copiar el texto para publicar$/, { withFont: false });
       piece('meta', /minutos? de lectura$/);
@@ -101,11 +115,12 @@ export function publishDesignHelpers() {
       piece('comments', /comentarios? abiertos?/);
       const cancel = piece('cancel', /^Cancelar$/, { withFont: false });
       piece('confirm', /^Marcar como publicada$/, { withFont: false });
-      result.pieces.actions = cancel && cancel.parentElement ? { box: box(cancel.parentElement) } : null;
-      result.words = all(dialog)
+      const row = host ? host.shadowRoot.querySelector('[part=footer]') : cancel && cancel.parentElement;
+      result.pieces.actions = row ? { box: box(row) } : null;
+      result.words = all(scope)
         .filter((e) => !SKIP.has(e.tagName) && shown(e))
         .flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).map((n) => norm(n.data)));
-      result.icons.all = iconsOf(dialog);
+      result.icons.all = iconsOf(scope);
       return result;
     },
   };
@@ -162,8 +177,7 @@ export function dialogDifferences(app, drawn, dark, what) {
   d.ok(`the dialog's background (drawn ${drawn.dialog.background})`, sameColor(app.dialog.background, drawn.dialog.background), app.dialog.background);
   d.equal('the dialog\'s corner radius', app.dialog.radius, drawn.dialog.radius);
   d.equal("the dialog's shadow", app.dialog.shadow, drawn.dialog.shadow);
-  d.equal("the dialog's padding", app.dialog.padding, drawn.dialog.padding);
-  d.equal("the space between the dialog's rows", app.dialog.gap, drawn.dialog.gap);
+  d.ok('the dialog is a ki-dialog', app.kimen, 'a hand-built dialog');
 
   // Where each piece sits in the dialog, its size and its type.
   const fromTop = ['title', 'body', 'copy', 'meta', 'marking', 'cycleClose'];

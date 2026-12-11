@@ -4,6 +4,7 @@
     <ki-icon name="book-open" aria-hidden="true" />
     <strong>{{ copy.title }}</strong>
     <span class="vv-meta">{{ summary() }}</span>
+    <ki-icon class="chevron" [name]="expanded() ? 'chevron-up' : 'chevron-down'" aria-hidden="true" />
   </button>
   @if (expanded()) {
     <div class="prepare-context" id="prepare-context">

@@ -107,6 +107,11 @@ pub struct WorkSummary {
     /// The day of the work's next planned delivery, as `YYYY-MM-DD`, when a branch that is not
     /// published has one. A day that has passed is kept: nothing here knows what day it is.
     pub next_planned: Option<String>,
+    /// How many branches the outermost level holds, with its noun, such as «3 episodios».
+    pub outline: Option<String>,
+    /// Where the author last wrote: the labels of that branch and the ones around it, such as
+    /// «Episodio 3 · Capítulo 5 · Parte (II)».
+    pub following: Option<String>,
 }
 
 impl WorkSummary {
@@ -120,6 +125,8 @@ impl WorkSummary {
             missing: true,
             changed_outside: false,
             next_planned: None,
+            outline: None,
+            following: None,
         }
     }
 }
@@ -170,6 +177,9 @@ pub struct BranchNode {
     pub container: bool,
     /// A draft leaf that can be reordered.
     pub movable: bool,
+    /// The day it is planned to be delivered, as `YYYY-MM-DD`: only for a branch of the publishable
+    /// level that is not published.
+    pub planned: Option<String>,
 }
 
 /// A destination relative to the branch tree.
@@ -229,6 +239,30 @@ pub struct PreparationRoot {
     pub unaware: Vec<String>,
 }
 
+/// The documents a work keeps at its root, besides its branches and roots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentKind {
+    /// `zeed.md`: the idea the work grows from.
+    Zeed,
+    /// `tone.md`: how the work sounds.
+    Tone,
+    /// `outline.md`: the plan of what is to come.
+    Outline,
+    /// `where-we-are.md`: where the work stands.
+    WhereWeAre,
+}
+
+/// One of the work's documents that exists on disk.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkDocument {
+    /// The identifier that opens it as a branch does: its file name in the work.
+    pub id: String,
+    /// Which document it is.
+    pub kind: DocumentKind,
+}
+
 /// A work opened.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -245,6 +279,8 @@ pub struct WorkView {
     pub review_lenses: Vec<ReviewLens>,
     /// Its branches in tree order.
     pub nodes: Vec<BranchNode>,
+    /// The documents at its root that exist, in the order the navigator lists them.
+    pub documents: Vec<WorkDocument>,
     /// Whether the author space keeps versions: it has a repository at its root. When it does not, no
     /// version is recorded and there is nothing to list.
     pub keeps_versions: bool,
@@ -538,6 +574,9 @@ pub struct NormReport {
     pub revision: String,
     /// The slips, in the order the blocks hold them.
     pub slips: Vec<NormSlip>,
+    /// The craft of the same bytes: rhythm, dialogue and what repeats. Computed from the text alone,
+    /// so no index is written.
+    pub craft: crate::IndexedCraft,
 }
 
 /// What the publish dialog tells the author before they confirm.

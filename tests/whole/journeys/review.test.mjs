@@ -127,11 +127,12 @@ test('review-7 · a disconnected init stops the child and retry starts a new rev
 }));
 
 for (const state of ['missing', 'signedOut']) {
+  // review-7: the cycle menu is a ki-menu now; its items are its light children.
   test(`review-7 · Review is disabled in the toolbar when Claude Code is ${state}`, () => withReview({ state }, async (browser) => {
     await openComments(browser);
     assert.equal(await browser.execute(() => document.querySelector('vv-cycle-actions ki-button').disabled), true);
     await page(browser, 'click', 'Más acciones del ciclo');
-    assert.equal(await browser.execute(() => document.querySelector('.cycle-menu').textContent.includes('Revisar')), false);
+    assert.equal(await browser.execute(() => document.querySelector('vv-cycle-actions ki-menu').textContent.includes('Revisar')), false);
   }));
 }
 

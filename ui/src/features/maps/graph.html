@@ -18,7 +18,8 @@
   @let known = general() ? [] : root.node.facts;
   <div class="vv-node" [class.grouped]="known.length" [style.left.px]="root.x"
     [style.top.px]="root.y + (known.length ? 20 : 0)">
-    <button type="button" [class]="root.type?.mapStyle ?? ''" [class.selected]="selected() === root"
+    <button type="button" [attr.id]="nodeId(root.node.root.id)" [class]="root.type?.mapStyle ?? ''" [class.selected]="selected() === root"
+      (contextmenu)="openMenu($event, root.node.root.id)"
       (focus)="selectedRoot.emit(root.node.root.id)" (pointerenter)="selectedRoot.emit(root.node.root.id)" (click)="openRoot.emit(root.node.root.id)">
       <ki-icon [name]="root.type?.icon ?? 'file-text'" aria-hidden="true" />{{ root.node.root.name }}
     </button>
@@ -31,3 +32,7 @@
     }
   </div>
 }
+<ki-menu #menu [anchor]="menuAnchor()" [label]="menuCopy.label" (ki-select)="chose($event)">
+  <ki-menu-item value="open">{{ menuCopy.open }}</ki-menu-item>
+  <ki-menu-item value="only">{{ menuCopy.only }}</ki-menu-item>
+</ki-menu>

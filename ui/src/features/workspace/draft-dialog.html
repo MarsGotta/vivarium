@@ -1,10 +1,5 @@
-<dialog #modal role="dialog" [attr.aria-label]="copy.request" (cancel)="drafts.requestDialog.set(null)">
-  <h2>{{ copy.action }}</h2>
-  <label for="draft-direction">{{ copy.direction }} <span class="vv-meta">{{ copy.optional }}</span></label>
-  <textarea #field id="draft-direction" spellcheck="false" autocorrect="off" autocapitalize="off"
-    rows="5" [value]="direction"></textarea>
-  <div class="actions">
-    <ki-button variant="quaternary" size="sm" (click)="drafts.requestDialog.set(null)">{{ copy.cancel }}</ki-button>
-    <ki-button variant="primary" size="sm" (click)="drafts.requestDraft(field.value)">{{ copy.request }}</ki-button>
-  </div>
-</dialog>
+<ki-dialog open [heading]="copy.action" (ki-close)="drafts.requestDialog.set(null)">
+  <ki-textarea #field spellcheck="false" [label]="copy.direction" [labelHint]="copy.optional" [rows]="5" [value]="direction" />
+  <ki-button slot="footer" variant="quaternary" size="sm" (click)="drafts.requestDialog.set(null)">{{ copy.cancel }}</ki-button>
+  <ki-button slot="footer" variant="primary" size="sm" (click)="drafts.requestDraft(field.value)">{{ copy.request }}</ki-button>
+</ki-dialog>

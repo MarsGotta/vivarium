@@ -103,3 +103,14 @@
   .detail { top: auto; right: var(--vv-s5); bottom: calc(2 * var(--vv-s5) + var(--vv-s8)); }
   .legend { right: 142px; }
 }
+
+/* El mapa está vacío / Aún no hay nada que contar, as EstadosRaiz.dc.html draws them. */
+.empty {
+  --ki-empty-state-heading-font-family: var(--vv-font-prose);
+  --ki-empty-state-heading-size: 22px;
+  --ki-empty-state-heading-line-height: 30px;
+  --ki-empty-state-heading-weight: 500;
+  --ki-empty-state-description-fg: var(--vv-ink-2);
+  --ki-empty-state-max-width: 340px;
+  --ki-empty-state-padding: 0;
+}

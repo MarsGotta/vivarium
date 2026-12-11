@@ -50,7 +50,7 @@ test('space-3, space-5, space-6 · start versions and create only the accepted r
     await click(app.browser, 'Cambiar…');
     await typeIn(app.browser, 'vv-author-space ki-input', 'Mar');
     assert.equal(existsSync(space), false);
-    await app.browser.execute(() => document.querySelector('vv-author-space ki-checkbox').click());
+    assert.equal(await app.browser.execute(() => document.querySelector('vv-author-space ki-checkbox').checked), true);
     await click(app.browser, 'Crear el espacio');
     await waitForText(app.browser, 'Aún no hay árboles');
     assert.equal(git(space, 'rev-parse', '--show-toplevel').trim(), space);

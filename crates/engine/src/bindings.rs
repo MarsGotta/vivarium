@@ -13,14 +13,15 @@ use crate::migration::{
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, Block, BlockEdit, BranchMove, BranchNode,
     BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseProposal, CloseStatus, CodexStatus,
-    CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose, DiscussionRequest, ErrorCode,
-    Follow, Gender, LevelInfo, MovedBranch, NodeStatus, NormKind, NormPiece, NormReport, NormSlip,
-    OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome,
-    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage,
-    RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootGroup, RootRecordEdit,
-    RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus,
-    VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog,
-    VoicePassage, VoiceToward, VoiceView, WhereWeAre, WorkSummary, WorkView,
+    CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose, DiscussionRequest, DocumentKind,
+    ErrorCode, Follow, Gender, LevelInfo, MovedBranch, NodeStatus, NormKind, NormPiece, NormReport,
+    NormSlip, OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo,
+    PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection,
+    ReviewStage, RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootGroup,
+    RootRecordEdit, RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt,
+    SpaceStatus, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView,
+    VoiceLog, VoicePassage, VoiceToward, VoiceView, WhereWeAre, WorkDocument, WorkSummary,
+    WorkView,
 };
 use crate::settings::{Font, Model, ModelSettings, Task, TaskModel, TextSettings, Width};
 use crate::space::Appearance;
@@ -33,7 +34,7 @@ use crate::language::{
 use crate::{
     CraftRow, HealthFinding, IndexedCraft, MentionDraft, MentionMark, MentionParagraph, MentionRow,
     MetricType, MetricsDraft, Presence, PreviewRoot, RepeatedWord, RootMentions, RootMetrics,
-    WorkMetrics,
+    RootPair, WorkMetrics,
 };
 
 use crate::dictation::{DictationEvent, DictationFailure, DictationModel};
@@ -53,6 +54,8 @@ fn declarations(cfg: &Config) -> Vec<String> {
         WorkSummary::decl(cfg),
         SpaceStatus::decl(cfg),
         BranchNode::decl(cfg),
+        DocumentKind::decl(cfg),
+        WorkDocument::decl(cfg),
         WorkView::decl(cfg),
         Run::decl(cfg),
         Block::decl(cfg),
@@ -122,7 +125,7 @@ fn voice_declarations(cfg: &Config) -> [String; 7] {
     ]
 }
 
-fn metrics_declarations(cfg: &Config) -> [String; 9] {
+fn metrics_declarations(cfg: &Config) -> [String; 10] {
     [
         HealthFinding::decl(cfg),
         Presence::decl(cfg),
@@ -130,6 +133,7 @@ fn metrics_declarations(cfg: &Config) -> [String; 9] {
         IndexedCraft::decl(cfg),
         CraftRow::decl(cfg),
         RootMetrics::decl(cfg),
+        RootPair::decl(cfg),
         MetricType::decl(cfg),
         WorkMetrics::decl(cfg),
         MetricsDraft::decl(cfg),

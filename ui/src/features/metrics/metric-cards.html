@@ -1,0 +1,44 @@
+@if (view() === 'roots') {
+  <div class="cards">
+    <section class="card dormant">
+      <h2 class="vv-eyebrow">{{ copy.dormant }}</h2>
+      @for (item of dormant(); track item.root.id) {
+        <div class="plant">
+          <span><strong>{{ item.root.name }}</strong> · {{ dormantSince(item.missed) }}</span>
+          <span class="vv-meta">{{ lastSeen(item.root) }}</span>
+        </div>
+      } @empty {
+        <span class="vv-meta">{{ copy.noDormant }}</span>
+      }
+    </section>
+    <section class="card planted">
+      <h2 class="vv-eyebrow">{{ copy.planted }}</h2>
+      @for (root of planted(); track root.id) {
+        <div class="plant">
+          <span><strong>{{ root.name }}</strong> · {{ copy.since }} {{ root.plantedAt }}</span>
+          <span class="vv-meta">{{ plantedCount(root) }}</span>
+        </div>
+      } @empty {
+        <span class="vv-meta">{{ copy.noPlanted }}</span>
+      }
+    </section>
+    <section class="card pairs">
+      <h2 class="vv-eyebrow">{{ copy.together }}</h2>
+      @for (pair of pairs(); track pair.firstId + pair.secondId) {
+        <span><strong>{{ pairName(pair) }}</strong> · {{ together(pair.count) }}</span>
+      } @empty {
+        <span class="vv-meta">{{ copy.noTogether }}</span>
+      }
+    </section>
+  </div>
+} @else if (deliveries().length) {
+  <div class="cards">
+    <section class="card deliveries">
+      <h2 class="vv-eyebrow">{{ copy.deliveries }}</h2>
+      @for (delivery of deliveries(); track delivery.id) {
+        <span><strong>{{ delivery.label }}</strong> · {{ delivery.day }}</span>
+      }
+      <span class="vv-meta">{{ copy.deliveriesNote }}</span>
+    </section>
+  </div>
+}

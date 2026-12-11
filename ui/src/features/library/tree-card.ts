@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { KiBadge, KiButton, KiCard, KiIcon, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { WorkSummary } from '../../engine/bindings';
@@ -19,5 +19,9 @@ export class TreeCard {
   readonly locateError = input(false);
   readonly forgotten = output();
   protected readonly copy = es.library;
+  /** The form's label and how many branches the tree has, as the drawing's meta line. */
+  protected readonly meta = computed(() => [this.work().formName, this.work().outline].filter(Boolean).join(' · '));
   protected readonly delivery = longPlanned;
+  /** The tree's folder next to the space's own, never the whole path of the disk. */
+  protected readonly folder = computed(() => `${this.path().split('/').filter(Boolean).pop() ?? ''}/${this.work().id}/`);
 }

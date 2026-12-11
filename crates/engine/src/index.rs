@@ -10,7 +10,7 @@ pub use health::HealthFinding;
 pub(crate) use health::HealthIndex;
 pub use metrics::{
     CraftRow, IndexedCraft, MetricType, MetricsDraft, Presence, RepeatedWord, RootMetrics,
-    WorkMetrics,
+    RootPair, WorkMetrics,
 };
 
 use std::{

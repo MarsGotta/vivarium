@@ -391,7 +391,15 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   d.ok('selecting text shows the selection toolbar', toolbars.includes(expected.selectionToolbar), toolbars.join(', '));
   const withSelection = (await screen.ui('shownWords', null)) ?? [];
   d.ok('the working selection action is available', showsPhrase(withSelection, expected.selectionAction));
-  for (const control of expected.selectionControls) d.ok(`selecting text does not show "${control}"`, !showsPhrase(withSelection, control));
+  for (const control of expected.selectionControls ?? []) d.ok(`selecting text does not show "${control}"`, !showsPhrase(withSelection, control));
+  // What the selection bar draws and works (SinIA.dc.html): bold and italic, and the question to the AI kept in place but unavailable with no AI.
+  for (const control of expected.selectionRequired ?? []) d.ok(`selecting text shows "${control}"`, showsPhrase(withSelection, control));
+  if (expected.selectionHint) d.ok(`selecting text says "${expected.selectionHint}"`, showsPhrase(withSelection, expected.selectionHint));
+  if (expected.selectionDisabled) {
+    const asks = await screen.ui('find', expected.selectionDisabled, null);
+    const unavailable = await screen.ui('isDisabled', expected.selectionDisabled, null);
+    d.ok(`"${expected.selectionDisabled}" is shown unavailable`, asks.length > 0 && unavailable === true, JSON.stringify({ asks, unavailable }));
+  }
   await screen.design('clearSelection');
   d.assertNone();
 }

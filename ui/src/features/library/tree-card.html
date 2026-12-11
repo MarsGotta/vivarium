@@ -3,7 +3,7 @@
     <h2 slot="header">{{ work().title }}</h2>
     <div class="missing-body">
       <span class="missing-status"><ki-status tone="warning" />{{ copy.lost }}</span>
-      <span class="display-path">{{ path() }}/{{ work().id }}/</span>
+      <span class="display-path">{{ folder() }}</span>
       <span>{{ copy.lostHint }}</span>
       @if (locateError()) { <span role="status">{{ copy.locateError }}</span> }
     </div>
@@ -16,10 +16,10 @@
       <button type="button" class="work-open" (click)="opened.emit()">{{ work().title }}</button>
     </h2>
     <div class="work-detail">
-      @if (work().kitName || work().formName) {
+      @if (work().kitName || meta()) {
         <div class="work-meta">
           @if (work().kitName) { <ki-badge size="sm">{{ work().kitName }}</ki-badge> }
-          @if (work().formName; as label) { <span class="vv-meta">{{ label }}</span> }
+          @if (meta(); as label) { <span class="vv-meta">{{ label }}</span> }
         </div>
       }
       @if (work().whereWeAre; as state) {
@@ -29,9 +29,12 @@
         </div>
       }
     </div>
-    @if (work().nextPlanned; as planned) {
+    @if (work().following || work().nextPlanned) {
       <div slot="footer" class="work-footer">
-        <span class="delivery"><ki-icon name="calendar" aria-hidden="true" />{{ delivery(planned) }}</span>
+        @if (work().following; as where) { <span>{{ copy.following.replace('{where}', where) }}</span> }
+        @if (work().nextPlanned; as planned) {
+          <span class="delivery"><ki-icon name="calendar" aria-hidden="true" />{{ delivery(planned) }}</span>
+        }
       </div>
     }
   </ki-card>

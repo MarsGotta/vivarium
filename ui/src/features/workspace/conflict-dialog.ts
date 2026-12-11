@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output } from '@angular/core';
-import { KiButton } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
+import { KiButton, KiDialog } from '@kimen/angular';
 import { agree, es } from '../../copy/es';
 import { differing, textsOf } from '../../rules/blocks';
 import { outsideBody, outsideTitle } from '../../rules/phrases';
@@ -16,7 +16,7 @@ interface Versions {
 @Component({
   selector: 'vv-conflict-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, NgTemplateOutlet],
+  imports: [KiButton, KiDialog, NgTemplateOutlet],
   templateUrl: './conflict-dialog.html',
   styleUrl: './conflict-dialog.css',
 })
@@ -26,6 +26,7 @@ export class ConflictDialog {
   private readonly store = inject(WorkStore);
   private readonly bridge = inject(EditorBridge);
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly dialog = viewChild<ElementRef<HTMLKiDialogElement>>('dialog');
   protected readonly copy = es.outside;
   private readonly view = this.store.current;
   private readonly gender = computed(() => this.view()?.level.gender ?? 'feminine');
@@ -64,6 +65,10 @@ export class ConflictDialog {
   protected async keep(): Promise<void> {
     await this.store.keepMine();
     if (!this.store.conflict()) this.resolved.emit();
+  }
+
+  protected askAgain(): void {
+    if (this.store.conflict()) void this.dialog()?.nativeElement.show();
   }
 
   protected toggleDifferences(): void {

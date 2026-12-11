@@ -30,23 +30,4 @@
   flex: 1 1 auto;
 }
 
-.choice {
-  position: relative;
-}
 
-.options {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  max-height: min(320px, 42vh);
-  overflow: auto;
-}
-
-.voices {
-  width: 250px;
-}
-
-.vv-mi-check ki-icon {
-  width: 14px;
-  height: 14px;
-}

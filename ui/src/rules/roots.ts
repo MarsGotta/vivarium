@@ -1,4 +1,4 @@
-import type { RootCatalogue, RootGroup, RootSummary, RootType } from '../engine/bindings';
+import type { MapView, RootCatalogue, RootGroup, RootSummary, RootType } from '../engine/bindings';
 
 export interface RootTypeRows {
   readonly id: string;
@@ -55,4 +55,30 @@ export function rootGroups(catalogue: RootCatalogue | undefined, query: string, 
   const unknown = matching.filter((root) => !types.has(root.typeId));
   if (unknown.length) rows.push({ id: '', kind: null, label: other, icon: 'file-text', roots: unknown, groups: [] });
   return rows.filter((group) => group.roots.length || group.groups.length || group.id === includeType);
+}
+
+export interface RootLink {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** The roots the map draws a line from (`from`) and to (`to`) the given root, once each and by name. */
+export function rootLinks(view: MapView, rootId: string): { readonly from: RootLink[]; readonly to: RootLink[] } {
+  const names = new Map(view.nodes.map(({ root }) => [root.id, root.name]));
+  const pick = (own: 'from' | 'to', other: 'from' | 'to'): RootLink[] => {
+    const seen = new Set<string>();
+    for (const edge of view.edges) {
+      if (edge[own] === rootId && edge[other] !== rootId && names.has(edge[other])) seen.add(edge[other]);
+    }
+    return [...seen].map((id) => ({ id, name: names.get(id) ?? id }));
+  };
+  return { from: pick('to', 'from'), to: pick('from', 'to') };
+}
+
+/** The first and the latest version of a root file, as dates: when it was made and when it last changed. */
+export function rootHistory(versions: readonly { readonly at: number }[]): { readonly created: number; readonly changed: number | null } | null {
+  const newest = versions[0];
+  const oldest = versions.at(-1);
+  if (!newest || !oldest) return null;
+  return { created: oldest.at, changed: versions.length > 1 ? newest.at : null };
 }

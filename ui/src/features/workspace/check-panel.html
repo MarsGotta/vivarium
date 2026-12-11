@@ -8,12 +8,19 @@
 <div class="check-body">
   <section class="vv-phase">
     <div class="vv-phase-h"><span class="vv-phase-n"><ki-icon name="check" class="phase-glyph" aria-hidden="true" /></span>{{ copy.step }}<span class="vv-meta phase-done">{{ copy.done }}</span></div>
+    @if (spellingLine(); as spellingText) {
+      <div class="norm-row">
+        <span>{{ spellingText }}</span>
+        <ki-button variant="ghost" size="xs" (click)="goToSpelling()">{{ copy.goToSpelling }}</ki-button>
+      </div>
+    }
     <div class="norm-row">
       <span>{{ line() }}</span>
       @if (count() > 0) {
         <ki-button variant="ghost" size="xs" (click)="fix()">{{ fixText() }}</ki-button>
       }
     </div>
+    <vv-craft-card [craft]="craft()" />
   </section>
   @if (consistency.result(); as run) {
     @if (run.provider || consistencyNotice()) {
@@ -39,14 +46,11 @@
 </div>
 @if (publishable()) {
   <div class="check-end">
-    @if (!norm.stale()) {
-      <div class="end-summary">
-        @if (findings().length) {
-          <ki-badge size="sm" tone="info">{{ continuityCount() }}</ki-badge>
-        }
-        <ki-badge size="sm">{{ countLine() }}</ki-badge>
-      </div>
-    }
+    <div class="end-summary">
+      @for (badge of summary(); track badge.text) {
+        <ki-badge size="sm" [tone]="badge.tone">{{ badge.text }}</ki-badge>
+      }
+    </div>
     <span class="vv-meta">{{ copy.nothingBlocks }}</span>
     <ki-button variant="primary" size="sm" (click)="markPublished()">{{ copy.markInPanel }}</ki-button>
   </div>

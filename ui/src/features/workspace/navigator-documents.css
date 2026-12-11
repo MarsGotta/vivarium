@@ -1,0 +1,17 @@
+:host {
+  display: contents;
+}
+
+.documents {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.documents-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 4px;
+}

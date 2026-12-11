@@ -1,6 +1,8 @@
 // gdd:resume-6 — The resume matches the design canvas, with what this change makes work: opening the work shows the
 // "Dónde estamos" section and the editor below it as design/canvas/Retomar.dc.html (light) and OscuroRetomar.dc.html (dark)
-// draw them.
+// draw them, and the right-hand panel as the workspace is drawn with it in Main.dc.html and OscuroMain.dc.html.
+// Corrected for the owner's decision of 2026-12-11, which resume-6 now cites: the panel is shown from the first moment, though
+// Retomar draws none. The regions are measured against Main, the section and the text by their place in the editor's column.
 // gdd:resume-9 — Once the resume offer is gone, the workspace is laid out as in write-next-part's writing-19.
 //
 // resume-6: each test renders the artboard in WebKit at 1440×900 and checks that the drawing says what the scenario says
@@ -17,7 +19,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { artboardRenderer } from '../support/artboard.mjs';
-import { checkColors, checkSizesAndType, drawnMeasures, sizeViewport, webdriverScreen } from '../support/design-page.mjs';
+import { Differences, checkColors, checkRegionsAsDrawn, checkSizesAndType, drawnMeasures, sizeViewport, webdriverScreen } from '../support/design-page.mjs';
 import { measureInApp, measureOnArtboard, compareResume } from '../support/resume-design.mjs';
 import {
   CLOSE_PART_1, TEXT, WHERE, at, branchesChangedAt, chooseWork, commitAt, launchAt, prepareSpace, readResume, shownWords, touch, waitForOffer, writeWhereWeAre,
@@ -38,8 +40,8 @@ function prepareResume6() {
   return space;
 }
 
-for (const [appearance, artboard] of [['light', 'Retomar'], ['dark', 'OscuroRetomar']]) {
-  test(`resume-6 · in the ${appearance} appearance at 1440×900, the resume matches ${artboard}.dc.html in layout, spacing, sizes, type, colors, icons and copy, and lacks only "Ocultar" and the underlines`, async (t) => {
+for (const [appearance, artboard, workspace] of [['light', 'Retomar', 'Main'], ['dark', 'OscuroRetomar', 'OscuroMain']]) {
+  test(`resume-6 · in the ${appearance} appearance at 1440×900, the resume matches ${artboard}.dc.html in layout, spacing, sizes, type, colors, icons and copy, beside the panel of ${workspace}.dc.html, and lacks only "Ocultar" and the underlines`, async (t) => {
     mkdirSync(OUT, { recursive: true });
     const renderer = await artboardRenderer();
     const space = prepareResume6();
@@ -76,8 +78,18 @@ for (const [appearance, artboard] of [['light', 'Retomar'], ['dark', 'OscuroReto
       writeFileSync(path.join(OUT, `resume-6-${appearance}-side-by-side.png`), await pair.screenshot({ type: 'png', fullPage: true }));
       t.diagnostic(`screenshots for the reviewer and the person: ${OUT}`);
 
+      const withPanel = (await drawnMeasures(renderer, workspace)).measure;
       const measured = await measureInApp(browser, PROSE);
-      compareResume(measured, drawn, { what: `the resume in the ${appearance} appearance does not match ${artboard}.dc.html` });
+      compareResume(measured, drawn, { what: `the resume in the ${appearance} appearance does not match ${artboard}.dc.html`, layout: withPanel.regions.editor });
+
+      // The right-hand panel is shown as the workspace shows it with any open branch: its tabs, and the regions' sizes and colors of Main.
+      const panel = new Differences(`the resume in the ${appearance} appearance does not show the panel as ${workspace}.dc.html does`);
+      const screen = webdriverScreen(browser);
+      const measure = await screen.design('measure');
+      checkRegionsAsDrawn(measure, withPanel, panel);
+      for (const name of ['editor', 'navigator', 'panel']) panel.equal(`the ${name}'s background`, measure.backgrounds[name], withPanel.backgrounds[name]);
+      for (const tab of ['Chat', 'Comentarios', 'Versiones']) panel.ok(`the panel shows the tab "${tab}"`, (await screen.ui('find', tab, 'panel')).length > 0);
+      panel.assertNone();
 
       // What the drawing shows and this change leaves for later is absent.
       const words = await shownWords(browser);
@@ -121,7 +133,8 @@ test('resume-9 · after choosing part 1 in the navigator, the workspace measures
     await waitForOffer(browser, PROSE, { message: 'resume-9: the screen offering "Seguir en la parte (II)" above part 2' });
     await openBranch(browser, 'Parte (I)');
     await eventually(
-      async () => shownWords(browser),
+      // Corrected for docs-1: the navigator now lists "Dónde estamos" among the work's documents, so the offer is looked for in the editor.
+      async () => (await page(browser, 'shownWords', 'editor')) ?? [],
       (words) => !showsPhrase(words, 'Dónde estamos') && !words.some((w) => /^Seguir en\b/.test(w)),
       { timeout: 6000, message: 'resume-9: the screen no longer showing "Dónde estamos" or "Seguir en…" once part 1 is chosen' },
     );

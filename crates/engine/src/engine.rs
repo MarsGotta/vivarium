@@ -40,6 +40,7 @@ use crate::comments::{
 };
 use crate::dictation::{DictationEvent, DictationModel};
 use crate::error::EngineError;
+use crate::index::IndexedCraft;
 use crate::kit::{KitData, ReviewCriterion, VoiceKind, default_kit, for_work, matches_kit};
 use crate::language::{self, SpellingContext, SpellingEdit, SpellingSettings};
 use crate::listen::{self, ListenSettings, SpeechEvent};
@@ -706,6 +707,7 @@ impl Engine {
                 .iter()
                 .map(|node| branch_node(&nodes, node, &kit))
                 .collect(),
+            documents: tree::documents(&work),
             keeps_versions,
         };
         server.opening = Some((work_id.to_owned(), directory.clone()));
@@ -1408,6 +1410,42 @@ impl Engine {
         })
     }
 
+    /// What the root card's history lists for a root file: when its file last changed, and the
+    /// versions that changed it, newest first. Nothing is written.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, the root is not a file of the work's `roots`
+    /// folder, or the space's repository cannot be read.
+    pub fn root_versions(&self, work_id: &str, root_id: &str) -> Result<VersionList, EngineError> {
+        let relative = Path::new(root_id);
+        let plain = relative
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)));
+        if !plain || !relative.starts_with("roots") {
+            return Err(EngineError::NotFound(root_id.to_owned()));
+        }
+        let file = self.work(work_id)?.join(relative);
+        if !file.is_file() {
+            return Err(EngineError::NotFound(root_id.to_owned()));
+        }
+        let root = self.root()?;
+        let listed = store::list(&root, &file).ok_or_else(|| {
+            EngineError::Io("the versions of the root could not be read".to_owned())
+        })?;
+        Ok(VersionList {
+            modified_at: Stamp::of(&file)?.seconds(),
+            versions: listed
+                .into_iter()
+                .map(|version| VersionInfo {
+                    id: version.id,
+                    at: version.at,
+                    subject: version.subject,
+                    automatic: version.automatic,
+                })
+                .collect(),
+        })
+    }
+
     /// A version of a branch as the editor's blocks show its prose: what reading a version shows.
     /// Nothing is written.
     ///
@@ -1465,7 +1503,9 @@ impl Engine {
             .ok_or_else(|| EngineError::NotFound(version_id.to_owned()))?;
         let source = String::from_utf8(bytes)
             .map_err(|_| EngineError::Invalid("the version is not UTF-8 text".to_owned()))?;
-        if branch_info(split(&source).front, &self.kit).is_none() {
+        if tree::document_kind(branch_id).is_none()
+            && branch_info(split(&source).front, &self.kit).is_none()
+        {
             return Err(EngineError::Invalid(
                 "the version does not contain a branch".to_owned(),
             ));
@@ -1706,10 +1746,11 @@ impl Engine {
     ) -> Result<(BranchView, Open), EngineError> {
         let kit = for_work(&self.kit, work);
         let nodes = tree::scan(work, &kit);
-        let index = nodes
-            .iter()
-            .position(|node| node.id == branch_id)
-            .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        let document_kind = tree::document_kind(branch_id);
+        let index = nodes.iter().position(|node| node.id == branch_id);
+        if index.is_none() && document_kind.is_none() {
+            return Err(EngineError::NotFound(branch_id.to_owned()));
+        }
         let path = tree::resolve(work, branch_id)
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
         let source = String::from_utf8(fs::read(&path)?)
@@ -1723,8 +1764,12 @@ impl Engine {
                 || Arc::new(Document::parse(source)),
                 |open| open.document.clone(),
             );
-        let publishable = kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
-        let view = branch_view(&nodes, index, &document, revision, stamp, publishable);
+        let publishable = index
+            .is_some_and(|index| kit.publishable_level.as_ref() == Some(&nodes[index].level.id));
+        let view = match index {
+            Some(index) => branch_view(&nodes, index, &document, revision, stamp, publishable),
+            None => document_view(branch_id, &document, revision, stamp),
+        };
         let open = Open {
             work_id: work_id.to_owned(),
             branch_id: branch_id.to_owned(),
@@ -1927,15 +1972,18 @@ fn check_revision(revision: Option<&str>, open: &str) -> Result<(), EngineError>
 fn saved_norm_report(open: &Open) -> Result<NormReport, EngineError> {
     let source = fs::read_to_string(&open.path)?;
     let revision = store::hash(source.as_bytes());
-    // Keep the editor's block ids when its document matches the file.
-    let slips = if revision == open.hash {
-        norm_check(&open.document)
+    let document = if revision == open.hash {
+        None
     } else {
-        norm_check(&Document::parse(source))
+        Some(Document::parse(source))
     };
+    let document = document.as_ref().unwrap_or(&open.document);
+    // Keep the editor's block ids when its document matches the file.
+    let slips = norm_check(document);
     Ok(NormReport {
         revision,
         slips: slips.iter().map(norm_slip).collect(),
+        craft: IndexedCraft::from(document),
     })
 }
 
@@ -1949,6 +1997,35 @@ fn branch_node(nodes: &[Node], node: &Node, kit: &Kit) -> BranchNode {
         status: node.shown,
         container: node.dir.is_some(),
         movable: tree::movable(node, kit),
+        planned: node.planned.clone().filter(|_| {
+            node.saved_status != Some(vivarium_core::Status::Stable)
+                && kit.publishable_level.as_ref() == Some(&node.level.id)
+        }),
+    }
+}
+
+/// A root document of the work as the editor shows it: prose to edit, with none of a branch's
+/// level, status or planned day.
+fn document_view(id: &str, document: &Document, revision: String, stamp: Stamp) -> BranchView {
+    BranchView {
+        id: id.to_owned(),
+        level: LevelInfo {
+            id: "document".to_owned(),
+            label: "Documento".to_owned(),
+            noun: "documento".to_owned(),
+            plural: "documentos".to_owned(),
+            gender: crate::Gender::Masculine,
+        },
+        label: id.to_owned(),
+        trail: vec![id.to_owned()],
+        status: None,
+        planned: None,
+        publishable: false,
+        blocks: blocks_of(document),
+        reading_minutes: reading_minutes(document),
+        revision,
+        modified_at: stamp.seconds(),
+        comments: None,
     }
 }
 
@@ -2780,6 +2857,51 @@ mod tests {
                 italic: false,
             }],
         }
+    }
+
+    #[test]
+    fn docs_1_only_the_documents_that_exist_as_files_are_listed() -> Tested {
+        let space = Space::open("root-documents-listed", false)?;
+        let work = space.root.join("work");
+        fs::write(work.join("tone.md"), "---\ntype: Tone\n---\n")?;
+        fs::write(work.join("outline.md"), "---\ntype: Outline\n---\n")?;
+        fs::create_dir(work.join("zeed.md"))?;
+        let listed = space.engine.open_work("work")?.documents;
+        let ids: Vec<&str> = listed.iter().map(|document| document.id.as_str()).collect();
+        assert_eq!(ids, ["tone.md", "outline.md"]);
+        Ok(())
+    }
+
+    #[test]
+    fn docs_3_a_root_document_opens_and_saves_like_a_branch() -> Tested {
+        let space = Space::open("root-documents-saved", false)?;
+        let file = space.root.join("work/tone.md");
+        fs::write(&file, "---\ntype: Tone\n---\n\nFrases cortas.\n")?;
+        let shown = space.engine.open_branch("work", "tone.md")?;
+        assert!(!shown.publishable);
+        assert_eq!(
+            shown.blocks.len(),
+            1,
+            "the front matter never enters the editor"
+        );
+        let edit = paragraph_edit("Frases cortas. Voz de Nora.");
+        space
+            .engine
+            .save_branch("work", "tone.md", vec![edit], &shown.revision, false, None)?;
+        assert_eq!(
+            fs::read_to_string(file)?,
+            "---\ntype: Tone\n---\n\nFrases cortas. Voz de Nora.\n"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn docs_3_only_the_root_documents_open_as_branches() -> Tested {
+        let space = Space::open("root-documents-only", false)?;
+        fs::write(space.root.join("work/notes.md"), "Notas")?;
+        assert!(space.engine.open_branch("work", "notes.md").is_err());
+        assert!(space.engine.open_branch("work", "../index.md").is_err());
+        Ok(())
     }
 
     #[test]

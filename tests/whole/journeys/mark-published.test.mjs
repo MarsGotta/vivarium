@@ -49,7 +49,9 @@ test('publish-1 · the summary counts the open findings by label: "Norma 3", the
     const first = await pressComprobar(browser);
     assert.ok(first.includes(COPY.normThree), `the check panel says "${COPY.normThree}"; it shows: ${first.join(' | ')}`);
     assert.ok((await page(browser, 'find', 'Norma 3', 'sidePanel')).length > 0, 'the end of the check panel shows "Norma 3"');
-    assert.equal((await panelWords(browser)).filter((word) => /^(Continuidad|Voz)\b/.test(word)).length, 0, 'the end of the check panel shows no other count');
+    assert.equal((await panelWords(browser)).filter((word) => /^Continuidad\b/.test(word)).length, 0, 'the end of the check panel shows no continuity count');
+    // Comprobar.dc.html draws a "Voz 0" badge beside the norm one.
+    assert.deepEqual((await panelWords(browser)).filter((word) => /^Voz\b/.test(word)), ['Voz 0']);
     assert.ok(showsPhrase(await panelWords(browser), COPY.nothingBlocks), `the end of the check panel says "${COPY.nothingBlocks}"`);
     assert.ok((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length > 0, `the end of the check panel shows the button "${COPY.markInPanel}"`);
 
@@ -64,7 +66,9 @@ test('publish-1 · the summary counts the open findings by label: "Norma 3", the
     assert.ok(second.includes(COPY.normTwo), `after the fix the check panel says "${COPY.normTwo}"; it shows: ${second.join(' | ')}`);
     assert.ok((await page(browser, 'find', 'Norma 2', 'sidePanel')).length > 0, 'the end of the check panel shows "Norma 2"');
     assert.equal((await page(browser, 'find', 'Norma 3', 'sidePanel')).length, 0, 'the end of the check panel no longer shows "Norma 3"');
-    assert.equal((await panelWords(browser)).filter((word) => /^(Continuidad|Voz)\b/.test(word)).length, 0, 'the end of the check panel shows no other count');
+    assert.equal((await panelWords(browser)).filter((word) => /^Continuidad\b/.test(word)).length, 0, 'the end of the check panel shows no continuity count');
+    // Comprobar.dc.html draws a "Voz 0" badge beside the norm one.
+    assert.deepEqual((await panelWords(browser)).filter((word) => /^Voz\b/.test(word)), ['Voz 0']);
     assert.ok(showsPhrase(await panelWords(browser), COPY.nothingBlocks), `the end of the check panel still says "${COPY.nothingBlocks}"`);
     assert.ok((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length > 0, `the button "${COPY.markInPanel}" is still beside it`);
   } finally {

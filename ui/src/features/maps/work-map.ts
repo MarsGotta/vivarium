@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
-import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
+import { KiButton, KiEmptyState, KiIcon, KiIconButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { MapView } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { WorkStore } from '../../state/work.store';
 import { MapControls } from './controls';
 import { MapGraph } from './graph';
-import { mapLayout, type MapLayout, type PlacedNode, rootConnections } from './layout';
+import { mapLayout, neighbours, type MapLayout, type PlacedNode, rootConnections } from './layout';
 
 const ORIGIN = { x: 0, y: 0, scale: 1 };
 const PANS = new Map([['ArrowLeft', [-40, 0]], ['ArrowRight', [40, 0]], ['ArrowUp', [0, -40]], ['ArrowDown', [0, 40]]]);
@@ -13,7 +14,7 @@ const PANS = new Map([['ArrowLeft', [-40, 0]], ['ArrowRight', [40, 0]], ['ArrowU
 @Component({
   selector: 'vv-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, MapControls, MapGraph],
+  imports: [KiButton, KiEmptyState, KiIcon, KiIconButton, MapControls, MapGraph],
   templateUrl: './work-map.html',
   styleUrl: './work-map.css',
 })
@@ -24,10 +25,20 @@ export class WorkMap {
   readonly scopeChanged = output<string>();
 
   private readonly engine = inject(Engine);
+  private readonly work = inject(WorkStore);
   private readonly group = signal<string | null>(null);
   private readonly lastGroup = signal<string | null>(null);
   protected readonly filters = signal(new Map<string, boolean>());
   private readonly selection = signal<string | null>(null);
+  /** The root whose neighbours alone are drawn, from the node menu. */
+  protected readonly only = signal<string | null>(null);
+  private readonly requested = effect(() => {
+    const request = this.work.mapRequest();
+    if (!request) return;
+    this.work.mapRequest.set(null);
+    this.selection.set(request.root);
+    this.only.set(request.only ? request.root : null);
+  });
   private readonly camera = signal(ORIGIN);
   private readonly revision = signal(0);
   private readonly listening = this.listenForChanges();
@@ -53,7 +64,9 @@ export class WorkMap {
   protected readonly general = computed(() => this.group() === null);
   protected readonly layout = computed(() => {
     const view = this.view();
-    return view?.groupId === this.group() && !this.graph.error() ? mapLayout(view, this.filters()) : null;
+    if (view?.groupId !== this.group() || this.graph.error()) return null;
+    const only = this.only();
+    return mapLayout(only ? neighbours(view, only) : view, this.filters());
   });
   protected readonly selected = computed(() => {
     const nodes = this.layout()?.nodes ?? [];
@@ -82,6 +95,7 @@ export class WorkMap {
   }
 
   protected showScope(id: string | null): void {
+    this.only.set(null);
     if (id === this.group()) return;
     this.group.set(id);
     if (id) this.lastGroup.set(id);
@@ -94,6 +108,11 @@ export class WorkMap {
     if (!kind) return;
     const checked = this.filters().get(id) ?? !kind.mapHidden;
     this.filters.update((filters) => new Map(filters).set(id, !checked));
+  }
+
+  protected showOnly(id: string): void {
+    this.selection.set(id);
+    this.only.set(id);
   }
 
   protected select(id: string): void {

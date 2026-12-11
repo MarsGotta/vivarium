@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, linkedSignal, resource, signal } from '@angular/core';
 import type { BranchView, ChatAction, ChatProposal, ChatRequest, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
+import { es, fill } from '../copy/es';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { CommentsStore } from './comments.store';
@@ -129,6 +130,13 @@ export class ChatStore {
     this.work.backToNow();
     this.work.resume.set(null);
     this.comments.tab.set('chat');
+  }
+
+  /** Opens the chat with the root named in the composer. Nothing is sent. */
+  askAboutRoot(name: string): void {
+    this.setText(fill(es.roots.aboutRoot, { name }));
+    this.comments.tab.set('chat');
+    this.work.rootPanel.set(true);
   }
 
   async send(): Promise<void> {

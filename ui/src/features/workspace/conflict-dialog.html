@@ -1,23 +1,26 @@
 @if (embedded()) {
   <section class="embedded" [attr.aria-label]="title()">
-    <ng-container [ngTemplateOutlet]="question" />
+    <span class="title">{{ title() }}</span>
+    <span class="body">{{ body() }}</span>
+    <div class="actions">
+      <ng-container [ngTemplateOutlet]="buttons" />
+    </div>
+    <ng-container [ngTemplateOutlet]="differences" />
   </section>
 } @else {
-  <div class="scrim">
-    <div class="dialog" role="dialog" aria-modal="true" [attr.aria-label]="title()">
-      <ng-container [ngTemplateOutlet]="question" />
-    </div>
-  </div>
+  <!-- The question cannot be put off: Escape asks it again. -->
+  <ki-dialog #dialog open [heading]="title()" (ki-close)="askAgain()">
+    <span class="body">{{ body() }}</span>
+    <ng-container [ngTemplateOutlet]="differences" />
+    <ng-container [ngTemplateOutlet]="buttons" />
+  </ki-dialog>
 }
-<ng-template #question>
-  <span class="title">{{ title() }}</span>
-  <span class="body">{{ body() }}</span>
-  <div class="actions">
-    <ki-button variant="primary" size="sm" (click)="follow()">{{ followLabel() }}</ki-button>
-    <ki-button variant="secondary" size="sm" (click)="keep()">{{ keepLabel() }}</ki-button>
-    <ki-button variant="quaternary" size="sm" (click)="toggleDifferences()">{{ versions() === null ? copy.diff : copy.hideDiff }}</ki-button>
-  </div>
-
+<ng-template #buttons>
+  <ki-button [attr.slot]="embedded() ? null : 'footer'" variant="primary" size="sm" (click)="follow()">{{ followLabel() }}</ki-button>
+  <ki-button [attr.slot]="embedded() ? null : 'footer'" variant="secondary" size="sm" (click)="keep()">{{ keepLabel() }}</ki-button>
+  <ki-button [attr.slot]="embedded() ? null : 'footer'" variant="quaternary" size="sm" (click)="toggleDifferences()">{{ versions() === null ? copy.diff : copy.hideDiff }}</ki-button>
+</ng-template>
+<ng-template #differences>
   @if (versions(); as shown) {
     @if (shown === 'unreadable') {
       <p class="note">{{ copy.unreadable }}</p>

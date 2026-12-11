@@ -4,10 +4,14 @@
   @if (layout(); as drawing) {
     <div class="graph" [style.transform]="transform()">
       <vv-map-graph [drawing]="drawing" [general]="general()" [selected]="selected()"
-        (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" />
+        (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" (showOnly)="showOnly($event)" />
     </div>
     @if (!drawing.nodes.length) {
-      <p class="message vv-meta" role="status">{{ general() ? copy.empty : copy.emptyScope }}</p>
+      @if (general()) {
+        <ki-empty-state class="message empty" icon-name="waypoints" [heading]="copy.emptyTitle" role="status">{{ copy.emptyDetail }}</ki-empty-state>
+      } @else {
+        <p class="message vv-meta" role="status">{{ copy.emptyScope }}</p>
+      }
     }
     @if (general()) {
       @if (selected(); as root) {

@@ -43,13 +43,16 @@
       <div class="conversation">
         <main class="dialogue">
           <div class="thread" #thread>
-            <div class="turns" aria-live="polite">
-              <p>{{ kit()?.openingQuestion }}</p>
-              @for (turn of draft.turns; track $index) {
-                <p class="author-turn">{{ turn.question }}</p>
-                <p>{{ turn.answer }}</p>
-              }
-              @if (sending()) { <p class="author-turn">{{ message() }}</p><p class="vv-meta">{{ copy.thinking }}</p> }
+            <div class="turns">
+              <ki-conversation class="turn-list" [label]="copy.thread">
+                <ki-message messageRole="assistant">{{ kit()?.openingQuestion }}</ki-message>
+                @for (turn of draft.turns; track $index) {
+                  <ki-message messageRole="user">{{ turn.question }}</ki-message>
+                  <ki-message messageRole="assistant">{{ turn.answer }}</ki-message>
+                }
+                @if (sending()) { <ki-message messageRole="user">{{ message() }}</ki-message> }
+              </ki-conversation>
+              @if (sending()) { <p class="vv-meta" aria-live="polite">{{ copy.thinking }}</p> }
               @if (error()) {
                 <ki-alert tone="warning">{{ error() }}</ki-alert>
                 <div class="wizard-actions">
@@ -60,24 +63,19 @@
             </div>
           </div>
           <div class="composer-wrap">
-            <div class="composer">
-              <textarea #messageField [attr.aria-label]="copy.yourReply" rows="2" [placeholder]="copy.placeholder"
-                spellcheck="false" autocorrect="off" autocapitalize="off" [readOnly]="sending()"
-                [value]="message()" (input)="message.set(messageField.value)"></textarea>
-              <div class="composer-actions">
-                <span class="vv-meta">{{ service() }}</span>
-                @if (connections.connection() && !connections.available()) {
-                  <div class="wizard-actions">
-                    <ki-button variant="quaternary" size="sm" (click)="manual.set(true)">{{ copy.manualAction }}</ki-button>
-                    <ki-button variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
-                  </div>
-                } @else {
-                  <ki-icon-button variant="primary" size="sm" [label]="copy.send" [disabled]="!message().trim() || !connections.available()"
-                    [loading]="sending()" [loadingLabel]="copy.thinking" (click)="send()"><ki-icon name="arrow-up" /></ki-icon-button>
-                }
-              </div>
-            </div>
+            <ki-prompt-input #messageField class="composer" [label]="copy.yourReply" [placeholder]="copy.placeholder"
+              [value]="message()" [status]="sending() ? 'submitted' : 'idle'"
+              [disabled]="!connections.available()" [sendLabel]="copy.send" [writingMessage]="copy.thinking"
+              (input)="message.set(messageField.value ?? '')" (ki-submit)="send()">
+              <span slot="tools" class="vv-meta">{{ service() }}</span>
+            </ki-prompt-input>
           </div>
+          @if (connections.connection() && !connections.available()) {
+            <div class="composer-wrap"><div class="wizard-actions">
+              <ki-button variant="quaternary" size="sm" (click)="manual.set(true)">{{ copy.manualAction }}</ki-button>
+              <ki-button variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
+            </div></div>
+          }
         </main>
         <aside vv-tree-seed [zeed]="draft.zeed" [roots]="draft.roots" [types]="rootTypes()"
           (edited)="editZeed($event.key, $event.value)" (decided)="decide($event.index, $event.decision)"></aside>

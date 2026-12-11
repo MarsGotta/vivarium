@@ -208,8 +208,14 @@
   min-height: 255px;
 }
 
+.one-is-enough {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
 .continue {
-  margin-top: 68px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

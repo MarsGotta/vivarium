@@ -1,0 +1,7 @@
+<div class="panel">
+  <h2 class="panel-title">{{ copy.voiceSection }}</h2>
+  @if (voice.view(); as view) {
+    <ki-switch [checked]="view.polish" [disabled]="voice.busy() || view.blocked"
+      [helpText]="copy.polishHint" (change)="togglePolish($event)">{{ voiceCopy.polish }}</ki-switch>
+  }
+</div>

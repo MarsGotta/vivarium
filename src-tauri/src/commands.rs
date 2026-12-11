@@ -386,6 +386,19 @@ async fn branch_versions(
     .await
 }
 
+/// What the root card's history lists for a root file. Nothing is written.
+#[tauri::command]
+async fn root_versions(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+) -> Reply<VersionList> {
+    blocking(&engine, move |engine| {
+        engine.root_versions(&work_id, &root_id)
+    })
+    .await
+}
+
 /// A version of a branch as blocks, to be read without editing. Nothing is written.
 #[tauri::command]
 async fn version_text(
@@ -1118,6 +1131,7 @@ fn workspace_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 's
         add_options,
         add_branch,
         branch_versions,
+        root_versions,
         version_text,
         restore_version,
         check_spelling,

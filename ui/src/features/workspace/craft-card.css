@@ -1,0 +1,65 @@
+:host {
+  display: block;
+}
+
+.craft {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.craft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.craft-more {
+  text-decoration: none;
+}
+
+.craft-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.craft-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rhythm {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 20px;
+}
+
+.bar {
+  width: 4px;
+  border-radius: 1px;
+  background: var(--vv-moss-2);
+}
+
+.track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--vv-sunk-2);
+}
+
+.fill {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--vv-moss-2);
+}

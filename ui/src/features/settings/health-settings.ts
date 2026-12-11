@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, resource } from '@angular/core';
-import { KiStatus } from '@kimen/angular';
+import { KiList, KiListItem, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { describeFinding, fixOfFinding } from '../../rules/health';
@@ -17,7 +17,7 @@ interface Check {
 @Component({
   selector: 'vv-health-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiStatus],
+  imports: [KiList, KiListItem, KiStatus],
   templateUrl: './health-settings.html',
   styleUrl: './health-settings.css',
 })

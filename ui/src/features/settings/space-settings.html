@@ -8,6 +8,10 @@
       }
     </div>
     <div class="line">
+      <span class="line-label">{{ copy.versions }}</span>
+      <span class="status"><ki-status tone="success" aria-hidden="true" />{{ copy.versionsKept }}</span>
+    </div>
+    <div class="line">
       <span class="line-label">{{ copy.switchSpace }}</span>
       <ki-button variant="secondary" size="xs" (click)="choose()">{{ copy.chooseFolder }}</ki-button>
     </div>

@@ -378,6 +378,12 @@ export class ProseEditor {
     this.editor.view.focus();
   }
 
+  /** Bold or italic on the selection, as the shortcuts do, leaving the selection where it is. */
+  toggleMark(mark: 'bold' | 'italic'): void {
+    const chain = this.editor.chain();
+    (mark === 'bold' ? chain.toggleBold() : chain.toggleItalic()).run();
+  }
+
   /** Draws a check's slips as wavy underlines. A decoration, not an edit: nothing is saved or undone. */
   markNorm(slips: readonly NormSlip[]): void {
     const set = normDecorations(this.editor.state.doc, slips);

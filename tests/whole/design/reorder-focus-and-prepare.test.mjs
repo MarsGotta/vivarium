@@ -15,6 +15,11 @@ function measure(selector) {
   };
 }
 
+function centre(selector) {
+  const box = document.querySelector(selector).getBoundingClientRect();
+  return Math.round((box.left + box.right) / 2);
+}
+
 for (const theme of ['Light', 'Dark']) {
   test(`order-7 · the navigator grip, Prepare card, and focus layout in ${theme.toLowerCase()}`, async () => {
     const renderer = await artboardRenderer();
@@ -31,6 +36,8 @@ for (const theme of ['Light', 'Dark']) {
       const { page: focus } = await renderer.render(`${dark}Foco`);
       const prose = await focus.evaluate(measure, 'main .vv-prose');
       const paper = await focus.evaluate(measure, '.vv-window');
+      // The title sits between the drawn lights and the exit icon, 10px right of the window's middle; "esc" is a keycap.
+      const drawnTitle = await focus.evaluate(centre, '.vv-window > div:first-child > .vv-meta');
 
       opened = await openPart2(theme);
       const { browser } = opened;
@@ -61,6 +68,8 @@ for (const theme of ['Light', 'Dark']) {
         assert.equal(focused[property], prose[property], property);
       }
       assert.equal((await browser.execute(measure, '.focus-mode')).background, paper.background);
+      assert.ok(Math.abs(await browser.execute(centre, '.focus-top .vv-meta') - drawnTitle) <= 1, 'the focus title sits where it is drawn');
+      assert.equal(await browser.execute(() => [...document.querySelectorAll('.focus-bottom ki-kbd')].filter((kbd) => kbd.keys === 'esc').length), 1);
     } finally {
       await opened?.close();
       await renderer.close();

@@ -14,13 +14,41 @@ function heading() {
   return { fontSize, lineHeight, fontWeight, color };
 }
 
+function versionsBox() {
+  return document.querySelector('ki-checkbox').checked;
+}
+
+/** Where the thread's turns sit: the first reply's text, and where the first bubble the author sent starts. */
+function thread() {
+  const rect = (needle) => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent.includes(needle)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const { left, top, height } = range.getBoundingClientRect();
+      return { left: Math.round(left), top: Math.round(top), height: Math.round(height) };
+    }
+    return null;
+  };
+  return { opening: rect('Cuéntame de qué va'), author: { top: rect('Una farera').top } };
+}
+
 function conversation() {
   const aside = document.querySelector('aside[aria-label="Semilla y raíces"]');
-  const composer = document.querySelector('textarea').parentElement;
+  const composer = document.querySelector('ki-prompt-input')?.shadowRoot.querySelector('[part~="field"]') ?? document.querySelector('textarea').parentElement;
   return [aside, composer].map((node) => {
     const { backgroundColor, borderLeftColor, borderRadius, paddingLeft, rowGap } = getComputedStyle(node);
-    return { backgroundColor, borderLeftColor, borderRadius, paddingLeft, rowGap };
+    const { left, width } = node.getBoundingClientRect();
+    return { backgroundColor, borderLeftColor, borderRadius, paddingLeft, rowGap, left: Math.round(left), width: Math.round(width) };
   });
+}
+
+/** The cards of the empty library and the first rows of its column, which the stopped-conversions host must not push down. */
+function emptyLibrary() {
+  const cards = [...document.querySelectorAll('ki-card h2')].map((node) => node.textContent.trim());
+  const intro = document.querySelector('.empty p, h2 + p')?.textContent.includes('trae la que ya estás escribiendo');
+  return { cards, intro };
 }
 
 function missingCard() {
@@ -63,11 +91,17 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await click(browser, 'Continuar');
       await waitForText(browser, 'Tu espacio de autoría');
       await compare('EspacioAutora', heading);
+      await compare('EspacioAutora', versionsBox);
       await existingSpacePreview(browser);
       await compare('EspacioAutoraExistente', heading);
+      await compare('EspacioAutoraExistente', versionsBox);
       await click(browser, 'Abrir el espacio');
       await waitForText(browser, 'Aún no hay árboles');
       await compare('BibliotecaVacia', heading);
+      assert.equal(await browser.execute(() => getComputedStyle(document.querySelector('vv-stopped-list')).display), 'contents');
+      const empty = await browser.execute(emptyLibrary);
+      assert.deepEqual(empty.cards, ['Empezar un árbol', 'Traer un árbol existente']);
+      assert.equal(empty.intro, true);
       await click(browser, 'Empezar un árbol');
       await waitForText(browser, 'Empieza un árbol');
       await compare('NuevaObra', heading);
@@ -78,6 +112,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await click(browser, 'Continuar a la conversación');
       await sendIdea(browser);
       await compare('NuevaObraConversacion', conversation);
+      await compare('NuevaObraConversacion', thread);
       await click(browser, 'Crear el árbol');
       await waitForText(browser, 'Tus árboles');
       await compare('Biblioteca', heading);

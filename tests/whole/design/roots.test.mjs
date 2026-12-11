@@ -1,4 +1,6 @@
 // gdd:roots-7
+// The search is measured from the tab strip, not from the top of the navigator: a work with no documents shows no documents
+// section (owner decision of 2026-12-11, no empty zones), where the drawing's navigator lists four, and the fixture has none.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
@@ -14,13 +16,13 @@ function measure() {
   const heading = getComputedStyle(title);
   const nav = document.querySelector('nav[aria-label="Navegador del árbol"]');
   const search = nav.querySelector('ki-input');
-  const navBox = nav.getBoundingClientRect();
+  const navBox = (nav.querySelector('ki-tabs') ?? nav).getBoundingClientRect();
   const searchBox = search.getBoundingClientRect();
   const mainBox = main.getBoundingClientRect();
   return {
     height: mainBox.height,
     width: mainBox.width,
-    nav: navBox.height,
+    nav: nav.getBoundingClientRect().height,
     navWidth: navBox.width,
     searchTop: searchBox.top - navBox.top,
     searchWidth: searchBox.width,
@@ -77,6 +79,16 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
           message: 'the work-relative filename in the new-root step',
         });
         compare(await browser.execute(measure), drawnNew, 'The named Place template');
+
+        // MenusRaices draws the type menu whole, labelled with the kit ("Especie · ..."), never cut at the window's left edge.
+        await page(browser, 'click', 'Añadir raíz o grupo', 'navigator');
+        const menu = await eventually(() => browser.execute(() => {
+          const box = document.querySelector('.root-menu')?.getBoundingClientRect();
+          return box ? { left: box.left, right: box.right, label: document.querySelector('.root-menu .vv-menu-label').textContent.trim() } : null;
+        }), Boolean, { message: 'the add-root menu to open' });
+        assert.ok(menu.left >= 0, `the menu starts inside the window (left ${menu.left})`);
+        assert.ok(menu.right <= 1440, `the menu ends inside the window (right ${menu.right})`);
+        assert.match(menu.label, /^Especie · \S/, 'the menu label names the kit');
       }, { appearance });
     } finally {
       await renderer.close();

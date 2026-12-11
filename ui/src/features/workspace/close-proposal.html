@@ -16,11 +16,8 @@
       <span class="state-change" [class.verbatim]="preserveWhitespace()" [title]="markdown()">{{ diff.lead }}@if (diff.removed) {<span class="vv-del">{{ diff.removed }}</span>{{ ' ' }}}@if (diff.added) {<span class="vv-add">{{ diff.added }}</span>}</span>
     }
     @if (active && proposal().status === 'pending') {
-      <label class="form">
-        {{ active.kind === 'accept' ? copy.replacement : copy.reason }}
-        <textarea rows="3" [value]="active.text" (input)="setText($event)" spellcheck="false"
-          autocorrect="off" autocapitalize="off"></textarea>
-      </label>
+      <ki-textarea #field class="form" spellcheck="false" [label]="active.kind === 'accept' ? copy.replacement : copy.reason"
+        [rows]="3" [value]="active.text" (input)="setText(field.value)" />
     }
   </div>
   @if (proposal().status === 'accepted') {

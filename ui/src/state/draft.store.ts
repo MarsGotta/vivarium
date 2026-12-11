@@ -56,6 +56,8 @@ export class DraftStore {
   readonly active = computed(() => this.versions().find((item) => item.id === this.through()?.active));
   readonly activeIndex = computed(() => this.versions().findIndex((item) => item.id === this.active()?.id));
   readonly busy = computed(() => this.generation() !== null);
+  /** The branch a draft is being written for, while one is. */
+  readonly generating = computed(() => this.generation()?.branch ?? null);
   readonly canGenerate = computed(() => !this.busy() && !this.changing()
     && !this.chat.blocked() && this.chat.connection.connected() && !this.work.reading());
   readonly canRequest = computed(() => Boolean(this.through() && !this.active() && this.canGenerate()));

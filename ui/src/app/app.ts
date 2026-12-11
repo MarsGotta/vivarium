@@ -33,7 +33,7 @@ export class App {
   private readonly voice = inject(VoiceStore);
 
   protected readonly screen = computed<Screen>(() => {
-    if (this.work.work()) return 'workspace';
+    if (this.work.work()) return this.voice.open() ? 'voice' : 'workspace';
     const status = this.space.status();
     if (status === null) return 'loading';
     if (status.kind === 'notASpace') return 'notASpace';

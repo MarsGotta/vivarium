@@ -67,15 +67,3 @@ strong {
   display: grid;
   gap: var(--vv-s1);
 }
-
-.form textarea {
-  box-sizing: border-box;
-  width: 100%;
-  resize: vertical;
-  padding: var(--vv-s2);
-  border: 1px solid var(--vv-line-2);
-  border-radius: var(--vv-r-sm);
-  color: var(--vv-ink);
-  background: var(--vv-raised);
-  font: inherit;
-}

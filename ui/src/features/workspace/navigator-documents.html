@@ -1,0 +1,16 @@
+@if (documents().length > 0) {
+  <div class="documents" role="group" [attr.aria-label]="copy.documentsLabel">
+    <div class="documents-head">
+      <p class="vv-eyebrow">{{ copy.tree }}</p>
+      <ki-tooltip [label]="copy.treeTip" placement="bottom">
+        <ki-icon-button variant="quaternary" size="xs" [label]="copy.treeHelp"><ki-icon name="circle-help" /></ki-icon-button>
+      </ki-tooltip>
+    </div>
+    @for (document of documents(); track document.id) {
+      <button type="button" class="vv-row vv-row-link" [attr.data-document]="document.kind"
+        [attr.aria-current]="isCurrent(document) ? 'page' : null" (click)="open(document)">
+        <ki-icon [name]="icons[document.kind]" aria-hidden="true" />{{ names[document.kind] }}
+      </button>
+    }
+  </div>
+}

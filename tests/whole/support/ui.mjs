@@ -43,6 +43,8 @@ export function pageHelpers() {
         const c = a.getBoundingClientRect();
         box = { l: Math.max(box.l, c.left), t: Math.max(box.t, c.top), r: Math.min(box.r, c.right), b: Math.min(box.b, c.bottom) };
       }
+      // An open popover or modal dialog sits in the top layer, so no ancestor of it clips it.
+      if (a.matches && a.matches(':popover-open, :modal')) break;
     }
     box = { l: Math.max(box.l, 0), t: Math.max(box.t, 0), r: Math.min(box.r, innerWidth), b: Math.min(box.b, innerHeight) };
     return box.r - box.l > 0 && box.b - box.t > 0;
@@ -63,8 +65,15 @@ export function pageHelpers() {
     norm(textNodesOf(root, stopAt).filter((n) => shown(n.parentElement)).map((n) => n.data).join(' '));
   const labelsOf = (el) =>
     ['aria-label', 'label', 'title', 'alt', 'placeholder', 'heading'].map((a) => el.getAttribute(a)).filter((v) => v && v.trim());
+  // A menu item's own words, apart from the shortcut hint its shadow root adds.
+  const ownLabel = (el) => (el.localName.endsWith('menu-item') ? norm(el.textContent) : null);
   const describe = (el) => (el ? `<${el.localName}${el.id ? '#' + el.id : ''}> "${norm(el.textContent).slice(0, 60)}"` : 'nothing');
-  const isQuestion = (e) => ['dialog', 'alertdialog'].includes(e.getAttribute('role')) || (e.localName === 'dialog' && e.open);
+  // A ki-dialog is the question as a whole (its footer buttons are slotted outside the native dialog in its shadow root).
+  const inKiDialog = (e) => e.getRootNode().host?.localName === 'ki-dialog';
+  const isQuestion = (e) =>
+    (['dialog', 'alertdialog'].includes(e.getAttribute('role')) && !inKiDialog(e)) ||
+    (e.localName === 'dialog' && e.open && !inKiDialog(e)) ||
+    (e.localName === 'ki-dialog' && e.hasAttribute('open'));
   const region = (name, any = false) => {
     const finders = {
       library: (e) => e.localName === 'vv-library',
@@ -80,7 +89,9 @@ export function pageHelpers() {
       // The question laid over the others: the last one in the document.
       topDialog: isQuestion,
     };
-    const hits = all().filter((e) => finders[name](e) && (any || shown(e)));
+    // A ki-dialog host has no box of its own: it is on screen when the native dialog in its shadow root is.
+    const visible = (e) => shown(e.localName === 'ki-dialog' ? e.shadowRoot?.querySelector('dialog') : e);
+    const hits = all().filter((e) => finders[name](e) && (any || visible(e)));
     return (name === 'topDialog' ? hits[hits.length - 1] : hits[0]) || null;
   };
   const scopeOf = (name) => (name ? region(name) : document.documentElement);
@@ -159,15 +170,23 @@ export function pageHelpers() {
       const root = scopeOf(scope);
       if (!root) return [];
       const hits = all(root).filter(
-        (e) => !SKIP.has(e.tagName) && shown(e) && (shownTextOf(e) === text || (labels && labelsOf(e).map(norm).includes(text))),
+        (e) => !SKIP.has(e.tagName) && shown(e) && (shownTextOf(e) === text || ownLabel(e) === text || (labels && labelsOf(e).map(norm).includes(text))),
       );
       return hits.filter((e) => !hits.some((o) => o !== e && contains(e, o))).map(describe);
+    },
+    // Whether the control called `text` is unavailable: a Kimen button's own disabled state, or a native one's.
+    isDisabled(text, scope) {
+      const root = scopeOf(scope);
+      if (!root) return null;
+      const hits = all(root).filter((e) => !SKIP.has(e.tagName) && shown(e) && (shownTextOf(e) === text || labelsOf(e).map(norm).includes(text)));
+      const el = hits.find((e) => e.localName === 'ki-button' || e.localName === 'ki-icon-button' || e.localName === 'button');
+      return el ? el.hasAttribute('disabled') || el.disabled === true : null;
     },
     click(text, scope, nth = 0) {
       const root = scopeOf(scope);
       if (!root) throw new Error(`no ${scope} on screen`);
       const hits = all(root).filter(
-        (e) => !SKIP.has(e.tagName) && shown(e) && (shownTextOf(e) === text || labelsOf(e).map(norm).includes(text)),
+        (e) => !SKIP.has(e.tagName) && shown(e) && (shownTextOf(e) === text || ownLabel(e) === text || labelsOf(e).map(norm).includes(text)),
       );
       const innermost = hits.filter((e) => !hits.some((o) => o !== e && contains(e, o)));
       const el = innermost[nth];

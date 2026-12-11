@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { KiButton, KiIcon } from '@kimen/angular';
+import { KiAlert, KiButton, KiIcon } from '@kimen/angular';
 import { ClaudeCard } from './claude-card';
 import { CodexCard } from './codex-card';
 import { DictationCard } from './dictation-card';
@@ -9,7 +9,7 @@ import { ConnectionsStore } from '../../state/connections.store';
 @Component({
   selector: 'vv-connections',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, ClaudeCard, CodexCard, DictationCard],
+  imports: [KiAlert, KiButton, KiIcon, ClaudeCard, CodexCard, DictationCard],
   templateUrl: './connections.html',
   styleUrl: './connections.css',
   host: { '(window:focus)': 'whenBack()' },

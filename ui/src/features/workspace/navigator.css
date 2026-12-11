@@ -54,24 +54,6 @@
   flex: 1 1 auto;
 }
 
-.add-menu {
-  position: absolute;
-  top: 100%;
-  right: -2px;
-  width: 236px;
-  z-index: 2;
-}
-
-.add-menu:focus {
-  outline: none;
-}
-
-.vv-mi:focus-visible {
-  outline: none;
-  background: var(--vv-moss-tint);
-  color: var(--vv-moss-ink);
-}
-
 /* A row is a tree item holding two native buttons: the chevron that opens it out, and its label. */
 .vv-row-toggle,
 .vv-row-open {
@@ -117,19 +99,6 @@
 /* The drawing swaps a row's status for a hover «+» that is not built yet: the status stays. */
 .vv-row:hover .vv-row-meta {
   display: inline;
-}
-
-/* The work documents and the author-space tools keep their space in the navigator. */
-.nav::before {
-  content: '';
-  flex: 0 0 144px;
-}
-
-.nav::after {
-  content: '';
-  flex: 0 0 115px;
-  border-top: 1px solid var(--vv-line);
-  box-sizing: border-box;
 }
 
 .tabs {

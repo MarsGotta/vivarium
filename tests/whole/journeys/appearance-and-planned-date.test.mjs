@@ -112,7 +112,8 @@ test('look-2 · the card shows the earliest unpublished delivery', async (t) => 
   t.after(() => app.close());
 
   await waitForLibrary(app.browser);
-  const delivery = await app.browser.execute(() => [...document.querySelectorAll('ki-card [slot="footer"]')]
+  // look-2: the footer also says where the author last wrote ("Sigues en …"), so read the delivery itself.
+  const delivery = await app.browser.execute(() => [...document.querySelectorAll('ki-card [slot="footer"] .delivery')]
     .map((footer) => footer.textContent.trim()));
   assert.deepEqual(delivery, [LIBRARY_DATE]);
 });
@@ -137,9 +138,12 @@ test('look-3 · the unpublished delivery looks the same after the date passes', 
       assert.deepEqual(await browser.execute(() => [Date.now(), new Date().getTime()]),
         [now.getTime(), now.getTime()]);
       await waitForLibrary(browser);
-      const library = await readDate(browser, 'ki-card [slot="footer"] span');
+      const library = await readDate(browser, 'ki-card [slot="footer"] .delivery');
       const libraryWords = await page(browser, 'shownText', 'library');
       await openPart(browser);
+      // Corrected for look-3 ("looks the same after the date passes"): part 2 is already open under the resume offer, so choosing it
+      // returns at once; the editor is read only once the resume has ended and the Prepare card of the draft part is shown, as in both states.
+      await eventually(() => page(browser, 'shownText', 'editor'), (words) => words.includes('Preparar') && !words.includes('Seguir en'), { message: 'look-3: the resume ended and the Prepare card shown' });
       const header = await readDate(browser, 'vv-planned-date button');
       const editorWords = await page(browser, 'shownText', 'editor');
       const notices = await browser.execute(() => [...document.querySelectorAll('ki-toast, [role="alert"], [role="status"]')]

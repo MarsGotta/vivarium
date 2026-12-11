@@ -16,7 +16,7 @@
   color: var(--vv-ink);
 }
 
-/* Where the drawing puts the control that shows or hides the navigator, which nothing does yet. */
+/* Where the drawing puts the control that shows or hides the navigator, which the cycle's close does not have. */
 .slot {
   flex: none;
   width: 32px;
@@ -75,4 +75,8 @@
 nav {
   display: flex;
   gap: 2px;
+}
+
+.panel-toggle {
+  margin-left: 0;
 }

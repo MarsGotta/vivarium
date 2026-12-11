@@ -74,7 +74,16 @@ changedOutside: boolean,
  * The day of the work's next planned delivery, as `YYYY-MM-DD`, when a branch that is not
  * published has one. A day that has passed is kept: nothing here knows what day it is.
  */
-nextPlanned: string | null, }
+nextPlanned: string | null,
+/**
+ * How many branches the outermost level holds, with its noun, such as «3 episodios».
+ */
+outline: string | null,
+/**
+ * Where the author last wrote: the labels of that branch and the ones around it, such as
+ * «Episodio 3 · Capítulo 5 · Parte (II)».
+ */
+following: string | null, }
 
 export type SpaceStatus = { "kind": "none" } | { "kind": "notASpace",
 /**
@@ -126,7 +135,24 @@ container: boolean,
 /**
  * A draft leaf that can be reordered.
  */
-movable: boolean, }
+movable: boolean,
+/**
+ * The day it is planned to be delivered, as `YYYY-MM-DD`: only for a branch of the publishable
+ * level that is not published.
+ */
+planned: string | null, }
+
+export type DocumentKind = "zeed" | "tone" | "outline" | "whereWeAre";
+
+export interface WorkDocument {
+/**
+ * The identifier that opens it as a branch does: its file name in the work.
+ */
+id: string,
+/**
+ * Which document it is.
+ */
+kind: DocumentKind, }
 
 export interface WorkView {
 /**
@@ -153,6 +179,10 @@ reviewLenses: ReviewLens[],
  * Its branches in tree order.
  */
 nodes: BranchNode[],
+/**
+ * The documents at its root that exist, in the order the navigator lists them.
+ */
+documents: WorkDocument[],
 /**
  * Whether the author space keeps versions: it has a repository at its root. When it does not, no
  * version is recorded and there is nothing to list.
@@ -697,7 +727,12 @@ revision: string,
 /**
  * The slips, in the order the blocks hold them.
  */
-slips: NormSlip[], }
+slips: NormSlip[],
+/**
+ * The craft of the same bytes: rhythm, dialogue and what repeats. Computed from the text alone,
+ * so no index is written.
+ */
+craft: IndexedCraft, }
 
 export interface VersionInfo {
 /**
@@ -1424,9 +1459,11 @@ export interface CraftRow { id: string, label: string, status: BranchStatus | nu
 
 export interface RootMetrics { id: string, typeId: string, name: string, icon: string | null, count: number, presence: Presence[], latest: string | null, plantedAt: string | null, }
 
+export interface RootPair { firstId: string, firstName: string, secondId: string, secondName: string, count: number, }
+
 export interface MetricType { id: string, singular: string, plural: string, }
 
-export interface WorkMetrics { roots: RootMetrics[], parts: CraftRow[], groups: string[], groupLabel: string, partLabel: string, types: MetricType[], }
+export interface WorkMetrics { roots: RootMetrics[], parts: CraftRow[], groups: string[], groupLabel: string, partLabel: string, types: MetricType[], pairs: RootPair[], }
 
 export interface MetricsDraft { branchId: string, base: string, edits: BlockEdit[], }
 

@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { NormSlip } from '../engine/bindings';
+import type { IndexedCraft, NormSlip } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { ConsistencyStore } from './consistency.store';
@@ -11,6 +11,7 @@ interface NormState {
   loaded: Loaded;
   checkedAt: number;
   slips: NormSlip[];
+  craft: IndexedCraft;
   stale: boolean;
 }
 
@@ -39,6 +40,9 @@ export class NormStore {
   });
   /** How many slips the check found, for the panel's line and its fix button. */
   readonly count = computed(() => this.slips().length);
+
+  /** The craft of the checked part (rhythm, dialogue, what repeats), computed in the engine without AI. */
+  readonly craft = computed(() => this.state()?.craft ?? null);
 
   constructor() {
     // The author edited the text: the check no longer describes what is on screen.
@@ -130,7 +134,7 @@ export class NormStore {
       this.markStale();
       return;
     }
-    this.state.set({ loaded, checkedAt, slips: report.slips, stale: false });
+    this.state.set({ loaded, checkedAt, slips: report.slips, craft: report.craft, stale: false });
     this.bridge.editor?.markNorm(report.slips);
     return loaded;
   }

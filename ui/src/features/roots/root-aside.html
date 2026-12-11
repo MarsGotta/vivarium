@@ -1,0 +1,27 @@
+@if (links() || lines().length) {
+  <section class="aside">
+    @if (links(); as found) {
+      <h2>{{ copy.links }}</h2>
+      <div class="list">
+        @if (found.from.length) {
+          <span class="vv-meta">{{ copy.linksFrom }}</span>
+          @for (link of found.from; track link.id) {
+            <a href="#" (click)="open($event, link.id)">{{ link.name }}</a>
+          }
+        }
+        @if (found.to.length) {
+          <span class="vv-meta" [class.after]="found.from.length">{{ copy.linksTo }}</span>
+          @for (link of found.to; track link.id) {
+            <a href="#" (click)="open($event, link.id)">{{ link.name }}</a>
+          }
+        }
+      </div>
+    }
+    @if (lines().length) {
+      <h2 [class.after]="links()">{{ copy.history }}</h2>
+      @for (line of lines(); track line) {
+        <span class="vv-meta">{{ line }}</span>
+      }
+    }
+  </section>
+}

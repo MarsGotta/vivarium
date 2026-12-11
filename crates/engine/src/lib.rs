@@ -49,7 +49,7 @@ pub use error::EngineError;
 pub use index::{
     CraftRow, HealthFinding, IndexedCraft, MapEdge, MapEdgeKind, MapFact, MapGroup, MapKnowledge,
     MapNode, MapView, MentionDraft, MentionMark, MentionParagraph, MentionRow, MetricType,
-    MetricsDraft, Presence, RepeatedWord, RootMentions, RootMetrics, WorkMetrics,
+    MetricsDraft, Presence, RepeatedWord, RootMentions, RootMetrics, RootPair, WorkMetrics,
 };
 #[cfg(debug_assertions)]
 pub use language::fixed_misspellings;
