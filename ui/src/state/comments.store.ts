@@ -38,6 +38,8 @@ export class CommentsStore {
     (this.cards() ?? []).filter(({ comment }) => this.label() === null || commentLabel(comment) === this.label()));
   readonly visible = computed(() => this.filtered().filter(({ comment, ranges }) =>
     this.resolved() ? comment.status !== 'open' : comment.status === 'open' && ranges.length > 0));
+  /** Whether any comment is no longer open: only then is there a second list to switch to. */
+  readonly hasResolved = computed(() => this.filtered().some(({ comment }) => comment.status !== 'open'));
   readonly detached = computed(() => this.filtered().filter(({ comment, ranges }) =>
     !this.resolved() && comment.author !== 'vivarium' && comment.status === 'open' && ranges.length === 0));
 
@@ -83,7 +85,6 @@ export class CommentsStore {
   begin(quote: string, ranges: CommentRange[]): void {
     const loaded = this.work.loaded();
     if (!loaded) return;
-    this.tab.set('comentarios');
     this.draft.set({ id: newUuid(), loaded, quote, ranges, stamp: this.work.editSerial() });
   }
 

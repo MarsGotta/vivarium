@@ -17,31 +17,12 @@
   </div>
   <div class="review-list">
     <vv-review-notice />
-    @if (store.draft(); as draft) {
-      <div class="review-card review-state">
-        <div class="review-card-head">
-          <ki-badge size="xs">{{ copy.labels.gusto }}</ki-badge>
-          <label class="vv-meta" for="comment-note">{{ copy.own }}</label>
-        </div>
-        <p class="review-quote">«{{ draft.quote }}»</p>
-        <textarea #note id="comment-note" [attr.aria-label]="copy.own" rows="3" spellcheck="false" autocorrect="off" autocapitalize="off"
-          (keydown.escape)="store.draft.set(null)"></textarea>
-        @if (store.failure()?.id === draft.id) {
-          <p class="vv-meta" role="status">{{ store.failure()?.kind === 'stale' ? copy.staleNote : copy.failed }}</p>
-        }
-        <div class="review-actions review-note-actions">
-          <ki-button variant="quaternary" size="xs" [disabled]="store.busy() !== null" (click)="store.keep(note.value)">{{ copy.personal }}</ki-button>
-          @if (review.canDiscuss()) {
-            <ki-button variant="secondary" size="xs" [disabled]="store.busy() !== null || review.busy() || chat.running()" (click)="sendNote(note.value)">{{ copy.sendToAi }}</ki-button>
-          }
-          <ki-button variant="quaternary" size="xs" [hidden]="review.canDiscuss()" [disabled]="store.busy() !== null" (click)="store.draft.set(null)">{{ copy.cancel }}</ki-button>
-        </div>
-      </div>
+    @if (store.hasResolved() || store.resolved()) {
+      <ki-button-group [label]="copy.state" class="review-status">
+        <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="!store.resolved()" (ki-activate)="store.resolved.set(false)">{{ copy.open }}</ki-button>
+        <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="store.resolved()" (ki-activate)="store.resolved.set(true)">{{ copy.resolved }}</ki-button>
+      </ki-button-group>
     }
-    <ki-button-group [label]="copy.state" class="review-status" [hidden]="!store.cards()?.length">
-      <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="!store.resolved()" (ki-activate)="store.resolved.set(false)">{{ copy.open }}</ki-button>
-      <ki-button variant="outline" size="xs" toggle [controlled]="true" [selected]="store.resolved()" (ki-activate)="store.resolved.set(true)">{{ copy.resolved }}</ki-button>
-    </ki-button-group>
     @for (card of store.visible(); track card.comment.id) {
       <vv-comment-card [card]="card" />
     }

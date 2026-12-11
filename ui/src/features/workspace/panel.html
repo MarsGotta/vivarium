@@ -41,12 +41,11 @@
     } @else if (showChat()) {
       <vv-chat />
     } @else {
-      <div class="empty">
-        <ki-icon name="messages-square" class="glyph" aria-hidden="true" />
-        <span class="title">{{ copy.chatTitle }}</span>
+      <ki-empty-state class="empty" [heading]="copy.chatTitle" heading-level="2" size="sm">
+        <ki-icon slot="media" name="messages-square" class="glyph" aria-hidden="true" />
         <span class="body">{{ copy.chatBody }}</span>
-        <ki-button variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
-      </div>
+        <ki-button slot="actions" variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
+      </ki-empty-state>
     }
   }
 </aside>

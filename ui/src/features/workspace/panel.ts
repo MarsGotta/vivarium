@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
-import { KiButton, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs } from '@kimen/angular';
+import { KiButton, KiEmptyState, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs } from '@kimen/angular';
 import type { KiListChangeDetail, KiListCustomEvent, KiTabsCustomEvent } from '@kimen/elements/components';
 import { es, fill } from '../../copy/es';
 import { Chat } from '../chat';
@@ -17,7 +17,7 @@ import { CommentPanel } from './comment-panel';
 @Component({
   selector: 'vv-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, Chat],
+  imports: [KiButton, KiEmptyState, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, Chat],
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })

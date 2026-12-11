@@ -11,35 +11,35 @@
 </nav>
 
 <section class="conversation" [attr.aria-label]="title()">
-  <header>
-    <span class="title">{{ title() }}</span>
-    <span class="model" [attr.title]="chat.turn()?.model">{{ copy.model }}</span>
-  </header>
-  <div class="thread" #thread>
+  <vv-chat-header [scrolled]="scrolled()" [narrow]="narrow()" [title]="title()" />
+  <div class="thread" #thread (scroll)="onScroll()">
     <div class="history" #history>
+      <ki-conversation class="turns" [label]="copy.conversationLabel" [hidden]="!(chat.current()?.turns.length)">
       @for (turn of chat.current()?.turns ?? []; track turn.id) {
-        <div class="author-message">
+        <ki-message messageRole="user" [author]="copy.you">
           @if (turn.quote) { <span class="quote">{{ turn.quote }}</span> }
-          <span>{{ turn.question }}</span>
-        </div>
+          <span class="question">{{ turn.question }}</span>
+        </ki-message>
         @if (turn.reading.length || turn.answer || turn.stage === 'thinking') {
-          <div class="reply">
-            @if (turn.reading.length || turn.stage === 'thinking') {
-              <span class="vv-meta context">
-                @if (turn.stage === 'thinking') {
-                  <ki-progress shape="circular" indeterminate [label]="copy.thinking" />
-                } @else {
-                  <ki-icon name="book-open" aria-hidden="true" />
-                }
-                @if (turn.reading.length) { {{ context(turn) }} }
-              </span>
-            }
-            @if (turn.answer) {
-              <ki-markdown [srcText]="turn.answer" [streaming]="turn.stage === 'thinking'" />
-            } @else if (turn.stage === 'thinking') {
-              <span class="vv-meta thinking">{{ copy.thinking }}</span>
-            }
-          </div>
+          <ki-message messageRole="assistant" [author]="copy.ai" [streaming]="turn.stage === 'thinking' && !!turn.answer">
+            <div class="reply">
+              @if (turn.reading.length || turn.stage === 'thinking') {
+                <span class="vv-meta context">
+                  @if (turn.stage === 'thinking') {
+                    <ki-progress shape="circular" indeterminate [label]="copy.thinking" />
+                  } @else {
+                    <ki-icon name="book-open" aria-hidden="true" />
+                  }
+                  @if (turn.reading.length) { {{ context(turn) }} }
+                </span>
+              }
+              @if (turn.answer) {
+                <ki-markdown [srcText]="turn.answer" [streaming]="turn.stage === 'thinking'" />
+              } @else if (turn.stage === 'thinking') {
+                <span class="vv-meta thinking">{{ copy.thinking }}</span>
+              }
+            </div>
+          </ki-message>
         }
         @for (proposal of turn.proposals; track proposal.id) {
           <vv-chat-proposal [proposal]="proposal" />
@@ -48,14 +48,15 @@
           <vv-chat-proposal [prose]="proposal" [branchLabel]="turn.branch.label" />
         }
       }
+      </ki-conversation>
       <vv-chat-notice [limit]="limitText(chat.turn()?.resetAt ?? null)" />
       <div class="empty" [hidden]="!empty()">
         <strong>{{ copy.newTitle }}</strong>
         <span>{{ copy.empty }}</span>
-        <div class="suggestions">
-          <ki-button [hidden]="!branchPrompt()" variant="secondary" size="xs" (click)="prompt(branchPrompt())">{{ branchPrompt() }}</ki-button>
-          <ki-button variant="secondary" size="xs" (click)="prompt(copy.outlinePrompt)">{{ copy.outlinePrompt }}</ki-button>
-        </div>
+        <ki-suggestions class="suggestions" [label]="copy.suggestions" (ki-select)="suggested($event)">
+          <ki-suggestion [hidden]="!branchPrompt()">{{ branchPrompt() }}</ki-suggestion>
+          <ki-suggestion>{{ copy.outlinePrompt }}</ki-suggestion>
+        </ki-suggestions>
       </div>
     </div>
   </div>

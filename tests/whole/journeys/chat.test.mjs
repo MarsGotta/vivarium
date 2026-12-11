@@ -7,7 +7,7 @@ import { fakeClaude, waitForText, QUOTE, PROPOSAL } from '../support/claude-revi
 import { openComments, DECISIONS } from '../support/review-comments.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { git, removeSpace } from '../support/space.mjs';
-import { makeChatSpace } from '../support/chat.mjs';
+import { makeChatSpace, sendChat } from '../support/chat.mjs';
 import { closeWork, eventually, openWork, page } from '../support/ui.mjs';
 
 const root = 'tidewater/roots/relationships/nora-iris.md';
@@ -21,9 +21,7 @@ async function openChat(browser) {
 }
 
 async function send(browser, text) {
-  const composer = await browser.$('vv-chat textarea');
-  await composer.setValue(text);
-  await page(browser, 'click', 'Enviar', 'panel');
+  await sendChat(browser, text);
 }
 
 async function withChat(state, run) {
@@ -168,6 +166,6 @@ test('chat-7 · the failed turn keeps its partial text and can be retried', asyn
     await waitForText(browser, 'Reintentar', 'panel');
     await page(browser, 'click', 'Reintentar', 'panel');
     await waitForText(browser, 'La campana marca la salida.', 'panel');
-    assert.equal(await browser.execute(() => document.querySelectorAll('vv-chat .author-message').length), 1);
+    assert.equal(await browser.execute(() => document.querySelectorAll('vv-chat ki-message[message-role="user"]').length), 1);
   });
 });

@@ -16,6 +16,18 @@ function buttons(selector) {
     [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size')])];
 }
 
+// MenusEscribir draws the comment box under the fragment (owner decision of 2026-12-11: match the canvas).
+function commentBox(selector) {
+  const box = document.querySelector(selector);
+  const css = getComputedStyle(box);
+  const field = getComputedStyle(box.querySelector('textarea'));
+  return {
+    box: [box.getBoundingClientRect().width, css.paddingTop, css.paddingLeft, css.rowGap, css.borderRadius, css.backgroundColor, css.boxShadow],
+    field: [field.borderTopWidth, field.borderTopColor, field.borderRadius, field.paddingTop, field.paddingLeft, field.fontSize, field.lineHeight, box.querySelector('textarea').rows],
+    actions: [getComputedStyle(box.lastElementChild).columnGap, ...[...box.lastElementChild.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size')])],
+  };
+}
+
 function conversation(selector) {
   const thread = document.querySelector(selector);
   const css = getComputedStyle(thread);
@@ -38,7 +50,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const statuses = await states.page.evaluate(buttons, 'ki-button-group[label="Estado"]');
       const expected = await states.page.evaluate(conversation, '.st-card div[style*="border-left"][style*="gap: 6px"]');
       const actions = await states.page.evaluate(buttons, '.st-card:has(div[style*="border-left"][style*="gap: 6px"]) > :last-child');
-      const own = await states.page.evaluate(buttons, '.st-cell:nth-child(3) .st-card:nth-child(2) div:last-child');
+      const menus = await renderer.render(`${prefix}MenusEscribir`, { height: 1800 });
+      const drawnBox = await menus.page.evaluate(commentBox, '.st-cell:has(textarea[aria-label="Comentario"]) .vv-pop');
       const { body } = splitBranch(bytes(space, PART_2));
       seedComments(space, [
         reviewComment(body, QUOTE, { label: 'oficio', proposal: 'Iris se subió el cuello.', proposalUpdated: true, thread: [
@@ -65,8 +78,17 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       assert.equal(await page(browser, 'selectWord', 2, 'quedo'), true);
       await eventually(() => page(browser, 'find', 'Comentar', 'editor'), (matches) => matches.length > 0, { message: 'Comentar on the selection' });
       await page(browser, 'click', 'Comentar', 'editor');
-      await waitForText(browser, 'Enviar a la IA', 'panel');
-      assert.deepEqual(await browser.execute(buttons, '.review-note-actions'), own);
+      await waitForText(browser, 'Enviar a la IA', 'editor');
+      assert.deepEqual(await browser.execute(commentBox, 'vv-comment-box .box'), drawnBox);
+      assert.equal(await browser.execute(() => document.querySelector('vv-comment-panel textarea')), null, 'the form is not in the panel');
+      assert.equal(await browser.execute(() => document.querySelector('aside[aria-label="Panel"] ki-tabs')?.value), 'comentarios', 'the panel stays on its tab');
+      const under = await browser.execute(() => {
+        const box = document.querySelector('vv-comment-box .box').getBoundingClientRect();
+        const mark = document.querySelector('.ProseMirror .vv-select');
+        return { top: box.top, bottom: mark ? mark.getBoundingClientRect().bottom : null };
+      });
+      assert.notEqual(under.bottom, null, 'the fragment stays highlighted');
+      assert.ok(under.top >= under.bottom, 'the box opens under the fragment');
     } finally {
       await app?.close();
       await renderer.close();

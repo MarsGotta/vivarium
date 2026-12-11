@@ -23,6 +23,19 @@ function measures() {
   };
 }
 
+function limit(selector) {
+  const root = document.querySelector(selector);
+  const alert = root.querySelector('ki-alert');
+  const note = root.querySelector('.vv-meta');
+  return {
+    gap: getComputedStyle(root).rowGap,
+    tone: alert.getAttribute('tone'),
+    heading: alert.getAttribute('heading'),
+    actions: [...alert.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size')]),
+    note: [note.textContent.trim(), getComputedStyle(note).fontSize, getComputedStyle(note).color],
+  };
+}
+
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
   test(`drafts-6 · the marked block matches the ${appearance} artboard`, async () => {
     const renderer = await artboardRenderer();
@@ -64,3 +77,28 @@ test('drafts-6 · the request dialog is a Kimen dialog as wide and as serif as P
     assert.deepEqual({ ...dialog, width: 528 }, { heading: 'Borrador', width: 528, radius: '18px', family: 'Literata', size: '24px', label: 'Qué tiene que mover', nativeFields: 0 });
   });
 });
+
+// EstadosEditor draws «Usar Codex esta vez» beside «Esperar», but only the review and the consistency check can run
+// with Codex (Task::runs_on_codex), so the alert offers «Esperar» alone until a draft can.
+for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
+  test(`drafts-6 · the usage limit is the ${appearance} artboard's warning with its note`, async () => {
+    const renderer = await artboardRenderer();
+    try {
+      const drawing = await renderer.render(`${prefix}EstadosEditor`, { height: 2200 });
+      const expected = await drawing.page.evaluate(limit, '.st-cell:has(ki-alert[heading^="Has llegado"]) .st-frame');
+      await withDrafts(async (browser) => {
+        await sizeViewport(browser, 1440, 900);
+        await openDraftRequest(browser);
+        await page(browser, 'click', 'Pedir borrador', 'dialog');
+        await waitForText(browser, 'Has llegado al límite de uso de Claude', 'editor');
+        const actual = await browser.execute(limit, 'vv-draft-limit .limit');
+        assert.deepEqual(actual, { ...expected, actions: expected.actions.filter(([name]) => name !== 'Usar Codex esta vez') });
+        assert.equal(await browser.execute(() => [...document.querySelectorAll('vv-draft-notice *')].some((node) => node.textContent.includes('límite de uso'))), false, 'no second notice');
+        await page(browser, 'click', 'Esperar', 'editor');
+        assert.equal(await browser.execute(() => document.querySelector('vv-draft-limit .limit')), null);
+      }, { appearance, review: 'draft-limit' });
+    } finally {
+      await renderer.close();
+    }
+  });
+}

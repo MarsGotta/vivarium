@@ -219,7 +219,7 @@ test('roots-7 · the root card opens its place on the map and asks the AI with t
     await page(browser, 'click', 'Raíces', 'navigator');
     await openRoot(browser, 'Nora Vance');
     await browser.execute(() => [...document.querySelectorAll('vv-root-pane ki-button')].find((button) => button.textContent.includes('Preguntar a la IA')).click());
-    const composer = await eventually(() => browser.execute(() => document.querySelector('vv-chat-composer textarea')?.value ?? null),
+    const composer = await eventually(() => browser.execute(() => document.querySelector('vv-chat-composer ki-prompt-input')?.value ?? null),
       (value) => value?.startsWith('Sobre «Nora Vance»'), { message: 'the composer to name the root' });
     assert.equal(composer, 'Sobre «Nora Vance»: ');
     await browser.execute(() => [...document.querySelectorAll('vv-root-pane ki-button')].find((button) => button.textContent.includes('Abrir en el mapa')).click());

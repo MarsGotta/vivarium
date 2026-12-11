@@ -102,7 +102,7 @@ journey('comments-4 · a note is kept on the author’s selection', async (space
     await page(browser, 'click', 'Comentar', 'editor');
     const measure = await browser.$('textarea[aria-label="Comentario tuyo"]');
     await measure.setValue(note);
-    await click(browser, 'Solo para mí');
+    await page(browser, 'click', 'Solo para mí', 'editor');
     await card(browser, note);
     assert.deepEqual(await commentHighlights(browser), ['quedo']);
     const [saved] = leaves(space);

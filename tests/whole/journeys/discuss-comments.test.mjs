@@ -117,8 +117,8 @@ test('discuss-2 · sending a selection creates an author thread with a proposal'
   await page(browser, 'click', 'Comentar', 'editor');
   const note = '¿Funciona esta palabra?';
   await (await browser.$('textarea[aria-label="Comentario tuyo"]')).setValue(note);
-  await waitForText(browser, 'Enviar a la IA', 'panel');
-  await click(browser, 'Enviar a la IA');
+  await waitForText(browser, 'Enviar a la IA', 'editor');
+  await page(browser, 'click', 'Enviar a la IA', 'editor');
   await proposal(browser);
   const [comment] = leaves(space);
   assert.equal(comment.author, 'author');

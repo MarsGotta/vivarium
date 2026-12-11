@@ -21,19 +21,11 @@ nav {
   gap: 0;
   padding: var(--vv-r-sm) var(--vv-s2);
 }
-.row-title { max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vv-row { min-width: 0; overflow: hidden; }
+.row-title { display: block; max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .row-date { color: var(--vv-ink-3); font-size: var(--vv-text-xs); }
 .vv-row[aria-current="page"] .row-date { color: var(--vv-moss-ink); font-weight: 500; }
 .conversation { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--vv-s2);
-  padding: var(--vv-s2) var(--vv-s3) var(--vv-s2) var(--vv-s4);
-}
-.title { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.model { font-size: var(--vv-text-sm); padding: var(--vv-r-sm) var(--vv-s2); }
 .thread {
   flex: 1 1 auto;
   min-height: 0;
@@ -46,19 +38,30 @@ header {
   min-height: 100%;
   gap: var(--vv-chat-gap);
 }
-.author-message {
-  align-self: flex-end;
-  max-width: var(--vv-chat-bubble);
-  display: flex;
-  flex-direction: column;
-  gap: var(--vv-r-sm);
-  padding: var(--vv-chat-inset) var(--vv-s3);
-  background: var(--vv-sunk);
-  border-radius: var(--vv-r-lg);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+/* The turns are a Kimen conversation: the user's bubble is drawn by the message, through its tokens and parts. */
+.turns {
+  display: block;
+  flex: none;
+  --ki-conversation-gap: var(--vv-chat-gap);
+  --ki-conversation-max-width: none;
+  --ki-message-user-bg: var(--vv-sunk);
+  --ki-message-radius: var(--vv-r-lg);
+  --ki-layout-conversation-bubble-end-radius: var(--vv-r-lg);
+  --ki-layout-conversation-user-max-width: var(--vv-chat-bubble);
+  --ki-message-padding: var(--vv-chat-inset) var(--vv-s3);
+  --ki-typography-size-body-2: var(--vv-text-ui);
+  --ki-typography-line-height-body-2: var(--vv-s5);
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
 }
+.turns ki-message::part(avatar) { display: none; }
+ki-message[message-role="user"] { white-space: pre-wrap; overflow-wrap: anywhere; }
+ki-message[message-role="user"] .quote { display: -webkit-box; margin-block-end: var(--vv-r-sm); }
 .quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   border-inline-start: 2px solid var(--vv-line-2);
   padding-inline-start: var(--vv-chat-inset);
   font-family: var(--vv-font-prose);
@@ -92,8 +95,19 @@ ki-markdown {
   color: var(--vv-ink-2);
 }
 .empty[hidden], .suggestions [hidden] { display: none; }
-.suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--vv-r-sm); }
+.suggestions { display: block; }
+/* EstadosChat draws them as small secondary buttons: 24 high, 6 of radius, 12 of type. */
+.suggestions ki-suggestion::part(button) {
+  min-block-size: 0;
+  block-size: 24px;
+  padding-block: 0;
+  padding-inline: 5px;
+  border-radius: var(--vv-r-sm);
+  font-size: var(--vv-text-sm);
+}
 .empty strong { font-size: var(--vv-text-md); color: var(--vv-ink); }
+/* A narrow panel (Main draws it 340 wide) trades the list for the conversation menu. */
+:host(.narrow) nav { display: none; }
 @media (max-width: 1080px) {
   nav { flex-basis: min(var(--vv-chat-list), 31%); }
 }
