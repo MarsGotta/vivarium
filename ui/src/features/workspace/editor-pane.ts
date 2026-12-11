@@ -31,7 +31,9 @@ import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { type Reading, WorkStore } from '../../state/work.store';
+import { CommentBox } from './comment-box';
 import { DraftCard } from './draft-card';
+import { DraftLimit } from './draft-limit';
 import { DraftNotice } from './draft-notice';
 import { Drafting, EmptyBranch, EmptyTree } from './editor-states';
 import { SelectionBar } from './selection-bar';
@@ -55,7 +57,7 @@ import { VersionReader } from './version-reader';
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController],
-  imports: [KiBadge, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, PlannedDate, PrepareCard, ResumeSection, SpellingMenu, Toast, VersionReader],
+  imports: [KiBadge, CommentBox, DraftLimit, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, PlannedDate, PrepareCard, ResumeSection, SpellingMenu, Toast, VersionReader],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {

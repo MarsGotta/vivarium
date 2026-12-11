@@ -37,13 +37,16 @@
   line-height: 18px;
 }
 .composer-actions { display: flex; justify-content: flex-end; }
-textarea {
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  padding: 0;
-  resize: none;
+/* The enclosure is the .composer box the artboard draws; the Kimen field inside it paints nothing of its own. */
+ki-prompt-input::part(field) {
   background: transparent;
-  color: var(--vv-ink);
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  outline: 0;
+}
+ki-prompt-input::part(textarea) {
   font: inherit;
+  color: var(--vv-ink);
+  padding: 0;
 }

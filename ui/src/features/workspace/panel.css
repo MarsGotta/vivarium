@@ -24,15 +24,20 @@
   padding: 0 12px;
 }
 
+/* SinIA draws the empty panel as a column centred in the panel: a bare 24 glyph, a 15 title, a 13 line and the button. */
 .empty {
   flex: 1 1 auto;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
   align-items: center;
-  text-align: center;
-  gap: 12px;
+  justify-content: center;
   padding: 32px;
+  --ki-empty-state-gap: 12px;
+}
+
+.empty::part(heading) {
+  margin: 0;
+  font: 600 15px/normal var(--vv-font-ui);
+  color: var(--vv-ink);
 }
 
 .glyph {
@@ -41,12 +46,8 @@
   color: var(--vv-ink-3);
 }
 
-.empty .title {
-  font-size: 15px;
-  font-weight: 600;
-}
-
 .body {
+  display: block;
   font-size: 13px;
   line-height: 20px;
   color: var(--vv-ink-2);

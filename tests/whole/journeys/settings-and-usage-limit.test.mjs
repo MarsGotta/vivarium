@@ -1,4 +1,5 @@
 // gdd:settings-1, settings-2, settings-3, settings-4, settings-5, settings-6
+import { sendChat } from '../support/chat.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -115,8 +116,7 @@ test('settings-3 · a review and a chat run with Claude when it is the model of 
     claude.set('connected', 'chat-reply');
     await page(browser, 'click', 'Chat', 'panel');
     await waitForText(browser, 'Nueva conversación', 'panel');
-    await (await browser.$('vv-chat textarea')).setValue('¿Qué vio Theo?');
-    await page(browser, 'click', 'Enviar', 'panel');
+    await sendChat(browser, '¿Qué vio Theo?');
     await waitForText(browser, 'La campana marca la salida.', 'panel');
   },
 ));
@@ -133,8 +133,7 @@ test('settings-3 · a review whose model is Codex runs Codex, and a chat saved a
     claude.set('connected', 'chat-reply');
     await page(browser, 'click', 'Chat', 'panel');
     await waitForText(browser, 'Nueva conversación', 'panel');
-    await (await browser.$('vv-chat textarea')).setValue('¿Qué vio Theo?');
-    await page(browser, 'click', 'Enviar', 'panel');
+    await sendChat(browser, '¿Qué vio Theo?');
     await waitForText(browser, 'La campana marca la salida.', 'panel');
     assert.ok(claude.saw('pid'), 'the chat ran with Claude Code, the only model that does a chat');
   },

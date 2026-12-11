@@ -82,7 +82,14 @@ export class ChatStore {
   readonly blocked = computed(() => this.busy() || this.running() || this.review.busy() || this.work.editorBusy());
   readonly draft = computed(() => this.drafts().get(this.selectedId() ?? '') ?? { text: '', selection: null });
   readonly branch = computed(() => this.draft().selection?.branch ?? this.work.current());
+  /** The fragment a comment is being written on, while the text is as it was when it was chosen. */
+  private readonly noteRanges = computed(() => {
+    const note = this.comments.draft();
+    return note && this.work.loaded() === note.loaded && this.work.editSerial() === note.stamp ? note.ranges : null;
+  });
   readonly quotedRanges = computed(() => {
+    const note = this.noteRanges();
+    if (note) return note;
     const capture = this.draft().selection ?? this.sent().get(this.selectedId() ?? '');
     if (this.comments.tab() !== 'chat' || !capture || this.work.loaded()?.view !== capture.branch
       || this.work.editSerial() !== capture.serial) return [];

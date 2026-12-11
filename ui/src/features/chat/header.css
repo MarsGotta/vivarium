@@ -1,0 +1,19 @@
+/* The row is 8 and 12 and 16 around the names, and a line under it once the thread has scrolled. */
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vv-s2);
+  padding: var(--vv-s2) var(--vv-s3) var(--vv-s2) var(--vv-s4);
+}
+.title { min-width: 0; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pick { display: none; min-width: 0; }
+.pick-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.model { flex: none; margin-inline-start: auto; }
+/* The thread passes under the title row: a line shows once it has scrolled. */
+
+:host { border-bottom: 1px solid transparent; }
+:host(.scrolled) { border-bottom-color: var(--vv-line); }
+
+:host(.narrow) .title { display: none; }
+:host(.narrow) .pick { display: inline-flex; }

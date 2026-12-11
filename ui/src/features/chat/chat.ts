@@ -1,24 +1,32 @@
-import { afterNextRender, afterRenderEffect, DestroyRef, ChangeDetectionStrategy, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
-import { KiButton, KiIcon, KiMarkdown, KiProgress } from '@kimen/angular';
+import { afterNextRender, afterRenderEffect, DestroyRef, ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { KiButton, KiConversation, KiIcon, KiMarkdown, KiMessage, KiProgress, KiSuggestion, KiSuggestions } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { ChatTurn } from '../../engine/bindings';
 import { clockOf, daysBefore } from '../../rules/time';
 import { versionDay } from '../../rules/versions';
 import { ChatStore } from '../../state/chat.store';
 import { ChatComposer } from './composer';
+import { ChatHeader } from './header';
 import { ChatNotice } from './notice';
 import { ChatProposalCard } from './proposal';
+
+const NARROW = 480;
 
 @Component({
   selector: 'vv-chat',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiMarkdown, KiProgress, ChatComposer, ChatNotice, ChatProposalCard],
+  imports: [KiButton, KiConversation, KiIcon, KiMarkdown, KiMessage, KiProgress, KiSuggestion, KiSuggestions, ChatComposer, ChatHeader, ChatNotice, ChatProposalCard],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
+  host: { '[class.narrow]': 'narrow()' },
 })
 export class Chat {
   protected readonly chat = inject(ChatStore);
   protected readonly copy = es.chat;
+  protected readonly scrolled = signal(false);
+  /** The panel is as narrow as Main draws it (340): the list of conversations becomes a menu. */
+  protected readonly narrow = signal(false);
+  private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly title = computed(() => this.chat.current()?.title ?? this.copy.newTitle);
   protected readonly empty = computed(() => !this.chat.current() && !this.chat.loading() && !this.chat.loadFailed() && !this.chat.disconnected());
   protected readonly branchPrompt = computed(() => {
@@ -47,7 +55,9 @@ export class Chat {
     afterNextRender(() => {
       const observer = new ResizeObserver(() => follow());
       observer.observe(this.history().nativeElement);
-      destroy.onDestroy(() => observer.disconnect());
+      const width = new ResizeObserver(([entry]) => this.narrow.set((entry?.contentRect.width ?? 560) < NARROW));
+      width.observe(this.root.nativeElement);
+      destroy.onDestroy(() => { observer.disconnect(); width.disconnect(); });
     });
     afterRenderEffect(() => {
       const id = this.chat.turn()?.id ?? null;
@@ -72,9 +82,19 @@ export class Chat {
     return at ? fill(this.copy.limitReset, { time: clockOf(at).time }) : this.copy.limitBody;
   }
 
+  protected onScroll(): void {
+    this.scrolled.set((this.thread()?.nativeElement.scrollTop ?? 0) > 0);
+  }
+
   protected choose(event: MouseEvent, id: string): void {
     event.preventDefault();
     this.chat.choose(id);
+  }
+
+  /** A suggestion fills the composer, and the author sends it: nothing goes by itself. */
+  protected suggested(event: Event): void {
+    event.preventDefault();
+    this.prompt((event as CustomEvent<{ text: string }>).detail.text);
   }
 
   protected prompt(text: string): void {

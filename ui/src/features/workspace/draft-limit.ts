@@ -1,0 +1,17 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { KiAlert, KiButton } from '@kimen/angular';
+import { es } from '../../copy/es';
+import { DraftStore } from '../../state/draft.store';
+
+/** What the editor says when Claude stops a draft at its usage limit: EstadosEditor's «Límite de uso al pedir un borrador». */
+@Component({
+  selector: 'vv-draft-limit',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiAlert, KiButton],
+  templateUrl: './draft-limit.html',
+  styleUrl: './draft-limit.css',
+})
+export class DraftLimit {
+  protected readonly drafts = inject(DraftStore);
+  protected readonly copy = es.drafts;
+}

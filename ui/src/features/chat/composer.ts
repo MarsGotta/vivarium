@@ -1,5 +1,5 @@
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
-import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
+import { KiButton, KiIcon, KiIconButton, KiPromptInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { clockOf } from '../../rules/time';
 import { ChatStore } from '../../state/chat.store';
@@ -7,7 +7,7 @@ import { ChatStore } from '../../state/chat.store';
 @Component({
   selector: 'vv-chat-composer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton],
+  imports: [KiButton, KiIcon, KiIconButton, KiPromptInput],
   templateUrl: './composer.html',
   styleUrl: './composer.css',
 })
@@ -25,8 +25,7 @@ export class ChatComposer {
     const reset = this.chat.turn()?.resetAt;
     return reset ? fill(this.copy.returns, { time: clockOf(reset).time }) : this.copy.limit;
   });
-  protected readonly inputDisabled = computed(() => this.thinking() || this.chat.busy());
-  private readonly input = viewChild<ElementRef<HTMLTextAreaElement>>('input');
+  private readonly input = viewChild<ElementRef<HTMLElement>>('input');
 
   constructor() {
     afterRenderEffect(() => {
@@ -35,12 +34,6 @@ export class ChatComposer {
   }
 
   focus(): void {
-    this.input()?.nativeElement.focus();
-  }
-
-  protected onKey(event: Event): void {
-    if (!(event instanceof KeyboardEvent) || event.isComposing || event.shiftKey || this.inputDisabled()) return;
-    event.preventDefault();
-    void this.chat.send();
+    this.input()?.nativeElement.shadowRoot?.querySelector('textarea')?.focus();
   }
 }

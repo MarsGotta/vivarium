@@ -45,7 +45,9 @@ export class DraftStore {
   private writing: Promise<boolean> | null = null;
 
   readonly requestDialog = signal<Request | null>(null);
-  readonly notice = signal<'discarded' | 'stale' | 'error' | 'usageLimit' | null>(null);
+  readonly notice = signal<'discarded' | 'stale' | 'error' | null>(null);
+  /** Claude stopped the draft at its usage limit: the editor says so and how to carry on. */
+  readonly limit = signal(false);
   readonly changing = signal(false);
   readonly through = computed(() => {
     const current = this.target();
@@ -82,6 +84,7 @@ export class DraftStore {
   private follow(target: Target | null): void {
     this.requestDialog.set(null);
     this.notice.set(null);
+    this.limit.set(false);
     this.undoDiscard.set(null);
     if (target) void this.refresh(target);
   }
@@ -112,7 +115,7 @@ export class DraftStore {
   }
 
   private showStage(stage: ChatStage): void {
-    if (stage === 'usageLimit') this.notice.set('usageLimit');
+    if (stage === 'usageLimit') this.limit.set(true);
     else if (stage !== 'done' && stage !== 'stopped') this.notice.set('error');
   }
 
@@ -147,6 +150,7 @@ export class DraftStore {
   private async generate(action: DraftAction, target: Target): Promise<void> {
     if (this.busy() || this.changing()) return;
     this.notice.set(null);
+    this.limit.set(false);
     this.comments.tab.set('versiones');
     const run = { work: target.work, branch: target.loaded.view.id };
     this.generation.set(run);

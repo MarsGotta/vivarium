@@ -123,6 +123,10 @@ async function draft(call, prompt) {
   assert.equal(branch.isError, false);
   writeFileSync(file('prompt'), prompt);
   const prose = config.review === 'draft-second' ? 'El farol seguía encendido.' : 'Iris dejó el farol.\n\n—Gracias por subir.';
+  if (config.review === 'draft-limit') {
+    out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1796922000 } });
+    return;
+  }
   if (config.review === 'draft-hold') await waitFor('finish');
   if (config.review === 'draft-invalid') {
     assert.equal((await call('propose_draft', { prose, advances: '', invented: '', decided: '' })).isError, true);

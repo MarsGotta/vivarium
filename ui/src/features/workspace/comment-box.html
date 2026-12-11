@@ -1,0 +1,19 @@
+@if (store.draft(); as draft) {
+  @if (at(); as place) {
+    <div class="vv-pop box" role="group" [attr.aria-label]="copy.own" [style.top.px]="place.top" [style.left.px]="place.left">
+      <textarea #note [attr.aria-label]="copy.own" rows="3" spellcheck="false" autocorrect="off" autocapitalize="off"
+        (keydown.escape)="store.draft.set(null)"></textarea>
+      @if (store.failure()?.id === draft.id) {
+        <p class="vv-meta" role="status">{{ store.failure()?.kind === 'stale' ? copy.staleNote : copy.failed }}</p>
+      }
+      <div class="actions">
+        <ki-button variant="secondary" size="sm" [disabled]="store.busy() !== null" (click)="store.keep(note.value)">{{ copy.personal }}</ki-button>
+        @if (review.canDiscuss()) {
+          <ki-button variant="primary" size="sm" [disabled]="store.busy() !== null || review.busy() || chat.running()" (click)="send(note.value)">{{ copy.sendToAi }}</ki-button>
+        } @else {
+          <ki-button variant="quaternary" size="sm" [disabled]="store.busy() !== null" (click)="store.draft.set(null)">{{ copy.cancel }}</ki-button>
+        }
+      </div>
+    </div>
+  }
+}

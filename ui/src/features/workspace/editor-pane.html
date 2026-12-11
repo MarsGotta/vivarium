@@ -37,9 +37,11 @@
           <vv-drafting (stopped)="drafts.stop()" />
         }
         <ng-container #draftOutlet />
+        <vv-draft-limit />
         <vv-draft-notice />
       </div>
     </div>
+    <vv-comment-box />
     @if (visibleSelection(); as point) {
       <vv-selection-bar [point]="point" (mark)="mark($event)" (commented)="comment()" (asked)="ask()" (voiced)="markVoice()" (listened)="startListen(true)" />
     }

@@ -29,6 +29,8 @@ interface Run extends Target {
   lens: string | null;
   commentsByLens: number[];
   resetAt: number | null;
+  /** The model the review was asked of. */
+  model?: Model;
   /** Codex was the model saved for the review but is not connected, so Claude does it. */
   codexOff?: boolean;
   /** Carrying on would have read other text than the selection did: the notice offers the whole part. */
@@ -97,7 +99,8 @@ export class ReviewStore {
   });
 
   private describe(run: Run): string {
-    const model = fill(es.review.model, { count: String(run.lenses.length) });
+    const name = run.model === 'codex' && !run.codexOff ? es.codex.name : es.chat.model;
+    const model = fill(es.review.model, { model: name, count: String(run.lenses.length) });
     return run.codexOff ? `${model} · ${es.review.codexOff}` : model;
   }
 
@@ -228,12 +231,16 @@ export class ReviewStore {
     if (run) await this.start({ ...run, selection: null }, run.lenses);
   }
 
+  private modelFor(asked: Model | null): Model {
+    return asked ?? this.models.modelOf('review') ?? 'claude';
+  }
+
   private async start(target: Target, lenses: string[], model: Model | null = null, resume = false): Promise<void> {
     if (this.busy()) return;
     this.discussion.set(null);
     this.hiddenNotice.set(false);
     this.launching.set(true);
-    this.run.set({ ...target, lenses, stage: 'starting', lens: lenses[0] ?? null, commentsByLens: [], resetAt: null });
+    this.run.set({ ...target, lenses, stage: 'starting', lens: lenses[0] ?? null, commentsByLens: [], resetAt: null, model: this.modelFor(model) });
     this.comments.tab.set('comentarios');
     this.comments.label.set(null);
     this.comments.resolved.set(false);

@@ -1,0 +1,10 @@
+:host {
+  display: contents;
+}
+
+.limit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-chat-gap);
+  margin-block-start: var(--vv-s4);
+}
