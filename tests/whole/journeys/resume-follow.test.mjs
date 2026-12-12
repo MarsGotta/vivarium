@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
 import { eventually, openBranch, openWork, page, showsPhrase, type } from '../support/ui.mjs';
 import {
-  CLOSE_PART_2, NOW, PART_2, PROSE_1, PROSE_2, TEXT, at, branchesChangedAt, commitAt, launchAt, prepareSpace, readResume, resumePage,
+  CLOSE_PART_2, NOW, PART_1, PART_2, PROSE_1, PROSE_2, TEXT, WHERE, WORK, at, branchesChangedAt, commitAt, launchAt, prepareSpace, readResume, resumePage,
   shownWords, touch, waitForOffer, writeWhereWeAre,
 } from '../support/resume.mjs';
 
@@ -156,4 +156,30 @@ test('resume-9 · variation: choosing part 2, the branch already open below the 
     await app.close();
     removeSpace(space);
   }
+});
+
+test('resume-1 · variation: «Dónde estamos» shows a link as its text, opens the part a link names and leaves any other target as plain text', async () => {
+  const space = prepareSpace();
+  const branch = PART_1.replace(`${WORK}/`, '');
+  writeWhereWeAre(space, `Sigue [la parte I de Nora](${branch}#inicio) y también [una nota suelta](../../etc/passwd.md) en [la web](https://example.org/x).`);
+  commitAt(space, CLOSE_PART_2, at(9, 20, 5));
+  branchesChangedAt(space, { part1: at(8, 18, 0), part2: at(9, 19, 40) });
+  touch(space, WHERE, at(9, 20, 5));
+  const app = await launchAt(space, NOW);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    const shown = await eventually(
+      () => browser.execute(() => document.querySelector('vv-resume-section .text')?.textContent.replace(/\s+/g, ' ').trim()),
+      (value) => value?.includes('parte I de Nora'),
+      { message: 'the text of «Dónde estamos»' },
+    );
+    assert.equal(shown, 'Sigue la parte I de Nora y también una nota suelta en la web.');
+    await page(browser, 'click', 'la parte I de Nora', null);
+    const opened = await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Parte (I)', { message: 'the part the link names' });
+    assert.deepEqual(opened.blocks.map((b) => b.text), PROSE_1);
+  } finally {
+    await app.close();
+  }
+  removeSpace(space);
 });

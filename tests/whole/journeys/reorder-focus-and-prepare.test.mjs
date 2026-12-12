@@ -164,10 +164,10 @@ test('order-6 · show local plan, practice, and root context on an unfinished br
 
   await withWork(space, async (browser) => {
     await openMentionBranch(browser);
-    // The plan is formatted text inside a Kimen element's shadow tree, which innerText leaves out.
+    // The plan and the practice guide are formatted text inside a Kimen element's shadow tree, which innerText leaves out.
     const card = () => browser.execute(() => {
       const card = document.querySelector('vv-prepare-card');
-      return card ? `${card.innerText}\n${card.querySelector('ki-markdown')?.shadowRoot?.textContent ?? ''}` : undefined;
+      return card ? [card.innerText, ...[...card.querySelectorAll('ki-markdown')].map((node) => node.shadowRoot?.textContent ?? '')].join('\n') : undefined;
     });
     const noraKnows = (value) => value?.split('\n').some((line) => line.includes('Nora Vance') && line.includes('sabe de Las cartas'));
     const prepared = await eventually(card, noraKnows);
@@ -229,5 +229,26 @@ test('order-8 · the episode plan is read as formatted text, never as HTML', asy
     assert.equal(shown.injected, false);
     assert.equal(shown.ran, false);
     assert.deepEqual(bytes(space, plan), after, 'the plan file is not changed by reading it');
+  });
+});
+
+test('order-8 · the practice guide is read as formatted text with the same renderer as the plan', async () => {
+  const space = mentionSpace();
+  mkdirSync(path.join(space, 'practice'));
+  writeFileSync(path.join(space, 'practice/narrative-guide.md'), '# Guía de práctica\n\n## Ahora\n\nSubtexto en el **diálogo**.\n');
+  await withWork(space, async (browser) => {
+    await openMentionBranch(browser);
+    const shown = await eventually(() => browser.execute(() => {
+      const root = document.querySelector('vv-prepare-card ki-markdown.practice');
+      const shadow = root?.shadowRoot ?? root;
+      return shadow ? {
+        text: shadow.textContent,
+        headings: [...shadow.querySelectorAll('h1, h2, h3, h4')].map((node) => node.textContent.trim()),
+        strong: [...shadow.querySelectorAll('strong, b')].map((node) => node.textContent),
+      } : null;
+    }), (value) => value?.text.includes('Subtexto'), { message: 'the formatted practice guide' });
+    assert.ok(!shown.text.includes('#') && !shown.text.includes('**'), shown.text);
+    assert.deepEqual(shown.headings, ['Guía de práctica', 'Ahora']);
+    assert.deepEqual(shown.strong, ['diálogo']);
   });
 });
