@@ -114,6 +114,8 @@ pub struct BranchSpec<'a> {
     pub order: u32,
     /// The day it was published, when it was.
     pub published: Option<&'a str>,
+    /// The label of its own, such as «Víspera · Marta», when the kit says a word of its own opened it.
+    pub label: Option<&'a str>,
     /// Its text, as it goes after the front matter.
     pub body: &'a str,
 }
@@ -135,6 +137,11 @@ pub fn branch_file(spec: &BranchSpec<'_>) -> String {
     if let Some(date) = spec.published {
         out.push_str("x-vivarium-published: ");
         out.push_str(date);
+        out.push('\n');
+    }
+    if let Some(label) = spec.label {
+        out.push_str("x-vivarium-label: ");
+        out.push_str(&quote(label));
         out.push('\n');
     }
     out.push_str("---\n");

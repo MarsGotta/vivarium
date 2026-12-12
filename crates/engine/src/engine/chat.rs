@@ -123,6 +123,10 @@ impl Engine {
         // leaves the file reverted with the card still saying Accepted.
         Self::can_reopen(&work, &scope, proposal_id)?;
         let target = crate::roots::undo::restore(&mut state.store, &work, proposal_id)?;
+        let closing = match &scope {
+            chat::UndoScope::Close { branch_id } => Some(branch_id.clone()),
+            chat::UndoScope::Chat { .. } => None,
+        };
         self.reopen_proposal(&mut state.store, &work, scope, proposal_id)?;
         drop(state.store.append_decision(
             work.path(),
@@ -136,6 +140,9 @@ impl Engine {
                 },
             },
         ));
+        if let Some(branch_id) = closing {
+            super::cycle::resync_open(&mut state, work_id, &branch_id);
+        }
         drop(state);
         self.version(Moment::Now);
         self.refresh_mentions(work.path(), work_id);
@@ -290,6 +297,7 @@ impl WorkServer {
             || self.review.as_ref().is_some_and(AgentRun::active)
             || self.close.as_ref().is_some_and(AgentRun::active)
             || self.migration.as_ref().is_some_and(AgentRun::active)
+            || self.canon.as_ref().is_some_and(AgentRun::active)
             || self
                 .draft
                 .as_ref()

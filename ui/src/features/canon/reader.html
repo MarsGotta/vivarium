@@ -1,0 +1,48 @@
+<div class="reader">
+  <header class="head">
+    <div>
+      <h2>{{ view().document.title }}</h2>
+      <p class="vv-meta">{{ summary() }}</p>
+    </div>
+    <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="attribute.emit()">
+      <ki-icon slot="start" name="sparkles" />{{ busy() ? copy.attributing : copy.attribute }}
+    </ki-button>
+  </header>
+  @if (attributeMessage()) { <p class="vv-meta note" role="status">{{ attributeMessage() }}</p> }
+  @if (saveFailed()) { <p class="vv-meta note" role="status">{{ copy.saveFailed }}</p> }
+  <ol class="rows" [attr.aria-label]="view().document.title">
+    @for (row of rows(); track row.key) {
+      @if (row.kind === 'scene') {
+        <li class="scene" [class.episode]="row.scene.level === 2"><h3>{{ row.scene.title }}</h3></li>
+      } @else {
+        <li class="row" [attr.id]="'canon-' + row.line.id" [class.focus]="focus() === row.line.id">
+          <div class="line">
+            <span class="who" [class.unknown]="!row.line.speaker">{{ who(row.line) }}</span>
+            <span class="said">{{ row.line.text }}</span>
+            <span class="tools">
+              <span class="anchor vv-meta">{{ row.line.id }}</span>
+              <ki-button variant="quaternary" size="xs" [attr.aria-label]="editLabel(row.line)" (click)="edit(row.line)">{{ copy.edit }}</ki-button>
+            </span>
+          </div>
+          @if (row.line.proposal; as proposal) {
+            <div class="proposal" role="group" [attr.aria-label]="proposalLabel(proposal)">
+              <span class="vv-meta">{{ proposalLabel(proposal) }}</span>
+              <span class="vv-meta">{{ reason(proposal) }}</span>
+              <ki-button variant="secondary" size="xs" (click)="confirm.emit({ line: row.line.id, speaker: proposal.speaker, addressee: proposal.addressee })">{{ copy.confirm }}</ki-button>
+              <ki-button variant="quaternary" size="xs" (click)="dismiss.emit(row.line.id)">{{ copy.dismiss }}</ki-button>
+            </div>
+          }
+          @if (editing() === row.line.id) {
+            <form class="editor" (submit)="save($event, row.line.id)">
+              <ki-input size="sm" [label]="copy.speakerField" [value]="speakerDraft()" (input)="speakerDraft.set(read($event))" (keydown.enter)="save($event, row.line.id)" />
+              <ki-input size="sm" [label]="copy.addresseeField" [value]="addresseeDraft()" (input)="addresseeDraft.set(read($event))" (keydown.enter)="save($event, row.line.id)" />
+              <ki-button variant="primary" size="xs" (click)="save($event, row.line.id)">{{ copy.save }}</ki-button>
+              @if (row.line.speaker) { <ki-button variant="quaternary" size="xs" (click)="removeAttribution(row.line.id)">{{ copy.clearAttribution }}</ki-button> }
+              <ki-button variant="quaternary" size="xs" (click)="editing.set(null)">{{ copy.cancel }}</ki-button>
+            </form>
+          }
+        </li>
+      }
+    }
+  </ol>
+</div>

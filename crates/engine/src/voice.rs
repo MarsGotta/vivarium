@@ -43,7 +43,7 @@ pub(crate) fn target(toward: VoiceToward, kind: &str) -> PathBuf {
     }
 }
 
-fn read(space: &Directory, relative: &Path) -> io::Result<Option<String>> {
+pub(crate) fn read(space: &Directory, relative: &Path) -> io::Result<Option<String>> {
     match space.read(relative) {
         Ok(bytes) => String::from_utf8(bytes).map(Some).map_err(io::Error::other),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -52,7 +52,7 @@ fn read(space: &Directory, relative: &Path) -> io::Result<Option<String>> {
 }
 
 /// Writes `next` over what `relative` holds, or creates it, and does nothing when it is the same.
-fn put(
+pub(crate) fn put(
     store: &mut Store,
     space: &Directory,
     relative: &Path,
@@ -61,6 +61,30 @@ fn put(
     match space.read(relative) {
         Ok(old) if old == next.as_bytes() => Ok(()),
         Ok(old) => Ok(store.write_in(space, relative, next.as_bytes(), &store::hash(&old))?),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Ok(store.create_inside(space, relative, next.as_bytes(), true)?)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Writes `next`, computed from `source`, over what `relative` holds, or creates it: refused when the
+/// file is no longer what `source` said, so an edit made outside in between is never overwritten.
+pub(crate) fn put_from(
+    store: &mut Store,
+    space: &Directory,
+    relative: &Path,
+    next: &str,
+    source: &str,
+) -> Result<(), EngineError> {
+    match space.read(relative) {
+        Ok(old) if old == next.as_bytes() => Ok(()),
+        Ok(_) => Ok(store.write_in(
+            space,
+            relative,
+            next.as_bytes(),
+            &store::hash(source.as_bytes()),
+        )?),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             Ok(store.create_inside(space, relative, next.as_bytes(), true)?)
         }
@@ -79,7 +103,7 @@ pub(crate) fn blocked(root: &Path) -> bool {
         .is_ok_and(|source| !is_voice_index(&source))
 }
 
-fn ensure_index(store: &mut Store, space: &Directory) -> Result<(), EngineError> {
+pub(crate) fn ensure_index(store: &mut Store, space: &Directory) -> Result<(), EngineError> {
     if blocked(space.path()) {
         return Err(EngineError::Invalid(
             "a work already uses the folder name of the voice".to_owned(),

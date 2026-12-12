@@ -69,7 +69,7 @@ export class ConsistencyStore {
       await this.engine.startConsistency(workId, branchId, loaded.revision);
     } catch {
       this.receive({
-        workId, branchId, commentId: null, stage: 'error', provider: null, fallback: false, copyedit: false, sameModelReason: null, consistency: true,
+        workId, branchId, commentId: null, stage: 'error', provider: null, fallback: false, copyedit: false, secondReading: false, sameModelReason: null, consistency: true,
         lens: null, commentsByLens: [], resetAt: null,
       });
     }

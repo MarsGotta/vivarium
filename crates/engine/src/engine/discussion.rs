@@ -52,6 +52,7 @@ impl Engine {
             skip_commented: false,
             copyedit: false,
             avoid: Vec::new(),
+            second_reading: None,
         };
         server.review = Some(review::start(
             vivarium,

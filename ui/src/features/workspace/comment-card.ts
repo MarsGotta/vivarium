@@ -3,6 +3,7 @@ import { KiBadge, KiButton, KiButtonGroup } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CommentCard as Card } from '../../engine/bindings';
 import { CommentsStore, commentLabel } from '../../state/comments.store';
+import { SceneStore } from '../../state/scenes.store';
 import { CommentActions } from './comment-actions';
 import { CommentMenu } from './comment-menu';
 
@@ -23,6 +24,14 @@ export class CommentCard {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly store = inject(CommentsStore);
   protected readonly copy = es.comments;
+  private readonly scenes = inject(SceneStore);
+  /** The scene the comment's passage is in, said only when the part has more than one. */
+  protected readonly scene = computed(() => {
+    const block = this.card().ranges[0]?.blockId;
+    if (!block || this.scenes.open().length < 2) return null;
+    const found = this.scenes.sceneOf(block);
+    return found ? fill(es.scenes.scene, { n: String(found.index + 1) }) : null;
+  });
   protected readonly item = computed(() => this.card().comment);
   protected readonly label = computed(() => commentLabel(this.item()));
   protected readonly threaded = computed(() => this.item().thread.length > 0);

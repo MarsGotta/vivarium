@@ -123,6 +123,25 @@ pub(crate) enum Action<'a> {
         norm_warnings: usize,
         consistency: bool,
     },
+    /// The author unlocked the approved, scheduled or published text of a part to edit it.
+    Unlock {
+        state: &'static str,
+    },
+    /// The HTML and the PDF of a part were written to the author's outputs folder.
+    Outputs {
+        files: &'a [String],
+    },
+    /// The independent second reading of a part ran, or did not and why. `revision` is the text it is about.
+    SecondReading {
+        outcome: &'static str,
+        trigger: &'static str,
+        reader: Option<&'static str>,
+        writer: Option<&'static str>,
+        same_model: bool,
+        comments: u32,
+        reason: Option<&'static str>,
+        revision: &'a str,
+    },
 }
 
 /// Appends a complete record while holding the file lock shared by all Vivarium log writers.

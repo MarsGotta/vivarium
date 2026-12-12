@@ -1,0 +1,25 @@
+<main class="canon" [attr.aria-label]="copy.label">
+  <vv-canon-list class="documents" [documents]="documents.hasValue() ? documents.value() : []" [opened]="opened()"
+    [notice]="notice()" [failed]="importFailed()" (open)="open($event)" (imported)="importFile($event)" />
+  <section class="reading">
+    @if (documents.error()) {
+      <p class="message" role="status">{{ copy.failed }} <ki-button size="sm" variant="secondary" (click)="documents.reload()">{{ copy.retry }}</ki-button></p>
+    } @else if (!documents.hasValue()) {
+      <p class="message vv-meta" role="status">{{ copy.loading }}</p>
+    } @else if (!documents.value().length) {
+      <ki-empty-state class="message empty" icon-name="library" [heading]="copy.emptyTitle" role="status">{{ copy.emptyDetail }}</ki-empty-state>
+    } @else {
+      <vv-canon-finder [query]="query()" (asked)="ask($event)" (cleared)="clear()" />
+      @if (query(); as asked) {
+        <vv-canon-results [search]="results.hasValue() ? results.value() : null" [failed]="!!results.error()" (open)="openLine($event)" />
+      } @else if (document.hasValue()) {
+        <vv-canon-reader [view]="document.value()" [focus]="focus()" [busy]="attributing()" [saveFailed]="saveFailed()"
+          [attributeMessage]="attributeMessage()" (confirm)="confirm($event)" (dismiss)="dismiss($event)" (attribute)="attribute()" />
+      } @else if (document.error()) {
+        <p class="message" role="status">{{ copy.failed }}</p>
+      } @else {
+        <p class="message vv-meta" role="status">{{ copy.pickDocument }}</p>
+      }
+    }
+  </section>
+</main>

@@ -248,7 +248,9 @@ test('publish-17 · a change from another program lands while the confirmation i
   }
 });
 
-test('publish-11 · confirming again three days later keeps the first publication date and writes nothing', async () => {
+const publishedHeader = (browser) => browser.execute(() => document.querySelector('.control.published')?.textContent.replace(/\s+/g, ' ').trim() ?? null);
+
+test('publish-11 · a published part offers no second marking and keeps its first day; nothing is written', async () => {
   const space = makePublishSpace({ part2: markedBytes(fixturePart2(), TODAY) });
   const original = bytes(space, PART_2);
   assert.equal(frontMatterOf(space)['x-vivarium-published'], TODAY, 'part 2 was marked published on 9 December 2026');
@@ -257,10 +259,12 @@ test('publish-11 · confirming again three days later keeps the first publicatio
     const { browser } = app;
     await openPart2(browser);
     await pressComprobar(browser);
-    await openDialogFromCheckPanel(browser);
-    // Publish-11 measures confirmation. The preceding check already records its required entry (copy-3).
+    // The check records its required entry (copy-3); what follows is measured from here.
     const before = snapshot(space);
-    await pressConfirm(browser);
+    assert.equal((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length, 0, 'the check panel does not offer "Marcar como publicada…"');
+    assert.equal((await page(browser, 'find', COPY.mark, 'titleBar')).length, 0, 'the title bar does not offer "Marcar como publicada"');
+    const header = await eventually(() => publishedHeader(browser), Boolean, { message: 'the published header' });
+    assert.match(header, /^Publicada el miércoles 9 de diciembre$/, 'the header says the first day');
     await sleep(1500); // a write would have landed by now
 
     assertSameBytes(bytes(space, PART_2), original, '"part-2.md" is byte for byte as it was');
@@ -274,7 +278,7 @@ test('publish-11 · confirming again three days later keeps the first publicatio
   }
 });
 
-test('publish-16 · a stable part with no publication date stays published without one', async () => {
+test('publish-16 · a stable part with no day stays published and shows «Publicada» without a day', async () => {
   const stable = Buffer.from(fixturePart2().toString('utf8').replace('status: draft', 'status: stable'), 'utf8');
   const space = makePublishSpace({ part2: stable });
   const original = bytes(space, PART_2);
@@ -285,18 +289,18 @@ test('publish-16 · a stable part with no publication date stays published witho
     const { browser } = app;
     await openPart2(browser);
     await pressComprobar(browser);
-    await openDialogFromCheckPanel(browser);
-    // Publish-16 measures confirmation after the preceding check has recorded its entry (copy-3).
     const before = snapshot(space);
-    await pressConfirm(browser);
-    await sleep(1500); // a write would have landed by now
+    assert.equal((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length, 0, 'the check panel does not offer "Marcar como publicada…"');
+    assert.equal((await page(browser, 'find', COPY.mark, 'titleBar')).length, 0, 'the title bar does not offer "Marcar como publicada"');
+    await eventually(() => page(browser, 'find', 'Publicada', 'editor'), (matches) => matches.length === 1, { message: 'the «Publicada» badge, with no day beside it' });
+    assert.equal(await publishedHeader(browser), null, 'no day is shown');
+    await sleep(1500);
 
     assert.equal(frontMatterOf(space)['x-vivarium-published'], undefined, '"part-2.md" still has no "x-vivarium-published" line');
     assertSameBytes(bytes(space, PART_2), original, '"part-2.md" is byte for byte as it was');
     assert.equal(snapshotDiff(before, snapshot(space)), '', 'every file of the space is byte for byte as it was');
     const row = await part2Row(browser);
     assert.equal(row?.status, 'publicada', 'the navigator shows part 2 marked "publicada"');
-    assert.equal((await page(browser, 'find', COPY.mark, 'titleBar')).length, 0, 'the title bar does not offer "Marcar como publicada"');
   } finally {
     await app.close();
     removeSpace(space);

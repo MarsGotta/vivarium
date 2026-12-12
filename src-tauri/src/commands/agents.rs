@@ -5,7 +5,7 @@ use tauri::State;
 use vivarium_engine::{
     ChatAction, ChatRequest, ClaudeStatus, CloseDecision, CodexStatus, Conversation, CycleClose,
     DiscussionRequest, DraftAction, DraftState, Engine, EngineError, Model, ReviewSelection,
-    ReviewStage, UndoScope,
+    ReviewStage, SecondReadingSkip, SecondReadingState, SecondReadingTrigger, UndoScope,
 };
 
 area! {
@@ -32,6 +32,10 @@ area! {
     draft_state,
     draft_direction,
     draft_action,
+    second_reading_setting,
+    second_reading_state,
+    start_second_reading,
+    skip_second_reading,
 }
 
 #[tauri::command]
@@ -267,6 +271,59 @@ async fn draft_action(
 ) -> Reply<DraftState> {
     blocking(&engine, move |engine| {
         engine.draft_action(&work_id, &branch_id, action)
+    })
+    .await
+}
+
+/// Whether the app runs the second reading by itself before a part is approved, or changes it.
+#[tauri::command]
+async fn second_reading_setting(engine: State<'_, Engine>, enabled: Option<bool>) -> Reply<bool> {
+    blocking(&engine, move |engine| {
+        engine.second_reading_setting(enabled)
+    })
+    .await
+}
+
+/// What the open part offers before it is approved: the model that would read, and what its history says.
+#[tauri::command]
+async fn second_reading_state(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<SecondReadingState> {
+    let connected = connections(&engine).await;
+    blocking(&engine, move |engine| {
+        engine.second_reading_state(&work_id, &branch_id, connected)
+    })
+    .await
+}
+
+/// Starts the independent second reading of the open part.
+#[tauri::command]
+async fn start_second_reading(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    trigger: SecondReadingTrigger,
+) -> Reply<SecondReadingState> {
+    let connected = connections(&engine).await;
+    blocking(&engine, move |engine| {
+        engine.start_second_reading(&work_id, &branch_id, trigger, connected)
+    })
+    .await
+}
+
+/// Writes to the part's history that the author went on without the second reading, and why.
+#[tauri::command]
+async fn skip_second_reading(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    reason: SecondReadingSkip,
+    trigger: SecondReadingTrigger,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.skip_second_reading(&work_id, &branch_id, reason, trigger)
     })
     .await
 }

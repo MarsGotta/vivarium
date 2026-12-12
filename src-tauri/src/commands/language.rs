@@ -5,8 +5,9 @@ use crate::{clipboard, shell, speech, spelling};
 use tauri::{AppHandle, State};
 use vivarium_engine::{
     BlockEdit, CommentEditState, CommentPlacement, CopyReceipt, Engine, IgnoreEdit, IgnoredWords,
-    ListenSettings, NormReport, PublishInfo, PublishReceipt, SaveReceipt, SpeechControl,
-    SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings, UnknownNameCard,
+    ListenSettings, NormReport, PreferenceEdit, PreferencesView, PublishInfo, PublishReceipt,
+    SaveReceipt, SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph,
+    SpellingSettings, StyleCapsView, StyleReport, UnknownNameCard,
 };
 
 area! {
@@ -25,6 +26,14 @@ area! {
     ignore_spelling,
     unknown_names,
     crutch_words,
+    style_caps,
+    edit_style_caps,
+    style_report,
+    preferences,
+    add_preference,
+    edit_preference,
+    remove_preference,
+    decide_preference,
 }
 
 #[tauri::command]
@@ -191,4 +200,78 @@ async fn unknown_names(
 #[tauri::command]
 async fn crutch_words(engine: State<'_, Engine>, next: Option<Vec<String>>) -> Reply<Vec<String>> {
     blocking(&engine, move |engine| engine.crutch_words(next)).await
+}
+
+/// The author's style caps and each work's own, as they are written.
+#[tauri::command]
+async fn style_caps(engine: State<'_, Engine>) -> Reply<StyleCapsView> {
+    blocking(&engine, |engine| engine.style_caps()).await
+}
+
+/// Replaces the lines of one scope of the caps: a work's, or the shared ones.
+#[tauri::command]
+async fn edit_style_caps(
+    engine: State<'_, Engine>,
+    work_id: Option<String>,
+    text: String,
+) -> Reply<StyleCapsView> {
+    blocking(&engine, move |engine| {
+        engine.edit_style_caps(work_id.as_deref(), &text)
+    })
+    .await
+}
+
+/// What a saved part says against the caps, the dialect and what the work repeats.
+#[tauri::command]
+async fn style_report(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<StyleReport> {
+    blocking(&engine, move |engine| {
+        engine.style_report(&work_id, &branch_id)
+    })
+    .await
+}
+
+/// The author's preference rules and the proposals that wait.
+#[tauri::command]
+async fn preferences(engine: State<'_, Engine>) -> Reply<PreferencesView> {
+    blocking(&engine, |engine| engine.preferences()).await
+}
+
+/// Adds a rule the author wrote.
+#[tauri::command]
+async fn add_preference(engine: State<'_, Engine>, edit: PreferenceEdit) -> Reply<PreferencesView> {
+    blocking(&engine, move |engine| engine.add_preference(&edit)).await
+}
+
+/// Changes a rule.
+#[tauri::command]
+async fn edit_preference(
+    engine: State<'_, Engine>,
+    id: String,
+    edit: PreferenceEdit,
+) -> Reply<PreferencesView> {
+    blocking(&engine, move |engine| engine.edit_preference(&id, &edit)).await
+}
+
+/// Removes a rule or a proposal.
+#[tauri::command]
+async fn remove_preference(engine: State<'_, Engine>, id: String) -> Reply<PreferencesView> {
+    blocking(&engine, move |engine| engine.remove_preference(&id)).await
+}
+
+/// Accepts a proposal, with the scene kind the author chose, or discards it.
+#[tauri::command]
+async fn decide_preference(
+    engine: State<'_, Engine>,
+    id: String,
+    accept: bool,
+    scene: Option<String>,
+) -> Reply<PreferencesView> {
+    blocking(&engine, move |engine| {
+        engine.decide_preference(&id, accept, scene.as_deref())
+    })
+    .await
 }

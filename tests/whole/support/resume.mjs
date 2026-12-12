@@ -226,7 +226,7 @@ export function resumeHelpers() {
   const editorRoot = () => {
     const main = mainRegion();
     if (!main) return null;
-    return [...elements(main)].find((e) => e.getAttribute('contenteditable') === 'true' && shown(e) && !(up(e) && up(e).isContentEditable)) || null;
+    return [...elements(main)].find((e) => (e.getAttribute('contenteditable') === 'true' || (e.getAttribute('contenteditable') === 'false' && e.classList.contains('ProseMirror'))) && shown(e) && !(up(e) && up(e).isContentEditable)) || null;
   };
   const blocksOf = (ed) => [...ed.children].filter((c) => shown(c) || c.getClientRects().length);
 

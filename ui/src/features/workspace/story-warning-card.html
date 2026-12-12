@@ -1,0 +1,12 @@
+<div class="card" role="group" [attr.aria-label]="badge()" [attr.data-kind]="warning().kind">
+  <div class="heading">
+    <ki-badge size="xs" tone="info">{{ badge() }}</ki-badge>
+    <span class="vv-meta">{{ where() }}</span>
+  </div>
+  <q class="quote">{{ warning().quote }}</q>
+  <span>{{ text() }}</span>
+  <span class="vv-meta"><strong>{{ copy.fixLabel }}.</strong> {{ fix() }}</span>
+  <div class="actions">
+    <ki-button variant="quaternary" size="xs" (click)="goTo()">{{ copy.goTo }}</ki-button>
+  </div>
+</div>

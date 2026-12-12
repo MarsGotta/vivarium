@@ -130,3 +130,61 @@ vv-root {
   outline: 2px solid var(--vv-moss);
   outline-offset: 1px;
 }
+
+/* A scene's divider: the rule the canvas draws, with a quiet tab that opens the scene's data. The tab shows when
+   the pointer or the keyboard is on the divider, never otherwise. */
+.vv-prose .vv-scene {
+  position: relative;
+  user-select: none;
+}
+
+.vv-prose .vv-scene-break {
+  margin: 1.2em 0;
+}
+
+.vv-prose .vv-scene-break hr.vv-rule {
+  margin: 0;
+}
+
+.vv-prose .vv-scene-head {
+  height: 0;
+  margin: 0;
+}
+
+.vv-prose .vv-scene-tab {
+  position: absolute;
+  inset-inline-end: 0;
+  top: -0.9em;
+  margin: 0;
+  padding: 0 var(--vv-s2);
+  border: 0;
+  border-radius: var(--vv-r-sm);
+  background: var(--vv-paper);
+  color: var(--vv-ink-3);
+  font: inherit;
+  font-family: var(--vv-font-ui);
+  font-size: var(--vv-text-sm);
+  line-height: 1.6;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.vv-prose .vv-scene-head .vv-scene-tab {
+  top: -1.6em;
+}
+
+.vv-prose .vv-scene:hover .vv-scene-tab,
+.vv-prose .vv-scene-tab:focus-visible {
+  opacity: 1;
+}
+
+.vv-prose .vv-scene-tab:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vv-prose .vv-scene-tab {
+    transition: opacity 120ms;
+  }
+}

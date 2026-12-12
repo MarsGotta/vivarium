@@ -4,5 +4,8 @@
   <span><i class="draft" aria-hidden="true"></i>{{ copy.legendDraft }}</span>
   <span><i class="closed" aria-hidden="true"></i>{{ copy.legendClosed }}</span>
   <span><i class="open" aria-hidden="true"></i>{{ copy.legendOpen }}</span>
+  @if (withScenes()) {
+    <span><i class="scene" aria-hidden="true"></i>{{ scenes.legendWarned }}</span>
+  }
   @if (unplanted()) { <span class="vv-meta">{{ unplanted() }}</span> }
 </div>

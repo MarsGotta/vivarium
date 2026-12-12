@@ -22,6 +22,8 @@ pub enum ErrorCode {
     StaleComment,
     /// The destination folder is already taken.
     FolderTaken,
+    /// The branch's text is approved or published and locked; nothing was written.
+    Locked,
     /// The request does not make sense.
     Invalid,
     /// A file could not be read or created.
@@ -70,6 +72,10 @@ pub struct LevelInfo {
 pub enum NodeStatus {
     /// Still being written.
     Draft,
+    /// Approved: its text is locked until the author unlocks it.
+    Approved,
+    /// Approved and given a day to be delivered.
+    Scheduled,
     /// Published.
     Published,
     /// Holds no branches yet.
@@ -82,6 +88,10 @@ pub enum NodeStatus {
 pub enum BranchStatus {
     /// Still being written.
     Draft,
+    /// Approved: its text is locked until the author unlocks it.
+    Approved,
+    /// Approved and given a day to be delivered.
+    Scheduled,
     /// Published.
     Published,
 }
@@ -427,6 +437,11 @@ pub struct BranchView {
     pub status: Option<BranchStatus>,
     /// The day it is planned to be delivered, as `YYYY-MM-DD`, when its file holds one.
     pub planned: Option<String>,
+    /// The day it was published, as `YYYY-MM-DD`, when its file holds one.
+    pub published_on: Option<String>,
+    /// Whether its text is locked: approved, scheduled or published text changes only after the
+    /// author unlocks it.
+    pub locked: bool,
     /// Whether this branch is the kit’s publishable level.
     pub publishable: bool,
     /// Its prose.
@@ -439,6 +454,8 @@ pub struct BranchView {
     pub modified_at: u32,
     /// Review cards, absent if the leaves could not be read.
     pub comments: Option<Vec<CommentCard>>,
+    /// The scenes of the prose, in order; a part with no scene break is one scene.
+    pub scenes: Vec<crate::scenes::SceneInfo>,
 }
 
 /// What "Dónde estamos" says, and how it came to say it.
@@ -802,6 +819,8 @@ pub struct ReviewProgress {
     pub fallback: bool,
     /// The run is the check's copy-editing pass.
     pub copyedit: bool,
+    /// The run is the independent second reading before a part is approved.
+    pub second_reading: bool,
     /// Why Claude did the consistency check, when it did; the check is then by the model that may
     /// have written the text.
     pub same_model_reason: Option<SameModelReason>,
@@ -817,6 +836,10 @@ pub struct RootType {
     #[serde(default, skip_serializing)]
     #[ts(skip)]
     pub(crate) tracks_return: bool,
+    /// What a root of this type is in a scene: «present» (a character) or «place».
+    #[serde(default, skip_serializing)]
+    #[ts(skip)]
+    pub(crate) scene_role: Option<String>,
     /// The OKF type name.
     pub id: String,
     /// Singular and plural labels shown in the app.
@@ -1054,6 +1077,8 @@ pub enum CloseKind {
     Plan,
     /// One dated entry in the practice log of the author space.
     Practice,
+    /// What a character moves in the part, written in the part's own front matter.
+    Function,
 }
 
 /// An exact edit proposed for the author to decide.

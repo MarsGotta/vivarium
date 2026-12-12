@@ -40,6 +40,8 @@ export interface ProseEditorOptions {
   onEdit: () => void;
   onSelection: () => void;
   onComment: (id: string) => void;
+  /** Called when the author opens the data of a scene from its divider. */
+  scene?: (blockId: string, anchor: HTMLElement) => void;
   spelling?: {
     open: (target: SpellingTarget) => void;
     edited: (loaded?: boolean) => void;
@@ -78,7 +80,7 @@ export class ProseEditor {
         ProseDocument,
         Text,
         IdentifiedParagraph,
-        FixedBlock,
+        FixedBlock.configure({ open: options.scene ?? null }),
         Bold,
         Italic,
         UndoRedo,
@@ -193,6 +195,21 @@ export class ProseEditor {
     this.spellingChanges.reset();
     this.spelling?.edited(true);
     this.selectionChanged();
+  }
+
+  /** The block the cursor is in, when it is in a paragraph: where «Nueva escena» starts a scene after. */
+  caretBlockId(): string | null {
+    const { $head } = this.editor.state.selection;
+    if (!$head.depth) return null;
+    const block = $head.node(1);
+    const id: unknown = block.attrs[BLOCK_ID];
+    return block.type.name === PARAGRAPH && typeof id === 'string' ? id : null;
+  }
+
+  /** Scrolls the divider of a scene into view; the first scene has its place at the top of the text. */
+  revealScene(index: number): void {
+    const divider = this.element.querySelector<HTMLElement>(`.vv-scene[data-scene="${index}"]`);
+    (divider ?? this.element).scrollIntoView({ block: 'start' });
   }
 
   draftCursor(): DraftCursor | null {

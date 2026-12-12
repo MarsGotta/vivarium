@@ -67,6 +67,10 @@ pub(crate) enum ExtraKind {
     Voice,
     /// A guide of what the author practises.
     Practice,
+    /// A log of what the author learned or prefers.
+    Learnings,
+    /// The list of phrases the author retired, kept outside Vivarium.
+    Retired,
 }
 
 /// A file the conversion reads and makes something of without moving it: the author's voice skill and
@@ -158,7 +162,9 @@ fn has(words: &[String], text: &str) -> bool {
 
 /// The first of some sources, by path, made an extra of this kind.
 fn first_of(mut found: Vec<(String, String)>, kind: ExtraKind) -> Option<Extra> {
-    found.sort();
+    if kind != ExtraKind::Retired {
+        found.sort();
+    }
     found
         .into_iter()
         .next()
@@ -174,8 +180,39 @@ fn extras(folder: &Path, files: &[Found], kit: &Kit) -> Vec<Extra> {
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     let voice = first_of(voices(space, &name, files, kit), ExtraKind::Voice);
-    let practice = first_of(guides(space, &name, files, kit), ExtraKind::Practice);
-    voice.into_iter().chain(practice).collect()
+    let practice = first_of(
+        guides(space, &name, files, &kit.bring_in.practice_guide_words),
+        ExtraKind::Practice,
+    );
+    let learnings = first_of(
+        guides(space, &name, files, &kit.bring_in.learnings_words),
+        ExtraKind::Learnings,
+    );
+    let retired = first_of(retired_lists(folder, space, &name, kit), ExtraKind::Retired);
+    voice
+        .into_iter()
+        .chain(practice)
+        .chain(learnings)
+        .chain(retired)
+        .collect()
+}
+
+/// The files the kit says hold a list of retired phrases, in the folder or in the space beside it: each
+/// one's path relative to the space and its text. Hidden folders are where such lists live, so they
+/// are asked for by name; the rest of the walk never goes into them.
+fn retired_lists(folder: &Path, space: &Path, name: &str, kit: &Kit) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for file in &kit.bring_in.retired.files {
+        if let Some(text) = read_text(&folder.join(file)) {
+            found.push((format!("{name}/{file}"), text));
+        }
+    }
+    for file in &kit.bring_in.retired.files {
+        if let Some(text) = read_text(&space.join(file)) {
+            found.push((file.clone(), text));
+        }
+    }
+    found
 }
 
 /// The skills whose name says they are the author's voice, in the folder's own skills or in the space's:
@@ -209,8 +246,7 @@ fn voices(space: &Path, name: &str, files: &[Found], kit: &Kit) -> Vec<(String, 
 
 /// The Markdown files whose name says they are the author's practice guide, in the folder, in the space or
 /// one folder down: each one's path relative to the space and its text.
-fn guides(space: &Path, name: &str, files: &[Found], kit: &Kit) -> Vec<(String, String)> {
-    let words = &kit.bring_in.practice_guide_words;
+fn guides(space: &Path, name: &str, files: &[Found], words: &[String]) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = files
         .iter()
         .filter(|found| found.rel.ends_with(".md") && found.role == Role::Unrecognized)

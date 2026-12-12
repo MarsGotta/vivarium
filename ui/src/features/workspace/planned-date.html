@@ -1,3 +1,8 @@
+@if (publishedLine() !== null) {
+  @if (publishedLine()) {
+    <span class="control published"><ki-icon name="circle-check" aria-hidden="true" />{{ publishedLine() }}</span>
+  }
+} @else {
 <button type="button" class="control" [class.without]="planned() === null" [attr.aria-label]="name()"
   [attr.aria-expanded]="open()" (click)="toggle()">
   <ki-icon name="calendar" aria-hidden="true" />{{ words() }}
@@ -21,4 +26,5 @@
       <span class="vv-meta" role="status">{{ copy.failed }}</span>
     }
   </form>
+}
 }

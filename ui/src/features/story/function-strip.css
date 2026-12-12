@@ -1,0 +1,51 @@
+/* The strip of a root card: the cells are the dots of Métricas (a filled one is present, a hollow one is not). */
+:host {
+  display: block;
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  padding: var(--vv-s3) 0;
+}
+
+h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vv-ink-2);
+}
+
+.cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--vv-line);
+  background: transparent;
+}
+
+.cell[data-state="moved"] {
+  background: var(--vv-moss-2);
+  border-color: var(--vv-moss-2);
+}
+
+.cell[data-state="quiet"] {
+  background: var(--vv-sunk-2);
+  border-color: var(--vv-ink-3);
+}
+
+.cell[data-state="unseen"] {
+  border-style: dashed;
+  border-color: var(--vv-ink-3);
+}

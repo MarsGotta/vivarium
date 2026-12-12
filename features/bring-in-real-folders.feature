@@ -112,3 +112,42 @@ Feature: Bringing in a folder as a real author keeps it
       When the author applies the migration
       Then the conversion ends, the file that was there is untouched, and the original is archived beside it with a number in its name
       And a folder of the conversion that is a link, or a note whose bold label is not one of the kit's, is never followed or moved out of the prose
+
+  Rule: What a bring-in made reads right in every screen, whatever time its files have
+
+    @brief:bring-in-real-folders @id:real-11
+    Scenario: «Sigues en» is the part the author last worked on, or else the one after the last published
+      Given the migration ended and its files have slightly different modification times, the last ones in the last part of the tree
+      When the author opens the library
+      Then the work says «Sigues en Episodio 2 · Capítulo 4 · Parte (I)», the first part that is not published after the last one that is
+      And the resume offer names that same part
+      And once a version of the author's own saves another part, «Sigues en» and the offer are that part
+      And no modification time is read to say where the author is
+
+    @brief:bring-in-real-folders @id:real-12 @assumed
+    Scenario: An eve keeps the word the kit opens it with
+      Given the manuscript had «Víspera · Marta» as an opening heading
+      When the migration ends
+      Then the eve's file carries "x-vivarium-label" with «Víspera · Marta»
+      And the navigator, the calendar and every label of a part show «Víspera · Marta», never «Parte (0)»
+
+    @brief:bring-in-real-folders @id:real-13
+    Scenario: A published part shows its published day and offers nothing to mark
+      Given a part the bring-in wrote as published, with "status: stable" and "x-vivarium-published"
+      When the author opens it
+      Then its header says «Publicada el» with that day, with no planned-day chip and no «Sin fecha»
+      And «Comprobar» does not offer «Marcar como publicada…»
+
+    @brief:bring-in-real-folders @id:real-14
+    Scenario: The guides of a chapter and an episode are notes, and the prose stays
+      Given a chapter and an episode of the manuscript open with «> **Guía.** …» blocks
+      When the migration ends
+      Then "notes.md" holds those blocks as they were written, and the chapter and the episode hold none of them
+      And the text of the chapter and of the episode that is not a note is untouched
+
+    @brief:bring-in-real-folders @id:real-15
+    Scenario: A link of a converted root to a note that was archived still resolves
+      Given a file of the bible links to a note of the graph that the migration archives, and to a file that does not exist
+      When the migration ends
+      Then the root links to the archived note and the project health lists no broken link for it
+      And the link to the file that does not exist is left as written and stays a warning

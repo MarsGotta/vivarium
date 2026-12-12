@@ -232,7 +232,7 @@ fn the_inventory_and_the_plan_read_the_folder_without_writing() -> Test {
     assert_eq!(
         to("manuscrito/ep1-la-llegada.md").as_deref(),
         Some(
-            "Episodio 1 · La llegada · 2 capítulos, 4 partes · 3 notas editoriales aparte, en notes.md"
+            "Episodio 1 · La llegada · 2 capítulos, 4 partes · 5 notas editoriales aparte, en notes.md"
         )
     );
     assert_eq!(
@@ -601,6 +601,61 @@ fn where_we_are_the_voice_and_the_practice_guide_have_their_places() -> Test {
     )
 }
 
+/// The fixture folder with a table of what the author learned beside their guide, as a git space.
+fn started_with_learnings() -> Result<(tempfile::TempDir, PathBuf, Engine), Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    let space = fs::canonicalize(dir.path())?;
+    copy(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/legacy-serial-space"),
+        &space,
+    )?;
+    fs::write(
+        space.join("escritura/aprendizajes.md"),
+        "# Aprendizajes\n\n| Fecha | Escena | Aprendizaje | Antes | Después |\n|---|---|---|---|---|\n| 2026-11-20 | intimidad | Sin diálogo críptico | «Eso lo sabes» | «Ya sabes lo de Teo» |\n| 2026-11-22 | pelea | Golpes cortos |  |  |\n",
+    )?;
+    fs::write(space.join("vivarium.yml"), "vivarium: 1\n")?;
+    git(&space, &["init", "-q", "-b", "main"])?;
+    git(&space, &["add", "-A"])?;
+    git(&space, &["commit", "-q", "-m", "Prepared space"])?;
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-11T10:00:00+01:00".to_owned())?;
+    engine.open_space(&space);
+    Ok((dir, space, engine))
+}
+
+#[test]
+fn a_log_of_what_the_author_learned_becomes_proposed_rules_and_going_back_removes_them() -> Test {
+    let (_dir, space, engine) = started_with_learnings()?;
+    let before = files(&space)?;
+    converted(&engine, &space)?;
+    let after = files(&space)?;
+    let made = text(&after, "voice/preferences.md")?;
+    for word in [
+        "type: Preferences",
+        "## Sin diálogo críptico",
+        "Estado: propuesta",
+        "Escena: intimidad",
+        "Antes: «Eso lo sabes»",
+        "## Golpes cortos",
+    ] {
+        assert!(made.contains(word), "{word}");
+    }
+    let rules = vivarium_core::preferences(&made);
+    assert_eq!(rules.len(), 2);
+    assert!(
+        rules.iter().all(|rule| rule.proposed),
+        "none is a rule until the author says so"
+    );
+    assert!(vivarium_core::rules_for(&made, None).is_empty());
+    assert_eq!(
+        after.get("escritura/aprendizajes.md"),
+        before.get("escritura/aprendizajes.md")
+    );
+    engine.undo_migration(FOLDER)?;
+    assert!(!space.join("voice/preferences.md").exists());
+    Ok(())
+}
+
 #[test]
 fn the_guide_the_skills_and_the_social_files_stay_where_they_are() -> Test {
     let before = files(&started()?.1)?;
@@ -717,5 +772,305 @@ fn a_folder_inside_a_repository_is_not_made_a_space() -> Test {
     engine.open_space(&inner);
     assert!(engine.create_space_here().is_err());
     assert!(!inner.join("vivarium.yml").exists());
+    Ok(())
+}
+
+const RETIRED_LIST: &str = "- frase: Ines le pide a Teo otra barca\n  motivo: La barca se hundió en el episodio 2\n  desde: 2026-11-20\n  ahora: Ines ya no tiene barca\n- frase: la barca roja\n  motivo: La barca se hundió en el episodio 2\n- farol apagado en la verbena\n";
+
+/// The folder with the author's list of retired phrases in a hidden folder of its own, as the owner keeps theirs.
+fn started_with_retired() -> Result<(tempfile::TempDir, PathBuf, Engine), Box<dyn Error>> {
+    let (dir, space, engine) = started()?;
+    fs::create_dir_all(space.join("faro/.continuidad"))?;
+    fs::write(space.join("faro/.continuidad/retirado.yml"), RETIRED_LIST)?;
+    Ok((dir, space, engine))
+}
+
+#[test]
+fn the_list_of_retired_phrases_is_offered_as_the_decisions_of_the_plot() -> Test {
+    let (_dir, space, engine) = started_with_retired()?;
+    propose(&engine, &space)?;
+    let view = engine.migration(FOLDER)?;
+    let row = view
+        .plan
+        .iter()
+        .find(|row| row.kind == crate::migration::PlanKind::Decisions)
+        .ok_or("the plan has no row for the list")?;
+    assert_eq!(row.from, "faro/.continuidad/retirado.yml");
+    assert!(row.detail.starts_with("Decisiones de la trama"));
+    Ok(())
+}
+
+#[test]
+fn each_decision_of_the_list_is_a_root_with_its_phrases_and_the_list_stays_as_it_was() -> Test {
+    let (_dir, space, engine) = started_with_retired()?;
+    let before = files(&space)?;
+    converted(&engine, &space)?;
+    let after = files(&space)?;
+    assert_eq!(
+        after["faro/.continuidad/retirado.yml"], before["faro/.continuidad/retirado.yml"],
+        "the author's list is not touched"
+    );
+    let decisions: Vec<&String> = after
+        .keys()
+        .filter(|path| path.starts_with("faro/roots/decisions/"))
+        .collect();
+    assert_eq!(
+        decisions.len(),
+        2,
+        "two reasons, two decisions: {decisions:?}"
+    );
+    let first = text(&after, "faro/roots/decisions/ines-ya-no-tiene-barca.md")?;
+    for wanted in [
+        "type: Decision",
+        "x-vivarium-decided-on: \"2026-11-20\"",
+        "x-vivarium-decision: \"Ines ya no tiene barca\"",
+        "  - \"Ines le pide a Teo otra barca\"",
+        "x-vivarium-state: decidida",
+    ] {
+        assert!(first.contains(wanted), "{wanted} is missing from {first}");
+    }
+    let rest = text(&after, "faro/roots/decisions/frases-retiradas.md")?;
+    assert!(
+        first.contains("  - \"la barca roja\""),
+        "a shared reason is one decision"
+    );
+    assert!(rest.contains("farol apagado en la verbena"));
+    assert!(rest.contains("«faro/.continuidad/retirado.yml»"));
+    // The work reads them as its own decisions.
+    let found = engine.plot_decisions(FOLDER)?;
+    assert_eq!(found.len(), 2);
+    assert!(found.iter().any(|decision| {
+        decision
+            .retired_phrases
+            .contains(&"la barca roja".to_owned())
+    }));
+    Ok(())
+}
+
+#[test]
+fn a_folder_without_a_list_gets_no_decision() -> Test {
+    let after = converted_files()?;
+    assert!(
+        after
+            .keys()
+            .all(|path| !path.starts_with("faro/roots/decisions/"))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_link_of_a_converted_root_to_an_archived_note_still_resolves_and_a_missing_file_stays_a_warning()
+-> Test {
+    let (_dir, space, engine) = started()?;
+    converted(&engine, &space)?;
+    let after = files(&space)?;
+    holds(
+        &after,
+        "faro/roots/characters/ines-moreno.md",
+        &[
+            "](../../archive/grafo/entregas/01.md)",
+            "](../grafo/entregas/99.md)",
+        ],
+        &["](../grafo/entregas/01.md)"],
+    )?;
+    engine.open_work(FOLDER)?;
+    let broken: Vec<String> = engine
+        .project_health(FOLDER)?
+        .iter()
+        .filter_map(|finding| match finding {
+            crate::HealthFinding::BrokenLink { target, .. } => Some(target.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        broken.iter().all(|target| target.ends_with("99.md")),
+        "{broken:?}"
+    );
+    assert!(!broken.is_empty(), "the missing file is still a warning");
+    Ok(())
+}
+
+/// Gives every file of the space its own time, later the further it is in the listing, as a
+/// conversion that writes them one after another does.
+fn staggered_times(space: &Path) -> Test {
+    let mut files = Vec::new();
+    let mut pending = vec![space.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        for entry in fs::read_dir(&folder)? {
+            let path = entry?.path();
+            if path.ends_with(".git") {
+                continue;
+            }
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    for (index, path) in files.iter().enumerate() {
+        fs::File::options().write(true).open(path)?.set_modified(
+            std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + index as u64),
+        )?;
+    }
+    Ok(())
+}
+
+/// The file of the first part of the converted work.
+fn first_part(space: &Path, engine: &Engine) -> Result<(String, PathBuf), Box<dyn Error>> {
+    let tree = crate::tree::scan(&space.join(FOLDER), &engine.kit);
+    let node = tree
+        .iter()
+        .find(|node| node.dir.is_none())
+        .ok_or("no part")?;
+    Ok((node.id.clone(), space.join(FOLDER).join(&node.id)))
+}
+
+/// Adds a line to a part's file.
+fn add_a_line(file: &Path) -> Test {
+    let mut text = fs::read_to_string(file)?;
+    text.push_str("\nUna línea más.\n");
+    fs::write(file, text)?;
+    Ok(())
+}
+
+/// The author writes a line in the first part and a version keeps it; the part's id.
+fn version_a_line_in_the_first_part(
+    space: &Path,
+    engine: &Engine,
+) -> Result<String, Box<dyn Error>> {
+    let (id, file) = first_part(space, engine)?;
+    add_a_line(&file)?;
+    git(space, &["add", "-A"])?;
+    git(space, &["commit", "-q", "-m", "Escribir"])?;
+    Ok(id)
+}
+
+const AFTER_LAST_PUBLISHED: &str = "branches/ep2-la-tormenta/ch-04-teo/part-1.md";
+
+#[test]
+fn the_library_follows_after_the_last_published_part_whatever_times_the_files_have() -> Test {
+    let (_dir, space, engine) = started()?;
+    converted(&engine, &space)?;
+    staggered_times(&space)?;
+    engine.open_work(FOLDER)?;
+    let follow = engine.resume(FOLDER)?.follow.ok_or("nothing to follow")?;
+    assert_eq!(follow.branch_id, AFTER_LAST_PUBLISHED);
+    let summary = crate::space::summary(&space.join(FOLDER), &engine.kit).ok_or("no summary")?;
+    assert_eq!(
+        summary.following.as_deref(),
+        Some("Episodio 2 · Capítulo 4 · Parte (I)")
+    );
+    Ok(())
+}
+
+#[test]
+fn the_library_follows_the_part_the_authors_own_last_version_saved() -> Test {
+    let (_dir, space, engine) = started()?;
+    converted(&engine, &space)?;
+    staggered_times(&space)?;
+    let earlier = version_a_line_in_the_first_part(&space, &engine)?;
+    staggered_times(&space)?;
+    let follow = engine.resume(FOLDER)?.follow.ok_or("nothing to follow")?;
+    assert_eq!(follow.branch_id, earlier);
+    Ok(())
+}
+
+#[test]
+fn the_library_follows_a_part_saved_after_the_bring_in_before_any_version_holds_it() -> Test {
+    let (_dir, space, engine) = started()?;
+    converted(&engine, &space)?;
+    staggered_times(&space)?;
+    let (_, saved) = first_part(&space, &engine)?;
+    add_a_line(&saved)?;
+    fs::File::options()
+        .write(true)
+        .open(&saved)?
+        .set_modified(std::time::SystemTime::now() + Duration::from_secs(30))?;
+    let follow = engine.resume(FOLDER)?.follow.ok_or("nothing to follow")?;
+    assert_eq!(space.join(FOLDER).join(follow.branch_id), saved);
+    Ok(())
+}
+
+/// How many parts hold the publication keys, each read as published with its day by the one reader.
+fn published_parts_read_one_state(
+    after: &BTreeMap<String, Vec<u8>>,
+    kit: &vivarium_core::Kit,
+) -> usize {
+    let mut published = 0;
+    for (path, bytes) in after {
+        let source = String::from_utf8_lossy(bytes);
+        let front = vivarium_core::split(&source).front;
+        let Some(info) = vivarium_core::read_branch(front, kit) else {
+            continue;
+        };
+        if info.level == "part" && source.contains("x-vivarium-published:") {
+            published += 1;
+            assert!(
+                info.status.is_some_and(vivarium_core::Status::is_published),
+                "{path}"
+            );
+            assert!(info.published_on.is_some(), "{path}");
+        }
+    }
+    published
+}
+
+#[test]
+fn an_eve_carries_its_own_label_and_every_published_part_reads_one_state() -> Test {
+    let (_dir, space, engine) = started()?;
+    converted(&engine, &space)?;
+    let after = files(&space)?;
+    holds(
+        &after,
+        &format!("{EPISODE_1}/eve-marta.md"),
+        &["x-vivarium-label: \"Víspera · Marta\""],
+        &[],
+    )?;
+    let work = engine.open_work(FOLDER)?;
+    let eve = work
+        .nodes
+        .iter()
+        .find(|node| node.id.ends_with("eve-marta.md"))
+        .ok_or("no eve")?;
+    assert_eq!(eve.label, "Víspera · Marta");
+    assert!(published_parts_read_one_state(&after, &engine.kit) >= 4);
+    let calendar = engine.work_calendar(FOLDER)?;
+    assert!(
+        calendar
+            .entries
+            .iter()
+            .all(|entry| !entry.label.contains("Parte (0)"))
+    );
+    assert!(
+        calendar
+            .entries
+            .iter()
+            .any(|entry| entry.label.contains("Víspera · Marta"))
+    );
+    Ok(())
+}
+
+#[test]
+fn guides_at_chapter_and_episode_level_go_to_the_notes_and_the_prose_stays() -> Test {
+    let after = converted_files()?;
+    let notes = text(&after, &format!("{EPISODE_1}/notes.md"))?;
+    for word in [
+        "**Guía del episodio.** Que el faro pese",
+        "**Guía.** Que Inés no llore todavía.",
+    ] {
+        assert!(notes.contains(word), "{word}");
+    }
+    holds(
+        &after,
+        &format!("{EPISODE_1}/branch.md"),
+        &["Inés llega al muelle; Teo ya está allí."],
+        &["Guía del episodio"],
+    )?;
+    let chapter = text(&after, &format!("{EPISODE_1}/ch-01-ines/branch.md"))?;
+    assert!(!chapter.contains("Que Inés no llore"), "{chapter}");
+    let lone = text(&after, &format!("{EPISODE_1}/ch-01-ines/part-1.md"))?;
+    assert!(lone.contains("El agua estaba quieta."), "{lone}");
     Ok(())
 }

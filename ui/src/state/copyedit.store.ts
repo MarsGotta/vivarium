@@ -68,7 +68,7 @@ export class CopyeditStore {
       await this.engine.startCopyedit(workId, branchId, loaded.revision);
     } catch {
       this.receive({
-        workId, branchId, commentId: null, stage: 'error', provider: null, fallback: false, copyedit: true, sameModelReason: null,
+        workId, branchId, commentId: null, stage: 'error', provider: null, fallback: false, copyedit: true, secondReading: false, sameModelReason: null,
         consistency: false, lens: null, commentsByLens: [], resetAt: null,
       });
     }

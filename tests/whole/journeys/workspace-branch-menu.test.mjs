@@ -1,6 +1,7 @@
 // gdd:branch-menu-1, branch-menu-2, branch-menu-3, branch-menu-4, branch-menu-5, branch-rename-1, branch-rename-2,
 // branch-archive-1, branch-archive-2, branch-archive-3, row-add-1 — What the author does to a branch from its row: the menu,
 // its name, putting it away and the «+» of a container.
+// Corrected for outputs-7 (the branch menu offers «Preparar HTML y PDF…» for a part, published or not): the menus of a part list it.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -21,7 +22,7 @@ const labels = (items) => items.map((item) => item.label);
 test('branch-menu-1 · the menu of a draft part offers what can be done to it, and the AI ones say they need an AI', () => withWork(async ({ browser, space }) => {
   const before = snapshot(space);
   const items = await openBranchMenu(browser, PART_2_ID);
-  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Pedir borrador', 'Revisar', 'Marcar como publicada…', 'Mostrar en el Finder', 'Archivar…']);
+  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Pedir borrador', 'Revisar', 'Marcar como publicada…', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…']);
   assert.deepEqual(items.filter((item) => item.separated).map((item) => item.label), ['Pedir borrador', 'Mostrar en el Finder']);
   const unavailable = items.filter((item) => item.blocked);
   assert.deepEqual(labels(unavailable), ['Pedir borrador', 'Revisar'], 'with no AI connected only the two that need one are unavailable');
@@ -41,7 +42,7 @@ test('branch-menu-2 · «Mostrar en el Finder» asks the Mac to show the file of
 test('branch-menu-3 · a published part has no draft and no mark, and cannot be archived', () => withWork(async ({ browser, space }) => {
   const before = snapshot(space);
   const items = await openBranchMenu(browser, PART_1_ID);
-  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Revisar', 'Mostrar en el Finder', 'Archivar…']);
+  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Revisar', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…']);
   const archive = items.at(-1);
   assert.equal(archive.blocked, true);
   assert.match(archive.reason, /publicado no se archiva/);

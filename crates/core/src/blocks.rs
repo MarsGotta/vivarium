@@ -111,7 +111,11 @@ fn list_or_paragraph(rows: &[&str], rest: &str) -> bool {
 /// Tells what one block (consecutive non-blank lines) is.
 pub(crate) fn classify(block: &str) -> Kind {
     let rows: Vec<&str> = block.lines().collect();
-    if rows.len() == 1 && indent(rows[0]) < 4 && is_thematic(rows[0].trim_start()) {
+    if rows.len() == 1 && is_thematic_row(rows[0]) {
+        return Kind::Fixed { rule: true };
+    }
+    // A scene break with its scene marker on the next line is one block, and still a break.
+    if crate::scenes::is_break_with_marker(&rows) {
         return Kind::Fixed { rule: true };
     }
     let first = rows.first().is_some_and(|row| starts_block(row, true));
@@ -185,6 +189,11 @@ fn is_heading(rest: &str) -> bool {
             .chars()
             .next()
             .is_none_or(|c| matches!(c, ' ' | '\t'))
+}
+
+/// Whether a line is a thematic break (`* * *`, `---`, `___`).
+pub(crate) fn is_thematic_row(row: &str) -> bool {
+    indent(row) < 4 && is_thematic(row.trim_start())
 }
 
 fn is_thematic(rest: &str) -> bool {

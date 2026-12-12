@@ -56,6 +56,7 @@ export class CloseSide {
     return [
       { key: 'plan', title: this.planLabel() ?? this.copy.planGroup, meta: this.copy.planPending, items: proposals.filter((item) => item.kind === 'plan') },
       { key: 'voice', title: this.copy.voiceGroup, meta: null, items: proposals.filter((item) => item.voice !== null) },
+      { key: 'function', title: this.copy.functionGroup, meta: null, items: proposals.filter((item) => item.kind === 'function') },
       { key: 'practice', title: this.copy.practiceGroup, meta: null, items: proposals.filter((item) => item.kind === 'practice') },
     ].filter((group) => group.items.length);
   });

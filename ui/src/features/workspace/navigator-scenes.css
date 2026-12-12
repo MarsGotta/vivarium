@@ -1,0 +1,61 @@
+/* The scenes of a part, collapsed under it until the author opens them: quiet rows, one line each. */
+.vv-row-scenes {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vv-ink-3);
+  cursor: pointer;
+}
+
+.vv-row-scenes:focus-visible,
+.vv-scene-row:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+  border-radius: var(--vv-r-sm);
+}
+
+.vv-row-scenes ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.vv-scene-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.vv-scene-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--vv-s2);
+  min-width: 0;
+  margin: 0;
+  padding-block: 2px;
+  padding-inline-end: var(--vv-s2);
+  border: 0;
+  background: transparent;
+  color: var(--vv-ink-2);
+  font: inherit;
+  font-size: var(--vv-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.vv-scene-row:hover {
+  background: var(--vv-sunk-2);
+  border-radius: var(--vv-r-sm);
+}
+
+.vv-scene-row .vv-row-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vv-ink-3);
+}

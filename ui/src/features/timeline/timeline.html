@@ -6,11 +6,11 @@
     @if (empty(); as kind) {
       <vv-timeline-empty [kind]="kind" />
     } @else {
-      <vv-timeline-canvas [drawing]="drawn" [general]="general()" [selection]="selection()"
+      <vv-timeline-canvas [drawing]="drawn" [general]="general()" [selection]="selection()" [current]="current()"
         (picked)="selection.set($event)" (openPart)="openPart.emit($event)" (arranged)="arrange($event)" />
       <vv-timeline-detail [view]="drawn.view" [general]="general()" [selection]="selection()"
         (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" />
-      <vv-timeline-legend [threads]="drawn.unplanted" />
+      <vv-timeline-legend [threads]="drawn.unplanted" [withScenes]="drawn.scenes.length > 0" />
     }
   } @else if (timeline.error()) {
     <vv-timeline-empty kind="failed" (retry)="timeline.reload()" />

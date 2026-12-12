@@ -34,6 +34,81 @@ pub(super) struct Root {
 struct Declaration {
     who: String,
     since: Option<String>,
+    /// The scene the line says it is known since, inside the part it names.
+    #[serde(default)]
+    scene: Option<String>,
+}
+
+/// One line of what a root says about who knows it: who, since which part and which scene of it.
+pub(crate) struct KnownLine {
+    pub(crate) who: String,
+    /// The part (or chapter) it is known since, as a branch id; `always`; none for «does not know».
+    pub(crate) since: Option<String>,
+    pub(crate) scene: Option<String>,
+}
+
+/// The lines of a root's known-by and unknown-by fields.
+pub(crate) fn known_lines(id: &str, header: &RootHeader<'_>) -> Vec<KnownLine> {
+    declarations(id, header)
+        .into_iter()
+        .map(|line| KnownLine {
+            who: line.who,
+            since: line.since,
+            scene: line.scene,
+        })
+        .collect()
+}
+
+/// A nickname only some characters use, as a root's alias-used-by line says it.
+pub(crate) struct AliasLine {
+    pub(crate) alias: String,
+    pub(crate) who: String,
+    pub(crate) since: Option<String>,
+    pub(crate) scene: Option<String>,
+}
+
+pub(crate) const ALIAS_USED_BY: &str = "x-vivarium-alias-used-by";
+
+/// The lines of a root's alias-used-by field: who uses which nickname, since which part and scene.
+pub(crate) fn alias_lines(id: &str, header: &RootHeader<'_>) -> Vec<AliasLine> {
+    let columns = ["who".to_owned(), "since".to_owned(), "alias".to_owned()];
+    header
+        .records(ALIAS_USED_BY, &columns)
+        .into_iter()
+        .filter_map(|row| {
+            let [Some(who), since, Some(alias)] = row.as_slice() else {
+                return None;
+            };
+            let alias = alias.trim();
+            if alias.is_empty() {
+                return None;
+            }
+            let (since, scene) = since_of(id, since.unwrap_or_default())?;
+            Some(AliasLine {
+                alias: alias.to_owned(),
+                who: reference(id, who)?,
+                since,
+                scene,
+            })
+        })
+        .collect()
+}
+
+/// A `since` cell: a path, with the scene's id after a `#` when the line is about a scene. An empty
+/// cell means always.
+fn since_of(id: &str, cell: &str) -> Option<(Option<String>, Option<String>)> {
+    let cell = cell.trim();
+    if cell.is_empty() || cell == "always" {
+        return Some((None, None));
+    }
+    let (path, scene) = match cell.split_once('#') {
+        Some((path, scene)) => (
+            path,
+            Some(scene.trim().to_owned()).filter(|s| !s.is_empty()),
+        ),
+        None => (cell, None),
+    };
+    Some((Some(reference(id, path)?), scene))
 }
 
 pub(super) fn read_declared(directory: &Directory, cache: Option<&Cache>) -> Declared {
@@ -42,7 +117,7 @@ pub(super) fn read_declared(directory: &Directory, cache: Option<&Cache>) -> Dec
         .iter()
         .map(|root| (&root.id, hash(root.source.as_bytes())))
         .collect();
-    let fingerprint = serde_json::to_vec(&(3, stamped))
+    let fingerprint = serde_json::to_vec(&(4, stamped))
         .ok()
         .map(|bytes| hash(&bytes));
     let indexed = cache.zip(fingerprint.as_deref());
@@ -165,7 +240,9 @@ impl Root {
                     knowledge_at(
                         at,
                         scope.through,
-                        scope.branches[at].saved_status == Some(Status::Draft),
+                        scope.branches[at]
+                            .saved_status
+                            .is_some_and(|status| !status.is_published()),
                     )
                 }
             };
@@ -187,18 +264,30 @@ fn declarations(id: &str, header: &RootHeader<'_>) -> Vec<Declaration> {
             let [Some(who), Some(since)] = row.as_slice() else {
                 return None;
             };
-            let since = match *since {
+            let (path, scene) = match since.split_once('#') {
+                Some((path, scene)) => (
+                    path,
+                    Some(scene.trim().to_owned()).filter(|s| !s.is_empty()),
+                ),
+                None => (*since, None),
+            };
+            let since = match path {
                 "always" => "always".to_owned(),
                 path => reference(id, path)?,
             };
             Some(Declaration {
                 who: reference(id, who)?,
                 since: Some(since),
+                scene,
             })
         });
     let unknown = paths(id, header.values(UNKNOWN_BY))
         .into_iter()
-        .map(|who| Declaration { who, since: None });
+        .map(|who| Declaration {
+            who,
+            since: None,
+            scene: None,
+        });
     known.chain(unknown).collect()
 }
 

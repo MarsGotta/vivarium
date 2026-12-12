@@ -1,6 +1,8 @@
 # Episodio 1 · La llegada
 
-> **Guía del episodio.** Inés llega al muelle; Teo ya está allí. Que no se expliquen.
+Inés llega al muelle; Teo ya está allí. Que no se expliquen.
+
+> **Guía del episodio.** Que el faro pese en cada escena.
 
 ## Víspera · Marta
 
@@ -9,6 +11,8 @@ Marta barría el muelle cuando oyó el motor de la barca.
 > **Guía.** Que Marta no sepa quién viene.
 
 ## Capítulo 1 · Inés
+
+> **Guía.** Que Inés no llore todavía.
 
 Inés bajó con la maleta y el miedo de quien vuelve.
 

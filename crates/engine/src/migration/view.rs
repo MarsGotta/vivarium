@@ -105,10 +105,14 @@ pub enum PlanKind {
     Voice,
     /// The author's practice guide, made of a narrative guide.
     Practice,
+    /// The author's preference rules, proposed from a log of what they learned.
+    Preferences,
     /// The roots made of the notes of a generated graph.
     Graph,
     /// A guide of the manuscript, which is not a part.
     Guide,
+    /// The decisions about the plot, made of the author's list of retired phrases.
+    Decisions,
 }
 
 /// What the inventory found, with no AI.
@@ -321,6 +325,9 @@ pub enum FileDecision {
     Archive,
     /// Leave it where it is, untouched.
     Skip,
+    /// A transcript: archive the original as it is and make a canon document of it, to search by who said
+    /// what to whom.
+    Canon,
 }
 
 /// A file of the folder that is not Markdown or not text, and what the author decided about it.
@@ -329,6 +336,8 @@ pub enum FileDecision {
 pub struct UnreadableFile {
     /// The file, relative to the folder.
     pub path: String,
+    /// Whether it is a transcript (an HTML page or a text) that can be made canon.
+    pub transcript: bool,
     /// What the author decided, once they did.
     pub decision: Option<FileDecision>,
 }

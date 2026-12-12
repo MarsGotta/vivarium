@@ -30,6 +30,7 @@
         <span class="vv-meta">{{ copy.noTogether }}</span>
       }
     </section>
+    <vv-story-warnings class="story" />
   </div>
 } @else {
   <div class="cards">
@@ -51,7 +52,7 @@
     <section class="card deliveries">
       <h2 class="vv-eyebrow">{{ copy.deliveries }}</h2>
       @for (delivery of deliveries(); track delivery.id) {
-        <span><strong>{{ delivery.label }}</strong> · {{ delivery.day }}</span>
+        <span><strong>{{ delivery.label }}</strong> · {{ delivery.day }}@if (delivery.state) { · {{ delivery.state }} }</span>
       }
       <span class="vv-meta">{{ copy.deliveriesNote }}</span>
     </section>

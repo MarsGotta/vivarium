@@ -1,0 +1,49 @@
+:host {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.canon {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-top: 1px solid var(--vv-line);
+  background: var(--vv-paper);
+}
+
+.documents {
+  flex: 0 0 280px;
+  min-height: 0;
+  border-right: 1px solid var(--vv-line);
+  overflow: auto;
+}
+
+.reading {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.message {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  text-align: center;
+}
+
+/* The empty state, as EstadosRaiz.dc.html draws the map's. */
+.empty {
+  --ki-empty-state-heading-font-family: var(--vv-font-prose);
+  --ki-empty-state-heading-size: 22px;
+  --ki-empty-state-heading-line-height: 30px;
+  --ki-empty-state-heading-weight: 500;
+  --ki-empty-state-description-fg: var(--vv-ink-2);
+  --ki-empty-state-max-width: 340px;
+  --ki-empty-state-padding: 0;
+}

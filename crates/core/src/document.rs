@@ -276,7 +276,7 @@ impl Document {
         }
     }
 
-    fn eol(&self) -> &'static str {
+    pub(crate) fn eol(&self) -> &'static str {
         match self.source.find('\n') {
             Some(at) if at > 0 && self.source.as_bytes()[at - 1] == b'\r' => "\r\n",
             _ => "\n",

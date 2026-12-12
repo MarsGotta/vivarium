@@ -21,6 +21,7 @@ mod declared;
 mod knowledge;
 mod timeline;
 use declared::{Declared, read_declared};
+pub(crate) use declared::{alias_lines, known_lines};
 pub(crate) use knowledge::read_knowledge;
 pub use timeline::{Placement, ThreadState, Timeline, TimelineEvent, TimelinePart, TimelineThread};
 pub(crate) use timeline::{declarations as timeline_declarations, read_timeline};
@@ -263,7 +264,10 @@ impl<'a> Scope<'a> {
                 trail: trail(self.branches, index).join(" · "),
                 parent_label: node.parent.map(|at| self.branches[at].label.clone()),
                 draft: self.branches.iter().enumerate().any(|(at, branch)| {
-                    self.owners[at] == Some(index) && branch.saved_status == Some(Status::Draft)
+                    self.owners[at] == Some(index)
+                        && branch
+                            .saved_status
+                            .is_some_and(|status| !status.is_published())
                 }),
                 has_mentions: mentioned.contains(&index),
             })

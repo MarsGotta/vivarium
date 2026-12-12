@@ -1,16 +1,17 @@
-// gdd:threads-1 threads-2 threads-3 timeline-1 timeline-2 timeline-3 timeline-4 timeline-5 timeline-6 timeline-7
+// gdd:timeline-9 threads-1 threads-2 threads-3 timeline-1 timeline-2 timeline-3 timeline-4 timeline-5 timeline-6 timeline-7
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { openMetrics } from '../support/metrics.mjs';
+import { launchApp } from '../support/app.mjs';
 import { editInput, openRootView } from '../support/roots.mjs';
-import { snapshot, snapshotDiff, text } from '../support/space.mjs';
+import { makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
 import {
   chooseChapter, detail, DISPUTA, dragEvent, eventNames, EVENTS, inTimeline, openTimeline, partIds, partXs, PARTS, pick,
   pressInCard, pressOnEvent, threads, toldIn,
 } from '../support/timeline.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, openWork, page } from '../support/ui.mjs';
 
 const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.includes('/.vivarium/')));
 
@@ -137,7 +138,31 @@ test('timeline-7 · opening the timeline, browsing its chapters and picking even
   await openTimeline(browser);
   await pick(browser, 'El naufragio');
   await chooseChapter(browser, 'Capítulo 4');
+  await eventually(() => eventNames(browser), (names) => names.includes('La disputa'), { message: 'the chapter 4 events' });
   await pick(browser, 'La disputa');
   await eventually(() => detail(browser), Boolean, { message: 'the card' });
   assert.equal(snapshotDiff(before, authorFiles(space)), '');
 }));
+
+test('timeline-9 · with no in-story dates yet, Cronología says what it will show and how to fill it, and opens the current part', async () => {
+  const space = makeSpace();
+  let app;
+  try {
+    app = await launchApp(space);
+    const { browser } = app;
+    await openWork(browser);
+    const before = authorFiles(space);
+    await page(browser, 'click', 'Cronología', 'titleBar');
+    const note = await eventually(() => browser.execute(() => document.querySelector('vv-timeline .story-empty')?.innerText ?? null), Boolean, { message: 'the story track note' });
+    assert.match(note, /Aún no hay fechas dentro de la historia/);
+    assert.match(note, /escena/);
+    assert.match(note, /«Cuándo»/);
+    assert.match(note, /con tus palabras/);
+    await browser.execute(() => [...document.querySelectorAll('vv-timeline .story-empty ki-button')].find((button) => button.textContent.includes('Abrir las escenas de la parte actual')).click());
+    await eventually(() => browser.execute(() => !document.querySelector('vv-timeline') && Boolean(document.querySelector('.tiptap'))), Boolean, { message: 'the part opened' });
+    assert.equal(snapshotDiff(before, authorFiles(space)), '');
+  } finally {
+    await app?.close();
+    removeSpace(space);
+  }
+});

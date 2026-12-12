@@ -35,7 +35,10 @@ test('pending-2, history-1 · accepting on the root is accepting in the chat: th
     const source = await eventually(() => text(space, NORA), (found) => found.includes('Custodia el puerto'), { message: 'the field with the proposal' });
     assert.match(source, /^x-vivarium-role: 'Custodia el puerto' # keep this comment$/m);
     assert.match(source, /^verified: \{ by: "human:author", at: "\d{4}-\d{2}-\d{2}" \}$/m);
-    await eventually(() => page(browser, 'shownText', 'editor'), (shown) => /Verificada por ti el \d+ de \w+/.test(shown), { message: 'the history line' });
+    await eventually(async () => {
+      await browser.execute(() => document.querySelectorAll('*').forEach((el) => { if (el.scrollHeight > el.clientHeight + 4) el.scrollTop = el.scrollHeight; }));
+      return page(browser, 'shownText', 'editor');
+    }, (shown) => /Verificada por ti el \d+ de \w+/.test(shown), { message: 'the history line' });
     const saved = conversation(seeded.file);
     assert.deepEqual(saved.turns.map((turn) => turn.proposals[0].status), ['accepted', 'open']);
     const logged = decisionLines(space).map(JSON.parse);

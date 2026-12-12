@@ -3,6 +3,7 @@ import { KiOption, KiSelect, KiSwitch } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { Model, Task } from '../../engine/bindings';
 import { ModelsStore } from '../../state/models.store';
+import { SecondReadingStore } from '../../state/second-reading.store';
 import { VoiceStore } from '../../state/voice.store';
 import { HealthSettings } from './health-settings';
 
@@ -19,6 +20,8 @@ const TASKS: readonly Task[] = ['chat', 'draft', 'review', 'consistency', 'close
 export class ModelsSettings {
   protected readonly models = inject(ModelsStore);
   protected readonly voice = inject(VoiceStore);
+  protected readonly reading = inject(SecondReadingStore);
+  protected readonly readingCopy = es.secondReading;
   protected readonly copy = es.settings;
   protected readonly voiceCopy = es.voice;
   protected readonly tasks = TASKS;
@@ -28,6 +31,11 @@ export class ModelsSettings {
   constructor() {
     this.models.refresh();
     void this.voice.refresh();
+    void this.reading.loadSetting();
+  }
+
+  protected toggleReading(event: Event): void {
+    void this.reading.setEnabled((event.currentTarget as HTMLKiSwitchElement).checked);
   }
 
   protected togglePolish(event: Event): void {

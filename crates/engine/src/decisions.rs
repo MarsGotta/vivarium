@@ -1,0 +1,424 @@
+//! What the author decided about the plot, and where the version it replaced is still told.
+//!
+//! A decision is a root of the kit's decision type, so it is the author's own Markdown. The scanner is
+//! deterministic: it looks for the phrases a decision retired in the work's branches, roots and
+//! documents and says where, with the quote. Nothing here asks a model or writes a file.
+
+use std::path::Path;
+
+use serde::Serialize;
+use ts_rs::TS;
+use vivarium_core::{Kit, RootHeader, find_retired, split};
+
+use crate::kit::DecisionsConfig;
+use crate::payload::NodeStatus;
+use crate::roots::{RootSource, root_sources};
+use crate::store::Directory;
+use crate::tree;
+
+/// The work's documents that can tell a version of the story.
+const DOCUMENTS: [&str; 4] = ["zeed.md", "tone.md", "outline.md", "where-we-are.md"];
+
+/// A decision about the plot, as its root says it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlotDecision {
+    /// The root's id in the work.
+    pub id: String,
+    /// The root's title.
+    pub name: String,
+    /// The day it was decided, as the author wrote it.
+    pub decided_on: Option<String>,
+    /// Who decided it.
+    pub decided_by: Option<String>,
+    /// The version that holds from now on.
+    pub decision: Option<String>,
+    /// The version it replaced.
+    pub replaces: Option<String>,
+    /// How the replaced version was told.
+    pub retired_phrases: Vec<String>,
+    /// Whether the decision itself was retired: it is no longer watched.
+    pub retired: bool,
+}
+
+/// What kind of document a place is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum PlaceKind {
+    /// A branch of the work: a part, a chapter or an episode with its plan.
+    Branch,
+    /// A root.
+    Root,
+    /// One of the work's own documents: the Semilla, the tone, the outline, where we are.
+    Document,
+}
+
+/// One sentence that still tells a retired version.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RetiredHit {
+    /// The retired phrase it tells.
+    pub phrase: String,
+    /// The sentence, exactly as it is written.
+    pub quote: String,
+    /// The paragraph it is in, from zero.
+    pub block: u32,
+}
+
+/// A place of the work that still tells the replaced version.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RetiredPlace {
+    /// The file's id in the work.
+    pub id: String,
+    /// What kind of document it is.
+    pub kind: PlaceKind,
+    /// The name the author knows it by; for a branch, where it sits.
+    pub name: String,
+    /// Whether it is published text: it changes only when the author accepts a change.
+    pub published: bool,
+    /// Every sentence of it that tells the old version.
+    pub hits: Vec<RetiredHit>,
+}
+
+/// A decision and every place that still tells what it replaced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionReport {
+    /// The decision.
+    pub decision: PlotDecision,
+    /// The places that still tell the old version, in the order of the work.
+    pub places: Vec<RetiredPlace>,
+}
+
+/// What Comprobar says about a part: a sentence that tells a version the author replaced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RetiredFinding {
+    /// The decision's root id.
+    pub decision_id: String,
+    /// The decision's title.
+    pub decision_name: String,
+    /// The version that holds from now on, when the decision says it.
+    pub decision: Option<String>,
+    /// The day it was decided.
+    pub decided_on: Option<String>,
+    /// The retired phrase the sentence tells.
+    pub phrase: String,
+    /// The sentence, exactly as it is written.
+    pub quote: String,
+    /// The paragraph it is in, from zero.
+    pub block: u32,
+}
+
+fn decision_of(config: &DecisionsConfig, root: &RootSource) -> Option<PlotDecision> {
+    let parts = split(&root.source);
+    let header = RootHeader::read(parts.front)?;
+    if header.text("type") != Some(config.decision_type.as_str()) {
+        return None;
+    }
+    let text = |key: &str| {
+        header
+            .text(key)
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned)
+    };
+    let state = header
+        .text(&config.state)
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
+    Some(PlotDecision {
+        id: root.id.clone(),
+        name: root.name.clone(),
+        decided_on: text(&config.decided_on),
+        decided_by: text(&config.decided_by),
+        decision: text(&config.decision),
+        replaces: text(&config.replaces),
+        retired_phrases: header
+            .values(&config.retired_phrases)
+            .into_iter()
+            .map(|phrase| phrase.trim().to_owned())
+            .filter(|phrase| !phrase.is_empty())
+            .collect(),
+        retired: config.retired_states.contains(&state),
+    })
+}
+
+/// The decisions the author recorded, by the root's name.
+pub(crate) fn plot_decisions(work: &Directory, config: &DecisionsConfig) -> Vec<PlotDecision> {
+    let mut found: Vec<PlotDecision> = root_sources(work)
+        .iter()
+        .filter_map(|root| decision_of(config, root))
+        .collect();
+    found.sort_by(|left, right| {
+        left.name
+            .to_lowercase()
+            .cmp(&right.name.to_lowercase())
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    found
+}
+
+/// The decision in a root, when the root is one.
+pub(crate) fn plot_decision(
+    work: &Directory,
+    config: &DecisionsConfig,
+    id: &str,
+) -> Option<PlotDecision> {
+    plot_decisions(work, config)
+        .into_iter()
+        .find(|decision| decision.id == id)
+}
+
+/// Every place of the work that still tells what the decision replaced. A retired decision, or one
+/// without phrases, has none.
+pub(crate) fn places(
+    work: &Directory,
+    kit: &Kit,
+    config: &DecisionsConfig,
+    decision: &PlotDecision,
+) -> Vec<RetiredPlace> {
+    if decision.retired || decision.retired_phrases.is_empty() {
+        return Vec::new();
+    }
+    let phrases = &decision.retired_phrases;
+    let mut found = Vec::new();
+    let nodes = tree::scan_open(work, kit);
+    for (at, node) in nodes.iter().enumerate() {
+        let name = tree::trail(&nodes, at).join(" › ");
+        let published = node.shown == Some(NodeStatus::Published);
+        push(
+            &mut found,
+            work,
+            &node.id,
+            PlaceKind::Branch,
+            name,
+            published,
+            phrases,
+        );
+    }
+    for name in DOCUMENTS {
+        push(
+            &mut found,
+            work,
+            name,
+            PlaceKind::Document,
+            name.to_owned(),
+            false,
+            phrases,
+        );
+    }
+    for root in root_sources(work) {
+        if decision_of(config, &root).is_some() {
+            continue;
+        }
+        push(
+            &mut found,
+            work,
+            &root.id,
+            PlaceKind::Root,
+            root.name.clone(),
+            false,
+            phrases,
+        );
+    }
+    found
+}
+
+fn push(
+    found: &mut Vec<RetiredPlace>,
+    work: &Directory,
+    id: &str,
+    kind: PlaceKind,
+    name: String,
+    published: bool,
+    phrases: &[String],
+) {
+    let Some(hits) = hits_in(work, id, phrases).filter(|hits| !hits.is_empty()) else {
+        return;
+    };
+    found.push(RetiredPlace {
+        id: id.to_owned(),
+        kind,
+        name,
+        published,
+        hits,
+    });
+}
+
+fn hits_in(work: &Directory, id: &str, phrases: &[String]) -> Option<Vec<RetiredHit>> {
+    let source = String::from_utf8(work.read(Path::new(id)).ok()?).ok()?;
+    let body = split(&source).body;
+    Some(
+        find_retired(body, phrases)
+            .into_iter()
+            .map(|hit| RetiredHit {
+                phrase: hit.phrase,
+                quote: hit.quote,
+                block: u32::try_from(hit.block).unwrap_or(u32::MAX),
+            })
+            .collect(),
+    )
+}
+
+/// The report of one decision.
+pub(crate) fn report(
+    work: &Directory,
+    kit: &Kit,
+    config: &DecisionsConfig,
+    id: &str,
+) -> Option<DecisionReport> {
+    let decision = plot_decision(work, config, id)?;
+    let places = places(work, kit, config, &decision);
+    Some(DecisionReport { decision, places })
+}
+
+/// What Comprobar finds in one part: every sentence that tells a version a decision replaced.
+pub(crate) fn findings_in(
+    work: &Directory,
+    config: &DecisionsConfig,
+    branch: &str,
+) -> Vec<RetiredFinding> {
+    let mut findings = Vec::new();
+    for decision in plot_decisions(work, config) {
+        if decision.retired || decision.retired_phrases.is_empty() {
+            continue;
+        }
+        for hit in hits_in(work, branch, &decision.retired_phrases).unwrap_or_default() {
+            findings.push(RetiredFinding {
+                decision_id: decision.id.clone(),
+                decision_name: decision.name.clone(),
+                decision: decision.decision.clone(),
+                decided_on: decision.decided_on.clone(),
+                phrase: hit.phrase,
+                quote: hit.quote,
+                block: hit.block,
+            });
+        }
+    }
+    findings.sort_by_key(|finding| finding.block);
+    findings
+}
+
+/// A decision the AI proposes to record, made into the file of its root.
+pub(crate) struct Proposed {
+    /// Where the root would go.
+    pub(crate) path: String,
+    /// Its name.
+    pub(crate) title: String,
+    /// What the card says in a line.
+    pub(crate) summary: String,
+    /// The whole file.
+    pub(crate) text: String,
+}
+
+/// The root a proposed decision would be, or why it cannot be one: it needs a name, what holds now and
+/// at least one phrase, and it must not repeat a decision the work already has.
+pub(crate) fn proposed(
+    work: &Directory,
+    config: &DecisionsConfig,
+    kind: &crate::payload::RootType,
+    proposal: &crate::ai::close::DecisionProposal,
+    day: &str,
+) -> Result<Proposed, crate::error::EngineError> {
+    let said = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let title = said(&proposal.title);
+    let decision = said(&proposal.decision);
+    let replaces = said(&proposal.replaces);
+    let phrases: Vec<String> = proposal
+        .retired_phrases
+        .iter()
+        .map(|phrase| said(phrase))
+        .filter(|phrase| !phrase.is_empty())
+        .collect();
+    if title.is_empty() || decision.is_empty() || phrases.is_empty() {
+        return Err(crate::error::EngineError::Invalid(
+            "a decision needs a title, what holds now and the phrases that told the replaced version"
+                .to_owned(),
+        ));
+    }
+    let known = plot_decisions(work, config);
+    if known.iter().any(|known| {
+        !known.retired
+            && phrases.iter().all(|phrase| {
+                known
+                    .retired_phrases
+                    .iter()
+                    .any(|told| told.eq_ignore_ascii_case(phrase))
+            })
+    }) {
+        return Err(crate::error::EngineError::Invalid(
+            "the work already records a decision with those phrases".to_owned(),
+        ));
+    }
+    let today = day.get(..10).unwrap_or(day);
+    let summary = if replaces.is_empty() {
+        decision.clone()
+    } else {
+        format!("{decision} · antes: {replaces}")
+    };
+    let path = free_path(work, kind, &title);
+    let said = (title, decision, replaces, phrases);
+    let text = decision_text(config, kind, proposal, today, &said);
+    Ok(Proposed {
+        path,
+        summary,
+        title: said.0,
+        text,
+    })
+}
+
+/// The file of a proposed decision: its fields in the kit's keys, its phrases and, as its text, why.
+fn decision_text(
+    config: &DecisionsConfig,
+    kind: &crate::payload::RootType,
+    proposal: &crate::ai::close::DecisionProposal,
+    today: &str,
+    said: &(String, String, String, Vec<String>),
+) -> String {
+    let (title, decision, replaces, phrases) = said;
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut lines = vec![
+        format!("generated: {{ by: ai:claude, at: {today} }}"),
+        format!("{}: {}", config.decided_on, vivarium_core::quote(today)),
+        format!("{}: {}", config.decision, vivarium_core::quote(decision)),
+    ];
+    if !replaces.is_empty() {
+        lines.push(format!(
+            "{}: {}",
+            config.replaces,
+            vivarium_core::quote(replaces)
+        ));
+    }
+    lines.push(format!("{}:", config.retired_phrases));
+    lines.extend(
+        phrases
+            .iter()
+            .map(|phrase| format!("  - {}", vivarium_core::quote(phrase))),
+    );
+    lines.push(format!("{}: decidida", config.state));
+    let body = proposal.why.as_deref().map(words).unwrap_or_default();
+    vivarium_core::root_file(&vivarium_core::RootSpec {
+        kind: &kind.id,
+        title,
+        draft: true,
+        lines,
+        sources: Vec::new(),
+        body: &body,
+    })
+}
+
+/// Where a new decision goes: its folder and a name no file of the work has.
+fn free_path(work: &Directory, kind: &crate::payload::RootType, title: &str) -> String {
+    let stem = crate::roots::root_slug(title);
+    let directory = format!("roots/{}", kind.folder);
+    let mut path = format!("{directory}/{stem}.md");
+    let mut suffix = 2;
+    while work.read(Path::new(&path)).is_ok() {
+        path = format!("{directory}/{stem}-{suffix}.md");
+        suffix += 1;
+    }
+    path
+}

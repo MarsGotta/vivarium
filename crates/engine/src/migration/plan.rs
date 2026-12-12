@@ -9,7 +9,7 @@ use vivarium_core::{
 };
 
 use super::record::Record;
-use super::scan::{ExtraKind, Found, Role, Scan, graph_root};
+use super::scan::{Extra, ExtraKind, Found, Role, Scan, graph_root};
 use super::view::{
     BibleKind, DraftFrom, GroupDecision, GroupKind, Inventory, ItemField, ItemFieldKind,
     MigrationGroup, MigrationItem, PlaceLevel, PlanHow, PlanKind, PlanRow,
@@ -393,6 +393,44 @@ pub(crate) fn guide_rows(scan: &Scan, kit: &Kit) -> Vec<StatusRow> {
         .collect()
 }
 
+/// The document an extra source makes, when it has anything to make one of.
+fn extra_document(extra: &Extra, kit: &Kit) -> Option<Document> {
+    let (id, plan, to) = match extra.kind {
+        ExtraKind::Voice => ("documents:voice", PlanKind::Voice, "voice/"),
+        ExtraKind::Practice => (
+            "documents:practice",
+            PlanKind::Practice,
+            kit.bring_in.practice_path.as_str(),
+        ),
+        ExtraKind::Learnings => (
+            "documents:learnings",
+            PlanKind::Preferences,
+            "voice/preferences.md",
+        ),
+        ExtraKind::Retired => (
+            "documents:decisions",
+            PlanKind::Decisions,
+            "roots/decisions/",
+        ),
+    };
+    let what = if extra.kind == ExtraKind::Retired {
+        let phrases = vivarium_core::read_retired_list(&extra.text, &kit.bring_in.retired).len();
+        if phrases == 0 {
+            return None;
+        }
+        format!("{phrases} frases retiradas")
+    } else {
+        summary(&extra.text)
+    };
+    Some(Document {
+        id,
+        summary: what,
+        plan,
+        from: extra.rel.clone(),
+        to: to.to_owned(),
+    })
+}
+
 /// The documents the folder, the guides and the skills can make.
 pub(crate) fn documents(scan: &Scan, kit: &Kit) -> Vec<Document> {
     let mut out = Vec::new();
@@ -411,23 +449,11 @@ pub(crate) fn documents(scan: &Scan, kit: &Kit) -> Vec<Document> {
             break;
         }
     }
-    for extra in &scan.extras {
-        let (id, plan, to) = match extra.kind {
-            ExtraKind::Voice => ("documents:voice", PlanKind::Voice, "voice/"),
-            ExtraKind::Practice => (
-                "documents:practice",
-                PlanKind::Practice,
-                kit.bring_in.practice_path.as_str(),
-            ),
-        };
-        out.push(Document {
-            id,
-            summary: summary(&extra.text),
-            plan,
-            from: extra.rel.clone(),
-            to: to.to_owned(),
-        });
-    }
+    out.extend(
+        scan.extras
+            .iter()
+            .filter_map(|extra| extra_document(extra, kit)),
+    );
     out
 }
 
@@ -476,6 +502,8 @@ pub(crate) struct Branch {
     /// What the kit's label for it says: «Episodio 1», or the word that opened it.
     pub(crate) label: String,
     pub(crate) order: u32,
+    /// Whether a word of its own opened it, such as «Víspera»: its label is that word and its title.
+    pub(crate) opening: bool,
     /// The file it becomes, relative to the folder.
     pub(crate) target: String,
     pub(crate) made: BranchMade,
@@ -585,6 +613,7 @@ impl Layout<'_> {
             let dir = format!("ep{order}-{}", slug(&title));
             let (published, hint) = self.published(std::slice::from_ref(&at), None, None);
             self.out.push(Branch {
+                opening: false,
                 legacy: at.clone(),
                 level: "episode".to_owned(),
                 label: self.label("episode", order),
@@ -618,6 +647,7 @@ impl Layout<'_> {
             let parent = format!("{}/{}", parts[0], parts[1]);
             let (published, hint) = self.published(&[at.clone(), parent.clone()], None, None);
             self.out.push(Branch {
+                opening: false,
                 legacy: at.clone(),
                 level: "chapter".to_owned(),
                 label: self.label("chapter", order),
@@ -651,6 +681,7 @@ impl Layout<'_> {
         ids.extend(chain);
         let (published, hint) = self.published(&ids, read.and_then(|read| read.published), None);
         self.out.push(Branch {
+            opening: false,
             legacy: part.rel.clone(),
             level: "part".to_owned(),
             label: self.label("part", order),
@@ -788,6 +819,7 @@ impl Layout<'_> {
             None => format!("{}/part-{}.md", facts.base, facts.order),
         };
         self.out.push(Branch {
+            opening: node.heading.opening.is_some(),
             legacy: facts.id.clone(),
             level: facts.level.clone(),
             title: facts.title.clone(),
@@ -836,6 +868,7 @@ impl Layout<'_> {
         let dir = self.free_dir(dir);
         let lone = self.is_whole_chapter(node);
         self.out.push(Branch {
+            opening: false,
             legacy: facts.id.clone(),
             level: facts.level.clone(),
             title: facts.title.clone(),
@@ -859,6 +892,8 @@ impl Layout<'_> {
         };
         if lone {
             self.implicit_part(found, node, &place, &mut walk.notes);
+        } else if !node.notes.is_empty() {
+            walk.notes.push((place.label.clone(), node.notes.clone()));
         }
         place
     }
@@ -903,6 +938,7 @@ impl Layout<'_> {
         chain.extend(place.chain.clone());
         let (published, hint) = self.published(&chain, None, place.chapter);
         self.out.push(Branch {
+            opening: false,
             legacy: id,
             level: "part".to_owned(),
             title,

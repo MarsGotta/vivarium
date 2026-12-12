@@ -1,0 +1,76 @@
+:host {
+  display: contents;
+}
+
+/* Publicar.dc.html: 480 of content inside 24 of padding (528 wide), a serif title, 16 between rows, 18 of radius. */
+ki-dialog {
+  --ki-dialog-min-width: 528px;
+  --ki-dialog-max-width: 528px;
+  --ki-dialog-radius: 18px;
+  --ki-dialog-bg: var(--vv-raised);
+  --ki-dialog-bg-image: none;
+  --ki-dialog-border: none;
+  --ki-dialog-shadow: 0 24px 64px -16px rgba(var(--vv-shadow-rgb), 0.4);
+  --ki-dialog-backdrop-bg: rgba(var(--vv-scrim-rgb), 0.32);
+  --ki-dialog-backdrop-filter: none;
+  --ki-dialog-divider-width: 0;
+  --ki-dialog-heading-font-family: var(--vv-font-prose);
+  --ki-dialog-heading-font-size: 24px;
+  --ki-dialog-heading-line-height: 32px;
+  --ki-dialog-heading-font-weight: 500;
+  --ki-dialog-heading-padding-block-start: 24px;
+  --ki-dialog-heading-padding-block-end: 16px;
+  --ki-dialog-heading-padding-inline: 24px;
+  --ki-dialog-body-padding-block-start: 0;
+  --ki-dialog-body-padding-block-end: 0;
+  --ki-dialog-body-padding-inline: 24px;
+  --ki-dialog-footer-padding-block-start: 4px;
+  --ki-dialog-footer-padding-block-end: 24px;
+  --ki-dialog-footer-padding-inline: 24px;
+  --ki-dialog-gap: 8px;
+  --ki-dialog-fg: var(--vv-ink);
+  font-family: var(--vv-font-ui);
+}
+
+.content {
+  padding-bottom: 16px;
+  text-align: start;
+  font-weight: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink);
+}
+
+.folder ki-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--vv-ink-3);
+}
+
+ki-dialog::part(heading) {
+  text-align: start;
+}

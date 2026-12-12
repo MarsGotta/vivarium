@@ -12,6 +12,7 @@ export type ShellAction =
   | 'draft'
   | 'check'
   | 'publish'
+  | 'outputs'
   | 'close'
   | 'named'
   | 'copy'

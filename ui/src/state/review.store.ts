@@ -264,7 +264,7 @@ export class ReviewStore {
         this.run.update((run) => run && { ...run, stage: 'error', selectionChanged: true });
         return;
       }
-      this.receive({ workId: target.workId, branchId: target.branch.id, commentId: null, stage: 'error', lens: null, commentsByLens: [], consistency: false, provider: null, fallback: false, copyedit: false, sameModelReason: null, resetAt: null });
+      this.receive({ workId: target.workId, branchId: target.branch.id, commentId: null, stage: 'error', lens: null, commentsByLens: [], consistency: false, provider: null, fallback: false, copyedit: false, secondReading: false, sameModelReason: null, resetAt: null });
     } finally {
       this.launching.set(false);
     }
@@ -284,16 +284,22 @@ export class ReviewStore {
     return { revision: resume ? capture.revision : loaded.revision, ranges: capture.ranges };
   }
 
-  private receive({ workId, branchId, commentId, stage, lens, commentsByLens, consistency, copyedit, fallback, resetAt }: ReviewProgress): void {
+  private receive(progress: ReviewProgress): void {
+    const { workId, branchId, commentId, stage, lens, commentsByLens, fallback, resetAt } = progress;
     if (commentId !== null) {
       this.receiveDiscussion({ workId, branchId, commentId, stage });
       return;
     }
     const run = this.run();
-    if (consistency || copyedit || !run || run.workId !== workId || run.branch.id !== branchId) return;
+    if (this.otherRun(progress) || !run || run.workId !== workId || run.branch.id !== branchId) return;
     if (CONNECTION_NOTICES[stage]) this.connections.refresh();
     if (stage === 'usageLimit') this.models.refresh();
     this.run.set({ ...run, stage, lens, commentsByLens, resetAt, codexOff: run.codexOff || fallback });
+  }
+
+  /** The check, its copy-editing pass and the second reading have stores of their own. */
+  private otherRun({ consistency, copyedit, secondReading }: ReviewProgress): boolean {
+    return consistency || copyedit || secondReading;
   }
 
   private receiveDiscussion(next: Discussion): void {

@@ -582,3 +582,54 @@ fn the_open_threads_are_capped_and_the_rest_counted() -> Test {
     assert_eq!(open["truncated"], true);
     Ok(())
 }
+
+#[test]
+fn the_story_state_gives_the_ai_each_parts_publication_state_and_the_calendar() -> Test {
+    let run = story()?;
+    let part_2 = run.space.path().join(WORK).join(PART_2);
+    let source = fs::read_to_string(&part_2)?.replacen(
+        "status: draft",
+        "status: scheduled\nx-vivarium-planned: 2026-12-19",
+        1,
+    );
+    fs::write(&part_2, source)?;
+    run.open_work()?;
+    let state = ask(&run, "read_story_state", json!({}))?;
+    let tree = state["tree"].as_array().ok_or("no tree")?;
+    let part = tree
+        .iter()
+        .find(|node| node["id"] == PART_2)
+        .ok_or("part 2")?;
+    assert_eq!(part["status"], "scheduled");
+    assert_eq!(part["plannedFor"], "2026-12-19");
+    assert_eq!(part["locked"], true);
+    Ok(())
+}
+
+#[test]
+fn the_story_state_lists_scheduled_and_published_parts_on_the_calendar() -> Test {
+    let run = story()?;
+    let part_2 = run.space.path().join(WORK).join(PART_2);
+    let source = fs::read_to_string(&part_2)?.replacen(
+        "status: draft",
+        "status: scheduled\nx-vivarium-planned: 2026-12-19",
+        1,
+    );
+    fs::write(&part_2, source)?;
+    run.open_work()?;
+    let state = ask(&run, "read_story_state", json!({}))?;
+    let calendar = state["calendar"].as_array().ok_or("no calendar")?;
+    let found = calendar
+        .iter()
+        .find(|entry| entry["branch"] == PART_2)
+        .ok_or("on the calendar")?;
+    assert_eq!(found["status"], "scheduled");
+    assert_eq!(found["date"], "2026-12-19");
+    assert!(
+        calendar
+            .iter()
+            .any(|entry| entry["branch"] == PART_1 && entry["status"] == "published"),
+        "the published part is there too"
+    );
+    Ok(())
+}

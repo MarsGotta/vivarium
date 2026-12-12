@@ -54,7 +54,7 @@ pub fn mark_published(source: &str, date: &str) -> Option<String> {
 /// Whether the front matter of `source` already says the branch is published.
 #[must_use]
 pub fn is_published(source: &str) -> bool {
-    field(split(source).front, STATUS).is_some_and(|value| value == STABLE)
+    field(split(source).front, STATUS).is_some_and(|value| value == STABLE || value == "published")
 }
 
 fn value_of<'a>(key: &str, date: &'a str) -> Option<&'a str> {

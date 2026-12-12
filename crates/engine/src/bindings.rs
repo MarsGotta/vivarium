@@ -83,16 +83,45 @@ fn declarations(cfg: &Config) -> Vec<String> {
     .chain(review_declarations(cfg))
     .chain(metrics_declarations(cfg))
     .chain(language_declarations(cfg))
+    .chain(style_declarations(cfg))
     .collect()
 }
 
 /// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
-fn language_declarations(cfg: &Config) -> [String; 4] {
+fn language_declarations(cfg: &Config) -> [String; 10] {
     [
         crate::UnknownNameCard::decl(cfg),
+        crate::PlotDecision::decl(cfg),
+        crate::PlaceKind::decl(cfg),
+        crate::RetiredHit::decl(cfg),
+        crate::RetiredPlace::decl(cfg),
+        crate::DecisionReport::decl(cfg),
+        crate::RetiredFinding::decl(cfg),
         crate::FlatStretch::decl(cfg),
         crate::IgnoredWords::decl(cfg),
         crate::IgnoreEdit::decl(cfg),
+    ]
+}
+
+/// The style and preference types: the caps, what a part says against them and the author's rules.
+fn style_declarations(cfg: &Config) -> [String; 12] {
+    use crate::{
+        DialectCard, ExampleCard, PreferenceCard, PreferenceEdit, PreferencesView, ResourceCard,
+        ResourceHolder, ResourcePart, StyleCapsView, StyleCard, StyleReport, StyleWork,
+    };
+    [
+        StyleWork::decl(cfg),
+        StyleCapsView::decl(cfg),
+        StyleCard::decl(cfg),
+        DialectCard::decl(cfg),
+        ResourcePart::decl(cfg),
+        ResourceHolder::decl(cfg),
+        ResourceCard::decl(cfg),
+        StyleReport::decl(cfg),
+        ExampleCard::decl(cfg),
+        PreferenceCard::decl(cfg),
+        PreferencesView::decl(cfg),
+        PreferenceEdit::decl(cfg),
     ]
 }
 
@@ -258,7 +287,7 @@ fn mention_declarations(cfg: &Config) -> [String; 6] {
     ]
 }
 
-fn review_declarations(cfg: &Config) -> [String; 9] {
+fn review_declarations(cfg: &Config) -> [String; 14] {
     [
         ClaudeStatus::decl(cfg),
         CodexStatus::decl(cfg),
@@ -269,6 +298,11 @@ fn review_declarations(cfg: &Config) -> [String; 9] {
         ReviewSelection::decl(cfg),
         ReviewProgress::decl(cfg),
         DiscussionRequest::decl(cfg),
+        crate::SecondReadingTrigger::decl(cfg),
+        crate::SecondReadingSkip::decl(cfg),
+        crate::SecondReadingOutcome::decl(cfg),
+        crate::SecondReadingRecord::decl(cfg),
+        crate::SecondReadingState::decl(cfg),
     ]
 }
 
@@ -295,6 +329,12 @@ fn library_declarations(cfg: &Config) -> Vec<String> {
         crate::ZeedField::decl(cfg),
         PlannedDelivery::decl(cfg),
         VersionsState::decl(cfg),
+        crate::PublicationChange::decl(cfg),
+        crate::StateReceipt::decl(cfg),
+        crate::UnlockReceipt::decl(cfg),
+        crate::CalendarEntry::decl(cfg),
+        crate::Calendar::decl(cfg),
+        crate::OutputsReceipt::decl(cfg),
     ]
 }
 
@@ -364,6 +404,18 @@ fn as_interface(decl: &str) -> String {
     }
 }
 
+/// The declarations of the types of the story: its scenes, canon, character functions and setups, and the roots.
+fn story_declarations(cfg: &Config) -> Vec<String> {
+    crate::scenes::declarations(cfg)
+        .into_iter()
+        .chain(crate::canon::declarations(cfg))
+        .chain(crate::story_scenes::declarations(cfg))
+        .chain(crate::functions::declarations(cfg))
+        .chain(crate::setups::declarations(cfg))
+        .chain(crate::roots::declarations(cfg))
+        .collect()
+}
+
 /// The TypeScript declarations of every payload type, as the file the UI imports.
 #[must_use]
 pub fn bindings() -> String {
@@ -374,7 +426,7 @@ pub fn bindings() -> String {
         .chain(library_declarations(&cfg))
         .chain(map_declarations(&cfg))
         .chain(timeline_declarations(&cfg))
-        .chain(crate::roots::declarations(&cfg))
+        .chain(story_declarations(&cfg))
         .chain([
             Appearance::decl(&cfg),
             Task::decl(&cfg),

@@ -1,5 +1,7 @@
+mod canon;
 mod chat;
 mod cycle;
+mod decisions;
 mod discussion;
 mod drafts;
 mod finder;
@@ -21,11 +23,23 @@ mod migration_tests;
 mod named_version;
 mod new_tree;
 mod outside;
+mod preferences;
+mod propagation;
+mod publication;
+#[cfg(test)]
+mod publication_tests;
 mod root_actions;
 #[cfg(test)]
 mod root_actions_tests;
+mod scenes;
+mod second_reading;
 mod settings;
 mod space_documents;
+mod story_checks;
+mod story_reads;
+mod style;
+#[cfg(test)]
+mod style_tests;
 mod tree_actions;
 #[cfg(test)]
 mod tree_edit_tests;
@@ -36,6 +50,8 @@ pub use new_tree::{
     CreatedTree, KitChoice, NewTreeOptions, RootDecision, RootIdea, RootIdeaCard, TreeDetails,
     TreeDraft, TreeReply, TreeTurn, WorkForm, Zeed, ZeedField,
 };
+pub(crate) use preferences::read_file as preferences_file;
+pub use preferences::{ExampleCard, PreferenceCard, PreferenceEdit, PreferencesView};
 pub use voice::VoicePart;
 
 use std::path::{Path, PathBuf};
@@ -47,7 +63,7 @@ use std::{collections::BTreeMap, fs};
 
 use vivarium_core::{
     Block as CoreBlock, BlockKind, Document, Edit, Kit, Run as CoreRun, Slip as CoreSlip,
-    check as norm_check, field, read_branch as branch_info, split,
+    check as norm_check, read_branch as branch_info, split,
 };
 
 use crate::ai;
@@ -131,6 +147,8 @@ pub(crate) struct Open {
     pub(crate) hash: String,
     pub(crate) stamp: Stamp,
     pub(crate) publishable: bool,
+    /// Whether the author unlocked this branch's approved or published text for this opening.
+    pub(crate) unlocked: bool,
     comment_undo: BTreeMap<String, Arc<Document>>,
     pub(crate) comment_checkpoint: Option<String>,
 }
@@ -142,6 +160,28 @@ impl Open {
             return Err(EngineError::ExternalEditConflict);
         }
         Ok(bytes)
+    }
+
+    /// Whether the saved text is locked: approved, scheduled or published, and not unlocked.
+    pub(crate) fn locked(&self) -> bool {
+        !self.unlocked
+            && vivarium_core::read_branch_header(split(self.document.source()).front)
+                .and_then(|info| info.status)
+                .is_some_and(vivarium_core::Status::is_locked)
+    }
+
+    /// Writes a change to the prose: refused while the text is locked, so the author's approved or
+    /// published words change only after she unlocks them. Nothing is written then.
+    pub(crate) fn write_prose_from(
+        &self,
+        store: &mut Store,
+        source: &str,
+        base: &str,
+    ) -> Result<(), EngineError> {
+        if self.locked() && split(source).body != split(self.document.source()).body {
+            return Err(EngineError::Locked);
+        }
+        self.write_from(store, source, base)
     }
 
     pub(crate) fn write_from(
@@ -195,6 +235,7 @@ impl Open {
             avoid: Vec::new(),
             discussion: None,
             skip_commented: false,
+            second_reading: None,
         })
     }
 
@@ -256,7 +297,7 @@ impl Open {
             .transpose()?
             .flatten();
         if on_disk != composed.source().as_bytes() {
-            self.write_from(store, composed.source(), base)?;
+            self.write_prose_from(store, composed.source(), base)?;
         }
         advance_review(review, store, &target);
         self.hash = target;
@@ -286,7 +327,7 @@ impl Open {
             })
             .transpose()?
             .flatten();
-        self.write_from(store, document.source(), base)?;
+        self.write_prose_from(store, document.source(), base)?;
         advance_review(review, store, &revision);
         self.document = Arc::new(document);
         self.hash.clone_from(&revision);
@@ -443,7 +484,7 @@ impl Open {
         let Some(splice) = next else { return Ok(None) };
         let next = splice.document;
         if self.hash != target {
-            if let Err(error) = self.write_from(store, next.source(), &self.hash) {
+            if let Err(error) = self.write_prose_from(store, next.source(), &self.hash) {
                 drop(review.cancel(store));
                 drop(review.advance(store, &self.hash));
                 return Err(error);
@@ -643,6 +684,7 @@ struct WorkServer {
     review: Option<ai::review::AgentRun>,
     close: Option<ai::review::AgentRun>,
     migration: Option<ai::review::AgentRun>,
+    canon: Option<ai::review::AgentRun>,
     chat: Option<chat::RunningChat>,
     draft: Option<drafts::RunningDraft>,
     /// Set while the AI fills a new root, which is a run of its own.
@@ -994,11 +1036,12 @@ impl Engine {
             revision,
             model,
             copyedit,
+            second_reading,
         } = request;
         let mut server = lock(&self.server);
         let mut state = lock(&self.state);
         // A model asked for by name is how a stopped review is carried on with another one.
-        let resumed = matches!((model, &revision), (Some(_), None));
+        let resumed = matches!((model, &revision, &second_reading), (Some(_), None, None));
         let model = self.model_in(state.root()?, run_task(revision.is_some(), copyedit), model)?;
         let open = state
             .open
@@ -1012,7 +1055,7 @@ impl Engine {
                 work_id,
                 branch_id,
                 lenses.first().cloned(),
-                revision.is_some(),
+                (revision.is_some(), second_reading.as_ref()),
             );
             return Ok(());
         };
@@ -1023,6 +1066,7 @@ impl Engine {
             (revision.is_some(), copyedit, resumed),
             &open.document,
         );
+        target.second_reading = second_reading;
         let audit = state.store.review_integrity(vivarium.directory().clone());
         drop(state);
         server.review = Some(ai::review::start(
@@ -1041,8 +1085,11 @@ impl Engine {
         work_id: String,
         branch_id: String,
         lens: Option<String>,
-        consistency: bool,
+        (consistency, second_reading): (bool, Option<&ai::review::SecondReading>),
     ) {
+        if let Some(reading) = second_reading {
+            (reading.done)(crate::payload::ReviewStage::McpUnavailable, 0);
+        }
         let _ = self
             .events
             .send(EngineEvent::ReviewProgress(ReviewProgress {
@@ -1056,6 +1103,7 @@ impl Engine {
                 provider: None,
                 fallback: false,
                 copyedit: false,
+                second_reading: second_reading.is_some(),
                 same_model_reason: None,
                 reset_at: None,
             }));
@@ -1916,10 +1964,12 @@ impl Engine {
             );
         let publishable = index
             .is_some_and(|index| kit.publishable_level.as_ref() == Some(&nodes[index].level.id));
-        let view = match index {
+        let unlocked = previous.is_some_and(|open| open.path == path && open.unlocked);
+        let mut view = match index {
             Some(index) => branch_view(&nodes, index, &document, revision, stamp, publishable),
             None => document_view(branch_id, &document, revision, stamp),
         };
+        view.locked &= !unlocked;
         let open = Open {
             work_id: work_id.to_owned(),
             branch_id: branch_id.to_owned(),
@@ -1928,6 +1978,7 @@ impl Engine {
             hash: view.revision.clone(),
             stamp,
             publishable,
+            unlocked,
             comment_undo: BTreeMap::new(),
             comment_checkpoint: None,
         };
@@ -2120,6 +2171,7 @@ struct AgentRequest {
     revision: Option<String>,
     model: Option<Model>,
     copyedit: bool,
+    second_reading: Option<ai::review::SecondReading>,
 }
 
 /// Marks a review target as a consistency check, a copy-editing pass or a carried-on review.
@@ -2251,12 +2303,15 @@ fn document_view(id: &str, document: &Document, revision: String, stamp: Stamp) 
         trail: vec![id.to_owned()],
         status: None,
         planned: None,
+        published_on: None,
+        locked: false,
         publishable: false,
         blocks: blocks_of(document),
         reading_minutes: reading_minutes(document),
         revision,
         modified_at: stamp.seconds(),
         comments: None,
+        scenes: Vec::new(),
     }
 }
 
@@ -2269,12 +2324,13 @@ fn branch_view(
     publishable: bool,
 ) -> BranchView {
     let node = &nodes[index];
-    let status =
-        field(split(document.source()).front, "status").and_then(|value| match value.as_str() {
-            "draft" => Some(BranchStatus::Draft),
-            "stable" => Some(BranchStatus::Published),
-            _ => None,
-        });
+    let info = vivarium_core::read_branch_header(split(document.source()).front);
+    let status = info
+        .as_ref()
+        .and_then(|info| info.status)
+        .map(branch_status);
+    let published_on = info.and_then(|info| info.published_on);
+    let locked = status.is_some_and(|status| status != BranchStatus::Draft);
     BranchView {
         id: node.id.clone(),
         level: LevelInfo::from(&node.level),
@@ -2282,12 +2338,25 @@ fn branch_view(
         trail: tree::trail(nodes, index),
         status,
         planned: node.planned.clone(),
+        published_on,
+        locked,
         publishable,
         blocks: blocks_of(document),
         reading_minutes: reading_minutes(document),
         revision,
         modified_at: stamp.seconds(),
         comments: None,
+        scenes: crate::scenes::infos(document),
+    }
+}
+
+/// The status a view shows for the publication state a file records.
+pub(crate) fn branch_status(status: vivarium_core::Status) -> BranchStatus {
+    match status {
+        vivarium_core::Status::Draft => BranchStatus::Draft,
+        vivarium_core::Status::Approved => BranchStatus::Approved,
+        vivarium_core::Status::Scheduled => BranchStatus::Scheduled,
+        vivarium_core::Status::Stable => BranchStatus::Published,
     }
 }
 
@@ -3624,6 +3693,20 @@ mod tests {
     }
 }
 
+#[cfg(test)]
+mod canon_tests;
+#[cfg(test)]
+mod decisions_tests;
+#[cfg(test)]
+mod functions_tests;
+#[cfg(test)]
+mod pack_tests;
+#[cfg(test)]
+mod scenes_tests;
+#[cfg(test)]
+mod second_reading_tests;
+#[cfg(test)]
+mod story_checks_tests;
 #[cfg(test)]
 mod story_tests;
 #[cfg(test)]

@@ -6,6 +6,9 @@
       @for (link of drawing().links; track link.id) {
         <path class="told" [class.lit]="lit(link.event)" [attr.d]="link.path" [attr.data-event]="link.event" [attr.data-part]="link.part" />
       }
+      @for (lane of drawing().lanes; track lane.part) {
+        <line class="lane" [attr.x1]="lane.x" [attr.x2]="lane.x" [attr.y1]="lane.from" [attr.y2]="lane.to" />
+      }
       @for (chapter of drawing().chapters; track $index) {
         <line class="chapter" [attr.x1]="chapter.from" [attr.x2]="chapter.to" [attr.y1]="geometry.partY + 40" [attr.y2]="geometry.partY + 40" />
       }
@@ -20,11 +23,27 @@
 
     <p class="vv-eyebrow caption story">{{ copy.story }} <span class="vv-meta">{{ copy.storyHint }}</span></p>
     <p class="vv-eyebrow caption telling">{{ copy.telling }} <span class="vv-meta">{{ copy.tellingHint }}</span></p>
-    <p class="vv-eyebrow caption threads">{{ copy.threads }} <span class="vv-meta">{{ copy.threadsHint }}</span></p>
+    @if (drawing().scenesCaptionY; as top) {
+      <p class="vv-eyebrow caption scenes" [style.top.px]="top">{{ scenesCopy.scenes }} <span class="vv-meta">{{ scenesCopy.scenesHint }}</span></p>
+    }
+    <p class="vv-eyebrow caption threads" [style.top.px]="drawing().threadsCaptionY">{{ copy.threads }} <span class="vv-meta">{{ copy.threadsHint }}</span></p>
+
+    @if (bare()) {
+      <div class="story-empty-row">
+        <div class="story-empty" role="status">
+          <p class="story-empty-title">{{ copy.storyEmptyTitle }}</p>
+          <p class="vv-meta">{{ copy.storyEmptyDetail }}</p>
+          @if (scenesPart(); as part) {
+            <ki-button size="sm" variant="secondary" (click)="openPart.emit(part)">{{ copy.storyEmptyAction }}</ki-button>
+          }
+        </div>
+      </div>
+    }
 
     <vv-timeline-events [layout]="drawing()" [selection]="selection()" [general]="general()"
       (picked)="picked.emit($event)" (arranged)="arranged.emit($event)" />
     <vv-timeline-parts [layout]="drawing()" (openPart)="openPart.emit($event)" />
+    <vv-timeline-scenes [layout]="drawing()" (openPart)="openPart.emit($event)" />
     <vv-timeline-threads [layout]="drawing()" [selection]="selection()" (picked)="picked.emit($event)" />
   </div>
 </div>

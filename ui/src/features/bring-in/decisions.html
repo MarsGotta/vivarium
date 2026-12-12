@@ -4,13 +4,16 @@
       <ki-alert tone="warning" [heading]="copy.unreadable.heading">
         <span class="path">{{ file.path }}</span> {{ copy.unreadable.body }}
         <ki-button slot="actions" variant="secondary" size="sm" (click)="store.decideFile(file.path, 'archive')">{{ copy.unreadable.archive }}</ki-button>
+        @if (file.transcript) {
+          <ki-button slot="actions" variant="secondary" size="sm" (click)="store.decideFile(file.path, 'canon')">{{ copy.unreadable.canon }}</ki-button>
+        }
         <ki-button slot="actions" variant="quaternary" size="sm" (click)="store.decideFile(file.path, 'skip')">{{ copy.unreadable.skip }}</ki-button>
       </ki-alert>
     } @else {
       <div class="settled">
         <ki-status tone="warning" />
         <span class="path grow">{{ file.path }}</span>
-        <span class="vv-meta">{{ file.decision === 'archive' ? copy.unreadable.archived : copy.unreadable.skipped }}</span>
+        <span class="vv-meta">{{ copy.unreadable.settled[file.decision] }}</span>
         <ki-button variant="quaternary" size="xs" (click)="store.decideFile(file.path, null)">{{ copy.unreadable.change }}</ki-button>
       </div>
     }

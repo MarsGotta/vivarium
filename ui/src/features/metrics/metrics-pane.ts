@@ -40,6 +40,9 @@ export class MetricsPane {
 
   protected status(status: BranchStatus | null): string {
     if (status === 'published') return es.status.published[this.part()?.gender ?? 'feminine'];
+    const gender = this.part()?.gender ?? 'feminine';
+    if (status === 'approved') return es.state.approved[gender];
+    if (status === 'scheduled') return es.state.scheduled[gender];
     return status === 'draft' ? es.status.draft : '';
   }
 

@@ -187,6 +187,13 @@ export const libraryCopy = {
       skip: 'Omitir',
       archived: 'Se archiva tal cual',
       skipped: 'Se queda donde está',
+      canon: 'Archivar y hacer canon',
+      canonDetail: 'Es una transcripción: puedes consultarla en Canon, con quién dice qué y a quién.',
+      settled: {
+        archive: 'Se archiva tal cual',
+        skip: 'Se queda donde está',
+        canon: 'Se archiva y se hace canon',
+      },
       change: 'Cambiar',
     },
     conflict: {

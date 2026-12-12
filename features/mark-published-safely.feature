@@ -65,21 +65,25 @@ Feature: Marking a part as published without losing anything
   @assumed
   Rule: Marking a part that is already published keeps its publication as it stands: its first date, or no date when it has none, even when it became published while the dialog was open; marking it again writes nothing
 
-    @brief:mark-published-safely @id:publish-11
-    Scenario: Confirming again three days later keeps 9 December 2026
+    @brief:mark-published-safely @id:publish-11 @assumed
+    Scenario: A published part offers no second marking and keeps its first day; nothing is written
+      # Assumed from the owner's real-novel test of 2026-12-12: a published part never offers «Marcar como publicada…».
       Given part 2 was marked published on 9 December 2026 and today is 12 December 2026
-      And the author opened the publish dialog from the check panel of part 2
-      When the author presses "Marcar como publicada"
-      Then "part-2.md" is byte for byte as it was and still reads "x-vivarium-published: 2026-12-09"
+      When the author opens part 2 and presses «Comprobar»
+      Then neither the check panel nor the title bar offers «Marcar como publicada»
+      And the header says «Publicada el» with 9 December 2026
+      And "part-2.md" is byte for byte as it was and still reads "x-vivarium-published: 2026-12-09"
       And the navigator still shows part 2 marked "publicada"
 
-    @brief:mark-published-safely @id:publish-16
-    Scenario: A stable part with no publication date stays published without one
+    @brief:mark-published-safely @id:publish-16 @assumed
+    Scenario: A stable part with no day stays published and shows «Publicada» without a day
+      # Assumed from the owner's real-novel test of 2026-12-12: a published part never offers «Marcar como publicada…».
       Given today is 9 December 2026 and the front matter of "part-2.md" reads "status: stable" with no "x-vivarium-published" line
-      And the author opened the publish dialog with "Marcar como publicada…" at the end of the check panel
-      When the author presses "Marcar como publicada" in the publish dialog
-      Then "part-2.md" still has no "x-vivarium-published" line, and every file of the space is byte for byte as it was
-      And the navigator shows part 2 marked "publicada" and the title bar does not offer "Marcar como publicada"
+      When the author opens part 2 and presses «Comprobar»
+      Then the check panel and the title bar do not offer «Marcar como publicada»
+      And the header says «Publicada» with no day
+      And "part-2.md" still has no "x-vivarium-published" line, and every file of the space is byte for byte as it was
+      And the navigator shows part 2 marked "publicada"
 
     @brief:mark-published-safely @id:publish-18
     Scenario: Another program marks the part published while the dialog is open

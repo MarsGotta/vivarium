@@ -65,6 +65,16 @@ pub(crate) struct ReviewTarget {
     pub(crate) copyedit: bool,
     /// Passages the fixed norm check already reports, which the copy-editing pass leaves alone.
     pub(crate) avoid: Vec<String>,
+    /// The run is the independent second reading: what the app does when it ends.
+    pub(crate) second_reading: Option<SecondReading>,
+}
+
+/// What the app does when a second reading ends, with the stage it ended in and the comments it left.
+pub(crate) type SecondReadingDone = Arc<dyn Fn(ReviewStage, u32) + Send + Sync>;
+
+#[derive(Clone)]
+pub(crate) struct SecondReading {
+    pub(crate) done: SecondReadingDone,
 }
 
 pub(crate) fn start(
@@ -87,6 +97,10 @@ pub(crate) fn start(
         };
         let (scope, stage, route) = runtime.block_on(session.run());
         running.store(false, Ordering::Release);
+        // The history says the reading ended before the window is told, so that what it reads is complete.
+        if let Some(reading) = &session.target.second_reading {
+            (reading.done)(stage, scope.progress().1.iter().sum());
+        }
         session.report(&scope, stage, route);
     })
 }
@@ -170,6 +184,7 @@ impl Session {
                 provider: route.provider,
                 fallback: route.fallback,
                 copyedit: self.target.copyedit,
+                second_reading: self.target.second_reading.is_some(),
                 same_model_reason: route.reason,
                 reset_at,
             }));

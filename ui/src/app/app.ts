@@ -10,6 +10,7 @@ import { MigrationStore } from '../state/migration.store';
 import { Library } from '../features/library';
 import { AuthorPage } from './author-page';
 import { PracticeStore } from '../state/practice.store';
+import { RulesStore } from '../state/rules.store';
 import { VoiceStore } from '../state/voice.store';
 import { NotASpace } from '../features/not-a-space';
 import { Workspace } from '../features/workspace';
@@ -36,16 +37,22 @@ export class App {
   protected readonly newTree = signal<string | null>(null);
   private readonly voice = inject(VoiceStore);
   private readonly practice = inject(PracticeStore);
+  private readonly rules = inject(RulesStore);
 
   protected readonly screen = computed<Screen>(() => {
-    if (this.work.work()) return this.voice.open() || this.practice.open() ? 'voice' : 'workspace';
+    if (this.work.work()) return this.authorPageOpen() ? 'voice' : 'workspace';
     const status = this.space.status();
     if (status === null) return 'loading';
     if (status.kind === 'notASpace') return 'notASpace';
     if (status.kind === 'none') return 'authorSpace';
-    if (this.voice.open() || this.practice.open()) return 'voice';
+    if (this.authorPageOpen()) return 'voice';
     return this.newTree() ? 'newTree' : 'library';
   });
+
+  /** Whether one of the author's own pages (voice, practice, preferences, caps) takes the window. */
+  private authorPageOpen(): boolean {
+    return this.voice.open() || this.practice.open() || this.rules.open();
+  }
 
   constructor() {
     // Another folder became the author space: whatever was open belongs to the one it left.

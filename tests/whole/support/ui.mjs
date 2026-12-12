@@ -100,7 +100,7 @@ export function pageHelpers() {
   const editorRoot = () => {
     const main = region('editor');
     if (!main) return null;
-    return all(main).find((e) => e.getAttribute('contenteditable') === 'true' && shown(e) && !(up(e) && up(e).isContentEditable)) || null;
+    return all(main).find((e) => (e.getAttribute('contenteditable') === 'true' || (e.classList.contains('ProseMirror') && e.getAttribute('contenteditable') === 'false')) && shown(e) && !(up(e) && up(e).isContentEditable)) || null;
   };
   const blocksOf = (ed) => [...ed.children].filter((c) => shown(c) || c.getClientRects().length);
   const isTreeitem = (el) => el.getAttribute('role') === 'treeitem' || el.localName.endsWith('tree-item');
@@ -232,7 +232,7 @@ export function pageHelpers() {
       return rowElements().map((row) => {
         const nodes = rowTexts(row);
         const text = norm(nodes.map((n) => n.data).join(' '));
-        const m = /^(.*?)\s*(publicada|publicado|borrador|vacía|vacío)?$/.exec(text);
+        const m = /^(.*?)\s*(publicada|publicado|borrador|vacía|vacío|aprobada|aprobado|programada|programado)?$/.exec(text);
         let left = Infinity;
         for (const n of nodes) {
           const range = document.createRange();

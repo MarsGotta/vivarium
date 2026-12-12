@@ -21,6 +21,11 @@
     } @else {
       <p class="vv-meta" role="status">{{ models.unavailable() ? copy.modelsUnavailable : copy.modelsLoading }}</p>
     }
+    <ki-switch class="polish" [checked]="reading.enabled()" [helpText]="readingCopy.settingHint"
+      (change)="toggleReading($event)">{{ readingCopy.setting }}</ki-switch>
+    @if (reading.settingFailed()) {
+      <p class="vv-meta" role="status">{{ readingCopy.settingFailed }}</p>
+    }
     @if (voice.view(); as view) {
       <ki-switch class="polish" [checked]="view.polish" [disabled]="voice.busy() || view.blocked"
         [helpText]="copy.polishHint" (change)="togglePolish($event)">{{ voiceCopy.polish }}</ki-switch>

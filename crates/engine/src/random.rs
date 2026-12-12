@@ -30,6 +30,11 @@ pub(crate) fn uuid() -> io::Result<String> {
     Ok(parts.join("-"))
 }
 
+/// An identifier short enough to sit in a comment of the author's file: eight hexadecimal characters.
+pub(crate) fn short() -> io::Result<String> {
+    Ok(hexadecimal(bytes(4)?))
+}
+
 /// A token of [`TOKEN_BYTES`] bytes, as hexadecimal characters.
 pub(crate) fn token() -> io::Result<String> {
     Ok(hexadecimal(bytes(TOKEN_BYTES)?))

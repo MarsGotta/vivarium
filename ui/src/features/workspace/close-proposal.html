@@ -4,11 +4,14 @@
   <div class="vv-prop-body">
     @if (proposal().kind === 'plan') {
       <span [title]="markdown()">{{ proposal().note }}</span>
-    } @else if (proposal().kind === 'practice') {
+    } @else if (proposal().kind === 'practice' || proposal().kind === 'function') {
       <span>{{ replacement() }}</span>
     } @else if (proposal().voice) {
       <span>{{ proposal().replacement }}</span>
       <span class="vv-meta">{{ voiceQuote() }}</span>
+    } @else if (proposal().title && !proposal().quote && proposal().note) {
+      <span><strong>{{ proposal().title }}</strong><span class="vv-meta">{{ proposal().rootType ? ' · ' + proposal().rootType : '' }}</span></span>
+      <span class="vv-add root-change">{{ proposal().note }}</span>
     } @else if (proposal().title) {
       <span><strong>{{ proposal().title ?? proposal().target }}</strong><span class="vv-meta">{{ detail() ? ' · ' + detail() : '' }}</span></span>
       @if (newParagraph(); as paragraph) {
@@ -42,7 +45,7 @@
         }
         @default {
           <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose('accept')">{{ copy.accept }}</ki-button>
-          @if (!proposal().voice) {
+          @if (!proposal().voice && (proposal().quote || !proposal().note)) {
             <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="edit()">{{ copy.edit }}</ki-button>
           }
           <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>

@@ -5,8 +5,8 @@ use std::{borrow::Cow, fs, path::Path, sync::OnceLock};
 
 use serde::Deserialize;
 use vivarium_core::{
-    BibleHint, BringIn, Gender, GraphType, Kit, Level, Numerals, OpeningWord, StoryVocabulary,
-    split, yaml_text,
+    BibleHint, BringIn, Gender, GraphType, Kit, Level, Numerals, OpeningWord, RetiredWords,
+    StoryVocabulary, split, yaml_text,
 };
 
 use crate::comments::CommentLabel;
@@ -106,9 +106,134 @@ impl StoryConfig {
     }
 }
 
+/// How the kit keeps what the author decided about the plot: the type of those roots and the keys of
+/// their fields, so that nothing in the code names a field of fiction.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DecisionsConfig {
+    pub(crate) decision_type: String,
+    pub(crate) decided_on: String,
+    pub(crate) decided_by: String,
+    /// The key of what was decided and of what it replaces.
+    pub(crate) decision: String,
+    pub(crate) replaces: String,
+    /// The key of the list of phrases that told the replaced version.
+    pub(crate) retired_phrases: String,
+    /// The key of the state, and the words that say the decision itself was retired.
+    pub(crate) state: String,
+    pub(crate) retired_states: Vec<String>,
+}
+
+pub(crate) fn decisions(kit: &Kit) -> Option<DecisionsConfig> {
+    let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).ok()?;
+    (file.id == kit.id).then_some(file.decisions).flatten()
+}
+
 pub(crate) fn story(kit: &Kit) -> Option<StoryConfig> {
     let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).ok()?;
     (file.id == kit.id).then_some(file.story).flatten()
+}
+
+/// How the kit writes scenes: the scene break it gives a part and the kinds of scene it names.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ScenesConfig {
+    /// The line that breaks a scene, as the kit's writing writes it.
+    #[serde(rename = "break")]
+    pub(crate) break_line: String,
+    /// The kinds of scene the author can say a scene is.
+    #[serde(default)]
+    pub(crate) kinds: Vec<crate::scenes::SceneKind>,
+    /// How scenes say where they sit in time.
+    #[serde(default)]
+    pub(crate) timeline: SceneTimeline,
+    /// How the kit's writing marks dialogue.
+    #[serde(default)]
+    pub(crate) dialogue: SceneDialogue,
+}
+
+impl Default for ScenesConfig {
+    fn default() -> Self {
+        Self {
+            break_line: "* * *".to_owned(),
+            kinds: Vec::new(),
+            timeline: SceneTimeline::default(),
+            dialogue: SceneDialogue::default(),
+        }
+    }
+}
+
+/// What the kit says about the time of scenes: the level that covers a span of days, where the work
+/// and the episode say it, and the phrases that announce a scene comes after or looks back.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct SceneTimeline {
+    /// The level whose files say where they start, and which the work gives a span of days.
+    pub(crate) span_level: String,
+    /// The key of the work's index that says how many days one such level covers.
+    pub(crate) span_days_key: String,
+    /// The key of the span level's file that says where it starts.
+    pub(crate) starts_key: String,
+    pub(crate) after_cues: Vec<String>,
+    pub(crate) before_cues: Vec<String>,
+    pub(crate) retrospective_kinds: Vec<String>,
+    pub(crate) cue_chars: usize,
+}
+
+/// The dashes, speech verbs and addressee words of the kit's dialogue.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct SceneDialogue {
+    pub(crate) dashes: Vec<String>,
+    pub(crate) speech_verbs: Vec<String>,
+    pub(crate) addressee: Vec<String>,
+}
+
+/// The scene break and the scene kinds of a kit; a kit that says nothing uses `* * *` and no kinds.
+pub(crate) fn scenes(kit: &Kit) -> ScenesConfig {
+    serde_json::from_str::<KitFile>(LONG_FORM_NARRATIVE)
+        .ok()
+        .filter(|file| file.id == kit.id)
+        .and_then(|file| file.scenes)
+        .unwrap_or_default()
+}
+
+/// What the kit says about the function of the characters: which root types are characters and arcs,
+/// the key where an arc says where it is announced, and how many parts of nothing are worth a warning.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct FunctionsConfig {
+    /// The root types whose roots are characters.
+    pub(crate) character_types: Vec<String>,
+    /// The root type of an arc.
+    pub(crate) arc_type: String,
+    /// The key of an arc that says where it is announced.
+    pub(crate) announced: String,
+    /// How many consecutive parts a character appears in and moves nothing before it is worth saying.
+    pub(crate) quiet_parts: usize,
+    /// How many parts an announced arc may go without advancing before it is worth saying.
+    pub(crate) stalled_parts: usize,
+}
+
+impl Default for FunctionsConfig {
+    fn default() -> Self {
+        Self {
+            character_types: Vec::new(),
+            arc_type: String::new(),
+            announced: "x-vivarium-announced".to_owned(),
+            quiet_parts: 3,
+            stalled_parts: 3,
+        }
+    }
+}
+
+/// The kit's words about character function; a kit that says nothing has no characters to follow.
+pub(crate) fn functions(kit: &Kit) -> FunctionsConfig {
+    serde_json::from_str::<KitFile>(LONG_FORM_NARRATIVE)
+        .ok()
+        .filter(|file| file.id == kit.id)
+        .and_then(|file| file.functions)
+        .unwrap_or_default()
 }
 
 pub(crate) fn publish_facts(kit: &Kit) -> Option<PublishFacts> {
@@ -138,6 +263,11 @@ struct KitFile {
     #[serde(default)]
     publish_facts: PublishFacts,
     story: Option<StoryConfig>,
+    #[serde(default)]
+    scenes: Option<ScenesConfig>,
+    decisions: Option<DecisionsConfig>,
+    #[serde(default)]
+    functions: Option<FunctionsConfig>,
     review_lenses: Vec<ReviewCriterion>,
     voice: VoiceKind,
     #[serde(default)]
@@ -159,8 +289,21 @@ struct BringInFile {
     graph_types: Vec<GraphFile>,
     voice_words: Vec<String>,
     practice_guide_words: Vec<String>,
+    learnings_words: Vec<String>,
+    scene_kinds: Vec<String>,
     practice_now_sections: Vec<String>,
     root_folders: Vec<FolderFile>,
+    retired: RetiredFile,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct RetiredFile {
+    files: Vec<String>,
+    phrase_keys: Vec<String>,
+    reason_keys: Vec<String>,
+    since_keys: Vec<String>,
+    now_keys: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -187,6 +330,18 @@ struct FolderFile {
     #[serde(rename = "type")]
     kind: String,
     folder: String,
+}
+
+impl From<RetiredFile> for RetiredWords {
+    fn from(file: RetiredFile) -> Self {
+        RetiredWords {
+            files: file.files,
+            phrase_keys: file.phrase_keys,
+            reason_keys: file.reason_keys,
+            since_keys: file.since_keys,
+            now_keys: file.now_keys,
+        }
+    }
 }
 
 impl From<BringInFile> for BringIn {
@@ -225,12 +380,15 @@ impl From<BringInFile> for BringIn {
                 .collect(),
             voice_words: file.voice_words,
             practice_guide_words: file.practice_guide_words,
+            learnings_words: file.learnings_words,
+            scene_kinds: file.scene_kinds,
             practice_now_sections: file.practice_now_sections,
             root_folders: file
                 .root_folders
                 .into_iter()
                 .map(|folder| (folder.kind, folder.folder))
                 .collect(),
+            retired: file.retired.into(),
             ..BringIn::default()
         }
     }

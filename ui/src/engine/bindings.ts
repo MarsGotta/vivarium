@@ -1,7 +1,7 @@
 // Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.
 // Do not edit by hand: change the Rust type and generate this file again.
 
-export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "staleComment" | "folderTaken" | "invalid" | "io";
+export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "staleComment" | "folderTaken" | "locked" | "invalid" | "io";
 
 export interface ApiError {
 /**
@@ -37,9 +37,9 @@ plural: string,
  */
 gender: Gender, }
 
-export type NodeStatus = "draft" | "published" | "empty";
+export type NodeStatus = "draft" | "approved" | "scheduled" | "published" | "empty";
 
-export type BranchStatus = "draft" | "published";
+export type BranchStatus = "draft" | "approved" | "scheduled" | "published";
 
 export interface WorkSummary {
 /**
@@ -486,6 +486,15 @@ status: BranchStatus | null,
  */
 planned: string | null,
 /**
+ * The day it was published, as `YYYY-MM-DD`, when its file holds one.
+ */
+publishedOn: string | null,
+/**
+ * Whether its text is locked: approved, scheduled or published text changes only after the
+ * author unlocks it.
+ */
+locked: boolean,
+/**
  * Whether this branch is the kit’s publishable level.
  */
 publishable: boolean,
@@ -508,7 +517,11 @@ modifiedAt: number,
 /**
  * Review cards, absent if the leaves could not be read.
  */
-comments: CommentCard[] | null, }
+comments: CommentCard[] | null,
+/**
+ * The scenes of the prose, in order; a part with no scene break is one scene.
+ */
+scenes: SceneInfo[], }
 
 export interface WhereWeAre {
 /**
@@ -977,7 +990,7 @@ export interface CreatedTree { library: SpaceStatus, versionPending: boolean, }
 
 export type CloseStatus = "pending" | "accepted" | "rejected";
 
-export type CloseKind = "root" | "plan" | "practice";
+export type CloseKind = "root" | "plan" | "practice" | "function";
 
 export type CloseDecision = { "kind": "accept",
 /**
@@ -1709,6 +1722,10 @@ export interface ReviewProgress { workId: string, branchId: string, stage: Revie
  */
 copyedit: boolean,
 /**
+ * The run is the independent second reading before a part is approved.
+ */
+secondReading: boolean,
+/**
  * Why Claude did the consistency check, when it did; the check is then by the model that may
  * have written the text.
  */
@@ -1719,6 +1736,48 @@ sameModelReason: SameModelReason | null,
 resetAt: number | null, }
 
 export interface DiscussionRequest { revision: string, id: string, text: string | null, }
+
+export type SecondReadingTrigger = "approve" | "draftAccepted";
+
+export type SecondReadingSkip = "off" | "noModel" | "declined" | "failed";
+
+export type SecondReadingOutcome = "ran" | "skipped";
+
+export interface SecondReadingRecord { outcome: SecondReadingOutcome, trigger: SecondReadingTrigger | null,
+/**
+ * The model that read.
+ */
+reader: Model | null,
+/**
+ * The model that wrote the part's accepted draft.
+ */
+writer: Model | null,
+/**
+ * The reader is the writer: the same model, in a context that shares nothing with the writing.
+ */
+sameModel: boolean,
+/**
+ * How many comments it left.
+ */
+comments: number, reason: SecondReadingSkip | null, date: string, }
+
+export interface SecondReadingState {
+/**
+ * «Segunda lectura antes de aprobar» is on.
+ */
+enabled: boolean,
+/**
+ * The model that would read now; none when no model is connected.
+ */
+reader: Model | null,
+/**
+ * The model that wrote the part's accepted draft, when an AI did.
+ */
+writer: Model | null, sameModel: boolean,
+/**
+ * What the log says of the part's present text; none when no reading was made or skipped since it last changed.
+ */
+record: SecondReadingRecord | null, }
 
 export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "repeatedAlias", alias: string,
 /**
@@ -1784,6 +1843,118 @@ rootId: string | null,
  */
 rootName: string | null, }
 
+export interface PlotDecision {
+/**
+ * The root's id in the work.
+ */
+id: string,
+/**
+ * The root's title.
+ */
+name: string,
+/**
+ * The day it was decided, as the author wrote it.
+ */
+decidedOn: string | null,
+/**
+ * Who decided it.
+ */
+decidedBy: string | null,
+/**
+ * The version that holds from now on.
+ */
+decision: string | null,
+/**
+ * The version it replaced.
+ */
+replaces: string | null,
+/**
+ * How the replaced version was told.
+ */
+retiredPhrases: string[],
+/**
+ * Whether the decision itself was retired: it is no longer watched.
+ */
+retired: boolean, }
+
+export type PlaceKind = "branch" | "root" | "document";
+
+export interface RetiredHit {
+/**
+ * The retired phrase it tells.
+ */
+phrase: string,
+/**
+ * The sentence, exactly as it is written.
+ */
+quote: string,
+/**
+ * The paragraph it is in, from zero.
+ */
+block: number, }
+
+export interface RetiredPlace {
+/**
+ * The file's id in the work.
+ */
+id: string,
+/**
+ * What kind of document it is.
+ */
+kind: PlaceKind,
+/**
+ * The name the author knows it by; for a branch, where it sits.
+ */
+name: string,
+/**
+ * Whether it is published text: it changes only when the author accepts a change.
+ */
+published: boolean,
+/**
+ * Every sentence of it that tells the old version.
+ */
+hits: RetiredHit[], }
+
+export interface DecisionReport {
+/**
+ * The decision.
+ */
+decision: PlotDecision,
+/**
+ * The places that still tell the old version, in the order of the work.
+ */
+places: RetiredPlace[], }
+
+export interface RetiredFinding {
+/**
+ * The decision's root id.
+ */
+decisionId: string,
+/**
+ * The decision's title.
+ */
+decisionName: string,
+/**
+ * The version that holds from now on, when the decision says it.
+ */
+decision: string | null,
+/**
+ * The day it was decided.
+ */
+decidedOn: string | null,
+/**
+ * The retired phrase the sentence tells.
+ */
+phrase: string,
+/**
+ * The sentence, exactly as it is written.
+ */
+quote: string,
+/**
+ * The paragraph it is in, from zero.
+ */
+block: number, }
+
 export interface FlatStretch { block: number, first: number, last: number, sentences: number, }
 
 export interface IgnoredWords {
@@ -1797,6 +1968,251 @@ words: string[],
 names: string[], }
 
 export type IgnoreEdit = { "kind": "word", word: string, } | { "kind": "name", word: string, } | { "kind": "restore", word: string, };
+
+export interface StyleWork {
+/**
+ * The work's folder name.
+ */
+id: string,
+/**
+ * The work's title.
+ */
+title: string,
+/**
+ * The lines under the work's section.
+ */
+text: string,
+/**
+ * The dialect that applies to its dialogue, with the author's lines under it: `neutro`,
+ * `peninsular` or `rioplatense`, or none when nothing says.
+ */
+dialect: string | null, }
+
+export interface StyleCapsView {
+/**
+ * The lines under «Todas mis obras».
+ */
+everywhere: string,
+/**
+ * One entry per work of the space.
+ */
+works: StyleWork[], }
+
+export interface StyleCard {
+/**
+ * `meanSentence`, `comparison`, `chained`, `forbidden` or `limit`.
+ */
+kind: string,
+/**
+ * The block of the part (counting every block, from 0).
+ */
+block: number,
+/**
+ * The paragraph, counting those that hold sentences, from 1.
+ */
+paragraph: number,
+/**
+ * The sentence.
+ */
+quote: string,
+/**
+ * The word or phrase, when the cap is about one.
+ */
+term: string | null,
+/**
+ * How much the part has.
+ */
+count: number,
+/**
+ * How much the cap allows.
+ */
+limit: number, }
+
+export interface DialectCard {
+/**
+ * The block of the part.
+ */
+block: number,
+/**
+ * The paragraph, counting those that hold sentences, from 1.
+ */
+paragraph: number,
+/**
+ * The dialogue line.
+ */
+quote: string,
+/**
+ * The form as written.
+ */
+form: string,
+/**
+ * `voseo`, `vosotros` or `both`.
+ */
+kind: string,
+/**
+ * The neutral form, when it is known.
+ */
+suggestion: string | null, }
+
+export interface ResourcePart {
+/**
+ * The part's file.
+ */
+branchId: string,
+/**
+ * The part's label.
+ */
+label: string,
+/**
+ * How often it tells the phrase.
+ */
+count: number, }
+
+export interface ResourceHolder {
+/**
+ * The root.
+ */
+rootId: string,
+/**
+ * Its name as the root declares it.
+ */
+name: string,
+/**
+ * The sentence that gives it the trait.
+ */
+quote: string,
+/**
+ * The part's file.
+ */
+branchId: string,
+/**
+ * The part's label.
+ */
+label: string, }
+
+export interface ResourceCard {
+/**
+ * `phrase` or `trait`.
+ */
+kind: string,
+/**
+ * The phrase, or the trait's name.
+ */
+name: string,
+/**
+ * The parts that tell the phrase.
+ */
+parts: ResourcePart[],
+/**
+ * The characters that have the trait.
+ */
+holders: ResourceHolder[], }
+
+export interface StyleReport {
+/**
+ * The caps the part goes past.
+ */
+cards: StyleCard[],
+/**
+ * The dialect of the work's dialogue, when one is set.
+ */
+dialect: string | null,
+/**
+ * The dialogue forms the dialect does not use.
+ */
+dialectSlips: DialectCard[],
+/**
+ * What the work repeats across parts, among the parts this one is.
+ */
+resources: ResourceCard[], }
+
+export interface ExampleCard {
+/**
+ * What the author did not want.
+ */
+before: string,
+/**
+ * What they wanted.
+ */
+after: string, }
+
+export interface PreferenceCard {
+/**
+ * The rule's id.
+ */
+id: string,
+/**
+ * The rule in the author's words.
+ */
+rule: string,
+/**
+ * The kind of scene it applies to; empty for every scene.
+ */
+scene: string,
+/**
+ * What the author did not want.
+ */
+before: string,
+/**
+ * What they wanted.
+ */
+after: string,
+/**
+ * More examples.
+ */
+more: ExampleCard[],
+/**
+ * The day it was written down.
+ */
+since: string,
+/**
+ * How many corrections stand behind it.
+ */
+times: number,
+/**
+ * Where it comes from.
+ */
+origin: string,
+/**
+ * The rule a proposal would strengthen.
+ */
+strengthens: string | null,
+/**
+ * That rule's words.
+ */
+strengthensRule: string | null, }
+
+export interface PreferencesView {
+/**
+ * The accepted rules, in the file's order.
+ */
+rules: PreferenceCard[],
+/**
+ * The proposals that wait for the author.
+ */
+proposals: PreferenceCard[],
+/**
+ * The kinds of scene to choose from: the kit's, then any the author wrote.
+ */
+sceneKinds: string[], }
+
+export interface PreferenceEdit {
+/**
+ * The rule.
+ */
+rule: string,
+/**
+ * The kind of scene; empty for every scene.
+ */
+scene: string,
+/**
+ * What they did not want.
+ */
+before: string,
+/**
+ * What they wanted.
+ */
+after: string, }
 
 export type MigrationStage = "ready" | "proposal" | "applying" | "interrupted" | "done";
 
@@ -1828,7 +2244,7 @@ at: string | null, }
 
 export type PlanHow = "noAi" | "aiSplits" | "aiExtracts" | "byHand";
 
-export type PlanKind = "character" | "relationships" | "secrets" | "branches" | "document" | "skill" | "archived" | "place" | "object" | "reference" | "cast" | "seed" | "outline" | "state" | "voice" | "practice" | "graph" | "guide";
+export type PlanKind = "character" | "relationships" | "secrets" | "branches" | "document" | "skill" | "archived" | "place" | "object" | "reference" | "cast" | "seed" | "outline" | "state" | "voice" | "practice" | "preferences" | "graph" | "guide" | "decisions";
 
 export interface PlanRow {
 /**
@@ -1994,13 +2410,17 @@ path: string,
  */
 reason: HandReason, }
 
-export type FileDecision = "archive" | "skip";
+export type FileDecision = "archive" | "skip" | "canon";
 
 export interface UnreadableFile {
 /**
  * The file, relative to the folder.
  */
 path: string,
+/**
+ * Whether it is a transcript (an HTML page or a text) that can be made canon.
+ */
+transcript: boolean,
 /**
  * What the author decided, once they did.
  */
@@ -2140,9 +2560,87 @@ label: string,
 /**
  * The day, as `YYYY-MM-DD`.
  */
-date: string, }
+date: string,
+/**
+ * The state the part is in: still a draft, approved or scheduled.
+ */
+status: BranchStatus,
+/**
+ * The gender of the part's noun, which its state agrees with.
+ */
+gender: Gender, }
 
 export type VersionsState = "kept" | "ask" | "declined";
+
+export type PublicationChange = { "kind": "draft" } | { "kind": "approved" } | { "kind": "scheduled",
+/**
+ * The day, as `YYYY-MM-DD`.
+ */
+day: string, };
+
+export interface StateReceipt {
+/**
+ * A token for the bytes now on disk.
+ */
+revision: string,
+/**
+ * The state the file records now.
+ */
+status: BranchStatus,
+/**
+ * The day it is planned to be delivered, when it has one.
+ */
+planned: string | null,
+/**
+ * Whether its text is locked now.
+ */
+locked: boolean, }
+
+export interface UnlockReceipt {
+/**
+ * Whether the unlock was written to the decision log: it is never granted otherwise.
+ */
+recorded: boolean, }
+
+export interface CalendarEntry {
+/**
+ * The part's identifier.
+ */
+branchId: string,
+/**
+ * Its label with its chapter, such as «Capítulo 5 · Parte (II)».
+ */
+label: string,
+/**
+ * Its state: approved, scheduled or published.
+ */
+status: BranchStatus,
+/**
+ * The day it is delivered, planned for or was published, as `YYYY-MM-DD`; an approved part
+ * without a day has none.
+ */
+date: string | null, }
+
+export interface Calendar {
+/**
+ * The parts, dated ones first by day and then the approved parts that have none.
+ */
+entries: CalendarEntry[], }
+
+export interface OutputsReceipt {
+/**
+ * The folder they were written to; none when the author has not chosen one yet and nothing
+ * was written.
+ */
+folder: string | null,
+/**
+ * The names of the files written, the HTML first.
+ */
+files: string[],
+/**
+ * Whether the decision log holds the entry for them.
+ */
+recorded: boolean, }
 
 export interface KnowledgeFact { rootId: string, name: string, typeId: string,
 /**
@@ -2256,11 +2754,524 @@ events: TimelineEvent[],
 /**
  * The parts, in the order they are told.
  */
-parts: TimelinePart[], threads: TimelineThread[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: LevelInfo | null,
+parts: TimelinePart[], threads: TimelineThread[],
+/**
+ * The scenes of the parts shown, in the order they are told, each under its part.
+ */
+scenes: TimelineScene[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: LevelInfo | null,
 /**
  * Whether the work's kit tells time at all.
  */
 supported: boolean, }
+
+export interface SceneField {
+/**
+ * The key.
+ */
+key: string,
+/**
+ * The value.
+ */
+value: string, }
+
+export interface SceneInfo {
+/**
+ * Its place in the part, from 0.
+ */
+index: number,
+/**
+ * Its identity, written in the file; none until something refers to the scene.
+ */
+id: string | null,
+/**
+ * The identifier of the block that is the break opening it, in the editor; none for the first.
+ */
+breakBlock: string | null,
+/**
+ * The identifier of the block that is its marker when the marker has a block of its own (the
+ * first scene's), in the editor.
+ */
+markerBlock: string | null,
+/**
+ * The identifier of its first block of prose, in the editor.
+ */
+firstBlock: string | null,
+/**
+ * The identifier of its last block of prose, in the editor.
+ */
+lastBlock: string | null,
+/**
+ * When it happens in the story, in the author's words.
+ */
+when: string | null,
+/**
+ * Where it happens.
+ */
+place: string | null,
+/**
+ * Who is present.
+ */
+present: string[],
+/**
+ * What kind of scene it is: an id of the kit's kinds, or the author's word.
+ */
+kind: string | null,
+/**
+ * What else the marker says.
+ */
+extra: SceneField[],
+/**
+ * Its first words.
+ */
+excerpt: string, }
+
+export interface SceneKind {
+/**
+ * What the marker stores.
+ */
+id: string,
+/**
+ * What the author reads.
+ */
+label: string, }
+
+export interface PartScenes {
+/**
+ * The part's branch identifier.
+ */
+branchId: string,
+/**
+ * The scenes, in order.
+ */
+scenes: SceneInfo[], }
+
+export interface SceneList {
+/**
+ * The kinds of scene the kit offers.
+ */
+kinds: SceneKind[],
+/**
+ * The parts, in tree order.
+ */
+parts: PartScenes[], }
+
+export interface SceneData {
+/**
+ * When it happens in the story.
+ */
+when: string | null,
+/**
+ * Where it happens.
+ */
+place: string | null,
+/**
+ * Who is present.
+ */
+present: string[],
+/**
+ * What kind of scene it is.
+ */
+kind: string | null, }
+
+export type SceneAction = { "kind": "ensure" } | { "kind": "splitAfter",
+/**
+ * The block of the editor the new scene starts after.
+ */
+block: string, } | { "kind": "join",
+/**
+ * The scene's place in the part, from 0.
+ */
+scene: number, } | { "kind": "set",
+/**
+ * The scene's place in the part, from 0.
+ */
+scene: number,
+/**
+ * What the author says.
+ */
+data: SceneData, };
+
+export interface SceneReceipt {
+/**
+ * A token for the bytes now on disk.
+ */
+revision: string,
+/**
+ * The id of the scene the change started, when it started one.
+ */
+started: string | null, }
+
+export interface CanonDocument {
+/**
+ * Its file name inside `canon/`.
+ */
+id: string,
+/**
+ * Its title.
+ */
+title: string,
+/**
+ * Where it came from, relative to the work.
+ */
+source: string | null,
+/**
+ * How many lines it holds.
+ */
+lines: number,
+/**
+ * How many of them say who speaks.
+ */
+attributed: number,
+/**
+ * How many scenes and episodes it has.
+ */
+scenes: number,
+/**
+ * How many attributions the AI proposed that the author has not decided.
+ */
+proposed: number, }
+
+export interface CanonSceneView {
+/**
+ * Its anchor.
+ */
+id: string,
+/**
+ * Its title.
+ */
+title: string,
+/**
+ * 2 for an episode, 3 for a scene.
+ */
+level: number,
+/**
+ * The position of its episode, for a scene.
+ */
+episode: number | null, }
+
+export interface CanonProposal {
+/**
+ * Who speaks.
+ */
+speaker: string | null,
+/**
+ * To whom.
+ */
+addressee: string | null,
+/**
+ * Why, in the words of the AI.
+ */
+reason: string, }
+
+export interface CanonLineView {
+/**
+ * Its anchor.
+ */
+id: string,
+/**
+ * The position of the scene it is in.
+ */
+scene: number | null,
+/**
+ * Who speaks.
+ */
+speaker: string | null,
+/**
+ * To whom.
+ */
+addressee: string | null,
+/**
+ * What is said.
+ */
+text: string,
+/**
+ * What the AI proposes, when the author has not decided.
+ */
+proposal: CanonProposal | null, }
+
+export interface CanonDocumentView {
+/**
+ * The document.
+ */
+document: CanonDocument,
+/**
+ * Its scenes and episodes, in order.
+ */
+scenes: CanonSceneView[],
+/**
+ * Its lines, in order.
+ */
+lines: CanonLineView[], }
+
+export interface CanonSearchQuery {
+/**
+ * Who speaks, by name or alias.
+ */
+speaker: string,
+/**
+ * To whom.
+ */
+addressee: string,
+/**
+ * Words the line holds.
+ */
+words: string,
+/**
+ * A scene or an episode, by title or anchor.
+ */
+scene: string,
+/**
+ * One document, or all of them.
+ */
+document: string | null, }
+
+export interface CanonHit {
+/**
+ * The document's file name.
+ */
+document: string,
+/**
+ * The document's title.
+ */
+documentTitle: string,
+/**
+ * The line.
+ */
+line: CanonLineView,
+/**
+ * The title of the episode it is in.
+ */
+episode: string | null,
+/**
+ * The title of the scene it is in.
+ */
+scene: string | null, }
+
+export interface CanonSearch {
+/**
+ * The lines, capped, in the order of the documents.
+ */
+hits: CanonHit[],
+/**
+ * How many lines answered.
+ */
+total: number, }
+
+export interface CanonImport {
+/**
+ * The new document.
+ */
+document: CanonDocument,
+/**
+ * Where the original was kept, relative to the work.
+ */
+original: string, }
+
+export type StoryWarningKind = "outOfOrder" | "cueContradicts" | "outsideSpan" | "restrictedAlias" | "unknownFact";
+
+export interface SceneRef {
+/**
+ * The part's branch identifier.
+ */
+branchId: string,
+/**
+ * The part's label.
+ */
+partLabel: string,
+/**
+ * The scene's place in the part, from 0.
+ */
+scene: number,
+/**
+ * What the author wrote for when it happens.
+ */
+when: string | null,
+/**
+ * Where it happens.
+ */
+place: string | null, }
+
+export interface StoryWarning { kind: StoryWarningKind,
+/**
+ * Where it is: the part and the scene.
+ */
+at: SceneRef,
+/**
+ * The scene's id, when it has one.
+ */
+sceneId: string | null,
+/**
+ * The words that show it, as the author wrote them.
+ */
+quote: string,
+/**
+ * The scene it is compared with (time), or where the one who speaks learns it (the ledger).
+ */
+other: SceneRef | null,
+/**
+ * The phrase that opens the scene to say it comes after (time).
+ */
+cue: string | null,
+/**
+ * How many days the episode covers, and the first and last of them when they are dates.
+ */
+spanDays: number | null, spanFrom: string | null, spanTo: string | null,
+/**
+ * The root the line is about: the owner of the nickname, or the fact.
+ */
+rootId: string | null, rootName: string | null,
+/**
+ * Who says it.
+ */
+speakerId: string | null, speakerName: string | null,
+/**
+ * The nickname, or the name the line gives the fact.
+ */
+word: string | null, }
+
+export interface TimelineScene {
+/**
+ * The part's position among the timeline's parts.
+ */
+part: number,
+/**
+ * The scene's place in the part, from 0.
+ */
+index: number, id: string | null, when: string | null, place: string | null, present: string[], kind: string | null,
+/**
+ * The words say a time the engine could place.
+ */
+placed: boolean,
+/**
+ * The scene is in a warning about the time.
+ */
+warned: boolean,
+/**
+ * Its first words.
+ */
+excerpt: string, }
+
+export interface SceneSuggestions {
+/**
+ * Places the scene names, the most named first.
+ */
+places: string[],
+/**
+ * Who the scene names, the most named first.
+ */
+present: string[], }
+
+export type CellState = "absent" | "unseen" | "quiet" | "moved";
+
+export interface MoveView {
+/**
+ * The arc's root id, when the move names an arc the work has.
+ */
+arcId: string | null,
+/**
+ * The arc, by the name the author wrote.
+ */
+arc: string | null,
+/**
+ * What it moves.
+ */
+text: string, }
+
+export interface FunctionCell { state: CellState, moves: MoveView[], }
+
+export interface CharacterFunction { id: string, name: string,
+/**
+ * One cell for each part, in the order the parts are told.
+ */
+cells: FunctionCell[], }
+
+export interface ArcFunction { id: string, name: string,
+/**
+ * The outline, a plan or the arc itself says it was announced.
+ */
+announced: boolean,
+/**
+ * The author closed it or gave it up, so nothing is owed.
+ */
+finished: boolean,
+/**
+ * The parts that advanced it, as positions in the parts.
+ */
+advancedIn: number[], }
+
+export interface FunctionPart { id: string, label: string, draft: boolean,
+/**
+ * The author has looked at what the characters move in it.
+ */
+recorded: boolean, }
+
+export type FunctionWarning = { "kind": "quietCharacter", rootId: string, name: string,
+/**
+ * The first and the last part of the run, by label.
+ */
+first: string, last: string,
+/**
+ * The last part of the run, as a branch.
+ */
+branchId: string, parts: number,
+/**
+ * A sentence where the character appears in the first part of the run.
+ */
+quote: string | null, } | { "kind": "stalledArc", rootId: string, name: string,
+/**
+ * The part where it last advanced, by label; none when it never has.
+ */
+since: string | null, parts: number,
+/**
+ * Where it was announced, in the author's words or the outline's sentence.
+ */
+quote: string | null,
+/**
+ * Where: «Escaleta», the arc itself, or a plan.
+ */
+place: string, };
+
+export interface UnknownMove { part: string, line: string, }
+
+export interface StoryFunctions {
+/**
+ * Whether the work's kit follows character function at all.
+ */
+supported: boolean,
+/**
+ * How many parts in a row a character may appear in and move nothing.
+ */
+quietAfter: number,
+/**
+ * How many parts an announced arc may go without advancing.
+ */
+stalledAfter: number, parts: FunctionPart[], characters: CharacterFunction[], arcs: ArcFunction[], warnings: FunctionWarning[], unknown: UnknownMove[], }
+
+export type SetupKind = "paidWithoutSetup" | "plantedNotPaid";
+
+export interface SetupItem { kind: SetupKind,
+/**
+ * The thread, object or promise.
+ */
+rootId: string, name: string, typeId: string,
+/**
+ * The part and the scene it stands in.
+ */
+branchId: string, partLabel: string, sceneIndex: number, sceneId: string | null,
+/**
+ * Where the scene happens, as the author said.
+ */
+place: string | null,
+/**
+ * The sentence where the root is named in that scene.
+ */
+quote: string, }
+
+export interface StorySetups {
+/**
+ * Whether the work's kit tracks what the story plants.
+ */
+supported: boolean, items: SetupItem[], }
 
 export type RootFault = "missingType" | "unreadable";
 

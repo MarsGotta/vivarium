@@ -5,6 +5,7 @@ import { es } from '../../copy/es';
 import { CommentsStore } from '../../state/comments.store';
 import { ReviewNotice } from './review-notice';
 import { ReviewStore } from '../../state/review.store';
+import { SecondReadingStore } from '../../state/second-reading.store';
 import { CommentCard } from './comment-card';
 import { DetachedComment } from './detached-comment';
 
@@ -19,6 +20,7 @@ import { DetachedComment } from './detached-comment';
 export class CommentPanel {
   protected readonly store = inject(CommentsStore);
   protected readonly review = inject(ReviewStore);
+  protected readonly reading = inject(SecondReadingStore);
   protected pickLabel(event: Event): void {
     this.store.toggleLabel((event as CustomEvent<{ value: string }>).detail.value as CommentLabel);
   }

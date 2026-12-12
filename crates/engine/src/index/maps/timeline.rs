@@ -105,6 +105,8 @@ pub struct Timeline {
     /// The parts, in the order they are told.
     pub parts: Vec<TimelinePart>,
     pub threads: Vec<TimelineThread>,
+    /// The scenes of the parts shown, in the order they are told, each under its part.
+    pub scenes: Vec<crate::story_scenes::TimelineScene>,
     pub groups: Vec<MapGroup>,
     pub group_id: Option<String>,
     pub suggested_group: Option<String>,
@@ -119,6 +121,7 @@ impl Timeline {
             events: Vec::new(),
             parts: Vec::new(),
             threads: Vec::new(),
+            scenes: Vec::new(),
             groups: Vec::new(),
             group_id: None,
             suggested_group: None,
@@ -173,6 +176,8 @@ pub(crate) fn read_timeline(
         &told,
         scope.group.is_none(),
     );
+    let shown: Vec<&str> = timeline.parts.iter().map(|part| part.id.as_str()).collect();
+    timeline.scenes = crate::story_scenes::study(&directory, kit).timeline_scenes(&shown);
     timeline.groups = scope.options(&mentioned);
     timeline.group_id = group_id.map(str::to_owned);
     timeline.suggested_group = scope.suggested();
@@ -378,6 +383,7 @@ fn compose(
         events,
         parts: shown.iter().map(|&at| shown_part(&parts[at])).collect(),
         threads,
+        scenes: Vec::new(),
         groups: Vec::new(),
         group_id: None,
         suggested_group: None,

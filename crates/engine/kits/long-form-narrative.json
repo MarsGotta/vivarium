@@ -30,6 +30,41 @@
     "knowledgeColumns": ["who", "since"],
     "unaware": "x-vivarium-unknown-by"
   },
+  "scenes": {
+    "break": "* * *",
+    "kinds": [
+      { "id": "conversation", "label": "Conversación" },
+      { "id": "intimacy", "label": "Íntima" },
+      { "id": "fight", "label": "Pelea" },
+      { "id": "eve", "label": "Víspera" },
+      { "id": "memory", "label": "Recuerdo" }
+    ],
+    "timeline": {
+      "spanLevel": "episode",
+      "spanDaysKey": "x-vivarium-episode-span-days",
+      "startsKey": "x-vivarium-starts",
+      "afterCues": [
+        "al día siguiente", "a la mañana siguiente", "a la noche siguiente", "esa misma noche",
+        "más tarde", "poco después", "un rato después", "minutos después", "horas después",
+        "días después", "semanas después"
+      ],
+      "beforeCues": [
+        "años antes", "meses antes", "semanas antes", "días antes", "horas antes", "la víspera",
+        "tiempo atrás", "hacía años", "recordó", "recordaba"
+      ],
+      "retrospectiveKinds": ["memory"],
+      "cueChars": 160
+    },
+    "dialogue": {
+      "dashes": ["—", "–", "―"],
+      "speechVerbs": [
+        "dijo", "dije", "dices", "preguntó", "pregunté", "respondió", "contestó", "susurró",
+        "murmuró", "gritó", "añadió", "replicó", "musitó", "exclamó", "continuó", "insistió",
+        "comentó", "advirtió", "suspiró", "rio", "confesó", "admitió"
+      ],
+      "addressee": ["a", "para"]
+    }
+  },
   "publishFacts": {
     "knownBy": "{who} sabe de {what}",
     "sourced": "{name}"
@@ -39,13 +74,13 @@
       "id": "craft",
       "label": "Oficio",
       "labels": ["oficio", "gusto"],
-      "criteria": "Check scene purpose, pacing, point of view and whether the prose earns its effects. Mark a matter of taste as gusto."
+      "criteria": "Check scene purpose, pacing, point of view and whether the prose earns its effects. Call read_character_functions to see whether each character that appears moves something, and read_setups for what the story planted and has not paid or paid without planting. Mark a matter of taste as gusto."
     },
     {
       "id": "voice",
       "label": "Voz",
       "labels": ["voz"],
-      "criteria": "Preserve the author's diction, syntax and rhythm. Call read_voice first and flag departures from the established voice it describes: how they write today, their marked ideal passages and what they already confirmed or declined. read_craft_metrics gives the part's numbers beside their usual ones."
+      "criteria": "Preserve the author's diction, syntax and rhythm. Call read_voice first and flag departures from the established voice it describes: how they write today, their marked ideal passages and what they already confirmed or declined. read_craft_metrics gives the part's numbers beside their usual ones. Call read_preferences with the kind of scene and read_style with this branch: flag, with a replacement, where the part goes past the author's caps, uses a voseo or vosotros form outside the dialect of the work's dialogue, or repeats a phrase or a trait across parts; and where it breaks one of their rules."
     },
     {
       "id": "polish",
@@ -64,7 +99,7 @@
       "id": "continuity",
       "label": "Continuidad",
       "labels": ["continuidad"],
-      "criteria": "Check chronology, established facts and what each character can know at this point. Call read_knowledge with this branch for who knows what instead of comparing the roots' lines by hand, and read_decisions for what the author already settled. Cite the contradicted root."
+      "criteria": "Check chronology, established facts and what each character can know at this point. Call read_knowledge with this branch for who knows what instead of comparing the roots' lines by hand, and read_decisions for what the author already settled. When the work has canon (transcripts or sources), call search_canon and read_canon for who said what to whom and where before you assert a contradiction with it, and never fill an unknown speaker from memory. read_scene_checks lists the warnings about the scenes' times and about who may say a nickname or refer to a fact; do not repeat them, and propose only the indirect cases (a character acting on what they could not know). Cite the contradicted root."
     },
     {
       "id": "norm",
@@ -74,6 +109,13 @@
       "criteria": "Check the work's language norms. Preserve deliberate usage and the author's style."
     }
   ],
+  "functions": {
+    "characterTypes": ["Character"],
+    "arcType": "Arc",
+    "announced": "x-vivarium-announced",
+    "quietParts": 3,
+    "stalledParts": 3
+  },
   "story": {
     "eventType": "Event",
     "threadType": "Thread",
@@ -83,7 +125,7 @@
     "threadOpened": "x-vivarium-opened",
     "threadCloses": "x-vivarium-closes",
     "states": {
-      "closed": ["cerrado", "cerrada"],
+      "closed": ["cerrado", "cerrada", "cumplido", "cumplida"],
       "abandoned": ["abandonado", "abandonada"]
     },
     "time": {
@@ -109,10 +151,21 @@
       "fillers": ["de", "del", "la", "el", "los", "las", "en", "al", "y", "a", "por", "hacia"]
     }
   },
+  "decisions": {
+    "decisionType": "Decision",
+    "decidedOn": "x-vivarium-decided-on",
+    "decidedBy": "x-vivarium-decided-by",
+    "decision": "x-vivarium-decision",
+    "replaces": "x-vivarium-replaces",
+    "retiredPhrases": "x-vivarium-retired-phrases",
+    "state": "x-vivarium-state",
+    "retiredStates": ["retirada", "retirado"]
+  },
   "rootTypes": [
     {
       "id": "Character",
       "relationMember": true,
+      "sceneRole": "present",
       "label": "Personaje",
       "plural": "Personajes",
       "icon": "user",
@@ -135,6 +188,16 @@
           "hint": "Lo que persigue y lo que evita"
         },
         {
+          "key": "x-vivarium-alias-used-by",
+          "label": "Apodos que solo usan algunos",
+          "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
+          "structured": true,
+          "editable": true,
+          "references": ["root", "branch"],
+          "columns": ["who", "since", "alias"],
+          "columnLabels": ["Quién", "Desde dónde", "Apodo"]
+        },
+        {
           "key": "sources",
           "label": "Fuente",
           "hint": "De dónde sale este dato",
@@ -145,6 +208,7 @@
     },
     {
       "id": "Place",
+      "sceneRole": "place",
       "mapStyle": "dashed",
       "label": "Lugar",
       "plural": "Lugares",
@@ -200,6 +264,11 @@
           "key": "x-vivarium-owner",
           "label": "De quién es",
           "hint": "Quién lo tiene o lo guarda"
+        },
+        {
+          "key": "x-vivarium-state",
+          "label": "Estado",
+          "hint": "abierto, cumplido o abandonado: si ya ha servido a la historia"
         },
         {
           "key": "sources",
@@ -334,6 +403,34 @@
         {
           "key": "x-vivarium-state",
           "label": "Estado",
+          "hint": "abierto, cerrado (o cumplido) o abandonado"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Arc",
+      "mapStyle": "dashed",
+      "label": "Arco",
+      "plural": "Arcos",
+      "icon": "route",
+      "folder": "arcs",
+      "proseHint": "Escribe lo que importa de este arco…",
+      "fields": [
+        {
+          "key": "x-vivarium-announced",
+          "label": "Dónde se anuncia",
+          "hint": "En la escaleta o en el plan: lo que promete que la historia moverá"
+        },
+        {
+          "key": "x-vivarium-state",
+          "label": "Estado",
           "hint": "abierto, cerrado o abandonado"
         },
         {
@@ -343,6 +440,24 @@
           "structured": true,
           "columns": ["resource"]
         }
+      ]
+    },
+    {
+      "id": "Decision",
+      "mapHidden": true,
+      "label": "Decisión",
+      "plural": "Decisiones",
+      "icon": "signpost",
+      "folder": "decisions",
+      "proseHint": "Escribe por qué lo decidiste y qué cambia en la historia…",
+      "fields": [
+        { "key": "x-vivarium-decided-on", "label": "Cuándo", "hint": "El día en que lo decidiste, como 2026-12-12" },
+        { "key": "x-vivarium-decided-by", "label": "Quién lo decidió", "hint": "Tú, quien escribe contigo o quien aprobó el cambio" },
+        { "key": "x-vivarium-decision", "label": "Qué se decidió", "hint": "La versión que vale desde ahora, en una frase" },
+        { "key": "x-vivarium-replaces", "label": "Qué sustituye", "hint": "La versión anterior, que ya no se cuenta" },
+        { "key": "x-vivarium-retired-phrases", "label": "Frases retiradas", "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra", "structured": true, "editable": true },
+        { "key": "x-vivarium-state", "label": "Estado", "hint": "decidida o retirada: una decisión retirada deja de vigilarse" },
+        { "key": "sources", "label": "Fuente", "hint": "De dónde sale este dato", "structured": true, "columns": ["resource"] }
       ]
     },
     {
@@ -395,11 +510,21 @@
       { "words": ["lugar"], "root": "Place" },
       { "words": ["objeto"], "root": "Object" },
       { "words": ["relación", "relacion"], "root": "Relationship" },
-      { "words": ["serie", "arco", "motivo", "grupo"], "root": "Reference" }
+      { "words": ["arco"], "root": "Arc" },
+      { "words": ["serie", "motivo", "grupo"], "root": "Reference" }
     ],
     "voiceWords": ["voz", "voice"],
     "practiceGuideWords": ["guia-narrativa", "guía narrativa", "narrative-guide"],
+    "learningsWords": ["aprendizaje", "learnings", "preferencias", "correcciones", "lecciones"],
+    "sceneKinds": ["intimidad", "pelea", "víspera", "conversación", "descripción", "cierre"],
     "practiceNowSections": ["Qué practicar", "Dónde estás"],
+    "retired": {
+      "files": [".continuidad/retirado.yml", ".continuidad/retirado.yaml", "retirado.yml", "retirado.yaml"],
+      "phraseKeys": ["frase", "frases", "retirado", "retirada", "texto", "patron", "patrón", "phrase", "phrases", "text", "pattern"],
+      "reasonKeys": ["motivo", "razon", "razón", "por", "reason", "why"],
+      "sinceKeys": ["desde", "fecha", "since", "date"],
+      "nowKeys": ["ahora", "decision", "decisión", "sustituto", "reemplazo", "replacement", "now"]
+    },
     "rootFolders": [
       { "type": "Character", "folder": "characters" },
       { "type": "Place", "folder": "places" },
@@ -407,7 +532,9 @@
       { "type": "Relationship", "folder": "relationships" },
       { "type": "Secret", "folder": "secrets" },
       { "type": "Event", "folder": "events" },
-      { "type": "Reference", "folder": "references" }
+      { "type": "Arc", "folder": "arcs" },
+      { "type": "Reference", "folder": "references" },
+      { "type": "Decision", "folder": "decisions" }
     ]
   }
 }

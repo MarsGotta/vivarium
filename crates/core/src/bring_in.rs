@@ -310,7 +310,6 @@ fn close(stack: &mut Vec<(usize, Node)>, out: &mut Vec<Node>, keep: usize) {
 
 /// The branches the headings open, nested by level, each with the text that follows its heading.
 fn nest(text: &str, kit: &Kit, found: &[Found], lines: &[Line]) -> Vec<Node> {
-    let part_depth = kit.levels.len().saturating_sub(1);
     let mut out: Vec<Node> = Vec::new();
     let mut stack: Vec<(usize, Node)> = Vec::new();
     for (n, current) in found.iter().enumerate() {
@@ -327,9 +326,7 @@ fn nest(text: &str, kit: &Kit, found: &[Found], lines: &[Line]) -> Vec<Node> {
             notes: Vec::new(),
             children: Vec::new(),
         };
-        if depth >= part_depth {
-            (node.body, node.notes) = without_notes(text, current.at.end, to, lines, kit);
-        }
+        (node.body, node.notes) = without_notes(text, current.at.end, to, lines, kit);
         stack.push((depth, node));
     }
     close(&mut stack, &mut out, 0);
@@ -352,24 +349,7 @@ pub fn split_manuscript(text: &str, kit: &Kit) -> Option<Vec<Node>> {
     if !text[preface.0..preface.1].trim().is_empty() {
         out.first_mut()?.body.insert(0, preface);
     }
-    for node in &mut out {
-        take_notes_of_whole_chapters(node, text, kit, &lines);
-    }
     Some(out)
-}
-
-/// A chapter with no parts is one part: its text is prose, so its editorial notes leave it.
-fn take_notes_of_whole_chapters(node: &mut Node, text: &str, kit: &Kit, lines: &[Line]) {
-    let part_depth = kit.levels.len().saturating_sub(1);
-    if node.children.is_empty()
-        && depth_of(kit, &node.heading.level) + 1 == part_depth
-        && let [(from, to)] = node.body[..]
-    {
-        (node.body, node.notes) = without_notes(text, from, to, lines, kit);
-    }
-    for child in &mut node.children {
-        take_notes_of_whole_chapters(child, text, kit, lines);
-    }
 }
 
 /// A row of the status table of a guide.

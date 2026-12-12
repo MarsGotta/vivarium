@@ -9,6 +9,7 @@
   <section class="vv-phase">
     <div class="vv-phase-h"><span class="vv-phase-n"><ki-icon name="check" class="phase-glyph" aria-hidden="true" /></span>{{ copy.step }}<span class="vv-meta phase-done">{{ copy.done }}</span></div>
     <vv-unknown-name-cards />
+    <vv-retired-cards />
     @if (spellingLine(); as spellingText) {
       <div class="norm-row">
         <span>{{ spellingText }}</span>
@@ -22,6 +23,8 @@
       }
     </div>
     <vv-craft-card [craft]="craft()" />
+    <vv-story-warning-cards />
+    <vv-story-warnings />
   </section>
   @if (consistency.result(); as run) {
     @if (run.provider || consistencyNotice()) {
@@ -53,7 +56,7 @@
         <ki-badge size="sm" [tone]="badge.tone">{{ badge.text }}</ki-badge>
       }
     </div>
-    <span class="vv-meta">{{ copy.nothingBlocks }}</span>
-    <ki-button variant="primary" size="sm" (click)="markPublished()">{{ copy.markInPanel }}</ki-button>
+    <span class="vv-meta" [hidden]="!markable()">{{ copy.nothingBlocks }}</span>
+    <ki-button variant="primary" size="sm" [hidden]="!markable()" (click)="markPublished()">{{ copy.markInPanel }}</ki-button>
   </div>
 }

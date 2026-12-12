@@ -8,6 +8,7 @@
         </ki-button>
         <span class="vv-meta">{{ reading() }}</span>
       </div>
+
       <div class="marking-box">
         <span class="marking-label">{{ copy.marking }}</span>
         @if (factsText(); as facts) {
@@ -28,6 +29,7 @@
         <vv-conflict-dialog [embedded]="true" (resolved)="cancel()" />
       }
     </div>
+    <ki-button slot="footer" class="outputs" variant="quaternary" size="sm" [disabled]="busy()" (click)="saveOutputs()">{{ outputsLabel }}</ki-button>
     <ki-button slot="footer" variant="quaternary" size="sm" autofocus [disabled]="busy()" (click)="cancel()">{{ copy.cancel }}</ki-button>
     <ki-button slot="footer" variant="primary" size="sm" [disabled]="busy()" (click)="confirm()">{{ copy.confirm }}</ki-button>
   </ki-dialog>

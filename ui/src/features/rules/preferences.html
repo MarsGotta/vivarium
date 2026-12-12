@@ -1,0 +1,56 @@
+<header class="bar" data-tauri-drag-region>
+  <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+  <button type="button" class="crumb-home" [attr.aria-label]="common.back" (click)="rules.hide()">{{ author() }}</button>
+  <span class="crumb-separator">/</span>
+  <span class="crumb-here">{{ copy.title }}</span>
+  <div class="grow" data-tauri-drag-region></div>
+</header>
+<main>
+  <div class="content">
+    <div class="intro">
+      <h1>{{ copy.title }}</h1>
+      <p>{{ copy.intro }}</p>
+    </div>
+    <p class="vv-meta" role="status" [hidden]="!rules.failed()">{{ common.failed }}</p>
+    @if (rules.preferences(); as view) {
+      @for (item of view.proposals; track item.id) {
+        <vv-proposal-card [item]="item" />
+      }
+      <datalist id="scene-kinds">
+        @for (kind of view.sceneKinds; track kind) { <option [value]="kind"></option> }
+      </datalist>
+      @for (group of groups(); track group.scene) {
+        <section>
+          <h2>{{ group.scene }}</h2>
+          @for (item of group.items; track item.id) {
+            <vv-rule-card [item]="item" (begin)="begin($event)" />
+          }
+        </section>
+      } @empty {
+        @if (!view.proposals.length) { <p class="empty">{{ copy.empty }}</p> }
+      }
+    }
+    @if (form(); as current) {
+      <section>
+        <label class="form">{{ copy.ruleField }}
+          <textarea rows="2" [value]="current.edit.rule" (input)="type('rule', $event)" spellcheck="true"></textarea>
+        </label>
+        <label class="form">{{ copy.sceneField }}
+          <input type="text" list="scene-kinds" [value]="current.edit.scene" [attr.placeholder]="copy.sceneHint" (input)="type('scene', $event)" />
+        </label>
+        <label class="form">{{ copy.beforeField }}
+          <textarea rows="2" [value]="current.edit.before" (input)="type('before', $event)" spellcheck="true"></textarea>
+        </label>
+        <label class="form">{{ copy.afterField }}
+          <textarea rows="2" [value]="current.edit.after" (input)="type('after', $event)" spellcheck="true"></textarea>
+        </label>
+        <div class="form-actions">
+          <ki-button variant="secondary" size="xs" [disabled]="rules.busy() || !current.edit.rule.trim()" (click)="save()">{{ common.save }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="form.set(null)">{{ common.cancel }}</ki-button>
+        </div>
+      </section>
+    } @else {
+      <div class="form-actions"><ki-button variant="secondary" size="xs" (click)="begin(null)">{{ copy.add }}</ki-button></div>
+    }
+  </div>
+</main>

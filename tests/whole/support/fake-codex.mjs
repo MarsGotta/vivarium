@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const file = (name) => new URL(name, import.meta.url);
 const args = process.argv.slice(2);
+const PACK_TASKS = { draft: 'write', chat: 'chat', review: 'review' };
 const state = existsSync(file('codex.json')) ? JSON.parse(readFileSync(file('codex.json'))).state : 'connected';
 const config = existsSync(file('codex.json')) ? JSON.parse(readFileSync(file('codex.json'))) : {};
 const proposals = config.proposals ?? [];
@@ -51,7 +52,7 @@ async function chat(prompt) {
   const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
   const branch = prompt.match(/branch id "([^"]+)"/)[1];
   await call('tools/list');
-  await readStory(call, 'chat');
+  await readStory(call, 'chat', branch);
   await call('tools/call', { name: 'read_branch', arguments: { branch } });
   console.log(JSON.stringify({ type: 'item.completed', item: { id: 'item_0', type: 'agent_message', text: config.answer ?? 'Codex ve la campana en la salida.' } }));
 }
@@ -62,7 +63,7 @@ async function draft(prompt) {
   const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
   const branch = prompt.match(/read_branch for "([^"]+)"/)[1];
   await call('tools/list');
-  await readStory(call, 'draft');
+  await readStory(call, 'draft', branch);
   await call('tools/call', { name: 'read_branch', arguments: { branch } });
   await call('tools/call', { name: 'propose_draft', arguments: {
     prose: config.draft ?? 'Iris dejó el farol, dijo Codex.', advances: 'Iris deja el farol.', invented: 'Nada nuevo.', decided: 'Nada sin preguntar.',
@@ -76,9 +77,11 @@ async function review(prompt) {
   const branch = prompt.match(/branch id "([^"]+)"/)[1];
   const lenses = prompt.match(/Review these lenses in order: ([^.]+)\./)?.[1].split(', ') ?? [];
   await call('tools/list');
-  await readStory(call, 'review');
+  await readStory(call, 'review', branch);
   await call('tools/call', { name: 'read_branch', arguments: { branch } });
-  for (const lens of lenses) await call('tools/call', { name: 'begin_lens', arguments: { lens } });
+  // A second reading proposes under its first lens and goes on through the others, as one fresh run does.
+  const second = prompt.startsWith('This is an independent second reading');
+  for (const lens of second ? lenses.slice(0, 1) : lenses) await call('tools/call', { name: 'begin_lens', arguments: { lens } });
   // What the test has this Codex propose, and whether each proposal was refused.
   const refused = [];
   for (const proposal of proposals) {
@@ -86,16 +89,19 @@ async function review(prompt) {
     refused.push(result?.isError === true);
   }
   if (proposals.length) writeFileSync(file('codex-proposals'), JSON.stringify(refused));
+  if (second) for (const lens of lenses.slice(1)) await call('tools/call', { name: 'begin_lens', arguments: { lens } });
 }
 
 /** What Codex reads of the story before it works, kept for the journeys to read. */
-async function readStory(call, run) {
+async function readStory(call, run, branch) {
   const read = async (name, arguments_ = {}) => {
     const reply = await call('tools/call', { name, arguments: arguments_ });
     if (reply.isError) throw new Error(`${name}: ${reply.content?.[0]?.text}`);
     return JSON.parse(reply.content[0].text);
   };
-  const story = { state: await read('read_story_state'), voice: await read('read_voice'), documents: await read('read_work_document') };
+  const story = { state: await read('read_story_state'), voice: await read('read_voice'), documents: await read('read_work_document'),
+    preferences: await read('read_preferences', { scene: 'intimidad' }), style: await read('read_style'),
+    pack: await read('read_task_context', { task: PACK_TASKS[run], branch }) };
   writeFileSync(file(`codex-story-${run}`), JSON.stringify(story));
 }
 

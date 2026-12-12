@@ -1,0 +1,1 @@
+export { WorkCanon } from './canon';

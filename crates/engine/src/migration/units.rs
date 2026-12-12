@@ -68,6 +68,9 @@ pub(crate) enum Make {
         title: String,
         order: u32,
         published: Option<String>,
+        /// The label of its own, when a word of its own opened it.
+        #[serde(default)]
+        label: Option<String>,
     },
     /// A file made of ranges of one file, with text written when the conversion was planned: the branches
     /// of a file that holds many, and the editorial notes it gave up.
@@ -191,6 +194,16 @@ impl Names {
             .map(|n| format!("{stem}-{n}.{ext}"))
             .find(|candidate| self.0.insert(candidate.clone()))
             .unwrap_or(path)
+    }
+}
+
+/// The id of the document an extra source makes in the proposal, and the label of its step.
+fn extra_words(kind: ExtraKind) -> (&'static str, &'static str) {
+    match kind {
+        ExtraKind::Voice => ("documents:voice", "Voz"),
+        ExtraKind::Practice => ("documents:practice", "Guía de práctica"),
+        ExtraKind::Learnings => ("documents:learnings", "Preferencias"),
+        ExtraKind::Retired => ("documents:decisions", "Decisiones de la trama"),
     }
 }
 
@@ -639,6 +652,7 @@ impl Planner<'_> {
             title: &branch.title,
             order: branch.order,
             published: branch.published.as_deref(),
+            label: branch.opening.then_some(branch.label.as_str()),
             body: "",
         });
         let mut pieces = vec![Piece::Text { text: head }];
@@ -747,6 +761,7 @@ impl Planner<'_> {
                     title: branch.title.clone(),
                     order: branch.order,
                     published: branch.published.clone(),
+                    label: branch.opening.then(|| branch.label.clone()),
                 },
             }],
         }
@@ -758,6 +773,7 @@ impl Planner<'_> {
             title: &branch.title,
             order: branch.order,
             published: None,
+            label: None,
             body: "",
         });
         Unit {
@@ -886,36 +902,109 @@ impl Planner<'_> {
         }
     }
 
-    /// What the author's skill for their voice and their guide of what to practise become in the space.
+    /// What the author's skill for their voice, their guide of what to practise and their log of what
+    /// they learned become in the space.
     fn space_documents(&mut self) {
         if !accepted(self.record, GroupKind::Documents) {
             return;
         }
         let documents = plan::documents(self.scan, self.kit);
         for extra in &self.scan.extras {
-            let id = match extra.kind {
-                ExtraKind::Voice => "documents:voice",
-                ExtraKind::Practice => "documents:practice",
-            };
+            let (id, label) = extra_words(extra.kind);
             if !documents.iter().any(|document| document.id == id) {
                 continue;
             }
             let writes = match extra.kind {
                 ExtraKind::Voice => self.voice(&extra.text),
                 ExtraKind::Practice => self.practice(&extra.text),
+                ExtraKind::Learnings => self.learnings(&extra.rel, &extra.text),
+                ExtraKind::Retired => self.decisions(&extra.rel, &extra.text),
             };
             if writes.is_empty() {
                 continue;
             }
             self.units.push(Unit {
                 to: Vec::new(),
-                label: match extra.kind {
-                    ExtraKind::Voice => "Voz".to_owned(),
-                    ExtraKind::Practice => "Guía de práctica".to_owned(),
-                },
+                label: label.to_owned(),
                 moves: Vec::new(),
                 writes,
             });
+        }
+    }
+
+    /// The decisions of the log made of the author's list of retired phrases: the phrases that share why
+    /// they were retired, or what holds now, are one decision; the rest are one decision of their own.
+    /// The list itself stays where it is, and each decision says where it came from.
+    fn decisions(&mut self, from: &str, list: &str) -> Vec<Write> {
+        let Some(config) = crate::kit::decisions(self.kit) else {
+            return Vec::new();
+        };
+        let entries = vivarium_core::read_retired_list(list, &self.kit.bring_in.retired);
+        let mut groups: Vec<(Option<String>, Vec<vivarium_core::RetiredEntry>)> = Vec::new();
+        for entry in entries {
+            let key = entry.reason.clone().or_else(|| entry.now.clone());
+            match groups.iter_mut().find(|(known, _)| *known == key) {
+                Some((_, members)) => members.push(entry),
+                None => groups.push((key, vec![entry])),
+            }
+        }
+        groups
+            .into_iter()
+            .map(|(key, members)| self.decision_write(&config, from, key.as_deref(), &members))
+            .collect()
+    }
+
+    /// The root of one decision: the phrases that share a reason, with the day and what holds now when the list says.
+    fn decision_write(
+        &mut self,
+        config: &crate::kit::DecisionsConfig,
+        from: &str,
+        key: Option<&str>,
+        members: &[vivarium_core::RetiredEntry],
+    ) -> Write {
+        let now = members.iter().find_map(|entry| entry.now.as_deref());
+        let title = now.or(key).map_or_else(
+            || "Frases retiradas".to_owned(),
+            |text| text.chars().take(80).collect(),
+        );
+        let since = members
+            .iter()
+            .filter_map(|entry| entry.since.as_deref())
+            .min();
+        let mut lines = Vec::new();
+        if let Some(day) = since {
+            lines.push(format!("{}: {}", config.decided_on, quote(day)));
+        }
+        if let Some(now) = now {
+            lines.push(format!("{}: {}", config.decision, quote(now)));
+        }
+        lines.push(format!("{}:", config.retired_phrases));
+        lines.extend(
+            members
+                .iter()
+                .map(|entry| format!("  - {}", quote(&entry.phrase))),
+        );
+        lines.push(format!("{}: decidida", config.state));
+        let origin = format!("Traída de la lista de frases retiradas «{from}».");
+        let body = match members.iter().find_map(|entry| entry.reason.as_deref()) {
+            Some(why) => format!("{why}\n\n{origin}"),
+            None => origin,
+        };
+        let text = root_file(&RootSpec {
+            kind: &config.decision_type,
+            title: &title,
+            draft: false,
+            lines,
+            sources: Vec::new(),
+            body: &body,
+        });
+        let folder = self.root_folder(&config.decision_type);
+        let target = self
+            .taken
+            .unique(format!("roots/{folder}/{}.md", slug(&title)));
+        Write {
+            target: self.sp(&target),
+            make: Make::Text { text },
         }
     }
 
@@ -937,6 +1026,21 @@ impl Planner<'_> {
             make: Make::Text { text },
         })
         .collect()
+    }
+
+    /// The log of what the author learned becomes proposed rules, none of them accepted.
+    fn learnings(&self, rel: &str, log: &str) -> Vec<Write> {
+        let target = "voice/preferences.md";
+        let found = vivarium_core::from_learnings(log, rel);
+        if found.is_empty() || self.space.join(target).exists() {
+            return Vec::new();
+        }
+        vec![Write {
+            target: target.to_owned(),
+            make: Make::Text {
+                text: vivarium_core::proposals_file(&found),
+            },
+        }]
     }
 
     fn practice(&self, guide: &str) -> Vec<Write> {
@@ -981,11 +1085,46 @@ impl Planner<'_> {
         for found in self.scan.of(Role::Unreadable) {
             match self.record.unreadable_decision(&found.rel) {
                 Some(FileDecision::Archive) => self.archive_as_it_is(&found.rel),
+                Some(FileDecision::Canon) => self.canon_of(&found.rel),
                 Some(FileDecision::Skip) | None => self.by_hand.push(left(&found.rel)),
             }
         }
         let kept = self.scan.left.iter().map(|rel| left(rel));
         self.by_hand.extend(kept);
+    }
+
+    /// A transcript becomes a canon document of the work, and its original goes to the archive as it is.
+    /// What cannot be read as a transcript is archived and left for the author's hand, as any other file.
+    fn canon_of(&mut self, rel: &str) {
+        let read = fs::read(self.space.join(self.sp(rel)))
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok());
+        let (Some(text), Some(format)) = (read, vivarium_core::CanonFormat::of(rel)) else {
+            return self.archive_as_it_is(rel);
+        };
+        let stem = std::path::Path::new(rel)
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .map(slug)
+            .filter(|stem| !stem.is_empty())
+            .unwrap_or_else(|| "canon".to_owned());
+        let kept = archive_of(self.folder, &self.sp(rel));
+        let kept = kept
+            .strip_prefix(&format!("{}/", self.folder))
+            .unwrap_or(&kept);
+        let made = vivarium_core::import_canon(&text, format, &stem.replace('-', " "), Some(kept));
+        let target = self.taken.unique(format!("canon/{stem}.md"));
+        self.units.push(Unit {
+            to: Vec::new(),
+            label: format!("Canon · {stem}"),
+            moves: vec![self.sp(rel)],
+            writes: vec![Write {
+                target: self.sp(&target),
+                make: Make::Text {
+                    text: made.markdown,
+                },
+            }],
+        });
     }
 
     /// The file goes to the archive as it is, and the report says so.
@@ -1277,15 +1416,86 @@ fn render_root(
     let archived = archived
         .strip_prefix(&format!("{folder}/"))
         .unwrap_or(root.source);
+    let prose = follow_archived_links(prose, root.source, &dir, folder, moved);
     Ok(root_file(&RootSpec {
         kind: root.kind,
         title: root.title,
         draft: false,
         lines,
         sources: vec![relative(&dir, archived)],
-        body: prose,
+        body: &prose,
     })
     .into_bytes())
+}
+
+/// The text of a root with its relative links to originals that the conversion archived pointing at the
+/// archive, since the root is not where its source was and the original is not where the link says. A link
+/// to a file that is not among the originals, or that does not exist, is left as the author wrote it.
+fn follow_archived_links(
+    text: &str,
+    source: &str,
+    root_dir: &str,
+    folder: &str,
+    moved: &[Unit],
+) -> String {
+    let from = source.rsplit_once('/').map_or("", |(dir, _)| dir);
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("](") {
+        let (before, after) = rest.split_at(at + 2);
+        out.push_str(before);
+        let end = after.find([')', ' ', '\n']).unwrap_or(after.len());
+        let (target, tail) = after.split_at(end);
+        out.push_str(&archived_link(target, from, root_dir, folder, moved));
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
+fn archived_link(target: &str, from: &str, root_dir: &str, folder: &str, moved: &[Unit]) -> String {
+    let (path, fragment) = target
+        .find(['#', '?'])
+        .map_or((target, ""), |at| target.split_at(at));
+    let original =
+        (!path.is_empty() && !path.contains(':') && !path.starts_with('/') && !path.contains("//"))
+            .then(|| original_of(path, from))
+            .flatten()
+            .map(|original| super::scan::nfc(&original))
+            .filter(|original| {
+                moved.iter().any(|unit| {
+                    unit.moves
+                        .iter()
+                        .any(|moved| super::scan::nfc(moved) == *original)
+                })
+            });
+    let Some(original) = original else {
+        return target.to_owned();
+    };
+    let archived = destination(moved, folder, &original);
+    let archived = archived
+        .strip_prefix(&format!("{folder}/"))
+        .unwrap_or(&archived);
+    let link = relative(root_dir, archived).replace(' ', "%20");
+    format!("{link}{fragment}")
+}
+
+/// The path of the file a relative link points at, from the folder `from` of the file that holds it.
+fn original_of(path: &str, from: &str) -> Option<String> {
+    let decoded = percent_encoding::percent_decode_str(path)
+        .decode_utf8()
+        .ok()?;
+    let mut parts: Vec<&str> = from.split('/').filter(|part| !part.is_empty()).collect();
+    for part in decoded.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            name => parts.push(name),
+        }
+    }
+    Some(parts.join("/"))
 }
 
 /// What a root is made of, as `render_root` reads it.
@@ -1320,13 +1530,24 @@ fn render_compose(
 }
 
 /// The file of a part kept as the author kept it, with the front matter of the work.
-fn part_file(text: &str, title: &str, order: u32, published: Option<&str>) -> Vec<u8> {
-    branch_file(&BranchSpec {
-        level: "part",
+fn part_file(text: &str, make: &Make) -> Vec<u8> {
+    let Make::Part {
         title,
         order,
         published,
-        body: read_part(text).body,
+        label,
+        ..
+    } = make
+    else {
+        return Vec::new();
+    };
+    branch_file(&BranchSpec {
+        level: "part",
+        title,
+        order: *order,
+        published: published.as_deref(),
+        label: label.as_deref(),
+        body: &vivarium_core::mark_breaks(read_part(text).body, title),
     })
     .into_bytes()
 }
@@ -1368,14 +1589,9 @@ pub(super) fn render(
             hash,
             pieces,
         } => render_compose(space, folder, moved, source, hash, pieces),
-        Make::Part {
-            source,
-            title,
-            order,
-            published,
-        } => {
+        Make::Part { source, .. } => {
             let text = read_text(space, folder, moved, source)?;
-            Ok(part_file(&text, title, *order, published.as_deref()))
+            Ok(part_file(&text, make))
         }
         Make::Document { kind, source } => {
             Ok(document_file(kind, &read_text(space, folder, moved, source)?).into_bytes())

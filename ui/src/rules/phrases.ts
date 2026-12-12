@@ -8,7 +8,7 @@ export function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
 }
 
-function lowerFirst(text: string): string {
+export function lowerFirst(text: string): string {
   return text.charAt(0).toLocaleLowerCase('es') + text.slice(1);
 }
 
@@ -51,6 +51,8 @@ export function newBranchLabel(option: AddOption): string {
 export function statusWord(node: BranchNode): string | null {
   const status: NodeStatus | null = node.status;
   if (status === 'draft') return es.status.draft;
+  if (status === 'approved') return agree(es.state.approved, node.level.gender);
+  if (status === 'scheduled') return agree(es.state.scheduled, node.level.gender);
   if (status === 'published') return agree(es.status.published, node.level.gender);
   if (status === 'empty') return agree(es.status.empty, node.level.gender);
   return null;
@@ -59,6 +61,8 @@ export function statusWord(node: BranchNode): string | null {
 /** The badge above the prose, from the branch's own status. */
 export function badgeWord(status: BranchStatus | null, level: LevelInfo): string | null {
   if (status === 'draft') return es.badge.draft;
+  if (status === 'approved') return agree(es.state.badgeApproved, level.gender);
+  if (status === 'scheduled') return agree(es.state.badgeScheduled, level.gender);
   if (status === 'published') return agree(es.badge.published, level.gender);
   return null;
 }

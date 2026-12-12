@@ -1,0 +1,40 @@
+:host {
+  display: block;
+}
+
+/* The decision's page in the system of the root card: the same line, the same raised paper as Comprobar's cards. */
+.decision {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--vv-line);
+  padding-top: 16px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+h2, h3 {
+  margin: 0;
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.summary {
+  margin: 0;
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+}
+
+.proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}

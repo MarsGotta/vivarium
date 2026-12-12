@@ -1,11 +1,14 @@
 // Where the chronology puts things. The events and the parts each sit on an axis that spans the same width, so a
 // line from an event to a part that tells it leans left or right with the jump, and a flashback crosses the rest.
-import type { Timeline, TimelineEvent, TimelinePart, TimelineThread } from '../engine/bindings';
+import type { Timeline, TimelineEvent, TimelinePart, TimelineScene, TimelineThread } from '../engine/bindings';
 
 export const PAD = 64;
 export const EVENT_Y = 92;
 export const PART_Y = 276;
 export const THREADS_Y = 396;
+/** Where the scene lanes start under the parts, when the work has scenes to show. */
+export const SCENES_Y = 400;
+const SCENE_STEP = 42;
 export const THREAD_STEP = 48;
 const EVENT_STEP = 156;
 const PART_STEP = 116;
@@ -45,7 +48,33 @@ export interface ChapterSpan {
   readonly to: number;
 }
 
+/** A scene under the part that tells it. */
+export interface PlacedScene {
+  readonly scene: TimelineScene;
+  readonly part: string;
+  /** The label of the part that tells it. */
+  readonly partLabel: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The line that runs down from a part to its last scene. */
+export interface SceneLane {
+  readonly part: string;
+  readonly x: number;
+  readonly from: number;
+  readonly to: number;
+}
+
 export interface TimelineLayout {
+  readonly lanes: SceneLane[];
+  /** The scenes of the parts, in lanes under them; none when no part has scenes worth drawing. */
+  readonly scenes: PlacedScene[];
+  /** Where the scenes' caption sits, when there are scenes. */
+  readonly scenesCaptionY: number | null;
+  /** Where the threads begin and where their caption sits. */
+  readonly threadsY: number;
+  readonly threadsCaptionY: number;
   readonly width: number;
   readonly height: number;
   readonly events: PlacedEvent[];
@@ -80,17 +109,28 @@ export function timelineLayout(view: Timeline): TimelineLayout {
       };
     }),
   );
+  const lanes = sceneLanes(view, partsX);
+  const rows = lanes.reduce((most, lane) => Math.max(most, lane.row + 1), 0);
+  const threadsY = rows > 0 ? SCENES_Y + rows * SCENE_STEP + 72 : THREADS_Y;
   const placed = view.threads.filter((thread) => thread.start !== null);
   const threads = placed.map((thread, row) => ({
     thread,
-    y: THREADS_Y + row * THREAD_STEP,
+    y: threadsY + row * THREAD_STEP,
     from: thread.startsBefore ? PAD / 2 : partsX[thread.start ?? 0],
     to: thread.end === null || thread.continues ? width - PAD / 2 : partsX[thread.end],
     closing: thread.end !== null && !thread.continues,
   }));
   return {
     width,
-    height: THREADS_Y + Math.max(placed.length, 1) * THREAD_STEP + 72,
+    height: threadsY + Math.max(placed.length, 1) * THREAD_STEP + 72,
+    scenes: lanes.map(({ scene, part, partLabel, x, row }) => ({ scene, part, partLabel, x, y: SCENES_Y + row * SCENE_STEP })),
+    lanes: [...new Set(lanes.map((lane) => lane.part))].map((part) => {
+      const mine = lanes.filter((lane) => lane.part === part);
+      return { part, x: mine[0].x, from: PART_Y + 22, to: SCENES_Y + Math.max(...mine.map((lane) => lane.row)) * SCENE_STEP };
+    }),
+    scenesCaptionY: rows > 0 ? SCENES_Y - 52 : null,
+    threadsY,
+    threadsCaptionY: threadsY - 56,
     events,
     parts,
     links,
@@ -98,6 +138,18 @@ export function timelineLayout(view: Timeline): TimelineLayout {
     unplanted: view.threads.filter((thread) => thread.start === null),
     chapters: chapters(parts, inner / Math.max(view.parts.length, 1)),
   };
+}
+
+/**
+ * The scenes of each part, one under another. A part is drawn with its scenes when it has more than one, or
+ * when its one scene says something; a part with a single bare scene has nothing to show.
+ */
+function sceneLanes(view: Timeline, partsX: readonly number[]): { scene: TimelineScene; part: string; partLabel: string; x: number; row: number }[] {
+  const shown = view.parts.map((_, at) => view.scenes.filter((scene) => scene.part === at));
+  return shown.flatMap((scenes, at) => {
+    const says = scenes.some((scene) => scene.when !== null || scene.place !== null || scene.present.length > 0);
+    return scenes.length > 1 || says ? scenes.map((scene, row) => ({ scene, part: view.parts[at].id, partLabel: view.parts[at].label, x: partsX[at], row })) : [];
+  });
 }
 
 /** The runs of parts that sit in the same chapter, as the stretch of the axis each takes. */

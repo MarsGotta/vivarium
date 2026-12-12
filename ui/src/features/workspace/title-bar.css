@@ -8,7 +8,7 @@
   min-height: 52px;
   box-sizing: border-box;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px;
   padding: 0 12px 0 18px;
@@ -29,6 +29,8 @@
   gap: 8px;
   margin-left: 8px;
   min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
 }
 
 .work {
@@ -58,6 +60,8 @@
   font-size: 13px;
   color: var(--vv-ink-2);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .grow {
@@ -74,6 +78,7 @@
 
 nav {
   display: flex;
+  flex: none;
   gap: 2px;
 }
 

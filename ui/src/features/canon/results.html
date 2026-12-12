@@ -1,0 +1,21 @@
+<section class="results" [attr.aria-label]="copy.results.replace('{count}', '')" aria-live="polite">
+  @if (failed()) {
+    <p class="vv-meta">{{ copy.searchFailed }}</p>
+  } @else if (search(); as found) {
+    <p class="vv-meta total">{{ total() }}</p>
+    @if (!found.hits.length) {
+      <p class="vv-meta">{{ copy.noResults }}</p>
+    }
+    <ol>
+      @for (hit of found.hits; track hit.document + hit.line.id) {
+        <li class="hit">
+          <p class="where vv-meta">{{ where(hit) }}</p>
+          <p class="line"><span class="who">{{ who(hit) }}</span> <span class="said">{{ hit.line.text }}</span></p>
+          <ki-button variant="quaternary" size="xs" (click)="open.emit({ document: hit.document, line: hit.line.id })">{{ copy.openDocument }}</ki-button>
+        </li>
+      }
+    </ol>
+  } @else {
+    <p class="vv-meta">{{ copy.loading }}</p>
+  }
+</section>

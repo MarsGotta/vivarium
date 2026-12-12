@@ -46,7 +46,9 @@ use sha2::{Digest, Sha256};
 
 pub(crate) use decisions::{Action, Decision, DraftAuthorship};
 pub(crate) use directory::Directory;
-pub(crate) use history::last_saved;
+pub(crate) use history::{
+    Authorship, BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, authorship, last_saved,
+};
 pub(crate) use integrity::ReviewIntegrity;
 pub(crate) use reorder::{Change, recover as recover_branch_move};
 pub(crate) use versions::{
@@ -127,6 +129,19 @@ impl Store {
         write_stamped(parent.as_fd(), Path::new(name), bytes, base)?;
         self.remember_write(SavedFile::new(&path, bytes.to_vec()), proof);
         Ok(())
+    }
+
+    /// Writes a file the author asked for outside her prose, such as an output of a part: a new one
+    /// is created, and one an earlier run left is replaced only over the bytes it holds now. It is
+    /// not text of hers, so no version records it.
+    pub(crate) fn write_output(&self, path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
+        match fs::read(path) {
+            Ok(held) => write_stamped(CWD, path, bytes, &hash(&held)).map(|_| ()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                create_new(CWD, path, bytes).map_err(WriteError::from)
+            }
+            Err(error) => Err(error.into()),
+        }
     }
 
     pub(crate) fn create(&mut self, path: &Path, bytes: &[u8]) -> io::Result<()> {

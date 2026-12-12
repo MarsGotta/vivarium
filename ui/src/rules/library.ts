@@ -1,6 +1,6 @@
 // Plain TypeScript, no framework: what the library lists of its works.
-import { es, fill } from '../copy/es';
-import type { TreeTurn, WorkSummary } from '../engine/bindings';
+import { agree, es, fill } from '../copy/es';
+import type { PlannedDelivery, TreeTurn, WorkSummary } from '../engine/bindings';
 import { isIsoDate } from './planned';
 
 /** One planned delivery of a branch, with the tree it belongs to. */
@@ -10,6 +10,8 @@ export interface Upcoming {
   readonly branchId: string;
   readonly label: string;
   readonly date: string;
+  /** The state the part is in, worded for the row when it is more than a draft. */
+  readonly state: string | null;
 }
 
 /**
@@ -25,8 +27,15 @@ export function upcomingDeliveries(works: readonly WorkSummary[]): Upcoming[] {
       branchId: delivery.branchId,
       label: delivery.label,
       date: delivery.date,
+      state: deliveryState(delivery),
     })))
     .sort((a, b) => a.date.localeCompare(b.date) || a.workTitle.localeCompare(b.workTitle, 'es') || a.branchId.localeCompare(b.branchId));
+}
+
+function deliveryState(delivery: PlannedDelivery): string | null {
+  if (delivery.status === 'approved') return agree(es.state.approved, delivery.gender);
+  if (delivery.status === 'scheduled') return agree(es.state.scheduled, delivery.gender);
+  return null;
 }
 
 /** The name of the folder a path ends in: «lia-montero» for `/Users/lia/Documentos/lia-montero`. */

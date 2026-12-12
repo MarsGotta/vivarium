@@ -5,7 +5,7 @@
   <div #scroller class="listen-scroll" (scroll)="mentions.close()">
     @if (showTop()) {
       <vv-editor-top class="top" [trail]="listenTrail()" [help]="listening() ? '' : branchHelp()" [actions]="showActions()" [canListen]="canStart()"
-        [busy]="editorBusy()" (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />
+        [canScene]="canScene()" (sceneRequested)="newScene()" [busy]="editorBusy()" (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />
     }
     @if (emptyTree()) {
       <vv-empty-tree [busy]="editorBusy()" [canAsk]="chat.connection.connected()" (create)="createFirstBranch()" (outline)="askOutline()" />
@@ -24,7 +24,9 @@
               <span class="vv-meta">{{ readingTime() }}</span>
             }
             <vv-planned-date [hidden]="!current.publishable || listening() || resuming()" />
+            <vv-publication-state [hidden]="!current.publishable || listening() || resuming()" />
           </div>
+          <vv-lock-notice [hidden]="listening() || resuming() || focusedMode()" />
         }
         @if (prepareContext(); as context) {
           <vv-prepare-card [hidden]="focusedMode()" [context]="context" />
@@ -42,6 +44,7 @@
         <vv-applied-notice />
       </div>
     </div>
+    <vv-scene-popover />
     <vv-comment-box />
     @if (visibleSelection(); as point) {
       <vv-selection-bar [point]="point" (mark)="mark($event)" (commented)="comment()" (asked)="ask()" (voiced)="markVoice()" (listened)="startListen(true)" />

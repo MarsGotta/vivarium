@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, ArchivedBranch, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, MetricsDraft, NamedOutcome, OutsideChange, PublishReceipt, RootSummary, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, ArchivedBranch, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { es } from '../copy/es';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
@@ -87,6 +87,8 @@ export class WorkStore {
   private readonly changingEditor = signal(false);
   readonly editorBusy = this.changingEditor.asReadonly();
   private readonly branchStatus = signal<BranchStatus | null>(null);
+  /** The part whose approved or published text the author unlocked, for as long as it stays open. */
+  private readonly unlockedBranch = signal<string | null>(null);
   private readonly commentUpdates = signal<ReadonlyMap<string, number>>(new Map());
   private readonly savedEditSerial = signal(0);
 
@@ -109,6 +111,8 @@ export class WorkStore {
   /** A root the author asked to see on the map; the map takes it and clears it. */
   /** Whether the right panel is open beside a root card, because the author asked the AI about the root. */
   readonly rootPanel = signal(false);
+  /** A root whose canon lines the author asked to see; the canon view takes it and clears it. */
+  readonly canonRequest = signal<{ readonly root: string; readonly name: string } | null>(null);
   readonly mapRequest = signal<{ readonly root: string; readonly only: boolean } | null>(null);
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
@@ -122,6 +126,12 @@ export class WorkStore {
     // A document of the work is named in the interface's words, not by its file.
     const named = kind ? { label: es.documents[kind], trail: [es.documents[kind]] } : {};
     return { ...loaded.view, ...named, status: this.branchStatus(), planned: loaded.planned() };
+  });
+  /** Whether the open part's text is locked: approved, scheduled or published, and not unlocked. */
+  readonly locked = computed(() => {
+    const loaded = this.loaded();
+    const status = this.branchStatus();
+    return Boolean(loaded?.view.publishable && status && status !== 'draft' && this.unlockedBranch() !== loaded.view.id);
   });
   readonly readingMinutes = computed(() => this.loaded()?.readingMinutes() ?? null);
   readonly rows = computed(() => visibleNodes(this.work()?.nodes ?? [], this.expanded()));
@@ -279,6 +289,11 @@ export class WorkStore {
     if (loaded?.view.id === row.branchId && loaded.revision === row.revision && !this.roots.active()) {
       this.mentionDestination.set({ loaded, row });
     }
+  }
+
+  /** Asks the workspace for the canon view with the lines a name speaks or is spoken to in. */
+  showInCanon(root: string, name: string): void {
+    this.canonRequest.set({ root, name });
   }
 
   /** Asks the workspace for the map with the root selected, or with only its neighbours drawn. */
@@ -475,7 +490,9 @@ export class WorkStore {
   }
 
   /**
-   * The author asked to recover the version being read. What is typed and not saved yet is saved
+   * The author asked to recover the version being read, even while its text is still being read: the
+   * engine reads the version's bytes itself, and a button that waited for the text would swallow a click
+   * made the moment the text shows. What is typed and not saved yet is saved
    * first, so that it goes into a version before the file changes; the version's exact bytes are then
    * written to the file and recorded as a new version. When the file changed outside since it was
    * read, the question a save asks is asked instead, and nothing is written.
@@ -484,7 +501,7 @@ export class WorkStore {
     const work = this.work();
     const view = this.current();
     const reading = this.reading();
-    if (!work || !view || !reading?.blocks) return;
+    if (!work || !view || !reading || reading.issue === 'unreadable') return;
     await this.withSettledEditor(async () => {
       try {
         this.show(await this.engine.restoreVersion(work.id, view.id, reading.id));
@@ -530,6 +547,102 @@ export class WorkStore {
     }, 'keepTyping');
     if (outside) await this.refreshAfterWriteConflict(work.id, loaded.view.id);
     return saved;
+  }
+
+  /**
+   * Changes the scenes of the open branch (the engine writes only markers, breaks and the author's data
+   * about a scene) and opens the branch again from what was saved. Null when nothing was written.
+   */
+  async sceneAction(action: SceneAction): Promise<SceneReceipt | null> {
+    const work = this.work();
+    const opened = this.loaded();
+    if (!work || !opened || this.reading()) return null;
+    let receipt: SceneReceipt | null = null;
+    let outside = false;
+    await this.withSettledEditor(async () => {
+      try {
+        receipt = await this.engine.sceneAction(work.id, opened.view.id, opened.revision, action);
+        this.show(await this.engine.openBranch(work.id, opened.view.id));
+      } catch (error) {
+        outside = error instanceof EngineError && error.code === 'externalEditConflict';
+      }
+    });
+    if (outside) await this.refreshAfterWriteConflict(work.id, opened.view.id);
+    return receipt;
+  }
+
+  /**
+   * Changes the part's publication state on the saved revision: draft, approved or scheduled for a day.
+   * Approving locks the text; a part that goes back to a draft is writable again.
+   */
+  async setPublicationState(change: PublicationChange): Promise<boolean> {
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || !loaded?.view.publishable || this.reading()) return false;
+    let saved = false;
+    let outside = false;
+    await this.withSettledEditor(async () => {
+      try {
+        const receipt = await this.engine.setBranchState(work.id, loaded.view.id, change, loaded.revision);
+        loaded.revision = receipt.revision;
+        loaded.planned.set(receipt.planned);
+        this.unlockedBranch.set(null);
+        this.showBranchStatus(loaded.view, receipt.status);
+        this.work.update((current) => current && {
+          ...current,
+          nodes: current.nodes.map((node) => node.id === loaded.view.id ? { ...node, planned: receipt.planned } : node),
+        });
+        saved = true;
+        void this.loadVersions();
+      } catch (error) {
+        outside = error instanceof EngineError && error.code === 'externalEditConflict';
+      }
+    }, 'keepTyping');
+    if (outside) await this.refreshAfterWriteConflict(work.id, loaded.view.id);
+    this.bridge.editor?.setEditable(!this.locked());
+    return saved;
+  }
+
+  /** The author unlocks the open part's approved or published text; the engine writes it down first. */
+  async unlock(): Promise<boolean> {
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || !loaded || !this.locked()) return false;
+    try {
+      await this.engine.unlockBranch(work.id, loaded.view.id);
+    } catch {
+      return false;
+    }
+    this.unlockedBranch.set(loaded.view.id);
+    this.bridge.editor?.setEditable(true);
+    return true;
+  }
+
+  /**
+   * Writes the HTML and the PDF of the saved part to the outputs folder, asking for the folder first when
+   * the author has not chosen one.
+   */
+  async saveOutputs(workId: string, branchId: string): Promise<OutputsReceipt | 'cancelled' | 'outside' | 'inside' | 'failed'> {
+    const loaded = this.loadedBranch(workId, branchId);
+    if (!loaded?.view.publishable) return 'failed';
+    const settled = await this.settle();
+    if (this.loadedBranch(workId, branchId) !== loaded) return 'outside';
+    if (!settled) return this.scheduler.waitingForConflict ? 'outside' : 'failed';
+    try {
+      const chosen = await this.engine.outputsFolder(workId) ?? await this.engine.chooseOutputsFolder(workId);
+      return chosen === null ? 'cancelled' : await this.engine.writeOutputs(workId, branchId, loaded.revision);
+    } catch (error) {
+      return outputsFailure(error);
+    }
+  }
+
+  /** Asks for another outputs folder. The folder it names, or null when the author closes the panel. */
+  async chooseOutputsFolder(workId: string): Promise<string | null> {
+    try {
+      return await this.engine.chooseOutputsFolder(workId);
+    } catch {
+      return null;
+    }
   }
 
   private loadedBranch(workId: string, branchId: string): Loaded | null {
@@ -694,12 +807,14 @@ export class WorkStore {
 
   private showPublication(loaded: Loaded, receipt: PublishReceipt): void {
     if (receipt.blocks) {
-      this.show({ ...loaded.view, status: 'published', blocks: receipt.blocks, comments: receipt.comments,
+      this.show({ ...loaded.view, status: 'published', locked: true, blocks: receipt.blocks, comments: receipt.comments,
         revision: receipt.revision, readingMinutes: receipt.readingMinutes });
     } else {
       this.writtenOutsideSave(loaded.view.id, receipt.revision, receipt.readingMinutes);
       this.showBranchStatus(loaded.view, 'published');
+      this.unlockedBranch.set(null);
     }
+    this.bridge.editor?.setEditable(!this.locked());
   }
 
   private acknowledgePublication(edits: BlockEdit[]): void {
@@ -808,7 +923,7 @@ export class WorkStore {
     const editor = this.bridge.editor;
     editor?.setEditable(false);
     return () => {
-      if (this.bridge.editor === editor) editor?.setEditable(true);
+      if (this.bridge.editor === editor) editor?.setEditable(!this.locked());
     };
   }
 
@@ -846,10 +961,17 @@ export class WorkStore {
     this.savedEditSerial.set(this.editSerial());
     this.loaded.set({ view, revision: view.revision, readingMinutes: signal(view.readingMinutes), planned: signal(view.planned) });
     this.showBranchStatus(view, view.status);
+    this.followLock(view);
     const nodes = this.work()?.nodes ?? [];
     this.expanded.update((open) => new Set([...open, ...ancestorsOf(nodes, view.id)]));
     this.reading.set(null);
     void this.loadVersions();
+  }
+
+  /** The part just shown is locked or not as the engine says, and the editor follows. */
+  private followLock(view: BranchView): void {
+    this.unlockedBranch.set(view.publishable && view.status && view.status !== 'draft' && !view.locked ? view.id : null);
+    this.bridge.editor?.setEditable(!this.locked());
   }
 
   /** Reads a version of the open branch to show it in place of the editor. Nothing is written. */
@@ -1025,4 +1147,10 @@ export class WorkStore {
   private isNewer(theirs: BranchView | null): boolean {
     return this.conflict()?.theirs?.revision !== theirs?.revision;
   }
+}
+
+/** What a refused write of the outputs means to the author. */
+function outputsFailure(error: unknown): 'outside' | 'inside' | 'failed' {
+  const code = error instanceof EngineError ? error.code : null;
+  return code === 'externalEditConflict' ? 'outside' : code === 'invalid' ? 'inside' : 'failed';
 }

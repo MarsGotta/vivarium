@@ -109,7 +109,7 @@ export function normHelpers() {
   const editorRoot = () => {
     const main = all().find((e) => e.localName === 'main' && shown(e));
     if (!main) return null;
-    return all(main).find((e) => e.getAttribute('contenteditable') === 'true' && shown(e) && !(up(e) && up(e).isContentEditable)) || null;
+    return all(main).find((e) => (e.getAttribute('contenteditable') === 'true' || (e.getAttribute('contenteditable') === 'false' && e.classList.contains('ProseMirror'))) && shown(e) && !(up(e) && up(e).isContentEditable)) || null;
   };
   const wordsOf = (root) => {
     const out = [];

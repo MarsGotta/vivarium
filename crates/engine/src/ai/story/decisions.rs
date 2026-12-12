@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::state::sidecar;
 use super::{Ctx, clip};
+use crate::ai::tools::can_read;
 
 /// The most decisions the tool names, newest first.
 const MAX_DECISIONS: usize = 40;
@@ -49,7 +50,55 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Value {
         .take(MAX_DECISIONS)
         .map(|(_, value)| value)
         .collect::<Vec<_>>();
-    json!({ "decisions": listed, "total": total, "truncated": total > MAX_DECISIONS })
+    let (plot, retired) = plot(ctx);
+    json!({
+        "decisions": listed, "total": total, "truncated": total > MAX_DECISIONS,
+        "plotDecisions": plot,
+        "retiredPhrases": retired,
+        "retiredPhrasesNote": "Never write, keep or propose a sentence that tells one of these retired phrases: the author replaced that version.",
+    })
+}
+
+/// The most plot decisions the tool names, and the places it names for each.
+const MAX_PLOT: usize = 30;
+const MAX_PLACES: usize = 8;
+
+/// What the author decided about the plot, with how the replaced version was told and where it is still
+/// told, and the phrases of every decision in force.
+fn plot(ctx: &Ctx<'_>) -> (Vec<Value>, Vec<String>) {
+    let Some(config) = crate::kit::decisions(&ctx.server.kit) else {
+        return (Vec::new(), Vec::new());
+    };
+    let found = crate::decisions::plot_decisions(ctx.work, &config);
+    let retired: Vec<String> = found
+        .iter()
+        .filter(|decision| !decision.retired)
+        .flat_map(|decision| decision.retired_phrases.iter().cloned())
+        .collect();
+    let plot = found
+        .iter()
+        .take(MAX_PLOT)
+        .map(|decision| {
+            let places = crate::decisions::places(ctx.work, &ctx.server.kit, &config, decision);
+            json!({
+                "id": decision.id, "name": decision.name, "decidedOn": decision.decided_on,
+                "decidedBy": decision.decided_by, "decision": decision.decision,
+                "replaces": decision.replaces, "retiredPhrases": decision.retired_phrases,
+                "state": if decision.retired { "retired" } else { "decided" },
+                "stillToldIn": places.len(),
+                "places": places.iter().take(MAX_PLACES).map(|place| json!({
+                    "id": place.id, "name": place.name, "published": place.published,
+                    "sentences": if place.kind == crate::decisions::PlaceKind::Branch && !can_read(ctx.server, ctx.work, &place.id) {
+                        Vec::new()
+                    } else {
+                        place.hits.iter().take(3).map(|hit| clip(&hit.quote, TEXT_CHARS).0).collect::<Vec<_>>()
+                    },
+                    "sentencesCount": place.hits.len(),
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    (plot, retired)
 }
 
 fn describe(ctx: &Ctx<'_>, decision: &str, kind: &str, entry: &Value) -> Value {

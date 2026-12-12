@@ -5,23 +5,33 @@
 
 mod ai;
 mod bindings;
+mod canon;
 mod comments;
+mod decisions;
 mod dictation;
 mod engine;
 mod error;
+mod functions;
 mod index;
 mod kit;
 mod language;
 mod listen;
 mod migration;
+mod outputs;
 mod payload;
 mod planned;
+mod publication;
 mod publish;
 mod random;
 mod roots;
+mod scenes;
+mod second_reading;
 mod settings;
+mod setups;
 mod space;
 mod store;
+mod story_scenes;
+mod style;
 mod tree;
 mod voice;
 
@@ -31,9 +41,16 @@ pub use ai::chat::{
 };
 pub use ai::draft::DraftNote;
 pub use bindings::bindings;
+pub use canon::{
+    CanonDocument, CanonDocumentView, CanonHit, CanonImport, CanonLineView, CanonProposal,
+    CanonSceneView, CanonSearch, CanonSearchQuery,
+};
 pub use comments::{
     Comment, CommentAction, CommentAuthor, CommentCard, CommentEditState, CommentLabel,
     CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
+};
+pub use decisions::{
+    DecisionReport, PlaceKind, PlotDecision, RetiredFinding, RetiredHit, RetiredPlace,
 };
 pub use dictation::{
     DictationEvent, DictationFailure, DictationModel, DownloadEnd, ModelFile, ModelManifest,
@@ -42,12 +59,17 @@ pub use dictation::{
 pub use engine::UnknownNameCard;
 pub use engine::{
     CreatedTree, DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion, Engine,
-    EngineEvent, FolderEntry, FolderEntryKind, FolderPreview, KitChoice, NewTreeOptions,
-    PracticeGuide, PreviewRoot, RevealTarget, RootDecision, RootIdea, RootIdeaCard, SpaceChoice,
-    SpaceDocument, SpaceDocumentView, SystemPane, TreeDetails, TreeDraft, TreeReply, TreeTurn,
-    VoicePart, WorkForm, Zeed, ZeedField,
+    EngineEvent, ExampleCard, FolderEntry, FolderEntryKind, FolderPreview, KitChoice,
+    NewTreeOptions, PracticeGuide, PreferenceCard, PreferenceEdit, PreferencesView, PreviewRoot,
+    RevealTarget, RootDecision, RootIdea, RootIdeaCard, SpaceChoice, SpaceDocument,
+    SpaceDocumentView, SystemPane, TreeDetails, TreeDraft, TreeReply, TreeTurn, VoicePart,
+    WorkForm, Zeed, ZeedField,
 };
 pub use error::EngineError;
+pub use functions::{
+    ArcFunction, CellState, CharacterFunction, FunctionCell, FunctionPart, FunctionWarning,
+    MoveView, StoryFunctions, UnknownMove,
+};
 pub use index::live_findings;
 pub use index::{
     ConnectionProblem, CraftRow, FlatStretch, HealthFinding, IndexedCraft, KnowledgeFact, MapEdge,
@@ -72,6 +94,7 @@ pub use migration::{
     MigrationConflict, MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem,
     MigrationReport, MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
 };
+pub use outputs::OutputsReceipt;
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
     BranchNode, BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal,
@@ -85,12 +108,26 @@ pub use payload::{
     VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage,
     VoicePending, VoiceToward, VoiceView, WhereWeAre, WorkSummary, WorkView,
 };
+pub use publication::{Calendar, CalendarEntry, PublicationChange, StateReceipt, UnlockReceipt};
 pub use roots::{
     ChatRootProposal, CloseRootProposal, FilledField, NewRelation, RootFault, RootFill,
     RootProposals,
+};
+pub use scenes::{
+    PartScenes, SceneAction, SceneData, SceneField, SceneInfo, SceneKind, SceneList, SceneReceipt,
+};
+pub use second_reading::{
+    SecondReadingOutcome, SecondReadingRecord, SecondReadingSkip, SecondReadingState,
+    SecondReadingTrigger,
 };
 pub use settings::{
     DictationSettings, Font, LayoutSettings, Model, ModelSettings, Task, TaskModel, TextSettings,
     Width,
 };
+pub use setups::{SetupItem, SetupKind, StorySetups};
 pub use space::{Appearance, PlannedDelivery, VersionsState};
+pub use story_scenes::{SceneRef, SceneSuggestions, StoryWarning, StoryWarningKind, TimelineScene};
+pub use style::{
+    DialectCard, ResourceCard, ResourceHolder, ResourcePart, StyleCapsView, StyleCard, StyleReport,
+    StyleWork,
+};

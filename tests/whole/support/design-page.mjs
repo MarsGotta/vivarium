@@ -56,7 +56,7 @@ export function designHelpers() {
     if (!main) return null;
     const all = [...elements(main)];
     return (
-      all.find((e) => e.getAttribute('contenteditable') === 'true' && visible(e) && !(up(e) && up(e).isContentEditable)) ||
+      all.find((e) => (e.getAttribute('contenteditable') === 'true' || (e.getAttribute('contenteditable') === 'false' && e.classList.contains('ProseMirror'))) && visible(e) && !(up(e) && up(e).isContentEditable)) ||
       all.find((e) => e.classList && e.classList.contains('vv-prose') && visible(e)) ||
       null
     );

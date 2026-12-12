@@ -448,7 +448,7 @@ impl Engine {
         let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
         let after = store::record_snapshot(
             &space,
-            &format!("«{title}» traído a Vivarium"),
+            &format!("«{title}»{}", store::BROUGHT_IN),
             &format!("after:{folder}:{}", applying.started_at),
             &(self.now)(),
             &scope,
@@ -549,7 +549,7 @@ fn save_version_after_undo(
     let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
     store::record_snapshot(
         space,
-        &format!("«{title}» vuelve a como estaba"),
+        &format!("«{title}»{}", store::GONE_BACK),
         key,
         now,
         &scope,
@@ -751,7 +751,7 @@ const ROOT_DETAILS: [(PlanKind, &str, &str); 7] = [
 ];
 
 /// What a row of the plan becomes when it is not a root.
-const DOCUMENT_DETAILS: [(PlanKind, &str); 11] = [
+const DOCUMENT_DETAILS: [(PlanKind, &str); 12] = [
     (PlanKind::Branches, "Ramas"),
     (PlanKind::Document, "Documento del árbol"),
     (
@@ -769,6 +769,10 @@ const DOCUMENT_DETAILS: [(PlanKind, &str); 11] = [
     ),
     (PlanKind::Graph, "Una raíz por nota"),
     (PlanKind::Guide, "Guía del manuscrito · se archiva tal cual"),
+    (
+        PlanKind::Decisions,
+        "Decisiones de la trama · lo anterior que ya no se cuenta",
+    ),
 ];
 
 /// What a row of the plan becomes, in the words of the kit.
@@ -815,7 +819,7 @@ fn save_version_before(
     let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
     store::record_snapshot(
         space,
-        &format!("Antes de traer «{title}»"),
+        &format!("{}«{title}»", store::BEFORE_BRING_IN),
         &format!("before:{folder}:{started_at}"),
         started_at,
         &scope,

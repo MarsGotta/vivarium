@@ -2,16 +2,18 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { es, fill } from '../../copy/es';
 import type { RootMetrics, WorkMetrics } from '../../engine/bindings';
 import { dormantRoots, pairName, sentenceCount } from '../../rules/metrics';
+import { statusWord } from '../../rules/phrases';
 import { plannedDay } from '../../rules/planned';
 import { MetricsStore } from '../../state/metrics.store';
 import { WorkStore } from '../../state/work.store';
+import { StoryWarnings } from '../story';
 import { CrutchWords } from './crutch-words';
 
 /** The cards of Metricas.dc.html and MetricasOficio.dc.html: what the mentions index says, and the planned deliveries. */
 @Component({
   selector: 'vv-metric-cards',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CrutchWords],
+  imports: [CrutchWords, StoryWarnings],
   templateUrl: './metric-cards.html',
   styleUrl: './metric-cards.css',
 })
@@ -40,7 +42,7 @@ export class MetricCards {
   protected readonly pairs = computed(() => this.report().pairs.slice(0, 3));
   protected readonly deliveries = computed(() => (this.work.work()?.nodes ?? [])
     .filter((node) => node.planned)
-    .map((node) => ({ id: node.id, label: node.label, day: plannedDay(node.planned ?? '') })));
+    .map((node) => ({ id: node.id, label: node.label, day: plannedDay(node.planned ?? ''), state: node.status === 'approved' || node.status === 'scheduled' ? statusWord(node) : null })));
   protected readonly pairName = pairName;
 
   protected async openStretch(row: { id: string; block: number }): Promise<void> {

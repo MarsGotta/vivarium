@@ -22,6 +22,15 @@
     <ki-button variant="quaternary" size="sm" [attr.aria-pressed]="timelineOpen()" (click)="timelineToggled.emit()">
       <ki-icon slot="start" name="calendar-range" />{{ timelineCopy.title }}
     </ki-button>
+    <ki-button variant="quaternary" size="sm" [attr.aria-pressed]="canonOpen()" (click)="canonToggled.emit()">
+      <ki-icon slot="start" name="book-open" />{{ canonCopy.title }}
+    </ki-button>
+    <!-- The close of a cycle draws the three views it always had, and no more: its bar has no room for a fourth. -->
+    @if (!closingCycle()) {
+      <ki-button variant="quaternary" size="sm" [attr.aria-pressed]="calendarOpen()" (click)="calendarToggled.emit()">
+        <ki-icon slot="start" name="calendar-check" />{{ calendarCopy.title }}
+      </ki-button>
+    }
     <ki-button variant="quaternary" size="sm" [attr.aria-pressed]="metricsOpen()" (click)="toggleMetrics.emit()">
       <ki-icon slot="start" name="chart-column" />{{ metrics.title }}
     </ki-button>

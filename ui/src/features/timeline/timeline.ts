@@ -60,7 +60,8 @@ export class WorkTimeline {
     const view = this.drawing()?.view;
     if (!view) return null;
     if (!view.supported) return 'unsupported';
-    if (view.events.length || view.threads.length) return null;
+    if (view.events.length || view.threads.length || view.scenes.length) return null;
+    if (this.general() && view.parts.length) return null;
     return this.general() ? 'nothing' : 'scope';
   });
   protected readonly label = computed(() => this.copy.workTimeline);
