@@ -8,7 +8,10 @@ import { ConsistencyFinding } from './consistency-finding';
 import { CopyeditPhase } from './copyedit-phase';
 import { SameModelNotice } from './same-model-notice';
 import { CraftCard } from './craft-card';
+import { RetiredCards } from './retired-cards';
+import { StoryWarningCards } from './story-warning-cards';
 import { UnknownNameCards } from './unknown-name-cards';
+import { StoryWarnings } from '../story';
 import { NormStore } from '../../state/norm.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
@@ -16,7 +19,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-check-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiProgress, ConsistencyFinding, CopyeditPhase, CraftCard, SameModelNotice, UnknownNameCards],
+  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiProgress, ConsistencyFinding, CopyeditPhase, CraftCard, SameModelNotice, RetiredCards, StoryWarningCards, StoryWarnings, UnknownNameCards],
   templateUrl: './check-panel.html',
   styleUrl: './check-panel.css',
 })
@@ -37,6 +40,9 @@ export class CheckPanel {
 
   protected readonly countLine = computed(() => fill(this.copy.count, { n: String(this.count() + this.copyedit.count()) }));
   protected readonly publishable = computed(() => this.store.current()?.publishable === true);
+
+  /** Marking as published is offered only on a part that is not published yet. */
+  protected readonly markable = computed(() => this.publishable() && this.store.current()?.status !== 'published');
 
   protected readonly findings = computed(() => {
     const found = this.consistency.found();

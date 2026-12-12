@@ -35,6 +35,8 @@ pub(crate) struct Node {
     pub(crate) saved_status: Option<Status>,
     pub(crate) shown: Option<NodeStatus>,
     pub(crate) planned: Option<String>,
+    /// The day it was published, from its front matter.
+    pub(crate) published_on: Option<String>,
     pub(crate) dir: Option<PathBuf>,
     /// The name the author gave it, besides the kit's label.
     pub(crate) name: Option<String>,
@@ -177,7 +179,11 @@ impl Scan<'_> {
                 .join("/");
             out.push(Archived {
                 id,
-                label: level.label_for(entry.info.order.unwrap_or(1)),
+                label: entry
+                    .info
+                    .label
+                    .clone()
+                    .unwrap_or_else(|| level.label_for(entry.info.order.unwrap_or(1))),
                 level: level.clone(),
                 name: entry.info.name,
                 archived_on: entry.info.archived_on,
@@ -283,13 +289,17 @@ fn node(
         id,
         parent,
         depth,
-        label: entry.title.unwrap_or_else(|| level.label_for(number)),
+        label: entry
+            .title
+            .or(entry.info.label.clone())
+            .unwrap_or_else(|| level.label_for(number)),
         level,
         order: entry.info.order,
         number,
         saved_status: entry.info.status,
         shown: entry.info.status.map(file_status),
         planned: entry.info.planned,
+        published_on: entry.info.published_on,
         dir: entry.dir,
         name: entry.info.name,
     })
@@ -310,6 +320,8 @@ fn unconfigured_level(id: String) -> Level {
 fn file_status(status: Status) -> NodeStatus {
     match status {
         Status::Draft => NodeStatus::Draft,
+        Status::Approved => NodeStatus::Approved,
+        Status::Scheduled => NodeStatus::Scheduled,
         Status::Stable => NodeStatus::Published,
     }
 }
@@ -374,18 +386,94 @@ pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
     path.starts_with(work).then_some(path)
 }
 
-/// The branch whose file changed last, with when: the later one in tree order when two files
-/// changed at the same moment. None when the work has no branch.
+/// The branch the author last worked on, with when.
+///
+/// In a work a bring-in wrote, the files' times say nothing: the bring-in writes them one after
+/// another. There it is the branch the author's own last version saved (a version a bring-in or a
+/// close made does not count), or one saved since the bring-in was versioned and not yet in a
+/// version of its own. Elsewhere it is the file that changed last. When nothing says, or several
+/// files share the latest moment, it is the first part that is not published after the last one
+/// that is, and the last part when all are published. None when the work has no branch.
 pub(crate) fn last_changed(work: &Path, nodes: &[Node]) -> Option<(usize, u32)> {
-    nodes
+    let stamps: Vec<(usize, store::Stamp)> = nodes
         .iter()
         .enumerate()
         .filter_map(|(at, node)| {
             let stamp = store::Stamp::of(&resolve(work, &node.id)?).ok()?;
             Some((at, stamp))
         })
-        .max_by_key(|(_, stamp)| stamp.modified())
-        .map(|(at, stamp)| (at, stamp.seconds()))
+        .collect();
+    let seconds_of = |at: usize| {
+        stamps
+            .iter()
+            .find(|(found, _)| *found == at)
+            .map_or(0, |(_, stamp)| stamp.seconds())
+    };
+    let brought_in = work
+        .parent()
+        .zip(work.file_name().and_then(|name| name.to_str()))
+        .and_then(|(root, folder)| {
+            let history = store::authorship(root, folder)?;
+            history.brought_in?;
+            Some((history, folder))
+        });
+    let found = match brought_in {
+        Some((history, folder)) => after_bring_in(nodes, &history, folder, &seconds_of),
+        None => latest_file(&stamps),
+    };
+    found.or_else(|| {
+        let at = after_published(nodes)?;
+        Some((at, seconds_of(at)))
+    })
+}
+
+/// The part whose file changed last, when one did so alone: files that share the latest moment say
+/// nothing.
+fn latest_file(stamps: &[(usize, store::Stamp)]) -> Option<(usize, u32)> {
+    let latest = stamps.iter().map(|(_, stamp)| stamp.modified()).max()?;
+    let mut tied = stamps
+        .iter()
+        .filter(|(_, stamp)| stamp.modified() == latest);
+    let (at, stamp) = tied.next()?;
+    tied.next().is_none().then_some((*at, stamp.seconds()))
+}
+
+/// The part the author's own last version saved, or one saved since the bring-in was versioned.
+fn after_bring_in(
+    nodes: &[Node],
+    history: &store::Authorship,
+    folder: &str,
+    seconds_of: &dyn Fn(usize) -> u32,
+) -> Option<(usize, u32)> {
+    let brought_in = history.brought_in.unwrap_or(0);
+    nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.dir.is_none())
+        .filter_map(|(at, node)| {
+            let versioned = history.authored.get(&format!("{folder}/{}", node.id));
+            let saved = Some(seconds_of(at)).filter(|&seconds| seconds > brought_in);
+            Some((at, versioned.copied().into_iter().chain(saved).max()?))
+        })
+        .max_by_key(|&(at, time)| (time, at))
+}
+
+/// The first part that is not published after the last one that is; the first part when none is
+/// published, and the last part when every one is.
+fn after_published(nodes: &[Node]) -> Option<usize> {
+    let parts: Vec<usize> = (0..nodes.len())
+        .filter(|&at| nodes[at].dir.is_none())
+        .collect();
+    let published = |at: usize| nodes[at].saved_status == Some(Status::Stable);
+    let from = parts
+        .iter()
+        .rposition(|&at| published(at))
+        .map_or(0, |last| last + 1);
+    parts[from..]
+        .iter()
+        .copied()
+        .find(|&at| !published(at))
+        .or_else(|| parts.last().copied())
 }
 
 /// The labels from the outermost branch down to `index`.

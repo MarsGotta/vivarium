@@ -5,6 +5,9 @@
     <div class="review-summary">
       <strong>{{ openLine() }}</strong>
       <span class="vv-meta" [hidden]="!review.description()">{{ review.description() }}</span>
+      @if (reading.line(); as line) {
+        <span class="vv-meta second-reading" role="status">{{ line }}</span>
+      }
     </div>
     @if (store.labels().length) {
       <div class="review-actions" role="group" [attr.aria-label]="copy.filter">

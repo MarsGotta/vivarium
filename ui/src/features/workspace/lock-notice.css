@@ -1,0 +1,32 @@
+:host {
+  display: block;
+}
+
+.lock {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s3);
+  margin-bottom: var(--vv-s5);
+  padding: var(--vv-s3) var(--vv-s4);
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 12px;
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+}
+
+.lock ki-icon {
+  flex: none;
+  width: var(--vv-s4);
+  height: var(--vv-s4);
+  color: var(--vv-ink-3);
+}
+
+.lock-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.lock-text strong {
+  font-weight: 600;
+}

@@ -81,8 +81,8 @@ async function check() {
   if (cli === 'claude') log({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'vivarium', status: 'connected' }] });
   const tools = await mcp('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name).sort(),
-    ['begin_lens', 'list_branches', 'list_roots', 'propose_comment', 'query_graph', 'read_branch', 'read_craft_metrics',
-      'read_decisions', 'read_knowledge', 'read_root', 'read_story_state', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document']);
+    ['begin_lens', 'list_branches', 'list_roots', 'list_scenes', 'propose_comment', 'query_graph', 'read_branch', 'read_canon', 'read_character_functions', 'read_craft_metrics',
+      'read_decisions', 'read_knowledge', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon']);
   if (config.failure === 'hold') await untilReleased();
   const branch = args.at(-1).match(/branch id "([^"]+)"/)[1];
   const call = async (name, arguments_ = {}) => {
@@ -104,10 +104,16 @@ async function check() {
   assert.match(args.at(-1), /read_story_state/);
   assert.match(args.at(-1), /read_knowledge with this branch/);
   assert.match(args.at(-1), /read_timeline/);
+  assert.match(args.at(-1), /search_canon/);
+  // ...and what the scenes' times and the roots' lines already warn about, so it proposes only the indirect cases (scene-ledger-7).
+  assert.match(args.at(-1), /read_scene_checks with this branch/);
+  assert.match(args.at(-1), /read_knowledge with a scene id/);
   const state = JSON.parse(await call('read_story_state'));
   const knowledge = JSON.parse(await call('read_knowledge', { branch }));
   const timeline = JSON.parse(await call('read_timeline'));
-  writeFileSync(file(`${cli}-story`), JSON.stringify({ state, knowledge, timeline }));
+  const sceneChecks = JSON.parse(await call('read_scene_checks', { branch }));
+  const sceneKnowledge = JSON.parse(await call('read_knowledge', { branch, index: 0 }));
+  writeFileSync(file(`${cli}-story`), JSON.stringify({ state, knowledge, timeline, sceneChecks, sceneKnowledge }));
   assert.ok((await call('read_branch', { branch })).includes(config.text));
   assert.ok((await call('read_root', { root: config.root })).includes(config.evidence));
   const { branches } = JSON.parse(await call('list_branches'));

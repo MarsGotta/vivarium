@@ -1,0 +1,10 @@
+@if (cells(); as strip) {
+  <section class="strip" [attr.aria-label]="strip.title">
+    <h2>{{ strip.title }}</h2>
+    <ul class="cells">
+      @for (cell of strip.cells; track $index) {
+        <li class="cell" [attr.data-state]="cell.state" [title]="cell.label" role="img" [attr.aria-label]="cell.label"></li>
+      }
+    </ul>
+  </section>
+}

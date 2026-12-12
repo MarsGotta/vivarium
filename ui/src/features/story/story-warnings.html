@@ -1,0 +1,23 @@
+@for (group of groups(); track group.id) {
+  <section class="story-card" [attr.data-group]="group.id" [attr.aria-label]="group.title">
+    <h2 class="story-title">{{ group.title }}</h2>
+    @for (row of group.rows; track row.key) {
+      <div class="story-row">
+        <ki-status tone="warning" aria-hidden="true" />
+        <span class="story-text">
+          <span>{{ row.text }}</span>
+          @if (row.quote) {
+            <span class="vv-meta story-quote">{{ row.quote }}</span>
+          }
+          <span class="vv-meta">{{ row.fix }}</span>
+          <span class="story-actions">
+            <ki-button variant="quaternary" size="xs" (click)="openRoot(row.rootId)">{{ copy.openRoot }}</ki-button>
+            @if (row.branchId; as branch) {
+              <ki-button variant="quaternary" size="xs" (click)="openPart(branch)">{{ copy.openPart }}</ki-button>
+            }
+          </span>
+        </span>
+      </div>
+    }
+  </section>
+}

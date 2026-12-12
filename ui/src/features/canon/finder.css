@@ -1,0 +1,13 @@
+.finder {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: var(--vv-s3);
+  padding: var(--vv-s4) var(--vv-s5);
+  border-bottom: 1px solid var(--vv-line);
+}
+
+.actions {
+  display: flex;
+  gap: var(--vv-s2);
+}

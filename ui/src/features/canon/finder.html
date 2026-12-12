@@ -1,0 +1,10 @@
+<form class="finder" role="search" [attr.aria-label]="copy.finder" (submit)="submit($event)">
+  <ki-input size="sm" [label]="copy.speaker" [value]="speaker()" (input)="speaker.set(read($event))" (keydown.enter)="submit($event)" />
+  <ki-input size="sm" [label]="copy.addressee" [value]="addressee()" (input)="addressee.set(read($event))" (keydown.enter)="submit($event)" />
+  <ki-input size="sm" [label]="copy.words" [value]="words()" (input)="words.set(read($event))" (keydown.enter)="submit($event)" />
+  <ki-input size="sm" [label]="copy.scene" [value]="scene()" (input)="scene.set(read($event))" (keydown.enter)="submit($event)" />
+  <div class="actions">
+    <ki-button variant="primary" size="sm" (click)="submit($event)">{{ copy.search }}</ki-button>
+    @if (query()) { <ki-button variant="quaternary" size="sm" (click)="clear()">{{ copy.clear }}</ki-button> }
+  </div>
+</form>

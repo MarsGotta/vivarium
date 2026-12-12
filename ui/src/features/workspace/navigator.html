@@ -47,6 +47,7 @@
                 </button>
               }
               <button type="button" class="vv-row-open" [class.named]="row.name" (click)="open(row)">{{ row.label }}@if (row.name) {<span class="vv-row-sub">{{ row.name }}</span>}</button>
+              <vv-scene-toggle [row]="row" />
               @if (word(row); as status) {
                 <span class="vv-row-meta">{{ status }}</span>
               }
@@ -59,6 +60,7 @@
                 <span class="vv-drop-line" [style.left.px]="indent(row) + (row.container ? 22 : 0)" aria-hidden="true"></span>
               }
             </div>
+            <vv-scene-list [row]="row" [indent]="indent(row)" />
           }
           @if (moveFailed()) {
             <p class="vv-meta" role="status">{{ copy.moveError }}</p>

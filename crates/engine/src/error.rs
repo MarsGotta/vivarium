@@ -23,6 +23,9 @@ pub enum EngineError {
     /// A new folder would replace an existing entry.
     #[error("the folder already exists")]
     FolderTaken,
+    /// The branch's text is approved or published and locked: nothing was written.
+    #[error("the text is locked until the author unlocks it")]
+    Locked,
     /// The request does not make sense.
     #[error("invalid request: {0}")]
     Invalid(String),
@@ -40,6 +43,7 @@ impl EngineError {
             EngineError::NotFound(what) => (ErrorCode::NotFound, Some(what.clone())),
             EngineError::ExternalEditConflict => (ErrorCode::ExternalEditConflict, None),
             EngineError::FolderTaken => (ErrorCode::FolderTaken, None),
+            EngineError::Locked => (ErrorCode::Locked, None),
             EngineError::StaleComment => (ErrorCode::StaleComment, None),
             EngineError::SaveFailed(why) => (ErrorCode::SaveFailed, Some(why.clone())),
             EngineError::Invalid(why) => (ErrorCode::Invalid, Some(why.clone())),

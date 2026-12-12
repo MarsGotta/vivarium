@@ -198,7 +198,7 @@ impl Engine {
         }
     }
 
-    fn today(&self) -> String {
+    pub(super) fn today(&self) -> String {
         (self.now)().chars().take(10).collect()
     }
 

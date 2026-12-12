@@ -6,6 +6,9 @@
     @if (thread().plantedIn) { <span class="vv-meta">{{ planted() }}</span> }
     @if (thread().opened) { <span>{{ opens() }}</span> }
     @if (thread().closes) { <span>{{ closes() }}</span> }
+    @if (gap(); as found) {
+      <span class="story-gap" role="note"><strong>{{ storyCopy.spanGap }}</strong> {{ found.text }}@if (found.quote) { <span class="vv-meta">{{ found.quote }}</span> }</span>
+    }
   </div>
   <div><ki-button variant="secondary" size="sm" (click)="openRoot.emit(thread().root.id)">{{ copy.openRoot }}</ki-button></div>
 </aside>

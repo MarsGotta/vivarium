@@ -5,6 +5,8 @@ import type { BranchView, CloseDecision, CloseProposal, CycleClose, ReviewStage 
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { dayWords } from '../../rules/phrases';
+import { StoryChecksStore } from '../../state/story-checks.store';
+import { WorkStore } from '../../state/work.store';
 import { CloseProposalCard } from './close-proposal';
 import { CloseSide } from './close-side';
 import { StatusBar } from './status-bar';
@@ -20,6 +22,8 @@ import { TitleBar } from './title-bar';
 })
 export class CycleCloseScreen {
   private readonly engine = inject(Engine);
+  private readonly workStore = inject(WorkStore);
+  private readonly story = inject(StoryChecksStore);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   readonly workId = input.required<string>();
@@ -43,7 +47,7 @@ export class CycleCloseScreen {
   protected readonly now = signal(Math.floor(Date.now() / 1000));
   protected readonly groups = computed(() => {
     const proposals = this.view()?.proposals ?? [];
-    const roots = proposals.filter((proposal) => proposal.title !== null);
+    const roots = proposals.filter((proposal) => proposal.title !== null && proposal.kind !== 'function');
     return [
       { title: es.roots.tab, counted: true, items: roots, acceptable: this.pending(roots) },
       { title: es.resume.heading, counted: false, acceptable: false, items: proposals.filter((proposal) => proposal.title === null && proposal.voice === null && proposal.kind === 'root') },
@@ -121,6 +125,7 @@ export class CycleCloseScreen {
       await this.engine.decideCycleClose(this.workId(), this.branch().id, id, choice);
       if (choice.kind === 'accept') this.accepted.update((ids) => new Set(ids).add(id));
       await this.reload();
+      await this.functionsChanged(id);
     } catch (error) {
       this.notice.set(error instanceof EngineError && error.code === 'externalEditConflict'
         ? this.copy.stale : this.copy.decisionFailed);
@@ -138,6 +143,8 @@ export class CycleCloseScreen {
       await this.engine.undoProposal(this.workId(), { kind: 'close', branchId: this.branch().id }, id);
       this.accepted.update((ids) => new Set([...ids].filter((item) => item !== id)));
       await this.reload();
+      await this.story.refresh();
+      await this.workStore.openBranch(this.branch().id);
     } catch {
       this.notice.set(this.copy.undoChanged);
     } finally {
@@ -187,6 +194,14 @@ export class CycleCloseScreen {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** What a character moves is written in the part's own front matter: the editor takes the part in again. */
+  private async functionsChanged(id: string): Promise<void> {
+    const kind = this.view()?.proposals.find((proposal) => proposal.id === id)?.kind;
+    if (kind !== 'function') return;
+    await this.story.refresh();
+    await this.workStore.openBranch(this.branch().id);
   }
 
   private async reload(): Promise<CycleClose> {

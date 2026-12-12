@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { KiIcon, KiList, KiListItem } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { PracticeStore } from '../../state/practice.store';
+import { RulesStore } from '../../state/rules.store';
 import { VoiceStore } from '../../state/voice.store';
 
 /** «Lo tuyo, en todos tus árboles»: what belongs to the author whatever the tree. */
@@ -15,6 +16,18 @@ import { VoiceStore } from '../../state/voice.store';
 export class Yours {
   protected readonly voice = inject(VoiceStore);
   protected readonly practice = inject(PracticeStore);
+  protected readonly rules = inject(RulesStore);
+  protected readonly rulesCopy = es.rules;
+
+  constructor() {
+    void this.rules.refresh();
+  }
+
+  /** «Lo que has corregido · 2 por decidir»: the line of the preferences row. */
+  protected readonly preferencesNote = computed(() => {
+    const waiting = this.rules.preferences()?.proposals.length ?? 0;
+    return waiting === 0 ? this.rulesCopy.preferencesNote : fill(this.rulesCopy.preferencesNotePending, { n: String(waiting) });
+  });
   protected readonly copy = es.library;
 
   /** «Voz actual y voz ideal · una propuesta del último cierre»: the line of the voice row. */

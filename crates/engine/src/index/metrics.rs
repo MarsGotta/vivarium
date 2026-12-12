@@ -324,10 +324,7 @@ fn craft_row(node: &Node, trail: &[&Node], craft: IndexedCraft) -> CraftRow {
     CraftRow {
         id: node.id.clone(),
         label,
-        status: node.saved_status.map(|status| match status {
-            Status::Draft => BranchStatus::Draft,
-            Status::Stable => BranchStatus::Published,
-        }),
+        status: node.saved_status.map(crate::engine::branch_status),
         craft,
     }
 }

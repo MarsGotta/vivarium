@@ -131,6 +131,10 @@ pub struct BringIn {
     pub voice_words: Vec<String>,
     /// Words in the name of a file that make it the author's practice guide.
     pub practice_guide_words: Vec<String>,
+    /// Words in the name of a file that make it a log of what the author learned or prefers.
+    pub learnings_words: Vec<String>,
+    /// The kinds of scene the author's preference rules name.
+    pub scene_kinds: Vec<String>,
     /// Titles of the section of a guide whose first paragraph says what the author practises now.
     pub practice_now_sections: Vec<String>,
     /// The folder each root type is kept in, under `roots/`.
@@ -145,6 +149,24 @@ pub struct BringIn {
     pub practice_now: String,
     /// What a new practice guide holds.
     pub practice_seed: String,
+    /// How the author's list of retired phrases is found and read.
+    pub retired: RetiredWords,
+}
+
+/// Where an author may keep a list of the phrases they retired, and the words that name each part of
+/// an entry of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RetiredWords {
+    /// The files that hold such a list, inside the folder or in the space beside it.
+    pub files: Vec<String>,
+    /// The words that name the retired phrase of an entry.
+    pub phrase_keys: Vec<String>,
+    /// The words that name why it was retired.
+    pub reason_keys: Vec<String>,
+    /// The words that name the day it was retired.
+    pub since_keys: Vec<String>,
+    /// The words that name what holds now.
+    pub now_keys: Vec<String>,
 }
 
 impl BringIn {

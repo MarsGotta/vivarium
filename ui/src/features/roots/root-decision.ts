@@ -1,0 +1,127 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
+import { KiButton } from '@kimen/angular';
+import { es, fill } from '../../copy/es';
+import type { CloseDecision, ReviewStage, RetiredPlace } from '../../engine/bindings';
+import { EngineError } from '../../engine/client';
+import { Engine } from '../../engine/engine.service';
+import { DecisionChanges } from './decision-changes';
+import { DecisionPlaces } from './decision-places';
+import { RootStore } from '../../state/root.store';
+import { WorkStore } from '../../state/work.store';
+
+/**
+ * A decision's own page: every place of the work that still tells what it replaced, with its quote, and the
+ * changes Claude proposes for them, one for each place, which the author accepts or rejects one by one.
+ * A root that is not a decision shows nothing.
+ */
+@Component({
+  selector: 'vv-root-decision',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiButton, DecisionChanges, DecisionPlaces],
+  templateUrl: './root-decision.html',
+  styleUrl: './root-decision.css',
+})
+export class RootDecision {
+  readonly rootId = input.required<string>();
+  private readonly engine = inject(Engine);
+  private readonly work = inject(WorkStore);
+  private readonly roots = inject(RootStore);
+  protected readonly copy = es.decisions.view;
+  private readonly tick = signal(0);
+  protected readonly running = signal(false);
+  protected readonly stage = signal<ReviewStage | null>(null);
+  protected readonly notice = signal<string | null>(null);
+  protected readonly saving = signal(false);
+
+  private readonly params = computed(() => {
+    const work = this.work.work()?.id;
+    const view = this.roots.view();
+    return work && view && !view.summary.malformed
+      ? { work, root: this.rootId(), revision: view.revision, tick: this.tick() }
+      : undefined;
+  });
+  protected readonly report = resource({
+    params: () => this.params(),
+    // Most roots are not decisions: the engine says so, and the page shows nothing.
+    loader: async ({ params }) => {
+      try {
+        return await this.engine.decisionReport(params.work, params.root);
+      } catch (error) {
+        if (error instanceof EngineError && error.code === 'notFound') return null;
+        throw error;
+      }
+    },
+  });
+  protected readonly proposals = resource({
+    params: () => (this.report.hasValue() && this.report.value() ? this.params() : undefined),
+    loader: ({ params }) => this.engine.propagation(params.work, params.root),
+  });
+
+  protected readonly decision = computed(() => (this.report.hasValue() ? this.report.value()?.decision ?? null : null));
+  protected readonly places = computed(() => (this.report.hasValue() ? this.report.value()?.places ?? [] : []));
+  protected readonly listed = computed(() => (this.proposals.hasValue() ? this.proposals.value() : []));
+  protected readonly summary = computed(() => {
+    const decision = this.decision();
+    const count = this.places().length;
+    if (!decision) return '';
+    if (decision.retired) return this.copy.retired;
+    if (!decision.retiredPhrases.length) return this.copy.noPhrases;
+    if (count === 0) return this.copy.clear;
+    return count === 1 ? this.copy.one : fill(this.copy.many, { count: String(count) });
+  });
+  protected readonly canPropose = computed(() => this.places().length > 0 && !this.running()
+    && !this.listed().some((item) => item.status === 'pending'));
+  protected readonly decided = computed(() => fill(this.copy.decided, {
+    accepted: String(this.listed().filter((item) => item.status === 'accepted').length),
+    total: String(this.listed().length),
+  }));
+  /** The one thing the page says about the last run or decision, when it says something. */
+  protected readonly status = computed(() => {
+    if (this.running()) return this.copy.running;
+    const notice = this.notice();
+    if (notice) return notice;
+    switch (this.stage()) {
+      case 'signedOut': case 'missing': case 'outdated': return this.copy.unavailable;
+      case 'integrityError': return this.copy.integrity;
+      case 'done': return this.listed().length ? null : this.copy.nothing;
+      case null: return null;
+      default: return this.copy.failed;
+    }
+  });
+
+  protected open(place: RetiredPlace): void {
+    if (place.kind === 'root') void this.work.openMentionRoot(place.id);
+    else void this.work.openBranch(place.id);
+  }
+
+  protected async propose(): Promise<void> {
+    const work = this.work.work()?.id;
+    if (!work || this.running()) return;
+    this.notice.set(null);
+    this.stage.set(null);
+    this.running.set(true);
+    try {
+      this.stage.set(await this.engine.runPropagation(work, this.rootId()));
+    } catch {
+      this.stage.set('error');
+    } finally {
+      this.running.set(false);
+      this.tick.update((value) => value + 1);
+    }
+  }
+
+  protected async choose(id: string, choice: CloseDecision): Promise<void> {
+    const work = this.work.work()?.id;
+    if (!work || this.saving()) return;
+    this.notice.set(null);
+    this.saving.set(true);
+    try {
+      await this.engine.decidePropagation(work, this.rootId(), id, choice);
+    } catch (error) {
+      this.notice.set(error instanceof EngineError && error.code === 'externalEditConflict' ? this.copy.stale : this.copy.decisionFailed);
+    } finally {
+      this.saving.set(false);
+      this.tick.update((value) => value + 1);
+    }
+  }
+}

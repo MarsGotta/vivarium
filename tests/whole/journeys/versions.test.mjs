@@ -347,7 +347,7 @@ test('versions-8 · recovering keeps the unversioned draft and the recovered byt
     });
     assert.ok(before.every((version) => !bytesOf(space, version.id, PART_2).equals(draft)), 'the draft is already in history');
     await readVersion(browser, AUTOMATIC);
-    // The button waits for the version's text, and for the editor to be free: a click before that does nothing.
+    // The button waits for the editor to be free: a click before that does nothing.
     await eventually(() => page(browser, 'isDisabled', 'Recuperar esta versión', 'editor'), (disabled) => disabled === false, { message: 'the recover button enabled' });
     await page(browser, 'click', 'Recuperar esta versión', 'editor');
     await eventually(() => bytes(space, PART_2), (current) => current.equals(wanted), {
@@ -362,6 +362,45 @@ test('versions-8 · recovering keeps the unversioned draft and the recovered byt
     assert.ok(bytesOf(space, after[0].id, PART_2).equals(wanted), 'the recovery is missing from history');
     assert.ok(bytesOf(space, after[1].id, PART_2).equals(draft), 'the draft is missing from history');
     assert.deepEqual(after.slice(2).map((version) => version.id), before.map((version) => version.id), 'an earlier version is gone');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+test('versions-5 · "Recuperar esta versión" is never held back while the version\'s text is read, so a click the moment the text shows is not lost', async () => {
+  // Added for versions-5 after its recovery of "Antes de la migración" failed one run in fifty: the button started
+  // disabled until the text arrived, its enabled state reached the button inside a moment after the text was
+  // drawn, and a click in that moment did nothing at all. The engine reads the version's bytes itself, so the
+  // button needs no text to be pressed.
+  const now = moment(2026, 12, 9, 15, 10);
+  const space = prepareDrawnSpace(now);
+  const before = versionsOf(space, PART_2);
+  const automatic = before.find((version) => version.subject === AUTOMATIC);
+  const wanted = bytesOf(space, automatic.id, PART_2);
+  const app = await launchVersions(space, { now });
+  try {
+    const { browser } = app;
+    await openVersions(browser);
+    await eventually(() => panelRows(browser), (rows) => rows.length === 5, { timeout: 8000, message: 'the versions list' });
+    await browser.execute(() => {
+      window.__restoreHeld = false;
+      const held = (node) => node.localName === 'ki-button' && node.textContent.includes('Recuperar esta versión') && (node.disabled === true || node.hasAttribute('disabled'));
+      new MutationObserver((records) => {
+        for (const record of records) {
+          if (held(record.target)) window.__restoreHeld = true;
+          for (const added of record.addedNodes) {
+            if (added.nodeType === 1 && (held(added) || [...added.querySelectorAll('ki-button')].some(held))) window.__restoreHeld = true;
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    });
+    await readVersion(browser, AUTOMATIC);
+    assert.equal(await browser.execute(() => window.__restoreHeld), false, 'the button to recover was disabled while the version\'s text was read');
+    await page(browser, 'click', 'Recuperar esta versión', 'editor');
+    await eventually(() => bytes(space, PART_2), (current) => current.equals(wanted), {
+      timeout: 8000, message: 'part-2.md holding the bytes the version saved',
+    });
   } finally {
     await app.close();
     removeSpace(space);

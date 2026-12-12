@@ -1,0 +1,7 @@
+@if (store.locked() && text(); as sentence) {
+  <div class="lock" role="status" [attr.aria-label]="copy.region">
+    <ki-icon name="lock" aria-hidden="true" />
+    <span class="lock-text"><strong>{{ sentence }}</strong> <span class="vv-meta">{{ failed() ? copy.failed : copy.hint }}</span></span>
+    <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="unlock()">{{ copy.unlock }}</ki-button>
+  </div>
+}

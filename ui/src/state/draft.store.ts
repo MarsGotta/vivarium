@@ -5,6 +5,7 @@ import { ChatStore } from './chat.store';
 import { CommentsStore } from './comments.store';
 import { EditorBridge } from './editor-bridge';
 import { ModelsStore } from './models.store';
+import { SecondReadingStore } from './second-reading.store';
 import { type Loaded, WorkStore } from './work.store';
 
 interface Target {
@@ -33,6 +34,7 @@ export class DraftStore {
   private readonly bridge = inject(EditorBridge);
   private readonly chat = inject(ChatStore);
   private readonly models = inject(ModelsStore);
+  private readonly secondReading = inject(SecondReadingStore);
   private readonly comments = inject(CommentsStore);
   private readonly target = computed<Target | null>(() => {
     const work = this.work.servedWork()?.id;
@@ -217,6 +219,7 @@ export class DraftStore {
         const value = await this.engine.draftAction(target.work, target.loaded.view.id, { kind: 'accept', id });
         this.show(target, value);
       });
+      void this.secondReading.afterDraft();
     } catch {
       this.notice.set('stale');
     } finally {

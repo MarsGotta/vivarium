@@ -8,6 +8,8 @@ const folder = new URL('./', import.meta.url);
 const file = (name) => new URL(name, folder);
 const config = JSON.parse(readFileSync(file('config.json')));
 const args = process.argv.slice(2);
+// What each kind of run asks the context pack for.
+const PACK_TASKS = { draft: 'write', chat: 'chat', review: 'review', close: 'close' };
 const out = (message) => console.log(JSON.stringify(message));
 const option = (name) => args[args.indexOf(name) + 1];
 // Core Foundation adds this key to a freshly launched macOS process.
@@ -126,8 +128,15 @@ async function storyTools(tool, run) {
     decisions: await answer('read_decisions'),
     knowledge: await answer('read_knowledge', { branch: config.BRANCH }),
     timeline: await answer('read_timeline'),
+    style: await answer('read_style', { branch: config.BRANCH }),
+    preferences: await answer('read_preferences', { scene: 'intimidad' }),
+    functions: await answer('read_character_functions'),
+    setups: await answer('read_setups'),
+    // The context pack of the task, in one call: what the prompts now start with.
+    pack: await answer('read_task_context', { task: PACK_TASKS[run], branch: config.BRANCH }),
   };
   if (config.BRANCH.includes('/part-')) story.craft = await answer('read_craft_metrics', { branch: config.BRANCH });
+  story.sceneChecks = await answer('read_scene_checks', config.BRANCH.includes('/part-') ? { branch: config.BRANCH } : {});
   writeFileSync(file(`story-${run}`), JSON.stringify(story));
 }
 
@@ -138,7 +147,8 @@ async function review() {
   assert.ok(args.includes('--setting-sources='));
   assert.equal(option('--tools'), '');
   const migrating = config.review.startsWith('migration');
-  if (!chatting && !migrating) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const attributing = config.review.startsWith('canon');
+  if (!chatting && !migrating && !attributing) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   writeFileSync(file('pid'), String(process.pid));
   const { mcpServers } = JSON.parse(option('--mcp-config'));
   assert.deepEqual(Object.keys(mcpServers), ['vivarium']);
@@ -163,6 +173,8 @@ async function review() {
     if (config.review.startsWith('draft-')) await draft(call, prompt);
     else await chat(call, prompt);
   } else if (migrating) await migrationTools(call);
+  else if (config.review.startsWith('propagate')) await propagateTools(call);
+  else if (attributing) await canonTools(call);
   else if (config.review.startsWith('close')) await closeTools(call);
   else if (config.review.startsWith('discuss')) await discussionTools(call);
   else await reviewTools(call);
@@ -175,7 +187,8 @@ async function draft(call, prompt) {
   const tools = await call('tools/list');
   assert.deepEqual(tools.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_draft']);
   assert.ok(tools.tools.some(({ name }) => name === 'read_voice'));
-  for (const tool of ['read_story_state', 'read_voice', 'read_work_document']) assert.ok(prompt.includes(tool), tool);
+  for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
+  assert.match(prompt, /^Draft a short passage in Spanish[^]*Start with read_task_context with task "write"/);
   await storyTools(call, 'draft');
   const branch = await call('read_branch', { branch: config.BRANCH });
   assert.equal(branch.isError, false);
@@ -206,10 +219,11 @@ async function chat(call, prompt) {
   const tools = await call('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name), [
     'list_branches', 'read_branch', 'read_where_we_are', 'read_story_state', 'list_roots', 'read_root', 'query_graph',
-    'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_craft_metrics', 'read_timeline',
+    'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_craft_metrics', 'read_timeline', 'list_scenes', 'read_scene',
+    'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups',
     'read_outline', 'propose_document', 'propose_prose',
   ]);
-  for (const tool of ['read_story_state', 'read_voice', 'read_work_document']) assert.ok(prompt.includes(tool), tool);
+  for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
   if (config.review === 'chat-disconnected') {
     out({ type: 'assistant', error: 'authentication_failed', message: { content: [] } });
     return;
@@ -281,6 +295,32 @@ async function proposeDocuments(call, graph, branches) {
 
 // Bringing in the author's folder: the agent reads it through the migration's tools and proposes the groups the
 // bible's prose holds. The bible of the legacy-tidewater fixture says what each quote is.
+// The run that attributes the lines of a canon document: it reads them, and proposes who speaks each one.
+async function canonTools(call) {
+  assert.match(args.at(-1), /read_canon/);
+  assert.match(args.at(-1), /propose_attribution/);
+  const listed = await call('tools/list');
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_roots', 'read_root', 'search_canon', 'read_canon', 'propose_attribution']);
+  assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_attribution']);
+  const read = async (name, arguments_ = {}) => {
+    const reply = await call(name, arguments_);
+    assert.equal(reply.isError, false, reply.content?.[0]?.text);
+    return JSON.parse(reply.content[0].text);
+  };
+  const { documents } = await read('read_canon');
+  const document = documents[0].document;
+  const { lines } = await read('read_canon', { document });
+  writeFileSync(file('canon-read'), JSON.stringify(lines));
+  const open = lines.filter((line) => line.speaker === null);
+  const narrator = open.map((line) => ({
+    line: line.line, speaker: 'Narradora', addressee: null, reason: 'Describe la escena entre dos líneas con voz.',
+  }));
+  // A line the document does not have is refused by the engine and never kept.
+  narrator.push({ line: 'l9999', speaker: 'Nadie', addressee: null, reason: 'No existe.' });
+  assert.equal((await call('propose_attribution', { attributions: narrator })).isError, false);
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'Propuestas hechas.' });
+}
+
 async function migrationTools(call) {
   if (config.review === 'migration-real') return migrationRealTools(call);
   const tool = reportingTools(call);
@@ -360,6 +400,38 @@ function reportingTools(call) {
   };
 }
 
+// What a propagation does: it reads the decision and where its old version is still told, tries three changes the
+// engine must refuse, and proposes one change for each of the four places, in the author's voice.
+async function propagateTools(call) {
+  const tool = reportingTools(call);
+  const prompt = args.at(-1);
+  assert.ok(prompt.includes('propose_change') && prompt.includes('Nora espera sola'));
+  const decisions = await tool('read_decisions', {});
+  writeFileSync(file('decisions'), decisions.content[0].text);
+  const decision = 'roots/decisions/nora-espera-sola.md';
+  assert.match((await tool('read_root', { root: decision })).content[0].text, /Nora espera sola/);
+  assert.equal((await tool('read_branch', { branch: config.BRANCH })).isError, false);
+  const propose = (path, quote, replacement) => tool('propose_change', { path, quote, replacement });
+  const part = config.BRANCH;
+  const first = 'Iris esperaba con Nora, sin decir nada.';
+  const refused = [
+    await propose(part, 'Durante un rato solo se oyó el agua', 'Otra cosa.'),
+    await propose(part, first, 'Iris esperaba con Nora, callada.'),
+    await propose('../fuera.md', first, 'Nora espera.'),
+    await propose('/etc/passwd', first, 'Nora espera.'),
+  ].map((answer) => answer.isError === true);
+  writeFileSync(file('refused'), JSON.stringify(refused));
+  if (config.review === 'propagate-hold') await waitFor('finish');
+  const made = [
+    await propose(part, first, 'Nora esperaba sola, sin decir nada.'),
+    await propose('branches/ep3-harvest-festival/ch-05-iris/part-1.md', 'Las dos esperaban juntas en la verja.', 'Nora esperaba sola en la verja.'),
+    await propose('outline.md', 'Las dos esperaban juntas.', 'Nora espera sola.'),
+    await propose('roots/characters/iris.md', 'En el muelle, Iris esperaba con Nora hasta que salía el ferry.', 'Iris no sube al muelle: Nora espera sola hasta que sale el ferry.'),
+  ].map((answer) => answer.isError === false);
+  writeFileSync(file('proposed'), JSON.stringify(made));
+  out({ type: 'result', subtype: 'success', is_error: false });
+}
+
 async function closeTools(call) {
   const tool = reportingTools(call);
   const root = 'roots/characters/iris.md';
@@ -389,8 +461,17 @@ async function closeTools(call) {
     ? 'Nora no suelta las cartas;\r\nIris ha visto el cordel asomar\r\ndel abrigo.'
     : 'Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo.';
   assert.equal((await propose('where-we-are.md', old, state)).isError, false);
+  if (config.review === 'close-decision') {
+    // The part settles something about the plot: a proposal without phrases is refused, one with them is kept.
+    const decision = { title: 'La barca se hunde', decision: 'La barca se hunde en el episodio 2.', replaces: 'La barca seguía a flote.' };
+    const refused = await tool('propose_decision', { ...decision, retired_phrases: [] });
+    const kept = await tool('propose_decision', { ...decision, retired_phrases: ['la barca a flote'], why: 'Lo decidió la autora.' });
+    writeFileSync(file('decision'), JSON.stringify([refused.isError === true, kept.isError === false]));
+  }
   if (config.review.startsWith('close-voice')) await voiceTools(tool);
   if (config.review.startsWith('close-plan')) await planTools(tool);
+  if (config.review.startsWith('close-function')) await functionTools(tool);
+  if (config.review === 'close-thread') await threadTools(tool);
   out({ type: 'result', subtype: 'success', is_error: false });
 }
 
@@ -416,6 +497,44 @@ async function planTools(tool) {
   writeFileSync(file('practice-kept'), JSON.stringify(practice.isError === false));
   const again = await tool('propose_practice_entry', { entry });
   writeFileSync(file('practice-repeat-same-card'), JSON.stringify(again.isError === false));
+}
+
+// What the close's agent does about what the story plants: it reads the setups (and is refused an argument) and proposes,
+// with the ordinary proposal on the root of a thread, where the thread should come back.
+async function threadTools(tool) {
+  const setups = await tool('read_setups', {});
+  writeFileSync(file('setups-read'), setups.content[0].text);
+  writeFileSync(file('setups-refused'), JSON.stringify((await tool('read_setups', { root: '../x' })).isError === true));
+  const root = 'roots/threads/carta.md';
+  const read = await tool('read_root', { root });
+  if (read.isError) return;
+  const quote = 'La carta que Nora guarda.';
+  const kept = await tool('propose_change', { path: root, quote, replacement: `${quote}\n\nNora volverá a abrir la carta antes del final del episodio.` });
+  writeFileSync(file('thread-kept'), JSON.stringify(kept.isError === false));
+}
+
+// What the close's agent does about what the characters move: it reads the strip of the earlier parts and proposes one
+// line for Nora in the arc of the thaw; a character the work does not have, an arc it does not have and an id that leaves
+// the work are refused, and the same line twice is one card.
+async function functionTools(tool) {
+  const read = await tool('read_character_functions', {});
+  writeFileSync(file('functions-read'), read.content[0].text);
+  assert.equal((await tool('read_character_functions', { character: '../tidewater/index.md' })).isError, true);
+  assert.equal((await tool('read_character_functions', { character: '/etc/passwd' })).isError, true);
+  const line = { character: 'Nora', arc: 'El deshielo', moves: 'le devuelve la llave' };
+  const kept = await tool('propose_function', line);
+  writeFileSync(file('function-kept'), JSON.stringify(kept.isError === false));
+  const again = await tool('propose_function', line);
+  writeFileSync(file('function-repeat-same-card'), JSON.stringify(again.isError === false));
+  const refused = [
+    { character: 'Fantasma', moves: 'algo' },
+    { character: 'Nora', arc: 'Un arco que no existe', moves: 'algo' },
+    { character: '../fuera.md', moves: 'algo' },
+    { character: '/etc/passwd', moves: 'algo' },
+  ];
+  const answers = [];
+  for (const proposal of refused) answers.push((await tool('propose_function', proposal)).isError === true);
+  writeFileSync(file('function-refused'), JSON.stringify(answers));
 }
 
 // What the close's agent does about the author's voice: it reads both voices, quotes the part for a
@@ -450,7 +569,7 @@ async function reviewTools(call) {
   if (config.review === 'hold') await waitFor('resume');
   // The real model asks for «Dónde estamos» even where the work has none; that is an answer, not an error.
   assert.equal((await tool('read_where_we_are', {})).isError, false);
-  assert.ok(args.at(-1).includes('read_story_state') && args.at(-1).includes('read_decisions'));
+  assert.ok(args.at(-1).includes('read_task_context') && args.at(-1).includes('read_story_state') && args.at(-1).includes('read_decisions'));
   await storyTools(tool, 'review');
   // It also looks at another part for context; the review refuses it and goes on.
   assert.equal((await tool('read_branch', { branch: branch.replace('part-2', 'part-1') })).isError, true);
@@ -477,6 +596,8 @@ async function reviewTools(call) {
     rationale: config.RATIONALE, proposal: config.PROPOSAL, root,
   });
   assert.equal(kept.isError, false);
+  // An independent second reading goes through every lens, in a fresh context, and its findings are comments only.
+  if (args.at(-1).startsWith('This is an independent second reading')) writeFileSync(file('second-reading'), args.at(-1));
   if (config.review === 'selection') {
     const receipt = JSON.parse(kept.content[0].text);
     assert.ok(typeof receipt.id === 'string' && receipt.id.length > 0);

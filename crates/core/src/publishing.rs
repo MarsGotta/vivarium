@@ -1,5 +1,6 @@
 use crate::blocks::fixed_is_prose;
 use crate::inline::publishing_runs;
+use crate::scenes::{MarkerBlock, marker_block};
 use crate::{BlockKind, Document, Run};
 
 const PARAGRAPH: &str = "<p style=\"white-space:break-spaces\">";
@@ -21,25 +22,24 @@ impl Document {
         let mut plain = String::new();
         let mut html = String::from("<meta charset=\"utf-8\">");
         let mut previous = self.body_start;
+        let mut skip_gap = false;
         for block in self.blocks() {
-            plain.push_str(&self.source()[previous..block.span.start]);
-            let source = self.text_of(block);
-            match block.kind {
-                BlockKind::Paragraph => paragraph(&publishing_runs(source), &mut plain, &mut html),
-                BlockKind::Fixed { rule: true } => {
-                    plain.push_str(source);
-                    html.push_str("<hr>");
-                }
-                BlockKind::Fixed { rule: false } if fixed_is_prose(source) => {
-                    paragraph(&publishing_runs(source), &mut plain, &mut html);
-                }
-                BlockKind::Fixed { rule: false } => {
-                    plain.push_str(source);
-                    html.push_str(PARAGRAPH);
-                    escape_html(source, &mut html);
-                    html.push_str("</p>");
-                }
+            if !skip_gap {
+                plain.push_str(&self.source()[previous..block.span.start]);
             }
+            skip_gap = false;
+            let source = self.text_of(block);
+            // A scene marker is the author's bookkeeping: what is published carries none.
+            let source = match marker_block(block.kind, source) {
+                MarkerBlock::Alone => {
+                    previous = block.span.end;
+                    skip_gap = true;
+                    continue;
+                }
+                MarkerBlock::WithBreak => source.lines().next().unwrap_or_default(),
+                MarkerBlock::No => source,
+            };
+            block_copy(block.kind, source, &mut plain, &mut html);
             previous = block.span.end;
         }
         plain.push_str(&self.source()[previous..]);
@@ -52,6 +52,26 @@ impl Document {
             plain,
             html,
             minutes,
+        }
+    }
+}
+
+/// One block of the body, as plain text and as HTML.
+fn block_copy(kind: BlockKind, source: &str, plain: &mut String, html: &mut String) {
+    match kind {
+        BlockKind::Paragraph => paragraph(&publishing_runs(source), plain, html),
+        BlockKind::Fixed { rule: true } => {
+            plain.push_str(source);
+            html.push_str("<hr>");
+        }
+        BlockKind::Fixed { rule: false } if fixed_is_prose(source) => {
+            paragraph(&publishing_runs(source), plain, html);
+        }
+        BlockKind::Fixed { rule: false } => {
+            plain.push_str(source);
+            html.push_str(PARAGRAPH);
+            escape_html(source, html);
+            html.push_str("</p>");
         }
     }
 }
@@ -73,7 +93,7 @@ fn paragraph(runs: &[Run], plain: &mut String, html: &mut String) {
     html.push_str("</p>");
 }
 
-fn escape_html(text: &str, html: &mut String) {
+pub(crate) fn escape_html(text: &str, html: &mut String) {
     let mut chars = text.chars().peekable();
     while let Some(ch) = chars.next() {
         match ch {

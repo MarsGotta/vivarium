@@ -1,4 +1,4 @@
-// gdd:order-1, order-2, order-3, order-4, order-5, order-6
+// gdd:order-1, order-2, order-3, order-4, order-5, order-6, order-8
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -164,7 +164,11 @@ test('order-6 · show local plan, practice, and root context on an unfinished br
 
   await withWork(space, async (browser) => {
     await openMentionBranch(browser);
-    const card = () => browser.execute(() => document.querySelector('vv-prepare-card')?.innerText);
+    // The plan is formatted text inside a Kimen element's shadow tree, which innerText leaves out.
+    const card = () => browser.execute(() => {
+      const card = document.querySelector('vv-prepare-card');
+      return card ? `${card.innerText}\n${card.querySelector('ki-markdown')?.shadowRoot?.textContent ?? ''}` : undefined;
+    });
     const noraKnows = (value) => value?.split('\n').some((line) => line.includes('Nora Vance') && line.includes('sabe de Las cartas'));
     const prepared = await eventually(card, noraKnows);
     for (const copy of ['Preparar', 'Plan del episodio', 'El pueblo prepara', 'Quién sale', 'Nora Vance', 'Iris Calloway', 'sabe de Las cartas', 'no sabe de Las cartas', 'Practicar', 'Subtexto en el diálogo.']) {
@@ -192,5 +196,38 @@ test('order-6 · say so when the record of where parts moved cannot be read', as
     await openMentionBranch(browser);
     await eventually(() => browser.execute(() => document.querySelector('vv-prepare-card')?.innerText),
       (value) => value?.includes('No se pudo leer dónde se movieron las partes'));
+  });
+});
+
+test('order-8 · the episode plan is read as formatted text, never as HTML', async () => {
+  const space = mentionSpace();
+  const plan = 'tidewater/branches/ep3-harvest-festival/branch.md';
+  const before = bytes(space, plan).toString();
+  writeFileSync(path.join(space, plan), `${before}\n**Cuándo.** El día de la fiesta, *al anochecer*.\n\n- Iris llega\n- Nora espera\n\n> Una cita del plan\n\n<img src=x onerror="window.__ran = true"><b>cruda</b>\n`);
+  const after = bytes(space, plan);
+  await withWork(space, async (browser) => {
+    await openMentionBranch(browser);
+    const shown = await eventually(() => browser.execute(() => {
+      const root = document.querySelector('vv-prepare-card ki-markdown');
+      const shadow = root?.shadowRoot ?? root;
+      return shadow ? {
+        text: shadow.textContent,
+        strong: [...shadow.querySelectorAll('strong, b')].map((node) => node.textContent),
+        em: [...shadow.querySelectorAll('em, i')].map((node) => node.textContent),
+        items: [...shadow.querySelectorAll('li')].map((node) => node.textContent.replace(/^[\s•]+/, '').trim()),
+        quote: shadow.querySelector('blockquote')?.textContent.trim() ?? null,
+        injected: Boolean(shadow.querySelector('img, script')),
+        ran: window.__ran === true,
+      } : null;
+    }), (value) => value?.text.includes('Iris llega'), { message: 'the formatted plan' });
+    assert.ok(shown.strong.includes('Cuándo.'), JSON.stringify(shown.strong));
+    assert.ok(shown.em.includes('al anochecer'), JSON.stringify(shown.em));
+    assert.deepEqual(shown.items, ['Iris llega', 'Nora espera']);
+    assert.equal(shown.quote, 'Una cita del plan');
+    assert.ok(!shown.text.includes('**') && !shown.text.includes('> Una'), shown.text);
+    assert.ok(shown.text.includes('<img src=x'), 'the tag shows as text');
+    assert.equal(shown.injected, false);
+    assert.equal(shown.ran, false);
+    assert.deepEqual(bytes(space, plan), after, 'the plan file is not changed by reading it');
   });
 });

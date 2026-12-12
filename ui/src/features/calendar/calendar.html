@@ -1,0 +1,62 @@
+<main class="calendar" [attr.aria-label]="copy.heading">
+  @if (layout(); as shown) {
+    @if (empty()) {
+      <ki-empty-state class="message empty" icon-name="calendar-check" [heading]="copy.empty" role="status">{{ copy.emptyBody }}</ki-empty-state>
+    } @else {
+      <div class="scroll">
+        <p class="vv-meta note">{{ copy.note }}</p>
+        @for (month of shown.months; track month.key) {
+          <section class="month" [attr.aria-label]="month.label">
+            <h2 class="month-title">{{ month.label }}</h2>
+            <div class="grid" role="grid">
+              <div class="row heads" role="row">
+                @for (head of heads; track head) {
+                  <span class="head vv-meta" role="columnheader">{{ head }}</span>
+                }
+              </div>
+              @for (week of month.weeks; track $index) {
+                <div class="row" role="row">
+                  @for (cell of week; track $index) {
+                    @if (cell; as day) {
+                      <div class="day" role="gridcell" [class.has-parts]="day.entries.length > 0" [attr.data-date]="day.date">
+                        <span class="number">{{ day.day }}</span>
+                        @for (entry of day.entries; track entry.branchId) {
+                          <button type="button" class="entry" [attr.data-state]="entry.status" [attr.aria-label]="name(entry)" (click)="openPart.emit(entry.branchId)">
+                            <span class="entry-label">{{ entry.label }}</span>
+                            <span class="entry-state">{{ state(entry) }}</span>
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      <div class="day blank" role="gridcell" aria-hidden="true"></div>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          </section>
+        }
+        @if (shown.undated.length > 0) {
+          <section class="month undated" [attr.aria-label]="copy.undated">
+            <h2 class="month-title">{{ copy.undated }}</h2>
+            <div class="list">
+              @for (entry of shown.undated; track entry.branchId) {
+                <button type="button" class="entry wide" [attr.data-state]="entry.status" [attr.aria-label]="name(entry)" (click)="openPart.emit(entry.branchId)">
+                  <span class="entry-label">{{ entry.label }}</span>
+                  <span class="entry-state">{{ state(entry) }}</span>
+                </button>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    }
+  } @else if (calendar.error()) {
+    <div class="message" role="status">
+      <p>{{ copy.failed }}</p>
+      <ki-button size="sm" variant="secondary" (click)="calendar.reload()">{{ copy.retry }}</ki-button>
+    </div>
+  } @else {
+    <p class="message vv-meta" role="status">{{ copy.loading }}</p>
+  }
+</main>

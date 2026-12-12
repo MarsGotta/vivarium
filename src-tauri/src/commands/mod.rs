@@ -47,40 +47,92 @@ macro_rules! area {
 }
 
 mod agents;
+mod canon;
+mod decisions;
 mod language;
 mod library;
+mod publication;
 mod roots;
+mod scenes;
 mod settings;
 mod shell;
+mod story;
 mod workspace;
 
-/// Every command the UI may call.
-pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+/// Whether `name` is a command of the areas `first_areas` runs.
+fn is_first(name: &str) -> bool {
+    agents::NAMES.contains(&name)
+        || canon::NAMES.contains(&name)
+        || decisions::NAMES.contains(&name)
+        || language::NAMES.contains(&name)
+        || library::NAMES.contains(&name)
+}
+
+/// Runs the commands of the first areas.
+fn first_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     let agents = agents::handler();
+    let canon = canon::handler();
+    let decisions = decisions::handler();
     let language = language::handler();
     let library = library::handler();
-    let roots = roots::handler();
-    let settings = settings::handler();
-    let shell = shell::handler();
-    let workspace = workspace::handler();
     move |invoke| {
         let name = invoke.message.command();
         if agents::NAMES.contains(&name) {
             agents(invoke)
+        } else if canon::NAMES.contains(&name) {
+            canon(invoke)
+        } else if decisions::NAMES.contains(&name) {
+            decisions(invoke)
         } else if language::NAMES.contains(&name) {
             language(invoke)
         } else if library::NAMES.contains(&name) {
             library(invoke)
+        } else {
+            false
+        }
+    }
+}
+
+/// Runs the commands of the last areas.
+fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    let publication = publication::handler();
+    let roots = roots::handler();
+    let scenes = scenes::handler();
+    let settings = settings::handler();
+    let shell = shell::handler();
+    let story = story::handler();
+    let workspace = workspace::handler();
+    move |invoke| {
+        let name = invoke.message.command();
+        if publication::NAMES.contains(&name) {
+            publication(invoke)
         } else if roots::NAMES.contains(&name) {
             roots(invoke)
+        } else if scenes::NAMES.contains(&name) {
+            scenes(invoke)
         } else if settings::NAMES.contains(&name) {
             settings(invoke)
         } else if shell::NAMES.contains(&name) {
             shell(invoke)
+        } else if story::NAMES.contains(&name) {
+            story(invoke)
         } else if workspace::NAMES.contains(&name) {
             workspace(invoke)
         } else {
             false
+        }
+    }
+}
+
+/// Every command the UI may call.
+pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    let first = first_areas();
+    let last = last_areas();
+    move |invoke| {
+        if is_first(invoke.message.command()) {
+            first(invoke)
+        } else {
+            last(invoke)
         }
     }
 }

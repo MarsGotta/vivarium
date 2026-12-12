@@ -1,0 +1,44 @@
+<header class="bar" data-tauri-drag-region>
+  <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+  <button type="button" class="crumb-home" [attr.aria-label]="common.back" (click)="rules.hide()">{{ author() }}</button>
+  <span class="crumb-separator">/</span>
+  <span class="crumb-here">{{ copy.title }}</span>
+  <div class="grow" data-tauri-drag-region></div>
+</header>
+<main>
+  <div class="content">
+    <div class="intro">
+      <h1>{{ copy.title }}</h1>
+      <p>{{ copy.intro }}</p>
+      <p class="help">{{ copy.help }}</p>
+    </div>
+    <p class="vv-meta" role="status" [hidden]="!rules.failed()">{{ common.failed }}</p>
+    @if (refusal(); as refused) { <p class="vv-meta" role="alert">{{ refused }}</p> }
+    @if (rules.caps(); as view) {
+      <section>
+        <h2>{{ copy.everywhere }}</h2>
+        <span class="vv-meta">{{ copy.everywhereHint }}</span>
+        <label class="form">{{ label(copy.everywhere) }}
+          <textarea rows="6" [value]="text('', view.everywhere)" (input)="type('', $event)" spellcheck="false"></textarea>
+        </label>
+        <div class="form-actions">
+          <ki-button variant="secondary" size="xs" [disabled]="rules.busy()" (click)="save('', null, view.everywhere)">{{ common.save }}</ki-button>
+          @if (saved() === '') { <span class="vv-meta" role="status">{{ copy.saved }}</span> }
+        </div>
+      </section>
+      @for (work of view.works; track work.id) {
+        <section>
+          <h2>{{ work.title }}</h2>
+          <span class="vv-meta">{{ dialect(work.dialect) }}</span>
+          <label class="form">{{ label(work.title) }}
+            <textarea rows="4" [value]="text(work.id, work.text)" (input)="type(work.id, $event)" spellcheck="false"></textarea>
+          </label>
+          <div class="form-actions">
+            <ki-button variant="secondary" size="xs" [disabled]="rules.busy()" (click)="save(work.id, work.id, work.text)">{{ common.save }}</ki-button>
+            @if (saved() === work.id) { <span class="vv-meta" role="status">{{ copy.saved }}</span> }
+          </div>
+        </section>
+      }
+    }
+  </div>
+</main>

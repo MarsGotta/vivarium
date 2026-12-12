@@ -15,6 +15,14 @@ import { es } from '../../copy/es';
         </ki-icon-button>
       </ki-tooltip>
     }
+    @if (canScene()) {
+      <ki-tooltip [label]="scenes.newSceneHint" placement="bottom">
+        <ki-icon-button variant="quaternary" size="sm" [label]="scenes.newScene" [disabled]="busy()"
+          (click)="sceneRequested.emit()">
+          <ki-icon name="between-vertical-end" />
+        </ki-icon-button>
+      </ki-tooltip>
+    }
     <ki-icon-button variant="quaternary" size="sm" [label]="focus.enter" [disabled]="busy()"
       (click)="focusRequested.emit()">
       <ki-icon name="maximize-2" />
@@ -25,8 +33,12 @@ import { es } from '../../copy/es';
 export class EditorActions {
   readonly canListen = input.required<boolean>();
   readonly busy = input.required<boolean>();
+  /** Whether the part in the editor can have a scene started in it. */
+  readonly canScene = input(false);
+  readonly sceneRequested = output();
   readonly listenRequested = output();
   readonly focusRequested = output();
   protected readonly listen = es.listen;
   protected readonly focus = es.focus;
+  protected readonly scenes = es.scenes;
 }

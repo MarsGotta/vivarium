@@ -28,6 +28,8 @@ pub(super) fn snapshot(ctx: &Ctx<'_>) -> Value {
             json!({
                 "id": fact.node.id, "label": fact.node.label, "level": fact.node.level.id,
                 "depth": fact.node.depth, "status": fact.status(),
+                "plannedFor": fact.node.planned, "publishedOn": fact.node.published_on,
+                "locked": fact.node.saved_status.is_some_and(vivarium_core::Status::is_locked),
                 "words": fact.words, "savedAt": fact.saved_day(),
             })
         })
@@ -37,13 +39,53 @@ pub(super) fn snapshot(ctx: &Ctx<'_>) -> Value {
         "kit": ctx.server.kit.id,
         "tree": tree,
         "treeTruncated": facts.len() > MAX_BRANCHES,
+        "calendar": calendar(ctx, &facts),
         "currentPart": current_part(ctx, &facts),
         "whereWeAre": where_we_are(ctx, &facts),
         "openComments": open_comments(ctx, &facts),
         "pendingProposals": pending(ctx, &facts),
         "health": health(ctx),
         "threads": threads(ctx),
+        "decisionsNotPropagated": not_propagated(ctx),
     })
+}
+
+/// The plot decisions whose replaced version is still told somewhere, with how many places.
+fn not_propagated(ctx: &Ctx<'_>) -> Value {
+    let Some(config) = crate::kit::decisions(&ctx.server.kit) else {
+        return json!([]);
+    };
+    let told: Vec<Value> = crate::decisions::plot_decisions(ctx.work, &config)
+        .iter()
+        .filter_map(|decision| {
+            let places = crate::decisions::places(ctx.work, &ctx.server.kit, &config, decision);
+            (!places.is_empty()).then(
+                || json!({ "id": decision.id, "name": decision.name, "places": places.len() }),
+            )
+        })
+        .collect();
+    json!(told)
+}
+
+/// The approved, scheduled and published parts with their days: the same state the app's calendar
+/// shows, read from each part's front matter.
+fn calendar(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
+    let nodes: Vec<_> = facts.iter().map(|fact| fact.node.clone()).collect();
+    let calendar = crate::publication::calendar(&nodes, ctx.server.kit.publishable_level.as_ref());
+    json!(
+        calendar
+            .entries
+            .iter()
+            .map(|entry| json!({
+                "branch": entry.branch_id, "label": entry.label, "date": entry.date,
+                "status": match entry.status {
+                    crate::payload::BranchStatus::Approved => "approved",
+                    crate::payload::BranchStatus::Scheduled => "scheduled",
+                    _ => "published",
+                },
+            }))
+            .collect::<Vec<_>>()
+    )
 }
 
 /// The publishable branches: the last one published, the next draft, and the plan of its episode.
@@ -179,7 +221,7 @@ fn health(ctx: &Ctx<'_>) -> Value {
 
 /// What the story has left open (its threads), and what was planted in one part and has not come
 /// back, as the metrics count it.
-fn threads(ctx: &Ctx<'_>) -> Value {
+pub(super) fn threads(ctx: &Ctx<'_>) -> Value {
     let open = open_threads(ctx);
     let Some(metrics) = work_metrics(ctx) else {
         return json!({ "plantedNotReturned": [], "open": open });

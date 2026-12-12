@@ -5,6 +5,7 @@ pub use maps::{
     KnowledgeFact, MapEdge, MapEdgeKind, MapFact, MapGroup, MapKnowledge, MapNode, MapView,
     Placement, RootKnowledge, ThreadState, Timeline, TimelineEvent, TimelinePart, TimelineThread,
 };
+pub(crate) use maps::{alias_lines, known_lines};
 pub(crate) use maps::{
     declarations as map_declarations, read_knowledge, read_map, read_timeline,
     timeline_declarations,

@@ -1,0 +1,39 @@
+@if (position(); as place) {
+  <form #form popover="manual" class="vv-pop popover" role="dialog" [attr.aria-label]="title()"
+    [style.left.px]="place.left" [style.top.px]="place.top" (submit)="$event.preventDefault(); save()">
+    <span class="popover-title">{{ title() }}</span>
+    <ki-input size="sm" [attr.label]="copy.when" [label]="copy.when" [attr.help-text]="copy.whenHint" [helpText]="copy.whenHint" [value]="fields().when" [disabled]="busy()" (input)="set('when', $event)" />
+    <ki-input size="sm" [attr.label]="copy.place" [label]="copy.place" [value]="fields().place" [disabled]="busy()" (input)="set('place', $event)" />
+    @if (placeChoices().length) {
+      <div class="choices" role="group" [attr.aria-label]="suggest.place">
+        @for (name of placeChoices(); track name) {
+          <ki-button type="button" variant="outline" size="xs" [disabled]="busy()" [attr.aria-label]="useLabel(name)" (click)="usePlace(name)">{{ name }}</ki-button>
+        }
+      </div>
+    }
+    <ki-input size="sm" [attr.label]="copy.present" [label]="copy.present" [attr.help-text]="copy.presentHint" [helpText]="copy.presentHint" [value]="fields().present" [disabled]="busy()" (input)="set('present', $event)" />
+    @if (presentChoices().length) {
+      <div class="choices" role="group" [attr.aria-label]="suggest.present">
+        @for (name of presentChoices(); track name) {
+          <ki-button type="button" variant="outline" size="xs" [disabled]="busy()" [attr.aria-label]="addLabel(name)" (click)="addPresent(name)">{{ name }}</ki-button>
+        }
+      </div>
+    }
+    <ki-select size="sm" [label]="copy.kind" [value]="fields().kind" [disabled]="busy()" (change)="chooseKind($event)">
+      <ki-option value="">{{ copy.kindNone }}</ki-option>
+      @for (kind of scenes.kinds(); track kind.id) {
+        <ki-option [value]="kind.id">{{ kind.label }}</ki-option>
+      }
+    </ki-select>
+    <span class="vv-meta">{{ copy.note }}</span>
+    <div class="actions">
+      <ki-button type="button" variant="primary" size="sm" [disabled]="!dirty() || busy()" (click)="save()">{{ copy.save }}</ki-button>
+      @if (canJoin()) {
+        <ki-button type="button" variant="quaternary" size="sm" [disabled]="busy()" (click)="join()">{{ copy.join }}</ki-button>
+      }
+    </div>
+    @if (failed()) {
+      <span class="vv-meta" role="status">{{ copy.failed }}</span>
+    }
+  </form>
+}

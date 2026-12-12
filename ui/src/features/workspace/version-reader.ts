@@ -15,7 +15,7 @@ import { VersionProse } from './version-prose';
       <span class="version-text"><strong>{{ version().name }}</strong>{{ ' ' }}<span class="version-dim">· {{ copy.readOnly }}</span></span>
       <div class="grow"></div>
       <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="back.emit()">{{ copy.back }}</ki-button>
-      <ki-button variant="primary" size="sm" [disabled]="version().blocks === null || busy()" (click)="restore.emit()">{{ copy.restore }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="version().issue === 'unreadable' || busy()" (click)="restore.emit()">{{ copy.restore }}</ki-button>
     </div>
     <div class="version-body">
       <div class="version-column">

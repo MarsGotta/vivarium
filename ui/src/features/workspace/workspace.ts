@@ -15,7 +15,9 @@ import { ListenStore } from '../../state/listen.store';
 import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
 import { WorkMap } from '../maps';
+import { WorkCalendar } from '../calendar';
 import { WorkTimeline } from '../timeline';
+import { WorkCanon } from '../canon';
 import { MetricsPane } from '../metrics';
 import { RootDialogs, RootNameDialog, RootPane } from '../roots';
 import { ColumnHandle } from './column-handle';
@@ -27,7 +29,7 @@ import { DictationPill } from './dictation-pill';
 import { EditorPane } from './editor-pane';
 import { Navigator } from './navigator';
 import { Panel } from './panel';
-import { PublishDialog } from './publish-dialog';
+import { PublicationDialogs } from './publication-dialogs';
 import { ReviewDialog } from './review-dialog';
 import { StatusBar } from './status-bar';
 import { TitleBar } from './title-bar';
@@ -38,7 +40,7 @@ import { Toast } from './toast';
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ListenStore, MetricsStore, DraftStore],
-  imports: [BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublishDialog, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, WorkTimeline, CycleCloseScreen, DraftDialog, DictationPill],
+  imports: [BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, WorkTimeline, WorkCanon, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
   host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'dictationShortcut($event)' },
@@ -73,13 +75,19 @@ export class Workspace {
   protected readonly mapOpen = signal(false);
   protected readonly mapScope = signal('');
   protected readonly timelineOpen = signal(false);
+  protected readonly calendarOpen = signal(false);
   protected readonly timelineScope = signal('');
+  protected readonly canonOpen = signal(false);
   /** The root card's «Abrir en el mapa» and the menus' «Ver en el mapa» open the map from wherever the author is. */
   private readonly rootPanelReset = effect(() => {
     if (!this.store.roots.active()) this.store.rootPanel.set(false);
   });
   private readonly mapRequested = effect(() => {
     if (this.store.mapRequest() && !untracked(this.mapOpen)) void this.toggleMap();
+  });
+  /** A root's «Canon» link, or any request for the lines a name speaks, opens the canon view. */
+  private readonly canonRequested = effect(() => {
+    if (this.store.canonRequest() !== null && !untracked(this.canonOpen)) void this.toggleCanon();
   });
   protected readonly title = computed(() => this.store.work()?.title ?? '');
   private readonly shell = inject(ShellActions);
@@ -88,8 +96,9 @@ export class Workspace {
     const when = (): boolean => !this.cycleClose() && !this.publication();
     const owned = [
       this.shell.register('publish', () => this.openPublish(), () => when() && this.store.current()?.publishable === true && this.store.current()?.status !== 'published'),
+      this.shell.register('outputs', () => this.openOutputs(), () => when() && this.store.current()?.publishable === true),
       this.shell.register('close', () => void this.openCycleClose(), () => when() && this.closeTarget() !== null),
-      this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.mapOpen() && !this.timelineOpen() && this.metrics.view() === null),
+      this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.mapOpen() && !this.timelineOpen() && !this.canonOpen() && !this.calendarOpen() && this.metrics.view() === null),
       this.shell.register('map', () => void this.toggleMap(), when),
       this.shell.register('metrics', () => this.toggleMetrics(), when),
       this.shell.register('reveal', () => void this.revealBranch(), () => when() && this.store.current() !== null && !this.store.roots.active()),
@@ -101,6 +110,8 @@ export class Workspace {
   protected readonly crumb = computed(() => {
     if (this.mapOpen()) return this.mapCrumb();
     if (this.timelineOpen()) return this.timelineCrumb();
+    if (this.canonOpen()) return es.canon.crumb;
+    if (this.calendarOpen()) return es.calendar.heading;
     const metrics = this.metrics.view();
     if (metrics === 'roots') return es.metrics.title;
     if (metrics === 'craft') return [es.metrics.title, es.metrics.craft].join(es.titleBar.crumbSeparator);
@@ -111,7 +122,12 @@ export class Workspace {
   protected readonly panelShown = this.store.panelShown;
 
   protected readonly cycleClose = signal<{ workId: string; branch: BranchView; justPublished: boolean } | null>(null);
-  protected readonly publication = signal<{ workId: string; branch: BranchView } | null>(null);
+  protected readonly publication = signal<{ workId: string; branch: BranchView; outputsOnly: boolean } | null>(null);
+  /** The window is covered by a question: the cycle close, the publish dialog or the outputs. */
+  protected readonly covered = computed(() => (this.publication() || this.cycleClose() ? '' : null));
+  /** A view of the work (map, timeline, calendar or metrics) stands in place of the writing row. */
+  protected readonly viewOpen = computed(() => this.mapOpen() || this.timelineOpen() || this.canonOpen() || this.calendarOpen() || this.metrics.view() !== null);
+  protected readonly calendarWork = computed(() => (this.calendarOpen() ? this.store.work()?.id ?? null : null));
 
   private writingCrumb(): string {
     const roots = this.store.roots;
@@ -173,6 +189,8 @@ export class Workspace {
   protected returnToEditor(): void {
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
+    this.canonOpen.set(false);
+    this.calendarOpen.set(false);
     this.metrics.view.set(null);
     const current = this.store.current();
     if (this.store.roots.active() && current) void this.store.openBranch(current.id);
@@ -187,6 +205,8 @@ export class Workspace {
     this.listen.stop();
     this.metrics.view.set(null);
     this.timelineOpen.set(false);
+    this.canonOpen.set(false);
+    this.calendarOpen.set(false);
     this.mapScope.set('');
     this.mapOpen.set(true);
   }
@@ -200,6 +220,8 @@ export class Workspace {
     this.listen.stop();
     this.metrics.view.set(null);
     this.mapOpen.set(false);
+    this.canonOpen.set(false);
+    this.calendarOpen.set(false);
     this.timelineScope.set('');
     this.timelineOpen.set(true);
   }
@@ -210,10 +232,46 @@ export class Workspace {
     if (this.store.current()?.id === id) this.timelineOpen.set(false);
   }
 
+  protected async toggleCanon(): Promise<void> {
+    if (this.canonOpen()) {
+      this.canonOpen.set(false);
+      return;
+    }
+    if (!await this.store.flushPending()) return;
+    this.listen.stop();
+    this.metrics.view.set(null);
+    this.mapOpen.set(false);
+    this.timelineOpen.set(false);
+    this.calendarOpen.set(false);
+    this.canonOpen.set(true);
+  }
+
+  protected async toggleCalendar(): Promise<void> {
+    if (this.calendarOpen()) {
+      this.calendarOpen.set(false);
+      return;
+    }
+    if (!await this.store.flushPending()) return;
+    this.listen.stop();
+    this.metrics.view.set(null);
+    this.mapOpen.set(false);
+    this.timelineOpen.set(false);
+    this.canonOpen.set(false);
+    this.calendarOpen.set(true);
+  }
+
+  /** A part chosen on the calendar opens in the editor. */
+  protected async openCalendarPart(id: string): Promise<void> {
+    await this.store.openBranch(id);
+    if (this.store.current()?.id === id) this.calendarOpen.set(false);
+  }
+
   protected toggleMetrics(): void {
     this.listen.stop();
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
+    this.canonOpen.set(false);
+    this.calendarOpen.set(false);
     this.metrics.toggle();
   }
 
@@ -222,6 +280,8 @@ export class Workspace {
     if (this.store.roots.view()?.summary.id !== id) return;
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
+    this.canonOpen.set(false);
+    this.calendarOpen.set(false);
     this.metrics.view.set(null);
   }
 
@@ -231,7 +291,16 @@ export class Workspace {
     if (!workId || !branch?.publishable || this.publication()) return;
     this.listen.stop();
     this.store.holdForPublish();
-    this.publication.set({ workId, branch });
+    this.publication.set({ workId, branch, outputsOnly: false });
+  }
+
+  protected openOutputs(): void {
+    const workId = this.store.work()?.id;
+    const branch = this.store.current();
+    if (!workId || !branch?.publishable || this.publication()) return;
+    this.listen.stop();
+    this.store.holdForPublish();
+    this.publication.set({ workId, branch, outputsOnly: true });
   }
 
   protected async openCycleClose(justPublished = false): Promise<void> {

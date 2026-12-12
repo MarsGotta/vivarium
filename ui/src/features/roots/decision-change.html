@@ -1,0 +1,31 @@
+@let diff = changes();
+@let active = form();
+<div class="vv-prop">
+  <div class="vv-prop-body">
+    <span><strong>{{ proposal().title ?? proposal().target }}</strong></span>
+    <span class="root-change">{{ diff.lead }}<span [hidden]="!diff.removed" class="vv-del">{{ diff.removed }}</span><span [hidden]="!diff.added" class="vv-add">{{ diff.added }}</span></span>
+    @if (active && proposal().status === 'pending') {
+      <ki-textarea #field class="form" spellcheck="false" [label]="active.kind === 'accept' ? copy.replacement : copy.reason"
+        [rows]="3" [value]="active.text" (input)="setText(field.value)" />
+    }
+  </div>
+  @switch (proposal().status) {
+    @case ('accepted') {
+      <span class="accepted"><ki-icon name="check" aria-hidden="true" />{{ copy.accepted }}</span>
+    }
+    @case ('rejected') {
+      <span class="rejected">{{ copy.rejected }}</span>
+    }
+    @default {
+      <div class="vv-prop-actions">
+        <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="choose(active?.kind === 'reject' ? 'reject' : 'accept')">{{ active?.kind === 'reject' ? copy.reject : copy.accept }}</ki-button>
+        @if (active) {
+          <ki-button variant="quaternary" size="xs" (click)="form.set(null)">{{ copy.cancel }}</ki-button>
+        } @else {
+          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="edit()">{{ copy.edit }}</ki-button>
+          <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>
+        }
+      </div>
+    }
+  }
+</div>

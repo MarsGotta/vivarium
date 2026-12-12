@@ -7,10 +7,13 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use vivarium_core::{add_practice_entry, field, new_practice_log, quoted_body_range, split};
+use vivarium_core::{
+    Move, RootHeader, add_practice_entry, field, new_practice_log, quoted_body_range, read_moves,
+    same_name, split, with_moves,
+};
 
 use super::{WHERE_WE_ARE, agent_root};
-use crate::ai::close::{Change, PlanProposal};
+use crate::ai::close::{Change, FunctionProposal, PlanProposal};
 use crate::comments::CommentAuthor;
 use crate::error::EngineError;
 use crate::payload::{CloseDecision, CloseKind, CloseProposal, CloseStatus, RootType, VoiceChange};
@@ -32,6 +35,8 @@ pub(crate) struct Proposals {
 #[derive(PartialEq, Eq, Serialize, Deserialize)]
 enum Target {
     Missing,
+    /// A root that does not exist yet and that accepting the proposal creates.
+    NewRoot,
     State,
     Root {
         section_hash: String,
@@ -49,16 +54,49 @@ struct Deciding {
     result: Option<String>,
 }
 
+/// A root the AI proposes to create.
+pub(crate) struct NewRoot<'a> {
+    /// Where it goes in the work.
+    pub(crate) path: &'a str,
+    /// Its name and the label of its type.
+    pub(crate) title: &'a str,
+    pub(crate) type_label: &'a str,
+    /// What the card says it is, in a line.
+    pub(crate) summary: &'a str,
+    /// The whole file.
+    pub(crate) text: &'a str,
+}
+
+/// What a proposal for a place that still tells a replaced version needs to know of it.
+pub(crate) struct Place<'a> {
+    /// What the author calls the place.
+    pub(crate) name: &'a str,
+    /// The decision's retired phrases.
+    pub(crate) phrases: &'a [String],
+}
+
 pub(crate) struct Record {
     file: Sidecar,
     data: Option<Proposals>,
+    /// The part this close is for, as a branch of the work.
+    branch: String,
 }
 
 impl Record {
     pub(crate) fn read(work: &Directory, branch: &str) -> io::Result<Self> {
-        let file = store::review::sidecar(work, &work.path().join(branch), "close")?;
+        Self::read_in(work, branch, "close")
+    }
+
+    /// The record kept in the work's `.vivarium/<folder>/` for a file: a part's close, or a decision's
+    /// propagation.
+    pub(crate) fn read_in(work: &Directory, branch: &str, folder: &str) -> io::Result<Self> {
+        let file = store::review::sidecar(work, &work.path().join(branch), folder)?;
         let data = file.decode()?;
-        Ok(Self { file, data })
+        Ok(Self {
+            file,
+            data,
+            branch: branch.to_owned(),
+        })
     }
 
     pub(crate) fn proposals(&self) -> Option<&[CloseProposal]> {
@@ -199,6 +237,126 @@ impl Record {
         Ok(id)
     }
 
+    /// Keeps a change to one place that still tells a version a decision replaced: the quote must tell
+    /// a retired phrase, and the replacement must not. A root is proposed as a root; any other
+    /// document of the work as an exact edit of its body, with the retired phrase as its note.
+    pub(crate) fn propose_place(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        change: Change,
+        types: &[RootType],
+        place: &Place<'_>,
+    ) -> Result<String, EngineError> {
+        if self.prepared() {
+            return Err(invalid());
+        }
+        let told = check_place_change(&change, place.phrases)?;
+        if change.path.starts_with("roots/") {
+            return self.propose(store, work, change, types);
+        }
+        let source = read_plan(work, &change.path)?;
+        self.push_place(store, &source, change, (place.name, told))
+    }
+
+    /// Keeps a change to the body of a place that is not a root, quoting it exactly once.
+    fn push_place(
+        &mut self,
+        store: &mut Store,
+        source: &str,
+        change: Change,
+        (name, told): (&str, String),
+    ) -> Result<String, EngineError> {
+        let invalid_quote = || {
+            EngineError::Invalid(
+                "the quote is not in the body of that place exactly once".to_owned(),
+            )
+        };
+        let range = quoted_body_range(source, &change.quote, false).ok_or_else(invalid_quote)?;
+        if change.quote == change.replacement || change.replacement.trim().is_empty() {
+            return Err(invalid());
+        }
+        if let Some(prior) = self.prior(&change.path, &change.quote, &change.replacement) {
+            return Ok(prior);
+        }
+        let body = split(source).body;
+        let at = range.start - (source.len() - body.len());
+        let (section, target) = section_target(body, at);
+        let id = crate::random::uuid()?;
+        let data = self.initialize()?;
+        data.targets.insert(id.clone(), target);
+        data.proposals.push(CloseProposal {
+            id: id.clone(),
+            target: change.path,
+            title: Some(name.to_owned()),
+            root_type: None,
+            section,
+            quote: change.quote,
+            replacement: change.replacement,
+            edited: None,
+            status: CloseStatus::Pending,
+            voice: None,
+            kind: CloseKind::Plan,
+            note: Some(told),
+        });
+        self.save(store)?;
+        Ok(id)
+    }
+
+    /// Keeps a root the work does not have yet, with its whole text, for the author to accept. Accepting
+    /// creates the file; it never replaces one.
+    pub(crate) fn propose_new_root(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        new: NewRoot<'_>,
+    ) -> Result<String, EngineError> {
+        if self.prepared() {
+            return Err(invalid());
+        }
+        if work.read(Path::new(new.path)).is_ok() {
+            return Err(EngineError::Invalid("that root already exists".to_owned()));
+        }
+        if let Some(prior) = self.prior(new.path, "", new.text) {
+            return Ok(prior);
+        }
+        let id = crate::random::uuid()?;
+        let data = self.initialize()?;
+        data.targets.insert(id.clone(), Target::NewRoot);
+        data.proposals.push(CloseProposal {
+            id: id.clone(),
+            target: new.path.to_owned(),
+            title: Some(new.title.to_owned()),
+            root_type: Some(new.type_label.to_owned()),
+            section: None,
+            quote: String::new(),
+            replacement: new.text.to_owned(),
+            edited: None,
+            status: CloseStatus::Pending,
+            voice: None,
+            kind: CloseKind::Root,
+            note: Some(new.summary.to_owned()),
+        });
+        self.save(store)?;
+        Ok(id)
+    }
+
+    /// Starts a new round of proposals when every earlier one was decided, so that a decision can
+    /// look for what still tells its old version once more. Returns whether a round can run.
+    pub(crate) fn begin_round(&mut self, store: &mut Store) -> Result<bool, EngineError> {
+        let pending = self
+            .proposals()
+            .unwrap_or_default()
+            .iter()
+            .any(|item| item.status == CloseStatus::Pending);
+        if pending {
+            return Ok(false);
+        }
+        self.data = Some(new_close()?);
+        self.save(store)?;
+        Ok(true)
+    }
+
     /// Keeps one dated entry for the practice log of the author space, to be added when the author
     /// accepts it. `log` is the log's path in the space and `title` its heading when it is new.
     pub(crate) fn propose_practice(
@@ -233,6 +391,44 @@ impl Record {
             status: CloseStatus::Pending,
             voice: None,
             kind: CloseKind::Practice,
+            note: None,
+        });
+        self.save(store)?;
+        Ok(id)
+    }
+
+    /// Keeps what one character moves in the part that is closing, to be written in the part's own
+    /// front matter when the author accepts it. The character and the arc are resolved against the
+    /// work's roots, and a proposal for a part the author is not closing is refused.
+    pub(crate) fn propose_function(
+        &mut self,
+        store: &mut Store,
+        work: &Directory,
+        config: &crate::kit::FunctionsConfig,
+        change: FunctionProposal,
+    ) -> Result<String, EngineError> {
+        if self.prepared() {
+            return Err(invalid());
+        }
+        let entry = function_entry(work, config, &change)?;
+        let branch = self.branch.clone();
+        let line = entry.line();
+        if let Some(prior) = self.prior(&branch, "", &line) {
+            return Ok(prior);
+        }
+        let id = crate::random::uuid()?;
+        self.initialize()?.proposals.push(CloseProposal {
+            id: id.clone(),
+            target: branch,
+            title: Some(entry.who.clone()),
+            root_type: None,
+            section: entry.arc.clone(),
+            quote: String::new(),
+            replacement: line,
+            edited: None,
+            status: CloseStatus::Pending,
+            voice: None,
+            kind: CloseKind::Function,
             note: None,
         });
         self.save(store)?;
@@ -521,6 +717,7 @@ fn accepted_write(
             voice::accepted(&voice::space_of(work)?, proposal, change, edited, day)
         }
         (None, CloseKind::Practice) => accepted_practice(work, proposal, edited, day),
+        (None, CloseKind::Function) => accepted_function(work, proposal, edited),
         (None, _) => accepted_text(work, proposal, target, edited).map(|(text, base)| {
             if proposal.kind != CloseKind::Root || !proposal.target.starts_with("roots/") {
                 (text, base)
@@ -544,6 +741,11 @@ fn write_decided(
     }
     if proposal.kind == CloseKind::Practice {
         return write_practice(store, work, proposal, text, base);
+    }
+    if base.is_none() && proposal.quote.is_empty() && proposal.target.starts_with("roots/") {
+        // A root the proposal makes: its folder may not be there yet.
+        store.create_inside(work, Path::new(&proposal.target), text.as_bytes(), true)?;
+        return Ok(());
     }
     keep_pre_image(store, work, proposal, text, base);
     Ok(store.write_proposal(work, Path::new(&proposal.target), text.as_bytes(), base)?)
@@ -715,6 +917,9 @@ fn accepted_text(
     target: Option<&Target>,
     edited: Option<&str>,
 ) -> Result<(String, Option<String>), EngineError> {
+    if target == Some(&Target::NewRoot) {
+        return new_root_text(work, proposal, edited);
+    }
     let current =
         source(work, &proposal.target, proposal.kind == CloseKind::Plan).map_err(|error| {
             match error {
@@ -733,7 +938,7 @@ fn accepted_text(
         };
     };
     let base = store::hash(source.as_bytes());
-    let state = proposal.target == WHERE_WE_ARE;
+    let state = proposal.target == WHERE_WE_ARE && proposal.kind != CloseKind::Plan;
     let range = quoted_body_range(&source, &proposal.quote, state)
         .ok_or(EngineError::ExternalEditConflict)?;
     let body = split(&source).body;
@@ -747,6 +952,19 @@ fn accepted_text(
     }
     source.replace_range(range, replacement);
     Ok((source, Some(base)))
+}
+
+/// The text of a root the proposal makes. The file is made only if nobody made one of that name since: a
+/// root is never replaced.
+fn new_root_text(
+    work: &Directory,
+    proposal: &CloseProposal,
+    edited: Option<&str>,
+) -> Result<(String, Option<String>), EngineError> {
+    if work.read(Path::new(&proposal.target)).is_ok() {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    Ok((edited.unwrap_or(&proposal.replacement).to_owned(), None))
 }
 
 /// What the practice log would hold with this entry, and the hash of what it holds now.
@@ -773,6 +991,98 @@ fn accepted_practice(
     ))
 }
 
+/// The move a proposal names, with the character and the arc written as the work's roots call them.
+fn function_entry(
+    work: &Directory,
+    config: &crate::kit::FunctionsConfig,
+    change: &FunctionProposal,
+) -> Result<Move, EngineError> {
+    let moves = change
+        .moves
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let (who, arc) = named_roots(work, config, change);
+    let (Some(who), true) = (who, change.arc.is_none() || arc.is_some()) else {
+        return Err(EngineError::Invalid(
+            "a function names a character and an arc that are roots of the work (see list_roots) and says what it moves"
+                .to_owned(),
+        ));
+    };
+    let entry = Move {
+        who,
+        arc,
+        text: moves,
+    };
+    Move::parse(&entry.line())
+        .filter(|parsed| *parsed == entry)
+        .ok_or_else(|| {
+            EngineError::Invalid("what a character moves is one sentence of text".to_owned())
+        })
+}
+
+/// The names of the character and of the arc a proposal asks for, when the work has roots that answer
+/// to them by name, alias or root id.
+fn named_roots(
+    work: &Directory,
+    config: &crate::kit::FunctionsConfig,
+    change: &FunctionProposal,
+) -> (Option<String>, Option<String>) {
+    let (mut who, mut arc) = (None, None);
+    for source in crate::roots::root_sources(work) {
+        let Some(header) = RootHeader::read(split(&source.source).front) else {
+            continue;
+        };
+        let root = source.summary(&header);
+        if root.deprecated || root.malformed {
+            continue;
+        }
+        let answers = |asked: &str| {
+            root.id == asked
+                || std::iter::once(&root.name)
+                    .chain(&root.aliases)
+                    .any(|name| same_name(name, asked))
+        };
+        if config.character_types.contains(&root.type_id) && answers(&change.character) {
+            who = who.or(Some(root.name.clone()));
+        } else if root.type_id == config.arc_type && change.arc.as_deref().is_some_and(answers) {
+            arc = arc.or(Some(root.name.clone()));
+        }
+    }
+    (who, arc)
+}
+
+/// What the part would hold with this move written in its front matter, and the hash of what it holds
+/// now. A move for the same character and the same arc replaces the earlier one.
+fn accepted_function(
+    work: &Directory,
+    proposal: &CloseProposal,
+    edited: Option<&str>,
+) -> Result<(String, Option<String>), EngineError> {
+    let bytes = work.read(Path::new(&proposal.target))?;
+    let source = String::from_utf8(bytes).map_err(io::Error::other)?;
+    let base = store::hash(source.as_bytes());
+    let line = edited.unwrap_or(&proposal.replacement);
+    let entry = Move::parse(line.trim()).ok_or_else(|| {
+        EngineError::Invalid("a function reads «personaje > arco: lo que mueve»".to_owned())
+    })?;
+    let mut moves = read_moves(&source).unwrap_or_default();
+    match moves.iter().position(|old| {
+        same_name(&old.who, &entry.who)
+            && old.arc.as_deref().map(vivarium_core::normalize_name)
+                == entry.arc.as_deref().map(vivarium_core::normalize_name)
+    }) {
+        Some(at) => moves[at] = entry,
+        None => moves.push(entry),
+    }
+    let text = with_moves(&source, &moves).ok_or_else(|| {
+        EngineError::Invalid(
+            "the part's front matter cannot hold what its characters move".to_owned(),
+        )
+    })?;
+    Ok((text, Some(base)))
+}
+
 fn new_close() -> io::Result<Proposals> {
     Ok(Proposals {
         id: crate::random::uuid()?,
@@ -787,6 +1097,24 @@ fn invalid() -> EngineError {
     EngineError::Invalid(
         "expected a pending proposal with an exact quote in a root or the work's state".to_owned(),
     )
+}
+
+/// The retired phrase a change to a place tells away: its quote must tell one, and its replacement none.
+fn check_place_change(change: &Change, phrases: &[String]) -> Result<String, EngineError> {
+    let Some(told) = vivarium_core::find_retired(&change.quote, phrases)
+        .into_iter()
+        .next()
+    else {
+        return Err(EngineError::Invalid(
+            "the quote does not tell any retired phrase of the decision".to_owned(),
+        ));
+    };
+    if !vivarium_core::find_retired(&change.replacement, phrases).is_empty() {
+        return Err(EngineError::Invalid(
+            "the replacement still tells a retired phrase of the decision".to_owned(),
+        ));
+    }
+    Ok(told.phrase)
 }
 
 #[cfg(test)]

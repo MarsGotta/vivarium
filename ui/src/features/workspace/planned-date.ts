@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, type ElementRef, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
-import { es } from '../../copy/es';
-import { isIsoDate, plannedName, shortPlanned } from '../../rules/planned';
+import { es, fill } from '../../copy/es';
+import { isIsoDate, longDate, plannedName, shortPlanned } from '../../rules/planned';
 import { WorkStore } from '../../state/work.store';
 
 /**
@@ -27,6 +27,12 @@ export class PlannedDate {
   protected readonly words = computed(() => {
     const date = this.planned();
     return date ? shortPlanned(date) : this.copy.none;
+  });
+  /** A published part shows the day it was published, never a planned day. */
+  protected readonly publishedLine = computed(() => {
+    const current = this.store.current();
+    if (current?.status !== 'published') return null;
+    return current.publishedOn ? fill(this.copy.publishedOn, { date: longDate(current.publishedOn) }) : '';
   });
   protected readonly name = computed(() => plannedName(this.planned()));
   protected readonly valid = computed(() => isIsoDate(this.text()));

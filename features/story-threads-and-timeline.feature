@@ -49,3 +49,12 @@ Feature: Open threads and the story's timeline
 
   Scenario: timeline-8 Match the canvas's visual language
     Then Cronología uses the canvas's tokens, fonts and surfaces in light and dark
+
+  @assumed
+  Scenario: timeline-9 A work with no in-story dates yet says what Cronología will show and how to fill it
+    Given a work whose events and scenes have no in-story date
+    When the author opens Cronología
+    Then the story track says it will show what happens and when, in order
+    And it names the three ways to fill it: dates on scenes from the scene popover, events with «Cuándo», and dates written in the text
+    And the action «Abrir las escenas de la parte actual» opens the current part
+    And the author's files are byte-identical

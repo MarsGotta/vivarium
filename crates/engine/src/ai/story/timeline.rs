@@ -5,12 +5,14 @@ use serde_json::{Value, json};
 
 use super::Ctx;
 use super::clip;
+use crate::ai::tools::can_read;
 use crate::index::{Placement, ThreadState, Timeline, TimelineEvent, read_timeline};
 
 const MAX_EVENTS: usize = 60;
 const MAX_TOLD_IN: usize = 6;
 const MAX_THREADS: usize = 12;
 const WORDS_CHARS: usize = 160;
+const MAX_SCENES: usize = 80;
 
 fn timeline(ctx: &Ctx<'_>) -> Result<Timeline, String> {
     read_timeline(&ctx.space, ctx.work.path(), &ctx.server.kit, None, None)
@@ -37,9 +39,27 @@ pub(super) fn read(ctx: &Ctx<'_>) -> Result<Value, String> {
         .take(MAX_EVENTS)
         .map(|event| event_json(&found, event))
         .collect::<Vec<_>>();
+    let with_data: Vec<Value> = found
+        .scenes
+        .iter()
+        .filter(|scene| scene.when.is_some() || scene.place.is_some() || !scene.present.is_empty())
+        .filter_map(|scene| {
+            let part = found.parts.get(scene.part as usize)?;
+            can_read(ctx.server, ctx.work, &part.id).then(|| {
+                json!({
+                    "branch": part.id, "label": part.label, "index": scene.index, "id": scene.id,
+                    "when": scene.when.as_deref().map(|words| clip(words, WORDS_CHARS).0),
+                    "timePlaced": scene.placed, "place": scene.place, "present": scene.present,
+                    "kind": scene.kind, "inAWarning": scene.warned,
+                })
+            })
+        })
+        .collect();
     Ok(json!({
         "supported": true,
         "events": events,
+        "scenes": with_data.iter().take(MAX_SCENES).collect::<Vec<_>>(),
+        "scenesTotal": with_data.len(),
         "eventsTotal": found.events.len(),
         "truncated": found.events.len() > MAX_EVENTS,
         "summary": {

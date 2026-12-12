@@ -1,0 +1,92 @@
+.reader {
+  flex: 1;
+  min-height: 0;
+  padding: var(--vv-s5);
+  overflow: auto;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--vv-s4);
+  max-width: 760px;
+  margin-bottom: var(--vv-s4);
+}
+
+h2 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 500;
+}
+
+p { margin: 0; }
+.note { margin-bottom: var(--vv-s3); }
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scene h3 {
+  margin: var(--vv-s5) 0 var(--vv-s1);
+  font-family: var(--vv-font-prose);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+}
+
+.scene.episode h3 { font-size: 20px; }
+
+.row {
+  padding: var(--vv-s1) var(--vv-s2);
+  border-radius: var(--vv-r-md);
+}
+
+.row.focus { background: var(--vv-selected); }
+
+.line {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--vv-s3);
+}
+
+.who {
+  font-size: var(--vv-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vv-ink-3);
+}
+
+.who.unknown { font-weight: 400; }
+
+.said {
+  font-family: var(--vv-font-prose);
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--vv-ink);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+}
+
+.proposal,
+.editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vv-s2);
+  margin: var(--vv-s1) 0 var(--vv-s1) 156px;
+}

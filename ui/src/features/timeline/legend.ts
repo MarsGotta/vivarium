@@ -11,7 +11,10 @@ import type { TimelineThread } from '../../engine/bindings';
 })
 export class TimelineLegend {
   readonly threads = input.required<readonly TimelineThread[]>();
+  /** The drawing has scenes in lanes. */
+  readonly withScenes = input(false);
   protected readonly copy = es.timeline;
+  protected readonly scenes = es.storyChecks.timeline;
   protected readonly unplanted = computed(() => {
     const names = this.threads().map((thread) => thread.root.name).join(', ');
     return names ? fill(this.copy.unplanted, { names }) : '';

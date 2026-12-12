@@ -1,0 +1,179 @@
+:host {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.calendar {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--vv-line);
+  background: var(--vv-paper);
+}
+
+.scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--vv-s6) var(--vv-s8) var(--vv-s10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s6);
+  box-sizing: border-box;
+}
+
+.note {
+  margin: 0;
+  max-width: 640px;
+}
+
+.month {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s3);
+  max-width: 880px;
+}
+
+.month-title {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: var(--vv-text-lg);
+  font-weight: 500;
+  line-height: 24px;
+  text-transform: capitalize;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-lg);
+  overflow: hidden;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.row + .row {
+  border-top: 1px solid var(--vv-line);
+}
+
+.head {
+  padding: var(--vv-s2) var(--vv-s3);
+  text-transform: capitalize;
+  background: var(--vv-panel);
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s1);
+  min-height: 72px;
+  padding: var(--vv-s2);
+  box-sizing: border-box;
+  font-size: var(--vv-text-sm);
+  line-height: 16px;
+}
+
+.day + .day {
+  border-inline-start: 1px solid var(--vv-line);
+}
+
+.day.blank {
+  background: var(--vv-panel);
+}
+
+.number {
+  color: var(--vv-ink-3);
+}
+
+.has-parts .number {
+  color: var(--vv-ink);
+  font-weight: 600;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  max-width: 480px;
+}
+
+/* A part on a day: the state is a word and a mark, never a color alone. */
+.entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0;
+  padding: var(--vv-s1) var(--vv-s2);
+  border: 1px solid var(--vv-line-2);
+  border-inline-start-width: 3px;
+  border-radius: var(--vv-r-sm);
+  background: var(--vv-panel);
+  color: var(--vv-ink);
+  font: inherit;
+  font-size: var(--vv-text-sm);
+  line-height: 16px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.entry.wide {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--vv-s2) var(--vv-s3);
+  font-size: var(--vv-text-ui);
+}
+
+.entry[data-state='scheduled'] {
+  border-inline-start-color: var(--vv-moss-2);
+  background: var(--vv-moss-wash);
+}
+
+.entry[data-state='published'] {
+  border-inline-start-color: var(--vv-moss);
+  background: var(--vv-moss-tint);
+}
+
+.entry-state {
+  color: var(--vv-ink-2);
+  font-size: var(--vv-text-xs);
+}
+
+.entry:hover {
+  background: var(--vv-sunk);
+}
+
+.entry:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+}
+
+.message {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.empty {
+  --ki-empty-state-heading-font-family: var(--vv-font-prose);
+  --ki-empty-state-heading-size: 22px;
+  --ki-empty-state-heading-line-height: 30px;
+  --ki-empty-state-heading-weight: 500;
+  --ki-empty-state-description-fg: var(--vv-ink-2);
+  --ki-empty-state-max-width: 340px;
+  --ki-empty-state-padding: 0;
+}
+
+:host([hidden]) {
+  display: none;
+}

@@ -1,0 +1,68 @@
+// What the checks of the plot decisions share: the prepared space with a decision and four places that still tell what it
+// replaced, and the page of that decision as the author reaches it.
+import { launchApp } from './app.mjs';
+import { fakeClaude } from './claude-review.mjs';
+import { snapshot } from './space.mjs';
+import { makeSpace, removeSpace } from './space.mjs';
+import { eventually, openWork, page } from './ui.mjs';
+
+export const WORK = 'tidewater';
+export const DECISION = `${WORK}/roots/decisions/nora-espera-sola.md`;
+export const PART_1 = `${WORK}/branches/ep3-harvest-festival/ch-05-iris/part-1.md`;
+export const PART_2 = `${WORK}/branches/ep3-harvest-festival/ch-05-iris/part-2.md`;
+export const OUTLINE = `${WORK}/outline.md`;
+export const IRIS = `${WORK}/roots/characters/iris.md`;
+export const FIRST = 'Iris esperaba con Nora, sin decir nada.';
+
+export const decisionSpace = () => makeSpace({ additions: [['plot-decisions/tidewater', WORK]] });
+
+/** The author's files: everything but what the app keeps in `.vivarium/`. */
+export const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([name]) => !name.includes('.vivarium/')));
+
+/** Runs `run` with the space open in the app and the fake agent that proposes the changes installed. */
+export async function inDecisions(run, { review = 'propagate', appearance, state = 'connected' } = {}) {
+  const space = decisionSpace();
+  const claude = fakeClaude({ state, review });
+  let app;
+  try {
+    app = await launchApp(space, { appearance, env: claude.env });
+    await openWork(app.browser);
+    return await run({ browser: app.browser, space, claude });
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      claude.close();
+      removeSpace(space);
+    }
+  }
+}
+
+/** Opens the decision's page from the roots of the navigator. */
+export async function openDecision(browser) {
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await eventually(() => page(browser, 'find', 'Nora espera sola', 'navigator'), (hits) => hits.length > 0, { message: 'the decision among the roots' });
+  await page(browser, 'click', 'Nora espera sola', 'navigator');
+  await eventually(() => decisionText(browser), (shown) => shown.includes('Dónde sigue contándose lo anterior'), { message: "the decision's page" });
+}
+
+export const decisionText = (browser) => browser.execute(() => document.querySelector('vv-root-decision')?.innerText ?? '');
+
+/** The places listed on the decision's page: their names and sentences. */
+export const listedPlaces = (browser) => browser.execute(() => [...document.querySelectorAll('vv-root-decision .place')].map((place) => ({
+  name: place.querySelector('.place-name').textContent.trim(),
+  published: place.textContent.includes('Publicado'),
+  quotes: [...place.querySelectorAll('.quote')].map((quote) => quote.textContent.replace(/\s+/g, ' ').trim()),
+})));
+
+/** Presses a button of the change that names `target`. */
+export function pressChange(browser, label, target) {
+  return browser.execute((label, target) => {
+    const card = [...document.querySelectorAll('vv-root-decision .vv-prop')].find((item) => item.textContent.includes(target));
+    const button = [...(card?.querySelectorAll('ki-button') ?? [])].find((item) => item.textContent.trim() === label);
+    if (!button) throw new Error(`Missing ${label} for ${target}`);
+    button.shadowRoot.querySelector('button').click();
+  }, label, target);
+}
+
+export const changeCount = (browser) => browser.execute(() => document.querySelectorAll('vv-root-decision vv-decision-change').length);

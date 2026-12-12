@@ -1,0 +1,43 @@
+:host {
+  display: contents;
+}
+
+/* Hangs from the divider that opened it, in the top layer so that it can overhang the editor. */
+.popover {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 328px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  margin: 0;
+  border: 0;
+  padding: 14px;
+  color: inherit;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 20px;
+  --ki-button-primary-neutral-disabled-fg: var(--vv-ink-2);
+  --ki-button-quaternary-neutral-disabled-fg: var(--vv-ink-2);
+}
+
+.popover:popover-open {
+  display: flex;
+}
+
+.popover-title {
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: -4px;
+}

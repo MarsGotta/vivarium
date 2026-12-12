@@ -34,6 +34,8 @@ impl BranchFact {
     pub(super) fn status(&self) -> Option<&'static str> {
         self.node.saved_status.map(|status| match status {
             Status::Draft => "draft",
+            Status::Approved => "approved",
+            Status::Scheduled => "scheduled",
             Status::Stable => "stable",
         })
     }

@@ -1,0 +1,22 @@
+:host {
+  display: contents;
+}
+
+/* The same card as the «Ris» card of Comprobar.dc.html: one more thing the check says about the part's words. */
+.card {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

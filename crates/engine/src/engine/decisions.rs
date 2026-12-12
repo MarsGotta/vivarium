@@ -1,0 +1,53 @@
+//! What the author decided about the plot, and where the replaced version is still told. Nothing
+//! here asks a model; the proposals that change those places live in `propagation`.
+
+use super::Engine;
+use crate::decisions::{self, DecisionReport, PlotDecision, RetiredFinding};
+use crate::error::EngineError;
+use crate::store::Directory;
+
+impl Engine {
+    /// The decisions the author recorded, with the phrases that told what each one replaced.
+    ///
+    /// # Errors
+    /// When the work is not there.
+    pub fn plot_decisions(&self, work_id: &str) -> Result<Vec<PlotDecision>, EngineError> {
+        let work = Directory::open(&self.work(work_id)?)?;
+        Ok(crate::kit::decisions(&self.kit)
+            .map(|config| decisions::plot_decisions(&work, &config))
+            .unwrap_or_default())
+    }
+
+    /// One decision and every place of the work that still tells what it replaced, with the quote.
+    ///
+    /// # Errors
+    /// When the work or the decision is not there.
+    pub fn decision_report(
+        &self,
+        work_id: &str,
+        decision_id: &str,
+    ) -> Result<DecisionReport, EngineError> {
+        let work = Directory::open(&self.work(work_id)?)?;
+        crate::kit::decisions(&self.kit)
+            .and_then(|config| decisions::report(&work, &self.kit, &config, decision_id))
+            .ok_or_else(|| EngineError::NotFound(decision_id.to_owned()))
+    }
+
+    /// The sentences of a branch, as saved, that tell a version some decision replaced.
+    ///
+    /// # Errors
+    /// When the work or the branch is not there.
+    pub fn branch_retired(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+    ) -> Result<Vec<RetiredFinding>, EngineError> {
+        let work = Directory::open(&self.work(work_id)?)?;
+        if crate::tree::resolve(work.path(), branch_id).is_none() {
+            return Err(EngineError::NotFound(branch_id.to_owned()));
+        }
+        Ok(crate::kit::decisions(&self.kit)
+            .map(|config| decisions::findings_in(&work, &config, branch_id))
+            .unwrap_or_default())
+    }
+}

@@ -50,6 +50,10 @@ pub struct PlannedDelivery {
     pub label: String,
     /// The day, as `YYYY-MM-DD`.
     pub date: String,
+    /// The state the part is in: still a draft, approved or scheduled.
+    pub status: crate::payload::BranchStatus,
+    /// The gender of the part's noun, which its state agrees with.
+    pub gender: crate::payload::Gender,
 }
 
 /// What the app was pointed at.
@@ -198,6 +202,11 @@ fn deliveries(nodes: &[Node], kit: &Kit) -> Vec<PlannedDelivery> {
                 branch_id: node.id.clone(),
                 label: labels[from..].join(" · "),
                 date,
+                gender: crate::payload::LevelInfo::from(&node.level).gender,
+                status: node.saved_status.map_or(
+                    crate::payload::BranchStatus::Draft,
+                    crate::engine::branch_status,
+                ),
             })
         })
         .collect();

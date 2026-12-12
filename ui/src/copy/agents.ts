@@ -157,6 +157,7 @@ export const agentsCopy = {
     planGroup: 'Plan del episodio',
     planPending: 'queda por decidir',
     practiceGroup: 'Bitácora de práctica',
+    functionGroup: 'Qué mueve cada personaje',
     voiceQuote: 'Cita: «{quote}»',
   },
   chat: {

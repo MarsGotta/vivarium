@@ -84,10 +84,6 @@
           </div>
         }
 
-        <vv-upcoming [works]="works()" />
-
-        <vv-yours />
-
         @for (saved of drafts(); track saved.id) {
           <ki-card variant="outlined" class="saved-draft">
             <h2 slot="header">{{ saved.details.name }}</h2>
@@ -97,6 +93,11 @@
             <ki-button slot="footer" variant="quaternary" size="sm" (click)="discardDraft(saved.id)">{{ copy.discard }}</ki-button>
           </ki-card>
         }
+
+        <vv-upcoming [works]="works()" />
+
+        <vv-yours />
+
       </div>
     }
   </main>

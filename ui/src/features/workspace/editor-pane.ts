@@ -30,6 +30,7 @@ import { EditorBridge } from '../../state/editor-bridge';
 import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
 import { ShellActions } from '../../state/shell-actions';
+import { SceneStore } from '../../state/scenes.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { type Reading, WorkStore } from '../../state/work.store';
 import { CommentBox } from './comment-box';
@@ -44,7 +45,10 @@ import { MentionController } from './mention-controller';
 import { MentionOverlay } from './mention-overlay';
 import { EditorTop } from './editor-top';
 import { PrepareCard } from './prepare-card';
+import { LockNotice } from './lock-notice';
 import { PlannedDate } from './planned-date';
+import { ScenePopover } from './scene-popover';
+import { PublicationState } from './publication-state';
 import { ResumeSection } from './resume-section';
 import type { SpellingTarget } from '../../editor/spelling-marks';
 import { SpellingMenu } from './spelling-menu';
@@ -60,7 +64,7 @@ import { VersionReader } from './version-reader';
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController],
-  imports: [KiBadge, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, PlannedDate, PrepareCard, ResumeSection, SpellingMenu, Toast, VersionReader],
+  imports: [KiBadge, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PlannedDate, PublicationState, PrepareCard, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
@@ -86,6 +90,7 @@ export class EditorPane {
   private readonly spelling = inject(SpellingStore);
   private readonly spellingMenu = viewChild(SpellingMenu);
   protected readonly drafts = inject(DraftStore);
+  protected readonly scenes = inject(SceneStore);
   private readonly draftOutlet = viewChild.required('draftOutlet', { read: ViewContainerRef });
   private draftCard: ComponentRef<DraftCard> | null = null;
   private readonly proseRevision = signal(0);
@@ -138,7 +143,7 @@ export class EditorPane {
   private readonly offersDraft = computed(() => {
     this.store.editSerial();
     this.store.loaded();
-    if (!this.editorFree() || this.view()?.status === 'published') return false;
+    if (!this.editorFree() || this.view()?.status === 'published' || this.store.locked()) return false;
     return !this.drafts.active() && this.drafts.canRequest() && !this.prose?.texts().some((text) => text.trim());
   });
   protected readonly emptyBranch = computed(() => {
@@ -194,6 +199,11 @@ export class EditorPane {
     });
     effect(() => {
       if (this.reading() || this.store.conflict()) untracked(() => this.listen.stop());
+    });
+    // Approved and published text cannot be typed into until the author unlocks it.
+    effect(() => {
+      const locked = this.store.locked();
+      if (this.editorReady()) untracked(() => this.prose?.setEditable(!locked));
     });
     effect(() => {
       const ranges = this.chat.quotedRanges();
@@ -326,6 +336,9 @@ export class EditorPane {
           player: this.player().nativeElement.firstElementChild,
         }),
       },
+      scene: (blockId, anchor) => {
+        if (!this.focusedMode() && !this.listening()) this.scenes.openFor(blockId, anchor.getBoundingClientRect());
+      },
       onComment: (id) => {
         if (this.focusedMode() || this.listening()) return;
         this.norm.close();
@@ -412,6 +425,26 @@ export class EditorPane {
     } catch {
       message = this.voiceCopy.markFailed;
     }
+    this.voiceNotice.set(message);
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(() => this.voiceNotice.set(null), 5000);
+  }
+
+  /** Whether a scene can be started in the part in the editor: it is a branch of the tree. */
+  protected readonly canScene = computed(() => this.showActions() && this.view()?.level.id !== 'document' && !this.store.conflict());
+
+  /** «Nueva escena»: the text after the paragraph where the cursor is becomes a new scene. */
+  protected newScene(): void {
+    if (this.store.editorBusy()) return;
+    const block = this.prose?.caretBlockId() ?? null;
+    if (!block) {
+      this.notify(es.scenes.noCursor);
+      return;
+    }
+    void this.scenes.start(block);
+  }
+
+  private notify(message: string): void {
     this.voiceNotice.set(message);
     clearTimeout(this.noticeTimer);
     this.noticeTimer = setTimeout(() => this.voiceNotice.set(null), 5000);

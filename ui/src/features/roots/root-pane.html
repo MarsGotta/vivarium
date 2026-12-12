@@ -32,6 +32,7 @@
       @if (actionsFor(); as target) {
         <div class="root-actions">
           <ki-button variant="quaternary" size="sm" (click)="work.showOnMap(target.id)"><ki-icon slot="start" name="waypoints" />{{ copy.openOnMap }}</ki-button>
+          <vv-root-canon [rootId]="target.id" [name]="target.name" [revision]="roots.view()?.revision ?? ''" />
           <ki-button variant="secondary" size="sm" (click)="chat.askAboutRoot(target.name)"><ki-icon slot="start" name="message-circle-question" />{{ copy.askAi }}</ki-button>
           @if (roots.view()?.summary?.deprecated) {
             <ki-button variant="quaternary" size="sm" (click)="reactivate(target.id, roots.view()?.revision ?? '')">{{ copy.reactivate }}</ki-button>
@@ -67,7 +68,9 @@
       } @else {
         <vv-root-proposals [rootId]="roots.view()?.summary?.id ?? ''" [field]="null" />
         <div class="root-prose" #prose></div>
+        <vv-root-decision [rootId]="roots.view()?.summary?.id ?? ''" />
         @if (roots.view(); as view) {
+          <vv-function-strip [rootId]="view.summary.id" />
           <vv-root-mentions [rootId]="view.summary.id" [name]="view.summary.name"
             [aliasEditable]="view.aliasEditable" [renamed]="renamed()" [data]="report.hasValue() ? report.value() : null"
             [loading]="report.isLoading()" (addAlias)="fields.openAlias()">

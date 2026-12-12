@@ -17,9 +17,13 @@ export class TitleBar {
   readonly rootOpen = input(false);
   readonly mapOpen = input(false);
   readonly timelineOpen = input(false);
+  readonly canonOpen = input(false);
+  readonly calendarOpen = input(false);
   readonly metricsOpen = input(false);
   readonly mapToggled = output<void>();
   readonly timelineToggled = output<void>();
+  readonly canonToggled = output<void>();
+  readonly calendarToggled = output<void>();
   readonly toggleMetrics = output<void>();
   readonly navigatorShown = input(true);
   readonly panelShown = input(true);
@@ -33,6 +37,8 @@ export class TitleBar {
   readonly returnToEditor = output<void>();
   protected readonly mapCopy = es.maps;
   protected readonly timelineCopy = es.timeline;
+  protected readonly canonCopy = es.canon;
+  protected readonly calendarCopy = es.calendar;
   protected readonly metrics = es.metrics;
   protected readonly copy = es.titleBar;
 }

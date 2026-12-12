@@ -210,6 +210,7 @@ fn unreadable_files(scan: &scan::Scan, record: &Record) -> Vec<UnreadableFile> {
     scan.of(Role::Unreadable)
         .map(|found| UnreadableFile {
             path: found.rel.clone(),
+            transcript: vivarium_core::CanonFormat::of(&found.rel).is_some(),
             decision: record.unreadable_decision(&found.rel),
         })
         .collect()
@@ -260,6 +261,9 @@ pub(crate) fn decide_file(
             .all(|f| f.rel != path)
     {
         return Err(invalid("there is no such file to decide"));
+    }
+    if decision == Some(FileDecision::Canon) && vivarium_core::CanonFormat::of(path).is_none() {
+        return Err(invalid("only an HTML page or a text can be made canon"));
     }
     record.decide_unreadable(path, decision);
     save(store, space, folder, &record)

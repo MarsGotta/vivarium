@@ -105,6 +105,28 @@ impl RunningDraft {
     }
 }
 
+/// The model that wrote the draft the author last accepted into `branch`, when an AI did.
+///
+/// The decision log names the draft and the draft history names the model that wrote it; a draft kept
+/// before the author could choose a model was Claude's.
+pub(crate) fn accepted_writer(work: &Directory, branch: &str) -> Option<Model> {
+    let log = String::from_utf8(
+        work.read(std::path::Path::new(".vivarium/decisions.jsonl"))
+            .ok()?,
+    )
+    .ok()?;
+    let draft = log
+        .lines()
+        .rev()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find(|entry| entry["kind"] == "acceptDraft" && entry["branch"] == branch)?["draftId"]
+        .as_str()?
+        .to_owned();
+    let (_, history) = History::load(work, branch).ok()?;
+    let entry = history.entry(&draft).ok()?;
+    Some(entry.model.unwrap_or(Model::Claude))
+}
+
 impl Engine {
     /// Reads the open branch's draft history and current generation state.
     ///
@@ -261,7 +283,7 @@ impl Change<'_> {
         self.file.save(self.writer, self.history).map_err(refused)?;
         let review =
             open.stage_review_edits(self.writer, self.work.path(), &next, &target, None)?;
-        open.write_from(self.writer, next.source(), &open.hash)?;
+        open.write_prose_from(self.writer, next.source(), &open.hash)?;
         advance_review(review, self.writer, &target);
         open.document = next.into();
         open.hash = target;

@@ -2,6 +2,7 @@
   @if (label(); as label) {
     <ki-badge size="xs" [tone]="label === 'continuidad' ? 'info' : 'neutral'">{{ copy.labels[label] }}</ki-badge>
   }
+  <span class="vv-meta" [hidden]="!scene()">{{ scene() }}</span>
   <span class="vv-meta" [class.review-byline]="!confirming() && !threaded() && item().author !== 'author'">{{ byline() }}</span>
   <vv-comment-menu [card]="card()" [shown]="menuShown()" />
 </div>

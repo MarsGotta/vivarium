@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { waitForText } from '../support/claude-review.mjs';
 import { accept, action, authorFiles, CLOSE_FILE, closeWords, confirmed, FACT, finish, later, pending, PUBLISH_LINE, publish, ready, reopen, ROOT_FILE, SECTION, UNAVAILABLE, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { PART_2 } from '../support/paths.mjs';
@@ -375,6 +376,10 @@ test('close-9 · quitting versions other parts while a close is deferred', () =>
   await waitForExit(browser);
 
   await openBranch(browser, 'Parte (I)');
+  // Corrected for pubstate-11 and pubstate-9 (published text is locked until the author unlocks it, and the unlock is recorded).
+  await page(browser, 'click', 'Desbloquear para editar', 'editor');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.blocks.some((block) => block.editable), { message: 'the unlocked text' });
+  await sleep(400);
   const edit = ' Las gaviotas volvieron.';
   await typeAtEnd(browser, -1, edit);
   const saved = await eventually(() => text(space, PART_1), (source) => source.includes(edit));
@@ -385,7 +390,8 @@ test('close-9 · quitting versions other parts while a close is deferred', () =>
   assert.deepEqual(git(space, 'diff', '--name-only', head, 'HEAD').trim().split('\n').sort(), [PART_1, DECISIONS].sort());
   assert.equal(git(space, 'show', `HEAD:${PART_1}`), saved);
   const log = git(space, 'show', `HEAD:${DECISIONS}`).trim().split('\n').map(JSON.parse);
-  assert.deepEqual(log.map(({ kind, branch }) => [kind, branch]), [['check', PART_1.slice(WORK.length + 1)]]);
+  // Corrected for pubstate-9: unlocking the published part is recorded before the check.
+  assert.deepEqual(log.map(({ kind, branch }) => [kind, branch]), [['unlock', PART_1.slice(WORK.length + 1)], ['check', PART_1.slice(WORK.length + 1)]]);
 }));
 
 test('close-6 · editing one word keeps the other bytes in a multiline proposal', () => withClose({ review: 'close-crlf' }, async ({ browser, space }) => {

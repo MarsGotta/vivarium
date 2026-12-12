@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { KiCard, KiIcon } from '@kimen/angular';
+import { KiCard, KiIcon, KiMarkdown } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { Preparation, PreparationRoot } from '../../engine/bindings';
 
 @Component({
   selector: 'vv-prepare-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiCard, KiIcon],
+  imports: [KiCard, KiIcon, KiMarkdown],
   templateUrl: './prepare-card.html',
   styleUrl: './prepare-card.css',
 })

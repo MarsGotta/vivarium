@@ -122,6 +122,7 @@ export const workspaceCopy = {
     needsAi: 'Necesita una IA conectada · Ajustes › Conexiones',
     blockedPublished: 'Lo publicado no se archiva',
     blockedInside: 'Dentro hay algo publicado',
+    outputs: 'Preparar HTML y PDF…',
     revealFailed: 'No se ha encontrado en el disco.',
   },
   branchRename: {
@@ -263,6 +264,7 @@ export const workspaceCopy = {
     date: '{weekday} {day} de {month}',
     name: 'Entrega prevista: {date}. Cambiar fecha',
     none: 'Sin fecha',
+    publishedOn: 'Publicada el {date}',
     dialog: 'Entrega prevista',
     field: 'Fecha',
     note: 'Solo se muestra en la rama y en la biblioteca. Vivarium no te avisará ni te contará días.',

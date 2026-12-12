@@ -1,0 +1,43 @@
+@if (available()) {
+  <button type="button" class="control" [attr.aria-expanded]="open()" (click)="toggle()">
+    <ki-icon name="circle-check" aria-hidden="true" />{{ label() }}
+  </button>
+  @if (open()) {
+    <form #popover popover="manual" class="vv-pop popover" role="dialog" [attr.aria-label]="dialog()"
+      (submit)="$event.preventDefault()">
+      <span class="popover-title">{{ dialog() }}</span>
+      <span class="vv-meta">{{ body() }}</span>
+      @if (status() === 'draft' && readingLine(); as line) {
+        <div class="reading" role="status">
+          <span class="reading-line">{{ line.text }}</span>
+          @if (line.hint) {
+            <span class="vv-meta">{{ line.hint }}</span>
+          }
+          @if (canOffer()) {
+            <ki-button type="button" variant="quaternary" size="sm" [disabled]="busy()" (click)="askReading()">{{ readingCopy.offer }}</ki-button>
+          }
+        </div>
+      }
+      @if (status() !== 'draft') {
+        <label class="date-field">
+          <span>{{ copy.field }}</span>
+          <input #field type="date" [value]="text()" [readOnly]="busy()" (input)="text.set(field.value)" />
+        </label>
+      }
+      <div class="actions">
+        @if (status() === 'draft') {
+          <ki-button type="button" variant="primary" size="sm" [disabled]="busy()" (click)="approve()">{{ reading.running() ? readingCopy.approveWithout : copy.approveNow }}</ki-button>
+        } @else {
+          <ki-button type="button" variant="primary" size="sm" [disabled]="!valid() || busy()" (click)="schedule()">{{ status() === 'scheduled' ? copy.saveDay : copy.scheduleNow }}</ki-button>
+          @if (status() === 'scheduled') {
+            <ki-button type="button" variant="quaternary" size="sm" [disabled]="busy()" (click)="unschedule()">{{ copy.unschedule }}</ki-button>
+          }
+          <ki-button type="button" variant="quaternary" size="sm" [disabled]="busy()" (click)="draft()">{{ copy.backToDraft }}</ki-button>
+        }
+      </div>
+      @if (failed()) {
+        <span class="vv-meta" role="status">{{ copy.failed }}</span>
+      }
+    </form>
+  }
+}

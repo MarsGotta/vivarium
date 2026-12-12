@@ -64,7 +64,7 @@ pub(crate) fn with_text(source: &str, key: &str, value: Option<&str>) -> Option<
     (yaml_text(split(&updated).front, key).as_deref() == Some(value)).then_some(updated)
 }
 
-fn with_value(source: &str, key: &str, value: Option<&str>) -> Option<String> {
+pub(crate) fn with_value(source: &str, key: &str, value: Option<&str>) -> Option<String> {
     let parts = split(source);
     let yaml = yaml_between_fences(parts.front)?;
     let updated = rewrite(yaml, key, value, eol_of(parts.front))?;

@@ -7,9 +7,17 @@ import type { ByGender } from './gender';
 import { rootsCopy } from './roots';
 import { workspaceCopy } from './workspace';
 import { agentsCopy } from './agents';
+import { canonCopy } from './canon';
 import { languageCopy } from './language';
 import { settingsCopy } from './settings';
 import { libraryCopy } from './library';
+import { scenesCopy } from './scenes';
+import { styleCopy } from './style';
+import { decisionsCopy } from './decisions';
+import { publicationCopy } from './publication';
+import { storyChecksCopy } from './story-checks';
+import { storyCopy } from './story';
+import { secondReadingCopy } from './second-reading';
 
 export type { ByGender } from './gender';
 
@@ -17,9 +25,17 @@ export const es = {
   ...rootsCopy,
   ...workspaceCopy,
   ...agentsCopy,
+  ...canonCopy,
   ...languageCopy,
   ...settingsCopy,
   ...libraryCopy,
+  ...scenesCopy,
+  ...styleCopy,
+  ...decisionsCopy,
+  ...publicationCopy,
+  ...storyChecksCopy,
+  ...storyCopy,
+  ...secondReadingCopy,
 } as const;
 
 /** Replaces each `{name}` of a copy string with its value. */

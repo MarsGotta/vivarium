@@ -3,6 +3,7 @@ import { KiButton, KiDialog, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchView, PublishInfo } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { outputsNotice } from '../../rules/outputs';
 import { copyNotice, publishWords } from '../../rules/phrases';
 import { WorkStore } from '../../state/work.store';
 import { ConflictDialog } from './conflict-dialog';
@@ -30,6 +31,7 @@ export class PublishDialog {
   protected readonly copy = es.publish;
   protected readonly closeLine = es.publish.cycleClose;
   protected readonly copyLabel = es.cycle.copy;
+  protected readonly outputsLabel = es.outputs.button;
   protected readonly info = signal<PublishInfo | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly failure = signal<'outside' | 'failed' | null>(null);
@@ -77,6 +79,18 @@ export class PublishDialog {
       const branch = this.branch();
       const result = await this.store.copyForPublishing(this.workId(), branch.id);
       this.notice.set(copyNotice(branch, result));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async saveOutputs(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.notice.set(null);
+    try {
+      const branch = this.branch();
+      this.notice.set(outputsNotice(branch, await this.store.saveOutputs(this.workId(), branch.id)));
     } finally {
       this.busy.set(false);
     }

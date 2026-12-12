@@ -69,7 +69,7 @@ export function rowKey(key: string, node: BranchNode, expanded: boolean): RowAct
   return MOVES[key] ?? 'none';
 }
 
-export type BranchMenuId = 'open' | 'after' | 'rename' | 'draft' | 'review' | 'publish' | 'reveal' | 'archive';
+export type BranchMenuId = 'open' | 'after' | 'rename' | 'draft' | 'review' | 'publish' | 'outputs' | 'reveal' | 'archive';
 
 /** One entry of the menu a branch row opens. */
 export interface BranchMenuItem {
@@ -95,6 +95,25 @@ export function holdsPublished(nodes: readonly BranchNode[], node: BranchNode): 
   return nodes.some((other) => !other.container && other.status === 'published' && ancestorsOf(nodes, other.id).includes(node.id));
 }
 
+/** What a part offers besides the common entries: draft, review, mark as published, and the outputs. */
+function publishableItems(
+  node: BranchNode,
+  ai: MenuAi,
+  item: (id: BranchMenuId, label: string, extra?: Partial<Pick<BranchMenuItem, 'blocked' | 'danger' | 'separated'>>) => BranchMenuItem,
+): BranchMenuItem[] {
+  const copy = es.branchMenu;
+  const needsAi = ai.connected ? null : copy.needsAi;
+  const published = node.status === 'published';
+  // Approved text is locked: nothing is drafted into it, though it can still be reviewed and published.
+  const locked = node.status === 'approved' || node.status === 'scheduled';
+  const items: BranchMenuItem[] = [];
+  if (!published && !locked) items.push(item('draft', copy.draft, { blocked: needsAi, separated: true }));
+  if (ai.lenses) items.push(item('review', copy.review, { blocked: needsAi, separated: published || locked }));
+  if (!published) items.push(item('publish', fill(copy.publish, { published: agree(es.status.published, node.level.gender) })));
+  items.push(item('outputs', copy.outputs, { separated: published && !ai.lenses }));
+  return items;
+}
+
 /**
  * The menu of a branch row, as MenusEscribir draws it. A part that is still a draft can be drafted, reviewed
  * and marked as published; a published part cannot be archived and says why; a container only opens, adds
@@ -110,14 +129,7 @@ export function branchMenu(node: BranchNode, nodes: readonly BranchNode[], ai: M
     item('after', fill(copy.after, { new: agree(es.newBranch.new, gender), noun: node.level.noun })),
     item('rename', copy.rename),
   ];
-  const needsAi = ai.connected ? null : copy.needsAi;
-  if (node.publishable && node.status !== 'published') {
-    items.push(item('draft', copy.draft, { blocked: needsAi, separated: true }));
-    if (ai.lenses) items.push(item('review', copy.review, { blocked: needsAi }));
-    items.push(item('publish', fill(copy.publish, { published: agree(es.status.published, gender) })));
-  } else if (node.publishable && ai.lenses) {
-    items.push(item('review', copy.review, { blocked: needsAi, separated: true }));
-  }
+  if (node.publishable) items.push(...publishableItems(node, ai, item));
   items.push(item('reveal', copy.reveal, { separated: true }));
   const blocked = node.container ? (holdsPublished(nodes, node) ? copy.blockedInside : null)
     : node.status === 'published' ? copy.blockedPublished : null;

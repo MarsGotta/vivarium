@@ -31,6 +31,7 @@ const READ_LEGACY_FILE: &str = "read_legacy_file";
 const PROPOSE_GROUP: &str = "propose_group";
 const READ_THREAD: &str = "read_thread";
 const REPLY: &str = "reply_to_comment";
+const PROPOSE_ATTRIBUTION: &str = "propose_attribution";
 
 /// What `read_branch` takes.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -182,6 +183,22 @@ fn context_tools() -> Option<[Tool; 3]> {
     ])
 }
 
+/// The tools of a run that attributes the lines of a canon document.
+pub(super) fn for_canon() -> Option<Vec<Tool>> {
+    let mut tools = Vec::from(context_tools()?);
+    tools.truncate(2);
+    tools.extend(story::canon_tools()?);
+    tools.push(
+        Tool::new(
+            PROPOSE_ATTRIBUTION,
+            "Proposes who speaks, and to whom, on lines of the canon document that no transcript marks, each with the evidence that supports it. For the author to decide.",
+            schema::<super::canon::Attributions>()?,
+        )
+        .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+    );
+    Some(tools)
+}
+
 pub(super) fn for_close() -> Option<Vec<Tool>> {
     let mut tools = all(true)?;
     tools.retain(|tool| !matches!(tool.name.as_ref(), PROPOSE_COMMENT | BEGIN_LENS));
@@ -189,6 +206,11 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
         "propose_change",
         "Proposes an exact replacement in the body of a root or where-we-are.md. For an addition, include the original quote in its replacement. An empty quote is allowed only for a missing or empty where-we-are.md.",
         schema::<super::close::Change>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    tools.push(Tool::new(
+        "propose_decision",
+        "Proposes to record a decision about the plot that this part settles: what holds from now on, the version it replaced and the phrases that told that version, for the author to accept. The Vivarium work then looks for the replaced version everywhere. Only for something the author decided, never for a detail.",
+        schema::<super::close::DecisionProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_voice",
@@ -200,6 +222,11 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
         "Proposes a change to the plan of the part's episode for the author to decide, quoting an exact passage of the plan, with the question that is still open. Only when the part leaves a point of the plan open.",
         schema::<super::close::PlanProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    tools.push(Tool::new(
+        "propose_function",
+        "Proposes what one character moves in the part that is closing, for the author to accept or edit: the character, the arc it moves when it moves one, and one sentence in Spanish. Call it once for each character that moves something. Call read_character_functions first.",
+        schema::<super::close::FunctionProposal>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(read_tool(
         "read_practice_guide",
         "Reads the author's practice guide: what they practise. Takes no arguments.",
@@ -209,6 +236,18 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
         "propose_practice_entry",
         "Proposes one dated entry for the author's practice log: a short note in Spanish of what this part showed about what the practice guide asks. For the author to decide.",
         schema::<super::close::PracticeProposal>()?,
+    ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
+    Some(tools)
+}
+
+/// The tools of a propagation: everything a run reads, and one proposal tool for one place.
+pub(super) fn for_propagation() -> Option<Vec<Tool>> {
+    let mut tools = all(true)?;
+    tools.retain(|tool| !matches!(tool.name.as_ref(), PROPOSE_COMMENT | BEGIN_LENS));
+    tools.push(Tool::new(
+        "propose_change",
+        "Proposes the change that tells the new version in one place that still tells the replaced one. Path is the place's id; the quote is the exact saved sentence that tells a retired phrase, and the replacement tells the new version without any retired phrase. One proposal for each sentence; the author decides each.",
+        schema::<super::close::Change>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     Some(tools)
 }
@@ -271,6 +310,13 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     if server.migration.is_some() {
         return call_migration(server, name, arguments);
     }
+    if let Some(scope) = server
+        .canon
+        .as_ref()
+        .filter(|_| name == PROPOSE_ATTRIBUTION)
+    {
+        return propose_attribution(scope, arguments);
+    }
     if story::handles(name) {
         return story::call(server, name, arguments);
     }
@@ -296,6 +342,20 @@ fn call_work(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolRe
             |scope| draft::propose(scope, arguments),
         ),
         other => chat::call(server, other, arguments),
+    }
+}
+
+fn propose_attribution(scope: &super::canon::Scope, arguments: JsonObject) -> CallToolResult {
+    match parse::<super::canon::Attributions>(arguments) {
+        Ok(asked) if !asked.attributions.is_empty() => match (scope.write)(asked.attributions) {
+            Ok(count) => {
+                answer(serde_json::json!({ "queued": count, "status": "pending" }).to_string())
+            }
+            Err(error) => refused(error.to_string()),
+        },
+        _ => refused(
+            "propose_attribution takes attributions, each with a line, who speaks, to whom and the reason",
+        ),
     }
 }
 
@@ -367,6 +427,8 @@ fn call_close(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolR
 fn call_close_plan(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
     match name {
         "propose_plan" => propose_plan(server, arguments),
+        "propose_decision" => propose_decision(server, arguments),
+        "propose_function" => propose_function(server, arguments),
         "read_practice_guide" => read_practice_guide(server),
         "propose_practice_entry" => propose_practice_entry(server, arguments),
         other => refused(format!("there is no tool called {other}")),
@@ -384,6 +446,22 @@ fn propose_change(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         );
     };
     match (scope.write)(work, change) {
+        Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn propose_decision(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let (Some(scope), Some(work), Ok(change)) = (
+        &server.close,
+        server.work_dir(),
+        parse::<super::close::DecisionProposal>(arguments),
+    ) else {
+        return refused(
+            "propose_decision needs an active close, a title, what holds now, what it replaced and its retired phrases",
+        );
+    };
+    match (scope.decision)(work, change) {
         Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
         Err(error) => refused(error.to_string()),
     }
@@ -414,6 +492,20 @@ fn read_practice_guide(server: &Vivarium) -> CallToolResult {
     };
     match read(work) {
         Ok(text) => answer(text),
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn propose_function(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
+    let (Some(scope), Some(work), Ok(change)) = (
+        &server.close,
+        server.work_dir(),
+        parse::<super::close::FunctionProposal>(arguments),
+    ) else {
+        return refused("propose_function needs an active close, a character and what it moves");
+    };
+    match (scope.function)(work, change) {
+        Ok(id) => answer(serde_json::json!({ "id": id, "status": "pending" }).to_string()),
         Err(error) => refused(error.to_string()),
     }
 }
@@ -492,9 +584,11 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     }
 }
 
-fn can_read(server: &Vivarium, work: &crate::store::Directory, branch: &str) -> bool {
+pub(super) fn can_read(server: &Vivarium, work: &crate::store::Directory, branch: &str) -> bool {
     if server.close.as_ref().is_some_and(|scope| {
-        scope.branch != branch && scope.plan.as_ref().is_none_or(|(plan, _)| plan != branch)
+        scope.branch != branch
+            && scope.plan.as_ref().is_none_or(|(plan, _)| plan != branch)
+            && !scope.readable.iter().any(|readable| readable == branch)
     }) {
         return false;
     }
@@ -888,11 +982,21 @@ mod tests {
                 "read_decisions",
                 "read_craft_metrics",
                 "read_timeline",
+                "list_scenes",
+                "read_scene",
+                "read_style",
+                "read_preferences",
+                "search_canon",
+                "read_canon",
+                "read_scene_checks",
+                "read_task_context",
+                "read_character_functions",
+                "read_setups",
                 BEGIN_LENS,
                 PROPOSE_COMMENT
             ]
         );
-        for tool in &tools[3..13] {
+        for tool in &tools[3..tools.len() - 2] {
             assert_eq!(
                 tool.annotations
                     .as_ref()

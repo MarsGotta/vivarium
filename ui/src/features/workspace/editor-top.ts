@@ -17,7 +17,7 @@ import { EditorActions } from './editor-actions';
       }
     </p>
     @if (actions()) {
-      <vv-editor-actions [canListen]="canListen()" [busy]="busy()" (listenRequested)="listenRequested.emit()" (focusRequested)="focusRequested.emit()" />
+      <vv-editor-actions [canListen]="canListen()" [canScene]="canScene()" [busy]="busy()" (sceneRequested)="sceneRequested.emit()" (listenRequested)="listenRequested.emit()" (focusRequested)="focusRequested.emit()" />
     }
   `,
   styles: `
@@ -45,8 +45,10 @@ export class EditorTop {
   readonly help = input('');
   readonly actions = input(false);
   readonly canListen = input(false);
+  readonly canScene = input(false);
   readonly busy = input(false);
   readonly listenRequested = output();
   readonly focusRequested = output();
+  readonly sceneRequested = output();
   protected readonly copy = es.navigator;
 }

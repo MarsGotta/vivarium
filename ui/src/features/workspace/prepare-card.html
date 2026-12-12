@@ -11,7 +11,7 @@
       @if (context().plan; as plan) {
         <section>
           <p class="vv-eyebrow">{{ context().plan_label }}</p>
-          <p class="source">{{ plan }}</p>
+          <ki-markdown class="plan" [srcText]="plan" [streaming]="false" />
         </section>
       }
       @if (cast().length || mentions().length) {

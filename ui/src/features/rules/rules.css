@@ -1,0 +1,172 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.bar {
+  flex: none;
+  min-height: 52px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vv-s2);
+  padding: 0 12px 0 18px;
+}
+
+.crumb-home {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vv-ink);
+  font: inherit;
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.crumb-home:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+}
+
+.crumb-separator {
+  font-size: var(--vv-text-ui);
+  color: var(--vv-ink-3);
+}
+
+.crumb-here {
+  font-size: var(--vv-text-ui);
+  color: var(--vv-ink-2);
+}
+
+.grow {
+  flex: 1 1 auto;
+  align-self: stretch;
+}
+
+main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-top: 1px solid var(--vv-line);
+  background: var(--vv-paper);
+  padding: var(--vv-s8) var(--vv-s10) 0;
+  box-sizing: border-box;
+}
+
+main::-webkit-scrollbar {
+  display: none;
+}
+
+.content {
+  max-width: 820px;
+  margin: 0 auto;
+  padding-bottom: var(--vv-s8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s6);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 680px;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 500;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-md);
+  font-weight: 600;
+}
+
+.intro p,
+.help {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink-2);
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+}
+
+.rule {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+}
+
+.rule-title {
+  font-weight: 600;
+}
+
+.quote {
+  font-family: var(--vv-font-prose);
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink-2);
+  padding: 8px 12px;
+  background: var(--vv-moss-wash);
+  border-radius: var(--vv-r-md);
+  white-space: pre-wrap;
+}
+
+.example {
+  display: grid;
+  gap: var(--vv-s1);
+}
+
+.form {
+  display: grid;
+  gap: var(--vv-s1);
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-2);
+}
+
+.form textarea,
+.form input {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: var(--vv-s2);
+  border: 1px solid var(--vv-line-2);
+  border-radius: var(--vv-r-sm);
+  color: var(--vv-ink);
+  background: var(--vv-raised);
+  font: inherit;
+  font-size: var(--vv-text-ui);
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--vv-s1);
+}
+
+.empty {
+  margin: 0;
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  color: var(--vv-ink-2);
+}

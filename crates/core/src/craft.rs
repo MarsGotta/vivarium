@@ -167,14 +167,14 @@ impl<'a> Tally<'a> {
 }
 
 /// A word as the crutch counter compares it: case and accents do not matter.
-fn fold_plain(word: &str) -> String {
+pub(crate) fn fold_plain(word: &str) -> String {
     fold(word)
         .nfd()
         .filter(|ch| !is_combining_mark(*ch))
         .collect()
 }
 
-fn phrase_words(phrase: &str) -> Vec<String> {
+pub(crate) fn phrase_words(phrase: &str) -> Vec<String> {
     phrase
         .unicode_words()
         .filter(|word| word.chars().any(char::is_alphabetic))

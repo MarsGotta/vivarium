@@ -6,6 +6,16 @@
       <a href="#" (click)="$event.preventDefault(); voice.show()">{{ copy.voice }}</a>
       <span slot="secondary">{{ voiceNote() }}</span>
     </ki-list-item>
+    <ki-list-item>
+      <ki-icon slot="start" name="list-checks" aria-hidden="true" />
+      <a href="#" (click)="$event.preventDefault(); rules.show('preferences')">{{ rulesCopy.preferencesRow }}</a>
+      <span slot="secondary">{{ preferencesNote() }}</span>
+    </ki-list-item>
+    <ki-list-item>
+      <ki-icon slot="start" name="ruler" aria-hidden="true" />
+      <a href="#" (click)="$event.preventDefault(); rules.show('caps')">{{ rulesCopy.capsRow }}</a>
+      <span slot="secondary">{{ rulesCopy.capsNote }}</span>
+    </ki-list-item>
     @if (practice.guide()?.exists) {
       <ki-list-item>
         <ki-icon slot="start" name="notebook-pen" aria-hidden="true" />

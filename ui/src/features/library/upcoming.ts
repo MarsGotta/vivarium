@@ -21,7 +21,8 @@ export class UpcomingDeliveries {
   protected readonly day = deliveryDay;
 
   protected text(delivery: Upcoming): string {
-    return fill(this.copy.upcomingRow, { work: delivery.workTitle, label: delivery.label });
+    const row = fill(this.copy.upcomingRow, { work: delivery.workTitle, label: delivery.label });
+    return delivery.state ? `${row} · ${delivery.state}` : row;
   }
 
   protected async open(delivery: Upcoming): Promise<void> {

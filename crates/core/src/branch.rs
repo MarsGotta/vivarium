@@ -10,6 +10,10 @@ pub(crate) const DEPRECATED: &str = "deprecated";
 pub(crate) const ARCHIVED: &str = "x-vivarium-archived";
 /// The key that holds the name the author gave a branch.
 pub(crate) const NAME: &str = "x-vivarium-name";
+/// The key that holds the day a branch was published.
+const PUBLISHED: &str = "x-vivarium-published";
+/// The key that holds a label of its own for a branch, such as «Víspera · Marta».
+pub(crate) const LABEL: &str = "x-vivarium-label";
 
 /// The branch's front matter with `status: deprecated` and the day it was archived, or with both
 /// taken back (`status: draft`, no day) when `day` is `None`.
@@ -35,13 +39,71 @@ pub fn with_order(source: &str, order: u32) -> Option<String> {
     crate::planned::with_order(source, order)
 }
 
-/// The status a branch file records.
+/// The publication state a branch file records, the one source every view of a part reads.
+///
+/// A part goes `draft`, `approved`, `scheduled` (with its planned day) and `published` (with the
+/// day it was published). The published state is written `stable`, as it always was; `published`
+/// is read as the same state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     /// `draft`: still being written.
     Draft,
+    /// `approved`: the author approved its text; it stays as it is until she unlocks it.
+    Approved,
+    /// `scheduled`: approved and given a day to be delivered, `x-vivarium-planned`.
+    Scheduled,
     /// `stable`: published.
     Stable,
+}
+
+impl Status {
+    /// Whether the text is published.
+    #[must_use]
+    pub fn is_published(self) -> bool {
+        self == Status::Stable
+    }
+
+    /// Whether the text is locked: approved, scheduled or published text changes only after the
+    /// author unlocks it.
+    #[must_use]
+    pub fn is_locked(self) -> bool {
+        self != Status::Draft
+    }
+}
+
+/// The branch's front matter with its publication state set to approved, or taken back to a draft.
+/// A scheduled state is written with [`with_scheduled`], which also holds the day.
+#[must_use]
+pub fn with_state(source: &str, state: Status) -> Option<String> {
+    let word = match state {
+        Status::Draft => "draft",
+        Status::Approved => "approved",
+        Status::Scheduled => "scheduled",
+        Status::Stable => return None,
+    };
+    crate::planned::with_token(source, "status", Some(word))
+}
+
+/// The branch's front matter with its planned day set or cleared. A scheduled part whose day is
+/// cleared goes back to approved, so a scheduled state never lacks its day.
+#[must_use]
+pub fn with_planned_day(source: &str, day: Option<&str>) -> Option<String> {
+    let planned = crate::planned::with_planned(source, day)?;
+    let scheduled = day.is_none()
+        && field(crate::split(&planned).front, "status").as_deref() == Some("scheduled");
+    if scheduled {
+        with_state(&planned, Status::Approved)
+    } else {
+        Some(planned)
+    }
+}
+
+/// The branch's front matter saying it is scheduled for `day`: the state and the planned day go
+/// together, so a scheduled part always has its day.
+#[must_use]
+pub fn with_scheduled(source: &str, day: &str) -> Option<String> {
+    let state = with_state(source, Status::Scheduled)?;
+    crate::planned::with_planned(&state, Some(day))
 }
 
 /// What the front matter of a branch file says about it.
@@ -55,6 +117,8 @@ pub struct BranchInfo {
     pub status: Option<Status>,
     /// The day it is planned to be delivered, `x-vivarium-planned`, when it is a day that exists.
     pub planned: Option<String>,
+    /// The day it was published, `x-vivarium-published`, when it is a day that exists.
+    pub published_on: Option<String>,
     /// Whether the author archived it: `status: deprecated`. An archived branch keeps its file and
     /// leaves the tree.
     pub archived: bool,
@@ -62,6 +126,8 @@ pub struct BranchInfo {
     pub archived_on: Option<String>,
     /// The name the author gave it, `x-vivarium-name`, besides the kit's label.
     pub name: Option<String>,
+    /// The label of its own, `x-vivarium-label`, shown where the kit's label would be.
+    pub label: Option<String>,
 }
 
 /// Reads a front matter as a branch: only a file with `type: Branch` and a level the kit defines is one.
@@ -80,11 +146,14 @@ pub fn read_branch_header(front: &str) -> Option<BranchInfo> {
     }
     let level = field(front, "x-vivarium-level").filter(|level| !level.trim().is_empty())?;
     let order = field(front, "x-vivarium-order").and_then(|value| value.parse().ok());
-    let status = field(front, "status").and_then(|value| match value.as_str() {
-        "draft" => Some(Status::Draft),
-        "stable" => Some(Status::Stable),
-        _ => None,
+    let planned = field(front, PLANNED).and_then(|value| {
+        if is_iso_date(&value) {
+            Some(value)
+        } else {
+            yaml_text(front, PLANNED).filter(|date| is_iso_date(date))
+        }
     });
+    let status = status_of(front, planned.is_some());
     let archived = field(front, "status").as_deref() == Some(DEPRECATED);
     Some(BranchInfo {
         level,
@@ -95,14 +164,27 @@ pub fn read_branch_header(front: &str) -> Option<BranchInfo> {
         name: yaml_text(front, NAME)
             .map(|name| name.trim().to_owned())
             .filter(|name| !name.is_empty()),
-        planned: field(front, PLANNED).and_then(|value| {
-            if is_iso_date(&value) {
-                Some(value)
-            } else {
-                yaml_text(front, PLANNED).filter(|date| is_iso_date(date))
-            }
-        }),
+        label: yaml_text(front, LABEL)
+            .map(|label| label.trim().to_owned())
+            .filter(|label| !label.is_empty()),
+        planned,
+        published_on: field(front, PUBLISHED)
+            .filter(|day| is_iso_date(day))
+            .or_else(|| yaml_text(front, PUBLISHED).filter(|day| is_iso_date(day))),
     })
+}
+
+/// The publication state the `status` line records. A scheduled part without a day is only approved:
+/// the state never says more than the file.
+fn status_of(front: &str, has_day: bool) -> Option<Status> {
+    match field(front, "status")?.as_str() {
+        "draft" => Some(Status::Draft),
+        "approved" => Some(Status::Approved),
+        "scheduled" if has_day => Some(Status::Scheduled),
+        "scheduled" => Some(Status::Approved),
+        "stable" | "published" => Some(Status::Stable),
+        _ => None,
+    }
 }
 
 /// Orders siblings by `x-vivarium-order` and then by file name; a sibling without an order comes last.
@@ -138,6 +220,56 @@ pub fn new_branch_file(level: &Level, order: u32) -> String {
 mod tests {
     use super::*;
     use crate::split;
+
+    const DRAFT: &str = "---\ntype: Branch\nx-vivarium-level: part\nstatus: draft\nx-vivarium-order: 2\n---\n\nProse.\n";
+
+    fn info_of(source: &str) -> Result<BranchInfo, &'static str> {
+        read_branch_header(split(source).front).ok_or("header")
+    }
+
+    #[test]
+    fn a_part_goes_from_draft_to_approved_to_scheduled_and_keeps_every_other_byte()
+    -> Result<(), &'static str> {
+        let approved = with_state(DRAFT, Status::Approved).ok_or("approve")?;
+        assert_eq!(approved, DRAFT.replace("status: draft", "status: approved"));
+        assert_eq!(info_of(&approved)?.status, Some(Status::Approved));
+        let scheduled = with_scheduled(&approved, "2026-12-19").ok_or("schedule")?;
+        let info = info_of(&scheduled)?;
+        assert_eq!(info.status, Some(Status::Scheduled));
+        assert_eq!(info.planned.as_deref(), Some("2026-12-19"));
+        assert!(scheduled.ends_with("\n---\n\nProse.\n"));
+        assert!(Status::Scheduled.is_locked() && !Status::Scheduled.is_published());
+        assert!(!Status::Draft.is_locked() && Status::Stable.is_published());
+        Ok(())
+    }
+
+    #[test]
+    fn clearing_the_day_of_a_scheduled_part_makes_it_approved() -> Result<(), &'static str> {
+        let scheduled = with_scheduled(DRAFT, "2026-12-19").ok_or("schedule")?;
+        let cleared = with_planned_day(&scheduled, None).ok_or("clear")?;
+        let info = info_of(&cleared)?;
+        assert_eq!(info.status, Some(Status::Approved));
+        assert_eq!(info.planned, None);
+        let draft_dated = with_planned_day(DRAFT, Some("2026-12-20")).ok_or("plan")?;
+        assert_eq!(info_of(&draft_dated)?.status, Some(Status::Draft));
+        Ok(())
+    }
+
+    #[test]
+    fn a_scheduled_status_without_a_day_reads_as_approved_and_published_reads_as_stable()
+    -> Result<(), &'static str> {
+        let no_day = DRAFT.replace("status: draft", "status: scheduled");
+        assert_eq!(info_of(&no_day)?.status, Some(Status::Approved));
+        let published = DRAFT.replace(
+            "status: draft",
+            "status: published\nx-vivarium-published: 2026-12-09",
+        );
+        let info = info_of(&published)?;
+        assert_eq!(info.status, Some(Status::Stable));
+        assert_eq!(info.published_on.as_deref(), Some("2026-12-09"));
+        assert!(with_state(DRAFT, Status::Stable).is_none());
+        Ok(())
+    }
 
     #[test]
     fn archiving_sets_the_status_and_the_day_and_taking_it_back_clears_both()

@@ -94,3 +94,8 @@ ki-dialog {
 ki-dialog::part(heading) {
   text-align: start;
 }
+
+/* «Guardar HTML y PDF…» takes the start of the action row, so the row keeps its drawn height and its two drawn buttons. */
+.outputs {
+  margin-inline-end: auto;
+}

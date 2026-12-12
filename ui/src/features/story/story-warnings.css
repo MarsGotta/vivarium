@@ -1,0 +1,52 @@
+/* The cards of Comprobar and Métricas: the raised surface, the line and the radius of the canvas's cards. */
+:host {
+  display: contents;
+}
+
+.story-card {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.story-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.story-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.story-row ki-status {
+  flex: none;
+  margin-top: 6px;
+}
+
+.story-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.story-quote {
+  font-style: italic;
+}
+
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}

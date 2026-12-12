@@ -229,6 +229,7 @@ fn can_write(path: &Path) -> bool {
             "comment-decisions",
             "conversations",
             "close",
+            "propagation",
         ]
         .iter()
         .any(|folder| {

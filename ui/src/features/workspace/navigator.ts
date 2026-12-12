@@ -17,6 +17,7 @@ import { BranchMenu } from './branch-menu';
 import { NavigatorAdd } from './navigator-add';
 import { NavigatorDocuments } from './navigator-documents';
 import { NavigatorFooter } from './navigator-footer';
+import { SceneList, SceneToggle } from './navigator-scenes';
 
 /** ⌥↑ and ⌥↓ move the branch that has the focus. */
 function isAltArrow(event: KeyboardEvent): boolean {
@@ -27,7 +28,7 @@ function isAltArrow(event: KeyboardEvent): boolean {
 @Component({
   selector: 'vv-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip, ArchivedBranches, BranchMenu, NavigatorAdd, NavigatorDocuments, NavigatorFooter, RootNavigator],
+  imports: [KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip, ArchivedBranches, BranchMenu, NavigatorAdd, NavigatorDocuments, NavigatorFooter, RootNavigator, SceneList, SceneToggle],
   templateUrl: './navigator.html',
   styleUrl: './navigator.css',
   host: {
@@ -230,7 +231,7 @@ export class Navigator {
   }
 
   /** Draft, review and publish work on the open branch: the row's branch opens first. */
-  private async act(node: BranchNode, id: 'draft' | 'review' | 'publish'): Promise<void> {
+  private async act(node: BranchNode, id: 'draft' | 'review' | 'publish' | 'outputs'): Promise<void> {
     await this.store.openBranch(node.id);
     if (this.store.current()?.id === node.id) this.shell.run(id);
   }

@@ -1,0 +1,374 @@
+//! The publication state of a part on a real author space: one state in the part's front matter,
+//! the calendar and the library read from it, approved and published text locked until the author
+//! unlocks it and the unlock recorded, and the outputs written beside nothing of her prose.
+
+use std::fs;
+
+use super::tool_server_tests::{PART_1, PART_2, Test, WORK, started};
+use crate::error::EngineError;
+use crate::payload::{Block, BlockEdit, BranchStatus};
+use crate::publication::PublicationChange;
+
+fn part(run: &super::tool_server_tests::Run) -> std::path::PathBuf {
+    run.space.path().join(WORK).join(PART_2)
+}
+
+fn decisions(
+    run: &super::tool_server_tests::Run,
+) -> Result<Vec<serde_json::Value>, Box<dyn std::error::Error>> {
+    let log = fs::read_to_string(
+        run.space
+            .path()
+            .join(WORK)
+            .join(".vivarium/decisions.jsonl"),
+    )
+    .unwrap_or_default();
+    Ok(log
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()?)
+}
+
+/// What the editor holds for the part, with a word added to the first paragraph.
+fn edit_first_paragraph(view: &crate::payload::BranchView) -> Vec<BlockEdit> {
+    let mut changed = false;
+    view.blocks
+        .iter()
+        .map(|block| match block {
+            Block::Paragraph { id, runs } => {
+                let mut runs = runs.clone();
+                if !changed {
+                    changed = true;
+                    if let Some(run) = runs.first_mut() {
+                        run.text.push_str(" Ya.");
+                    }
+                }
+                BlockEdit::Paragraph {
+                    id: Some(id.clone()),
+                    runs,
+                }
+            }
+            Block::Fixed { id, text, .. } => BlockEdit::Fixed {
+                id: id.clone(),
+                text: text.clone(),
+            },
+        })
+        .collect()
+}
+
+#[test]
+fn a_part_goes_from_draft_to_approved_to_scheduled_and_every_view_reads_it() -> Test {
+    let run = started()?;
+    let before = fs::read_to_string(part(&run))?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    assert_eq!(view.status, Some(BranchStatus::Draft));
+    assert!(!view.locked);
+
+    let approved =
+        run.engine
+            .set_branch_state(WORK, PART_2, &PublicationChange::Approved, &view.revision)?;
+    assert_eq!(approved.status, BranchStatus::Approved);
+    assert!(approved.locked);
+    let after = fs::read_to_string(part(&run))?;
+    assert_eq!(after.replace("status: approved", "status: draft"), before);
+
+    let scheduled = run.engine.set_branch_state(
+        WORK,
+        PART_2,
+        &PublicationChange::Scheduled {
+            day: "2026-12-19".to_owned(),
+        },
+        &approved.revision,
+    )?;
+    assert_eq!(scheduled.status, BranchStatus::Scheduled);
+    assert_eq!(scheduled.planned.as_deref(), Some("2026-12-19"));
+    let source = fs::read_to_string(part(&run))?;
+    assert!(source.contains("status: scheduled") && source.contains("x-vivarium-planned"));
+    Ok(())
+}
+
+#[test]
+fn the_calendar_and_the_navigator_read_the_scheduled_state_from_the_front_matter() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let day = PublicationChange::Scheduled {
+        day: "2026-12-19".to_owned(),
+    };
+    run.engine
+        .set_branch_state(WORK, PART_2, &day, &view.revision)?;
+    let calendar = run.engine.work_calendar(WORK)?;
+    let entry = calendar
+        .entries
+        .iter()
+        .find(|entry| entry.branch_id == PART_2)
+        .ok_or("part 2 is on the calendar")?;
+    assert_eq!(entry.status, BranchStatus::Scheduled);
+    assert_eq!(entry.date.as_deref(), Some("2026-12-19"));
+    // Part 1 is published and dated by its own front matter; the draft part is not there.
+    let tree = run.engine.open_work(WORK)?;
+    let node = tree
+        .nodes
+        .iter()
+        .find(|node| node.id == PART_2)
+        .ok_or("the navigator lists part 2")?;
+    assert_eq!(node.status, Some(crate::payload::NodeStatus::Scheduled));
+    assert_eq!(node.planned.as_deref(), Some("2026-12-19"));
+    Ok(())
+}
+
+#[test]
+fn a_scheduled_part_whose_day_is_cleared_is_approved_again() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let scheduled = run.engine.set_branch_state(
+        WORK,
+        PART_2,
+        &PublicationChange::Scheduled {
+            day: "2026-12-19".to_owned(),
+        },
+        &view.revision,
+    )?;
+    let cleared = run
+        .engine
+        .set_branch_planned(WORK, PART_2, None, &scheduled.revision)?;
+    assert!(cleared.planned.is_none());
+    let source = fs::read_to_string(part(&run))?;
+    assert!(source.contains("status: approved"), "{source}");
+    assert!(!source.contains("x-vivarium-planned"));
+    Ok(())
+}
+
+#[test]
+fn a_published_part_keeps_its_state_and_a_wrong_day_writes_nothing() -> Test {
+    let run = started()?;
+    let published = run.engine.open_branch(WORK, PART_1)?;
+    let refused = run.engine.set_branch_state(
+        WORK,
+        PART_1,
+        &PublicationChange::Approved,
+        &published.revision,
+    );
+    assert!(matches!(refused, Err(EngineError::Invalid(_))));
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let before = fs::read(part(&run))?;
+    let wrong = run.engine.set_branch_state(
+        WORK,
+        PART_2,
+        &PublicationChange::Scheduled {
+            day: "2026-13-40".to_owned(),
+        },
+        &view.revision,
+    );
+    assert!(matches!(wrong, Err(EngineError::Invalid(_))));
+    assert_eq!(fs::read(part(&run))?, before);
+    Ok(())
+}
+
+#[test]
+fn approved_text_is_locked_until_it_is_unlocked_and_the_unlock_is_recorded() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let approved =
+        run.engine
+            .set_branch_state(WORK, PART_2, &PublicationChange::Approved, &view.revision)?;
+    let locked_view = run.engine.open_branch(WORK, PART_2)?;
+    assert!(locked_view.locked);
+    let bytes = fs::read(part(&run))?;
+    let edits = edit_first_paragraph(&locked_view);
+    let refused =
+        run.engine
+            .save_branch(WORK, PART_2, edits.clone(), &approved.revision, false, None);
+    assert!(matches!(refused, Err(EngineError::Locked)), "{refused:?}");
+    assert_eq!(fs::read(part(&run))?, bytes, "nothing was written");
+    assert!(decisions(&run)?.iter().all(|line| line["kind"] != "unlock"));
+    Ok(())
+}
+
+#[test]
+fn unlocking_writes_the_entry_first_and_lets_the_words_in_until_the_author_leaves() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let approved =
+        run.engine
+            .set_branch_state(WORK, PART_2, &PublicationChange::Approved, &view.revision)?;
+    let edits = edit_first_paragraph(&run.engine.open_branch(WORK, PART_2)?);
+    let unlocked = run.engine.unlock_branch(WORK, PART_2, "2026-12-12")?;
+    assert!(unlocked.recorded);
+    let log = decisions(&run)?;
+    let entry = log
+        .iter()
+        .find(|line| line["kind"] == "unlock")
+        .ok_or("the unlock is in the decision log")?;
+    assert_eq!(entry["state"], "approved");
+    assert_eq!(entry["date"], "2026-12-12");
+    assert_eq!(entry["branch"], PART_2);
+    run.engine
+        .save_branch(WORK, PART_2, edits, &approved.revision, false, None)?;
+    let source = fs::read_to_string(part(&run))?;
+    assert!(
+        source.contains("status: approved"),
+        "the state stays as it was"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_lock_comes_back_when_the_author_leaves_the_part_and_opens_it_again() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    run.engine
+        .set_branch_state(WORK, PART_2, &PublicationChange::Approved, &view.revision)?;
+    run.engine.unlock_branch(WORK, PART_2, "2026-12-12")?;
+    assert!(
+        !run.engine.open_branch(WORK, PART_2)?.locked,
+        "same opening"
+    );
+    run.engine.open_branch(WORK, PART_1)?;
+    assert!(run.engine.open_branch(WORK, PART_2)?.locked);
+    Ok(())
+}
+
+#[test]
+fn published_text_is_locked_too_and_marking_a_part_published_dates_it() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_1)?;
+    assert!(view.locked);
+    assert_eq!(view.status, Some(BranchStatus::Published));
+    let draft = run.engine.open_branch(WORK, PART_2)?;
+    let approved =
+        run.engine
+            .set_branch_state(WORK, PART_2, &PublicationChange::Approved, &draft.revision)?;
+    let receipt =
+        run.engine
+            .publish_branch(WORK, PART_2, None, &approved.revision, "2026-12-12", None)?;
+    assert_eq!(receipt.outcome, crate::payload::PublishOutcome::Marked);
+    let source = fs::read_to_string(part(&run))?;
+    assert!(
+        source.contains("status: stable") && source.contains("x-vivarium-published: 2026-12-12")
+    );
+    let calendar = run.engine.work_calendar(WORK)?;
+    let entry = calendar
+        .entries
+        .iter()
+        .find(|entry| entry.branch_id == PART_2)
+        .ok_or("part 2 stays on the calendar")?;
+    assert_eq!(entry.status, BranchStatus::Published);
+    assert_eq!(entry.date.as_deref(), Some("2026-12-12"));
+    Ok(())
+}
+
+#[test]
+fn ids_and_folders_that_escape_are_refused() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let outside = tempfile::tempdir()?;
+    run.engine.choose_outputs_folder(WORK, outside.path())?;
+    for id in ["../x.md", "/etc/passwd", "branches/../../x.md"] {
+        assert!(
+            run.engine
+                .write_outputs(WORK, id, &view.revision, "2026-12-12")
+                .is_err(),
+            "{id}"
+        );
+        assert!(
+            run.engine.unlock_branch(WORK, id, "2026-12-12").is_err(),
+            "{id}"
+        );
+        assert!(
+            run.engine
+                .set_branch_state(WORK, id, &PublicationChange::Approved, &view.revision)
+                .is_err(),
+            "{id}"
+        );
+    }
+    assert!(crate::outputs::stem("branches/../x.md").is_err());
+    assert!(crate::outputs::stem("/abs/x.md").is_err());
+    assert!(
+        run.engine
+            .choose_outputs_folder(WORK, std::path::Path::new("relative/dir"))
+            .is_err()
+    );
+    assert!(run.engine.work_calendar("../x").is_err());
+    assert_eq!(fs::read_dir(outside.path())?.count(), 0);
+    Ok(())
+}
+
+#[test]
+fn the_outputs_go_to_the_chosen_folder_and_never_inside_the_prose() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let nothing = run
+        .engine
+        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12")?;
+    assert!(nothing.folder.is_none() && nothing.files.is_empty());
+
+    let inside = run.space.path().join(WORK).join("branches");
+    let refused = run.engine.choose_outputs_folder(WORK, &inside);
+    assert!(matches!(refused, Err(EngineError::Invalid(_))));
+
+    Ok(())
+}
+
+#[test]
+fn the_outputs_are_written_to_the_chosen_folder_and_replaced_by_the_next_run() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let outside = tempfile::tempdir()?;
+    run.engine.choose_outputs_folder(WORK, outside.path())?;
+    let before = crate::store::hash(&fs::read(part(&run))?);
+    let receipt = run
+        .engine
+        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12")?;
+    assert_eq!(receipt.files.len(), 2);
+    let html = fs::read_to_string(outside.path().join(&receipt.files[0]))?;
+    assert!(html.contains("<p>"));
+    assert!(!html.contains("status:"));
+    let pdf = fs::read(outside.path().join(&receipt.files[1]))?;
+    assert!(pdf.starts_with(b"%PDF-1.4"));
+    assert_eq!(crate::store::hash(&fs::read(part(&run))?), before);
+    Ok(())
+}
+
+#[test]
+fn a_file_the_author_keeps_by_the_name_of_an_output_is_not_replaced() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let outside = tempfile::tempdir()?;
+    run.engine.choose_outputs_folder(WORK, outside.path())?;
+    let first = run
+        .engine
+        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12")?;
+    let mine = outside.path().join(&first.files[0]);
+    fs::write(&mine, "my own notes, not an output")?;
+    let refused = run
+        .engine
+        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12");
+    assert!(
+        matches!(refused, Err(EngineError::Invalid(_))),
+        "{refused:?}"
+    );
+    assert_eq!(fs::read_to_string(&mine)?, "my own notes, not an output");
+    Ok(())
+}
+
+#[test]
+fn a_second_run_replaces_the_files_the_first_left_and_is_recorded_again() -> Test {
+    let run = started()?;
+    let view = run.engine.open_branch(WORK, PART_2)?;
+    let outside = tempfile::tempdir()?;
+    run.engine.choose_outputs_folder(WORK, outside.path())?;
+    let first = run
+        .engine
+        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12")?;
+    let again = run
+        .engine
+        .write_outputs(WORK, PART_2, &view.revision, "2026-12-12")?;
+    assert_eq!(again.files, first.files);
+    assert_eq!(fs::read_dir(outside.path())?.count(), 2);
+    let log = decisions(&run)?;
+    assert_eq!(
+        log.iter().filter(|line| line["kind"] == "outputs").count(),
+        2
+    );
+    Ok(())
+}

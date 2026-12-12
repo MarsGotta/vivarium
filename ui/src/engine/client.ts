@@ -2,9 +2,18 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type {
+  PreferenceEdit,
+  PreferencesView,
+  StyleCapsView,
+  StyleReport,
   IgnoreEdit,
   IgnoredWords,
   UnknownNameCard,
+  PlotDecision,
+  DecisionReport,
+  RetiredFinding,
+  SceneSuggestions,
+  StoryWarning,
   AddedBranch,
   AddOption,
   ApiError,
@@ -35,8 +44,14 @@ import type {
   CopyReceipt,
   ClaudeStatus,
   CloseDecision,
+  CloseProposal,
   CodexStatus,
   CycleClose,
+  CanonDocument,
+  CanonDocumentView,
+  CanonImport,
+  CanonSearch,
+  CanonSearchQuery,
   CommentAction,
   CommentCard,
   CommentCreated,
@@ -57,6 +72,11 @@ import type {
   MigrationProblem,
   MapView,
   Timeline,
+  Calendar,
+  OutputsReceipt,
+  PublicationChange,
+  StateReceipt,
+  UnlockReceipt,
   NewRelation,
   RootFill,
   RootKnowledge,
@@ -71,6 +91,11 @@ import type {
   NormReport,
   OutsideChange,
   PlannedReceipt,
+  SceneAction,
+  SceneList,
+  StoryFunctions,
+  StorySetups,
+  SceneReceipt,
   PublishInfo,
   PublishReceipt,
   Resume,
@@ -78,6 +103,9 @@ import type {
   ReviewProgress,
   ReviewSelection,
   ReviewStage,
+  SecondReadingSkip,
+  SecondReadingState,
+  SecondReadingTrigger,
   RootCatalogue,
   RootEdits,
   RootSummary,
@@ -107,7 +135,7 @@ import type {
   WorkView,
 } from './bindings';
 
-const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'staleComment', 'folderTaken', 'invalid', 'io'];
+const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'staleComment', 'folderTaken', 'locked', 'invalid', 'io'];
 
 /** What the engine refused, with the stable code the interface switches on. */
 export class EngineError extends Error {
@@ -160,7 +188,23 @@ export const client = {
   ignoreSpelling: (workId: string, edit: IgnoreEdit) => call<IgnoredWords>('ignore_spelling', { workId, edit }),
   unknownNames: (workId: string, branchId: string, flagged: string[]) =>
     call<UnknownNameCard[]>('unknown_names', { workId, branchId, flagged }),
+  plotDecisions: (workId: string) => call<PlotDecision[]>('plot_decisions', { workId }),
+  decisionReport: (workId: string, decisionId: string) => call<DecisionReport>('decision_report', { workId, decisionId }),
+  branchRetired: (workId: string, branchId: string) => call<RetiredFinding[]>('branch_retired', { workId, branchId }),
+  propagation: (workId: string, decisionId: string) => call<CloseProposal[]>('propagation', { workId, decisionId }),
+  runPropagation: (workId: string, decisionId: string) => call<ReviewStage>('run_propagation', { workId, decisionId }),
+  decidePropagation: (workId: string, decisionId: string, id: string, choice: CloseDecision) =>
+    call<void>('decide_propagation', { workId, decisionId, id, choice }),
   crutchWords: (next: string[] | null = null) => call<string[]>('crutch_words', { next }),
+  styleCaps: () => call<StyleCapsView>('style_caps'),
+  editStyleCaps: (workId: string | null, text: string) => call<StyleCapsView>('edit_style_caps', { workId, text }),
+  styleReport: (workId: string, branchId: string) => call<StyleReport>('style_report', { workId, branchId }),
+  preferences: () => call<PreferencesView>('preferences'),
+  addPreference: (edit: PreferenceEdit) => call<PreferencesView>('add_preference', { edit }),
+  editPreference: (id: string, edit: PreferenceEdit) => call<PreferencesView>('edit_preference', { id, edit }),
+  removePreference: (id: string) => call<PreferencesView>('remove_preference', { id }),
+  decidePreference: (id: string, accept: boolean, scene: string | null) =>
+    call<PreferencesView>('decide_preference', { id, accept, scene }),
   checkSpelling: (workId: string, paragraphs: SpellingParagraph[]) =>
     call<SpellingCheck>('check_spelling', { workId, paragraphs }),
   claudeStatus: () => call<ClaudeStatus>('claude_status'),
@@ -178,6 +222,12 @@ export const client = {
   discussComment: (workId: string, branchId: string, request: DiscussionRequest) =>
     call<void>('discuss_comment', { workId, branchId, request }),
   cancelReview: () => call<void>('cancel_review'),
+  secondReadingSetting: (enabled: boolean | null = null) => call<boolean>('second_reading_setting', { enabled }),
+  secondReadingState: (workId: string, branchId: string) => call<SecondReadingState>('second_reading_state', { workId, branchId }),
+  startSecondReading: (workId: string, branchId: string, trigger: SecondReadingTrigger) =>
+    call<SecondReadingState>('start_second_reading', { workId, branchId, trigger }),
+  skipSecondReading: (workId: string, branchId: string, reason: SecondReadingSkip, trigger: SecondReadingTrigger) =>
+    call<void>('skip_second_reading', { workId, branchId, reason, trigger }),
   onReviewProgress: (handler: (progress: ReviewProgress) => void): Promise<() => void> =>
     listen<ReviewProgress>('review-progress', (event) => handler(event.payload)),
   conversations: (workId: string) => call<Conversation[]>('conversations', { workId }),
@@ -236,6 +286,17 @@ export const client = {
   workTimeline: (workId: string, group: string | null, current: string | null) => call<Timeline>('work_timeline', { workId, group, current }),
   // Puts an event whose words do not place it before another event (or last), writing its order in its own file.
   arrangeEvent: (workId: string, eventId: string, base: string, before: string | null) => call<Timeline>('arrange_event', { workId, eventId, base, before }),
+  // The work's canon: transcripts and sources, by who said what to whom and where.
+  canonDocuments: (workId: string) => call<CanonDocument[]>('canon_documents', { workId }),
+  canonDocument: (workId: string, document: string) => call<CanonDocumentView>('canon_document', { workId, document }),
+  canonSearch: (workId: string, query: CanonSearchQuery) => call<CanonSearch>('canon_search', { workId, query }),
+  rootCanon: (workId: string, rootId: string) => call<CanonSearch>('root_canon', { workId, rootId }),
+  importCanon: (workId: string, name: string, bytes: readonly number[]) => call<CanonImport>('import_canon', { workId, name, bytes }),
+  confirmCanonLine: (workId: string, line: { readonly document: string; readonly line: string; readonly speaker: string | null; readonly addressee: string | null }) =>
+    call<CanonDocumentView>('confirm_canon_line', { workId, ...line }),
+  dismissCanonProposal: (workId: string, document: string, line: string) =>
+    call<CanonDocumentView>('dismiss_canon_proposal', { workId, document, line }),
+  attributeCanon: (workId: string, document: string) => call<ReviewStage>('attribute_canon', { workId, document }),
   listRoots: (workId: string) => call<RootCatalogue>('list_roots', { workId }),
   openRoot: (workId: string, rootId: string) => call<RootView>('open_root', { workId, rootId }),
   branchMentions: (workId: string, branchId: string, paragraphs: readonly MentionParagraph[]) =>
@@ -379,6 +440,37 @@ export const client = {
   // The branch's front matter gets the planned day, or loses its line: nothing else is written.
   setBranchPlanned: (workId: string, branchId: string, planned: string | null, base: string) =>
     call<PlannedReceipt>('set_branch_planned', { workId, branchId, planned, base }),
+  /** What each character moves part by part, the arcs the story announced and the warnings from both. */
+  storyFunctions: (workId: string) => call<StoryFunctions>('story_functions', { workId }),
+  /** The setups the story planted and has not paid, and the payoffs nothing planted. */
+  storySetups: (workId: string) => call<StorySetups>('story_setups', { workId }),
+  /** The scenes of every part of the work, and the kinds of scene its kit names. */
+  workScenes: (workId: string) => call<SceneList>('work_scenes', { workId }),
+  /** Gives scenes an id, starts a scene, joins two, or writes what the author says about one; the branch is read again after. */
+  sceneAction: (workId: string, branchId: string, base: string, action: SceneAction) =>
+    call<SceneReceipt>('scene_action', { workId, branchId, base, action }),
+  /** What the part's scenes do not agree about in the story's time and in who knows what. */
+  storyWarnings: (workId: string, branchId: string) => call<StoryWarning[]>('story_warnings', { workId, branchId }),
+  /** The places and the characters a scene's prose names. */
+  sceneSuggestions: (workId: string, branchId: string, scene: number) =>
+    call<SceneSuggestions>('scene_suggestions', { workId, branchId, scene }),
+  /** The text of one scene as an earlier version of the branch had it. */
+  sceneVersionText: (workId: string, branchId: string, versionId: string, sceneId: string) =>
+    call<VersionText>('scene_version_text', { workId, branchId, versionId, sceneId }),
+  // The part's publication state, in its own front matter: draft, approved or scheduled for a day.
+  setBranchState: (workId: string, branchId: string, change: PublicationChange, base: string) =>
+    call<StateReceipt>('set_branch_state', { workId, branchId, change, base }),
+  /** Unlocks approved or published text for this opening of the part; the engine records it first. */
+  unlockBranch: (workId: string, branchId: string) => call<UnlockReceipt>('unlock_branch', { workId, branchId }),
+  /** The approved, scheduled and published parts with their days, from their front matter. */
+  workCalendar: (workId: string) => call<Calendar>('work_calendar', { workId }),
+  /** The folder the author chose for the work's outputs, when she chose one. */
+  outputsFolder: (workId: string) => call<string | null>('outputs_folder', { workId }),
+  /** Asks the author for the outputs folder with the system's panel; null when she closes it. */
+  chooseOutputsFolder: (workId: string) => call<string | null>('choose_outputs_folder', { workId }),
+  /** Writes the HTML and the PDF of the saved, open part to the outputs folder. */
+  writeOutputs: (workId: string, branchId: string, revision: string) =>
+    call<OutputsReceipt>('write_outputs', { workId, branchId, revision }),
   /** Opens the Settings window beside this one, or brings it to the front when it is open. */
   openSettings: () => call<void>('open_settings'),
   /** The model of each task and the models that are connected now. */

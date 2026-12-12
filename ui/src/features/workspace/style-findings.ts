@@ -1,0 +1,67 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
+import { es, fill } from '../../copy/es';
+import type { DialectCard, ResourceCard, StyleCard } from '../../engine/bindings';
+import { NormStore } from '../../state/norm.store';
+import { StyleStore } from '../../state/style.store';
+
+interface Line {
+  readonly text: string;
+  readonly place: string | null;
+  readonly quote: string | null;
+  readonly note: string | null;
+}
+
+/** «Tus topes»: where the checked part goes past the author's caps, leaves its dialect or repeats itself, with quote and place. */
+@Component({
+  selector: 'vv-style-findings',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './style-findings.html',
+  styleUrl: './style-findings.css',
+})
+export class StyleFindings {
+  private readonly style = inject(StyleStore);
+  private readonly norm = inject(NormStore);
+  protected readonly copy = es.style;
+
+  constructor() {
+    // Every new check of the part reads its findings again.
+    effect(() => {
+      const craft = this.norm.craft();
+      untracked(() => (craft ? void this.style.load() : this.style.clear()));
+    });
+  }
+
+  protected readonly lines = computed<Line[]>(() => {
+    const report = this.style.report();
+    if (!report) return [];
+    return [
+      ...report.cards.map((card) => this.cap(card)),
+      ...report.dialectSlips.map((slip) => this.slip(slip, report.dialect)),
+      ...report.resources.map((resource) => this.resource(resource)),
+    ];
+  });
+
+  private place(paragraph: number): string {
+    return fill(this.copy.place, { n: String(paragraph) });
+  }
+
+  private cap(card: StyleCard): Line {
+    const text = fill(this.copy[card.kind as 'meanSentence'], { count: String(card.count), limit: String(card.limit), term: card.term ?? '' });
+    return { text, place: this.place(card.paragraph), quote: card.quote, note: null };
+  }
+
+  private slip(slip: DialectCard, dialect: string | null): Line {
+    const kind = slip.kind === 'voseo' ? this.copy.voseo : slip.kind === 'vosotros' ? this.copy.vosotros : this.copy.both;
+    const note = [dialect ? fill(this.copy.dialectOf, { dialect }) : '', slip.suggestion ? fill(this.copy.suggestion, { text: slip.suggestion }) : ''].filter(Boolean).join(' ');
+    return { text: fill(kind, { form: slip.form }), place: this.place(slip.paragraph), quote: slip.quote, note: note || null };
+  }
+
+  private resource(resource: ResourceCard): Line {
+    if (resource.kind === 'phrase') {
+      const parts = resource.parts.map((part) => part.label).join(', ');
+      return { text: fill(this.copy.phrase, { phrase: resource.name, n: String(resource.parts.length), parts }), place: null, quote: null, note: null };
+    }
+    const who = resource.holders.map((holder) => fill(this.copy.holder, { name: holder.name, part: holder.label })).join(', ');
+    return { text: fill(this.copy.trait, { name: resource.name, who }), place: null, quote: resource.holders[0]?.quote ?? null, note: null };
+  }
+}

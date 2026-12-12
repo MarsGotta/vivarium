@@ -1,0 +1,69 @@
+:host { display: block; }
+
+.vv-prop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--vv-s3);
+  padding: var(--vv-review-card-inset) 0;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.vv-prop-body {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s1);
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  overflow-wrap: anywhere;
+}
+
+.vv-prop-actions {
+  display: flex;
+  gap: var(--vv-s1);
+}
+
+strong {
+  font-weight: 600;
+}
+
+.root-change {
+  align-self: flex-start;
+  padding: 0 var(--vv-s1);
+  white-space: break-spaces;
+}
+
+.state-change {
+  font-size: var(--vv-text-md);
+  line-height: var(--vv-s6);
+  font-family: var(--vv-font-prose);
+}
+
+.verbatim {
+  white-space: break-spaces;
+}
+
+.accepted, .rejected {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-moss-ink);
+  padding-top: 2px;
+}
+
+.accepted ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.rejected {
+  color: var(--vv-ink-3);
+}
+
+.form {
+  display: grid;
+  gap: var(--vv-s1);
+}

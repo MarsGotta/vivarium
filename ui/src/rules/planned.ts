@@ -30,7 +30,7 @@ export function shortPlanned(date: string): string {
   });
 }
 
-function longDate(date: string): string {
+export function longDate(date: string): string {
   const calendar = calendarOfDate(date);
   if (!calendar) return es.planned.none;
   return fill(es.planned.date, {

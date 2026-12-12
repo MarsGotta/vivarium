@@ -1,0 +1,23 @@
+<div class="list">
+  <p class="vv-eyebrow">{{ copy.documents }}</p>
+  <ul [attr.aria-label]="copy.documentsList">
+    @for (document of documents(); track document.id) {
+      <li>
+        <button type="button" class="document" [class.on]="document.id === opened()" [attr.aria-current]="document.id === opened() ? 'true' : null"
+          (click)="open.emit(document.id)">
+          <span class="title">{{ document.title }}</span>
+          <span class="vv-meta">{{ count(document) }}</span>
+          @if (document.proposed) { <span class="vv-meta proposed">{{ proposed(document) }}</span> }
+        </button>
+      </li>
+    }
+  </ul>
+  <div class="import">
+    <input #file class="file" type="file" accept=".html,.htm,.txt,.md,.markdown" [attr.aria-label]="copy.import" (change)="pick(file)" />
+    <ki-button variant="secondary" size="sm" (click)="file.click()"><ki-icon slot="start" name="file-up" />{{ copy.import }}</ki-button>
+    <span class="vv-meta">{{ copy.importHint }}</span>
+    @if (notice()) { <span class="vv-meta" role="status">{{ notice() }}</span> }
+    @if (failed()) { <span class="vv-meta" role="status">{{ copy.importFailed }}</span> }
+  </div>
+  <p class="vv-meta">{{ copy.localOnly }}</p>
+</div>

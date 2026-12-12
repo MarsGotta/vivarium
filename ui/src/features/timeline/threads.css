@@ -27,3 +27,4 @@ button:focus-visible {
 ki-icon { width: 14px; height: 14px; color: var(--vv-ink-2); }
 .state { color: var(--vv-ink-3); }
 .state::before { content: '· '; }
+ki-icon.gap { color: var(--vv-ink); }

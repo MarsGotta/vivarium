@@ -1,7 +1,7 @@
 //! Setting the planned delivery date of the open branch: the front-matter entry goes to disk
 //! through the store, alone, and only over the bytes that were read.
 
-use vivarium_core::{is_iso_date, with_planned};
+use vivarium_core::is_iso_date;
 
 use crate::engine::Open;
 use crate::error::EngineError;
@@ -33,7 +33,7 @@ pub(crate) fn set(
         revision: revision.to_owned(),
         planned: planned.map(str::to_owned),
     };
-    let marked = with_planned(open.document.source(), planned).ok_or_else(|| {
+    let marked = crate::publication::plan(open.document.source(), planned).ok_or_else(|| {
         EngineError::Invalid("the branch front matter cannot be edited".to_owned())
     })?;
     if marked == open.document.source() {

@@ -26,3 +26,5 @@
 }
 
 .parts { margin: 0; padding: 0; list-style: none; }
+
+.story-gap { display: flex; flex-direction: column; gap: var(--vv-s1); color: var(--vv-ink); }

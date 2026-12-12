@@ -41,6 +41,14 @@ Feature: Reorder branches, write in focus mode, and prepare a draft
     Then the collapsible Prepare card shows the plan, planned and mentioned roots with their context at this branch, and the practice guide
     And a published branch has no Prepare card
 
+  @order-8
+  Scenario: The episode plan in Prepare is read as formatted text and never as HTML
+    Given the episode plan holds bold, italics, a list, a quote and an HTML tag
+    When the author opens an unfinished branch and Prepare is open
+    Then the plan shows bold, italics, list items and a quote with no Markdown symbols
+    And the HTML tag shows as text and nothing from the plan is executed
+    And the author's files are byte-identical
+
   @order-7
   Scenario: Reordering, focus, and preparation match the artboards in both themes
     When the author uses the navigator, opens Prepare, and enters focus mode

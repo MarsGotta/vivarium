@@ -1,0 +1,23 @@
+@if (decision(); as shown) {
+  <section class="decision" [attr.aria-label]="copy.heading">
+    <div class="head">
+      <h2>{{ copy.heading }}</h2>
+      @if (canPropose()) {
+        <ki-button variant="secondary" size="sm" (click)="propose()">{{ copy.propose }}</ki-button>
+      }
+    </div>
+    <p class="summary" role="status">{{ summary() }}</p>
+    @if (shown.retiredPhrases.length && !shown.retired) {
+      <p class="vv-meta">{{ copy.help }}</p>
+    }
+    @if (places().length) {
+      <vv-decision-places [places]="places()" (opened)="open($event)" />
+    }
+    @if (status(); as text) {
+      <p class="vv-meta" role="status">{{ text }}</p>
+    }
+    @if (listed().length) {
+      <vv-decision-changes [proposals]="listed()" [decided]="decided()" [busy]="saving()" (decision)="choose($event.id, $event.choice)" />
+    }
+  </section>
+}

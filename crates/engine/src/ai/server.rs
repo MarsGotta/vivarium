@@ -44,6 +44,7 @@ pub(crate) struct Vivarium {
     pub(super) chat: Option<Arc<chat::Scope>>,
     pub(super) close: Option<Arc<super::close::Scope>>,
     pub(super) migration: Option<Arc<super::migration::Scope>>,
+    pub(super) canon: Option<Arc<super::canon::Scope>>,
     pub(super) story: Option<Arc<story::Host>>,
 }
 
@@ -68,6 +69,7 @@ impl Vivarium {
             chat: None,
             close: None,
             migration: None,
+            canon: None,
             story: None,
         })
     }
@@ -92,6 +94,26 @@ impl Vivarium {
         Some(self)
     }
 
+    /// The server as a review of one branch sees it, for the tests of what a run may read.
+    #[cfg(test)]
+    pub(crate) fn reviewing(self, branch: &str) -> Option<Self> {
+        let target = super::review::ReviewTarget {
+            consistency: false,
+            work_id: String::new(),
+            branch_id: branch.to_owned(),
+            body_revision: String::new(),
+            selection: None,
+            lenses: Vec::new(),
+            discussion: None,
+            skip_commented: false,
+            copyedit: false,
+            avoid: Vec::new(),
+            second_reading: None,
+        };
+        let scope = Scope::new(target, tokio_util::sync::CancellationToken::new());
+        self.for_review(Arc::new(scope))
+    }
+
     pub(super) fn for_chat(mut self, scope: Arc<chat::Scope>) -> Option<Self> {
         self.tools = Arc::new(tools::for_chat(scope.drafting)?);
         self.chat = Some(scope);
@@ -104,9 +126,22 @@ impl Vivarium {
         Some(self)
     }
 
+    /// A run that proposes, place by place, the change that tells a replaced version no more.
+    pub(super) fn for_propagation(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
+        self.close = Some(scope);
+        self.tools = Arc::new(tools::for_propagation()?);
+        Some(self)
+    }
+
     pub(super) fn for_migration(mut self, scope: Arc<super::migration::Scope>) -> Option<Self> {
         self.migration = Some(scope);
         self.tools = Arc::new(tools::for_migration()?);
+        Some(self)
+    }
+
+    pub(super) fn for_canon(mut self, scope: Arc<super::canon::Scope>) -> Option<Self> {
+        self.canon = Some(scope);
+        self.tools = Arc::new(tools::for_canon()?);
         Some(self)
     }
 
@@ -126,6 +161,10 @@ impl Vivarium {
                 .is_none_or(|scope| !scope.stop.is_cancelled())
             && self
                 .migration
+                .as_ref()
+                .is_none_or(|scope| !scope.stop.is_cancelled())
+            && self
+                .canon
                 .as_ref()
                 .is_none_or(|scope| !scope.stop.is_cancelled())
             && self.directory.is_current())
@@ -174,7 +213,9 @@ impl Vivarium {
 impl ServerHandler for Vivarium {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(if self.migration.is_some() {
+            .with_instructions(if self.canon.is_some() {
+                "Read the work's canon with read_canon and search_canon. Submit who speaks each line with propose_attribution for the author's decision."
+            } else if self.migration.is_some() {
                 "Read the author's existing folder with Vivarium's tools. Submit the relationships and the secrets with propose_group for the author's decision."
             } else if self.close.is_some() {
                 "Read the work with Vivarium's tools. Submit root and state changes with propose_change, and voice changes with propose_voice, for the author's decision."

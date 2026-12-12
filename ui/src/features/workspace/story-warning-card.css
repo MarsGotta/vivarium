@@ -1,0 +1,30 @@
+/* The scene-warning card, in the system of the «Ris» card and the continuity finding of Comprobar.dc.html. */
+:host {
+  display: block;
+}
+
+.card {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.heading,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quote {
+  quotes: '«' '»';
+  font-style: italic;
+  color: var(--vv-ink-2);
+}

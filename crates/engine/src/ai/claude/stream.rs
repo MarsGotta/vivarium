@@ -153,13 +153,26 @@ fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {
         | "mcp__vivarium__read_decisions"
         | "mcp__vivarium__read_craft_metrics"
         | "mcp__vivarium__read_timeline"
+        | "mcp__vivarium__list_scenes"
+        | "mcp__vivarium__read_character_functions"
+        | "mcp__vivarium__read_setups"
+        | "mcp__vivarium__read_scene"
+        | "mcp__vivarium__read_style"
+        | "mcp__vivarium__read_preferences"
+        | "mcp__vivarium__read_task_context"
+        | "mcp__vivarium__search_canon"
+        | "mcp__vivarium__read_canon"
+        | "mcp__vivarium__read_scene_checks"
         | "mcp__vivarium__read_practice_guide"
         | "mcp__vivarium__query_graph" => Some(ReviewStage::ReadingContext),
         "mcp__vivarium__propose_change"
         | "mcp__vivarium__propose_group"
         | "mcp__vivarium__propose_voice"
         | "mcp__vivarium__propose_plan"
+        | "mcp__vivarium__propose_decision"
+        | "mcp__vivarium__propose_function"
         | "mcp__vivarium__propose_practice_entry"
+        | "mcp__vivarium__propose_attribution"
             if close =>
         {
             Some(ReviewStage::Reviewing)

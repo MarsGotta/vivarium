@@ -843,3 +843,76 @@ fn a_file_the_version_from_before_cannot_hold_still_stops_the_conversion() -> Te
     assert_eq!(fs::read(space.join(NORA))?, b"Not in any version.".to_vec());
     Ok(())
 }
+
+const PAGE: &str = "transcripts/noche.html";
+const TRANSCRIPT: &str = "<html><head><title>Noche</title></head><body><h1>Episodio 1</h1>\
+<p>NORA: Te dejé la llave.</p><p>IRIS: ¿Qué llave?</p><p>Nadie contestó.</p></body></html>";
+
+/// The legacy folder with a transcript in it, and every group decided.
+fn with_transcript() -> Result<(tempfile::TempDir, PathBuf, Engine), Box<dyn Error>> {
+    let (dir, space, engine) = started()?;
+    fs::create_dir_all(space.join("tidewater/transcripts"))?;
+    fs::write(space.join("tidewater").join(PAGE), TRANSCRIPT)?;
+    decide_groups_only(&engine, &space)?;
+    engine.decide_migration_file(FOLDER, DOCX, Some(FileDecision::Archive))?;
+    Ok((dir, space, engine))
+}
+
+#[test]
+fn canon_7_a_transcript_is_offered_as_canon_and_a_file_that_is_not_one_is_not() -> Test {
+    let (_dir, _space, engine) = with_transcript()?;
+    let view = engine.migration(FOLDER)?;
+    let flags: Vec<_> = view
+        .unreadable
+        .iter()
+        .map(|file| (file.path.as_str(), file.transcript))
+        .collect();
+    assert_eq!(flags, [(DOCX, false), (PAGE, true)]);
+    assert!(
+        engine
+            .decide_migration_file(FOLDER, DOCX, Some(FileDecision::Canon))
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
+fn canon_7_a_transcript_made_canon_is_archived_as_it_came_and_can_be_searched() -> Test {
+    let (_dir, space, engine) = with_transcript()?;
+    engine.decide_migration_file(FOLDER, PAGE, Some(FileDecision::Canon))?;
+    engine.apply_migration(FOLDER)?;
+    wait_for(&engine, MigrationStage::Done)?;
+    assert_eq!(
+        fs::read(space.join("tidewater/archive").join(PAGE))?,
+        TRANSCRIPT.as_bytes(),
+        "the original is kept byte for byte"
+    );
+    let source = fs::read_to_string(space.join("tidewater/canon/noche.md"))?;
+    assert!(source.contains("**NORA**: Te dejé la llave. ^l0001"));
+    assert!(source.contains("source: \"archive/transcripts/noche.html\""));
+    let found = engine.canon_search(
+        FOLDER,
+        &crate::CanonSearchQuery {
+            speaker: "iris".to_owned(),
+            ..crate::CanonSearchQuery::default()
+        },
+    )?;
+    assert_eq!(found.total, 1);
+    assert_eq!(found.hits[0].episode.as_deref(), Some("Episodio 1"));
+    Ok(())
+}
+
+#[test]
+fn canon_7_going_back_removes_the_canon_and_restores_the_page() -> Test {
+    let (_dir, space, engine) = with_transcript()?;
+    engine.decide_migration_file(FOLDER, PAGE, Some(FileDecision::Canon))?;
+    engine.apply_migration(FOLDER)?;
+    wait_for(&engine, MigrationStage::Done)?;
+    engine.undo_migration(FOLDER)?;
+    assert!(!space.join("tidewater/canon").exists());
+    assert_eq!(
+        fs::read(space.join("tidewater").join(PAGE))?,
+        TRANSCRIPT.as_bytes()
+    );
+    Ok(())
+}

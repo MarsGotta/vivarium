@@ -94,7 +94,7 @@ export function resumeDesignHelpers() {
       const title = [...elements(main)].find((e) => e.localName === 'h1' && visible(e)) || null;
       const badge = [...elements(main)].find((e) => e.localName === 'ki-badge' && visible(e)) || null;
       const proseRoot = (() => {
-        const editable = [...elements(main)].find((e) => e.getAttribute('contenteditable') === 'true' && visible(e) && !(up(e) && up(e).isContentEditable));
+        const editable = [...elements(main)].find((e) => (e.getAttribute('contenteditable') === 'true' || (e.getAttribute('contenteditable') === 'false' && e.classList.contains('ProseMirror'))) && visible(e) && !(up(e) && up(e).isContentEditable));
         return editable || [...elements(main)].find((e) => e.classList && e.classList.contains('vv-prose') && visible(e)) || null;
       })();
       const proseBlocks = proseRoot ? [...proseRoot.children].filter((c) => visible(c)) : [];

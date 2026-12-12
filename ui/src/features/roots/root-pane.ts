@@ -7,10 +7,13 @@ import { CommentsStore } from '../../state/comments.store';
 import { WorkStore } from '../../state/work.store';
 import { ProseEditor } from '../../editor/prose-editor';
 import { RootStore } from '../../state/root.store';
+import { RootDecision } from './root-decision';
 import { RootFields } from './root-fields';
 import { RootAside } from './root-aside';
 import { RootMentions } from './root-mentions';
 import { ChatStore } from '../../state/chat.store';
+import { RootCanon } from './root-canon';
+import { FunctionStrip } from '../story';
 import { RootFill } from './root-fill';
 import { RootMalformed } from './root-malformed';
 import { RootProposals } from './root-proposals';
@@ -20,7 +23,7 @@ import { RootRetired } from './root-retired';
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootProseHint, RootRetired],
+  imports: [FunctionStrip, KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootCanon, RootDecision, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootProseHint, RootRetired],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })

@@ -92,6 +92,8 @@ impl Engine {
         let read_voice = self.close_voice_reader();
         let plan = self.close_plan(&work, branch);
         let practice = self.close_practice(&work, branch);
+        let decision = self.close_decision_writer(&work, branch.to_owned());
+        let function = self.close_function(branch);
         let complete = self.close_completion(work, branch.to_owned());
         let (send, receive) = mpsc::channel();
         server.close = Some(ai::close::start(
@@ -104,6 +106,8 @@ impl Engine {
                 read_voice,
                 plan,
                 practice,
+                decision,
+                function,
                 complete,
                 audit,
                 result: send,
@@ -166,6 +170,23 @@ impl Engine {
         Some((plan, write))
     }
 
+    /// The writer of the proposals of what a character moves in the part that is closing. The character
+    /// and the arc are resolved against the roots the work has, by name, alias or root id.
+    pub(super) fn close_function(&self, branch: &str) -> ai::close::FunctionWriter {
+        let weak = std::sync::Arc::downgrade(&self.state);
+        let branch = branch.to_owned();
+        let config = crate::kit::functions(&self.kit);
+        Box::new(move |work, change| {
+            let state = weak.upgrade().ok_or_else(missing)?;
+            let mut state = lock(&state);
+            let _files = store::review::lock_at(work)?;
+            if !work.is_current() {
+                return Err(missing());
+            }
+            Record::read(work, &branch)?.propose_function(&mut state.store, work, &config, change)
+        })
+    }
+
     /// The practice guide's reader and the writer of practice log entries, when the author space
     /// has a guide to read.
     fn close_practice(
@@ -199,6 +220,44 @@ impl Engine {
         Some((read, write))
     }
 
+    /// Keeps a decision the close proposes as a root the author may accept, made in the kit's own words.
+    pub(super) fn close_decision_writer(
+        &self,
+        work: &store::Directory,
+        branch: String,
+    ) -> ai::close::DecisionWriter {
+        let weak = std::sync::Arc::downgrade(&self.state);
+        let types = self.root_types_for(work.path()).to_vec();
+        let config = crate::kit::decisions(&self.kit);
+        let now = self.now.clone();
+        Box::new(move |work, proposal| {
+            let state = weak.upgrade().ok_or_else(missing)?;
+            let mut state = lock(&state);
+            let _files = store::review::lock_at(work)?;
+            if !work.is_current() {
+                return Err(missing());
+            }
+            let config = config.as_ref().ok_or_else(missing)?;
+            let kind = types
+                .iter()
+                .find(|kind| kind.id == config.decision_type)
+                .ok_or_else(missing)?;
+            let day = now();
+            let made = crate::decisions::proposed(work, config, kind, &proposal, &day)?;
+            Record::read(work, &branch)?.propose_new_root(
+                &mut state.store,
+                work,
+                crate::roots::proposals::NewRoot {
+                    path: &made.path,
+                    title: &made.title,
+                    type_label: &kind.label,
+                    summary: &made.summary,
+                    text: &made.text,
+                },
+            )
+        })
+    }
+
     fn close_completion(&self, work: store::Directory, branch: String) -> ai::close::Completion {
         let weak = std::sync::Arc::downgrade(&self.state);
         Box::new(move || {
@@ -229,7 +288,64 @@ impl Engine {
         if saved_close(state.root()?, &record) {
             return Err(missing());
         }
-        record.decide(&mut state.store, &work, branch, id, choice, (self.now)())
+        let learning = self.learning_of(&record, id, &choice, branch);
+        record.decide(&mut state.store, &work, branch, id, choice, (self.now)())?;
+        resync_open(&mut state, work_id, branch);
+        self.keep_learning(&mut state, learning);
+        Ok(())
+    }
+
+    /// What deciding the proposal `id` this way teaches, when it teaches anything.
+    fn learning_of(
+        &self,
+        record: &Record,
+        id: &str,
+        choice: &CloseDecision,
+        branch: &str,
+    ) -> Option<vivarium_core::Learning> {
+        let proposal = record
+            .proposals()?
+            .iter()
+            .find(|item| item.id == id && item.voice.is_none())?;
+        self.correction(proposal, choice, branch)
+    }
+
+    /// Writes down the proposal a correction makes. It is one the author may never see, so a failure
+    /// here never undoes the decision.
+    fn keep_learning(&self, state: &mut super::State, learning: Option<vivarium_core::Learning>) {
+        let Some(learning) = learning else { return };
+        if let Ok(root) = state.root().map(Path::to_path_buf) {
+            let _ = super::preferences::learn(&mut state.store, &root, &learning);
+        }
+    }
+
+    /// What the author's own hand on a proposal teaches: their edit before accepting, or the reason
+    /// they gave for rejecting it.
+    pub(super) fn correction(
+        &self,
+        proposal: &crate::payload::CloseProposal,
+        choice: &CloseDecision,
+        branch: &str,
+    ) -> Option<vivarium_core::Learning> {
+        let (after, reason) = match choice {
+            CloseDecision::Accept {
+                edited: Some(edited),
+            } if !edited.trim().is_empty() && *edited != proposal.replacement => {
+                (edited.clone(), String::new())
+            }
+            CloseDecision::Reject {
+                reason: Some(reason),
+            } if !reason.trim().is_empty() => (proposal.quote.clone(), reason.clone()),
+            _ => return None,
+        };
+        Some(vivarium_core::Learning {
+            scene: String::new(),
+            before: proposal.replacement.clone(),
+            after,
+            reason,
+            date: self.today(),
+            origin: format!("Cierre de {branch}"),
+        })
     }
 
     /// Publishes the work's named close version, or finds the earlier publication of that same close.
@@ -311,6 +427,34 @@ impl Engine {
             format!("Ciclo cerrado: {name}"),
         ))
     }
+}
+
+/// Takes in what the part's file holds when the close wrote it (what a character moves goes into the
+/// part's own front matter), so that the next save of the editor is not taken for an outside edit.
+pub(super) fn resync_open(state: &mut super::State, work_id: &str, branch: &str) {
+    let Some(open) = state
+        .open
+        .as_mut()
+        .filter(|open| open.work_id == work_id && open.branch_id == branch)
+    else {
+        return;
+    };
+    let Some(source) = std::fs::read(&open.path)
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+    else {
+        return;
+    };
+    let revision = store::hash(source.as_bytes());
+    if revision == open.hash {
+        return;
+    }
+    let Ok(stamp) = store::Stamp::of(&open.path) else {
+        return;
+    };
+    open.document = open.document.resplice(source).into();
+    open.hash = revision;
+    open.stamp = stamp;
 }
 
 fn open_branch(state: &super::State, work_id: &str, branch: &str) -> Result<(), EngineError> {

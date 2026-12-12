@@ -6,8 +6,10 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Decoration, NodeView } from '@tiptap/pm/view';
+import { es } from '../copy/es';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
+import { isSceneMarker } from '../rules/scenes';
 import type { FixedCommentMark } from './comment-marks';
 import type { FixedMarks } from './norm-marks';
 import type { FixedListenMark } from './listen-marks';
@@ -20,12 +22,15 @@ export const IdentifiedParagraph = Paragraph.extend({
 });
 
 /** A block the editor cannot model: a scene break, a heading, a list, a footnote… Read-only, never rewritten. */
-export const FixedBlock = Node.create({
+export const FixedBlock = Node.create<{ open: ((blockId: string, anchor: HTMLElement) => void) | null }>({
   name: FIXED,
   group: 'block',
   atom: true,
   selectable: false,
   draggable: false,
+  addOptions() {
+    return { open: null };
+  },
   addAttributes() {
     return {
       [BLOCK_ID]: { default: null, rendered: false },
@@ -41,29 +46,66 @@ export const FixedBlock = Node.create({
     return ['div', { class: 'vv-fixed' }, String(node.attrs['text'])];
   },
   addNodeView() {
-    return ({ node, decorations }) => new FixedBlockView(node, decorations);
+    const open = this.options.open;
+    return ({ node, decorations, getPos, editor }) => new FixedBlockView(node, decorations, { open, number: () => sceneNumber(editor.state.doc, getPos()) });
   },
 });
 
-/** Draws a read-only block, underlining only the stretches a norm slip marks, never the whole block. */
+/** How many scene breaks come before a block, plus one: the number of the scene the block sits in. */
+function sceneNumber(doc: ProseNode, position: number | undefined): number {
+  let count = 1;
+  doc.forEach((child, offset) => {
+    if (position !== undefined && offset < position && child.type.name === FIXED && child.attrs['rule'] === true) count += 1;
+  });
+  return count;
+}
+
+/** What a read-only block needs to be a scene's divider: how to open its data, and which scene it is. */
+interface SceneHooks {
+  open: ((blockId: string, anchor: HTMLElement) => void) | null;
+  number: () => number;
+}
+
+/**
+ * Draws a read-only block, underlining only the stretches a norm slip marks, never the whole block. A scene
+ * break is drawn as its rule with a quiet tab that opens the scene's data; the marker of the first scene,
+ * which is a comment in the file, is drawn as that tab alone.
+ */
 class FixedBlockView implements NodeView {
   readonly dom: HTMLElement;
   private node: ProseNode;
+  private readonly hooks: SceneHooks;
+  private readonly tab: HTMLButtonElement | null;
 
-  constructor(node: ProseNode, decorations: readonly Decoration[]) {
+  constructor(node: ProseNode, decorations: readonly Decoration[], hooks: SceneHooks) {
     this.node = node;
-    this.dom = document.createElement(node.attrs['rule'] === true ? 'hr' : 'div');
+    this.hooks = hooks;
+    const scene = isScene(node);
+    this.dom = document.createElement(scene ? 'div' : node.attrs['rule'] === true ? 'hr' : 'div');
+    this.tab = scene ? this.makeTab() : null;
     this.render(node, decorations);
   }
 
   update(node: ProseNode, decorations: readonly Decoration[]): boolean {
-    if (node.type !== this.node.type) return false;
+    if (node.type !== this.node.type || isScene(node) !== isScene(this.node) || (node.attrs['rule'] === true) !== (this.node.attrs['rule'] === true)) return false;
     this.node = node;
     this.render(node, decorations);
     return true;
   }
 
+  private makeTab(): HTMLButtonElement {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'vv-scene-tab';
+    tab.addEventListener('click', () => this.hooks.open?.(String(this.node.attrs[BLOCK_ID]), tab));
+    return tab;
+  }
+
   private render(node: ProseNode, decorations: readonly Decoration[]): void {
+    if (this.tab) {
+      this.renderScene(node, this.tab);
+      return;
+    }
     if (node.attrs['rule'] === true) {
       this.dom.className = 'vv-fixed vv-rule';
       return;
@@ -90,9 +132,36 @@ class FixedBlockView implements NodeView {
     }
   }
 
+  private renderScene(node: ProseNode, tab: HTMLButtonElement): void {
+    const rule = node.attrs['rule'] === true;
+    const number = rule ? this.hooks.number() + 1 : 1;
+    const label = es.scenes.scene.replace('{n}', String(number));
+    this.dom.className = rule ? 'vv-scene vv-scene-break' : 'vv-scene vv-scene-head';
+    this.dom.dataset['scene'] = String(number - 1);
+    tab.textContent = label;
+    tab.setAttribute('aria-label', es.scenes.tab.replace('{n}', String(number)));
+    this.dom.textContent = '';
+    if (rule) {
+      const line = document.createElement('hr');
+      line.className = 'vv-fixed vv-rule';
+      this.dom.append(line);
+    }
+    this.dom.append(tab);
+  }
+
+  /** The tab takes its own clicks; the editor never sees them. */
+  stopEvent(event: Event): boolean {
+    return event.target instanceof HTMLElement && event.target.closest('.vv-scene-tab') !== null;
+  }
+
   ignoreMutation(): boolean {
     return true;
   }
+}
+
+/** Whether a read-only block is a scene's divider: any scene break, or the marker of the first scene. */
+function isScene(node: ProseNode): boolean {
+  return node.attrs['rule'] === true || isSceneMarker(String(node.attrs['text'] ?? ''));
 }
 
 /** Inline ranges carried by the read-only block's node decorations. */

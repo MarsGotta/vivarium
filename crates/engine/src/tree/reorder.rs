@@ -426,6 +426,7 @@ mod tests {
             saved_status: Some(status),
             shown: None,
             planned: None,
+            published_on: None,
             dir: (level + 1 < kit.levels.len()).then(|| PathBuf::from(id)),
             name: None,
         }

@@ -2,7 +2,7 @@
 // author's: an episode per file, a guide with a status table, a bible of mixed kinds, a generated graph, an index
 // of its own, and nothing but plain Markdown (no repository, no vivarium.yml).
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
@@ -10,7 +10,8 @@ import {
 } from '../support/bring-in.mjs';
 import { cardText, chooseKind, exists, FOLDER, waitForText, withPlainFolder, WORK } from '../support/bring-in-real.mjs';
 import { git, snapshot, snapshotDiff } from '../support/space.mjs';
-import { eventually } from '../support/ui.mjs';
+import { launchApp } from '../support/app.mjs';
+import { eventually, expandAll, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
 
 const read = (space, ...parts) => readFileSync(path.join(space, ...parts), 'utf8');
 const TITLE = `${WORK} (primera edición)`;
@@ -80,7 +81,7 @@ test('real-2, real-3, real-4, real-5, real-6, real-7 · the folder is read, aske
   await waitForText(browser, 'Qué se convierte en qué');
   const rows = await planRows(browser);
   const row = (from) => rows.find((cells) => cells[0] === from);
-  assert.deepEqual(row('manuscrito/ep1-la-llegada.md')?.slice(1, 2), ['Episodio 1 · La llegada · 2 capítulos, 4 partes · 3 notas editoriales aparte, en notes.md']);
+  assert.deepEqual(row('manuscrito/ep1-la-llegada.md')?.slice(1, 2), ['Episodio 1 · La llegada · 2 capítulos, 4 partes · 5 notas editoriales aparte, en notes.md']);
   assert.deepEqual(row('manuscrito/00-guia-y-estado.md')?.slice(1, 3), ['Guía del manuscrito', 'Guía del manuscrito · se archiva tal cual']);
   assert.deepEqual(row('biblia/03-escaleta.md')?.slice(1, 3), ['outline.md', 'Documento · Escaleta']);
   assert.deepEqual(row('biblia/08-reparto.md')?.slice(1, 3), ['4 secciones', 'Una raíz Personaje por sección']);
@@ -167,4 +168,61 @@ test('real-10 · an archive already in the folder does not stop the conversion a
   await done(browser);
   assert.equal(read(space, 'faro/archive/biblia/01-punto-de-partida.md'), 'Ya estaba.\n');
   assert.match(read(space, 'faro/archive/biblia/01-punto-de-partida-2.md'), /Punto de partida/);
+}));
+
+/** Gives every file under `dir` a time of its own, later the further in the listing, as a conversion that writes them one after another does. */
+function staggeredTimes(dir, state = { at: new Date(2026, 11, 1, 10, 0).getTime() }) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.name === '.git') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) staggeredTimes(full, state);
+    else {
+      state.at += 1000;
+      utimesSync(full, new Date(state.at), new Date(state.at));
+    }
+  }
+}
+
+test('real-11, real-12, real-13, real-14, real-15 · after the bring-in the library, the eves, the published state, the guides and the links read right', () => withPlainFolder(async ({ app, browser, space, ready, claude }) => {
+  await press(browser, 'Crear el espacio aquí');
+  await ready();
+  await openTheFolder(browser);
+  await askForProposal(browser);
+  await decideProposal(browser);
+  await press(browser, 'Aplicar la migración');
+  await done(browser);
+  // real-14: the guides of the chapter and of the episode are notes, and the chapter keeps its prose.
+  assert.match(read(space, 'faro/branches/ep1-la-llegada/notes.md'), /\*\*Guía\.\*\* Que Inés no llore todavía\./);
+  assert.doesNotMatch(read(space, 'faro/branches/ep1-la-llegada/ch-01-ines/part-1.md'), /Que Inés no llore/);
+  // real-15: a link to an archived note follows it, and one to a file that does not exist stays as it was.
+  const links = read(space, 'faro/roots/characters/ines-moreno.md');
+  assert.match(links, /\]\(\.\.\/\.\.\/archive\/grafo\/entregas\/01\.md\)/);
+  assert.match(links, /\]\(\.\.\/grafo\/entregas\/99\.md\)/);
+  await app.close();
+  staggeredTimes(space);
+  const second = await launchApp(space, { env: { ...claude.env } });
+  try {
+    // real-11: whatever time each file has, the library follows after the last published part.
+    await waitForLibrary(second.browser, TITLE);
+    const footer = await eventually(
+      () => second.browser.execute(() => [...document.querySelectorAll('ki-card [slot="footer"]')].map((node) => node.textContent.replace(/\s+/g, ' ').trim())),
+      (texts) => texts.some((text) => text.includes('Sigues en')),
+      { message: 'the footer of the work saying where to follow' },
+    );
+    assert.ok(footer.some((text) => text.includes('Sigues en Episodio 2 · Capítulo 4 · Parte (I)')), footer.join(' | '));
+    await openWork(second.browser, TITLE);
+    const rows = await expandAll(second.browser);
+    // real-12: the eve has the word of its own in the navigator.
+    assert.ok(rows.some((row) => row.label === 'Víspera · Marta'), rows.map((row) => row.label).join(' | '));
+    assert.ok(!rows.some((row) => row.label === 'Parte (0)'));
+    // real-13: a published part says the day it was published, has no planned-day chip and offers no marking.
+    await openBranch(second.browser, 'Víspera · Marta');
+    await waitForText(second.browser, 'Publicada el', 'editor');
+    assert.equal((await page(second.browser, 'find', 'Sin fecha', 'editor')).length, 0);
+    await page(second.browser, 'click', 'Comprobar', 'titleBar');
+    await waitForText(second.browser, 'Norma', null);
+    assert.equal((await page(second.browser, 'find', 'Marcar como publicada…')).length, 0);
+  } finally {
+    await second.close();
+  }
 }));
