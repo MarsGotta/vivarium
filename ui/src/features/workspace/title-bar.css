@@ -43,6 +43,13 @@
   font-weight: 600;
   color: var(--vv-ink);
   cursor: pointer;
+  /* The title stays on one line, and gives way with an ellipsis before the crumb does. */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .work:focus-visible {

@@ -10,7 +10,13 @@
         </ki-icon-button>
       </div>
       @for (paragraph of paragraphs(); track $index) {
-        <p class="text">{{ paragraph }}</p>
+        <p class="text">
+          @for (piece of paragraph; track $index) {
+            @if (piece.branchId; as id) {
+              <ki-button variant="quaternary" size="xs" (click)="open(id)">{{ piece.text }}</ki-button>
+            } @else {{{ piece.text }}}
+          }
+        </p>
       }
       @if (current.follow) {
         <ng-container [ngTemplateOutlet]="row" />

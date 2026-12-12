@@ -33,7 +33,7 @@
       @if (context().practice; as practice) {
         <section>
           <p class="vv-eyebrow">{{ copy.practice }}</p>
-          <p class="source">{{ practice }}</p>
+          <ki-markdown class="practice" [srcText]="practice" [streaming]="false" />
         </section>
       }
     </div>
