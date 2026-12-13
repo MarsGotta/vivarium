@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, resource, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { PresenceScope, TogetherPart, TogetherScene, TogetherWhy } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { RootStore } from '../../state/root.store';
 import { PresenceCheck } from '../presence';
+import { type SaidChoice, TogetherSaid } from './root-said';
 import { WorkStore } from '../../state/work.store';
 
 /** Where a relationship happens: the scenes that name both of its members, part by part. */
 @Component({
   selector: 'vv-root-together',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, PresenceCheck],
+  imports: [KiButton, PresenceCheck, TogetherSaid],
   templateUrl: './root-together.html',
   styleUrl: './root-together.css',
 })
@@ -32,6 +33,7 @@ export class RootTogether {
   });
   protected readonly data = computed(() => (this.report.hasValue() ? this.report.value() : null));
   protected readonly loading = computed(() => this.report.isLoading());
+  protected readonly failed = signal(false);
   /** What the AI check looks at: the parts where one member is present and the other is not. */
   protected readonly scope = computed<PresenceScope | null>(() => {
     const view = this.roots.view();
@@ -66,9 +68,36 @@ export class RootTogether {
   protected whys(scene: TogetherScene): string {
     const names = new Map((this.data()?.members ?? []).map((member) => [member.id, member.name]));
     const why: Record<TogetherWhy, string> = this.copy.why;
-    const parts = scene.reasons.map((reason) => `${names.get(reason.member) ?? reason.member}: ${reason.why.map((item) => why[item]).join(', ')}`);
+    const parts = scene.reasons.map((reason) => {
+      const name = names.get(reason.member) ?? reason.member;
+      return reason.said === false ? `${name}: ${why.excluded}` : `${name}: ${reason.why.map((item) => why[item]).join(', ')}`;
+    });
     if (scene.talk) parts.push(this.copy.talk);
     return parts.join(' · ');
+  }
+
+  /** Why a scene the author set aside does not count, in words. */
+  protected aside(scene: TogetherScene): string {
+    const names = new Map((this.data()?.members ?? []).map((member) => [member.id, member.name]));
+    const out = scene.reasons.filter((reason) => reason.said === false).map((reason) => names.get(reason.member) ?? reason.member);
+    return fill(out.length === 1 ? this.copy.said.setAside : this.copy.said.setAsideMany, { names: out.join(', ') });
+  }
+
+  protected saidId(part: TogetherPart, scene: TogetherScene): string {
+    return `said-${part.branchId.replace(/[^a-z0-9]/gi, '-')}-${scene.number}`;
+  }
+
+  /** What the author chose in a scene's menu is written in the scene's marker, and the scenes are read again. */
+  protected async said(part: TogetherPart, scene: TogetherScene, choice: SaidChoice): Promise<void> {
+    const workId = this.work.work()?.id;
+    if (!workId) return;
+    this.failed.set(false);
+    try {
+      await this.engine.setScenePresence(workId, { branchId: part.branchId, scene: scene.number - 1 }, choice.member, choice.said);
+      this.report.reload();
+    } catch {
+      this.failed.set(true);
+    }
   }
 
   protected sceneName(part: TogetherPart, scene: TogetherScene): string {

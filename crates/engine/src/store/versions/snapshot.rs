@@ -73,9 +73,11 @@ fn gone_from<V: Clone>(
         .filter(|(path, _)| {
             !names.contains(*path)
                 && !own_path(path)
-                && !path
-                    .split(|byte| *byte == b'/')
-                    .any(|part| part.starts_with(b"."))
+                // A hidden file goes only when the scope names it exactly: it is then one the conversion made.
+                && (scope.iter().any(|named| named.as_bytes() == path.as_slice())
+                    || !path
+                        .split(|byte| *byte == b'/')
+                        .any(|part| part.starts_with(b".")))
                 && scope
                     .iter()
                     .any(|folder| path.starts_with(folder.as_bytes()))

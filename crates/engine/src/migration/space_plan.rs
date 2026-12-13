@@ -562,6 +562,8 @@ pub(crate) struct Resolved {
     /// The files the author decided against by name, of two that were the same title: they go to the archive
     /// of the work that holds them.
     archived: BTreeSet<String>,
+    /// For a file kept in the place of its twin, the path of the twin: it is read in that order.
+    sort_as: BTreeMap<String, String>,
     /// Those of a work that is not brought in at all: they go to the archive of the work with the one she kept.
     handed: Vec<SourceFile>,
     found: Found,
@@ -596,6 +598,39 @@ fn decided_by_name(duplicates: &[Duplicate], record: &SpaceRecord) -> Vec<(Strin
         }
     }
     pairs
+}
+
+/// The file she kept of two with one title takes the place of the other in the work that holds it: it is
+/// moved into that work's files, and out of the work it was in (a loose file is then no work). Only a work
+/// made of a folder holds a place; when neither file is in one, the kept file follows the rules of a loose one.
+/// Gives, for each file that took a place, the path of the file whose place it took.
+fn take_the_place(found: &mut Vec<Found>, pairs: &[(String, String)]) -> BTreeMap<String, String> {
+    let mut placed = BTreeMap::new();
+    for (kept, archived) in pairs {
+        let holds = |work: &Found, rel: &String| work.files.iter().any(|file| &file.rel == rel);
+        let Some(twin) = found
+            .iter()
+            .position(|work| work.how == WorkHow::Folder && holds(work, archived))
+        else {
+            continue;
+        };
+        let Some(from) = found
+            .iter()
+            .position(|work| holds(work, kept) && !holds(work, archived))
+        else {
+            continue;
+        };
+        let at = found[from].files.iter().position(|file| &file.rel == kept);
+        let Some(file) = at.map(|at| found[from].files.remove(at)) else {
+            continue;
+        };
+        found[twin].files.push(file);
+        placed.insert(kept.clone(), archived.clone());
+        if found[from].files.is_empty() && found[from].how == WorkHow::File {
+            found.remove(from);
+        }
+    }
+    placed
 }
 
 /// A file she decided against that sits in a work with nothing left to bring in has no work to archive it:
@@ -649,6 +684,8 @@ struct Context<'a> {
     /// The files the author decided against by name, and the ones she kept in their place.
     archived: BTreeSet<String>,
     kept: BTreeSet<String>,
+    /// For a file kept in the place of its twin, the twin's path: the order it takes in the work.
+    sort_as: BTreeMap<String, String>,
     /// The kit a kept file takes from the work its twin was in.
     twin_kits: BTreeMap<String, (&'static crate::kit::KitData, KitBy)>,
     offered_novel: &'a dyn Fn(&str) -> String,
@@ -708,6 +745,7 @@ fn resolve_one(
     Resolved {
         left_out: context.left_out.clone(),
         archived: context.archived.clone(),
+        sort_as: context.sort_as.clone(),
         handed: Vec::new(),
         work: PlannedWork {
             source: work.source.clone(),
@@ -749,9 +787,10 @@ pub(crate) fn resolve(
     else {
         return empty();
     };
-    let found = discover(&directory, space);
+    let mut found = discover(&directory, space);
     let duplicates = duplicates_of(&found, record);
     let pairs = decided_by_name(&duplicates, record);
+    let sort_as = take_the_place(&mut found, &pairs);
     let twin_kits = kit_of_twins(&found, &pairs, default, record);
     let context = Context {
         default,
@@ -759,6 +798,7 @@ pub(crate) fn resolve(
         archived: pairs.iter().map(|(_, archived)| archived.clone()).collect(),
         kept: pairs.iter().map(|(kept, _)| kept.clone()).collect(),
         twin_kits,
+        sort_as,
         offered_novel: &offered_novel,
     };
     let mut taken: BTreeSet<String> = names(&directory, "")
@@ -990,7 +1030,12 @@ pub(crate) fn units(made: &Resolved) -> Vec<Unit> {
         .iter()
         .filter(|file| !made.left_out.contains(&file.rel))
         .collect();
-    files.sort_by_key(|file| file.rel.to_lowercase());
+    files.sort_by_key(|file| {
+        made.sort_as
+            .get(&file.rel)
+            .unwrap_or(&file.rel)
+            .to_lowercase()
+    });
     let mut units: Vec<Unit> = files
         .iter()
         .enumerate()

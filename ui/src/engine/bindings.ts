@@ -1502,7 +1502,11 @@ relationMember: boolean,
 /**
  * Whether this is the type that joins two roots with a label.
  */
-relation: boolean, }
+relation: boolean,
+/**
+ * The words the map suggests for a line from a root of this type to a character («vive aquí»).
+ */
+linkLabels: string[], }
 
 export type MapStyle = "plain" | "shaded" | "dashed";
 
@@ -1788,9 +1792,13 @@ member: string,
 /**
  * The reasons, in a fixed order.
  */
-why: TogetherWhy[], }
+why: TogetherWhy[],
+/**
+ * What the author said about the member in this scene: they are there, they are not, or nothing.
+ */
+said: boolean | null, }
 
-export type TogetherWhy = "listed" | "named" | "speaks" | "addressed" | "narrates" | "aided";
+export type TogetherWhy = "listed" | "named" | "speaks" | "addressed" | "narrates" | "aided" | "confirmed" | "excluded";
 
 export interface RelationScenes {
 /**
@@ -1862,7 +1870,11 @@ reasons: TogetherReason[],
 /**
  * One of them speaks to the other in the scene.
  */
-talk: boolean, }
+talk: boolean,
+/**
+ * The author said a member is not in the scene, so the scene does not count.
+ */
+setAside: boolean, }
 
 export interface MentionDraft {
 /**
@@ -3298,6 +3310,68 @@ files: string[],
  */
 recorded: boolean, }
 
+export type EdgeOriginKind = "relationship" | "labelled" | "text" | "field" | "suggestion";
+
+export interface EdgeOrigin {
+/**
+ * What kind of reason.
+ */
+kind: EdgeOriginKind,
+/**
+ * The root that holds it: the relationship, the root that starts the link, the root whose text
+ * holds it, or the root the suggestion starts from.
+ */
+rootId: string,
+/**
+ * Its name.
+ */
+rootName: string,
+/**
+ * The words on it, when it has some.
+ */
+label: string | null,
+/**
+ * The root at the other end, for the links that start at `root_id`.
+ */
+to: string | null, }
+
+export interface EdgeEnd {
+/**
+ * The root.
+ */
+id: string,
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * Its type.
+ */
+typeId: string,
+/**
+ * Whether it is a character, so that a relationship can join it.
+ */
+person: boolean, }
+
+export interface MapEdgeDetail {
+/**
+ * One end.
+ */
+first: EdgeEnd,
+/**
+ * The other.
+ */
+second: EdgeEnd,
+/**
+ * Every reason the line is drawn, in a fixed order.
+ */
+origins: EdgeOrigin[],
+/**
+ * How many scenes the two share, when it is known: for a character, being present; for any other
+ * root, being named in it.
+ */
+scenes: number | null, }
+
 export interface KnowledgeFact { rootId: string, name: string, typeId: string,
 /**
  * Whether it is known only through a branch that is not published.
@@ -3330,9 +3404,13 @@ export interface MapFact { rootId: string, name: string, typeId: string, state: 
 
 export interface MapNode { root: RootSummary, facts: MapFact[], mentions: number, groups: number, }
 
-export type MapEdgeKind = "link" | "relationship" | "draft";
+export type MapEdgeKind = "link" | "relationship" | "draft" | "labelled" | "suggested";
 
-export interface MapEdge { from: string, to: string, kind: MapEdgeKind, label: string | null, typeId: string | null, relationshipId: string | null, }
+export interface MapEdge { from: string, to: string, kind: MapEdgeKind, label: string | null, typeId: string | null, relationshipId: string | null,
+/**
+ * For a suggestion, how many scenes the two roots share.
+ */
+count: number | null, }
 
 export interface MapView { nodes: MapNode[], edges: MapEdge[], types: RootType[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: TypeInfo | null, }
 

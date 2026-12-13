@@ -36,6 +36,19 @@ h2 {
   gap: var(--vv-s2);
 }
 
+.together-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--vv-s3);
+}
+
+.together-said {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vv-s2);
+}
+
 .together-scene {
   display: flex;
   align-items: baseline;

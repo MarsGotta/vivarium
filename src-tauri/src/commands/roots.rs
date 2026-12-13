@@ -4,8 +4,8 @@ use super::{Reply, blocking};
 use crate::shell;
 use tauri::State;
 use vivarium_engine::{
-    Engine, MapView, NewRelation, RootCatalogue, RootEdits, RootFill, RootKnowledge, RootProposals,
-    RootView, Timeline,
+    Engine, LinkAt, MapEdgeDetail, MapView, NewRelation, RootCatalogue, RootEdits, RootFill,
+    RootKnowledge, RootProposals, RootView, Timeline,
 };
 
 area! {
@@ -34,6 +34,14 @@ area! {
     fill_root,
     root_proposals,
     root_knowledge,
+    map_edge,
+    add_link,
+    change_link,
+    remove_link,
+    hide_text_link,
+    dismiss_suggestion,
+    change_relation_end,
+    change_relation_label,
 }
 
 #[tauri::command]
@@ -350,6 +358,134 @@ async fn root_knowledge(
 ) -> Reply<Vec<RootKnowledge>> {
     blocking(&engine, move |engine| {
         engine.root_knowledge(&work_id, &root_id)
+    })
+    .await
+}
+
+/// What one line of the map is made of, and how many scenes its two ends share.
+#[tauri::command]
+async fn map_edge(
+    engine: State<'_, Engine>,
+    work_id: String,
+    first: String,
+    second: String,
+) -> Reply<MapEdgeDetail> {
+    blocking(&engine, move |engine| {
+        engine.map_edge(&work_id, &first, &second)
+    })
+    .await
+}
+
+/// Draws a labelled link from one root to another, kept in the root it starts from.
+#[tauri::command]
+async fn add_link(
+    engine: State<'_, Engine>,
+    work_id: String,
+    from: String,
+    to: String,
+    label: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.add_link(&work_id, &from, &to, &label)
+    })
+    .await
+}
+
+/// Changes the end or the words of a labelled link.
+#[tauri::command]
+async fn change_link(
+    engine: State<'_, Engine>,
+    work_id: String,
+    owner: String,
+    to: String,
+    label: String,
+    new_to: Option<String>,
+    new_label: Option<String>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        let link = LinkAt {
+            owner: &owner,
+            to: &to,
+            label: &label,
+        };
+        engine.change_link(&work_id, &link, new_to.as_deref(), new_label.as_deref())
+    })
+    .await
+}
+
+/// Takes a labelled link out of the root that starts it.
+#[tauri::command]
+async fn remove_link(
+    engine: State<'_, Engine>,
+    work_id: String,
+    owner: String,
+    to: String,
+    label: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        let link = LinkAt {
+            owner: &owner,
+            to: &to,
+            label: &label,
+        };
+        engine.remove_link(&work_id, &link)
+    })
+    .await
+}
+
+/// Stops the map from drawing a link in the text of a root.
+#[tauri::command]
+async fn hide_text_link(
+    engine: State<'_, Engine>,
+    work_id: String,
+    owner: String,
+    to: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.hide_text_link(&work_id, &owner, &to)
+    })
+    .await
+}
+
+/// Turns down the line the scenes suggest from a root to a character.
+#[tauri::command]
+async fn dismiss_suggestion(
+    engine: State<'_, Engine>,
+    work_id: String,
+    owner: String,
+    to: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.dismiss_suggestion(&work_id, &owner, &to)
+    })
+    .await
+}
+
+/// Puts another character in place of one end of a relationship.
+#[tauri::command]
+async fn change_relation_end(
+    engine: State<'_, Engine>,
+    work_id: String,
+    relation: String,
+    old: String,
+    new: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.change_relation_end(&work_id, &relation, &old, &new)
+    })
+    .await
+}
+
+/// Changes the words on a relationship.
+#[tauri::command]
+async fn change_relation_label(
+    engine: State<'_, Engine>,
+    work_id: String,
+    relation: String,
+    label: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.change_relation_label(&work_id, &relation, &label)
     })
     .await
 }

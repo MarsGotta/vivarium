@@ -229,6 +229,7 @@
   },
   {
    "id": "Place",
+   "linkLabels": ["vive aquí", "la visita", "trabaja aquí"],
    "mapStyle": "dashed",
    "label": "Lugar",
    "plural": "Lugares",

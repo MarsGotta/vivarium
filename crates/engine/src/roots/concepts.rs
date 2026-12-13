@@ -15,12 +15,17 @@ use crate::store::{self, Store};
 
 mod graph;
 mod groups;
+mod links;
 mod order;
 mod preparation;
 mod relations;
 mod retire;
 pub(crate) use graph::{link_path, review_graph};
 pub(crate) use groups::{create_group, move_to_group};
+pub(crate) use links::{
+    DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, add_link, change_link, change_relation_end,
+    change_relation_label, dismiss_suggestion, hide_text_link, remove_link,
+};
 pub(crate) use order::reorder;
 pub(crate) use preparation::preparation_roots;
 pub(crate) use relations::{create_relation, relation_pairs};
@@ -56,6 +61,14 @@ impl OpenRoot {
             revision: store::hash(&bytes),
             invalid_utf8,
         })
+    }
+
+    pub(crate) fn revision(&self) -> &str {
+        &self.revision
+    }
+
+    pub(crate) fn source(&self) -> &str {
+        self.document.source()
     }
 
     pub(crate) fn view(&self, types: &[RootType]) -> RootView {

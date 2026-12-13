@@ -11,8 +11,12 @@ mod library;
 pub use drafts::{DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion};
 pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
+pub use links::LinkAt;
 #[cfg(test)]
 mod bring_in_harness;
+mod links;
+#[cfg(test)]
+mod links_tests;
 mod maps;
 mod mentions;
 mod migration;

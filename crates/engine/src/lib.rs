@@ -63,6 +63,7 @@ pub use dictation::{
     DictationEvent, DictationFailure, DictationModel, DownloadEnd, ModelFile, ModelManifest,
     Opened, Transport, delete_model, download_model, model_files, model_status, verify_model,
 };
+pub use engine::LinkAt;
 pub use engine::UnknownNameCard;
 pub use engine::{
     CreatedTree, DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion, Engine,
@@ -88,6 +89,7 @@ pub use index::{
     MentionParagraph, MentionRow, MetricType, MetricsDraft, Presence, RepeatedWord, RootKnowledge,
     RootMentions, RootMetrics, RootPair, WorkMetrics,
 };
+pub use index::{EdgeEnd, EdgeOrigin, EdgeOriginKind, MapEdgeDetail};
 pub use index::{Placement, ThreadState, Timeline, TimelineEvent, TimelinePart, TimelineThread};
 pub use index::{
     RelationScenes, TogetherMember, TogetherPart, TogetherReason, TogetherScene, TogetherWhy,

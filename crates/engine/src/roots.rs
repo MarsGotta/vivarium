@@ -13,10 +13,11 @@ pub(crate) mod undo;
 pub(crate) use concepts::{folder_slug, proposed_root, root_slug};
 
 pub(crate) use concepts::{
-    OpenRoot, RootSource, agent_root, catalogue, create, create_group, create_relation, delete,
-    edit_text, is_root_file, link_path, live_id, move_to_group, preparation_roots, preview,
-    reference_path, relation_pairs, removal, reorder, review_graph, root_files, root_sources,
-    stamp_verified,
+    DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, OpenRoot, RootSource, add_link, agent_root,
+    catalogue, change_link, change_relation_end, change_relation_label, create, create_group,
+    create_relation, delete, dismiss_suggestion, edit_text, hide_text_link, is_root_file,
+    link_path, live_id, move_to_group, preparation_roots, preview, reference_path, relation_pairs,
+    removal, remove_link, reorder, review_graph, root_files, root_sources, stamp_verified,
 };
 pub(crate) use fill::{clean as clean_fill, passages, prompt as fill_prompt};
 

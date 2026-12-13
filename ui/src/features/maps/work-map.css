@@ -31,60 +31,9 @@
   pointer-events: none;
 }
 
-.detail,
-.zoom,
-.legend {
+.zoom {
   position: absolute;
   display: flex;
-}
-
-.detail {
-  top: var(--vv-s5);
-  flex-direction: column;
-  right: var(--vv-s5);
-  width: 280px;
-  padding: var(--vv-s4);
-  gap: 10px;
-}
-
-.root-title {
-  font-family: var(--vv-font-prose);
-  font-size: 20px;
-  line-height: 26px;
-  font-weight: 500;
-}
-
-.details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vv-s1);
-  font-size: var(--vv-text-ui);
-  line-height: var(--vv-s5);
-  color: var(--vv-ink-2);
-}
-
-.legend {
-  left: var(--vv-s5);
-  bottom: var(--vv-s5);
-  flex-wrap: wrap;
-  gap: var(--vv-s4);
-  color: var(--vv-ink-2);
-  font-size: var(--vv-text-sm);
-  pointer-events: none;
-}
-
-.legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--vv-r-sm);
-}
-
-.legend i { width: var(--vv-s5); height: 0; }
-.legend .relationship { border-top: 1.5px solid var(--vv-ink-2); }
-.legend .link { border-top: 1px dashed var(--vv-ink-4); }
-.legend .draft { border-top: 1.5px dotted var(--vv-moss); }
-
-.zoom {
   right: var(--vv-s5);
   bottom: var(--vv-s5);
   gap: 2px;
@@ -97,11 +46,6 @@
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-}
-
-@media (max-width: 740px) {
-  .detail { top: auto; right: var(--vv-s5); bottom: calc(2 * var(--vv-s5) + var(--vv-s8)); }
-  .legend { right: 142px; }
 }
 
 /* El mapa está vacío / Aún no hay nada que contar, as EstadosRaiz.dc.html draws them. */

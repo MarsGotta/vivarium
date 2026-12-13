@@ -24,6 +24,8 @@ import type { MapGroup, MapView, RootType } from '../../engine/bindings';
     ki-button-group { display: flex; }
 
     .picker { display: flex; flex-direction: column; gap: 4px; }
+
+    ki-button.new { align-self: flex-start; }
   `,
 })
 export class MapControls {
@@ -31,8 +33,13 @@ export class MapControls {
   readonly general = input.required<boolean>();
   readonly groupOption = input<MapGroup>();
   readonly filters = input.required<ReadonlyMap<string, boolean>>();
+  readonly suggestions = input.required<boolean>();
+  /** Whether the work's kit has relationships, so that the map can offer to make one. */
+  readonly canRelate = input.required<boolean>();
   readonly scope = output<string | null>();
   readonly typeToggled = output<string>();
+  readonly suggestionsToggled = output<void>();
+  readonly newRelation = output<void>();
   protected readonly copy = es.maps;
   protected readonly scopeHint = computed(() => {
     const level = this.view().groupLevel;

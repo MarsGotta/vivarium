@@ -350,6 +350,8 @@ fn the_space_tracks_every_file_of_the_author_and_leaves_empty_folders_behind() -
     )?;
     let ignore = fs::read_to_string(space.join(".gitignore"))?;
     assert!(ignore.contains(".DS_Store") && ignore.contains("lock"));
+    // What lives under `.vivarium/` is hers: only the caches it can rebuild are ignored.
+    assert!(!ignore.contains(".vivarium"));
     let tracked = git(&space, &["ls-files"])?;
     for kept in ["AGENTS.md", "marca/guia.md", "redes/plan.md", ".gitignore"] {
         assert!(
@@ -359,7 +361,7 @@ fn the_space_tracks_every_file_of_the_author_and_leaves_empty_folders_behind() -
     }
     assert!(!tracked.contains(".continuidad/lock"));
     assert!(tracked.contains("noria/.continuidad/estado.txt"));
-    let empty = git(&space, &["status", "--porcelain"])?;
+    let empty = git(&space, &["status", "--porcelain", "--", ".", ":!.vivarium"])?;
     assert_eq!(empty.trim(), "");
     assert!(!space.join("noria/manuscrito").exists() && !space.join("noria/grafo").exists());
     Ok(())
@@ -589,7 +591,10 @@ fn the_links_of_what_is_written_follow_what_moved_and_nothing_that_worked_breaks
         skill.contains("(../../noria/roots/characters/lena-vidal.md)"),
         "{skill}"
     );
-    assert_eq!(git(&space, &["status", "--porcelain"])?.trim(), "");
+    assert_eq!(
+        git(&space, &["status", "--porcelain", "--", ".", ":!.vivarium"])?.trim(),
+        ""
+    );
     let state = text(&files, "noria/where-we-are.md")?;
     assert!(says(
         &state,
@@ -609,5 +614,49 @@ fn the_links_of_what_is_written_follow_what_moved_and_nothing_that_worked_breaks
         .filter(|link| !link.starts_with("noria/archive/"))
         .collect();
     assert_eq!(after, before, "new broken links");
+    Ok(())
+}
+
+#[test]
+fn the_automatic_versions_go_on_recording_the_settings_and_the_comment_leaves_after_a_bring_in()
+-> Test {
+    let (_dir, space) = brought(&[])?;
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-11T10:00:00+01:00".to_owned())?;
+    engine.open_space(&space);
+    let text = engine.text_settings(None)?;
+    engine.text_settings(Some(crate::settings::TextSettings {
+        size: if text.size == 20 { 17 } else { 20 },
+        ..text
+    }))?;
+    let leaf = space.join("noria/.vivarium/leaves/branches/ep1/part-1.md.json");
+    {
+        let mut state = super::lock(&engine.state);
+        crate::store::create_dir(leaf.parent().ok_or("a folder")?)?;
+        state.store.create(&leaf, b"{\"leaves\":[]}")?;
+    }
+    assert!(engine.version(crate::store::Moment::Now).is_recorded());
+    let tracked = git(&space, &["ls-files", "--", ".vivarium", "noria/.vivarium"])?;
+    assert!(
+        says(
+            &tracked,
+            &[".vivarium/space.json", "leaves/branches/ep1/part-1.md.json"]
+        ),
+        "{tracked}"
+    );
+    Ok(())
+}
+
+#[test]
+fn undoing_the_only_conversion_leaves_no_gitignore_it_made_and_the_space_clean() -> Test {
+    let (_dir, space) = brought(&[])?;
+    assert!(space.join(".gitignore").exists());
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-11T10:00:00+01:00".to_owned())?;
+    engine.open_space(&space);
+    engine.undo_migration(FOLDER)?;
+    assert!(!space.join(".gitignore").exists());
+    let status = git(&space, &["status", "--porcelain", "--", ".", ":!.vivarium"])?;
+    assert_eq!(status.trim(), "");
     Ok(())
 }

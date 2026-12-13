@@ -1120,6 +1120,9 @@ pub struct RootType {
     /// Whether this is the type that joins two roots with a label.
     #[serde(default)]
     pub relation: bool,
+    /// The words the map suggests for a line from a root of this type to a character («vive aquí»).
+    #[serde(default)]
+    pub link_labels: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]

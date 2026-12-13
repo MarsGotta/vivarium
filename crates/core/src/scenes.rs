@@ -58,7 +58,67 @@ pub struct SceneMeta {
 /// every older flow keeps it.
 const AI_PRESENT_KEY: &str = "present-ai";
 
+/// The marker's key for who the author confirmed is in the scene, whatever the names say.
+const CONFIRMED_KEY: &str = "present-yes";
+/// The marker's key for who the author said is not in the scene, whatever the names say.
+const SET_ASIDE_KEY: &str = "present-not";
+
+/// What the author said about one character in one scene, over what the text shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Said {
+    /// They are in the scene.
+    There,
+    /// They are not in the scene.
+    NotThere,
+}
+
 impl SceneMeta {
+    fn names_under(&self, wanted: &str) -> Vec<String> {
+        self.extra
+            .iter()
+            .filter(|(key, _)| key == wanted)
+            .flat_map(|(_, value)| value.split(','))
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// The names the author confirmed are in the scene.
+    #[must_use]
+    pub fn confirmed_present(&self) -> Vec<String> {
+        self.names_under(CONFIRMED_KEY)
+    }
+
+    /// The names the author said are not in the scene.
+    #[must_use]
+    pub fn set_aside_present(&self) -> Vec<String> {
+        self.names_under(SET_ASIDE_KEY)
+    }
+
+    /// This meta with what the author says about `name` in the scene: confirmed, set aside, or (with
+    /// `None`) nothing, which leaves the names to decide. The author's own list is never touched.
+    #[must_use]
+    pub fn with_said(&self, name: &str, said: Option<Said>) -> Self {
+        let name = clean(&name.replace(',', " "));
+        let mut meta = self.clone();
+        for (key, wanted) in [
+            (CONFIRMED_KEY, Some(Said::There)),
+            (SET_ASIDE_KEY, Some(Said::NotThere)),
+        ] {
+            let mut names = self.names_under(key);
+            names.retain(|kept| *kept != name);
+            if said == wanted && !name.is_empty() {
+                names.push(name.clone());
+            }
+            meta.extra.retain(|(found, _)| found != key);
+            if !names.is_empty() {
+                meta.extra.push((key.to_owned(), names.join(", ")));
+            }
+        }
+        meta
+    }
+
     /// The names the author accepted from the AI as present in the scene.
     #[must_use]
     pub fn ai_present(&self) -> Vec<String> {
@@ -1041,5 +1101,35 @@ mod tests {
             .collect();
         assert_eq!(of, [0, 1, 1, 2, 2]);
         assert_eq!(scenes[1].first_prose_block(), Some(2));
+    }
+
+    #[test]
+    fn what_the_author_says_about_a_character_is_written_beside_the_lists_and_taken_back()
+    -> Result<(), String> {
+        let doc = Document::parse(MARKED.to_owned());
+        let meta = doc.scenes()[1]
+            .meta
+            .with_said("Anya Butler", Some(Said::NotThere));
+        let written = doc.with_scene_meta(1, &meta).map_err(|e| e.to_string())?;
+        assert_eq!(
+            written,
+            MARKED.replace(
+                "mood: tensa\n-->",
+                "mood: tensa\npresent-not: Anya Butler\n-->"
+            )
+        );
+        let doc = Document::parse(written);
+        let flipped = doc.scenes()[1]
+            .meta
+            .with_said("Anya Butler", Some(Said::There));
+        assert_eq!(flipped.set_aside_present(), Vec::<String>::new());
+        assert_eq!(flipped.confirmed_present(), ["Anya Butler"]);
+        let cleared = flipped.with_said("Anya Butler", None);
+        assert_eq!(cleared, doc.scenes()[1].meta.with_said("Anya Butler", None));
+        let back = doc
+            .with_scene_meta(1, &cleared)
+            .map_err(|e| e.to_string())?;
+        assert_eq!(back, MARKED, "taking it back leaves the marker as it was");
+        Ok(())
     }
 }

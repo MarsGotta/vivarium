@@ -951,6 +951,40 @@
    "title": "4 · Tu voz, con varias clases de escritura · oscuro",
    "page": "oscuro",
    "expand": "fill"
+  },
+  "MapaLinea.dc.html": {
+   "x": 10640,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "8 · Mapa: una línea elegida",
+   "page": "raices",
+   "expand": "fill"
+  },
+  "EstadosMapaLineas.dc.html": {
+   "x": 3040,
+   "y": 1320,
+   "w": 1440,
+   "h": 1700,
+   "title": "Estados · líneas del mapa: enlaces, sugerencias y relaciones",
+   "page": "raices"
+  },
+  "OscuroMapaLinea.dc.html": {
+   "x": 13680,
+   "y": 10360,
+   "w": 1440,
+   "h": 900,
+   "title": "8 · Mapa: una línea elegida · oscuro",
+   "page": "oscuro",
+   "expand": "fill"
+  },
+  "OscuroEstadosMapaLineas.dc.html": {
+   "x": 15200,
+   "y": 10360,
+   "w": 1440,
+   "h": 1700,
+   "title": "Estados · líneas del mapa · oscuro",
+   "page": "oscuro"
   }
  },
  "order": [
@@ -992,9 +1026,11 @@
   "RaizRenombrar.dc.html",
   "Mapa.dc.html",
   "MapaCapitulo.dc.html",
+  "MapaLinea.dc.html",
   "Metricas.dc.html",
   "MenusRaices.dc.html",
   "EstadosRaiz.dc.html",
+  "EstadosMapaLineas.dc.html",
   "Voz.dc.html",
   "Ajustes.dc.html",
   "AjustesSecciones.dc.html",
@@ -1050,10 +1086,12 @@
   "OscuroRaizRenombrar.dc.html",
   "OscuroMapa.dc.html",
   "OscuroMapaCapitulo.dc.html",
+  "OscuroMapaLinea.dc.html",
   "OscuroMetricas.dc.html",
   "OscuroMetricasOficio.dc.html",
   "OscuroMenusRaices.dc.html",
   "OscuroEstadosRaiz.dc.html",
+  "OscuroEstadosMapaLineas.dc.html",
   "OscuroVoz.dc.html",
   "OscuroAjustes.dc.html",
   "OscuroAjustesSecciones.dc.html",
@@ -1137,7 +1175,7 @@
    "y": -300,
    "text": "Raíces y mapa, en orden",
    "kind": "title1",
-   "maxW": 10480,
+   "maxW": 12080,
    "page": "raices"
   },
   "t-raices-1": {
@@ -1145,7 +1183,7 @@
    "y": 1020,
    "text": "Desplegables y estados",
    "kind": "title1",
-   "maxW": 2960,
+   "maxW": 4440,
    "page": "raices"
   },
   "t-autora-0": {
@@ -1219,7 +1257,7 @@
    "y": 10060,
    "text": "Raíces y mapa, en oscuro",
    "kind": "title1",
-   "maxW": 13600,
+   "maxW": 16640,
    "page": "oscuro"
   },
   "t-oscuro-6": {
