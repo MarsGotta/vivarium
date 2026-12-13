@@ -179,13 +179,16 @@ function markedRanges(decorations: readonly Decoration[]): (FixedListenMark & { 
 const IDS_KEY = new PluginKey('vivarium-block-ids');
 const FIXED_KEY = new PluginKey('vivarium-fixed-blocks');
 
-/** The ids of the fixed blocks of a document, in order. */
-function fixedIds(doc: ProseNode): string[] {
-  const ids: string[] = [];
+/** Marks the transaction that puts the engine's blocks in place after it changed the part itself (a scene started or joined). */
+export const ENGINE_BLOCKS = 'vivarium-engine-blocks';
+
+/** The fixed blocks of a document, in order: their ids, and whether each is a thematic break. */
+function fixedBlocks(doc: ProseNode): { id: string; rule: boolean }[] {
+  const blocks: { id: string; rule: boolean }[] = [];
   doc.forEach((node) => {
-    if (node.type.name === FIXED) ids.push(String(node.attrs[BLOCK_ID]));
+    if (node.type.name === FIXED) blocks.push({ id: String(node.attrs[BLOCK_ID]), rule: node.attrs['rule'] === true });
   });
-  return ids;
+  return blocks;
 }
 
 function withUniqueIds(state: EditorState): Transaction | null {
@@ -224,7 +227,9 @@ export const UniqueBlockIds = Extension.create({
 /**
  * A block the editor cannot model is read-only: typing inside it is already impossible, and this keeps
  * a selection that runs over it (dragged across, replaced by a keystroke, cut, or cleared with select
- * all) from taking it away. A change that would remove or add one is not made at all.
+ * all) from taking it away. A change that would remove one is not made at all, and the only one the
+ * editor may add is a thematic break (a separator, a scene break). Taking a scene break away is the
+ * engine's join of two scenes, never an edit of the text.
  */
 export const KeepFixedBlocks = Extension.create({
   name: 'keepFixedBlocks',
@@ -233,10 +238,12 @@ export const KeepFixedBlocks = Extension.create({
       new Plugin({
         key: FIXED_KEY,
         filterTransaction: (transaction, state) => {
-          if (!transaction.docChanged) return true;
-          const before = fixedIds(state.doc);
-          const after = fixedIds(transaction.doc);
-          return before.length === after.length && before.every((id, at) => id === after[at]);
+          if (!transaction.docChanged || transaction.getMeta(ENGINE_BLOCKS) === true) return true;
+          const before = fixedBlocks(state.doc);
+          const after = fixedBlocks(transaction.doc);
+          const kept = after.filter((block) => before.some((old) => old.id === block.id));
+          const added = after.filter((block) => !before.some((old) => old.id === block.id));
+          return kept.length === before.length && kept.every((block, at) => block.id === before[at]?.id) && added.every((block) => block.rule);
         },
       }),
     ];

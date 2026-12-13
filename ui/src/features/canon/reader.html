@@ -10,8 +10,9 @@
   </header>
   @if (attributeMessage()) { <p class="vv-meta note" role="status">{{ attributeMessage() }}</p> }
   @if (saveFailed()) { <p class="vv-meta note" role="status">{{ copy.saveFailed }}</p> }
+  <div class="lines" #lines (scroll)="grow(lines)">
   <ol class="rows" [attr.aria-label]="view().document.title">
-    @for (row of rows(); track row.key) {
+    @for (row of shown(); track row.key) {
       @if (row.kind === 'scene') {
         <li class="scene" [class.episode]="row.scene.level === 2"><h3>{{ row.scene.title }}</h3></li>
       } @else {
@@ -45,4 +46,6 @@
       }
     }
   </ol>
+  @if (rest() > 0) { <div class="rest" aria-hidden="true" [style.height.px]="rest() * estimate"></div> }
+  </div>
 </div>

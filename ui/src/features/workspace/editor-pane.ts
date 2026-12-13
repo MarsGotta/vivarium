@@ -18,12 +18,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { KiBadge } from '@kimen/angular';
+import { OutlineStructureView } from '../outline';
 import type { Preparation } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { es, fill } from '../../copy/es';
-import { ProseEditor } from '../../editor/prose-editor';
-import { badgeWord, branchHelp } from '../../rules/phrases';
+import { ProseEditor, type ProseEditorOptions } from '../../editor/prose-editor';
+import { badgeWord, branchHelp, emptyTreeBody } from '../../rules/phrases';
 import { ChatStore } from '../../state/chat.store';
+import { PreparationStore } from '../../state/preparation.store';
 import { CommentsStore } from '../../state/comments.store';
 import { DraftStore } from '../../state/draft.store';
 import { EditorBridge } from '../../state/editor-bridge';
@@ -42,11 +44,14 @@ import { Drafting, EmptyBranch, EmptyTree } from './editor-states';
 import { SelectionBar } from './selection-bar';
 import { ListenPlayer } from './listen-player';
 import { MentionController } from './mention-controller';
+import { OutlineHint } from './outline-hint';
+import { OutlineLinks } from './outline-links';
 import { MentionOverlay } from './mention-overlay';
 import { EditorTop } from './editor-top';
-import { PrepareCard } from './prepare-card';
+import { PrepareBar } from './prepare-bar';
 import { LockNotice } from './lock-notice';
 import { PlannedDate } from './planned-date';
+import { PointOfView } from './point-of-view';
 import { ScenePopover } from './scene-popover';
 import { PublicationState } from './publication-state';
 import { ResumeSection } from './resume-section';
@@ -63,8 +68,8 @@ import { VersionReader } from './version-reader';
 @Component({
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [MentionController],
-  imports: [KiBadge, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PlannedDate, PublicationState, PrepareCard, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader],
+  providers: [MentionController, OutlineLinks],
+  imports: [KiBadge, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PlannedDate, PointOfView, PublicationState, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
@@ -85,6 +90,7 @@ export class EditorPane {
   });
 
   private readonly store = inject(WorkStore);
+  private readonly prepared = inject(PreparationStore);
   private readonly comments = inject(CommentsStore);
   private readonly norm = inject(NormStore);
   private readonly spelling = inject(SpellingStore);
@@ -95,6 +101,7 @@ export class EditorPane {
   private draftCard: ComponentRef<DraftCard> | null = null;
   private readonly proseRevision = signal(0);
   protected readonly mentions = inject(MentionController);
+  private readonly outline = inject(OutlineLinks);
   protected readonly listen = inject(ListenStore);
   private readonly bridge = inject(EditorBridge);
   private readonly injector = inject(Injector);
@@ -109,6 +116,7 @@ export class EditorPane {
   protected readonly commentCopy = es.comments;
   protected readonly chatCopy = es.chat;
   protected readonly editorCopy = es.editor;
+  protected readonly emptyBody = computed(() => emptyTreeBody(this.store.work()?.types ?? []));
   protected readonly draftsCopy = es.drafts;
   protected readonly navigatorCopy = es.navigator;
   protected readonly voiceCopy = es.voice;
@@ -130,7 +138,7 @@ export class EditorPane {
   protected readonly canListen = computed(() => Boolean(this.view()?.publishable && !this.reading() && this.listen.voice()));
   /** The row above the title: where the branch sits, and the two actions on it. The resume has none (Retomar.dc.html). */
   protected readonly showTop = computed(() => Boolean(this.view() && !this.reading() && !this.focusedMode() && !this.resuming()));
-  protected readonly branchHelp = computed(() => branchHelp(this.store.work()?.levels ?? []));
+  protected readonly branchHelp = computed(() => branchHelp(this.store.work()?.types ?? []));
   /** A work with no branch at all: EstadosEditor's «Árbol vacío». */
   protected readonly emptyTree = computed(() => {
     const work = this.store.work();
@@ -213,6 +221,7 @@ export class EditorPane {
     this.followDraft();
     this.trackSpelling();
     this.followMentions();
+    this.followOutlineLinks();
     this.followPreparation();
     this.followMentionDestination();
     this.destroy.onDestroy(() => this.stop());
@@ -252,6 +261,8 @@ export class EditorPane {
   }
 
   private followPreparation(): void {
+    effect(() => this.prepared.context.set(this.prepareContext()));
+    this.destroy.onDestroy(() => this.prepared.context.set(null));
     effect((onCleanup) => {
       const current = this.view();
       const work = this.store.work();
@@ -287,6 +298,25 @@ export class EditorPane {
     });
   }
 
+  /** Whether the document in the editor is the work's Escaleta, which shows the work below its own text. */
+  protected readonly outlineOpen = computed(() => {
+    const open = this.view()?.id;
+    const outline = this.store.work()?.documents.find((document) => document.kind === 'outline');
+    return Boolean(open && outline?.id === open && !this.focusedMode() && !this.reading() && !this.resuming() && !this.listening());
+  });
+
+  private followOutlineLinks(): void {
+    effect(() => {
+      const loaded = this.store.loaded();
+      const work = this.store.work();
+      this.mentionSerial();
+      const enabled = this.outlineOpen();
+      if (!this.editorReady() || !this.prose || !work || !loaded) return;
+      const editor = this.prose;
+      untracked(() => this.outline.update(editor, work.id, loaded, enabled));
+    });
+  }
+
   protected closeMentionOutside(event: PointerEvent): void {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest('vv-mention-overlay, [data-mention]')) return;
@@ -306,6 +336,25 @@ export class EditorPane {
     return issue === 'unreadable' ? this.copy.unreadable : this.copy.notRestored;
   }
 
+  /** What the editor asks of the scenes: open one, take a break away, start one and undo or redo one. */
+  private sceneHooks(): Pick<ProseEditorOptions, 'scene' | 'removeScene' | 'newScene' | 'hasScenes' | 'sceneHistory'> {
+    return {
+      scene: (blockId, anchor) => {
+        if (!this.focusedMode() && !this.listening()) this.scenes.openFor(blockId, anchor.getBoundingClientRect());
+      },
+      removeScene: (blockId) => {
+        if (!this.store.editorBusy()) void this.scenes.removeBreak(blockId);
+      },
+      newScene: () => this.newScene(),
+      hasScenes: () => this.store.loaded()?.view.level.hasScenes === true,
+      sceneHistory: (redo, depth) => {
+        if (this.store.editorBusy() || !this.scenes.hasHistory(redo, depth)) return false;
+        void this.scenes.travel(redo);
+        return true;
+      },
+    };
+  }
+
   private start(): void {
     this.prose = new ProseEditor({
       element: this.host().nativeElement,
@@ -313,7 +362,10 @@ export class EditorPane {
       placeholder: es.editor.placeholder,
       onEdit: () => this.store.edited(),
       mentionsChanged: () => this.mentionSerial.update((serial) => serial + 1),
-      onSelection: () => this.positionSelection(),
+      onSelection: () => {
+        this.positionSelection();
+        if (this.prose) this.outline.caret(this.prose, this.pane().nativeElement);
+      },
       spelling: {
         open: (target) => {
           if (this.focusedMode()) return;
@@ -336,9 +388,7 @@ export class EditorPane {
           player: this.player().nativeElement.firstElementChild,
         }),
       },
-      scene: (blockId, anchor) => {
-        if (!this.focusedMode() && !this.listening()) this.scenes.openFor(blockId, anchor.getBoundingClientRect());
-      },
+      ...this.sceneHooks(),
       onComment: (id) => {
         if (this.focusedMode() || this.listening()) return;
         this.norm.close();
@@ -348,7 +398,7 @@ export class EditorPane {
     this.listenForMentions();
     this.bridge.editor = this.prose;
     const loaded = this.store.loaded();
-    if (loaded) this.prose.load(loaded.view.blocks);
+    if (loaded) this.prose.load(loaded.view.blocks, loaded.view.level.verse);
     this.prose.showComments(this.store.commentCards() ?? [], this.store.activeComment());
     this.editorReady.set(true);
   }
@@ -360,15 +410,23 @@ export class EditorPane {
         if (!this.focusedMode()) handler(detail);
       }));
     };
-    listen('mouseover', (event) => this.mentions.show(event));
-    listen('mouseout', () => this.mentions.leave());
+    listen('mouseover', (event) => {
+      this.mentions.show(event);
+      this.outline.over(event, this.pane().nativeElement);
+    });
+    listen('mouseout', () => {
+      this.mentions.leave();
+      this.outline.out();
+    });
     listen('focusin', (event) => this.mentions.show(event));
     listen('focusout', () => this.mentions.leave());
     listen('click', (event) => {
-      if (!this.listening()) this.mentions.open(event);
+      if (this.listening() || (this.outlineOpen() && event instanceof MouseEvent && this.outline.open(event))) return;
+      this.mentions.open(event);
     });
     listen('contextmenu', (event) => this.mentions.show(event, true));
     listen('keydown', (event) => {
+      if (event instanceof KeyboardEvent && event.metaKey && event.key === 'Enter' && this.prose && this.outline.openAtCaret(this.prose)) event.preventDefault();
       if (event instanceof KeyboardEvent) this.mentions.onKey(event);
     });
   }
@@ -409,7 +467,7 @@ export class EditorPane {
     if (!selection || !this.chat.connection.connected()) return;
     this.listen.stop();
     this.norm.close();
-    this.chat.ask(selection.quote, selection.ranges);
+    this.chat.ask(selection.quote, this.prose?.tidyQuoted(selection.ranges) ?? selection.ranges);
     this.selection.set(null);
   }
 
@@ -441,6 +499,8 @@ export class EditorPane {
       this.notify(es.scenes.noCursor);
       return;
     }
+    // A scene break stands right after this block already: a second one would touch it.
+    if (this.prose?.breakFollowsCaret()) return;
     void this.scenes.start(block);
   }
 
@@ -456,7 +516,31 @@ export class EditorPane {
     void this.listen.begin(this.prose, selectionOnly);
   }
 
+  /**
+   * Cmd+Z and Cmd+Shift+Z outside any text field, such as right after the scene button was pressed: they
+   * undo or redo the last scene started, as the editor's own history does when the cursor is in the text.
+   */
+  private sceneShortcut(event: KeyboardEvent): boolean {
+    const history = sceneHistoryKey(event);
+    if (!history || this.store.editorBusy()) return false;
+    if (this.scenes.hasHistory(history.redo, this.prose?.undoDepth() ?? 0)) {
+      event.preventDefault();
+      void this.scenes.travel(history.redo);
+      return true;
+    }
+    if (!this.textHistoryFollows() || !this.prose?.stepHistory(history.redo)) return false;
+    event.preventDefault();
+    return true;
+  }
+
+  /** Whether nothing is focused but this pane (the scene button was just pressed), so that undo and redo are for the text's own history. */
+  private textHistoryFollows(): boolean {
+    const active = document.activeElement;
+    return !this.focusedMode() && !this.listening() && (active === document.body || this.pane().nativeElement.contains(active));
+  }
+
   protected listenShortcut(event: KeyboardEvent): void {
+    if (this.sceneShortcut(event)) return;
     if (this.focusedMode() || !isListenShortcut(event)) return;
     if (!this.canStart() || this.pane().nativeElement.closest('[inert]') || this.store.conflict()) return;
     event.preventDefault();
@@ -518,4 +602,12 @@ export class EditorPane {
 function isListenShortcut(event: KeyboardEvent): boolean {
   return event.metaKey && event.altKey && !event.shiftKey && !event.ctrlKey && !event.repeat && !event.isComposing
     && (event.code === 'KeyL' || event.key.toLowerCase() === 'l');
+}
+
+/** Whether a key press is undo or redo outside any text field, and which. */
+function sceneHistoryKey(event: KeyboardEvent): { redo: boolean } | null {
+  const key = event.key.toLowerCase();
+  const field = event.target instanceof Element && event.target.closest('[contenteditable="true"], input, textarea, ki-input, ki-textarea');
+  if (!(event.metaKey || event.ctrlKey) || event.defaultPrevented || field) return null;
+  return key === 'z' || key === 'y' ? { redo: key === 'y' || event.shiftKey } : null;
 }

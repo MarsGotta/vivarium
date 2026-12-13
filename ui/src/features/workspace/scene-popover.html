@@ -30,10 +30,18 @@
       <ki-button type="button" variant="primary" size="sm" [disabled]="!dirty() || busy()" (click)="save()">{{ copy.save }}</ki-button>
       @if (canJoin()) {
         <ki-button type="button" variant="quaternary" size="sm" [disabled]="busy()" (click)="join()">{{ copy.join }}</ki-button>
+        <ki-button type="button" variant="quaternary" size="sm" [disabled]="busy()" (click)="remove()">{{ copy.remove }}</ki-button>
       }
     </div>
     @if (failed()) {
       <span class="vv-meta" role="status">{{ copy.failed }}</span>
     }
   </form>
+}
+@if (scenes.pendingRemoval() !== null) {
+  <ki-dialog open [heading]="copy.removeAsk" (ki-close)="scenes.pendingRemoval.set(null)">
+    <p>{{ copy.removeBody }}</p>
+    <ki-button slot="footer" variant="quaternary" size="sm" (click)="scenes.pendingRemoval.set(null)">{{ copy.cancel }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" [disabled]="busy()" (click)="confirmRemoval()">{{ copy.removeConfirm }}</ki-button>
+  </ki-dialog>
 }

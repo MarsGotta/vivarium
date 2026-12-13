@@ -14,8 +14,8 @@ pub(crate) use concepts::{folder_slug, proposed_root, root_slug};
 
 pub(crate) use concepts::{
     OpenRoot, RootSource, agent_root, catalogue, create, create_group, create_relation, edit_text,
-    link_path, live_id, move_to_group, preparation_roots, preview, reference_path, reorder,
-    review_graph, root_files, root_sources, stamp_verified,
+    link_path, live_id, move_to_group, preparation_roots, preview, reference_path, relation_pairs,
+    reorder, review_graph, root_files, root_sources, stamp_verified,
 };
 pub(crate) use fill::{clean as clean_fill, passages, prompt as fill_prompt};
 

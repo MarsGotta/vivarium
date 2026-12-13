@@ -4,10 +4,13 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--vv-s2);
+  min-width: 0;
   padding: var(--vv-s2) var(--vv-s3) var(--vv-s2) var(--vv-s4);
 }
-.title { min-width: 0; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pick { display: none; min-width: 0; }
+.title { flex: 0 1 auto; min-width: 0; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pick { display: none; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.pick::part(button) { max-width: 100%; min-width: 0; }
+.pick::part(label) { min-width: 0; overflow: hidden; }
 .pick-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .model { flex: none; margin-inline-start: auto; }
 /* The thread passes under the title row: a line shows once it has scrolled. */

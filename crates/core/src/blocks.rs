@@ -8,8 +8,10 @@ use crate::lines::{Line, lines};
 /// What the editor can do with a block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
-    /// A paragraph of plain prose with bold and italic.
+    /// A paragraph of plain prose with its marks.
     Paragraph,
+    /// A heading, list, quote, table or fenced code block the editor shows formatted and edits.
+    Rich,
     /// Anything else: shown read-only and kept exactly as it was. `rule` marks a thematic break.
     Fixed { rule: bool },
 }
@@ -21,8 +23,9 @@ pub(crate) struct Span {
     pub(crate) kind: Kind,
 }
 
-/// Cuts `body` into blocks. Blank lines separate blocks, except inside a fenced code block.
-pub(crate) fn split_blocks(body: &str) -> Vec<Span> {
+/// Cuts `body` into blocks. Blank lines separate blocks, except inside a fenced code block. When the
+/// body is `verse`, its paragraphs keep the line breaks and the indentation the author wrote.
+pub(crate) fn split_blocks_in(body: &str, verse: bool) -> Vec<Span> {
     let all = lines(body);
     let mut spans = Vec::new();
     let mut i = 0;
@@ -31,7 +34,7 @@ pub(crate) fn split_blocks(body: &str) -> Vec<Span> {
             i += 1;
             continue;
         }
-        let (last, kind) = block_at(body, &all, i);
+        let (last, kind) = block_at(body, &all, i, verse);
         spans.push(Span {
             range: all[i].start..all[last].content_end,
             kind,
@@ -49,11 +52,12 @@ fn is_blank(body: &str, line: &Line) -> bool {
     text(body, line).chars().all(|c| matches!(c, ' ' | '\t'))
 }
 
-fn block_at(body: &str, all: &[Line], first: usize) -> (usize, Kind) {
+fn block_at(body: &str, all: &[Line], first: usize, verse: bool) -> (usize, Kind) {
     if let Some(fence) = fence_open(text(body, &all[first])) {
+        let last = fence_close(body, all, first, fence);
         return (
-            fence_close(body, all, first, fence),
-            Kind::Fixed { rule: false },
+            last,
+            classify_in(&body[all[first].start..all[last].content_end], verse),
         );
     }
     let mut last = first;
@@ -65,7 +69,7 @@ fn block_at(body: &str, all: &[Line], first: usize) -> (usize, Kind) {
     }
     (
         last,
-        classify(&body[all[first].start..all[last].content_end]),
+        classify_in(&body[all[first].start..all[last].content_end], verse),
     )
 }
 
@@ -108,8 +112,10 @@ fn list_or_paragraph(rows: &[&str], rest: &str) -> bool {
         .any(|row| is_setext(row) || starts_block(row, false))
 }
 
-/// Tells what one block (consecutive non-blank lines) is.
-pub(crate) fn classify(block: &str) -> Kind {
+/// Tells what one block (consecutive non-blank lines) is. In a body that is `verse` a line break
+/// inside a paragraph is a line of the poem, whatever way the file wrote it (two spaces, a bare
+/// newline), and a line may be indented as far as the author likes without turning the paragraph into code.
+pub(crate) fn classify_in(block: &str, verse: bool) -> Kind {
     let rows: Vec<&str> = block.lines().collect();
     if rows.len() == 1 && is_thematic_row(rows[0]) {
         return Kind::Fixed { rule: true };
@@ -118,21 +124,40 @@ pub(crate) fn classify(block: &str) -> Kind {
     if crate::scenes::is_break_with_marker(&rows) {
         return Kind::Fixed { rule: true };
     }
-    let first = rows.first().is_some_and(|row| starts_block(row, true));
+    if is_rich(block) {
+        return Kind::Rich;
+    }
+    if is_prose_paragraph(&rows, verse) {
+        Kind::Paragraph
+    } else {
+        Kind::Fixed { rule: false }
+    }
+}
+
+/// Whether rows that are none of the blocks the editor models read as one paragraph: no row opens
+/// another block, and, unless it is verse, none ends in a hard break.
+fn is_prose_paragraph(rows: &[&str], verse: bool) -> bool {
+    let first = rows.first().is_some_and(|row| {
+        // In verse the first line may be indented as far as the author likes.
+        starts_block(
+            if verse {
+                row.trim_start_matches([' ', '\t'])
+            } else {
+                row
+            },
+            true,
+        )
+    });
     let rest = rows
         .iter()
         .skip(1)
         .any(|row| starts_block(row, false) || is_setext(row) || is_table_row(row));
-    if first || rest || hard_break_inside(&rows) {
-        Kind::Fixed { rule: false }
-    } else {
-        Kind::Paragraph
-    }
+    !(first || rest || (!verse && hard_break_inside(rows)))
 }
 
 // ── Fences ──────────────────────────────────────────────────────────────────────────────────────
 
-fn fence_open(line: &str) -> Option<(char, usize)> {
+pub(crate) fn fence_open(line: &str) -> Option<(char, usize)> {
     if indent(line) >= 4 {
         return None;
     }
@@ -158,7 +183,7 @@ fn fence_close(body: &str, all: &[Line], first: usize, (ch, count): (char, usize
 
 // ── Lines that start something other than a paragraph ──────────────────────────────────────────
 
-fn indent(line: &str) -> usize {
+pub(crate) fn indent(line: &str) -> usize {
     line.chars()
         .take_while(|c| matches!(c, ' ' | '\t'))
         .map(|c| if c == '\t' { 4 } else { 1 })
@@ -182,7 +207,7 @@ pub(crate) fn starts_block(line: &str, first: bool) -> bool {
         || is_definition(rest)
 }
 
-fn is_heading(rest: &str) -> bool {
+pub(crate) fn is_heading(rest: &str) -> bool {
     let hashes = rest.chars().take_while(|c| *c == '#').count();
     (1..=6).contains(&hashes)
         && rest[hashes..]
@@ -196,18 +221,18 @@ pub(crate) fn is_thematic_row(row: &str) -> bool {
     indent(row) < 4 && is_thematic(row.trim_start())
 }
 
-fn is_thematic(rest: &str) -> bool {
+pub(crate) fn is_thematic(rest: &str) -> bool {
     let marks: Vec<char> = rest.chars().filter(|c| !matches!(c, ' ' | '\t')).collect();
     marks.len() >= 3 && matches!(marks[0], '*' | '-' | '_') && marks.iter().all(|c| *c == marks[0])
 }
 
-fn is_bullet(rest: &str) -> bool {
+pub(crate) fn is_bullet(rest: &str) -> bool {
     let mut chars = rest.chars();
     matches!(chars.next(), Some('-' | '+' | '*'))
         && chars.next().is_none_or(|c| matches!(c, ' ' | '\t'))
 }
 
-fn is_ordered(rest: &str) -> bool {
+pub(crate) fn is_ordered(rest: &str) -> bool {
     let digits = rest.chars().take_while(char::is_ascii_digit).count();
     if !(1..=9).contains(&digits) {
         return false;
@@ -216,7 +241,7 @@ fn is_ordered(rest: &str) -> bool {
     matches!(after.next(), Some('.' | ')')) && after.next().is_none_or(|c| matches!(c, ' ' | '\t'))
 }
 
-fn is_html(rest: &str) -> bool {
+pub(crate) fn is_html(rest: &str) -> bool {
     let mut chars = rest.chars();
     chars.next() == Some('<')
         && chars
@@ -224,18 +249,18 @@ fn is_html(rest: &str) -> bool {
             .is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'))
 }
 
-fn is_definition(rest: &str) -> bool {
+pub(crate) fn is_definition(rest: &str) -> bool {
     rest.strip_prefix('[')
         .and_then(|inner| inner.find("]:").map(|at| &inner[..at]))
         .is_some_and(|label| !label.contains(']'))
 }
 
-fn is_setext(row: &str) -> bool {
+pub(crate) fn is_setext(row: &str) -> bool {
     let rest = row.trim();
     !rest.is_empty() && (rest.chars().all(|c| c == '=') || rest.chars().all(|c| c == '-'))
 }
 
-fn is_table_row(row: &str) -> bool {
+pub(crate) fn is_table_row(row: &str) -> bool {
     let rest = row.trim();
     rest.contains('|')
         && rest.contains('-')
@@ -244,9 +269,20 @@ fn is_table_row(row: &str) -> bool {
             .all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'))
 }
 
-fn hard_break_inside(rows: &[&str]) -> bool {
+pub(crate) fn hard_break_inside(rows: &[&str]) -> bool {
     let inner = rows.len().saturating_sub(1);
     rows.iter().take(inner).any(|row| {
         row.ends_with("  ") || row.chars().rev().take_while(|c| *c == '\\').count() % 2 == 1
     })
+}
+
+/// Whether the editor models the block. A lone `-` line is dialogue the norm check reads as prose, not
+/// a list: it stays as it was.
+fn is_rich(block: &str) -> bool {
+    let dialogue = fixed_is_prose(block);
+    crate::rich::parse(block).is_some_and(|node| !(dialogue && is_list(&node)))
+}
+
+fn is_list(node: &crate::rich::Node) -> bool {
+    matches!(node, crate::rich::Node::List(_))
 }

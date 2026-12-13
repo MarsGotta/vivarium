@@ -1,7 +1,6 @@
 ---
 type: Branch
 x-vivarium-level: part
-title: Las rocas
 status: stable
 x-vivarium-order: 2
 ---

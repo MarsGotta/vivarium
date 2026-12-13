@@ -10,12 +10,12 @@ const START = 'tidewater/branches/ep2-start';
 
 /** A part of chapter 5 that is not published (Theo learns there), a chapter with nothing in it, and an earlier episode. */
 function seedMore(space) {
-  write(space, `${EPISODE}/ch-05-iris/part-2.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 2\nstatus: draft\ntitle: Aparte', 'Theo vio Las cartas.');
-  write(space, `${EPISODE}/ch-06-vacio/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 6\nstatus: draft\ntitle: Vacío');
-  write(space, `${START}/branch.md`, 'type: Branch\nx-vivarium-level: episode\nx-vivarium-order: 2\ntitle: Inicio', 'El pueblo antes de la fiesta.');
+  write(space, `${EPISODE}/ch-05-iris/part-2.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 2\nstatus: draft', 'Theo vio Las cartas.');
+  write(space, `${EPISODE}/ch-06-vacio/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 6\nx-vivarium-number: 6\nstatus: draft');
+  write(space, `${START}/branch.md`, 'type: Branch\nx-vivarium-level: episode\nx-vivarium-order: 2\nx-vivarium-number: 2', 'El pueblo antes de la fiesta.');
   for (const order of [1, 2, 3]) {
-    write(space, `${START}/ch-0${order}/branch.md`, `type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: ${order}\ntitle: Antes`);
-    write(space, `${START}/ch-0${order}/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable\ntitle: Un recuerdo', 'Iris miraba el mar.');
+    write(space, `${START}/ch-0${order}/branch.md`, `type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: ${order}\nx-vivarium-number: ${order}`);
+    write(space, `${START}/ch-0${order}/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable', 'Iris miraba el mar.');
   }
 }
 

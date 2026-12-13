@@ -22,7 +22,7 @@ export class CommentsStore {
   private readonly work = inject(WorkStore);
   private branch: string | null = null;
   private workId: string | null = null;
-  readonly tab = signal<'chat' | 'comentarios' | 'versiones'>('chat');
+  readonly tab = signal<'chat' | 'comentarios' | 'versiones' | 'preparar'>('chat');
   /** The labels the list is narrowed to; none picked shows them all. */
   readonly label = signal<readonly CommentLabel[]>([]);
   /** The labels the «Etiquetas» menu lists, in the order EstadosRevision draws them. */

@@ -30,17 +30,24 @@
       <div class="versions">
         <section class="version">
           <h2 class="vv-eyebrow">{{ copy.outsideColumn }}</h2>
-          @for (text of shown.theirs; track $index) {
-            <p>{{ text }}</p>
+          @for (block of shown.theirs; track $index) {
+            <ng-container [ngTemplateOutlet]="part" [ngTemplateOutletContext]="{ $implicit: block }" />
           }
         </section>
         <section class="version">
           <h2 class="vv-eyebrow">{{ mineLabel() }}</h2>
-          @for (text of shown.mine; track $index) {
-            <p>{{ text }}</p>
+          @for (block of shown.mine; track $index) {
+            <ng-container [ngTemplateOutlet]="part" [ngTemplateOutletContext]="{ $implicit: block }" />
           }
         </section>
       </div>
     }
+  }
+</ng-template>
+<ng-template #part let-block>
+  @if (block.rich; as rich) {
+    <div class="vv-prose rich"><vv-rich-view [block]="rich" /></div>
+  } @else {
+    <p>{{ block.text }}</p>
   }
 </ng-template>

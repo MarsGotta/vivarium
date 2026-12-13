@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchApp } from './app.mjs';
 import { git, makeSpace, removeSpace } from './space.mjs';
@@ -39,13 +39,16 @@ function seedMaps(space) {
     'roots/relationships/tide.md': 'type: Relationship\ntitle: La marea\nx-vivarium-between: [../characters/nora.md, ../characters/iris.md]\nx-vivarium-label: la marea entre ellas',
   };
   for (const [file, header] of Object.entries(files)) write(space, `tidewater/${file}`, header);
-  write(space, `${episode}/branch.md`, 'type: Branch\nx-vivarium-level: episode\nx-vivarium-order: 3\ntitle: Fiesta de la cosecha', 'El pueblo prepara la fiesta de la cosecha.');
+  write(space, `${episode}/branch.md`, 'type: Branch\nx-vivarium-level: episode\nx-vivarium-order: 3\nx-vivarium-number: 3', 'El pueblo prepara la fiesta de la cosecha.');
   for (const order of [2, 3]) {
     const folder = `${episode}/ch-0${order}`;
-    write(space, `${folder}/branch.md`, `type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: ${order}\ntitle: Antes`);
-    write(space, `${folder}/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable\ntitle: Un recuerdo', 'Nora e Iris guardaron Las cartas.');
+    write(space, `${folder}/branch.md`, `type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: ${order}\nx-vivarium-number: ${order}`);
+    write(space, `${folder}/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable', 'Nora e Iris guardaron Las cartas.');
   }
-  write(space, `${episode}/ch-05-iris/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 5\ntitle: Iris', 'Nora, Iris y Theo oyeron La campana. Después encontraron Las cartas.');
+  write(space, `${episode}/ch-05-iris/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 5\nx-vivarium-number: 5', 'Nora, Iris y Theo oyeron La campana. Después encontraron Las cartas.');
+  // The work opens where the author left off: the last part she wrote, in chapter 5.
+  const later = new Date(Date.now() + 60_000);
+  utimesSync(path.join(space, episode, 'ch-05-iris/part-2.md'), later, later);
 }
 
 export function write(space, relative, header, body = '') {

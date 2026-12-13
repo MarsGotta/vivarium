@@ -38,13 +38,23 @@ Feature: Reorder branches, write in focus mode, and prepare a draft
   Scenario: Prepare an unfinished branch using local context (E14)
     Given an episode plan, a practice guide, and roots with relationships and timed knowledge
     When the author opens an unfinished branch with mentions
-    Then the collapsible Prepare card shows the plan, planned and mentioned roots with their context at this branch, and the practice guide
-    And a published branch has no Prepare card
+    Then the Preparar tab of the right panel shows the plan, planned and mentioned roots with their context at this branch, and the practice guide
+    And a published branch has no Prepare bar
+
+  @order-6 @assumed
+  # Owner decision of 2026-12-12 (the card was too small): Prepare is a tab of the right panel, and the card above the text is a slim bar.
+  Scenario: Prepare lives in the right panel and a slim bar above the text opens it
+    Given an unfinished branch with a plan, planned roots and a practice guide
+    Then above the text there is only a one-line bar «Preparar · Plan, quién sale y qué practicar»
+    When the author presses the bar
+    Then the right panel opens on its Preparar tab, even if it was closed
+    And the tab shows the plan, who appears and what to practise stacked at full height, scrolling with the panel
+    And a branch with no plan, no cast and no practice shows a calm empty state saying where each comes from
 
   @order-8
   Scenario: The episode plan in Prepare is read as formatted text and never as HTML
     Given the episode plan holds bold, italics, a list, a quote and an HTML tag
-    When the author opens an unfinished branch and Prepare is open
+    When the author opens an unfinished branch and its Preparar tab
     Then the plan shows bold, italics, list items and a quote with no Markdown symbols
     And the HTML tag shows as text and nothing from the plan is executed
     And the author's files are byte-identical
@@ -53,3 +63,30 @@ Feature: Reorder branches, write in focus mode, and prepare a draft
   Scenario: Reordering, focus, and preparation match the artboards in both themes
     When the author uses the navigator, opens Prepare, and enters focus mode
     Then the working states match the light and dark artboards
+
+  @trail-1 @assumed
+  # Owner report of 2026-12-12: from a work-wide view the author could not get back to her work.
+  Scenario: The title bar's trail leads back, and the open view is marked
+    Given the author is in a work-wide view such as the map, opened from a part
+    Then the title bar reads «<space> / <work> / <where>», the space being named by its folder because the space keeps no other name
+    And the space level opens the library, the work level returns to the part that was open, and the last level is not a link
+    And the buttons Mapa, Cronología, Canon, Calendario and Métricas mark the open one with aria-current and a selected state
+    And pressing the marked button again returns to the editor
+    And the work's title is not cut while there is room, and its full text is the tooltip
+
+  @order-9 @assumed
+  # Owner report of 2026-12-12: the editor kept scrolling past the end of the text until the whole area was blank.
+  Scenario: The editor cannot scroll past the end of its text
+    Given an unfinished branch with text
+    When the author scrolls the editor as far as it goes
+    Then the last block of text is still in view, with at most a third of the window below it
+    And the editor shows a thin, calm scrollbar
+
+  @order-10 @assumed
+  # Owner report of 2026-12-12: the text column was about 560 px even on a wide window.
+  Scenario: The text column grows with the editor pane
+    Given the setting «Ancho del texto» is Medio, the default
+    When the window is narrow and then wide
+    Then the column is about seven tenths of the editor pane, never under 640 px nor over 880 px, and fills the pane on a small window
+    And the header and the Preparar bar start and end with the text
+    And «Estrecho» and «Ancho» keep a narrower and a wider column

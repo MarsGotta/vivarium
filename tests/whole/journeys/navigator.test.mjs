@@ -57,10 +57,12 @@ test('writing-3 · the branches of Tidewater appear nested, in order, with their
     const listing = rows.map((r) => r.text).join(' | ');
 
     // Episode 3, inside it chapter 4 with its four parts, followed by chapter 5 with two parts. "notes.md" (no front
-    // matter), "apuntes.md" (type Note) and "escena-1.md" (level "scene") sit in chapter 5 and are none of them branches.
-    assert.equal(rows.length, 9, `the navigator should show 9 branches, and none for notes.md, apuntes.md or escena-1.md; it shows: ${listing}`);
+    // matter) and "apuntes.md" (type Note) sit in chapter 5 and are no branches; "escena-1.md" says a type the kit does
+    // not know (owner decision 2026-12-12: nothing vanishes from the tree), so it shows as it is, after the two parts.
+    assert.equal(rows.length, 10, `the navigator should show 10 branches, and none for notes.md or apuntes.md; it shows: ${listing}`);
+    assert.equal(rows[9].label, 'scene', `the branch of a type the kit does not know shows: ${listing}`);
     assert.deepEqual(
-      rows.map((r) => r.label),
+      rows.slice(0, 9).map((r) => r.label),
       ['Episodio 3', 'Capítulo 4', rows[2].label, rows[3].label, rows[4].label, rows[5].label, 'Capítulo 5', rows[7].label, rows[8].label],
       `episode 3, chapter 4, four parts, chapter 5, two parts: ${listing}`,
     );
@@ -116,8 +118,8 @@ test('writing-3 · variation: branches whose front matter quotes its keys and va
     const listing = rows.map((r) => r.text).join(' | ');
     assert.deepEqual(
       rows.map((r) => `${r.label}${r.status ? ` · ${r.status}` : ''}`),
-      ['Episodio 3', 'Capítulo 5', 'Parte (I) · publicada', 'Parte (II) · borrador', 'Parte (III) · borrador', 'Parte (IV) · borrador'],
-      `chapter 5 lists its two parts and the two whose front matter is quoted: ${listing}`,
+      ['Episodio 3', 'Capítulo 5', 'Parte (I) · publicada', 'Parte (II) · borrador', 'III · Entre comillas · borrador', 'IV · Con comillas simples · borrador'],
+      `chapter 5 lists its two parts and the two whose front matter is quoted, with the titles they say: ${listing}`,
     );
     const quoted = await firstBlockAfterClick(browser, 4);
     assert.deepEqual(quoted.blocks.map((b) => b.text), ['Las claves de este archivo van entre comillas dobles.'], 'part 3 opens with its prose and none of its front matter');
@@ -149,7 +151,7 @@ test('writing-3 · variation: branches whose front matter spells keys and values
     const listing = rows.map((r) => r.text).join(' | ');
     assert.deepEqual(
       rows.map((r) => `${r.label}${r.status ? ` · ${r.status}` : ''}`),
-      ['Episodio 3', 'Capítulo 5', 'Parte (I) · publicada', 'Parte (II) · borrador', 'Parte (III) · publicada', 'Parte (IV) · publicada'],
+      ['Episodio 3', 'Capítulo 5', 'Parte (I) · publicada', 'Parte (II) · borrador', 'III · Con claves escapadas · publicada', 'IV · Con valores escapados · publicada'],
       `chapter 5 lists its two parts and the two whose YAML is escaped, with the status the escapes spell ("stable"), and no entry for "part-5.md", whose escaped type reads Note: ${listing}`,
     );
     const keys = await firstBlockAfterClick(browser, 4);

@@ -1,4 +1,4 @@
-// gdd:pubstate-1 … pubstate-11, calendar-1 … calendar-3 — One publication state in each part's own front
+// gdd:pubstate-1 … pubstate-11, calendar-1 … calendar-4 — One publication state in each part's own front
 // matter: approved, scheduled with a day, published with a day; what shows it; the calendar; and the lock.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -12,6 +12,7 @@ import {
 } from '../support/publication.mjs';
 import { dismissCycleClose, openDialogFromTitleBar, pressConfirm } from '../support/publish.mjs';
 import { bytes, removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
+import { sizeViewport } from '../support/design-page.mjs';
 import { closeWork, eventually, openBranch, page, waitForLibrary } from '../support/ui.mjs';
 
 const ENV = { VIVARIUM_DEBUG_NOW: NOW };
@@ -200,4 +201,27 @@ test('calendar-3 · a work with nothing approved says so calmly', async (t) => {
   await openPart(browser);
   await openCalendar(browser);
   await eventually(() => page(browser, 'shownWords', 'editor'), (words) => words.includes('Aún no hay partes aprobadas, programadas ni publicadas.'), { message: 'the calm empty state' });
+});
+
+// calendar-4 (assumed): the grid uses the width the view has, with seven equal columns, up to a readable maximum.
+test('calendar-4 · the month grid follows the width of the view in seven equal columns', async (t) => {
+  const { browser } = await launch(t, { part2: { status: 'scheduled', planned: DAY } });
+  await openPart(browser);
+  await openCalendar(browser);
+  const measure = () => browser.execute(() => {
+    const view = document.querySelector('vv-calendar .scroll').getBoundingClientRect();
+    const grid = document.querySelector('vv-calendar .grid').getBoundingClientRect();
+    const cells = [...document.querySelector('vv-calendar .row:not(.heads)').children].map((cell) => Math.round(cell.getBoundingClientRect().width));
+    const measure = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vv-calendar-measure'));
+    return { view: view.width, grid: grid.width, cells, measure };
+  });
+  await sizeViewport(browser, 1100, 800);
+  const narrow = await eventually(measure, (value) => value.cells.length === 7, { message: 'the grid' });
+  await sizeViewport(browser, 1500, 800);
+  const wide = await eventually(measure, (value) => value.view > narrow.view + 200, { message: 'the wider view' });
+  for (const shown of [narrow, wide]) {
+    assert.ok(Math.abs(shown.grid - Math.min(shown.view - 64, shown.measure)) <= 2, `the grid fills the view: ${JSON.stringify(shown)}`);
+    assert.ok(Math.max(...shown.cells) - Math.min(...shown.cells) <= 2, `seven equal columns: ${shown.cells}`);
+  }
+  assert.ok(wide.grid > narrow.grid + 200, `the grid grew with the view: ${narrow.grid} then ${wide.grid}`);
 });

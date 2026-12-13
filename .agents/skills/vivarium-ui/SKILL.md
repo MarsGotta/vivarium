@@ -88,9 +88,8 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P15
   - Do not install `@tiptap/markdown` or `tiptap-markdown`. Its parser deletes words: a paragraph starting «No.» or «Ya.» loses its first word. Its serializer is not byte-stable (`integrations-findings.md` §2).
   - The engine sends each branch as blocks (block id, source byte range, inline content as editor JSON) and receives the changed blocks back.
   - Another route needs the editor prototype to pass the Spanish round-trip corpus first.
-- **Bold and italic are the only marks the author can apply.** There are no links, underline or tool marks inside a branch.
-  - A block the editor cannot model (scene break, heading, list, quote, table, HTML, fenced code, footnote definition) is shown read-only, carries its original bytes, and is never dropped or rewritten.
-  - Whether the author may create scene breaks is a question for a brief.
+- **The editor edits every Markdown block kind it can model** (owner decision of 2026-12-12): headings, bullet, ordered and task lists, quotes, tables and fenced code, with bold, italic, strike-through, inline code and links as marks. They are drawn formatted, never as raw syntax, and typing Markdown converts on the fly through input rules; the «/» menu inserts them. The engine alone reads and writes the Markdown, and a block the author did not change keeps its bytes.
+  - A block the editor cannot model (scene break, HTML, footnote definition, underlined heading) is shown read-only, carries its original bytes, and is never dropped or rewritten. A scene break is taken away only through the engine's join of two scenes.
 - **Front matter never enters the editor.** The engine splits it off; root fields are edited in the root's form, not as text.
 - **Underlines are decorations, never marks:** mentions, spelling, norm warnings, comment highlights and AI proposals. A decoration changes nothing in the document, so the text the author owns stays clean.
 - **The browser's own spellcheck is off.** Set `spellcheck="false"` on the editor and on prose inputs, and turn off autocorrect and autocapitalize. WKWebView's checker cannot learn root names (E23). Spelling underlines come only from the engine.

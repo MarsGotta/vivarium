@@ -1,0 +1,92 @@
+:host {
+  display: block;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+  border-radius: var(--vv-r-sm);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--vv-outline-columns);
+  align-items: center;
+  gap: var(--vv-s2);
+  width: 100%;
+  min-height: 28px;
+  padding-right: var(--vv-s2);
+  box-sizing: border-box;
+  border-radius: var(--vv-r-sm);
+  font-size: var(--vv-text-ui);
+}
+
+.row:hover {
+  background: var(--vv-sunk);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+  min-width: 0;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group .label {
+  font-weight: 500;
+}
+
+.state {
+  margin: 0;
+  font-size: var(--vv-text-xs);
+  white-space: nowrap;
+}
+
+.kind {
+  font-size: var(--vv-text-xs);
+}
+
+.pov {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-2);
+}
+
+.words {
+  text-align: right;
+  font-size: var(--vv-text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.resume {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row,
+  .toggle {
+    transition: background-color 0.12s ease;
+  }
+}

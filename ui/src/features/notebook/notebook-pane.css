@@ -1,0 +1,62 @@
+:host {
+  display: contents;
+}
+
+/* The page of the root card: the same paper, width and rhythm. */
+.notebook-paper {
+  flex: 999 1 560px;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* A thin, calm scrollbar, as the editor, the panel and the calendar show. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--vv-line-2) transparent;
+  background: var(--vv-paper);
+  padding: 24px 32px min(96px, 25vh);
+}
+
+.notebook-card {
+  /* The column of the text when the author narrows it, and never wider than a root's card. */
+  max-width: min(880px, max(var(--vv-editor-measure, 880px), 640px));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.notebook-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.notebook-type {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.type-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-ink-3);
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 30px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.intro {
+  margin: 0;
+  max-width: 62ch;
+}
+
+p {
+  margin: 0;
+}

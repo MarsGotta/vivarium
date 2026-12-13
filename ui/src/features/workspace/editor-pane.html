@@ -8,7 +8,7 @@
         [canScene]="canScene()" (sceneRequested)="newScene()" [busy]="editorBusy()" (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />
     }
     @if (emptyTree()) {
-      <vv-empty-tree [busy]="editorBusy()" [canAsk]="chat.connection.connected()" (create)="createFirstBranch()" (outline)="askOutline()" />
+      <vv-empty-tree [busy]="editorBusy()" [canAsk]="chat.connection.connected()" [body]="emptyBody()" [plans]="store.plans()" (create)="createFirstBranch()" (outline)="askOutline()" />
     }
     <!-- The editor stays where it is, with its text, its history and what is not saved yet: it is only covered while a version is read. -->
     <div class="column" [hidden]="reading()">
@@ -23,13 +23,14 @@
             @if (!resuming()) {
               <span class="vv-meta">{{ readingTime() }}</span>
             }
+            <vv-point-of-view [hidden]="listening() || resuming()" />
             <vv-planned-date [hidden]="!current.publishable || listening() || resuming()" />
             <vv-publication-state [hidden]="!current.publishable || listening() || resuming()" />
           </div>
           <vv-lock-notice [hidden]="listening() || resuming() || focusedMode()" />
         }
-        @if (prepareContext(); as context) {
-          <vv-prepare-card [hidden]="focusedMode()" [context]="context" />
+        @if (prepareContext()) {
+          <vv-prepare-bar [hidden]="focusedMode()" />
         }
         <div #host class="prose-host" [hidden]="!view()"></div>
         @if (emptyBranch(); as card) {
@@ -43,6 +44,8 @@
         <vv-draft-notice />
         <vv-applied-notice />
       </div>
+      <vv-outline-structure [shown]="outlineOpen()" />
+      <vv-outline-hint />
     </div>
     <vv-scene-popover />
     <vv-comment-box />

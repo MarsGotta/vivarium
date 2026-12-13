@@ -1,0 +1,41 @@
+:host {
+  display: block;
+  margin-top: var(--vv-s5);
+  margin-bottom: var(--vv-s8);
+}
+
+.prepare-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+  padding: var(--vv-s2) var(--vv-s3);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-lg);
+  background: var(--vv-raised);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--vv-text-ui);
+  color: var(--vv-ink);
+}
+
+.prepare-bar ki-icon {
+  width: var(--vv-s4);
+  height: var(--vv-s4);
+  color: var(--vv-moss);
+}
+
+.prepare-bar .chevron {
+  margin-inline-start: auto;
+  color: var(--vv-ink-3);
+}
+
+.prepare-bar:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: var(--vv-s1);
+}
+
+strong {
+  font-weight: 600;
+}

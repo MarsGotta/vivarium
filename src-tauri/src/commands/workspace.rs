@@ -10,7 +10,7 @@ use vivarium_engine::{
     AddOption, AddedBranch, BlockEdit, BranchMove, BranchView, CommentAction, CommentCard,
     CommentEditState, CommentReceipt, Engine, MovedBranch, NamedOutcome, PlannedReceipt,
     PracticeGuide, Preparation, Resume, SaveReceipt, SpaceDocument, SpaceDocumentView, TreeEdit,
-    VersionList, VersionText, WorkView,
+    TypeInfo, VersionList, VersionText, WorkTypes, WorkView,
 };
 
 area! {
@@ -28,6 +28,10 @@ area! {
     add_branch,
     move_branch,
     rename_branch,
+    set_branch_type,
+    work_types,
+    save_work_type,
+    remove_work_type,
     archive_branch,
     restore_branch,
     branch_preparation,
@@ -45,6 +49,8 @@ area! {
     save_space_document,
     create_space_document,
     set_branch_planned,
+    branch_point_of_view,
+    set_branch_point_of_view,
 }
 
 #[tauri::command]
@@ -175,10 +181,10 @@ async fn add_branch(
     engine: State<'_, Engine>,
     work_id: String,
     parent_id: Option<String>,
-    level: String,
+    level: Option<String>,
 ) -> Reply<AddedBranch> {
     blocking(&engine, move |engine| {
-        engine.add_branch(&work_id, parent_id.as_deref(), &level)
+        engine.add_branch(&work_id, parent_id.as_deref(), level.as_deref())
     })
     .await
 }
@@ -206,6 +212,54 @@ async fn rename_branch(
 ) -> Reply<TreeEdit> {
     blocking(&engine, move |engine| {
         engine.rename_branch(&work_id, &branch_id, name.as_deref())
+    })
+    .await
+}
+
+/// Gives a branch another type, or none.
+#[tauri::command]
+async fn set_branch_type(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    type_id: Option<String>,
+) -> Reply<TreeEdit> {
+    blocking(&engine, move |engine| {
+        engine.set_branch_type(&work_id, &branch_id, type_id.as_deref())
+    })
+    .await
+}
+
+/// The types the work's branches may have.
+#[tauri::command]
+async fn work_types(engine: State<'_, Engine>, work_id: String) -> Reply<WorkTypes> {
+    blocking(&engine, move |engine| engine.work_types(&work_id)).await
+}
+
+/// Adds a type to the work or changes one: the answer is its identifier and the types after.
+#[tauri::command]
+async fn save_work_type(
+    engine: State<'_, Engine>,
+    work_id: String,
+    info: TypeInfo,
+) -> Reply<WorkTypes> {
+    blocking(&engine, move |engine| {
+        engine
+            .save_work_type(&work_id, &info)
+            .map(|(_, types)| types)
+    })
+    .await
+}
+
+/// Takes a type out of the work's settings.
+#[tauri::command]
+async fn remove_work_type(
+    engine: State<'_, Engine>,
+    work_id: String,
+    type_id: String,
+) -> Reply<WorkTypes> {
+    blocking(&engine, move |engine| {
+        engine.remove_work_type(&work_id, &type_id)
     })
     .await
 }
@@ -415,6 +469,34 @@ async fn set_branch_planned(
 ) -> Reply<PlannedReceipt> {
     blocking(&engine, move |engine| {
         engine.set_branch_planned(&work_id, &branch_id, planned.as_deref(), &base)
+    })
+    .await
+}
+
+/// Says who tells a branch, and whether that is its own point of view or its chapter's.
+#[tauri::command]
+async fn branch_point_of_view(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<vivarium_engine::PointOfView> {
+    blocking(&engine, move |engine| {
+        engine.branch_point_of_view(&work_id, &branch_id)
+    })
+    .await
+}
+
+/// Sets the point of view of the open branch to a character, or clears it when no root is given.
+#[tauri::command]
+async fn set_branch_point_of_view(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    root: Option<String>,
+    base: String,
+) -> Reply<vivarium_engine::PointOfViewReceipt> {
+    blocking(&engine, move |engine| {
+        engine.set_branch_point_of_view(&work_id, &branch_id, root.as_deref(), &base)
     })
     .await
 }

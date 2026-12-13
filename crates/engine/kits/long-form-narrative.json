@@ -6,19 +6,43 @@
   "defaultForm": "serial",
   "introduction": "Un árbol es tu obra entera: sus ramas son los capítulos y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
   "forms": [
-    { "id": "novel", "firstLevel": "chapter", "publishesBranches": false, "label": "Novela por capítulos", "description": "Capítulos y partes, se publica al final" },
-    { "id": "serial", "firstLevel": "episode", "publishesBranches": true, "label": "Serie por entregas", "description": "Episodios, capítulos y partes que se publican" }
+    { "id": "novel", "topTypes": ["chapter"], "publishes": false, "label": "Novela por capítulos", "description": "Capítulos y partes, se publica al final" },
+    { "id": "serial", "topTypes": ["episode"], "publishes": true, "label": "Serie por entregas", "description": "Episodios, capítulos y partes que se publican" }
   ],
-  "publishableLevel": "part",
   "voice": { "id": "narrative", "name": "Ficción por entregas" },
-  "levels": [
-    { "id": "episode", "compact_label": "Ep.", "label": "Episodio", "noun": "episodio", "plural": "episodios", "gender": "masculine", "numerals": "arabic" },
-    { "id": "chapter", "compact_label": "Cap.", "label": "Capítulo", "noun": "capítulo", "plural": "capítulos", "gender": "masculine", "numerals": "arabic" },
-    { "id": "part", "compact_label": "", "label": "Parte", "noun": "parte", "plural": "partes", "gender": "feminine", "numerals": "roman-parenthesized" }
+  "types": [
+    {
+      "id": "episode", "label": "Episodio", "noun": "episodio", "plural": "episodios", "gender": "masculine", "compactLabel": "Ep.",
+      "numbering": { "mode": "work", "numerals": "arabic" },
+      "holdsPlan": true, "spansDays": true,
+      "children": ["eve", "chapter", "part"],
+      "bringInWords": ["Episodio"]
+    },
+    {
+      "id": "eve", "label": "Víspera", "noun": "víspera", "plural": "vísperas", "gender": "feminine", "compactLabel": "Víspera",
+      "numbering": { "mode": "none", "numerals": "arabic" },
+      "publishable": true, "hasScenes": true,
+      "children": [],
+      "bringInWords": ["Víspera"],
+      "legacy": { "from": "part", "filePrefix": "eve-", "labelledOrder": 0 }
+    },
+    {
+      "id": "chapter", "label": "Capítulo", "noun": "capítulo", "plural": "capítulos", "gender": "masculine", "compactLabel": "Cap.",
+      "numbering": { "mode": "work", "numerals": "arabic" },
+      "groups": true,
+      "children": ["part"],
+      "bringInWords": ["Capítulo"]
+    },
+    {
+      "id": "part", "label": "Parte", "noun": "parte", "plural": "partes", "gender": "feminine", "compactLabel": "",
+      "numbering": { "mode": "siblings", "numerals": "roman-parenthesized" },
+      "publishable": true, "hasScenes": true,
+      "children": [],
+      "bringInWords": ["Parte"]
+    }
   ],
   "preparation": {
-    "planLevel": "episode",
-    "planLabel": "Plan del episodio",
+        "planLabel": "Plan del episodio",
     "practiceGuide": "practice/narrative-guide.md",
     "practiceNow": "Ahora",
     "practiceLog": "practice/practice-log.md",
@@ -40,8 +64,7 @@
       { "id": "memory", "label": "Recuerdo" }
     ],
     "timeline": {
-      "spanLevel": "episode",
-      "spanDaysKey": "x-vivarium-episode-span-days",
+            "spanDaysKey": "x-vivarium-episode-span-days",
       "startsKey": "x-vivarium-starts",
       "afterCues": [
         "al día siguiente", "a la mañana siguiente", "a la noche siguiente", "esa misma noche",
@@ -98,6 +121,7 @@
     {
       "id": "continuity",
       "label": "Continuidad",
+      "consistency": true,
       "labels": ["continuidad"],
       "criteria": "Check chronology, established facts and what each character can know at this point. Call read_knowledge with this branch for who knows what instead of comparing the roots' lines by hand, and read_decisions for what the author already settled. When the work has canon (transcripts or sources), call search_canon and read_canon for who said what to whom and where before you assert a contradiction with it, and never fill an unknown speaker from memory. read_scene_checks lists the warnings about the scenes' times and about who may say a nickname or refer to a fact; do not repeat them, and propose only the indirect cases (a character acting on what they could not know). Cite the contradicted root."
     },
@@ -160,6 +184,20 @@
     "retiredPhrases": "x-vivarium-retired-phrases",
     "state": "x-vivarium-state",
     "retiredStates": ["retirada", "retirado"]
+  },
+  "notebook": {
+    "date": "x-vivarium-date",
+    "about": "x-vivarium-about",
+    "kinds": [
+      {
+        "id": "knowledge",
+        "type": "Knowledge",
+        "folder": "knowledge",
+        "label": "Quién sabe qué",
+        "hint": "Qué sabe, qué ignora o qué cree cada personaje, y desde cuándo",
+        "ledger": true
+      }
+    ]
   },
   "rootTypes": [
     {
@@ -443,6 +481,7 @@
       ]
     },
     {
+      "notebook": true,
       "id": "Decision",
       "mapHidden": true,
       "label": "Decisión",
@@ -490,11 +529,14 @@
     }
   ],
   "bringIn": {
-    "openingWords": [{ "word": "Víspera", "level": "part", "file": "eve" }],
     "whereWeAre": ["Dónde estamos"],
     "statusColumns": ["Estado"],
     "chapterColumns": ["Cap.", "Capítulo"],
     "publishedWords": ["publicado", "publicada"],
+    "approvedWords": ["aprobad"],
+    "scheduledWords": ["programad"],
+    "partColumns": ["Parte"],
+    "dateColumns": ["Fecha", "Día"],
     "noteLabels": ["Guía", "Lo que mueve", "Propuesta", "Retocad", "Ajustado", "Rehecho", "Rehecha", "Reescrito", "Añadido", "Cambios", "Primera vuelta", "Segunda vuelta", "Tercera vuelta", "Para que lo mires", "Nota", "Inventado", "Decidido", "Sale de"],
     "guideWords": ["guia", "guía", "readme", "estado"],
     "bibleHints": [
@@ -511,7 +553,8 @@
       { "words": ["objeto"], "root": "Object" },
       { "words": ["relación", "relacion"], "root": "Relationship" },
       { "words": ["arco"], "root": "Arc" },
-      { "words": ["serie", "motivo", "grupo"], "root": "Reference" }
+      { "words": ["secreto"], "root": "Secret" },
+      { "words": ["serie", "motivo", "grupo", "referencia"], "root": "Reference" }
     ],
     "voiceWords": ["voz", "voice"],
     "practiceGuideWords": ["guia-narrativa", "guía narrativa", "narrative-guide"],
@@ -523,7 +566,21 @@
       "phraseKeys": ["frase", "frases", "retirado", "retirada", "texto", "patron", "patrón", "phrase", "phrases", "text", "pattern"],
       "reasonKeys": ["motivo", "razon", "razón", "por", "reason", "why"],
       "sinceKeys": ["desde", "fecha", "since", "date"],
-      "nowKeys": ["ahora", "decision", "decisión", "sustituto", "reemplazo", "replacement", "now"]
+      "whoKeys": ["quien", "quién", "who"],
+      "untilKeys": ["hasta", "until"],
+      "nowKeys": ["ahora", "decision", "decisión", "sustituto", "reemplazo", "replacement", "now"],
+      "kindKeys": ["tipo", "type", "kind"],
+      "kindLabels": [
+        { "kind": "decision", "words": ["decisión", "decision"] },
+        { "kind": "knowledge", "words": ["saber", "saber de", "conocimiento", "knowledge"] },
+        { "kind": "revision", "words": ["revisión", "revision"] }
+      ],
+      "kindHints": [
+        { "kind": "revision", "words": ["rehecha", "rehecho", "retocad*", "se publicó", "publicada", "publicado", "densidad", "al rehacer"] },
+        { "kind": "knowledge", "words": ["no sabe", "sabe que", "no ve", "se entera", "hasta que"] }
+      ],
+      "defaultKind": "decision",
+      "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
     },
     "rootFolders": [
       { "type": "Character", "folder": "characters" },

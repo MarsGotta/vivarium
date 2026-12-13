@@ -27,8 +27,8 @@ for (const theme of ['Light', 'Dark']) {
     try {
       const dark = theme === 'Dark' ? 'Oscuro' : '';
       const { page: main } = await renderer.render(`${dark}Main`);
-      const card = await main.evaluate(measure, 'main ki-card');
-      const header = await main.evaluate(measure, 'main ki-card [slot="header"]');
+      // The owner moved Prepare to the right panel (2026-12-12, @assumed): its text keeps the card body's type and colours, and
+      // the card above the text is a slim one-line bar.
       const context = await main.evaluate(measure, 'main ki-card [slot="header"] + div');
       const grip = await main.evaluate(measure, '.vv-grip ki-icon');
       const { page: states } = await renderer.render(`${dark}EstadosNavegador`);
@@ -41,11 +41,12 @@ for (const theme of ['Light', 'Dark']) {
 
       opened = await openPart2(theme);
       const { browser } = opened;
-      await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-prepare-card ki-card'))), Boolean);
-      assert.equal((await browser.execute(measure, 'vv-prepare-card ki-card')).width, card.width);
-      const body = await browser.execute(measure, '.prepare-context');
+      await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-prepare-bar .prepare-bar'))), Boolean);
+      assert.ok((await browser.execute(measure, '.prepare-bar')).height <= 44, 'the bar above the text is one line');
+      await browser.execute(() => document.querySelector('.prepare-bar').click());
+      await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-prepare-panel .prepare-body'))), Boolean);
+      const body = await browser.execute(measure, '.prepare-body');
       assert.deepEqual([body.color, body.size, body.lineHeight], [context.color, context.size, context.lineHeight]);
-      assert.equal((await browser.execute(measure, '.prepare-toggle')).width, header.width);
       const handle = await browser.execute(measure, '[draggable="true"] ki-icon');
       assert.deepEqual([handle.width, handle.height], [grip.width, grip.height]);
       await browser.execute(() => {
@@ -64,7 +65,8 @@ for (const theme of ['Light', 'Dark']) {
       await page(browser, 'click', 'Modo foco');
       await eventually(() => browser.execute(() => Boolean(document.querySelector('.focus-mode .tiptap'))), Boolean);
       const focused = await browser.execute(measure, '.focus-mode .tiptap');
-      for (const property of ['top', 'width', 'size', 'lineHeight', 'color']) {
+      // Corrected for the owner report of 2026-12-12 (order-10, @assumed): the column follows the pane, so its width is not the drawn 640.
+      for (const property of ['top', 'size', 'lineHeight', 'color']) {
         assert.equal(focused[property], prose[property], property);
       }
       assert.equal((await browser.execute(measure, '.focus-mode')).background, paper.background);

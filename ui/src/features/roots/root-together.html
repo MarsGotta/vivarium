@@ -1,0 +1,48 @@
+@if (shown()) {
+@if (data(); as together) {
+  @if (together.parts.length) {
+    <section class="root-together">
+      <div class="together-heading">
+        <h2>{{ copy.title }}</h2>
+        <span class="vv-meta">{{ summary() }}</span>
+      </div>
+      <div class="together-list">
+        @for (part of together.parts; track part.branchId) {
+          <div class="together-part">
+            <span class="vv-meta">{{ part.location }}</span>
+            <span class="together-scenes">
+              @for (scene of part.scenes; track scene.number) {
+                <span class="together-scene">
+                  <ki-button variant="secondary" size="xs" [attr.aria-label]="sceneName(part, scene)" (click)="open(scene)">{{ sceneLabel(scene) }}</ki-button>
+                  <span class="vv-meta together-why">{{ whys(scene) }}</span>
+                </span>
+              }
+            </span>
+          </div>
+        }
+      </div>
+      @if (scope(); as presence) {
+        <vv-presence-check [scope]="presence" (accepted)="reload()" />
+      }
+    </section>
+  } @else {
+    <section class="root-together together-empty">
+      <h2>{{ copy.title }}</h2>
+      <p>{{ empty() }}</p>
+      <div class="together-members">
+        @for (member of together.members; track member.id) {
+          <ki-button variant="secondary" size="sm" (click)="openMember(member.id)">{{ memberLabel(member.name) }}</ki-button>
+        }
+      </div>
+      @if (scope(); as presence) {
+        <vv-presence-check [scope]="presence" (accepted)="reload()" />
+      }
+    </section>
+  }
+} @else {
+  <section class="root-together together-empty" [attr.aria-busy]="loading()">
+    <h2>{{ copy.title }}</h2>
+    <span class="vv-meta" role="status">{{ loading() ? copy.loading : copy.unavailable }}</span>
+  </section>
+}
+}

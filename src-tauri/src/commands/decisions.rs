@@ -3,16 +3,74 @@
 use super::{Reply, blocking};
 use tauri::State;
 use vivarium_engine::{
-    CloseDecision, CloseProposal, DecisionReport, Engine, PlotDecision, RetiredFinding, ReviewStage,
+    CloseDecision, CloseProposal, DecisionReport, Engine, Notebook, NotebookEdit, NotebookEntry,
+    OutlineReference, OutlineStructure, PlotDecision, RetiredFinding, ReviewStage,
 };
 
 area! {
+    notebook,
+    outline_structure,
+    outline_references,
+    create_notebook_entry,
+    save_notebook_entry,
     plot_decisions,
     decision_report,
     branch_retired,
     propagation,
     run_propagation,
     decide_propagation,
+}
+
+#[tauri::command]
+async fn notebook(engine: State<'_, Engine>, work_id: String) -> Reply<Notebook> {
+    blocking(&engine, move |engine| engine.notebook(&work_id)).await
+}
+
+/// The work in reading order, section by section, for the outline's view.
+#[tauri::command]
+async fn outline_structure(engine: State<'_, Engine>, work_id: String) -> Reply<OutlineStructure> {
+    blocking(&engine, move |engine| engine.outline_structure(&work_id)).await
+}
+
+/// The words of the outline's texts that name a branch, for the links it shows.
+#[tauri::command]
+async fn outline_references(
+    engine: State<'_, Engine>,
+    work_id: String,
+    texts: Vec<String>,
+) -> Reply<Vec<Vec<OutlineReference>>> {
+    blocking(&engine, move |engine| {
+        engine.outline_references(&work_id, &texts)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn create_notebook_entry(
+    engine: State<'_, Engine>,
+    work_id: String,
+    kind: String,
+    title: String,
+    about: Option<String>,
+) -> Reply<NotebookEntry> {
+    blocking(&engine, move |engine| {
+        engine.create_notebook_entry(&work_id, &kind, &title, about.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn save_notebook_entry(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    base: String,
+    edit: NotebookEdit,
+) -> Reply<NotebookEntry> {
+    blocking(&engine, move |engine| {
+        engine.save_notebook_entry(&work_id, &id, &base, &edit)
+    })
+    .await
 }
 
 #[tauri::command]

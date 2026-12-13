@@ -37,7 +37,7 @@ export async function withConsistency(options, run) {
     mkdirSync(path.dirname(theo), { recursive: true });
     writeFileSync(theo, '---\ntype: Character\ntitle: Theo\n---\n');
     writeFileSync(path.join(space, CHAPTER_5, 'part-3.md'),
-      '---\ntype: Branch\nx-vivarium-level: part\ntitle: El plan\nstatus: draft\nx-vivarium-order: 3\n---\n\nNora le contó el plan a Theo.\n');
+      '---\ntype: Branch\nx-vivarium-level: part\nstatus: draft\nx-vivarium-order: 3\n---\n\nNora le contó el plan a Theo.\n');
   }
   git(space, 'add', '-A');
   git(space, 'commit', '-qm', 'Seed consistency evidence');

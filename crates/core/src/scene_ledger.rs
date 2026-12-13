@@ -68,6 +68,9 @@ pub struct Line {
     pub speech: String,
     /// The root of the character who says it, when the text names them.
     pub speaker: Option<String>,
+    /// The root of the character the line is said to, when the tag names them after a small word
+    /// that marks the one spoken to («dijo Nora a Theo»).
+    pub addressee: Option<String>,
 }
 
 /// What the ledger finds wrong in a scene.
@@ -281,11 +284,16 @@ fn paragraph_lines(paragraph: &str, speakers: &MentionNames, rules: &DialogueRul
         .iter()
         .find_map(|tag| tag_speaker(tag, speakers, rules))
         .or_else(|| lead_speaker(lead, speakers, rules));
+    let addressee = tags
+        .iter()
+        .find_map(|tag| tag_addressee(tag, speakers, rules))
+        .filter(|root| speaker.as_ref() != Some(root));
     speeches
         .into_iter()
         .map(|speech| Line {
             speech: speech.to_owned(),
             speaker: speaker.clone(),
+            addressee: addressee.clone(),
         })
         .collect()
 }
@@ -313,6 +321,22 @@ fn tag_speaker(tag: &str, speakers: &MentionNames, rules: &DialogueRules) -> Opt
             (roots.len() == 1).then(|| roots[0].clone())
         }
     }
+}
+
+/// The character a tag names as the one spoken to: the one a small word like «a» comes right before.
+fn tag_addressee(tag: &str, speakers: &MentionNames, rules: &DialogueRules) -> Option<String> {
+    let words: Vec<(usize, &str)> = tag.unicode_word_indices().collect();
+    speakers.appearances(tag).into_iter().find_map(|found| {
+        let before = words
+            .iter()
+            .rfind(|(start, word)| start + word.len() <= found.range.start);
+        before
+            .is_some_and(|(_, word)| {
+                let word = fold(word);
+                rules.addressee.iter().any(|marker| fold(marker) == word)
+            })
+            .then(|| found.root.to_owned())
+    })
 }
 
 /// The character the narration before the first dash names as its subject.
@@ -394,6 +418,15 @@ mod tests {
             [("Ven".into(), Some("nora".into()))]
         );
         assert_eq!(speaker_of("—Ven —le dijo a Theo."), [("Ven".into(), None)]);
+    }
+
+    #[test]
+    fn the_one_a_small_word_marks_is_the_addressee() {
+        let lines = dialogue("—Ven —dijo Nora a Theo.", &speakers(), &rules());
+        assert_eq!(lines[0].speaker.as_deref(), Some("nora"));
+        assert_eq!(lines[0].addressee.as_deref(), Some("theo"));
+        let none = dialogue("—Ven —dijo Nora.", &speakers(), &rules());
+        assert_eq!(none[0].addressee, None);
     }
 
     #[test]

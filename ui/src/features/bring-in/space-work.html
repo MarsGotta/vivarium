@@ -1,0 +1,29 @@
+<span role="cell" class="who">
+  @if (work().how === 'novel') {
+    <span class="name-text">{{ work().title }}</span>
+  } @else {
+    <ki-input #titleInput size="sm" [label]="label(copy.titleOf)" [attr.label]="label(copy.titleOf)" [value]="work().title" [spellcheck]="false" (change)="rename(titleInput)" />
+  }
+  <span class="vv-meta"><ki-icon [name]="work().how === 'file' ? 'file-text' : 'folder-open'" aria-hidden="true" />{{ from() }} · {{ copy.how[work().how] }}</span>
+</span>
+<span role="cell" class="kit">
+  @if (work().how === 'novel') {
+    <span>{{ work().kitName }}</span>
+  } @else {
+    <ki-select #kitSelect size="sm" [label]="label(copy.kitOf)" [value]="work().kitBy === 'asked' ? '' : work().kit" (change)="chooseKit(kitSelect.value)">
+      <ki-option value="">{{ copy.kitBy.asked }}</ki-option>
+      @for (kit of kits(); track kit.id) {
+        <ki-option [value]="kit.id">{{ kit.name }}</ki-option>
+      }
+    </ki-select>
+    <span class="vv-meta">{{ copy.kitBy[work().kitBy] }}</span>
+  }
+</span>
+<span role="cell" class="vv-meta">{{ count() }}</span>
+<span role="cell" class="include">
+  @if (work().how === 'novel') {
+    <ki-icon name="check" aria-hidden="true" />
+  } @else {
+    <ki-switch [checked]="work().included" [attr.aria-label]="label(copy.include)" (change)="toggle($event)" />
+  }
+</span>

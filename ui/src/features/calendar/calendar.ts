@@ -4,6 +4,7 @@ import { agree, es, fill } from '../../copy/es';
 import type { BranchStatus, CalendarEntry } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { calendarLayout, weekdayHeads } from '../../rules/calendar';
+import { publishedType } from '../../rules/phrases';
 import { WorkStore } from '../../state/work.store';
 
 /**
@@ -26,6 +27,18 @@ export class WorkCalendar {
   private readonly work = inject(WorkStore);
 
   protected readonly copy = es.calendar;
+  /** What the work publishes, in the words of its kit: «partes» for a serial, «poemas» for a collection. */
+  private readonly published = computed(() => publishedType(this.work.work()?.types ?? []));
+  protected readonly note = computed(() => fill(this.copy.note, { noun: this.published()?.noun ?? 'rama' }));
+  protected readonly emptyHeading = computed(() => {
+    const gender = this.published()?.gender ?? 'feminine';
+    const states = this.copy.emptyStates;
+    return fill(this.copy.empty, { plural: this.published()?.plural ?? 'ramas', approved: agree(states.approved, gender), scheduled: agree(states.scheduled, gender), published: agree(states.published, gender) });
+  });
+  protected readonly emptyBody = computed(() => {
+    const kind = this.published();
+    return fill(this.copy.emptyBody, { article: agree(this.copy.emptyArticle, kind?.gender ?? 'feminine'), noun: kind?.noun ?? 'rama' });
+  });
   protected readonly heads = weekdayHeads();
   protected readonly calendar = resource({
     params: () => this.workId() ?? undefined,

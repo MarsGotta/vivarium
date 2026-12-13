@@ -8,29 +8,32 @@ use crate::comments::{
     CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
 };
 use crate::migration::{
-    BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision,
-    GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration,
-    MigrationConflict, MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem,
-    MigrationReport, MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
+    BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, Duplicate, FileDecision,
+    GroupDecision, GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, KitBy,
+    KitOption, Migration, MigrationConflict, MigrationGroup, MigrationItem, MigrationOffer,
+    MigrationProblem, MigrationReport, MigrationStage, NameSource, PlaceLevel, PlanHow, PlanKind,
+    PlanRow, PlannedWork, SpaceName, SpacePlan, UnreadableFile, WorkHow,
 };
 use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
     BranchNode, BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal,
     CloseStatus, CodexStatus, CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose,
-    DiscussionRequest, DocumentKind, ErrorCode, Follow, GapFrequency, GapSince, Gender, LevelInfo,
+    DiscussionRequest, DocumentKind, ErrorCode, Follow, GapFrequency, GapSince, Gender,
     MovedBranch, NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport, NormSlip,
-    OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome,
-    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage,
-    RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootGroup, RootRecordEdit,
-    RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus,
-    TreeEdit, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView,
+    NumberingMode, NumeralStyle, OutsideChange, PlannedReceipt, Preparation, PreparationRoot,
+    PublishInfo, PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress,
+    ReviewSelection, ReviewStage, RichAlign, RichBlock, RichItem, RichList, RootCatalogue,
+    RootCell, RootEdits, RootField, RootFieldEdit, RootGroup, RootRecordEdit, RootReference,
+    RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus, TreeEdit, TypeInfo,
+    TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView,
     VoiceLog, VoicePassage, VoicePending, VoiceToward, VoiceView, WhereWeAre, WorkDocument,
-    WorkSummary, WorkView,
+    WorkSummary, WorkType, WorkTypes, WorkView,
 };
 use crate::settings::{
     DictationSettings, Font, LayoutSettings, Model, ModelSettings, Task, TaskModel, TextSettings,
     Width,
 };
+use crate::skills::{SkillInfo, SkillKind, SkillMode, SkillSource};
 use crate::space::{Appearance, PlannedDelivery, VersionsState};
 
 use crate::payload::VoiceEvidence;
@@ -44,8 +47,9 @@ use crate::language::{
 };
 use crate::{
     CraftRow, HealthFinding, IndexedCraft, MentionDraft, MentionMark, MentionParagraph, MentionRow,
-    MetricType, MetricsDraft, Presence, PreviewRoot, RepeatedWord, RootMentions, RootMetrics,
-    RootPair, WorkMetrics,
+    MetricType, MetricsDraft, Presence, PreviewRoot, RelationScenes, RepeatedWord, RootMentions,
+    RootMetrics, RootPair, TogetherMember, TogetherPart, TogetherReason, TogetherScene,
+    TogetherWhy, WorkMetrics,
 };
 
 use crate::dictation::{DictationEvent, DictationFailure, DictationModel};
@@ -59,7 +63,12 @@ fn declarations(cfg: &Config) -> Vec<String> {
         ErrorCode::decl(cfg),
         ApiError::decl(cfg),
         Gender::decl(cfg),
-        LevelInfo::decl(cfg),
+        TypeInfo::decl(cfg),
+        NumberingMode::decl(cfg),
+        NumeralStyle::decl(cfg),
+        TypeOrigin::decl(cfg),
+        WorkType::decl(cfg),
+        WorkTypes::decl(cfg),
         NodeStatus::decl(cfg),
         BranchStatus::decl(cfg),
         WorkSummary::decl(cfg),
@@ -88,10 +97,20 @@ fn declarations(cfg: &Config) -> Vec<String> {
 }
 
 /// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
-fn language_declarations(cfg: &Config) -> [String; 10] {
+fn language_declarations(cfg: &Config) -> [String; 20] {
     [
         crate::UnknownNameCard::decl(cfg),
         crate::PlotDecision::decl(cfg),
+        crate::Notebook::decl(cfg),
+        crate::NotebookSection::decl(cfg),
+        crate::NotebookEntry::decl(cfg),
+        crate::NotebookEdit::decl(cfg),
+        crate::LedgerRow::decl(cfg),
+        crate::LedgerKnows::decl(cfg),
+        crate::OutlineStructure::decl(cfg),
+        crate::OutlineSection::decl(cfg),
+        crate::OutlineRow::decl(cfg),
+        crate::OutlineReference::decl(cfg),
         crate::PlaceKind::decl(cfg),
         crate::RetiredHit::decl(cfg),
         crate::RetiredPlace::decl(cfg),
@@ -125,8 +144,12 @@ fn style_declarations(cfg: &Config) -> [String; 12] {
     ]
 }
 
-fn branch_declarations(cfg: &Config) -> [String; 26] {
+fn branch_declarations(cfg: &Config) -> [String; 30] {
     [
+        RichList::decl(cfg),
+        RichAlign::decl(cfg),
+        RichItem::decl(cfg),
+        RichBlock::decl(cfg),
         BranchView::decl(cfg),
         WhereWeAre::decl(cfg),
         Follow::decl(cfg),
@@ -276,8 +299,14 @@ fn root_declarations(cfg: &Config) -> Vec<String> {
     ]
 }
 
-fn mention_declarations(cfg: &Config) -> [String; 6] {
+fn mention_declarations(cfg: &Config) -> [String; 12] {
     [
+        TogetherReason::decl(cfg),
+        TogetherWhy::decl(cfg),
+        RelationScenes::decl(cfg),
+        TogetherMember::decl(cfg),
+        TogetherPart::decl(cfg),
+        TogetherScene::decl(cfg),
         MentionDraft::decl(cfg),
         MentionMark::decl(cfg),
         MentionParagraph::decl(cfg),
@@ -366,6 +395,14 @@ fn migration_declarations(cfg: &Config) -> Vec<String> {
         ConflictTexts::decl(cfg),
         MigrationReport::decl(cfg),
         Migration::decl(cfg),
+        WorkHow::decl(cfg),
+        KitBy::decl(cfg),
+        NameSource::decl(cfg),
+        KitOption::decl(cfg),
+        SpaceName::decl(cfg),
+        PlannedWork::decl(cfg),
+        Duplicate::decl(cfg),
+        SpacePlan::decl(cfg),
     ]
 }
 
@@ -413,6 +450,8 @@ fn story_declarations(cfg: &Config) -> Vec<String> {
         .chain(crate::functions::declarations(cfg))
         .chain(crate::setups::declarations(cfg))
         .chain(crate::roots::declarations(cfg))
+        .chain(crate::point_of_view::declarations(cfg))
+        .chain(crate::presence::declarations(cfg))
         .collect()
 }
 
@@ -437,6 +476,10 @@ pub fn bindings() -> String {
             Width::decl(&cfg),
             TextSettings::decl(&cfg),
             LayoutSettings::decl(&cfg),
+            SkillMode::decl(&cfg),
+            SkillKind::decl(&cfg),
+            SkillSource::decl(&cfg),
+            SkillInfo::decl(&cfg),
             DictationSettings::decl(&cfg),
             SpellingSettings::decl(&cfg),
             SpellingEdit::decl(&cfg),

@@ -8,9 +8,9 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use vivarium_core::{
-    BranchSpec, Kit, RootSpec, Span, after_heading, branch_file, document_file, index_file,
-    new_file, new_index, new_log, numbered, quote, read_part, relative, root_file, section_named,
-    slug, split,
+    BranchSpec, Kit, PartState, RootSpec, Span, adopt_front, after_heading, branch_file,
+    document_file, extra_front, index_file, new_file, new_index, new_log, numbered, quote,
+    read_part, relative, root_file, section_named, slug, split, with_point_of_view,
 };
 
 use super::conflicts::{self, Found};
@@ -71,6 +71,18 @@ pub(crate) enum Make {
         /// The label of its own, when a word of its own opened it.
         #[serde(default)]
         label: Option<String>,
+        /// The type it has: a part, or an eve. A journal from before types says none: a part.
+        #[serde(default = "part_type")]
+        level: String,
+        /// Whether its title is the author's own words and goes also as her name for it.
+        #[serde(default)]
+        named: bool,
+        /// Whether the author approved it.
+        #[serde(default)]
+        approved: bool,
+        /// The day it is scheduled for.
+        #[serde(default)]
+        planned: Option<String>,
     },
     /// A file made of ranges of one file, with text written when the conversion was planned: the branches
     /// of a file that holds many, and the editorial notes it gave up.
@@ -106,6 +118,10 @@ pub(crate) struct Unit {
     #[serde(default)]
     pub(crate) to: Vec<String>,
     pub(crate) writes: Vec<Write>,
+}
+
+fn part_type() -> String {
+    "part".to_owned()
 }
 
 impl Make {
@@ -184,6 +200,40 @@ pub(crate) struct Built {
 
 struct Names(BTreeSet<String>);
 
+/// The front matter lines of a notebook entry made of retired phrases: the day when the list says it, what
+/// holds now, the phrases and, for a decision, its state.
+fn entry_lines(
+    config: &crate::kit::DecisionsConfig,
+    kind: &crate::notebook::KindDef,
+    since: &Option<String>,
+    now: Option<&str>,
+    members: &[vivarium_core::RetiredEntry],
+) -> Vec<String> {
+    let decision = kind.id == crate::notebook::DECISION;
+    let mut lines = Vec::new();
+    if let Some(day) = since {
+        let key = if decision {
+            &config.decided_on
+        } else {
+            &config.notebook.date
+        };
+        lines.push(format!("{key}: {}", quote(day)));
+    }
+    if let Some(now) = now {
+        lines.push(format!("{}: {}", config.decision, quote(now)));
+    }
+    lines.push(format!("{}:", config.retired_phrases));
+    lines.extend(
+        members
+            .iter()
+            .map(|entry| format!("  - {}", quote(&entry.phrase))),
+    );
+    if decision {
+        lines.push(format!("{}: decidida", config.state));
+    }
+    lines
+}
+
 impl Names {
     fn unique(&mut self, path: String) -> String {
         if self.0.insert(path.clone()) {
@@ -228,6 +278,30 @@ struct Planner<'a> {
     drafts: u32,
     characters: Vec<Named>,
     parts: Vec<(String, String)>,
+    /// Relationships and secrets that say who they are about by name, to be linked once every
+    /// character has its root.
+    pending: Vec<Pending>,
+    /// The relationships a rule of the names made, with the two roots each is between.
+    guessed: Vec<(Pending, BTreeSet<String>)>,
+    /// The relationships the AI proposed, with the two roots each is between and where its root goes.
+    proposed_between: Vec<(BTreeSet<String>, String)>,
+}
+
+/// A root that names characters, and is linked to their roots once they are all planned.
+struct Pending {
+    /// Where its write is among the units.
+    at: (usize, usize),
+    /// `Relationship` or `Secret`.
+    kind: &'static str,
+    /// The two names a relationship is between.
+    between: Vec<String>,
+    /// Who knows a secret and who does not.
+    know: Vec<String>,
+    not_know: Vec<String>,
+    /// The root's name, for the root it falls back to when its characters are not found.
+    name: String,
+    /// Whether only a rule of the names, and no label, says it.
+    guessed: bool,
 }
 
 /// The root type a note of a graph becomes, by the kind the author chose for it.
@@ -239,6 +313,23 @@ fn root_of(kind: BibleKind) -> &'static str {
         BibleKind::Relationship => "Relationship",
         _ => "Reference",
     }
+}
+
+/// A list of links to roots in a front matter: `x-vivarium-between:` and its two links, or the people who
+/// know a secret, each one known since the beginning.
+fn links(key: &str, targets: &BTreeSet<String>, folder: &str, known: bool) -> String {
+    let items: Vec<String> = targets
+        .iter()
+        .map(|target| {
+            let link = relative(folder, target);
+            if known {
+                format!("  - who: {link}\n    since: always")
+            } else {
+                format!("  - {link}")
+            }
+        })
+        .collect();
+    format!("{key}:\n{}", items.join("\n"))
 }
 
 fn hash_of(text: &str) -> String {
@@ -288,10 +379,11 @@ impl Planner<'_> {
     /// Whether the author accepted what a file of the bible becomes: the group of that kind and, for a cast
     /// with characters, the group of characters too.
     fn bible_accepted(&self, file: &plan::BibleItem, items: &[plan::BibleItem]) -> bool {
-        let group = if file.kind == BibleKind::Character {
-            GroupKind::Characters
-        } else {
-            GroupKind::Bible
+        let group = match file.kind {
+            BibleKind::Character => GroupKind::Characters,
+            BibleKind::Relationship => GroupKind::Relationships,
+            BibleKind::Secret => GroupKind::Secrets,
+            _ => GroupKind::Bible,
         };
         let characters = file.kind == BibleKind::Cast
             && items.iter().any(|item| {
@@ -306,7 +398,7 @@ impl Planner<'_> {
         let items = plan::bible_items(self.scan, self.record, self.kit);
         for file in items.iter().filter(|item| !item.section) {
             match file.kind {
-                BibleKind::Relationship | BibleKind::Secret => {}
+                BibleKind::Relationship | BibleKind::Secret if !file.makes_its_own() => {}
                 _ if !self.bible_accepted(file, &items) => self.by_hand.push(left(&file.file)),
                 BibleKind::Seed | BibleKind::Outline | BibleKind::Archive => {
                     self.bible_document(file);
@@ -323,8 +415,35 @@ impl Planner<'_> {
             BibleKind::Cast => self.cast(file, items),
             BibleKind::Place => self.single(file, "Place"),
             BibleKind::Object => self.single(file, "Object"),
-            _ => self.single(file, "Reference"),
+            BibleKind::Relationship => self.own_root(file, "Relationship"),
+            BibleKind::Secret => self.own_root(file, "Secret"),
+            _ => self.single(file, file.root.as_deref().unwrap_or("Reference")),
         }
+    }
+
+    /// A relationship or a secret a file is, by its label or by the names in its title: a root that is
+    /// linked to the characters it names once they are all planned.
+    fn own_root(&mut self, item: &plan::BibleItem, kind: &'static str) {
+        let name = self.record.name_of(&item.id, &item.title);
+        let (_, mut write) = self.root_write(kind, &name, &item.file, RootBody::AfterHeading);
+        if let Make::Root { aliases, .. } = &mut write.make {
+            aliases.extend(item.aliases.clone());
+        }
+        self.pending.push(Pending {
+            at: (self.units.len(), 0),
+            kind,
+            between: item.between.clone(),
+            know: item.know.clone(),
+            not_know: item.not_know.clone(),
+            name: name.clone(),
+            guessed: item.said == plan::Said::Guess,
+        });
+        self.units.push(Unit {
+            to: Vec::new(),
+            label: format!("Biblia · {name}"),
+            moves: vec![self.sp(&item.file)],
+            writes: vec![write],
+        });
     }
 
     /// A file of the bible that is the Zeed or the outline of the work, or is left out.
@@ -339,10 +458,15 @@ impl Planner<'_> {
 
     fn profile(&mut self, item: &plan::BibleItem) {
         let name = plan::character_name(item, self.record);
-        let (target, write) =
+        let (target, mut write) =
             self.root_write("Character", &name, &item.file, RootBody::AfterHeading);
+        if let Make::Root { aliases, .. } = &mut write.make {
+            aliases.extend(item.aliases.clone());
+        }
         self.characters.push(Named {
-            names: vec![name.to_lowercase()],
+            names: std::iter::once(name.to_lowercase())
+                .chain(item.aliases.iter().map(|alias| alias.to_lowercase()))
+                .collect(),
             target,
             at: Some((self.units.len(), 0)),
         });
@@ -356,7 +480,10 @@ impl Planner<'_> {
 
     fn single(&mut self, item: &plan::BibleItem, kind: &str) {
         let name = self.record.name_of(&item.id, &item.title);
-        let (_, write) = self.root_write(kind, &name, &item.file, RootBody::AfterHeading);
+        let (_, mut write) = self.root_write(kind, &name, &item.file, RootBody::AfterHeading);
+        if let Make::Root { aliases, .. } = &mut write.make {
+            aliases.extend(item.aliases.clone());
+        }
         self.units.push(Unit {
             to: Vec::new(),
             label: format!("Biblia · {name}"),
@@ -365,7 +492,8 @@ impl Planner<'_> {
         });
     }
 
-    /// The root a section of a cast becomes, when the author kept it and accepted its group.
+    /// The root a section of a cast, or a row of a table in one, becomes, when the author kept it and
+    /// accepted its group.
     fn section_root(
         &mut self,
         section: &plan::BibleItem,
@@ -373,23 +501,31 @@ impl Planner<'_> {
     ) -> Option<(&'static str, String, String, Write)> {
         let (kind, group) = match section.kind {
             BibleKind::Character => ("Character", GroupKind::Characters),
+            BibleKind::Relationship => ("Relationship", GroupKind::Relationships),
             BibleKind::Place => ("Place", GroupKind::Bible),
             BibleKind::Reference => ("Reference", GroupKind::Bible),
             _ => return None,
         };
-        let (start, end) = section.body?;
         if !accepted(self.record, group) {
             return None;
         }
+        let body = match &section.row {
+            Some(row) => RootBody::Text {
+                text: plan::row_text(row),
+            },
+            None => {
+                let (start, end) = section.body?;
+                RootBody::Span {
+                    start,
+                    end,
+                    hash: hash.to_owned(),
+                }
+            }
+        };
         let name = if kind == "Character" {
             plan::character_name(section, self.record)
         } else {
             self.record.name_of(&section.id, &section.title)
-        };
-        let body = RootBody::Span {
-            start,
-            end,
-            hash: hash.to_owned(),
         };
         let (target, write) = self.root_write(kind, &name, &section.file, body);
         Some((kind, name, target, write))
@@ -417,6 +553,16 @@ impl Planner<'_> {
                     names: vec![name.to_lowercase()],
                     target,
                     at: Some((first, writes.len())),
+                });
+            } else if kind == "Relationship" {
+                self.pending.push(Pending {
+                    at: (first, writes.len()),
+                    kind: "Relationship",
+                    between: section.between.clone(),
+                    know: Vec::new(),
+                    not_know: Vec::new(),
+                    name,
+                    guessed: section.said == plan::Said::Guess,
                 });
             }
             writes.push(write);
@@ -484,15 +630,61 @@ impl Planner<'_> {
         if let Some(known) = known {
             self.merge_alias(known, note);
             by_note.insert(note.rel.clone(), self.characters[known].target.clone());
-            self.units.push(Unit {
-                to: Vec::new(),
-                label,
-                moves,
-                writes: Vec::new(),
-            });
-            return;
+            return self.archived_only(label, moves);
         }
-        let (kind, lines) = self.graph_lines(root_of(note.kind), note, by_note);
+        if note.kind == BibleKind::Relationship && self.relation_already(note, by_note) {
+            return self.archived_only(label, moves);
+        }
+        let write = self.note_root(note, by_note);
+        self.units.push(Unit {
+            to: Vec::new(),
+            label,
+            moves,
+            writes: vec![write],
+        });
+    }
+
+    /// A note whose root is already made, or that is only a map to one: its original is archived and nothing
+    /// takes its place.
+    fn archived_only(&mut self, label: String, moves: Vec<String>) {
+        self.units.push(Unit {
+            to: Vec::new(),
+            label,
+            moves,
+            writes: Vec::new(),
+        });
+    }
+
+    /// Whether a note of the graph is the arc of one character: the kit has an Arc type, the note is typed
+    /// as an arc or sits among the arcs, and its title names exactly one character. An overview that names
+    /// nobody, or several, stays a reference.
+    fn is_arc(&self, note: &plan::GraphNote) -> bool {
+        let declared = crate::kit::kit_data(&self.kit.id)
+            .is_some_and(|data| data.root_types.iter().any(|kind| kind.id == "Arc"));
+        if !declared || !note.arc || note.kind != BibleKind::Reference {
+            return false;
+        }
+        let named: BTreeSet<&str> = note
+            .title
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .filter_map(|word| self.character_named(word))
+            .collect();
+        named.len() == 1
+    }
+
+    /// The root a note of a graph becomes, with the names it answers to; a character is remembered.
+    fn note_root(
+        &mut self,
+        note: &plan::GraphNote,
+        by_note: &mut BTreeMap<String, String>,
+    ) -> Write {
+        let wanted = if self.is_arc(note) {
+            "Arc"
+        } else {
+            root_of(note.kind)
+        };
+        let (kind, lines) = self.graph_lines(wanted, note, by_note);
         let body = RootBody::Text {
             text: note.description.clone(),
         };
@@ -516,12 +708,7 @@ impl Planner<'_> {
                 at: Some((self.units.len(), 0)),
             });
         }
-        self.units.push(Unit {
-            to: Vec::new(),
-            label,
-            moves,
-            writes: vec![write],
-        });
+        write
     }
 
     /// A relationship of a graph is between the two characters its note links to; a note that does not
@@ -555,6 +742,147 @@ impl Planner<'_> {
             kind.to_owned(),
             vec![format!("x-vivarium-between:\n{lines}")],
         )
+    }
+
+    /// The roots of the characters a note of a graph links to.
+    fn linked_roots(
+        note: &plan::GraphNote,
+        by_note: &BTreeMap<String, String>,
+    ) -> BTreeSet<String> {
+        note.links
+            .iter()
+            .filter_map(|link| by_note.get(link).cloned())
+            .collect()
+    }
+
+    /// Whether a relationship between the same two characters is already planned, from a file of the
+    /// bible: the note of the graph is then only a map to it, and is archived.
+    fn relation_already(&self, note: &plan::GraphNote, by_note: &BTreeMap<String, String>) -> bool {
+        let members = Self::linked_roots(note, by_note);
+        members.len() == 2
+            && self.pending.iter().any(|pending| {
+                pending.kind == "Relationship" && self.roots_named(&pending.between) == members
+            })
+    }
+
+    /// The roots of the characters some names stand for; a name nobody answers to is left out.
+    fn roots_named(&self, names: &[String]) -> BTreeSet<String> {
+        names
+            .iter()
+            .filter_map(|name| self.character_named(name).map(str::to_owned))
+            .collect()
+    }
+
+    /// Links the relationships and the secrets that name characters to the roots of those characters. A
+    /// relationship that is not between two characters the folder knows is a reference.
+    fn link_pending(&mut self) {
+        for pending in std::mem::take(&mut self.pending) {
+            let (unit, at) = pending.at;
+            let folder = format!("roots/{}", self.root_folder(pending.kind));
+            let lines = if pending.kind == "Relationship" {
+                self.relation_lines(pending, &folder)
+            } else {
+                Some(self.secret_lines(&pending, &folder))
+            };
+            let Some(lines) = lines else { continue };
+            if let Some(Make::Root { lines: made, .. }) = self
+                .units
+                .get_mut(unit)
+                .and_then(|unit| unit.writes.get_mut(at))
+                .map(|write| &mut write.make)
+            {
+                made.extend(lines);
+            }
+        }
+    }
+
+    /// The line that says what a relationship is between, or none when it is not between two characters
+    /// of the folder: it is then a reference, kept with its text.
+    fn relation_lines(&mut self, pending: Pending, folder: &str) -> Option<Vec<String>> {
+        let members = self.roots_named(&pending.between);
+        if members.len() != 2 {
+            self.demote(&pending, None);
+            return None;
+        }
+        let lines = vec![links("x-vivarium-between", &members, folder, false)];
+        if pending.guessed {
+            self.guessed.push((pending, members));
+        }
+        Some(lines)
+    }
+
+    /// The lines that say who knows a secret and who does not.
+    fn secret_lines(&self, pending: &Pending, folder: &str) -> Vec<String> {
+        let know = self.roots_named(&pending.know);
+        let not_know: BTreeSet<String> = self
+            .roots_named(&pending.not_know)
+            .difference(&know)
+            .cloned()
+            .collect();
+        // The fields the knowledge ledger and the scene checks read: the kit names them.
+        let keys = crate::kit::preparation(self.kit);
+        let key = |wanted: fn(&crate::kit::PreparationConfig) -> &str, fallback: &str| {
+            keys.as_ref()
+                .map(|keys| wanted(keys).to_owned())
+                .filter(|key| !key.is_empty())
+                .unwrap_or_else(|| fallback.to_owned())
+        };
+        let mut lines = Vec::new();
+        if !know.is_empty() {
+            let known = key(|keys| &keys.knowledge, "x-vivarium-known-by");
+            lines.push(links(&known, &know, folder, true));
+        }
+        if !not_know.is_empty() {
+            let unknown = key(|keys| &keys.unaware, "x-vivarium-unknown-by");
+            lines.push(links(&unknown, &not_know, folder, false));
+        }
+        lines
+    }
+
+    /// A relationship the AI proposed for the same two characters as a file whose title only guessed it:
+    /// the file becomes a reference linked to that relationship, since the relationship is there already.
+    fn link_to_proposed(&mut self) {
+        for (pending, members) in std::mem::take(&mut self.guessed) {
+            let Some((_, root)) = self
+                .proposed_between
+                .iter()
+                .find(|(between, _)| *between == members)
+            else {
+                continue;
+            };
+            let link = relative(&format!("roots/{}", self.root_folder("Reference")), root);
+            self.demote(
+                &pending,
+                Some(format!("x-vivarium-relation: {}", quote(&link))),
+            );
+        }
+    }
+
+    /// A relationship whose two characters are not both known becomes a reference, kept with its text.
+    fn demote(&mut self, pending: &Pending, line: Option<String>) {
+        let (unit, at) = pending.at;
+        let folder = self.root_folder("Reference");
+        let target = self
+            .taken
+            .unique(format!("roots/{folder}/{}.md", slug(&pending.name)));
+        let target = self.sp(&target);
+        if let Some(write) = self
+            .units
+            .get_mut(unit)
+            .and_then(|unit| unit.writes.get_mut(at))
+            && let Make::Root {
+                kind,
+                folder: made,
+                lines,
+                ..
+            } = &mut write.make
+        {
+            "Reference".clone_into(kind);
+            *made = folder;
+            lines.retain(|line| !line.starts_with("x-vivarium-between"));
+            lines.extend(line);
+            write.target = target;
+        }
     }
 
     /// Another name of a root already planned: the note's file name.
@@ -652,9 +980,14 @@ impl Planner<'_> {
             title: &branch.title,
             order: branch.order,
             published: branch.published.as_deref(),
+            approved: branch.state == PartState::Approved,
+            planned: branch.planned.as_deref(),
             label: branch.opening.then_some(branch.label.as_str()),
+            named: self.is_named(branch),
+            number: self.numbered(branch),
             body: "",
         });
+        let head = self.with_narrator(branch, head);
         let mut pieces = vec![Piece::Text { text: head }];
         pieces.extend(
             spans
@@ -749,6 +1082,25 @@ impl Planner<'_> {
         });
     }
 
+    /// The number the author gave a branch that her type counts across the whole work (an episode, a chapter),
+    /// so it keeps it: the brought-in folder reads as it did.
+    fn numbered(&self, branch: &plan::Branch) -> Option<u32> {
+        let counts = self
+            .kit
+            .node_type(&branch.level)
+            .is_some_and(|kind| kind.numbering.mode == vivarium_core::NumberingMode::Work);
+        (counts && !branch.opening).then_some(branch.order)
+    }
+
+    /// Whether the branch's title is the author's own words, and not a label its type generates.
+    fn is_named(&self, branch: &plan::Branch) -> bool {
+        !branch.title.is_empty()
+            && !self
+                .kit
+                .node_type(&branch.level)
+                .is_some_and(|kind| kind.is_generated(&branch.title))
+    }
+
     fn part_unit(&self, branch: &plan::Branch, source: &str, target: &str) -> Unit {
         Unit {
             to: Vec::new(),
@@ -762,8 +1114,54 @@ impl Planner<'_> {
                     order: branch.order,
                     published: branch.published.clone(),
                     label: branch.opening.then(|| branch.label.clone()),
+                    level: branch.level.clone(),
+                    named: self.is_named(branch),
+                    approved: branch.state == PartState::Approved,
+                    planned: branch.planned.clone(),
                 },
             }],
+        }
+    }
+
+    /// The root a name stands for among the characters planned so far: the one whose full name or
+    /// another name it is, or else the only one whose first name it is.
+    fn character_named(&self, name: &str) -> Option<&str> {
+        let name = name.trim().to_lowercase();
+        let by = |same: &dyn Fn(&str) -> bool| -> Vec<&str> {
+            let found: BTreeSet<&str> = self
+                .characters
+                .iter()
+                .filter(|named| named.names.iter().any(|full| same(full)))
+                .map(|named| named.target.as_str())
+                .collect();
+            found.into_iter().collect()
+        };
+        let exact = by(&|full| full == name);
+        if let [one] = exact.as_slice() {
+            return Some(one);
+        }
+        if !exact.is_empty() {
+            return None;
+        }
+        match by(&|full| full.split_whitespace().next() == Some(name.as_str()))[..] {
+            [one] => Some(one),
+            _ => None,
+        }
+    }
+
+    /// The chapter's point of view: the character the author named under its heading, or else the one its
+    /// title ends in («Cap. 7 · Elise») when the name cannot mean anyone else.
+    fn with_narrator(&self, branch: &plan::Branch, text: String) -> String {
+        let root = match &branch.narrator {
+            Some(who) => self.character_named(who),
+            None if branch.level == "chapter" => {
+                self.character_named(branch.title.rsplit('·').next().unwrap_or_default())
+            }
+            None => None,
+        };
+        match root {
+            Some(root) => with_point_of_view(&text, Some(&format!("/{root}"))).unwrap_or(text),
+            None => text,
         }
     }
 
@@ -773,9 +1171,14 @@ impl Planner<'_> {
             title: &branch.title,
             order: branch.order,
             published: None,
+            approved: false,
+            planned: None,
             label: None,
+            named: self.is_named(branch),
+            number: self.numbered(branch),
             body: "",
         });
+        let text = self.with_narrator(branch, text);
         Unit {
             to: Vec::new(),
             label: format!("Ramas · {}", branch.title),
@@ -834,6 +1237,12 @@ impl Planner<'_> {
             "roots/secrets"
         };
         let target = self.taken.unique(format!("{folder_of}/{}.md", slug(&name)));
+        if kind == GroupKind::Relationships {
+            let between = self.roots_named(&item.between);
+            if between.len() == 2 {
+                self.proposed_between.push((between, target.clone()));
+            }
+        }
         self.drafts += u32::from(item.draft_from.is_some());
         let characters: Vec<(Vec<String>, String)> = self
             .characters
@@ -940,9 +1349,15 @@ impl Planner<'_> {
             return Vec::new();
         };
         let entries = vivarium_core::read_retired_list(list, &self.kit.bring_in.retired);
-        let mut groups: Vec<(Option<String>, Vec<vivarium_core::RetiredEntry>)> = Vec::new();
+        // The phrases that share why, who and until when they were retired are one entry.
+        type Key = (Option<String>, Option<String>, Option<String>);
+        let mut groups: Vec<(Key, Vec<vivarium_core::RetiredEntry>)> = Vec::new();
         for entry in entries {
-            let key = entry.reason.clone().or_else(|| entry.now.clone());
+            let key = (
+                entry.reason.clone().or_else(|| entry.now.clone()),
+                entry.who.clone(),
+                entry.until.clone(),
+            );
             match groups.iter_mut().find(|(known, _)| *known == key) {
                 Some((_, members)) => members.push(entry),
                 None => groups.push((key, vec![entry])),
@@ -950,11 +1365,15 @@ impl Planner<'_> {
         }
         groups
             .into_iter()
-            .map(|(key, members)| self.decision_write(&config, from, key.as_deref(), &members))
+            .map(|((key, _, _), members)| {
+                self.decision_write(&config, from, key.as_deref(), &members)
+            })
             .collect()
     }
 
-    /// The root of one decision: the phrases that share a reason, with the day and what holds now when the list says.
+    /// The notebook entry of one group of phrases that share a reason. The kind comes from the label the
+    /// list gave or, failing that, the words of the reason; the phrases stay with the entry whatever the
+    /// kind, so Comprobar goes on warning about them.
     fn decision_write(
         &mut self,
         config: &crate::kit::DecisionsConfig,
@@ -962,46 +1381,50 @@ impl Planner<'_> {
         key: Option<&str>,
         members: &[vivarium_core::RetiredEntry],
     ) -> Write {
+        let words = &self.kit.bring_in.retired;
+        let kind = vivarium_core::classify_retired(members, words);
+        let kind = config.kind(&kind).unwrap_or_else(|| config.decision_kind());
         let now = members.iter().find_map(|entry| entry.now.as_deref());
         let title = now.or(key).map_or_else(
             || "Frases retiradas".to_owned(),
             |text| text.chars().take(80).collect(),
         );
+        let reason = members.iter().find_map(|entry| entry.reason.as_deref());
         let since = members
             .iter()
             .filter_map(|entry| entry.since.as_deref())
-            .min();
-        let mut lines = Vec::new();
-        if let Some(day) = since {
-            lines.push(format!("{}: {}", config.decided_on, quote(day)));
-        }
-        if let Some(now) = now {
-            lines.push(format!("{}: {}", config.decision, quote(now)));
-        }
-        lines.push(format!("{}:", config.retired_phrases));
-        lines.extend(
-            members
-                .iter()
-                .map(|entry| format!("  - {}", quote(&entry.phrase))),
-        );
-        lines.push(format!("{}: decidida", config.state));
+            .min()
+            .map(str::to_owned)
+            .or_else(|| reason.and_then(|why| vivarium_core::day_in(why, &words.months)));
+        let lines = entry_lines(config, &kind, &since, now, members);
         let origin = format!("Traída de la lista de frases retiradas «{from}».");
-        let body = match members.iter().find_map(|entry| entry.reason.as_deref()) {
-            Some(why) => format!("{why}\n\n{origin}"),
-            None => origin,
+        let who = members.iter().find_map(|entry| entry.who.as_deref());
+        let until = members.iter().find_map(|entry| entry.until.as_deref());
+        let said = match (who, until) {
+            (Some(who), Some(until)) => Some(format!("**Quién.** {who}. **Hasta.** {until}.")),
+            (Some(who), None) => Some(format!("**Quién.** {who}.")),
+            (None, Some(until)) => Some(format!("**Hasta.** {until}.")),
+            (None, None) => None,
         };
+        let body = [reason.map(str::to_owned), said, Some(origin)]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join("\n\n");
         let text = root_file(&RootSpec {
-            kind: &config.decision_type,
+            kind: &kind.type_id,
             title: &title,
             draft: false,
             lines,
             sources: Vec::new(),
             body: &body,
         });
-        let folder = self.root_folder(&config.decision_type);
-        let target = self
-            .taken
-            .unique(format!("roots/{folder}/{}.md", slug(&title)));
+        let target = self.taken.unique(format!(
+            "{}/{}/{}.md",
+            crate::notebook::FOLDER,
+            kind.folder,
+            slug(&title)
+        ));
         Write {
             target: self.sp(&target),
             make: Make::Text { text },
@@ -1014,7 +1437,15 @@ impl Planner<'_> {
             return Vec::new();
         }
         let body = split(skill).body.trim();
-        let current = format!("{}\n{body}\n", new_file("current", &words.voice_name));
+        let (source, body) = extra_front(body).unwrap_or(("", body));
+        let current = adopt_front(
+            &format!(
+                "{}\n{}\n",
+                new_file("current", &words.voice_name),
+                body.trim()
+            ),
+            source,
+        );
         [
             ("voice/index.md".to_owned(), new_index()),
             (format!("voice/current/{}.md", words.voice_kind), current),
@@ -1072,6 +1503,7 @@ impl Planner<'_> {
             None => words.practice_seed.clone(),
         };
         let text = format!("{}\n{}", head.trim_end(), after_heading(body));
+        let text = adopt_front(&text, extra_front(body).map_or("", |(source, _)| source));
         vec![Write {
             target: words.practice_path.clone(),
             make: Make::Text { text },
@@ -1081,6 +1513,9 @@ impl Planner<'_> {
     fn unrecognized(&mut self) {
         for found in self.scan.of(Role::Unrecognized) {
             self.archive_as_it_is(&found.rel);
+        }
+        for found in self.scan.of(Role::Ignored) {
+            self.by_hand.push(left(&found.rel));
         }
         for found in self.scan.of(Role::Unreadable) {
             match self.record.unreadable_decision(&found.rel) {
@@ -1142,23 +1577,39 @@ impl Planner<'_> {
     }
 }
 
+impl<'a> Planner<'a> {
+    fn new(
+        space: &'a Path,
+        folder: &'a str,
+        scan: &'a Scan,
+        record: &'a Record,
+        kit: &'a Kit,
+    ) -> Self {
+        Planner {
+            space,
+            folder,
+            scan,
+            record,
+            kit,
+            taken: Names(BTreeSet::new()),
+            units: Vec::new(),
+            by_hand: Vec::new(),
+            drafts: 0,
+            characters: Vec::new(),
+            parts: Vec::new(),
+            pending: Vec::new(),
+            guessed: Vec::new(),
+            proposed_between: Vec::new(),
+        }
+    }
+}
+
 /// Plans the conversion of the folder from the groups the author accepted.
 pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, kit: &Kit) -> Built {
-    let mut planner = Planner {
-        space,
-        folder,
-        scan,
-        record,
-        kit,
-        taken: Names(BTreeSet::new()),
-        units: Vec::new(),
-        by_hand: Vec::new(),
-        drafts: 0,
-        characters: Vec::new(),
-        parts: Vec::new(),
-    };
+    let mut planner = Planner::new(space, folder, scan, record, kit);
     planner.bible();
     planner.graph();
+    planner.link_pending();
     let manuscript = plan::manuscript(scan, record, kit);
     planner.branches(&manuscript);
     planner.proposed(
@@ -1167,6 +1618,7 @@ pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, ki
         "Relationship",
     );
     planner.proposed(Role::Secrets, GroupKind::Secrets, "Secret");
+    planner.link_to_proposed();
     planner.tone();
     planner.skills();
     planner.space_documents();
@@ -1307,7 +1759,7 @@ fn ai_root(root: &AiRoot<'_>) -> String {
 }
 
 /// The list of the originals in the archive and what replaces each one.
-fn archive_index(folder: &str, units: &[Unit]) -> Unit {
+pub(super) fn archive_index(folder: &str, units: &[Unit]) -> Unit {
     let archive = format!("{folder}/archive");
     let mut text = String::from(
         "---\ntype: Reference\ntitle: \"Originales archivados\"\nstatus: deprecated\n---\n\n# Originales archivados\n\nLo que había en la carpeta antes de traerla a Vivarium, tal como estaba, y lo que lo sustituye.\n\n",
@@ -1536,17 +1988,25 @@ fn part_file(text: &str, make: &Make) -> Vec<u8> {
         order,
         published,
         label,
+        level,
+        named,
+        approved,
+        planned,
         ..
     } = make
     else {
         return Vec::new();
     };
     branch_file(&BranchSpec {
-        level: "part",
+        level,
         title,
         order: *order,
         published: published.as_deref(),
+        approved: *approved,
+        planned: planned.as_deref(),
         label: label.as_deref(),
+        named: *named,
+        number: None,
         body: &vivarium_core::mark_breaks(read_part(text).body, title),
     })
     .into_bytes()

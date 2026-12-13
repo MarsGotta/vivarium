@@ -38,8 +38,8 @@ export function taskModels(browser) {
 
 /** Waits until the models have loaded, and returns them. */
 export function loadedModels(browser) {
-  return eventually(() => taskModels(browser), (tasks) => tasks.length === 6 && tasks.every(({ value }) => value),
-    { message: 'the six tasks with their models' });
+  return eventually(() => taskModels(browser), (tasks) => tasks.length === 7 && tasks.every(({ value }) => value),
+    { message: 'the seven tasks with their models' });
 }
 
 /** Opens a task's list and chooses a model in it, as the author does. */
@@ -88,4 +88,31 @@ export function installCodex(claude, state = 'connected', proposals = [], extra 
     /** The prompt of the run Codex was given, or null when it was not run. */
     prompt: () => (existsSync(path.join(folder, 'codex-run')) ? readFileSync(path.join(folder, 'codex-run'), 'utf8') : null),
   };
+}
+
+/** The skills of the «Skills» section, each with its mode as the list shows it. */
+export function skillRows(browser) {
+  return browser.execute(() => [...document.querySelectorAll('vv-skills-settings .skill')].map((row) => ({
+    name: row.querySelector('.name').textContent.trim(),
+    description: row.querySelector('.about .vv-meta').textContent.trim(),
+    label: (row.querySelector('ki-select').label ?? row.querySelector('ki-select').getAttribute('label')),
+    value: row.querySelector('ki-select').value,
+    options: [...row.querySelectorAll('ki-option')].map((option) => option.textContent.trim()),
+  })));
+}
+
+/** Opens a skill's list and chooses a mode in it, as the author does. */
+export async function chooseSkillMode(browser, skill, mode) {
+  await browser.execute((name) => {
+    const found = [...document.querySelectorAll('vv-skills-settings .skill')]
+      .find((row) => row.querySelector('.name').textContent.trim() === name).querySelector('ki-select');
+    found.shadowRoot.querySelector('[role="combobox"]').click();
+  }, skill);
+  await eventually(() => browser.execute((name, text) => {
+    const found = [...document.querySelectorAll('vv-skills-settings .skill')]
+      .find((row) => row.querySelector('.name').textContent.trim() === name).querySelector('ki-select');
+    const option = [...found.shadowRoot.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim() === text);
+    option?.click();
+    return Boolean(option);
+  }, skill, mode), Boolean, { message: `${mode} offered for ${skill}` });
 }

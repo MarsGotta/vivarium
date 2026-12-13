@@ -9,7 +9,7 @@ import { ReportStep } from './report-step';
 import { BringInSteps } from './steps';
 import { StoppedCard } from './stopped-card';
 
-const STEP = { choose: 0, inventory: 1, plan: 2, proposal: 3, applying: 4, interrupted: 4, report: 4 } as const;
+const STEP = { choose: 0, space: 0, inventory: 1, plan: 2, proposal: 3, applying: 4, interrupted: 4, report: 4 } as const;
 
 /** The page of every step but the proposal: the steps, a notice when the conversion cannot go on, and the step itself. */
 @Component({

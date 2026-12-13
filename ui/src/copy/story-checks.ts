@@ -30,6 +30,7 @@ export const storyChecksCopy = {
     timeline: {
       scenes: 'Escenas',
       scenesHint: 'Dentro de cada parte, con cuándo y dónde ocurren',
+      scenesNone: 'Aún no hay escenas con cuándo o dónde. Se ponen desde la ventana de cada escena.',
       noWhen: 'Sin cuándo',
       scene: 'Escena {n} de {part}',
       sceneLabel: 'Escena {n} de {part}: {when}',

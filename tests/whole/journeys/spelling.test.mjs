@@ -68,6 +68,8 @@ test('spelling-2 · adding from a mark versions the word and accepts it everywhe
   await page(reopened.browser, 'click', `Quitar ${WORD}`, 'editor');
   await eventually(() => page(reopened.browser, 'find', `Quitar ${WORD}`, 'editor'), (hits) => hits.length === 0);
   await editInput(reopened.browser, 'ki-input[name="word"]', WORD);
+  // «Añadir» is unavailable while the removal is still being saved: pressing it earlier does nothing.
+  await eventually(() => page(reopened.browser, 'isDisabled', 'Añadir', 'editor'), (disabled) => disabled === false, { message: 'the add button free again' });
   await page(reopened.browser, 'click', 'Añadir', 'editor');
   await eventually(() => page(reopened.browser, 'find', `Quitar ${WORD}`, 'editor'), (hits) => hits.length > 0);
 });

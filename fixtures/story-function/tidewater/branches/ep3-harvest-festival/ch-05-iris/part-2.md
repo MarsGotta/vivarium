@@ -1,7 +1,6 @@
 ---
 type: Branch
 x-vivarium-level: part
-title: Entre las dos
 status: draft
 x-vivarium-order: 2
 x-vivarium-moves:

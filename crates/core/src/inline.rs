@@ -4,13 +4,14 @@
 
 use std::collections::BTreeMap;
 use std::ops::Range;
+use std::rc::Rc;
 
-use crate::blocks::{Kind, classify, starts_block};
+use crate::blocks::{Kind, classify_in, starts_block};
 use crate::diff::{Change, changes};
 use crate::error::EditError;
 
 /// A stretch of text with the marks it carries.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Run {
     /// The shown text.
     pub text: String,
@@ -18,6 +19,59 @@ pub struct Run {
     pub bold: bool,
     /// Whether it is italic.
     pub italic: bool,
+    /// Whether it is struck through (`~~text~~`).
+    pub strike: bool,
+    /// Whether it is inline code (`` `text` ``).
+    pub code: bool,
+    /// Where it links to, when it is the text of a link (`[text](url)`).
+    pub link: Option<String>,
+}
+
+impl Run {
+    /// Plain text with no marks.
+    #[must_use]
+    pub fn plain(text: &str) -> Self {
+        Self {
+            text: text.to_owned(),
+            ..Self::default()
+        }
+    }
+
+    fn marks(&self) -> Marks {
+        Marks {
+            bold: self.bold,
+            italic: self.italic,
+            strike: self.strike,
+            code: self.code,
+            link: self.link.as_deref().map(Rc::from),
+        }
+    }
+}
+
+/// The marks one shown character carries.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Marks {
+    bold: bool,
+    italic: bool,
+    strike: bool,
+    code: bool,
+    link: Option<Rc<str>>,
+}
+
+impl Marks {
+    /// Whether the marks include none that the splice machinery cannot write around a stretch:
+    /// anything beyond bold and italic.
+    fn has_extras(&self) -> bool {
+        self.strike || self.code || self.link.is_some()
+    }
+
+    fn emphasis(&self) -> (bool, bool) {
+        (self.bold, self.italic)
+    }
+
+    fn is_plain(&self) -> bool {
+        self.emphasis() == (false, false) && !self.has_extras()
+    }
 }
 
 /// One shown character and the source bytes it stands for.
@@ -25,22 +79,31 @@ pub struct Run {
 struct Atom {
     ch: char,
     src: Range<usize>,
-    bold: bool,
-    italic: bool,
+    marks: Marks,
 }
 
 impl Atom {
-    fn marks(&self) -> Marked {
-        (self.ch, self.bold, self.italic)
+    fn marked(&self) -> Marked {
+        (self.ch, self.marks.clone())
     }
 }
 
-type Marked = (char, bool, bool);
+type Marked = (char, Marks);
 
 enum Token {
     Plain(char, Range<usize>),
     Soft(Range<usize>),
     Delim(char, usize),
+    /// A character of a code span.
+    Code(char, Range<usize>),
+    /// Source that shows nothing: the brackets and destination of a link, the ticks of a code span.
+    Gone,
+}
+
+/// A link the tokens hold: the tokens of its text and where it points.
+struct LinkSpan {
+    tokens: Range<usize>,
+    url: Rc<str>,
 }
 
 struct DelimRun {
@@ -63,44 +126,74 @@ struct Emphasis {
     consumed: Vec<bool>,
     bold: Vec<bool>,
     italic: Vec<bool>,
+    strike: Vec<bool>,
 }
 
-/// The runs a paragraph's source shows: bold and italic applied, escapes and soft line breaks resolved.
+/// The runs a paragraph's source shows: marks applied, escapes and soft line breaks resolved.
 #[must_use]
 pub fn parse_runs(source: &str) -> Vec<Run> {
-    runs_of(&atoms(source))
+    parse_runs_in(source, false)
+}
+
+/// [`parse_runs`] for a paragraph of verse: each line break of the source is a line of the poem, shown
+/// as a newline, and the spaces that indent a line stay. The two spaces that end a line in Markdown
+/// to mean a break show nothing: the newline is the break.
+pub(crate) fn parse_runs_in(source: &str, verse: bool) -> Vec<Run> {
+    runs_of(&atoms_in(source, verse))
 }
 
 /// Each shown character of a paragraph with the source bytes it stands for, in order. The map the
 /// norm rules use to place a slip found in the source onto the text the editor shows.
-pub(crate) fn plain_map(source: &str) -> Vec<(char, Range<usize>)> {
-    atoms(source)
+pub(crate) fn plain_map_in(source: &str, verse: bool) -> Vec<(char, Range<usize>)> {
+    atoms_in(source, verse)
         .into_iter()
         .map(|atom| (atom.ch, atom.src))
         .collect()
 }
 
 fn atoms(source: &str) -> Vec<Atom> {
-    let (tokens, mut delims) = tokenize(source);
+    atoms_in(source, false)
+}
+
+fn atoms_in(source: &str, verse: bool) -> Vec<Atom> {
+    let (tokens, mut delims, links) = tokenize(source, verse);
     let emphasis = emphasis(tokens.len(), &mut delims);
+    let linked = link_marks(tokens.len(), &links);
     let mut out = Vec::new();
     for (i, token) in tokens.into_iter().enumerate() {
         if emphasis.consumed[i] {
             continue;
         }
-        let (ch, src) = match token {
-            Token::Plain(ch, src) => (ch, src),
-            Token::Soft(src) => (' ', src),
-            Token::Delim(ch, at) => (ch, at..at + 1),
+        let (ch, src, code) = match token {
+            Token::Plain(ch, src) => (ch, src, false),
+            Token::Soft(src) => (' ', src, false),
+            Token::Delim(ch, at) => (ch, at..at + 1, false),
+            Token::Code(ch, src) => (ch, src, true),
+            Token::Gone => continue,
         };
         out.push(Atom {
             ch,
             src,
-            bold: emphasis.bold[i],
-            italic: emphasis.italic[i],
+            marks: Marks {
+                bold: emphasis.bold[i],
+                italic: emphasis.italic[i],
+                strike: emphasis.strike[i],
+                code,
+                link: linked[i].clone(),
+            },
         });
     }
     out
+}
+
+fn link_marks(count: usize, links: &[LinkSpan]) -> Vec<Option<Rc<str>>> {
+    let mut linked = vec![None; count];
+    for link in links {
+        for slot in &mut linked[link.tokens.clone()] {
+            *slot = Some(link.url.clone());
+        }
+    }
+    linked
 }
 
 fn runs_of(atoms: &[Atom]) -> Vec<Run> {
@@ -118,34 +211,41 @@ pub(crate) fn publishing_runs(source: &str) -> Vec<Run> {
     })
 }
 
+fn run_of(text: String, marks: &Marks) -> Run {
+    Run {
+        text,
+        bold: marks.bold,
+        italic: marks.italic,
+        strike: marks.strike,
+        code: marks.code,
+        link: marks.link.as_deref().map(str::to_owned),
+    }
+}
+
 fn collect_runs(atoms: &[Atom], append: impl Fn(&Atom, &mut String)) -> Vec<Run> {
     let mut runs: Vec<Run> = Vec::new();
+    let mut marks: Vec<&Marks> = Vec::new();
     for atom in atoms {
-        if let Some(last) = runs.last_mut()
-            && last.bold == atom.bold
-            && last.italic == atom.italic
+        if let (Some(last), Some(same)) = (runs.last_mut(), marks.last())
+            && **same == atom.marks
         {
             append(atom, &mut last.text);
         } else {
             let mut text = String::new();
             append(atom, &mut text);
-            runs.push(Run {
-                text,
-                bold: atom.bold,
-                italic: atom.italic,
-            });
+            runs.push(run_of(text, &atom.marks));
+            marks.push(&atom.marks);
         }
     }
     runs
 }
 
-fn normalize(runs: &[Run]) -> Vec<Run> {
+/// The runs with the empty ones dropped and neighbours that carry the same marks joined.
+pub(crate) fn normalize(runs: &[Run]) -> Vec<Run> {
     let mut out: Vec<Run> = Vec::new();
     for run in runs.iter().filter(|run| !run.text.is_empty()) {
         match out.last_mut() {
-            Some(last) if last.bold == run.bold && last.italic == run.italic => {
-                last.text.push_str(&run.text)
-            }
+            Some(last) if last.marks() == run.marks() => last.text.push_str(&run.text),
             _ => out.push(run.clone()),
         }
     }
@@ -154,45 +254,201 @@ fn normalize(runs: &[Run]) -> Vec<Run> {
 
 fn marked_chars(runs: &[Run]) -> Vec<Marked> {
     runs.iter()
-        .flat_map(|run| run.text.chars().map(|ch| (ch, run.bold, run.italic)))
+        .flat_map(|run| {
+            let marks = run.marks();
+            run.text.chars().map(move |ch| (ch, marks.clone()))
+        })
         .collect()
 }
 
 // ── Tokens ──────────────────────────────────────────────────────────────────────────────────────
 
-fn tokenize(source: &str) -> (Vec<Token>, Vec<DelimRun>) {
-    let chars: Vec<(usize, char)> = source.char_indices().collect();
-    let mut tokens = Vec::new();
-    let mut delims = Vec::new();
-    let mut i = 0;
-    while i < chars.len() {
-        i = step(source, &chars, i, &mut tokens, &mut delims);
-    }
-    (tokens, delims)
+/// A link whose text is being read: where its text ends, where the whole link ends and where it points.
+struct Pending {
+    text_end: usize,
+    close: usize,
+    url: Rc<str>,
+    first: usize,
 }
 
-fn step(
-    source: &str,
-    chars: &[(usize, char)],
-    i: usize,
-    tokens: &mut Vec<Token>,
-    delims: &mut Vec<DelimRun>,
-) -> usize {
-    let (at, ch) = chars[i];
-    match ch {
-        '\\' => escape(source, chars, i, tokens),
-        '`' => code_span(chars, i, tokens),
-        '*' | '_' => delimiter_run(chars, i, tokens, delims),
-        '\n' | '\r' => line_break(source, chars, i, tokens),
-        _ => {
-            tokens.push(Token::Plain(ch, at..at + ch.len_utf8()));
-            i + 1
+struct Lexer<'a> {
+    verse: bool,
+    source: &'a str,
+    chars: Vec<(usize, char)>,
+    tokens: Vec<Token>,
+    delims: Vec<DelimRun>,
+    links: Vec<LinkSpan>,
+    pending: Option<Pending>,
+}
+
+fn tokenize(source: &str, verse: bool) -> (Vec<Token>, Vec<DelimRun>, Vec<LinkSpan>) {
+    let mut lexer = Lexer {
+        verse,
+        source,
+        chars: source.char_indices().collect(),
+        tokens: Vec::new(),
+        delims: Vec::new(),
+        links: Vec::new(),
+        pending: None,
+    };
+    let mut i = 0;
+    while i < lexer.chars.len() {
+        i = lexer.step(i);
+    }
+    (lexer.tokens, lexer.delims, lexer.links)
+}
+
+impl Lexer<'_> {
+    fn step(&mut self, i: usize) -> usize {
+        if self.pending.as_ref().is_some_and(|p| p.text_end == i) {
+            return self.close_link();
         }
+        let (at, ch) = self.chars[i];
+        match ch {
+            '\\' => escape(self.source, &self.chars, i, &mut self.tokens),
+            '`' => code_span(&self.chars, i, &mut self.tokens),
+            '*' | '_' => delimiter_run(&self.chars, i, &mut self.tokens, &mut self.delims),
+            '~' => self.tilde_run(i),
+            '[' => self.open_link(i),
+            '\n' | '\r' if self.verse => verse_break(self.source, &self.chars, i, &mut self.tokens),
+            '\n' | '\r' => line_break(self.source, &self.chars, i, &mut self.tokens),
+            _ => {
+                self.tokens.push(Token::Plain(ch, at..at + ch.len_utf8()));
+                i + 1
+            }
+        }
+    }
+
+    fn tilde_run(&mut self, i: usize) -> usize {
+        let len = self.chars[i..]
+            .iter()
+            .take_while(|(_, c)| *c == '~')
+            .count();
+        if len == 2 {
+            return delimiter_run(&self.chars, i, &mut self.tokens, &mut self.delims);
+        }
+        for &(at, ch) in &self.chars[i..i + len] {
+            self.tokens.push(Token::Plain(ch, at..at + 1));
+        }
+        i + len
+    }
+
+    fn open_link(&mut self, i: usize) -> usize {
+        let (at, ch) = self.chars[i];
+        let found = self
+            .pending
+            .is_none()
+            .then(|| link_at(&self.chars, i))
+            .flatten();
+        let Some((text_end, close, url)) = found else {
+            self.tokens.push(Token::Plain(ch, at..at + 1));
+            return i + 1;
+        };
+        self.tokens.push(Token::Gone);
+        self.pending = Some(Pending {
+            text_end,
+            close,
+            url: Rc::from(url),
+            first: self.tokens.len(),
+        });
+        i + 1
+    }
+
+    fn close_link(&mut self) -> usize {
+        let Some(pending) = self.pending.take() else {
+            return self.chars.len();
+        };
+        let last = self.tokens.len();
+        self.tokens.push(Token::Gone);
+        self.links.push(LinkSpan {
+            tokens: pending.first..last,
+            url: pending.url,
+        });
+        pending.close
     }
 }
 
 fn byte_end(source: &str, chars: &[(usize, char)], i: usize) -> usize {
     chars.get(i).map_or(source.len(), |(at, _)| *at)
+}
+
+fn char_at(chars: &[(usize, char)], i: usize) -> Option<char> {
+    chars.get(i).map(|&(_, c)| c)
+}
+
+// ── Links ───────────────────────────────────────────────────────────────────────────────────────
+
+/// Where the link that opens at `chars[i]` (`[text](url)`) has its text end, where it ends and what it
+/// points to. Images, links with a title, references and empty links are plain text.
+fn link_at(chars: &[(usize, char)], i: usize) -> Option<(usize, usize, String)> {
+    if i > 0 && char_at(chars, i - 1) == Some('!') {
+        return None;
+    }
+    let text_end = bracket_end(chars, i)?;
+    if text_end == i + 1 || char_at(chars, text_end + 1) != Some('(') {
+        return None;
+    }
+    let (url, close) = destination(chars, text_end + 2)?;
+    Some((text_end, close, url))
+}
+
+/// The index of the `]` that closes the `[` at `chars[open]`, skipping escapes and code spans.
+fn bracket_end(chars: &[(usize, char)], open: usize) -> Option<usize> {
+    let mut depth = 0_usize;
+    let mut j = open;
+    while j < chars.len() {
+        match chars[j].1 {
+            '\\' => j += 1,
+            '`' => j = after_code(chars, j) - 1,
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(j);
+                }
+            }
+            _ => {}
+        }
+        j += 1;
+    }
+    None
+}
+
+/// The index after the code span that opens at `chars[i]`, or after its ticks when it does not close.
+fn after_code(chars: &[(usize, char)], i: usize) -> usize {
+    let open = backtick_run(chars, i);
+    closing_run(chars, i + open, open).unwrap_or(i + open)
+}
+
+/// The destination that starts at `chars[from]` and the index after the `)` that ends the link.
+fn destination(chars: &[(usize, char)], from: usize) -> Option<(String, usize)> {
+    if char_at(chars, from) == Some('<') {
+        return angled_destination(chars, from);
+    }
+    let mut depth = 0_usize;
+    let mut url = String::new();
+    let mut j = from;
+    while j < chars.len() {
+        let c = chars[j].1;
+        match c {
+            ')' if depth == 0 => return (!url.is_empty()).then_some((url, j + 1)),
+            ')' => depth -= 1,
+            '(' => depth += 1,
+            _ if c.is_whitespace() || c.is_control() => return None,
+            _ => {}
+        }
+        url.push(c);
+        j += 1;
+    }
+    None
+}
+
+/// A destination between angle brackets, which may hold spaces.
+fn angled_destination(chars: &[(usize, char)], from: usize) -> Option<(String, usize)> {
+    let end = (from + 1..chars.len()).find(|&k| matches!(chars[k].1, '>' | '<' | '\n'))?;
+    let url: String = chars[from + 1..end].iter().map(|&(_, c)| c).collect();
+    let closed = char_at(chars, end) == Some('>') && char_at(chars, end + 1) == Some(')');
+    (closed && !url.is_empty()).then_some((url, end + 2))
 }
 
 fn escape(source: &str, chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>) -> usize {
@@ -213,13 +469,39 @@ fn backtick_run(chars: &[(usize, char)], from: usize) -> usize {
     chars[from..].iter().take_while(|(_, c)| *c == '`').count()
 }
 
+/// A code span: its ticks and the one space it may pad itself with show nothing, and what lies
+/// between shows as it is. A run of ticks that never closes is text.
 fn code_span(chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>) -> usize {
     let open = backtick_run(chars, i);
-    let end = closing_run(chars, i + open, open).unwrap_or(i + open);
-    for &(at, ch) in &chars[i..end] {
-        tokens.push(Token::Plain(ch, at..at + ch.len_utf8()));
+    let Some(end) = closing_run(chars, i + open, open) else {
+        for &(at, ch) in &chars[i..i + open] {
+            tokens.push(Token::Plain(ch, at..at + ch.len_utf8()));
+        }
+        return i + open;
+    };
+    let (mut from, mut to) = (i + open, end - open);
+    let padded = to > from + 1
+        && char_at(chars, from) == Some(' ')
+        && char_at(chars, to - 1) == Some(' ')
+        && chars[from..to].iter().any(|&(_, c)| c != ' ');
+    if padded {
+        from += 1;
+        to -= 1;
     }
+    tokens.push(Token::Gone);
+    for &(at, ch) in &chars[from..to] {
+        tokens.push(code_char(ch, at));
+    }
+    tokens.push(Token::Gone);
     end
+}
+
+fn code_char(ch: char, at: usize) -> Token {
+    match ch {
+        '\n' => Token::Code(' ', at..at + 1),
+        '\r' => Token::Gone,
+        _ => Token::Code(ch, at..at + ch.len_utf8()),
+    }
 }
 
 fn closing_run(chars: &[(usize, char)], from: usize, open: usize) -> Option<usize> {
@@ -261,6 +543,26 @@ fn line_break(source: &str, chars: &[(usize, char)], i: usize, tokens: &mut Vec<
     next
 }
 
+/// A line break of verse: a newline that shows as one. The spaces that end the line, which Markdown
+/// reads as a hard break, are part of it and show nothing; the spaces that start the next line are the
+/// author's indentation and stay.
+fn verse_break(source: &str, chars: &[(usize, char)], i: usize, tokens: &mut Vec<Token>) -> usize {
+    let (at, ch) = chars[i];
+    let newline = ch == '\n' || chars.get(i + 1).is_some_and(|(_, next)| *next == '\n');
+    if !newline {
+        tokens.push(Token::Plain(ch, at..at + 1));
+        return i + 1;
+    }
+    let mut start = at;
+    while let Some(Token::Plain(' ' | '\t', range)) = tokens.last() {
+        start = range.start;
+        tokens.pop();
+    }
+    let next = i + if ch == '\r' { 2 } else { 1 };
+    tokens.push(Token::Plain('\n', start..byte_end(source, chars, next)));
+    next
+}
+
 fn is_punct(c: char) -> bool {
     !c.is_alphanumeric() && !c.is_whitespace()
 }
@@ -281,10 +583,10 @@ fn right_flanking(prev: Option<char>, next: Option<char>) -> bool {
     !is_space(prev) && (!is_mark(prev) || is_space(next) || is_mark(next))
 }
 
-/// Whether a run of `*` or `_` may open and may close emphasis, by CommonMark's flanking rules.
+/// Whether a run of `*`, `_` or `~` may open and may close emphasis, by CommonMark's flanking rules.
 fn flanking(ch: char, prev: Option<char>, next: Option<char>) -> (bool, bool) {
     let (left, right) = (left_flanking(prev, next), right_flanking(prev, next));
-    if ch == '*' {
+    if ch != '_' {
         return (left, right);
     }
     (
@@ -326,6 +628,7 @@ fn emphasis(token_count: usize, delims: &mut [DelimRun]) -> Emphasis {
         consumed: vec![false; token_count],
         bold: vec![false; token_count],
         italic: vec![false; token_count],
+        strike: vec![false; token_count],
     };
     for closer in 0..delims.len() {
         while delims[closer].can_close && delims[closer].remaining() > 0 {
@@ -361,7 +664,9 @@ fn pair(delims: &mut [DelimRun], opener: usize, closer: usize, out: &mut Emphasi
         out.consumed[open_last - k] = true;
         out.consumed[close_first + k] = true;
     }
-    let marks = if used == 2 {
+    let marks = if delims[opener].ch == '~' {
+        &mut out.strike
+    } else if used == 2 {
         &mut out.bold
     } else {
         &mut out.italic
@@ -378,13 +683,31 @@ fn pair(delims: &mut [DelimRun], opener: usize, closer: usize, out: &mut Emphasi
 
 // ── Writing an edit back ────────────────────────────────────────────────────────────────────────
 
-/// The source of a paragraph after the author's edit: the original bytes with only the changed
-/// characters spliced in, or, when that cannot read back as typed, the paragraph written afresh.
+/// Where a text lives, which decides what it must not read back as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Place {
+    /// A paragraph, or the first paragraph of a list item: its text must not start another block.
+    Paragraph,
+    /// A line of a heading or a table cell: the text is read as it stands.
+    Line,
+    /// A paragraph of verse: a newline in its text is a line break of the poem, written as one.
+    Verse,
+}
+
+impl Place {
+    fn verse(self) -> bool {
+        self == Place::Verse
+    }
+}
+
+/// The source of a text after the author's edit: the original bytes with only the changed characters
+/// spliced in, or, when that cannot read back as typed, the text written afresh.
 ///
-/// Whatever is returned has been read back: it is one paragraph that shows exactly `wanted`.
-pub(crate) fn apply(source: &str, wanted: &[Run]) -> Result<String, EditError> {
+/// Whatever is returned has been read back: it shows exactly `wanted`.
+pub(crate) fn apply_in(source: &str, wanted: &[Run], place: Place) -> Result<String, EditError> {
     let wanted = normalize(wanted);
-    let old = atoms(source);
+    let verse = place.verse();
+    let old = atoms_in(source, verse);
     if runs_of(&old) == wanted {
         return Ok(source.to_owned());
     }
@@ -394,31 +717,36 @@ pub(crate) fn apply(source: &str, wanted: &[Run]) -> Result<String, EditError> {
     // change to the last is tried, and then the paragraph is written afresh, keeping the line
     // endings that stood where the text did not change.
     let spliced = [
-        splice_changes(source, &old, &marked),
-        splice_span(source, &old, &marked),
+        splice_changes(source, &old, &marked, verse),
+        splice_span(source, &old, &marked, verse),
     ];
     if let Some(candidate) = spliced
         .into_iter()
         .flatten()
-        .find(|candidate| reads_back(candidate, &wanted))
+        .find(|candidate| reads_back(candidate, &wanted, place))
     {
         return Ok(candidate);
     }
-    rewrite(&wanted, &kept_breaks(source, &old, &marked))
+    rewrite(&wanted, &kept_breaks(source, &old, &marked), place)
 }
 
 /// The source of a paragraph that has none yet.
 pub(crate) fn write_new(wanted: &[Run]) -> Result<String, EditError> {
-    rewrite(&normalize(wanted), &Breaks::new())
+    write_new_in(wanted, Place::Paragraph)
+}
+
+/// [`write_new`] for a text in `place`.
+pub(crate) fn write_new_in(wanted: &[Run], place: Place) -> Result<String, EditError> {
+    rewrite(&normalize(wanted), &Breaks::new(), place)
 }
 
 /// The paragraph written afresh from its runs, with `breaks` for the line endings it keeps. When
 /// that does not read back, the line endings are written as the spaces they show as.
-fn rewrite(wanted: &[Run], breaks: &Breaks) -> Result<String, EditError> {
+fn rewrite(wanted: &[Run], breaks: &Breaks, place: Place) -> Result<String, EditError> {
     [breaks, &Breaks::new()]
         .into_iter()
-        .map(|kept| serialize(wanted, kept))
-        .find(|candidate| reads_back(candidate, wanted))
+        .map(|kept| serialize(wanted, kept, place))
+        .find(|candidate| reads_back(candidate, wanted, place))
         .ok_or(EditError::NotRepresentable)
 }
 
@@ -430,7 +758,7 @@ fn kept_breaks(source: &str, old: &[Atom], wanted: &[Marked]) -> Breaks {
     // The characters are compared without their marks: a line ending stays where it was when the
     // author only formats the text around it or across it.
     let before: Vec<char> = old.iter().map(|atom| atom.ch).collect();
-    let after: Vec<char> = wanted.iter().map(|&(ch, _, _)| ch).collect();
+    let after: Vec<char> = wanted.iter().map(|(ch, _)| *ch).collect();
     let Some(found) = changes(&before, &after, MAX_DIFFERENCES) else {
         return Breaks::new();
     };
@@ -459,10 +787,14 @@ fn kept_breaks(source: &str, old: &[Atom], wanted: &[Marked]) -> Breaks {
 /// break is written as a space), so the only ones a candidate can hold are the file's own. What must
 /// not happen is that the edit turns them into something else: a blank line that splits the
 /// paragraph in two, or a line that starts a list, a heading or a quote.
-fn reads_back(candidate: &str, wanted: &[Run]) -> bool {
+fn reads_back(candidate: &str, wanted: &[Run], place: Place) -> bool {
+    if place == Place::Line {
+        return !candidate.contains('\n') && parse_runs(candidate) == wanted;
+    }
+    let verse = place.verse();
     one_block(candidate)
-        && classify(candidate) == Kind::Paragraph
-        && parse_runs(candidate) == wanted
+        && classify_in(candidate, verse) == Kind::Paragraph
+        && parse_runs_in(candidate, verse) == wanted
 }
 
 /// Whether the text is lines of prose with no blank line and no line break at either end.
@@ -479,18 +811,19 @@ fn one_block(candidate: &str) -> bool {
 /// stretch by stretch; a paragraph rewritten beyond that is one change.
 const MAX_DIFFERENCES: usize = 600;
 
-fn splice_changes(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> {
-    let before: Vec<Marked> = old.iter().map(Atom::marks).collect();
+fn splice_changes(source: &str, old: &[Atom], wanted: &[Marked], verse: bool) -> Option<String> {
+    let before: Vec<Marked> = old.iter().map(Atom::marked).collect();
     write_changes(
         source,
         old,
         wanted,
         &changes(&before, wanted, MAX_DIFFERENCES)?,
+        verse,
     )
 }
 
-fn splice_span(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> {
-    let before: Vec<Marked> = old.iter().map(Atom::marks).collect();
+fn splice_span(source: &str, old: &[Atom], wanted: &[Marked], verse: bool) -> Option<String> {
+    let before: Vec<Marked> = old.iter().map(Atom::marked).collect();
     let prefix = before
         .iter()
         .zip(wanted)
@@ -506,7 +839,7 @@ fn splice_span(source: &str, old: &[Atom], wanted: &[Marked]) -> Option<String> 
         old: prefix..before.len() - suffix,
         new: prefix..wanted.len() - suffix,
     };
-    write_changes(source, old, wanted, &[span])
+    write_changes(source, old, wanted, &[span], verse)
 }
 
 /// The source with each change written in place of the bytes it replaces and every other byte as it was.
@@ -515,11 +848,12 @@ fn write_changes(
     old: &[Atom],
     wanted: &[Marked],
     changes: &[Change],
+    verse: bool,
 ) -> Option<String> {
     let mut out = String::new();
     let mut done = 0;
     for change in changes {
-        let (range, text) = piece(source, old, &wanted[change.new.clone()], change)?;
+        let (range, text) = piece(source, old, &wanted[change.new.clone()], change, verse)?;
         out.push_str(source.get(done..range.start)?);
         out.push_str(&text);
         done = range.end;
@@ -534,18 +868,68 @@ fn piece(
     old: &[Atom],
     inserted: &[Marked],
     change: &Change,
+    verse: bool,
 ) -> Option<(Range<usize>, String)> {
-    let marks = uniform(inserted)?;
-    let text: String = inserted.iter().map(|&(ch, _, _)| escaped(ch)).collect();
-    if let Some(range) = source_range(source, old, &change.old, marks) {
+    let Some(marks) = uniform(inserted) else {
+        return mixed_insertion(source, old, inserted, change, verse);
+    };
+    let text = written(inserted, marks.as_ref(), verse)?;
+    if let Some(range) = source_range(source, old, &change.old, marks.as_ref()) {
         return Some((range, text));
     }
     let marks = marks?;
     if change.old.is_empty() {
         let at = plain_boundary(source, old, change.old.start)?;
-        return Some((at..at, delimited(&text, marks)));
+        return Some((at..at, insertion(inserted, &marks, verse)));
     }
-    marking(source, &old[change.old.clone()], inserted, marks)
+    if marks.has_extras() {
+        return None;
+    }
+    marking(source, &old[change.old.clone()], inserted, &marks, verse)
+}
+
+/// New text that carries more than one set of marks, written where no mark is open: each stretch
+/// with its own.
+fn mixed_insertion(
+    source: &str,
+    old: &[Atom],
+    inserted: &[Marked],
+    change: &Change,
+    verse: bool,
+) -> Option<(Range<usize>, String)> {
+    if !change.old.is_empty() {
+        return None;
+    }
+    let at = plain_boundary(source, old, change.old.start)?;
+    let mut text = String::new();
+    for group in inserted.chunk_by(|a, b| a.1 == b.1) {
+        text.push_str(&insertion(group, &group[0].1, verse));
+    }
+    Some((at..at, text))
+}
+
+/// New text with marks, written where no mark is open: the marks around it.
+fn insertion(inserted: &[Marked], marks: &Marks, verse: bool) -> String {
+    let run = run_of(inserted.iter().map(|(ch, _)| *ch).collect(), marks);
+    let guard = guard_of(std::slice::from_ref(&run), verse);
+    marked(&run, 0, &Breaks::new(), guard)
+}
+
+/// The inserted characters as source: escaped, except inside a code span, where nothing is and a
+/// tick or a line ending cannot be written at all.
+fn written(inserted: &[Marked], marks: Option<&Marks>, verse: bool) -> Option<String> {
+    if marks.is_some_and(|m| m.code) {
+        let raw = inserted
+            .iter()
+            .all(|(ch, _)| !matches!(ch, '`' | '\n' | '\r'));
+        return raw.then(|| inserted.iter().map(|(ch, _)| *ch).collect());
+    }
+    Some(
+        inserted
+            .iter()
+            .map(|(ch, _)| escaped_in(*ch, verse))
+            .collect(),
+    )
 }
 
 /// A stretch that gains or loses bold or italic: the marks go around it, or the marks around it go,
@@ -554,33 +938,52 @@ fn marking(
     source: &str,
     removed: &[Atom],
     inserted: &[Marked],
-    marks: (bool, bool),
+    marks: &Marks,
+    verse: bool,
 ) -> Option<(Range<usize>, String)> {
     let (first, last) = (removed.first()?, removed.last()?);
-    let have = (first.bold, first.italic);
-    if !removed.iter().all(|atom| (atom.bold, atom.italic) == have) {
+    let have = first.marks.emphasis();
+    if !removed
+        .iter()
+        .all(|atom| atom.marks == first.marks && !atom.marks.has_extras())
+    {
         return None;
     }
     let range = first.src.start..last.src.end;
-    let unchanged = removed
-        .iter()
-        .map(|atom| atom.ch)
-        .eq(inserted.iter().map(|&(ch, _, _)| ch));
-    let inner: String = if unchanged {
-        source[range.clone()].to_owned()
-    } else {
-        inserted.iter().map(|&(ch, _, _)| escaped(ch)).collect()
-    };
-    if let Some(extra) = added(have, marks) {
+    let inner = inner_source(source, &range, removed, inserted, verse);
+    let now = marks.emphasis();
+    if let Some(extra) = added(have, now) {
         let edges = [first.ch, last.ch, inserted.first()?.0, inserted.last()?.0];
         let spaced = edges.iter().any(|ch| ch.is_whitespace());
         return (!spaced).then(|| (range, delimited(&inner, extra)));
     }
-    if marks != (false, false) {
+    if now != (false, false) {
         return None;
     }
     let around = around(source, &range, have)?;
     Some((around, inner))
+}
+
+/// What goes between the marks of a stretch: its own bytes when its text did not change.
+fn inner_source(
+    source: &str,
+    range: &Range<usize>,
+    removed: &[Atom],
+    inserted: &[Marked],
+    verse: bool,
+) -> String {
+    let unchanged = removed
+        .iter()
+        .map(|atom| atom.ch)
+        .eq(inserted.iter().map(|(ch, _)| *ch));
+    if unchanged {
+        source[range.clone()].to_owned()
+    } else {
+        inserted
+            .iter()
+            .map(|(ch, _)| escaped_in(*ch, verse))
+            .collect()
+    }
 }
 
 /// The bytes from the mark before a stretch to the mark after it, when the stretch is all that the
@@ -620,7 +1023,7 @@ fn delimited(inner: &str, (bold, italic): (bool, bool)) -> String {
 
 /// Where text with marks may be written in the source before atom `at`: outside any emphasis.
 fn plain_boundary(source: &str, old: &[Atom], at: usize) -> Option<usize> {
-    let plain = |atom: &&Atom| !atom.bold && !atom.italic;
+    let plain = |atom: &&Atom| atom.marks.is_plain();
     let before = at.checked_sub(1).map(|k| &old[k]).filter(plain);
     let after = old.get(at).filter(plain);
     if let Some(atom) = before {
@@ -634,36 +1037,35 @@ fn plain_boundary(source: &str, old: &[Atom], at: usize) -> Option<usize> {
     }
 }
 
-fn uniform(inserted: &[Marked]) -> Option<Option<(bool, bool)>> {
-    let Some(&(_, bold, italic)) = inserted.first() else {
+fn uniform(inserted: &[Marked]) -> Option<Option<Marks>> {
+    let Some((_, first)) = inserted.first() else {
         return Some(None);
     };
     inserted
         .iter()
-        .all(|&(_, b, i)| b == bold && i == italic)
-        .then_some(Some((bold, italic)))
+        .all(|(_, marks)| marks == first)
+        .then(|| Some(first.clone()))
 }
 
 fn source_range(
     source: &str,
     old: &[Atom],
     removed: &Range<usize>,
-    marks: Option<(bool, bool)>,
+    marks: Option<&Marks>,
 ) -> Option<Range<usize>> {
-    let of = |atom: &Atom| (atom.bold, atom.italic);
     if !removed.is_empty() {
         let (first, last) = (&old[removed.start], &old[removed.end - 1]);
-        let same = marks.is_none_or(|m| m == of(first));
+        let same = marks.is_none_or(|m| *m == first.marks);
         return same.then_some(first.src.start..last.src.end);
     }
     let marks = marks?;
     let prev = removed.start.checked_sub(1).map(|k| &old[k]);
     let next = old.get(removed.start);
-    let at = if let Some(prev) = prev.filter(|p| of(p) == marks) {
+    let at = if let Some(prev) = prev.filter(|p| p.marks == *marks) {
         prev.src.end
-    } else if let Some(next) = next.filter(|n| of(n) == marks) {
+    } else if let Some(next) = next.filter(|n| n.marks == *marks) {
         next.src.start
-    } else if old.is_empty() && marks == (false, false) {
+    } else if old.is_empty() && marks.is_plain() {
         source.len()
     } else {
         return None;
@@ -672,59 +1074,156 @@ fn source_range(
 }
 
 pub(crate) fn escaped(ch: char) -> String {
+    escaped_in(ch, false)
+}
+
+/// A character as source: escaped when it would read as a mark, and a line break written as a space,
+/// except in verse, where it is written as the newline it shows as.
+fn escaped_in(ch: char, verse: bool) -> String {
     match ch {
         '\\' | '*' | '_' | '`' => format!("\\{ch}"),
+        '\n' if verse => "\n".to_owned(),
         '\n' | '\r' => " ".to_owned(),
         _ => ch.to_string(),
     }
 }
 
-fn serialize(runs: &[Run], breaks: &Breaks) -> String {
+/// What typed text needs escaping beyond the usual so that it does not read back as a mark: `~~`
+/// as strike-through, and `](` as the end of a link.
+#[derive(Clone, Copy)]
+struct Guard {
+    tildes: bool,
+    brackets: bool,
+    verse: bool,
+}
+
+fn guard_of(runs: &[Run], verse: bool) -> Guard {
+    let text: String = runs
+        .iter()
+        .filter(|run| !run.code)
+        .map(|run| run.text.as_str())
+        .collect();
+    Guard {
+        tildes: text.contains("~~"),
+        brackets: text.contains("]("),
+        verse,
+    }
+}
+
+fn escaped_with(ch: char, guard: Guard) -> String {
+    match ch {
+        '~' if guard.tildes => "\\~".to_owned(),
+        '[' | ']' if guard.brackets => format!("\\{ch}"),
+        _ => escaped_in(ch, guard.verse),
+    }
+}
+
+fn serialize(runs: &[Run], breaks: &Breaks, place: Place) -> String {
+    let guard = guard_of(runs, place.verse());
     let mut offset = 0;
     let text: String = runs
         .iter()
         .map(|run| {
-            let written = marked(run, offset, breaks);
+            let written = marked(run, offset, breaks, guard);
             offset += run.text.chars().count();
             written
         })
         .collect();
-    protect_block_start(text)
+    match place {
+        Place::Line => text,
+        Place::Paragraph => protect_block_start(text),
+        Place::Verse => text
+            .split('\n')
+            .map(|line| protect_block_start(line.to_owned()))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    }
 }
 
-fn marked(run: &Run, offset: usize, breaks: &Breaks) -> String {
-    let core = run.text.trim();
-    let mark = match (run.bold, run.italic) {
-        _ if core.is_empty() => "",
+fn emphasis_mark(bold: bool, italic: bool) -> &'static str {
+    match (bold, italic) {
         (true, true) => "***",
         (true, false) => "**",
         (false, true) => "*",
         (false, false) => "",
-    };
-    if mark.is_empty() {
-        return spelled(&run.text, offset, breaks);
+    }
+}
+
+fn marked(run: &Run, offset: usize, breaks: &Breaks, guard: Guard) -> String {
+    let core = run.text.trim();
+    let bare = !(run.bold || run.italic || run.strike || run.code || run.link.is_some());
+    if core.is_empty() || bare {
+        return spelled(&run.text, offset, breaks, guard);
     }
     let start = run.text.len() - run.text.trim_start().len();
     let (lead, tail) = (&run.text[..start], &run.text[start + core.len()..]);
     let at_core = offset + lead.chars().count();
     let at_tail = at_core + core.chars().count();
-    format!(
-        "{}{mark}{}{mark}{}",
-        spelled(lead, offset, breaks),
-        spelled(core, at_core, breaks),
-        spelled(tail, at_tail, breaks)
-    )
+    let inner = if run.code {
+        code_text(core)
+    } else {
+        spelled(core, at_core, breaks, guard)
+    };
+    let (strike, emphasis) = (
+        if run.strike { "~~" } else { "" },
+        emphasis_mark(run.bold, run.italic),
+    );
+    let wrapped = format!("{strike}{emphasis}{inner}{emphasis}{strike}");
+    let (lead, tail) = (
+        spelled(lead, offset, breaks, guard),
+        spelled(tail, at_tail, breaks, guard),
+    );
+    match &run.link {
+        Some(url) => format!("[{lead}{wrapped}{tail}]({})", destination_text(url)),
+        None => format!("{lead}{wrapped}{tail}"),
+    }
+}
+
+/// A code span around `core`: ticks one longer than the longest run inside, and a space on each side
+/// when the text begins or ends with a tick.
+fn code_span_text(core: &str) -> (String, bool) {
+    let longest = core
+        .split(|c| c != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or_default();
+    let ticks = "`".repeat(longest + 1);
+    (ticks, core.starts_with('`') || core.ends_with('`'))
+}
+
+fn code_text(core: &str) -> String {
+    let (ticks, pad) = code_span_text(core);
+    let space = if pad { " " } else { "" };
+    format!("{ticks}{space}{core}{space}{ticks}")
+}
+
+/// A link destination as written: bare when it can be, between angle brackets when it has spaces or
+/// unbalanced parentheses.
+fn destination_text(url: &str) -> String {
+    let mut depth = 0_i32;
+    let balanced = url.chars().all(|c| {
+        depth += i32::from(c == '(') - i32::from(c == ')');
+        depth >= 0
+    }) && depth == 0;
+    let bare = balanced
+        && !url.starts_with('<')
+        && !url.chars().any(|c| c.is_whitespace() || c.is_control());
+    if bare {
+        url.to_owned()
+    } else {
+        format!("<{url}>")
+    }
 }
 
 /// The text as source: each character escaped, and each space that stands for a line ending the
 /// paragraph keeps written as that line ending.
-fn spelled(text: &str, offset: usize, breaks: &Breaks) -> String {
+fn spelled(text: &str, offset: usize, breaks: &Breaks, guard: Guard) -> String {
     text.chars()
         .enumerate()
         .map(|(n, ch)| {
             breaks
                 .get(&(offset + n))
-                .map_or_else(|| escaped(ch), Clone::clone)
+                .map_or_else(|| escaped_with(ch, guard), Clone::clone)
         })
         .collect()
 }

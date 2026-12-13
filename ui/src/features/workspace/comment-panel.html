@@ -39,6 +39,7 @@
     @for (card of store.visible(); track card.comment.id) {
       <vv-comment-card [card]="card" />
     }
+    <vv-comments-nothing />
     @if (store.detached().length) {
       <button type="button" class="review-detached" [attr.aria-expanded]="store.showDetached()"
         (click)="store.showDetached.update(toggle)">

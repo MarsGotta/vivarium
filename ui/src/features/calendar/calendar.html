@@ -1,10 +1,10 @@
 <main class="calendar" [attr.aria-label]="copy.heading">
   @if (layout(); as shown) {
     @if (empty()) {
-      <ki-empty-state class="message empty" icon-name="calendar-check" [heading]="copy.empty" role="status">{{ copy.emptyBody }}</ki-empty-state>
+      <ki-empty-state class="message empty" icon-name="calendar-check" [heading]="emptyHeading()" role="status">{{ emptyBody() }}</ki-empty-state>
     } @else {
       <div class="scroll">
-        <p class="vv-meta note">{{ copy.note }}</p>
+        <p class="vv-meta note">{{ note() }}</p>
         @for (month of shown.months; track month.key) {
           <section class="month" [attr.aria-label]="month.label">
             <h2 class="month-title">{{ month.label }}</h2>

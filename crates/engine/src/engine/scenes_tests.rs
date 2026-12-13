@@ -33,9 +33,7 @@ fn ask(run: &Run, name: &str, arguments: Value) -> Result<Value, Box<dyn std::er
 }
 
 fn block_id(block: &Block) -> String {
-    match block {
-        Block::Paragraph { id, .. } | Block::Fixed { id, .. } => id.clone(),
-    }
+    block.id().to_owned()
 }
 
 /// The part opened, split after its first paragraph: the scenes it has now.
@@ -66,10 +64,7 @@ fn edits_with(view: &BranchView, from: &str, to: &str) -> Vec<BlockEdit> {
                     runs,
                 }
             }
-            Block::Fixed { id, text, .. } => BlockEdit::Fixed {
-                id: id.clone(),
-                text: text.clone(),
-            },
+            other => other.clone().unchanged_edit(),
         })
         .collect()
 }

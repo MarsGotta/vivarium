@@ -1,7 +1,6 @@
 ---
 type: Branch
 x-vivarium-level: part
-title: El bar
 status: draft
 x-vivarium-order: 3
 x-vivarium-moves:

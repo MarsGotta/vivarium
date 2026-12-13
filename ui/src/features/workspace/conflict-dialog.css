@@ -84,6 +84,13 @@ ki-dialog .versions {
   margin: 12px 0 0;
 }
 
+.version .rich {
+  font-family: var(--vv-font-ui);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink);
+}
+
 .version p,
 .note {
   margin: 0;

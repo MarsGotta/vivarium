@@ -1,0 +1,52 @@
+:host {
+  display: contents;
+}
+
+dt, dd {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--vv-line);
+}
+
+dt {
+  color: var(--vv-ink-3);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+input, textarea {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  width: 100%;
+  box-sizing: border-box;
+  caret-color: var(--vv-moss);
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--vv-ink-3);
+  opacity: 1;
+}
+
+input:focus-visible, textarea:focus-visible {
+  outline: 1px solid var(--vv-moss);
+  outline-offset: 3px;
+  border-radius: var(--vv-r-sm);
+}
+
+textarea {
+  display: block;
+  field-sizing: content;
+  min-height: 1lh;
+  resize: none;
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

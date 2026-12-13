@@ -151,3 +151,108 @@ Feature: Bringing in a folder as a real author keeps it
       When the migration ends
       Then the root links to the archived note and the project health lists no broken link for it
       And the link to the file that does not exist is left as written and stays a warning
+
+  Rule: A file that had a front matter of its own brings in one front matter, never a second one in the text
+
+    @brief:bring-in-real-folders @id:real-16 @assumed
+    Scenario: The front matter of a source file is folded into Vivarium's and never shown as prose
+      Given the outline, the tone and the Zeed of the folder start with a front matter of their own, such as "type: Escaleta" and "title: "Escaleta"", and the voice skill holds a second front matter after its first
+      When the migration ends
+      Then each document made of them has one front matter, with Vivarium's "type" and keys first
+      And the source's other keys follow in their order and with their bytes, and a source "title" stands when Vivarium sets none
+      And no front matter shows in the text of the document, of the voice or of the practice guide
+      And the original stays in the archive with its bytes
+
+  # The whole author space, not only the novel (2026-12-13). The labelling guide the product owner wrote for the
+  # author's own agent is the contract; the choices below that it does not say are marked @assumed.
+
+  @assumed
+  Rule: The plan shows every work the space holds, with its kit and its name, and the name of the space, before anything is written
+
+    @brief:bring-in-real-folders @id:real-17
+    Scenario: Each folder of «obras/» is a work, and the plan shows which kit and which name it gets
+      Given the prepared author space "fixtures/labelled-space" holds a novel in the author's own format, the folders "obras/poemas/", "obras/cuentos/" and "obras/prosa-poetica/", and a loose text labelled as a work
+      When the author opens "Traer un árbol existente"
+      Then the plan lists the novel, "Poemas" as «Poemario» by the name of its folder, "Cuentos del puerto" as «Texto breve» by its own label, "Prosa poetica" as «Texto breve» by the name of its folder and the loose text as a work of one text
+      And the plan says «Noria» for the space, from the label in the space's own marker, or else from its folder's name made readable and never from "AGENTS.md", and nothing in the folder was written
+
+    @brief:bring-in-real-folders @id:real-18
+    Scenario: A folder no label and no word of a kit names is asked for its kit
+      Given "obras/varios/" has no «tipo_de_obra» and its name is none of the words of a kit
+      When the author opens the plan
+      Then that work asks for its kit and the confirm button stays disabled until the author chooses one
+
+    @brief:bring-in-real-folders @id:real-19
+    Scenario: Two files that may be the same text are listed for the author to decide
+      Given "obras/Te vi aparecer.md" and "obras/prosa-poetica/te-vi-aparecer.md" have the same text, and then different text
+      When the author opens the plan
+      Then the pair is listed with whether the text is the same, and the loose one is left out by default only when it is
+      And a pair of different texts brought in together waits for a decision
+
+    @brief:bring-in-real-folders @id:real-20
+    Scenario: Confirming the plan names the space, converts each folder of texts and leaves what is not hers to touch
+      Given the author confirms the plan
+      When the conversions end
+      Then "vivarium.yml" holds the name of the space, each folder of texts is a work of its kit whose texts are branches with their own bytes and whose originals are archived, and each can be undone
+      And "marca/", "redes/", "output/", "AGENTS.md", "escritura/", "origen.md" and "obras/README.md" are byte for byte as they were
+
+  @assumed
+  Rule: A label the author writes says what a file or a section is, and wins over what the names suggest
+
+    @brief:bring-in-real-folders @id:real-21
+    Scenario: «vivarium.tipo» in a file's front matter says what the file is
+      Given files of the bible labelled «relación» with «entre», «secreto» with «lo_saben» and «no_lo_saben», «lugar» with «alias» and «ignorar»
+      When the migration ends
+      Then the relationship is between the two characters it names, the secret says who knows it and who does not, the place answers to its aliases and the ignored file makes no root and stays where it was
+
+    @brief:bring-in-real-folders @id:real-22
+    Scenario: A comment under a heading marks its section: characters, a relationship, a reference or nothing
+      Given the sections of a cast file carry «personajes», «relación entre=…», «referencia» and «ignorar»
+      When the migration ends
+      Then each row of the marked table is a character with its columns as fields, the pair is a relationship, the reference stays one and the ignored section makes no root
+
+    @brief:bring-in-real-folders @id:real-23
+    Scenario: Without a label, a pair of known characters is a relationship, and a table is not a list of characters
+      Given a section and a file named «A y B» whose two names are characters the folder knows, and a table of people with no marker
+      When the migration ends
+      Then the pair is a relationship between them and its file is that relationship's body, and the table makes no character of each row
+
+    @brief:bring-in-real-folders @id:real-24
+    Scenario: The words of the plan's state column and its dates give each part its state
+      Given the plan says «Publicada» with a day, «Programada» with a day, «Aprobada» and «Borrador» for parts of a chapter
+      When the migration ends
+      Then the parts are published with that day, scheduled for that day, approved and draft, and a scheduled part with no day is only approved
+
+    @brief:bring-in-real-folders @id:real-25
+    Scenario: A comment under a chapter heading says who tells it, and «nota» comments leave the prose
+      Given a chapter heading is followed by «<!-- vivarium: punto de vista = X -->» and a paragraph by «<!-- nota: … -->»
+      When the migration ends
+      Then the chapter's point of view is the root of X, and the note is in «notes.md» and not in the prose
+
+    @brief:bring-in-real-folders @id:real-26
+    Scenario: An entry of the retired list says what it is and who it is about
+      Given an entry of the list says «tipo: saber», «quien» and «hasta»
+      When the migration ends
+      Then it is an entry of «Quién sabe qué» that says who it is about and until when, and its phrases are still looked for
+
+  @assumed
+  Rule: The author's guides of the craft are read by the chat where they are
+
+    @brief:bring-in-real-folders @id:real-27
+    Scenario: The files of «escritura/» and «origen.md» are listed with the skills and read whole, and nothing else of the space is
+      Given the space holds "escritura/guia-narrativa.md", "origen.md", "AGENTS.md" and "marca/guia.md"
+      When the chat lists the skills and reads each of those files by name
+      Then it gets the two guides, and «AGENTS.md» and «marca/guia.md» are refused
+      And Ajustes shows each guide among the skills with the same modes, and no file moved
+
+    @brief:bring-in-real-folders @id:real-28
+    Scenario: «arco», «grupo» and «motivo» are the types the kit declares, and a reference when it declares none
+      Given files of the bible labelled «arco», «grupo» and «motivo» in a work of the narrative kit
+      When the migration ends
+      Then the «arco» is an Arc root, the «grupo» and the «motivo» are references, and the proposal says that this kind of work has no such type
+
+    @brief:bring-in-real-folders @id:real-29
+    Scenario: «no_lo_saben» is the root's unknown-by field, which the knowledge ledger and the scene checks read
+      Given a secret labelled with «lo_saben» and «no_lo_saben»
+      When the migration ends
+      Then the secret's known-by and unknown-by fields name those characters' roots

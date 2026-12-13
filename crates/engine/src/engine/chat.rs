@@ -224,7 +224,7 @@ impl Engine {
         let mut conversation = load(&file, id)?;
         chat::DocumentDecision {
             work,
-            kit: &self.kit,
+            kit: self.kit_for(work.path()),
             types: self.root_types_for(work.path()),
             store: &mut state.store,
         }
@@ -257,7 +257,7 @@ impl Engine {
                     .as_ref()
                     .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
                     .ok_or_else(|| EngineError::NotFound(branch_id.clone()))?;
-                let branch = tree::scan_open(work, &self.kit)
+                let branch = tree::scan_open(work, &self.work_kit(work.path()))
                     .into_iter()
                     .find(|node| node.id == branch_id)
                     .map(|node| ChatBranch {
@@ -298,6 +298,7 @@ impl WorkServer {
             || self.close.as_ref().is_some_and(AgentRun::active)
             || self.migration.as_ref().is_some_and(AgentRun::active)
             || self.canon.as_ref().is_some_and(AgentRun::active)
+            || self.presence.as_ref().is_some_and(AgentRun::active)
             || self
                 .draft
                 .as_ref()
@@ -531,7 +532,11 @@ impl ConversationWriter {
         if turn.selection.is_none() && revision != raw.revision {
             return Err(EngineError::ExternalEditConflict);
         }
-        let document = Document::parse(String::from_utf8(bytes).map_err(std::io::Error::other)?);
+        let verse = crate::tree::is_verse(self.work.path(), &turn.branch.id);
+        let document = Document::parse_as(
+            String::from_utf8(bytes).map_err(std::io::Error::other)?,
+            verse,
+        );
         let prose = CommentProse::new(&document);
         let range = ChatAnchor::proposal_range(
             turn.selection.as_ref(),

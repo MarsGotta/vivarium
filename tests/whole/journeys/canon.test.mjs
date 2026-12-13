@@ -1,4 +1,4 @@
-// gdd:canon-1 canon-2 canon-3 canon-4 canon-5 canon-6
+// gdd:canon-1 canon-2 canon-3 canon-4 canon-5 canon-6 canon-9
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import {
 } from '../support/canon.mjs';
 import { openRoot } from '../support/roots.mjs';
 import { snapshot, snapshotDiff, text } from '../support/space.mjs';
+import { sizeViewport } from '../support/design-page.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
 const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.includes('/.vivarium/')));
@@ -87,4 +88,101 @@ test('canon-5 · a root links to its canon lines and the link opens Canon with t
   await browser.execute(() => document.querySelector('vv-root-canon ki-button').shadowRoot.querySelector('button').click());
   await eventually(() => hits(browser), (found) => found.length === 3, { message: 'the lines of Nora Vance' });
   assert.ok((await hits(browser)).every((hit) => hit.who.includes('NORA')));
+}));
+
+const LONG_LINES = 1400;
+const longTranscript = () => Buffer.from(Array.from({ length: LONG_LINES }, (_, index) => `${index % 2 ? 'IRIS' : 'NORA'}: Línea número ${index + 1} de la transcripción larga.`).join('\n'));
+
+const boxOf = (browser, selector) => browser.execute((query) => {
+  const box = document.querySelector(query)?.getBoundingClientRect();
+  return box ? { top: box.top, bottom: box.bottom, left: box.left, right: box.right, height: box.height } : null;
+}, selector);
+
+// canon-9 (assumed): a long document scrolls on its own, the open document is marked as the navigator marks its row, and the
+// column of documents shows all of its text, at the window's size.
+test('canon-9 · a long transcript scrolls to its line 1000 while the search and the header stay, and the left column is whole', () => inCanon(async (browser) => {
+  await sizeViewport(browser, 1440, 900);
+  await openCanon(browser);
+  await chooseFile(browser, 'Larga.txt', longTranscript(), 'text/plain');
+  await eventually(() => documents(browser), (names) => names.length === 2, { message: 'the imported document' });
+  await eventually(() => lines(browser), (shown) => shown.length > 0 && shown[0].said.startsWith('Línea número 1 '), { message: 'the long document' });
+
+  // Drawn in steps: the first screen never builds all the lines.
+  const drawn = (await lines(browser)).length;
+  assert.ok(drawn < LONG_LINES / 2, `${drawn} lines are drawn at first`);
+
+  // The lines scroll on their own; the search bar and the header keep their place.
+  const finderBefore = await boxOf(browser, 'vv-canon-finder .finder');
+  const headBefore = await boxOf(browser, 'vv-canon-reader .head');
+  const scroller = await browser.execute(() => {
+    const lines = document.querySelector('vv-canon-reader .lines');
+    return { scrolls: lines.scrollHeight > lines.clientHeight, clips: getComputedStyle(lines).overflowY };
+  });
+  assert.equal(scroller.scrolls, true, 'the lines area is taller than its window');
+  assert.equal(scroller.clips, 'auto');
+  await eventually(() => browser.execute(() => {
+    const lines = document.querySelector('vv-canon-reader .lines');
+    const target = document.getElementById('canon-l1000');
+    if (!target) {
+      lines.scrollTop = lines.scrollHeight;
+      return null;
+    }
+    target.scrollIntoView({ block: 'center' });
+    const box = target.getBoundingClientRect();
+    const view = lines.getBoundingClientRect();
+    return box.top >= view.top && box.bottom <= view.bottom ? target.textContent : null;
+  }), (shown) => shown?.includes('Línea número 1000 '), { message: 'line 1,000 in view' });
+  assert.deepEqual(await boxOf(browser, 'vv-canon-finder .finder'), finderBefore, 'the search bar stays in place');
+  assert.deepEqual(await boxOf(browser, 'vv-canon-reader .head'), headBefore, 'the document header stays in place');
+  const outside = await browser.execute(() => [document.scrollingElement.scrollTop, document.querySelector('main.canon').scrollTop]);
+  assert.deepEqual(outside, [0, 0], 'only the lines moved');
+
+  // The reader uses the width the window gives it, to a readable maximum, and leaves no empty band.
+  const width = await browser.execute(() => {
+    const rows = document.querySelector('vv-canon-reader .rows').getBoundingClientRect();
+    const reading = document.querySelector('.reading').getBoundingClientRect();
+    return { rows: rows.width, reading: reading.width, measure: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vv-canon-measure')) };
+  });
+  assert.ok(width.rows >= Math.min(width.reading - 60, width.measure) - 1, JSON.stringify(width));
+
+  // The open document is marked as the navigator marks its selected row.
+  const marked = await browser.execute(() => {
+    const on = [...document.querySelectorAll('vv-canon-list .document[aria-current]')];
+    const style = getComputedStyle(on[0]);
+    const probe = document.createElement('a');
+    probe.className = 'vv-row';
+    probe.setAttribute('aria-current', 'page');
+    document.body.append(probe);
+    const row = getComputedStyle(probe);
+    const same = { background: style.backgroundColor === row.backgroundColor, color: style.color === row.color, weight: style.fontWeight === row.fontWeight };
+    probe.remove();
+    return { titles: on.map((item) => item.querySelector('.title').textContent.trim()), current: on.map((item) => item.getAttribute('aria-current')), same };
+  });
+  assert.deepEqual(marked.titles, ['larga']);
+  assert.deepEqual(marked.current, ['page']);
+  assert.deepEqual(marked.same, { background: true, color: true, weight: true });
+  await browser.execute(() => document.querySelector('vv-canon-list .document:not([aria-current])').click());
+  await eventually(() => browser.execute(() => document.querySelector('vv-canon-list .document[aria-current] .title')?.textContent.trim()),
+    (title) => title === 'La noche de las luces', { message: 'the mark follows the chosen document' });
+
+  // The left column shows every character of its text: nothing is cut at its edges.
+  const clipped = await browser.execute(() => {
+    const column = document.querySelector('vv-canon-list').getBoundingClientRect();
+    const cut = [];
+    const walker = document.createTreeWalker(document.querySelector('vv-canon-list'), NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const box of range.getClientRects()) {
+        if (box.width && (box.left < column.left - 0.5 || box.right > column.right + 0.5)) cut.push(node.textContent.trim().slice(0, 24));
+      }
+    }
+    const scrolled = document.querySelector('vv-canon-list').scrollLeft + document.querySelector('.documents').scrollLeft;
+    const labels = ['.vv-eyebrow', '.import ki-button'].map((query) => document.querySelector(`vv-canon-list ${query}`).getBoundingClientRect().left - column.left);
+    return { cut, scrolled, labels };
+  });
+  assert.deepEqual(clipped.cut, [], 'text outside the column');
+  assert.equal(clipped.scrolled, 0);
+  assert.ok(clipped.labels.every((gap) => gap >= 8), `the text keeps its padding: ${clipped.labels}`);
 }));

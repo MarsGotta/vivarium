@@ -30,8 +30,8 @@ export class RetiredStore {
     this.findings.set([]);
   }
 
-  /** «Ver la decisión»: the decision's own page, with where its old version is still told. */
+  /** «Ver la decisión»: its entry in the Cuaderno, with where its old version is still told. */
   open(finding: RetiredFinding): void {
-    void this.work.enterRoots(() => this.work.roots.open(finding.decisionId));
+    void this.work.openNotebook(finding.decisionId);
   }
 }

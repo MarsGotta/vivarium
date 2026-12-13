@@ -19,7 +19,7 @@
           @if (works().length > 0) {
             <ki-button variant="primary" size="sm" (click)="newTree.emit('new')"><ki-icon slot="start" name="plus" />{{ copy.newTree }}</ki-button>
           }
-          @if (works().length > 0 && migration.candidates().length > 0) {
+          @if (works().length > 0 && migration.available()) {
             <ki-button variant="secondary" size="sm" (click)="migration.start()">{{ copy.bringIn }}</ki-button>
           }
         </div>

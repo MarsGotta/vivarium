@@ -44,6 +44,7 @@ export function fakeClaude({ state = 'connected', review = 'success', useZsh = f
     set,
     read: (name) => readFileSync(path.join(folder, name), 'utf8'),
     saw: (name) => existsSync(path.join(folder, name)),
+    write: (name, text) => writeFileSync(path.join(folder, name), text),
     resume: () => writeFileSync(path.join(folder, 'resume'), ''),
     finish: () => writeFileSync(path.join(folder, 'finish'), ''),
     close() {

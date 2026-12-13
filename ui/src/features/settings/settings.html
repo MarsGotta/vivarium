@@ -19,8 +19,10 @@
         @case ('connections') { <vv-connections-settings /> }
         @case ('models') { <vv-models-settings (connect)="section.set('connections')" /> }
         @case ('voice') { <vv-voice-settings /> }
+        @case ('skills') { <vv-skills-settings /> }
         @case ('dictation') { <vv-dictation-settings /> }
         @case ('spelling') { <vv-spelling-settings /> }
+        @case ('types') { <vv-types-settings /> }
         @case ('space') { <vv-space-settings /> }
         @default { <vv-appearance-settings /> }
       }

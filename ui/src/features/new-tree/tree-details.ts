@@ -12,7 +12,10 @@ import type { KitChoice } from '../../engine/bindings';
   styleUrls: ['../../styles/wizard.css', './tree-details.css'],
 })
 export class TreeDetails {
+  /** Every kit, the one that is chosen among them. */
+  readonly kits = input<readonly KitChoice[]>([]);
   readonly kit = input<KitChoice>();
+  readonly kitChosen = output<KitChoice>();
   readonly name = model.required<string>();
   readonly form = model.required<string>();
   readonly ready = input.required<boolean>();

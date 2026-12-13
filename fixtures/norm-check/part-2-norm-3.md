@@ -1,7 +1,6 @@
 ---
 type: Branch
 x-vivarium-level: part
-title: "La marea"
 status: draft
 x-vivarium-order: 2
 ---

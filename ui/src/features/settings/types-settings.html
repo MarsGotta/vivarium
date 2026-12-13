@@ -1,0 +1,41 @@
+<section>
+  <h2>{{ copy.heading }}</h2>
+  <span class="intro">{{ copy.intro }}</span>
+  @if (works.hasValue() && works.value().length > 0) {
+    <ki-select size="sm" [label]="copy.work" [value]="work() ?? ''" (change)="pick($event)">
+      @for (item of works.value(); track item.id) {
+        <ki-option [value]="item.id">{{ item.title }}</ki-option>
+      }
+    </ki-select>
+    @if (types.hasValue() && types.value()) {
+      @for (entry of list(); track entry.info.id) {
+        <div class="type" [attr.data-type]="entry.info.id">
+          <div class="about">
+            <span class="name">{{ entry.info.label }}</span>
+            <span class="vv-meta">{{ origin(entry) }} · {{ use(entry) }}@if (flags(entry.info)) { · {{ flags(entry.info) }}}</span>
+          </div>
+          <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="edit(entry)">{{ copy.edit }}</ki-button>
+          @if (entry.origin !== 'kit') {
+            <ki-button variant="quaternary" size="xs" [disabled]="busy() || !canRemove(entry)" (click)="remove(entry)">
+              {{ entry.origin === 'changed' ? copy.revert : copy.remove }}
+            </ki-button>
+          }
+          @if (entry.origin === 'custom' && entry.inUse > 0) {
+            <span class="vv-meta wide">{{ copy.removeBlocked }}</span>
+          }
+        </div>
+      }
+      @if (!editing()) {
+        <div><ki-button variant="secondary" size="sm" (click)="add()">{{ copy.add }}</ki-button></div>
+      }
+    } @else {
+      <p class="vv-meta" role="status">{{ types.error() ? copy.failed : copy.loading }}</p>
+    }
+    @if (editing(); as draft) {
+      <vv-type-form [draft]="draft" [others]="others()" [busy]="busy()" [problem]="problem()"
+        (edited)="editing.set($event)" (saved)="save()" (cancelled)="cancel()" />
+    }
+  } @else {
+    <p class="vv-meta" role="status">{{ copy.noWorks }}</p>
+  }
+</section>

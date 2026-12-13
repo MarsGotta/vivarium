@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, path::Path};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use vivarium_core::{Document, Kit, Level, Status};
+use vivarium_core::{Document, Kit, NodeType, Status};
 
 use crate::{
     payload::{BlockEdit, BranchStatus, RootCatalogue},
@@ -176,12 +176,10 @@ impl Mentions {
     ) -> WorkMetrics {
         let nodes = tree::scan_open(&self.directory, kit);
         let cache = Cache::open(space, &self.directory);
-        let part = kit
-            .publishable_level
-            .as_deref()
-            .and_then(|id| kit.level(id));
-        let group = super::grouping_level(kit);
-        let groups = Groups::new(&nodes, group.map(|level| level.id.as_str()));
+        let part = kit.publishable_type();
+        let group = tree::grouping_type(&nodes);
+        let groups = Groups::new(&nodes);
+        let pairs = self.work_pairs(kit, &catalogue.types, &nodes);
         let mut roots = metric_roots(&catalogue, groups.labels.len());
         let positions = positions_of(&roots);
         let mut parts = Vec::new();
@@ -193,13 +191,15 @@ impl Mentions {
                 cache: cache.as_ref(),
                 trail: &trail,
                 tracked,
-                publishable: part.is_some_and(|level| level.id == node.level.id),
+                pairs: &pairs,
+                index,
+                publishable: kit.is_publishable(&node.level.id),
             };
-            let (edges, craft) = query.read(draft);
-            update_roots(
+            let (edges, scenes, craft) = query.read(draft);
+            tally(
                 &mut roots,
                 &positions,
-                edges,
+                (edges, &scenes),
                 &trail,
                 &groups,
                 &mut together,
@@ -234,7 +234,7 @@ fn positions_of(roots: &[RootTally]) -> BTreeMap<String, usize> {
 }
 
 /// One of a level's words, or nothing when the kit has no such level.
-fn level_text(level: Option<&Level>, word: fn(&Level) -> &String) -> String {
+fn level_text(level: Option<&NodeType>, word: fn(&NodeType) -> &String) -> String {
     level.map_or_else(String::new, |level| word(level).clone())
 }
 
@@ -255,37 +255,60 @@ struct BranchMetrics<'a> {
     cache: Option<&'a Cache>,
     trail: &'a [&'a Node],
     tracked: &'a [String],
+    pairs: &'a super::Pairs,
+    /// The branch's place among the work's nodes.
+    index: usize,
     publishable: bool,
 }
 
 impl BranchMetrics<'_> {
-    fn read(&self, draft: Option<(&str, &str, &Document)>) -> (Vec<super::Edge>, Option<CraftRow>) {
+    /// The branch's edges, one edge for each scene where a relationship happens, and its craft.
+    fn read(
+        &self,
+        draft: Option<(&str, &str, &Document)>,
+    ) -> (Vec<super::Edge>, Vec<super::Edge>, Option<CraftRow>) {
         let Some(node) = self.trail.last() else {
-            return (Vec::new(), None);
+            return (Vec::new(), Vec::new(), None);
         };
         let id = &node.id;
         let Some((revision, source)) = self.mentions.branch_source(id) else {
-            return (Vec::new(), None);
+            return (Vec::new(), Vec::new(), None);
         };
         if let Some((_, _, draft)) =
             draft.filter(|(branch, base, _)| branch == id && base == &revision)
         {
             let edges = self.mentions.document_edges(id, draft);
+            let scenes = super::together::together_edges(
+                self.mentions,
+                self.pairs,
+                self.index,
+                &edges,
+                draft.source(),
+                || draft,
+            );
             let craft = self
                 .publishable
                 .then(|| craft_row(node, self.trail, IndexedCraft::measure(draft, self.tracked)));
-            return (edges, craft);
+            return (edges, scenes, craft);
         }
-        let document = std::cell::LazyCell::new(|| Document::parse(source));
+        let document = std::cell::LazyCell::new(|| Document::parse(source.clone()));
         let document = || &*document;
         let edges = self
             .mentions
             .cached_edges(self.cache, id, &revision, document);
+        let scenes = super::together::together_edges(
+            self.mentions,
+            self.pairs,
+            self.index,
+            &edges,
+            &source,
+            document,
+        );
         let craft = self.publishable.then(|| {
             let craft = indexed_craft(self.cache, id, &revision, self.tracked, document);
             craft_row(node, self.trail, craft)
         });
-        (edges, craft)
+        (edges, scenes, craft)
     }
 }
 
@@ -313,11 +336,7 @@ fn indexed_craft<'a>(
 
 fn craft_row(node: &Node, trail: &[&Node], craft: IndexedCraft) -> CraftRow {
     let label = if let Some(parent) = trail.iter().rev().nth(1) {
-        format!(
-            "{} · {}",
-            parent.level.compact_label_for(parent.number),
-            node.label
-        )
+        format!("{} · {}", parent.compact_label(), node.label)
     } else {
         node.label.clone()
     };
@@ -335,13 +354,14 @@ struct Groups {
 }
 
 impl Groups {
-    fn new(nodes: &[Node], level: Option<&str>) -> Self {
+    fn new(nodes: &[Node]) -> Self {
         let mut labels = Vec::new();
         let mut positions = BTreeMap::new();
+        let is_group = tree::groups_of(nodes);
         for (index, node) in nodes
             .iter()
             .enumerate()
-            .filter(|(_, node)| Some(node.level.id.as_str()) == level)
+            .filter(|(index, _)| is_group[*index])
         {
             positions.insert(node.id.clone(), labels.len());
             labels.push(super::location(&lineage(nodes, index)));
@@ -434,6 +454,49 @@ fn most_together(roots: &[RootTally], together: BTreeMap<(usize, usize), usize>)
     });
     pairs.truncate(5);
     pairs
+}
+
+/// Counts what a branch holds into the roots: the names written in it and the scenes where a
+/// relationship happens.
+fn tally(
+    roots: &mut [RootTally],
+    positions: &BTreeMap<String, usize>,
+    (edges, scenes): (Vec<super::Edge>, &[super::Edge]),
+    trail: &[&Node],
+    groups: &Groups,
+    together: &mut BTreeMap<(usize, usize), usize>,
+) {
+    update_roots(roots, positions, edges, trail, groups, together);
+    record_together(roots, positions, scenes, trail, groups);
+}
+
+/// Counts each scene where a relationship happens as one place it appears. These do not make the two
+/// roots «together» in the pairs: only the names the author wrote do.
+fn record_together(
+    roots: &mut [RootTally],
+    positions: &BTreeMap<String, usize>,
+    scenes: &[super::Edge],
+    trail: &[&Node],
+    groups: &Groups,
+) {
+    if scenes.is_empty() {
+        return;
+    }
+    let location = super::location(trail);
+    let group = groups.containing(trail);
+    let status = if trail
+        .last()
+        .is_some_and(|node| node.saved_status == Some(Status::Stable))
+    {
+        Presence::Published
+    } else {
+        Presence::Draft
+    };
+    for edge in scenes {
+        if let Some(&index) = positions.get(&edge.root) {
+            roots[index].record(&location, group, status);
+        }
+    }
 }
 
 fn update_roots(

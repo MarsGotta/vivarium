@@ -327,7 +327,8 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   // Corrected for norm-check (norm-9: "the title bar's "Comprobar" matches the design canvas"): once that change ships, the
   // title bar also shows "Comprobar" where BarraTitulo.dc.html draws it. `expected.titleBarMay` lists the controls that
   // later changes show: each may follow the crumb, and no other control may.
-  const titleText = (await screen.ui('shownText', 'titleBar')) ?? '';
+  // Corrected for the owner report of 2026-12-12 (trail-1, @assumed): the trail also names the space before the work.
+  const titleText = ((await screen.ui('shownText', 'titleBar')) ?? '').replace(new RegExp(`^\\S+ / (?=${expected.work} )`), '');
   const may = expected.titleBarMay ?? [];
   d.ok(
     'what the title bar shows',
@@ -338,7 +339,7 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   // Copy-1 requires the labeled menu button in addition to the title bar's visible text.
   const required = expected.titleBarRequired ?? [];
   const allowed = [expected.work, ...may, ...required];
-  const others = titleControls.filter((c) => !allowed.includes(c.text));
+  const others = titleControls.filter((c) => !allowed.includes(c.text) && !c.text.startsWith('Biblioteca · '));
   d.ok('the title bar has only the controls that work', others.length === 0, others.map((c) => `<${c.tag}> "${c.text}"`).join(', '));
   for (const label of required) {
     d.equal(`the title bar shows "${label}" once`, titleControls.filter((c) => c.text === label).length, 1);

@@ -1,6 +1,7 @@
 //! What the author decided about the plot, and where the version it replaced is still told.
 //!
-//! A decision is a root of the kit's decision type, so it is the author's own Markdown. The scanner is
+//! A decision is an entry of the work's notebook, or a root of the kit's decision type the author
+//! recorded before the notebook: either way it is the author's own Markdown. The scanner is
 //! deterministic: it looks for the phrases a decision retired in the work's branches, roots and
 //! documents and says where, with the quote. Nothing here asks a model or writes a file.
 
@@ -11,8 +12,9 @@ use ts_rs::TS;
 use vivarium_core::{Kit, RootHeader, find_retired, split};
 
 use crate::kit::DecisionsConfig;
+use crate::notebook::{DECISION, NotebookEntry, read_entries};
 use crate::payload::NodeStatus;
-use crate::roots::{RootSource, root_sources};
+use crate::roots::root_sources;
 use crate::store::Directory;
 use crate::tree;
 
@@ -23,9 +25,11 @@ const DOCUMENTS: [&str; 4] = ["zeed.md", "tone.md", "outline.md", "where-we-are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PlotDecision {
-    /// The root's id in the work.
+    /// The file's id in the work.
     pub id: String,
-    /// The root's title.
+    /// The kind of notebook entry it is: `decision`, or the kind of another entry that keeps phrases.
+    pub kind: String,
+    /// The entry's title.
     pub name: String,
     /// The day it was decided, as the author wrote it.
     pub decided_on: Option<String>,
@@ -111,46 +115,29 @@ pub struct RetiredFinding {
     pub block: u32,
 }
 
-fn decision_of(config: &DecisionsConfig, root: &RootSource) -> Option<PlotDecision> {
-    let parts = split(&root.source);
-    let header = RootHeader::read(parts.front)?;
-    if header.text("type") != Some(config.decision_type.as_str()) {
-        return None;
+impl From<NotebookEntry> for PlotDecision {
+    fn from(entry: NotebookEntry) -> Self {
+        Self {
+            id: entry.id,
+            kind: entry.kind,
+            name: entry.title,
+            decided_on: entry.date,
+            decided_by: entry.decided_by,
+            decision: entry.decision,
+            replaces: entry.replaces,
+            retired_phrases: entry.phrases,
+            retired: entry.retired,
+        }
     }
-    let text = |key: &str| {
-        header
-            .text(key)
-            .map(str::trim)
-            .filter(|text| !text.is_empty())
-            .map(str::to_owned)
-    };
-    let state = header
-        .text(&config.state)
-        .unwrap_or_default()
-        .trim()
-        .to_lowercase();
-    Some(PlotDecision {
-        id: root.id.clone(),
-        name: root.name.clone(),
-        decided_on: text(&config.decided_on),
-        decided_by: text(&config.decided_by),
-        decision: text(&config.decision),
-        replaces: text(&config.replaces),
-        retired_phrases: header
-            .values(&config.retired_phrases)
-            .into_iter()
-            .map(|phrase| phrase.trim().to_owned())
-            .filter(|phrase| !phrase.is_empty())
-            .collect(),
-        retired: config.retired_states.contains(&state),
-    })
 }
 
-/// The decisions the author recorded, by the root's name.
+/// The decisions the author recorded, in the notebook and as roots, by name, with what the other entries
+/// of the notebook retired besides: any entry that keeps phrases is watched, whatever its kind.
 pub(crate) fn plot_decisions(work: &Directory, config: &DecisionsConfig) -> Vec<PlotDecision> {
-    let mut found: Vec<PlotDecision> = root_sources(work)
-        .iter()
-        .filter_map(|root| decision_of(config, root))
+    let mut found: Vec<PlotDecision> = read_entries(work, config)
+        .into_iter()
+        .filter(|entry| entry.kind == DECISION || !entry.phrases.is_empty())
+        .map(PlotDecision::from)
         .collect();
     found.sort_by(|left, right| {
         left.name
@@ -211,7 +198,9 @@ pub(crate) fn places(
         );
     }
     for root in root_sources(work) {
-        if decision_of(config, &root).is_some() {
+        let is_decision = RootHeader::read(split(&root.source).front)
+            .is_some_and(|header| header.text("type") == Some(config.decision_type.as_str()));
+        if is_decision {
             continue;
         }
         push(
@@ -359,7 +348,7 @@ pub(crate) fn proposed(
     } else {
         format!("{decision} · antes: {replaces}")
     };
-    let path = free_path(work, kind, &title);
+    let path = free_path(work, config, &title);
     let said = (title, decision, replaces, phrases);
     let text = decision_text(config, kind, proposal, today, &said);
     Ok(Proposed {
@@ -410,10 +399,11 @@ fn decision_text(
     })
 }
 
-/// Where a new decision goes: its folder and a name no file of the work has.
-fn free_path(work: &Directory, kind: &crate::payload::RootType, title: &str) -> String {
+/// Where a new decision goes: the notebook's folder for decisions and a name no file of the work has.
+fn free_path(work: &Directory, config: &DecisionsConfig, title: &str) -> String {
     let stem = crate::roots::root_slug(title);
-    let directory = format!("roots/{}", kind.folder);
+    let folder = config.decision_kind().folder;
+    let directory = format!("{}/{folder}", crate::notebook::FOLDER);
     let mut path = format!("{directory}/{stem}.md");
     let mut suffix = 2;
     while work.read(Path::new(&path)).is_ok() {

@@ -60,3 +60,8 @@ export function sceneChanged(scene: SceneInfo, fields: { when: string; place: st
     next.present.join('\u0000') !== scene.present.join('\u0000')
   );
 }
+
+/** Whether a scene says anything about itself: when, where, who is there or what kind it is. */
+export function hasSceneData(scene: Pick<SceneInfo, 'when' | 'place' | 'present' | 'kind'>): boolean {
+  return Boolean(scene.when) || Boolean(scene.place) || scene.present.length > 0 || Boolean(scene.kind);
+}

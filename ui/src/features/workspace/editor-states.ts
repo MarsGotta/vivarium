@@ -12,12 +12,14 @@ import { DictateButton } from '../dictation';
   template: `
     <section class="empty-tree" [attr.aria-label]="copy.emptyTree">
       <span class="title">{{ copy.emptyTree }}</span>
-      <span class="body">{{ copy.emptyTreeBody }}</span>
+      <span class="body">{{ body() }}</span>
       <div class="actions">
         <ki-button variant="primary" size="sm" [disabled]="busy()" (click)="create.emit()">
           <ki-icon slot="start" name="plus" />{{ copy.firstBranch }}
         </ki-button>
-        <ki-button variant="quaternary" size="sm" [disabled]="!canAsk()" (click)="outline.emit()">{{ copy.askOutline }}</ki-button>
+        @if (plans()) {
+          <ki-button variant="quaternary" size="sm" [disabled]="!canAsk()" (click)="outline.emit()">{{ copy.askOutline }}</ki-button>
+        }
       </div>
     </section>
   `,
@@ -57,6 +59,10 @@ import { DictateButton } from '../dictation';
 export class EmptyTree {
   readonly busy = input(false);
   readonly canAsk = input(false);
+  /** What a branch of this work can be, in the words of its kit. */
+  readonly body = input('');
+  /** Whether the work's kit plans what is to come, and so has an outline to ask for. */
+  readonly plans = input(true);
   readonly create = output();
   readonly outline = output();
   protected readonly copy = es.editor;

@@ -76,9 +76,12 @@ impl Anchor {
             .find(|(_, block)| block.id == cursor.block_id)
             .ok_or_else(unsafe_placement)?;
         anchor.paragraph = plain(doc, block);
-        TextOffsets::new(&anchor.paragraph)
-            .byte_at(cursor.offset as usize)
-            .ok_or_else(unsafe_placement)?;
+        // A heading, list or table is never cut: the draft goes before it or after it.
+        if block.kind != BlockKind::Rich {
+            TextOffsets::new(&anchor.paragraph)
+                .byte_at(cursor.offset as usize)
+                .ok_or_else(unsafe_placement)?;
+        }
         if matches!(block.kind, BlockKind::Fixed { .. }) && cursor.offset != 0 {
             return Err(unsafe_placement());
         }
@@ -285,15 +288,7 @@ impl Entry {
             .paragraphs
             .iter()
             .filter(|runs| !runs.is_empty())
-            .map(|runs| {
-                runs.iter()
-                    .map(|run| vivarium_core::Run {
-                        text: run.text.clone(),
-                        bold: run.bold,
-                        italic: run.italic,
-                    })
-                    .collect()
-            })
+            .map(|runs| runs.iter().cloned().map(crate::rich::core_run).collect())
             .collect::<Vec<_>>();
         vivarium_core::insert_draft(&open.document, caret, &paragraphs).ok_or_else(unsafe_placement)
     }
@@ -336,6 +331,7 @@ mod tests {
             text: text.to_owned(),
             bold,
             italic: false,
+            ..Default::default()
         }
     }
 

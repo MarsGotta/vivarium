@@ -1,7 +1,6 @@
 ---
 type: Branch
 x-vivarium-level: part
-title: La subida
 status: stable
 x-vivarium-order: 1
 ---

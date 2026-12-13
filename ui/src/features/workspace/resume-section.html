@@ -14,6 +14,10 @@
           @for (piece of paragraph; track $index) {
             @if (piece.branchId; as id) {
               <ki-button variant="quaternary" size="xs" (click)="open(id)">{{ piece.text }}</ki-button>
+            } @else if (piece.bold) {
+              <strong>{{ piece.text }}</strong>
+            } @else if (piece.italic) {
+              <em>{{ piece.text }}</em>
             } @else {{{ piece.text }}}
           }
         </p>

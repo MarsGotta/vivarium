@@ -69,7 +69,7 @@ export function rowKey(key: string, node: BranchNode, expanded: boolean): RowAct
   return MOVES[key] ?? 'none';
 }
 
-export type BranchMenuId = 'open' | 'after' | 'rename' | 'draft' | 'review' | 'publish' | 'outputs' | 'reveal' | 'archive';
+export type BranchMenuId = 'open' | 'after' | 'rename' | 'type' | 'draft' | 'review' | 'publish' | 'outputs' | 'reveal' | 'archive';
 
 /** One entry of the menu a branch row opens. */
 export interface BranchMenuItem {
@@ -126,8 +126,9 @@ export function branchMenu(node: BranchNode, nodes: readonly BranchNode[], ai: M
     ({ id, label, blocked: null, danger: false, separated: false, ...extra });
   const items: BranchMenuItem[] = [
     item('open', copy.open),
-    item('after', fill(copy.after, { new: agree(es.newBranch.new, gender), noun: node.level.noun })),
+    item('after', fill(copy.after, { new: agree(es.newBranch.new, node.typed ? gender : 'feminine'), noun: node.typed ? node.level.noun : 'rama' })),
     item('rename', copy.rename),
+    item('type', copy.type, { blocked: node.status === 'published' ? es.branchType.published : null }),
   ];
   if (node.publishable) items.push(...publishableItems(node, ai, item));
   items.push(item('reveal', copy.reveal, { separated: true }));

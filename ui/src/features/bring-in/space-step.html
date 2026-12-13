@@ -1,0 +1,55 @@
+@if (plan(); as current) {
+  <div class="column">
+    @if (problem(); as shown) {
+      <ki-alert tone="warning" [heading]="problemHeading">{{ shown }}</ki-alert>
+    }
+    <section class="frame" [attr.aria-label]="copy.aria">
+      <div class="head">
+        <h1>{{ copy.title }}</h1>
+        <p>{{ copy.intro }}</p>
+      </div>
+
+      <div class="name">
+        <ki-input #nameInput size="sm" [label]="copy.nameLabel" [attr.label]="copy.nameLabel" [helpText]="copy.nameHint[current.name.source]" [value]="current.name.value" [spellcheck]="false" (change)="setName(nameInput)" />
+      </div>
+
+      <div role="table" [attr.aria-label]="copy.worksTable" class="table">
+        <div role="row" class="work header">
+          <span role="columnheader">{{ copy.columns[0] }}</span><span role="columnheader">{{ copy.columns[1] }}</span><span role="columnheader">{{ copy.columns[2] }}</span><span role="columnheader">{{ copy.columns[3] }}</span>
+        </div>
+        @for (work of current.works; track work.source) {
+          <vv-space-work [work]="work" [kits]="current.kits" />
+        }
+      </div>
+
+      @if (current.duplicates.length > 0) {
+        <div class="duplicates" role="group" [attr.aria-label]="copy.duplicates">
+          <h2>{{ copy.duplicates }}</h2>
+          @for (pair of current.duplicates; track pair.first + pair.second) {
+            <div class="pair">
+              <span class="mono">{{ pair.first }}</span>
+              <span class="mono">{{ pair.second }}</span>
+              <span class="vv-meta">{{ pair.same ? copy.same : copy.differs }}</span>
+              <div class="choices">
+                <ki-button [variant]="pair.decision === pair.first ? 'primary' : 'secondary'" size="xs" (click)="store.decideDuplicate(pair.first, pair.second, pair.first)">{{ leaveOut(pair.first) }}</ki-button>
+                <ki-button [variant]="pair.decision === pair.second ? 'primary' : 'secondary'" size="xs" (click)="store.decideDuplicate(pair.first, pair.second, pair.second)">{{ leaveOut(pair.second) }}</ki-button>
+                <ki-button [variant]="pair.decision === 'both' ? 'primary' : 'secondary'" size="xs" (click)="store.decideDuplicate(pair.first, pair.second, 'both')">{{ copy.both }}</ki-button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="notes">
+        <span class="vv-meta">{{ untouched() }}</span>
+        <span class="vv-meta">{{ guides() }}</span>
+      </div>
+
+      <div class="action">
+        <span class="vv-meta" role="status">{{ store.notice() ?? (current.ready ? copy.ready : copy.pending) }}</span>
+        <ki-button variant="quaternary" size="sm" (click)="store.close()">{{ back }}</ki-button>
+        <ki-button variant="primary" size="sm" [disabled]="!current.ready || store.busy()" (click)="store.confirmPlan()">{{ copy.confirm }}</ki-button>
+      </div>
+    </section>
+  </div>
+}

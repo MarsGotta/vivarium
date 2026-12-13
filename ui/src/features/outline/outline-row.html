@@ -1,0 +1,18 @@
+<button type="button" class="row" [class.group]="row().container" [attr.data-branch]="row().id" [attr.data-resume]="row().resume ? '' : null" (click)="open()">
+  <span class="name" [style.padding-left.px]="indent()">
+    <span class="label">{{ row().label }}</span>
+    @if (row().resume) {
+      <ki-badge class="resume" size="xs" tone="success">{{ copy.resume }}</ki-badge>
+    }
+  </span>
+  @if (columns().types) {
+    <span class="kind vv-meta">{{ row().typed ? row().level.label : '' }}</span>
+  }
+  <span class="state vv-meta">{{ status() }}</span>
+  @if (columns().pointOfView) {
+    <span class="pov">{{ row().pointOfView }}</span>
+  }
+  @if (columns().words) {
+    <span class="words vv-meta">{{ words() }}</span>
+  }
+</button>

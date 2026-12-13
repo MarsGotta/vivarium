@@ -6,7 +6,8 @@ use tauri::State;
 use vivarium_engine::{ApiError, ErrorCode};
 use vivarium_engine::{
     Appearance, ClaudeStatus, CodexStatus, DictationModel, DictationSettings, Engine, EngineError,
-    LayoutSettings, Model, ModelSettings, SpaceStatus, Task, TextSettings, VoicePart, VoiceView,
+    LayoutSettings, Model, ModelSettings, SkillInfo, SkillMode, SpaceStatus, Task, TextSettings,
+    VoicePart, VoiceView,
 };
 
 area! {
@@ -15,6 +16,8 @@ area! {
     choose_model,
     text_settings,
     layout_settings,
+    skills,
+    set_skill_mode,
     space_folder,
     change_space,
     keeps_versions,
@@ -79,6 +82,18 @@ async fn layout_settings(
     blocking(&engine, move |engine| engine.layout_settings(next)).await
 }
 
+/// The skills in the author space, each with the mode the author gave it.
+#[tauri::command]
+async fn skills(engine: State<'_, Engine>) -> Reply<Vec<SkillInfo>> {
+    blocking(&engine, |engine| engine.skills()).await
+}
+
+/// Keeps the mode the author chose for one skill.
+#[tauri::command]
+async fn set_skill_mode(engine: State<'_, Engine>, name: String, mode: SkillMode) -> Reply<()> {
+    blocking(&engine, move |engine| engine.set_skill_mode(&name, mode)).await
+}
+
 /// The folder of the author space.
 #[tauri::command]
 async fn space_folder(engine: State<'_, Engine>) -> Reply<String> {
@@ -125,13 +140,21 @@ async fn mark_voice(
 
 /// Edits the current voice's traits, or what the ideal voice declares, by hand.
 #[tauri::command]
-async fn edit_voice(engine: State<'_, Engine>, ideal: bool, text: String) -> Reply<()> {
+async fn edit_voice(
+    engine: State<'_, Engine>,
+    ideal: bool,
+    text: String,
+    kind: Option<String>,
+) -> Reply<()> {
     let part = if ideal {
         VoicePart::Ideal
     } else {
         VoicePart::Current
     };
-    blocking(&engine, move |engine| engine.edit_voice(part, &text)).await
+    blocking(&engine, move |engine| {
+        engine.edit_voice(part, &text, kind.as_deref())
+    })
+    .await
 }
 
 /// What the author chose for dictation (language and shortcut), or what it is changed to.

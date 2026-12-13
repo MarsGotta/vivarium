@@ -3,7 +3,7 @@
   <ul [attr.aria-label]="copy.documentsList">
     @for (document of documents(); track document.id) {
       <li>
-        <button type="button" class="document" [class.on]="document.id === opened()" [attr.aria-current]="document.id === opened() ? 'true' : null"
+        <button type="button" class="document" [attr.aria-current]="document.id === opened() ? 'page' : null"
           (click)="open.emit(document.id)">
           <span class="title">{{ document.title }}</span>
           <span class="vv-meta">{{ count(document) }}</span>

@@ -290,7 +290,7 @@ fn knowledge_1_a_character_knows_each_chapter_from_the_one_the_secret_says() -> 
     )?;
     let rows = engine.root_knowledge(WORK, NORA)?;
     assert_eq!(rows.len(), 2);
-    assert_eq!(rows[0].label, "Capítulo 4");
+    assert_eq!(rows[0].label, "4 · Antes");
     assert!(rows[0].knows.is_empty());
     assert_eq!(
         rows[0]
@@ -352,14 +352,22 @@ fn picker_1_each_scope_says_its_parent_whether_it_holds_a_draft_and_whether_anyt
         .groups
         .iter()
         .find(|group| group.label == "Capítulo 5")
-        .ok_or("no chapter 5")?;
+        .ok_or_else(|| {
+            format!(
+                "no chapter 5: {:?}",
+                map.groups
+                    .iter()
+                    .map(|g| g.label.clone())
+                    .collect::<Vec<_>>()
+            )
+        })?;
     assert_eq!(five.parent_label.as_deref(), Some("Episodio 3"));
     assert!(five.draft);
     assert!(five.has_mentions);
     let six = map
         .groups
         .iter()
-        .find(|group| group.label == "Capítulo 6")
+        .find(|group| group.label == "6 · Vacío")
         .ok_or("no chapter 6")?;
     assert!(!six.has_mentions);
     // The same list whichever scope the map shows.
@@ -431,7 +439,7 @@ fn pending_1_a_root_lists_what_the_ai_proposed_for_it_and_nobody_decided() -> Te
             quote: "Nora guardó la llave.".to_owned(),
             replacement: "Nora guardó la llave del faro.".to_owned(),
         },
-        &engine.root_types,
+        engine.default_root_types(),
     )?;
     let found = engine.root_proposals(WORK, NORA)?;
     let chat: Vec<_> = found

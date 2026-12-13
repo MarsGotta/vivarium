@@ -40,8 +40,8 @@ pub struct ApiError {
     pub detail: Option<String>,
 }
 
-/// The gender of a level's noun.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+/// The gender of a type's noun.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Gender {
     /// «episodio».
@@ -50,11 +50,33 @@ pub enum Gender {
     Feminine,
 }
 
-/// A level of the kit with the words the author sees.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+/// What a type's number counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct LevelInfo {
-    /// The kit's identifier for the level.
+pub enum NumberingMode {
+    /// No number: its nodes are known by their title.
+    None,
+    /// The position among the siblings of the same type.
+    Siblings,
+    /// The count of nodes of the type before it, in the whole work.
+    Work,
+}
+
+/// How a type writes its number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum NumeralStyle {
+    /// «Capítulo 5».
+    Arabic,
+    /// «Parte (II)».
+    RomanParenthesized,
+}
+
+/// A type a node may have, with the words the author sees and what the app does with its nodes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TypeInfo {
+    /// The identifier written in `x-vivarium-level`.
     pub id: String,
     /// The capitalized name that starts a label.
     pub label: String,
@@ -64,6 +86,56 @@ pub struct LevelInfo {
     pub plural: String,
     /// The noun's gender.
     pub gender: Gender,
+    /// What its number counts.
+    pub numbering: NumberingMode,
+    /// How its number is written.
+    pub numerals: NumeralStyle,
+    /// Whether its nodes are published.
+    pub publishable: bool,
+    /// Whether its nodes hold the plan of what they contain.
+    pub holds_plan: bool,
+    /// Whether its nodes mark a span of days of the story.
+    pub spans_days: bool,
+    /// Whether its nodes are the columns of metrics, mentions and relation counts.
+    pub groups: bool,
+    /// Whether its nodes hold scenes.
+    pub has_scenes: bool,
+    /// Whether its nodes are verse: a line break is a line of the poem.
+    pub verse: bool,
+    /// The types suggested for what goes inside a node of this type.
+    pub children: Vec<String>,
+}
+
+/// Where a type of a work comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum TypeOrigin {
+    /// The kit suggests it and the work has not changed it.
+    Kit,
+    /// The work changed a type of the kit.
+    Changed,
+    /// The work added it.
+    Custom,
+}
+
+/// A type in the work's settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkType {
+    /// The type.
+    pub info: TypeInfo,
+    /// Where it comes from.
+    pub origin: TypeOrigin,
+    /// How many branches have it.
+    pub in_use: u32,
+}
+
+/// The types a work's branches may have.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkTypes {
+    /// The kit's types and the work's own, in the order the kit gives them and the work's after.
+    pub types: Vec<WorkType>,
 }
 
 /// What a navigator row says about its branch.
@@ -183,7 +255,7 @@ pub struct BranchNode {
     /// How many branches it sits inside.
     pub depth: u32,
     /// Its level.
-    pub level: LevelInfo,
+    pub level: TypeInfo,
     /// Its label, such as «Parte (II)».
     pub label: String,
     /// What the row says about it.
@@ -195,10 +267,20 @@ pub struct BranchNode {
     /// The day it is planned to be delivered, as `YYYY-MM-DD`: only for a branch of the publishable
     /// level that is not published.
     pub planned: Option<String>,
-    /// The name the author gave it, shown under the label; none when it has not been named.
+    /// The name the author gave it (`x-vivarium-name`); none when it has not been named.
     pub name: Option<String>,
-    /// Whether it is of the kit's publishable level: the one that is drafted, reviewed and published.
+    /// Its title, as the author wrote it: her name for it, a title of its own, or a label of its own.
+    pub title: Option<String>,
+    /// Its number as it is written («7», «II»), when its type numbers: the quiet prefix of its title.
+    pub number_text: Option<String>,
+    /// Whether it has a type of its own. A branch with none is a group when it holds others, a text
+    /// when it does not.
+    pub typed: bool,
+    /// Whether its type is publishable: what is drafted, reviewed and published.
     pub publishable: bool,
+    /// A folder with no `branch.md` of its own: a group with no text to open. Its file is made when
+    /// the author names it or gives it a type.
+    pub headless: bool,
 }
 
 /// A branch the author archived: its file stays where it is, out of the tree.
@@ -208,7 +290,7 @@ pub struct ArchivedBranch {
     /// The branch's identifier, as it was in the tree.
     pub id: String,
     /// Its level.
-    pub level: LevelInfo,
+    pub level: TypeInfo,
     /// Its label, such as «Parte (II)».
     pub label: String,
     /// The name the author gave it, when it has one.
@@ -319,10 +401,12 @@ pub struct WorkView {
     pub title: String,
     /// The name of its kit.
     pub kit_name: Option<String>,
-    /// The kit's levels, outermost first.
-    pub levels: Vec<LevelInfo>,
+    /// The types the work's nodes may have: the kit's, and the ones the work added.
+    pub types: Vec<TypeInfo>,
     /// Review choices supplied by this work's kit.
     pub review_lenses: Vec<ReviewLens>,
+    /// Whether the kit tells the story's own time: only then has the work a timeline to show.
+    pub story_time: bool,
     /// Its branches in tree order.
     pub nodes: Vec<BranchNode>,
     /// The branches the author archived, newest first.
@@ -384,7 +468,7 @@ pub struct VersionText {
 }
 
 /// A stretch of text with its marks.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Run {
     /// The text.
@@ -393,6 +477,103 @@ pub struct Run {
     pub bold: bool,
     /// Whether it is italic.
     pub italic: bool,
+    /// Whether it is struck through.
+    #[serde(default)]
+    pub strike: bool,
+    /// Whether it is inline code.
+    #[serde(default)]
+    pub code: bool,
+    /// Where it links to, when it is the text of a link.
+    #[serde(default)]
+    pub link: Option<String>,
+}
+
+/// What a list holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum RichList {
+    /// Items marked with a bullet.
+    Bullet,
+    /// Numbered items.
+    Ordered,
+    /// Items with a box to tick.
+    Task,
+}
+
+/// How a table column is aligned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum RichAlign {
+    /// Not aligned.
+    None,
+    /// To the left.
+    Left,
+    /// Centred.
+    Center,
+    /// To the right.
+    Right,
+}
+
+/// One item of a list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RichItem {
+    /// Whether the item is done, for a task list.
+    pub checked: Option<bool>,
+    /// What the item holds: a paragraph first, then whatever nests under it.
+    pub content: Vec<RichBlock>,
+}
+
+/// A heading, list, quote, table or code block, or a paragraph inside one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum RichBlock {
+    /// A paragraph of a list item or a quote.
+    Paragraph {
+        /// Its text.
+        runs: Vec<Run>,
+    },
+    /// A heading.
+    Heading {
+        /// Its level, 1 to 6.
+        level: u8,
+        /// Its text.
+        runs: Vec<Run>,
+    },
+    /// A list.
+    List {
+        /// Bullet, ordered or task.
+        list: RichList,
+        /// The number its first item carries, for an ordered list.
+        start: u32,
+        /// Its items.
+        items: Vec<RichItem>,
+    },
+    /// A quote.
+    Quote {
+        /// What it quotes.
+        content: Vec<RichBlock>,
+    },
+    /// A table.
+    Table {
+        /// The alignment of each column.
+        align: Vec<RichAlign>,
+        /// The header cells.
+        header: Vec<Vec<Run>>,
+        /// The body rows.
+        rows: Vec<Vec<Vec<Run>>>,
+    },
+    /// A fenced code block.
+    Code {
+        /// The language.
+        info: String,
+        /// The code.
+        text: String,
+    },
 }
 
 /// One block of a branch's prose.
@@ -410,6 +591,13 @@ pub enum Block {
         /// Its text.
         runs: Vec<Run>,
     },
+    /// A heading, list, quote, table or code block, shown formatted and edited as such.
+    Rich {
+        /// The block's identifier.
+        id: String,
+        /// The block.
+        node: RichBlock,
+    },
     /// A block the editor cannot model: read-only and kept as it was.
     Fixed {
         /// The block's identifier.
@@ -421,6 +609,26 @@ pub enum Block {
     },
 }
 
+impl Block {
+    /// The block's identifier.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        match self {
+            Block::Paragraph { id, .. } | Block::Rich { id, .. } | Block::Fixed { id, .. } => id,
+        }
+    }
+
+    /// The edit an editor that changed nothing sends for this block.
+    #[must_use]
+    pub fn unchanged_edit(self) -> BlockEdit {
+        match self {
+            Block::Paragraph { id, runs } => BlockEdit::Paragraph { id: Some(id), runs },
+            Block::Rich { id, node } => BlockEdit::Rich { id: Some(id), node },
+            Block::Fixed { id, text, .. } => BlockEdit::Fixed { id, text },
+        }
+    }
+}
+
 /// A branch opened.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -428,9 +636,11 @@ pub struct BranchView {
     /// The branch's identifier.
     pub id: String,
     /// Its level.
-    pub level: LevelInfo,
+    pub level: TypeInfo,
     /// Its label.
     pub label: String,
+    /// How a sentence names it: its type's noun, its number and its title.
+    pub reference: String,
     /// The labels from the outermost branch to this one.
     pub trail: Vec<String>,
     /// The status its file records.
@@ -478,9 +688,11 @@ pub struct Follow {
     /// The branch's identifier.
     pub branch_id: String,
     /// Its level.
-    pub level: LevelInfo,
+    pub level: TypeInfo,
     /// Its label, such as «Parte (II)».
     pub label: String,
+    /// How a sentence names it: its type's noun, its number and its title, such as «parte II «Marea»».
+    pub reference: String,
     /// When its file last changed, in seconds since 1970.
     pub modified_at: u32,
 }
@@ -509,6 +721,13 @@ pub enum BlockEdit {
         id: Option<String>,
         /// Its text.
         runs: Vec<Run>,
+    },
+    /// A heading, list, quote, table or code block.
+    Rich {
+        /// The block's identifier.
+        id: Option<String>,
+        /// The block as the editor holds it.
+        node: RichBlock,
     },
     /// A block the editor cannot model, with the text the editor holds for it.
     Fixed {
@@ -557,10 +776,13 @@ pub struct AddParent {
     pub id: String,
     /// Its label.
     pub label: String,
-    /// Its number.
+    /// Its number as it is written, empty when its type does not number.
     pub number: String,
-    /// Its level.
-    pub level: LevelInfo,
+    /// Its type.
+    pub level: TypeInfo,
+    /// Whether it is a folder already. A branch that is a single file becomes one when something is
+    /// added inside it.
+    pub folder: bool,
 }
 
 /// One thing the «Añadir rama» menu offers.
@@ -569,8 +791,10 @@ pub struct AddParent {
 pub struct AddOption {
     /// The branch the new one goes into; none when it goes at the top of the work.
     pub parent: Option<AddParent>,
-    /// The level of the new branch.
-    pub level: LevelInfo,
+    /// The type of the new branch; none for a branch with no type.
+    pub level: Option<TypeInfo>,
+    /// Whether the kit suggests this type in this place.
+    pub suggested: bool,
 }
 
 /// A branch just created.
@@ -579,6 +803,8 @@ pub struct AddOption {
 pub struct AddedBranch {
     /// Its identifier.
     pub id: String,
+    /// The identifier its parent has now: it changes when the parent was a file and became a folder.
+    pub parent: Option<String>,
 }
 
 /// The open branch's file changed on disk in a way Vivarium did not write.
@@ -698,17 +924,33 @@ pub struct CommentCreated {
     pub comment: Comment,
 }
 
-impl From<&vivarium_core::Level> for LevelInfo {
-    fn from(level: &vivarium_core::Level) -> Self {
-        LevelInfo {
-            id: level.id.clone(),
-            label: level.label.clone(),
-            noun: level.noun.clone(),
-            plural: level.plural.clone(),
-            gender: match level.gender {
+impl From<&vivarium_core::NodeType> for TypeInfo {
+    fn from(kind: &vivarium_core::NodeType) -> Self {
+        TypeInfo {
+            id: kind.id.clone(),
+            label: kind.label.clone(),
+            noun: kind.noun.clone(),
+            plural: kind.plural.clone(),
+            gender: match kind.gender {
                 vivarium_core::Gender::Masculine => Gender::Masculine,
                 vivarium_core::Gender::Feminine => Gender::Feminine,
             },
+            numbering: match kind.numbering.mode {
+                vivarium_core::NumberingMode::None => NumberingMode::None,
+                vivarium_core::NumberingMode::Siblings => NumberingMode::Siblings,
+                vivarium_core::NumberingMode::Work => NumberingMode::Work,
+            },
+            numerals: match kind.numbering.numerals {
+                vivarium_core::Numerals::Arabic => NumeralStyle::Arabic,
+                vivarium_core::Numerals::RomanParenthesized => NumeralStyle::RomanParenthesized,
+            },
+            publishable: kind.publishable,
+            holds_plan: kind.holds_plan,
+            spans_days: kind.spans_days,
+            groups: kind.groups,
+            has_scenes: kind.has_scenes,
+            verse: kind.verse,
+            children: kind.children.clone(),
         }
     }
 }
@@ -752,6 +994,10 @@ pub struct ReviewLens {
     /// The lens is the copy-editing pass of the check, so the review dialog leaves it unchecked.
     #[serde(default)]
     pub at_check: bool,
+    /// The lens is the consistency pass of the check: the one that reads the work's facts against the
+    /// part. A kit with none has no such pass.
+    #[serde(default)]
+    pub consistency: bool,
 }
 
 /// A stage derived from Claude's protocol, without passing raw model output to the interface.
@@ -840,6 +1086,11 @@ pub struct RootType {
     #[serde(default, skip_serializing)]
     #[ts(skip)]
     pub(crate) scene_role: Option<String>,
+    /// Whether roots of this type are the work's working memory, kept in the notebook, not what the
+    /// text names.
+    #[serde(default, skip_serializing)]
+    #[ts(skip)]
+    pub(crate) notebook: bool,
     /// The OKF type name.
     pub id: String,
     /// Singular and plural labels shown in the app.
@@ -1183,9 +1434,9 @@ pub struct GapFrequency {
     /// Occurrences in that chapter's published parts.
     pub count: u32,
     /// The kit's level of that chapter.
-    pub level: LevelInfo,
-    /// Its number.
-    pub number: u32,
+    pub level: TypeInfo,
+    /// Its number, when its type numbers.
+    pub number: Option<u32>,
     /// The chapter before it that has published parts, with its count.
     pub since: Option<GapSince>,
 }
@@ -1196,8 +1447,8 @@ pub struct GapFrequency {
 pub struct GapSince {
     /// Occurrences in that chapter's published parts.
     pub count: u32,
-    /// Its number.
-    pub number: u32,
+    /// Its number, when its type numbers.
+    pub number: Option<u32>,
 }
 
 /// The voice for one kind of writing.
@@ -1277,9 +1528,9 @@ pub struct VoiceEvidence {
     /// Those they accepted or rejected.
     pub decided: u32,
     /// The kit's level of the chapter.
-    pub level: LevelInfo,
-    /// Its number.
-    pub number: u32,
+    pub level: TypeInfo,
+    /// Its number, when its type numbers.
+    pub number: Option<u32>,
 }
 
 /// A close proposal's state.

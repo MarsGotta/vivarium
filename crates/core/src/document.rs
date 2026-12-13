@@ -1,22 +1,39 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use crate::blocks::{Kind, classify, fixed_is_prose, split_blocks};
+use crate::blocks::{Kind, classify_in, fixed_is_prose, is_thematic_row, split_blocks_in};
 use crate::error::EditError;
 use crate::frontmatter::split;
-use crate::inline::{Run, apply, parse_runs, write_new};
+use crate::inline::{Place, Run, apply_in, parse_runs_in, plain_map_in, write_new_in};
+use crate::rich::{self, Node};
+use crate::rich_write::write;
 
 /// What the editor can do with a block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlockKind {
     /// Prose the editor shows and edits.
     Paragraph,
+    /// A heading, list, quote, table or fenced code block: shown formatted and edited as such, its
+    /// bytes kept for whatever the author does not change.
+    Rich,
     /// A block the editor cannot model: shown read-only and kept exactly as it was.
     /// `rule` is true for a thematic break such as `* * *`.
     Fixed {
         /// Whether the block is a thematic break.
         rule: bool,
     },
+}
+
+impl BlockKind {
+    /// What a rule that reads a block's source (the norm, the outputs) sees: a rich block is a block
+    /// of Markdown source it does not model, like a fixed one.
+    #[must_use]
+    pub fn as_source(self) -> BlockKind {
+        match self {
+            BlockKind::Rich => BlockKind::Fixed { rule: false },
+            other => other,
+        }
+    }
 }
 
 /// One block of a branch's prose, with the identifier the editor and the engine use for it.
@@ -39,6 +56,13 @@ pub enum Edit {
         /// The paragraph's text with its marks.
         runs: Vec<Run>,
     },
+    /// A heading, list, quote, table or code block, as the editor holds it. New when no block has its `id`.
+    Rich {
+        /// The block's identifier.
+        id: String,
+        /// The block as the editor holds it.
+        node: Node,
+    },
     /// A block the editor cannot model, with the text the editor holds for it. When that text is
     /// the block's own, its bytes are kept; when the author's undo of a norm fix restores other
     /// bytes, those are written in their place.
@@ -53,7 +77,7 @@ pub enum Edit {
 impl Edit {
     fn id(&self) -> &str {
         match self {
-            Edit::Paragraph { id, .. } | Edit::Fixed { id, .. } => id,
+            Edit::Paragraph { id, .. } | Edit::Rich { id, .. } | Edit::Fixed { id, .. } => id,
         }
     }
 }
@@ -64,21 +88,30 @@ pub struct Document {
     source: String,
     pub(crate) body_start: usize,
     blocks: Vec<Block>,
+    verse: bool,
 }
 
 impl Document {
     /// Reads a file's text, numbering its blocks `b0`, `b1`, …
     #[must_use]
     pub fn parse(source: String) -> Self {
+        Self::parse_as(source, false)
+    }
+
+    /// Reads a file's text as the node type says: when it is `verse`, a single line break inside a
+    /// paragraph is a line of the poem and the spaces that indent a line are the author's own.
+    #[must_use]
+    pub fn parse_as(source: String, verse: bool) -> Self {
         let parts = split(&source);
         let body_start = parts.bom.len() + parts.front.len();
-        let blocks = split_blocks(parts.body)
+        let blocks = split_blocks_in(parts.body, verse)
             .into_iter()
             .enumerate()
             .map(|(n, span)| Block {
                 id: format!("b{n}"),
                 kind: match span.kind {
                     Kind::Paragraph => BlockKind::Paragraph,
+                    Kind::Rich => BlockKind::Rich,
                     Kind::Fixed { rule } => BlockKind::Fixed { rule },
                 },
                 span: body_start + span.range.start..body_start + span.range.end,
@@ -88,7 +121,21 @@ impl Document {
             source,
             body_start,
             blocks,
+            verse,
         }
+    }
+
+    /// Whether the file is read as verse.
+    #[must_use]
+    pub fn is_verse(&self) -> bool {
+        self.verse
+    }
+
+    /// The text of `source` read the way this document is read: the same file after a change made
+    /// outside the editor's blocks.
+    #[must_use]
+    pub fn reread(&self, source: String) -> Document {
+        Document::parse_as(source, self.verse)
     }
 
     /// Every byte of the file, as text.
@@ -139,7 +186,11 @@ impl Document {
     #[must_use]
     pub fn fixed_prose_of(&self, block: &Block) -> Option<&str> {
         let text = self.text_of(block);
-        (block.kind == BlockKind::Fixed { rule: false } && fixed_is_prose(text)).then_some(text)
+        (matches!(
+            block.kind,
+            BlockKind::Fixed { rule: false } | BlockKind::Rich
+        ) && fixed_is_prose(text))
+        .then_some(text)
     }
 
     /// Where a block's first byte sits in the file.
@@ -154,7 +205,7 @@ impl Document {
     /// number ever to differ, the blocks would be named afresh rather than mislabelled.
     #[must_use]
     pub fn resplice(&self, source: String) -> Document {
-        let mut next = Document::parse(source);
+        let mut next = Document::parse_as(source, self.verse);
         if next.blocks.len() == self.blocks.len() {
             for (block, old) in next.blocks.iter_mut().zip(&self.blocks) {
                 block.id = old.id.clone();
@@ -170,7 +221,7 @@ impl Document {
         removed: Range<usize>,
         added: usize,
     ) -> Self {
-        let mut next = Self::parse(source);
+        let mut next = Self::parse_as(source, self.verse);
         let mut reserved: HashSet<_> = self.blocks.iter().map(|block| block.id.clone()).collect();
         let boundary = removed.start + added;
         for (index, block) in next.blocks.iter_mut().enumerate() {
@@ -214,10 +265,40 @@ impl Document {
             .flatten()
     }
 
+    /// The heading, list, quote, table or code block a rich block holds.
+    #[must_use]
+    pub fn rich_of(&self, block: &Block) -> Option<Node> {
+        (block.kind == BlockKind::Rich)
+            .then(|| rich::parse(self.text_of(block)))
+            .flatten()
+    }
+
+    /// The edit that holds a block exactly as the file has it: what an editor that changed nothing sends.
+    #[must_use]
+    pub fn unchanged_edit(&self, block: &Block) -> Edit {
+        let id = block.id.clone();
+        match (block.kind, self.rich_of(block)) {
+            (BlockKind::Paragraph, _) => Edit::Paragraph {
+                id,
+                runs: self.runs_of(block),
+            },
+            (BlockKind::Rich, Some(node)) => Edit::Rich { id, node },
+            _ => Edit::Fixed {
+                id,
+                text: self.text_of(block).to_owned(),
+            },
+        }
+    }
+
     /// The runs a paragraph block shows.
     #[must_use]
     pub fn runs_of(&self, block: &Block) -> Vec<Run> {
-        parse_runs(self.text_of(block))
+        parse_runs_in(self.text_of(block), self.verse)
+    }
+
+    /// Each character a paragraph block shows, with the bytes of the block's source it stands for.
+    pub(crate) fn plain_map_of(&self, block: &Block) -> Vec<(char, Range<usize>)> {
+        plain_map_in(self.text_of(block), self.verse)
     }
 
     /// The document after the author's edits: every untouched block keeps its bytes, a changed
@@ -243,12 +324,7 @@ impl Document {
             }
             let start = out.len();
             out.push_str(&text);
-            let id = unique_id(edit.id(), &blocks);
-            blocks.push(Block {
-                id,
-                kind,
-                span: start..out.len(),
-            });
+            push_blocks(&mut blocks, edit.id(), &text, (kind, self.verse), start);
             used.extend(origin);
             previous = origin;
         }
@@ -261,6 +337,7 @@ impl Document {
             source: out,
             body_start: self.body_start,
             blocks,
+            verse: self.verse,
         })
     }
 
@@ -315,7 +392,9 @@ impl Document {
             .position(|block| block.id == edit.id())
             .filter(|at| !used.contains(at));
         match (edit, found) {
-            (Edit::Fixed { id, .. }, None) => Err(EditError::UnknownBlock(id.clone())),
+            (Edit::Fixed { id, text }, None) if !is_thematic_row(text) => {
+                Err(EditError::UnknownBlock(id.clone()))
+            }
             _ => Ok(found),
         }
     }
@@ -329,7 +408,33 @@ impl Document {
         match edit {
             Edit::Fixed { id, text } => self.fixed_text(id, text, original),
             Edit::Paragraph { id, runs } => self.paragraph_text(id, runs, original),
+            Edit::Rich { id, node } => self.rich_text(id, node, original),
         }
+    }
+
+    /// A heading, list, quote, table or code block: its own bytes when the editor holds what the file
+    /// holds, and otherwise written again in the style the file had.
+    fn rich_text(
+        &self,
+        id: &str,
+        node: &Node,
+        original: Option<&Block>,
+    ) -> Result<Option<(String, BlockKind)>, EditError> {
+        let eol = self.eol();
+        let written = match original {
+            Some(block) if block.kind == BlockKind::Rich => {
+                let text = self.text_of(block);
+                match rich::parse(text) {
+                    Some(old) if old == *node => return Ok(Some((text.to_owned(), block.kind))),
+                    old => write(node, old.as_ref(), eol)?,
+                }
+            }
+            Some(block) if block.kind != BlockKind::Paragraph => {
+                return Err(EditError::UnknownBlock(id.to_owned()));
+            }
+            _ => write(node, None, eol)?,
+        };
+        Ok(Some((written, BlockKind::Rich)))
     }
 
     /// A block the editor cannot model: its own bytes when the text is unchanged, the author's
@@ -344,7 +449,7 @@ impl Document {
             Some(block) if text == self.text_of(block) => {
                 Ok(Some((self.text_of(block).to_owned(), block.kind)))
             }
-            Some(_) => Ok(Some((text.to_owned(), rekind(text)))),
+            Some(_) => Ok(Some((text.to_owned(), rekind(text, self.verse)))),
             None => Err(EditError::UnknownBlock(id.to_owned())),
         }
     }
@@ -356,26 +461,170 @@ impl Document {
         original: Option<&Block>,
     ) -> Result<Option<(String, BlockKind)>, EditError> {
         match original {
-            Some(block) if block.kind != BlockKind::Paragraph => {
+            Some(block) if matches!(block.kind, BlockKind::Fixed { .. }) => {
                 Err(EditError::UnknownBlock(id.to_owned()))
             }
             _ if runs.iter().all(|run| run.text.is_empty()) => Ok(None),
-            Some(block) => Ok(Some((
-                apply(self.text_of(block), runs)?,
-                BlockKind::Paragraph,
-            ))),
-            None => Ok(Some((write_new(runs)?, BlockKind::Paragraph))),
+            _ => {
+                let source = original
+                    .filter(|block| block.kind == BlockKind::Paragraph)
+                    .map(|block| self.text_of(block));
+                Ok(self
+                    .written_paragraph(source, runs)?
+                    .map(|text| (text, BlockKind::Paragraph)))
+            }
         }
+    }
+
+    /// The text of a paragraph the editor holds: its original bytes with only the change spliced in,
+    /// or the paragraph written afresh when it has none. The editor keeps a stanza of verse in one
+    /// paragraph, but a blank line in its text (pasted, or typed before the editor split it) is written
+    /// as the stanza break it is, and a line break at either end, which only says that the author is
+    /// about to write the next line, is left out. Nothing is written for a stanza of nothing else.
+    fn written_paragraph(
+        &self,
+        source: Option<&str>,
+        runs: &[Run],
+    ) -> Result<Option<String>, EditError> {
+        let (place, parts) = if self.verse {
+            (Place::Verse, stanzas(runs))
+        } else {
+            (Place::Paragraph, vec![runs.to_vec()])
+        };
+        if parts.is_empty() {
+            return Ok(None);
+        }
+        let mut written = Vec::new();
+        for (at, part) in parts.iter().enumerate() {
+            written.push(match source {
+                Some(source) if at == 0 => apply_in(source, part, place)?,
+                _ => write_new_in(part, place)?,
+            });
+        }
+        let eol = self.eol();
+        Ok(Some(written.join(&format!("{eol}{eol}"))))
     }
 }
 
 /// What the editor can do with a block whose text the author's undo restored: read it afresh, so a
 /// dialogue line the fix turned into prose is a block the editor cannot model again.
-fn rekind(text: &str) -> BlockKind {
-    match classify(text) {
+fn rekind(text: &str, verse: bool) -> BlockKind {
+    match classify_in(text, verse) {
         Kind::Paragraph => BlockKind::Paragraph,
+        Kind::Rich => BlockKind::Rich,
         Kind::Fixed { rule } => BlockKind::Fixed { rule },
     }
+}
+
+/// The blocks a written block reads as: one, unless it holds a blank line that parts it.
+fn pieces(text: &str, kind: BlockKind, verse: bool) -> Vec<(Range<usize>, BlockKind)> {
+    let one = vec![(0..text.len(), kind)];
+    if kind != BlockKind::Rich && !(verse && kind == BlockKind::Paragraph) {
+        return one;
+    }
+    let spans = split_blocks_in(text, verse);
+    if spans.len() < 2 {
+        return one;
+    }
+    spans
+        .into_iter()
+        .map(|span| {
+            let kind = match span.kind {
+                Kind::Paragraph => BlockKind::Paragraph,
+                Kind::Rich => BlockKind::Rich,
+                Kind::Fixed { rule } => BlockKind::Fixed { rule },
+            };
+            (span.range, kind)
+        })
+        .collect()
+}
+
+/// Adds the block or blocks a written text reads as, the first under the editor's id.
+fn push_blocks(
+    blocks: &mut Vec<Block>,
+    id: &str,
+    text: &str,
+    (kind, verse): (BlockKind, bool),
+    start: usize,
+) {
+    for (n, (range, kind)) in pieces(text, kind, verse).into_iter().enumerate() {
+        let wanted = if n == 0 {
+            id.to_owned()
+        } else {
+            format!("{id}+{n}")
+        };
+        blocks.push(Block {
+            id: unique_id(&wanted, blocks),
+            kind,
+            span: start + range.start..start + range.end,
+        });
+    }
+}
+
+/// The stanzas a verse paragraph's text holds: the parts a blank line separates, each with the line
+/// breaks at its ends taken off but the spaces that indent its first line kept. Text with no line
+/// break is the one stanza it is, as it stands.
+fn stanzas(runs: &[Run]) -> Vec<Vec<Run>> {
+    let chars: Vec<(char, usize)> = runs
+        .iter()
+        .enumerate()
+        .flat_map(|(at, run)| run.text.chars().map(move |ch| (ch, at)))
+        .collect();
+    if !chars.iter().any(|(ch, _)| *ch == '\n') {
+        return vec![runs.to_vec()];
+    }
+    let rebuild = |range: Range<usize>| -> Vec<Run> {
+        let mut out: Vec<(usize, Run)> = Vec::new();
+        for &(ch, at) in &chars[range] {
+            match out.last_mut() {
+                Some((last, run)) if *last == at => run.text.push(ch),
+                _ => out.push((
+                    at,
+                    Run {
+                        text: ch.to_string(),
+                        ..runs[at].clone()
+                    },
+                )),
+            }
+        }
+        out.into_iter().map(|(_, run)| run).collect()
+    };
+    stanza_ranges(&chars)
+        .into_iter()
+        .map(rebuild)
+        .filter(|part| part.iter().any(|run| !run.text.trim().is_empty()))
+        .collect()
+}
+
+/// The ranges of `chars` that lie between the blank lines, with a line break at either edge cut off.
+fn stanza_ranges(chars: &[(char, usize)]) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    let mut start = 0;
+    let mut i = 0;
+    while i < chars.len() {
+        let end = chars[i..]
+            .iter()
+            .position(|(ch, _)| !ch.is_whitespace())
+            .map_or(chars.len(), |len| i + len);
+        if end == i {
+            i += 1;
+            continue;
+        }
+        let breaks: Vec<usize> = (i..end).filter(|&at| chars[at].0 == '\n').collect();
+        if let (Some(&first), Some(&last)) = (breaks.first(), breaks.last()) {
+            if i == 0 {
+                start = last + 1;
+            } else if end == chars.len() || breaks.len() >= 2 {
+                ranges.push(start..first);
+                start = last + 1;
+            }
+        }
+        i = end;
+    }
+    if start < chars.len() {
+        ranges.push(start..chars.len());
+    }
+    ranges
 }
 
 fn unique_id(wanted: &str, blocks: &[Block]) -> String {
@@ -404,16 +653,7 @@ mod tests {
     }
 
     fn edit_of(doc: &Document, block: &Block) -> Edit {
-        match block.kind {
-            BlockKind::Paragraph => Edit::Paragraph {
-                id: block.id.clone(),
-                runs: doc.runs_of(block),
-            },
-            BlockKind::Fixed { .. } => Edit::Fixed {
-                id: block.id.clone(),
-                text: doc.text_of(block).to_owned(),
-            },
-        }
+        doc.unchanged_edit(block)
     }
 
     #[test]
@@ -462,11 +702,7 @@ mod tests {
             },
             Edit::Paragraph {
                 id: "nuevo".to_owned(),
-                runs: vec![Run {
-                    text: "Otro párrafo.".to_owned(),
-                    bold: false,
-                    italic: false,
-                }],
+                runs: vec![Run::plain("Otro párrafo.")],
             },
             Edit::Fixed {
                 id: "b1".to_owned(),

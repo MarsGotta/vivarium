@@ -22,7 +22,7 @@ const labels = (items) => items.map((item) => item.label);
 test('branch-menu-1 · the menu of a draft part offers what can be done to it, and the AI ones say they need an AI', () => withWork(async ({ browser, space }) => {
   const before = snapshot(space);
   const items = await openBranchMenu(browser, PART_2_ID);
-  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Pedir borrador', 'Revisar', 'Marcar como publicada…', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…']);
+  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Tipo…', 'Pedir borrador', 'Revisar', 'Marcar como publicada…', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…']);
   assert.deepEqual(items.filter((item) => item.separated).map((item) => item.label), ['Pedir borrador', 'Mostrar en el Finder']);
   const unavailable = items.filter((item) => item.blocked);
   assert.deepEqual(labels(unavailable), ['Pedir borrador', 'Revisar'], 'with no AI connected only the two that need one are unavailable');
@@ -42,7 +42,7 @@ test('branch-menu-2 · «Mostrar en el Finder» asks the Mac to show the file of
 test('branch-menu-3 · a published part has no draft and no mark, and cannot be archived', () => withWork(async ({ browser, space }) => {
   const before = snapshot(space);
   const items = await openBranchMenu(browser, PART_1_ID);
-  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Revisar', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…']);
+  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Tipo…', 'Revisar', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…']);
   const archive = items.at(-1);
   assert.equal(archive.blocked, true);
   assert.match(archive.reason, /publicado no se archiva/);
@@ -54,7 +54,7 @@ test('branch-menu-3 · a published part has no draft and no mark, and cannot be 
 
 test('branch-menu-4 · a container offers to add a sibling, rename, show and archive; archiving is unavailable with a published part inside', () => withWork(async ({ browser }) => {
   const items = await openBranchMenu(browser, CH5_ID);
-  assert.deepEqual(labels(items), ['Abrir', 'Nuevo capítulo después', 'Renombrar…', 'Mostrar en el Finder', 'Archivar…']);
+  assert.deepEqual(labels(items), ['Abrir', 'Nuevo capítulo después', 'Renombrar…', 'Tipo…', 'Mostrar en el Finder', 'Archivar…']);
   assert.equal(items.at(-1).blocked, true);
   assert.match(items.at(-1).reason, /algo publicado/);
 }));
@@ -81,7 +81,7 @@ test('branch-rename-1 and branch-rename-2 · a name is written to the front matt
   await eventually(() => branchDialog(browser), (dialog) => dialog?.kind === 'rename', { message: 'the question for the name' });
   await typeInDialog(browser, 'El muelle');
   await page(browser, 'click', 'Renombrar', 'dialog');
-  await eventually(() => page(browser, 'rows'), (rows) => rows.some((row) => row.label.startsWith('Parte (II)') && /El muelle/.test(row.text)), { message: 'the row naming the part' });
+  await eventually(() => page(browser, 'rows'), (rows) => rows.some((row) => /El muelle/.test(row.text) && /II/.test(row.text)), { message: 'the row naming the part' });
   const named = splitBranch(bytes(space, PART_2));
   assert.equal(frontMatterFields(named.frontMatter)['x-vivarium-name'], 'El muelle');
   assert.equal(named.body, original.body, 'the prose is the same bytes');
@@ -134,7 +134,8 @@ test('branch-archive-3 · archiving a part numbers the ones after it again', () 
   await chooseFromBranchMenu(browser, 'archive');
   await eventually(() => branchDialog(browser), (dialog) => dialog?.kind === 'archive', { message: 'the question' });
   await page(browser, 'click', 'Archivar', 'dialog');
-  await eventually(() => frontMatterFields(splitBranch(bytes(space, PART_3)).frontMatter)['x-vivarium-order'], (order) => order === '2', { message: 'the third part numbered again' });
+  await eventually(async () => rowsInside(await page(browser, 'rows'), 'Capítulo 5').length, (count) => count === 2, { message: 'the archived part leaves the tree' });
+  assert.equal(frontMatterFields(splitBranch(bytes(space, PART_3)).frontMatter)['x-vivarium-order'], '3', 'the third part is not written again: numbers come from where the branches stand');
   const rows = await page(browser, 'rows');
   assert.deepEqual(rowsInside(rows, 'Capítulo 5').map((row) => row.label), ['Parte (I)', 'Parte (II)'], 'chapter 5 has two parts, numbered in order');
 }));
@@ -155,7 +156,7 @@ test('row-add-1 · the «+» of a container shows on hover, adds the branch the 
   assert.equal(shown.tabbable, true, 'the keyboard reaches it');
   assert.equal(shown.label, 'Añadir parte en Capítulo 5');
   const leaves = await browser.execute(() => [...document.querySelectorAll('[role="treeitem"]:not([aria-expanded]) .vv-row-add')].length);
-  assert.equal(leaves, 0, 'a part has no «+»');
+  assert.equal(leaves, 2, 'a part has a «+» too: any branch can hold others');
   await browser.execute((id) => document.querySelector(`[data-branch="${CSS.escape(id)}"] .vv-row-add`).click(), CH5_ID);
   await eventually(() => existsSync(path.join(space, PART_3)), Boolean, { message: 'a new part inside chapter 5' });
   const fields = frontMatterFields(splitBranch(bytes(space, PART_3)).frontMatter);

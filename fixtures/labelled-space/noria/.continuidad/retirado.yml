@@ -1,0 +1,11 @@
+- frase: "Lena no sabe nadar"
+  motivo: "Cambió: ahora sí sabe"
+  tipo: decisión
+- frase: "Saúl ve la deuda"
+  motivo: "Saúl no ve la deuda hasta el final"
+  tipo: saber
+  quien: Saúl
+  hasta: "episodio 3"
+- frase: "capítulo antiguo del faro"
+  motivo: "Rehecho por densidad"
+  tipo: revisión

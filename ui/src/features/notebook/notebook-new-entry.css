@@ -1,0 +1,41 @@
+:host {
+  display: block;
+}
+
+.new-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--vv-sunk);
+  border-radius: var(--vv-r-sm);
+  padding: 10px 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+input {
+  border: 0;
+  border-bottom: 1px solid var(--vv-line);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+  width: 100%;
+  box-sizing: border-box;
+  caret-color: var(--vv-moss);
+}
+
+input:focus-visible {
+  outline: 1px solid var(--vv-moss);
+  outline-offset: 3px;
+  border-radius: var(--vv-r-sm);
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}

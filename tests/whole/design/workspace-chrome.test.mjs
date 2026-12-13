@@ -25,9 +25,11 @@ test('workspace-3 · the title bar keeps the work views and the cycle actions on
       await eventually(() => page(browser, 'shownWords', 'titleBar'), (words) => has(words, view === 'Mapa' ? 'Mapa general' : 'Métricas'), { message: `the ${view} view open` });
       const words = await page(browser, 'shownWords', 'titleBar');
       for (const label of BAR) assert.ok(has(words, label), `the title bar on ${view} shows "${label}"`);
-      const filled = await browser.execute((name) => [...document.querySelectorAll('header ki-button')]
-        .some((button) => button.textContent.trim() === name && (button.hasAttribute('selected') || button.getAttribute('aria-pressed') === 'true' && button.hasAttribute('toggle'))), view);
-      assert.equal(filled, false, `${view} is a quiet button in the bar, not a filled pill`);
+      // Corrected for the owner report of 2026-12-12 (@assumed, workspace-trail-1): the open view is marked in the bar with
+      // aria-current and the toggle's selected state; the button itself stays a quiet ki-button.
+      const marked = await browser.execute((name) => [...document.querySelectorAll('header nav ki-button')]
+        .filter((button) => button.getAttribute('aria-current') === 'page').map((button) => button.textContent.trim()), view);
+      assert.deepEqual(marked, [view], `${view} is the one marked button in the bar`);
       await page(browser, 'click', view, 'titleBar');
     }
   } finally {

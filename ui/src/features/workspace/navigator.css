@@ -138,6 +138,115 @@
   height: 14px;
 }
 
+.tabs {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 8px;
+}
+
+.tree-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 4px;
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+/* A row is a tree item holding two native buttons: the chevron that opens it out, and its label. */
+.vv-row-toggle,
+.vv-row-open {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.vv-row-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vv-row-open {
+  flex: 1 1 auto;
+  align-self: stretch;
+  text-align: left;
+  min-width: 0;
+}
+
+.vv-row-toggle:focus-visible,
+.vv-row-open:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+  border-radius: var(--vv-r-sm);
+}
+
+.vv-row:focus {
+  outline: none;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-ink-3);
+}
+
+/* A leaf keeps its status when the pointer is over it; a container swaps it for its «+», as the drawing does. */
+.vv-row:hover .vv-row-meta {
+  display: inline;
+}
+
+.vv-row:hover:has(.vv-row-add) .vv-row-meta,
+.vv-row:has(.vv-row-add:focus) .vv-row-meta {
+  display: none;
+}
+
+/* The «+» sits over the end of the row, so the status keeps the place it has when the pointer is away. */
+.vv-row .vv-row-add {
+  position: absolute;
+  inset-inline-end: var(--vv-s2);
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vv-row:hover .vv-row-add,
+.vv-row .vv-row-add:focus {
+  opacity: 1;
+}
+
+.vv-row .vv-row-add:hover {
+  background: var(--vv-sunk-2);
+}
+
+.vv-row .vv-row-add:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+}
+
+.vv-row .vv-row-add ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
 /* A branch with a name of its own shows it under the kit's label. */
 .vv-row-open.named {
   display: flex;

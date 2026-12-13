@@ -20,6 +20,18 @@ import { eventually, expandAll, openBranch, openWork } from '../support/ui.mjs';
 import { DOCUMENTS, measureInApp, measureOnArtboard, spaceWith } from '../support/work-documents.mjs';
 
 const NAMES = DOCUMENTS.map((document) => document.name);
+// Corrected for the owner's decision of 2026-12-12 (notebook-1): the app adds the Cuaderno after the four documents the
+// drawing has, so everything below them sits one row (its height and the 1px gap) lower than in the drawing.
+const ROW_GAP = 1;
+
+/** The app's measures as if the Cuaderno row were not there: its rows are the drawing's, and what is below them moves up. */
+function withoutNotebook(measured) {
+  const notebook = measured.rows.at(-1);
+  if (!notebook?.row) return measured;
+  const shift = notebook.row.box.height + ROW_GAP;
+  const up = (part) => (part ? { box: { ...part.box, top: part.box.top - shift } } : part);
+  return { ...measured, rows: measured.rows.slice(0, -1), tabs: up(measured.tabs), firstTab: up(measured.firstTab) };
+}
 const OUT = process.env.GDD_EVIDENCE_DIR ? path.resolve(process.env.GDD_EVIDENCE_DIR) : mkdtempSync(path.join(tmpdir(), 'vivarium-docs-4-'));
 
 /**
@@ -139,7 +151,7 @@ for (const [appearance, artboard] of [['light', 'Main'], ['dark', 'OscuroMain']]
       writeFileSync(path.join(OUT, `docs-4-${appearance}-app.png`), Buffer.from(await browser.takeScreenshot(), 'base64'));
       t.diagnostic(`screenshots for the reviewer and the person: ${OUT}`);
 
-      compareSection(await measureInApp(browser, NAMES), drawn, { what: `the documents section in the ${appearance} appearance does not match ${artboard}.dc.html` });
+      compareSection(withoutNotebook(await measureInApp(browser, [...NAMES, 'Cuaderno'])), drawn, { what: `the documents section in the ${appearance} appearance does not match ${artboard}.dc.html` });
     } finally {
       if (app) await app.close();
       await renderer.close();

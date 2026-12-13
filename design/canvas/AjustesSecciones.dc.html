@@ -20,12 +20,16 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-frame{background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px 28px;height:360px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:20px}
 .st-h{margin:0;font-size:17px;font-weight:600}
 .st-line{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-type{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-about{display:flex;flex:1 1 240px;flex-direction:column}
+.st-skill{display:grid;grid-template-columns:minmax(0,1fr) 220px;align-items:center;gap:16px}
+.st-skill .st-about{gap:2px;min-width:0}
 .st-seg{display:inline-flex;background:var(--vv-panel-3);border-radius:8px;padding:2px}
 .st-seg button{border:0;background:transparent;font:inherit;font-size:12px;padding:4px 12px;border-radius:6px;color:var(--vv-ink-2);cursor:pointer}
 .st-seg button[aria-pressed="true"]{background:var(--vv-raised);color:var(--vv-ink);font-weight:600;box-shadow:0 1px 2px rgba(var(--vv-shadow-rgb), 0.12)}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1500px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 2000px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">P15 · Ajustes</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">El resto de secciones</h1>
@@ -89,10 +93,49 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <div class="st-line"><span style="flex: 1 1 auto;">Cambiar de espacio</span><ki-button variant="secondary" size="xs">Elegir otra carpeta…</ki-button></div>
       <span class="vv-meta">Todo es Markdown. Si dejas de usar Vivarium, tus árboles siguen aquí tal cual.</span>
     </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Voz</p><div class="st-frame">
+      <h2 class="st-h">Voz</h2>
+      <ki-switch checked help-text="Al cerrar un ciclo, la IA propone acercar tu voz actual a la ideal, siempre citando pasajes.">Pulir mi voz</ki-switch>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Skills</p><div class="st-frame" style="height: auto; min-height: 360px;">
+      <h2 class="st-h">Skills</h2>
+      <span style="color: var(--vv-ink-2);">Tus skills son métodos de trabajo guardados en la carpeta skills/ de tu espacio. Aquí eliges cómo las usa el chat. Vivarium nunca escribe en esas carpetas.</span>
+      <div class="st-skill">
+        <div class="st-about"><span style="font-weight: 600;">oficio-narrativo</span><span class="vv-meta">Úsala al escribir, reescribir o revisar ficción en español, también si piden «échale un ojo».</span></div>
+        <ki-select size="sm" label="Modo de oficio-narrativo" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
+      </div>
+      <div class="st-skill">
+        <div class="st-about"><span style="font-weight: 600;">revision-de-estilo</span><span class="vv-meta">Úsala siempre que haya que revisar o medir el estilo de un texto breve.</span></div>
+        <ki-select size="sm" label="Modo de revision-de-estilo" value="always"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
+      </div>
+      <div class="st-skill">
+        <div class="st-about"><span style="font-weight: 600;">escritura/guia-narrativa</span><span class="vv-meta">Guía · Cómo cierro una escena.</span></div>
+        <ki-select size="sm" label="Modo de escritura/guia-narrativa" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
+      </div>
+      <div class="st-skill">
+        <div class="st-about"><span style="font-weight: 600;">origen</span><span class="vv-meta">Guía · De dónde sale cada archivo.</span></div>
+        <ki-select size="sm" label="Modo de origen" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
+      </div>
+      <span class="vv-meta">Tus guías son los archivos sueltos de escritura/ y origen.md. Vivarium nunca escribe en ellos ni los mueve.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Tipos</p><div class="st-frame" style="height: auto; min-height: 360px;">
+      <h2 class="st-h">Tipos</h2>
+      <span style="color: var(--vv-ink-2);">Cada rama puede tener un tipo, y según el tipo Vivarium numera, publica o lleva el plan. Los tipos de la especie son sugerencias: puedes cambiarlos, añadir los tuyos y mezclarlos.</span>
+      <ki-select size="sm" label="Árbol" value="tidewater"><ki-option value="tidewater">Tidewater</ki-option></ki-select>
+      <div>
+        <div class="st-type"><div class="st-about"><span style="font-weight: 600;">Episodio</span><span class="vv-meta">De la especie · 9 en uso · Lleva plan · Marca el tiempo</span></div><ki-button variant="secondary" size="xs">Editar</ki-button></div>
+        <div class="st-type"><div class="st-about"><span style="font-weight: 600;">Parte</span><span class="vv-meta">Cambiado en este árbol · 30 en uso · Se publica · Tiene escenas</span></div><ki-button variant="secondary" size="xs">Editar</ki-button><ki-button variant="quaternary" size="xs">Volver al de la especie</ki-button></div>
+        <div class="st-type"><div class="st-about"><span style="font-weight: 600;">Nota</span><span class="vv-meta">Tuyo · Sin usar</span></div><ki-button variant="secondary" size="xs">Editar</ki-button><ki-button variant="quaternary" size="xs">Quitar</ki-button></div>
+      </div>
+      <div><ki-button variant="secondary" size="sm">Añadir un tipo</ki-button></div>
+    </div></div>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["claro","oscuro","sistema"],"default":"claro"},"$preview":{"width":1440,"height":1500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["claro","oscuro","sistema"],"default":"claro"},"$preview":{"width":1440,"height":2000}}'>
 class Component extends DCLogic {
   renderVals() {
     const tema = this.props.tema ?? 'claro';

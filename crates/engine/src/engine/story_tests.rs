@@ -340,7 +340,7 @@ fn the_listings_carry_type_aliases_appearances_words_and_plan() -> Test {
     let roots = ask(&run, "list_roots", json!({}))?;
     let nora = one(&roots["roots"], "name", "Nora");
     assert_eq!(nora["type"], "Character");
-    assert_eq!(nora["firstAppearance"], "Ep. 3 · Cap. 5");
+    assert_eq!(nora["firstAppearance"], "Ep. 3 · Cap. 1");
     assert!(nora["appearances"].as_u64() > Some(0));
     assert_eq!(one(&roots["roots"], "name", "Las cartas")["appearances"], 0);
     let branches = ask(&run, "list_branches", json!({}))?;

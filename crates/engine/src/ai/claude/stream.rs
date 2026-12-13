@@ -151,6 +151,7 @@ fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {
         | "mcp__vivarium__read_work_document"
         | "mcp__vivarium__read_knowledge"
         | "mcp__vivarium__read_decisions"
+        | "mcp__vivarium__read_notebook"
         | "mcp__vivarium__read_craft_metrics"
         | "mcp__vivarium__read_timeline"
         | "mcp__vivarium__list_scenes"
@@ -173,6 +174,7 @@ fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {
         | "mcp__vivarium__propose_function"
         | "mcp__vivarium__propose_practice_entry"
         | "mcp__vivarium__propose_attribution"
+        | "mcp__vivarium__propose_presence"
             if close =>
         {
             Some(ReviewStage::Reviewing)

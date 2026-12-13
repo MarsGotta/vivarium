@@ -11,9 +11,13 @@ mod library;
 pub use drafts::{DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion};
 pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
+#[cfg(test)]
+mod bring_in_harness;
 mod maps;
 mod mentions;
 mod migration;
+#[cfg(test)]
+mod migration_labels_tests;
 #[cfg(test)]
 mod migration_real_tests;
 #[cfg(test)]
@@ -22,19 +26,30 @@ mod migration_review_tests;
 mod migration_tests;
 mod named_version;
 mod new_tree;
+mod notebook;
+#[cfg(test)]
+mod space_plan_tests;
+pub use notebook::{LedgerKnows, LedgerRow, Notebook, NotebookSection};
+mod outline;
+pub use outline::{OutlineReference, OutlineRow, OutlineSection, OutlineStructure};
 mod outside;
 mod preferences;
+mod presence;
 mod propagation;
 mod publication;
 #[cfg(test)]
 mod publication_tests;
+#[cfg(test)]
+mod relation_scenes_tests;
 mod root_actions;
 #[cfg(test)]
 mod root_actions_tests;
 mod scenes;
 mod second_reading;
 mod settings;
+mod skills;
 mod space_documents;
+mod space_plan;
 mod story_checks;
 mod story_reads;
 mod style;
@@ -43,6 +58,8 @@ mod style_tests;
 mod tree_actions;
 #[cfg(test)]
 mod tree_edit_tests;
+#[cfg(test)]
+mod types_tests;
 mod voice;
 pub use language_tools::UnknownNameCard;
 pub use mentions::PreviewRoot;
@@ -62,8 +79,8 @@ use std::time::Duration;
 use std::{collections::BTreeMap, fs};
 
 use vivarium_core::{
-    Block as CoreBlock, BlockKind, Document, Edit, Kit, Run as CoreRun, Slip as CoreSlip,
-    check as norm_check, read_branch as branch_info, split,
+    Block as CoreBlock, BlockKind, Document, Edit, Kit, Slip as CoreSlip, check as norm_check,
+    read_branch as branch_info, split,
 };
 
 use crate::ai;
@@ -74,17 +91,18 @@ use crate::comments::{
 use crate::dictation::{DictationEvent, DictationModel};
 use crate::error::EngineError;
 use crate::index::IndexedCraft;
-use crate::kit::{KitData, ReviewCriterion, VoiceKind, default_kit, for_work, matches_kit};
+use crate::kit::{KitData, ReviewCriterion, VoiceKind, default_kit, for_work};
 use crate::language::{self, SpellingContext, SpellingEdit, SpellingSettings};
 use crate::listen::{self, ListenSettings, SpeechEvent};
 use crate::payload::{
     AddOption, AddedBranch, ArchivedBranch, Block, BlockEdit, BranchNode, BranchStatus, BranchView,
-    ClaudeStatus, CodexStatus, CommentCreated, CopyReceipt, Follow, LevelInfo, NormKind, NormPiece,
+    ClaudeStatus, CodexStatus, CommentCreated, CopyReceipt, Follow, NormKind, NormPiece,
     NormReport, NormSlip, OutsideChange, PlannedReceipt, PublishInfo, PublishReceipt, Resume,
-    ReviewProgress, RootCatalogue, RootEdits, RootSummary, RootType, RootView, Run, SaveReceipt,
-    SpaceStatus, VersionInfo, VersionList, VersionText, WorkView,
+    ReviewProgress, RootCatalogue, RootEdits, RootSummary, RootType, RootView, SaveReceipt,
+    SpaceStatus, TypeInfo, VersionInfo, VersionList, VersionText, WorkView,
 };
 use crate::planned;
+use crate::point_of_view::{self, PointOfView, PointOfViewReceipt, PointOfViewRoot};
 use crate::publish;
 use crate::roots;
 use crate::settings::{DictationSettings, Model, Task, TextSettings};
@@ -512,10 +530,7 @@ pub(crate) fn advance_review(review: Option<Review>, store: &mut Store, target: 
 fn editor_edits(document: &Document) -> Vec<BlockEdit> {
     blocks_of(document)
         .into_iter()
-        .map(|block| match block {
-            Block::Paragraph { id, runs } => BlockEdit::Paragraph { id: Some(id), runs },
-            Block::Fixed { id, text, .. } => BlockEdit::Fixed { id, text },
-        })
+        .map(Block::unchanged_edit)
         .collect()
 }
 
@@ -667,9 +682,8 @@ pub struct Engine {
     /// Held while a version is recorded, so that two recordings never meet.
     recording: Arc<Mutex<()>>,
     events: Sender<EngineEvent>,
+    /// The kit a work that names none is read as; each work's own is `kit_for`.
     kit: Arc<Kit>,
-    root_types: Arc<[RootType]>,
-    review_lenses: Arc<[ReviewCriterion]>,
     voice_kind: Arc<VoiceKind>,
     // Keep the listener outside State so stopping it can wait for writes that need State.
     server: Arc<Mutex<WorkServer>>,
@@ -685,6 +699,7 @@ struct WorkServer {
     close: Option<ai::review::AgentRun>,
     migration: Option<ai::review::AgentRun>,
     canon: Option<ai::review::AgentRun>,
+    presence: Option<ai::review::AgentRun>,
     chat: Option<chat::RunningChat>,
     draft: Option<drafts::RunningDraft>,
     /// Set while the AI fills a new root, which is a run of its own.
@@ -711,12 +726,7 @@ impl Engine {
         events: Sender<EngineEvent>,
         now: impl Fn() -> String + Send + Sync + 'static,
     ) -> Result<Engine, EngineError> {
-        let KitData {
-            kit,
-            root_types,
-            review_lenses,
-            voice,
-        } = default_kit()?;
+        let KitData { kit, voice, .. } = default_kit()?;
         let state = Arc::new(Mutex::new(State {
             launch: Launch::None,
             library: library::Library::default(),
@@ -747,8 +757,6 @@ impl Engine {
             recording,
             events: for_engine,
             kit: Arc::new(kit),
-            root_types: root_types.into(),
-            review_lenses: review_lenses.into(),
             voice_kind: Arc::new(voice),
             server: Arc::new(Mutex::new(WorkServer::default())),
             now,
@@ -805,31 +813,7 @@ impl Engine {
         store::restore_interrupted_saves(&work);
         let _ = store.recover_root_move(&directory);
         let root = state.root()?.to_path_buf();
-        let summary = space::summary(&work, &self.kit);
-        let kit = for_work(&self.kit, &work);
-        let nodes = tree::scan(&work, &kit);
-        let kit_name = summary.as_ref().and_then(|work| work.kit_name.clone());
-        let review_lenses = self
-            .work_review_lenses(&directory)
-            .iter()
-            .map(|criterion| criterion.lens.clone())
-            .collect();
-        let view = WorkView {
-            id: work_id.to_owned(),
-            title: summary
-                .as_ref()
-                .map_or_else(|| work_id.to_owned(), |work| work.title.clone()),
-            kit_name,
-            review_lenses,
-            levels: kit.levels.iter().map(LevelInfo::from).collect(),
-            nodes: nodes
-                .iter()
-                .map(|node| branch_node(&nodes, node, &kit))
-                .collect(),
-            archived: archived_branches(&directory, &kit),
-            documents: tree::documents(&work),
-            keeps_versions,
-        };
+        let view = self.work_view(work_id, &work, &directory, keeps_versions);
         server.opening = Some((work_id.to_owned(), directory.clone()));
         let mentions = mentions::Work::new(work_id, directory, self.root_types_for(&work));
         *lock(&self.mention_work) = Some(mentions.clone());
@@ -838,9 +822,43 @@ impl Engine {
         drop(server);
         mentions.refresh();
         if let Some(snapshot) = mentions.snapshot() {
-            snapshot.rebuild(&root, &self.kit);
+            snapshot.rebuild(&root, &self.work_kit(&work));
         }
         Ok(view)
+    }
+
+    /// A work as it is opened: its title, the types its branches may have, its tree and its documents.
+    fn work_view(
+        &self,
+        work_id: &str,
+        work: &Path,
+        directory: &store::Directory,
+        keeps_versions: bool,
+    ) -> WorkView {
+        let summary = space::summary(work, &self.kit);
+        let kit = self.work_kit(work);
+        let nodes = tree::scan(work, &kit);
+        let review_lenses = self
+            .work_review_lenses(directory)
+            .iter()
+            .map(|criterion| criterion.lens.clone())
+            .collect();
+        WorkView {
+            id: work_id.to_owned(),
+            title: summary
+                .as_ref()
+                .map_or_else(|| work_id.to_owned(), |found| found.title.clone()),
+            kit_name: summary.as_ref().and_then(|found| found.kit_name.clone()),
+            review_lenses,
+            story_time: crate::kit::story(&kit).is_some(),
+            types: kit.types.iter().map(TypeInfo::from).collect(),
+            nodes: (0..nodes.len())
+                .map(|index| branch_node(&nodes, index, &kit))
+                .collect(),
+            archived: archived_branches(directory, &kit),
+            documents: tree::documents(work),
+            keeps_versions,
+        }
     }
 
     /// Starts serving a prepared work after the workspace has opened it.
@@ -893,20 +911,16 @@ impl Engine {
                 comments::propose(&mut state.store, work, file, proposals)
             },
         );
-        ai::Vivarium::new(
-            id,
-            work,
-            self.kit.clone(),
-            self.events.clone(),
-            self.now.clone(),
-            write,
-        )
-        .map(|tools| {
-            tools.with_story(ai::StoryHost {
-                voice_kind: (*self.voice_kind).clone(),
-                root_types: self.root_types.clone(),
-            })
-        })
+        let kit = Arc::new(self.work_kit(work.path()).into_owned());
+        let story = ai::StoryHost {
+            voice_kind: self.voice_kind_for(work.path()).clone(),
+            // A work that names no kit is read as the default one, as its tree is.
+            root_types: crate::kit::of_work(work.path())
+                .map_or(self.default_root_types(), |data| data.root_types.as_slice())
+                .into(),
+        };
+        ai::Vivarium::new(id, work, kit, self.events.clone(), self.now.clone(), write)
+            .map(|tools| tools.with_story(story))
     }
 
     /// Checks the author's own Claude Code session through the CLI.
@@ -983,11 +997,17 @@ impl Engine {
         branch_id: String,
         revision: String,
     ) -> Result<(), EngineError> {
+        let lenses: Vec<String> = crate::kit::of_work(&self.work(&work_id)?)
+            .into_iter()
+            .flat_map(|data| &data.review_lenses)
+            .filter(|criterion| criterion.lens.consistency)
+            .map(|criterion| criterion.lens.id.clone())
+            .collect();
         self.start_agent(
             work_id,
             branch_id,
             AgentRequest {
-                lenses: vec!["continuity".to_owned()],
+                lenses,
                 revision: Some(revision),
                 ..AgentRequest::default()
             },
@@ -1006,9 +1026,9 @@ impl Engine {
         branch_id: String,
         revision: String,
     ) -> Result<(), EngineError> {
-        let lenses: Vec<String> = self
-            .review_lenses
-            .iter()
+        let lenses: Vec<String> = crate::kit::of_work(&self.work(&work_id)?)
+            .into_iter()
+            .flat_map(|data| &data.review_lenses)
             .filter(|criterion| criterion.lens.at_check)
             .map(|criterion| criterion.lens.id.clone())
             .collect();
@@ -1127,18 +1147,13 @@ impl Engine {
     /// The lenses the author can choose in this work: those of its kit, and the one that polishes the
     /// voice only while «Pulir mi voz» is on.
     fn work_review_lenses(&self, work: &store::Directory) -> Vec<ReviewCriterion> {
-        let matches = work
-            .read(Path::new("index.md"))
-            .ok()
-            .and_then(|source| String::from_utf8(source).ok())
-            .is_some_and(|source| matches_kit(split(&source).front, &self.kit));
-        if !matches {
+        let Some(data) = crate::kit::of_work(work.path()) else {
             return Vec::new();
-        }
+        };
         let polish = work.path().parent().is_some_and(|space| {
             crate::voice::polish(space, &mut store::Store::default(), None).unwrap_or(false)
         });
-        self.review_lenses
+        data.review_lenses
             .iter()
             .filter(|criterion| polish || !criterion.needs_polish)
             .cloned()
@@ -1173,14 +1188,15 @@ impl Engine {
     /// When the app was not launched on a space or the work is not there.
     pub fn resume(&self, work_id: &str) -> Result<Resume, EngineError> {
         let work = self.work(work_id)?;
-        let kit = for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         let nodes = tree::scan(&work, &kit);
         Ok(Resume {
             where_we_are: roots::where_we_are(&self.root()?, &work),
-            follow: tree::last_changed(&work, &nodes).map(|(at, modified_at)| Follow {
+            follow: tree::last_changed(&work, &nodes, &kit).map(|(at, modified_at)| Follow {
                 branch_id: nodes[at].id.clone(),
-                level: LevelInfo::from(&nodes[at].level),
+                level: TypeInfo::from(&nodes[at].level),
                 label: nodes[at].label.clone(),
+                reference: nodes[at].spoken(),
                 modified_at,
             }),
         })
@@ -1417,11 +1433,31 @@ impl Engine {
             .ok_or_else(|| EngineError::Invalid("unknown root type".to_owned()))
     }
 
-    fn root_types_for(&self, work: &Path) -> &[RootType] {
-        let matches = fs::read_to_string(work.join("index.md"))
-            .ok()
-            .is_some_and(|source| matches_kit(split(&source).front, &self.kit));
-        if matches { &self.root_types } else { &[] }
+    /// The kinds of root the work's kit gives it: none for a work that names no kit Vivarium knows.
+    fn root_types_for(&self, work: &Path) -> &'static [RootType] {
+        crate::kit::of_work(work).map_or(&[], |data| data.root_types.as_slice())
+    }
+
+    /// The kinds of root of the kit a folder that is no work yet is read with.
+    pub(crate) fn default_root_types(&self) -> &'static [RootType] {
+        crate::kit::registry()
+            .first()
+            .map_or(&[], |data| data.root_types.as_slice())
+    }
+
+    /// The kit a work is of: the one its `index.md` names, or the default for a work that names none.
+    pub(crate) fn kit_for(&self, work: &Path) -> &Kit {
+        crate::kit::of_work(work).map_or(&self.kit, |data| &data.kit)
+    }
+
+    /// The kit as the work uses it: its form's preset and the types the work added.
+    pub(crate) fn work_kit(&self, work: &Path) -> std::borrow::Cow<'_, Kit> {
+        for_work(self.kit_for(work), work)
+    }
+
+    /// The kind of writing the work's voice is kept for in the author space.
+    pub(crate) fn voice_kind_for(&self, work: &Path) -> &VoiceKind {
+        crate::kit::of_work(work).map_or(&self.voice_kind, |data| &data.voice)
     }
 
     /// Opens a branch: reads its file, splits it into blocks and starts watching it.
@@ -1657,7 +1693,8 @@ impl Engine {
             .ok_or_else(|| EngineError::NotFound(version_id.to_owned()))?;
         let source = String::from_utf8(bytes)
             .map_err(|_| EngineError::Invalid("the version is not UTF-8 text".to_owned()))?;
-        let document = Document::parse(source);
+        let verse = tree::is_verse(&self.work(work_id)?, branch_id);
+        let document = Document::parse_as(source, verse);
         Ok(VersionText {
             id: version_id.to_owned(),
             blocks: document
@@ -1697,7 +1734,7 @@ impl Engine {
         let source = String::from_utf8(bytes)
             .map_err(|_| EngineError::Invalid("the version is not UTF-8 text".to_owned()))?;
         if tree::document_kind(branch_id).is_none()
-            && branch_info(split(&source).front, &self.kit).is_none()
+            && branch_info(split(&source).front, self.kit_for(&self.work(work_id)?)).is_none()
         {
             return Err(EngineError::Invalid(
                 "the version does not contain a branch".to_owned(),
@@ -1711,7 +1748,7 @@ impl Engine {
                 "the text that is in no version yet could not be put in one".to_owned(),
             ));
         }
-        let result = self.write_back(work_id, branch_id, Document::parse(source));
+        let result = self.write_back(work_id, branch_id, source);
         let _ = self.events.send(EngineEvent::VersionsChanged);
         result
     }
@@ -1858,13 +1895,14 @@ impl Engine {
         around: Option<&str>,
     ) -> Result<Vec<AddOption>, EngineError> {
         let work = self.work(work_id)?;
-        let kit = for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         let nodes = tree::scan(&work, &kit);
         Ok(tree::add_options(&nodes, around, &kit))
     }
 
-    /// Adds an empty branch of `level_id` inside the container `parent_id`, or at the top of the
-    /// work when there is none. Its file waits for the next version with the rest of what is saved.
+    /// Adds an empty branch of type `type_id` (or of none) inside the branch `parent_id`, or at the top
+    /// of the work when there is none. A parent that is a file becomes a folder. Its file waits for the
+    /// next version with the rest of what is saved.
     ///
     /// # Errors
     /// When the work or the parent is not there, or the file cannot be created.
@@ -1872,15 +1910,16 @@ impl Engine {
         &self,
         work_id: &str,
         parent_id: Option<&str>,
-        level_id: &str,
+        type_id: Option<&str>,
     ) -> Result<AddedBranch, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
-        let kit = for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         let nodes = tree::scan(&work, &kit);
-        let id = tree::add_branch(&mut state.store, &work, &nodes, parent_id, level_id, &kit)?;
-        Ok(AddedBranch { id })
+        let (id, parent) =
+            tree::add_branch(&mut state.store, &work, &nodes, parent_id, type_id, &kit)?;
+        Ok(AddedBranch { id, parent })
     }
 
     /// Records what waits for a version when `moment` has come.
@@ -1894,7 +1933,7 @@ impl Engine {
         &self,
         work_id: &str,
         branch_id: &str,
-        document: Document,
+        source: String,
     ) -> Result<BranchView, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
@@ -1911,7 +1950,8 @@ impl Engine {
             .as_mut()
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        let kit = for_work(&self.kit, &work);
+        let document = open.document.reread(source);
+        let kit = self.work_kit(&work);
         let nodes = tree::scan_with_source(&work, &kit, &work.join(branch_id), document.source());
         let index = nodes
             .iter()
@@ -1923,7 +1963,7 @@ impl Engine {
         let bytes = document.source().as_bytes();
         let revision = store::hash(bytes);
         let stamp = store::recover(root, snapshot, bytes.to_vec()).map_err(refused)?;
-        open.publishable = kit.publishable_level.as_ref() == Some(&nodes[index].level.id);
+        open.publishable = kit.is_publishable(&nodes[index].level.id);
         let mut view = branch_view(&nodes, index, &document, revision, stamp, open.publishable);
         open.hash = view.revision.clone();
         open.stamp = stamp;
@@ -1942,7 +1982,7 @@ impl Engine {
         branch_id: &str,
         previous: Option<&Open>,
     ) -> Result<(BranchView, Open), EngineError> {
-        let kit = for_work(&self.kit, work);
+        let kit = self.work_kit(work);
         let nodes = tree::scan(work, &kit);
         let document_kind = tree::document_kind(branch_id);
         let index = nodes.iter().position(|node| node.id == branch_id);
@@ -1959,11 +1999,13 @@ impl Engine {
         let document = previous
             .filter(|open| open.path == path && open.hash == revision)
             .map_or_else(
-                || Arc::new(Document::parse(source)),
+                || {
+                    let verse = index.is_some_and(|index| nodes[index].level.verse);
+                    Arc::new(Document::parse_as(source, verse))
+                },
                 |open| open.document.clone(),
             );
-        let publishable = index
-            .is_some_and(|index| kit.publishable_level.as_ref() == Some(&nodes[index].level.id));
+        let publishable = index.is_some_and(|index| kit.is_publishable(&nodes[index].level.id));
         let unlocked = previous.is_some_and(|open| open.path == path && open.unlocked);
         let mut view = match index {
             Some(index) => branch_view(&nodes, index, &document, revision, stamp, publishable),
@@ -2085,6 +2127,91 @@ impl Engine {
         Ok(receipt)
     }
 
+    /// Says who tells a branch: its point of view, and the one it takes from its chapter when it has
+    /// none of its own.
+    ///
+    /// # Errors
+    /// When the work or the branch is not there.
+    pub fn branch_point_of_view(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+    ) -> Result<PointOfView, EngineError> {
+        let work = self.work(work_id)?;
+        let directory = store::Directory::open(&work)?;
+        let nodes = tree::scan_open(&directory, &self.work_kit(&work));
+        let index = nodes
+            .iter()
+            .position(|node| node.id == branch_id)
+            .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
+        let narrators = point_of_view::Narrators::read(&directory, &nodes);
+        let catalogue = roots::catalogue(&work, self.root_types_for(&work))?;
+        Ok(PointOfView {
+            own: narrators.own(index).map(str::to_owned),
+            tells: narrators.of(index).map(|(id, own)| PointOfViewRoot {
+                id: id.to_owned(),
+                name: catalogue
+                    .roots
+                    .iter()
+                    .find(|root| root.id == id)
+                    .map_or_else(|| id.to_owned(), |root| root.name.clone()),
+                inherited: !own,
+            }),
+        })
+    }
+
+    /// The path a branch keeps for a character root of the work.
+    fn character_path(&self, work: &Path, root: &str) -> Result<String, EngineError> {
+        let directory = store::Directory::open(work)?;
+        let types = self.root_types_for(work);
+        let catalogue = roots::catalogue(work, types)?;
+        roots::live_id(&directory, root)
+            .filter(|id| {
+                catalogue.roots.iter().any(|candidate| {
+                    candidate.id == *id
+                        && types
+                            .iter()
+                            .any(|kind| kind.id == candidate.type_id && kind.relation_member)
+                })
+            })
+            .map(|id| format!("/{id}"))
+            .ok_or_else(|| EngineError::Invalid("the point of view is not a character".to_owned()))
+    }
+
+    /// Sets the point of view of the open branch to a character root, or clears it when `root` is
+    /// `None`: the branch's front matter holds the root's path, and no other byte changes.
+    ///
+    /// # Errors
+    /// When the branch is not the open one, when its file changed outside since it was read, when the
+    /// root is not a character of the work, or when the folder does not let the file be written.
+    pub fn set_branch_point_of_view(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        root: Option<&str>,
+        base: &str,
+    ) -> Result<PointOfViewReceipt, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let written = root
+            .map(|root| self.character_path(&work, root))
+            .transpose()?;
+        let State {
+            open,
+            reported,
+            store,
+            ..
+        } = &mut *state;
+        let open = open
+            .as_mut()
+            .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+            .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
+        let receipt = point_of_view::set(store, open, written.as_deref(), base)?;
+        *reported = None;
+        Ok(receipt)
+    }
+
     /// Sends a native speech callback through the engine's event channel.
     pub fn report_speech(&self, event: SpeechEvent) {
         let _ = self.events.send(EngineEvent::Speech(event));
@@ -2117,7 +2244,7 @@ impl Engine {
             facts: publish::established_facts(
                 &store::Directory::open(&work)?,
                 branch_id,
-                &for_work(&self.kit, &work),
+                &self.work_kit(&work),
             ),
         })
     }
@@ -2151,7 +2278,8 @@ impl Engine {
             .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
             .filter(|open| open.publishable)
             .ok_or_else(|| EngineError::Invalid("the branch is not the open one".to_owned()))?;
-        let receipt = publish::publish(store, &work, open, edits, base, date, review)?;
+        let kit = self.work_kit(&work);
+        let receipt = publish::publish(store, &work, &kit, open, edits, base, date, review)?;
         if receipt.blocks.is_some() {
             open.comment_undo.clear();
             open.comment_checkpoint = None;
@@ -2241,7 +2369,7 @@ fn saved_norm_report(
     let document = if revision == open.hash {
         None
     } else {
-        Some(Document::parse(source))
+        Some(open.document.reread(source))
     };
     let document = document.as_ref().unwrap_or(&open.document);
     // Keep the editor's block ids when its document matches the file.
@@ -2259,7 +2387,7 @@ fn archived_branches(directory: &store::Directory, kit: &Kit) -> Vec<ArchivedBra
         .into_iter()
         .map(|found| ArchivedBranch {
             id: found.id,
-            level: LevelInfo::from(&found.level),
+            level: TypeInfo::from(&found.level),
             label: found.label,
             name: found.name,
             archived_on: found.archived_on,
@@ -2268,21 +2396,26 @@ fn archived_branches(directory: &store::Directory, kit: &Kit) -> Vec<ArchivedBra
         .collect()
 }
 
-fn branch_node(nodes: &[Node], node: &Node, kit: &Kit) -> BranchNode {
+fn branch_node(nodes: &[Node], index: usize, kit: &Kit) -> BranchNode {
+    let node = &nodes[index];
     BranchNode {
         name: node.name.clone(),
-        publishable: kit.publishable_level.as_ref() == Some(&node.level.id),
+        title: node.title.clone(),
+        number_text: node.number_text(),
+        typed: node.typed,
+        headless: node.headless,
+        publishable: kit.is_publishable(&node.level.id),
         id: node.id.clone(),
         parent_id: node.parent.map(|at| nodes[at].id.clone()),
         depth: node.depth,
-        level: LevelInfo::from(&node.level),
+        level: TypeInfo::from(&node.level),
         label: node.label.clone(),
         status: node.shown,
         container: node.dir.is_some(),
-        movable: tree::movable(node, kit),
+        movable: tree::movable(nodes, index),
         planned: node.planned.clone().filter(|_| {
             node.saved_status != Some(vivarium_core::Status::Stable)
-                && kit.publishable_level.as_ref() == Some(&node.level.id)
+                && kit.is_publishable(&node.level.id)
         }),
     }
 }
@@ -2292,14 +2425,15 @@ fn branch_node(nodes: &[Node], node: &Node, kit: &Kit) -> BranchNode {
 fn document_view(id: &str, document: &Document, revision: String, stamp: Stamp) -> BranchView {
     BranchView {
         id: id.to_owned(),
-        level: LevelInfo {
-            id: "document".to_owned(),
+        level: TypeInfo::from(&vivarium_core::NodeType {
             label: "Documento".to_owned(),
             noun: "documento".to_owned(),
             plural: "documentos".to_owned(),
-            gender: crate::Gender::Masculine,
-        },
+            gender: vivarium_core::Gender::Masculine,
+            ..vivarium_core::NodeType::generic("document")
+        }),
         label: id.to_owned(),
+        reference: id.to_owned(),
         trail: vec![id.to_owned()],
         status: None,
         planned: None,
@@ -2333,8 +2467,9 @@ fn branch_view(
     let locked = status.is_some_and(|status| status != BranchStatus::Draft);
     BranchView {
         id: node.id.clone(),
-        level: LevelInfo::from(&node.level),
+        level: TypeInfo::from(&node.level),
         label: node.label.clone(),
+        reference: node.spoken(),
         trail: tree::trail(nodes, index),
         status,
         planned: node.planned.clone(),
@@ -2373,24 +2508,21 @@ pub(crate) fn blocks_of(document: &Document) -> Vec<Block> {
 }
 
 fn block_view(document: &Document, block: &CoreBlock) -> Block {
-    match block.kind {
-        BlockKind::Paragraph => Block::Paragraph {
+    match (block.kind, document.rich_of(block)) {
+        (BlockKind::Paragraph, _) => Block::Paragraph {
             id: block.id.clone(),
-            runs: document.runs_of(block).into_iter().map(run).collect(),
+            runs: document
+                .runs_of(block)
+                .into_iter()
+                .map(crate::rich::run)
+                .collect(),
         },
-        BlockKind::Fixed { rule } => Block::Fixed {
+        (BlockKind::Rich, Some(node)) => crate::rich::block(block.id.clone(), node),
+        (kind, _) => Block::Fixed {
             id: block.id.clone(),
             text: document.text_of(block).to_owned(),
-            rule,
+            rule: kind == BlockKind::Fixed { rule: true },
         },
-    }
-}
-
-fn run(run: CoreRun) -> Run {
-    Run {
-        text: run.text,
-        bold: run.bold,
-        italic: run.italic,
     }
 }
 
@@ -2398,14 +2530,11 @@ pub(crate) fn edit(edit: BlockEdit) -> Edit {
     match edit {
         BlockEdit::Paragraph { id, runs } => Edit::Paragraph {
             id: id.unwrap_or_default(),
-            runs: runs
-                .into_iter()
-                .map(|run| CoreRun {
-                    text: run.text,
-                    bold: run.bold,
-                    italic: run.italic,
-                })
-                .collect(),
+            runs: runs.into_iter().map(crate::rich::core_run).collect(),
+        },
+        BlockEdit::Rich { id, node } => Edit::Rich {
+            id: id.unwrap_or_default(),
+            node: crate::rich::node(node),
         },
         BlockEdit::Fixed { id, text } => Edit::Fixed { id, text },
     }
@@ -3145,7 +3274,9 @@ mod tests {
                     crate::payload::Block::Paragraph { runs, .. } => {
                         runs.into_iter().map(|run| run.text).collect()
                     }
-                    crate::payload::Block::Fixed { .. } => String::new(),
+                    crate::payload::Block::Rich { .. } | crate::payload::Block::Fixed { .. } => {
+                        String::new()
+                    }
                 })
                 .collect())
         }
@@ -3162,10 +3293,11 @@ mod tests {
     fn paragraph_edit(text: &str) -> BlockEdit {
         BlockEdit::Paragraph {
             id: Some("b0".to_owned()),
-            runs: vec![Run {
+            runs: vec![crate::payload::Run {
                 text: text.to_owned(),
                 bold: false,
                 italic: false,
+                ..Default::default()
             }],
         }
     }
@@ -3321,7 +3453,7 @@ mod tests {
     fn a_new_branch_waits_for_the_next_version_with_the_rest() -> Tested {
         let space = Space::open("added", true)?;
 
-        let added = space.engine.add_branch("work", None, "part")?;
+        let added = space.engine.add_branch("work", None, Some("part"))?;
 
         assert!(space.engine.version(Moment::Now).is_recorded());
         let path = format!("work/{}", added.id);
@@ -3700,7 +3832,15 @@ mod decisions_tests;
 #[cfg(test)]
 mod functions_tests;
 #[cfg(test)]
+mod kits_tests;
+#[cfg(test)]
+mod notebook_tests;
+#[cfg(test)]
+mod outline_tests;
+#[cfg(test)]
 mod pack_tests;
+#[cfg(test)]
+mod presence_tests;
 #[cfg(test)]
 mod scenes_tests;
 #[cfg(test)]

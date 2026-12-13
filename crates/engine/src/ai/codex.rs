@@ -126,6 +126,18 @@ impl Codex {
         prompt: &str,
         stop: &CancellationToken,
     ) -> ReviewStage {
+        self.check_with(address, token, prompt, stop, None).await
+    }
+
+    /// The same run, at the reasoning `effort` given (the configured model stays as it is).
+    pub(in crate::ai) async fn check_with(
+        &self,
+        address: SocketAddr,
+        token: &str,
+        prompt: &str,
+        stop: &CancellationToken,
+        effort: Option<&str>,
+    ) -> ReviewStage {
         let Some(disable) = self.disabled_features(stop).await else {
             return if stop.is_cancelled() {
                 ReviewStage::Cancelled
@@ -147,7 +159,7 @@ impl Codex {
             super::server::PATH,
         );
         command.current_dir(directory.path()).env(TOKEN, token);
-        command.args(arguments(&mcp, prompt, &disable));
+        command.args(arguments_with(&mcp, prompt, &disable, effort));
         let stage = observe(command, stop).await;
         if stage == ReviewStage::SignedOut {
             self.expired.store(true, Ordering::Release);
@@ -374,7 +386,29 @@ fn features_to_disable(listing: &str) -> Option<Vec<String>> {
     known.then_some(disable)
 }
 
+/// Off in every run, whatever the listing says: Codex's own memory and the hooks it would run.
+const ALWAYS_OFF: [&str; 2] = ["memories", "hooks"];
+
+/// Settings that keep Codex from writing or reading memories, and from adding its bundled skills.
+/// The installed Codex checks their type (a string for one of them fails to load), so each is a
+/// known key; a Codex that does not know a key ignores it.
+const DEFENSIVE_KEYS: [&str; 3] = [
+    "memories.generate_memories=false",
+    "memories.use_memories=false",
+    "skills.bundled.enabled=false",
+];
+
 fn arguments(mcp: &str, prompt: &str, disable: &[String]) -> Vec<String> {
+    arguments_with(mcp, prompt, disable, None)
+}
+
+/// The launch, with the model's reasoning effort set when a light task asks for it.
+fn arguments_with(
+    mcp: &str,
+    prompt: &str,
+    disable: &[String],
+    effort: Option<&str>,
+) -> Vec<String> {
     let mut arguments: Vec<String> = [
         "exec",
         "--ignore-user-config",
@@ -397,8 +431,22 @@ fn arguments(mcp: &str, prompt: &str, disable: &[String]) -> Vec<String> {
     ]
     .map(str::to_owned)
     .into();
-    for feature in disable {
+    for key in DEFENSIVE_KEYS {
+        arguments.extend(["-c".to_owned(), key.to_owned()]);
+    }
+    let always = ALWAYS_OFF.map(str::to_owned);
+    for feature in always.iter().chain(
+        disable
+            .iter()
+            .filter(|feature| !ALWAYS_OFF.contains(&feature.as_str())),
+    ) {
         arguments.extend(["--disable".to_owned(), feature.clone()]);
+    }
+    if let Some(effort) = effort {
+        arguments.extend([
+            "-c".to_owned(),
+            format!(r#"model_reasoning_effort="{effort}""#),
+        ]);
     }
     arguments.extend([
         "-c".to_owned(),
@@ -464,7 +512,7 @@ mod tests {
     use std::error::Error;
     use std::process::Command;
 
-    use super::{KEPT, arguments, features_to_disable};
+    use super::{KEPT, arguments, arguments_with, features_to_disable};
 
     /// What the installed Codex keeps on whatever is asked (checked by hand: neither `--disable`
     /// nor `config.toml` switch it off). The read-only sandbox is what limits it.
@@ -534,6 +582,44 @@ goals                                    stable             false
 mcp_connection_sharing                   stable             true
 ";
 
+    // The presence check runs at low reasoning effort on the configured model: nothing else changes.
+    #[test]
+    fn the_light_launch_sets_only_the_effort_and_keeps_every_isolation_flag() {
+        let mcp = r#"mcp_servers={vivarium={url="http://127.0.0.1:1/mcp"}}"#;
+        let disable = vec!["shell_tool".to_owned()];
+        let plain = arguments(mcp, "check", &disable);
+        let light = arguments_with(mcp, "check", &disable, Some("low"));
+        let effort = r#"model_reasoning_effort="low""#;
+        assert!(
+            !plain
+                .iter()
+                .any(|arg| arg.contains("model_reasoning_effort"))
+        );
+        let at = light.iter().position(|arg| arg == effort);
+        assert!(at.is_some(), "the effort is set");
+        let at = at.unwrap_or(1);
+        assert_eq!(light[at - 1], "-c");
+        assert!(
+            !light
+                .iter()
+                .any(|arg| arg == "--model" || arg.starts_with("model=")),
+            "the configured model stays"
+        );
+        let mut rest = light.clone();
+        rest.drain(at - 1..=at);
+        assert_eq!(rest, plain, "every other argument is the same");
+        for kept in [
+            "--ignore-user-config",
+            "--ephemeral",
+            "read-only",
+            r#"web_search="disabled""#,
+            "project_doc_max_bytes=0",
+        ] {
+            assert!(light.iter().any(|arg| arg == kept), "{kept}");
+        }
+        assert_eq!(light.last().map(String::as_str), Some("check"));
+    }
+
     #[test]
     fn every_enabled_feature_that_is_not_kept_is_disabled() -> Result<(), Box<dyn Error>> {
         let disabled = features_to_disable(LISTING).ok_or("no listing")?;
@@ -558,6 +644,63 @@ mcp_connection_sharing                   stable             true
             "forced_login_method=chatgpt",
         ] {
             assert!(arguments.iter().any(|item| item == flag), "{flag}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn memories_and_hooks_are_always_disabled_whatever_the_listing_says() {
+        for disable in [vec![], vec!["memories".to_owned(), "shell_tool".to_owned()]] {
+            let arguments = arguments("mcp", "prompt", &disable);
+            for feature in ["memories", "hooks"] {
+                let at: Vec<usize> = arguments
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(at, item)| (item == feature).then_some(at))
+                    .collect();
+                assert_eq!(at.len(), 1, "{feature} is disabled once");
+                assert_eq!(arguments[at[0] - 1], "--disable");
+            }
+            for key in super::DEFENSIVE_KEYS {
+                let at = arguments.iter().position(|item| item == key);
+                assert_eq!(at.map(|at| arguments[at - 1].as_str()), Some("-c"), "{key}");
+            }
+            assert!(arguments.iter().all(|item| !item.starts_with("--trust")));
+            assert!(
+                arguments
+                    .iter()
+                    .all(|item| item != "--dangerously-bypass-hook-trust")
+            );
+            assert_eq!(arguments.last().map(String::as_str), Some("prompt"));
+        }
+    }
+
+    /// The installed Codex knows each defensive key: it types them, so a string where a boolean is
+    /// expected fails to load, while the real value is accepted next to both always-off features.
+    #[test]
+    fn the_installed_codex_accepts_the_defensive_keys() -> Result<(), Box<dyn Error>> {
+        let home = tempfile::tempdir()?;
+        let run = |arguments: &[&str]| {
+            Command::new("codex")
+                .env("CODEX_HOME", home.path())
+                .args(arguments)
+                .args(["features", "list"])
+                .output()
+                .ok()
+        };
+        if run(&[]).is_none_or(|output| !output.status.success()) {
+            return Ok(());
+        }
+        for key in super::DEFENSIVE_KEYS {
+            let name = key.split('=').next().ok_or("no key")?;
+            let wrong = run(&["-c", &format!("{name}=not-a-boolean")]).ok_or("no codex")?;
+            assert!(
+                !wrong.status.success(),
+                "{name} is not a key this Codex knows"
+            );
+            let right = run(&["--disable", "memories", "--disable", "hooks", "-c", key])
+                .ok_or("no codex")?;
+            assert!(right.status.success(), "{key} was refused");
         }
         Ok(())
     }

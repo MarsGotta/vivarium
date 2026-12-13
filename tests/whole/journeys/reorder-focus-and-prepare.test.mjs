@@ -8,7 +8,7 @@ import { fakeClaude } from '../support/claude-review.mjs';
 import { CHAPTER_6, mentionSpace, openMentionBranch } from '../support/mentions.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { bytes, git, makeSpace, removeSpace, splitBranch } from '../support/space.mjs';
-import { eventually, expandAll, openBranch, openWork, page, rowsInside, typeAtEnd } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, openWork, page, pressSpaceCrumb, rowsInside, typeAtEnd } from '../support/ui.mjs';
 
 const PART_1 = `${CHAPTER_5}/part-1.md`;
 const PART_3 = `${CHAPTER_5}/part-3.md`;
@@ -79,10 +79,10 @@ test('order-1 · drag into chapter 6, renumber both chapters, and preserve the p
     await openBranch(browser, 'Parte (II)');
     await drag(browser, PART_2, `${CHAPTER_6}/branch.md`);
     await waitForParts(browser, 'Capítulo 6', ['Parte (I)']);
-    await waitForParts(browser, 'Capítulo 5', ['Parte (I)', 'Parte (II)']);
+    await waitForParts(browser, 'Capítulo 5', ['Parte (I)', 'II · Entre comillas']);
     assert.equal(existsSync(path.join(space, PART_2)), false);
     assert.deepEqual(bytes(space, PART_1), old[0]);
-    for (const [file, original, order] of [[partInSix, old[1], '1'], [PART_3, old[2], '2']]) {
+    for (const [file, original, order] of [[partInSix, old[1], '1'], [PART_3, old[2], '3']]) {
       const actual = splitBranch(bytes(space, file));
       const before = splitBranch(original);
       assert.equal(actual.body, before.body);
@@ -93,21 +93,23 @@ test('order-1 · drag into chapter 6, renumber both chapters, and preserve the p
     }
     await eventually(() => git(space, 'ls-tree', '-r', '--name-only', 'HEAD', '--', PART_2, partInSix).trim(),
       (files) => files === partInSix, { message: 'the version records the move as a removal and an addition' });
-    await page(browser, 'click', 'Tidewater', 'titleBar');
+    await pressSpaceCrumb(browser);
     await openWork(browser);
     await expandAll(browser);
     await waitForParts(browser, 'Capítulo 6', ['Parte (I)']);
   }, { VIVARIUM_DEBUG_VERSION_PAUSE_MS: '100' });
 });
 
-test('order-1 · a part dropped on an episode is refused and nothing moves', async () => {
+test('order-1 · a part dropped on an episode goes into it (a branch can go anywhere but into itself), and its prose is untouched', async () => {
   const space = reorderSpace();
   const episode = 'tidewater/branches/ep3-harvest-festival/branch.md';
-  const old = [PART_1, PART_2, episode].map((file) => bytes(space, file));
+  const old = bytes(space, PART_2);
   await withWork(space, async (browser) => {
     await drag(browser, PART_2, episode);
-    await waitForParts(browser, 'Capítulo 5', ['Parte (I)', 'Parte (II)']);
-    assert.deepEqual([PART_1, PART_2, episode].map((file) => bytes(space, file)), old);
+    await waitForParts(browser, 'Capítulo 5', ['Parte (I)']);
+    const moved = 'tidewater/branches/ep3-harvest-festival/part-2.md';
+    assert.equal(existsSync(path.join(space, PART_2)), false);
+    assert.equal(splitBranch(bytes(space, moved)).body, splitBranch(old).body);
   });
 });
 
@@ -164,25 +166,40 @@ test('order-6 · show local plan, practice, and root context on an unfinished br
 
   await withWork(space, async (browser) => {
     await openMentionBranch(browser);
+    // Preparar is a tab of the right panel; the slim bar above the text opens it, and opens the panel itself when it is shut.
     // The plan and the practice guide are formatted text inside a Kimen element's shadow tree, which innerText leaves out.
     const card = () => browser.execute(() => {
-      const card = document.querySelector('vv-prepare-card');
+      const card = document.querySelector('vv-prepare-panel');
       return card ? [card.innerText, ...[...card.querySelectorAll('ki-markdown')].map((node) => node.shadowRoot?.textContent ?? '')].join('\n') : undefined;
     });
+    const bar = () => browser.execute(() => document.querySelector('vv-prepare-bar')?.innerText);
+    const openBar = () => browser.execute(() => document.querySelector('vv-prepare-bar .prepare-bar').click());
+    await eventually(bar, (value) => value?.includes('Plan, quién sale y qué practicar'), { message: 'the slim bar' });
+    assert.equal(await card(), null, 'nothing of Preparar is open until the author asks');
+    // Shut the panel, then press the bar: the panel opens on Preparar.
+    await page(browser, 'click', 'Mostrar u ocultar el panel', 'titleBar');
+    const panelHidden = () => browser.execute(() => document.querySelector('vv-panel').hidden);
+    await eventually(panelHidden, (value) => value === true, { message: 'the panel shut' });
+    await openBar();
+    await eventually(panelHidden, (value) => value === false, { message: 'the panel opened by the bar' });
     const noraKnows = (value) => value?.split('\n').some((line) => line.includes('Nora Vance') && line.includes('sabe de Las cartas'));
     const prepared = await eventually(card, noraKnows);
-    for (const copy of ['Preparar', 'Plan del episodio', 'El pueblo prepara', 'Quién sale', 'Nora Vance', 'Iris Calloway', 'sabe de Las cartas', 'no sabe de Las cartas', 'Practicar', 'Subtexto en el diálogo.']) {
+    for (const copy of ['Plan del episodio', 'El pueblo prepara', 'Quién sale', 'Nora Vance', 'Iris Calloway', 'sabe de Las cartas', 'no sabe de Las cartas', 'Practicar', 'Subtexto en el diálogo.']) {
       assert.ok(prepared.toLocaleLowerCase('es').includes(copy.toLocaleLowerCase('es')), copy);
     }
-    await page(browser, 'click', 'Preparar');
-    await eventually(card, (value) => value && !value.includes('El pueblo prepara'));
-    await page(browser, 'click', 'Preparar');
-    await eventually(card, (value) => value?.includes('El pueblo prepara'));
+    // The three sections stack at full height instead of sitting in three squeezed columns.
+    const stacked = await browser.execute(() => {
+      const [plan, cast, practice] = ['.plan-section', '.cast-section', '.practice-section'].map((query) => document.querySelector(`vv-prepare-panel ${query}`).getBoundingClientRect());
+      return plan.bottom <= cast.top + 1 && cast.bottom <= practice.top + 1 && plan.left === cast.left && cast.left === practice.left;
+    });
+    assert.equal(stacked, true, 'plan, cast and practice are stacked');
+    // The tab follows the open part: a published part keeps no bar, and Preparar then has nothing to say.
     await openMentionBranch(browser, 'Parte (I)');
-    await eventually(card, (value) => value == null);
+    await eventually(bar, (value) => value == null);
+    await eventually(card, (value) => value?.includes('El plan sale de la rama del episodio'));
     await openMentionBranch(browser);
     await drag(browser, PART_2, `${CHAPTER_6}/branch.md`);
-    await waitForParts(browser, 'Capítulo 6', ['Parte (I)', 'Parte (II)']);
+    await waitForParts(browser, 'Capítulo 6', ['Parte (III)', 'Parte (IV)']);
     await eventually(card, noraKnows);
     assert.equal(bytes(space, facts).toString(), original, 'the dated reference still works without rewriting the root');
   });
@@ -194,7 +211,8 @@ test('order-6 · say so when the record of where parts moved cannot be read', as
   writeFileSync(path.join(space, 'tidewater/.vivarium/branch-locations.json'), '{ not json');
   await withWork(space, async (browser) => {
     await openMentionBranch(browser);
-    await eventually(() => browser.execute(() => document.querySelector('vv-prepare-card')?.innerText),
+    await eventually(() => browser.execute(() => { const bar = document.querySelector('vv-prepare-bar .prepare-bar'); bar?.click(); return Boolean(bar); }), Boolean);
+    await eventually(() => browser.execute(() => document.querySelector('vv-prepare-panel')?.innerText),
       (value) => value?.includes('No se pudo leer dónde se movieron las partes'));
   });
 });
@@ -207,8 +225,9 @@ test('order-8 · the episode plan is read as formatted text, never as HTML', asy
   const after = bytes(space, plan);
   await withWork(space, async (browser) => {
     await openMentionBranch(browser);
+    await eventually(() => browser.execute(() => { const bar = document.querySelector('vv-prepare-bar .prepare-bar'); bar?.click(); return Boolean(bar); }), Boolean);
     const shown = await eventually(() => browser.execute(() => {
-      const root = document.querySelector('vv-prepare-card ki-markdown');
+      const root = document.querySelector('vv-prepare-panel ki-markdown');
       const shadow = root?.shadowRoot ?? root;
       return shadow ? {
         text: shadow.textContent,
@@ -238,8 +257,9 @@ test('order-8 · the practice guide is read as formatted text with the same rend
   writeFileSync(path.join(space, 'practice/narrative-guide.md'), '# Guía de práctica\n\n## Ahora\n\nSubtexto en el **diálogo**.\n');
   await withWork(space, async (browser) => {
     await openMentionBranch(browser);
+    await eventually(() => browser.execute(() => { const bar = document.querySelector('vv-prepare-bar .prepare-bar'); bar?.click(); return Boolean(bar); }), Boolean);
     const shown = await eventually(() => browser.execute(() => {
-      const root = document.querySelector('vv-prepare-card ki-markdown.practice');
+      const root = document.querySelector('vv-prepare-panel ki-markdown.practice');
       const shadow = root?.shadowRoot ?? root;
       return shadow ? {
         text: shadow.textContent,

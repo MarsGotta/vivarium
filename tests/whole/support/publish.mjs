@@ -203,12 +203,16 @@ export function frontMatterOf(space) {
   return fields;
 }
 
-/** The bytes of `buffer` with its two front-matter lines saying it was published on `date`. */
+/**
+ * The bytes of `buffer` with its front matter saying it was published on `date`: the two lines of the mark and the number
+ * the part had when it was published (its place among its siblings), which keeps its label from changing afterwards.
+ */
 export function markedBytes(buffer, date) {
   const { frontMatter, body } = splitBranch(buffer);
   const lines = frontMatter.split('\n').map((line) => (line.startsWith('status:') ? 'status: stable' : line));
   const closing = lines.lastIndexOf('---');
-  lines.splice(closing, 0, `x-vivarium-published: ${date}`);
+  const order = lines.find((line) => line.startsWith('x-vivarium-order:'))?.split(':')[1].trim();
+  lines.splice(closing, 0, `x-vivarium-published: ${date}`, ...(order ? [`x-vivarium-number: "${order}"`] : []));
   return Buffer.from(lines.join('\n') + body, 'utf8');
 }
 

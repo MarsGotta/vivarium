@@ -29,10 +29,11 @@ impl Engine {
         label: &str,
         date: &str,
     ) -> Result<NewRelation, EngineError> {
-        let config = crate::kit::preparation(&self.kit)
-            .ok_or_else(|| EngineError::Invalid("this kit has no relationships".to_owned()))?;
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        let config = crate::kit::preparation(self.kit_for(&work))
+            .filter(|config| !config.relationship_members.is_empty())
+            .ok_or_else(|| EngineError::Invalid("this kit has no relationships".to_owned()))?;
         let _files = store::review::lock(&work)?;
         let types = self.root_types_for(&work);
         let (root, existing) = roots::create_relation(
@@ -160,7 +161,7 @@ impl Engine {
                 .filter(|root| !root.malformed && !root.deprecated)
                 .map(|root| (root.type_id.clone(), root.name.clone()))
                 .collect();
-            let branches = tree::scan_open(&work, &self.kit);
+            let branches = tree::scan_open(&work, &self.work_kit(&path));
             let passages = roots::passages(&work, &branches, name);
             let prompt = roots::fill_prompt(&kind, name, &others, &passages);
             (kind, prompt)
@@ -181,7 +182,8 @@ impl Engine {
     ) -> Result<RootProposals, EngineError> {
         let path = self.work(work_id)?;
         let work = store::Directory::open(&path)?;
-        let nodes = tree::scan_open(&work, &self.kit);
+        let kit = self.work_kit(&path);
+        let nodes = tree::scan_open(&work, &kit);
         let published = |branch: &str| {
             nodes
                 .iter()
@@ -203,24 +205,23 @@ impl Engine {
             }
         }
         let _files = store::review::lock_at(&work)?;
-        found
-            .close
-            .extend(self.close_proposals(&work, &nodes, root_id, &published));
+        found.close.extend(Self::close_proposals(
+            &kit, &work, &nodes, root_id, &published,
+        ));
         Ok(found)
     }
 
     fn close_proposals(
-        &self,
+        kit: &vivarium_core::Kit,
         work: &store::Directory,
         nodes: &[tree::Node],
         root_id: &str,
         published: &dyn Fn(&str) -> bool,
     ) -> Vec<CloseRootProposal> {
-        let level = self.kit.publishable_level.as_deref();
         let mut found = Vec::new();
         for node in nodes
             .iter()
-            .filter(|node| Some(node.level.id.as_str()) == level)
+            .filter(|node| kit.is_publishable(&node.level.id))
         {
             let Ok(record) = Record::read(work, &node.id) else {
                 continue;
@@ -263,7 +264,7 @@ impl Engine {
                 .filter(|id| directory.read(Path::new(id)).is_ok())
                 .ok_or_else(|| EngineError::NotFound(root_id.to_owned()))?
         };
-        read_knowledge(&space, &work, &self.kit, &id)
+        read_knowledge(&space, &work, self.kit_for(&work), &id)
     }
 }
 

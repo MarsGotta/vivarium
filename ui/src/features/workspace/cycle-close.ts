@@ -75,13 +75,12 @@ export class CycleCloseScreen {
     });
   });
   protected readonly unavailable = computed(() => {
-    const { level, label, status } = this.branch();
+    const { level, reference, status } = this.branch();
     if (status !== 'published' && !this.justPublished()) return es.cycle.closeDraftUnavailable;
-    const lower = label.charAt(0).toLowerCase() + label.slice(1);
     const article = agree(es.resume.article, level.gender);
     return fill(this.copy.unavailable, {
       article: article.charAt(0).toUpperCase() + article.slice(1),
-      label: lower, published: agree(this.copy.gender, level.gender),
+      label: reference, published: agree(this.copy.gender, level.gender),
     });
   });
   protected readonly count = computed(() => {

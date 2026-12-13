@@ -1,0 +1,58 @@
+:host {
+  display: block;
+  --vv-outline-type: 76px;
+  --vv-outline-status: 148px;
+  --vv-outline-pov: 84px;
+  --vv-outline-words: 84px;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* Below the outline's own text, in the same column: a line, then the work. */
+.outline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s3);
+  margin-top: var(--vv-s12);
+  padding-top: var(--vv-s6);
+  border-top: 1px solid var(--vv-line);
+  font-family: var(--vv-font-ui);
+  color: var(--vv-ink);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s1);
+  margin-bottom: var(--vv-s1);
+}
+
+h2 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: var(--vv-text-xl);
+  font-weight: 500;
+  line-height: 30px;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s1);
+  padding: var(--vv-s4);
+  border: 1px dashed var(--vv-line-2);
+  border-radius: var(--vv-r-lg);
+}
+
+.empty-heading {
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+}
+

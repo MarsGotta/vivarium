@@ -5,6 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { SpellingParagraph, SpellingRange } from '../engine/bindings';
 import { textPosition } from '../engine/offsets';
 import { BLOCK_ID, PARAGRAPH } from '../rules/blocks';
+import { HEADING } from '../rules/rich';
 import { MENTION_KEY } from './mention-marks';
 
 interface Marks {
@@ -121,6 +122,20 @@ function drawMarks(doc: ProseNode, old: Marks, draw: Draw, mentions: DecorationS
   return { decorations: old.decorations.remove(remove).add(doc, add), count: old.count + add.length - remove.length };
 }
 
+/** Whether a node holds text the author writes: a paragraph or a heading, at the top of the document or inside a list item, a quote or a table cell. Code is not prose. */
+function isProse(node: ProseNode): boolean {
+  return node.type.name === PARAGRAPH || node.type.name === HEADING;
+}
+
+/**
+ * What the check calls a stretch of text: the block's own id, or, inside a list item, a quote or a table cell, the id of the block
+ * it is in and its place in the document at the moment of the check, which no two stretches share.
+ */
+function proseId(node: ProseNode, position: number): string {
+  const id: unknown = node.attrs[BLOCK_ID];
+  return typeof id === 'string' ? id : `nested@${position}`;
+}
+
 /** Tracks edited paragraphs by position. Text is read only after the spelling debounce.
  * Interrupted checks leave their paragraphs pending for the next check. */
 export class SpellingChanges {
@@ -135,10 +150,11 @@ export class SpellingChanges {
       const after = tr.mapping.slice(index + 1);
       step.forEach((_oldStart, _oldEnd, from, to) => {
         tr.doc.nodesBetween(after.map(from, -1), Math.min(after.map(to) + 1, tr.doc.content.size), (node, pos) => {
-          if (node.type.name === PARAGRAPH && !this.dirty.find(pos, pos).some(({ from }) => from === pos)) {
+          if (isProse(node) && !this.dirty.find(pos, pos).some(({ from }) => from === pos)) {
             changed.set(pos, Decoration.node(pos, pos + node.nodeSize, {}));
           }
-          return false;
+          // A list, a quote or a table holds the text one level further in.
+          return !node.isTextblock;
         });
       });
     });
@@ -149,12 +165,12 @@ export class SpellingChanges {
     this.whole ||= whole;
     const paragraphs: PositionedParagraph[] = [];
     const add = (node: ProseNode, position: number): void => {
-      const id: unknown = node.attrs[BLOCK_ID];
-      if (node.type.name === PARAGRAPH && typeof id === 'string') {
-        paragraphs.push({ id, position, size: node.nodeSize, text: node.textContent });
-      }
+      if (isProse(node)) paragraphs.push({ id: proseId(node, position), position, size: node.nodeSize, text: node.textContent });
     };
-    if (this.whole) doc.forEach(add);
+    if (this.whole) doc.descendants((node, position) => {
+      add(node, position);
+      return !node.isTextblock;
+    });
     else for (const { from } of this.dirty.find()) {
       const node = doc.nodeAt(from);
       if (node) add(node, from);

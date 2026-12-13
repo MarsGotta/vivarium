@@ -10,11 +10,16 @@
       <span>{{ returns() }}</span>
     } @else {
       @if (branchLabel()) { <span class="branch">{{ branchLabel() }}</span> }
-      @if (chat.draft().selection; as selected) { <span class="quote">«{{ selected.quote }}»</span> }
+      @if (chat.draft().selection; as selected) {
+        <div class="quoted">
+          <span class="quote">«{{ selected.quote }}»</span>
+          <ki-icon-button class="unquote" variant="quaternary" size="xs" [label]="copy.removeQuote" (click)="dropQuote()"><ki-icon name="x" /></ki-icon-button>
+        </div>
+      }
       <ki-prompt-input #input [label]="copy.message" [placeholder]="chat.draft().selection ? copy.askSelection : copy.placeholder"
         [value]="chat.draft().text" [disabled]="chat.busy()" [status]="thinking() ? 'streaming' : 'idle'"
         [sendLabel]="copy.send" [stopLabel]="copy.stop" [writingMessage]="copy.thinking"
-        (input)="chat.setText(input.value ?? '')" (ki-submit)="chat.send()" (ki-stop)="chat.stop()">
+        (input)="chat.setText(input.value ?? '')" (keydown)="backspace($event)" (ki-submit)="chat.send()" (ki-stop)="chat.stop()">
         <vv-dictate-button slot="tools" />
       </ki-prompt-input>
     }

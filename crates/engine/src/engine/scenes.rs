@@ -17,7 +17,7 @@ impl Engine {
     pub fn work_scenes(&self, work_id: &str) -> Result<SceneList, EngineError> {
         let work = self.work(work_id)?;
         let directory = store::Directory::open(&work)?;
-        let kit = crate::kit::for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         Ok(scenes::list(&directory, &kit))
     }
 
@@ -39,7 +39,7 @@ impl Engine {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
         let _files = store::review::lock(&work)?;
-        let kit = crate::kit::for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         let State {
             open,
             reported,
@@ -115,6 +115,18 @@ fn apply(
     }
     open.read_revision(base)?;
     let (source, started) = scenes::change(&open.document, kit, action)?;
+    commit(store, open, work, base, source, started)
+}
+
+/// Writes the new text of the open part through the store, over the bytes the editor was based on.
+pub(super) fn commit(
+    store: &mut Store,
+    open: &mut Open,
+    work: &std::path::Path,
+    base: &str,
+    source: String,
+    started: Option<String>,
+) -> Result<SceneReceipt, EngineError> {
     if source == open.document.source() {
         return Ok(SceneReceipt {
             revision: open.hash.clone(),

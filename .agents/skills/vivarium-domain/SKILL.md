@@ -29,8 +29,9 @@ The UI speaks in a botanical vocabulary and ships in Spanish in v1. Code, files 
 | Author space | Espacio de autoría | What belongs to the author rather than to a work: their voice, practice guide and works. One folder, one git repository. |
 | Tree | Árbol | A whole work: one folder inside the author space. |
 | Zeed | Semilla | The idea a work grows from: premise, central problem, what it wants to say. |
-| Branch | Rama | A piece of text that can contain others. Its levels come from the kit (episode › chapter › part for a serial; part › chapter › section for a manual). |
-| Root | Raíz | Anything that gives context and is a source of truth. Its types come from the kit. |
+| Branch | Rama | A piece of text that can contain others, at any depth. It has an optional type the author picks (episode, eve, chapter, part… for a serial); the kit only suggests types and what goes in what, and the author mixes them. |
+| Root | Raíz | Anything the text names that gives context and is a source of truth. Its types come from the kit. Decisions are not roots. |
+| Notebook | Cuaderno | The work's working memory, apart from its roots: decisions, dated notes on revisions and what the kit adds (narrative: who knows what). Entries are Markdown under `notebook/<kind>/`. |
 | Kit | Especie | A kind of writing and everything it brings: root types and templates, branch shape, review lenses and criteria, skills. |
 | Mention | Mención | Each appearance of a root's name or alias in the prose. |
 | Link | Enlace | A Markdown link between roots, or a root field pointing at another root. |
@@ -42,12 +43,12 @@ The UI speaks in a botanical vocabulary and ships in Spanish in v1. Code, files 
 
 ## Keeping the product general: kits are data
 
-Fiction is v1's only kit ("Long-form narrative"), and it must stay a kit. The engine, the core and the UI speak in generic terms; the kit supplies the specifics.
+Vivarium ships three kits, all data in `crates/engine/kits/`: «Narrativa larga» (`long-form-narrative`, the one a work with no kit is read as), «Poemario» (`poetry`) and «Texto breve» (`short-prose`). Fiction is a kit like the others, and must stay one. The engine, the core and the UI speak in generic terms; the kit supplies the specifics. A work names its kit in `x-vivarium-kit`, and every screen asks the work's kit, never the first one.
 
 | Generic (core, engine, UI) | Supplied by the kit (data) |
 |---|---|
 | Root, root type, fields, aliases, status | Character, Place, Object, Relationship, Secret, Event, Reference, and their templates |
-| Branch, branch level, publishable level | episode › chapter › part, with "part" as what gets published. Levels are an order, not a strict nesting: a part may sit directly in an episode. |
+| Branch, branch type | The kit's `types[]`: each with its words, how it numbers (none, among siblings, across the work) and flags (publishable, holds the plan, marks a span of days, groups, has scenes) and the types it suggests inside it. Depth comes only from nesting: code asks the type's flag (the plan is the nearest ancestor that holds one), never «second-to-last level». |
 | Knowledge over time: which roots know a root, since which branch | Secrets and "who knows what" |
 | Review lenses, comment labels, criteria | the craft lens and criteria, the kit's copy-editing skill for the AI pass, extra labels such as taste |
 | Metrics computed from the index | dialogue ratio, sentence rhythm, "planted objects that never came back" |
@@ -56,7 +57,20 @@ Fiction is v1's only kit ("Long-form narrative"), and it must stay a kit. The en
 
 **Language is separate from kit.** The norm lens, the deterministic norm rules (Spanish orthotypography: the em dash for dialogue, «» quotes, opening ¿ and ¡, ellipsis, spacing) and the dictionary belong to the work's language, so a Spanish technical manual gets them too. v1 knows only Spanish. Where a work records its language is for the brief that adds norm rules (proposal: `x-vivarium-language` in its `index.md`); never infer it from the kit.
 
-Before you add a type, field, check, label or screen, ask: **would this still make sense for a technical manual or a thesis?** If yes, it is generic and its name must be generic. If no, it belongs to the kit's data. Do not build other kits now (YAGNI); just leave nothing in the code that would stop one.
+### What each shipped kit has, and what it leaves out
+
+| Kit | Types (flags) | Root types | Lenses | Voice id |
+|---|---|---|---|---|
+| «Narrativa larga» | `episode` (holds the plan, spans days), `eve` and `part` (published, scenes), `chapter` (groups) | Character, Place, Object, Relationship, Secret, Event, Thread, Arc, Decision, Reference | Oficio, Voz, Tono, Continuidad, Norma | `narrative` |
+| «Poemario» | `coleccion` (groups), `serie`, `poema` (published, `verse`, no scenes) | Motivo, Imagen, Lugar, Persona, Decisión | Ritmo y métrica, Imagen, Voz, Corrección | `poetry` |
+| «Texto breve» | `seccion` (groups), `texto` (published, scenes) | Personaje, Lugar, Objeto, Relación, Decisión | Oficio, Voz, Continuidad, Corrección | `short-prose` |
+
+- **Data a kit has no use for is left out of its file and reads as empty** (the plan, the story's time, the publish facts, the scene kinds, who knows what). No code may fail, show an empty error or say a narrative word because a kit leaves it out: the screen hides itself (the title bar offers a timeline only when the work's kit tells a story) or says calmly that there is nothing.
+- **Every work has a notebook:** «Decisiones» and «Revisiones» come from the kit's `decisions` and the root type `Decision`; «Quién sabe qué» only from the kit that adds it.
+- **Verse is a flag of a type** (`verse: true`). Its paragraphs keep each source line as a line of the poem and the spaces that indent it; the two spaces a poem already ends a line with are the break and show nothing, and a line the author adds is written as one newline. The core reads and writes it through `Document::parse_as(source, verse)`; the editor's Enter, Shift+Enter, Backspace, Delete and paste follow it. See `features/kits-poetry-and-short-prose.feature`.
+- **Practice and voice belong to the author, not to a kit.** They live in her space: the practice guide is one file every kit reads, and the voice is kept for each kind of writing by the kit's voice id (`voice/current/<id>.md`). A work reads the voice of its own kit's kind.
+
+Before you add a type, field, check, label or screen, ask: **would this still make sense for a technical manual or a thesis?** If yes, it is generic and its name must be generic. If no, it belongs to the kit's data. Add a kit as a JSON file in `crates/engine/kits/` and list it in `KIT_SOURCES`; leave nothing in the code that would stop the next one.
 
 When rules collide, the order is: the work's tone, then the author's voice, then the kit's craft. Correction (spelling, norm, punctuation) comes last.
 
@@ -79,7 +93,7 @@ Everything the author creates is Markdown readable without Vivarium. The format 
 - **Every space is an OKF graph by nature.** Each author space and each work that Vivarium creates or brings in is an OKF package. Its roots and branches are concepts, and their links and fields are edges. Never build a store or structure that only Vivarium understands.
 - **Each root is an OKF concept:** a Markdown file with YAML front matter and a non-empty `type`. The whole work is an OKF package.
 - **The work's `index.md`** holds `okf_version: "0.3"` (quoted), `title`, and `x-vivarium-kit` and `x-vivarium-form`.
-- **Branches are generic on disk.** Every branch has `type: Branch` and its level in `x-vivarium-level`; the kit names the levels and gives their labels (Episodio, Capítulo, Parte for long-form narrative). Never write a kit word as an OKF `type`. A branch that contains others is a folder with its own `branch.md`, and a new branch is named `<level>-<n>.md`.
+- **Branches are generic on disk.** Every branch has `type: Branch` and, optionally, its type in `x-vivarium-level`; the kit (or the work's `.vivarium/types.json`) names the types and gives their labels. A type the kit does not know, or none, still shows: a group when it holds others, a text when it does not. Never write a kit word as an OKF `type`. A branch that contains others is a folder with its own `branch.md` (a single file becomes one when something is added inside it), and a new branch is named `<type>-<n>.md`. Sibling order is `x-vivarium-order` across all siblings. The title shown is `x-vivarium-name`, then a `title:` that is not just the generated label, then `x-vivarium-label`; where the type numbers, the number is derived from where the branch stands and a published branch freezes it in `x-vivarium-number`. Never parse a label back into a number; type ids are `[a-z0-9-]{1,40}` and are the only thing of a type that becomes part of a file name.
 - **Reserved names:** OKF reserves `index.md` and `log.md` at every level, which is why a branch container keeps its text in `branch.md`. A `log.md` (such as `voice/log.md`) has no front matter and uses `## YYYY-MM-DD` headings, newest first.
 - **Links are ordinary Markdown links.** OKF does not count `[[wikilinks]]` as links. Nothing outside the package is read.
 - **Vivarium's own fields use the `x-vivarium-` prefix:** aliases, former names, relationship label and members, who knows a secret and since which branch, publication date. Order and planned date are still open (above).
@@ -96,6 +110,17 @@ Everything the author creates is Markdown readable without Vivarium. The format 
 - **These facts live in files, never only in SQLite:** dismissed mentions, the custom dictionary, tracked crutch words, pending proposals and drafts, comment status and threads, migration progress, and the last branch opened. Deleting the index loses none of them.
 
 The full layout, with examples of a character, a relationship, a secret and a part, is in `gdd/context/v1-spec.md` under "On-disk format".
+
+## The notebook (Cuaderno)
+
+- **Decisions, revisions and what a kit adds are not roots** (owner decision 2026-12-12). They are entries of the work's notebook: one Markdown file with front matter under `notebook/<kind>/` (`decisions`, `revisions`, and the folders the kit declares under `notebook` in its JSON), written through the `store`.
+- **Two places, one reading.** A decision recorded as a root under `roots/decisions/` is read as a notebook decision and stays where it is; never move it on open. Any entry that keeps retired phrases is watched by Comprobar, whichever its kind and place.
+- **Not in the roots' views.** A root type the kit marks `notebook` is left out of the catalogue: the Raíces list and its counts, the metrics table, the relation pickers, the root search and the mentions. The map hides it by default.
+- **Who knows what** stays declared on the roots that the text names (secrets); the Cuaderno shows it and opens each root to edit it there. Free notes about it are `knowledge` entries.
+- **Bringing in a list of retired phrases** makes one entry per reason: an explicit `tipo` (`decisión`, `saber`, `revisión`, or the English words) wins; otherwise the kit's words in the reason tell a revision or what someone knows; the rest are decisions. The kit holds those words as data.
+- **Bringing in the whole space** shows a plan before anything is written: each work of the folder with its kit and name, the name of the space, and the pairs of files that may be the same text. A folder of texts under `obras/` is a work of its own; a single file is one only when it says `vivarium.obra`. The kit comes from the author's `tipo_de_obra`, else from the kit's `bringInWords`, else she is asked. `marca/`, `redes/`, `output/`, `AGENTS.md` and `.remember/` are never touched or read; `escritura/*.md` and `origen.md` stay where they are and are read by the chat as guides.
+- **The author's labels** are a `vivarium:` block in a file's front matter (`tipo`, `entre`, `lo_saben`, `no_lo_saben`, `alias`, `obra`, `tipo_de_obra`), a comment under a heading (`<!-- vivarium: personajes -->`, `relación entre=A, B`, `referencia`, `ignorar`, `punto de vista = X`, `<!-- nota: … -->`) and the `tipo`, `quien` and `hasta` of an entry of the retired list. A label always wins over a rule that reads names, and the author's choice in the proposal wins over both. A label never makes a path.
+- **Agents:** `read_notebook(kind?)` is read-only; `read_decisions` and `propose_decision` go on working, and a proposed decision becomes a notebook entry only when the author accepts it.
 
 ## Comments detach rather than move
 

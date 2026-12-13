@@ -79,6 +79,8 @@
 
   /* Espacio (rejilla de 4) y forma */
   --vv-s1: 4px; --vv-s2: 8px; --vv-s3: 12px; --vv-s4: 16px; --vv-s5: 20px; --vv-s6: 24px; --vv-s8: 32px; --vv-s10: 40px; --vv-s12: 48px;
+  --vv-canon-measure: 1120px;
+  --vv-calendar-measure: 1600px;
   --vv-r-sm: 6px;
   --vv-r-md: 8px;
   --vv-r-lg: 12px;

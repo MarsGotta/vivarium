@@ -1,8 +1,33 @@
-.reader {
-  flex: 1;
+:host {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  padding: var(--vv-s5);
-  overflow: auto;
+}
+
+/* The header stays in place; only the lines scroll. */
+.reader {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--vv-s5) var(--vv-s5) 0;
+}
+
+.lines {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-bottom: var(--vv-s5);
+}
+
+.reader > .note,
+.reader > .head {
+  flex: none;
 }
 
 .head {
@@ -10,7 +35,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--vv-s4);
-  max-width: 760px;
+  max-width: var(--vv-canon-measure);
   margin-bottom: var(--vv-s4);
 }
 
@@ -23,13 +48,14 @@ h2 {
 }
 
 p { margin: 0; }
+.rest { pointer-events: none; }
 .note { margin-bottom: var(--vv-s3); }
 
 .rows {
   display: flex;
   flex-direction: column;
   gap: var(--vv-s2);
-  max-width: 760px;
+  max-width: var(--vv-canon-measure);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -46,6 +72,9 @@ p { margin: 0; }
 .scene.episode h3 { font-size: 20px; }
 
 .row {
+  /* Lines far from the window are not laid out or painted until they come near. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--vv-s8);
   padding: var(--vv-s1) var(--vv-s2);
   border-radius: var(--vv-r-md);
 }

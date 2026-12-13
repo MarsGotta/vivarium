@@ -2,6 +2,14 @@
   <h2>{{ title() }}</h2>
   @if (dialog().kind === 'archive') {
     <span class="body">{{ archive.body }}</span>
+  } @else if (dialog().kind === 'type') {
+    <ki-select [label]="typed_.title.replace(' de {label}', '')" size="sm" [value]="pickedType()" [disabled]="busy()" (change)="chooseType($event)">
+      <ki-option value="">{{ typed_.none }}</ki-option>
+      @for (kind of types(); track kind.id) {
+        <ki-option [value]="kind.id">{{ kind.label }}</ki-option>
+      }
+    </ki-select>
+    <span class="vv-meta">{{ typed_.hint }}</span>
   } @else {
     <ki-input [attr.label]="dialog().kind === 'rename' ? rename.field : named.field" [label]="dialog().kind === 'rename' ? rename.field : named.field"
       [value]="initial()" [placeholder]="dialog().kind === 'rename' ? label() : ''" size="sm" [disabled]="busy()"
@@ -12,7 +20,7 @@
     <span class="vv-meta" role="status">{{ message }}</span>
   }
   <div class="actions">
-    <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ dialog().kind === 'rename' ? rename.cancel : dialog().kind === 'archive' ? archive.cancel : named.cancel }}</ki-button>
-    <ki-button variant="primary" size="sm" [disabled]="busy() || !canSave()" (click)="confirm()">{{ dialog().kind === 'rename' ? rename.save : dialog().kind === 'archive' ? archive.confirm : named.save }}</ki-button>
+    <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="close()">{{ dialog().kind === 'rename' ? rename.cancel : dialog().kind === 'archive' ? archive.cancel : dialog().kind === 'type' ? typed_.cancel : named.cancel }}</ki-button>
+    <ki-button variant="primary" size="sm" [disabled]="busy() || !canSave()" (click)="confirm()">{{ dialog().kind === 'rename' ? rename.save : dialog().kind === 'archive' ? archive.confirm : dialog().kind === 'type' ? typed_.save : named.save }}</ki-button>
   </div>
 </dialog>

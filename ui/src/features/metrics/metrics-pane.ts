@@ -23,7 +23,7 @@ export class MetricsPane {
   protected readonly type = signal('');
   protected readonly report = computed(() => this.store.metrics.hasValue() ? this.store.metrics.value() : null);
   protected readonly rows = computed(() => this.report()?.roots.filter((row) => !this.type() || row.typeId === this.type()) ?? []);
-  private readonly part = computed(() => this.work.work()?.levels.at(-1));
+  private readonly part = computed(() => this.work.work()?.types.find((kind) => kind.publishable && kind.numbering !== 'none') ?? this.work.work()?.types.find((kind) => kind.publishable));
 
   protected readonly craftTitle = computed(() => fill(this.copy.craftTitle, { noun: this.part()?.noun ?? this.copy.noun }));
   protected readonly craftIntro = computed(() => fill(this.copy.craftIntro, { noun: this.part()?.noun ?? this.copy.noun }));

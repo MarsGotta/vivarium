@@ -190,7 +190,18 @@ impl Engine {
         let root = lock(&self.state).root()?.to_path_buf();
         let mut all = preferences(&read_file(&root));
         all.extend(preferences(&read_pending(&root)));
-        let mut kinds = self.kit.bring_in.scene_kinds.clone();
+        let mut kinds: Vec<String> = Vec::new();
+        for known in crate::kit::registry()
+            .iter()
+            .flat_map(|data| &data.kit.bring_in.scene_kinds)
+        {
+            if !kinds
+                .iter()
+                .any(|kind| vivarium_core::same_scene(kind, known))
+            {
+                kinds.push(known.clone());
+            }
+        }
         for scene in all
             .iter()
             .map(|p| p.scene.clone())

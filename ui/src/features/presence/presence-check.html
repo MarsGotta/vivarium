@@ -1,0 +1,45 @@
+@if (shown()) {
+  <div class="presence" [attr.data-kind]="scope()?.kind">
+    @if (offered()) {
+      @switch (phase()) {
+        @case ('idle') {
+          <div class="line">
+            <ki-button variant="ghost" size="xs" (click)="ask()">
+              <ki-icon slot="start" name="sparkles" />{{ label() }}
+            </ki-button>
+          </div>
+        }
+        @case ('asking') {
+          <div class="line" role="group" [attr.aria-label]="label()">
+            <span class="vv-meta" role="status">{{ reads() }}</span>
+            @if (canStart()) {
+              <ki-button variant="secondary" size="xs" (click)="start()">{{ copy.start }}</ki-button>
+            }
+            <ki-button variant="quaternary" size="xs" (click)="cancel()">{{ copy.notNow }}</ki-button>
+          </div>
+        }
+        @case ('running') {
+          <div class="line">
+            <span class="vv-meta" role="status">{{ copy.reading }}</span>
+            <ki-button variant="quaternary" size="xs" (click)="stop()">{{ copy.stop }}</ki-button>
+          </div>
+        }
+      }
+    }
+    @if (note()) {
+      <span class="vv-meta" role="status">{{ note() }}</span>
+    }
+    @for (proposal of proposals(); track proposal.branchId + proposal.sceneHash + proposal.root) {
+      <div class="card" role="group" [attr.aria-label]="copy.card">
+        @if (relation()) {
+          <span class="vv-meta">{{ where(proposal) }}</span>
+        }
+        <span>{{ text(proposal) }}</span>
+        <div class="actions">
+          <ki-button variant="secondary" size="xs" (click)="accept(proposal)">{{ copy.accept }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="dismiss(proposal)">{{ copy.dismiss }}</ki-button>
+        </div>
+      </div>
+    }
+  </div>
+}

@@ -1,0 +1,26 @@
+<section>
+  <h2>{{ copy.heading }}</h2>
+  <span class="intro">{{ copy.intro }}</span>
+  @if (skills.loaded()) {
+    @for (skill of skills.skills(); track skill.name) {
+      <div class="skill">
+        <div class="about">
+          <span class="name">{{ skill.name }}</span>
+          <span class="vv-meta">{{ (skill.kind === 'guide' ? copy.guide + ' · ' : '') + (skill.description || copy.noDescription) }}</span>
+        </div>
+        <ki-select size="sm" [label]="label(skill.name)" [value]="skill.mode" (change)="choose(skill.name, $event)">
+          @for (mode of modes; track mode) {
+            <ki-option [value]="mode">{{ copy.modes[mode] }}</ki-option>
+          }
+        </ki-select>
+      </div>
+    } @empty {
+      <p class="vv-meta" role="status">{{ copy.empty }}</p>
+    }
+    @if (skills.failed()) {
+      <p class="vv-meta" role="status">{{ copy.failed }}</p>
+    }
+  } @else {
+    <p class="vv-meta" role="status">{{ skills.unavailable() ? copy.unavailable : copy.loading }}</p>
+  }
+</section>

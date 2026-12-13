@@ -19,14 +19,16 @@ pub enum VoicePart {
 }
 
 impl Engine {
-    /// Reads the author's voice from the author space.
+    /// Reads the author's voice from the author space: one voice for each kind of writing the space
+    /// has a work of or a voice file for, and always the first kit's.
     ///
     /// # Errors
     /// When the app was not launched on a space or the voice files cannot be read.
     pub fn voice(&self) -> Result<VoiceView, EngineError> {
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
-        let mut view = voice::view(&root, &mut state.store, &self.voice_kind)?;
+        let kinds = self.voice_kinds_of(&root);
+        let mut view = voice::view_of(&root, &mut state.store, &kinds)?;
         drop(state);
         view.pending = self.pending_voice(&root);
         for gap in view.kinds.iter_mut().flat_map(|kind| kind.gaps.iter_mut()) {
@@ -54,7 +56,7 @@ impl Engine {
             let Ok(directory) = store::Directory::open(&work) else {
                 continue;
             };
-            let nodes = tree::scan_open(&directory, &self.kit);
+            let nodes = tree::scan_open(&directory, &self.work_kit(&work));
             for node in nodes.iter().rev() {
                 let Ok(record) = crate::roots::proposals::Record::read(&directory, &node.id) else {
                     continue;
@@ -102,8 +104,9 @@ impl Engine {
             .flatten()
             .map(|entry| entry.path())
             .find(|path| titled(path, work))?;
-        let nodes = tree::scan(&folder, &self.kit);
-        let chapters = self.chapter_counts(&folder, &nodes, cut)?;
+        let kit = self.work_kit(&folder);
+        let nodes = tree::scan(&folder, &kit);
+        let chapters = Self::chapter_counts(&kit, &folder, &nodes, cut)?;
         let (latest, count) = *chapters.last()?;
         let since = chapters
             .len()
@@ -114,7 +117,7 @@ impl Engine {
             });
         Some(crate::payload::GapFrequency {
             count,
-            level: crate::payload::LevelInfo::from(&nodes[latest].level),
+            level: crate::payload::TypeInfo::from(&nodes[latest].level),
             number: nodes[latest].number,
             since,
         })
@@ -122,20 +125,21 @@ impl Engine {
 
     /// For each chapter with published parts, in order: its node and how often `cut` is in those parts.
     fn chapter_counts(
-        &self,
+        kit: &vivarium_core::Kit,
         folder: &Path,
         nodes: &[Node],
         cut: &str,
     ) -> Option<Vec<(usize, u32)>> {
-        let publishable = self.kit.publishable_level.as_ref()?;
+        let owners = tree::group_owners(nodes);
         let mut chapters: Vec<(usize, u32)> = Vec::new();
-        for node in nodes.iter().filter(|node| {
-            node.level.id == *publishable
+        for (index, node) in nodes.iter().enumerate().filter(|(_, node)| {
+            kit.is_publishable(&node.level.id)
                 && node.saved_status == Some(vivarium_core::Status::Stable)
         }) {
             let source = std::fs::read_to_string(folder.join(&node.id)).ok()?;
             let count = u32::try_from(vivarium_core::occurrences(split(&source).body, cut)).ok()?;
-            let parent = node.parent?;
+            // A text that no group holds is its own group: nothing aborts for lacking a parent.
+            let parent = owners[index].unwrap_or(index);
             match chapters
                 .last_mut()
                 .filter(|(chapter, _)| *chapter == parent)
@@ -177,25 +181,61 @@ impl Engine {
             place,
             date: self.today(),
         };
-        voice::mark(&mut state.store, &root, &self.voice_kind, &passage)
+        voice::mark(
+            &mut state.store,
+            &root,
+            self.voice_kind_for(&work),
+            &passage,
+        )
     }
 
     /// Replaces the traits of the current voice, or what is declared for the ideal one.
     ///
     /// # Errors
     /// When the voice cannot be written.
-    pub fn edit_voice(&self, part: VoicePart, text: &str) -> Result<(), EngineError> {
+    pub fn edit_voice(
+        &self,
+        part: VoicePart,
+        text: &str,
+        kind: Option<&str>,
+    ) -> Result<(), EngineError> {
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
         let date = self.today();
+        let kind = match kind {
+            Some(id) => crate::kit::registry()
+                .iter()
+                .map(|data| &data.voice)
+                .find(|known| known.id == id)
+                .ok_or_else(|| EngineError::NotFound(id.to_owned()))?,
+            None => &self.voice_kind,
+        };
         match part {
-            VoicePart::Current => {
-                voice::edit_current(&mut state.store, &root, &self.voice_kind, text, &date)
-            }
-            VoicePart::Ideal => {
-                voice::edit_declared(&mut state.store, &root, &self.voice_kind, text, &date)
-            }
+            VoicePart::Current => voice::edit_current(&mut state.store, &root, kind, text, &date),
+            VoicePart::Ideal => voice::edit_declared(&mut state.store, &root, kind, text, &date),
         }
+    }
+
+    /// The kinds of writing whose voice the space shows: the first kit's, and each other kit's when
+    /// the space has a work of it or already keeps a voice for it.
+    fn voice_kinds_of(&self, root: &Path) -> Vec<&crate::kit::VoiceKind> {
+        let works: Vec<&str> = std::fs::read_dir(root)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| crate::kit::of_work(&entry.path()))
+            .map(|data| data.kit.id.as_str())
+            .collect();
+        crate::kit::registry()
+            .iter()
+            .enumerate()
+            .filter(|(at, data)| {
+                *at == 0
+                    || works.contains(&data.kit.id.as_str())
+                    || voice::keeps_files(root, &data.voice)
+            })
+            .map(|(_, data)| &data.voice)
+            .collect()
     }
 
     pub(super) fn today(&self) -> String {
@@ -211,7 +251,7 @@ impl Engine {
     ) -> Result<(String, String), EngineError> {
         let source = std::fs::read_to_string(work.join("index.md")).unwrap_or_default();
         let title = field(split(&source).front, "title").unwrap_or_else(|| work_id.to_owned());
-        let nodes = tree::scan(work, &self.kit);
+        let nodes = tree::scan(work, &self.work_kit(work));
         let node = nodes
             .iter()
             .position(|node| node.id == branch_id)
@@ -251,7 +291,7 @@ impl Engine {
             ai::close::Toward::Current => VoiceToward::Current,
             ai::close::Toward::Ideal => VoiceToward::Ideal,
         };
-        let kind = &self.voice_kind;
+        let kind = self.voice_kind_for(work_path);
         let known = voice::view(&root, &mut state.store, kind)?;
         check_proposal(&known, toward, &proposal.text)?;
         let (title, place) = self.origin(work_path, &work_id(work_path), branch)?;
@@ -273,10 +313,10 @@ impl Engine {
         )
     }
 
-    pub(super) fn close_voice_reader(&self) -> ai::close::VoiceReader {
+    pub(super) fn close_voice_reader(&self, work: &Path) -> ai::close::VoiceReader {
         let weak = std::sync::Arc::downgrade(&self.state);
-        let kind = self.voice_kind.clone();
-        let kit = self.kit.clone();
+        let kind = self.voice_kind_for(work).clone();
+        let kit = self.kit_for(work).clone();
         Box::new(move |work| {
             let state = weak.upgrade().ok_or_else(missing)?;
             let mut state = lock(&state);
@@ -322,7 +362,7 @@ fn evidence(
     (decided > 0).then(|| crate::payload::VoiceEvidence {
         accepted,
         decided,
-        level: crate::payload::LevelInfo::from(&nodes[chapter].level),
+        level: crate::payload::TypeInfo::from(&nodes[chapter].level),
         number: nodes[chapter].number,
     })
 }
@@ -372,7 +412,7 @@ fn place(nodes: &[Node], index: usize) -> String {
     trail.reverse();
     trail
         .iter()
-        .map(|node| node.level.compact_label_for(node.number))
+        .map(|node| node.compact_label())
         .collect::<Vec<_>>()
         .join(" · ")
 }

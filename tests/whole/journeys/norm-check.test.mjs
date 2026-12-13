@@ -265,7 +265,7 @@ function cleanVariants(seed) {
 
 test('norm-4 · variation: three seeded parts built from the rule\'s own cases (lists, "---", hard breaks, indented lines, emphasis, hyphenated words) say "Sin avisos de norma" and mark nothing', async () => {
   const variants = cleanVariants(20261209);
-  const extra = variants.map((paragraphs, i) => [`${CHAPTER_5}/part-${i + 3}.md`, `${frontMatterOf(i + 3, `Variante ${i + 1}`)}${paragraphs.join('\n\n')}\n`]);
+  const extra = variants.map((paragraphs, i) => [`${CHAPTER_5}/part-${i + 3}.md`, `${frontMatterOf(i + 3, ['Parte (III)', 'Parte (IV)', 'Parte (V)'][i])}${paragraphs.join('\n\n')}\n`]);
   await session({ extra }, async ({ browser }) => {
     await openPart2(browser);
     for (const [i] of variants.entries()) {
@@ -392,8 +392,8 @@ function slippedVariant(seed, kinds, order, label) {
 
 test('norm-7 · variation: seeded parts with a "-" or "--" with and without spaces after it, three dots, a doubled and a tripled space and a pair of quotes are fixed slip by slip and nothing else changes', async () => {
   const variants = [
-    slippedVariant(20261209, ['dash0', 'dash3', 'dots', 'quote', 'space3', 'dash4'], 3, 'Variante A'),
-    slippedVariant(20261210, ['dash1', 'dash2', 'dots', 'quote', 'space2'], 4, 'Variante B'),
+    slippedVariant(20261209, ['dash0', 'dash3', 'dots', 'quote', 'space3', 'dash4'], 3, 'Parte (III)'),
+    slippedVariant(20261210, ['dash1', 'dash2', 'dots', 'quote', 'space2'], 4, 'Parte (IV)'),
   ];
   const extra = variants.map((v, i) => [`${CHAPTER_5}/part-${i + 3}.md`, v.before]);
   await session({ extra }, async ({ space, browser }) => {

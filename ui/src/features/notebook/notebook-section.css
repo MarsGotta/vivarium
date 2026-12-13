@@ -1,0 +1,52 @@
+:host {
+  display: block;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--vv-line);
+  padding-top: 16px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+p {
+  margin: 0;
+}
+
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Each entry holds the surface, line and radius of the card of Comprobar. */
+.entry {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 10px;
+}
+
+.empty {
+  padding: 4px 0;
+}

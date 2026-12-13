@@ -6,6 +6,7 @@ mod conflicts;
 mod plan;
 mod record;
 mod scan;
+mod space_plan;
 mod units;
 mod view;
 
@@ -22,6 +23,15 @@ use crate::store::{self, SavedFile, Store};
 pub(crate) use plan::{required_groups, title_of};
 pub(crate) use record::{AiGroup, AiItem, Applying, Correction, KnownBy, Record};
 pub(crate) use scan::{Role, is_candidate, nfc, scan};
+#[cfg(test)]
+pub(crate) use space_plan::readable as readable_name;
+pub use space_plan::{
+    Duplicate, KitBy, KitOption, NameSource, PlannedWork, SpaceName, SpacePlan, WorkHow,
+};
+pub(crate) use space_plan::{
+    RECORD as SPACE_RECORD, Resolved, SpaceRecord, inside, resolve as resolve_space,
+    units as short_units,
+};
 pub(crate) use units::{Built, Unit, build, conflicts, destination, run};
 pub use view::{
     BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision,
@@ -81,6 +91,30 @@ pub(crate) fn forget(store: &mut Store, space: &Path, folder: &str) -> Result<()
     file.clear(store)?;
     store::remove_empty_dir(&space.join(".vivarium/migration"))?;
     Ok(())
+}
+
+/// What the author decided in the plan of the whole space.
+pub(crate) fn load_space(space: &Path) -> Result<SpaceRecord, EngineError> {
+    let directory = store::Directory::open(space)?;
+    let file = store::review::space_file(&directory, SPACE_RECORD)?;
+    Ok(file.decode::<SpaceRecord>()?.unwrap_or_default())
+}
+
+/// Keeps the decisions about the plan of the whole space, through the store.
+pub(crate) fn save_space(
+    store: &mut Store,
+    space: &Path,
+    record: &SpaceRecord,
+) -> Result<(), EngineError> {
+    let directory = store::Directory::open(space)?;
+    let mut file = store::review::space_file(&directory, SPACE_RECORD)?;
+    file.save(store, record)?;
+    Ok(())
+}
+
+/// The title a folder in the author's own format will have as a work.
+pub(crate) fn novel_title(space: &Path, folder: &str) -> String {
+    offered_title(space, folder, &load(space, folder).unwrap_or_default())
 }
 
 /// The title the work will have, before anything is read of it but its index.
@@ -589,14 +623,23 @@ pub(crate) fn finish_proposal(
 
 /// The folder of the space a version covers: the folder being brought in. The author's skills are written
 /// to the space's `skills/` as new files only, and never enter a version.
-pub(crate) fn scope_of(folder: &str) -> [String; 1] {
-    [format!("{folder}/")]
+pub(crate) fn scope_of(folder: &str, source: Option<&str>) -> Vec<String> {
+    let mut scope = vec![format!("{folder}/")];
+    // A work made of a folder somewhere else in the space covers that folder too.
+    scope.extend(source.map(|source| {
+        if source.ends_with(".md") {
+            source.to_owned()
+        } else {
+            format!("{}/", source.trim_end_matches('/'))
+        }
+    }));
+    scope
 }
 
 /// The scope of the version of the converted work: the folder and what the conversion made beside it, which
 /// are new files in the space's `skills/`, `voice/` and `practice/`.
-pub(crate) fn after_scope(folder: &str, created: &[String]) -> Vec<String> {
-    let mut scope: Vec<String> = scope_of(folder).into();
+pub(crate) fn after_scope(folder: &str, source: Option<&str>, created: &[String]) -> Vec<String> {
+    let mut scope = scope_of(folder, source);
     scope.extend(
         created
             .iter()

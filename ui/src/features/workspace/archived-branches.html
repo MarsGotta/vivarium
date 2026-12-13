@@ -6,7 +6,7 @@
     @if (open()) {
       @for (branch of store.archived(); track branch.id) {
         <div class="vv-row archived-row" [attr.data-archived]="branch.id">
-          <span class="archived-label">{{ branch.label }}@if (branch.name) {<span class="vv-row-sub">{{ branch.name }}</span>}</span>
+          <span class="archived-label">{{ branch.label }}</span>
           <button type="button" class="archived-restore" [attr.aria-label]="restoreLabel(branch)" [disabled]="store.editorBusy()" (click)="restore(branch)">{{ copy.restore }}</button>
         </div>
       }

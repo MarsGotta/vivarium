@@ -12,12 +12,13 @@ import { NormStore } from '../../state/norm.store';
 import { WorkStore } from '../../state/work.store';
 import { CheckPanel } from './check-panel';
 import { CommentPanel } from './comment-panel';
+import { PreparePanel } from './prepare-panel';
 
 /** The side panel shows the norm check, chat, branch comments or version history. */
 @Component({
   selector: 'vv-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, Chat],
+  imports: [KiButton, KiEmptyState, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, PreparePanel, Chat],
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })
@@ -32,11 +33,13 @@ export class Panel {
     const tab = this.comments.tab();
     if (tab === 'comentarios' && this.loaded()) return tab;
     if (tab === 'versiones' && this.keepsVersions()) return tab;
+    if (tab === 'preparar') return tab;
     return 'chat';
   });
   protected readonly showChat = computed(() => this.tab() === 'chat' && this.chat.available() && !this.norm.open());
   protected readonly copy = es.panel;
   protected readonly versions = es.versions;
+  protected readonly prepare = es.prepare;
   protected readonly normHeading = es.norm.heading;
   protected readonly norm = inject(NormStore);
   /** Whether the author space keeps versions: the tab that lists them is shown then, and only then. */
@@ -70,7 +73,7 @@ export class Panel {
 
   protected chosenTab(event: KiTabsCustomEvent<{ value: string }>): void {
     const tab = event.detail.value;
-    if (tab !== 'chat' && tab !== 'comentarios' && tab !== 'versiones') return;
+    if (tab !== 'chat' && tab !== 'comentarios' && tab !== 'versiones' && tab !== 'preparar') return;
     if (this.store.editorBusy()) return;
     if (tab !== 'versiones') this.store.backToNow();
     this.comments.tab.set(tab);

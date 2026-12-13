@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
-import { KiButton, KiInput } from '@kimen/angular';
+import { KiButton, KiInput, KiOption, KiSelect } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchNode } from '../../engine/bindings';
 import { BranchDialogs, type BranchDialogKind } from '../../state/branch-dialogs';
@@ -9,7 +9,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-branch-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiInput],
+  imports: [KiButton, KiInput, KiOption, KiSelect],
   templateUrl: './branch-dialog.html',
   styleUrl: './branch-dialog.css',
 })
@@ -20,6 +20,9 @@ export class BranchDialog {
   private readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
   protected readonly rename = es.branchRename;
   protected readonly archive = es.branchArchive;
+  protected readonly typed_ = es.branchType;
+  protected readonly types = computed(() => this.store.work()?.types ?? []);
+  protected readonly chosenType = signal<string | null>(null);
   protected readonly named = es.namedVersion;
   protected readonly edited = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -35,6 +38,7 @@ export class BranchDialog {
   protected readonly title = computed(() => {
     const dialog = this.dialog();
     if (dialog.kind === 'rename') return fill(this.rename.title, { label: dialog.node.label });
+    if (dialog.kind === 'type') return fill(this.typed_.title, { label: dialog.node.label });
     if (dialog.kind === 'archive') {
       return fill(this.archive.title, { article: agree(es.resume.article, dialog.node.level.gender), label: dialog.node.name ?? dialog.node.label });
     }
@@ -42,7 +46,7 @@ export class BranchDialog {
   });
   protected readonly initial = computed(() => {
     const dialog = this.dialog();
-    if (dialog.kind === 'rename') return dialog.node.name ?? '';
+    if (dialog.kind === 'rename') return dialog.node.title ?? '';
     return dialog.kind === 'named' ? fill(this.named.default, { label: this.label() }) : '';
   });
   protected readonly hint = computed(() => {
@@ -55,7 +59,8 @@ export class BranchDialog {
   protected readonly canSave = computed(() => {
     const text = this.value().trim();
     const dialog = this.dialog();
-    if (dialog.kind === 'rename') return text !== (dialog.node.name ?? '');
+    if (dialog.kind === 'rename') return text !== (dialog.node.title ?? '');
+    if (dialog.kind === 'type') return dialog.node.status !== 'published' && this.pickedType() !== (dialog.node.typed ? dialog.node.level.id : '');
     return dialog.kind === 'archive' || text !== '';
   });
 
@@ -88,10 +93,27 @@ export class BranchDialog {
       const dialog = this.dialog();
       if (dialog.kind === 'rename') await this.saveName(dialog.node.id);
       else if (dialog.kind === 'archive') await this.archiveNode(dialog.node);
+      else if (dialog.kind === 'type') await this.saveType(dialog.node);
       else await this.saveVersion();
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The type the select shows: the one chosen, or the one the branch has. */
+  protected pickedType(): string {
+    const dialog = this.dialog();
+    return this.chosenType() ?? (dialog.kind === 'type' && dialog.node.typed ? dialog.node.level.id : '');
+  }
+
+  protected chooseType(event: Event): void {
+    const field = event.target;
+    if (field instanceof HTMLElement && 'value' in field && typeof field.value === 'string') this.chosenType.set(field.value);
+  }
+
+  private async saveType(node: BranchNode): Promise<void> {
+    if (await this.store.setBranchType(node.id, this.pickedType() || null)) this.dialogs.close();
+    else this.problem.set(this.typed_.failed);
   }
 
   private async saveName(id: string): Promise<void> {

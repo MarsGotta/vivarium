@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Quién está en cada escena</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Episodio 3 · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <main style="flex: 999 1 560px; min-width: 0; height: 816px; overflow: hidden; background: var(--vv-paper); padding: 56px 32px 0; box-sizing: border-box;">
+      <div style="max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500;">Nora e Iris</h1>
+        <section data-d="relation" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--vv-line); padding-top: 14px;">
+          <div style="display: flex; align-items: baseline; gap: 8px;"><h2 style="margin: 0; font-size: 15px; font-weight: 600;">Coinciden en escena</h2><span class="vv-meta">2 escenas en 1 capítulo</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;"><ki-button variant="secondary" size="xs">Esc. 3</ki-button><span class="vv-meta">Iris Calloway: nombre · Nora Vance: nombre</span></div>
+            <div style="display: flex; align-items: center; gap: 8px;"><ki-button variant="secondary" size="xs">Esc. 2</ki-button><span class="vv-meta">Iris Calloway: según la IA (aceptado) · Nora Vance: nombre</span></div>
+          </div>
+          <div data-d="line" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;">
+            <ki-button variant="ghost" size="xs"><ki-icon slot="start" name="sparkles"></ki-icon>Comprobar con IA</ki-button>
+          </div>
+          <div data-d="asking" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;">
+            <span class="vv-meta">Leerá 3 escenas de 2 partes.</span>
+            <ki-button variant="secondary" size="xs">Comprobar</ki-button>
+            <ki-button variant="quaternary" size="xs">Ahora no</ki-button>
+          </div>
+          <div data-d="running" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;">
+            <span class="vv-meta">La IA está leyendo las escenas…</span>
+            <ki-button variant="quaternary" size="xs">Detener</ki-button>
+          </div>
+          <span class="vv-meta" data-d="offline">Conecta Claude Code o Codex en Ajustes, en Conexiones, para comprobar quién está. Mientras tanto, nada cambia.</span>
+          <div data-d="card" style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 20px;">
+            <span class="vv-meta">Parte (II), escena 2</span>
+            <span>Según la IA, Iris Calloway está en la escena 2: “Ella le sujetó la mano”</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+              <ki-button variant="secondary" size="xs">Aceptar</ki-button>
+              <ki-button variant="quaternary" size="xs">Descartar</ki-button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <aside aria-label="Comprobar antes de publicar" style="flex: 1 1 360px; min-width: 0; height: 816px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column;">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 14px 12px 12px 16px;">
+        <ki-icon name="spell-check" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>
+        <span style="font-size: 14px; font-weight: 600;">Comprobar antes de publicar</span>
+        <ki-icon-button variant="quaternary" size="xs" label="Cerrar" style="margin-left: auto;"><ki-icon name="x"></ki-icon></ki-icon-button>
+      </div>
+      <div style="flex: 1 1 auto; min-height: 0; overflow: hidden;">
+        <section data-d="panel" style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;">
+            <ki-button variant="ghost" size="xs"><ki-icon slot="start" name="sparkles"></ki-icon>Comprobar quién está</ki-button>
+          </div>
+          <div data-d="card" style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 20px;">
+            <span>Según la IA, Iris Calloway está en la escena 2: “Ella le sujetó la mano”</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+              <ki-button variant="secondary" size="xs">Aceptar</ki-button>
+              <ki-button variant="quaternary" size="xs">Descartar</ki-button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

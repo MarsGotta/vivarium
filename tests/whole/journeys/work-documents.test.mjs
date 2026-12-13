@@ -17,6 +17,8 @@ import { CHAPTER_5 } from '../support/paths.mjs';
 import { DOCUMENTS, TONE, TONE_TEXT, WHERE_TEXT, WORK, sectionInApp, spaceWith } from '../support/work-documents.mjs';
 
 const NAMES = DOCUMENTS.map((document) => document.name);
+// Corrected for the owner's decision of 2026-12-12 (notebook-1): the Cuaderno is the last of the fixed documents, whichever files exist.
+const WITH_NOTEBOOK = [...NAMES, 'Cuaderno'];
 const NOW = new Date(2026, 11, 9, 22, 30, 0);
 
 test('docs-1 · the navigator lists, above its tabs, the documents that exist (Semilla, Tono, Dónde estamos) in order, and no Escaleta, with the tabs 12 points below the last row', async () => {
@@ -25,9 +27,9 @@ test('docs-1 · the navigator lists, above its tabs, the documents that exist (S
   try {
     const { browser } = app;
     await openWork(browser);
-    const section = await eventually(() => sectionInApp(browser, NAMES), (now) => now?.heading && now.rows.length > 0, { message: 'docs-1: the navigator showing its section "Árbol"' });
+    const section = await eventually(() => sectionInApp(browser, WITH_NOTEBOOK), (now) => now?.heading && now.rows.length > 0, { message: 'docs-1: the navigator showing its section "Árbol"' });
     assert.equal(section.heading.text, 'Árbol', 'docs-1: the section is not headed "Árbol"');
-    assert.deepEqual(section.rows.map((row) => row.name), ['Semilla', 'Tono', 'Dónde estamos'], 'docs-1: the rows are not the documents that exist, in order');
+    assert.deepEqual(section.rows.map((row) => row.name), ['Semilla', 'Tono', 'Dónde estamos', 'Cuaderno'], 'docs-1: the rows are not the documents that exist, in order');
     assert.ok(section.heading.top < section.rows[0].top, 'docs-1: the heading is not above the rows');
     assert.ok(section.rows[section.rows.length - 1].bottom <= section.tabTop, 'docs-1: the tabs are not below the last row');
     assert.ok(Math.abs(section.tabsTop - section.rows[section.rows.length - 1].bottom - 12) <= 1, `docs-1: the tabs start ${section.tabsTop - section.rows[section.rows.length - 1].bottom} points below the last row, as the drawing has 12`);
@@ -43,18 +45,17 @@ test('docs-1 · the navigator lists, above its tabs, the documents that exist (S
   }
 });
 
-test('docs-2 · a work without any of the documents shows no "Árbol" section, and its tabs start 12 points below the top of the navigator', async () => {
+test('docs-2 · a work without any of the documents shows the "Árbol" section with only the Cuaderno', async () => {
   const space = spaceWith([]);
   const app = await launchAt(space, NOW);
   try {
     const { browser } = app;
     await openWork(browser);
-    const section = await eventually(() => sectionInApp(browser, NAMES), (now) => now && now.tabsTop !== null, { message: 'docs-2: the navigator showing its tabs' });
-    assert.equal(section.heading, null, 'docs-2: the navigator shows the heading "Árbol"');
-    assert.deepEqual(section.rows, [], 'docs-2: the navigator shows a row of the documents');
-    assert.equal(section.tabsTop, 12, `docs-2: the tabs start ${section.tabsTop} points below the top of the navigator, with empty space above them`);
+    const section = await eventually(() => sectionInApp(browser, WITH_NOTEBOOK), (now) => now && now.tabsTop !== null, { message: 'docs-2: the navigator showing its tabs' });
+    assert.equal(section.heading?.text, 'Árbol', 'docs-2: the navigator does not show the heading "Árbol"');
+    assert.deepEqual(section.rows.map((row) => row.name), ['Cuaderno'], 'docs-2: the navigator shows a row of the documents');
     const words = await page(browser, 'shownWords', 'navigator');
-    for (const name of [...NAMES, 'Árbol']) assert.ok(!showsPhrase(words, name), `docs-2: the navigator shows "${name}"`);
+    for (const name of NAMES) assert.ok(!showsPhrase(words, name), `docs-2: the navigator shows "${name}"`);
   } finally {
     await app.close();
     removeSpace(space);

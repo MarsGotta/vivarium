@@ -232,7 +232,7 @@ fn the_inventory_and_the_plan_read_the_folder_without_writing() -> Test {
     assert_eq!(
         to("manuscrito/ep1-la-llegada.md").as_deref(),
         Some(
-            "Episodio 1 · La llegada · 2 capítulos, 4 partes · 5 notas editoriales aparte, en notes.md"
+            "Episodio 1 · La llegada · 1 víspera, 2 capítulos, 3 partes · 5 notas editoriales aparte, en notes.md"
         )
     );
     assert_eq!(
@@ -430,6 +430,30 @@ fn an_episode_file_becomes_an_episode_an_eve_chapters_and_parts() -> Test {
         "faro/branches/ep3-el-aviso/branch.md",
         &["Plan: llega un aviso"],
         &[],
+    )
+}
+
+#[test]
+fn a_chapter_titled_with_one_character_takes_them_as_its_point_of_view() -> Test {
+    let after = converted_files()?;
+    holds(
+        &after,
+        &format!("{EPISODE_1}/ch-01-ines/branch.md"),
+        &["x-vivarium-point-of-view: \"/roots/characters/ines-moreno.md\""],
+        &[],
+    )?;
+    holds(
+        &after,
+        &format!("{EPISODE_1}/ch-02-teo/branch.md"),
+        &["x-vivarium-point-of-view: \"/roots/characters/teo-ramos.md\""],
+        &[],
+    )?;
+    // The episode and its eve say nobody tells them.
+    holds(
+        &after,
+        &format!("{EPISODE_1}/branch.md"),
+        &[],
+        &["x-vivarium-point-of-view"],
     )
 }
 
@@ -801,7 +825,8 @@ fn the_list_of_retired_phrases_is_offered_as_the_decisions_of_the_plot() -> Test
 }
 
 #[test]
-fn each_decision_of_the_list_is_a_root_with_its_phrases_and_the_list_stays_as_it_was() -> Test {
+fn each_decision_of_the_list_is_a_notebook_entry_with_its_phrases_and_the_list_stays_as_it_was()
+-> Test {
     let (_dir, space, engine) = started_with_retired()?;
     let before = files(&space)?;
     converted(&engine, &space)?;
@@ -812,14 +837,14 @@ fn each_decision_of_the_list_is_a_root_with_its_phrases_and_the_list_stays_as_it
     );
     let decisions: Vec<&String> = after
         .keys()
-        .filter(|path| path.starts_with("faro/roots/decisions/"))
+        .filter(|path| path.starts_with("faro/notebook/decisions/"))
         .collect();
     assert_eq!(
         decisions.len(),
         2,
         "two reasons, two decisions: {decisions:?}"
     );
-    let first = text(&after, "faro/roots/decisions/ines-ya-no-tiene-barca.md")?;
+    let first = text(&after, "faro/notebook/decisions/ines-ya-no-tiene-barca.md")?;
     for wanted in [
         "type: Decision",
         "x-vivarium-decided-on: \"2026-11-20\"",
@@ -829,7 +854,7 @@ fn each_decision_of_the_list_is_a_root_with_its_phrases_and_the_list_stays_as_it
     ] {
         assert!(first.contains(wanted), "{wanted} is missing from {first}");
     }
-    let rest = text(&after, "faro/roots/decisions/frases-retiradas.md")?;
+    let rest = text(&after, "faro/notebook/decisions/frases-retiradas.md")?;
     assert!(
         first.contains("  - \"la barca roja\""),
         "a shared reason is one decision"
@@ -847,13 +872,96 @@ fn each_decision_of_the_list_is_a_root_with_its_phrases_and_the_list_stays_as_it
     Ok(())
 }
 
+const CLASSIFIED_LIST: &str = "- frase: Ines le pide a Teo otra barca\n  motivo: La barca se hundió en el episodio 2 (11 de diciembre de 2026)\n- frase: la barca roja\n  motivo: 7 (II) rehecha por densidad (11 de diciembre de 2026)\n- frase: el farol azul\n  motivo: Teo no sabe nada hasta que Ines se lo cuenta\n- frase: la verja abierta\n  motivo: Cambio sin palabras de la lista\n  tipo: saber\n- frase: el muelle sur\n  motivo: Teo no sabe del muelle\n  tipo: decisión\n  excepto: [roots/places/muelle.md]\n";
+
+/// The files of the work's notebook folder `folder`.
+fn notebook_files<'a>(
+    after: &'a std::collections::BTreeMap<String, Vec<u8>>,
+    folder: &str,
+) -> Vec<&'a String> {
+    let prefix = format!("faro/notebook/{folder}/");
+    after
+        .keys()
+        .filter(|path| path.starts_with(&prefix))
+        .collect()
+}
+
+#[test]
+fn each_entry_of_the_list_becomes_the_kind_of_notebook_entry_it_says_or_its_reason_tells() -> Test {
+    let (_dir, space, engine) = started()?;
+    fs::create_dir_all(space.join("faro/.continuidad"))?;
+    fs::write(
+        space.join("faro/.continuidad/retirado.yml"),
+        CLASSIFIED_LIST,
+    )?;
+    converted(&engine, &space)?;
+    let after = files(&space)?;
+    assert_eq!(notebook_files(&after, "decisions").len(), 2);
+    assert_eq!(notebook_files(&after, "revisions").len(), 1);
+    assert_eq!(notebook_files(&after, "knowledge").len(), 2);
+    assert!(
+        after
+            .keys()
+            .all(|path| !path.starts_with("faro/roots/decisions/")),
+        "nothing goes to the roots any more"
+    );
+    // Every phrase is still watched, whatever the kind of its entry.
+    let watched: Vec<String> = engine
+        .plot_decisions(FOLDER)?
+        .into_iter()
+        .flat_map(|decision| decision.retired_phrases)
+        .collect();
+    for phrase in [
+        "Ines le pide a Teo otra barca",
+        "la barca roja",
+        "el farol azul",
+        "la verja abierta",
+        "el muelle sur",
+    ] {
+        assert!(
+            watched.iter().any(|told| told == phrase),
+            "{phrase}: {watched:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn an_entry_that_is_a_revision_keeps_its_day_and_its_phrase_and_has_no_state() -> Test {
+    let (_dir, space, engine) = started()?;
+    fs::create_dir_all(space.join("faro/.continuidad"))?;
+    fs::write(
+        space.join("faro/.continuidad/retirado.yml"),
+        CLASSIFIED_LIST,
+    )?;
+    converted(&engine, &space)?;
+    let after = files(&space)?;
+    let revision = text(&after, notebook_files(&after, "revisions")[0])?;
+    assert!(revision.contains("type: Revision"), "{revision}");
+    assert!(
+        revision.contains("x-vivarium-date: \"2026-12-11\""),
+        "{revision}"
+    );
+    assert!(revision.contains("  - \"la barca roja\""));
+    assert!(
+        !revision.contains("x-vivarium-state"),
+        "only a decision has a state"
+    );
+    let decision = text(&after, notebook_files(&after, "decisions")[0])?;
+    assert!(
+        decision.contains("x-vivarium-state: decidida"),
+        "{decision}"
+    );
+    Ok(())
+}
+
 #[test]
 fn a_folder_without_a_list_gets_no_decision() -> Test {
     let after = converted_files()?;
     assert!(
         after
             .keys()
-            .all(|path| !path.starts_with("faro/roots/decisions/"))
+            .all(|path| !path.starts_with("faro/notebook/decisions/"))
     );
     Ok(())
 }
@@ -918,11 +1026,12 @@ fn staggered_times(space: &Path) -> Test {
 }
 
 /// The file of the first part of the converted work.
+/// The first numbered part (an eve is not one: the thread is never picked up at an eve).
 fn first_part(space: &Path, engine: &Engine) -> Result<(String, PathBuf), Box<dyn Error>> {
     let tree = crate::tree::scan(&space.join(FOLDER), &engine.kit);
     let node = tree
         .iter()
-        .find(|node| node.dir.is_none())
+        .find(|node| node.dir.is_none() && node.level.numbered())
         .ok_or("no part")?;
     Ok((node.id.clone(), space.join(FOLDER).join(&node.id)))
 }
@@ -960,7 +1069,7 @@ fn the_library_follows_after_the_last_published_part_whatever_times_the_files_ha
     let summary = crate::space::summary(&space.join(FOLDER), &engine.kit).ok_or("no summary")?;
     assert_eq!(
         summary.following.as_deref(),
-        Some("Episodio 2 · Capítulo 4 · Parte (I)")
+        Some("2 · La tormenta › 4 · Teo › Parte (I)")
     );
     Ok(())
 }
@@ -1072,5 +1181,125 @@ fn guides_at_chapter_and_episode_level_go_to_the_notes_and_the_prose_stays() -> 
     assert!(!chapter.contains("Que Inés no llore"), "{chapter}");
     let lone = text(&after, &format!("{EPISODE_1}/ch-01-ines/part-1.md"))?;
     assert!(lone.contains("El agua estaba quieta."), "{lone}");
+    Ok(())
+}
+
+/// Gives a file of the fixture a front matter of its own, as the author's real files have, and keeps the
+/// space clean for git.
+fn with_front(space: &Path, rel: &str, front: &str) -> Test {
+    let path = space.join(rel);
+    let text = fs::read_to_string(&path)?;
+    let body = vivarium_core::split(&text).body.to_owned();
+    fs::write(path, format!("{front}{body}"))?;
+    Ok(())
+}
+
+/// The fixture with front matter of its own on the files the author's real folder has it on, brought in.
+fn converted_with_fronts() -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
+    let (_dir, space, engine) = started()?;
+    give_fronts(&space)?;
+    propose(&engine, &space)?;
+    decide_with_a_seed(&engine)?;
+    engine.apply_migration(FOLDER)?;
+    wait_for(&engine, MigrationStage::Done)?;
+    assert_eq!(engine.migration(FOLDER)?.problem, None);
+    files(&space)
+}
+
+fn decide_with_a_seed(engine: &Engine) -> Test {
+    decide(engine)?;
+    engine.set_migration_kind(
+        FOLDER,
+        "bible:biblia/01-punto-de-partida.md",
+        BibleKind::Seed,
+    )?;
+    engine.set_migration_title(FOLDER, "Las luces del muelle")?;
+    accept_all(engine)
+}
+
+fn give_fronts(space: &Path) -> Test {
+    for (rel, front) in [
+        (
+            "faro/tono.md",
+            "---\ntype: Tono\ntitle: \"Tono\"\nowner: ana\n---\n",
+        ),
+        (
+            "faro/biblia/01-punto-de-partida.md",
+            "---\ntype: Semilla\ndescription: \"Dónde empieza\"\n---\n",
+        ),
+        // A second front matter: the first is the skill's, the second is a file brought in before.
+        (
+            "skills/voz-faro/SKILL.md",
+            "---\nname: voz-faro\n---\n\n---\ntype: Skill\nmood: seco\n---\n",
+        ),
+        (
+            "escritura/guia-narrativa.md",
+            "---\ntitle: Guía narrativa\n---\n\n---\nowner: ana\n---\n",
+        ),
+    ] {
+        with_front(space, rel, front)?;
+    }
+    git(space, &["add", "-A"])?;
+    git(space, &["commit", "-q", "-m", "Files with front matter"])?;
+    Ok(())
+}
+
+/// gdd:real-16
+#[test]
+fn a_file_with_a_front_matter_of_its_own_makes_one_front_matter_not_two() -> Test {
+    let after = converted_with_fronts()?;
+    for path in [
+        "faro/outline.md",
+        "faro/tone.md",
+        "faro/zeed.md",
+        "voice/current/narrative.md",
+    ] {
+        let made = text(&after, path)?;
+        let parts = vivarium_core::split(&made);
+        assert!(!parts.front.is_empty(), "{path} has no front matter");
+        assert!(
+            vivarium_core::extra_front(parts.body).is_none(),
+            "{path} holds a second front matter:\n{made}"
+        );
+        assert_eq!(made.matches("\n---\n").count(), 1, "{path}:\n{made}");
+    }
+    holds(
+        &after,
+        "practice/narrative-guide.md",
+        &["## Ahora"],
+        &["owner: ana", "---"],
+    )
+}
+
+/// gdd:real-16
+#[test]
+fn vivariums_keys_come_first_and_the_sources_other_keys_follow() -> Test {
+    let after = converted_with_fronts()?;
+    holds(
+        &after,
+        "faro/outline.md",
+        &["type: Outline\ntitle: \"Escaleta\"\n---\n"],
+        &["Escaleta\ntitle", "type: Escaleta"],
+    )?;
+    holds(
+        &after,
+        "faro/tone.md",
+        &["type: Tone\ntitle: \"Tono\"\nowner: ana\n---\n"],
+        &["type: Tono"],
+    )?;
+    holds(
+        &after,
+        "faro/zeed.md",
+        &["type: Zeed\ndescription: \"Dónde empieza\"\n---\n"],
+        &["Semilla"],
+    )?;
+    holds(
+        &after,
+        "voice/current/narrative.md",
+        &["type: Voice\n", "mood: seco\n", "Tercera persona cercana"],
+        &["type: Skill"],
+    )?;
+    // The originals stay as they were.
+    assert!(text(&after, "faro/archive/biblia/03-escaleta.md")?.contains("type: Escaleta"));
     Ok(())
 }

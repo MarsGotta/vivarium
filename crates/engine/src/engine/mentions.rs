@@ -9,8 +9,9 @@ use std::{
 };
 
 use crate::{
-    EngineError, EngineEvent, MentionDraft, MentionMark, MentionParagraph, RootMentions,
-    index::{DraftBranch, Mentions},
+    EngineError, EngineEvent, MentionDraft, MentionMark, MentionParagraph, RelationScenes,
+    RootMentions, TogetherMember,
+    index::{DraftBranch, Mentions, Relation},
     payload::RootType,
     roots::{self, RootNames},
     store::{self, index::Cache},
@@ -79,7 +80,57 @@ impl Engine {
         self.refresh_mentions(&work, work_id);
         let names = self.root_names(&work)?;
         Mentions::read(&work, names)
-            .map(|mentions| mentions.report(&space, &self.kit, root_id, draft.as_ref()))
+            .map(|mentions| mentions.report(&space, &self.work_kit(&work), root_id, draft.as_ref()))
+    }
+
+    /// Lists the scenes where a relationship happens: the ones that name both of its members, by name
+    /// or alias, in every part in reading order. A root that is not a relationship happens nowhere.
+    ///
+    /// # Errors
+    /// If the work or its root data cannot be read.
+    pub fn relation_scenes(
+        &self,
+        work_id: &str,
+        root_id: &str,
+    ) -> Result<RelationScenes, EngineError> {
+        let (space, work) = {
+            let state = lock(&self.state);
+            (state.root()?.to_owned(), state.work(work_id)?)
+        };
+        self.refresh_mentions(&work, work_id);
+        let directory = store::Directory::open(&work)?;
+        let types = self.root_types_for(&work);
+        let catalogue = roots::catalogue(&work, types)?;
+        let relation = roots::live_id(&directory, root_id)
+            .zip(crate::kit::preparation(self.kit_for(&work)))
+            .and_then(|(id, config)| {
+                roots::relation_pairs(&directory, types, &config)
+                    .into_iter()
+                    .find(|(found, _)| *found == id)
+            })
+            .and_then(|(id, members)| Relation::new(&id, &members));
+        let Some(relation) = relation else {
+            return Ok(RelationScenes::empty(Vec::new(), None));
+        };
+        let members = relation
+            .members
+            .iter()
+            .map(|id| TogetherMember {
+                id: id.clone(),
+                name: catalogue
+                    .roots
+                    .iter()
+                    .find(|root| root.id == *id)
+                    .map_or_else(|| id.clone(), |root| root.name.clone()),
+            })
+            .collect();
+        let names = self.root_names(&work)?;
+        Ok(Mentions::read(&work, names)?.together(
+            &space,
+            &self.work_kit(&work),
+            &relation,
+            members,
+        ))
     }
 
     /// Reads the open work's consistency and craft measurements.
@@ -101,7 +152,8 @@ impl Engine {
             .as_ref()
             .map(|(id, base, document)| (id.as_str(), base.as_str(), document));
         let tracked = self.crutch_words(None)?;
-        Ok(index.metrics(&space, &self.kit, catalogue, overlay, &tracked))
+        let kit = self.work_kit(open.directory.path());
+        Ok(index.metrics(&space, &kit, catalogue, overlay, &tracked))
     }
 
     fn compose_metrics_draft(
@@ -204,7 +256,7 @@ impl Engine {
                 crate::Block::Paragraph { runs, .. } => {
                     Some(runs.into_iter().map(|run| run.text).collect())
                 }
-                crate::Block::Fixed { .. } => None,
+                crate::Block::Rich { .. } | crate::Block::Fixed { .. } => None,
             })
             .unwrap_or_default();
         Ok(PreviewRoot {

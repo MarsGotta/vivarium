@@ -1,20 +1,38 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, input } from '@angular/core';
+import { richElement } from '../../editor/rich-view';
 import type { Block } from '../../engine/bindings';
-import { markOf } from '../../rules/blocks';
+
+/** The element a block of a version is drawn as: formatted text, a rule, or a block the editor cannot model, as its source. */
+function blockElement(block: Block): HTMLElement {
+  if (block.kind === 'paragraph') return richElement({ type: 'paragraph', runs: block.runs });
+  if (block.kind === 'rich') return richElement(block.node);
+  if (block.rule) {
+    const rule = document.createElement('hr');
+    rule.className = 'vv-fixed vv-rule';
+    return rule;
+  }
+  const fixed = document.createElement('div');
+  fixed.className = 'vv-fixed';
+  fixed.textContent = block.text;
+  return fixed;
+}
 
 /**
- * A version's prose, to be read: the same paragraphs, bold and italic and read-only blocks as the
- * editor shows, and nothing to edit. It is the prose's own element, as in the canvas.
+ * A version's prose, to be read: the same paragraphs, marks, headings, lists, quotes, tables, code and read-only blocks
+ * as the editor shows, and nothing to edit. It is the prose's own element, as in the canvas.
  */
 @Component({
   selector: 'vv-version-prose',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
   host: { class: 'vv-prose version-prose' },
-  templateUrl: './version-prose.html',
   styleUrl: './version-prose.css',
 })
 export class VersionProse {
   readonly blocks = input.required<Block[]>();
 
-  protected markOf = markOf;
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    effect(() => host.replaceChildren(...this.blocks().map(blockElement)));
+  }
 }

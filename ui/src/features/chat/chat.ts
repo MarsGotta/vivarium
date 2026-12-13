@@ -5,6 +5,7 @@ import type { ChatTurn } from '../../engine/bindings';
 import { clockOf, daysBefore } from '../../rules/time';
 import { versionDay } from '../../rules/versions';
 import { ChatStore } from '../../state/chat.store';
+import { WorkStore } from '../../state/work.store';
 import { ChatComposer } from './composer';
 import { ChatHeader } from './header';
 import { ChatNotice } from './notice';
@@ -22,6 +23,7 @@ const NARROW = 480;
 })
 export class Chat {
   protected readonly chat = inject(ChatStore);
+  protected readonly work = inject(WorkStore);
   protected readonly copy = es.chat;
   protected readonly scrolled = signal(false);
   /** The panel is as narrow as Main draws it (340): the list of conversations becomes a menu. */

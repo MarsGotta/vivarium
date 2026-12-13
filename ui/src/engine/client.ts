@@ -9,10 +9,19 @@ import type {
   IgnoreEdit,
   IgnoredWords,
   UnknownNameCard,
+  Notebook,
+  NotebookEdit,
+  NotebookEntry,
+  OutlineReference,
+  OutlineStructure,
   PlotDecision,
   DecisionReport,
   RetiredFinding,
   SceneSuggestions,
+  PresenceChoice,
+  PresencePreview,
+  PresenceProposal,
+  PresenceScope,
   StoryWarning,
   AddedBranch,
   AddOption,
@@ -24,6 +33,8 @@ import type {
   Task,
   TextSettings,
   LayoutSettings,
+  SkillInfo,
+  SkillMode,
   BlockEdit,
   BranchView,
   BranchMove,
@@ -40,6 +51,8 @@ import type {
   SpaceDocument,
   SpaceDocumentView,
   TreeEdit,
+  TypeInfo,
+  WorkTypes,
   Preparation,
   CopyReceipt,
   ClaudeStatus,
@@ -87,10 +100,13 @@ import type {
   MentionMark,
   MentionParagraph,
   PreviewRoot,
+  RelationScenes,
   RootMentions,
   NormReport,
   OutsideChange,
   PlannedReceipt,
+  PointOfView,
+  PointOfViewReceipt,
   SceneAction,
   SceneList,
   StoryFunctions,
@@ -112,6 +128,7 @@ import type {
   RootView,
   SaveReceipt,
   RevealTarget,
+  SpacePlan,
   SpaceStatus,
   SystemPane,
   CreatedTree,
@@ -188,6 +205,15 @@ export const client = {
   ignoreSpelling: (workId: string, edit: IgnoreEdit) => call<IgnoredWords>('ignore_spelling', { workId, edit }),
   unknownNames: (workId: string, branchId: string, flagged: string[]) =>
     call<UnknownNameCard[]>('unknown_names', { workId, branchId, flagged }),
+  notebook: (workId: string) => call<Notebook>('notebook', { workId }),
+  // The work in reading order for the Escaleta, and the words of its text that name a branch.
+  outlineStructure: (workId: string) => call<OutlineStructure>('outline_structure', { workId }),
+  outlineReferences: (workId: string, texts: string[]) =>
+    call<OutlineReference[][]>('outline_references', { workId, texts }),
+  createNotebookEntry: (workId: string, kind: string, title: string, about: string | null) =>
+    call<NotebookEntry>('create_notebook_entry', { workId, kind, title, about }),
+  saveNotebookEntry: (workId: string, id: string, base: string, edit: NotebookEdit) =>
+    call<NotebookEntry>('save_notebook_entry', { workId, id, base, edit }),
   plotDecisions: (workId: string) => call<PlotDecision[]>('plot_decisions', { workId }),
   decisionReport: (workId: string, decisionId: string) => call<DecisionReport>('decision_report', { workId, decisionId }),
   branchRetired: (workId: string, branchId: string) => call<RetiredFinding[]>('branch_retired', { workId, branchId }),
@@ -317,6 +343,7 @@ export const client = {
 
   rootMentions: (workId: string, rootId: string, draft: MentionDraft | null = null) =>
     call<RootMentions>('root_mentions', { workId, rootId, draft }),
+  relationScenes: (workId: string, rootId: string) => call<RelationScenes>('relation_scenes', { workId, rootId }),
   dismissMention: (workId: string, branchId: string, revision: string, mark: MentionMark) =>
     call<void>('dismiss_mention', { workId, branchId, revision, mark }),
   previewRoot: (workId: string, typeId: string, name: string, groupId: string | null) => call<string>('preview_root', { workId, typeId, name, groupId }),
@@ -365,6 +392,13 @@ export const client = {
     call<TreeEdit>('rename_branch', { workId, branchId, name }),
   /** Takes a branch that is not published out of the tree: its file stays where it is. */
   archiveBranch: (workId: string, branchId: string) => call<TreeEdit>('archive_branch', { workId, branchId }),
+  /** Gives a branch another type, or none: only its `x-vivarium-level` line changes. */
+  setBranchType: (workId: string, branchId: string, typeId: string | null) =>
+    call<TreeEdit>('set_branch_type', { workId, branchId, typeId }),
+  /** The types the work's branches may have, the kit's and its own. */
+  workTypes: (workId: string) => call<WorkTypes>('work_types', { workId }),
+  saveWorkType: (workId: string, info: TypeInfo) => call<WorkTypes>('save_work_type', { workId, info }),
+  removeWorkType: (workId: string, typeId: string) => call<WorkTypes>('remove_work_type', { workId, typeId }),
   restoreBranch: (workId: string, branchId: string) => call<TreeEdit>('restore_branch', { workId, branchId }),
   /** Records the branch as it is saved as a version with the author's name. */
   saveNamedVersion: (workId: string, branchId: string, name: string) =>
@@ -387,7 +421,7 @@ export const client = {
   createSpaceDocument: (document: SpaceDocument) => call<SpaceDocumentView>('create_space_document', { document }),
   branchPreparation: (workId: string, branchId: string) =>
     call<Preparation | null>('branch_preparation', { workId, branchId }),
-  addBranch: (workId: string, parentId: string | null, level: string) => call<AddedBranch>('add_branch', { workId, parentId, level }),
+  addBranch: (workId: string, parentId: string | null, level: string | null) => call<AddedBranch>('add_branch', { workId, parentId, level }),
   // When the open branch's file last changed, and the versions that changed it, newest first.
   rootVersions: (workId: string, rootId: string) => call<VersionList>('root_versions', { workId, rootId }),
   branchVersions: (workId: string, branchId: string) => call<VersionList>('branch_versions', { workId, branchId }),
@@ -421,6 +455,16 @@ export const client = {
     call<void>('correct_migration_item', { folder, id, name, label }),
   applyMigration: (folder: string) => call<MigrationProblem | null>('apply_migration', { folder }),
   undoMigration: (folder: string) => call<string[]>('undo_migration', { folder }),
+  /** What the whole space holds that can be brought in, and what the author is asked before it is. */
+  spacePlan: () => call<SpacePlan>('space_plan'),
+  setSpaceName: (name: string) => call<void>('set_space_name', { name }),
+  setWorkKit: (source: string, kit: string | null) => call<void>('set_work_kit', { source, kit }),
+  setWorkTitle: (source: string, title: string) => call<void>('set_work_title', { source, title }),
+  setWorkIncluded: (source: string, included: boolean | null) => call<void>('set_work_included', { source, included }),
+  decideDuplicate: (first: string, second: string, decision: string | null) =>
+    call<void>('decide_duplicate', { first, second, decision }),
+  /** Applies the plan of the space: its name and the works made of texts. */
+  bringInSpace: () => call<MigrationProblem | null>('bring_in_space'),
   /** Calls `handler` each time the conversion of a folder made progress, ended or was undone. */
   onMigrationChanged: (handler: (folder: string) => void): Promise<() => void> =>
     listen<string>('migration-changed', (event) => handler(event.payload)),
@@ -430,13 +474,17 @@ export const client = {
   setVoicePolish: (polish: boolean) => call<boolean>('set_voice_polish', { polish }),
   /** Marks a passage of a branch as "this is it" for the ideal voice. */
   markVoice: (workId: string, branchId: string, quote: string) => call<void>('mark_voice', { workId, branchId, quote }),
-  /** Edits the current voice's traits (`ideal` false) or what the ideal voice declares (`ideal` true) by hand. */
-  editVoice: (ideal: boolean, text: string) => call<void>('edit_voice', { ideal, text }),
+  /** Edits the current voice's traits (`ideal` false) or what the ideal voice declares (`ideal` true) of one kind of writing by hand. */
+  editVoice: (ideal: boolean, text: string, kind: string) => call<void>('edit_voice', { ideal, text, kind }),
   /** The appearance the space is shown in, or the one it is changed to. */
   appearance: (next: Appearance | null = null) => call<Appearance>('appearance', { next }),
   /** Calls `handler` each time the space's appearance is chosen, in this window or another. Returns how to stop. */
   onAppearanceChanged: (handler: (appearance: Appearance) => void): Promise<() => void> =>
     listen<Appearance>('appearance-changed', (event) => handler(event.payload)),
+  // Who tells the branch, and the front matter's point of view: a character root, or none.
+  branchPointOfView: (workId: string, branchId: string) => call<PointOfView>('branch_point_of_view', { workId, branchId }),
+  setBranchPointOfView: (workId: string, branchId: string, root: string | null, base: string) =>
+    call<PointOfViewReceipt>('set_branch_point_of_view', { workId, branchId, root, base }),
   // The branch's front matter gets the planned day, or loses its line: nothing else is written.
   setBranchPlanned: (workId: string, branchId: string, planned: string | null, base: string) =>
     call<PlannedReceipt>('set_branch_planned', { workId, branchId, planned, base }),
@@ -449,6 +497,18 @@ export const client = {
   /** Gives scenes an id, starts a scene, joins two, or writes what the author says about one; the branch is read again after. */
   sceneAction: (workId: string, branchId: string, base: string, action: SceneAction) =>
     call<SceneReceipt>('scene_action', { workId, branchId, base, action }),
+  /** What a check of who is present would read, before it starts. Nothing is asked of the AI. */
+  presencePreview: (workId: string, scope: PresenceScope) => call<PresencePreview>('presence_preview', { workId, scope }),
+  /** Asks the fast model who is present in the scenes of a relationship or a part, and waits for it. */
+  checkPresence: (workId: string, scope: PresenceScope) => call<ReviewStage>('check_presence', { workId, scope }),
+  /** Stops the check that is running. */
+  stopPresence: () => call<void>('stop_presence'),
+  /** What the AI proposed of who is present and the author has not decided. */
+  presenceProposals: (workId: string, scope: PresenceScope | null) => call<PresenceProposal[]>('presence_proposals', { workId, scope }),
+  /** The author accepts a proposal: the character is present in the scene from now on. */
+  acceptPresence: (workId: string, choice: PresenceChoice) => call<void>('accept_presence', { workId, choice }),
+  /** The author sets a proposal aside; it is not offered again for the same text. */
+  dismissPresence: (workId: string, choice: PresenceChoice) => call<void>('dismiss_presence', { workId, choice }),
   /** What the part's scenes do not agree about in the story's time and in who knows what. */
   storyWarnings: (workId: string, branchId: string) => call<StoryWarning[]>('story_warnings', { workId, branchId }),
   /** The places and the characters a scene's prose names. */
@@ -483,6 +543,9 @@ export const client = {
     listen<TextSettings>('text-changed', (event) => handler(event.payload)),
   /** The widths of the workspace's side columns, or what they are changed to. */
   layoutSettings: (next: LayoutSettings | null = null) => call<LayoutSettings>('layout_settings', { next }),
+  /** The skills in the author space, each with the mode the author gave it. */
+  skills: () => call<SkillInfo[]>('skills'),
+  setSkillMode: (name: string, mode: SkillMode) => call<void>('set_skill_mode', { name, mode }),
   spaceFolder: () => call<string>('space_folder'),
   keepsVersions: () => call<boolean>('keeps_versions'),
   /** Shows what the target names in the Finder. The engine resolves the path: the UI names the target and never builds one. */

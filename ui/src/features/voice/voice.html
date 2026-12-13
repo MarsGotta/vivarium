@@ -25,12 +25,17 @@
             <ki-button slot="actions" variant="quaternary" size="sm" [disabled]="voice.busy()" (click)="voice.decide(item, 'reject')">{{ copy.pending.reject }}</ki-button>
           </ki-alert>
         }
-        @let kind = view.kinds[0];
-        <div class="columns">
-          <vv-voice-current [kind]="kind" />
-          <vv-voice-ideal [kind]="kind" />
-          <vv-voice-distance [kind]="kind" [log]="view.log" />
-        </div>
+        @for (kind of view.kinds; track kind.id) {
+          <div class="kind" role="group" [attr.aria-label]="kind.name">
+            @if (view.kinds.length > 1) { <h2 class="kind-name">{{ kind.name }}</h2> }
+            <div class="columns">
+              <vv-voice-current [kind]="kind" />
+              <vv-voice-ideal [kind]="kind" />
+              <!-- The log belongs to the voice, not to a kind of writing: it shows once, under the first. -->
+              <vv-voice-distance [kind]="kind" [log]="$first ? view.log : []" />
+            </div>
+          </div>
+        }
       }
     }
   </div>

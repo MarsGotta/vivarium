@@ -56,12 +56,44 @@ fn only_the_environment_allowlist_is_set() {
     );
     for (name, value) in command.as_std().get_envs() {
         assert!(
-            ["HOME", "USER", "LANG", "TMPDIR", "PATH", TOKEN]
-                .iter()
-                .any(|allowed| name == *allowed)
+            [
+                "HOME",
+                "USER",
+                "LANG",
+                "TMPDIR",
+                "PATH",
+                TOKEN,
+                "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+            ]
+            .iter()
+            .any(|allowed| name == *allowed)
         );
         assert!(value.is_some());
     }
+}
+
+// The settings already say so; the variable is what the SDK's documentation asks for next to them.
+#[test]
+fn automatic_memory_is_off_in_every_launch() {
+    let command = review_command(
+        process::command("/fixture/bin/claude", std::ffi::OsStr::new("/fixture/bin")),
+        std::path::Path::new("/private/tmp/review-fixture"),
+        SocketAddr::from(([127, 0, 0, 1], 32123)),
+        "fixture",
+        "review",
+    );
+    let set: Vec<_> = command
+        .as_std()
+        .get_envs()
+        .filter(|(name, _)| *name == "CLAUDE_CODE_DISABLE_AUTO_MEMORY")
+        .collect();
+    assert_eq!(
+        set,
+        [(
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY".as_ref(),
+            Some("1".as_ref())
+        )]
+    );
 }
 
 #[test]
@@ -127,4 +159,65 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
     assert_ne!(stage, ReviewStage::UsageLimit);
     assert_eq!(limited.get(), Some(1_900_000_000));
     assert_eq!(quiet.get(), None);
+}
+
+/// The arguments of a launch with `tuning` flags before the prompt.
+fn launched_with(tuning: &[&str]) -> Vec<String> {
+    review_command_with(
+        process::command("/fixture/bin/claude", std::ffi::OsStr::new("/fixture/bin")),
+        std::path::Path::new("/private/tmp/review-fixture"),
+        SocketAddr::from(([127, 0, 0, 1], 32123)),
+        "fixture-token",
+        "check prompt",
+        tuning,
+    )
+    .as_std()
+    .get_args()
+    .map(|arg| arg.to_string_lossy().into_owned())
+    .collect()
+}
+
+fn flag(args: &[String], name: &str) -> Option<String> {
+    args.iter()
+        .position(|arg| arg == name)
+        .and_then(|at| args.get(at + 1).cloned())
+}
+
+// The presence check runs on the fast model: haiku, sonnet when haiku is busy, and low effort.
+#[test]
+fn the_fast_launch_asks_for_haiku_with_sonnet_as_the_fallback_at_low_effort() {
+    let (plain, fast) = (launched_with(&[]), launched_with(FAST));
+    assert_eq!(flag(&fast, "--model").as_deref(), Some("haiku"));
+    assert_eq!(flag(&fast, "--fallback-model").as_deref(), Some("sonnet"));
+    assert_eq!(flag(&fast, "--effort").as_deref(), Some("low"));
+    for name in ["--model", "--fallback-model", "--effort"] {
+        assert_eq!(flag(&plain, name), None, "a review sets no {name}");
+    }
+}
+
+// ...and nothing is taken away: the same arguments, plus the three flags, before the prompt.
+#[test]
+fn the_fast_launch_keeps_every_restriction_of_a_review() {
+    let (plain, fast) = (launched_with(&[]), launched_with(FAST));
+    let mut without = fast.clone();
+    for name in ["--model", "--fallback-model", "--effort"] {
+        if let Some(at) = without.iter().position(|arg| arg == name) {
+            without.drain(at..at + 2);
+        }
+    }
+    assert_eq!(without, plain);
+    for restriction in [
+        "--strict-mcp-config",
+        "--setting-sources=",
+        "--no-session-persistence",
+    ] {
+        assert!(fast.iter().any(|arg| arg == restriction), "{restriction}");
+    }
+    assert_eq!(flag(&fast, "--tools").as_deref(), Some(""));
+    assert_eq!(
+        flag(&fast, "--allowedTools").as_deref(),
+        Some("mcp__vivarium__*")
+    );
+    assert_eq!(flag(&fast, "--permission-mode").as_deref(), Some("dontAsk"));
+    assert_eq!(fast.last().map(String::as_str), Some("check prompt"));
 }

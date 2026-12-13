@@ -183,3 +183,34 @@ test('resume-1 · variation: «Dónde estamos» shows a link as its text, opens 
   }
   removeSpace(space);
 });
+
+test('resume-1 · variation: «Dónde estamos» shows its strong and emphasised words as such, never their Markdown markers', async () => {
+  const space = prepareSpace();
+  writeWhereWeAre(space, 'Sigue **la parte II** con *calma* y _sin prisa_.');
+  commitAt(space, CLOSE_PART_2, at(9, 20, 5));
+  branchesChangedAt(space, { part1: at(8, 18, 0), part2: at(9, 19, 40) });
+  touch(space, WHERE, at(9, 20, 5));
+  const app = await launchAt(space, NOW);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    const shown = await eventually(
+      () => browser.execute(() => {
+        const text = document.querySelector('vv-resume-section .text');
+        return text && {
+          text: text.textContent.replace(/\s+/g, ' ').trim(),
+          strong: [...text.querySelectorAll('strong')].map((el) => el.textContent),
+          em: [...text.querySelectorAll('em')].map((el) => el.textContent),
+        };
+      }),
+      (value) => value?.text.includes('la parte II'),
+      { message: 'the text of «Dónde estamos»' },
+    );
+    assert.equal(shown.text, 'Sigue la parte II con calma y sin prisa.');
+    assert.deepEqual(shown.strong, ['la parte II']);
+    assert.deepEqual(shown.em, ['calma', 'sin prisa']);
+  } finally {
+    await app.close();
+  }
+  removeSpace(space);
+});

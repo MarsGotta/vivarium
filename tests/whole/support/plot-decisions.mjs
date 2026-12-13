@@ -38,12 +38,14 @@ export async function inDecisions(run, { review = 'propagate', appearance, state
   }
 }
 
-/** Opens the decision's page from the roots of the navigator. */
+/** Opens the decision's entry in the Cuaderno, where its page shows where the old version is still told. */
 export async function openDecision(browser) {
-  await page(browser, 'click', 'Raíces', 'navigator');
-  await eventually(() => page(browser, 'find', 'Nora espera sola', 'navigator'), (hits) => hits.length > 0, { message: 'the decision among the roots' });
-  await page(browser, 'click', 'Nora espera sola', 'navigator');
+  await page(browser, 'click', 'Cuaderno', 'navigator');
+  await eventually(() => page(browser, 'find', 'Nora espera sola', 'editor'), (hits) => hits.length > 0, { message: 'the decision in the Cuaderno' });
+  await page(browser, 'click', 'Nora espera sola', 'editor');
   await eventually(() => decisionText(browser), (shown) => shown.includes('Dónde sigue contándose lo anterior'), { message: "the decision's page" });
+  // The page of the places is below the entry's fields: scroll to it, as the author does.
+  await browser.execute(() => document.querySelector('vv-root-decision')?.scrollIntoView({ block: 'start' }));
 }
 
 export const decisionText = (browser) => browser.execute(() => document.querySelector('vv-root-decision')?.innerText ?? '');

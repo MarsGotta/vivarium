@@ -64,7 +64,7 @@ impl Scope {
         }
     }
 
-    pub(super) fn ready(&self) {
+    pub(in crate::ai) fn ready(&self) {
         self.connected.cancel();
     }
 
@@ -86,7 +86,7 @@ impl Scope {
         self.skip_commented
     }
 
-    pub(in crate::ai) fn passage(&self, source: String) -> io::Result<String> {
+    pub(in crate::ai) fn passage(&self, source: String, verse: bool) -> io::Result<String> {
         let body = vivarium_core::split(&source).body;
         if self
             .consistency_revision
@@ -102,7 +102,7 @@ impl Scope {
         if prose_revision(body) != body_revision {
             return Err(missing());
         }
-        let document = Document::parse(source);
+        let document = Document::parse_as(source, verse);
         let prose = CommentProse::new(&document);
         prose
             .range(spans)
@@ -199,7 +199,7 @@ impl Scope {
                  Call begin_lens with continuity. Call read_knowledge with this branch for who knows what at this point \
                  and, for a root you doubt, read_knowledge with that root; they are computed by Vivarium, so trust them \
                  over a manual comparison. Call read_decisions so you do not repeat what the author already refused. \
-                 read_decisions also lists the plot decisions with the phrases of the version each one retired: never write, keep or propose a sentence that tells a retired phrase, and name a passage that does as a continuity matter. \
+                 read_decisions also lists the plot decisions with the phrases of the version each one retired: never write, keep or propose a sentence that tells a retired phrase, and name a passage that does as a continuity matter. read_notebook gives the work's notebook, its working memory: the decisions, the dated notes on revisions of its parts and, when the kit keeps it there, who knows what, as the author recorded them. \
                  Call read_timeline for the events in story order, and check that what the part says happens when read_timeline places it. \
                  Before you assert that a line contradicts canon, call search_canon (by speaker, addressee, words or scene) and read_canon for who said what to whom and where; canon lines carry anchors, and a speaker canon leaves unknown is never filled from memory. \
                  Call read_scene_checks with this branch for the warnings Vivarium already raised about the scenes' times and about who \
@@ -276,7 +276,7 @@ impl Scope {
         let lead = self.lead();
         format!(
             "{lead}Start with read_task_context with task \"review\" and branch {:?}: one answer with the part, the plan, who knows what, the open threads, the decisions in force and the phrases to avoid, the author's rules for the scene kind, the caps and dialect and the end of the part before, each with the read that gives it whole. Then read_story_state for where the story stands and read_decisions for what the author already \
-             accepted or refused, so you do not propose it again. read_decisions also lists the plot decisions with the phrases of the version each one retired: never write, keep or propose a sentence that tells a retired phrase, and name a passage that does as a continuity matter. Then use read_branch on Vivarium branch id {:?}. {passage} \
+             accepted or refused, so you do not propose it again. read_decisions also lists the plot decisions with the phrases of the version each one retired: never write, keep or propose a sentence that tells a retired phrase, and name a passage that does as a continuity matter. read_notebook gives the work's notebook, its working memory: the decisions, the dated notes on revisions of its parts and, when the kit keeps it there, who knows what, as the author recorded them. Then use read_branch on Vivarium branch id {:?}. {passage} \
              Review these lenses in order: {lenses}. Call begin_lens before each lens.\n\
              Apply these criteria to each active lens:\n{criteria}\n\
              Call query_graph for the passage's mentioned roots and their neighbors. Use list_roots and \
@@ -334,6 +334,7 @@ mod tests {
                         id: "continuity".to_owned(),
                         label: "Continuity".to_owned(),
                         at_check: false,
+                        consistency: true,
                     },
                     labels: vec![CommentLabel::Continuidad],
                     criteria: String::new(),
@@ -383,6 +384,7 @@ mod tests {
         for tool in [
             "read_story_state",
             "read_decisions",
+            "read_notebook",
             "read_voice",
             "read_work_document",
             "read_craft_metrics",

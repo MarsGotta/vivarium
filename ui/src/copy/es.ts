@@ -12,12 +12,16 @@ import { languageCopy } from './language';
 import { settingsCopy } from './settings';
 import { libraryCopy } from './library';
 import { scenesCopy } from './scenes';
+import { editorCopy } from './editor';
 import { styleCopy } from './style';
 import { decisionsCopy } from './decisions';
+import { notebookCopy } from './notebook';
+import { outlineCopy } from './outline';
 import { publicationCopy } from './publication';
 import { storyChecksCopy } from './story-checks';
 import { storyCopy } from './story';
 import { secondReadingCopy } from './second-reading';
+import { presenceCopy } from './presence';
 
 export type { ByGender } from './gender';
 
@@ -30,12 +34,16 @@ export const es = {
   ...settingsCopy,
   ...libraryCopy,
   ...scenesCopy,
+  ...editorCopy,
   ...styleCopy,
   ...decisionsCopy,
+  ...notebookCopy,
+  ...outlineCopy,
   ...publicationCopy,
   ...storyChecksCopy,
   ...storyCopy,
   ...secondReadingCopy,
+  ...presenceCopy,
 } as const;
 
 /** Replaces each `{name}` of a copy string with its value. */

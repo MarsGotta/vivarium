@@ -62,6 +62,109 @@ vv-root {
   margin: 1.2em 0;
 }
 
+/* Headings, lists, quotes, tables and code, drawn as formatted text: the Markdown is never shown. */
+.vv-prose h1,
+.vv-prose h2,
+.vv-prose h3,
+.vv-prose h4,
+.vv-prose h5,
+.vv-prose h6 {
+  margin: 1.2em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--vv-ink);
+}
+
+.vv-prose h1 { font-size: 1.6em; }
+.vv-prose h2 { font-size: 1.35em; }
+.vv-prose h3 { font-size: 1.15em; }
+.vv-prose h4,
+.vv-prose h5,
+.vv-prose h6 { font-size: 1em; }
+
+.vv-prose ul,
+.vv-prose ol {
+  margin: 0 0 1em;
+  padding-left: 1.6em;
+}
+
+.vv-prose li > p { margin: 0 0 0.3em; }
+
+.vv-prose ul[data-type='taskList'] { list-style: none; padding-left: 0.2em; }
+
+.vv-prose ul[data-type='taskList'] li {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+}
+
+.vv-prose ul[data-type='taskList'] li > label { flex: none; }
+.vv-prose ul[data-type='taskList'] li > div { flex: 1; }
+
+.vv-prose blockquote {
+  margin: 0 0 1em;
+  padding-left: 1em;
+  border-left: 3px solid var(--vv-moss-4);
+  color: var(--vv-ink-2);
+}
+
+.vv-prose table {
+  border-collapse: collapse;
+  margin: 0 0 1em;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.vv-prose th,
+.vv-prose td {
+  border: 1px solid var(--vv-line-2);
+  padding: 0.3em 0.6em;
+  vertical-align: top;
+  text-align: left;
+}
+
+.vv-prose th { background: var(--vv-panel); font-weight: 600; }
+.vv-prose td > p,
+.vv-prose th > p { margin: 0; }
+.vv-prose .selectedCell { background: var(--vv-moss-wash); }
+
+.vv-prose pre {
+  margin: 0 0 1em;
+  padding: 0.7em 0.9em;
+  border-radius: 6px;
+  background: var(--vv-panel-2);
+  font-size: 0.85em;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.vv-prose code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--vv-panel-2);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.88em;
+}
+
+.vv-prose pre code { padding: 0; background: transparent; font-size: inherit; }
+.vv-prose s { color: var(--vv-ink-2); }
+.vv-prose a.vv-link { color: var(--vv-moss-ink); text-decoration: underline; text-underline-offset: 2px; cursor: text; }
+
+.vv-table-tools {
+  position: fixed;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--vv-raised);
+  box-shadow: var(--vv-shadow-pop);
+}
+
+.slash-menu { min-width: 240px; position: fixed; }
+
+.slash-menu[hidden],
+.vv-table-tools[hidden] { display: none; }
+
 /* The resume shows the part as Retomar draws it: the paragraphs before the last one dimmed, and a cursor at
    the end of the last one until the editor has the focus (the cursor itself, once it has). */
 .vv-resuming .vv-prose p:not(:last-child) {
@@ -94,6 +197,10 @@ vv-root {
 
 /* The dashed underline of a name that looks like a root's and is not one (Comprobar.dc.html). */
 .vv-unknown-name { text-decoration: underline dashed var(--vv-ink-4) 1px; text-underline-offset: 4px; }
+
+/* A word of the Escaleta that names a branch: a moss link, drawn over the text and never part of it. */
+.vv-prose a.vv-outline-link { color: var(--vv-moss-ink); cursor: pointer; text-decoration: underline; text-decoration-color: var(--vv-moss-line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.vv-prose a.vv-outline-link:hover { background: var(--vv-moss-wash); border-radius: 2px; text-decoration-color: var(--vv-moss); }
 
 /* The focus layout keeps the editor alive and presents its text without review decorations. */
 .focus-mode .tiptap :is(.vv-unknown-name, .vv-mention, .vv-spell, .vv-leaf) {

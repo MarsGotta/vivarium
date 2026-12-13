@@ -1,0 +1,37 @@
+@let d = draft();
+  <form class="form" (submit)="$event.preventDefault()">
+    <ki-input [attr.label]="copy.name" [label]="copy.name" size="sm" [value]="d.label" (input)="text('label', $event)" />
+    <ki-input [attr.label]="copy.noun" [label]="copy.noun" size="sm" [value]="d.noun" (input)="text('noun', $event)" />
+    <ki-input [attr.label]="copy.plural" [label]="copy.plural" size="sm" [value]="d.plural" (input)="text('plural', $event)" />
+    <ki-select size="sm" [label]="copy.gender" [value]="d.gender" (change)="choose('gender', $event)">
+      <ki-option value="masculine">{{ copy.masculine }}</ki-option>
+      <ki-option value="feminine">{{ copy.feminine }}</ki-option>
+    </ki-select>
+    <ki-select size="sm" [label]="copy.numbering" [value]="d.numbering" (change)="choose('numbering', $event)">
+      @for (mode of numberings; track mode.value) {
+        <ki-option [value]="mode.value">{{ mode.label }}</ki-option>
+      }
+    </ki-select>
+    <ki-select size="sm" [label]="copy.numerals" [value]="d.numerals" [disabled]="d.numbering === 'none'" (change)="choose('numerals', $event)">
+      <ki-option value="arabic">{{ copy.arabic }}</ki-option>
+      <ki-option value="romanParenthesized">{{ copy.roman }}</ki-option>
+    </ki-select>
+    @for (flag of flags; track flag.key) {
+      <ki-switch [checked]="d[flag.key]" (change)="flip(flag.key, $event)">{{ flag.label }}</ki-switch>
+    }
+    @if (others().length > 0) {
+      <fieldset class="children">
+        <legend class="vv-meta">{{ copy.children }}</legend>
+        @for (entry of others(); track entry.info.id) {
+          <ki-checkbox [checked]="has(entry.info.id)" (change)="flipChild(entry.info.id, $event)">{{ entry.info.label }}</ki-checkbox>
+        }
+      </fieldset>
+    }
+    @if (problem(); as message) {
+      <span class="vv-meta" role="status">{{ message }}</span>
+    }
+    <div class="actions">
+      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="cancelled.emit()">{{ copy.cancel }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="busy() || !canSave()" (click)="saved.emit()">{{ copy.save }}</ki-button>
+    </div>
+  </form>

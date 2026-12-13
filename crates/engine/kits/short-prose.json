@@ -1,0 +1,692 @@
+{
+ "id": "short-prose",
+ "name": "Texto breve",
+ "description": "Cuentos, relatos, cartas y prosa poética",
+ "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, una voz o una pregunta me vale.",
+ "defaultForm": "collection",
+ "introduction": "Un árbol es tu obra entera: sus ramas son los textos y sus raíces, todo lo que sabes de ellos. Tres datos y a conversar.",
+ "forms": [
+  {
+   "id": "single",
+   "topTypes": [
+    "texto"
+   ],
+   "publishes": true,
+   "label": "Un texto",
+   "description": "Un cuento, un relato, una carta o una prosa"
+  },
+  {
+   "id": "collection",
+   "topTypes": [
+    "seccion",
+    "texto"
+   ],
+   "publishes": true,
+   "label": "Colección de textos",
+   "description": "Textos, agrupados en secciones"
+  }
+ ],
+ "voice": {
+  "id": "short-prose",
+  "name": "Texto breve"
+ },
+ "types": [
+  {
+   "id": "seccion",
+   "label": "Sección",
+   "noun": "sección",
+   "plural": "secciones",
+   "gender": "feminine",
+   "numbering": {
+    "mode": "none",
+    "numerals": "arabic"
+   },
+   "groups": true,
+   "children": [
+    "texto"
+   ],
+   "bringInWords": [
+    "cuentos",
+    "relatos",
+    "cartas",
+    "prosa poética",
+    "Sección",
+    "Secciones"
+   ]
+  },
+  {
+   "id": "texto",
+   "label": "Texto",
+   "noun": "texto",
+   "plural": "textos",
+   "gender": "masculine",
+   "numbering": {
+    "mode": "none",
+    "numerals": "arabic"
+   },
+   "publishable": true,
+   "hasScenes": true,
+   "children": [],
+   "bringInWords": [
+    "Texto",
+    "Textos",
+    "Cuento",
+    "Relato",
+    "Carta",
+    "Prosa poética"
+   ]
+  }
+ ],
+ "preparation": {
+  "practiceNow": "Ahora",
+  "practiceLog": "practice/practice-log.md",
+  "practiceLogTitle": "Bitácora de práctica",
+  "practiceGuide": "practice/narrative-guide.md",
+  "practiceSeed": "# Guía de práctica\n\n## Ahora\n\n<!-- Escribe aquí, en una frase, lo que practicas ahora como escritor. Por ejemplo: «subtexto en el diálogo». Vivarium la muestra en tu biblioteca y al preparar una parte, y al cerrarla propone qué apuntar en tu bitácora de práctica. -->\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».\n",
+  "relationshipMembers": "x-vivarium-between",
+  "relationshipLabel": "x-vivarium-label"
+ },
+ "scenes": {
+  "break": "* * *",
+  "kinds": [
+   {
+    "id": "conversation",
+    "label": "Conversación"
+   },
+   {
+    "id": "description",
+    "label": "Descripción"
+   },
+   {
+    "id": "memory",
+    "label": "Recuerdo"
+   }
+  ],
+  "dialogue": {
+   "dashes": [
+    "—",
+    "–",
+    "―"
+   ],
+   "speechVerbs": [
+    "dijo",
+    "dije",
+    "dices",
+    "preguntó",
+    "pregunté",
+    "respondió",
+    "contestó",
+    "susurró",
+    "murmuró",
+    "gritó",
+    "añadió",
+    "replicó",
+    "musitó",
+    "exclamó",
+    "continuó",
+    "insistió",
+    "comentó",
+    "advirtió",
+    "suspiró",
+    "rio",
+    "confesó",
+    "admitió"
+   ],
+   "addressee": [
+    "a",
+    "para"
+   ]
+  }
+ },
+ "reviewLenses": [
+  {
+   "id": "craft",
+   "label": "Oficio",
+   "labels": [
+    "oficio",
+    "gusto"
+   ],
+   "criteria": "Check how the text opens, what it holds back, whether its ending lands, point of view and whether each scene earns its place in a text this short. Call read_character_functions to see whether each character that appears moves something, and read_setups for what the text planted and has not paid or paid without planting. Mark a matter of taste as gusto."
+  },
+  {
+   "id": "voice",
+   "label": "Voz",
+   "labels": [
+    "voz"
+   ],
+   "criteria": "Preserve the author's diction, syntax and rhythm. Call read_voice first and flag departures from the established voice it describes: how they write today, their marked ideal passages and what they already confirmed or declined. read_craft_metrics gives the part's numbers beside their usual ones. Call read_preferences with the kind of scene and read_style with this branch: flag, with a replacement, where the part goes past the author's caps, uses a voseo or vosotros form outside the dialect of the work's dialogue, or repeats a phrase or a trait across parts; and where it breaks one of their rules."
+  },
+  {
+   "id": "polish",
+   "label": "Pulir mi voz",
+   "needsPolish": true,
+   "labels": [
+    "voz"
+   ],
+   "criteria": "Only when the author asked to polish their voice. Call read_voice and compare the passage with the ideal voice: its declared description and the marked passages. Return only voz comments, each with a replacement that moves that passage toward the ideal. Leave what already matches it alone. The author decides each replacement."
+  },
+  {
+   "id": "continuity",
+   "label": "Continuidad",
+   "consistency": true,
+   "labels": [
+    "continuidad"
+   ],
+   "criteria": "Check the facts the text establishes, against themselves and against what the work's other texts and roots say: names, times, places and what each character can know at this point. Call read_decisions for what the author already settled. When the work has canon (transcripts or sources), call search_canon and read_canon before you assert a contradiction with it, and never fill an unknown speaker from memory. read_scene_checks lists the warnings about who may say a nickname or refer to a fact; do not repeat them. Cite the contradicted root."
+  },
+  {
+   "id": "norm",
+   "label": "Corrección",
+   "atCheck": true,
+   "labels": [
+    "norma"
+   ],
+   "criteria": "Check the work's language norms. Preserve deliberate usage and the author's style."
+  }
+ ],
+ "functions": {
+  "characterTypes": [
+   "Character"
+  ]
+ },
+ "decisions": {
+  "decisionType": "Decision",
+  "decidedOn": "x-vivarium-decided-on",
+  "decidedBy": "x-vivarium-decided-by",
+  "decision": "x-vivarium-decision",
+  "replaces": "x-vivarium-replaces",
+  "retiredPhrases": "x-vivarium-retired-phrases",
+  "state": "x-vivarium-state",
+  "retiredStates": [
+   "retirada",
+   "retirado"
+  ]
+ },
+ "notebook": {
+  "date": "x-vivarium-date",
+  "about": "x-vivarium-about",
+  "kinds": []
+ },
+ "rootTypes": [
+  {
+   "id": "Character",
+   "relationMember": true,
+   "sceneRole": "present",
+   "label": "Personaje",
+   "plural": "Personajes",
+   "icon": "user",
+   "folder": "characters",
+   "proseHint": "Escribe lo que importa de este personaje…",
+   "fields": [
+    {
+     "key": "x-vivarium-role",
+     "label": "Papel",
+     "hint": "Qué papel tiene en la historia"
+    },
+    {
+     "key": "x-vivarium-appearance",
+     "label": "Aspecto",
+     "hint": "Cómo se reconoce"
+    },
+    {
+     "key": "x-vivarium-desire",
+     "label": "Qué quiere",
+     "hint": "Lo que persigue y lo que evita"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Place",
+   "sceneRole": "place",
+   "mapStyle": "dashed",
+   "label": "Lugar",
+   "plural": "Lugares",
+   "icon": "map-pin",
+   "folder": "places",
+   "proseHint": "Escribe lo que importa de este lugar…",
+   "fields": [
+    {
+     "key": "x-vivarium-location",
+     "label": "Dónde está",
+     "hint": "Barrio, ciudad, a cuánto de los demás lugares"
+    },
+    {
+     "key": "x-vivarium-atmosphere",
+     "label": "Cómo se siente estar ahí",
+     "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar"
+    },
+    {
+     "key": "x-vivarium-visitors",
+     "label": "Quién va",
+     "hint": "Enlaza los personajes que suelen estar"
+    },
+    {
+     "key": "x-vivarium-events-here",
+     "label": "Qué ha pasado aquí",
+     "hint": "Escenas y hechos, con la rama de la que salen"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Object",
+   "mapStyle": "dashed",
+   "tracksReturn": true,
+   "label": "Objeto",
+   "plural": "Objetos",
+   "icon": "bookmark",
+   "folder": "objects",
+   "proseHint": "Escribe lo que importa de este objeto…",
+   "fields": [
+    {
+     "key": "x-vivarium-appearance",
+     "label": "Aspecto",
+     "hint": "Cómo es y qué lo distingue"
+    },
+    {
+     "key": "x-vivarium-owner",
+     "label": "De quién es",
+     "hint": "Quién lo tiene o lo guarda"
+    },
+    {
+     "key": "x-vivarium-state",
+     "label": "Estado",
+     "hint": "abierto, cumplido o abandonado: si ya ha servido a la historia"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Relationship",
+   "relation": true,
+   "label": "Relación",
+   "plural": "Relaciones",
+   "icon": "link-2",
+   "folder": "relationships",
+   "proseHint": "Escribe lo que importa de esta relación…",
+   "fields": [
+    {
+     "key": "x-vivarium-between",
+     "label": "Entre",
+     "hint": "Las raíces que forman la relación",
+     "structured": true,
+     "editable": true,
+     "references": [
+      "root"
+     ]
+    },
+    {
+     "key": "x-vivarium-label",
+     "label": "Etiqueta",
+     "hint": "Cómo se tratan"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  },
+  {
+   "notebook": true,
+   "id": "Decision",
+   "mapHidden": true,
+   "label": "Decisión",
+   "plural": "Decisiones",
+   "icon": "signpost",
+   "folder": "decisions",
+   "proseHint": "Escribe por qué lo decidiste y qué cambia en el texto…",
+   "fields": [
+    {
+     "key": "x-vivarium-decided-on",
+     "label": "Cuándo",
+     "hint": "El día en que lo decidiste, como 2026-12-12"
+    },
+    {
+     "key": "x-vivarium-decided-by",
+     "label": "Quién lo decidió",
+     "hint": "Tú, quien escribe contigo o quien aprobó el cambio"
+    },
+    {
+     "key": "x-vivarium-decision",
+     "label": "Qué se decidió",
+     "hint": "La versión que vale desde ahora, en una frase"
+    },
+    {
+     "key": "x-vivarium-replaces",
+     "label": "Qué sustituye",
+     "hint": "La versión anterior, que ya no se cuenta"
+    },
+    {
+     "key": "x-vivarium-retired-phrases",
+     "label": "Frases retiradas",
+     "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
+     "structured": true,
+     "editable": true
+    },
+    {
+     "key": "x-vivarium-state",
+     "label": "Estado",
+     "hint": "decidida o retirada: una decisión retirada deja de vigilarse"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  }
+ ],
+ "bringIn": {
+  "whereWeAre": [
+   "Dónde estamos"
+  ],
+  "statusColumns": [
+   "Estado"
+  ],
+  "publishedWords": [
+   "publicado",
+   "publicada"
+  ],
+  "approvedWords": [
+   "aprobad"
+  ],
+  "scheduledWords": [
+   "programad"
+  ],
+  "partColumns": [
+   "Parte"
+  ],
+  "dateColumns": [
+   "Fecha",
+   "Día"
+  ],
+  "guideWords": [
+   "guia",
+   "guía",
+   "readme",
+   "estado"
+  ],
+  "voiceWords": [
+   "voz",
+   "voice"
+  ],
+  "learningsWords": [
+   "aprendizaje",
+   "learnings",
+   "preferencias",
+   "correcciones",
+   "lecciones"
+  ],
+  "practiceNowSections": [
+   "Qué practicar",
+   "Dónde estás"
+  ],
+  "retired": {
+   "files": [
+    ".continuidad/retirado.yml",
+    ".continuidad/retirado.yaml",
+    "retirado.yml",
+    "retirado.yaml"
+   ],
+   "phraseKeys": [
+    "frase",
+    "frases",
+    "retirado",
+    "retirada",
+    "texto",
+    "patron",
+    "patrón",
+    "phrase",
+    "phrases",
+    "text",
+    "pattern"
+   ],
+   "reasonKeys": [
+    "motivo",
+    "razon",
+    "razón",
+    "por",
+    "reason",
+    "why"
+   ],
+   "sinceKeys": [
+    "desde",
+    "fecha",
+    "since",
+    "date"
+   ],
+   "whoKeys": [
+    "quien",
+    "quién",
+    "who"
+   ],
+   "untilKeys": [
+    "hasta",
+    "until"
+   ],
+   "nowKeys": [
+    "ahora",
+    "decision",
+    "decisión",
+    "sustituto",
+    "reemplazo",
+    "replacement",
+    "now"
+   ],
+   "kindKeys": [
+    "tipo",
+    "type",
+    "kind"
+   ],
+   "kindLabels": [
+    {
+     "kind": "decision",
+     "words": [
+      "decisión",
+      "decision"
+     ]
+    },
+    {
+     "kind": "knowledge",
+     "words": [
+      "saber",
+      "saber de",
+      "conocimiento",
+      "knowledge"
+     ]
+    },
+    {
+     "kind": "revision",
+     "words": [
+      "revisión",
+      "revision"
+     ]
+    }
+   ],
+   "kindHints": [
+    {
+     "kind": "revision",
+     "words": [
+      "rehecha",
+      "rehecho",
+      "retocad*",
+      "se publicó",
+      "publicada",
+      "publicado",
+      "densidad",
+      "al rehacer"
+     ]
+    },
+    {
+     "kind": "knowledge",
+     "words": [
+      "no sabe",
+      "sabe que",
+      "no ve",
+      "se entera",
+      "hasta que"
+     ]
+    }
+   ],
+   "defaultKind": "decision",
+   "months": [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre"
+   ]
+  },
+  "chapterColumns": [
+   "Texto"
+  ],
+  "bibleHints": [
+   {
+    "words": [
+     "reparto",
+     "elenco"
+    ],
+    "kind": "cast"
+   },
+   {
+    "words": [
+     "lugares",
+     "ubicaciones"
+    ],
+    "kind": "place"
+   },
+   {
+    "words": [
+     "ficha",
+     "personaje"
+    ],
+    "kind": "character"
+   },
+   {
+    "words": [
+     "semilla",
+     "premisa",
+     "zeed"
+    ],
+    "kind": "seed"
+   },
+   {
+    "words": [
+     "escaleta",
+     "outline"
+    ],
+    "kind": "outline"
+   },
+   {
+    "words": [
+     "fuentes",
+     "recomendaciones",
+     "mood",
+     "referencia"
+    ],
+    "kind": "reference"
+   }
+  ],
+  "graphTypes": [
+   {
+    "words": [
+     "personaje"
+    ],
+    "root": "Character"
+   },
+   {
+    "words": [
+     "lugar"
+    ],
+    "root": "Place"
+   },
+   {
+    "words": [
+     "objeto"
+    ],
+    "root": "Object"
+   },
+   {
+    "words": [
+     "relación",
+     "relacion"
+    ],
+    "root": "Relationship"
+   }
+  ],
+  "practiceGuideWords": [
+   "guia-narrativa",
+   "guía narrativa",
+   "narrative-guide"
+  ],
+  "sceneKinds": [
+   "conversación",
+   "descripción",
+   "recuerdo",
+   "cierre"
+  ],
+  "rootFolders": [
+   {
+    "type": "Character",
+    "folder": "characters"
+   },
+   {
+    "type": "Place",
+    "folder": "places"
+   },
+   {
+    "type": "Object",
+    "folder": "objects"
+   },
+   {
+    "type": "Relationship",
+    "folder": "relationships"
+   },
+   {
+    "type": "Decision",
+    "folder": "decisions"
+   }
+  ]
+ }
+}

@@ -26,7 +26,7 @@ pub(super) fn snapshot(ctx: &Ctx<'_>) -> Value {
         .take(MAX_BRANCHES)
         .map(|fact| {
             json!({
-                "id": fact.node.id, "label": fact.node.label, "level": fact.node.level.id,
+                "id": fact.node.id, "label": fact.node.label, "level": fact.node.level.id, "type": fact.node.level.id, "title": fact.node.title, "role": fact.role(),
                 "depth": fact.node.depth, "status": fact.status(),
                 "plannedFor": fact.node.planned, "publishedOn": fact.node.published_on,
                 "locked": fact.node.saved_status.is_some_and(vivarium_core::Status::is_locked),
@@ -71,7 +71,7 @@ fn not_propagated(ctx: &Ctx<'_>) -> Value {
 /// shows, read from each part's front matter.
 fn calendar(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
     let nodes: Vec<_> = facts.iter().map(|fact| fact.node.clone()).collect();
-    let calendar = crate::publication::calendar(&nodes, ctx.server.kit.publishable_level.as_ref());
+    let calendar = crate::publication::calendar(&nodes, &ctx.server.kit);
     json!(
         calendar
             .entries
@@ -88,12 +88,12 @@ fn calendar(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
     )
 }
 
-/// The publishable branches: the last one published, the next draft, and the plan of its episode.
+/// The publishable branches: the last one published, the next draft, and the plan around it.
 fn current_part(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
-    let publishable = ctx.server.kit.publishable_level.as_deref();
+    let kit = &ctx.server.kit;
     let parts: Vec<&BranchFact> = facts
         .iter()
-        .filter(|fact| publishable == Some(fact.node.level.id.as_str()))
+        .filter(|fact| kit.is_publishable(&fact.node.level.id))
         .collect();
     let last = parts.iter().rposition(|fact| fact.published());
     let next = parts
@@ -111,7 +111,7 @@ fn current_part(ctx: &Ctx<'_>, facts: &[BranchFact]) -> Value {
     })
 }
 
-/// The plan of the episode around `fact`, with whether any of its parts is still a draft.
+/// The plan around `fact`, with whether any of its parts is still a draft.
 fn plan(ctx: &Ctx<'_>, facts: &[BranchFact], fact: &BranchFact) -> Option<Value> {
     let path = fact.plan.as_deref()?;
     let node = facts.iter().find(|other| other.node.id == path)?;

@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use vivarium_core::{Kit, Knowledge, Status, knowledge_at, split};
 
-use super::Mentions;
+use super::{Mentions, together::together_in};
 use crate::{
-    EngineError, LevelInfo, RootSummary, RootType,
+    EngineError, RootSummary, RootType, TypeInfo,
     kit::matches_kit,
     roots::RootNames,
     store::{Directory, index::Cache},
@@ -20,7 +20,7 @@ use crate::{
 mod declared;
 mod knowledge;
 mod timeline;
-use declared::{Declared, read_declared};
+use declared::{Declared, Root, read_declared};
 pub(crate) use declared::{alias_lines, known_lines};
 pub(crate) use knowledge::read_knowledge;
 pub use timeline::{Placement, ThreadState, Timeline, TimelineEvent, TimelinePart, TimelineThread};
@@ -147,7 +147,7 @@ pub struct MapView {
     pub groups: Vec<MapGroup>,
     pub group_id: Option<String>,
     pub suggested_group: Option<String>,
-    pub group_level: Option<LevelInfo>,
+    pub group_level: Option<TypeInfo>,
 }
 
 pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 9] {
@@ -183,7 +183,7 @@ pub(crate) fn read_map(
     let declared = read_declared(&directory, cache.as_ref());
     let branches = scan_package(&directory, kit);
     let scope = Scope::new(&branches, kit, group_id, current)?;
-    let appearances = Appearances::read(directory.clone(), cache.as_ref(), &declared, &scope)?;
+    let appearances = Appearances::read(directory.clone(), cache.as_ref(), &declared, &scope, kit)?;
     let (nodes, edges) = declared.project(&scope, &appearances);
     if !directory.is_current() {
         return Err(EngineError::NotFound(work.display().to_string()));
@@ -195,13 +195,13 @@ pub(crate) fn read_map(
         groups: scope.options(&appearances.owners),
         group_id: group_id.map(str::to_owned),
         suggested_group: scope.suggested(),
-        group_level: scope.level.map(LevelInfo::from),
+        group_level: scope.level.map(TypeInfo::from),
     })
 }
 
 struct Scope<'a> {
     branches: &'a [Node],
-    level: Option<&'a vivarium_core::Level>,
+    level: Option<&'a vivarium_core::NodeType>,
     group: Option<usize>,
     through: usize,
     current: Option<usize>,
@@ -216,16 +216,13 @@ impl<'a> Scope<'a> {
         group_id: Option<&str>,
         current: Option<&str>,
     ) -> Result<Self, EngineError> {
-        let level = kit.and_then(super::grouping_level);
-        let group_level = level
-            .map(|level| level.id.as_str())
-            .or_else(|| unconfigured_group_level(branches));
+        let level = kit.and_then(|_| crate::tree::grouping_type(branches));
         let positions: BTreeMap<_, _> = branches
             .iter()
             .enumerate()
             .map(|(index, node)| (node.id.as_str(), index))
             .collect();
-        let owners = group_owners(branches, group_level);
+        let owners = crate::tree::group_owners(branches);
         let group = group_id
             .map(|id| {
                 positions
@@ -283,29 +280,6 @@ impl<'a> Scope<'a> {
     }
 }
 
-fn unconfigured_group_level(branches: &[Node]) -> Option<&str> {
-    branches
-        .iter()
-        .filter_map(|node| node.parent)
-        .max_by_key(|&at| branches[at].depth)
-        .map(|at| &branches[at])
-        .or_else(|| branches.first())
-        .map(|node| node.level.id.as_str())
-}
-
-fn group_owners(branches: &[Node], level: Option<&str>) -> Vec<Option<usize>> {
-    let mut owners = Vec::with_capacity(branches.len());
-    for (index, node) in branches.iter().enumerate() {
-        let owner = if level == Some(node.level.id.as_str()) {
-            Some(index)
-        } else {
-            node.parent.and_then(|at| owners[at])
-        };
-        owners.push(owner);
-    }
-    owners
-}
-
 #[derive(Default)]
 struct Appearances {
     /// The scopes any root is mentioned in, whichever scope the map shows.
@@ -321,6 +295,7 @@ impl Appearances {
         cache: Option<&Cache>,
         declared: &Declared,
         scope: &Scope<'_>,
+        kit: Option<&Kit>,
     ) -> Result<Self, EngineError> {
         let mut result = Self::default();
         if declared.roots.is_empty() {
@@ -332,14 +307,22 @@ impl Appearances {
             .map(|root| root.summary.clone())
             .collect();
         let mentions = Mentions::read_at(directory, Arc::new(RootNames::from_roots(names)))?;
+        let pairs = mentions.pairs(
+            declared.roots.iter().filter_map(Root::relation).collect(),
+            kit,
+            scope.branches,
+        );
         for (index, branch) in scope.branches.iter().enumerate() {
-            let Some((_, edges)) = mentions.branch_edges(cache, &branch.id, None) else {
+            let Some((revision, edges)) = mentions.branch_edges(cache, &branch.id, None) else {
                 continue;
             };
-            let edges: Vec<_> = edges
+            let mut edges: Vec<_> = edges
                 .into_iter()
                 .filter(|edge| edge.former_name.is_none())
                 .collect();
+            // A relationship appears where both its members do, not only where its own name is written.
+            let scenes = together_in(&mentions, &pairs, index, &branch.id, &revision, &edges);
+            edges.extend(scenes);
             if let (Some(owner), false) = (scope.owners[index], edges.is_empty()) {
                 result.owners.insert(owner);
             }

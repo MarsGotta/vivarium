@@ -1,0 +1,25 @@
+@if (shown()) {
+  <section class="outline" [attr.aria-label]="copy.label">
+    <header class="intro">
+      <h2>{{ copy.heading }}</h2>
+      <p class="vv-meta">{{ copy.intro }}</p>
+    </header>
+
+    @if (data.error() && !sections().length) {
+      <ki-alert tone="danger" [heading]="copy.loadFailed">
+        <ki-button slot="actions" variant="quaternary" size="sm" (click)="reload()">{{ copy.retry }}</ki-button>
+      </ki-alert>
+    } @else if (!structure()) {
+      <p class="vv-meta" role="status">{{ copy.loading }}</p>
+    } @else if (!sections().length) {
+      <div class="empty" role="status">
+        <p class="empty-heading">{{ copy.emptyHeading }}</p>
+        <p class="vv-meta">{{ copy.emptyBody }}</p>
+      </div>
+    }
+
+    @for (section of sections(); track section.id ?? 'loose') {
+      <vv-outline-section [section]="section" [columns]="columns()" />
+    }
+  </section>
+}

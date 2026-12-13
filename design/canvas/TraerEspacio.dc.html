@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Traer un árbol, el espacio entero</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-work{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 110px 80px;gap:16px;align-items:center;padding:12px 16px;border-top:1px solid var(--vv-line);font-size:13px;line-height:20px}
+.vv-work-out .vv-who,.vv-work-out .vv-kit{opacity:0.6}
+.vv-mono{font-family:var(--vv-font-mono);font-size:12px}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <header style="height: 52px; display: flex; align-items: center; padding: 0 18px; position: relative;">
+    <div class="vv-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+    <span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600;">Traer un árbol existente</span>
+  </header>
+  <main style="flex: 1 1 auto; height: 768px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 32px 40px 0; box-sizing: border-box;">
+    <section aria-label="Plan del espacio" style="max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;">
+      <div style="display: flex; flex-direction: column; gap: 6px; max-width: 620px;">
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500; letter-spacing: -0.015em;">Esto es lo que hay en tu espacio</h1>
+        <p style="margin: 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Nada se escribe hasta que confirmes, y antes de cada obra se guarda una versión.</p>
+      </div>
+      <div style="max-width: 420px;">
+        <ki-input size="sm" label="Nombre del espacio" help-text="Lo hemos tomado del título de tu carpeta. Puedes cambiarlo." value="Tidewater"></ki-input>
+      </div>
+      <div role="table" aria-label="Obras del espacio" style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden;">
+        <div role="row" class="vv-work" style="border-top: 0; background: var(--vv-window); padding-top: 10px; padding-bottom: 10px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vv-ink-2);">
+          <span role="columnheader">Obra</span><span role="columnheader">Clase de escrito</span><span role="columnheader">Archivos</span><span role="columnheader">Se trae</span>
+        </div>
+        <sc-for list="{{works}}" as="w" hint-placeholder-count="5">
+          <div role="row" class="vv-work">
+            <span role="cell" class="vv-who" style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+              <span style="font-size: 14px; font-weight: 600;">{{w.name}}</span>
+              <span class="vv-meta"><ki-icon name="folder-open" style="width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px;" aria-hidden="true"></ki-icon>{{w.from}}</span>
+            </span>
+            <span role="cell" class="vv-kit" style="display: flex; flex-direction: column; gap: 4px; min-width: 0;"><span>{{w.kit}}</span><span class="vv-meta">{{w.by}}</span></span>
+            <span role="cell" class="vv-meta">{{w.files}}</span>
+            <span role="cell"><ki-icon name="check" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon></span>
+          </div>
+        </sc-for>
+      </div>
+      <div role="group" aria-label="Dos copias que pueden ser la misma" style="display: flex; flex-direction: column; gap: 8px;">
+        <h2 style="margin: 0; font-size: 14px; line-height: 22px; font-weight: 600;">Dos copias que pueden ser la misma</h2>
+        <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px;">
+          <span class="vv-mono">obras/Mar de fondo.md</span>
+          <span class="vv-mono">obras/poemas/mar-de-fondo.md</span>
+          <span class="vv-meta">El texto es el mismo.</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px;">
+            <ki-button variant="primary" size="xs">Dejar fuera obras/Mar de fondo.md</ki-button>
+            <ki-button variant="secondary" size="xs">Dejar fuera obras/poemas/mar-de-fondo.md</ki-button>
+            <ki-button variant="secondary" size="xs">Traer las dos</ki-button>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <span class="vv-meta">Esto no se toca: marca/, redes/, output/, AGENTS.md.</span>
+        <span class="vv-meta">El chat puede leer estas guías donde están: escritura/guia-narrativa.md, origen.md.</span>
+      </div>
+    </section>
+  </main>
+  <div style="height: 80px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 0 40px;">
+    <div style="width: 100%; max-width: 1080px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+      <span class="vv-meta" style="flex: 1 1 auto;">Todo decidido. Al confirmar se guarda una versión de cada obra y se empieza.</span>
+      <ki-button variant="quaternary" size="sm">Atrás</ki-button>
+      <ki-button variant="primary" size="sm">Traer el espacio</ki-button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      works: [
+        { name: 'Tidewater', from: 'Sale de tidewater · Tu carpeta de siempre: sigue con la propuesta de la IA', kit: 'Narrativa larga', by: '', files: '' },
+        { name: 'Poemas', from: 'Sale de obras/poemas · Una carpeta de textos', kit: 'Poemario', by: 'Por el nombre de la carpeta', files: '7 archivos' },
+        { name: 'Cuentos', from: 'Sale de obras/cuentos · Una carpeta de textos', kit: 'Texto breve', by: 'Lo dice tu etiqueta', files: '2 archivos' },
+        { name: 'Cartas', from: 'Sale de obras/cartas · Una carpeta de textos', kit: 'Texto breve', by: 'Por el nombre de la carpeta', files: '4 archivos' },
+        { name: 'Mar de fondo', from: 'Sale de obras/Mar de fondo.md · Un texto suelto', kit: 'Elige una clase', by: '', files: '1 archivo' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

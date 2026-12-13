@@ -1,0 +1,29 @@
+<div class="section" [attr.data-section]="section().id" [class.folded]="!isOpen()" [style.--vv-outline-columns]="template()">
+  @if (heading()) {
+    <div class="head">
+      <button type="button" class="toggle" [attr.aria-expanded]="isOpen()" [attr.aria-label]="toggleLabel()" (click)="toggle()">
+        <ki-icon [name]="isOpen() ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
+      </button>
+      <button type="button" class="title" (click)="open()">{{ section().label }}</button>
+      @if (section().level?.label; as kind) {
+        <span class="kind vv-meta">{{ kind }}</span>
+      }
+      @if (section().resume && !isOpen()) {
+        <ki-badge class="resume" size="xs" tone="success">{{ copy.resume }}</ki-badge>
+      }
+      @if (status(); as word) {
+        <span class="state vv-meta">{{ word }}</span>
+      }
+    </div>
+    @if (section().plan && isOpen()) {
+      <p class="plan">{{ section().plan }}</p>
+    }
+  }
+  @if (isOpen() && section().rows.length) {
+    <ul class="rows" [attr.aria-label]="rowsLabel()">
+      @for (row of section().rows; track row.id) {
+        <li><vv-outline-row [row]="row" [columns]="columns()" /></li>
+      }
+    </ul>
+  }
+</div>

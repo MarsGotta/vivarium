@@ -8,11 +8,14 @@ use std::path::Path;
 use unicode_normalization::UnicodeNormalization;
 
 use vivarium_core::{
-    Kit, field, heading, section_named, split, split_manuscript, status_table, type_of,
+    Kit, Labels, field, heading, read_labels, section_named, split, split_manuscript, status_table,
+    type_of,
 };
 
 /// Folders of the space that are not the tree: social media and brand. They are never read or touched.
-const OUTSIDE: [&str; 4] = ["redes", "marca", "social", "brand"];
+const OUTSIDE: [&str; 5] = ["redes", "marca", "social", "brand", "output"];
+/// Files that address other agents and are never read, brought in or copied into a work.
+const NEVER_READ: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
 const BIBLE: [&str; 2] = ["bible", "biblia"];
 const MANUSCRIPT: [&str; 2] = ["manuscript", "manuscrito"];
 const TONE: [&str; 2] = ["tone.md", "tono.md"];
@@ -42,6 +45,11 @@ pub(crate) enum Role {
     Guide,
     /// A typed note of a graph generated from the work, which the kit maps to a root.
     Graph,
+    /// A file the author labelled with a `tipo` of her own (`vivarium.tipo`): it is what she says, and
+    /// what her label says wins over any guess.
+    Labelled,
+    /// A file the author labelled `ignorar`: it is not read for anything and stays where it is.
+    Ignored,
     /// A Markdown file nothing recognizes.
     Unrecognized,
     /// A file that is not text, or not Markdown: a document, a PDF, an image. It is not read, and the
@@ -58,6 +66,8 @@ pub(crate) struct Found {
     pub(crate) role: Role,
     /// Its text, for a Markdown file that is text.
     pub(crate) text: Option<String>,
+    /// What its own `vivarium:` block says of it.
+    pub(crate) labels: Labels,
 }
 
 /// What an extra source is: a file outside the folder's own tree that the conversion makes a document of.
@@ -315,6 +325,7 @@ fn skipped(rel: &str, name: &str, is_dir: bool) -> bool {
     let at_top = rel.is_empty();
     name.starts_with('.')
         || (at_top && OUTSIDE.contains(&name))
+        || (at_top && !is_dir && NEVER_READ.contains(&name))
         || (at_top && is_dir && name == "archive")
 }
 
@@ -365,13 +376,39 @@ fn read(path: &Path, rel: String, kit: &Kit) -> Found {
     } else {
         None
     };
-    let role = role_of(&rel, text.as_deref(), kit);
-    Found { rel, role, text }
+    let labels = text.as_deref().map(read_labels).unwrap_or_default();
+    let role = role_of(&rel, text.as_deref(), kit, &labels);
+    Found {
+        rel,
+        role,
+        text,
+        labels,
+    }
 }
 
-fn role_of(rel: &str, text: Option<&str>, kit: &Kit) -> Role {
+/// What the author's own label says a file is, when it says: left out, or something of its own. Her label
+/// counts nowhere inside a tree already in Vivarium's format, and nowhere inside the manuscript or the
+/// skills, where a file is a part or a skill whatever it says.
+fn labelled(parts: &[&str], labels: &Labels) -> Option<Role> {
+    let first = parts.first()?;
+    if IN_TREE.contains(first) || parts.len() > 1 && *first == "skills" {
+        return None;
+    }
+    if labels.ignored() {
+        return Some(Role::Ignored);
+    }
+    (labels.kind.is_some() && !MANUSCRIPT.contains(first)).then_some(Role::Labelled)
+}
+
+fn role_of(rel: &str, text: Option<&str>, kit: &Kit, labels: &Labels) -> Role {
     let parts: Vec<&str> = rel.split('/').collect();
-    match parts.as_slice() {
+    text.and_then(|_| labelled(&parts, labels))
+        .unwrap_or_else(|| shape_of(&parts, text, kit))
+}
+
+/// What a file is by where it is and what it says.
+fn shape_of(parts: &[&str], text: Option<&str>, kit: &Kit) -> Role {
+    match parts {
         ["skills", _, ..] => Role::Skill,
         _ if text.is_none() => Role::Unreadable,
         [name] if TONE.contains(name) => Role::Tone,

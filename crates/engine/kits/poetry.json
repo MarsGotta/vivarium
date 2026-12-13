@@ -1,0 +1,633 @@
+{
+ "id": "poetry",
+ "name": "Poemario",
+ "description": "Poemas sueltos y colecciones de poemas",
+ "openingQuestion": "Cuéntame qué quieres decir. No hace falta que esté claro: con una imagen, un verso suelto o una emoción me vale.",
+ "defaultForm": "collection",
+ "introduction": "Un árbol es tu obra entera: sus ramas son los poemas y sus raíces, todo lo que vuelve en ellos. Tres datos y a conversar.",
+ "forms": [
+  {
+   "id": "collection",
+   "topTypes": [
+    "coleccion",
+    "poema"
+   ],
+   "publishes": true,
+   "label": "Colección de poemas",
+   "description": "Poemas, agrupados en colecciones y series"
+  },
+  {
+   "id": "poem",
+   "topTypes": [
+    "poema"
+   ],
+   "publishes": true,
+   "label": "Un poema",
+   "description": "Un solo poema con sus imágenes y motivos"
+  }
+ ],
+ "voice": {
+  "id": "poetry",
+  "name": "Poesía"
+ },
+ "types": [
+  {
+   "id": "coleccion",
+   "label": "Colección",
+   "noun": "colección",
+   "plural": "colecciones",
+   "gender": "feminine",
+   "numbering": {
+    "mode": "none",
+    "numerals": "arabic"
+   },
+   "groups": true,
+   "children": [
+    "serie",
+    "poema"
+   ],
+   "bringInWords": [
+    "Colección",
+    "Colecciones",
+    "Poemario"
+   ]
+  },
+  {
+   "id": "serie",
+   "label": "Serie",
+   "noun": "serie",
+   "plural": "series",
+   "gender": "feminine",
+   "numbering": {
+    "mode": "none",
+    "numerals": "arabic"
+   },
+   "children": [
+    "poema"
+   ],
+   "bringInWords": [
+    "Serie",
+    "Series"
+   ]
+  },
+  {
+   "id": "poema",
+   "label": "Poema",
+   "noun": "poema",
+   "plural": "poemas",
+   "gender": "masculine",
+   "numbering": {
+    "mode": "none",
+    "numerals": "arabic"
+   },
+   "publishable": true,
+   "verse": true,
+   "children": [],
+   "bringInWords": [
+    "Poema",
+    "Poemas"
+   ]
+  }
+ ],
+ "preparation": {
+  "practiceNow": "Ahora",
+  "practiceLog": "practice/practice-log.md",
+  "practiceLogTitle": "Bitácora de práctica",
+  "practiceGuide": "practice/narrative-guide.md",
+  "practiceSeed": "# Guía de práctica\n\n## Ahora\n\n<!-- Escribe aquí, en una frase, lo que practicas ahora como escritor. Por ejemplo: «subtexto en el diálogo». Vivarium la muestra en tu biblioteca y al preparar una parte, y al cerrarla propone qué apuntar en tu bitácora de práctica. -->\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».\n"
+ },
+ "reviewLenses": [
+  {
+   "id": "rhythm",
+   "label": "Ritmo y métrica",
+   "labels": [
+    "oficio",
+    "gusto"
+   ],
+   "criteria": "Check the poem's rhythm: the length of each line, where the stresses fall, enjambment (where the line breaks against the sentence) and sound: assonance, repetition, internal rhyme. Free verse needs no meter, only a rhythm the poem sets up and keeps; flag a line that stumbles against the one the poem built, never one that breaks a rule the poem did not make. A line break is the author's: never propose joining lines. Mark a matter of taste as gusto."
+  },
+  {
+   "id": "image",
+   "label": "Imagen",
+   "labels": [
+    "oficio",
+    "gusto"
+   ],
+   "criteria": "Check the poem's images: whether they are concrete and seen, whether any is a cliché, and whether an abstraction names a feeling that an image could show. Flag images that contradict each other inside the poem. Call read_voice for what the author already confirmed or declined, and never ask the poem to explain itself: a poem may leave things unsaid. Mark a matter of taste as gusto."
+  },
+  {
+   "id": "voice",
+   "label": "Voz",
+   "labels": [
+    "voz"
+   ],
+   "criteria": "Preserve the author's diction, syntax and rhythm. Call read_voice first and flag departures from the established voice it describes: how they write today, their marked ideal passages and what they already confirmed or declined. Call read_style with this branch: flag, with a replacement, where the poem goes past the author's caps, uses a voseo or vosotros form outside the dialect the work writes in, or repeats a phrase or a trait across poems; and where it breaks one of their rules."
+  },
+  {
+   "id": "polish",
+   "label": "Pulir mi voz",
+   "needsPolish": true,
+   "labels": [
+    "voz"
+   ],
+   "criteria": "Only when the author asked to polish their voice. Call read_voice and compare the passage with the ideal voice: its declared description and the marked passages. Return only voz comments, each with a replacement that moves that passage toward the ideal. Leave what already matches it alone. The author decides each replacement."
+  },
+  {
+   "id": "norm",
+   "label": "Corrección",
+   "atCheck": true,
+   "labels": [
+    "norma"
+   ],
+   "criteria": "Check the work's language norms. A poem breaks punctuation, capitals and line length on purpose: preserve deliberate usage, the line breaks, the indentation and the author's style, and flag only what reads as a slip."
+  }
+ ],
+ "decisions": {
+  "decisionType": "Decision",
+  "decidedOn": "x-vivarium-decided-on",
+  "decidedBy": "x-vivarium-decided-by",
+  "decision": "x-vivarium-decision",
+  "replaces": "x-vivarium-replaces",
+  "retiredPhrases": "x-vivarium-retired-phrases",
+  "state": "x-vivarium-state",
+  "retiredStates": [
+   "retirada",
+   "retirado"
+  ]
+ },
+ "notebook": {
+  "date": "x-vivarium-date",
+  "about": "x-vivarium-about",
+  "kinds": []
+ },
+ "rootTypes": [
+  {
+   "id": "Motif",
+   "mapStyle": "dashed",
+   "tracksReturn": true,
+   "label": "Motivo",
+   "plural": "Motivos",
+   "icon": "waypoints",
+   "folder": "motifs",
+   "proseHint": "Escribe lo que importa de este motivo…",
+   "fields": [
+    {
+     "key": "x-vivarium-meaning",
+     "label": "Qué carga",
+     "hint": "De qué habla cada vez que vuelve"
+    },
+    {
+     "key": "x-vivarium-returns",
+     "label": "Dónde vuelve",
+     "hint": "Los poemas donde aparece. Enlázalos"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Image",
+   "mapStyle": "dashed",
+   "label": "Imagen",
+   "plural": "Imágenes",
+   "icon": "sparkles",
+   "folder": "images",
+   "proseHint": "Escribe lo que importa de esta imagen…",
+   "fields": [
+    {
+     "key": "x-vivarium-sense",
+     "label": "Qué se ve o se oye",
+     "hint": "La imagen tal como la ves: color, textura, gesto"
+    },
+    {
+     "key": "x-vivarium-feeling",
+     "label": "Qué despierta",
+     "hint": "Lo que siente quien la lee"
+    },
+    {
+     "key": "x-vivarium-poems",
+     "label": "Dónde aparece",
+     "hint": "Los poemas que la usan. Enlázalos"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Place",
+   "mapStyle": "dashed",
+   "label": "Lugar",
+   "plural": "Lugares",
+   "icon": "map-pin",
+   "folder": "places",
+   "proseHint": "Escribe lo que importa de este lugar…",
+   "fields": [
+    {
+     "key": "x-vivarium-location",
+     "label": "Dónde está",
+     "hint": "Barrio, ciudad, a cuánto de los demás lugares"
+    },
+    {
+     "key": "x-vivarium-atmosphere",
+     "label": "Cómo se siente estar ahí",
+     "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar"
+    },
+    {
+     "key": "x-vivarium-poems",
+     "label": "Dónde aparece",
+     "hint": "Los poemas que lo nombran. Enlázalos"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Person",
+   "label": "Persona",
+   "plural": "Personas",
+   "icon": "user",
+   "folder": "people",
+   "proseHint": "Escribe lo que importa de esta persona…",
+   "fields": [
+    {
+     "key": "x-vivarium-role",
+     "label": "Quién es para el poema",
+     "hint": "A quién habla, de quién habla, quién falta"
+    },
+    {
+     "key": "x-vivarium-address",
+     "label": "Cómo la nombras",
+     "hint": "Tú, ella, un apodo, un silencio"
+    },
+    {
+     "key": "x-vivarium-poems",
+     "label": "Dónde aparece",
+     "hint": "Los poemas que la nombran. Enlázalos"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  },
+  {
+   "notebook": true,
+   "id": "Decision",
+   "mapHidden": true,
+   "label": "Decisión",
+   "plural": "Decisiones",
+   "icon": "signpost",
+   "folder": "decisions",
+   "proseHint": "Escribe por qué lo decidiste y qué cambia en el poema…",
+   "fields": [
+    {
+     "key": "x-vivarium-decided-on",
+     "label": "Cuándo",
+     "hint": "El día en que lo decidiste, como 2026-12-12"
+    },
+    {
+     "key": "x-vivarium-decided-by",
+     "label": "Quién lo decidió",
+     "hint": "Tú, quien escribe contigo o quien aprobó el cambio"
+    },
+    {
+     "key": "x-vivarium-decision",
+     "label": "Qué se decidió",
+     "hint": "La versión que vale desde ahora, en una frase"
+    },
+    {
+     "key": "x-vivarium-replaces",
+     "label": "Qué sustituye",
+     "hint": "La versión anterior, que ya no se cuenta"
+    },
+    {
+     "key": "x-vivarium-retired-phrases",
+     "label": "Frases retiradas",
+     "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
+     "structured": true,
+     "editable": true
+    },
+    {
+     "key": "x-vivarium-state",
+     "label": "Estado",
+     "hint": "decidida o retirada: una decisión retirada deja de vigilarse"
+    },
+    {
+     "key": "sources",
+     "label": "Fuente",
+     "hint": "De dónde sale este dato",
+     "structured": true,
+     "columns": [
+      "resource"
+     ]
+    }
+   ]
+  }
+ ],
+ "bringIn": {
+  "whereWeAre": [
+   "Dónde estamos"
+  ],
+  "statusColumns": [
+   "Estado"
+  ],
+  "publishedWords": [
+   "publicado",
+   "publicada"
+  ],
+  "approvedWords": [
+   "aprobad"
+  ],
+  "scheduledWords": [
+   "programad"
+  ],
+  "partColumns": [
+   "Parte"
+  ],
+  "dateColumns": [
+   "Fecha",
+   "Día"
+  ],
+  "guideWords": [
+   "guia",
+   "guía",
+   "readme",
+   "estado"
+  ],
+  "voiceWords": [
+   "voz",
+   "voice"
+  ],
+  "learningsWords": [
+   "aprendizaje",
+   "learnings",
+   "preferencias",
+   "correcciones",
+   "lecciones"
+  ],
+  "practiceNowSections": [
+   "Qué practicar",
+   "Dónde estás"
+  ],
+  "retired": {
+   "files": [
+    ".continuidad/retirado.yml",
+    ".continuidad/retirado.yaml",
+    "retirado.yml",
+    "retirado.yaml"
+   ],
+   "phraseKeys": [
+    "frase",
+    "frases",
+    "retirado",
+    "retirada",
+    "texto",
+    "patron",
+    "patrón",
+    "phrase",
+    "phrases",
+    "text",
+    "pattern"
+   ],
+   "reasonKeys": [
+    "motivo",
+    "razon",
+    "razón",
+    "por",
+    "reason",
+    "why"
+   ],
+   "sinceKeys": [
+    "desde",
+    "fecha",
+    "since",
+    "date"
+   ],
+   "whoKeys": [
+    "quien",
+    "quién",
+    "who"
+   ],
+   "untilKeys": [
+    "hasta",
+    "until"
+   ],
+   "nowKeys": [
+    "ahora",
+    "decision",
+    "decisión",
+    "sustituto",
+    "reemplazo",
+    "replacement",
+    "now"
+   ],
+   "kindKeys": [
+    "tipo",
+    "type",
+    "kind"
+   ],
+   "kindLabels": [
+    {
+     "kind": "decision",
+     "words": [
+      "decisión",
+      "decision"
+     ]
+    },
+    {
+     "kind": "knowledge",
+     "words": [
+      "saber",
+      "saber de",
+      "conocimiento",
+      "knowledge"
+     ]
+    },
+    {
+     "kind": "revision",
+     "words": [
+      "revisión",
+      "revision"
+     ]
+    }
+   ],
+   "kindHints": [
+    {
+     "kind": "revision",
+     "words": [
+      "rehecha",
+      "rehecho",
+      "retocad*",
+      "se publicó",
+      "publicada",
+      "publicado",
+      "densidad",
+      "al rehacer"
+     ]
+    },
+    {
+     "kind": "knowledge",
+     "words": [
+      "no sabe",
+      "sabe que",
+      "no ve",
+      "se entera",
+      "hasta que"
+     ]
+    }
+   ],
+   "defaultKind": "decision",
+   "months": [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre"
+   ]
+  },
+  "chapterColumns": [
+   "Poema"
+  ],
+  "bibleHints": [
+   {
+    "words": [
+     "motivos",
+     "motivo"
+    ],
+    "kind": "reference"
+   },
+   {
+    "words": [
+     "imagenes",
+     "imágenes",
+     "imagen"
+    ],
+    "kind": "reference"
+   },
+   {
+    "words": [
+     "lugares",
+     "ubicaciones"
+    ],
+    "kind": "place"
+   },
+   {
+    "words": [
+     "personas",
+     "reparto"
+    ],
+    "kind": "cast"
+   },
+   {
+    "words": [
+     "persona",
+     "ficha"
+    ],
+    "kind": "character"
+   },
+   {
+    "words": [
+     "semilla",
+     "premisa",
+     "zeed"
+    ],
+    "kind": "seed"
+   },
+   {
+    "words": [
+     "referencia",
+     "fuentes",
+     "recomendaciones"
+    ],
+    "kind": "reference"
+   }
+  ],
+  "graphTypes": [
+   {
+    "words": [
+     "motivo"
+    ],
+    "root": "Motif"
+   },
+   {
+    "words": [
+     "imagen"
+    ],
+    "root": "Image"
+   },
+   {
+    "words": [
+     "lugar"
+    ],
+    "root": "Place"
+   },
+   {
+    "words": [
+     "persona"
+    ],
+    "root": "Person"
+   }
+  ],
+  "practiceGuideWords": [
+   "guia-narrativa",
+   "guía narrativa",
+   "narrative-guide"
+  ],
+  "sceneKinds": [],
+  "rootFolders": [
+   {
+    "type": "Motif",
+    "folder": "motifs"
+   },
+   {
+    "type": "Image",
+    "folder": "images"
+   },
+   {
+    "type": "Place",
+    "folder": "places"
+   },
+   {
+    "type": "Person",
+    "folder": "people"
+   },
+   {
+    "type": "Decision",
+    "folder": "decisions"
+   }
+  ]
+ }
+}

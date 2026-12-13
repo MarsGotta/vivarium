@@ -9,7 +9,6 @@ use std::ops::Range;
 
 use crate::blocks::fixed_is_prose;
 use crate::document::{Block, BlockKind, Document};
-use crate::inline::plain_map;
 use crate::lines::lines;
 
 /// Which of the four norm slips a warning is about.
@@ -65,15 +64,15 @@ pub fn check(document: &Document) -> Vec<Slip> {
 
 fn block_slips(document: &Document, block: &Block) -> Vec<Slip> {
     let source = document.text_of(block);
-    let prose = match block.kind {
+    let prose = match block.kind.as_source() {
         BlockKind::Paragraph => true,
         BlockKind::Fixed { rule: true } => false,
-        BlockKind::Fixed { rule: false } => fixed_is_prose(source),
+        BlockKind::Fixed { rule: false } | BlockKind::Rich => fixed_is_prose(source),
     };
     if !prose {
         return Vec::new();
     }
-    let map = PlainMap::of(block, source);
+    let map = PlainMap::of(document, block);
     let base = document.start_of(block);
     raw_slips(source)
         .into_iter()
@@ -333,10 +332,11 @@ fn in_code(spans: &[Range<usize>], pos: usize) -> bool {
 struct PlainMap(crate::TextOffsets);
 
 impl PlainMap {
-    fn of(block: &Block, source: &str) -> Self {
-        let chars: Vec<(char, Range<usize>)> = match block.kind {
-            BlockKind::Paragraph => plain_map(source),
-            BlockKind::Fixed { .. } => source
+    fn of(document: &Document, block: &Block) -> Self {
+        let source = document.text_of(block);
+        let chars: Vec<(char, Range<usize>)> = match block.kind.as_source() {
+            BlockKind::Paragraph => document.plain_map_of(block),
+            BlockKind::Fixed { .. } | BlockKind::Rich => source
                 .char_indices()
                 .map(|(at, c)| (c, at..at + c.len_utf8()))
                 .collect(),

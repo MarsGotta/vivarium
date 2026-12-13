@@ -123,7 +123,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     }
     // Kimen's dark theme names a typeface of its own for its controls, which the app's styles replace.
     const control = ({ text, fontFamily, ...rest }) => rest;
-    same(actualFrame.select.map(control), drawnFrame.select.slice(0, 6).map(control), 'Ajustes: the task lists');
+    // presence-7: «Comprobar quién está» is the seventh task, drawn beside the other six.
+    same(actualFrame.select.map(control), drawnFrame.select.slice(0, 7).map(control), 'Ajustes: the task lists');
     for (const grid of [actualFrame.grid[0], drawnFrame.grid[0]]) assert.deepEqual(grid.gap, ['16px', '20px']);
     // The window lists the sections that work, as drawn: each row is as its twin on the artboard.
     for (const row of actualFrame.row) {

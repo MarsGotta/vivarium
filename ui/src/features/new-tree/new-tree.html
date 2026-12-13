@@ -4,7 +4,7 @@
       <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
       <span class="wizard-bar-title">{{ copy.title }}</span>
     </header>
-    <main vv-tree-details [kit]="kit()" [(name)]="name" [(form)]="form"
+    <main vv-tree-details [kits]="options()?.kits ?? []" [kit]="kit()" (kitChosen)="chooseKit($event)" [(name)]="name" [(form)]="form"
       [error]="error()" [ready]="ready()" [connected]="connections.available()"
       (cancelled)="closed.emit()" (advanced)="next()"></main>
   } @else if (conversation(); as draft) {

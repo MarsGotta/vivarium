@@ -13,7 +13,7 @@ impl Engine {
     /// When the work is not there.
     pub fn plot_decisions(&self, work_id: &str) -> Result<Vec<PlotDecision>, EngineError> {
         let work = Directory::open(&self.work(work_id)?)?;
-        Ok(crate::kit::decisions(&self.kit)
+        Ok(crate::kit::decisions(self.kit_for(work.path()))
             .map(|config| decisions::plot_decisions(&work, &config))
             .unwrap_or_default())
     }
@@ -28,8 +28,9 @@ impl Engine {
         decision_id: &str,
     ) -> Result<DecisionReport, EngineError> {
         let work = Directory::open(&self.work(work_id)?)?;
-        crate::kit::decisions(&self.kit)
-            .and_then(|config| decisions::report(&work, &self.kit, &config, decision_id))
+        let kit = self.kit_for(work.path());
+        crate::kit::decisions(kit)
+            .and_then(|config| decisions::report(&work, kit, &config, decision_id))
             .ok_or_else(|| EngineError::NotFound(decision_id.to_owned()))
     }
 
@@ -46,7 +47,7 @@ impl Engine {
         if crate::tree::resolve(work.path(), branch_id).is_none() {
             return Err(EngineError::NotFound(branch_id.to_owned()));
         }
-        Ok(crate::kit::decisions(&self.kit)
+        Ok(crate::kit::decisions(self.kit_for(work.path()))
             .map(|config| decisions::findings_in(&work, &config, branch_id))
             .unwrap_or_default())
     }

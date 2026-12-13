@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { AddOption, LevelInfo } from '../../engine/bindings';
+import type { AddOption, TypeInfo } from '../../engine/bindings';
 import { addTip, newBranchLabel } from '../../rules/phrases';
 import { ChatStore } from '../../state/chat.store';
 import { CommentsStore } from '../../state/comments.store';
@@ -17,7 +17,7 @@ import { WorkStore } from '../../state/work.store';
   styleUrl: './navigator-add.css',
 })
 export class NavigatorAdd {
-  readonly levels = input.required<readonly LevelInfo[]>();
+  readonly levels = input.required<readonly TypeInfo[]>();
   protected readonly store = inject(WorkStore);
   protected readonly chat = inject(ChatStore);
   private readonly comments = inject(CommentsStore);
@@ -26,7 +26,22 @@ export class NavigatorAdd {
   /** Where a branch can be added, around the open one: kept current so the menu opens at once. */
   protected readonly options = signal<AddOption[]>([]);
   protected readonly addHelp = computed(() => addTip(this.levels()));
-  protected readonly near = computed(() => fill(this.copy.near, { label: this.store.current()?.label ?? '' }));
+  /** The options by the place they put the new branch: inside the open one first, then beside it. */
+  protected readonly places = computed(() => {
+    const current = this.store.current()?.id;
+    const places: { id: string; label: string; options: AddOption[] }[] = [];
+    for (const option of this.options()) {
+      const id = option.parent?.id ?? '';
+      let place = places.find((candidate) => candidate.id === id);
+      if (!place) {
+        const label = option.parent ? fill(id === current ? this.copy.inside : this.copy.near, { label: option.parent.label }) : '';
+        place = { id, label, options: [] };
+        places.push(place);
+      }
+      place.options.push(option);
+    }
+    return places;
+  });
 
   constructor() {
     // «Nueva rama» of the macOS menu adds where this menu offers first: next to the branch that is open.
@@ -49,7 +64,7 @@ export class NavigatorAdd {
   }
 
   protected optionKey(option: AddOption): string {
-    return `${option.parent?.id ?? ''}/${option.level.id}`;
+    return `${option.parent?.id ?? ''}/${option.level?.id ?? ''}`;
   }
 
   /** What the menu chose: a place for a new branch, or the outline asked of the AI. */

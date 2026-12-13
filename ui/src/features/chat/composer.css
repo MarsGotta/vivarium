@@ -1,4 +1,8 @@
+.quoted { display: flex; align-items: flex-start; gap: var(--vv-s2); }
+.unquote { flex: none; margin-inline-start: auto; }
 .quote {
+  flex: 1 1 auto;
+  min-width: 0;
   border-inline-start: 2px solid var(--vv-line-2);
   padding-inline-start: var(--vv-chat-inset);
   font-family: var(--vv-font-prose);

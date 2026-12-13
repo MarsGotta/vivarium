@@ -41,10 +41,7 @@ fn with_a_word(view: &crate::payload::BranchView) -> Vec<BlockEdit> {
                     runs,
                 }
             }
-            Block::Fixed { id, text, .. } => BlockEdit::Fixed {
-                id: id.clone(),
-                text: text.clone(),
-            },
+            other => other.clone().unchanged_edit(),
         })
         .collect()
 }

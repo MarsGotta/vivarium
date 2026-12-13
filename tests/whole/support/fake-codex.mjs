@@ -25,11 +25,19 @@ if (args[0] === 'features' && args[1] === 'list') {
   const prompt = args.at(-1);
   // Like the real CLI, a run is read-only and reaches only the MCP server it was given.
   for (const flag of ['--sandbox', 'read-only', '--ephemeral', '--ignore-user-config']) if (!args.includes(flag)) throw new Error(`codex exec without ${flag}`);
+  // Whatever the listing says, memories and hooks are off, and the defensive keys are set.
+  const disabled = args.flatMap((item, at) => (item === '--disable' ? [args[at + 1]] : []));
+  for (const feature of ['memories', 'hooks']) if (!disabled.includes(feature)) throw new Error(`codex exec without --disable ${feature}`);
+  for (const key of ['memories.generate_memories=false', 'memories.use_memories=false', 'skills.bundled.enabled=false']) if (!args.includes(key)) throw new Error(`codex exec without ${key}`);
   writeFileSync(file('codex-run'), prompt);
   const event = (value) => console.log(JSON.stringify(value));
   event({ type: 'thread.started', thread_id: 'fake-thread' });
   const chatting = prompt.includes('editorial conversation partner');
   const drafting = prompt.startsWith('Draft a short passage');
+  const checking = prompt.startsWith('Check who is present');
+  // Only the presence check asks for low reasoning effort; the model stays the one the author configured.
+  if (args.includes('model_reasoning_effort="low"') !== checking) throw new Error('low effort belongs to the presence check only');
+  if (args.some((item) => item === '-m' || item === '--model' || item.startsWith('model='))) throw new Error('the configured model stays');
   if (config.run === 'limit') {
     event({ type: 'error', message: "You've hit your usage limit. Try again later." });
     event({ type: 'turn.failed', error: { message: "You've hit your usage limit." } });
@@ -39,7 +47,8 @@ if (args[0] === 'features' && args[1] === 'list') {
     event({ type: 'turn.failed', error: { message: '401 Unauthorized' } });
     process.exitCode = 1;
   } else {
-    if (chatting) await chat(prompt);
+    if (checking) await presence();
+    else if (chatting) await chat(prompt);
     else if (drafting) await draft(prompt);
     else await review(prompt);
     event({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } });
@@ -55,6 +64,21 @@ async function chat(prompt) {
   await readStory(call, 'chat', branch);
   await call('tools/call', { name: 'read_branch', arguments: { branch } });
   console.log(JSON.stringify({ type: 'item.completed', item: { id: 'item_0', type: 'agent_message', text: config.answer ?? 'Codex ve la campana en la salida.' } }));
+}
+
+/** The presence check: Codex reads the scenes it was asked about and proposes what the test says, each with its quote. */
+async function presence() {
+  const url = args.find((item) => item.startsWith('mcp_servers=')).match(/url="([^"]+)"/)[1];
+  const call = await connect(url, process.env.VIVARIUM_MCP_TOKEN);
+  const listed = await call('tools/list');
+  writeFileSync(file('codex-presence-tools'), JSON.stringify(listed.tools.map(({ name }) => name)));
+  const results = [];
+  for (const proposal of config.presence ?? []) {
+    await call('tools/call', { name: 'read_scene', arguments: { branch: proposal.branch, index: proposal.scene } });
+    const reply = await call('tools/call', { name: 'propose_presence', arguments: proposal });
+    results.push(reply?.isError === true);
+  }
+  writeFileSync(file('codex-presence'), JSON.stringify(results));
 }
 
 /** A draft: Codex submits it through the draft tool only, like Claude's draft agent. */

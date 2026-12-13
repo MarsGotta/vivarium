@@ -4,7 +4,8 @@
 use super::{Reply, blocking};
 use tauri::State;
 use vivarium_engine::{
-    Engine, SceneAction, SceneList, SceneReceipt, SceneSuggestions, StoryWarning, VersionText,
+    Engine, PresenceChoice, PresencePreview, PresenceProposal, PresenceScope, ReviewStage,
+    SceneAction, SceneList, SceneReceipt, SceneSuggestions, StoryWarning, VersionText,
 };
 
 area! {
@@ -13,6 +14,12 @@ area! {
     scene_version_text,
     story_warnings,
     scene_suggestions,
+    presence_preview,
+    check_presence,
+    stop_presence,
+    presence_proposals,
+    accept_presence,
+    dismiss_presence,
 }
 
 #[tauri::command]
@@ -74,6 +81,81 @@ async fn scene_suggestions(
 ) -> Reply<SceneSuggestions> {
     blocking(&engine, move |engine| {
         engine.scene_suggestions(&work_id, &branch_id, scene)
+    })
+    .await
+}
+
+/// What a check of who is present would read, said before it starts. Nothing is asked of the AI.
+#[tauri::command]
+async fn presence_preview(
+    engine: State<'_, Engine>,
+    work_id: String,
+    scope: PresenceScope,
+) -> Reply<PresencePreview> {
+    blocking(&engine, move |engine| {
+        engine.presence_preview(&work_id, &scope)
+    })
+    .await
+}
+
+/// Asks the fast model who is present in the scenes of a relationship or a part, and waits for it.
+#[tauri::command]
+async fn check_presence(
+    engine: State<'_, Engine>,
+    work_id: String,
+    scope: PresenceScope,
+) -> Reply<ReviewStage> {
+    blocking(&engine, move |engine| {
+        engine.check_presence(&work_id, &scope)
+    })
+    .await
+}
+
+/// Stops the check that is running.
+#[tauri::command]
+async fn stop_presence(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.stop_presence();
+        Ok(())
+    })
+    .await
+}
+
+/// What the AI proposed of who is present and the author has not decided.
+#[tauri::command]
+async fn presence_proposals(
+    engine: State<'_, Engine>,
+    work_id: String,
+    scope: Option<PresenceScope>,
+) -> Reply<Vec<PresenceProposal>> {
+    blocking(&engine, move |engine| {
+        engine.presence_proposals(&work_id, scope.as_ref())
+    })
+    .await
+}
+
+/// The author accepts a proposal: the character is present in the scene from now on.
+#[tauri::command]
+async fn accept_presence(
+    engine: State<'_, Engine>,
+    work_id: String,
+    choice: PresenceChoice,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.accept_presence(&work_id, &choice)
+    })
+    .await
+}
+
+/// The author sets a proposal aside; it is not offered again for the same text.
+#[tauri::command]
+async fn dismiss_presence(
+    engine: State<'_, Engine>,
+    work_id: String,
+    choice: PresenceChoice,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.dismiss_presence(&work_id, &choice)
     })
     .await
 }

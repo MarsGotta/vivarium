@@ -69,10 +69,11 @@ test('listen-1 · macOS resumes the same paused utterance', async (t) => {
   await eventually(() => phases().filter((phase) => phase === 'speaking').length,
     (count) => count >= 4, { interval: 25, message: 'the first utterance speaking' });
   await page(browser, 'click', 'Pausar', 'editor');
-  await eventually(() => phases().slice(-8), (recent) => recent.includes('paused'),
+  // macOS sometimes pauses without calling the delegate back: the synthesizer accepting the pause counts too.
+  await eventually(() => phases().slice(-8), (recent) => recent.includes('paused') || recent.includes('pause-accepted'),
     { interval: 25, message: 'macOS pausing the first utterance' });
   await page(browser, 'click', 'Reanudar', 'editor');
-  await waitForSpeech(app, ({ id, phase }) => id === utterance.id && phase === 'resumed');
+  await waitForSpeech(app, ({ id, phase }) => id === utterance.id && (phase === 'resumed' || phase === 'resume-accepted'));
   await waitForSpeech(app, ({ phase, text }) => phase === 'started' && text === second,
     { timeout: 120_000, message: 'the next utterance after natural playback' });
   assert.deepEqual(speechTrace(app).filter(({ phase }) => phase === 'started').map(({ text }) => text), [first, second]);

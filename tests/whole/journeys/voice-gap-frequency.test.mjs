@@ -10,7 +10,7 @@ import { page, waitForLibrary } from '../support/ui.mjs';
 
 const CUT = ', como hacía su padre,';
 const CHAPTERS = 'tidewater/branches/ep3-harvest-festival';
-const branch = (level, title, order, status, body) => `---\ntype: Branch\nx-vivarium-level: ${level}\ntitle: ${title}\nstatus: ${status}\nx-vivarium-order: ${order}\n---\n\n${body}\n`;
+const branch = (level, title, order, status, body) => `---\ntype: Branch\nx-vivarium-level: ${level}\nstatus: ${status}\nx-vivarium-order: ${order}\n${level === 'chapter' ? `x-vivarium-number: ${order}\n` : ''}---\n\n${body}\n`;
 
 test('voicefreq-1 · a gap counts its part to cut in the latest chapter and compares it with the one before', async () => {
   const space = makeVoiceSpace();

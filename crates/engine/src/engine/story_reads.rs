@@ -16,7 +16,7 @@ impl Engine {
     pub fn story_functions(&self, work_id: &str) -> Result<StoryFunctions, EngineError> {
         let work = self.work(work_id)?;
         let directory = store::Directory::open(&work)?;
-        let kit = crate::kit::for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         Ok(functions::read(&directory, &kit))
     }
 
@@ -28,7 +28,7 @@ impl Engine {
     pub fn story_setups(&self, work_id: &str) -> Result<StorySetups, EngineError> {
         let work = self.work(work_id)?;
         let directory = store::Directory::open(&work)?;
-        let kit = crate::kit::for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         Ok(setups::read(&directory, &kit, self.root_types_for(&work)))
     }
 }

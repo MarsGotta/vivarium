@@ -29,8 +29,8 @@ export class VoiceStore {
     await this.change(() => this.engine.setVoicePolish(polish));
   }
 
-  async edit(ideal: boolean, text: string): Promise<boolean> {
-    return this.change(() => this.engine.editVoice(ideal, text));
+  async edit(ideal: boolean, text: string, kind: string): Promise<boolean> {
+    return this.change(() => this.engine.editVoice(ideal, text, kind));
   }
 
   /** The voice proposals the closes left, undecided: decided here with the close's own decision. */

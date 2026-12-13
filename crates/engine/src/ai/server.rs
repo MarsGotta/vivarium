@@ -45,6 +45,7 @@ pub(crate) struct Vivarium {
     pub(super) close: Option<Arc<super::close::Scope>>,
     pub(super) migration: Option<Arc<super::migration::Scope>>,
     pub(super) canon: Option<Arc<super::canon::Scope>>,
+    pub(super) presence: Option<Arc<super::presence::Scope>>,
     pub(super) story: Option<Arc<story::Host>>,
 }
 
@@ -70,6 +71,7 @@ impl Vivarium {
             close: None,
             migration: None,
             canon: None,
+            presence: None,
             story: None,
         })
     }
@@ -111,6 +113,7 @@ impl Vivarium {
             second_reading: None,
         };
         let scope = Scope::new(target, tokio_util::sync::CancellationToken::new());
+        scope.ready();
         self.for_review(Arc::new(scope))
     }
 
@@ -145,6 +148,12 @@ impl Vivarium {
         Some(self)
     }
 
+    pub(super) fn for_presence(mut self, scope: Arc<super::presence::Scope>) -> Option<Self> {
+        self.presence = Some(scope);
+        self.tools = Arc::new(tools::for_presence()?);
+        Some(self)
+    }
+
     /// The folder of the open work, when it is still there.
     pub(super) fn work_dir(&self) -> Option<&Directory> {
         (self
@@ -167,8 +176,28 @@ impl Vivarium {
                 .canon
                 .as_ref()
                 .is_none_or(|scope| !scope.stop.is_cancelled())
+            && self
+                .presence
+                .as_ref()
+                .is_none_or(|scope| !scope.stop.is_cancelled())
             && self.directory.is_current())
         .then_some(&self.directory)
+    }
+
+    /// The tools this server offers: each name with whether it only reads, for the tests of a scope.
+    #[cfg(test)]
+    pub(crate) fn offered(&self) -> Vec<(String, bool)> {
+        self.tools
+            .iter()
+            .map(|tool| {
+                let reads = tool
+                    .annotations
+                    .as_ref()
+                    .and_then(|annotations| annotations.read_only_hint)
+                    == Some(true);
+                (tool.name.to_string(), reads)
+            })
+            .collect()
     }
 
     /// Runs a tool without asking whether the run may call it, for the tests of what it answers.
@@ -213,7 +242,9 @@ impl Vivarium {
 impl ServerHandler for Vivarium {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(if self.canon.is_some() {
+            .with_instructions(if self.presence.is_some() {
+                "Read the scenes with list_scenes, read_scene and read_branch, and the characters with list_roots. Submit who is present in a scene, with a quote that shows it, with propose_presence for the author's decision."
+            } else if self.canon.is_some() {
                 "Read the work's canon with read_canon and search_canon. Submit who speaks each line with propose_attribution for the author's decision."
             } else if self.migration.is_some() {
                 "Read the author's existing folder with Vivarium's tools. Submit the relationships and the secrets with propose_group for the author's decision."

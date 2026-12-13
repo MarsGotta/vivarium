@@ -4,8 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use vivarium_core::{
-    Kit, Node, Section, Span, StatusRow, after_heading, front_field, heading, is_iso_date,
-    numbered, read_part, sections, slug, split_manuscript, status_table, type_of, work_title,
+    Kit, Marker, Node, PartState, Row, Section, Span, StatusRow, after_heading, front_field,
+    heading, is_iso_date, numbered, read_part, rows_of as table_rows, section_marker, sections,
+    slug, split_manuscript, split_pair, status_table, type_of, work_title,
 };
 
 use super::record::Record;
@@ -84,6 +85,14 @@ fn kind_named(word: &str) -> BibleKind {
 /// What a file of the bible is before the author says: by its role, then by the words of the kit in its
 /// name and in the type its front matter gives it, and else a profile.
 pub(crate) fn default_kind(found: &Found, kit: &Kit) -> BibleKind {
+    if let Some(kind) = found
+        .labels
+        .kind
+        .as_deref()
+        .and_then(|word| kind_of_word(word, kit))
+    {
+        return kind;
+    }
     match found.role {
         Role::Relationships => return BibleKind::Relationship,
         Role::Secrets => return BibleKind::Secret,
@@ -111,8 +120,30 @@ pub(crate) fn default_kind(found: &Found, kit: &Kit) -> BibleKind {
 fn is_bible(found: &Found) -> bool {
     matches!(
         found.role,
-        Role::Character | Role::Relationships | Role::Secrets
+        Role::Character | Role::Relationships | Role::Secrets | Role::Labelled
     )
+}
+
+/// A word without accents or case, which is how the author's words are compared.
+fn fold(word: &str) -> String {
+    word.to_lowercase()
+        .replace(['á', 'à'], "a")
+        .replace('é', "e")
+        .replace('í', "i")
+        .replace('ó', "o")
+        .replace(['ú', 'ü'], "u")
+}
+
+/// What the author's `tipo` word says a file is, in the words of the kit: `personaje`, `lugar`,
+/// `relación`... A word the kit does not know says nothing.
+pub(crate) fn kind_of_word(word: &str, kit: &Kit) -> Option<BibleKind> {
+    let word = fold(word);
+    kit.bring_in
+        .graph_types
+        .iter()
+        .find(|graph| graph.words.iter().any(|known| fold(known) == word))
+        .and_then(|graph| graph.root.as_deref())
+        .map(root_kind)
 }
 
 /// What a file of the bible is, by the author's word or else by default.
@@ -133,15 +164,25 @@ fn cast_sections(found: &Found) -> Vec<Section> {
 
 /// Whether some file of the bible needs the author's word on what it is.
 pub(crate) fn bible_needed(scan: &Scan, kit: &Kit) -> bool {
-    scan.files
+    bible_items(scan, &Record::default(), kit)
         .iter()
-        .filter(|found| is_bible(found))
-        .any(|found| {
+        .any(|item| {
             !matches!(
-                default_kind(found, kit),
+                item.kind,
                 BibleKind::Character | BibleKind::Relationship | BibleKind::Secret
             )
         })
+}
+
+/// Where the kind of an item came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Said {
+    /// Nothing says it but the files' own shape, or the author's word in the proposal.
+    Default,
+    /// The author's label.
+    Label,
+    /// A rule that reads the names: a pair of known characters is a relationship.
+    Guess,
 }
 
 /// A file of the bible, or a section of a cast file, with what it becomes.
@@ -157,6 +198,42 @@ pub(crate) struct BibleItem {
     /// For a section, its body in the file.
     pub(crate) body: Option<Span>,
     pub(crate) section: bool,
+    /// For a relationship, the two names it is between.
+    pub(crate) between: Vec<String>,
+    /// For a secret, who knows it and who does not, as the author named them.
+    pub(crate) know: Vec<String>,
+    pub(crate) not_know: Vec<String>,
+    /// The other names it answers to.
+    pub(crate) aliases: Vec<String>,
+    /// For a character made of a row of a table or a bullet, what the row says.
+    pub(crate) row: Option<Row>,
+    pub(crate) said: Said,
+    /// The root type the author's label asks for when the kit declares it («Arc»), instead of a reference.
+    pub(crate) root: Option<String>,
+    /// The word of the label whose type the kit does not declare: it comes in as a reference.
+    pub(crate) fallback: Option<String>,
+}
+
+/// The types some labels ask for, by word: the root type, and the word as the author sees it.
+const LABEL_ROOTS: [(&str, &str, &str); 3] = [
+    ("arco", "Arc", "Arco"),
+    ("grupo", "Group", "Grupo"),
+    ("motivo", "Motif", "Motivo"),
+];
+
+/// The root type a label word asks for, and the word when the work's kit has no such type.
+fn label_root(word: &str, kit: &Kit) -> (Option<String>, Option<String>) {
+    let word = fold(word);
+    let Some((_, root, shown)) = LABEL_ROOTS.iter().find(|(known, _, _)| *known == word) else {
+        return (None, None);
+    };
+    let declared = crate::kit::kit_data(&kit.id)
+        .is_some_and(|data| data.root_types.iter().any(|kind| kind.id == *root));
+    if declared {
+        (Some((*root).to_owned()), None)
+    } else {
+        (None, Some((*shown).to_owned()))
+    }
 }
 
 impl BibleItem {
@@ -168,6 +245,13 @@ impl BibleItem {
             self.id.clone()
         }
     }
+
+    /// Whether the relationship or secret is made here, from what the files say, and not proposed by
+    /// the AI from a file that holds many.
+    pub(crate) fn makes_its_own(&self) -> bool {
+        matches!(self.kind, BibleKind::Relationship | BibleKind::Secret)
+            && (self.said != Said::Default || !self.between.is_empty() || !self.know.is_empty())
+    }
 }
 
 fn trimmed(text: &str, (from, to): Span) -> Span {
@@ -177,41 +261,205 @@ fn trimmed(text: &str, (from, to): Span) -> Span {
     (start, end)
 }
 
+fn file_item(found: &Found, kind: BibleKind, kit: &Kit) -> BibleItem {
+    let (root, fallback) = found
+        .labels
+        .kind
+        .as_deref()
+        .map_or((None, None), |word| label_root(word, kit));
+    let text = found.text.as_deref().unwrap_or_default();
+    BibleItem {
+        id: format!("bible:{}", found.rel),
+        file: found.rel.clone(),
+        title: heading(text)
+            .or_else(|| front_field(text, "title"))
+            .unwrap_or_else(|| stem(&found.rel)),
+        kind,
+        body: None,
+        section: false,
+        between: found.labels.between.clone(),
+        know: found.labels.know.clone(),
+        not_know: found.labels.not_know.clone(),
+        aliases: found.labels.aliases.clone(),
+        row: None,
+        said: if found.labels.kind.is_some() {
+            Said::Label
+        } else {
+            Said::Default
+        },
+        root,
+        fallback,
+    }
+}
+
+/// The items a section of a cast file makes: one, or one for each row when the author marked it as
+/// characters.
+fn section_items(found: &Found, n: usize, section: &Section, record: &Record) -> Vec<BibleItem> {
+    let text = found.text.as_deref().unwrap_or_default();
+    let id = format!("bible:{}#{n}", found.rel);
+    let item = |kind, said, between: Vec<String>| BibleItem {
+        id: id.clone(),
+        file: found.rel.clone(),
+        title: section.title.clone(),
+        kind,
+        body: Some(trimmed(text, section.body)),
+        section: true,
+        between,
+        know: Vec::new(),
+        not_know: Vec::new(),
+        aliases: Vec::new(),
+        row: None,
+        said,
+        root: None,
+        fallback: None,
+    };
+    let marker = section_marker(text, section);
+    if let Some(chosen) = record.kind(&id) {
+        return vec![item(chosen, Said::Default, Vec::new())];
+    }
+    match marker {
+        Some(Marker::Characters) => table_rows(text, section.body.0, section.body.1)
+            .into_iter()
+            .enumerate()
+            .map(|(r, row)| {
+                let id = format!("{id}.{r}");
+                BibleItem {
+                    kind: record.kind(&id).unwrap_or(BibleKind::Character),
+                    id,
+                    title: row.name.clone(),
+                    body: None,
+                    row: Some(row),
+                    said: Said::Label,
+                    ..item(BibleKind::Character, Said::Label, Vec::new())
+                }
+            })
+            .collect(),
+        Some(Marker::Reference) => vec![item(BibleKind::Reference, Said::Label, Vec::new())],
+        Some(Marker::Ignore) => vec![item(BibleKind::Archive, Said::Label, Vec::new())],
+        Some(Marker::Relation(members)) => {
+            vec![item(BibleKind::Relationship, Said::Label, members)]
+        }
+        _ => vec![item(BibleKind::Character, Said::Default, Vec::new())],
+    }
+}
+
 /// Every file of the bible and every section of a cast file, with what the author chose each to be.
+/// What a label says wins over what the names guess, and the author's choice in the proposal wins over both.
 pub(crate) fn bible_items(scan: &Scan, record: &Record, kit: &Kit) -> Vec<BibleItem> {
     let mut out = Vec::new();
     for found in scan.files.iter().filter(|found| is_bible(found)) {
-        let kind = kind_of(found, record, kit);
-        let title = found
-            .text
-            .as_deref()
-            .and_then(heading)
-            .unwrap_or_else(|| stem(&found.rel));
-        out.push(BibleItem {
-            id: format!("bible:{}", found.rel),
-            file: found.rel.clone(),
-            title,
-            kind,
-            body: None,
-            section: false,
-        });
+        let chosen = record.kind(&format!("bible:{}", found.rel));
+        let kind = chosen.unwrap_or_else(|| default_kind(found, kit));
+        let mut item = file_item(found, kind, kit);
+        if chosen.is_some() {
+            item.said = Said::Default;
+        }
+        out.push(item);
         if kind != BibleKind::Cast {
             continue;
         }
         let text = found.text.as_deref().unwrap_or_default();
         for (n, section) in cast_sections(found).into_iter().enumerate() {
-            let id = format!("bible:{}#{n}", found.rel);
-            out.push(BibleItem {
-                kind: record.kind(&id).unwrap_or(BibleKind::Character),
-                id,
-                file: found.rel.clone(),
-                title: section.title.clone(),
-                body: Some(trimmed(text, section.body)),
-                section: true,
-            });
+            let _ = text;
+            out.extend(section_items(found, n, &section, record));
         }
     }
+    let known = known_characters(scan, record, kit, &out);
+    for item in &mut out {
+        guess_pair(item, record, &known);
+    }
     out
+}
+
+/// The names the characters of the folder answer to, each one lower case: what the bible and the notes of
+/// its graph call them, and what their labels add.
+fn known_characters(
+    scan: &Scan,
+    record: &Record,
+    kit: &Kit,
+    items: &[BibleItem],
+) -> Vec<Vec<String>> {
+    let mut known: Vec<Vec<String>> = items
+        .iter()
+        .filter(|item| item.kind == BibleKind::Character && split_pair(&item.title).is_none())
+        .map(|item| {
+            std::iter::once(character_name(item, record))
+                .chain(item.aliases.iter().cloned())
+                .map(|name| name.to_lowercase())
+                .collect()
+        })
+        .collect();
+    known.extend(
+        graph_notes(scan, record, kit)
+            .iter()
+            .filter(|note| note.kind == BibleKind::Character)
+            .map(|note| {
+                std::iter::once(note.title.clone())
+                    .chain(note.alias.clone())
+                    .map(|name| name.to_lowercase())
+                    .collect()
+            }),
+    );
+    // The same person in the bible and in a note of the graph is one character.
+    let mut merged: Vec<Vec<String>> = Vec::new();
+    for names in known {
+        match merged
+            .iter_mut()
+            .find(|held| held.iter().any(|name| names.contains(name)))
+        {
+            Some(held) => held.extend(names),
+            None => merged.push(names),
+        }
+    }
+    merged
+}
+
+/// Whether a name stands for exactly one of the characters: it is one of the names of that character,
+/// or the first name of it and of no other.
+pub(crate) fn one_character(name: &str, known: &[Vec<String>]) -> Option<usize> {
+    let name = name.trim().to_lowercase();
+    let exact: Vec<usize> = (0..known.len())
+        .filter(|&n| known[n].contains(&name))
+        .collect();
+    if let [one] = exact.as_slice() {
+        return Some(*one);
+    }
+    if !exact.is_empty() {
+        return None;
+    }
+    let first: Vec<usize> = (0..known.len())
+        .filter(|&n| {
+            known[n]
+                .iter()
+                .any(|full| full.split_whitespace().next() == Some(name.as_str()))
+        })
+        .collect();
+    match first.as_slice() {
+        [one] => Some(*one),
+        _ => None,
+    }
+}
+
+/// A profile or a section named «A y B» whose two names are known characters is the relationship between
+/// them, unless the author or a label said otherwise.
+fn guess_pair(item: &mut BibleItem, record: &Record, known: &[Vec<String>]) {
+    if item.kind != BibleKind::Character
+        || item.said != Said::Default
+        || item.row.is_some()
+        || record.kind(&item.id).is_some()
+    {
+        return;
+    }
+    let Some((a, b)) = split_pair(&item.title) else {
+        return;
+    };
+    if let (Some(first), Some(second)) = (one_character(&a, known), one_character(&b, known))
+        && first != second
+    {
+        item.kind = BibleKind::Relationship;
+        item.between = vec![a, b];
+        item.said = Said::Guess;
+    }
 }
 
 /// The profiles that become character roots: a file that is one profile, or a section of a cast.
@@ -220,6 +468,15 @@ pub(crate) fn profiles(scan: &Scan, record: &Record, kit: &Kit) -> Vec<BibleItem
         .into_iter()
         .filter(|item| item.kind == BibleKind::Character)
         .collect()
+}
+
+/// What a row of a table says of a character, as the text of its root: each column with its name.
+pub(crate) fn row_text(row: &Row) -> String {
+    row.fields
+        .iter()
+        .map(|(column, value)| format!("**{column}.** {value}"))
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 pub(crate) fn character_name(item: &BibleItem, record: &Record) -> String {
@@ -242,6 +499,9 @@ pub(crate) struct GraphNote {
     pub(crate) alias: Option<String>,
     /// The notes it links to, relative to the folder.
     pub(crate) links: Vec<String>,
+    /// Whether it is typed as an arc or sits in a folder of arcs: it is a character's arc when its title
+    /// names one character.
+    pub(crate) arc: bool,
 }
 
 pub(crate) fn bucket_id(bucket: &str) -> String {
@@ -325,6 +585,11 @@ pub(crate) fn graph_notes(scan: &Scan, record: &Record, kit: &Kit) -> Vec<GraphN
                 kind,
                 alias,
                 links: links_of(text, &found.rel),
+                arc: root == "Arc"
+                    || found
+                        .rel
+                        .split('/')
+                        .any(|part| matches!(part, "arcos" | "arcs")),
             })
         })
         .collect()
@@ -354,8 +619,9 @@ const BIBLE_KINDS: [BibleKind; 9] = [
 ];
 
 /// The kinds a section of a cast can be chosen to be.
-const SECTION_KINDS: [BibleKind; 4] = [
+const SECTION_KINDS: [BibleKind; 5] = [
     BibleKind::Character,
+    BibleKind::Relationship,
     BibleKind::Place,
     BibleKind::Reference,
     BibleKind::Archive,
@@ -407,11 +673,7 @@ fn extra_document(extra: &Extra, kit: &Kit) -> Option<Document> {
             PlanKind::Preferences,
             "voice/preferences.md",
         ),
-        ExtraKind::Retired => (
-            "documents:decisions",
-            PlanKind::Decisions,
-            "roots/decisions/",
-        ),
+        ExtraKind::Retired => ("documents:decisions", PlanKind::Decisions, "notebook/"),
     };
     let what = if extra.kind == ExtraKind::Retired {
         let phrases = vivarium_core::read_retired_list(&extra.text, &kit.bring_in.retired).len();
@@ -509,6 +771,12 @@ pub(crate) struct Branch {
     pub(crate) made: BranchMade,
     pub(crate) parent: Option<String>,
     pub(crate) published: Option<String>,
+    /// Where it stands: a draft unless the author, its own front matter or the guide say more.
+    pub(crate) state: PartState,
+    /// The day it is scheduled for, when it is.
+    pub(crate) planned: Option<String>,
+    /// Who tells it, when the author said so under its heading.
+    pub(crate) narrator: Option<String>,
     /// What the guide says of the state of its chapter.
     pub(crate) hint: Option<String>,
 }
@@ -548,6 +816,9 @@ struct Facts {
     chapter: Option<u32>,
     chain: Vec<String>,
     published: Option<String>,
+    state: PartState,
+    planned: Option<String>,
+    narrator: Option<String>,
     hint: Option<String>,
     base: String,
     parent: Option<String>,
@@ -576,11 +847,24 @@ struct Layout<'a> {
 }
 
 fn part_label(kit: &Kit, order: u32) -> String {
-    kit.level("part")
+    kit.node_type("part")
         .map_or_else(String::new, |level| level.label_for(order))
 }
 
 impl Layout<'_> {
+    /// The row of the guide that is about a chapter, or about one of its parts.
+    fn row_of(&self, chapter: Option<u32>, part: Option<u32>) -> Option<&StatusRow> {
+        let number = chapter?;
+        self.rows
+            .iter()
+            .find(|row| row.chapter == number && part.is_some() && row.part == part)
+            .or_else(|| {
+                self.rows
+                    .iter()
+                    .find(|row| row.chapter == number && row.part.is_none())
+            })
+    }
+
     /// The day a branch was published and what the guide says of it: the author's word first, then
     /// what the manuscript says of itself, then the guide's table.
     fn published(
@@ -588,8 +872,9 @@ impl Layout<'_> {
         chain: &[String],
         own: Option<String>,
         chapter: Option<u32>,
+        part: Option<u32>,
     ) -> (Option<String>, Option<String>) {
-        let row = chapter.and_then(|number| self.rows.iter().find(|row| row.chapter == number));
+        let row = self.row_of(chapter, part);
         let hint = row.map(|row| row.text.clone());
         for id in chain {
             if let Some(said) = self.record.said_published(id) {
@@ -603,6 +888,36 @@ impl Layout<'_> {
         (day, hint)
     }
 
+    /// Where a branch stands and the day it is scheduled for. A published one is published; one the
+    /// author said is not published is a draft; else the guide's word counts, and a scheduled row with
+    /// no day is only approved, since a scheduled part always has its day.
+    fn standing(
+        &self,
+        chain: &[String],
+        published: &Option<String>,
+        chapter: Option<u32>,
+        part: Option<u32>,
+    ) -> (PartState, Option<String>) {
+        if published.is_some() {
+            return (PartState::Published, None);
+        }
+        if chain
+            .iter()
+            .any(|id| self.record.said_published(id).is_some())
+        {
+            return (PartState::Draft, None);
+        }
+        match self.row_of(chapter, part) {
+            Some(row) if row.state == PartState::Scheduled && row.date.is_some() => {
+                (PartState::Scheduled, row.date.clone())
+            }
+            Some(row) if matches!(row.state, PartState::Scheduled | PartState::Approved) => {
+                (PartState::Approved, None)
+            }
+            _ => (PartState::Draft, None),
+        }
+    }
+
     /// The folder of the episode a part is in, made when it is the first part of it.
     fn episode(&mut self, parts: &[&str]) -> String {
         let at = format!("{}/{}", parts[0], parts[1]);
@@ -611,8 +926,15 @@ impl Layout<'_> {
             let order = number.unwrap_or_else(|| next_among(&self.episodes));
             let title = self.record.name_of(&format!("branches:{at}"), &name);
             let dir = format!("ep{order}-{}", slug(&title));
-            let (published, hint) = self.published(std::slice::from_ref(&at), None, None);
+            let (published, hint) = self.published(std::slice::from_ref(&at), None, None, None);
             self.out.push(Branch {
+                state: if published.is_some() {
+                    PartState::Published
+                } else {
+                    PartState::Draft
+                },
+                planned: None,
+                narrator: None,
                 opening: false,
                 legacy: at.clone(),
                 level: "episode".to_owned(),
@@ -632,7 +954,7 @@ impl Layout<'_> {
 
     fn label(&self, level: &str, order: u32) -> String {
         self.kit
-            .level(level)
+            .node_type(level)
             .map_or_else(String::new, |level| level.label_for(order))
     }
 
@@ -645,8 +967,15 @@ impl Layout<'_> {
             let title = self.record.name_of(&format!("branches:{at}"), &name);
             let dir = format!("{folder}/ch-{order:02}-{}", slug(&title));
             let parent = format!("{}/{}", parts[0], parts[1]);
-            let (published, hint) = self.published(&[at.clone(), parent.clone()], None, None);
+            let (published, hint) = self.published(&[at.clone(), parent.clone()], None, None, None);
             self.out.push(Branch {
+                state: if published.is_some() {
+                    PartState::Published
+                } else {
+                    PartState::Draft
+                },
+                planned: None,
+                narrator: None,
                 opening: false,
                 legacy: at.clone(),
                 level: "chapter".to_owned(),
@@ -679,8 +1008,16 @@ impl Layout<'_> {
         );
         let mut ids = vec![part.rel.clone()];
         ids.extend(chain);
-        let (published, hint) = self.published(&ids, read.and_then(|read| read.published), None);
+        let (published, hint) =
+            self.published(&ids, read.and_then(|read| read.published), None, None);
         self.out.push(Branch {
+            state: if published.is_some() {
+                PartState::Published
+            } else {
+                PartState::Draft
+            },
+            planned: None,
+            narrator: None,
             opening: false,
             legacy: part.rel.clone(),
             level: "part".to_owned(),
@@ -752,8 +1089,13 @@ impl Layout<'_> {
                 .map(|parent| parent.chain.clone())
                 .unwrap_or_default(),
         );
-        let (published, hint) = self.published(&chain, None, chapter);
+        let part = (level == "part").then_some(order);
+        let (published, hint) = self.published(&chain, None, chapter, part);
+        let (state, planned) = self.standing(&chain, &published, chapter, part);
         Facts {
+            state,
+            planned,
+            narrator: node.point_of_view.clone(),
             id,
             level,
             order,
@@ -786,9 +1128,8 @@ impl Layout<'_> {
         let facts = self.facts(found, node, path, parent, *position);
         let is_part = self
             .kit
-            .levels
-            .last()
-            .is_some_and(|last| last.id == facts.level);
+            .node_type(&facts.level)
+            .is_some_and(|kind| kind.has_scenes);
         if is_part {
             return self.part_branch(found, node, facts, parent, walk);
         }
@@ -832,6 +1173,9 @@ impl Layout<'_> {
             },
             parent: facts.parent.clone(),
             published: facts.published.clone(),
+            state: facts.state,
+            planned: facts.planned.clone(),
+            narrator: facts.narrator.clone(),
             hint: facts.hint.clone(),
         });
         if !node.notes.is_empty() {
@@ -881,6 +1225,9 @@ impl Layout<'_> {
             },
             parent: facts.parent.clone(),
             published: facts.published.clone(),
+            state: facts.state,
+            planned: facts.planned.clone(),
+            narrator: facts.narrator.clone(),
             hint: facts.hint.clone(),
         });
         let place = Place {
@@ -915,13 +1262,13 @@ impl Layout<'_> {
         node.children.is_empty()
             && self
                 .kit
-                .level_below(&node.heading.level)
-                .is_some_and(|below| {
-                    self.kit
-                        .levels
-                        .last()
-                        .is_some_and(|last| last.id == below.id)
-                })
+                .node_type(&node.heading.level)
+                .is_some_and(|kind| kind.groups)
+            && self
+                .kit
+                .suggested_inside(&node.heading.level)
+                .iter()
+                .any(|below| below.has_scenes)
     }
 
     fn implicit_part(
@@ -936,8 +1283,12 @@ impl Layout<'_> {
         let title = self.record.name_of(&format!("branches:{id}"), &label);
         let mut chain = vec![id.clone()];
         chain.extend(place.chain.clone());
-        let (published, hint) = self.published(&chain, None, place.chapter);
+        let (published, hint) = self.published(&chain, None, place.chapter, Some(1));
+        let (state, planned) = self.standing(&chain, &published, place.chapter, Some(1));
         self.out.push(Branch {
+            state,
+            planned,
+            narrator: None,
             opening: false,
             legacy: id,
             level: "part".to_owned(),
@@ -1032,53 +1383,48 @@ fn rows_of(scan: &Scan, role: Role, to: &str, kind: PlanKind, how: PlanHow) -> V
         .collect()
 }
 
-/// The row of a file of the bible, by what it is.
-fn bible_row(found: &Found, kind: BibleKind, record: &Record) -> Option<PlanRow> {
+/// The row of a file of the bible that is a document of the work or is left alone.
+fn document_row(found: &Found, kind: BibleKind) -> Option<PlanRow> {
+    let (to, plan, how) = match kind {
+        BibleKind::Seed => ("zeed.md", PlanKind::Seed, PlanHow::NoAi),
+        BibleKind::Outline => ("outline.md", PlanKind::Outline, PlanHow::NoAi),
+        BibleKind::Archive => ("Sin reconocer", PlanKind::Archived, PlanHow::ByHand),
+        _ => return None,
+    };
+    Some(row(&found.rel, to.to_owned(), plan, how))
+}
+
+/// The row of a file of the bible that becomes a root: of the kind it is, with the name it will have.
+fn root_row(found: &Found, item: &BibleItem, record: &Record) -> Option<PlanRow> {
     let title = found.text.as_deref().and_then(heading).unwrap_or_default();
     let name = record.name_of(&format!("bible:{}", found.rel), &title);
-    Some(match kind {
-        BibleKind::Character => row(&found.rel, title, PlanKind::Character, PlanHow::NoAi),
-        BibleKind::Cast => {
-            let count = cast_sections(found).len();
-            row(
-                &found.rel,
-                format!("{count} secciones"),
-                PlanKind::Cast,
-                PlanHow::NoAi,
-            )
-        }
-        BibleKind::Place => row(&found.rel, name, PlanKind::Place, PlanHow::NoAi),
-        BibleKind::Object => row(&found.rel, name, PlanKind::Object, PlanHow::NoAi),
-        BibleKind::Reference => row(&found.rel, name, PlanKind::Reference, PlanHow::NoAi),
-        BibleKind::Seed => row(
-            &found.rel,
-            "zeed.md".to_owned(),
-            PlanKind::Seed,
-            PlanHow::NoAi,
+    let own = || record.name_of(&item.id, &item.title);
+    let (to, plan) = match item.kind {
+        BibleKind::Character => (title, PlanKind::Character),
+        BibleKind::Cast => (
+            format!("{} secciones", cast_sections(found).len()),
+            PlanKind::Cast,
         ),
-        BibleKind::Outline => row(
-            &found.rel,
-            "outline.md".to_owned(),
-            PlanKind::Outline,
-            PlanHow::NoAi,
-        ),
-        BibleKind::Archive => row(
-            &found.rel,
-            "Sin reconocer".to_owned(),
-            PlanKind::Archived,
-            PlanHow::ByHand,
-        ),
-        // The AI's own files are listed by their role.
-        BibleKind::Relationship | BibleKind::Secret => return None,
-    })
+        BibleKind::Place => (name, PlanKind::Place),
+        BibleKind::Object => (name, PlanKind::Object),
+        BibleKind::Reference => (name, PlanKind::Reference),
+        BibleKind::Relationship if item.makes_its_own() => (own(), PlanKind::Relationships),
+        BibleKind::Secret if item.makes_its_own() => (own(), PlanKind::Secrets),
+        _ => return None,
+    };
+    Some(row(&found.rel, to, plan, PlanHow::NoAi))
+}
+
+/// The row of a file of the bible, by what it is. The AI's own files are listed by their role.
+fn bible_row(found: &Found, item: &BibleItem, record: &Record) -> Option<PlanRow> {
+    document_row(found, item.kind).or_else(|| root_row(found, item, record))
 }
 
 pub(crate) fn plan(scan: &Scan, record: &Record, kit: &Kit) -> Vec<PlanRow> {
-    let mut rows: Vec<PlanRow> = scan
-        .files
+    let mut rows: Vec<PlanRow> = bible_items(scan, record, kit)
         .iter()
-        .filter(|found| is_bible(found))
-        .filter_map(|found| bible_row(found, kind_of(found, record, kit), record))
+        .filter(|item| !item.section)
+        .filter_map(|item| bible_row(scan.find(&item.file)?, item, record))
         .collect();
     rows.extend(rows_of(
         scan,
@@ -1163,6 +1509,13 @@ fn by_hand_rows(scan: &Scan) -> Vec<PlanRow> {
         PlanKind::Archived,
         PlanHow::ByHand,
     ));
+    rows.extend(rows_of(
+        scan,
+        Role::Ignored,
+        "Se queda donde está",
+        PlanKind::Archived,
+        PlanHow::ByHand,
+    ));
     rows
 }
 
@@ -1225,11 +1578,11 @@ fn folder_row(kit: &Kit, folder: &str, count: usize) -> PlanRow {
     let depth = folder.split('/').count();
     let name = folder.rsplit('/').next().unwrap_or_default();
     let (number, _) = numbered(name);
-    let part = kit.level("part");
+    let part = kit.node_type("part");
     let noun = part.map_or("parte", |p| if count == 1 { &p.noun } else { &p.plural });
     let to = match (depth, number) {
-        (3, Some(n)) => kit.level("chapter").map(|l| l.label_for(n)),
-        (2, Some(n)) => kit.level("episode").map(|l| l.label_for(n)),
+        (3, Some(n)) => kit.node_type("chapter").map(|l| l.label_for(n)),
+        (2, Some(n)) => kit.node_type("episode").map(|l| l.label_for(n)),
         _ => None,
     }
     .map_or_else(
@@ -1253,7 +1606,7 @@ fn split_row(file: &str, branches: &[Branch], kit: &Kit, notes: usize) -> PlanRo
         .collect();
     let count = |level: &str| inside.iter().filter(|branch| branch.level == level).count();
     let words: Vec<String> = kit
-        .levels
+        .types
         .iter()
         .skip(1)
         .filter_map(|level| {
@@ -1273,7 +1626,7 @@ fn split_row(file: &str, branches: &[Branch], kit: &Kit, notes: usize) -> PlanRo
     let first = inside
         .iter()
         .find(|branch| {
-            kit.levels
+            kit.types
                 .first()
                 .is_some_and(|level| level.id == branch.level)
         })
@@ -1329,6 +1682,19 @@ fn plain_item(id: String, name: String, fields: Vec<ItemField>) -> MigrationItem
     }
 }
 
+/// The few words that show what a file or a section of the bible says, in the proposal.
+fn quote_of(scan: &Scan, item: &BibleItem) -> String {
+    if let Some(row) = &item.row {
+        return row_text(row).chars().take(180).collect();
+    }
+    let found = scan.find(&item.file);
+    match (item.body, found.and_then(|found| found.text.as_deref())) {
+        (Some(body), Some(text)) => text[body.0..body.1].chars().take(180).collect(),
+        (None, Some(text)) => first_line(text),
+        _ => String::new(),
+    }
+}
+
 fn characters_group(scan: &Scan, record: &Record, kit: &Kit) -> MigrationGroup {
     MigrationGroup {
         kind: GroupKind::Characters,
@@ -1339,12 +1705,7 @@ fn characters_group(scan: &Scan, record: &Record, kit: &Kit) -> MigrationGroup {
         items: profiles(scan, record, kit)
             .iter()
             .map(|item| {
-                let found = scan.find(&item.file);
-                let quote = match (item.body, found.and_then(|found| found.text.as_deref())) {
-                    (Some(body), Some(text)) => text[body.0..body.1].chars().take(180).collect(),
-                    (None, Some(text)) => first_line(text),
-                    _ => String::new(),
-                };
+                let quote = quote_of(scan, item);
                 plain_item(
                     item.name_id(),
                     character_name(item, record),
@@ -1358,6 +1719,41 @@ fn characters_group(scan: &Scan, record: &Record, kit: &Kit) -> MigrationGroup {
     }
 }
 
+/// The relationships or the secrets the files make themselves, by a label or by their names: each one
+/// with who it is between, or who knows it.
+fn own_items(scan: &Scan, record: &Record, kit: &Kit, kind: GroupKind) -> Vec<MigrationItem> {
+    let wanted = if kind == GroupKind::Relationships {
+        BibleKind::Relationship
+    } else {
+        BibleKind::Secret
+    };
+    bible_items(scan, record, kit)
+        .iter()
+        .filter(|item| item.kind == wanted && item.makes_its_own())
+        .map(|item| {
+            let who = if wanted == BibleKind::Relationship {
+                (ItemFieldKind::Between, item.between.join(" · "))
+            } else {
+                (ItemFieldKind::KnownBy, item.know.join(" · "))
+            };
+            plain_item(
+                item.id.clone(),
+                record.name_of(&item.id, &item.title),
+                vec![
+                    ItemField {
+                        kind: who.0,
+                        value: who.1,
+                    },
+                    ItemField {
+                        kind: ItemFieldKind::FromBible,
+                        value: quote_of(scan, item),
+                    },
+                ],
+            )
+        })
+        .collect()
+}
+
 fn bible_group(scan: &Scan, record: &Record, kit: &Kit) -> MigrationGroup {
     MigrationGroup {
         kind: GroupKind::Bible,
@@ -1368,12 +1764,7 @@ fn bible_group(scan: &Scan, record: &Record, kit: &Kit) -> MigrationGroup {
         items: bible_items(scan, record, kit)
             .into_iter()
             .map(|item| {
-                let found = scan.find(&item.file);
-                let quote = match (item.body, found.and_then(|found| found.text.as_deref())) {
-                    (Some(body), Some(text)) => text[body.0..body.1].chars().take(180).collect(),
-                    (None, Some(text)) => first_line(text),
-                    _ => String::new(),
-                };
+                let quote = quote_of(scan, &item);
                 let name = if item.kind == BibleKind::Character {
                     character_name(&item, record)
                 } else {
@@ -1387,24 +1778,45 @@ fn bible_group(scan: &Scan, record: &Record, kit: &Kit) -> MigrationGroup {
                         BIBLE_KINDS.to_vec()
                     },
                     section: item.section,
-                    ..plain_item(
-                        item.id.clone(),
-                        name,
-                        vec![
-                            ItemField {
-                                kind: ItemFieldKind::Source,
-                                value: item.file.clone(),
-                            },
-                            ItemField {
-                                kind: ItemFieldKind::FromBible,
-                                value: quote,
-                            },
-                        ],
-                    )
+                    ..plain_item(item.id.clone(), name, bible_fields(&item, quote))
                 }
             })
             .collect(),
     }
+}
+
+/// The lines of an item of the bible: where it comes from, what it says, and what its label made of it.
+fn bible_fields(item: &BibleItem, quote: String) -> Vec<ItemField> {
+    let mut fields = vec![
+        ItemField {
+            kind: ItemFieldKind::Source,
+            value: item.file.clone(),
+        },
+        ItemField {
+            kind: ItemFieldKind::FromBible,
+            value: quote,
+        },
+    ];
+    let note = match (&item.root, &item.fallback) {
+        (Some(root), _) => Some(format!("Raíz · {}", root_word(root))),
+        (None, Some(word)) => Some(format!(
+            "Una referencia: este tipo de obra no tiene «{word}»"
+        )),
+        _ => None,
+    };
+    fields.extend(note.map(|value| ItemField {
+        kind: ItemFieldKind::Note,
+        value,
+    }));
+    fields
+}
+
+/// The word of a root type a label asked for.
+fn root_word(root: &str) -> &str {
+    LABEL_ROOTS
+        .iter()
+        .find(|(_, id, _)| id == &root)
+        .map_or(root, |(_, _, shown)| shown)
 }
 
 fn graph_group(scan: &Scan, record: &Record, kit: &Kit) -> MigrationGroup {
@@ -1480,7 +1892,7 @@ fn branch_item(branch: Branch, kit: &Kit) -> MigrationItem {
     let mut fields = vec![ItemField {
         kind: ItemFieldKind::Level,
         value: if branch.label.is_empty() {
-            kit.level(&branch.level)
+            kit.node_type(&branch.level)
                 .map(|level| level.label_for(branch.order))
                 .unwrap_or_default()
         } else {
@@ -1502,7 +1914,7 @@ fn branch_item(branch: Branch, kit: &Kit) -> MigrationItem {
     MigrationItem {
         id: format!("branches:{}", branch.legacy),
         name: branch.title,
-        draft: branch.level == "part" && branch.published.is_none(),
+        draft: branch.level == "part" && branch.state == PartState::Draft,
         fields,
         draft_from: None,
         kind: None,
@@ -1537,10 +1949,13 @@ pub(crate) fn groups(scan: &Scan, record: &Record, kit: &Kit) -> Vec<MigrationGr
             source: ai.first().map(|group| group.source.clone()),
             by_ai: true,
             decision: record.decision(kind),
-            items: ai
-                .iter()
-                .flat_map(|group| &group.items)
-                .map(|item| ai_item(item, kind, record, &all, kit))
+            items: own_items(scan, record, kit, kind)
+                .into_iter()
+                .chain(
+                    ai.iter()
+                        .flat_map(|group| &group.items)
+                        .map(|item| ai_item(item, kind, record, &all, kit)),
+                )
                 .collect(),
         });
     }
@@ -1591,7 +2006,7 @@ fn draft_from(path: &str, all: &[Branch], kit: &Kit) -> DraftFrom {
     let mut place: Vec<PlaceLevel> = chain
         .iter()
         .filter_map(|branch| {
-            let level = kit.level(&branch.level)?;
+            let level = kit.node_type(&branch.level)?;
             let label = level.label_for(branch.order);
             Some(PlaceLevel {
                 noun: level.noun.clone(),
@@ -1667,4 +2082,116 @@ fn ai_item(
 /// Whether a group has been decided as accepted.
 pub(crate) fn accepted(record: &Record, kind: GroupKind) -> bool {
     record.decision(kind) == GroupDecision::Accepted
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn known() -> Vec<Vec<String>> {
+        vec![
+            vec!["anya butler".to_owned(), "anya".to_owned()],
+            vec!["elise zakaria".to_owned()],
+            vec!["steven maxwell".to_owned()],
+            vec!["tyler flores".to_owned()],
+            vec!["leo anderson".to_owned()],
+            vec!["leo vidal".to_owned()],
+        ]
+    }
+
+    #[test]
+    fn a_name_stands_for_a_character_by_its_whole_name_or_by_its_first_name_alone() {
+        let known = known();
+        assert_eq!(one_character("Elise Zakaria", &known), Some(1));
+        assert_eq!(one_character("Elise", &known), Some(1));
+        assert_eq!(one_character("anya", &known), Some(0));
+        // Two characters are called Leo: the first name alone says nobody.
+        assert_eq!(one_character("Leo", &known), None);
+        assert_eq!(one_character("Leo Anderson", &known), Some(4));
+        assert_eq!(one_character("Grace", &known), None);
+    }
+
+    fn item(title: &str) -> BibleItem {
+        BibleItem {
+            id: format!("bible:{title}"),
+            file: "biblia/x.md".to_owned(),
+            title: title.to_owned(),
+            kind: BibleKind::Character,
+            body: None,
+            section: true,
+            between: Vec::new(),
+            know: Vec::new(),
+            not_know: Vec::new(),
+            aliases: Vec::new(),
+            row: None,
+            said: Said::Default,
+            root: None,
+            fallback: None,
+        }
+    }
+
+    #[test]
+    fn a_pair_of_known_characters_is_a_relationship_and_nothing_else_is() {
+        let known = known();
+        let record = Record::default();
+        let mut pair = item("Steven Maxwell y Tyler Flores");
+        guess_pair(&mut pair, &record, &known);
+        assert_eq!(pair.kind, BibleKind::Relationship);
+        assert_eq!(pair.between, ["Steven Maxwell", "Tyler Flores"]);
+        assert_eq!(pair.said, Said::Guess);
+        let mut short = item("Steven y Tyler");
+        guess_pair(&mut short, &record, &known);
+        assert_eq!(short.kind, BibleKind::Relationship);
+        // Someone the folder does not know, two people called alike, or the same person twice.
+        for title in [
+            "Anya y su madre",
+            "Leo y Anya",
+            "Anya y Anya Butler",
+            "Los adultos",
+        ] {
+            let mut other = item(title);
+            guess_pair(&mut other, &record, &known);
+            assert_eq!(other.kind, BibleKind::Character, "{title}");
+        }
+    }
+
+    #[test]
+    fn a_label_and_the_authors_choice_win_over_the_guess() {
+        let known = known();
+        let mut labelled = item("Steven y Tyler");
+        labelled.said = Said::Label;
+        guess_pair(&mut labelled, &Record::default(), &known);
+        assert_eq!(labelled.kind, BibleKind::Character);
+        let mut chosen = item("Steven y Tyler");
+        let mut record = Record::default();
+        record.set_kind(&chosen.id, BibleKind::Character);
+        guess_pair(&mut chosen, &record, &known);
+        assert_eq!(chosen.kind, BibleKind::Character);
+    }
+
+    #[test]
+    fn a_label_asks_for_the_type_its_kit_declares_and_says_so_when_it_has_none() {
+        let narrative = crate::kit::kit_data("long-form-narrative").map(|data| &data.kit);
+        let poetry = crate::kit::kit_data("poetry").map(|data| &data.kit);
+        let (Some(narrative), Some(poetry)) = (narrative, poetry) else {
+            return;
+        };
+        assert_eq!(
+            label_root("arco", narrative),
+            (Some("Arc".to_owned()), None)
+        );
+        assert_eq!(
+            label_root("motivo", narrative),
+            (None, Some("Motivo".to_owned()))
+        );
+        assert_eq!(
+            label_root("grupo", narrative),
+            (None, Some("Grupo".to_owned()))
+        );
+        assert_eq!(
+            label_root("Motivo", poetry),
+            (Some("Motif".to_owned()), None)
+        );
+        assert_eq!(label_root("personaje", poetry), (None, None));
+    }
 }

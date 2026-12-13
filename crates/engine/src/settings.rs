@@ -20,26 +20,30 @@ pub enum Task {
     Consistency,
     Close,
     Migration,
+    /// The fast check of who is present in a scene.
+    Presence,
 }
 
 impl Task {
     /// Every task, in the order Settings draws them.
-    pub(crate) const ALL: [Task; 6] = [
+    pub(crate) const ALL: [Task; 7] = [
         Task::Chat,
         Task::Draft,
         Task::Review,
         Task::Consistency,
         Task::Close,
         Task::Migration,
+        Task::Presence,
     ];
 
     /// Whether a run of this task can be done by Codex: the chat, the draft, the review and the
-    /// consistency check (owner decision of 2026-12-11); the close and the migration are Claude's.
+    /// consistency check (owner decision of 2026-12-11) and the presence check; the close and the
+    /// migration are Claude's.
     #[must_use]
     pub const fn runs_on_codex(self) -> bool {
         matches!(
             self,
-            Task::Chat | Task::Draft | Task::Review | Task::Consistency
+            Task::Chat | Task::Draft | Task::Review | Task::Consistency | Task::Presence
         )
     }
 
@@ -51,6 +55,7 @@ impl Task {
             Task::Consistency => "consistency",
             Task::Close => "close",
             Task::Migration => "migration",
+            Task::Presence => "presence",
         }
     }
 }
@@ -384,7 +389,7 @@ mod tests {
     fn everything_goes_to_claude_except_consistency_when_codex_is_connected() -> Tested {
         let space = space()?;
         let alone = models(space.path(), &[Model::Claude])?;
-        assert_eq!(alone.len(), 6);
+        assert_eq!(alone.len(), 7);
         assert!(alone.iter().all(|choice| choice.model == Model::Claude));
         assert!(alone.iter().all(|choice| choice.offers == [Model::Claude]));
         let both = models(space.path(), &[Model::Claude, Model::Codex])?;
@@ -400,7 +405,7 @@ mod tests {
                 codex_offered,
                 matches!(
                     choice.task,
-                    Task::Chat | Task::Draft | Task::Review | Task::Consistency
+                    Task::Chat | Task::Draft | Task::Review | Task::Consistency | Task::Presence
                 )
             );
         }

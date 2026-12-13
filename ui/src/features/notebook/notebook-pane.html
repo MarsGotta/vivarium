@@ -1,0 +1,31 @@
+<main class="notebook-paper" [attr.aria-label]="copy.name">
+  <div class="notebook-card">
+    <header class="notebook-header">
+      <div class="notebook-type">
+        <ki-icon class="type-icon" name="book-open" aria-hidden="true" />
+        <p class="vv-eyebrow">{{ copy.name }}</p>
+        <ki-tooltip [label]="copy.helpTip" placement="bottom">
+          <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
+        </ki-tooltip>
+      </div>
+      <h1>{{ copy.name }}</h1>
+      <p class="vv-meta intro">{{ copy.intro }}</p>
+    </header>
+
+    @if (store.data.error()) {
+      <ki-alert tone="danger" [heading]="copy.loadFailed">
+        <ki-button slot="actions" variant="quaternary" size="sm" (click)="store.reload()">{{ copy.retry }}</ki-button>
+      </ki-alert>
+    } @else if (!store.data.hasValue()) {
+      <p class="vv-meta" role="status">{{ copy.loading }}</p>
+    }
+
+    @if (store.issue() === 'create') {
+      <ki-alert tone="danger" [heading]="copy.createFailed"></ki-alert>
+    }
+
+    @for (section of store.sections(); track section.kind) {
+      <vv-notebook-section [section]="section" [parts]="parts()" />
+    }
+  </div>
+</main>

@@ -113,6 +113,9 @@ export function pageHelpers() {
   };
   const rowTexts = (row) => textNodesOf(row, isTreeitem).filter((n) => shown(n.parentElement));
 
+  // The last level of the title bar's trail is the place the author is in: it is not a link, so a click never aims at it.
+  const isCurrentPlace = (e) => e.localName === 'span' && e.getAttribute('aria-current') === 'page';
+
   const H = {
     shownText(scope) {
       const root = scopeOf(scope);
@@ -186,7 +189,7 @@ export function pageHelpers() {
       const root = scopeOf(scope);
       if (!root) throw new Error(`no ${scope} on screen`);
       const hits = all(root).filter(
-        (e) => !SKIP.has(e.tagName) && shown(e) && (shownTextOf(e) === text || ownLabel(e) === text || labelsOf(e).map(norm).includes(text)),
+        (e) => !SKIP.has(e.tagName) && shown(e) && !isCurrentPlace(e) && (shownTextOf(e) === text || ownLabel(e) === text || labelsOf(e).map(norm).includes(text)),
       );
       const innermost = hits.filter((e) => !hits.some((o) => o !== e && contains(e, o)));
       const el = innermost[nth];
@@ -518,9 +521,18 @@ export async function openBranch(browser, label, nth = 0) {
   });
 }
 
-/** Closes the work: the work's name in the title bar leads back to the library, as drawn. */
+/** Presses the space's name in the title bar's trail, which leads back to the library. */
+export function pressSpaceCrumb(browser) {
+  return eventually(() => browser.execute(() => {
+    const crumb = document.querySelector('header .level.space');
+    crumb?.click();
+    return Boolean(crumb);
+  }), Boolean, { message: 'the space level of the title bar' });
+}
+
+/** Closes the work: the space's name in the title bar leads back to the library. */
 export async function closeWork(browser, work = 'Tidewater') {
-  await page(browser, 'click', work, 'titleBar');
+  await pressSpaceCrumb(browser);
   return waitForLibrary(browser, work);
 }
 

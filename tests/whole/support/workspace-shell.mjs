@@ -17,9 +17,10 @@ export const PART_1_ID = `${CH5}/part-1.md`;
 export const PART_2_ID = `${CH5}/part-2.md`;
 
 /** An app on a prepared space under a home folder whose requests to macOS are logged, with the work open and every row out. */
-export async function withWork(run, { additions = [], env = {} } = {}) {
+export async function withWork(run, { additions = [], env = {}, beforeOpen = () => {} } = {}) {
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-shell-')));
   const space = makeSpace({ root: home, additions });
+  beforeOpen(space);
   const opener = openerEnv(home);
   let app;
   try {

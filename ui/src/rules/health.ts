@@ -13,6 +13,8 @@ export function describeFinding(finding: HealthFinding): string {
       return fill(copy.brokenLink, { name: finding.rootName });
     case 'repeatedAlias':
       return fill(copy.repeatedAlias, { alias: finding.alias, roots: finding.roots.join(', ') });
+    case 'ignoredType':
+      return fill(copy.ignoredType, { id: finding.id });
     case 'connectionDown':
     case 'dictationModelPartial':
     case 'indexStale':
@@ -48,6 +50,8 @@ export function rowOfFinding(finding: HealthFinding): { title: string; detail: s
       return { title: rows.brokenLink, detail: fill(rows.brokenLinkDetail, { name: finding.rootName, target: finding.target }) };
     case 'repeatedAlias':
       return { title: rows.repeatedAlias, detail: fill(rows.repeatedAliasDetail, { alias: finding.alias, roots: finding.roots.join(' y ') }) };
+    case 'ignoredType':
+      return { title: rows.ignoredType, detail: fill(rows.ignoredTypeDetail, { id: finding.id }) };
     case 'connectionDown': {
       const names = rows.connectionDown[finding.service] as Readonly<Record<string, string>>;
       return { title: names[finding.problem] ?? rows.connections, detail: rows.connectionDownDetail };

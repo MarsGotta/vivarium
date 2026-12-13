@@ -11,7 +11,7 @@ import { launchApp } from '../support/app.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { NOW, TEXT, commitAt, at, chooseWork, launchAt, prepareSpace, waitForOffer, waitForSection, writeWhereWeAre, touch, WHERE, CLOSE_PART_2 } from '../support/resume.mjs';
 import { bytes, makeSpace, removeSpace, replaceLastParagraph, snapshot } from '../support/space.mjs';
-import { eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, openWork, page, pressSpaceCrumb, typeAtEnd } from '../support/ui.mjs';
 import { branchDialog, typeInDialog } from '../support/workspace-shell.mjs';
 
 const words0 = (words) => words.find((word) => /^Seguir en /.test(word));
@@ -44,7 +44,7 @@ test('resume-dismiss-1 and resume-dismiss-2 · «Ocultar» puts «Dónde estamos
     await eventually(() => page(browser, 'shownWords', 'editor'), (words) => !words.includes(TEXT) && words.some((word) => /^Seguir en /.test(word)), { message: '«Dónde estamos» gone, the offer still there' });
     assert.deepEqual(snapshot(space), before, 'hiding writes nothing');
     await page(browser, 'click', words0(await page(browser, 'shownWords', 'editor')), 'editor');
-    await page(browser, 'click', 'Tidewater', 'titleBar');
+    await pressSpaceCrumb(browser);
     await chooseWork(browser);
     await waitForSection(browser, TEXT, { message: 'resume-dismiss-2: the section again on the next opening' });
   } finally {

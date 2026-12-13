@@ -53,6 +53,43 @@ pub struct SceneMeta {
     pub extra: Vec<(String, String)>,
 }
 
+/// The marker's key for who the author accepted from the AI's proposals: present, but never written
+/// by the author in the list of who is there. It is one of the lines the marker keeps as written, so
+/// every older flow keeps it.
+const AI_PRESENT_KEY: &str = "present-ai";
+
+impl SceneMeta {
+    /// The names the author accepted from the AI as present in the scene.
+    #[must_use]
+    pub fn ai_present(&self) -> Vec<String> {
+        self.extra
+            .iter()
+            .filter(|(key, _)| key == AI_PRESENT_KEY)
+            .flat_map(|(_, value)| value.split(','))
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// This meta with `name` also accepted from the AI; as it was when the name is already there.
+    #[must_use]
+    pub fn with_ai_present(&self, name: &str) -> Self {
+        let name = clean(&name.replace(',', " "));
+        let mut names = self.ai_present();
+        if !name.is_empty() && !names.contains(&name) {
+            names.push(name);
+        }
+        let mut meta = self.clone();
+        meta.extra.retain(|(key, _)| key != AI_PRESENT_KEY);
+        if !names.is_empty() {
+            meta.extra
+                .push((AI_PRESENT_KEY.to_owned(), names.join(", ")));
+        }
+        meta
+    }
+}
+
 /// One scene of a part.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scene {
@@ -268,6 +305,24 @@ pub(crate) fn marker_block(kind: BlockKind, text: &str) -> MarkerBlock {
         }
         BlockKind::Fixed { rule: false } if is_marker_alone(text) => MarkerBlock::Alone,
         _ => MarkerBlock::No,
+    }
+}
+
+impl Scene {
+    /// The index of the scene a block of the part is in, among the part's `scenes`. A block before
+    /// the first break is in the first scene.
+    #[must_use]
+    pub fn containing(scenes: &[Scene], block: usize) -> usize {
+        scenes
+            .iter()
+            .rposition(|scene| scene.break_at.unwrap_or(0) <= block)
+            .unwrap_or(0)
+    }
+
+    /// The index of the first block of its prose, when it has any.
+    #[must_use]
+    pub fn first_prose_block(&self) -> Option<usize> {
+        (!self.content.is_empty()).then_some(self.content.start)
     }
 }
 
@@ -694,20 +749,7 @@ mod tests {
             format!("\u{feff}{MARKED}"),
         ] {
             let doc = Document::parse(source.clone());
-            let edits: Vec<Edit> = doc
-                .blocks()
-                .iter()
-                .map(|b| match b.kind {
-                    BlockKind::Paragraph => Edit::Paragraph {
-                        id: b.id.clone(),
-                        runs: doc.runs_of(b),
-                    },
-                    BlockKind::Fixed { .. } => Edit::Fixed {
-                        id: b.id.clone(),
-                        text: doc.text_of(b).to_owned(),
-                    },
-                })
-                .collect();
+            let edits: Vec<Edit> = doc.blocks().iter().map(|b| doc.unchanged_edit(b)).collect();
             assert_eq!(
                 doc.compose(&edits).map(|d| d.source().to_owned()),
                 Ok(source)
@@ -859,6 +901,31 @@ mod tests {
     }
 
     #[test]
+    fn who_the_author_accepted_from_the_ai_is_kept_apart_from_who_the_author_lists()
+    -> Result<(), String> {
+        let doc = Document::parse(MARKED.to_owned());
+        let meta = doc.scenes()[1].meta.with_ai_present("Anya Butler");
+        assert_eq!(
+            meta.present,
+            ["Iris", "Theo"],
+            "the author's list is untouched"
+        );
+        assert_eq!(meta.ai_present(), ["Anya Butler"]);
+        let again = meta
+            .with_ai_present("Anya Butler")
+            .with_ai_present("Elise, Ward");
+        assert_eq!(again.ai_present(), ["Anya Butler", "Elise Ward"]);
+        let written = doc.with_scene_meta(1, &meta).map_err(|e| e.to_string())?;
+        assert!(written.contains(
+            "present: Iris, Theo\nkind: conversation\nmood: tensa\npresent-ai: Anya Butler\n-->"
+        ));
+        let read = Document::parse(written).scenes()[1].meta.clone();
+        assert_eq!(read.ai_present(), ["Anya Butler"]);
+        assert_eq!(read.present, ["Iris", "Theo"]);
+        Ok(())
+    }
+
+    #[test]
     fn a_value_cannot_close_the_comment_or_break_the_line() {
         let meta = SceneMeta {
             place: Some("a --> b\nc".to_owned()),
@@ -903,21 +970,14 @@ mod tests {
         let edits: Vec<Edit> = doc
             .blocks()
             .iter()
-            .map(|b| match b.kind {
-                BlockKind::Paragraph => {
-                    let mut runs = doc.runs_of(b);
+            .map(|b| match doc.unchanged_edit(b) {
+                Edit::Paragraph { id, mut runs } => {
                     if doc.text_of(b) == "Dos." {
                         runs[0].text = "Dos despacio.".to_owned();
                     }
-                    Edit::Paragraph {
-                        id: b.id.clone(),
-                        runs,
-                    }
+                    Edit::Paragraph { id, runs }
                 }
-                BlockKind::Fixed { .. } => Edit::Fixed {
-                    id: b.id.clone(),
-                    text: doc.text_of(b).to_owned(),
-                },
+                other => other,
             })
             .collect();
         let written = doc
@@ -969,5 +1029,17 @@ mod tests {
             Some(0)
         );
         Ok(())
+    }
+
+    #[test]
+    fn a_block_belongs_to_the_scene_whose_break_came_last() {
+        let doc = Document::parse(format!("{FRONT}Uno.\n\n* * *\n\nDos.\n\n* * *\n\nTres.\n"));
+        let scenes = doc.scenes();
+        // Blocks: 0 prose, 1 break, 2 prose, 3 break, 4 prose.
+        let of: Vec<usize> = (0..5)
+            .map(|block| Scene::containing(&scenes, block))
+            .collect();
+        assert_eq!(of, [0, 1, 1, 2, 2]);
+        assert_eq!(scenes[1].first_prose_block(), Some(2));
     }
 }

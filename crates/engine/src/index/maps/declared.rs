@@ -204,6 +204,11 @@ impl Root {
         })
     }
 
+    /// The two roots this root is between, when it is a relationship.
+    pub(super) fn relation(&self) -> Option<crate::index::Relation> {
+        crate::index::Relation::new(&self.summary.id, &self.members)
+    }
+
     fn relationship_kind(&self, scope: &Scope<'_>) -> MapEdgeKind {
         let statuses = self
             .sources

@@ -255,13 +255,11 @@ fn announcements(work: &Directory, kit: &Kit) -> Vec<(String, String)> {
     if let Some(text) = body("outline.md") {
         documents.push(("outline.md".to_owned(), text));
     }
-    if let Some(plan) = crate::kit::preparation(kit).map(|prep| prep.plan_level) {
-        for node in tree::scan_open(work, kit) {
-            if node.level.id == plan
-                && let Some(text) = body(&node.id)
-            {
-                documents.push((node.label, text));
-            }
+    for node in tree::scan_open(work, kit) {
+        if node.level.holds_plan
+            && let Some(text) = body(&node.id)
+        {
+            documents.push((node.label, text));
         }
     }
     documents

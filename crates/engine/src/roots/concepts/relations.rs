@@ -125,6 +125,37 @@ fn existing(
     })
 }
 
+/// The relationship roots of a work with the roots each joins, as live root ids.
+///
+/// A relationship that is obsolete, or whose members cannot be found, is left out.
+pub(crate) fn relation_pairs(
+    directory: &store::Directory,
+    types: &[RootType],
+    config: &PreparationConfig,
+) -> Vec<(String, Vec<String>)> {
+    let Some(kind) = types.iter().find(|kind| kind.relation) else {
+        return Vec::new();
+    };
+    root_sources(directory)
+        .into_iter()
+        .filter_map(|root| {
+            let header = RootHeader::read(split(&root.source).front)?;
+            if header.text("type") != Some(kind.id.as_str()) || header.status() == "deprecated" {
+                return None;
+            }
+            let members: Vec<String> = header
+                .values(&config.relationship_members)
+                .iter()
+                .filter_map(|path| {
+                    let target = reference_path(&root.id, path)?;
+                    live_id(directory, target.to_str()?)
+                })
+                .collect();
+            Some((root.id, members))
+        })
+        .collect()
+}
+
 fn text(
     kind: &RootType,
     config: &PreparationConfig,

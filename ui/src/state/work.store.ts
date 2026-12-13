@@ -93,6 +93,8 @@ export class WorkStore {
   private readonly savedEditSerial = signal(0);
 
   readonly work = signal<WorkView | null>(null);
+  /** Whether the work's kit plans what is to come: otherwise there is no plan, no outline and nothing to prepare from one. */
+  readonly plans = computed(() => this.work()?.types.some((kind) => kind.holdsPlan) ?? true);
   readonly servedWork = signal<WorkView | null>(null);
   readonly expanded = signal<ReadonlySet<string>>(new Set());
   readonly loaded = signal<Loaded | null>(null);
@@ -301,6 +303,11 @@ export class WorkStore {
     this.mapRequest.set({ root, only });
   }
 
+  /** The Cuaderno takes the place of the editor once it is saved, with one entry opened when asked. */
+  openNotebook(entry: string | null = null): Promise<void> {
+    return this.enterRoots(async () => this.roots.openNotebook(entry));
+  }
+
   openMentionRoot(id: string): Promise<void> {
     return this.enterRoots(() => this.roots.open(id));
   }
@@ -348,6 +355,8 @@ export class WorkStore {
   /** A row was chosen: containers open out, and the branch opens in the editor. */
   async activate(node: BranchNode): Promise<void> {
     if (node.container) this.expand(node.id);
+    // A group with no file of its own has no text to open: choosing it only unfolds it.
+    if (node.headless) return;
     await this.openBranch(node.id);
   }
 
@@ -383,11 +392,11 @@ export class WorkStore {
     let id: string | null = null;
     await this.withSettledEditor(async () => {
       this.resume.set(null);
-      const added = await this.engine.addBranch(work.id, option.parent?.id ?? null, option.level.id);
+      const added = await this.engine.addBranch(work.id, option.parent?.id ?? null, option.level?.id ?? null);
       const fresh = await this.engine.openWork(work.id);
       this.work.set(fresh);
       // The new branch is inside its container: open it out so the row can be seen.
-      const parent = option.parent?.id;
+      const parent = added.parent ?? option.parent?.id;
       if (parent) this.expanded.update((open) => new Set([...open, parent, ...ancestorsOf(fresh.nodes, parent)]));
       this.show(await this.engine.openBranch(work.id, added.id));
       this.roots.leave();
@@ -397,13 +406,18 @@ export class WorkStore {
     return id;
   }
 
-  /** The «+» of a container row: adds the branch the kit puts inside it, and shows it in the editor. */
+  /** The «+» of a row: adds the branch the kit suggests inside it (or one with no type), and shows it. */
   async addInside(node: BranchNode): Promise<void> {
     const work = this.work();
-    if (!work || !node.container) return;
-    const options = await this.engine.addOptions(work.id, node.id);
-    const option = options.find((candidate) => candidate.parent?.id === node.id);
+    if (!work) return;
+    const options = (await this.engine.addOptions(work.id, node.id)).filter((candidate) => candidate.parent?.id === node.id);
+    const option = options.find((candidate) => candidate.suggested) ?? options.find((candidate) => candidate.level === null);
     if (option) await this.addBranch(option);
+  }
+
+  /** Gives a branch another type, or none. Resolves false when nothing was written. */
+  setBranchType(id: string, typeId: string | null): Promise<boolean> {
+    return this.editTree((workId) => this.engine.setBranchType(workId, id, typeId));
   }
 
   /** Gives a branch a name of the author's own, or takes it away. Resolves false when nothing was written. */
@@ -549,6 +563,27 @@ export class WorkStore {
     return saved;
   }
 
+  /** Sets who tells the open branch (a character root) or clears it. False when nothing was written. */
+  async setPointOfView(root: string | null): Promise<boolean> {
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || !loaded || this.reading()) return false;
+    let saved = false;
+    let outside = false;
+    await this.withSettledEditor(async () => {
+      try {
+        const receipt = await this.engine.setBranchPointOfView(work.id, loaded.view.id, root, loaded.revision);
+        loaded.revision = receipt.revision;
+        saved = true;
+        void this.loadVersions();
+      } catch (error) {
+        outside = error instanceof EngineError && error.code === 'externalEditConflict';
+      }
+    }, 'keepTyping');
+    if (outside) await this.refreshAfterWriteConflict(work.id, loaded.view.id);
+    return saved;
+  }
+
   /**
    * Changes the scenes of the open branch (the engine writes only markers, breaks and the author's data
    * about a scene) and opens the branch again from what was saved. Null when nothing was written.
@@ -562,13 +597,43 @@ export class WorkStore {
     await this.withSettledEditor(async () => {
       try {
         receipt = await this.engine.sceneAction(work.id, opened.view.id, opened.revision, action);
-        this.show(await this.engine.openBranch(work.id, opened.view.id));
+        this.show(await this.engine.openBranch(work.id, opened.view.id), true);
       } catch (error) {
         outside = error instanceof EngineError && error.code === 'externalEditConflict';
       }
     });
     if (outside) await this.refreshAfterWriteConflict(work.id, opened.view.id);
     return receipt;
+  }
+
+  /**
+   * Runs a change the engine writes into a part's saved file. When the part is the one in the editor, the
+   * editor is settled first and opens the part again from what was saved, so that nothing it holds is
+   * written over the change. Returns whether the change was made.
+   */
+  async changeSavedPart(branchId: string, change: () => Promise<void>): Promise<boolean> {
+    const work = this.work();
+    const opened = this.loaded();
+    if (!work) return false;
+    if (!opened || opened.view.id !== branchId) {
+      await change();
+      return true;
+    }
+    if (this.reading()) return false;
+    let done = false;
+    let outside = false;
+    await this.withSettledEditor(async () => {
+      try {
+        await change();
+        this.show(await this.engine.openBranch(work.id, branchId));
+        done = true;
+      } catch (error) {
+        outside = error instanceof EngineError && error.code === 'externalEditConflict';
+        if (!outside) throw error;
+      }
+    });
+    if (outside) await this.refreshAfterWriteConflict(work.id, branchId);
+    return done;
   }
 
   /**
@@ -921,9 +986,13 @@ export class WorkStore {
 
   private freezeEditor(): () => void {
     const editor = this.bridge.editor;
+    // Turning the text read-only takes the caret out of it: it goes back where it was when the text opens again.
+    const focused = editor?.hasFocus() ?? false;
     editor?.setEditable(false);
     return () => {
-      if (this.bridge.editor === editor) editor?.setEditable(!this.locked());
+      if (this.bridge.editor !== editor) return;
+      editor?.setEditable(!this.locked());
+      if (focused && !this.locked()) editor?.focusCaret();
     };
   }
 
@@ -949,14 +1018,25 @@ export class WorkStore {
     return !this.scheduler.unsaved && this.conflict() === null;
   }
 
-  private show(view: BranchView): void {
+  /** How many edits of their own the author has made in the editor. */
+  typedEdits(): number {
+    return this.bridge.editor?.typedCount() ?? 0;
+  }
+
+  /** How many steps the editor can undo: what was typed in the part shown. */
+  undoDepth(): number {
+    return this.bridge.editor?.undoDepth() ?? 0;
+  }
+
+  /** Shows a branch in the editor. `keepHistory` is for a change the engine made to the part already in it: what was typed stays undoable. */
+  private show(view: BranchView, keepHistory = false): void {
     this.mentionDestination.set(null);
     if (this.loaded()?.view.id !== view.id) this.versions.set(null);
     this.scheduler.reset();
     this.saveState.set('saved');
     // Load the prose and its revision together before another action can take an editor snapshot.
     if (this.loaded()?.view.id !== view.id) this.activeComment.set(null);
-    this.bridge.editor?.load(view.blocks);
+    this.putInEditor(view, keepHistory);
     this.setCommentCards(view.comments);
     this.savedEditSerial.set(this.editSerial());
     this.loaded.set({ view, revision: view.revision, readingMinutes: signal(view.readingMinutes), planned: signal(view.planned) });
@@ -966,6 +1046,13 @@ export class WorkStore {
     this.expanded.update((open) => new Set([...open, ...ancestorsOf(nodes, view.id)]));
     this.reading.set(null);
     void this.loadVersions();
+  }
+
+  /** The prose of a branch in the editor: put in place of what it held when the engine only changed the part already there, loaded otherwise. */
+  private putInEditor(view: BranchView, keepHistory: boolean): void {
+    const editor = this.bridge.editor;
+    if (keepHistory && editor && this.loaded()?.view.id === view.id) editor.refresh(view.blocks);
+    else editor?.load(view.blocks, view.level.verse);
   }
 
   /** The part just shown is locked or not as the engine says, and the editor follows. */

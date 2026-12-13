@@ -147,6 +147,19 @@ fn trace_started(id: u32, utterance: &AVSpeechUtterance) {
     }
 }
 
+/// Debug builds only: records that the synthesizer accepted a pause or a resume. macOS sometimes pauses without
+/// delivering `didPauseSpeechUtterance` (seen in about one run in eight), so the trace keeps what was asked and
+/// accepted as well as what the delegate reported.
+#[cfg(debug_assertions)]
+fn trace_accepted(accepted: bool, phase: &str, id: u32) {
+    if accepted && super::fake::trace_enabled() {
+        super::fake::trace(serde_json::json!({ "phase": phase, "id": id }));
+    }
+}
+
+#[cfg(not(debug_assertions))]
+fn trace_accepted(_: bool, _: &str, _: u32) {}
+
 fn address(utterance: &AVSpeechUtterance) -> usize {
     std::ptr::from_ref(utterance).addr()
 }
@@ -233,11 +246,14 @@ impl SystemSpeech {
             unsafe {
                 match control {
                     SpeechControl::Pause { .. } => {
-                        self.synth
+                        let accepted = self
+                            .synth
                             .pauseSpeakingAtBoundary(AVSpeechBoundary::Immediate);
+                        trace_accepted(accepted, "pause-accepted", id);
                     }
                     SpeechControl::Resume { .. } => {
-                        self.synth.continueSpeaking();
+                        let accepted = self.synth.continueSpeaking();
+                        trace_accepted(accepted, "resume-accepted", id);
                     }
                     SpeechControl::Stop { .. } => self.stop(),
                     SpeechControl::Speak { .. } => {}

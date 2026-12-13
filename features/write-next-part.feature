@@ -75,7 +75,7 @@ Feature: Writing the next part
       And the front matter, the other four paragraphs and the line endings are byte for byte as they were
 
   @assumed
-  Rule: A block the editor cannot model is shown read-only and kept exactly as it was
+  Rule: A block the editor cannot model (a scene break, a footnote definition, HTML) is shown read-only and kept exactly as it was; headings, lists, quotes, tables and code are no longer in this group, owner decision of 2026-12-12
 
     @brief:write-next-part @id:writing-8
     Scenario: A scene break and a footnote survive an edit next to them
