@@ -7,7 +7,7 @@
   @if (spellingStatus(); as status) {
     <span class="item"><ki-icon name="spell-check" class="glyph" aria-hidden="true" />{{ status }}</span>
   }
-  <vv-project-health (openRoot)="openRoot.emit($event)" />
+  <vv-project-health (openRoot)="openRoot.emit($event)" (openPlace)="openPlace.emit($event)" />
   <div class="grow"></div>
   @if (drafts.busy()) {
     <span class="item" role="status"><ki-status tone="info" />{{ draftRunning() }}</span>

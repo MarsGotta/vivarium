@@ -12,6 +12,7 @@ mod branch;
 mod bring_in;
 mod canon;
 mod comments;
+mod continuity;
 mod craft;
 mod diff;
 mod document;
@@ -71,6 +72,9 @@ pub use canon::{
     set_attribution as set_canon_attribution,
 };
 pub use comments::{CommentProse, CommentSpan, Quote};
+pub use continuity::{
+    Destination, TextLink, destination, heading_anchors, names_a_heading, text_links,
+};
 pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun};
 pub use document::{Block, BlockKind, Document, Edit};
 pub use draft::insert_draft;

@@ -4,6 +4,8 @@
 
 mod conflicts;
 mod links;
+mod map;
+mod per_character;
 mod plan;
 mod record;
 mod scan;
@@ -21,6 +23,7 @@ use crate::ai::migration as ai;
 use crate::error::EngineError;
 use crate::store::{self, SavedFile, Store};
 
+pub(crate) use map::PATH as MAP_PATH;
 pub(crate) use plan::{required_groups, title_of};
 pub(crate) use record::{AiGroup, AiItem, Applying, Correction, KnownBy, Record};
 pub(crate) use scan::{Role, is_candidate, nfc, scan};
@@ -72,6 +75,53 @@ pub(crate) fn load(space: &Path, folder: &str) -> Result<Record, EngineError> {
         applying.sanitize(folder);
     }
     Ok(record)
+}
+
+/// The units of every conversion the space has a journal of, by the folder it is: what the map of where
+/// things are is made from.
+pub(crate) fn journals(space: &Path) -> Vec<(String, Vec<Unit>)> {
+    let Ok(listed) = std::fs::read_dir(space.join(".vivarium/migration")) else {
+        return Vec::new();
+    };
+    let mut folders: Vec<String> = listed
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            name.strip_suffix(".json").map(str::to_owned)
+        })
+        .collect();
+    folders.sort();
+    folders
+        .into_iter()
+        .filter_map(|folder| {
+            let units = load(space, &folder).ok()?.applying?.units;
+            Some((folder, units))
+        })
+        .collect()
+}
+
+/// Makes the map of where everything went, or takes it away when no conversion is left, through the store.
+/// Gives whether the file is there afterwards.
+pub(crate) fn refresh_map(store: &mut Store, space: &Path) -> bool {
+    let path = space.join(map::PATH);
+    let held = std::fs::read(&path).ok();
+    match (map::render(&journals(space)), held) {
+        (Some(text), Some(held)) if held == text.as_bytes() => true,
+        (Some(text), Some(held)) => store
+            .write(&path, text.as_bytes(), &store::hash(&held))
+            .is_ok(),
+        (Some(text), None) => {
+            path.parent()
+                .is_some_and(|dir| store::create_dir(dir).is_ok())
+                && store.create(&path, text.as_bytes()).is_ok()
+        }
+        (None, Some(held)) => {
+            let _ = store.remove(&path, &store::hash(&held));
+            let _ = path.parent().map(store::remove_empty_dir);
+            false
+        }
+        (None, None) => false,
+    }
 }
 
 /// Keeps the record, through the store.

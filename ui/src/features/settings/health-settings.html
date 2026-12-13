@@ -25,6 +25,12 @@
     @if (notice(); as message) {
       <p class="vv-meta" role="status">{{ message }}</p>
     }
+    @if (retired().length > 0) {
+      <vv-health-groups [title]="health_.retiredTitle" [hint]="health_.retiredHint" [groups]="retired()" (opened)="open($event)" />
+    }
+    @if (links().length > 0) {
+      <vv-health-groups [title]="health_.linksTitle" [hint]="health_.linksHint" [groups]="links()" (opened)="open($event)" />
+    }
   } @else if (failed()) {
     <ki-list class="list" [label]="health_.title">
       <ki-list-item>

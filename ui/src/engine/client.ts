@@ -18,6 +18,10 @@ import type {
   PlotDecision,
   DecisionReport,
   RetiredFinding,
+  RetiredPlace,
+  LinkFile,
+  PlaceKind,
+  VoiceSkillReceipt,
   SceneSuggestions,
   PresenceChoice,
   PresencePreview,
@@ -230,6 +234,10 @@ export const client = {
   plotDecisions: (workId: string) => call<PlotDecision[]>('plot_decisions', { workId }),
   decisionReport: (workId: string, decisionId: string) => call<DecisionReport>('decision_report', { workId, decisionId }),
   branchRetired: (workId: string, branchId: string) => call<RetiredFinding[]>('branch_retired', { workId, branchId }),
+  /** Every text of the work that still tells a version a decision replaced, by document. */
+  retiredEverywhere: (workId: string) => call<RetiredPlace[]>('retired_everywhere', { workId }),
+  /** Every file of the space with a link to a file or a heading that is not there. */
+  brokenLinks: () => call<LinkFile[]>('broken_links'),
   propagation: (workId: string, decisionId: string) => call<CloseProposal[]>('propagation', { workId, decisionId }),
   runPropagation: (workId: string, decisionId: string) => call<ReviewStage>('run_propagation', { workId, decisionId }),
   decidePropagation: (workId: string, decisionId: string, id: string, choice: CloseDecision) =>
@@ -385,6 +393,10 @@ export const client = {
   codexSetup: () => call<void>('codex_setup'),
   /** Asks the main window to open a root, from the Settings window. */
   showRootInMain: (workId: string, rootId: string) => call<void>('show_root_in_main', { workId, rootId }),
+  /** Asks the main window to open a place of a work, from the Settings window. */
+  showPlaceInMain: (workId: string, kind: PlaceKind, id: string) => call<void>('show_place_in_main', { workId, kind, id }),
+  onOpenPlaceRequest: (handler: (request: { workId: string; kind: PlaceKind; id: string }) => void): Promise<() => void> =>
+    listen<{ workId: string; kind: PlaceKind; id: string }>('open-place', (event) => handler(event.payload)),
   onOpenRootRequest: (handler: (request: { workId: string; rootId: string }) => void): Promise<() => void> =>
     listen<{ workId: string; rootId: string }>('open-root', (event) => handler(event.payload)),
 
@@ -525,6 +537,8 @@ export const client = {
   voice: () => call<VoiceView>('voice'),
   /** Turns "Polish my voice" on or off. */
   setVoicePolish: (polish: boolean) => call<boolean>('set_voice_polish', { polish }),
+  /** Asks where to save the voice as a skill and writes it there; null when the author closes the panel. */
+  exportVoiceSkill: () => call<VoiceSkillReceipt | null>('export_voice_skill'),
   /** Marks a passage of a branch as "this is it" for the ideal voice. */
   markVoice: (workId: string, branchId: string, quote: string) => call<void>('mark_voice', { workId, branchId, quote }),
   /** Edits the current voice's traits (`ideal` false) or what the ideal voice declares (`ideal` true) of one kind of writing by hand. */

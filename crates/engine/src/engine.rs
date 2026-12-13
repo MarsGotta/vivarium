@@ -1,6 +1,7 @@
 mod agent;
 mod canon;
 mod chat;
+mod continuity;
 mod cycle;
 mod decisions;
 mod discussion;
@@ -29,6 +30,8 @@ mod migration_part_labels_tests;
 mod migration_real_tests;
 #[cfg(test)]
 mod migration_review_tests;
+#[cfg(test)]
+mod migration_round_tests;
 #[cfg(test)]
 mod migration_tests;
 mod named_version;
@@ -3866,6 +3869,8 @@ mod agent_models_tests;
 mod agent_tests;
 #[cfg(test)]
 mod canon_tests;
+#[cfg(test)]
+mod continuity_tests;
 #[cfg(test)]
 mod decisions_tests;
 #[cfg(test)]

@@ -22,6 +22,8 @@ export class Engine {
   readonly plotDecisions = client.plotDecisions;
   readonly decisionReport = client.decisionReport;
   readonly branchRetired = client.branchRetired;
+  readonly retiredEverywhere = client.retiredEverywhere;
+  readonly brokenLinks = client.brokenLinks;
   readonly propagation = client.propagation;
   readonly runPropagation = client.runPropagation;
   readonly decidePropagation = client.decidePropagation;
@@ -125,6 +127,8 @@ export class Engine {
   readonly recoverFile = client.recoverFile;
   readonly codexSetup = client.codexSetup;
   readonly showRootInMain = client.showRootInMain;
+  readonly showPlaceInMain = client.showPlaceInMain;
+  readonly onOpenPlaceRequest = client.onOpenPlaceRequest;
   readonly onOpenRootRequest = client.onOpenRootRequest;
   readonly rootMentions = client.rootMentions;
   readonly relationScenes = client.relationScenes;
@@ -206,6 +210,7 @@ export class Engine {
   readonly onMigrationChanged = client.onMigrationChanged;
   readonly voice = client.voice;
   readonly setVoicePolish = client.setVoicePolish;
+  readonly exportVoiceSkill = client.exportVoiceSkill;
   readonly markVoice = client.markVoice;
   readonly editVoice = client.editVoice;
   readonly appearance = client.appearance;

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{Engine, lock};
-use crate::{error::EngineError, tree};
+use crate::{error::EngineError, store::Directory, tree};
 
 /// What the author asks to see: the space, a work, one of its branches or documents, or one root.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
@@ -28,6 +28,9 @@ pub enum RevealTarget {
     /// A root of a work.
     #[serde(rename_all = "camelCase")]
     Root { work_id: String, root_id: String },
+    /// A file of the space that is in no work: the voice, a skill, a note of the author's.
+    #[serde(rename_all = "camelCase")]
+    File { path: String },
 }
 
 /// The page of System Settings that the app sends the author to. The names are the app's; the
@@ -50,19 +53,40 @@ impl Engine {
     pub fn reveal_path(&self, target: &RevealTarget) -> Result<PathBuf, EngineError> {
         let state = lock(&self.state);
         let path = match target {
-            RevealTarget::Space => state.root()?.to_path_buf(),
-            RevealTarget::Work { work_id } => state.work(work_id)?,
-            RevealTarget::Branch { work_id, branch_id } => {
-                let work = state.work(work_id)?;
-                tree::resolve(&work, branch_id)
-                    .ok_or_else(|| EngineError::NotFound(branch_id.clone()))?
-            }
-            RevealTarget::Root { work_id, root_id } => root_file(&state.work(work_id)?, root_id)?,
-        };
+            RevealTarget::Space => state.root().map(Path::to_path_buf),
+            RevealTarget::Work { work_id } => state.work(work_id),
+            RevealTarget::Branch { work_id, branch_id } => state
+                .work(work_id)
+                .and_then(|work| branch_file(&work, branch_id)),
+            RevealTarget::Root { work_id, root_id } => state
+                .work(work_id)
+                .and_then(|work| root_file(&work, root_id)),
+            RevealTarget::File { path } => state.root().and_then(|root| space_file(root, path)),
+        }?;
         path.exists()
             .then_some(path.clone())
             .ok_or_else(|| EngineError::NotFound(path.display().to_string()))
     }
+}
+
+/// The file of a branch or of one of the work's documents.
+fn branch_file(work: &Path, id: &str) -> Result<PathBuf, EngineError> {
+    tree::resolve(work, id).ok_or_else(|| EngineError::NotFound(id.to_owned()))
+}
+
+/// A file of the space, which must be there as a plain file and stay inside it.
+fn space_file(root: &Path, id: &str) -> Result<PathBuf, EngineError> {
+    let relative = Path::new(id);
+    let inside = relative
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)));
+    if !inside || id.is_empty() {
+        return Err(EngineError::NotFound(id.to_owned()));
+    }
+    Directory::open(root)
+        .and_then(|space| space.open_regular(relative))
+        .map_err(|_| EngineError::NotFound(id.to_owned()))?;
+    Ok(root.join(relative))
 }
 
 /// The Markdown file of a root, which must be inside the work's `roots/` folder.
@@ -150,6 +174,28 @@ mod tests {
             })?,
             work.join("roots/iris.md")
         );
+        Ok(())
+    }
+
+    // reveal-3. A file of the space that is in no work resolves, and nothing outside the space does.
+    #[test]
+    fn a_file_of_the_space_resolves_and_nothing_outside_it_does() -> Tested {
+        let (space, engine, _work) = engine_on_a_space()?;
+        let root = fs::canonicalize(space.path())?;
+        let file = |path: &str| RevealTarget::File { path: path.into() };
+        assert_eq!(
+            engine.reveal_path(&file("outside.md"))?,
+            root.join("outside.md")
+        );
+        for path in [
+            "",
+            "/etc/hosts",
+            "../x.md",
+            "tidewater/../../x.md",
+            "gone.md",
+        ] {
+            assert!(engine.reveal_path(&file(path)).is_err(), "{path}");
+        }
         Ok(())
     }
 

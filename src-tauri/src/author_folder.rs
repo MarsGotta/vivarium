@@ -62,3 +62,49 @@ fn open_panel(create: bool) -> Option<String> {
 fn open_panel(_create: bool) -> Option<String> {
     None
 }
+
+/// Asks where to save a file with the system's panel, which starts in `folder` with `name` filled in;
+/// a debug build answers with the path `debug_variable` holds instead. The panel itself asks before it
+/// replaces a file.
+pub(crate) async fn pick_save(
+    app: &AppHandle,
+    debug_variable: &'static str,
+    name: &'static str,
+    folder: Option<String>,
+) -> tauri::Result<Option<String>> {
+    #[cfg(debug_assertions)]
+    if let Ok(path) = std::env::var(debug_variable) {
+        return Ok(Some(path));
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = debug_variable;
+    let (send, receive) = tauri::async_runtime::channel(1);
+    app.run_on_main_thread(move || {
+        let _ = send.try_send(save_panel(name, folder.as_deref()));
+    })?;
+    let mut receive = receive;
+    Ok(receive.recv().await.flatten())
+}
+
+#[cfg(target_os = "macos")]
+fn save_panel(name: &str, folder: Option<&str>) -> Option<String> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSModalResponseOK, NSSavePanel};
+    use objc2_foundation::{NSString, NSURL};
+
+    let panel = NSSavePanel::savePanel(MainThreadMarker::new()?);
+    panel.setNameFieldStringValue(&NSString::from_str(name));
+    panel.setCanCreateDirectories(true);
+    if let Some(folder) = folder {
+        panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(folder))));
+    }
+    if panel.runModal() == NSModalResponseOK {
+        return panel.URL()?.path().map(|path| path.to_string());
+    }
+    None
+}
+
+#[cfg(not(target_os = "macos"))]
+fn save_panel(_name: &str, _folder: Option<&str>) -> Option<String> {
+    None
+}

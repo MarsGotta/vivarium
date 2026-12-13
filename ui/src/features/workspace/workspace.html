@@ -42,7 +42,7 @@
     }
   }
   <vv-calendar [workId]="calendarWork()" [hidden]="!calendarOpen()" (openPart)="openCalendarPart($event)" />
-  <vv-status-bar [hidden]="focused()" (openRoot)="openViewRoot($event)" />
+  <vv-status-bar [hidden]="focused()" (openRoot)="openViewRoot($event)" (openPlace)="openPlace($event)" />
   @if (focused()) {
     <div class="focus-bottom"><ki-kbd size="sm" [keys]="focusCopy.escape" /> {{ focusCopy.back }}</div>
   }

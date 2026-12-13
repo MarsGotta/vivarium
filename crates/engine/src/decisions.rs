@@ -46,7 +46,7 @@ pub struct PlotDecision {
 }
 
 /// What kind of document a place is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum PlaceKind {
     /// A branch of the work: a part, a chapter or an episode with its plan.
@@ -55,6 +55,10 @@ pub enum PlaceKind {
     Root,
     /// One of the work's own documents: the Semilla, the tone, the outline, where we are.
     Document,
+    /// An entry of the work's notebook: a note on a revision, or what the kit keeps there.
+    Entry,
+    /// A Markdown file of the space that is none of those: the voice, the practice guide, a skill.
+    File,
 }
 
 /// One sentence that still tells a retired version.
@@ -179,23 +183,14 @@ pub(crate) fn places(
         push(
             &mut found,
             work,
-            &node.id,
-            PlaceKind::Branch,
-            name,
+            (&node.id, PlaceKind::Branch, name),
             published,
             phrases,
         );
     }
     for name in DOCUMENTS {
-        push(
-            &mut found,
-            work,
-            name,
-            PlaceKind::Document,
-            name.to_owned(),
-            false,
-            phrases,
-        );
+        let place = (name, PlaceKind::Document, name.to_owned());
+        push(&mut found, work, place, false, phrases);
     }
     for root in root_sources(work) {
         let is_decision = RootHeader::read(split(&root.source).front)
@@ -203,28 +198,135 @@ pub(crate) fn places(
         if is_decision {
             continue;
         }
-        push(
-            &mut found,
-            work,
-            &root.id,
-            PlaceKind::Root,
-            root.name.clone(),
-            false,
-            phrases,
-        );
+        let place = (root.id.as_str(), PlaceKind::Root, root.name.clone());
+        push(&mut found, work, place, false, phrases);
     }
     found
 }
 
+/// Every text of the work the team reads that still tells a version some decision replaced: the
+/// branches and the notes beside them, the work's documents, the roots and the notebook's entries.
+/// The decisions themselves are not looked at (they hold the phrases), and neither is the archive nor
+/// the canon the work imported.
+pub(crate) fn everywhere(
+    work: &Directory,
+    kit: &Kit,
+    config: &DecisionsConfig,
+) -> Vec<RetiredPlace> {
+    let decisions = plot_decisions(work, config);
+    let mut phrases: Vec<String> = decisions
+        .iter()
+        .filter(|decision| !decision.retired)
+        .flat_map(|decision| decision.retired_phrases.iter().cloned())
+        .collect();
+    phrases.sort();
+    phrases.dedup();
+    if phrases.is_empty() {
+        return Vec::new();
+    }
+    let watched: Vec<&str> = decisions
+        .iter()
+        .map(|decision| decision.id.as_str())
+        .collect();
+    let mut found = Vec::new();
+    let nodes = tree::scan_open(work, kit);
+    for (at, node) in nodes.iter().enumerate() {
+        let name = tree::trail(&nodes, at).join(" › ");
+        let published = node.shown == Some(NodeStatus::Published);
+        let kind = PlaceKind::Branch;
+        push(
+            &mut found,
+            work,
+            (&node.id, kind, name),
+            published,
+            &phrases,
+        );
+    }
+    for id in notes_beside(work, kit, &nodes) {
+        let name = id.trim_start_matches("branches/").to_owned();
+        push(
+            &mut found,
+            work,
+            (&id, PlaceKind::Branch, name),
+            false,
+            &phrases,
+        );
+    }
+    for name in DOCUMENTS {
+        let place = (name, PlaceKind::Document, name.to_owned());
+        push(&mut found, work, place, false, &phrases);
+    }
+    kept_texts(work, config, &watched, &phrases, &mut found);
+    found
+}
+
+/// The roots and the notebook's entries that tell one of the phrases, leaving out the decisions.
+fn kept_texts(
+    work: &Directory,
+    config: &DecisionsConfig,
+    watched: &[&str],
+    phrases: &[String],
+    found: &mut Vec<RetiredPlace>,
+) {
+    for root in root_sources(work) {
+        if !watched.contains(&root.id.as_str()) {
+            let place = (root.id.as_str(), PlaceKind::Root, root.name.clone());
+            push(found, work, place, false, phrases);
+        }
+    }
+    for entry in read_entries(work, config) {
+        if !watched.contains(&entry.id.as_str()) {
+            let place = (entry.id.as_str(), PlaceKind::Entry, entry.title.clone());
+            push(found, work, place, false, phrases);
+        }
+    }
+}
+
+/// The Markdown files under `branches/` that are no branch of the tree and are not archived: the
+/// notes an episode keeps beside its parts.
+fn notes_beside(work: &Directory, kit: &Kit, nodes: &[tree::Node]) -> Vec<String> {
+    let archived: Vec<String> = tree::scan_archived(work, kit)
+        .into_iter()
+        .map(|archived| archived.id)
+        .collect();
+    let mut found = Vec::new();
+    collect_notes(work, Path::new("branches"), &mut found);
+    found.sort();
+    found.retain(|id| {
+        !nodes.iter().any(|node| node.id == *id)
+            && !archived
+                .iter()
+                .any(|gone| id.starts_with(gone.trim_end_matches("branch.md")))
+            && !id.split('/').any(|part| part == "archive")
+    });
+    found
+}
+
+fn collect_notes(work: &Directory, folder: &Path, found: &mut Vec<String>) {
+    for (name, directory) in work.entries(folder).unwrap_or_default() {
+        let Some(name) = name.to_str().filter(|name| !name.starts_with('.')) else {
+            continue;
+        };
+        let path = folder.join(name);
+        if directory {
+            collect_notes(work, &path, found);
+        } else if name.ends_with(".md")
+            && let Some(id) = path.to_str()
+        {
+            found.push(id.to_owned());
+        }
+    }
+}
+
+/// Adds a place to `found` when it tells one of the phrases; `place` is its id, kind and name.
 fn push(
     found: &mut Vec<RetiredPlace>,
     work: &Directory,
-    id: &str,
-    kind: PlaceKind,
-    name: String,
+    place: (&str, PlaceKind, String),
     published: bool,
     phrases: &[String],
 ) {
+    let (id, kind, name) = place;
     let Some(hits) = hits_in(work, id, phrases).filter(|hits| !hits.is_empty()) else {
         return;
     };

@@ -167,7 +167,13 @@ fn the_texto_breve_has_texts_with_scenes_and_optional_sections() -> Test {
     assert!(text.publishable && text.has_scenes && !text.verse);
     let section = data.kit.node_type("seccion").ok_or("no section")?;
     assert!(section.groups && !section.publishable);
-    assert_eq!(section.children, ["texto"]);
+    assert_eq!(section.children, ["texto", "texto-en-lineas"]);
+    // The text in lines is the same text with its line breaks shown as the author wrote them.
+    let lined = data
+        .kit
+        .node_type("texto-en-lineas")
+        .ok_or("no text in lines")?;
+    assert!(lined.publishable && lined.has_scenes && lined.verse);
     Ok(())
 }
 

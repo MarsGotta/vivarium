@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton, KiProgress, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
+import type { PlaceKind } from '../../engine/bindings';
 import { ConnectionsStore } from '../../state/connections.store';
 import { ConsistencyStore } from '../../state/consistency.store';
 import { ChatStore } from '../../state/chat.store';
@@ -26,6 +27,7 @@ import { ProjectHealth } from '../metrics';
 })
 export class StatusBar {
   readonly openRoot = output<string>();
+  readonly openPlace = output<{ kind: PlaceKind; id: string }>();
   readonly closingCycle = input(false);
   readonly closeReady = input(false);
   protected readonly closeCopy = es.cycleClose;

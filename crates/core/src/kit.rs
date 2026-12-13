@@ -250,6 +250,13 @@ pub struct BringIn {
     /// Titles of the section of a file of the bible that says who knows what, one entry of the notebook for
     /// each row of its table.
     pub knowledge_sections: Vec<String>,
+    /// Titles of the sections of a file of relationships that are about the document itself, not about
+    /// the story: they stay in the archived file.
+    pub document_sections: Vec<String>,
+    /// The words that say a decision is only proposed («propuesta», «por confirmar»).
+    pub proposal_words: Vec<String>,
+    /// The state a proposed decision has in the notebook.
+    pub proposal_state: String,
     /// Titles of the section of a guide that holds the rules the author already decided, one decision of the
     /// notebook for each row of its table.
     pub decided_sections: Vec<String>,

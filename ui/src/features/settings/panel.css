@@ -78,3 +78,7 @@
 .line ki-button {
   flex: none;
 }
+
+.export-hint {
+  display: block;
+}

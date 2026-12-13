@@ -1,8 +1,9 @@
 //! Settings, the voice, dictation, connections and project health.
 
 use super::{Reply, blocking, connections};
+use crate::author_folder;
 use crate::dictation::Dictation;
-use tauri::State;
+use tauri::{AppHandle, State};
 use vivarium_engine::{ApiError, ErrorCode};
 use vivarium_engine::{
     Appearance, ClaudeStatus, CodexStatus, DictationModel, DictationSettings, Engine, EngineError,
@@ -36,6 +37,8 @@ area! {
     live_health,
     codex_setup,
     show_root_in_main,
+    show_place_in_main,
+    export_voice_skill,
     rebuild_index,
     resolve_alias,
     recover_file,
@@ -269,4 +272,55 @@ fn show_root_in_main(app: tauri::AppHandle, work_id: String, root_id: String) ->
         serde_json::json!({ "workId": work_id, "rootId": root_id }),
     )
     .map_err(io)
+}
+
+/// Brings the main window to the front and tells it to open a place of a work: a part, a document, a
+/// root or a note of the notebook. The Settings window has no work of its own.
+#[tauri::command]
+fn show_place_in_main(
+    app: tauri::AppHandle,
+    work_id: String,
+    kind: vivarium_engine::PlaceKind,
+    id: String,
+) -> Reply<()> {
+    use tauri::{Emitter, Manager};
+
+    let io = |error: tauri::Error| ApiError {
+        code: ErrorCode::Io,
+        detail: Some(error.to_string()),
+    };
+    if let Some(window) = app.get_webview_window("main") {
+        window.set_focus().map_err(io)?;
+    }
+    app.emit_to(
+        "main",
+        "open-place",
+        serde_json::json!({ "workId": work_id, "kind": kind, "id": id }),
+    )
+    .map_err(io)
+}
+
+/// Asks the author where to save her voice as a skill and writes it there. `None` when she closed
+/// the panel.
+#[tauri::command]
+async fn export_voice_skill(
+    app: AppHandle,
+    engine: State<'_, Engine>,
+) -> Reply<Option<vivarium_engine::VoiceSkillReceipt>> {
+    let downloads = tauri::Manager::path(&app)
+        .download_dir()
+        .ok()
+        .and_then(|path| path.into_os_string().into_string().ok());
+    let picked = author_folder::pick_save(&app, "VIVARIUM_DEBUG_SAVE_SKILL", "SKILL.md", downloads)
+        .await
+        .map_err(|error| EngineError::Io(error.to_string()).to_api())?;
+    let Some(target) = picked else {
+        return Ok(None);
+    };
+    blocking(&engine, move |engine| {
+        engine
+            .export_voice_skill(std::path::Path::new(&target))
+            .map(Some)
+    })
+    .await
 }

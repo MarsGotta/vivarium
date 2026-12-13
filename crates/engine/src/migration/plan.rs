@@ -310,8 +310,9 @@ fn file_item(found: &Found, kind: BibleKind, kit: &Kit) -> BibleItem {
     BibleItem {
         id: format!("bible:{}", found.rel),
         file: found.rel.clone(),
-        title: heading(text)
-            .or_else(|| front_field(text, "title"))
+        // The name the file gives itself: its `title:`, else its first heading, else its file name.
+        title: front_field(text, "title")
+            .or_else(|| heading(text))
             .unwrap_or_else(|| stem(&found.rel)),
         kind,
         body: None,
@@ -586,43 +587,58 @@ fn relation_sections(
             continue;
         }
         let text = found.text.as_deref().unwrap_or_default();
-        // Level three and below: a file that keeps a relationship under each of its own level-two headings
-        // is the kind the author's list of relationships is proposed from.
-        let sections: Vec<BibleItem> = sections(text, 0)
-            .into_iter()
+        let all = sections(text, 0);
+        // A file that keeps a relationship under each of its own level-two headings is the kind the author's
+        // list of relationships is proposed from. One with pairs below its level-two headings is structured:
+        // every section of it that says something becomes a root.
+        let structured = all.iter().any(|section| {
+            section.depth >= 3 && listed_characters(&section.title, known).is_some()
+        });
+        if !structured {
+            continue;
+        }
+        let made_here: Vec<BibleItem> = all
+            .iter()
             .enumerate()
-            .filter(|(_, section)| section.depth >= 3)
+            .filter(|(_, section)| section.depth >= 2)
             .filter(|(_, section)| !is_knowledge_section(&section.title, kit))
-            .filter_map(|(n, section)| listed_section(found, n, &section, record, known))
+            .filter(|(_, section)| !is_document_section(&section.title, kit))
+            .filter_map(|(n, section)| listed_section(found, n, &all, section, record, known))
             .collect();
-        if !sections.is_empty() {
+        if !made_here.is_empty() {
             item.kind = BibleKind::Cast;
-            made.extend(sections);
+            made.extend(made_here);
         }
     }
     made
 }
 
-/// What a section that lists known characters is: the relationship between two, or a reference.
+/// What a section is: the relationship between two known characters, or else a reference. A section whose own
+/// text says nothing, because it only holds other sections, makes nothing.
 fn listed_section(
     found: &Found,
     n: usize,
+    all: &[Section],
     section: &Section,
     record: &Record,
     known: &[Vec<String>],
 ) -> Option<BibleItem> {
     let text = found.text.as_deref().unwrap_or_default();
+    let own = own_body(section, all);
+    if text[own.0..own.1].trim().is_empty() {
+        return None;
+    }
     let id = format!("bible:{}#{n}", found.rel);
-    let (kind, between) = match listed_characters(&section.title, known)? {
-        Listed::Pair(first, second) => (BibleKind::Relationship, vec![first, second]),
-        Listed::Group => (BibleKind::Reference, Vec::new()),
+    let (kind, between) = match listed_characters(&section.title, known) {
+        Some(Listed::Pair(first, second)) => (BibleKind::Relationship, vec![first, second]),
+        _ => (BibleKind::Reference, Vec::new()),
     };
     Some(BibleItem {
         kind: record.kind(&id).unwrap_or(kind),
         id,
         file: found.rel.clone(),
         title: section.title.clone(),
-        body: Some(trimmed(text, section.body)),
+        body: Some(trimmed(text, own)),
         section: true,
         between,
         know: Vec::new(),
@@ -634,6 +650,27 @@ fn listed_section(
         root: None,
         fallback: None,
     })
+}
+
+/// What a section says itself: its text up to the first section inside it.
+fn own_body(section: &Section, all: &[Section]) -> Span {
+    let end = all
+        .iter()
+        .filter(|inner| inner.depth > section.depth && inner.heading.0 >= section.body.0)
+        .filter(|inner| inner.heading.1 <= section.body.1)
+        .map(|inner| inner.heading.0)
+        .min()
+        .unwrap_or(section.body.1);
+    (section.body.0, end)
+}
+
+/// Whether a section is about the document itself, as the kit says: it stays in the archived file.
+fn is_document_section(title: &str, kit: &Kit) -> bool {
+    let title = fold(title);
+    kit.bring_in
+        .document_sections
+        .iter()
+        .any(|word| title.starts_with(&fold(word)))
 }
 
 /// Whether a section says who knows what: its table is made of notebook entries, one for each row.
@@ -1035,6 +1072,7 @@ struct Facts {
 }
 
 /// The place in the file of a branch of a file that holds many.
+#[derive(Clone)]
 struct Place {
     id: String,
     dir: String,
@@ -1056,6 +1094,9 @@ struct Layout<'a> {
     dirs: BTreeSet<String>,
     /// How many pieces of each type that opens with a word of its own («Víspera») the files hold so far.
     openings: BTreeMap<String, u32>,
+    /// The chapters made, by number: where they are and the file they come from, for the parts the guide
+    /// lists and the manuscript does not have.
+    chapters_made: BTreeMap<u32, (Place, String)>,
 }
 
 /// The piece of the work a heading opens, as the rows of the guide name it.
@@ -1501,6 +1542,10 @@ impl Layout<'_> {
             chapter: facts.chapter,
             label: facts.label,
         };
+        if let Some(number) = place.chapter.filter(|_| self.holds_parts(&facts.level)) {
+            self.chapters_made
+                .insert(number, (place.clone(), found.rel.clone()));
+        }
         if lone {
             self.implicit_part(found, node, &place, &mut walk.notes);
         } else if !node.notes.is_empty() {
@@ -1519,6 +1564,86 @@ impl Layout<'_> {
             n += 1;
         }
         chosen
+    }
+
+    /// Whether a level is the one that holds parts of the text, such as a chapter.
+    fn holds_parts(&self, level: &str) -> bool {
+        self.kit.node_type(level).is_some_and(|kind| kind.groups)
+            && self
+                .kit
+                .suggested_inside(level)
+                .iter()
+                .any(|below| below.has_scenes)
+    }
+
+    /// The parts the guide lists for a chapter that the manuscript does not have, as empty drafts in their
+    /// place, with the day they are due and who tells them.
+    fn fill_parts(&mut self) {
+        let wanted: Vec<(u32, u32)> = self
+            .rows
+            .iter()
+            .filter(|row| row.labelled && row.opening.is_none())
+            .filter_map(|row| Some((row.chapter, row.part?)))
+            .collect();
+        for (number, part) in wanted {
+            let Some((place, source)) = self.chapters_made.get(&number).cloned() else {
+                continue;
+            };
+            let there = self.has_part(&place, part);
+            let implicit_first = part == 1
+                && self
+                    .out
+                    .iter()
+                    .any(|branch| branch.legacy == format!("{}.0", place.id));
+            if !there && !implicit_first {
+                self.empty_part(&place, &source, part);
+            }
+        }
+    }
+
+    /// Whether a chapter has the part already, from a heading or as the whole of a chapter without parts.
+    fn has_part(&self, place: &Place, part: u32) -> bool {
+        self.out.iter().any(|branch| {
+            (branch.level == "part"
+                && branch.order == part
+                && branch.parent.as_deref() == Some(place.id.as_str()))
+                || branch.legacy == format!("{}.{part}", place.id)
+        })
+    }
+
+    /// One empty draft part of a chapter.
+    fn empty_part(&mut self, place: &Place, source: &str, part: u32) {
+        let id = format!("{}.{part}", place.id);
+        let label = part_label(self.kit, part);
+        let title = self.record.name_of(&format!("branches:{id}"), &label);
+        let mut chain = vec![id.clone()];
+        chain.extend(place.chain.clone());
+        let slot = Slot {
+            opening: None,
+            chapter: place.chapter,
+            part: Some(part),
+        };
+        let (published, hint) = self.published(&chain, None, &slot);
+        let (state, planned) = self.standing(&chain, &published, &slot);
+        self.out.push(Branch {
+            state,
+            planned,
+            narrator: self.teller(&slot),
+            opening: false,
+            legacy: id,
+            level: "part".to_owned(),
+            title,
+            label,
+            order: part,
+            target: format!("{}/part-{part}.md", place.dir),
+            made: BranchMade::Slice {
+                source: source.to_owned(),
+                spans: Vec::new(),
+            },
+            parent: Some(place.id.clone()),
+            published,
+            hint,
+        });
     }
 
     /// A chapter that holds no parts is one part: its text is the part's.
@@ -1593,6 +1718,7 @@ pub(crate) fn manuscript(scan: &Scan, record: &Record, kit: &Kit) -> Manuscript 
         by_parent: BTreeMap::new(),
         dirs: BTreeSet::new(),
         openings: BTreeMap::new(),
+        chapters_made: BTreeMap::new(),
     };
     for part in scan.of(Role::Part) {
         let parts: Vec<&str> = part.rel.split('/').collect();
@@ -1618,6 +1744,7 @@ pub(crate) fn manuscript(scan: &Scan, record: &Record, kit: &Kit) -> Manuscript 
         }
         layout.part(part, &folder, parent, chain);
     }
+    layout.fill_parts();
     let mut branches = layout.out;
     containers_follow_their_parts(&mut branches);
     Manuscript {

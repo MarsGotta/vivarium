@@ -1146,7 +1146,7 @@ export interface FolderPreview { path: string, folder: string, keepsVersions: bo
 
 export interface SpaceChoice { folder: string, name: string | null, versions: boolean, }
 
-export type RevealTarget = { "kind": "space" } | { "kind": "work", workId: string, } | { "kind": "branch", workId: string, branchId: string, } | { "kind": "root", workId: string, rootId: string, };
+export type RevealTarget = { "kind": "space" } | { "kind": "work", workId: string, } | { "kind": "branch", workId: string, branchId: string, } | { "kind": "root", workId: string, rootId: string, } | { "kind": "file", path: string, };
 
 export type SystemPane = "microphone" | "spokenContent";
 
@@ -1789,6 +1789,12 @@ log: VoiceLog[],
  * The voice proposals that closes left undecided, newest first.
  */
 pending: VoicePending[], }
+
+export interface VoiceSkillReceipt {
+/**
+ * The file written, as the system names it.
+ */
+path: string, }
 
 export interface TogetherReason {
 /**
@@ -2478,7 +2484,45 @@ end: number,
  */
 branchId: string, }
 
-export type PlaceKind = "branch" | "root" | "document";
+export type PlaceKind = "branch" | "root" | "document" | "entry" | "file";
+
+export type LinkProblemKind = "missingFile" | "missingHeading";
+
+export interface BrokenLink {
+/**
+ * What the link says.
+ */
+text: string,
+/**
+ * Where it points, exactly as written.
+ */
+target: string,
+/**
+ * What is wrong.
+ */
+kind: LinkProblemKind, }
+
+export interface LinkFile {
+/**
+ * The work the file belongs to, when it belongs to one.
+ */
+workId: string | null,
+/**
+ * The file's id in its work, or its path in the space when `kind` is `file`.
+ */
+id: string,
+/**
+ * What kind of place it is: it says how the screen opens it.
+ */
+kind: PlaceKind,
+/**
+ * The file's path in the space.
+ */
+name: string,
+/**
+ * Its broken links, in the order of the text.
+ */
+problems: BrokenLink[], }
 
 export interface RetiredHit {
 /**

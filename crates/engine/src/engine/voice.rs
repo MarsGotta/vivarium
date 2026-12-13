@@ -5,7 +5,7 @@ use vivarium_core::{Passage, field, split};
 use super::{Engine, lock};
 use crate::ai;
 use crate::error::EngineError;
-use crate::payload::{VoiceChange, VoiceToward, VoiceView};
+use crate::payload::{VoiceChange, VoiceSkillReceipt, VoiceToward, VoiceView};
 use crate::tree::{self, Node};
 use crate::{store, voice};
 
@@ -149,6 +149,49 @@ impl Engine {
             }
         }
         Some(chapters)
+    }
+
+    /// Writes the author's voice as a skill file where she chose, which must be outside the space:
+    /// `SKILL.md` with the voice's name and use in its front matter, the voice as she keeps it and the
+    /// log as its «Registro». Nothing in the space changes.
+    ///
+    /// # Errors
+    /// When the app was not launched on a space, the space has no voice yet, the place is inside the
+    /// space, or the file cannot be written.
+    pub fn export_voice_skill(&self, target: &Path) -> Result<VoiceSkillReceipt, EngineError> {
+        let state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        let space = store::Directory::open(&root)?;
+        if voice::blocked(&root) {
+            return Err(EngineError::NotFound("the voice".to_owned()));
+        }
+        let (current, log) = self
+            .voice_kinds_of(&root)
+            .into_iter()
+            .find_map(|kind| voice::skill_sources(&space, &kind.id).transpose())
+            .transpose()?
+            .ok_or_else(|| EngineError::NotFound("the voice".to_owned()))?;
+        let author =
+            crate::space::display_name(&root).unwrap_or_else(|| crate::space::folder_name(&root));
+        let text = voice::skill_text(&author, &current, log.as_deref());
+        let parent = target
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty());
+        let inside = parent
+            .and_then(|parent| std::fs::canonicalize(parent).ok())
+            .is_none_or(|parent| parent.starts_with(&root));
+        if inside || target.file_name().is_none() {
+            return Err(EngineError::Invalid(
+                "the skill is saved outside the space".to_owned(),
+            ));
+        }
+        state
+            .store
+            .write_output(target, text.as_bytes())
+            .map_err(super::refused)?;
+        Ok(VoiceSkillReceipt {
+            path: target.display().to_string(),
+        })
     }
 
     /// Turns "Polish my voice" on or off.

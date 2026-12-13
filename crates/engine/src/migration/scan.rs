@@ -316,9 +316,10 @@ fn kept_by_git(folder: &Path) -> Option<BTreeSet<String>> {
 }
 
 /// Whether a name at the top of the space is one the conversion never touches nor reads: the author's social
-/// and brand folders, her saved versions and the file that tells her agents how to work.
+/// Whether a name at the top of the space holds historical copies that stay byte for byte as they are: her
+/// saved versions. Every other Markdown file of the space only has its link targets followed.
 pub(crate) fn untouched(name: &str, at_top: bool) -> bool {
-    at_top && (OUTSIDE.contains(&name) || matches!(name, "AGENTS.md" | "CLAUDE.md"))
+    at_top && name == "output"
 }
 
 /// A name in its composed form, which is how every name is compared.

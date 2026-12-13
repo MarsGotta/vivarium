@@ -4,7 +4,7 @@ use super::{Reply, blocking};
 use tauri::State;
 use vivarium_engine::{
     CloseDecision, CloseProposal, DecisionReport, Engine, Notebook, NotebookEdit, NotebookEntry,
-    OutlineReference, OutlineStructure, PlotDecision, RetiredFinding, ReviewStage,
+    OutlineReference, OutlineStructure, PlotDecision, RetiredFinding, RetiredPlace, ReviewStage,
 };
 
 area! {
@@ -16,6 +16,8 @@ area! {
     plot_decisions,
     decision_report,
     branch_retired,
+    retired_everywhere,
+    broken_links,
     propagation,
     run_propagation,
     decide_propagation,
@@ -100,6 +102,21 @@ async fn branch_retired(
         engine.branch_retired(&work_id, &branch_id)
     })
     .await
+}
+
+/// Every text of a work that still tells a version a decision replaced, by document.
+#[tauri::command]
+async fn retired_everywhere(
+    engine: State<'_, Engine>,
+    work_id: String,
+) -> Reply<Vec<RetiredPlace>> {
+    blocking(&engine, move |engine| engine.retired_everywhere(&work_id)).await
+}
+
+/// Every file of the space with a link to a file or a heading that is not there.
+#[tauri::command]
+async fn broken_links(engine: State<'_, Engine>) -> Reply<Vec<vivarium_engine::LinkFile>> {
+    blocking(&engine, |engine| engine.broken_links()).await
 }
 
 #[tauri::command]

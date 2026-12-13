@@ -2,7 +2,7 @@
 //! here asks a model; the proposals that change those places live in `propagation`.
 
 use super::Engine;
-use crate::decisions::{self, DecisionReport, PlotDecision, RetiredFinding};
+use crate::decisions::{self, DecisionReport, PlotDecision, RetiredFinding, RetiredPlace};
 use crate::error::EngineError;
 use crate::store::Directory;
 
@@ -49,6 +49,19 @@ impl Engine {
         }
         Ok(crate::kit::decisions(self.kit_for(work.path()))
             .map(|config| decisions::findings_in(&work, &config, branch_id))
+            .unwrap_or_default())
+    }
+
+    /// Every text of the work the team reads that still tells a version a decision replaced, by
+    /// document, with each sentence. Nothing asks a model and nothing is written.
+    ///
+    /// # Errors
+    /// When the work is not there.
+    pub fn retired_everywhere(&self, work_id: &str) -> Result<Vec<RetiredPlace>, EngineError> {
+        let work = Directory::open(&self.work(work_id)?)?;
+        let kit = self.kit_for(work.path());
+        Ok(crate::kit::decisions(kit)
+            .map(|config| decisions::everywhere(&work, kit, &config))
             .unwrap_or_default())
     }
 }
