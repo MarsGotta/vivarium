@@ -59,6 +59,8 @@ mod style;
 mod style_tests;
 mod tree_actions;
 #[cfg(test)]
+mod tree_delete_tests;
+#[cfg(test)]
 mod tree_edit_tests;
 #[cfg(test)]
 mod types_tests;
@@ -2406,6 +2408,7 @@ fn branch_node(nodes: &[Node], index: usize, kit: &Kit) -> BranchNode {
         number_text: node.number_text(),
         typed: node.typed,
         headless: node.headless,
+        folder: node.dir.is_some(),
         publishable: kit.is_publishable(&node.level.id),
         id: node.id.clone(),
         parent_id: node.parent.map(|at| nodes[at].id.clone()),
@@ -2413,7 +2416,11 @@ fn branch_node(nodes: &[Node], index: usize, kit: &Kit) -> BranchNode {
         level: TypeInfo::from(&node.level),
         label: node.label.clone(),
         status: node.shown,
-        container: node.dir.is_some(),
+        // A row shows its arrow only while something is inside it right now: a folder whose branches
+        // were all archived holds none, so it reads as a leaf until another is added. Nodes are in tree order: the first child follows its parent.
+        container: nodes
+            .get(index + 1)
+            .is_some_and(|next| next.parent == Some(index)),
         movable: tree::movable(nodes, index),
         planned: node.planned.clone().filter(|_| {
             node.saved_status != Some(vivarium_core::Status::Stable)

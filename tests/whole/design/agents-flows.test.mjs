@@ -178,7 +178,7 @@ for (const [appearance, prefix] of MODES) {
   });
 
   test(`undo-1 · the card after a decision matches MenusEscribir in ${appearance}`, async () => {
-    const board = await drawn(prefix, 'MenusEscribir', 1980);
+    const board = await drawn(prefix, 'MenusEscribir', 2400);
     try {
       const card = `(node) => { const pick = (item, keys) => keys.map((key) => getComputedStyle(item)[key]); return { box: pick(node, ['backgroundColor', 'borderTopColor', 'borderTopWidth', 'borderRadius', 'paddingTop', 'rowGap']), status: pick(node.querySelector('span'), ['color', 'fontSize', 'columnGap']), icon: pick(node.querySelector('ki-icon'), ['width', 'height']), button: [...node.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size')]) }; }`;
       const expected = await board.evaluate(`(${card})([...document.querySelectorAll('p.vv-eyebrow')].find((item) => item.textContent.startsWith('Propuesta · Secreto')).parentElement)`);

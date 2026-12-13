@@ -88,9 +88,14 @@ async function check() {
       'read_decisions', 'read_knowledge', 'read_notebook', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_skill', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon']);
   if (config.failure === 'hold') await untilReleased();
   const branch = args.at(-1).match(/branch id "([^"]+)"/)[1];
-  const call = async (name, arguments_ = {}) => {
+  let uses = 0;
+  // Claude reports each tool call in its stream, as the real CLI does; a tool the engine has no stage for cuts the run.
+  const call = async (name, arguments_ = {}, { refused = false } = {}) => {
+    const id = `toolu_${++uses}`;
+    if (cli === 'claude') log({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: `mcp__vivarium__${name}`, input: arguments_ }] } });
     const reply = await mcp('tools/call', { name, arguments: arguments_ });
-    assert.ok(!reply.isError, reply.content[0].text);
+    if (cli === 'claude') log({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: reply.isError === true }] } });
+    assert.equal(reply.isError === true, refused, reply.content[0].text);
     return reply.content[0].text;
   };
   // The check's copy-editing pass: only the norm lens, with the passages the fixed rules report left alone.
@@ -128,6 +133,9 @@ async function check() {
     assert.ok(later > checked);
   }
   await call('query_graph');
+  // The author's skills are read when they fit; a skill that is not there is refused and the check goes on.
+  await call('list_skills');
+  await call('read_skill', { name: 'no-existe' }, { refused: true });
   await call('begin_lens', { lens: 'continuity' });
   for (let again = config.failure === 'duplicate' ? 2 : 1; again > 0; again--) {
     await call('propose_comment', { branch, quote: config.quote, label: 'continuidad', root: config.root, rationale: config.rationale });

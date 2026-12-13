@@ -27,6 +27,8 @@ pub struct Labels {
     pub work_kind: Option<String>,
     /// The name of the whole space (`espacio`), in the marker of the space or its index.
     pub space: Option<String>,
+    /// The links the file declares to other roots (`vinculos`), each one «Name: label».
+    pub bonds: Vec<String>,
 }
 
 impl Labels {
@@ -59,6 +61,14 @@ fn many(node: &Yaml<'_>) -> Vec<String> {
     match node {
         Yaml::Sequence(items) => items.iter().filter_map(one).collect(),
         other => one(other).map(|text| names(&text)).unwrap_or_default(),
+    }
+}
+
+/// The strings of a list as they are: a link is «Name: label», and the label may hold commas.
+fn links_list(node: &Yaml<'_>) -> Vec<String> {
+    match node {
+        Yaml::Sequence(items) => items.iter().filter_map(one).collect(),
+        other => one(other).into_iter().collect(),
     }
 }
 
@@ -99,6 +109,7 @@ pub fn read_labels(text: &str) -> Labels {
             .and_then(one)
             .map(|kind| kind.to_lowercase()),
         space: get("espacio").and_then(one),
+        bonds: get("vinculos").map(links_list).unwrap_or_default(),
     }
 }
 
@@ -316,6 +327,18 @@ mod tests {
         assert_eq!(labels.kind.as_deref(), Some("relación"));
         assert_eq!(labels.between, ["Anya Butler", "Elise Zakaria"]);
         assert_eq!(labels.aliases, ["Anya", "Butler"]);
+    }
+
+    #[test]
+    fn the_links_a_file_declares_are_read_as_they_are_written() {
+        let text = "---\nvivarium:\n  vinculos: [\"Elise Zakaria: vive aquí, y vuelve\", \"Anya Butler: la visita\"]\n---\n";
+        assert_eq!(
+            read_labels(text).bonds,
+            [
+                "Elise Zakaria: vive aquí, y vuelve",
+                "Anya Butler: la visita"
+            ]
+        );
     }
 
     #[test]

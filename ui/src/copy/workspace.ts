@@ -13,6 +13,8 @@ export const workspaceCopy = {
     spaceLabel: 'Biblioteca · {space}',
     navigatorToggle: 'Mostrar u ocultar el navegador',
     panelToggle: 'Mostrar u ocultar el panel',
+    back: 'Atrás',
+    backTip: 'Atrás (⌘[)',
   },
   cycle: {
     toolbar: 'Ciclo {of}',
@@ -135,8 +137,10 @@ export const workspaceCopy = {
     publish: 'Marcar como {published}…',
     reveal: 'Mostrar en el Finder',
     archive: 'Archivar…',
+    delete: 'Eliminar…',
     needsAi: 'Necesita una IA conectada · Ajustes › Conexiones',
     blockedPublished: 'Lo publicado no se archiva',
+    blockedPublishedDelete: 'Lo publicado no se elimina',
     blockedInside: 'Dentro hay algo publicado',
     outputs: 'Preparar HTML y PDF…',
     revealFailed: 'No se ha encontrado en el disco.',
@@ -149,6 +153,13 @@ export const workspaceCopy = {
     cancel: 'Cancelar',
     failed: 'No se ha podido renombrar. Vuelve a intentarlo.',
   },
+  // The title of a branch or a root, changed where it is shown: the same name the tree's «Renombrar» gives.
+  editableTitle: {
+    change: 'Cambiar el título',
+    field: 'Título',
+    empty: 'El título no puede quedarse vacío. Escribe uno o pulsa Esc para dejarlo como estaba.',
+    failed: 'No se ha podido cambiar el título. Vuelve a intentarlo.',
+  },
   branchType: {
     title: 'Tipo de {label}',
     hint: 'El tipo decide qué hace Vivarium con esta rama: si lleva número, si se publica, si lleva el plan. El texto no cambia.',
@@ -157,6 +168,17 @@ export const workspaceCopy = {
     cancel: 'Cancelar',
     failed: 'No se ha podido cambiar el tipo. Vuelve a intentarlo.',
     published: 'Lo publicado conserva su tipo.',
+  },
+  branchDelete: {
+    title: '¿Eliminar {article} {label}?',
+    // Says what goes: its file, or its whole folder with what it holds; the copy stays in the history.
+    body: 'Se borra del árbol y de tu carpeta. Antes se guarda una copia en el historial de versiones, por si la necesitas.',
+    holds: { one: 'Se borra con la pieza que contiene.', many: 'Se borra con las {count} piezas que contiene.' },
+    confirm: 'Eliminar',
+    cancel: 'Cancelar',
+    failed: 'No se ha podido eliminar y no se ha tocado nada. Vuelve a intentarlo.',
+    deleted: { masculine: 'eliminado', feminine: 'eliminada' } satisfies ByGender,
+    toast: '{Label} {deleted}. La copia queda en el historial.',
   },
   branchArchive: {
     title: '¿Archivar {article} {label}?',

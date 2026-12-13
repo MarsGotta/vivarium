@@ -26,7 +26,7 @@
               (keydown.escape)="roots.busy() ? null : roots.leave()" spellcheck="false" autocorrect="off" autocapitalize="off" required /></h1>
           </form>
         } @else {
-          <h1>{{ roots.view()?.summary?.name }}</h1>
+          <vv-editable-title [text]="roots.view()?.summary?.name ?? ''" [editable]="!roots.busy()" [save]="renameRoot" />
         }
       </header>
       @if (actionsFor(); as target) {

@@ -48,6 +48,14 @@ struct Staged {
 }
 
 impl Store {
+    /// Holds the bytes of files about to be deleted so the next version records them, whether or not
+    /// the history had them yet: what is deleted always has a copy there.
+    pub(crate) fn keep_copies(&mut self, work: &Directory, files: &[(PathBuf, Vec<u8>)]) {
+        for (path, bytes) in files {
+            self.remember(SavedFile::new(&work.path().join(path), bytes.clone()));
+        }
+    }
+
     pub(crate) fn reorder(
         &mut self,
         work: &Directory,
@@ -295,6 +303,9 @@ fn managed_path(path: &Path) -> bool {
     if let Some(path) = path.to_str()
         && crate::tree::valid_id(path)
     {
+        return true;
+    }
+    if crate::roots::is_root_file(path) {
         return true;
     }
     ["leaves", "comment-anchors", "comment-decisions"]

@@ -22,7 +22,7 @@ const SIZES = {
   row: 816,
   statusBar: 32,
   widthTolerance: 1,
-  column: { width: 640, top: 56 },
+  column: { width: 720, top: 56 },
   title: { text: 'Parte (II)', family: 'Literata', size: 30, lineHeight: 40, weight: 500 },
   prose: { family: 'Literata', size: 18, lineHeight: 1.7 },
   statusText: { size: 12 },
@@ -59,7 +59,7 @@ async function measureAppearance({ artboard, appearance, colors, id }) {
   }
 }
 
-test('writing-19 · in the light appearance at 1440×900, part 2 measures as drawn: regions 52/816/32, widths of SinIA, a 640-point column 56 below the top, Literata 30/40/500 and 18/1.7, and the light colors', async () => {
+test('writing-19 · in the light appearance at 1440×900, part 2 measures as drawn: regions 52/816/32, widths of SinIA, a 720-point column 56 below the top, Literata 30/40/500 and 18/1.7, and the light colors', async () => {
   await measureAppearance({ artboard: 'SinIA', appearance: 'Light', colors: LIGHT, id: 'writing-19' });
 });
 

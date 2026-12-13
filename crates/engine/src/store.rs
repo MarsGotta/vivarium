@@ -792,6 +792,14 @@ pub(crate) fn signal_publish_hold(path: &Path) -> io::Result<()> {
     create_new(CWD, path, b"held")
 }
 
+/// Makes a file with these bytes when nothing is there; what is there is left as it is.
+pub(crate) fn create_if_absent(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    match create_new(CWD, path, bytes) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        other => other,
+    }
+}
+
 /// Removes a folder when nothing is in it; a folder with anything inside stays.
 pub(crate) fn remove_empty_dir(path: &Path) -> io::Result<bool> {
     match fs::remove_dir(path) {

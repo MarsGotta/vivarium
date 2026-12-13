@@ -33,6 +33,7 @@ area! {
     save_work_type,
     remove_work_type,
     archive_branch,
+    delete_branch,
     restore_branch,
     branch_preparation,
     confirm_close,
@@ -273,6 +274,19 @@ async fn archive_branch(
 ) -> Reply<TreeEdit> {
     blocking(&engine, move |engine| {
         engine.archive_branch(&work_id, &branch_id, &shell::decision_date())
+    })
+    .await
+}
+
+/// Deletes a branch that is not published, and all it holds; the version history keeps a copy.
+#[tauri::command]
+async fn delete_branch(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+) -> Reply<TreeEdit> {
+    blocking(&engine, move |engine| {
+        engine.delete_branch(&work_id, &branch_id)
     })
     .await
 }

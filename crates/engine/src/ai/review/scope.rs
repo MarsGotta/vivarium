@@ -174,7 +174,7 @@ impl Scope {
         )
     }
 
-    pub(super) fn outcome(&self, stage: ReviewStage, cancelled: bool) -> ReviewStage {
+    pub(in crate::ai) fn outcome(&self, stage: ReviewStage, cancelled: bool) -> ReviewStage {
         let activity = lock(&self.activity);
         match stage {
             _ if cancelled => ReviewStage::Cancelled,

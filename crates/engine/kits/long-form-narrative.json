@@ -539,6 +539,8 @@
     "dateColumns": ["Fecha", "Día"],
     "pointOfViewColumns": ["Punto de vista"],
     "noteLabels": ["Guía", "Lo que mueve", "Propuesta", "Retocad", "Ajustado", "Rehecho", "Rehecha", "Reescrito", "Añadido", "Cambios", "Primera vuelta", "Segunda vuelta", "Tercera vuelta", "Para que lo mires", "Nota", "Inventado", "Decidido", "Sale de"],
+    "knowledgeSections": ["Quién sabe qué"],
+    "decidedSections": ["Reglas ya decididas", "Reglas decididas"],
     "guideWords": ["guia", "guía", "readme", "estado"],
     "bibleHints": [
       { "words": ["escaleta", "outline"], "kind": "outline" },

@@ -35,6 +35,10 @@
   color: var(--vv-ink-3);
 }
 
+.disclosure.none {
+  visibility: hidden;
+}
+
 .folder-icon {
   color: var(--vv-moss);
 }

@@ -1,0 +1,39 @@
+// Plain TypeScript, no framework: the places the author has been in an open work, so that «Atrás» can walk back through them.
+
+/** A view of the work that stands in place of the writing row. */
+export type ViewName = 'map' | 'timeline' | 'canon' | 'calendar' | 'metrics-roots' | 'metrics-craft';
+
+/** One screen of the work: a view, a branch in the editor, a root's page or the notebook. */
+export type Place =
+  | { readonly kind: 'view'; readonly view: ViewName }
+  | { readonly kind: 'branch'; readonly id: string }
+  | { readonly kind: 'root'; readonly id: string }
+  | { readonly kind: 'notebook' };
+
+/** The most places kept: the oldest go first. */
+export const REMEMBERED = 40;
+
+export function samePlace(a: Place | null, b: Place | null): boolean {
+  if (a === null || b === null) return a === b;
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'view' && b.kind === 'view') return a.view === b.view;
+  if (a.kind === 'notebook' || b.kind === 'notebook') return true;
+  return 'id' in a && 'id' in b && a.id === b.id;
+}
+
+/** The places after the author leaves `place`: it is kept unless it is the one on top already. */
+export function remember(stack: readonly Place[], place: Place): readonly Place[] {
+  if (samePlace(stack.at(-1) ?? null, place)) return stack;
+  return [...stack, place].slice(-REMEMBERED);
+}
+
+/** The place «Atrás» goes to from `current`, and what stays: places the author is already in are passed over. */
+export function walkBack(stack: readonly Place[], current: Place | null): { readonly target: Place | null; readonly rest: readonly Place[] } {
+  let rest = stack;
+  while (rest.length > 0) {
+    const target = rest.at(-1) ?? null;
+    rest = rest.slice(0, -1);
+    if (target && !samePlace(target, current)) return { target, rest };
+  }
+  return { target: null, rest };
+}

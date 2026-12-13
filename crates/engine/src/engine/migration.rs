@@ -297,13 +297,17 @@ impl Engine {
             return Ok(Some(MigrationProblem::NoVersions));
         }
         let started_at = (self.now)();
-        let Some(version) = save_version_before(space, folder, None, &title, &started_at) else {
+        let Some(version) = save_version_before(
+            space,
+            folder,
+            None,
+            &title,
+            &started_at,
+            &hidden_folders(&self.kit.bring_in.retired.files),
+        ) else {
             return Ok(Some(MigrationProblem::Failed));
         };
-        let before_files = migration::files_of(space, &migration::scope_of(folder, None))
-            .iter()
-            .filter_map(|file| migration::relative_to(space, file))
-            .collect();
+        let before_files = before_files_of(space, folder, None, &built.units);
         record.applying = Some(Applying {
             started_at,
             title,
@@ -443,7 +447,10 @@ impl Engine {
             return;
         };
         let title = work_title_of(applying, folder);
-        let scope = migration::after_scope(folder, applying.source.as_deref(), &applying.created);
+        let mut scope =
+            migration::after_scope(folder, applying.source.as_deref(), &applying.created);
+        // What was moved from beside the folder is gone from where it was, and what was rewritten has its links.
+        scope.extend(moved_from_beside(folder, applying));
         let files = migration::files_of(&space, &scope);
         let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
         let after = store::record_snapshot(
@@ -502,15 +509,10 @@ impl Engine {
         if applying.after.is_some() {
             let key = format!("undo:{folder}:{}", applying.started_at);
             let title = work_title_of(&applying, folder);
-            save_version_after_undo(
-                &space,
-                folder,
-                applying.source.as_deref(),
-                &title,
-                &key,
-                &(self.now)(),
-                &applying.created,
-            );
+            let mut scope =
+                migration::after_scope(folder, applying.source.as_deref(), &applying.created);
+            scope.extend(moved_from_beside(folder, &applying));
+            save_version_after_undo(&space, &title, &key, &(self.now)(), &scope);
         }
         let _ = self.events.send(EngineEvent::VersionsChanged);
         let _ = self
@@ -536,18 +538,9 @@ fn check_undo(space: &Path, folder: &str, applying: &Applying) -> Result<(), Eng
     }
 }
 
-/// Saves a named version once the folder is back as it was.
-fn save_version_after_undo(
-    space: &Path,
-    folder: &str,
-    source: Option<&str>,
-    title: &str,
-    key: &str,
-    now: &str,
-    created: &[String],
-) {
-    let scope = migration::after_scope(folder, source, created);
-    let files = migration::files_of(space, &scope);
+/// Saves a named version once the folder is back as it was, over the folders in `scope`.
+fn save_version_after_undo(space: &Path, title: &str, key: &str, now: &str, scope: &[String]) {
+    let files = migration::files_of(space, scope);
     let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
     store::record_snapshot(
         space,
@@ -811,13 +804,84 @@ fn work_title_of(applying: &Applying, folder: &str) -> String {
     }
 }
 
+/// What git never needs to hold of an author's space: the finder's litter, lock files and what Vivarium
+/// can rebuild.
+const IGNORED: &str =
+    ".DS_Store\n.vivarium/\n*.sqlite\n*.sqlite-journal\n*.sqlite-wal\n*.sqlite-shm\nlock\n*.lock\n";
+
+/// The first version of a space that is brought in holds every file of the author, with a `.gitignore`
+/// for what is not hers to keep. Taken once: a later call finds it already made.
+fn track_the_space(space: &Path, started_at: &str, kept_hidden: &[String]) -> Option<String> {
+    store::create_if_absent(&space.join(".gitignore"), IGNORED.as_bytes()).ok()?;
+    let listed: Vec<String> = store::tracked_files(space, &[])?
+        .into_iter()
+        .filter(|rel| tracked_by_the_first_version(rel, kept_hidden))
+        .collect();
+    let files: Vec<store::SavedFile> = listed
+        .iter()
+        .filter_map(|rel| {
+            let path = space.join(rel);
+            let meta = std::fs::symlink_metadata(&path).ok()?;
+            let bytes = if meta.is_file() {
+                std::fs::read(&path).ok()?
+            } else {
+                return None;
+            };
+            Some(store::SavedFile::new(&path, bytes))
+        })
+        .collect();
+    let scope: std::collections::BTreeSet<String> = listed
+        .iter()
+        .map(|rel| match rel.split_once('/') {
+            Some((top, _)) => format!("{top}/"),
+            None => rel.clone(),
+        })
+        .collect();
+    let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
+    store::record_snapshot(
+        space,
+        "Antes de traer el espacio",
+        "before:space",
+        started_at,
+        &scope,
+        &files,
+    )
+}
+
+/// The hidden folders the kit says the author keeps her lists in, each ending in `/`: they are hers, and
+/// go into the first version whole (what is ignored, such as a lock file, stays out).
+pub(super) fn hidden_folders(files: &[String]) -> Vec<String> {
+    files
+        .iter()
+        .filter_map(|file| file.rsplit_once('/'))
+        .filter(|(dir, _)| dir.split('/').any(|part| part.starts_with('.')))
+        .map(|(dir, _)| format!("{dir}/"))
+        .collect()
+}
+
+/// Whether a file of the space goes into its first version: nothing hidden (a key, an editor's settings)
+/// except the files the kit says the author keeps in a hidden folder, and at the top of the space only the
+/// Markdown and the space's own settings, never a stray file.
+fn tracked_by_the_first_version(rel: &str, kept_hidden: &[String]) -> bool {
+    let hidden = rel.split('/').any(|part| part.starts_with('.'));
+    if hidden {
+        return rel == ".gitignore"
+            || kept_hidden
+                .iter()
+                .any(|kept| rel.contains(&format!("/{kept}")));
+    }
+    rel.contains('/') || rel.ends_with(".md") || rel.ends_with(".yml")
+}
+
 pub(super) fn save_version_before(
     space: &Path,
     folder: &str,
     source: Option<&str>,
     title: &str,
     started_at: &str,
+    kept_hidden: &[String],
 ) -> Option<String> {
+    track_the_space(space, started_at, kept_hidden)?;
     let scope = migration::scope_of(folder, source);
     let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
     store::record_snapshot(
@@ -828,6 +892,59 @@ pub(super) fn save_version_before(
         &scope,
         &migration::files_of(space, &migration::scope_of(folder, source)),
     )
+}
+
+/// What the conversion moved from beside its folder (the voice, the guide, a README): it is gone from where
+/// it was, and back there when the conversion is undone.
+fn moved_from_beside(folder: &str, applying: &Applying) -> Vec<String> {
+    let rewritten = applying
+        .units
+        .iter()
+        .flat_map(|unit| &unit.writes)
+        .filter(|write| matches!(write.make, migration::Make::Rewrite { .. }))
+        .map(|write| &write.target);
+    applying
+        .archived
+        .iter()
+        .chain(rewritten)
+        .filter(|rel| !rel.starts_with(&format!("{folder}/")))
+        .filter(|rel| {
+            !applying
+                .source
+                .as_deref()
+                .is_some_and(|source| rel.starts_with(source))
+        })
+        .cloned()
+        .collect()
+}
+
+/// Every file the conversion may move: the ones in the folder it converts, and the originals it moves from
+/// beside it (the author's voice and guide, a README), which are put back too when it is undone.
+pub(super) fn before_files_of(
+    space: &Path,
+    folder: &str,
+    source: Option<&str>,
+    units: &[migration::Unit],
+) -> Vec<String> {
+    let mut files: Vec<String> = migration::files_of(space, &migration::scope_of(folder, source))
+        .iter()
+        .filter_map(|file| migration::relative_to(space, file))
+        .collect();
+    let inside = |rel: &str| {
+        rel.starts_with(&format!("{folder}/"))
+            || source.is_some_and(|source| rel.starts_with(source))
+    };
+    let rewritten = units
+        .iter()
+        .flat_map(|unit| &unit.writes)
+        .filter(|write| matches!(write.make, migration::Make::Rewrite { .. }))
+        .map(|write| &write.target);
+    for rel in units.iter().flat_map(|unit| &unit.moves).chain(rewritten) {
+        if !inside(rel) && space.join(rel).is_file() && !files.contains(rel) {
+            files.push(rel.clone());
+        }
+    }
+    files
 }
 
 /// What the final report will say, counted from what the conversion is going to make.
@@ -849,5 +966,6 @@ fn report_of(folder: &str, built: &migration::Built) -> MigrationReport {
         branches: under("branches"),
         drafts: built.drafts,
         by_hand: built.by_hand.clone(),
+        unresolved_links: built.unresolved.clone(),
     }
 }

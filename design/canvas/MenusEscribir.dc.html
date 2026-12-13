@@ -19,12 +19,13 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-cell{display:flex;flex-direction:column;gap:10px}
 .st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:380px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:20px}
 .st-trigger{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;background:var(--vv-sunk-2);font-size:13px;font-weight:500}
+.st-dialog{background:var(--vv-raised);border-radius:14px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.08),0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);padding:18px;display:flex;flex-direction:column;gap:12px}
 .st-mbar{display:flex;align-items:center;gap:2px;height:26px;padding:0 8px;background:rgba(var(--vv-paper-rgb), 0.9);border-radius:8px;font-size:13px}
 .st-mbar span{padding:2px 8px;border-radius:5px}
 .st-mbar span[data-open]{background:var(--vv-moss);color:var(--vv-on-accent)}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1980px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 2400px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Desplegables · P5, P7, P9</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Menús de escritura</h1>
@@ -74,6 +75,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <div class="vv-sep"></div>
         <div class="vv-mi" role="menuitem">Mostrar en el Finder</div>
         <div class="vv-mi vv-mi-danger" role="menuitem">Archivar…</div>
+        <div class="vv-mi vv-mi-danger" role="menuitem">Eliminar…</div>
       </div>
     </div></div>
 
@@ -166,6 +168,27 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       </div>
     </div></div>
 
+    <div class="st-cell"><p class="vv-eyebrow">Eliminar una parte</p><div class="st-frame" style="background: var(--vv-dim); justify-content: center;">
+      <div class="st-dialog" role="dialog" aria-label="¿Eliminar la Parte (II)?">
+        <span style="font-size: 15px; font-weight: 600;">¿Eliminar la Parte (II)?</span>
+        <span class="vv-meta">Se borra del árbol y de tu carpeta. Antes se guarda una copia en el historial de versiones, por si la necesitas.</span>
+        <div style="display: flex; justify-content: flex-end; gap: 6px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="primary" size="sm">Eliminar</ki-button></div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Eliminar un capítulo con sus partes</p><div class="st-frame" style="background: var(--vv-dim); justify-content: center;">
+      <div class="st-dialog" role="dialog" aria-label="¿Eliminar el Capítulo 1?">
+        <span style="font-size: 15px; font-weight: 600;">¿Eliminar el Capítulo 1?</span>
+        <span class="vv-meta">Se borra del árbol y de tu carpeta. Antes se guarda una copia en el historial de versiones, por si la necesitas.</span>
+        <span class="vv-meta">Se borra con las 2 piezas que contiene.</span>
+        <div style="display: flex; justify-content: flex-end; gap: 6px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="primary" size="sm">Eliminar</ki-button></div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Aviso tras eliminar</p><div class="st-frame" style="justify-content: flex-end; align-items: center;">
+      <div style="display: inline-flex; align-items: center; gap: 10px; background: var(--vv-inverse); color: var(--vv-inverse-ink); border-radius: 10px; padding: 10px 14px; font-size: 13px;">Parte (II) eliminada. La copia queda en el historial.</div>
+    </div></div>
+
     <div class="st-cell"><p class="vv-eyebrow">Tarjeta de propuesta tras decidir</p><div class="st-frame">
       <div style="background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px;">
         <p class="vv-eyebrow">Propuesta · Secreto · Las cartas</p>
@@ -185,7 +208,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1980}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2400}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

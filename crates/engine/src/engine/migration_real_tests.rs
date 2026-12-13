@@ -87,6 +87,8 @@ pub(super) fn files(space: &Path) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn E
             out.extend([file_of(space, &path)?]);
         }
     }
+    // The `.gitignore` a bring-in adds to a space that had none is its own, and not part of what is compared.
+    out.remove(".gitignore");
     Ok(out)
 }
 
@@ -375,6 +377,11 @@ fn kept<'a>(after: &'a BTreeMap<String, Vec<u8>>, path: &str) -> Option<&'a Vec<
     after.get(&archived).or_else(|| after.get(path))
 }
 
+/// The voice skill and the practice guide are moved to the archive: they have one source now.
+fn moved_beside(path: &str) -> bool {
+    path == "escritura/guia-narrativa.md" || path == "skills/voz-faro/SKILL.md"
+}
+
 #[test]
 fn every_original_is_kept_byte_for_byte_and_nothing_outside_the_folder_changes() -> Test {
     let (_dir, space, engine) = started()?;
@@ -382,7 +389,9 @@ fn every_original_is_kept_byte_for_byte_and_nothing_outside_the_folder_changes()
     converted(&engine, &space)?;
     let after = files(&space)?;
     for (path, bytes) in &before {
-        let now = if path.starts_with("faro/") {
+        let now = if moved_beside(path) {
+            after.get(&format!("faro/archive/{path}"))
+        } else if path.starts_with("faro/") {
             kept(&after, path)
         } else {
             after.get(path)
@@ -681,16 +690,20 @@ fn a_log_of_what_the_author_learned_becomes_proposed_rules_and_going_back_remove
 }
 
 #[test]
-fn the_guide_the_skills_and_the_social_files_stay_where_they_are() -> Test {
+fn the_voice_and_the_guide_move_to_the_archive_and_the_other_skills_and_the_social_files_stay()
+-> Test {
     let before = files(&started()?.1)?;
     let after = converted_files()?;
-    for kept in [
-        "escritura/guia-narrativa.md",
-        "skills/voz-faro/SKILL.md",
-        "skills/oficio-faro/SKILL.md",
-        "redes/calendario.md",
-    ] {
+    for kept in ["skills/oficio-faro/SKILL.md", "redes/calendario.md"] {
         assert_eq!(after.get(kept), before.get(kept), "{kept}");
+    }
+    // One source: the originals are in the archive, byte for byte, and no longer in `skills/` nor `escritura/`.
+    for moved in ["escritura/guia-narrativa.md", "skills/voz-faro/SKILL.md"] {
+        assert_eq!(
+            after.get(&format!("faro/archive/{moved}")),
+            before.get(moved)
+        );
+        assert!(!after.contains_key(moved), "{moved} is still offered");
     }
     Ok(())
 }
@@ -835,10 +848,7 @@ fn each_decision_of_the_list_is_a_notebook_entry_with_its_phrases_and_the_list_s
         after["faro/.continuidad/retirado.yml"], before["faro/.continuidad/retirado.yml"],
         "the author's list is not touched"
     );
-    let decisions: Vec<&String> = after
-        .keys()
-        .filter(|path| path.starts_with("faro/notebook/decisions/"))
-        .collect();
+    let decisions = notebook_files(&after, "decisions");
     assert_eq!(
         decisions.len(),
         2,
@@ -866,8 +876,9 @@ fn each_decision_of_the_list_is_a_notebook_entry_with_its_phrases_and_the_list_s
         "the origin is a field, not text: {rest}"
     );
     // The work reads them as its own decisions.
+    // Two of the list, and the two rules the guide says are decided.
     let found = engine.plot_decisions(FOLDER)?;
-    assert_eq!(found.len(), 2);
+    assert_eq!(found.len(), 4);
     assert!(found.iter().any(|decision| {
         decision
             .retired_phrases
@@ -885,9 +896,15 @@ fn notebook_files<'a>(
 ) -> Vec<&'a String> {
     let prefix = format!("faro/notebook/{folder}/");
     after
-        .keys()
-        .filter(|path| path.starts_with(&prefix))
+        .iter()
+        .filter(|(path, bytes)| path.starts_with(&prefix) && !from_the_rules(bytes))
+        .map(|(path, _)| path)
         .collect()
+}
+
+/// Whether a notebook entry is one of the rules the guide says are decided, and not of the retired list.
+fn from_the_rules(bytes: &[u8]) -> bool {
+    String::from_utf8_lossy(bytes).contains("manuscrito/00-guia-y-estado.md")
 }
 
 #[test]
@@ -962,11 +979,7 @@ fn an_entry_that_is_a_revision_keeps_its_day_and_its_phrase_and_has_no_state() -
 #[test]
 fn a_folder_without_a_list_gets_no_decision() -> Test {
     let after = converted_files()?;
-    assert!(
-        after
-            .keys()
-            .all(|path| !path.starts_with("faro/notebook/decisions/"))
-    );
+    assert!(notebook_files(&after, "decisions").is_empty());
     Ok(())
 }
 

@@ -68,8 +68,8 @@ h1 {
   letter-spacing: -0.01em;
 }
 
-.new-root h1, .renamed-root h1 {
-  letter-spacing: normal;
+.new-root, .renamed-root {
+  --vv-title-spacing: normal;
 }
 
 .malformed {

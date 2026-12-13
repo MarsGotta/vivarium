@@ -207,6 +207,40 @@ fn safe(path: &str, folder: &str, source: Option<&str>, skills: bool) -> bool {
             || (skills && space_wide.iter().any(|dir| path.starts_with(dir))))
 }
 
+/// Whether a path is one of the originals that live in the space beside the folder and that the conversion
+/// puts away: the author's voice skill, her practice guide, a README, a text she decided against. A
+/// Markdown file below a folder of the space, with nothing hidden and nothing that is not a plain path.
+fn beside_the_folder(path: &str) -> bool {
+    use std::path::{Component, Path};
+    let parts = Path::new(path);
+    let plain = parts.components().all(|part| {
+        matches!(part, Component::Normal(name) if !name.as_encoded_bytes().starts_with(b"."))
+    });
+    let depth = parts.components().count();
+    plain && depth >= 2 && path.ends_with(".md")
+}
+
+/// Whether every path a unit names is one the journal may name.
+fn unit_is_safe(unit: &super::units::Unit, folder: &str, source: Option<&str>) -> bool {
+    unit.moves
+        .iter()
+        .all(|path| safe(path, folder, source, false) || beside_the_folder(path))
+        && unit.writes.iter().all(|write| {
+            safe(&write.target, folder, None, true)
+                || (matches!(write.make, super::units::Make::Rewrite { .. })
+                    && rewritable(&write.target))
+        })
+}
+
+/// Whether a file of hers may have its links rewritten where it stands: a plain Markdown path in the space.
+fn rewritable(path: &str) -> bool {
+    use std::path::{Component, Path};
+    path.ends_with(".md")
+        && Path::new(path).components().all(|part| {
+            matches!(part, Component::Normal(name) if !name.as_encoded_bytes().starts_with(b"."))
+        })
+}
+
 /// Whether a folder a journal names is a plain folder of the space, below the top: no `..`, no link
 /// notation, nothing hidden and none of the folders of the author's own layer.
 fn plain_folder(path: &str) -> bool {
@@ -239,20 +273,13 @@ impl Applying {
             self.source = None;
             self.refused = true;
         }
-        self.units.retain(|unit| {
-            unit.moves
-                .iter()
-                .all(|path| safe(path, folder, source, false))
-                && unit
-                    .writes
-                    .iter()
-                    .all(|write| safe(&write.target, folder, None, true))
+        self.units.retain(|unit| unit_is_safe(unit, folder, source));
+        self.before_files.retain(|path| {
+            safe(path, folder, source, true) || beside_the_folder(path) || rewritable(path)
         });
-        self.before_files
-            .retain(|path| safe(path, folder, source, true));
         self.created.retain(|path| safe(path, folder, None, true));
         self.archived
-            .retain(|path| safe(path, folder, source, false));
+            .retain(|path| safe(path, folder, source, false) || beside_the_folder(path));
         if (self.units.len(), self.before_files.len()) != before {
             self.refused = true;
             self.next = self.next.min(self.units.len());

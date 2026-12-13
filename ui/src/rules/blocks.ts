@@ -15,6 +15,21 @@ export const PARAGRAPH = 'paragraph';
 export const FIXED = 'fixedBlock';
 export const BLOCK_ID = 'blockId';
 
+/** What keeps the editor from modelling a read-only block: the text of the block says it. */
+export type LockedBecause = 'html' | 'definition' | 'setext' | 'hardBreak' | 'dash' | 'code' | 'other';
+
+export function lockedBecause(text: string): LockedBecause {
+  const rows = text.split(/\r?\n/);
+  const first = rows[0]?.trimStart() ?? '';
+  if (first.startsWith('<')) return 'html';
+  if (/^\[[^\]]*\]:/.test(first)) return 'definition';
+  if (rows.slice(1).some((row) => /^\s*(=+|-+)\s*$/.test(row))) return 'setext';
+  if (rows.slice(0, -1).some((row) => row.endsWith('  ') || row.endsWith('\\'))) return 'hardBreak';
+  if (rows.length === 1 && first.startsWith('- ')) return 'dash';
+  if (/^( {4}|\t)/.test(text)) return 'code';
+  return 'other';
+}
+
 function blockNode(block: Block): NodeJson {
   if (block.kind === 'fixed') {
     return { type: FIXED, attrs: { [BLOCK_ID]: block.id, text: block.text, rule: block.rule } };

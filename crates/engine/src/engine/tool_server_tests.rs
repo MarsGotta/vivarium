@@ -863,6 +863,33 @@ async fn reviewing_client(run: &Run) -> Result<(Client, crate::ai::Running), Box
     Ok((connect(&config).await?, running))
 }
 
+/// A skill the model asks for that is not there is answered with a refusal and is no failure of the
+/// run: a consistency check does not end as unavailable for it.
+#[test]
+fn a_refused_skill_read_does_not_void_the_run() -> Test {
+    let run = opened()?;
+    let whole = lock(&run.engine.server)
+        .vivarium
+        .clone()
+        .ok_or("no serving work")?;
+    let reviewing = whole.reviewing(PART_2).ok_or("no review server")?;
+    let (refused, outcome) = reviewing.call_as_agent(
+        "read_skill",
+        json!({ "name": "nada" })
+            .as_object()
+            .cloned()
+            .unwrap_or_default(),
+    );
+    assert_eq!(refused.is_error, Some(true));
+    assert_eq!(outcome, Some(crate::payload::ReviewStage::Error));
+    let (_, listed) = reviewing.call_as_agent("list_skills", serde_json::Map::new());
+    assert_eq!(listed, Some(crate::payload::ReviewStage::Error));
+    // Any other refusal still voids it.
+    let (_, other) = reviewing.call_as_agent("read_root", serde_json::Map::new());
+    assert_eq!(other, Some(crate::payload::ReviewStage::McpUnavailable));
+    Ok(())
+}
+
 /// What `list_skills` answers, as the agent reads it.
 async fn listed_skills(client: &Client) -> Result<Value, Box<dyn Error>> {
     let answer = call(client, "list_skills", json!({})).await?;

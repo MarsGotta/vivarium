@@ -16,7 +16,7 @@
       <div class="part">
         @if (showHeading(); as current) {
           <div class="heading" [class.bare]="titleInText()" [class.preparing]="prepareContext() !== null">
-            <h1 [hidden]="titleInText()">{{ current.label }}</h1>
+            <vv-editable-title [hidden]="titleInText()" [text]="current.label" [value]="ownTitle()" [editable]="canRename()" [save]="renameTitle" />
             @if (badge(); as word) {
               <ki-badge size="sm">{{ word }}</ki-badge>
             }

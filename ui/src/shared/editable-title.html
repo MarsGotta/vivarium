@@ -1,0 +1,14 @@
+@if (editing()) {
+  <h1 class="title editing">
+    <input #field class="field" type="text" [value]="draft()" [attr.aria-label]="copy.field" [attr.aria-invalid]="problem() ? 'true' : null"
+      [readOnly]="saving()" spellcheck="false" autocorrect="off" autocapitalize="off"
+      (input)="typed($event)" (keydown.enter)="commit()" (keydown.escape)="cancel($event)" (blur)="leave()" />
+  </h1>
+  @if (problem(); as message) {
+    <p class="vv-meta problem" role="status">{{ message }}</p>
+  }
+} @else if (editable()) {
+  <h1 class="title"><button #opener type="button" class="opener" [attr.title]="copy.change" (click)="begin()">{{ text() }}</button></h1>
+} @else {
+  <h1 class="title">{{ text() }}</h1>
+}

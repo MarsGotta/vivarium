@@ -90,9 +90,19 @@ h1 {
   color: var(--vv-ink-2);
 }
 
-.grid {
+/* The works take two columns and the card that starts a tree the third: it is level with the first work and stays at the top
+   of its column while the works scroll. */
+.layout {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.grid {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -102,6 +112,7 @@ vv-tree-card.wide { grid-column: span 2; }
 .trees { display: flex; align-items: center; gap: 4px; }
 .trees h2 { margin: 0; font: inherit; }
 .start-together {
+  grid-column: 3; grid-row: 1; position: sticky; top: 0;
   border: 1px dashed var(--vv-line-2); border-radius: 12px; padding: 24px;
   display: flex; flex-direction: column; gap: 12px; justify-content: center;
 }

@@ -86,7 +86,8 @@ pub(crate) fn calendar(nodes: &[Node], kit: &vivarium_core::Kit) -> Calendar {
         .filter_map(|(at, node)| {
             let status = node.saved_status?;
             let date = match status {
-                Status::Draft => return None,
+                // A draft is on the calendar only when it has a day it is due.
+                Status::Draft => Some(node.planned.clone()?),
                 Status::Approved | Status::Scheduled => node.planned.clone(),
                 Status::Stable => node.published_on.clone(),
             };

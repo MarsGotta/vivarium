@@ -247,6 +247,12 @@ pub struct BringIn {
     /// The bold words an editorial note opens with, such as `Guía.` or `Propuesta.`: a quotation that opens
     /// with anything else is the author's text.
     pub note_labels: Vec<String>,
+    /// Titles of the section of a file of the bible that says who knows what, one entry of the notebook for
+    /// each row of its table.
+    pub knowledge_sections: Vec<String>,
+    /// Titles of the section of a guide that holds the rules the author already decided, one decision of the
+    /// notebook for each row of its table.
+    pub decided_sections: Vec<String>,
     /// Words in the name of a manuscript file that make it a guide, not a part.
     pub guide_words: Vec<String>,
     /// Hints for the files of the bible.

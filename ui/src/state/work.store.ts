@@ -430,6 +430,11 @@ export class WorkStore {
     return this.editTree((workId) => this.engine.archiveBranch(workId, id));
   }
 
+  /** Deletes a branch that is not published, with what it holds. The version history keeps a copy. */
+  deleteBranch(id: string): Promise<boolean> {
+    return this.editTree((workId) => this.engine.deleteBranch(workId, id));
+  }
+
   /** Brings an archived branch back, last among its siblings. */
   restoreBranch(id: string): Promise<boolean> {
     return this.editTree((workId) => this.engine.restoreBranch(workId, id));

@@ -351,6 +351,8 @@ export const client = {
   renameRoot: (workId: string, rootId: string, base: string, name: string) => call<RootView>('rename_root', { workId, rootId, base, name }),
   createRelation: (workId: string, first: string, second: string, label: string) =>
     call<NewRelation>('create_relation', { workId, first, second, label }),
+  /** Deletes a root over the revision the author saw: the file goes, the version history keeps a copy. */
+  deleteRoot: (workId: string, rootId: string, base: string) => call<void>('delete_root', { workId, rootId, base }),
   deprecateRoot: (workId: string, rootId: string, base: string, replacement: string | null) =>
     call<RootView>('deprecate_root', { workId, rootId, base, replacement }),
   reactivateRoot: (workId: string, rootId: string, base: string) => call<RootView>('reactivate_root', { workId, rootId, base }),
@@ -392,6 +394,8 @@ export const client = {
     call<TreeEdit>('rename_branch', { workId, branchId, name }),
   /** Takes a branch that is not published out of the tree: its file stays where it is. */
   archiveBranch: (workId: string, branchId: string) => call<TreeEdit>('archive_branch', { workId, branchId }),
+  /** Deletes a branch that is not published, and what it holds: the version history keeps a copy. */
+  deleteBranch: (workId: string, branchId: string) => call<TreeEdit>('delete_branch', { workId, branchId }),
   /** Gives a branch another type, or none: only its `x-vivarium-level` line changes. */
   setBranchType: (workId: string, branchId: string, typeId: string | null) =>
     call<TreeEdit>('set_branch_type', { workId, branchId, typeId }),

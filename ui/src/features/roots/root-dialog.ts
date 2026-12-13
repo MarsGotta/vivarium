@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, comput
 import { KiButton, KiInput, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootSummary } from '../../engine/bindings';
+import { BranchDialogs } from '../../state/branch-dialogs';
 import { type RootDialog } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -16,10 +17,12 @@ import { WorkStore } from '../../state/work.store';
 export class RootDialogs {
   readonly dialog = input.required<RootDialog>();
   private readonly work = inject(WorkStore);
+  private readonly notices = inject(BranchDialogs);
   private readonly roots = this.work.roots;
   private readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
   protected readonly relation = es.roots.relation;
   protected readonly obsolete = es.roots.obsoleteDialog;
+  protected readonly removal = es.roots.deleteDialog;
   protected readonly cancel = es.roots.cancelRecord;
   protected readonly first = signal<string | null | undefined>(undefined);
   protected readonly second = signal<string | null>(null);
@@ -43,6 +46,7 @@ export class RootDialogs {
   protected readonly canCreate = computed(() => Boolean(this.firstId() && this.second() && this.firstId() !== this.second()));
   protected readonly title = computed(() => {
     const dialog = this.dialog();
+    if (dialog.kind === 'delete') return fill(this.removal.title, { name: dialog.root.name });
     return dialog.kind === 'obsolete' ? fill(this.obsolete.title, { name: dialog.root.name }) : this.relation.title;
   });
   /** The roots that can take the place of the one being retired: any other live root of its type. */
@@ -86,6 +90,22 @@ export class RootDialogs {
       const made = await this.roots.createRelation(first, second, this.label());
       this.roots.dialog.set(null);
       if (dialog.open || made.existing) await this.work.openMentionRoot(made.view.summary.id);
+    } catch {
+      this.failed.set('failed');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async remove(): Promise<void> {
+    const dialog = this.dialog();
+    if (dialog.kind !== 'delete' || this.busy()) return;
+    this.busy.set(true);
+    this.failed.set(null);
+    try {
+      await this.work.enterRoots(() => this.roots.remove(dialog.root));
+      this.roots.dialog.set(null);
+      this.notices.say(fill(this.removal.done, { name: dialog.root.name }));
     } catch {
       this.failed.set('failed');
     } finally {

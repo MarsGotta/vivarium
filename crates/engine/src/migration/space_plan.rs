@@ -7,7 +7,7 @@
 //! decides. A path never comes from a label or from a title: it is a name the folder already has, made
 //! safe, and every read goes through an opened [`Directory`], which refuses `..`, absolute paths and links.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -559,6 +559,11 @@ pub(crate) struct Resolved {
     pub(crate) work: PlannedWork,
     /// The files of the folder that stay where they are because the author left them out.
     left_out: BTreeSet<String>,
+    /// The files the author decided against by name, of two that were the same title: they go to the archive
+    /// of the work that holds them.
+    archived: BTreeSet<String>,
+    /// Those of a work that is not brought in at all: they go to the archive of the work with the one she kept.
+    handed: Vec<SourceFile>,
     found: Found,
     data: &'static crate::kit::KitData,
 }
@@ -572,11 +577,98 @@ fn left_out_of(duplicates: &[Duplicate]) -> BTreeSet<String> {
         .collect()
 }
 
+/// The files the author decided against by name, each with the one she kept in its place: a pair whose
+/// decision was not only the default of the loose file being left out. Each one is `(kept, archived)`.
+fn decided_by_name(duplicates: &[Duplicate], record: &SpaceRecord) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    for duplicate in duplicates {
+        let key = format!("{}|{}", duplicate.first, duplicate.second);
+        let Some(said) = SpaceRecord::find(&record.duplicates, &key) else {
+            continue;
+        };
+        for (left, other) in [
+            (&duplicate.first, &duplicate.second),
+            (&duplicate.second, &duplicate.first),
+        ] {
+            if said == left {
+                pairs.push((other.clone(), left.clone()));
+            }
+        }
+    }
+    pairs
+}
+
+/// A file she decided against that sits in a work with nothing left to bring in has no work to archive it:
+/// the work of the file she kept does.
+fn hand_over_the_archived(resolved: &mut [Resolved], pairs: &[(String, String)]) {
+    for (kept, archived) in pairs {
+        let Some(file) = resolved
+            .iter()
+            .filter(|made| !made.work.included)
+            .find_map(|made| made.found.files.iter().find(|file| &file.rel == archived))
+            .cloned()
+        else {
+            continue;
+        };
+        if let Some(keeper) = resolved
+            .iter_mut()
+            .find(|made| made.found.files.iter().any(|file| &file.rel == kept))
+        {
+            keeper.handed.push(file);
+        }
+    }
+}
+
+/// The kit of the work that holds the file a kept one took the place of: a text she kept is of the kind of
+/// the texts around the one she put aside, and she is not asked again.
+fn kit_of_twins(
+    found: &[Found],
+    pairs: &[(String, String)],
+    default: &'static crate::kit::KitData,
+    record: &SpaceRecord,
+) -> BTreeMap<String, (&'static crate::kit::KitData, KitBy)> {
+    let mut out = BTreeMap::new();
+    for (kept, archived) in pairs {
+        let twin = found
+            .iter()
+            .find(|work| work.files.iter().any(|file| &file.rel == archived));
+        if let Some(work) = twin {
+            let (data, by) = kit_of(work, default, record);
+            if by != KitBy::Asked {
+                out.insert(kept.clone(), (data, by));
+            }
+        }
+    }
+    out
+}
+
 /// What every work of the plan is resolved against.
 struct Context<'a> {
     default: &'static crate::kit::KitData,
     left_out: BTreeSet<String>,
+    /// The files the author decided against by name, and the ones she kept in their place.
+    archived: BTreeSet<String>,
+    kept: BTreeSet<String>,
+    /// The kit a kept file takes from the work its twin was in.
+    twin_kits: BTreeMap<String, (&'static crate::kit::KitData, KitBy)>,
     offered_novel: &'a dyn Fn(&str) -> String,
+}
+
+/// The kit of a work, or the one of the work a file she kept took the place of when nothing else says.
+fn kit_with_twin(
+    work: &Found,
+    record: &SpaceRecord,
+    context: &Context<'_>,
+) -> (&'static crate::kit::KitData, KitBy) {
+    let twin = work
+        .files
+        .iter()
+        .find_map(|file| context.twin_kits.get(&file.rel))
+        .copied();
+    match (kit_of(work, context.default, record), twin) {
+        ((_, KitBy::Asked), Some(twin)) => twin,
+        (found, _) => found,
+    }
 }
 
 /// A found work as the plan shows it: its kit, its folder in the space, its name and whether it is brought in.
@@ -586,7 +678,7 @@ fn resolve_one(
     context: &Context<'_>,
     taken: &mut BTreeSet<String>,
 ) -> Resolved {
-    let (data, kit_by) = kit_of(&work, context.default, record);
+    let (data, kit_by) = kit_with_twin(&work, record, context);
     let id = match work.how {
         WorkHow::Novel => work.source.clone(),
         _ if in_place(&work) => work.source.clone(),
@@ -605,12 +697,18 @@ fn resolve_one(
         .iter()
         .filter(|file| !context.left_out.contains(&file.rel))
         .count();
+    let kept_by_name = work
+        .files
+        .iter()
+        .any(|file| context.kept.contains(&file.rel));
     let included = match SpaceRecord::find(&record.included, &work.source) {
         Some(included) => *included,
-        None => work.how != WorkHow::File || work.labels.work.is_some(),
+        None => work.how != WorkHow::File || work.labels.work.is_some() || kept_by_name,
     } && (work.how == WorkHow::Novel || kept > 0);
     Resolved {
         left_out: context.left_out.clone(),
+        archived: context.archived.clone(),
+        handed: Vec::new(),
         work: PlannedWork {
             source: work.source.clone(),
             id,
@@ -637,7 +735,7 @@ fn is_ready(resolved: &[Resolved], duplicates: &[Duplicate]) -> bool {
         .all(|made| made.work.kit_by != KitBy::Asked)
         && duplicates
             .iter()
-            .filter(|duplicate| both_included(duplicate, resolved))
+            .filter(|duplicate| asks_the_author(duplicate, resolved))
             .all(|duplicate| duplicate.decision.is_some())
 }
 
@@ -653,19 +751,25 @@ pub(crate) fn resolve(
     };
     let found = discover(&directory, space);
     let duplicates = duplicates_of(&found, record);
+    let pairs = decided_by_name(&duplicates, record);
+    let twin_kits = kit_of_twins(&found, &pairs, default, record);
     let context = Context {
         default,
         left_out: left_out_of(&duplicates),
+        archived: pairs.iter().map(|(_, archived)| archived.clone()).collect(),
+        kept: pairs.iter().map(|(kept, _)| kept.clone()).collect(),
+        twin_kits,
         offered_novel: &offered_novel,
     };
     let mut taken: BTreeSet<String> = names(&directory, "")
         .into_iter()
         .map(|(name, _)| name.to_lowercase())
         .collect();
-    let resolved: Vec<Resolved> = found
+    let mut resolved: Vec<Resolved> = found
         .into_iter()
         .map(|work| resolve_one(work, record, &context, &mut taken))
         .collect();
+    hand_over_the_archived(&mut resolved, &pairs);
     let plan = SpacePlan {
         name: name_of(&directory, space, record),
         works: resolved.iter().map(|made| made.work.clone()).collect(),
@@ -709,13 +813,15 @@ fn in_place(work: &Found) -> bool {
     work.how == WorkHow::Folder && !work.source.contains('/')
 }
 
-fn both_included(duplicate: &Duplicate, resolved: &[Resolved]) -> bool {
+/// Whether the author has to say which of two files of the same title she keeps: at least one of them is
+/// in a work she brings.
+fn asks_the_author(duplicate: &Duplicate, resolved: &[Resolved]) -> bool {
     let included = |rel: &str| {
         resolved
             .iter()
             .any(|made| made.work.included && made.found.files.iter().any(|file| file.rel == rel))
     };
-    included(&duplicate.first) && included(&duplicate.second)
+    included(&duplicate.first) || included(&duplicate.second)
 }
 
 fn untouched(space: &Directory) -> Vec<String> {
@@ -820,6 +926,7 @@ fn text_unit(
     let name = unique(branches, &stem(&file.rel));
     let kept = kept_name(archive, &file.rel);
     let text = branch_file(&BranchSpec {
+        due: None,
         level: which.leaf,
         title: &title,
         order: u32::try_from(which.order).unwrap_or(u32::MAX),
@@ -896,10 +1003,30 @@ pub(crate) fn units(made: &Resolved) -> Vec<Unit> {
             text_unit(file, &which, &mut branches, &mut archive)
         })
         .collect();
+    units.extend(archived_units(made, &mut archive));
     let archived = archive_index(&made.work.id, &units);
     units.push(archived);
     units.push(index_unit(made));
     units
+}
+
+/// The files of the work the author decided against by name: each goes to the archive of the work.
+fn archived_units(made: &Resolved, archive: &mut BTreeSet<String>) -> Vec<Unit> {
+    made.found
+        .files
+        .iter()
+        .filter(|file| made.archived.contains(&file.rel))
+        .chain(&made.handed)
+        .map(|file| {
+            let kept = kept_name(archive, &file.rel);
+            Unit {
+                label: format!("Archivado · {}", title_of_file(file)),
+                moves: vec![file.rel.clone()],
+                to: vec![format!("{}/archive/{kept}", made.work.id)],
+                writes: Vec::new(),
+            }
+        })
+        .collect()
 }
 
 impl Resolved {
@@ -918,7 +1045,7 @@ impl Resolved {
         self.found
             .files
             .iter()
-            .filter(|file| !self.left_out.contains(&file.rel))
+            .filter(|file| !self.left_out.contains(&file.rel) || self.archived.contains(&file.rel))
             .map(|file| file.rel.clone())
             .chain(self.found.index.iter().map(|index| index.rel.clone()))
             .collect()

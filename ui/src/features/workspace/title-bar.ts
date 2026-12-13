@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
+import { KiButton, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { CycleActions } from './cycle-actions';
 
@@ -7,7 +7,7 @@ import { CycleActions } from './cycle-actions';
 @Component({
   selector: 'vv-title-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CycleActions, KiButton, KiIcon, KiIconButton],
+  imports: [CycleActions, KiButton, KiIcon, KiIconButton, KiTooltip],
   templateUrl: './title-bar.html',
   styleUrl: './title-bar.css',
 })
@@ -42,6 +42,8 @@ export class TitleBar {
   readonly closed = output<void>();
   /** The work level: back to the work's editor. */
   readonly workOpened = output<void>();
+  /** «Atrás»: the screen the author was on, or up one level of the trail. */
+  readonly back = output<void>();
   readonly openPublish = output<void>();
   readonly returnToEditor = output<void>();
   protected readonly mapCopy = es.maps;

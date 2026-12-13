@@ -127,11 +127,94 @@ fn asked() -> Result<(PathBuf, PathBuf, Decisions), Box<dyn Error>> {
     Ok((source, target, decisions))
 }
 
+/// Every relative link of the Markdown files under `root`, with the file that holds it and whether it
+/// points at something that is there. Web addresses, anchors inside the file and mail are not counted.
+fn links_of(root: &Path) -> Vec<(String, String, bool)> {
+    let mut found = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if matches!(name.as_str(), ".git" | ".vivarium" | "node_modules") {
+                continue;
+            }
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => pending.push(path),
+                Ok(kind) if kind.is_file() && name.ends_with(".md") => {
+                    found.extend(links_in(root, &path));
+                }
+                _ => {}
+            }
+        }
+    }
+    found
+}
+
+/// The relative links of one Markdown file.
+fn links_in(root: &Path, file: &Path) -> Vec<(String, String, bool)> {
+    let Ok(text) = fs::read_to_string(file) else {
+        return Vec::new();
+    };
+    let rel = file
+        .strip_prefix(root)
+        .map(|rel| rel.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find("](") {
+        let after = &rest[at + 2..];
+        let end = after.find([')', ' ', '\n']).unwrap_or(after.len());
+        let target = &after[..end];
+        rest = &after[end..];
+        let path = target.split(['#', '?']).next().unwrap_or_default();
+        if path.is_empty() || path.contains(':') || path.starts_with('/') {
+            continue;
+        }
+        let decoded = percent_encoding::percent_decode_str(path)
+            .decode_utf8_lossy()
+            .into_owned();
+        let there = file.parent().is_some_and(|dir| dir.join(&decoded).exists())
+            && !decoded.starts_with("../../../../");
+        out.push((rel.clone(), target.to_owned(), there));
+    }
+    out
+}
+
+/// What the links of a folder come to, for the report of a bring-in: how many there are, how many are broken
+/// inside the archive (originals kept as they were) and how many outside it.
+fn print_links(label: &str, root: &Path) {
+    let all = links_of(root);
+    type Link = (String, String, bool);
+    let broken: Vec<&Link> = all.iter().filter(|link| !link.2).collect();
+    let in_archive = |file: &str| file.split('/').any(|part| part == "archive");
+    let (kept, live): (Vec<&Link>, Vec<&Link>) =
+        broken.iter().partition(|link| in_archive(&link.0));
+    println!(
+        "LINKS {label} total={} broken={} broken_outside_archive={} broken_in_archive={}",
+        all.len(),
+        broken.len(),
+        live.len(),
+        kept.len()
+    );
+    let mut by_file: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for link in &live {
+        *by_file.entry(link.0.as_str()).or_default() += 1;
+    }
+    for (file, count) in by_file {
+        println!("LINKS {label} broken {count:>4} {file}");
+    }
+}
+
 #[test]
 #[ignore = "brings a real folder in; give it VIVARIUM_BRING_SOURCE and VIVARIUM_BRING_TARGET"]
 fn bring_in_a_folder() -> Test {
     let (source, target, decisions) = asked()?;
     copy_preserving(&source, &target)?;
+    print_links("before", &target);
     let space = fs::canonicalize(&target)?;
     let (events, _inbox) = mpsc::channel();
     let fixed = std::env::var("VIVARIUM_BRING_NOW").ok();
@@ -139,7 +222,9 @@ fn bring_in_a_folder() -> Test {
     engine.open_space(&space);
     let _ = engine.create_space_here();
     let _ = engine.start_versions();
-    bring_in(&engine, &space, &decisions)
+    bring_in(&engine, &space, &decisions)?;
+    print_links("after", &space);
+    Ok(())
 }
 
 fn real_now() -> String {

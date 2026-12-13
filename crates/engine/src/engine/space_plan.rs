@@ -212,11 +212,18 @@ impl Engine {
         if !plan.ready {
             return Err(invalid("the plan still asks something of the author"));
         }
-        let works: Vec<(&Resolved, Vec<migration::Unit>)> = resolved
+        let mut works: Vec<(&Resolved, Vec<migration::Unit>)> = resolved
             .iter()
             .filter(|made| made.work.included && made.work.how != WorkHow::Novel)
             .map(|made| (made, migration::short_units(made)))
             .collect();
+        archive_the_readmes(&space, &mut works);
+        let novels: Vec<&str> = resolved
+            .iter()
+            .filter(|made| made.work.how == WorkHow::Novel)
+            .map(|made| made.work.source.as_str())
+            .collect();
+        relink_the_space(&space, &novels, &mut works);
         if let Some(problem) = cannot_be_made(&space, &works) {
             return Ok(Err(problem));
         }
@@ -277,13 +284,11 @@ impl Engine {
             source.as_deref(),
             &made.work.title,
             &started_at,
+            &super::migration::hidden_folders(&self.kit.bring_in.retired.files),
         ) else {
             return Ok(Some(MigrationProblem::Failed));
         };
-        let before_files = migration::files_of(space, &migration::scope_of(id, source.as_deref()))
-            .iter()
-            .filter_map(|file| migration::relative_to(space, file))
-            .collect();
+        let before_files = super::migration::before_files_of(space, id, source.as_deref(), &units);
         let under = |prefix: &str| {
             let prefix = format!("{id}/{prefix}/");
             let count = units
@@ -298,6 +303,7 @@ impl Engine {
             branches: under("branches"),
             drafts: 0,
             by_hand: Vec::new(),
+            unresolved_links: Vec::new(),
         };
         store::create_dir(&space.join(id)).map_err(|error: io::Error| EngineError::from(error))?;
         let mut held = migration::load(space, id)?;
@@ -314,6 +320,62 @@ impl Engine {
         migration::save(&mut state.store, space, id, &held)?;
         Ok(None)
     }
+}
+
+/// The README of a folder the works came out of describes a place that is not there any more: it goes to the
+/// archive of the first work that came out of that folder.
+fn archive_the_readmes(space: &Path, works: &mut [(&Resolved, Vec<migration::Unit>)]) {
+    let mut done: Vec<String> = Vec::new();
+    for (made, units) in works.iter_mut() {
+        let Some((dir, _)) = made.work.source.rsplit_once('/') else {
+            continue;
+        };
+        let readme = format!("{dir}/README.md");
+        if done.contains(&readme) || !space.join(&readme).is_file() {
+            continue;
+        }
+        done.push(readme.clone());
+        units.insert(
+            0,
+            migration::Unit {
+                label: format!("Archivado · {readme}"),
+                to: vec![format!(
+                    "{}/archive/{}-readme.md",
+                    made.work.id,
+                    slug_of(dir)
+                )],
+                moves: vec![readme],
+                writes: Vec::new(),
+            },
+        );
+    }
+}
+
+/// The files of hers that stay and point at something these works move follow it: their links are made once
+/// every work is known, and go in the journal of the first one.
+fn relink_the_space(
+    space: &Path,
+    novels: &[&str],
+    works: &mut [(&Resolved, Vec<migration::Unit>)],
+) {
+    let all: Vec<migration::Unit> = works.iter().flat_map(|(_, units)| units.clone()).collect();
+    let mut files = Vec::new();
+    migration::collect_markdown(space, "", "", &mut files);
+    // A folder that is brought in on its own keeps its originals as they are until it is.
+    files.retain(|file| {
+        !novels
+            .iter()
+            .any(|novel| file.starts_with(&format!("{novel}/")))
+    });
+    let made = migration::relinks(space, "", &files, &all);
+    if let Some((_, units)) = works.first_mut() {
+        units.extend(made);
+    }
+}
+
+/// A folder name as a file name: its last part.
+fn slug_of(dir: &str) -> String {
+    dir.rsplit('/').next().unwrap_or(dir).to_owned()
 }
 
 /// Why the works cannot be made: a path that is not a plain path inside the space, a file in the way, or a

@@ -39,7 +39,6 @@
 
 .row:has(.chat-open) {
   --vv-editor-basis: var(--vv-chat-editor-basis);
-  --vv-editor-measure: var(--vv-chat-width);
 }
 
 .workspace.hidden,

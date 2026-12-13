@@ -172,7 +172,7 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
     await browser.switchToWindow('main');
     await openPart(browser);
     const text = await editorText(browser);
-    assert.deepEqual({ ...text, family: text.family.includes('Literata') }, { family: true, size: '18px', width: 'clamp(640px, 70%, 880px)' });
+    assert.deepEqual({ ...text, family: text.family.includes('Literata') }, { family: true, size: '18px', width: 'clamp(720px, 70%, 880px)' });
 
     await browser.switchToWindow('settings');
     await press(browser, 'Letra', 'Georgia');

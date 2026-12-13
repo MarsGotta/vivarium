@@ -37,7 +37,8 @@ export function placeToResume(nodes: readonly BranchNode[]): string | null {
 /** The left padding of a row, in pixels, as drawn: a leaf's text lines up with its parent's label. */
 export function indentOf(node: BranchNode): number {
   const container = (depth: number): number => 8 + 16 * depth;
-  if (node.container) return container(node.depth);
+  // A folder keeps the place of its arrow when it holds nothing: it lines up with the folders beside it.
+  if (node.container || node.folder) return container(node.depth);
   return node.depth === 0 ? container(0) + 22 : container(node.depth - 1) + 22;
 }
 
@@ -69,7 +70,7 @@ export function rowKey(key: string, node: BranchNode, expanded: boolean): RowAct
   return MOVES[key] ?? 'none';
 }
 
-export type BranchMenuId = 'open' | 'after' | 'rename' | 'type' | 'draft' | 'review' | 'publish' | 'outputs' | 'reveal' | 'archive';
+export type BranchMenuId = 'open' | 'after' | 'rename' | 'type' | 'draft' | 'review' | 'publish' | 'outputs' | 'reveal' | 'archive' | 'delete';
 
 /** One entry of the menu a branch row opens. */
 export interface BranchMenuItem {
@@ -95,6 +96,11 @@ export function holdsPublished(nodes: readonly BranchNode[], node: BranchNode): 
   return nodes.some((other) => !other.container && other.status === 'published' && ancestorsOf(nodes, other.id).includes(node.id));
 }
 
+/** How many branches sit inside a branch, at any depth: the pieces that go with it when it is deleted. */
+export function pieceCount(nodes: readonly BranchNode[], node: BranchNode): number {
+  return nodes.filter((other) => ancestorsOf(nodes, other.id).includes(node.id)).length;
+}
+
 /** What a part offers besides the common entries: draft, review, mark as published, and the outputs. */
 function publishableItems(
   node: BranchNode,
@@ -112,6 +118,12 @@ function publishableItems(
   if (!published) items.push(item('publish', fill(copy.publish, { published: agree(es.status.published, node.level.gender) })));
   items.push(item('outputs', copy.outputs, { separated: published && !ai.lenses }));
   return items;
+}
+
+/** Why a branch cannot be archived or deleted: it is published, or it holds something that is. Null when it can. */
+function publishedBlock(node: BranchNode, nodes: readonly BranchNode[], published: string): string | null {
+  if (node.container) return holdsPublished(nodes, node) ? es.branchMenu.blockedInside : null;
+  return node.status === 'published' ? published : null;
 }
 
 /**
@@ -132,8 +144,7 @@ export function branchMenu(node: BranchNode, nodes: readonly BranchNode[], ai: M
   ];
   if (node.publishable) items.push(...publishableItems(node, ai, item));
   items.push(item('reveal', copy.reveal, { separated: true }));
-  const blocked = node.container ? (holdsPublished(nodes, node) ? copy.blockedInside : null)
-    : node.status === 'published' ? copy.blockedPublished : null;
-  items.push(item('archive', copy.archive, { danger: true, blocked }));
+  items.push(item('archive', copy.archive, { danger: true, blocked: publishedBlock(node, nodes, copy.blockedPublished) }));
+  items.push(item('delete', copy.delete, { danger: true, blocked: publishedBlock(node, nodes, copy.blockedPublishedDelete) }));
   return items;
 }

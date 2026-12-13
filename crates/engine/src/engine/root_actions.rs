@@ -2,7 +2,7 @@
 //! back, give a root without a type its type, ask the AI to fill a new one, and see what is waiting
 //! for a decision on it or what it knows.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use vivarium_core::{RootHeader, Status};
 
@@ -14,6 +14,7 @@ use crate::roots::{
     self, ChatRootProposal, CloseRootProposal, NewRelation, RootFill, RootProposals,
     proposals::Record,
 };
+use crate::store::{Moment, Outcome};
 use crate::{ChatDecision, store, tree};
 
 impl Engine {
@@ -86,6 +87,54 @@ impl Engine {
         self.change_root(work_id, id, base, |front| {
             RootHeader::read(front)?.reactivated()
         })
+    }
+
+    /// Deletes a root: its file goes, and the version history keeps a copy. What it was saved as is put
+    /// in a version first, and the deletion is a version of its own.
+    ///
+    /// # Errors
+    /// If the root changed since the author saw it, is not a root of the work, the space keeps no
+    /// versions, or the store cannot complete it. Nothing is deleted then.
+    pub fn delete_root(&self, work_id: &str, id: &str, base: &str) -> Result<(), EngineError> {
+        self.keep_root_copy(work_id, id, base)?;
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let directory = store::Directory::open(&work)?;
+        let files = store::review::lock_at(&directory)?;
+        roots::delete(&mut state.store, &directory, id, base)?;
+        if state.open_root.as_ref().is_some_and(|root| root.id() == id) {
+            state.open_root = None;
+        }
+        drop(files);
+        drop(state);
+        self.version(Moment::Now);
+        self.refresh_mentions(&work, work_id);
+        Ok(())
+    }
+
+    /// Puts the root, as it is saved, in a version before it is deleted.
+    fn keep_root_copy(&self, work_id: &str, id: &str, base: &str) -> Result<(), EngineError> {
+        {
+            let mut state = lock(&self.state);
+            let work = state.work(work_id)?;
+            let directory = store::Directory::open(&work)?;
+            let _files = store::review::lock_at(&directory)?;
+            let bytes = roots::removal(&directory, id, base)?;
+            if !store::keeps(state.root()?) {
+                return Err(EngineError::Invalid(
+                    "this space keeps no versions, so nothing is deleted".to_owned(),
+                ));
+            }
+            state
+                .store
+                .keep_copies(&directory, &[(PathBuf::from(id), bytes)]);
+        }
+        match self.version(Moment::Now) {
+            Outcome::Failed => Err(EngineError::SaveFailed(
+                "a copy could not be put in the history".to_owned(),
+            )),
+            _ => Ok(()),
+        }
     }
 
     /// Gives a root whose header names no type the type the author chose, keeping every other byte.

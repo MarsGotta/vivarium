@@ -71,7 +71,7 @@ pub(crate) fn find(space: &Path, folder: &str, units: &[Unit], record: &Record) 
 /// Whether the file there already has exactly the bytes the conversion would make.
 fn is_the_same(space: &Path, folder: &str, units: &[Unit], target: &str, make: &Make) -> bool {
     let held = fs::read(space.join(target));
-    matches!((held, render(space, folder, units, make)), (Ok(held), Ok(made)) if held == made)
+    matches!((held, render(space, folder, units, target, make)), (Ok(held), Ok(made)) if held == made)
 }
 
 fn kind_of(inside: &str) -> ConflictKind {
@@ -119,7 +119,9 @@ pub(crate) fn texts(
     let current = fs::read(space.join(&conflict.target)).ok()?;
     Some(ConflictTexts {
         current: String::from_utf8_lossy(&current).into_owned(),
-        incoming: String::from_utf8_lossy(&render(space, folder, units, &made.make).ok()?)
-            .into_owned(),
+        incoming: String::from_utf8_lossy(
+            &render(space, folder, units, &made.target, &made.make).ok()?,
+        )
+        .into_owned(),
     })
 }

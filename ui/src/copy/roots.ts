@@ -109,6 +109,14 @@ export const rootsCopy = {
       existing: 'Esas dos raíces ya tienen una relación. Es esta.',
     },
     addRelation: 'Añadir una relación',
+    deleteMenu: 'Eliminar…',
+    deleteDialog: {
+      title: '¿Eliminar «{name}»?',
+      detail: 'Se borra su archivo de tu carpeta y sale del mapa y de las métricas. Antes se guarda una copia en el historial de versiones, por si la necesitas. El texto que la nombra no cambia.',
+      confirm: 'Eliminar',
+      failed: 'No se ha podido eliminar y no se ha tocado nada. Vuelve a intentarlo.',
+      done: '«{name}» eliminada. La copia queda en el historial.',
+    },
     obsoleteDialog: {
       title: 'Marcar «{name}» como obsoleta',
       detail: 'El archivo se queda donde está y su texto no se borra. Deja de contar como mención y sale del mapa y de las métricas.',

@@ -83,6 +83,8 @@ fn files(space: &Path) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
     }
     let mut out = BTreeMap::new();
     walk(space, space, &mut out)?;
+    // The `.gitignore` a bring-in adds to a space that had none is its own, and not part of what is compared.
+    out.remove(".gitignore");
     Ok(out)
 }
 
@@ -416,7 +418,7 @@ struct Finished {
 fn undo_refuses_a_version_vivarium_did_not_make_for_this_migration() -> Test {
     let done = finished_with_journal()?;
     // A version of the space's own history, with a file outside the folder in the journal's list.
-    let head = git(&done.space, &["rev-parse", "HEAD~1"])?
+    let head = git(&done.space, &["rev-list", "--max-parents=0", "HEAD"])?
         .trim()
         .to_owned();
     let listed = ["redes/calendario.md", "tidewater/tone.md"];

@@ -8,12 +8,12 @@ const FONTS: Readonly<Record<Font, string>> = {
 };
 
 /**
- * The width of the column, as CSS: the medium one follows the editor pane, between 640 and 880 points and about seven tenths of
+ * The width of the column, as CSS: the medium one follows the editor pane, between 720 and 880 points (720 so that the header of a part, which needs about 650, stays on one line) and about seven tenths of
  * the pane in between; on a small window it fills the pane, which keeps its own side margins.
  */
 const MEASURES: Readonly<Record<Width, string>> = {
   narrow: 'clamp(520px, 55%, 640px)',
-  medium: 'clamp(640px, 70%, 880px)',
+  medium: 'clamp(720px, 70%, 880px)',
   wide: 'clamp(680px, 85%, 1040px)',
 };
 

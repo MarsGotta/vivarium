@@ -7,6 +7,11 @@
   } @else {
     <span class="slot" aria-hidden="true" data-tauri-drag-region></span>
   }
+  <ki-tooltip [label]="copy.backTip" placement="bottom">
+    <ki-icon-button class="back" variant="quaternary" size="sm" [label]="copy.back" (click)="back.emit()">
+      <ki-icon name="arrow-left" />
+    </ki-icon-button>
+  </ki-tooltip>
   <div class="trail" role="navigation" [attr.aria-label]="copy.trail">
     @if (space()) {
       <button type="button" class="level space" [title]="space()" [attr.aria-label]="spaceLabel()" (click)="closed.emit()">{{ space() }}</button>

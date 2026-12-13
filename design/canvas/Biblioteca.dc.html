@@ -40,7 +40,8 @@
       <ki-alert tone="info" heading="«Tidewater» cambió fuera de Vivarium">Dos archivos de la biblia se editaron con otro programa. Ya están releídos y guardados en una versión.</ki-alert>
 
       <div style="display: flex; align-items: center; gap: 4px; margin-bottom: -16px;"><h2 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--vv-ink-2);">Tus árboles</h2><ki-tooltip label="Árbol (Tree) · La obra entera: una carpeta dentro de tu espacio de autoría." placement="top"><ki-icon-button variant="quaternary" size="xs" label="Qué es un árbol"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></div>
-      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px;">
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start;">
+        <div style="grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;">
         <ki-card variant="outlined" href="Main.dc.html" style="display: block; grid-column: span 2;">
           <h2 slot="header" style="margin: 0; font-family: var(--vv-font-prose); font-size: 26px; line-height: 34px; font-weight: 500;">Tidewater</h2>
           <div style="display: flex; flex-direction: column; gap: 16px;">
@@ -58,8 +59,9 @@
             <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="calendar" style="width: 13px; height: 13px;" aria-hidden="true"></ki-icon>Próxima entrega prevista: viernes 12 de diciembre</span>
           </div>
         </ki-card>
+        </div>
 
-        <div style="border: 1px dashed var(--vv-line-2); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px; justify-content: center;">
+        <div style="grid-column: 3; grid-row: 1; position: sticky; top: 0; border: 1px dashed var(--vv-line-2); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px; justify-content: center;">
           <ki-icon name="sprout" style="width: 22px; height: 22px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>
           <span style="font-size: 15px; font-weight: 600;">Empieza un árbol conversando</span>
           <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Cuéntale a la IA de qué va. La Semilla y las primeras raíces toman forma mientras habláis.</span>

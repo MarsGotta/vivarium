@@ -38,6 +38,10 @@ pub(crate) struct OpenRoot {
 }
 
 impl OpenRoot {
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
+
     pub(crate) fn read(work: &Path, id: &str) -> Result<Self, EngineError> {
         let directory = store::Directory::open(work)?;
         let id = live_id(&directory, id).ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
@@ -450,6 +454,46 @@ fn concept(path: &Path) -> bool {
             .file_name()
             .and_then(|name| name.to_str())
             .is_some_and(|name| !matches!(name, "index.md" | "log.md"))
+}
+
+/// The bytes of the root `id` as they are saved, when they are the ones the author saw (`base`).
+/// The id names the file itself: a root that was replaced by another is not followed to it.
+pub(crate) fn removal(
+    work: &store::Directory,
+    id: &str,
+    base: &str,
+) -> Result<Vec<u8>, EngineError> {
+    let path = Path::new(id);
+    if !is_root_file(path) {
+        return Err(EngineError::NotFound(id.to_owned()));
+    }
+    let bytes = work.read(path)?;
+    if store::hash(&bytes) != base {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    Ok(bytes)
+}
+
+/// Whether `path` names a root file of the work: what a checked change may delete.
+pub(crate) fn is_root_file(path: &Path) -> bool {
+    path.starts_with(DIRECTORY) && concept(path) && path.components().all(visible_component)
+}
+
+/// Deletes a root: its file, over the bytes the author saw. The folder it was in stays.
+pub(crate) fn delete(
+    store: &mut Store,
+    work: &store::Directory,
+    id: &str,
+    base: &str,
+) -> Result<(), EngineError> {
+    let bytes = removal(work, id, base)?;
+    let change = store::Change {
+        path: PathBuf::from(id),
+        before: Some(bytes),
+        after: None,
+        permissions: None,
+    };
+    store.reorder(work, &[change]).map_err(refused)
 }
 
 fn root_path(work: &Path, id: &str) -> Result<PathBuf, EngineError> {

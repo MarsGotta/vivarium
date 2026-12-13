@@ -31,7 +31,7 @@ function measures(selector) {
         style.fontFamily, style.paddingTop, style.paddingBottom, style.columnGap, style.borderTopWidth],
     };
   };
-  const trail = selector ? titleBar.querySelector('.trail') : titleBar.children[2];
+  const trail = selector ? titleBar.querySelector('.trail') : titleBar.children[3]; // lights, the navigator's button, «Atrás», then the trail
   const chrome = [
     titleBar.querySelector('.vv-controls-slot, .vv-lights'), trail, ...trail.children,
     ...['Revisar', 'Comprobar', 'Más acciones del ciclo'].map(control),
