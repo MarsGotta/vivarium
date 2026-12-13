@@ -275,10 +275,17 @@ impl Mentions {
                 (live != *id).then(|| (id.clone(), live))
             })
             .collect();
+        // The same names listed in another order are the same rules: the map reads them from the declared
+        // roots and the metrics from the catalogue, and the one cache row of a part must serve both.
+        let sorted = |entries: &[(String, String)]| {
+            let mut entries = entries.to_vec();
+            entries.sort();
+            entries
+        };
         let rules = serde_json::to_vec(&(
-            4,
-            names.entries(),
-            names.former().entries(),
+            5,
+            sorted(names.entries()),
+            sorted(names.former().entries()),
             &dismissals,
             &moved_roots,
         ))
@@ -868,6 +875,37 @@ mod tests {
         mark: &MentionMark,
     ) -> Result<(), EngineError> {
         Mentions::read(work, names())?.dismiss(store, BRANCH, doc, mark)
+    }
+
+    fn summary(id: &str, name: &str) -> RootSummary {
+        RootSummary {
+            id: id.to_owned(),
+            revision: String::new(),
+            type_id: "object".to_owned(),
+            name: name.to_owned(),
+            aliases: vec![],
+            malformed: false,
+            deprecated: false,
+            former_names: vec![],
+            group_id: None,
+            order: None,
+        }
+    }
+
+    #[test]
+    fn the_same_names_in_another_order_share_one_fingerprint()
+    -> Result<(), Box<dyn std::error::Error>> {
+        // The map lists the roots as declared and the metrics as catalogued; both must find the cached rows.
+        let folder = tempfile::tempdir()?;
+        let roots = vec![summary("roots/a.md", "Ana"), summary("roots/b.md", "Beto")];
+        let reversed = roots.iter().rev().cloned().collect();
+        let first = Mentions::read(folder.path(), Arc::new(RootNames::from_roots(roots)))?;
+        let second = Mentions::read(folder.path(), Arc::new(RootNames::from_roots(reversed)))?;
+        assert_eq!(first.fingerprint(), second.fingerprint());
+        let other = vec![summary("roots/a.md", "Ana"), summary("roots/b.md", "Berta")];
+        let third = Mentions::read(folder.path(), Arc::new(RootNames::from_roots(other)))?;
+        assert_ne!(first.fingerprint(), third.fingerprint());
+        Ok(())
     }
 
     #[test]

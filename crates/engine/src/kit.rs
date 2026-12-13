@@ -155,6 +155,9 @@ pub(crate) struct NotebookConfig {
     pub(crate) date: String,
     /// The key of the branch an entry is about.
     pub(crate) about: String,
+    /// The key of where an entry came from, when it was brought in from somewhere.
+    #[serde(default = "default_origin")]
+    pub(crate) origin: String,
     /// The kinds the kit adds.
     pub(crate) kinds: Vec<NotebookKindFile>,
 }
@@ -177,11 +180,16 @@ pub(crate) struct NotebookKindFile {
     pub(crate) ledger: bool,
 }
 
+fn default_origin() -> String {
+    "x-vivarium-origin".to_owned()
+}
+
 impl Default for NotebookConfig {
     fn default() -> Self {
         Self {
             date: "x-vivarium-date".to_owned(),
             about: "x-vivarium-about".to_owned(),
+            origin: default_origin(),
             kinds: Vec::new(),
         }
     }

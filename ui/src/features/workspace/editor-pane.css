@@ -41,6 +41,11 @@
   margin-bottom: 28px;
 }
 
+/* The document's own first heading is its title: the row keeps its chips and sits close above it. */
+.heading.bare {
+  margin-bottom: 8px;
+}
+
 /* In a column too narrow for the whole row, what follows the title moves under it as a unit: no word of a
    control or of the reading time breaks in two, and the title keeps its own line when it is long. */
 .heading > * {

@@ -44,3 +44,21 @@ export function withPhrase(phrases: readonly string[], phrase: string): readonly
 export function withoutPhrase(phrases: readonly string[], phrase: string): readonly string[] {
   return phrases.filter((known) => known !== phrase);
 }
+
+/**
+ * The line a closed entry shows under its title: what holds now, or the start of its text. Never what the
+ * title already says, and never the provenance line an older bring-in wrote into the text.
+ */
+export function gistOf(entry: Pick<NotebookEntry, 'title' | 'decision' | 'text'>): string | null {
+  const paragraphs = entry.text
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph && !paragraph.startsWith(es.notebook.entry.legacyOrigin));
+  const line = (entry.decision ?? paragraphs.join(' ')).trim();
+  const cut = entry.title.endsWith('…');
+  const head = cut ? entry.title.slice(0, -1).trimEnd() : entry.title;
+  if (!line.startsWith(head)) return line || null;
+  const rest = line.slice(head.length).replace(/^[\s.,;:]+/, '');
+  if (!rest) return null;
+  return cut ? `…${rest}` : rest;
+}

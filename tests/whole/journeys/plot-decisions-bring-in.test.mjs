@@ -62,6 +62,8 @@ test('decisions-9 · the list of retired phrases is offered as decisions of the 
     assert.match(shared, /type: "?Decision"?/);
     assert.match(shared, /Ines le pide a Teo otra barca/);
     assert.match(shared, /la barca roja/);
+    assert.match(shared, /x-vivarium-origin: "faro\/\.continuidad\/retirado\.yml"/);
+    assert.ok(!shared.includes('Traída'), 'the path is a field, not text');
     assert.match(shared, /x-vivarium-decided-on: "2026-11-20"/);
     assert.match(read('faro/notebook/decisions/frases-retiradas.md'), /farol apagado en la verbena/);
   } finally {

@@ -9,7 +9,7 @@ import { NotebookDecisionFields } from './notebook-decision-fields';
 import { NotebookNotices } from './notebook-notices';
 import { NotebookPartField } from './notebook-part-field';
 import { NotebookPhrases } from './notebook-phrases';
-import { type PartChoice, isDecision, isWatched } from './notebook-rules';
+import { type PartChoice, gistOf, isDecision, isWatched } from './notebook-rules';
 
 /**
  * One entry of the Cuaderno. Closed it is a row with its title, its day and its state; open it is the form
@@ -50,8 +50,8 @@ export class NotebookEntryCard {
     return kind === 'revision' ? this.copy.textRevision : kind === 'decision' ? this.copy.text : this.copy.textKnowledge;
   });
   protected readonly stateLabel = computed(() => (this.entry().retired ? this.copy.retired : this.entry().state ? this.copy.decided : null));
-  protected readonly summary = computed(() => [this.entry().date, this.part()?.label ?? this.entry().aboutName].filter(Boolean).join(' · '));
-  protected readonly gist = computed(() => (this.open() ? null : this.entry().decision ?? (this.entry().text || null)));
+  protected readonly summary = computed(() => [this.entry().date, this.part()?.label ?? this.entry().aboutName, this.entry().origin ? this.copy.origin : null].filter(Boolean).join(' · '));
+  protected readonly gist = computed(() => (this.open() ? null : gistOf(this.entry())));
 
   /** The author's changes against the entry as the engine holds it, and only those. */
   protected readonly edit = computed<NotebookEdit>(() => {

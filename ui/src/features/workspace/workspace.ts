@@ -139,10 +139,20 @@ export class Workspace {
   protected readonly viewOpen = computed(() => this.mapOpen() || this.timelineOpen() || this.canonOpen() || this.calendarOpen() || this.metrics.view() !== null);
   protected readonly calendarWork = computed(() => (this.calendarOpen() ? this.store.work()?.id ?? null : null));
 
+  /** The place level of the trail: the open node's own label, and the whole way to it in its tooltip. */
+  protected readonly crumbTitle = computed(() => {
+    if (this.viewOpen() || this.store.roots.notebookOpen() || this.store.roots.view() || this.store.roots.draft()) return '';
+    return this.writingTrail().filter(Boolean).join(es.titleBar.crumbSeparator);
+  });
+
   private writingCrumb(): string {
     // The notebook is a place of its own: the trail must not keep the branch the author came from.
     if (this.store.roots.notebookOpen()) return es.notebook.name;
-    return this.writingTrail().filter(Boolean).join(es.titleBar.crumbSeparator);
+    const roots = this.store.roots;
+    const trail = this.writingTrail().filter(Boolean);
+    // A branch shows its own label: the levels above it are in the tooltip and in the navigator.
+    if (!roots.view() && !roots.draft()) return trail.at(-1) ?? '';
+    return trail.join(es.titleBar.crumbSeparator);
   }
 
   private writingTrail(): readonly (string | undefined)[] {

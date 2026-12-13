@@ -184,11 +184,7 @@ pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
         where_we_are: Directory::open(folder)
             .ok()
             .and_then(|folder| crate::roots::where_we_are_prose(&folder))
-            .and_then(|body| {
-                body.lines()
-                    .find(|line| !line.trim().is_empty())
-                    .map(str::to_owned)
-            }),
+            .and_then(|body| first_written_line(&body)),
         missing: false,
         changed_outside: false,
         next_planned,
@@ -196,6 +192,31 @@ pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
         outline,
         following,
     })
+}
+
+/// What the template of "Dónde estamos" says about the file itself, which is not something the author wrote.
+const GUIDE_LINE: &str = "Esto se lee lo primero";
+
+/// The first line of the author's own words: not a blank, a heading, a line of a comment or the template's
+/// own explanation of what the file is for.
+fn first_written_line(body: &str) -> Option<String> {
+    let mut in_comment = false;
+    for line in body.lines() {
+        let line = line.trim();
+        if in_comment {
+            in_comment = !line.contains("-->");
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("<!--") {
+            in_comment = !rest.contains("-->");
+            continue;
+        }
+        if line.is_empty() || line.starts_with('#') || line.starts_with(GUIDE_LINE) {
+            continue;
+        }
+        return Some(line.to_owned());
+    }
+    None
 }
 
 /// The count of branches in the outermost level, with that level's noun.
@@ -332,6 +353,20 @@ pub(crate) fn versions_state(root: &Path, chosen_no: bool) -> VersionsState {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_card_takes_the_first_line_the_author_wrote_not_the_templates() {
+        let body = "# Dónde estamos\n\n<!-- una nota\nde varias líneas -->\n<!-- otra -->\nEsto se lee lo primero al volver. Última actualización: 12 de diciembre.\n\n**Publicado.** El capítulo 5 está entero.\n";
+        assert_eq!(
+            super::first_written_line(body).as_deref(),
+            Some("**Publicado.** El capítulo 5 está entero.")
+        );
+        assert_eq!(super::first_written_line("<!-- nada -->\n\n"), None);
+        assert_eq!(
+            super::first_written_line("Nora no suelta las cartas.").as_deref(),
+            Some("Nora no suelta las cartas.")
+        );
+    }
+
     #[test]
     fn the_name_of_a_space_is_read_and_written_in_its_marker() {
         assert_eq!(

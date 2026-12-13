@@ -235,6 +235,39 @@ struct Hit {
     edge: Edge,
 }
 
+/// What is read from a part once, whatever relationship is asked about: its scenes, its paragraphs and the
+/// dialogue of each scene. A work has many relationships and a part is read for each of them, so what
+/// does not depend on the pair is kept here instead of being worked out again.
+pub(super) struct Reading<'d> {
+    document: &'d Document,
+    scenes: Vec<Scene>,
+    paragraphs: std::cell::OnceCell<Vec<MentionParagraph>>,
+    spoken: Vec<std::cell::OnceCell<Vec<Evidence>>>,
+}
+
+impl<'d> Reading<'d> {
+    pub(super) fn new(document: &'d Document) -> Self {
+        let scenes = document.scenes();
+        let spoken = scenes.iter().map(|_| std::cell::OnceCell::new()).collect();
+        Self {
+            document,
+            scenes,
+            paragraphs: std::cell::OnceCell::new(),
+            spoken,
+        }
+    }
+
+    fn paragraphs(&self) -> &[MentionParagraph] {
+        self.paragraphs.get_or_init(|| paragraphs_of(self.document))
+    }
+
+    /// The dialogue lines of scene `at` the ledger can attribute, read the first time they are asked.
+    fn spoken(&self, pairs: &Pairs, at: usize) -> &[Evidence] {
+        self.spoken[at]
+            .get_or_init(|| spoken(pairs, at, self.document.scene_text(&self.scenes[at])))
+    }
+}
+
 /// Everything the sources say about who is in the scenes of a part, for the members of a relationship.
 ///
 /// The marker's list is evidence for every root it names, and for the empty root when it names none we
@@ -244,11 +277,11 @@ fn evidence(
     pairs: &Pairs,
     relation: &Relation,
     edges: &[Edge],
-    document: &Document,
+    reading: &Reading<'_>,
     narrator: Option<&str>,
 ) -> Vec<Evidence> {
-    let scenes = document.scenes();
-    let mut all = named(relation, edges, &scenes);
+    let scenes = &reading.scenes;
+    let mut all = named(relation, edges, scenes);
     for (at, scene) in scenes.iter().enumerate() {
         all.extend(narrator.map(|root| found(at, root, Why::Narrates, None)));
         all.extend(listed(mentions, at, scene));
@@ -256,7 +289,7 @@ fn evidence(
             .iter()
             .any(|item| item.scene == at && item.why == Why::Named);
         if named_here {
-            all.extend(spoken(pairs, at, document.scene_text(scene)));
+            all.extend(reading.spoken(pairs, at).iter().cloned());
         }
     }
     all
@@ -320,23 +353,23 @@ fn hits(
     index: usize,
     relation: &Relation,
     edges: &[Edge],
-    document: &Document,
+    reading: &Reading<'_>,
 ) -> Vec<Hit> {
-    let scenes = document.scenes();
+    let scenes = &reading.scenes;
     let narrator = pairs.narrators.of(index).map(|(root, _)| root);
-    let all = evidence(mentions, pairs, relation, edges, document, narrator);
-    let paragraphs = paragraphs_of(document);
+    let all = evidence(mentions, pairs, relation, edges, reading, narrator);
+    let paragraphs = reading.paragraphs();
     scenes_together(&all, &relation.members())
         .into_iter()
         .filter_map(|together| {
             let named = edges.iter().find(|edge| {
                 edge.former_name.is_none()
                     && relation.members.contains(&edge.root)
-                    && Scene::containing(&scenes, edge.paragraph) == together.scene
+                    && Scene::containing(scenes, edge.paragraph) == together.scene
             });
             let edge = named.cloned().or_else(|| {
                 let first = paragraphs.iter().find(|paragraph| {
-                    Scene::containing(&scenes, paragraph.index) == together.scene
+                    Scene::containing(scenes, paragraph.index) == together.scene
                 })?;
                 Some(opening(first, &relation.members[0]))
             })?;
@@ -373,13 +406,25 @@ pub(super) fn together_edges<'a>(
     document: impl Fn() -> &'a Document,
 ) -> Vec<Edge> {
     let listing = lists_who_is_there(source);
+    let reading = std::cell::OnceCell::new();
     pairs
         .relations
         .iter()
         .filter(|relation| listing || may_be_together(pairs, index, relation, edges))
         .flat_map(|relation| {
-            hits(mentions, pairs, index, relation, edges, document())
+            let reading = reading.get_or_init(|| Reading::new(document()));
+            // A scene where the relationship's own name is written is already one appearance: counting its
+            // two members as well would count the same scene twice.
+            let written = |scene: usize| {
+                edges.iter().any(|edge| {
+                    edge.former_name.is_none()
+                        && edge.root == relation.id
+                        && Scene::containing(&reading.scenes, edge.paragraph) == scene
+                })
+            };
+            hits(mentions, pairs, index, relation, edges, reading)
                 .into_iter()
+                .filter(|hit| !written(hit.scene))
                 .map(|hit| Edge {
                     root: relation.id.clone(),
                     ..hit.edge
@@ -443,6 +488,35 @@ impl Mentions {
         self.pairs(relations, Some(kit), nodes)
     }
 
+    /// The scenes of a saved part where the pair is together, reading the file only when it may be.
+    fn hits_in(
+        &self,
+        pairs: &Pairs,
+        index: usize,
+        relation: &Relation,
+        branch: &str,
+        revision: &str,
+        edges: &[Edge],
+    ) -> Vec<Hit> {
+        let Some((read, source)) = self.branch_source(branch) else {
+            return Vec::new();
+        };
+        if read != revision
+            || !(lists_who_is_there(&source) || may_be_together(pairs, index, relation, edges))
+        {
+            return Vec::new();
+        }
+        let document = Document::parse(source);
+        hits(
+            self,
+            pairs,
+            index,
+            relation,
+            edges,
+            &Reading::new(&document),
+        )
+    }
+
     /// The relationship's scenes in every part, in reading order.
     pub(crate) fn together(
         &self,
@@ -464,17 +538,7 @@ impl Mentions {
             let Some((revision, edges)) = self.branch_edges(cache.as_ref(), &node.id, None) else {
                 continue;
             };
-            let Some((read, source)) = self.branch_source(&node.id) else {
-                continue;
-            };
-            if read != revision
-                || !(lists_who_is_there(&source)
-                    || may_be_together(&pairs, index, relation, &edges))
-            {
-                continue;
-            }
-            let document = Document::parse(source);
-            let found = hits(self, &pairs, index, relation, &edges, &document);
+            let found = self.hits_in(&pairs, index, relation, &node.id, &revision, &edges);
             if found.is_empty() {
                 continue;
             }
@@ -548,10 +612,17 @@ impl Mentions {
             let present = if lists_who_is_there(document.source())
                 || may_be_together(&pairs, index, &relation, &edges)
             {
-                hits(self, &pairs, index, &relation, &edges, &document)
-                    .into_iter()
-                    .map(|hit| hit.scene)
-                    .collect()
+                hits(
+                    self,
+                    &pairs,
+                    index,
+                    &relation,
+                    &edges,
+                    &Reading::new(&document),
+                )
+                .into_iter()
+                .map(|hit| hit.scene)
+                .collect()
             } else {
                 Vec::new()
             };

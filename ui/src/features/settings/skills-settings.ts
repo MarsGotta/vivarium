@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { SkillMode } from '../../engine/bindings';
+import { plainText } from '../../rules/plain';
 import { SkillsStore } from '../../state/skills.store';
 
 const MODES: readonly SkillMode[] = ['always', 'whenNeeded', 'never'];
@@ -18,6 +19,7 @@ export class SkillsSettings {
   protected readonly skills = inject(SkillsStore);
   protected readonly copy = es.skills;
   protected readonly modes = MODES;
+  protected readonly plain = plainText;
 
   constructor() {
     this.skills.refresh();

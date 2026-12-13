@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
 import { KiButton, KiEmptyState, KiIcon, KiIconButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { MapView } from '../../engine/bindings';
@@ -11,6 +11,10 @@ import { MapKnowledge } from './knowledge';
 import { mapLayout, neighbours, type MapLayout, type PlacedNode, rootConnections } from './layout';
 
 const ORIGIN = { x: 0, y: 0, scale: 1 };
+/** How far the map may be zoomed out: a whole space's roots fit in the window before the nodes are unreadable. */
+const MIN_SCALE = 0.2;
+/** The air kept between the nodes and the edges of the map, and around the panels that float over it. */
+const MARGIN = 24;
 const PANS = new Map([['ArrowLeft', [-40, 0]], ['ArrowRight', [40, 0]], ['ArrowUp', [0, -40]], ['ArrowDown', [0, 40]]]);
 
 @Component({
@@ -43,7 +47,17 @@ export class WorkMap {
   });
   /** The root whose knowledge chapter by chapter the author asked to see, from the node menu. */
   protected readonly knowledgeRoot = signal<{ readonly id: string; readonly name: string } | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly camera = signal(ORIGIN);
+  /** What the camera was last fitted to: a map is fitted when it opens and when its scope changes, not when a filter moves a node. */
+  private fitted = '';
+  private readonly fitting = afterRenderEffect(() => {
+    const nodes = this.layout()?.nodes.length ?? 0;
+    const key = `${this.workId()}|${this.group()}|${this.only()}`;
+    if (!nodes || this.fitted === key) return;
+    this.fitted = key;
+    this.fit();
+  });
   private readonly revision = signal(0);
   private readonly listening = this.listenForChanges();
   private drag: { pointer: number; x: number; y: number } | null = null;
@@ -74,7 +88,8 @@ export class WorkMap {
   });
   protected readonly selected = computed(() => {
     const nodes = this.layout()?.nodes ?? [];
-    return nodes.find(({ node }) => node.root.id === this.selection()) ?? nodes[0];
+    // Nothing is selected until the author picks a root: no card opens by itself.
+    return nodes.find(({ node }) => node.root.id === this.selection());
   });
   protected readonly transform = computed(() => {
     const { x, y, scale } = this.camera();
@@ -103,7 +118,7 @@ export class WorkMap {
     if (id === this.group()) return;
     this.group.set(id);
     if (id) this.lastGroup.set(id);
-    this.center();
+    this.camera.set(ORIGIN);
     this.scopeChanged.emit(id ? this.groupOption()?.label ?? '' : '');
   }
 
@@ -161,21 +176,72 @@ export class WorkMap {
     return rootConnections(root, layout, this.view()?.types ?? []);
   }
 
+  /** What a root appears in: names for most, and for a relationship the scenes where both members are. */
   protected mentionSummary(root: PlacedNode): string {
     const { mentions, groups } = root.node;
     const level = this.view()?.groupLevel;
     const group = groups === 1 ? level?.noun : level?.plural;
+    const relation = this.view()?.edges.some((edge) => edge.relationshipId === root.node.root.id) ?? false;
+    const [alone, inGroups] = relation ? [this.copy.scenes, this.copy.scenesInGroups] : [this.copy.mentions, this.copy.mentionsInGroups];
     return groups && group
-      ? fill(this.copy.mentionsInGroups, { mentions: String(mentions), groups: String(groups), group })
-      : fill(this.copy.mentions, { mentions: String(mentions) });
+      ? fill(inGroups, { mentions: String(mentions), groups: String(groups), group })
+      : fill(alone, { mentions: String(mentions) });
   }
 
   protected zoom(factor: number): void {
-    this.camera.update((camera) => ({ ...camera, scale: Math.max(0.35, Math.min(3, camera.scale * factor)) }));
+    this.camera.update((camera) => ({ ...camera, scale: Math.max(MIN_SCALE, Math.min(3, camera.scale * factor)) }));
   }
 
   protected center(): void {
-    this.camera.set(ORIGIN);
+    this.fit();
+  }
+
+  /**
+   * Puts every node in view: the graph is scaled and moved into the part of the map the floating panels leave free (the
+   * filters on the left, the legend and the zoom below), never larger than it is drawn.
+   */
+  private fit(): void {
+    const root = this.host.nativeElement;
+    const map = root.querySelector<HTMLElement>('.map');
+    const graph = root.querySelector<HTMLElement>('.graph');
+    const nodes = [...(graph?.querySelectorAll<HTMLElement>('.vv-node') ?? [])];
+    if (!map || !graph || !nodes.length) {
+      this.camera.set(ORIGIN);
+      return;
+    }
+    const bounds = nodes.reduce(
+      (box, node) => {
+        const [x, y] = [parseFloat(node.style.left), parseFloat(node.style.top)];
+        const [halfWidth, halfHeight] = [node.offsetWidth / 2, node.offsetHeight / 2];
+        return { left: Math.min(box.left, x - halfWidth), right: Math.max(box.right, x + halfWidth), top: Math.min(box.top, y - halfHeight), bottom: Math.max(box.bottom, y + halfHeight) };
+      },
+      { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity },
+    );
+    const frame = map.getBoundingClientRect();
+    const panels = (selector: string): DOMRect[] => [...root.querySelectorAll(selector)].map((panel) => panel.getBoundingClientRect());
+    const inset = {
+      left: Math.max(MARGIN, ...panels('.controls').map((box) => box.right - frame.left + MARGIN)),
+      right: MARGIN,
+      top: MARGIN,
+      bottom: Math.max(MARGIN, ...panels('.legend, .zoom').map((box) => frame.bottom - box.top + MARGIN)),
+    };
+    const free = { width: Math.max(1, frame.width - inset.left - inset.right), height: Math.max(1, frame.height - inset.top - inset.bottom) };
+    const [width, height] = [bounds.right - bounds.left, bounds.bottom - bounds.top];
+    // A map that already sits inside the free part, as it is drawn, stays as it is drawn.
+    const drawn = {
+      left: frame.width / 2 + bounds.left - graph.offsetWidth / 2,
+      right: frame.width / 2 + bounds.right - graph.offsetWidth / 2,
+      top: frame.height / 2 + bounds.top - graph.offsetHeight / 2,
+      bottom: frame.height / 2 + bounds.bottom - graph.offsetHeight / 2,
+    };
+    if (drawn.left >= inset.left && drawn.right <= frame.width - inset.right && drawn.top >= inset.top && drawn.bottom <= frame.height - inset.bottom) {
+      this.camera.set(ORIGIN);
+      return;
+    }
+    const scale = Math.max(MIN_SCALE, Math.min(1, free.width / width, free.height / height));
+    const target = { x: inset.left + free.width / 2 - frame.width / 2, y: inset.top + free.height / 2 - frame.height / 2 };
+    const [centerX, centerY] = [(bounds.left + bounds.right) / 2 - graph.offsetWidth / 2, (bounds.top + bounds.bottom) / 2 - graph.offsetHeight / 2];
+    this.camera.set({ x: target.x - scale * centerX, y: target.y - scale * centerY, scale });
   }
 
   protected startPan(event: PointerEvent): void {

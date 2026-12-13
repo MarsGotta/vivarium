@@ -117,7 +117,10 @@ pub use publish::{is_published, mark_published};
 pub use publishing::PublishingCopy;
 pub use relation::relation_title;
 pub use retired::{RetiredHit, find_retired};
-pub use retired_list::{RetiredEntry, classify_retired, day_in, read_retired_list};
+pub use retired_list::{
+    RetiredEntry, classify_retired, day_in, read_retired_list, short_title, short_title_within,
+    tidy_title, without_attribution,
+};
 pub use rich::{
     Align, CodeStyle, HeadStyle, Item, ItemStyle, List, ListKind, ListStyle, Node as RichNode,
     Quiet, QuoteStyle, RowSource, Table, TableStyle, Text as RichText,

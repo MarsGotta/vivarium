@@ -300,6 +300,12 @@ export class ProseEditor {
     return docTexts(this.json());
   }
 
+  /** The text of the first block when it is a heading of the first level, else null. */
+  firstHeading(): string | null {
+    const first = this.editor.state.doc.firstChild;
+    return first?.type.name === 'heading' && first.attrs['level'] === 1 ? first.textContent : null;
+  }
+
   /** Whether the author's caret is in the text. */
   hasFocus(): boolean {
     return this.editor.view.hasFocus();

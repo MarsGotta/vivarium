@@ -43,6 +43,24 @@
   line-height: 28px;
 }
 
+/* Four lines of the text, as tall as four of its lines, with the rest under a fade until «Ver más» opens it. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.body.clamped {
+  max-height: 112px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+
+.more {
+  align-self: flex-start;
+}
+
 .follow {
   display: flex;
   flex-wrap: wrap;

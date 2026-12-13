@@ -1354,7 +1354,11 @@ impl Planner<'_> {
         let mut groups: Vec<(Key, Vec<vivarium_core::RetiredEntry>)> = Vec::new();
         for entry in entries {
             let key = (
-                entry.reason.clone().or_else(|| entry.now.clone()),
+                entry
+                    .reason
+                    .as_deref()
+                    .or(entry.now.as_deref())
+                    .map(vivarium_core::without_attribution),
                 entry.who.clone(),
                 entry.until.clone(),
             );
@@ -1363,12 +1367,29 @@ impl Planner<'_> {
                 None => groups.push((key, vec![entry])),
             }
         }
-        groups
-            .into_iter()
-            .map(|((key, _, _), members)| {
-                self.decision_write(&config, from, key.as_deref(), &members)
-            })
-            .collect()
+        // Titles are short, so two entries can come out alike: the later one gets more of its reason.
+        let mut titles: Vec<String> = Vec::new();
+        let mut writes = Vec::new();
+        for ((key, _, _), members) in groups {
+            let now = members.iter().find_map(|entry| entry.now.as_deref());
+            let title = now.or(key.as_deref()).map_or_else(
+                || "Frases retiradas".to_owned(),
+                |text| {
+                    let bare = |title: &str| title.trim_end_matches('…').to_lowercase();
+                    let mut chosen = vivarium_core::short_title(text);
+                    for limit in [110, 200] {
+                        if !titles.iter().any(|known| bare(known) == bare(&chosen)) {
+                            break;
+                        }
+                        chosen = vivarium_core::short_title_within(text, limit);
+                    }
+                    chosen
+                },
+            );
+            titles.push(title.clone());
+            writes.push(self.decision_write(&config, from, &title, &members));
+        }
+        writes
     }
 
     /// The notebook entry of one group of phrases that share a reason. The kind comes from the label the
@@ -1378,17 +1399,13 @@ impl Planner<'_> {
         &mut self,
         config: &crate::kit::DecisionsConfig,
         from: &str,
-        key: Option<&str>,
+        title: &str,
         members: &[vivarium_core::RetiredEntry],
     ) -> Write {
         let words = &self.kit.bring_in.retired;
         let kind = vivarium_core::classify_retired(members, words);
         let kind = config.kind(&kind).unwrap_or_else(|| config.decision_kind());
         let now = members.iter().find_map(|entry| entry.now.as_deref());
-        let title = now.or(key).map_or_else(
-            || "Frases retiradas".to_owned(),
-            |text| text.chars().take(80).collect(),
-        );
         let reason = members.iter().find_map(|entry| entry.reason.as_deref());
         let since = members
             .iter()
@@ -1396,8 +1413,7 @@ impl Planner<'_> {
             .min()
             .map(str::to_owned)
             .or_else(|| reason.and_then(|why| vivarium_core::day_in(why, &words.months)));
-        let lines = entry_lines(config, &kind, &since, now, members);
-        let origin = format!("Traída de la lista de frases retiradas «{from}».");
+        let mut lines = entry_lines(config, &kind, &since, now, members);
         let who = members.iter().find_map(|entry| entry.who.as_deref());
         let until = members.iter().find_map(|entry| entry.until.as_deref());
         let said = match (who, until) {
@@ -1406,14 +1422,17 @@ impl Planner<'_> {
             (None, Some(until)) => Some(format!("**Hasta.** {until}.")),
             (None, None) => None,
         };
-        let body = [reason.map(str::to_owned), said, Some(origin)]
+        // The reason is the body unless the title already says all of it.
+        let reason = reason.filter(|why| vivarium_core::without_attribution(why) != title);
+        lines.push(format!("{}: {}", config.notebook.origin, quote(from)));
+        let body = [reason.map(str::to_owned), said]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
             .join("\n\n");
         let text = root_file(&RootSpec {
             kind: &kind.type_id,
-            title: &title,
+            title,
             draft: false,
             lines,
             sources: Vec::new(),
@@ -1423,7 +1442,7 @@ impl Planner<'_> {
             "{}/{}/{}.md",
             crate::notebook::FOLDER,
             kind.folder,
-            slug(&title)
+            slug(title)
         ));
         Write {
             target: self.sp(&target),

@@ -22,6 +22,7 @@ import { OutlineStructureView } from '../outline';
 import type { Preparation } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { es, fill } from '../../copy/es';
+import { sameTitle } from '../../rules/titles';
 import { ProseEditor, type ProseEditorOptions } from '../../editor/prose-editor';
 import { badgeWord, branchHelp, emptyTreeBody } from '../../rules/phrases';
 import { ChatStore } from '../../state/chat.store';
@@ -160,6 +161,13 @@ export class EditorPane {
     return { direction: known && known.branchId === this.view()?.id ? known.text : '' };
   });
   protected readonly showActions = computed(() => Boolean(this.view() && !this.listening() && !this.reading() && !this.focusedMode()));
+  /** The document's own first heading says the title already: the page title above it would say it twice. */
+  protected readonly titleInText = computed(() => {
+    this.store.editSerial();
+    this.store.loaded();
+    const label = this.view()?.label;
+    return this.editorReady() && label !== undefined && sameTitle(this.prose?.firstHeading() ?? null, label);
+  });
   protected readonly showHeading = computed(() => this.focusedMode() ? null : this.view());
   protected readonly listenError = computed(() => this.focusedMode() ? null : this.listen.error());
   protected readonly listenErrorText = computed(() => {
