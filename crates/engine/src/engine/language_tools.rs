@@ -88,7 +88,8 @@ impl Engine {
         let work = self.work(work_id)?;
         let file = tree::resolve(&work, branch_id)
             .ok_or_else(|| EngineError::NotFound(branch_id.to_owned()))?;
-        let document = Document::parse(fs::read_to_string(file)?);
+        let document =
+            Document::parse_as(fs::read_to_string(file)?, tree::is_verse(&work, branch_id));
         let names = self.root_names(&work)?;
         let known: Vec<(&str, &str)> = names
             .entries()

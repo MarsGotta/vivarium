@@ -43,17 +43,19 @@ impl Locations {
             .is_none_or(|current| Some(current.as_str()) == source)
     }
 
-    pub(super) fn moved(mut self, from: &str, to: &str) -> io::Result<Change> {
-        self.moved.retain(|past, _| past != to);
-        for current in self.moved.values_mut().filter(|current| *current == from) {
-            *current = to.to_owned();
+    pub(super) fn moved_all(&mut self, moves: &[(String, String)]) -> io::Result<Change> {
+        for (from, to) in moves {
+            self.moved.retain(|past, _| past != to);
+            for current in self.moved.values_mut().filter(|current| *current == from) {
+                *current = to.to_owned();
+            }
+            self.moved.insert(from.to_owned(), to.to_owned());
         }
-        self.moved.insert(from.to_owned(), to.to_owned());
         let mut after = serde_json::to_vec(&self.moved)?;
         after.push(b'\n');
         Ok(Change {
             path: LOCATIONS.into(),
-            before: self.before,
+            before: self.before.clone(),
             after: Some(after),
             permissions: None,
         })

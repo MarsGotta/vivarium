@@ -1,6 +1,7 @@
-// The prose editor: TipTap with paragraphs, bold and italic, and read-only blocks. It never parses or
-// serializes Markdown; it hands runs of text to the engine and takes runs back.
-import { Editor } from '@tiptap/core';
+// The prose editor: TipTap with paragraphs, headings, lists, quotes, tables, code, marks and read-only
+// blocks. It never parses or serializes Markdown; it hands blocks and runs of text to the engine and
+// takes them back.
+import { type AnyExtension, Editor } from '@tiptap/core';
 import Bold from '@tiptap/extension-bold';
 import Document from '@tiptap/extension-document';
 import Italic from '@tiptap/extension-italic';
@@ -14,14 +15,22 @@ import type { Block, BlockEdit, DraftCursor, CommentCard, CommentEditState, Comm
 import { textOffset, textPosition } from '../engine/offsets';
 import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { joinDictation } from '../rules/dictation';
+import { tidyRanges } from '../rules/quote';
 import { newBlockId } from '../rules/ids';
 import { DRAFT_SLOT, DraftSlot, draftWidget } from './draft-slot';
 import { CHAT_SELECTION, ChatSelection } from './chat-selection';
-import { FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
+import { blockwise } from './blockwise';
+import { ENGINE_BLOCKS, FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
+import { BlockKeys } from './block-keys';
+import { richExtensions } from './rich-nodes';
+import { VerseMode } from './verse';
+import { SlashMenu } from './slash-menu';
+import { TableTools } from './table-tools';
 import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
+import { OUTLINE_KEY, OutlineMarks, type BlockLink, outlineDecorations, textBlocks, type TextBlock } from './outline-marks';
 import { MENTION_KEY, MentionMarks, type MentionGroup, mentionDecoration, mentionDecorations, mentionParagraphs } from './mention-marks';
 import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-marks';
-import { closeHistory } from '@tiptap/pm/history';
+import { closeHistory, undoDepth } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
 
 import { UNKNOWN_NAME_KEY, UnknownNameMarks, unknownNameDecorations } from './unknown-name-marks';
@@ -42,6 +51,14 @@ export interface ProseEditorOptions {
   onComment: (id: string) => void;
   /** Called when the author opens the data of a scene from its divider. */
   scene?: (blockId: string, anchor: HTMLElement) => void;
+  /** Called when the author asks to take a scene break away, with Backspace or Delete beside it. */
+  removeScene?: (breakBlockId: string) => void;
+  /** Called by «Cambio de escena» of the «/» menu. */
+  newScene?: () => void;
+  /** Whether the part shown holds scenes: its scene break is a rule, so the «/» menu does not offer a second one. */
+  hasScenes?: () => boolean;
+  /** Undoes or redoes a scene the editor's history knows nothing of; whether there was one. */
+  sceneHistory?: (redo: boolean, depth: number) => boolean;
   spelling?: {
     open: (target: SpellingTarget) => void;
     edited: (loaded?: boolean) => void;
@@ -60,6 +77,10 @@ export class ProseEditor {
   private readonly element: HTMLElement;
   private known = new Set<string>();
   private suppressEdit = false;
+  /** How many times the author has changed the text itself, by typing or pasting: not undone, redone, loaded or applied for them. */
+  private typed = 0;
+  /** Whether the branch shown is verse: a newline in a paragraph is a line of the poem. */
+  private verse = false;
   private readonly selectionChanged: () => void;
   private readonly mentionBase: Map<string, string> | null;
   private readonly listen: ProseEditorOptions['listen'];
@@ -71,31 +92,12 @@ export class ProseEditor {
     this.selectionChanged = options.onSelection;
     const listen = options.listen;
     this.listen = listen;
-    const spelling = this.spelling = options.spelling;
+    this.spelling = options.spelling;
     this.mentionBase = options.mentionsChanged ? new Map() : null;
     this.editor = new Editor({
       element: options.element,
       injectCSS: false,
-      extensions: [
-        ProseDocument,
-        Text,
-        IdentifiedParagraph,
-        FixedBlock.configure({ open: options.scene ?? null }),
-        Bold,
-        Italic,
-        UndoRedo,
-        UniqueBlockIds,
-        KeepFixedBlocks,
-        NormMarks,
-        UnknownNameMarks,
-        ...(spelling ? [SpellingMarks.configure({ open: spelling.open })] : []),
-        ...(options.mentionsChanged ? [MentionMarks] : []),
-        ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
-        ChatSelection,
-        DraftSlot,
-        CommentMarks.configure({ select: options.onComment }),
-        Placeholder.configure({ placeholder: options.placeholder }),
-      ],
+      extensions: this.extensions(options),
       editorProps: {
         attributes: {
           class: 'vv-prose',
@@ -114,8 +116,39 @@ export class ProseEditor {
     });
   }
 
+  private extensions(options: ProseEditorOptions): AnyExtension[] {
+    const { listen, spelling } = options;
+    return [
+      ProseDocument,
+      Text,
+      IdentifiedParagraph,
+      FixedBlock.configure({ open: options.scene ?? null }),
+      Bold,
+      Italic,
+      ...richExtensions(),
+      UndoRedo,
+      VerseMode,
+      BlockKeys.configure({ removeBreak: options.removeScene ?? (() => undefined), sceneHistory: options.sceneHistory ?? (() => false) }),
+      SlashMenu.configure({ scene: options.newScene ?? (() => undefined), scenes: options.hasScenes ?? (() => false) }),
+      TableTools,
+      UniqueBlockIds,
+      KeepFixedBlocks,
+      NormMarks,
+      UnknownNameMarks,
+      ...(spelling ? [SpellingMarks.configure({ open: spelling.open })] : []),
+      ...(options.mentionsChanged ? [MentionMarks] : []),
+      OutlineMarks,
+      ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
+      ChatSelection,
+      DraftSlot,
+      CommentMarks.configure({ select: options.onComment }),
+      Placeholder.configure({ placeholder: options.placeholder }),
+    ];
+  }
+
   private trackTransaction(transaction: Transaction, mentionsChanged?: () => void): void {
     if (!transaction.docChanged) return;
+    if (!this.suppressEdit && transaction.getMeta('history$') === undefined && transaction.getMeta('addToHistory') !== false) this.typed += 1;
     this.listen?.edited();
     if (this.spelling && transaction.changedRange()) {
       this.spellingChanges.edited(transaction);
@@ -160,6 +193,26 @@ export class ProseEditor {
     view.dispatch(state.tr.setMeta(MENTION_KEY, mentionDecorations(state.doc, groups)));
   }
 
+  /** The text of every block that holds any, for the engine to say which words of it name a branch. */
+  outlineTexts(): TextBlock[] {
+    return textBlocks(this.editor.state.doc);
+  }
+
+  /** Underlines the words that name a branch; nothing of it reaches the document. */
+  showOutlineLinks(blocks: readonly TextBlock[], links: readonly (readonly BlockLink[])[]): void {
+    const { state, view } = this.editor;
+    view.dispatch(state.tr.setMeta(OUTLINE_KEY, outlineDecorations(state.doc, blocks, links)));
+  }
+
+  /** The link of the outline the caret sits in, when the selection is only a caret. */
+  outlineLinkAtCaret(): HTMLElement | null {
+    const { selection } = this.editor.state;
+    if (!selection.empty || !this.editor.isFocused) return null;
+    const { node } = this.editor.view.domAtPos(selection.head);
+    const element = node instanceof Element ? node : node.parentElement;
+    return element?.closest<HTMLElement>('[data-outline-target]') ?? null;
+  }
+
   focusMention(element: HTMLElement, key: string, active: boolean): void {
     const { state, view } = this.editor;
     const decorations = MENTION_KEY.getState(state);
@@ -183,8 +236,16 @@ export class ProseEditor {
     this.element.hidden = false;
   }
 
-  /** Shows a branch's blocks. Neither an edit nor an undo step: the history starts again. */
-  load(blocks: readonly Block[]): void {
+  /** Reads the branch as verse or as prose from now on: its paragraphs keep their line breaks, or do not. */
+  private setVerse(on: boolean): void {
+    this.verse = on;
+    this.editor.storage.verse.on = on;
+    this.element.querySelector('.vv-prose')?.classList.toggle('vv-verse', on);
+  }
+
+  /** Shows a branch's blocks, as verse when the branch is a poem. Neither an edit nor an undo step: the history starts again. */
+  load(blocks: readonly Block[], verse = this.verse): void {
+    this.setVerse(verse);
     this.listen?.reset();
     const doc = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));
     const state = EditorState.create({ schema: this.editor.schema, doc, plugins: this.editor.state.plugins });
@@ -197,13 +258,79 @@ export class ProseEditor {
     this.selectionChanged();
   }
 
-  /** The block the cursor is in, when it is in a paragraph: where «Nueva escena» starts a scene after. */
+  /**
+   * Puts the blocks the engine now holds in place of the document's, changing only the stretch that differs, and leaves the
+   * undo history as it was: what the author typed before can still be undone. Used after the engine itself changed the part
+   * (a scene started or joined). It is not an edit to save and not a step of the editor's history.
+   */
+  refresh(blocks: readonly Block[]): void {
+    const { state, view } = this.editor;
+    const next = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));
+    const tr = blockwise(state.tr, state.doc, next);
+    if (tr.docChanged) {
+      this.suppressEdit = true;
+      try {
+        view.dispatch(tr.setMeta('addToHistory', false).setMeta(ENGINE_BLOCKS, true));
+      } finally {
+        this.suppressEdit = false;
+      }
+      if (!this.editor.state.doc.content.eq(next.content)) {
+        this.load(blocks);
+        return;
+      }
+    }
+    this.known = knownIdsOf(blocks);
+    this.setMentionBase(blocks);
+    this.selectionChanged();
+  }
+
+  /** Undoes or redoes the editor's own history, with the focus in the text; whether there was a step. */
+  stepHistory(redo: boolean): boolean {
+    this.editor.view.focus();
+    return redo ? this.editor.commands.redo() : this.editor.commands.undo();
+  }
+
+  /** How many edits of their own the author has made: it moves when they type, never when the history or the engine changes the text. */
+  typedCount(): number {
+    return this.typed;
+  }
+
+  /** The plain text of each block. */
+  texts(): string[] {
+    return docTexts(this.json());
+  }
+
+  /** Whether the author's caret is in the text. */
+  hasFocus(): boolean {
+    return this.editor.view.hasFocus();
+  }
+
+  /** How many steps the editor's history can undo. */
+  undoDepth(): number {
+    return undoDepth(this.editor.state);
+  }
+
+  /** The block the cursor is in, when it is one the author writes in: where «Nueva escena» starts a scene after. */
   caretBlockId(): string | null {
     const { $head } = this.editor.state.selection;
     if (!$head.depth) return null;
-    const block = $head.node(1);
+    const doc = this.editor.state.doc;
+    const at = $head.index(0);
+    const block = doc.child(at);
     const id: unknown = block.attrs[BLOCK_ID];
-    return block.type.name === PARAGRAPH && typeof id === 'string' ? id : null;
+    // A line the author just opened is not in the file yet: the scene starts after the block before it.
+    const fresh = typeof id === 'string' && !this.known.has(id) && block.content.size === 0;
+    const chosen = fresh && at > 0 ? doc.child(at - 1) : block;
+    const chosenId: unknown = chosen.attrs[BLOCK_ID];
+    return chosen.type.name !== FIXED && typeof chosenId === 'string' ? chosenId : null;
+  }
+
+  /** Whether a scene break stands right after the block the cursor is in: a second one would touch it. */
+  breakFollowsCaret(): boolean {
+    const { $head } = this.editor.state.selection;
+    if (!$head.depth) return false;
+    const next = this.editor.state.doc.maybeChild($head.index(0) + 1);
+    return next?.type.name === FIXED && next.attrs['rule'] === true;
   }
 
   /** Scrolls the divider of a scene into view; the first scene has its place at the top of the text. */
@@ -242,11 +369,6 @@ export class ProseEditor {
     for (const block of blocks) {
       if (block.kind === 'paragraph' && block.id) this.mentionBase.set(block.id, block.runs.map((run) => run.text).join(''));
     }
-  }
-
-  /** The plain text of each block, to put two versions side by side. */
-  texts(): string[] {
-    return docTexts(this.json());
   }
 
   /** Places the panel's saved comments without adding editor marks or an undo step. */
@@ -350,6 +472,12 @@ export class ProseEditor {
     if (!ranges.length) return null;
     const point = this.editor.view.coordsAtPos(from);
     return { ranges, quote: doc.textBetween(from, to, '\n\n'), top: point.top, left: point.left };
+  }
+
+  /** The ranges a question to the chat quotes: without the stray edges the composer takes off its quote, so the highlight matches it. */
+  tidyQuoted(ranges: CommentRange[]): CommentRange[] {
+    const { doc } = this.editor.state;
+    return tidyRanges(ranges, (id) => textOfBlock(doc, id));
   }
 
   /** A local store operation keeps its editor revision still until the receipt arrives. */
@@ -488,6 +616,15 @@ export class ProseEditor {
   private json(): DocJson {
     return this.editor.getJSON() as DocJson;
   }
+}
+
+/** The text of the top-level block with this id. */
+function textOfBlock(doc: ProseNode, blockId: string): string {
+  let text = '';
+  doc.forEach((node) => {
+    if (node.attrs[BLOCK_ID] === blockId) text = node.textContent;
+  });
+  return text;
 }
 
 function commentTransaction(state: EditorState, next: ProseNode, replaced: readonly CommentRange[]) {

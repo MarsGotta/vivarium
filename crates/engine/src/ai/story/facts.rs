@@ -22,7 +22,7 @@ pub(super) struct BranchFact {
     pub(super) words: usize,
     /// Seconds since 1970 at which the file was last saved.
     pub(super) saved: Option<u64>,
-    /// The outermost branch around it: the plan of its episode.
+    /// The nearest branch around it whose type holds a plan.
     pub(super) plan: Option<String>,
 }
 
@@ -31,7 +31,20 @@ impl BranchFact {
         self.node.saved_status == Some(Status::Stable)
     }
 
+    /// Whether this is the container that only holds a plan: its file is the plan of what is inside, so
+    /// it is neither a draft nor a part.
+    pub(super) fn plan_only(&self) -> bool {
+        self.node.level.holds_plan && self.node.dir.is_some()
+    }
+
+    pub(super) fn role(&self) -> &'static str {
+        if self.plan_only() { "plan" } else { "text" }
+    }
+
     pub(super) fn status(&self) -> Option<&'static str> {
+        if self.plan_only() {
+            return None;
+        }
         self.node.saved_status.map(|status| match status {
             Status::Draft => "draft",
             Status::Approved => "approved",
@@ -48,7 +61,7 @@ impl BranchFact {
 pub(super) fn branch_facts(work: &Directory, kit: &Kit) -> Vec<BranchFact> {
     let nodes = tree::scan_open(work, kit);
     let plans: Vec<Option<String>> = (0..nodes.len())
-        .map(|index| outermost(&nodes, index))
+        .map(|index| tree::plan_around(&nodes, index).map(|at| nodes[at].id.clone()))
         .collect();
     nodes
         .into_iter()
@@ -63,15 +76,6 @@ pub(super) fn branch_facts(work: &Directory, kit: &Kit) -> Vec<BranchFact> {
             }
         })
         .collect()
-}
-
-/// The id of the outermost branch around the one at `index`, when it sits inside another.
-fn outermost(nodes: &[Node], index: usize) -> Option<String> {
-    let mut at = nodes[index].parent?;
-    while let Some(parent) = nodes[at].parent {
-        at = parent;
-    }
-    Some(nodes[at].id.clone())
 }
 
 fn measure(work: &Directory, id: &str) -> (usize, Option<u64>) {
@@ -110,7 +114,7 @@ pub(in crate::ai) fn branches_listing(work: &Directory, kit: &Kit, name: &str) -
         .iter()
         .map(|fact| {
             json!({
-                "id": fact.node.id, "label": fact.node.label, "level": fact.node.level.id,
+                "id": fact.node.id, "label": fact.node.label, "level": fact.node.level.id, "type": fact.node.level.id, "title": fact.node.title, "role": fact.role(),
                 "status": fact.status(), "published": fact.published(),
                 "words": fact.words, "savedAt": fact.saved_day(), "plan": fact.plan,
             })

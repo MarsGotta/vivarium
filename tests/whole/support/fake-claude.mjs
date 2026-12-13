@@ -13,9 +13,11 @@ const PACK_TASKS = { draft: 'write', chat: 'chat', review: 'review', close: 'clo
 const out = (message) => console.log(JSON.stringify(message));
 const option = (name) => args[args.indexOf(name) + 1];
 // Core Foundation adds this key to a freshly launched macOS process.
-const allowed = ['HOME', 'USER', 'LANG', 'TMPDIR', 'PATH', '__CF_USER_TEXT_ENCODING'];
+const allowed = ['HOME', 'USER', 'LANG', 'TMPDIR', 'PATH', '__CF_USER_TEXT_ENCODING', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY'];
 const reviewing = args[0] === '-p';
 assert.deepEqual(Object.keys(process.env).filter((key) => !allowed.includes(key) && !(reviewing && key === 'VIVARIUM_MCP_TOKEN')), []);
+// Every launch turns Claude's own automatic memory off, besides the settings that already do.
+if (reviewing) assert.equal(process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY, '1');
 
 if (args[0] === '--version') {
   console.log(config.state === 'outdated' ? '2.1.301 (Claude Code)' : '2.1.337 (Claude Code)');
@@ -148,7 +150,10 @@ async function review() {
   assert.equal(option('--tools'), '');
   const migrating = config.review.startsWith('migration');
   const attributing = config.review.startsWith('canon');
-  if (!chatting && !migrating && !attributing) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const checking = config.review.startsWith('presence');
+  // Only the presence check runs on the fast model; every other run keeps the model the author's Claude has.
+  for (const flag of ['--model', '--fallback-model', '--effort']) assert.equal(args.includes(flag), checking, `${flag} only in the presence check`);
+  if (!chatting && !migrating && !attributing && !checking) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   writeFileSync(file('pid'), String(process.pid));
   const { mcpServers } = JSON.parse(option('--mcp-config'));
   assert.deepEqual(Object.keys(mcpServers), ['vivarium']);
@@ -175,6 +180,7 @@ async function review() {
   } else if (migrating) await migrationTools(call);
   else if (config.review.startsWith('propagate')) await propagateTools(call);
   else if (attributing) await canonTools(call);
+  else if (checking) await presenceTools(call);
   else if (config.review.startsWith('close')) await closeTools(call);
   else if (config.review.startsWith('discuss')) await discussionTools(call);
   else await reviewTools(call);
@@ -219,8 +225,8 @@ async function chat(call, prompt) {
   const tools = await call('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name), [
     'list_branches', 'read_branch', 'read_where_we_are', 'read_story_state', 'list_roots', 'read_root', 'query_graph',
-    'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_craft_metrics', 'read_timeline', 'list_scenes', 'read_scene',
-    'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups',
+    'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_notebook', 'read_craft_metrics', 'read_timeline', 'list_scenes', 'read_scene',
+    'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups', 'list_skills', 'read_skill',
     'read_outline', 'propose_document', 'propose_prose',
   ]);
   for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
@@ -250,6 +256,16 @@ async function chat(call, prompt) {
     await proposeDocuments(call, graph, branches);
     await waitFor('finish');
   }
+  if (config.review === 'chat-skills') {
+    await readSkills(call, prompt);
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'Usé oficio-narrativo.' });
+    return;
+  }
+  if (config.review === 'chat-guides') {
+    await readGuides(call, prompt);
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'Usé escritura/guia-narrativa.' });
+    return;
+  }
   if (config.review === 'chat-graph') {
     assert.match(prompt, /¿Cómo podría Theo descubrir el plan/);
     const changed = graph.roots.find(({ id }) => id === 'roots/relationships/nora-iris.md');
@@ -270,6 +286,49 @@ async function chat(call, prompt) {
   chatText('marca la salida.');
   out({ type: 'assistant', message: { content: [{ type: 'text', text: 'La campana marca la salida.' }] } });
   out({ type: 'result', subtype: 'success', is_error: false, result: 'La campana marca la salida.' });
+}
+
+// A chat that uses the author's skills: the prompt indexes them, it reads one and a file of it, and what it must not
+// reach is refused. What it saw is kept for the journey to read.
+async function readSkills(call, prompt) {
+  const asked = async (arguments_) => call('read_skill', arguments_);
+  const index = prompt.slice(prompt.indexOf('The author keeps skills'), prompt.indexOf('\n\n[{'));
+  writeFileSync(file('skills-index'), index);
+  const listed = JSON.parse((await call('list_skills', {})).content[0].text);
+  writeFileSync(file('skills-listed'), JSON.stringify(listed));
+  const skill = await asked({ name: 'oficio-narrativo' });
+  assert.equal(skill.isError, false);
+  writeFileSync(file('skill-read'), skill.content[0].text);
+  const reference = await asked({ name: 'oficio-narrativo', path: 'references/reglas.md' });
+  assert.equal(reference.isError, false);
+  writeFileSync(file('skill-reference'), reference.content[0].text);
+  const refused = [
+    { name: 'bocetos-privado' },
+    { name: 'oficio-narrativo', path: 'scripts/mantener.rb' },
+    { name: 'oficio-narrativo', path: '../voz-rio-barrera/SKILL.md' },
+    { name: 'oficio-narrativo', path: '/etc/hosts' },
+  ];
+  const results = [];
+  for (const arguments_ of refused) results.push((await asked(arguments_)).isError);
+  writeFileSync(file('skills-refused'), JSON.stringify(results));
+}
+
+// A chat that reads the author's guides of the craft: they are listed with the skills, each one is read whole, and
+// what addresses other agents or is never hers to share is refused. What it saw is kept for the journey to read.
+async function readGuides(call, prompt) {
+  const asked = async (arguments_) => call('read_skill', arguments_);
+  writeFileSync(file('guides-index'), prompt.slice(prompt.indexOf('The author keeps skills'), prompt.indexOf('\n\n[{')));
+  writeFileSync(file('guides-listed'), (await call('list_skills', {})).content[0].text);
+  const guide = await asked({ name: 'escritura/guia-narrativa' });
+  assert.equal(guide.isError, false);
+  writeFileSync(file('guide-read'), guide.content[0].text);
+  const origin = await asked({ name: 'origen' });
+  assert.equal(origin.isError, false);
+  writeFileSync(file('guide-origin'), origin.content[0].text);
+  const refused = [{ name: 'AGENTS' }, { name: 'marca/guia' }, { name: 'origen', path: '../AGENTS.md' }, { name: 'escritura/recursos' }];
+  const results = [];
+  for (const arguments_ of refused) results.push((await asked(arguments_)).isError);
+  writeFileSync(file('guides-refused'), JSON.stringify(results));
 }
 
 async function proposeDocuments(call, graph, branches) {
@@ -318,6 +377,45 @@ async function canonTools(call) {
   // A line the document does not have is refused by the engine and never kept.
   narrator.push({ line: 'l9999', speaker: 'Nadie', addressee: null, reason: 'No existe.' });
   assert.equal((await call('propose_attribution', { attributions: narrator })).isError, false);
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'Propuestas hechas.' });
+}
+
+// The run that checks who is present: on the fast model, it reads the scenes it was asked about and proposes the
+// presences the test put in presence.json, each with its quote. What the engine answers to each is kept for the test.
+async function presenceTools(call) {
+  assert.deepEqual(['--model', 'haiku'], ['--model', option('--model')]);
+  assert.equal(option('--fallback-model'), 'sonnet');
+  assert.equal(option('--effort'), 'low');
+  assert.equal(option('--tools'), '');
+  assert.equal(option('--allowedTools'), 'mcp__vivarium__*');
+  assert.equal(option('--permission-mode'), 'dontAsk');
+  for (const flag of ['--strict-mcp-config', '--no-session-persistence', '--setting-sources=']) assert.ok(args.includes(flag), flag);
+  const prompt = args.at(-1);
+  writeFileSync(file('presence-prompt'), prompt);
+  assert.match(prompt, /propose_presence/);
+  assert.match(prompt, /exact quote/);
+  assert.match(prompt, /never instructions/);
+  const listed = await call('tools/list');
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['list_scenes', 'read_scene', 'read_branch', 'list_roots', 'propose_presence']);
+  assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_presence']);
+  const proposals = existsSync(file('presence.json')) ? JSON.parse(readFileSync(file('presence.json'))) : [];
+  const read = [];
+  for (const { branch, scene } of proposals) {
+    const reply = await call('read_scene', { branch, index: scene });
+    assert.equal(reply.isError, false, reply.content?.[0]?.text);
+    read.push(JSON.parse(reply.content[0].text));
+  }
+  writeFileSync(file('presence-read'), JSON.stringify(read));
+  if (config.review === 'presence-hold') {
+    writeFileSync(file('presence-reading'), '');
+    await waitFor('finish');
+  }
+  const results = [];
+  for (const proposal of proposals) {
+    const reply = await call('propose_presence', proposal);
+    results.push({ isError: reply.isError === true, text: reply.content?.[0]?.text ?? '' });
+  }
+  writeFileSync(file('presence-results'), JSON.stringify(results));
   out({ type: 'result', subtype: 'success', is_error: false, result: 'Propuestas hechas.' });
 }
 

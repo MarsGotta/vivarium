@@ -58,7 +58,7 @@ impl Document {
 
 /// One block of the body, as plain text and as HTML.
 fn block_copy(kind: BlockKind, source: &str, plain: &mut String, html: &mut String) {
-    match kind {
+    match kind.as_source() {
         BlockKind::Paragraph => paragraph(&publishing_runs(source), plain, html),
         BlockKind::Fixed { rule: true } => {
             plain.push_str(source);
@@ -67,7 +67,7 @@ fn block_copy(kind: BlockKind, source: &str, plain: &mut String, html: &mut Stri
         BlockKind::Fixed { rule: false } if fixed_is_prose(source) => {
             paragraph(&publishing_runs(source), plain, html);
         }
-        BlockKind::Fixed { rule: false } => {
+        BlockKind::Fixed { rule: false } | BlockKind::Rich => {
             plain.push_str(source);
             html.push_str(PARAGRAPH);
             escape_html(source, html);

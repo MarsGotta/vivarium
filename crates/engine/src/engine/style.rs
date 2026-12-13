@@ -57,7 +57,13 @@ impl Engine {
         let work = self.work(work_id)?;
         let root = lock(&self.state).root()?.to_path_buf();
         let names = self.root_names(&work)?;
-        report(&root, &work, &self.kit, names.entries(), branch_id)
+        report(
+            &root,
+            &work,
+            self.kit_for(&work),
+            names.entries(),
+            branch_id,
+        )
     }
 }
 

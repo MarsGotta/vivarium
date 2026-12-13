@@ -31,22 +31,18 @@ impl Engine {
             .filter(|open| open.work_id == work_id)
             .map(|open| (open.branch_id.clone(), open.hash.clone()));
         let base = open.as_ref().map(|(id, hash)| (id.as_str(), hash.as_str()));
-        let id = tree::move_branch(
-            &mut state.store,
-            &directory,
-            &self.kit,
-            branch_id,
-            action,
-            base,
-        )?;
-        let nodes = tree::scan_open(&directory, &self.kit);
-        if base.is_some_and(|(id, _)| id == branch_id) && id != branch_id {
+        let kit = self.work_kit(&work);
+        let id = tree::move_branch(&mut state.store, &directory, &kit, branch_id, action, base)?;
+        let nodes = tree::scan_open(&directory, &kit);
+        let into = matches!(action, BranchMove::Into { .. });
+        if base.is_some() && (id != branch_id || into) {
             state.open = None;
             state.reported = None;
         }
         let nodes = nodes
             .iter()
-            .map(|node| branch_node(&nodes, node, &self.kit))
+            .enumerate()
+            .map(|(index, _)| branch_node(&nodes, index, &kit))
             .collect();
         drop(files);
         drop(state);
@@ -68,6 +64,87 @@ impl Engine {
         self.edit_tree(work_id, |store, directory, kit, open| {
             tree::rename(store, directory, kit, branch_id, name, open)
         })
+    }
+
+    /// Gives a branch another type, or none when `type_id` is `None`. Its text does not change.
+    ///
+    /// # Errors
+    /// If the type is not one of the work's, the branch is published, files changed outside Vivarium,
+    /// or the store cannot complete it.
+    pub fn set_branch_type(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        type_id: Option<&str>,
+    ) -> Result<TreeEdit, EngineError> {
+        self.edit_tree(work_id, |store, directory, kit, open| {
+            tree::set_type(store, directory, kit, branch_id, type_id, open)
+        })
+    }
+
+    /// The types the work's branches may have: the kit's and the work's own, with how many branches
+    /// have each.
+    ///
+    /// # Errors
+    /// If the work is not there.
+    pub fn work_types(&self, work_id: &str) -> Result<crate::WorkTypes, EngineError> {
+        let work = self.work(work_id)?;
+        Ok(crate::work_types::list(&work, self.kit_for(&work)))
+    }
+
+    /// Adds a type to the work or changes one, and returns its identifier.
+    ///
+    /// # Errors
+    /// If the type has no name or too long a one, or the work's settings cannot be written.
+    pub fn save_work_type(
+        &self,
+        work_id: &str,
+        info: &crate::TypeInfo,
+    ) -> Result<(String, crate::WorkTypes), EngineError> {
+        let id = {
+            let mut state = lock(&self.state);
+            let work = state.work(work_id)?;
+            let directory = store::Directory::open(&work)?;
+            let _files = store::review::lock_at(&directory)?;
+            crate::work_types::save(&mut state.store, &directory, self.kit_for(&work), info)?
+        };
+        self.reserve_work(work_id);
+        Ok((id, self.work_types(work_id)?))
+    }
+
+    /// Takes a type out of the work's settings, once no branch has it.
+    ///
+    /// # Errors
+    /// If a branch still has the type, it is not one the work added or changed, or the settings
+    /// cannot be written.
+    pub fn remove_work_type(
+        &self,
+        work_id: &str,
+        type_id: &str,
+    ) -> Result<crate::WorkTypes, EngineError> {
+        {
+            let mut state = lock(&self.state);
+            let work = state.work(work_id)?;
+            let directory = store::Directory::open(&work)?;
+            let _files = store::review::lock_at(&directory)?;
+            crate::work_types::remove(&mut state.store, &directory, self.kit_for(&work), type_id)?;
+        }
+        self.reserve_work(work_id);
+        self.work_types(work_id)
+    }
+
+    /// Lends the AI tools the work's types again after they changed.
+    fn reserve_work(&self, work_id: &str) {
+        let Ok(work) = self.work(work_id) else {
+            return;
+        };
+        let Ok(directory) = store::Directory::open(&work) else {
+            return;
+        };
+        let mut server = lock(&self.server);
+        if server.work_id.as_deref() == Some(work_id) {
+            server.vivarium = self.work_tools(work_id.to_owned(), directory);
+        }
     }
 
     /// Archives a branch that is not published: its file stays where it is, out of the tree.
@@ -113,7 +190,7 @@ impl Engine {
         let work = state.work(work_id)?;
         let directory = store::Directory::open(&work)?;
         let files = store::review::lock_at(&directory)?;
-        let kit = crate::kit::for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         let open = state
             .open
             .as_ref()
@@ -129,7 +206,8 @@ impl Engine {
         let edit = TreeEdit {
             nodes: nodes
                 .iter()
-                .map(|node| branch_node(&nodes, node, &kit))
+                .enumerate()
+                .map(|(index, _)| branch_node(&nodes, index, &kit))
                 .collect(),
             archived: archived_branches(&directory, &kit),
         };
@@ -150,14 +228,18 @@ impl Engine {
     ) -> Result<Option<Preparation>, EngineError> {
         let (space, work, document) = self.preparation_source(work_id, branch_id)?;
         let directory = store::Directory::open(&work)?;
-        let nodes = tree::scan_open(&directory, &self.kit);
+        let kit = self.work_kit(&work);
+        let nodes = tree::scan_open(&directory, &kit);
         let Some(at) = unfinished(&nodes, branch_id) else {
             return Ok(None);
         };
-        let Some(config) = preparation(&self.kit) else {
+        let Some(config) = preparation(&kit) else {
             return Ok(None);
         };
-        let plan = plan_prose(&directory, &nodes, at, &config.plan_level);
+        let plan_label = tree::plan_of(&nodes, at).map_or(config.plan_label.clone(), |plan| {
+            crate::kit::plan_label(&nodes[plan].level)
+        });
+        let plan = plan_prose(&directory, &nodes, at);
         let practice = read_prose(
             &store::Directory::open(&space)?,
             Path::new(&config.practice_guide),
@@ -176,7 +258,7 @@ impl Engine {
         );
         let preparation = Preparation {
             plan,
-            plan_label: config.plan_label,
+            plan_label,
             roots,
             practice,
             moves_unread,
@@ -221,15 +303,8 @@ fn unfinished(nodes: &[tree::Node], branch_id: &str) -> Option<usize> {
     })
 }
 
-fn plan_prose(
-    work: &store::Directory,
-    nodes: &[tree::Node],
-    at: usize,
-    level: &str,
-) -> Option<String> {
-    std::iter::successors(Some(at), |&i| nodes[i].parent)
-        .find(|&i| nodes[i].level.id == level)
-        .and_then(|i| read_prose(work, Path::new(&nodes[i].id)))
+fn plan_prose(work: &store::Directory, nodes: &[tree::Node], at: usize) -> Option<String> {
+    tree::plan_of(nodes, at).and_then(|i| read_prose(work, Path::new(&nodes[i].id)))
 }
 
 fn read_prose(dir: &store::Directory, path: &Path) -> Option<String> {

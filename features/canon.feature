@@ -59,3 +59,12 @@ Feature: Canon, queryable by who said what to whom
 
   Scenario: canon-8 Match the canvas's visual language
     Then Canon uses the canvas's paper, type and surfaces in light and dark, and every text keeps the 4.5:1 contrast
+
+  @assumed
+  # Orchestrator choice under the owner report of 2026-12-12: a long transcript could not be scrolled, the open document was not marked and the left column was cut.
+  Scenario: canon-9 A long transcript scrolls on its own and the document list is whole
+    Given a canon document of more than 1,300 lines is open
+    Then only the lines scroll, while the search bar and the document header stay in place, and the author can reach any line, such as line 1,000
+    And the lines use the width the window gives them, up to a readable maximum, and are drawn in steps so that scrolling stays smooth
+    And the open document is marked in the list the way the navigator marks its selected row
+    And no text of the document list is cut at its edges

@@ -17,5 +17,5 @@ export class VoiceCurrent {
   readonly kind = input.required<VoiceKindView>();
   protected readonly voice = inject(VoiceStore);
   protected readonly copy = es.voice;
-  protected readonly editor = new VoiceEdit(this.voice, false);
+  protected readonly editor = new VoiceEdit(this.voice, false, () => this.kind().id);
 }

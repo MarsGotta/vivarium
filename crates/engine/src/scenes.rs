@@ -369,3 +369,23 @@ fn set(
         .map(|text| (text, None))
         .map_err(|error| invalid(&error))
 }
+
+/// The new text of a part after the author accepts that the AI is right about who is present in scene
+/// `index`: the name goes in the marker beside what the author listed, never in her list. Every scene
+/// gets an id first, since the data lives in the marker.
+pub(crate) fn accept_present(
+    document: &Document,
+    index: usize,
+    name: &str,
+) -> Result<String, EngineError> {
+    if index >= document.scenes().len() {
+        return Err(EngineError::Invalid("there is no such scene".to_owned()));
+    }
+    let marked = document
+        .with_scene_ids(&mut mint)
+        .map_or_else(|| document.clone(), Document::parse);
+    let meta = marked.scenes()[index].meta.with_ai_present(name);
+    marked
+        .with_scene_meta(index, &meta)
+        .map_err(|error| invalid(&error))
+}

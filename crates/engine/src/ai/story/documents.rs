@@ -32,7 +32,7 @@ fn document_of(ctx: &Ctx<'_>, document: &DocumentName) -> Value {
         DocumentName::Tone => (Some("tone.md".to_owned()), None),
         DocumentName::Seed => (Some("zeed.md".to_owned()), None),
         DocumentName::Outline => (Some("outline.md".to_owned()), None),
-        DocumentName::Plan => (plan_path(ctx), Some("the plan of the current episode")),
+        DocumentName::Plan => (plan_path(ctx), Some("the plan around the current branch")),
     };
     let Some(path) = path else {
         return json!({ "exists": false, "note": note });
@@ -51,7 +51,7 @@ fn body(ctx: &Ctx<'_>, path: &str) -> Option<String> {
     Some(split(&String::from_utf8(bytes).ok()?).body.to_owned())
 }
 
-/// The plan of the episode the run is working in; with no branch, that of the next draft.
+/// The plan around the branch the run is working in; with no branch, that of the next draft.
 fn plan_path(ctx: &Ctx<'_>) -> Option<String> {
     let facts = branch_facts(ctx.work, &ctx.server.kit);
     let asked = run_branch(ctx.server);

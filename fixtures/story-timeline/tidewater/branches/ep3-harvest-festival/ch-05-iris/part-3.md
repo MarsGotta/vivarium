@@ -1,7 +1,6 @@
 ---
 type: Branch
 x-vivarium-level: part
-title: La mesa
 status: draft
 x-vivarium-order: 3
 ---

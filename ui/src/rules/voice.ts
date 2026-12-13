@@ -35,7 +35,7 @@ export function gapFrequency(frequency: GapFrequency): string {
   const copy = es.voice.frequency;
   const times = frequency.count === 1 ? copy.once : fill(copy.times, { n: String(frequency.count) });
   const where = fill(copy.where, {
-    article: agree({ masculine: 'el', feminine: 'la' }, frequency.level.gender), noun: frequency.level.noun, number: String(frequency.number),
+    article: agree({ masculine: 'el', feminine: 'la' }, frequency.level.gender), noun: frequency.level.noun, number: frequency.number === null ? '' : String(frequency.number),
   });
   const { since } = frequency;
   if (!since) return `${times} ${where}`;

@@ -4,7 +4,7 @@
 mod edit;
 mod locations;
 mod reorder;
-pub(crate) use edit::{archive, rename, restore};
+pub(crate) use edit::{archive, rename, restore, set_type};
 pub(crate) use locations::{LOCATIONS, Locations};
 pub(crate) use reorder::{movable, move_branch};
 
@@ -14,13 +14,17 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use vivarium_core::{
-    BranchInfo, Gender, Kit, Level, Numerals, Status, new_branch_file, next_order, order_cmp,
-    read_branch, read_branch_header, split, yaml_text,
+    BranchInfo, Kit, NodeType, NumberingInput, Status, new_branch_file, next_order, numbers,
+    order_cmp, read_branch_header, recognize, split, yaml_text,
 };
 
 use crate::error::EngineError;
-use crate::payload::{AddOption, AddParent, DocumentKind, LevelInfo, NodeStatus, WorkDocument};
+use crate::payload::{AddOption, AddParent, DocumentKind, NodeStatus, TypeInfo, WorkDocument};
 use crate::store;
+
+/// What a container without a type is called, and what a leaf without one is.
+const GROUP_LABEL: &str = "Grupo";
+const TEXT_LABEL: &str = "Texto";
 
 /// A branch found on disk.
 #[derive(Debug, Clone)]
@@ -28,9 +32,20 @@ pub(crate) struct Node {
     pub(crate) id: String,
     pub(crate) parent: Option<usize>,
     pub(crate) depth: u32,
-    pub(crate) level: Level,
+    /// Its type: the kit's, or a generic one that shows the id its file says.
+    pub(crate) level: NodeType,
+    /// The type its file says, as it is written: empty when it says none. A type the kit
+    /// recognizes at read time (an eve written before types) differs from this.
+    pub(crate) stored_level: String,
+    /// Whether it has a type of its own, known or not.
+    pub(crate) typed: bool,
     pub(crate) order: Option<u32>,
-    pub(crate) number: u32,
+    /// Its number, when its type numbers: counted from where it stands, or the one it kept when it
+    /// was published.
+    pub(crate) number: Option<u32>,
+    /// The title the author gave it: its name, a title of its own or a label of its own.
+    pub(crate) title: Option<String>,
+    /// What the navigator and every view call it: its number and title, or what its type generates.
     pub(crate) label: String,
     pub(crate) saved_status: Option<Status>,
     pub(crate) shown: Option<NodeStatus>,
@@ -38,15 +53,97 @@ pub(crate) struct Node {
     /// The day it was published, from its front matter.
     pub(crate) published_on: Option<String>,
     pub(crate) dir: Option<PathBuf>,
-    /// The name the author gave it, besides the kit's label.
+    /// The name the author gave it (`x-vivarium-name`).
     pub(crate) name: Option<String>,
+    /// What its front matter says: the pieces its title and number come from.
+    pub(crate) written: Written,
+    /// A folder with no `branch.md`: a generic group the tree shows as it is. Its file is made the
+    /// first time something has to be written in it (a name, a type, an order), and it never moves.
+    pub(crate) headless: bool,
+}
+
+/// What a branch file made for a folder that had none holds, before anything is written in it.
+pub(crate) const HEADLESS_FILE: &str = "---\ntype: Branch\n---\n";
+
+/// The words and numbers a branch's front matter holds, before the tree decides what they mean.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Written {
+    pub(crate) title: Option<String>,
+    pub(crate) label: Option<String>,
+    pub(crate) number: Option<u32>,
+}
+
+impl Node {
+    /// How a location beside a mention names it: «Cap. 3», «(II)», or its title when it has no number.
+    pub(crate) fn compact_label(&self) -> String {
+        match self.number {
+            Some(number) => self.level.compact_label_for(number),
+            None => self.label.clone(),
+        }
+    }
+
+    /// Whether its text is published.
+    pub(crate) fn published(&self) -> bool {
+        self.saved_status == Some(Status::Stable)
+    }
+
+    /// Whether it is published and numbered: its place cannot change without changing a label that
+    /// readers already have.
+    pub(crate) fn fixed(&self) -> bool {
+        self.published() && self.level.numbered()
+    }
+
+    /// The number as it is written, apart from its title: «7», «II».
+    pub(crate) fn number_text(&self) -> Option<String> {
+        self.number.map(|number| self.level.number_text(number))
+    }
+
+    /// How a button or a heading says it in a sentence: the label its type generates in lower case («parte
+    /// (II)», «capítulo 7»), then its title between quotes.
+    pub(crate) fn spoken(&self) -> String {
+        let named = match self.number {
+            Some(number) => {
+                let label = self.level.label_for(number);
+                let mut chars = label.chars();
+                chars.next().map_or_else(String::new, |first| {
+                    first.to_lowercase().chain(chars).collect()
+                })
+            }
+            None if self.typed => self.level.noun.clone(),
+            None if self.dir.is_some() => "group".to_owned(),
+            None => "text".to_owned(),
+        };
+        match &self.title {
+            Some(title) => format!("{named} «{title}»"),
+            None => named,
+        }
+    }
+
+    /// How a sentence names it: its type's noun and number, then its title between quotes.
+    pub(crate) fn reference(&self) -> String {
+        let kind = if self.typed {
+            self.level.noun.clone()
+        } else if self.dir.is_some() {
+            "group".to_owned()
+        } else {
+            "text".to_owned()
+        };
+        let named = match self.number_text() {
+            Some(number) => format!("{kind} {number}"),
+            None => kind,
+        };
+        match &self.title {
+            Some(title) => format!("{named} «{title}»"),
+            None => named,
+        }
+    }
 }
 
 /// A branch the author archived: its file stays where it is, out of the tree.
 #[derive(Debug, Clone)]
 pub(crate) struct Archived {
     pub(crate) id: String,
-    pub(crate) level: Level,
+    pub(crate) level: NodeType,
     pub(crate) label: String,
     pub(crate) name: Option<String>,
     pub(crate) archived_on: Option<String>,
@@ -59,6 +156,8 @@ struct Entry {
     dir: Option<PathBuf>,
     info: BranchInfo,
     title: Option<String>,
+    /// A folder with no `branch.md` of its own: it shows as a group with no type, and has no file to read or write.
+    headless: bool,
 }
 
 /// Every branch of a work, in tree order.
@@ -70,6 +169,27 @@ pub(crate) fn scan(work: &Path, kit: &Kit) -> Vec<Node> {
         directory: None,
     }
     .nodes()
+}
+
+/// Whether the branch `id` of the work at `work` is of a type that is verse: the editor, the mentions
+/// and the comments read its paragraphs line by line.
+pub(crate) fn is_verse(work: &Path, id: &str) -> bool {
+    let Some(data) = crate::kit::of_work(work) else {
+        return false;
+    };
+    let kit = crate::kit::for_work(&data.kit, work);
+    let Ok(source) = fs::read_to_string(work.join(id)) else {
+        return false;
+    };
+    let front = split(&source).front;
+    read_branch_header(front).is_some_and(|mut info| {
+        recognize(
+            &mut info,
+            id.rsplit('/').next().unwrap_or(id).trim_end_matches(".md"),
+            &kit,
+        );
+        kit.type_or_generic(&info.level).verse
+    })
 }
 
 /// Every branch read relative to the work's opened directory, without following links.
@@ -128,6 +248,7 @@ impl Scan<'_> {
     fn nodes(&self) -> Vec<Node> {
         let mut out = Vec::new();
         self.scan_dir(&self.work.join("branches"), None, &mut out);
+        finish(&mut out);
         out
     }
 
@@ -143,10 +264,15 @@ impl Scan<'_> {
         for (position, entry) in entries.into_iter().enumerate() {
             let index = out.len();
             let sub = entry.dir.clone();
+            let headless = entry.headless;
             if let Some(node) = node(entry, position, depth, parent, self.work, self.kit) {
                 out.push(node);
                 if let Some(sub) = sub {
                     self.scan_dir(&sub, Some(index), out);
+                    if headless && out.len() == index + 1 {
+                        out.pop();
+                        continue;
+                    }
                     out[index].shown = derived(out, index);
                 }
             }
@@ -165,10 +291,7 @@ impl Scan<'_> {
                 }
                 continue;
             }
-            let Some(kit) = self.kit else { continue };
-            let Some(level) = kit.level(&entry.info.level) else {
-                continue;
-            };
+            let level = self.kind_of(&entry.info.level);
             let Ok(relative) = entry.file.strip_prefix(self.work) else {
                 continue;
             };
@@ -177,14 +300,30 @@ impl Scan<'_> {
                 .map(|part| part.as_os_str().to_string_lossy())
                 .collect::<Vec<_>>()
                 .join("/");
+            let title = entry
+                .info
+                .name
+                .clone()
+                .or_else(|| {
+                    entry
+                        .info
+                        .title
+                        .clone()
+                        .filter(|title| !level.is_generated(title))
+                })
+                .or_else(|| entry.info.label.clone());
             out.push(Archived {
                 id,
-                label: entry
-                    .info
-                    .label
-                    .clone()
-                    .unwrap_or_else(|| level.label_for(entry.info.order.unwrap_or(1))),
-                level: level.clone(),
+                label: title.unwrap_or_else(|| {
+                    if level.numbered() {
+                        level.label_for(entry.info.number.or(entry.info.order).unwrap_or(1))
+                    } else if entry.info.level.is_empty() {
+                        TEXT_LABEL.to_owned()
+                    } else {
+                        level.label.clone()
+                    }
+                }),
+                level,
                 name: entry.info.name,
                 archived_on: entry.info.archived_on,
                 container: sub.is_some(),
@@ -230,23 +369,61 @@ impl Scan<'_> {
             }
             (path, None)
         };
-        let (info, title) = self.info_of(&file)?;
+        let (info, title, headless) = self.entry_info(&file, &name, dir.is_some())?;
         Some(Entry {
             name,
             file,
             dir,
             info,
             title,
+            headless,
         })
     }
 
-    fn info_of(&self, file: &Path) -> Option<(BranchInfo, Option<String>)> {
+    /// What a branch's file says, and whether the file is missing altogether. Nothing vanishes from the
+    /// tree: a folder with no `branch.md` is a generic group, and the caller drops it only when it
+    /// holds no branch at all.
+    fn entry_info(
+        &self,
+        file: &Path,
+        name: &str,
+        is_dir: bool,
+    ) -> Option<(BranchInfo, Option<String>, bool)> {
+        if let Some((info, title)) = self.info_of(file, name) {
+            return Some((info, title, false));
+        }
+        if !is_dir || self.source_of(file).is_some() {
+            return None;
+        }
+        let (info, title) = self.info_of_header(name)?;
+        Some((info, title, true))
+    }
+
+    fn info_of(&self, file: &Path, name: &str) -> Option<(BranchInfo, Option<String>)> {
         let source = self.source_of(file)?;
         let front = split(&source).front;
+        let mut info = read_branch_header(front)?;
         if let Some(kit) = self.kit {
-            Some((read_branch(front, kit)?, None))
-        } else {
-            Some((read_branch_header(front)?, yaml_text(front, "title")))
+            recognize(&mut info, name.strip_suffix(".md").unwrap_or(name), kit);
+        }
+        Some((info, yaml_text(front, "title")))
+    }
+
+    /// What a folder with no `branch.md` says about itself: nothing, so it takes no type and no number.
+    fn info_of_header(&self, name: &str) -> Option<(BranchInfo, Option<String>)> {
+        let mut info = read_branch_header(split(HEADLESS_FILE).front)?;
+        if let Some(kit) = self.kit {
+            recognize(&mut info, name, kit);
+        }
+        Some((info, None))
+    }
+
+    /// The type a branch's file names: the kit's when it has one, or a generic one that shows the
+    /// words the file says.
+    fn kind_of(&self, id: &str) -> NodeType {
+        match self.kit {
+            Some(kit) => kit.type_or_generic(id),
+            None => NodeType::generic(id),
         }
     }
 
@@ -271,49 +448,109 @@ fn node(
     work: &Path,
     kit: Option<&Kit>,
 ) -> Option<Node> {
-    let level = kit
-        .and_then(|kit| kit.level(&entry.info.level))
-        .cloned()
-        .unwrap_or_else(|| unconfigured_level(entry.info.level));
-    let number = entry
-        .info
-        .order
-        .unwrap_or_else(|| u32::try_from(position + 1).unwrap_or(u32::MAX));
+    let stored_level = entry.info.level.clone();
+    let level = match kit {
+        Some(kit) => kit.type_or_generic(&entry.info.level),
+        None => NodeType::generic(&entry.info.level),
+    };
     let relative = entry.file.strip_prefix(work).ok()?;
     let id = relative
         .components()
         .map(|part| part.as_os_str().to_string_lossy())
         .collect::<Vec<_>>()
         .join("/");
+    let _ = position;
     Some(Node {
         id,
         parent,
         depth,
-        label: entry
-            .title
-            .or(entry.info.label.clone())
-            .unwrap_or_else(|| level.label_for(number)),
+        typed: !stored_level.is_empty(),
+        stored_level,
+        label: String::new(),
+        title: None,
+        number: None,
         level,
         order: entry.info.order,
-        number,
         saved_status: entry.info.status,
         shown: entry.info.status.map(file_status),
         planned: entry.info.planned,
         published_on: entry.info.published_on,
         dir: entry.dir,
         name: entry.info.name,
+        written: Written {
+            title: entry.title.or(entry.info.title),
+            label: entry.info.label,
+            number: entry.info.number,
+        },
+        headless: entry.headless,
     })
 }
 
-fn unconfigured_level(id: String) -> Level {
-    Level {
-        label: id.clone(),
-        noun: id.clone(),
-        plural: id.clone(),
-        id,
-        gender: Gender::Feminine,
-        compact_label: None,
-        numerals: Numerals::Arabic,
+/// Works out each branch's number, its title and its label, once the whole tree is known: a number
+/// depends on what comes before.
+fn finish(nodes: &mut [Node]) {
+    let frozen: Vec<Option<u32>> = nodes
+        .iter()
+        .map(|node| {
+            // A number the file writes is the author's own and wins over the count; a published branch
+            // that never had one keeps the order it was numbered by before numbers were written.
+            node.written.number.or_else(|| {
+                node.published()
+                    .then(|| node.order.filter(|order| *order >= 1))
+                    .flatten()
+            })
+        })
+        .collect();
+    let counted = {
+        let inputs: Vec<NumberingInput<'_>> = nodes
+            .iter()
+            .zip(&frozen)
+            .map(|(node, frozen)| NumberingInput {
+                parent: node.parent,
+                kind: &node.level.id,
+                mode: node.level.numbering.mode,
+                frozen: *frozen,
+            })
+            .collect();
+        numbers(&inputs)
+    };
+    for (node, number) in nodes.iter_mut().zip(counted) {
+        node.number = number;
+        node.title = free_title(node);
+        node.label = display_label(node);
+    }
+}
+
+/// The title the author gave a branch, by what outranks what: the name she gave it, a `title:` that is
+/// not only the label its type generates, then a label of its own.
+fn free_title(node: &Node) -> Option<String> {
+    node.name
+        .clone()
+        .or_else(|| {
+            node.written
+                .title
+                .clone()
+                .map(|title| title.trim().to_owned())
+                .filter(|title| !title.is_empty() && !node.level.is_generated(title))
+        })
+        .or_else(|| node.written.label.clone())
+}
+
+/// What a branch is called: its number as a quiet prefix to its title, the label its type generates
+/// when it has a number and no title, its title alone when its type does not number, and what its type
+/// is called when it has neither.
+fn display_label(node: &Node) -> String {
+    match (node.number, &node.title) {
+        (Some(_), Some(title)) => format!("{} · {title}", node.number_text().unwrap_or_default()),
+        (Some(number), None) => node.level.label_for(number),
+        (None, Some(title)) => title.clone(),
+        (None, None) if !node.typed => if node.dir.is_some() {
+            GROUP_LABEL
+        } else {
+            TEXT_LABEL
+        }
+        .to_owned(),
+        (None, None) => node.level.label.clone(),
     }
 }
 
@@ -394,10 +631,12 @@ pub(crate) fn resolve(work: &Path, id: &str) -> Option<PathBuf> {
 /// version of its own. Elsewhere it is the file that changed last. When nothing says, or several
 /// files share the latest moment, it is the first part that is not published after the last one
 /// that is, and the last part when all are published. None when the work has no branch.
-pub(crate) fn last_changed(work: &Path, nodes: &[Node]) -> Option<(usize, u32)> {
+pub(crate) fn last_changed(work: &Path, nodes: &[Node], kit: &Kit) -> Option<(usize, u32)> {
+    let resumable = resumable(nodes, kit);
     let stamps: Vec<(usize, store::Stamp)> = nodes
         .iter()
         .enumerate()
+        .filter(|(at, _)| resumable[*at])
         .filter_map(|(at, node)| {
             let stamp = store::Stamp::of(&resolve(work, &node.id)?).ok()?;
             Some((at, stamp))
@@ -418,13 +657,36 @@ pub(crate) fn last_changed(work: &Path, nodes: &[Node]) -> Option<(usize, u32)> 
             Some((history, folder))
         });
     let found = match brought_in {
-        Some((history, folder)) => after_bring_in(nodes, &history, folder, &seconds_of),
+        Some((history, folder)) => after_bring_in(nodes, &history, folder, &seconds_of, &resumable),
         None => latest_file(&stamps),
     };
     found.or_else(|| {
-        let at = after_published(nodes)?;
+        let at = after_published(nodes, kit)?;
         Some((at, seconds_of(at)))
     })
+}
+
+/// The branches the thread can be picked up at: first the leaves of a publishable type that numbers its
+/// nodes, then those of any publishable type, and, when the work publishes nothing, any text. An eve is
+/// never the answer while a numbered unit exists.
+fn resumable(nodes: &[Node], kit: &Kit) -> Vec<bool> {
+    let tiers: [fn(&Node, &Kit) -> bool; 3] = [
+        |node, kit| {
+            node.dir.is_none() && kit.is_publishable(&node.level.id) && node.level.numbered()
+        },
+        |node, kit| node.dir.is_none() && kit.is_publishable(&node.level.id),
+        |node, _| node.dir.is_none(),
+    ];
+    tiers
+        .iter()
+        .map(|belongs| {
+            nodes
+                .iter()
+                .map(|node| belongs(node, kit))
+                .collect::<Vec<_>>()
+        })
+        .find(|mask| mask.iter().any(|&on| on))
+        .unwrap_or_else(|| vec![false; nodes.len()])
 }
 
 /// The part whose file changed last, when one did so alone: files that share the latest moment say
@@ -444,12 +706,13 @@ fn after_bring_in(
     history: &store::Authorship,
     folder: &str,
     seconds_of: &dyn Fn(usize) -> u32,
+    resumable: &[bool],
 ) -> Option<(usize, u32)> {
     let brought_in = history.brought_in.unwrap_or(0);
     nodes
         .iter()
         .enumerate()
-        .filter(|(_, node)| node.dir.is_none())
+        .filter(|(at, node)| node.dir.is_none() && resumable[*at])
         .filter_map(|(at, node)| {
             let versioned = history.authored.get(&format!("{folder}/{}", node.id));
             let saved = Some(seconds_of(at)).filter(|&seconds| seconds > brought_in);
@@ -458,22 +721,81 @@ fn after_bring_in(
         .max_by_key(|&(at, time)| (time, at))
 }
 
-/// The first part that is not published after the last one that is; the first part when none is
-/// published, and the last part when every one is.
-fn after_published(nodes: &[Node]) -> Option<usize> {
-    let parts: Vec<usize> = (0..nodes.len())
-        .filter(|&at| nodes[at].dir.is_none())
-        .collect();
-    let published = |at: usize| nodes[at].saved_status == Some(Status::Stable);
-    let from = parts
+/// The next unit to publish after the last one that is published, in reading order: the first one that is
+/// not published after it; the first unit when none is published, and the last when every one is.
+///
+/// What counts as a unit goes by the type's flag and never by depth: first the nodes of a publishable
+/// type that numbers its nodes, then those of one that does not (an eve is never the answer while a
+/// numbered unit exists), and when the work publishes nothing, its text leaves.
+fn after_published(nodes: &[Node], kit: &Kit) -> Option<usize> {
+    (0..3).find_map(|tier| {
+        let belongs = |node: &Node| match tier {
+            0 => kit.is_publishable(&node.level.id) && node.level.numbered(),
+            1 => kit.is_publishable(&node.level.id),
+            _ => node.dir.is_none(),
+        };
+        let units: Vec<usize> = (0..nodes.len()).filter(|&at| belongs(&nodes[at])).collect();
+        let published = |at: usize| nodes[at].saved_status == Some(Status::Stable);
+        let from = units
+            .iter()
+            .rposition(|&at| published(at))
+            .map_or(0, |last| last + 1);
+        units
+            .get(from..)?
+            .iter()
+            .copied()
+            .find(|&at| !published(at))
+            .or_else(|| units.last().copied())
+    })
+}
+
+/// The plan of the branch at `index`: itself or the nearest branch around it whose type holds a plan.
+pub(crate) fn plan_of(nodes: &[Node], index: usize) -> Option<usize> {
+    std::iter::successors(Some(index), |&at| nodes[at].parent)
+        .find(|&at| nodes[at].level.holds_plan)
+}
+
+/// The plan around the branch at `index`, not counting the branch itself.
+pub(crate) fn plan_around(nodes: &[Node], index: usize) -> Option<usize> {
+    plan_of(nodes, nodes[index].parent?)
+}
+
+/// Which branches are the groups that metrics, mentions and relation counts are columns of: those whose
+/// type groups, or, when none does, the branch that holds each text leaf.
+pub(crate) fn groups_of(nodes: &[Node]) -> Vec<bool> {
+    if nodes.iter().any(|node| node.level.groups) {
+        return nodes.iter().map(|node| node.level.groups).collect();
+    }
+    let mut groups = vec![false; nodes.len()];
+    for node in nodes.iter().filter(|node| node.dir.is_none()) {
+        if let Some(parent) = node.parent {
+            groups[parent] = true;
+        }
+    }
+    groups
+}
+
+/// The group each branch belongs to: itself when it is one, else the nearest one around it.
+pub(crate) fn group_owners(nodes: &[Node]) -> Vec<Option<usize>> {
+    let groups = groups_of(nodes);
+    let mut owners: Vec<Option<usize>> = Vec::with_capacity(nodes.len());
+    for (index, node) in nodes.iter().enumerate() {
+        owners.push(if groups[index] {
+            Some(index)
+        } else {
+            node.parent.and_then(|parent| owners[parent])
+        });
+    }
+    owners
+}
+
+/// The type of the first group, which names the columns: «capítulos».
+pub(crate) fn grouping_type(nodes: &[Node]) -> Option<&NodeType> {
+    let groups = groups_of(nodes);
+    nodes
         .iter()
-        .rposition(|&at| published(at))
-        .map_or(0, |last| last + 1);
-    parts[from..]
-        .iter()
-        .copied()
-        .find(|&at| !published(at))
-        .or_else(|| parts.last().copied())
+        .zip(groups)
+        .find_map(|(node, is_group)| is_group.then_some(&node.level))
 }
 
 /// The labels from the outermost branch down to `index`.
@@ -488,99 +810,134 @@ pub(crate) fn trail(nodes: &[Node], index: usize) -> Vec<String> {
     labels
 }
 
-/// What the «Añadir rama» menu offers around `around`: for the nearest branch that holds others, and
-/// then for each branch around that one, the levels a new branch inside it may have. When nothing
-/// holds branches, as in a work that has none yet, the new branch goes at the top of the work.
+/// What the «Añadir» menu offers around `around`: inside it and next to it. In each place the types the
+/// kit suggests there come first, then the work's other types, then a node with no type.
 pub(crate) fn add_options(nodes: &[Node], around: Option<&str>, kit: &Kit) -> Vec<AddOption> {
     let at = around
         .and_then(|id| nodes.iter().position(|node| node.id == id))
         .or(nodes.len().checked_sub(1));
-    let mut current = at.and_then(|at| {
+    let mut places: Vec<Option<usize>> = Vec::new();
+    if let Some(at) = at {
+        // Next to a text first, inside a branch that holds others first.
         if nodes[at].dir.is_some() {
-            Some(at)
+            places.extend([Some(at), nodes[at].parent]);
         } else {
-            nodes[at].parent
+            places.extend([nodes[at].parent, Some(at)]);
         }
-    });
-    let mut options = Vec::new();
-    while let Some(index) = current {
-        let node = &nodes[index];
-        for level in levels_inside(nodes, index, kit) {
-            options.push(AddOption {
-                parent: Some(AddParent {
-                    id: node.id.clone(),
-                    label: node.label.clone(),
-                    number: node.number.to_string(),
-                    level: LevelInfo::from(&node.level),
-                }),
-                level: LevelInfo::from(level),
-            });
-        }
-        current = node.parent;
+    } else {
+        places.push(None);
     }
-    if options.is_empty() {
-        options = kit
-            .levels
-            .iter()
-            .map(|level| AddOption {
-                parent: None,
-                level: LevelInfo::from(level),
-            })
-            .collect();
-    }
-    options
-}
-
-/// The levels a new branch inside `nodes[index]` may have, in the kit's order: the one just inside
-/// its own level, and each level the branches it already holds have. Levels are an order and not a
-/// strict nesting, so a part may sit directly in an episode.
-fn levels_inside<'a>(nodes: &[Node], index: usize, kit: &'a Kit) -> Vec<&'a Level> {
-    let below = kit.level_below(&nodes[index].level.id);
-    kit.levels
-        .iter()
-        .filter(|level| {
-            below.is_some_and(|below| below.id == level.id)
-                || nodes
-                    .iter()
-                    .any(|child| child.parent == Some(index) && child.level.id == level.id)
-        })
+    places.dedup();
+    places
+        .into_iter()
+        .flat_map(|place| options_at(nodes, place, kit))
         .collect()
 }
 
-/// Creates an empty branch of `level_id` inside the container `parent_id`, or at the top of the work
-/// when there is none, and returns its identifier.
+/// What the menu offers in one place: the types the kit suggests there, the work's other types, and a branch
+/// with no type.
+fn options_at(nodes: &[Node], place: Option<usize>, kit: &Kit) -> Vec<AddOption> {
+    let parent = place.map(|index| {
+        let node = &nodes[index];
+        AddParent {
+            id: node.id.clone(),
+            label: node.label.clone(),
+            number: node.number_text().unwrap_or_default(),
+            level: TypeInfo::from(&node.level),
+            folder: node.dir.is_some(),
+        }
+    });
+    let suggested: Vec<&NodeType> = match place {
+        Some(index) => kit.suggested_inside(&nodes[index].level.id),
+        None => kit.suggested_top(),
+    };
+    let others = kit
+        .types
+        .iter()
+        .filter(|kind| !suggested.iter().any(|known| known.id == kind.id));
+    let typed = suggested
+        .iter()
+        .copied()
+        .map(|kind| (kind, true))
+        .chain(others.map(|kind| (kind, false)))
+        .map(|(kind, is_suggested)| AddOption {
+            parent: parent.clone(),
+            level: Some(TypeInfo::from(kind)),
+            suggested: is_suggested,
+        });
+    typed
+        .chain(std::iter::once(AddOption {
+            parent: parent.clone(),
+            level: None,
+            suggested: false,
+        }))
+        .collect()
+}
+
+/// Creates an empty branch of type `type_id` (or of none) inside `parent_id`, or at the top of the work
+/// when there is none, and returns its identifier and the identifier its parent now has.
+///
+/// A parent that is a single file becomes a folder with its text in `branch.md`: it is one change
+/// through the store, it keeps the parent's identifier as an alias, and nothing of its text changes.
 pub(crate) fn add_branch(
     store: &mut store::Store,
     work: &Path,
     nodes: &[Node],
     parent_id: Option<&str>,
-    level_id: &str,
+    type_id: Option<&str>,
     kit: &Kit,
-) -> Result<String, EngineError> {
-    let (parent, dir) = match parent_id {
-        Some(id) => container(nodes, id)?,
-        None => (None, work.join("branches")),
+) -> Result<(String, Option<String>), EngineError> {
+    let kind = type_id
+        .map(|id| {
+            kit.node_type(id)
+                .ok_or_else(|| EngineError::Invalid(format!("unknown type {id}")))
+        })
+        .transpose()?;
+    let (parent, dir, parent_now) = match parent_id {
+        Some(id) => holder(store, work, nodes, id)?,
+        None => (None, work.join("branches"), None),
     };
-    let level = kit
-        .level(level_id)
-        .ok_or_else(|| EngineError::Invalid(format!("unknown level {level_id}")))?;
     let siblings: Vec<Option<u32>> = nodes
         .iter()
-        .filter(|node| node.parent == parent && node.level.id == level.id)
+        .filter(|node| node.parent == parent)
         .map(|node| node.order)
         .collect();
     let order = next_order(&siblings);
     inside_work(work, &dir)?;
     store::create_dir(&dir).map_err(|error| EngineError::SaveFailed(error.to_string()))?;
-    let file = create_file(store, work, &dir, level, order)?;
+    let file = create_file(store, work, &dir, kind, order)?;
     let relative = file
         .strip_prefix(work)
         .map_err(|_| EngineError::Invalid("the new branch is outside the work".to_owned()))?;
-    Ok(relative
+    let id = relative
         .components()
         .map(|part| part.as_os_str().to_string_lossy())
         .collect::<Vec<_>>()
-        .join("/"))
+        .join("/");
+    Ok((id, parent_now))
+}
+
+mod folder;
+
+/// The branch a new one goes into, the folder it keeps its branches in and the identifier it has now: a
+/// branch that is one file becomes a folder first.
+fn holder(
+    store: &mut store::Store,
+    work: &Path,
+    nodes: &[Node],
+    id: &str,
+) -> Result<(Option<usize>, PathBuf, Option<String>), EngineError> {
+    let at = nodes
+        .iter()
+        .position(|node| node.id == id)
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
+    match nodes[at].dir.clone() {
+        Some(dir) => Ok((Some(at), dir, Some(id.to_owned()))),
+        None => {
+            let (now, dir) = folder::make(store, work, &nodes[at])?;
+            Ok((Some(at), dir, Some(now)))
+        }
+    }
 }
 
 /// Refuses a folder that leads out of the work, before anything is written in it: a work may keep
@@ -603,35 +960,48 @@ fn inside_work(work: &Path, dir: &Path) -> Result<(), EngineError> {
     }
 }
 
-/// The branch `id` and its folder, when it holds other branches.
-fn container(nodes: &[Node], id: &str) -> Result<(Option<usize>, PathBuf), EngineError> {
-    let at = nodes
-        .iter()
-        .position(|node| node.id == id)
-        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
-    let dir = nodes[at]
-        .dir
-        .clone()
-        .ok_or_else(|| EngineError::Invalid("the branch holds no other branches".to_owned()))?;
-    Ok((Some(at), dir))
+/// Creates a top-level branch of a given type in a work, for checks of what a type's id may do.
+#[cfg(test)]
+pub(crate) fn add_branch_of(
+    store: &mut store::Store,
+    work: &Path,
+    kind: &NodeType,
+) -> Result<PathBuf, EngineError> {
+    create_file(store, work, &work.join("branches"), Some(kind), 1)
+}
+
+/// The identifier of a file inside the work, once each part of its path is checked to be a plain name:
+/// nothing that goes up, starts at the root or stands for the folder itself.
+fn plain_id<'a>(work: &Path, file: &'a Path) -> Result<&'a str, EngineError> {
+    let relative = file
+        .strip_prefix(work)
+        .map_err(|_| EngineError::Invalid("branch path is not inside the work".to_owned()))?;
+    relative
+        .components()
+        .all(|part| matches!(part, std::path::Component::Normal(_)))
+        .then(|| relative.to_str())
+        .flatten()
+        .ok_or_else(|| EngineError::Invalid("branch path is not inside the work".to_owned()))
 }
 
 fn create_file(
     store: &mut store::Store,
     work: &Path,
     dir: &Path,
-    level: &Level,
+    kind: Option<&NodeType>,
     order: u32,
 ) -> Result<PathBuf, EngineError> {
     let locations = Locations::read(&store::Directory::open(work)?)?;
-    let bytes = new_branch_file(level, order);
+    let bytes = new_branch_file(kind, order);
+    let stem = kind.map_or("node", |kind| kind.id.as_str());
+    if !kind.is_none_or(|kind| vivarium_core::valid_type_id(&kind.id)) {
+        return Err(EngineError::Invalid(
+            "the type's identifier is not valid".to_owned(),
+        ));
+    }
     for n in order..order.saturating_add(1000) {
-        let file = dir.join(format!("{}-{n}.md", level.id));
-        let id = file
-            .strip_prefix(work)
-            .ok()
-            .and_then(Path::to_str)
-            .ok_or_else(|| EngineError::Invalid("branch path is not inside the work".to_owned()))?;
+        let file = dir.join(format!("{stem}-{n}.md"));
+        let id = plain_id(work, &file)?;
         if !locations.available(id, None) {
             continue;
         }

@@ -13,6 +13,7 @@ const run = args.includes('exec') || args[0] === '-p';
 const token = process.env.VIVARIUM_MCP_TOKEN;
 assert.deepEqual(Object.keys(process.env).filter((key) => ![
   'HOME', 'USER', 'LANG', 'TMPDIR', 'PATH', '__CF_USER_TEXT_ENCODING', ...(run ? ['VIVARIUM_MCP_TOKEN'] : []), ...(args.includes('features') ? ['CODEX_HOME'] : []),
+  ...(cli === 'claude' && run ? ['CLAUDE_CODE_DISABLE_AUTO_MEMORY'] : []),
 ].includes(key)), []);
 
 const features = [
@@ -62,7 +63,9 @@ function endpoint() {
   assert.equal(option('--sandbox'), 'read-only');
   const disabled = args.flatMap((arg, at) => (arg === '--disable' ? [args[at + 1]] : []));
   assert.deepEqual(disabled.sort(), features.filter(([name, stage, on]) => on && stage !== 'removed' && name !== 'mcp_connection_sharing')
-    .map(([name]) => name).sort());
+    .map(([name]) => name).concat(features.some(([name]) => name === 'hooks') ? [] : ['hooks']).sort(),
+  'memories and hooks are off whatever the listing holds');
+  for (const key of ['memories.generate_memories=false', 'memories.use_memories=false', 'skills.bundled.enabled=false']) assert.ok(args.includes(key), key);
   for (const flag of ['--ignore-user-config', '--ignore-rules', '--skip-git-repo-check', '--ephemeral', '--json',
     'approval_policy="never"', 'web_search="disabled"', 'forced_login_method=chatgpt', 'project_doc_max_bytes=0']) {
     assert.ok(args.includes(flag), flag);
@@ -81,8 +84,8 @@ async function check() {
   if (cli === 'claude') log({ type: 'system', subtype: 'init', mcp_servers: [{ name: 'vivarium', status: 'connected' }] });
   const tools = await mcp('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name).sort(),
-    ['begin_lens', 'list_branches', 'list_roots', 'list_scenes', 'propose_comment', 'query_graph', 'read_branch', 'read_canon', 'read_character_functions', 'read_craft_metrics',
-      'read_decisions', 'read_knowledge', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon']);
+    ['begin_lens', 'list_branches', 'list_roots', 'list_scenes', 'list_skills', 'propose_comment', 'query_graph', 'read_branch', 'read_canon', 'read_character_functions', 'read_craft_metrics',
+      'read_decisions', 'read_knowledge', 'read_notebook', 'read_preferences', 'read_root', 'read_scene', 'read_scene_checks', 'read_setups', 'read_skill', 'read_story_state', 'read_style', 'read_task_context', 'read_timeline', 'read_voice', 'read_where_we_are', 'read_work_document', 'search_canon']);
   if (config.failure === 'hold') await untilReleased();
   const branch = args.at(-1).match(/branch id "([^"]+)"/)[1];
   const call = async (name, arguments_ = {}) => {

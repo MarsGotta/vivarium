@@ -87,7 +87,7 @@ test('writing-6 · variation: four branches generated with seed 20261208 survive
   const space = makeCorpusSpace();
   const chapter = `${CORPUS}/ch-02-generados`;
   mkdirSync(path.join(space, chapter));
-  writeFileSync(path.join(space, chapter, 'branch.md'), '---\ntype: Branch\nx-vivarium-level: chapter\ntitle: Generados\nstatus: draft\nx-vivarium-order: 2\n---\n\nCasos generados con una semilla fija.\n');
+  writeFileSync(path.join(space, chapter, 'branch.md'), '---\ntype: Branch\nx-vivarium-level: chapter\nstatus: draft\nx-vivarium-order: 2\nx-vivarium-number: 2\n---\n\nCasos generados con una semilla fija.\n');
   for (const k of [1, 2, 3, 4]) writeFileSync(path.join(space, chapter, `part-${k}.md`), generatedBranch(random, k));
   git(space, 'add', '-A');
   git(space, 'commit', '-q', '-m', 'Generated cases');

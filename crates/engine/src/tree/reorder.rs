@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use vivarium_core::{Kit, Status, read_branch, split, with_order};
+use vivarium_core::{Kit, read_branch_header, split, with_order};
 
 use super::{Locations, Node};
 use crate::engine::refused;
@@ -19,127 +19,210 @@ pub(crate) fn move_branch(
 ) -> Result<String, EngineError> {
     let nodes = super::scan_open(work, kit);
     let at = find(&nodes, id)?;
-    if !movable(&nodes[at], kit) {
+    if !movable(&nodes, at) {
         return Err(invalid_move());
     }
-    let Some(place) = destination(&nodes, kit, at, action)? else {
+    let Some(place) = destination(&nodes, at, action)? else {
         return Ok(id.to_owned());
     };
-    let locations = Locations::read(work)?;
-    let to = destination_id(work, &nodes, at, place.parent, &locations)?;
-    let mut changes = ordered_changes(work, kit, &nodes, at, place, &to, open)?;
-    move_metadata(work, id, &to, locations, &mut changes)?;
+    if let Some(file) = file_dropped_into(&nodes, action, &place) {
+        return move_into_file(store, work, kit, (id, file), open);
+    }
+    apply_move(store, work, &nodes, at, &place, open)
+}
+
+/// The file a branch is dropped into, when the target is not a folder yet.
+fn file_dropped_into<'a>(
+    nodes: &'a [Node],
+    action: &BranchMove,
+    place: &Placement,
+) -> Option<&'a Node> {
+    let parent = place
+        .parent
+        .filter(|_| matches!(action, BranchMove::Into { .. }))?;
+    nodes[parent].dir.is_none().then(|| &nodes[parent])
+}
+
+/// Writes a move whose place is known: the new orders, the files that change folders and what hangs from them.
+fn apply_move(
+    store: &mut Store,
+    work: &Directory,
+    nodes: &[Node],
+    at: usize,
+    place: &Placement,
+    open: Option<(&str, &str)>,
+) -> Result<String, EngineError> {
+    let mut locations = Locations::read(work)?;
+    let moves = destination_paths(work, nodes, at, place.parent, &locations)?;
+    let to = moves
+        .iter()
+        .find_map(|(from, to)| (*from == nodes[at].id).then(|| to.clone()))
+        .unwrap_or_else(|| nodes[at].id.clone());
+    let mut changes = ordered_changes(work, nodes, at, place, &moves, open)?;
+    move_metadata(work, &moves, &mut locations, &mut changes)?;
     store.reorder(work, &changes).map_err(refused)?;
     Ok(to)
 }
 
-fn destination_id(
+/// A branch dropped into a file makes it a folder first, and then goes into it.
+fn move_into_file(
+    store: &mut Store,
+    work: &Directory,
+    kit: &Kit,
+    (id, target): (&str, &Node),
+    open: Option<(&str, &str)>,
+) -> Result<String, EngineError> {
+    let (now, _) = super::folder::make(store, work.path(), target)?;
+    move_branch(
+        store,
+        work,
+        kit,
+        id,
+        &BranchMove::Into { target: now },
+        open,
+    )
+}
+
+/// The paths a moved branch and what it holds take: none change when the branch stays in its folder.
+fn destination_paths(
     work: &Directory,
     nodes: &[Node],
     at: usize,
     parent: Option<usize>,
     locations: &Locations,
-) -> Result<String, EngineError> {
+) -> Result<Vec<(String, String)>, EngineError> {
     if parent == nodes[at].parent {
-        Ok(nodes[at].id.clone())
-    } else {
-        unused_destination(work, nodes, at, parent, locations)
+        return Ok(Vec::new());
     }
+    let to = unused_destination(work, nodes, at, parent, locations)?;
+    let Some(old_dir) = nodes[at].dir.as_ref().map(|_| directory_of(&nodes[at].id)) else {
+        return Ok(vec![(nodes[at].id.clone(), to)]);
+    };
+    let new_dir = directory_of(&to);
+    let mut moves = Vec::new();
+    for (index, node) in nodes.iter().enumerate() {
+        if index != at && !inside(nodes, at, index) {
+            continue;
+        }
+        let relative = node
+            .id
+            .strip_prefix(&format!("{old_dir}/"))
+            .ok_or_else(invalid_move)?;
+        let target = format!("{new_dir}/{relative}");
+        if !locations.available(&target, Some(&node.id)) {
+            return Err(invalid_move());
+        }
+        moves.push((node.id.clone(), target));
+    }
+    Ok(moves)
 }
 
-pub(crate) fn movable(node: &Node, kit: &Kit) -> bool {
-    node.dir.is_none()
-        && node.saved_status != Some(Status::Stable)
-        && kit
-            .levels
-            .last()
-            .is_some_and(|level| level.id == node.level.id)
+/// The folder a branch's file is in: its own when it is a container's `branch.md`.
+fn directory_of(id: &str) -> String {
+    Path::new(id)
+        .parent()
+        .and_then(Path::to_str)
+        .unwrap_or("branches")
+        .to_owned()
+}
+
+/// Whether `node` is `ancestor` or sits anywhere inside it.
+pub(super) fn inside(nodes: &[Node], ancestor: usize, node: usize) -> bool {
+    let mut current = Some(node);
+    while let Some(at) = current {
+        if at == ancestor {
+            return true;
+        }
+        current = nodes[at].parent;
+    }
+    false
+}
+
+/// Whether the branch can be moved: nothing in it, or in what it holds, is published.
+pub(crate) fn movable(nodes: &[Node], at: usize) -> bool {
+    !nodes[at].headless
+        && !(0..nodes.len()).any(|index| inside(nodes, at, index) && nodes[index].published())
 }
 
 struct Placement {
     parent: Option<usize>,
-    /// Position among same-level siblings, after taking the source out.
+    /// Position among all the siblings, after taking the source out.
     position: usize,
 }
 
 fn destination(
     nodes: &[Node],
-    kit: &Kit,
     at: usize,
     action: &BranchMove,
 ) -> Result<Option<Placement>, EngineError> {
     Ok(match action {
         BranchMove::Up | BranchMove::Down => step(nodes, at, matches!(action, BranchMove::Down))?,
-        BranchMove::Into { target } => into(nodes, kit, at, find(nodes, target)?)?,
+        BranchMove::Into { target } => into(nodes, at, find(nodes, target)?)?,
         BranchMove::Before { target } | BranchMove::After { target } => beside(
             nodes,
             at,
             find(nodes, target)?,
             matches!(action, BranchMove::After { .. }),
-        ),
+        )?,
     })
 }
 
-fn into(
-    nodes: &[Node],
-    kit: &Kit,
-    at: usize,
-    parent: usize,
-) -> Result<Option<Placement>, EngineError> {
-    let source = &nodes[at];
-    if Some(parent) == source.parent || nodes[parent].dir.is_none() {
+fn into(nodes: &[Node], at: usize, parent: usize) -> Result<Option<Placement>, EngineError> {
+    if inside(nodes, at, parent) {
+        return Err(EngineError::Invalid(
+            "a branch cannot go into itself or into what it holds".to_owned(),
+        ));
+    }
+    if Some(parent) == nodes[at].parent {
         return Ok(None);
     }
-    let above = kit
-        .levels
-        .iter()
-        .position(|level| level.id == source.level.id)
-        .and_then(|level| level.checked_sub(1))
-        .map(|level| &kit.levels[level]);
-    if above.is_some_and(|level| level.id == nodes[parent].level.id) {
-        let group = siblings(nodes, Some(parent), &source.level.id);
-        return Ok(Some(Placement {
-            parent: Some(parent),
-            position: after_published(nodes, &group),
-        }));
-    }
-    Err(EngineError::Invalid(match above {
-        Some(level) => format!("a {} can only go into a {}", source.level.noun, level.noun),
-        None => format!("a {} cannot go into another branch", source.level.noun),
+    let group = siblings(nodes, Some(parent));
+    Ok(Some(Placement {
+        parent: Some(parent),
+        position: group.len(),
     }))
 }
 
-fn beside(nodes: &[Node], at: usize, other: usize, after: bool) -> Option<Placement> {
-    let level = &nodes[at].level.id;
-    if at == other || nodes[other].level.id != *level {
-        return None;
+fn beside(
+    nodes: &[Node],
+    at: usize,
+    other: usize,
+    after: bool,
+) -> Result<Option<Placement>, EngineError> {
+    if at == other {
+        return Ok(None);
+    }
+    if inside(nodes, at, other) {
+        return Err(EngineError::Invalid(
+            "a branch cannot go next to what it holds".to_owned(),
+        ));
     }
     let parent = nodes[other].parent;
-    let position = siblings(nodes, parent, level)
+    let position = siblings(nodes, parent)
         .into_iter()
         .filter(|&i| i != at)
-        .position(|i| i == other)?;
-    Some(Placement {
+        .position(|i| i == other);
+    Ok(position.map(|position| Placement {
         parent,
         position: position + usize::from(after),
-    })
+    }))
 }
 
-fn after_published(nodes: &[Node], group: &[usize]) -> usize {
+fn after_fixed(nodes: &[Node], group: &[usize]) -> usize {
     group
         .iter()
-        .rposition(|&i| nodes[i].saved_status == Some(Status::Stable))
+        .rposition(|&i| nodes[i].fixed())
         .map_or(0, |i| i + 1)
 }
 
 fn step(nodes: &[Node], at: usize, down: bool) -> Result<Option<Placement>, EngineError> {
     let node = &nodes[at];
-    let group = siblings(nodes, node.parent, &node.level.id);
+    let group = siblings(nodes, node.parent);
     let Some(position) = group.iter().position(|&i| i == at) else {
         return Ok(None);
     };
     let next = neighbour(position, group.len(), down);
-    let blocked = next.is_some_and(|next| nodes[group[next]].saved_status == Some(Status::Stable));
+    let blocked = next.is_some_and(|next| nodes[group[next]].fixed());
     if let Some(next) = next.filter(|_| !blocked) {
         return Ok(Some(Placement {
             parent: node.parent,
@@ -156,18 +239,21 @@ fn step(nodes: &[Node], at: usize, down: bool) -> Result<Option<Placement>, Engi
     Ok(crossed)
 }
 
-/// The end of the neighbouring container's children, when there is one to cross into.
+/// The neighbouring container's children, at the start or the end, when there is one to cross into: the
+/// next container of the same type as the one that holds the branch.
 fn cross(nodes: &[Node], at: usize, down: bool) -> Option<Placement> {
-    let node = &nodes[at];
-    let parent = node.parent?;
+    let parent = nodes[at].parent?;
     let container = &nodes[parent];
-    let containers = siblings(nodes, container.parent, &container.level.id);
+    let containers: Vec<usize> = siblings(nodes, container.parent)
+        .into_iter()
+        .filter(|&i| nodes[i].level.id == container.level.id)
+        .collect();
     let position = containers.iter().position(|&i| i == parent)?;
     let parent = *containers.get(neighbour(position, containers.len(), down)?)?;
     nodes[parent].dir.as_ref()?;
-    let group = siblings(nodes, Some(parent), &node.level.id);
+    let group = siblings(nodes, Some(parent));
     let position = if down {
-        after_published(nodes, &group)
+        after_fixed(nodes, &group)
     } else {
         group.len()
     };
@@ -185,11 +271,12 @@ fn neighbour(at: usize, len: usize, down: bool) -> Option<usize> {
     }
 }
 
-pub(super) fn siblings(nodes: &[Node], parent: Option<usize>, level: &str) -> Vec<usize> {
+/// The branches that sit directly inside `parent` (or at the top of the work), whatever their type.
+pub(super) fn siblings(nodes: &[Node], parent: Option<usize>) -> Vec<usize> {
     nodes
         .iter()
         .enumerate()
-        .filter(|(_, row)| row.parent == parent && row.level.id == level)
+        .filter(|(_, row)| row.parent == parent)
         .map(|(i, _)| i)
         .collect()
 }
@@ -221,118 +308,199 @@ fn unused_destination(
         },
     );
     let original = Path::new(&nodes[at].id);
-    let name = original
-        .file_stem()
-        .and_then(|name| name.to_str())
-        .ok_or_else(invalid_move)?;
+    let container = nodes[at].dir.is_some();
+    let name = if container {
+        original.parent().and_then(Path::file_name)
+    } else {
+        original.file_stem()
+    }
+    .and_then(|name| name.to_str())
+    .ok_or_else(invalid_move)?;
     for suffix in 0..1000 {
-        let file = if suffix == 0 {
-            format!("{name}.md")
+        let stem = if suffix == 0 {
+            name.to_owned()
         } else {
-            format!("{name}-{suffix}.md")
+            format!("{name}-{suffix}")
         };
-        let path = folder.join(file);
+        let path = if container {
+            folder.join(&stem).join("branch.md")
+        } else {
+            folder.join(format!("{stem}.md"))
+        };
         let id = path.to_str().ok_or_else(invalid_move)?;
-        if !locations.available(id, Some(&nodes[at].id)) {
-            continue;
-        }
-        match work.open_regular(&path) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return path
-                    .into_os_string()
-                    .into_string()
-                    .map_err(|_| invalid_move());
-            }
-            Ok(_) => {}
-            Err(error) => return Err(error.into()),
+        if locations.available(id, Some(&nodes[at].id))
+            && !is_taken(work, folder, &stem, container)?
+        {
+            return path
+                .into_os_string()
+                .into_string()
+                .map_err(|_| invalid_move());
         }
     }
     Err(invalid_move())
 }
 
+/// Whether the folder (or the file) a moved branch would take is already there.
+fn is_taken(
+    work: &Directory,
+    folder: &Path,
+    stem: &str,
+    container: bool,
+) -> Result<bool, EngineError> {
+    if container {
+        return Ok(std::fs::symlink_metadata(work.path().join(folder).join(stem)).is_ok());
+    }
+    match work.open_regular(&folder.join(format!("{stem}.md"))) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Ok(_) => Ok(true),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// The order a branch that is not fixed takes after `previous` and before `ceiling`: the one it has while
+/// it still falls in place, else the next one.
+fn next_order_of(
+    node: &Node,
+    moved: bool,
+    previous: Option<u32>,
+    ceiling: Option<u32>,
+) -> Result<u32, EngineError> {
+    let fits = |order: u32| {
+        previous.is_none_or(|before| order > before) && ceiling.is_none_or(|top| order < top)
+    };
+    let order = match node.order {
+        Some(order) if !moved && fits(order) => order,
+        _ => previous.map_or(1, |before| before.saturating_add(1)),
+    };
+    if ceiling.is_some_and(|top| order >= top) {
+        return Err(invalid_move());
+    }
+    Ok(order)
+}
+
+/// The orders the branches of a group of siblings need so that reading them by order gives `sequence`,
+/// touching as few as it can: a branch keeps its order while it still falls in place, and one that is
+/// published and numbered never changes. Only the ones that change come back.
+fn plan_orders(
+    nodes: &[Node],
+    sequence: &[usize],
+    moved: Option<usize>,
+) -> Result<Vec<(usize, u32)>, EngineError> {
+    let mut out = Vec::new();
+    let mut previous: Option<u32> = None;
+    for (position, &index) in sequence.iter().enumerate() {
+        let node = &nodes[index];
+        let ceiling = sequence[position + 1..]
+            .iter()
+            .find(|&&later| nodes[later].fixed())
+            .and_then(|&later| nodes[later].order);
+        if node.fixed() {
+            let order = node.order.ok_or_else(invalid_move)?;
+            if previous.is_some_and(|before| order <= before) {
+                return Err(invalid_move());
+            }
+            previous = Some(order);
+            continue;
+        }
+        let order = next_order_of(node, Some(index) == moved, previous, ceiling)?;
+        if node.order != Some(order) {
+            out.push((index, order));
+        }
+        previous = Some(order);
+    }
+    Ok(out)
+}
+
 fn ordered_changes(
     work: &Directory,
-    kit: &Kit,
     nodes: &[Node],
     at: usize,
-    place: Placement,
-    to: &str,
+    place: &Placement,
+    moves: &[(String, String)],
     open: Option<(&str, &str)>,
 ) -> Result<Vec<Change>, EngineError> {
     let node = &nodes[at];
-    let mut target: Vec<_> = siblings(nodes, place.parent, &node.level.id)
+    let mut target: Vec<_> = siblings(nodes, place.parent)
         .into_iter()
         .filter(|&i| i != at)
         .collect();
     target.insert(place.position, at);
-    let mut changes = Vec::new();
+    let mut orders = plan_orders(nodes, &target, Some(at))?;
     if node.parent != place.parent {
-        let old = siblings(nodes, node.parent, &node.level.id);
-        for (position, i) in old.into_iter().filter(|&i| i != at).enumerate() {
-            edit_order(
-                work,
-                kit,
-                &nodes[i],
-                &nodes[i].id,
-                position,
-                open,
-                &mut changes,
-            )?;
-        }
+        let old: Vec<_> = siblings(nodes, node.parent)
+            .into_iter()
+            .filter(|&i| i != at)
+            .collect();
+        orders.extend(plan_orders(nodes, &old, None)?);
     }
-    for (position, i) in target.into_iter().enumerate() {
-        let path = if i == at { to } else { &nodes[i].id };
-        edit_order(work, kit, &nodes[i], path, position, open, &mut changes)?;
+    rewrite(work, nodes, &orders, moves, open)
+}
+
+/// The changes that write the new orders, and the ones that only carry a moved branch's files over.
+fn rewrite(
+    work: &Directory,
+    nodes: &[Node],
+    orders: &[(usize, u32)],
+    moves: &[(String, String)],
+    open: Option<(&str, &str)>,
+) -> Result<Vec<Change>, EngineError> {
+    let mut changes = Vec::new();
+    for (index, order) in orders {
+        let moved = &nodes[*index];
+        let path = PathBuf::from(&moved.id);
+        let (before, existed) = read_node(work, moved)?;
+        let source = checked_source(&before, moved, open)?;
+        let after = with_order(source, *order)
+            .ok_or_else(invalid_move)?
+            .into_bytes();
+        let to = moves
+            .iter()
+            .find_map(|(from, to)| (*from == moved.id).then(|| PathBuf::from(to)))
+            .unwrap_or_else(|| path.clone());
+        push_change(
+            work,
+            &mut changes,
+            path,
+            to,
+            existed.then_some(before),
+            after,
+        )?;
+    }
+    for (from, to) in moves {
+        if !orders.iter().any(|(index, _)| nodes[*index].id == *from) {
+            carry(work, nodes, &mut changes, (from, to), open)?;
+        }
     }
     Ok(changes)
 }
 
-pub(super) fn edit_order(
+/// A file of a moved branch whose bytes stay as they are.
+fn carry(
     work: &Directory,
-    kit: &Kit,
-    node: &Node,
-    to: &str,
-    position: usize,
-    open: Option<(&str, &str)>,
+    nodes: &[Node],
     changes: &mut Vec<Change>,
+    (from, to): (&str, &str),
+    open: Option<(&str, &str)>,
 ) -> Result<(), EngineError> {
-    let order = u32::try_from(position + 1).map_err(|_| invalid_move())?;
-    if node.saved_status == Some(Status::Stable) {
-        return if order == node.number {
-            Ok(())
-        } else {
-            Err(invalid_move())
-        };
-    }
-    if node.order == Some(order) && node.id == to {
-        return Ok(());
-    }
-    let path = PathBuf::from(&node.id);
+    let path = PathBuf::from(from);
     let before = work.read(&path)?;
-    let source = checked_source(&before, node, kit, open)?;
-    let after = order_bytes(source, node, order)?;
-    push_change(work, changes, path, to.into(), before, after)?;
-    Ok(())
-}
-
-fn order_bytes(source: &str, node: &Node, order: u32) -> Result<Vec<u8>, EngineError> {
-    if node.order == Some(order) {
-        return Ok(source.as_bytes().to_vec());
+    if let Some(found) = nodes.iter().find(|candidate| candidate.id == from) {
+        checked_source(&before, found, open)?;
     }
-    Ok(with_order(source, order)
-        .ok_or_else(invalid_move)?
-        .into_bytes())
+    push_change(work, changes, path, to.into(), Some(before.clone()), before)
 }
 
 pub(super) fn checked_source<'a>(
     before: &'a [u8],
     node: &Node,
-    kit: &Kit,
     open: Option<(&str, &str)>,
 ) -> Result<&'a str, EngineError> {
     let source = std::str::from_utf8(before).map_err(|_| invalid_move())?;
-    let info = read_branch(split(source).front, kit).ok_or_else(invalid_move)?;
-    if info.status != node.saved_status || info.order != node.order || info.level != node.level.id {
+    let info = read_branch_header(split(source).front).ok_or_else(invalid_move)?;
+    if info.status != node.saved_status
+        || info.order != node.order
+        || info.level != node.stored_level
+    {
         return Err(EngineError::ExternalEditConflict);
     }
     if let Some((id, base)) = open
@@ -344,18 +512,30 @@ pub(super) fn checked_source<'a>(
     Ok(source)
 }
 
-fn push_change(
+/// A branch's file as it is on disk, and whether it is there: a group with no `branch.md` reads as the
+/// bare file that is made the first time something is written in it.
+pub(super) fn read_node(work: &Directory, node: &Node) -> Result<(Vec<u8>, bool), EngineError> {
+    match work.read(Path::new(&node.id)) {
+        Ok(bytes) => Ok((bytes, true)),
+        Err(error) if node.headless && error.kind() == io::ErrorKind::NotFound => {
+            Ok((super::HEADLESS_FILE.as_bytes().to_vec(), false))
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+pub(super) fn push_change(
     work: &Directory,
     changes: &mut Vec<Change>,
     from: PathBuf,
     to: PathBuf,
-    before: Vec<u8>,
+    before: Option<Vec<u8>>,
     after: Vec<u8>,
 ) -> Result<(), EngineError> {
     if from == to {
         changes.push(Change {
             path: from,
-            before: Some(before),
+            before,
             after: Some(after),
             permissions: None,
         });
@@ -363,7 +543,7 @@ fn push_change(
         let permissions = work.open_regular(&from)?.metadata()?.permissions();
         changes.push(Change {
             path: from,
-            before: Some(before),
+            before,
             after: None,
             permissions: None,
         });
@@ -377,33 +557,47 @@ fn push_change(
     Ok(())
 }
 
-fn move_metadata(
+/// Carries one of the files kept under `.vivarium/<folder>/` for a branch over to its new identifier.
+fn move_sidecar(
     work: &Directory,
+    changes: &mut Vec<Change>,
+    folder: &str,
     from: &str,
     to: &str,
-    locations: Locations,
+) -> Result<(), EngineError> {
+    let source = PathBuf::from(format!(".vivarium/{folder}/{from}.json"));
+    match work.read(&source) {
+        Ok(bytes) => push_change(
+            work,
+            changes,
+            source,
+            format!(".vivarium/{folder}/{to}.json").into(),
+            Some(bytes.clone()),
+            bytes,
+        ),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Keeps what hangs from a branch's identifier (its place in the locations, its comments, its
+/// dismissed mentions) attached to the branch where it now is.
+pub(super) fn move_metadata(
+    work: &Directory,
+    moves: &[(String, String)],
+    locations: &mut Locations,
     changes: &mut Vec<Change>,
 ) -> Result<(), EngineError> {
-    if to == from {
+    if moves.is_empty() {
         return Ok(());
     }
-    changes.push(locations.moved(from, to)?);
-    for folder in ["leaves", "comment-anchors", "comment-decisions"] {
-        let source = PathBuf::from(format!(".vivarium/{folder}/{from}.json"));
-        match work.read(&source) {
-            Ok(bytes) => push_change(
-                work,
-                changes,
-                source,
-                format!(".vivarium/{folder}/{to}.json").into(),
-                bytes.clone(),
-                bytes,
-            )?,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
+    changes.push(locations.moved_all(moves)?);
+    for (from, to) in moves {
+        for folder in ["leaves", "comment-anchors", "comment-decisions"] {
+            move_sidecar(work, changes, folder, from, to)?;
         }
     }
-    if let Some(change) = crate::index::move_dismissals(work, from, to)? {
+    if let Some(change) = crate::index::move_dismissals(work, moves)? {
         changes.push(change);
     }
     Ok(())
@@ -412,69 +606,83 @@ fn move_metadata(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::default_kit;
+    use vivarium_core::{NodeType, Status};
 
-    fn node(kit: &Kit, level: usize, id: &str, parent: Option<usize>, status: Status) -> Node {
+    fn node(kind: NodeType, id: &str, parent: Option<usize>, order: u32, published: bool) -> Node {
         Node {
             id: id.to_owned(),
             parent,
             depth: 0,
-            level: kit.levels[level].clone(),
-            order: Some(1),
-            number: 1,
+            stored_level: kind.id.clone(),
+            typed: true,
+            level: kind,
+            order: Some(order),
+            number: None,
+            title: None,
             label: id.to_owned(),
-            saved_status: Some(status),
+            saved_status: Some(if published {
+                Status::Stable
+            } else {
+                Status::Draft
+            }),
             shown: None,
             planned: None,
             published_on: None,
-            dir: (level + 1 < kit.levels.len()).then(|| PathBuf::from(id)),
+            dir: None,
             name: None,
+            written: super::super::Written::default(),
+            headless: false,
         }
     }
 
-    fn tree(kit: &Kit, earlier_chapter: bool) -> Vec<Node> {
-        let last = kit.levels.len() - 1;
-        let mut nodes = vec![node(kit, last - 2, "e", None, Status::Draft)];
-        if earlier_chapter {
-            nodes.push(node(kit, last - 1, "e/c1", Some(0), Status::Draft));
-        }
-        let chapter = nodes.len();
-        nodes.push(node(kit, last - 1, "e/c2", Some(0), Status::Draft));
-        nodes.push(node(kit, last, "e/c2/p1", Some(chapter), Status::Stable));
-        nodes.push(node(kit, last, "e/c2/p2", Some(chapter), Status::Draft));
-        nodes
+    fn numbered(id: &str) -> NodeType {
+        let mut kind = NodeType::generic(id);
+        kind.numbering.mode = vivarium_core::NumberingMode::Siblings;
+        kind
     }
 
     #[test]
-    fn a_part_dropped_on_an_episode_is_refused_with_a_message() -> Result<(), EngineError> {
-        let kit = default_kit()?.kit;
-        let nodes = tree(&kit, true);
-        let refused = into(&nodes, &kit, 4, 0)
-            .err()
-            .map(|error| error.to_string());
-        assert!(refused.is_some_and(|message| message.contains("can only go into")));
-        assert!(into(&nodes, &kit, 4, 1)?.is_some());
+    fn a_published_unnumbered_node_does_not_stop_the_others_from_changing_places()
+    -> Result<(), EngineError> {
+        let eve = node(NodeType::generic("eve"), "eve", None, 0, true);
+        let first = node(numbered("part"), "p1", None, 1, false);
+        let second = node(numbered("part"), "p2", None, 2, false);
+        let nodes = vec![eve, first, second];
+        // p2 goes before p1, after the published eve.
+        let orders = plan_orders(&nodes, &[0, 2, 1], Some(2))?;
+        assert_eq!(orders, vec![(2, 1), (1, 2)]);
         Ok(())
     }
 
     #[test]
-    fn up_past_a_published_part_crosses_to_the_previous_chapter() -> Result<(), EngineError> {
-        let kit = default_kit()?.kit;
-        let nodes = tree(&kit, true);
-        let place = step(&nodes, 4, false)?;
-        assert_eq!(place.as_ref().map(|place| place.parent), Some(Some(1)));
-        assert_eq!(place.map(|place| place.position), Some(0));
-        Ok(())
+    fn a_node_cannot_go_before_a_published_numbered_one() {
+        let published = node(numbered("part"), "p1", None, 1, true);
+        let draft = node(numbered("part"), "p2", None, 2, false);
+        let nodes = vec![published, draft];
+        assert!(plan_orders(&nodes, &[1, 0], Some(1)).is_err());
     }
 
     #[test]
-    fn up_past_a_published_part_with_nowhere_to_go_says_so() -> Result<(), EngineError> {
-        let kit = default_kit()?.kit;
-        let nodes = tree(&kit, false);
+    fn what_holds_a_published_node_cannot_move_and_a_branch_cannot_enter_what_it_holds() {
+        let mut chapter = node(numbered("chapter"), "c", None, 1, false);
+        chapter.dir = Some(PathBuf::from("c"));
+        let child = node(numbered("part"), "c/p", Some(0), 1, true);
+        let other = node(numbered("part"), "o", None, 2, false);
+        let nodes = vec![chapter, child, other];
+        assert!(!movable(&nodes, 0));
+        assert!(movable(&nodes, 2));
+        assert!(into(&nodes, 0, 1).is_err());
+        assert!(beside(&nodes, 0, 1, true).is_err());
+    }
+
+    #[test]
+    fn up_past_a_published_numbered_sibling_with_nowhere_to_go_says_so() {
+        let published = node(numbered("part"), "p1", None, 1, true);
+        let draft = node(numbered("part"), "p2", None, 2, false);
+        let nodes = vec![published, draft];
         assert!(matches!(
-            step(&nodes, 3, false),
+            step(&nodes, 1, false),
             Err(EngineError::Invalid(_))
         ));
-        Ok(())
     }
 }

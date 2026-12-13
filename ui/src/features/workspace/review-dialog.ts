@@ -23,7 +23,7 @@ export class ReviewDialog {
   private readonly article = { masculine: 'el', feminine: 'la' } as const;
   protected readonly title = computed(() => this.store.dialog()?.selection ? this.copy.selectionTitle : fill(this.copy.title, {
     article: agree(this.article, this.branch().level.gender),
-    branch: this.branch().label.replace(this.branch().level.noun, this.branch().level.noun.toLocaleLowerCase('es')),
+    branch: this.branch().reference,
   }));
 
   protected toggle(id: string): void {

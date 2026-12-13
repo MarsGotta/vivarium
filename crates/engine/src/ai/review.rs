@@ -387,9 +387,24 @@ pub(super) async fn audited_run(
     report: &impl Fn(ReviewStage),
     close: bool,
 ) -> ReviewStage {
+    audited_run_with(server, claude, prompt, stop, audit, report, close, &[]).await
+}
+
+/// An audited run with `tuning` flags added to the launch of Claude Code.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn audited_run_with(
+    server: super::Running,
+    claude: &claude::Claude,
+    prompt: &str,
+    stop: &CancellationToken,
+    audit: &Arc<ReviewIntegrity>,
+    report: &impl Fn(ReviewStage),
+    close: bool,
+    tuning: &[&str],
+) -> ReviewStage {
     let stage = {
         let reset = ResetAt::default();
-        let run = claude.run_editorial(&server, prompt, stop, report, close, &reset);
+        let run = claude.run_editorial_with(&server, prompt, stop, report, close, &reset, tuning);
         tokio::pin!(run);
         tokio::select! {
             biased;

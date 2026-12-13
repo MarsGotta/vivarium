@@ -7,7 +7,6 @@ use vivarium_core::{Status, read_branch_header, split};
 use super::{Engine, lock};
 use crate::engine::State;
 use crate::error::EngineError;
-use crate::kit::for_work;
 use crate::outputs::{self, OutputsReceipt};
 use crate::publication::{self, Calendar, PublicationChange, StateReceipt, UnlockReceipt};
 use crate::store::{self, Action, Decision};
@@ -99,12 +98,9 @@ impl Engine {
     /// When the work is not there.
     pub fn work_calendar(&self, work_id: &str) -> Result<Calendar, EngineError> {
         let work = self.work(work_id)?;
-        let kit = for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         let nodes = tree::scan(&work, &kit);
-        Ok(publication::calendar(
-            &nodes,
-            kit.publishable_level.as_ref(),
-        ))
+        Ok(publication::calendar(&nodes, &kit))
     }
 
     /// The folder the author chose for the outputs of a work, when she chose one.

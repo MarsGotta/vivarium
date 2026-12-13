@@ -20,7 +20,7 @@ impl Engine {
     ) -> Result<Vec<StoryWarning>, EngineError> {
         let work = self.work(work_id)?;
         let directory = store::Directory::open(&work)?;
-        let kit = crate::kit::for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         if !tree::scan_open(&directory, &kit)
             .iter()
             .any(|node| node.id == branch_id)
@@ -47,7 +47,7 @@ impl Engine {
     ) -> Result<SceneSuggestions, EngineError> {
         let work = self.work(work_id)?;
         let directory = store::Directory::open(&work)?;
-        let kit = crate::kit::for_work(&self.kit, &work);
+        let kit = self.work_kit(&work);
         story_scenes::suggestions_for(
             &directory,
             &kit,

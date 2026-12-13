@@ -68,7 +68,8 @@ export class NormStore {
     // revision here so a late result is dropped when the text has moved on.
     const checkedAt = this.work.editSerial();
     const checked = await this.runCheck(work.id, loaded, checkedAt);
-    if (checked?.view.publishable) void this.consistency.start(work.id, checked);
+    // A kit with no consistency lens (a poem keeps no facts to hold against the text) has no such pass to start.
+    if (checked?.view.publishable && work.reviewLenses.some((lens) => lens.consistency)) void this.consistency.start(work.id, checked);
   }
 
   /**

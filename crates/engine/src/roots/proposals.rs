@@ -719,7 +719,7 @@ fn accepted_write(
         (None, CloseKind::Practice) => accepted_practice(work, proposal, edited, day),
         (None, CloseKind::Function) => accepted_function(work, proposal, edited),
         (None, _) => accepted_text(work, proposal, target, edited).map(|(text, base)| {
-            if proposal.kind != CloseKind::Root || !proposal.target.starts_with("roots/") {
+            if proposal.kind != CloseKind::Root || !makes_a_root(&proposal.target) {
                 (text, base)
             } else {
                 (super::stamp_verified(&text, at), base)
@@ -742,7 +742,7 @@ fn write_decided(
     if proposal.kind == CloseKind::Practice {
         return write_practice(store, work, proposal, text, base);
     }
-    if base.is_none() && proposal.quote.is_empty() && proposal.target.starts_with("roots/") {
+    if base.is_none() && proposal.quote.is_empty() && makes_a_root(&proposal.target) {
         // A root the proposal makes: its folder may not be there yet.
         store.create_inside(work, Path::new(&proposal.target), text.as_bytes(), true)?;
         return Ok(());
@@ -909,6 +909,12 @@ fn source(work: &Directory, target: &str, plan: bool) -> Result<Option<String>, 
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),
     }
+}
+
+/// Whether a proposal's target is a file the work keeps as a root or in its notebook, which a proposal
+/// may make.
+fn makes_a_root(target: &str) -> bool {
+    target.starts_with("roots/") || target.starts_with(&format!("{}/", crate::notebook::FOLDER))
 }
 
 fn accepted_text(

@@ -23,6 +23,8 @@ import { WorkStore } from '../../state/work.store';
 })
 export class RootDecision {
   readonly rootId = input.required<string>();
+  /** The revision of the entry shown, when it is not a root's card: the Cuaderno asks for it. */
+  readonly revision = input<string | null>(null);
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
   private readonly roots = inject(RootStore);
@@ -36,9 +38,8 @@ export class RootDecision {
   private readonly params = computed(() => {
     const work = this.work.work()?.id;
     const view = this.roots.view();
-    return work && view && !view.summary.malformed
-      ? { work, root: this.rootId(), revision: view.revision, tick: this.tick() }
-      : undefined;
+    const revision = this.revision() ?? (view && !view.summary.malformed ? view.revision : null);
+    return work && revision ? { work, root: this.rootId(), revision, tick: this.tick() } : undefined;
   });
   protected readonly report = resource({
     params: () => this.params(),

@@ -83,6 +83,13 @@ Feature: One publication state for every part, a calendar derived from it, and t
       When the author presses "Calendario"
       Then the view says "Aún no hay partes aprobadas, programadas ni publicadas."
 
+    @brief:publication-state @id:calendar-4 @assumed
+    # Owner report of 2026-12-12: the month grids stayed 880 px wide and left the right half of a wide window empty.
+    Scenario: The month grid uses the width of the view
+      Given a part is scheduled
+      When the author opens the calendar in a narrow and then in a wide window
+      Then each month grid fills the view's width, up to a readable maximum, in seven equal columns
+
   @assumed
   Rule: Approved, scheduled and published text is locked; editing asks to unlock it and the unlock is recorded (owner decision of 2026-12-12)
 

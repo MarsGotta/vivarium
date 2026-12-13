@@ -36,7 +36,14 @@ impl Engine {
         if let Some(watching) = watching.filter(|watching| watching.directory.path() == work) {
             watching.watch_map();
         }
-        read_map(&space, &work, &self.kit, &self.root_types, group, current)
+        read_map(
+            &space,
+            &work,
+            &self.work_kit(&work),
+            self.root_types_for(&work),
+            group,
+            current,
+        )
     }
 }
 
@@ -60,7 +67,7 @@ impl Engine {
         if let Some(watching) = watching.filter(|watching| watching.directory.path() == work) {
             watching.watch_map();
         }
-        read_timeline(&space, &work, &self.kit, group, current)
+        read_timeline(&space, &work, &self.work_kit(&work), group, current)
     }
 
     /// The threads the story has opened and not closed or given up, planted-first, with where each was
@@ -90,12 +97,12 @@ impl Engine {
         base: &str,
         before: Option<&str>,
     ) -> Result<Timeline, EngineError> {
-        let config = crate::kit::story(&self.kit)
-            .ok_or_else(|| EngineError::Invalid("this kit has no story time".to_owned()))?;
         let timeline = self.work_timeline(work_id, None, None)?;
         let order = arranged_order(&timeline, event_id, before)?;
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        let config = crate::kit::story(self.kit_for(&work))
+            .ok_or_else(|| EngineError::Invalid("this kit has no story time".to_owned()))?;
         let _files = store::review::lock(&work)?;
         let mut root = roots::OpenRoot::read(&work, event_id)?;
         root.change_front(
@@ -226,7 +233,7 @@ mod tests {
         };
         let branch = |level: &str, order: u32, status: &str, body: &str| {
             format!(
-                "---\ntype: Branch\nx-vivarium-level: {level}\nx-vivarium-order: {order}\n{status}title: T\n---\n\n{body}\n"
+                "---\ntype: Branch\nx-vivarium-level: {level}\nx-vivarium-order: {order}\n{status}---\n\n{body}\n"
             )
         };
         let files = [

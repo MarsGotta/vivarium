@@ -23,23 +23,19 @@ use crate::{
 };
 
 impl Engine {
-    /// Reads the Outline and the outermost ancestor's plan as optional draft direction.
+    /// Reads the Outline and the plan around the branch as optional draft direction.
     ///
     /// # Errors
     /// If this work or branch is no longer available.
     pub fn draft_direction(&self, work_id: &str, branch: &str) -> Result<String, EngineError> {
         let server = lock(&self.server);
         let work = server.tools(work_id)?.directory();
-        let branches = tree::scan_open(work, &self.kit);
-        let mut node = branches
+        let branches = tree::scan_open(work, &self.work_kit(work.path()));
+        let at = branches
             .iter()
-            .find(|node| node.id == branch)
+            .position(|node| node.id == branch)
             .ok_or_else(|| EngineError::NotFound(branch.to_owned()))?;
-        let mut plan = None;
-        while let Some(parent) = node.parent {
-            node = &branches[parent];
-            plan = Some(node.id.as_str());
-        }
+        let plan = tree::plan_around(&branches, at).map(|plan| branches[plan].id.as_str());
         Ok([Some("outline.md"), plan]
             .into_iter()
             .flatten()
@@ -103,7 +99,7 @@ impl Engine {
         let (mut file, mut history) = History::load(&work, branch)?;
         history.recover(&mut file, store, &work, open)?;
         let (anchor, direction, prompt) = prepare(open, &history, action)?;
-        let prompt = prompt + &ideal_examples(&root, store, &self.voice_kind);
+        let prompt = prompt + &ideal_examples(&root, store, self.voice_kind_for(work.path()));
         let view = history.view(Some(open), Some(ChatStage::Thinking));
         let audit = store.review_integrity(work.clone());
         let writer = DraftWriter {
@@ -234,7 +230,7 @@ impl DraftWriter {
             .into_iter()
             .filter_map(|block| match block {
                 Block::Paragraph { runs, .. } => Some(runs),
-                Block::Fixed { .. } => None,
+                Block::Rich { .. } | Block::Fixed { .. } => None,
             })
             .collect::<Vec<_>>();
         Ok(Entry {

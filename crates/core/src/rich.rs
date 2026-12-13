@@ -1,0 +1,808 @@
+//! The Markdown blocks the editor models beyond a paragraph: ATX headings, bullet, ordered and task
+//! lists (nested), quotes, GFM tables and fenced code.
+//!
+//! A block is read into a [`Node`] that holds only what the author sees and edits, plus, in fields
+//! that never take part in comparisons, the style the file wrote it in (the marker of a list, the
+//! alignment row of a table, the bytes of every item and cell). A block the author did not change
+//! reads back equal to the one the editor sends, and then its bytes are kept. A block they did change
+//! is written again in the style it had, with the text of each unchanged paragraph, cell and heading
+//! spliced as little as the paragraph rules do. See `rich_write` for the writing.
+//!
+//! What cannot be modelled (HTML, definitions, setext headings, a table with ragged rows, a list that
+//! mixes kinds, anything with a tab for indentation) is not read here, and stays a fixed block.
+
+use std::ops::Range;
+
+use crate::blocks::{
+    fence_open, hard_break_inside, indent, is_bullet, is_definition, is_heading, is_html,
+    is_ordered, is_setext, is_table_row, is_thematic, starts_block,
+};
+use crate::inline::{Run, normalize, parse_runs};
+
+/// A value that takes no part in comparing two blocks: the style a block was written in.
+#[derive(Debug, Clone, Default)]
+pub struct Quiet<T>(pub(crate) T);
+
+impl<T> PartialEq for Quiet<T> {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl<T> Eq for Quiet<T> {}
+
+/// The text of a heading, a paragraph of a list item or a cell: runs of marked text. Two texts are
+/// equal when they show the same.
+#[derive(Debug, Clone, Default)]
+pub struct Text {
+    /// The text with its marks.
+    pub runs: Vec<Run>,
+    pub(crate) src: Option<String>,
+}
+
+impl PartialEq for Text {
+    fn eq(&self, other: &Self) -> bool {
+        normalize(&self.runs) == normalize(&other.runs)
+    }
+}
+
+impl Eq for Text {}
+
+impl Text {
+    /// A text the editor holds, with no source behind it yet.
+    #[must_use]
+    pub fn new(runs: Vec<Run>) -> Self {
+        Self { runs, src: None }
+    }
+
+    pub(crate) fn from_src(src: String) -> Self {
+        Self {
+            runs: parse_runs(&src),
+            src: Some(src),
+        }
+    }
+}
+
+/// What a list holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListKind {
+    /// Items marked `-`, `*` or `+`.
+    Bullet,
+    /// Items numbered `1.` or `1)`.
+    Ordered,
+    /// Items marked `- [ ]` or `- [x]`.
+    Task,
+}
+
+/// How a table column is aligned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+    /// Not aligned: `---`.
+    None,
+    /// `:---`.
+    Left,
+    /// `:---:`.
+    Center,
+    /// `---:`.
+    Right,
+}
+
+/// One item of a list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+    /// Whether the item is done, for a task list.
+    pub checked: Option<bool>,
+    /// What the item holds: a paragraph first, then anything that nests under it.
+    pub content: Vec<Node>,
+    /// How the file wrote the item.
+    pub style: Quiet<ItemStyle>,
+}
+
+/// How the file wrote an item: its bytes, what stood before its text and its task box.
+#[derive(Debug, Clone, Default)]
+pub struct ItemStyle {
+    pub(crate) raw: String,
+    pub(crate) prefix: String,
+    pub(crate) task: String,
+}
+
+/// How the file wrote a list.
+#[derive(Debug, Clone, Default)]
+pub struct ListStyle {
+    pub(crate) indent: usize,
+    pub(crate) marker: char,
+    pub(crate) gap: usize,
+    pub(crate) same_number: bool,
+    pub(crate) loose: bool,
+}
+
+/// How the file wrote a heading.
+#[derive(Debug, Clone, Default)]
+pub struct HeadStyle {
+    pub(crate) indent: String,
+    pub(crate) gap: String,
+    pub(crate) trail: String,
+}
+
+/// How the file wrote a quote.
+#[derive(Debug, Clone, Default)]
+pub struct QuoteStyle {
+    pub(crate) indent: usize,
+    pub(crate) space: bool,
+    pub(crate) spaced: bool,
+}
+
+/// How the file wrote a code block.
+#[derive(Debug, Clone, Default)]
+pub struct CodeStyle {
+    pub(crate) fence: String,
+    pub(crate) indent: usize,
+    pub(crate) opening: String,
+    pub(crate) closing: Option<String>,
+}
+
+/// One row of a table as the file wrote it, and where each cell's text lies in it.
+#[derive(Debug, Clone, Default)]
+pub struct RowSource {
+    pub(crate) raw: String,
+    pub(crate) cells: Vec<Range<usize>>,
+}
+
+/// How the file wrote a table.
+#[derive(Debug, Clone, Default)]
+pub struct TableStyle {
+    pub(crate) lead: bool,
+    pub(crate) trail: bool,
+    pub(crate) delimiter: String,
+    pub(crate) rows: Vec<RowSource>,
+}
+
+/// A GFM table: a header row and body rows of the same width.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Table {
+    /// The alignment of each column.
+    pub align: Vec<Align>,
+    /// The header cells.
+    pub header: Vec<Text>,
+    /// The body rows.
+    pub rows: Vec<Vec<Text>>,
+    /// How the file wrote the table.
+    pub style: Quiet<TableStyle>,
+}
+
+/// A list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct List {
+    /// Bullet, ordered or task.
+    pub kind: ListKind,
+    /// The number the first item of an ordered list carries.
+    pub start: u32,
+    /// The items.
+    pub items: Vec<Item>,
+    /// How the file wrote the list.
+    pub style: Quiet<ListStyle>,
+}
+
+/// A block of the editor beyond plain prose.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Node {
+    /// A paragraph inside a list item or a quote.
+    Paragraph(Text),
+    /// An ATX heading, level 1 to 6.
+    Heading {
+        /// The level.
+        level: u8,
+        /// The heading's text.
+        text: Text,
+        /// How the file wrote it.
+        style: Quiet<HeadStyle>,
+    },
+    /// A list.
+    List(List),
+    /// A quote.
+    Quote {
+        /// What it quotes.
+        content: Vec<Node>,
+        /// How the file wrote it.
+        style: Quiet<QuoteStyle>,
+    },
+    /// A table.
+    Table(Table),
+    /// A fenced code block.
+    Code {
+        /// The language, or whatever follows the fence.
+        info: String,
+        /// The code.
+        text: String,
+        /// How the file wrote it.
+        style: Quiet<CodeStyle>,
+    },
+}
+
+/// How many blocks may nest in one another; a deeper block stays fixed.
+pub(crate) const MAX_DEPTH: usize = 32;
+
+/// Reads a block the editor models beyond a paragraph, or nothing when the source is a paragraph or
+/// anything the editor cannot model.
+pub(crate) fn parse(source: &str) -> Option<Node> {
+    let rows: Vec<&str> = source
+        .split('\n')
+        .map(|row| row.strip_suffix('\r').unwrap_or(row))
+        .collect();
+    if rows.iter().any(|row| has_tab_indent(row)) {
+        return None;
+    }
+    let mut nodes = parse_blocks(&rows, 0)?;
+    let node = nodes.pop().filter(|_| nodes.is_empty())?;
+    (!matches!(node, Node::Paragraph(_))).then_some(node)
+}
+
+fn has_tab_indent(row: &str) -> bool {
+    row.chars()
+        .take_while(|c| matches!(c, ' ' | '\t'))
+        .any(|c| c == '\t')
+}
+
+fn blank(row: &str) -> bool {
+    row.trim_matches([' ', '\t']).is_empty()
+}
+
+fn parse_blocks(rows: &[&str], depth: usize) -> Option<Vec<Node>> {
+    if depth > MAX_DEPTH {
+        return None;
+    }
+    let mut nodes = Vec::new();
+    let mut at = 0;
+    while at < rows.len() {
+        if blank(rows[at]) {
+            at += 1;
+            continue;
+        }
+        let (node, used) = block_at(rows, at, depth)?;
+        nodes.push(node);
+        at += used;
+    }
+    Some(nodes)
+}
+
+/// Whether a line starts something the editor cannot model: code by indentation, a thematic break,
+/// HTML or a definition.
+fn unmodelled(row: &str) -> bool {
+    let rest = row.trim_start_matches([' ', '\t']);
+    indent(row) >= 4 || is_thematic(rest) || is_html(rest) || is_definition(rest)
+}
+
+fn block_at(rows: &[&str], at: usize, depth: usize) -> Option<(Node, usize)> {
+    let row = rows[at];
+    if unmodelled(row) {
+        return None;
+    }
+    if let Some(fence) = fence_open(row) {
+        return Some(code(rows, at, fence));
+    }
+    if is_heading(row.trim_start_matches([' ', '\t'])) {
+        return heading(row).map(|node| (node, 1));
+    }
+    if row.trim_start_matches([' ', '\t']).starts_with('>') {
+        return quote(rows, at, depth);
+    }
+    if marker_of(row).is_some() {
+        return list(rows, at, depth);
+    }
+    if table_starts(rows, at) {
+        return table(rows, at);
+    }
+    paragraph(rows, at)
+}
+
+// ── Paragraphs ──────────────────────────────────────────────────────────────────────────────────
+
+/// Whether a line starts a list that may interrupt a paragraph: a bullet or `1.` with text after it.
+fn interrupts_with_list(row: &str) -> bool {
+    marker_of(row).is_some_and(|m| m.filled && m.number.is_none_or(|n| n == 1))
+}
+
+fn paragraph(rows: &[&str], at: usize) -> Option<(Node, usize)> {
+    let mut end = at + 1;
+    while end < rows.len() && !blank(rows[end]) && !interrupts_with_list(rows[end]) {
+        let row = rows[end];
+        if starts_block(row, false) || is_setext(row) || is_table_row(row) {
+            return None;
+        }
+        end += 1;
+    }
+    let lines = &rows[at..end];
+    if hard_break_inside(lines) {
+        return None;
+    }
+    let mut text: Vec<&str> = lines.to_vec();
+    text[0] = text[0].trim_start_matches([' ', '\t']);
+    let last = text.len() - 1;
+    text[last] = text[last].trim_end_matches([' ', '\t']);
+    Some((Node::Paragraph(Text::from_src(text.join("\n"))), end - at))
+}
+
+// ── Headings ────────────────────────────────────────────────────────────────────────────────────
+
+fn heading(row: &str) -> Option<Node> {
+    let rest = row.trim_start_matches([' ', '\t']);
+    let level = rest.chars().take_while(|c| *c == '#').count();
+    let after = &rest[level..];
+    let body = after.trim_start_matches([' ', '\t']);
+    let content = body.trim_end_matches([' ', '\t']);
+    let closing = content.trim_end_matches('#');
+    if content.ends_with('#') && (closing.is_empty() || closing.ends_with(' ')) {
+        return None;
+    }
+    Some(Node::Heading {
+        level: u8::try_from(level).ok()?,
+        text: Text::from_src(content.to_owned()),
+        style: Quiet(HeadStyle {
+            indent: row[..row.len() - rest.len()].to_owned(),
+            gap: after[..after.len() - body.len()].to_owned(),
+            trail: body[content.len()..].to_owned(),
+        }),
+    })
+}
+
+// ── Code ────────────────────────────────────────────────────────────────────────────────────────
+
+fn closes(row: &str, (ch, count): (char, usize)) -> bool {
+    let rest = row.trim_start_matches([' ', '\t']);
+    indent(row) < 4
+        && rest.chars().take_while(|c| *c == ch).count() >= count
+        && rest.trim_end_matches([ch, ' ', '\t']).is_empty()
+}
+
+fn code(rows: &[&str], at: usize, fence: (char, usize)) -> (Node, usize) {
+    let opening = rows[at];
+    let pad = indent(opening);
+    let info = opening.trim_start_matches([' ', '\t'])[fence.1..].trim();
+    let close = (at + 1..rows.len()).find(|&k| closes(rows[k], fence));
+    let body: Vec<&str> = rows[at + 1..close.unwrap_or(rows.len())]
+        .iter()
+        .map(|row| unindent(row, pad))
+        .collect();
+    let node = Node::Code {
+        info: info.to_owned(),
+        text: body.join("\n"),
+        style: Quiet(CodeStyle {
+            fence: std::iter::repeat_n(fence.0, fence.1).collect(),
+            indent: pad,
+            opening: opening.to_owned(),
+            closing: close.map(|k| rows[k].to_owned()),
+        }),
+    };
+    (node, close.map_or(rows.len() - at, |k| k + 1 - at))
+}
+
+/// A line without up to `width` leading spaces.
+fn unindent(row: &str, width: usize) -> &str {
+    let spaces = row.chars().take_while(|c| *c == ' ').count().min(width);
+    &row[spaces..]
+}
+
+// ── Quotes ──────────────────────────────────────────────────────────────────────────────────────
+
+fn quote(rows: &[&str], at: usize, depth: usize) -> Option<(Node, usize)> {
+    let end = (at..rows.len())
+        .find(|&k| !rows[k].trim_start_matches([' ', '\t']).starts_with('>'))
+        .unwrap_or(rows.len());
+    let first = rows[at];
+    let rest = first.trim_start_matches([' ', '\t']);
+    let inner: Vec<&str> = rows[at..end].iter().map(|row| unquote(row)).collect();
+    let mut content = parse_blocks(&inner, depth + 1)?;
+    if content.is_empty() {
+        content.push(Node::Paragraph(Text::from_src(String::new())));
+    }
+    Some((
+        Node::Quote {
+            content,
+            style: Quiet(QuoteStyle {
+                indent: indent(first),
+                space: rest.len() == 1 || rest[1..].starts_with(' '),
+                spaced: inner.iter().any(|row| blank(row)),
+            }),
+        },
+        end - at,
+    ))
+}
+
+/// A quoted line without its `>` and the one space that may follow it.
+fn unquote(row: &str) -> &str {
+    let rest = &row.trim_start_matches([' ', '\t'])[1..];
+    rest.strip_prefix(' ').unwrap_or(rest)
+}
+
+// ── Lists ───────────────────────────────────────────────────────────────────────────────────────
+
+/// The marker that starts a list item.
+#[derive(Debug, Clone, Copy)]
+struct Marker {
+    indent: usize,
+    /// `-`, `+`, `*`, `.` or `)`.
+    mark: char,
+    number: Option<u32>,
+    /// The column where the item's content starts.
+    column: usize,
+    gap: usize,
+    /// Whether text follows the marker on its line.
+    filled: bool,
+}
+
+fn marker_of(row: &str) -> Option<Marker> {
+    let pad = indent(row);
+    let rest = row.trim_start_matches([' ', '\t']);
+    if pad >= 4 {
+        return None;
+    }
+    let (mark, number, width) = if is_bullet(rest) {
+        (rest.chars().next()?, None, 1)
+    } else if is_ordered(rest) {
+        let digits = rest.chars().take_while(char::is_ascii_digit).count();
+        (
+            rest[digits..].chars().next()?,
+            rest[..digits].parse().ok(),
+            digits + 1,
+        )
+    } else {
+        return None;
+    };
+    let body = rest[width..].trim_start_matches([' ', '\t']);
+    let gap = rest.len() - width - body.len();
+    (gap <= 4 || body.is_empty()).then_some(Marker {
+        indent: pad,
+        mark,
+        number,
+        column: pad + width + gap.clamp(1, 4),
+        gap: gap.clamp(1, 4),
+        filled: !body.is_empty(),
+    })
+}
+
+fn same_list(first: &Marker, next: &Marker) -> bool {
+    first.mark == next.mark && first.number.is_some() == next.number.is_some()
+}
+
+/// One item as the list read it: the lines from its marker to its last line.
+struct Taken<'a> {
+    marker: Marker,
+    first: usize,
+    end: usize,
+    rows: &'a [&'a str],
+    depth: usize,
+}
+
+fn skip_blank(rows: &[&str], from: usize) -> usize {
+    (from..rows.len())
+        .find(|&k| !blank(rows[k]))
+        .unwrap_or(rows.len())
+}
+
+fn list(rows: &[&str], at: usize, depth: usize) -> Option<(Node, usize)> {
+    let first = marker_of(rows[at])?;
+    let mut items = Vec::new();
+    let mut loose = false;
+    let mut end = at;
+    while end < rows.len() {
+        let probe = skip_blank(rows, end);
+        let Some(marker) = rows
+            .get(probe)
+            .and_then(|row| marker_of(row))
+            .filter(|m| same_list(&first, m))
+        else {
+            break;
+        };
+        let (next, spread) = item_end(rows, probe, &marker);
+        loose = loose || spread || probe > end;
+        let taken = Taken {
+            marker,
+            first: probe,
+            end: next,
+            rows,
+            depth,
+        };
+        items.push((marker, parse_item(&taken)?));
+        end = next;
+    }
+    Some((
+        build_list(&first, items, loose)?,
+        trim_blank(rows, at, end) - at,
+    ))
+}
+
+/// Where the item that starts at `rows[at]` ends, and whether a blank line stands inside it.
+fn item_end(rows: &[&str], at: usize, marker: &Marker) -> (usize, bool) {
+    let mut end = at + 1;
+    let mut spread = false;
+    while end < rows.len() {
+        if blank(rows[end]) {
+            let next = skip_blank(rows, end);
+            if next < rows.len() && indent(rows[next]) >= marker.column {
+                spread = true;
+                end = next;
+                continue;
+            }
+            break;
+        }
+        if indent(rows[end]) < marker.column && !lazy(rows, end) {
+            break;
+        }
+        end += 1;
+    }
+    (end, spread)
+}
+
+/// Whether the line at `end` continues the paragraph of the line before it, with no indentation.
+fn lazy(rows: &[&str], end: usize) -> bool {
+    let row = rows[end];
+    !blank(rows[end - 1])
+        && marker_of(row).is_none()
+        && !starts_block(row, false)
+        && !is_setext(row)
+        && !is_table_row(row)
+}
+
+fn trim_blank(rows: &[&str], at: usize, mut end: usize) -> usize {
+    while end > at + 1 && blank(rows[end - 1]) {
+        end -= 1;
+    }
+    end
+}
+
+fn parse_item(taken: &Taken) -> Option<Item> {
+    let (marker, rows) = (&taken.marker, taken.rows);
+    let end = trim_blank(rows, taken.first, taken.end);
+    let line = rows[taken.first];
+    let head = line.trim_start_matches([' ', '\t']);
+    let skip = (marker.column - marker.indent).min(head.len());
+    let mut inner: Vec<&str> = vec![head.get(skip..)?];
+    inner.extend(
+        rows[taken.first + 1..end]
+            .iter()
+            .map(|row| unindent(row, marker.column)),
+    );
+    let mut content = parse_blocks(&inner, taken.depth + 1)?;
+    let Some(Node::Paragraph(first)) = content.first_mut() else {
+        return None;
+    };
+    let (checked, task) = take_task(first);
+    Some(Item {
+        checked,
+        content,
+        style: Quiet(ItemStyle {
+            raw: rows[taken.first..end].join("\n"),
+            prefix: line.get(..marker.column.min(line.len()))?.to_owned(),
+            task,
+        }),
+    })
+}
+
+/// Takes `[ ] ` or `[x] ` off the front of an item's first paragraph.
+fn take_task(text: &mut Text) -> (Option<bool>, String) {
+    let Some(src) = text.src.as_deref() else {
+        return (None, String::new());
+    };
+    let (mark, rest) = match src.get(..4) {
+        Some(head @ ("[ ] " | "[x] " | "[X] ")) => (head, &src[4..]),
+        _ if matches!(src, "[ ]" | "[x]" | "[X]") => (src, ""),
+        _ => return (None, String::new()),
+    };
+    let checked = mark.as_bytes()[1] != b' ';
+    let (mark, rest) = (mark.to_owned(), rest.to_owned());
+    *text = Text::from_src(rest);
+    (Some(checked), mark)
+}
+
+fn list_kind(first: &Marker, items: &[(Marker, Item)]) -> Option<ListKind> {
+    let tasks = items
+        .iter()
+        .filter(|(_, item)| item.checked.is_some())
+        .count();
+    match (first.number.is_some(), tasks) {
+        (true, 0) => Some(ListKind::Ordered),
+        (false, 0) => Some(ListKind::Bullet),
+        (false, n) if n == items.len() => Some(ListKind::Task),
+        _ => None,
+    }
+}
+
+fn build_list(first: &Marker, items: Vec<(Marker, Item)>, loose: bool) -> Option<Node> {
+    let kind = list_kind(first, &items)?;
+    let numbers: Vec<u32> = items.iter().filter_map(|(m, _)| m.number).collect();
+    let start = numbers.first().copied().unwrap_or(1);
+    let same_number = numbers.len() > 1 && numbers.iter().all(|n| *n == start);
+    let counts_up = numbers.iter().zip(start..).all(|(n, want)| *n == want);
+    if kind == ListKind::Ordered && !same_number && !counts_up {
+        return None;
+    }
+    Some(Node::List(List {
+        kind,
+        start,
+        items: items.into_iter().map(|(_, item)| item).collect(),
+        style: Quiet(ListStyle {
+            indent: first.indent,
+            marker: first.mark,
+            gap: first.gap,
+            same_number,
+            loose,
+        }),
+    }))
+}
+
+// ── Tables ──────────────────────────────────────────────────────────────────────────────────────
+
+/// The cells of a table row: where each one's text lies, and whether the row has outer pipes.
+struct Cells {
+    ranges: Vec<Range<usize>>,
+    lead: bool,
+    trail: bool,
+}
+
+/// The byte positions of the pipes that separate cells, those escaped left out.
+fn pipes_of(row: &str) -> Vec<usize> {
+    let bytes = row.as_bytes();
+    let mut pipes = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' {
+            i += 1;
+        } else if bytes[i] == b'|' {
+            pipes.push(i);
+        }
+        i += 1;
+    }
+    pipes
+}
+
+fn split_cells(row: &str) -> Cells {
+    let pipes = pipes_of(row);
+    let start = row.len() - row.trim_start_matches([' ', '\t']).len();
+    let end = row.trim_end_matches([' ', '\t']).len();
+    let lead = pipes.first() == Some(&start);
+    let trail = pipes.last().is_some_and(|&p| p + 1 == end) && (pipes.len() > 1 || !lead);
+    let mut edges = vec![if lead { start + 1 } else { start }];
+    for &pipe in &pipes {
+        if !(lead && pipe == start) && !(trail && pipe + 1 == end) {
+            edges.extend([pipe, pipe + 1]);
+        }
+    }
+    edges.push(if trail { end - 1 } else { end });
+    Cells {
+        ranges: edges
+            .chunks(2)
+            .map(|pair| trimmed(row, pair[0], pair[1]))
+            .collect(),
+        lead,
+        trail,
+    }
+}
+
+fn trimmed(row: &str, from: usize, to: usize) -> Range<usize> {
+    let cell = &row[from..to.max(from)];
+    let start = from + (cell.len() - cell.trim_start_matches([' ', '\t']).len());
+    start..(from + cell.trim_end_matches([' ', '\t']).len()).max(start)
+}
+
+fn delimiter_aligns(row: &str) -> Option<Vec<Align>> {
+    if !row.contains('|') {
+        return None;
+    }
+    split_cells(row)
+        .ranges
+        .iter()
+        .map(|range| align_of(&row[range.clone()]))
+        .collect()
+}
+
+fn align_of(cell: &str) -> Option<Align> {
+    let core = cell.trim_matches(':');
+    let dashes = !core.is_empty() && core.chars().all(|c| c == '-');
+    dashes.then_some(match (cell.starts_with(':'), cell.ends_with(':')) {
+        (true, true) => Align::Center,
+        (true, false) => Align::Left,
+        (false, true) => Align::Right,
+        (false, false) => Align::None,
+    })
+}
+
+fn table_starts(rows: &[&str], at: usize) -> bool {
+    rows.get(at + 1).is_some_and(|next| {
+        rows[at].contains('|')
+            && delimiter_aligns(next)
+                .is_some_and(|aligns| aligns.len() == split_cells(rows[at]).ranges.len())
+    })
+}
+
+fn table(rows: &[&str], at: usize) -> Option<(Node, usize)> {
+    let align = delimiter_aligns(rows[at + 1])?;
+    let mut end = at + 2;
+    while end < rows.len() && !blank(rows[end]) && !starts_block(rows[end], false) {
+        end += 1;
+    }
+    let mut sources = Vec::new();
+    let mut texts = Vec::new();
+    for row in std::iter::once(&rows[at]).chain(&rows[at + 2..end]) {
+        let cells = split_cells(row);
+        if cells.ranges.len() != align.len() {
+            return None;
+        }
+        texts.push(
+            cells
+                .ranges
+                .iter()
+                .map(|range| Text::from_src(row[range.clone()].to_owned()))
+                .collect::<Vec<_>>(),
+        );
+        sources.push(RowSource {
+            raw: (*row).to_owned(),
+            cells: cells.ranges,
+        });
+    }
+    let head = split_cells(rows[at]);
+    let header = texts.remove(0);
+    let style = TableStyle {
+        lead: head.lead,
+        trail: head.trail,
+        delimiter: rows[at + 1].to_owned(),
+        rows: sources,
+    };
+    let table = Table {
+        align,
+        header,
+        rows: texts,
+        style: Quiet(style),
+    };
+    Some((Node::Table(table), end - at))
+}
+
+/// The node with every trace of the file's own style taken off: what the editor would hold for a
+/// block it made itself.
+#[cfg(test)]
+pub(crate) fn without_source(node: &Node) -> Node {
+    match node {
+        Node::Paragraph(text) => Node::Paragraph(Text::new(text.runs.clone())),
+        Node::Heading { level, text, .. } => Node::Heading {
+            level: *level,
+            text: Text::new(text.runs.clone()),
+            style: Quiet::default(),
+        },
+        Node::List(list) => Node::List(List {
+            kind: list.kind,
+            start: list.start,
+            items: list
+                .items
+                .iter()
+                .map(|item| Item {
+                    checked: item.checked,
+                    content: item.content.iter().map(without_source).collect(),
+                    style: Quiet::default(),
+                })
+                .collect(),
+            style: Quiet::default(),
+        }),
+        Node::Quote { content, .. } => Node::Quote {
+            content: content.iter().map(without_source).collect(),
+            style: Quiet::default(),
+        },
+        Node::Table(table) => Node::Table(Table {
+            align: table.align.clone(),
+            header: table
+                .header
+                .iter()
+                .map(|t| Text::new(t.runs.clone()))
+                .collect(),
+            rows: table
+                .rows
+                .iter()
+                .map(|row| row.iter().map(|t| Text::new(t.runs.clone())).collect())
+                .collect(),
+            style: Quiet::default(),
+        }),
+        Node::Code { info, text, .. } => Node::Code {
+            info: info.clone(),
+            text: text.clone(),
+            style: Quiet::default(),
+        },
+    }
+}

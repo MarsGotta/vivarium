@@ -113,8 +113,7 @@ export class ReviewStore {
 
   /** «Codex revisando la parte (II) · 2 de 5 lentes»: the model, the part and how far the lenses have gone. */
   private lensProgress(run: Run, lens: string): string {
-    const { level, label } = run.branch;
-    const part = label.startsWith(level.label) ? `${level.noun.toLocaleLowerCase('es')}${label.slice(level.label.length)}` : label;
+    const { level, reference: part } = run.branch;
     const model = es.settings.modelNames[run.model === 'codex' && !run.codexOff ? 'codex' : 'claude'];
     return fill(es.review.lensProgress, {
       model, article: agree({ masculine: 'el', feminine: 'la' }, level.gender), branch: part,

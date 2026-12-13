@@ -1,0 +1,40 @@
+/* The check of who is present: one quiet line, and the proposals as the cards of Comprobar draw them. */
+:host {
+  display: block;
+}
+
+:host(.framed) {
+  padding: 14px 16px;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+}
+
+.presence {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.card {
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

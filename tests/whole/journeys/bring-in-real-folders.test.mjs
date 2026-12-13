@@ -81,7 +81,7 @@ test('real-2, real-3, real-4, real-5, real-6, real-7 · the folder is read, aske
   await waitForText(browser, 'Qué se convierte en qué');
   const rows = await planRows(browser);
   const row = (from) => rows.find((cells) => cells[0] === from);
-  assert.deepEqual(row('manuscrito/ep1-la-llegada.md')?.slice(1, 2), ['Episodio 1 · La llegada · 2 capítulos, 4 partes · 5 notas editoriales aparte, en notes.md']);
+  assert.deepEqual(row('manuscrito/ep1-la-llegada.md')?.slice(1, 2), ['Episodio 1 · La llegada · 1 víspera, 2 capítulos, 3 partes · 5 notas editoriales aparte, en notes.md']);
   assert.deepEqual(row('manuscrito/00-guia-y-estado.md')?.slice(1, 3), ['Guía del manuscrito', 'Guía del manuscrito · se archiva tal cual']);
   assert.deepEqual(row('biblia/03-escaleta.md')?.slice(1, 3), ['outline.md', 'Documento · Escaleta']);
   assert.deepEqual(row('biblia/08-reparto.md')?.slice(1, 3), ['4 secciones', 'Una raíz Personaje por sección']);
@@ -209,7 +209,7 @@ test('real-11, real-12, real-13, real-14, real-15 · after the bring-in the libr
       (texts) => texts.some((text) => text.includes('Sigues en')),
       { message: 'the footer of the work saying where to follow' },
     );
-    assert.ok(footer.some((text) => text.includes('Sigues en Episodio 2 · Capítulo 4 · Parte (I)')), footer.join(' | '));
+    assert.ok(footer.some((text) => text.includes('Sigues en 2 · La tormenta › 4 · Teo › Parte (I)')), footer.join(' | '));
     await openWork(second.browser, TITLE);
     const rows = await expandAll(second.browser);
     // real-12: the eve has the word of its own in the navigator.

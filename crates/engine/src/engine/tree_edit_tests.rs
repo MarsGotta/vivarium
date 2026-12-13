@@ -52,7 +52,7 @@ fn labels(nodes: &[crate::payload::BranchNode]) -> Vec<String> {
 }
 
 #[test]
-fn archiving_a_draft_leaves_the_tree_keeps_the_file_and_numbers_the_next_ones_again() -> Test {
+fn archiving_a_draft_leaves_the_tree_keeps_the_file_and_the_next_ones_count_again() -> Test {
     let (engine, root) = space("archive", ["draft", "draft", "draft"])?;
     let edit = engine.archive_branch("work", "branches/part-2.md", "2026-12-11")?;
     assert_eq!(labels(&edit.nodes), ["Parte (I)", "Parte (II)"]);
@@ -69,7 +69,8 @@ fn archiving_a_draft_leaves_the_tree_keeps_the_file_and_numbers_the_next_ones_ag
         kept.ends_with("\nTexto 2.\n"),
         "the prose is not touched: {kept}"
     );
-    assert!(read(&root, "part-3.md")?.contains("x-vivarium-order: 2"));
+    // Numbers come from where the branches stand: the file of the next one is not written again.
+    assert!(read(&root, "part-3.md")?.contains("x-vivarium-order: 3"));
     assert_eq!(engine.open_work("work")?.archived.len(), 1);
 
     let back = engine.restore_branch("work", "branches/part-2.md")?;
@@ -106,7 +107,8 @@ fn a_name_shows_beside_the_label_and_leaves_the_file_otherwise_as_it_was() -> Te
     let (engine, root) = space("rename", ["draft", "draft", "draft"])?;
     let edit =
         engine.rename_branch("work", "branches/part-2.md", Some("  El   faro: de noche "))?;
-    assert_eq!(edit.nodes[1].label, "Parte (II)");
+    assert_eq!(edit.nodes[1].label, "II · El faro: de noche");
+    assert_eq!(edit.nodes[1].title.as_deref(), Some("El faro: de noche"));
     assert_eq!(edit.nodes[1].name.as_deref(), Some("El faro: de noche"));
     let named = read(&root, "part-2.md")?;
     assert!(
@@ -202,6 +204,7 @@ fn typed_edit(
         text: "Lo que yo escribí.".to_owned(),
         bold: false,
         italic: false,
+        ..Default::default()
     };
     Ok(vec![crate::payload::BlockEdit::Paragraph {
         id: Some(id.clone()),

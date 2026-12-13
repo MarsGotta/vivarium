@@ -57,6 +57,8 @@ pub enum HealthFinding {
     },
     /// The dictation model was started and is not whole: its download stopped.
     DictationModelPartial { received: u32, total: u32 },
+    /// A type in the work's own settings has an identifier that cannot name one, and is ignored.
+    IgnoredType { id: String },
     /// The cache of mentions and craft holds rows made from text that has changed since.
     IndexStale { branches: u32 },
 }
@@ -145,6 +147,11 @@ impl HealthIndex {
                 path: path.to_owned(),
             })
             .collect();
+        findings.extend(
+            crate::work_types::ignored(work.path())
+                .into_iter()
+                .map(|id| HealthFinding::IgnoredType { id }),
+        );
         let mut aliases = Aliases::new();
         for (id, root) in &self.0 {
             if let Some(facts) = &root.facts {

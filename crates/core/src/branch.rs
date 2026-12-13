@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use crate::frontmatter::{field, yaml_text};
-use crate::kit::{Kit, Level};
+use crate::kit::{Kit, NodeType};
 use crate::planned::{PLANNED, is_iso_date};
 
 /// The `status` an archived branch carries.
@@ -10,6 +10,9 @@ pub(crate) const DEPRECATED: &str = "deprecated";
 pub(crate) const ARCHIVED: &str = "x-vivarium-archived";
 /// The key that holds the name the author gave a branch.
 pub(crate) const NAME: &str = "x-vivarium-name";
+/// The key that holds the number a published branch had when it was published, so its label never
+/// changes afterwards.
+pub(crate) const NUMBER: &str = "x-vivarium-number";
 /// The key that holds the day a branch was published.
 const PUBLISHED: &str = "x-vivarium-published";
 /// The key that holds a label of its own for a branch, such as «Víspera · Marta».
@@ -27,10 +30,47 @@ pub fn with_archived(source: &str, day: Option<&str>) -> Option<String> {
     crate::planned::with_token(&status, ARCHIVED, day)
 }
 
+/// The key that holds the character who tells a chapter or a part: its point of view, as the root's
+/// path from the work's folder («/roots/characters/elise.md»). A part without one takes its chapter's.
+pub const POINT_OF_VIEW: &str = "x-vivarium-point-of-view";
+
+/// The point of view a branch's own front matter names, as the path it was written with.
+#[must_use]
+pub fn point_of_view(source: &str) -> Option<String> {
+    field(crate::frontmatter::split(source).front, POINT_OF_VIEW)
+        .filter(|root| !root.trim().is_empty())
+}
+
+/// The branch's front matter with its point of view, or without one when `root` is `None`.
+#[must_use]
+pub fn with_point_of_view(source: &str, root: Option<&str>) -> Option<String> {
+    crate::planned::with_text(source, POINT_OF_VIEW, root)
+}
+
 /// The branch's front matter with the name the author gave it, or without one when `name` is `None`.
 #[must_use]
 pub fn with_name(source: &str, name: Option<&str>) -> Option<String> {
     crate::planned::with_text(source, NAME, name)
+}
+
+/// The branch's front matter with its type, written in `x-vivarium-level`, or without one when `kind`
+/// is `None`. The prose and every other line stay as they are.
+#[must_use]
+pub fn with_type(source: &str, kind: Option<&str>) -> Option<String> {
+    crate::planned::with_token(source, "x-vivarium-level", kind)
+}
+
+/// The branch's front matter with the number it keeps from now on, or without one when `number` is
+/// `None`.
+#[must_use]
+pub fn with_number(source: &str, number: Option<u32>) -> Option<String> {
+    crate::planned::with_token(source, NUMBER, number.map(|n| n.to_string()).as_deref())
+}
+
+/// The branch's front matter with its title, or without one when `title` is `None`.
+#[must_use]
+pub fn with_title(source: &str, title: Option<&str>) -> Option<String> {
+    crate::planned::with_text(source, "title", title)
 }
 
 /// Replaces the order value while keeping the original branch prose and surrounding header.
@@ -109,8 +149,13 @@ pub fn with_scheduled(source: &str, day: &str) -> Option<String> {
 /// What the front matter of a branch file says about it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BranchInfo {
-    /// The identifier of its level in the kit.
+    /// The identifier of its type, from `x-vivarium-level`; empty when the file says none. A type the
+    /// kit does not know is still a type: the branch is never hidden for it.
     pub level: String,
+    /// The `title:` of its front matter.
+    pub title: Option<String>,
+    /// The number it kept when it was published, `x-vivarium-number`.
+    pub number: Option<u32>,
     /// Its `x-vivarium-order`, which orders it among its siblings and numbers it.
     pub order: Option<u32>,
     /// Its status, when it is one the app knows.
@@ -130,12 +175,34 @@ pub struct BranchInfo {
     pub label: Option<String>,
 }
 
-/// Reads a front matter as a branch: only a file with `type: Branch` and a level the kit defines is one.
+/// Reads a front matter as a branch: any file with `type: Branch` is one, whatever type it says.
 #[must_use]
 pub fn read_branch(front: &str, kit: &Kit) -> Option<BranchInfo> {
-    let info = read_branch_header(front)?;
-    kit.level(&info.level)?;
+    let mut info = read_branch_header(front)?;
+    recognize(&mut info, "", kit);
     Some(info)
+}
+
+/// Gives a branch written before its type existed the type the kit recognizes it as, without
+/// rewriting the file: by its label of its own with a given order, or by the start of its file name.
+pub fn recognize(info: &mut BranchInfo, file_stem: &str, kit: &Kit) {
+    for kind in &kit.types {
+        let Some(legacy) = &kind.legacy else { continue };
+        if legacy.from != info.level || kind.id == info.level {
+            continue;
+        }
+        let by_name = legacy
+            .file_prefix
+            .as_deref()
+            .is_some_and(|prefix| !file_stem.is_empty() && file_stem.starts_with(prefix));
+        let by_label = legacy
+            .labelled_order
+            .is_some_and(|order| info.label.is_some() && info.order == Some(order));
+        if by_name || by_label {
+            info.level.clone_from(&kind.id);
+            return;
+        }
+    }
 }
 
 /// Reads a branch's own metadata when its kit definition is unavailable.
@@ -144,7 +211,9 @@ pub fn read_branch_header(front: &str) -> Option<BranchInfo> {
     if field(front, "type")? != "Branch" {
         return None;
     }
-    let level = field(front, "x-vivarium-level").filter(|level| !level.trim().is_empty())?;
+    let level = field(front, "x-vivarium-level")
+        .map(|level| level.trim().to_owned())
+        .unwrap_or_default();
     let order = field(front, "x-vivarium-order").and_then(|value| value.parse().ok());
     let planned = field(front, PLANNED).and_then(|value| {
         if is_iso_date(&value) {
@@ -157,6 +226,10 @@ pub fn read_branch_header(front: &str) -> Option<BranchInfo> {
     let archived = field(front, "status").as_deref() == Some(DEPRECATED);
     Some(BranchInfo {
         level,
+        title: yaml_text(front, "title")
+            .map(|title| title.trim().to_owned())
+            .filter(|title| !title.is_empty()),
+        number: field(front, NUMBER).and_then(|value| value.parse().ok()),
         order,
         status,
         archived,
@@ -206,14 +279,14 @@ pub fn next_order(siblings: &[Option<u32>]) -> u32 {
     highest.map_or(count.saturating_add(1), |order| order.saturating_add(1))
 }
 
-/// The bytes of a new, empty branch of `level` with `order`: front matter and nothing else.
+/// The bytes of a new, empty branch of `kind` with `order`: front matter and nothing else. A branch
+/// of no type has no `x-vivarium-level` line, and none has a title: the title is the author's to give.
 #[must_use]
-pub fn new_branch_file(level: &Level, order: u32) -> String {
-    format!(
-        "---\ntype: Branch\nx-vivarium-level: {}\ntitle: {}\nstatus: draft\nx-vivarium-order: {order}\n---\n",
-        level.id,
-        level.label_for(order),
-    )
+pub fn new_branch_file(kind: Option<&NodeType>, order: u32) -> String {
+    let level = kind.map_or_else(String::new, |kind| {
+        format!("x-vivarium-level: {}\n", kind.id)
+    });
+    format!("---\ntype: Branch\n{level}status: draft\nx-vivarium-order: {order}\n---\n")
 }
 
 #[cfg(test)]
@@ -312,5 +385,55 @@ mod tests {
         let before = "\u{feff}---\r\ntype: Branch\r\n'x-vivarium-order': '3' # keep this\r\nx-other: untouched\r\n---\r\n\r\n—No.  ";
         let expected = before.replacen("'3'", "'2'", 1);
         assert_eq!(with_order(before, 2).as_deref(), Some(expected.as_str()));
+    }
+}
+
+#[cfg(test)]
+mod point_of_view_tests {
+    use super::*;
+
+    #[test]
+    fn the_point_of_view_is_written_read_and_taken_back() {
+        let source = "---\ntype: Branch\ntitle: Elise\n---\n\nProse.\n";
+        let set =
+            with_point_of_view(source, Some("/roots/characters/elise.md")).unwrap_or_default();
+        assert_eq!(
+            point_of_view(&set).as_deref(),
+            Some("/roots/characters/elise.md")
+        );
+        assert!(set.ends_with("---\n\nProse.\n"), "{set}");
+        let cleared = with_point_of_view(&set, None).unwrap_or_default();
+        assert_eq!(cleared, source);
+        assert_eq!(point_of_view(&cleared), None);
+    }
+}
+
+#[cfg(test)]
+mod type_tests {
+    use super::*;
+    use crate::split;
+
+    const SOURCE: &str = "---\ntype: Branch\nx-vivarium-level: part\nstatus: draft\nx-vivarium-order: 2\n---\n\nProse.\n";
+
+    #[test]
+    fn a_number_and_a_type_are_written_and_read_back_and_nothing_else_changes()
+    -> Result<(), &'static str> {
+        let numbered = with_number(SOURCE, Some(2)).ok_or("number")?;
+        let info = read_branch_header(split(&numbered).front).ok_or("header")?;
+        assert_eq!(info.number, Some(2));
+        assert!(numbered.ends_with("---\n\nProse.\n"));
+        assert_eq!(with_number(&numbered, None).ok_or("clear")?, SOURCE);
+        let retyped = with_type(SOURCE, Some("chapter")).ok_or("type")?;
+        assert_eq!(
+            read_branch_header(split(&retyped).front)
+                .ok_or("header")?
+                .level,
+            "chapter"
+        );
+        assert!(
+            with_type(SOURCE, Some("../x")).is_none(),
+            "an id that is no word is refused"
+        );
+        Ok(())
     }
 }

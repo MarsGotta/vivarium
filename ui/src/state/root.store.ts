@@ -73,7 +73,10 @@ export class RootStore {
   readonly fillProse = signal('');
   readonly view = signal<RootView | null>(null);
   readonly loaded = signal<Block[] | null>(null);
-  readonly active = computed(() => this.draft() !== null || this.view() !== null);
+  /** The Cuaderno stands where a root does while the author reads it, with the entry they asked for. */
+  readonly notebookOpen = signal(false);
+  readonly notebookEntry = signal<string | null>(null);
+  readonly active = computed(() => this.draft() !== null || this.view() !== null || this.notebookOpen());
   readonly type = computed(() => {
     const view = this.view();
     return this.draft() ?? (this.catalogue.hasValue() ? this.catalogue.value().types : []).find((kind) => kind.id === view?.summary.typeId) ?? null;
@@ -120,6 +123,15 @@ export class RootStore {
     this.fillState.set({ step: 'idle' });
     this.view.set(null);
     this.loaded.set(null);
+    this.notebookOpen.set(false);
+    this.notebookEntry.set(null);
+  }
+
+  /** Shows the Cuaderno in place of the editor, with one entry opened when the author came from it. */
+  openNotebook(entry: string | null = null): void {
+    this.leave();
+    this.notebookEntry.set(entry);
+    this.notebookOpen.set(true);
   }
 
   async open(id: string): Promise<void> {
@@ -180,7 +192,7 @@ export class RootStore {
     const fields = [...this.fillValues()].filter(([, value]) => value.trim()).map(([key, value]) => ({ key, value: value.trim() }));
     const prose = this.fillProse().trim();
     const blocks = prose
-      ? prose.split(/\n{2,}/).map((text) => ({ kind: 'paragraph' as const, id: null, runs: [{ text: text.trim(), bold: false, italic: false }] }))
+      ? prose.split(/\n{2,}/).map((text) => ({ kind: 'paragraph' as const, id: null, runs: [{ text: text.trim(), bold: false, italic: false, strike: false, code: false, link: null }] }))
       : null;
     if (!fields.length && !blocks) return view;
     try {

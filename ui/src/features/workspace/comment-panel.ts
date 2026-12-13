@@ -7,12 +7,13 @@ import { ReviewNotice } from './review-notice';
 import { ReviewStore } from '../../state/review.store';
 import { SecondReadingStore } from '../../state/second-reading.store';
 import { CommentCard } from './comment-card';
+import { CommentsNothing } from './comments-nothing';
 import { DetachedComment } from './detached-comment';
 
 @Component({
   selector: 'vv-comment-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiButtonGroup, KiIcon, KiMenu, KiMenuGroup, KiMenuItem, CommentCard, DetachedComment, ReviewNotice],
+  imports: [KiButton, KiButtonGroup, KiIcon, KiMenu, KiMenuGroup, KiMenuItem, CommentCard, CommentsNothing, DetachedComment, ReviewNotice],
   templateUrl: './comment-panel.html',
   styleUrl: './comment-panel.css',
   host: { class: 'review-panel' },

@@ -25,11 +25,13 @@ pub(crate) fn with_order(source: &str, order: u32) -> Option<String> {
 
 /// Sets or removes a top-level key whose value is a plain word or a day, keeping everything else.
 pub(crate) fn with_token(source: &str, key: &str, value: Option<&str>) -> Option<String> {
-    debug_assert!(value.is_none_or(|value| {
+    if !value.is_none_or(|value| {
         value
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-    }));
+    }) {
+        return None;
+    }
     with_value(source, key, value)
 }
 

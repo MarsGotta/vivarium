@@ -58,12 +58,12 @@ test('decisions-9 · the list of retired phrases is offered as decisions of the 
     await waitForText(browser, `«${TITLE}» ya está en Vivarium`);
     const read = (file) => readFileSync(path.join(space, file), 'utf8');
     assert.equal(read('faro/.continuidad/retirado.yml'), LIST, 'the list is not touched');
-    const shared = read('faro/roots/decisions/ines-ya-no-tiene-barca.md');
+    const shared = read('faro/notebook/decisions/ines-ya-no-tiene-barca.md');
     assert.match(shared, /type: "?Decision"?/);
     assert.match(shared, /Ines le pide a Teo otra barca/);
     assert.match(shared, /la barca roja/);
     assert.match(shared, /x-vivarium-decided-on: "2026-11-20"/);
-    assert.match(read('faro/roots/decisions/frases-retiradas.md'), /farol apagado en la verbena/);
+    assert.match(read('faro/notebook/decisions/frases-retiradas.md'), /farol apagado en la verbena/);
   } finally {
     await app.close();
     claude.close();

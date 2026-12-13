@@ -13,6 +13,7 @@ mod documents;
 mod facts;
 mod functions;
 mod knowledge;
+mod notebook;
 mod pack;
 mod scenes;
 mod setups;
@@ -40,6 +41,7 @@ pub(super) const READ_VOICE: &str = "read_voice";
 const READ_WORK_DOCUMENT: &str = "read_work_document";
 const READ_KNOWLEDGE: &str = "read_knowledge";
 const READ_DECISIONS: &str = "read_decisions";
+const READ_NOTEBOOK: &str = "read_notebook";
 const READ_CRAFT_METRICS: &str = "read_craft_metrics";
 pub(super) const READ_TIMELINE: &str = "read_timeline";
 const LIST_SCENES: &str = "list_scenes";
@@ -106,6 +108,13 @@ struct WorkDocument {
     /// tone, seed (the Semilla or Zeed), outline (the Escaleta) or plan (the plan of the current
     /// episode). Leave it out to read all of them.
     document: Option<DocumentName>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct NotebookArgs {
+    /// The kind of entry to read: decision, revision or a kind the kit adds. Leave it out for all of them.
+    kind: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -216,7 +225,7 @@ pub(super) fn run_branch(server: &Vivarium) -> Option<String> {
 pub(super) fn state_tool() -> Tool {
     read_tool(
         READ_STORY_STATE,
-        "One deterministic snapshot of where the story stands: the ordered tree with level, status, words and last-saved date; the current part and the open plan of its episode; «Dónde estamos» and whether it is older than the latest published branch; open comments by label; pending proposals; the health findings that affect the story; and what was planted and has not returned, and the threads the story has left open. Call it first. Takes no arguments.",
+        "One deterministic snapshot of where the story stands: the ordered tree with title, type, status, words and last-saved date; the current part and the open plan around it; «Dónde estamos» and whether it is older than the latest published branch; open comments by label; pending proposals; the health findings that affect the story; and what was planted and has not returned, and the threads the story has left open. Call it first. Takes no arguments.",
         empty_schema(),
     )
 }
@@ -232,7 +241,7 @@ pub(super) fn context_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_WORK_DOCUMENT,
-            "Reads the work's own documents: the tone, the Semilla or Zeed, the outline (Escaleta) and the plan of the current episode. Takes an optional document: tone, seed, outline or plan.",
+            "Reads the work's own documents: the tone, the Semilla or Zeed, the outline (Escaleta) and the plan around the current part. Takes an optional document: tone, seed, outline or plan.",
             schema::<WorkDocument>()?,
         ),
         read_tool(
@@ -244,6 +253,11 @@ pub(super) fn context_tools() -> Option<Vec<Tool>> {
             READ_DECISIONS,
             "What the author already accepted or rejected of comments and proposals, newest first and capped, and the plot decisions they recorded: each with when and who decided it, what it replaced, the retired phrases that told the replaced version and the places that still tell it. Do not propose again what they refused, and never write a retired phrase. Takes no arguments.",
             empty_schema(),
+        ),
+        read_tool(
+            READ_NOTEBOOK,
+            "The work's notebook, its working memory apart from the roots the text names: the decisions the author took (what holds now, what it replaced, its retired phrases), the dated notes on revisions of its parts, and whatever else the kit keeps there (for narrative, who knows what). Newest first and capped. Takes an optional kind to read only one.",
+            schema::<NotebookArgs>()?,
         ),
         read_tool(
             READ_CRAFT_METRICS,
@@ -286,7 +300,7 @@ fn scene_style_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             SEARCH_CANON,
-            "Searches the work's canon (transcripts and sources the work is built upon) for who said what to whom and where: each line comes with its anchor, speaker, addressee, words, episode and scene. Check canon with this before you assert what a character said, to whom or in which episode. Takes any of a speaker, an addressee, words, a scene and a document.",
+            "Searches the work's canon (transcripts and sources the work is built upon) for who said what to whom and where: each line comes with its anchor, speaker, addressee, words, source and scene. Check canon with this before you assert what a character said, to whom or in which source. Takes any of a speaker, an addressee, words, a scene and a document.",
             schema::<SearchCanonArgs>()?,
         ),
         read_tool(
@@ -296,15 +310,22 @@ fn scene_style_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_SCENE_CHECKS,
-            "The scenes in story order (by the time the author wrote in each scene) and the deterministic warnings Vivarium raises about them: a scene told after another that happens before it, an opening that contradicts the scene's time, a chapter outside the days its episode covers, a character who says a nickname only others use, and one who refers to something before the scene where they learn it. Each warning has the quote, the place and a proposed fix. Takes an optional branch.",
+            "The scenes in story order (by the time the author wrote in each scene) and the deterministic warnings Vivarium raises about them: a scene told after another that happens before it, an opening that contradicts the scene's time, a text outside the days the span around it covers, a character who says a nickname only others use, and one who refers to something before the scene where they learn it. Each warning has the quote, the place and a proposed fix. Takes an optional branch.",
             schema::<SceneChecksArgs>()?,
         ),
         read_tool(
             READ_TASK_CONTEXT,
-            "The context pack of one task, in one call: what a run needs before it writes, reviews, plans or closes, and no more. Takes the task (write, review, plan, close or chat), the part's branch and, to narrow it to one scene, the scene's id. It gathers, capped and summarised and each with the read that gives it whole: the part and its scenes, the episode plan and the outline slice, the end of the part before it, who knows what at that point, the open threads and what was planted and has not come back, the plot decisions in force with the phrases to avoid, the author's rules for the kind of scene, the caps and the dialect, the voice, and the canon lines of the characters present. Call it first.",
+            "The context pack of one task, in one call: what a run needs before it writes, reviews, plans or closes, and no more. Takes the task (write, review, plan, close or chat), the part's branch and, to narrow it to one scene, the scene's id. It gathers, capped and summarised and each with the read that gives it whole: the part and its scenes, the plan around the part and the outline slice, the end of the part before it, who knows what at that point, the open threads and what was planted and has not come back, the plot decisions in force with the phrases to avoid, the author's rules for the kind of scene, the caps and the dialect, the voice, and the canon lines of the characters present. Call it first.",
             schema::<pack::TaskContextArgs>()?,
         ),
     ])
+}
+
+/// The reads of the scenes, for the run that checks who is present in them.
+pub(super) fn presence_tools() -> Option<Vec<Tool>> {
+    let mut tools = scene_style_tools()?;
+    tools.retain(|tool| matches!(tool.name.as_ref(), LIST_SCENES | READ_SCENE));
+    Some(tools)
 }
 
 /// The two reads of the canon, for the run that attributes its lines.
@@ -323,6 +344,7 @@ pub(super) fn handles(name: &str) -> bool {
             | READ_WORK_DOCUMENT
             | READ_KNOWLEDGE
             | READ_DECISIONS
+            | READ_NOTEBOOK
             | READ_CRAFT_METRICS
             | READ_TIMELINE
             | LIST_SCENES
@@ -379,6 +401,9 @@ fn with_arguments(
     arguments: JsonObject,
 ) -> Result<serde_json::Value, String> {
     match name {
+        READ_NOTEBOOK => parse::<NotebookArgs>(arguments)
+            .map_err(|_| "read_notebook takes an optional kind".to_owned())
+            .and_then(|asked| notebook::read(ctx, asked.kind.as_deref())),
         READ_CHARACTER_FUNCTIONS => parse::<FunctionArgs>(arguments)
             .map_err(|_| "read_character_functions takes an optional character root id".to_owned())
             .and_then(|asked| functions::read(ctx, asked.character.as_deref())),
@@ -484,6 +509,7 @@ fn note_reading(server: &Vivarium, name: &str) {
         READ_WORK_DOCUMENT => "Documentos de la obra",
         READ_KNOWLEDGE => "Quién sabe qué",
         READ_DECISIONS => "Decisiones",
+        READ_NOTEBOOK => "Cuaderno",
         READ_TIMELINE => "Cronología",
         _ => scene_style_label(name),
     };

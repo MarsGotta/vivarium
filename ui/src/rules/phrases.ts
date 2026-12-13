@@ -1,6 +1,6 @@
 // Plain TypeScript, no framework: sentences built from the copy catalog and the kit's levels.
 import { agree, es, fill } from '../copy/es';
-import type { AddOption, BranchNode, BranchStatus, BranchView, CopyReceipt, Follow, LevelInfo, NodeStatus, WhereWeAre } from '../engine/bindings';
+import type { AddOption, BranchNode, BranchStatus, BranchView, CopyReceipt, Follow, TypeInfo, NodeStatus, WhereWeAre } from '../engine/bindings';
 import { calendarOf, clockOf, daysBefore } from './time';
 
 /** The word with its first letter in capitals. */
@@ -17,34 +17,54 @@ function joinWith(words: readonly string[], last: string): string {
   return `${words.slice(0, -1).join(', ')} ${last} ${words[words.length - 1]}`;
 }
 
-/** "Episodios, capítulos y partes": the kit's levels, plural. */
-export function levelsHeading(levels: readonly LevelInfo[]): string {
-  return capitalize(joinWith(levels.map((level) => level.plural), 'y'));
+/** The types that number their branches: the ones the author thinks of as the levels of her work (an eve is not one). */
+function counted(types: readonly TypeInfo[]): readonly TypeInfo[] {
+  const numbered = types.filter((kind) => kind.numbering !== 'none');
+  return numbered.length > 0 ? numbered : types;
+}
+
+/** "Episodios, capítulos y partes": the types that number, plural. */
+export function levelsHeading(levels: readonly TypeInfo[]): string {
+  return capitalize(joinWith(counted(levels).map((level) => level.plural), 'y'));
 }
 
 /** The help of the navigator's «?»: the kit's levels, singular. */
-export function branchHelp(levels: readonly LevelInfo[]): string {
-  return fill(es.navigator.helpTip, { levels: levels.map((level) => level.noun).join(', ') });
+export function branchHelp(levels: readonly TypeInfo[]): string {
+  return fill(es.navigator.helpTip, { levels: counted(levels).map((level) => level.noun).join(', ') });
 }
 
-/** "Añadir un episodio, un capítulo o una parte". */
-export function addTip(levels: readonly LevelInfo[]): string {
-  const withArticle = levels.map((level) => `${level.gender === 'feminine' ? 'una' : 'un'} ${level.noun}`);
+/** "Un episodio, un capítulo, una parte": what a branch of the work can be, in the words of its kit. */
+export function emptyTreeBody(types: readonly TypeInfo[]): string {
+  const withArticle = counted(types).map((kind) => `${kind.gender === 'feminine' ? 'una' : 'un'} ${kind.noun}`);
+  return fill(es.editor.emptyTreeBody, { levels: withArticle.join(', ') });
+}
+
+/** The type whose branches the work publishes: the first that numbers, or else the first there is. */
+export function publishedType(types: readonly TypeInfo[]): TypeInfo | undefined {
+  const published = types.filter((kind) => kind.publishable);
+  return published.find((kind) => kind.numbering !== 'none') ?? published[0];
+}
+
+/** "Añadir un episodio, un capítulo o una parte": the types the work has. */
+export function addTip(types: readonly TypeInfo[]): string {
+  const withArticle = counted(types).map((kind) => `${kind.gender === 'feminine' ? 'una' : 'un'} ${kind.noun}`);
   return fill(es.navigator.addTip, { levels: joinWith(withArticle, 'o') });
 }
 
 /** "Nueva parte en el capítulo 5", or "Nueva parte" when it goes at the top of the work. */
 export function newBranchLabel(option: AddOption): string {
-  const fresh = agree(es.newBranch.new, option.level.gender);
-  const { parent } = option;
-  if (parent === null) return fill(es.newBranch.top, { new: fresh, noun: option.level.noun });
+  const { parent, level } = option;
+  const noun = level ? level.noun : es.navigator.untypedNew;
+  const fresh = agree(es.newBranch.new, level?.gender ?? 'feminine');
+  if (parent === null) return level ? fill(es.newBranch.top, { new: fresh, noun }) : noun;
+  if (!level) return fill(es.newBranch.untypedIn, { label: parent.label });
   return fill(es.newBranch.pattern, {
     new: fresh,
-    noun: option.level.noun,
+    noun,
     article: agree(es.newBranch.article, parent.level.gender),
     parentNoun: parent.level.noun,
     parentNumber: parent.number,
-  });
+  }).trim();
 }
 
 /** The word on a row for its status, or null when the row says nothing. */
@@ -59,7 +79,7 @@ export function statusWord(node: BranchNode): string | null {
 }
 
 /** The badge above the prose, from the branch's own status. */
-export function badgeWord(status: BranchStatus | null, level: LevelInfo): string | null {
+export function badgeWord(status: BranchStatus | null, level: TypeInfo): string | null {
   if (status === 'draft') return es.badge.draft;
   if (status === 'approved') return agree(es.state.badgeApproved, level.gender);
   if (status === 'scheduled') return agree(es.state.badgeScheduled, level.gender);
@@ -68,7 +88,7 @@ export function badgeWord(status: BranchStatus | null, level: LevelInfo): string
 }
 
 /** The title of the question about a branch that changed outside: "La parte (II) cambió fuera de Vivarium". */
-export function outsideTitle(label: string, level: LevelInfo): string {
+export function outsideTitle(label: string, level: TypeInfo): string {
   return fill(es.outside.title, { Article: agree(es.outside.article, level.gender), label: lowerFirst(label) });
 }
 
@@ -98,7 +118,7 @@ export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' |
 }
 
 /** "Otro programa la editó a las 14:52. Las dos versiones se guardan; elige con cuál sigues." */
-export function outsideBody(level: LevelInfo, modifiedAt: number, kept = false): string {
+export function outsideBody(level: TypeInfo, modifiedAt: number, kept = false): string {
   const { time, hour } = clockOf(modifiedAt);
   const at = fill(hour === 1 ? es.outside.atOne : es.outside.atMany, { time });
   return fill(kept ? es.outside.bodyKept : es.outside.body, { it: agree(es.outside.edited, level.gender), at });
@@ -139,7 +159,7 @@ export function whereWeAreWhen(whereWeAre: WhereWeAre, now: number): string {
 
 /** The button that follows the thread: "Seguir en la parte (II)". */
 export function followWords(follow: Follow): string {
-  return fill(es.resume.follow, { article: agree(es.resume.article, follow.level.gender), label: lowerFirst(follow.label) });
+  return fill(es.resume.follow, { article: agree(es.resume.article, follow.level.gender), label: follow.reference });
 }
 
 /** "Lo último que escribiste, hoy a las 19:40". */

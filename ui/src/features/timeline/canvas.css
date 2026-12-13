@@ -50,6 +50,12 @@ svg .thread.open circle { fill: var(--vv-moss); }
 .caption.telling { top: 196px; }
 .caption.threads { top: 340px; }
 
+.caption-none {
+  position: absolute;
+  left: var(--vv-s5);
+  margin: 0;
+}
+
 .story-empty-row {
   position: absolute;
   inset: 52px 0 auto 0;

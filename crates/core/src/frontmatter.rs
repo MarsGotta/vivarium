@@ -43,6 +43,107 @@ fn front_matter_len(text: &str) -> usize {
         .map_or(0, |line| line.end)
 }
 
+/// A second front matter at the top of a body, after at most blank lines: the front matter of a file
+/// that was itself brought in from a file with front matter of its own. Only a block whose lines are a
+/// YAML mapping counts, so a thematic break and the prose under it are not mistaken for one. Gives the
+/// front matter with both `---` lines, and what follows it.
+#[must_use]
+pub fn extra_front(text: &str) -> Option<(&str, &str)> {
+    let all = lines(text);
+    let skipped = all
+        .iter()
+        .take_while(|line| text[line.start..line.content_end].trim().is_empty())
+        .last()
+        .map_or(0, |line| line.end);
+    let rest = &text[skipped..];
+    let end = front_matter_len(rest);
+    if end == 0 {
+        return None;
+    }
+    let front = &rest[..end];
+    let yaml = yaml_between_fences(front)?;
+    let documents = Yaml::load_from_str(yaml).ok()?;
+    let is_mapping = match documents.as_slice() {
+        [] => true,
+        [one] => one.is_mapping(),
+        _ => false,
+    };
+    is_mapping.then(|| (front, &rest[end..]))
+}
+
+/// How many bytes at the top of a text are front matter: the byte order mark, the first front matter
+/// and any more that follow it (see [`extra_front`]).
+#[must_use]
+pub fn leading_len(text: &str) -> usize {
+    let parts = split(text);
+    let mut end = parts.bom.len() + parts.front.len();
+    while let Some((_, rest)) = extra_front(&text[end..]) {
+        end = text.len() - rest.len();
+    }
+    end
+}
+
+/// Folds the front matter a source file had of its own into the front matter Vivarium makes, both with
+/// their `---` lines, and gives the one front matter. Vivarium's keys win: the source's `type` and any
+/// other key Vivarium sets are dropped. The source's other keys follow Vivarium's, in the order and with
+/// the bytes the source gave them, so a `title` the source has stands when Vivarium sets none.
+#[must_use]
+pub fn fold_front(front: &str, source: &str) -> String {
+    let ours = lines(front);
+    let theirs = lines(source);
+    let Some(closing) = ours
+        .iter()
+        .skip(1)
+        .find(|line| is_closing(&front[line.start..line.content_end]))
+    else {
+        return front.to_owned();
+    };
+    let taken: Vec<String> = ours
+        .iter()
+        .filter_map(|line| key_value(&front[line.start..line.content_end]).map(|(name, _)| name))
+        .collect();
+    let eol = eol_of(front);
+    let inner = match theirs.as_slice() {
+        [_, middle @ .., last] if is_closing(&source[last.start..last.content_end]) => middle,
+        [_, middle @ ..] => middle,
+        [] => &[],
+    };
+    let mut keep = true;
+    let mut out = front[..closing.start].to_owned();
+    for line in inner {
+        let text = &source[line.start..line.end];
+        if let Some((name, _)) = key_value(&source[line.start..line.content_end]) {
+            keep = !taken.contains(&name);
+        }
+        if keep {
+            out.push_str(&source[line.start..line.content_end]);
+            out.push_str(if text.ends_with('\n') {
+                &source[line.content_end..line.end]
+            } else {
+                eol
+            });
+        }
+    }
+    out.push_str(&front[closing.start..]);
+    out
+}
+
+/// `file`, which starts with its own front matter, with the front matter `source` had folded into it
+/// (see [`fold_front`]). A file with no front matter is returned as it is.
+#[must_use]
+pub fn adopt_front(file: &str, source: &str) -> String {
+    let parts = split(file);
+    if parts.front.is_empty() || source.is_empty() {
+        return file.to_owned();
+    }
+    format!(
+        "{}{}{}",
+        parts.bom,
+        fold_front(parts.front, source),
+        parts.body
+    )
+}
+
 /// A front matter string read with YAML's full scalar syntax, including folded and literal values.
 #[must_use]
 pub fn yaml_text(front: &str, key: &str) -> Option<String> {
@@ -240,4 +341,60 @@ fn simple_escape(c: char) -> char {
         .iter()
         .find(|(letter, _)| *letter == c)
         .map_or(c, |&(_, named)| named)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_front_matter_is_a_block_that_is_a_yaml_mapping_after_blank_lines() {
+        let text = "\n\n---\ntype: A\n---\nBody\n";
+        assert_eq!(extra_front(text), Some(("---\ntype: A\n---\n", "Body\n")));
+        assert_eq!(extra_front("---\n---\nBody"), Some(("---\n---\n", "Body")));
+        assert_eq!(extra_front("---\nUna línea\n---\nBody"), None);
+        assert_eq!(extra_front("Texto\n---\ntype: A\n---\n"), None);
+        assert_eq!(extra_front("---\ntype: A\n"), None);
+    }
+
+    #[test]
+    fn the_leading_front_matter_counts_every_block_at_the_top() {
+        let text = "\u{feff}---\na: 1\n---\n\n---\nb: 2\n---\n# H\n";
+        assert_eq!(&text[leading_len(text)..], "# H\n");
+        assert_eq!(leading_len("# H\n"), 0);
+    }
+
+    #[test]
+    fn vivariums_keys_win_and_the_others_follow_in_their_order() {
+        let ours = "---\ntype: Outline\n---\n";
+        let source = "---\nzeta: 1\ntype: Escaleta\ntitle: \"E\"\nalpha:\n  - x\n  - y\n---\n";
+        assert_eq!(
+            fold_front(ours, source),
+            "---\ntype: Outline\nzeta: 1\ntitle: \"E\"\nalpha:\n  - x\n  - y\n---\n"
+        );
+        let titled = "---\ntype: Outline\ntitle: Ours\n---\n";
+        assert_eq!(
+            fold_front(titled, source),
+            "---\ntype: Outline\ntitle: Ours\nzeta: 1\nalpha:\n  - x\n  - y\n---\n"
+        );
+    }
+
+    #[test]
+    fn a_front_matter_with_windows_line_endings_keeps_its_bytes() {
+        let ours = "---\r\ntype: Outline\r\n---\r\n";
+        let source = "---\r\ntype: X\r\nowner: \"ana\"  # yo\r\n---\r\n";
+        assert_eq!(
+            fold_front(ours, source),
+            "---\r\ntype: Outline\r\nowner: \"ana\"  # yo\r\n---\r\n"
+        );
+    }
+
+    #[test]
+    fn a_file_with_no_front_matter_adopts_nothing() {
+        assert_eq!(adopt_front("# H\n", "---\na: b\n---\n"), "# H\n");
+        assert_eq!(
+            adopt_front("---\ntype: V\n---\n\n# H\n", "---\na: b\n---\n"),
+            "---\ntype: V\na: b\n---\n\n# H\n"
+        );
+    }
 }

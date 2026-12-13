@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, linkedSignal, resource, signal } from '@angular/core';
 import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
 import { es, fill } from '../copy/es';
+import { tidyQuote } from '../rules/quote';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { CommentsStore } from './comments.store';
@@ -147,10 +148,15 @@ export class ChatStore {
   ask(quote: string, ranges: CommentRange[]): void {
     const branch = this.work.loaded()?.view;
     if (!branch) return;
-    this.saveDraft({ ...this.draft(), selection: { branch, serial: this.work.editSerial(), quote, ranges } });
+    this.saveDraft({ ...this.draft(), selection: { branch, serial: this.work.editSerial(), quote: tidyQuote(quote), ranges } });
     this.work.backToNow();
     this.work.resume.set(null);
     this.comments.tab.set('chat');
+  }
+
+  /** Takes the quoted fragment off the draft: the next question goes without it. */
+  dropQuote(): void {
+    this.saveDraft({ ...this.draft(), selection: null });
   }
 
   /** Opens the chat with the root named in the composer. Nothing is sent. */

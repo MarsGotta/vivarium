@@ -23,7 +23,7 @@ pub(crate) use graph::{link_path, review_graph};
 pub(crate) use groups::{create_group, move_to_group};
 pub(crate) use order::reorder;
 pub(crate) use preparation::preparation_roots;
-pub(crate) use relations::create_relation;
+pub(crate) use relations::{create_relation, relation_pairs};
 pub(crate) use retire::stamp_verified;
 
 const DIRECTORY: &str = "roots";
@@ -591,16 +591,28 @@ fn scan_root_sources(work: &store::Directory, folder: &Path, roots: &mut Vec<Roo
     }
 }
 
+/// The roots the text can name: what the work keeps in its notebook, such as the decisions an author
+/// recorded as roots, is working memory and is not in the catalogue, whatever the places that list roots.
 pub(crate) fn catalogue(work: &Path, types: &[RootType]) -> Result<RootCatalogue, EngineError> {
+    let named: Vec<RootType> = types
+        .iter()
+        .filter(|kind| !kind.notebook)
+        .cloned()
+        .collect();
     let mut roots: Vec<_> = root_files(work)?
         .iter()
         .filter_map(|path| scanned_root(work, path, types))
+        .filter(|root| {
+            !types
+                .iter()
+                .any(|kind| kind.notebook && kind.id == root.type_id)
+        })
         .collect();
     roots.sort_by_cached_key(|root| (root.name.to_lowercase(), root.id.clone()));
     Ok(RootCatalogue {
-        types: types.to_vec(),
+        groups: groups::catalogue(work, &named)?,
+        types: named,
         roots,
-        groups: groups::catalogue(work, types)?,
     })
 }
 
@@ -866,11 +878,12 @@ mod tests {
                             text: " Volvió.".to_owned(),
                             bold: false,
                             italic: false,
+                            ..Default::default()
                         });
                     }
                     BlockEdit::Paragraph { id: Some(id), runs }
                 }
-                Block::Fixed { id, text, .. } => BlockEdit::Fixed { id, text },
+                other => other.unchanged_edit(),
             })
             .collect();
         RootEdits {

@@ -153,9 +153,9 @@ fn the_decisions_come_with_their_phrases_by_name() -> Test {
     Ok(())
 }
 
-type Snapshot = Vec<(String, Vec<u8>)>;
+pub(super) type Snapshot = Vec<(String, Vec<u8>)>;
 
-fn snapshot(run: &Run) -> Result<Snapshot, Box<dyn std::error::Error>> {
+pub(super) fn snapshot(run: &Run) -> Result<Snapshot, Box<dyn std::error::Error>> {
     fn walk(
         base: &std::path::Path,
         dir: &std::path::Path,
@@ -240,7 +240,7 @@ fn a_change_for_a_place_waits_and_writes_nothing_until_the_author_accepts() -> T
     assert_eq!(kept[0].note.as_deref(), Some("Iris esperaba con Nora"));
     assert_eq!(
         kept[0].title.as_deref(),
-        Some("Episodio 3 › Capítulo 5 › Parte (II)")
+        Some("Episodio 3 › Capítulo 1 › Parte (II)")
     );
     assert_eq!(
         read(&run, PART_2)?,
@@ -405,7 +405,7 @@ fn ids_that_are_not_the_works_own_are_refused() -> Test {
 }
 
 #[test]
-fn a_decision_the_close_proposes_becomes_a_root_only_when_the_author_accepts() -> Test {
+fn a_decision_the_close_proposes_becomes_a_notebook_entry_only_when_the_author_accepts() -> Test {
     use crate::roots::proposals::Record;
     let run = opened_plain()?;
     write(
@@ -425,7 +425,7 @@ fn a_decision_the_close_proposes_becomes_a_root_only_when_the_author_accepts() -
         .space
         .path()
         .join(WORK)
-        .join("roots/decisions/la-barca-se-hunde.md");
+        .join("notebook/decisions/la-barca-se-hunde.md");
     assert!(!path.exists(), "a proposal writes nothing");
     let mut state = super::lock(&run.engine.state);
     let mut record = Record::read(&work, PART_1)?;

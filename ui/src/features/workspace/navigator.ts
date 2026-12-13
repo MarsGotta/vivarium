@@ -4,7 +4,7 @@ import { es, fill } from '../../copy/es';
 import type { BranchMove, BranchNode } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { branchHelp, levelsHeading, statusWord } from '../../rules/phrases';
-import { type BranchMenuItem, type RowAction, branchMenu, indentOf, neighbour, rowKey } from '../../rules/tree';
+import { type BranchMenuItem, type RowAction, ancestorsOf, branchMenu, indentOf, neighbour, rowKey } from '../../rules/tree';
 import { ChatStore } from '../../state/chat.store';
 import { BranchDialogs } from '../../state/branch-dialogs';
 import { CommentsStore } from '../../state/comments.store';
@@ -62,9 +62,9 @@ export class Navigator {
   protected readonly dropTarget = signal<{ id: string; kind: 'into' | 'before' | 'after' } | null>(null);
   protected readonly moveFailed = signal(false);
 
-  protected readonly levels = computed(() => this.store.work()?.levels ?? []);
-  protected readonly heading = computed(() => levelsHeading(this.levels()));
-  protected readonly help = computed(() => branchHelp(this.levels()));
+  protected readonly types = computed(() => this.store.work()?.types ?? []);
+  protected readonly heading = computed(() => levelsHeading(this.types()));
+  protected readonly help = computed(() => branchHelp(this.types()));
 
   constructor() {
     // «Nueva raíz…» of the macOS menu shows the roots tab and opens its menu of new roots.
@@ -177,9 +177,13 @@ export class Navigator {
   }
 
   protected rowAddLabel(node: BranchNode): string {
-    const levels = this.levels();
-    const below = levels[levels.findIndex((level) => level.id === node.level.id) + 1];
-    return fill(this.copy.rowAdd, { noun: below?.noun ?? '', label: node.label });
+    const first = node.typed ? this.types().find((kind) => kind.id === node.level.children[0]) : undefined;
+    return first ? fill(this.copy.rowAdd, { noun: first.noun, label: node.label }) : fill(this.copy.rowAddGeneric, { label: node.label });
+  }
+
+  /** The type the row says it has, as the tooltip of its title: «Tipo: capítulo», or that it has none. */
+  protected typeOf(node: BranchNode): string {
+    return node.typed ? fill(this.copy.typeOf, { type: node.level.noun }) : this.copy.noType;
   }
 
   protected rowMenu(event: Event, node: BranchNode): void {
@@ -225,6 +229,7 @@ export class Navigator {
     if (item.id === 'open') void this.store.activate(node);
     else if (item.id === 'after') void this.addAfter(node);
     else if (item.id === 'rename') this.dialogs.show({ kind: 'rename', node });
+    else if (item.id === 'type') this.dialogs.show({ kind: 'type', node });
     else if (item.id === 'archive') this.dialogs.show({ kind: 'archive', node });
     else if (item.id === 'reveal') void this.reveal(node);
     else void this.act(node, item.id);
@@ -241,38 +246,43 @@ export class Navigator {
     if (workId) await this.engine.revealInFinder({ kind: 'branch', workId, branchId: node.id }).catch(() => this.moveFailed.set(true));
   }
 
-  /** «Nueva … después»: another branch of the same level in the same container, next to this one. */
+  /** «Nueva … después»: another branch of the same type in the same container, next to this one. */
   private async addAfter(node: BranchNode): Promise<void> {
     const nodes = this.store.work()?.nodes ?? [];
     const parent = nodes.find((row) => row.id === node.parentId);
     const added = await this.store.addBranch({
-      parent: parent ? { id: parent.id, label: parent.label, number: '', level: parent.level } : null,
-      level: node.level,
+      parent: parent ? { id: parent.id, label: parent.label, number: '', level: parent.level, folder: true } : null,
+      level: node.typed ? node.level : null,
+      suggested: false,
     });
-    const placed = added ? this.store.work()?.nodes.find((row) => row.id === added) : undefined;
-    if (!placed?.movable) return;
-    const last = nodes.filter((row) => row.parentId === node.parentId && row.level.id === node.level.id).at(-1);
-    if (last?.id !== node.id) await this.store.moveBranch(placed, { kind: 'after', target: node.id }).catch(() => undefined);
+    const last = nodes.filter((row) => row.parentId === node.parentId).at(-1);
+    if (added && last?.id !== node.id) await this.placeAfter(added, node.id);
+  }
+
+  /** Puts a branch just made right after `target`, when it can move there. */
+  private async placeAfter(added: string, target: string): Promise<void> {
+    const placed = this.store.work()?.nodes.find((row) => row.id === added);
+    if (placed?.movable) await this.store.moveBranch(placed, { kind: 'after', target }).catch(() => undefined);
   }
 
   protected menuLabel(node: BranchNode): string {
     return fill(this.menuCopy.label, { label: node.label });
   }
 
-  /** The kit's level directly above the node's: the only container it can be dropped into. */
-  private levelAbove(node: BranchNode): string | undefined {
-    const levels = this.levels();
-    return levels[levels.findIndex((level) => level.id === node.level.id) - 1]?.id;
+  /** Whether `node` is the dragged branch or sits anywhere inside it: nothing goes into itself. */
+  private insideSource(source: BranchNode, node: BranchNode): boolean {
+    return source.id === node.id || ancestorsOf(this.store.work()?.nodes ?? [], node.id).includes(source.id);
   }
 
+  /** A branch can go anywhere but into itself or what it holds: onto the top of a row it goes before, onto the foot after, between into. */
   private dropKind(event: DragEvent, node: BranchNode): 'into' | 'before' | 'after' | null {
     const source = this.dragged();
-    if (!source || source.id === node.id || !(event.currentTarget instanceof HTMLElement)) return null;
-    if (node.container) return source.parentId !== node.id && this.levelAbove(source) === node.level.id ? 'into' : null;
-    if (source.level.id !== node.level.id) return null;
+    if (!source || this.insideSource(source, node) || !(event.currentTarget instanceof HTMLElement)) return null;
     const rect = event.currentTarget.getBoundingClientRect();
-    if (event.clientY >= rect.top + rect.height / 2) return 'after';
-    return node.status === 'published' ? null : 'before';
+    const at = (event.clientY - rect.top) / rect.height;
+    if (at >= 0.75) return 'after';
+    if (at <= 0.25) return node.status === 'published' ? null : 'before';
+    return source.parentId !== node.id ? 'into' : null;
   }
 
   private async move(node: BranchNode, action: BranchMove): Promise<void> {

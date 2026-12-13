@@ -15,9 +15,9 @@ detail: string | null, }
 
 export type Gender = "masculine" | "feminine";
 
-export interface LevelInfo {
+export interface TypeInfo {
 /**
- * The kit's identifier for the level.
+ * The identifier written in `x-vivarium-level`.
  */
 id: string,
 /**
@@ -35,7 +35,69 @@ plural: string,
 /**
  * The noun's gender.
  */
-gender: Gender, }
+gender: Gender,
+/**
+ * What its number counts.
+ */
+numbering: NumberingMode,
+/**
+ * How its number is written.
+ */
+numerals: NumeralStyle,
+/**
+ * Whether its nodes are published.
+ */
+publishable: boolean,
+/**
+ * Whether its nodes hold the plan of what they contain.
+ */
+holdsPlan: boolean,
+/**
+ * Whether its nodes mark a span of days of the story.
+ */
+spansDays: boolean,
+/**
+ * Whether its nodes are the columns of metrics, mentions and relation counts.
+ */
+groups: boolean,
+/**
+ * Whether its nodes hold scenes.
+ */
+hasScenes: boolean,
+/**
+ * Whether its nodes are verse: a line break is a line of the poem.
+ */
+verse: boolean,
+/**
+ * The types suggested for what goes inside a node of this type.
+ */
+children: string[], }
+
+export type NumberingMode = "none" | "siblings" | "work";
+
+export type NumeralStyle = "arabic" | "romanParenthesized";
+
+export type TypeOrigin = "kit" | "changed" | "custom";
+
+export interface WorkType {
+/**
+ * The type.
+ */
+info: TypeInfo,
+/**
+ * Where it comes from.
+ */
+origin: TypeOrigin,
+/**
+ * How many branches have it.
+ */
+inUse: number, }
+
+export interface WorkTypes {
+/**
+ * The kit's types and the work's own, in the order the kit gives them and the work's after.
+ */
+types: WorkType[], }
 
 export type NodeStatus = "draft" | "approved" | "scheduled" | "published" | "empty";
 
@@ -127,7 +189,7 @@ depth: number,
 /**
  * Its level.
  */
-level: LevelInfo,
+level: TypeInfo,
 /**
  * Its label, such as «Parte (II)».
  */
@@ -150,13 +212,31 @@ movable: boolean,
  */
 planned: string | null,
 /**
- * The name the author gave it, shown under the label; none when it has not been named.
+ * The name the author gave it (`x-vivarium-name`); none when it has not been named.
  */
 name: string | null,
 /**
- * Whether it is of the kit's publishable level: the one that is drafted, reviewed and published.
+ * Its title, as the author wrote it: her name for it, a title of its own, or a label of its own.
  */
-publishable: boolean, }
+title: string | null,
+/**
+ * Its number as it is written («7», «II»), when its type numbers: the quiet prefix of its title.
+ */
+numberText: string | null,
+/**
+ * Whether it has a type of its own. A branch with none is a group when it holds others, a text
+ * when it does not.
+ */
+typed: boolean,
+/**
+ * Whether its type is publishable: what is drafted, reviewed and published.
+ */
+publishable: boolean,
+/**
+ * A folder with no `branch.md` of its own: a group with no text to open. Its file is made when
+ * the author names it or gives it a type.
+ */
+headless: boolean, }
 
 export type DocumentKind = "zeed" | "tone" | "outline" | "whereWeAre";
 
@@ -184,13 +264,17 @@ title: string,
  */
 kitName: string | null,
 /**
- * The kit's levels, outermost first.
+ * The types the work's nodes may have: the kit's, and the ones the work added.
  */
-levels: LevelInfo[],
+types: TypeInfo[],
 /**
  * Review choices supplied by this work's kit.
  */
 reviewLenses: ReviewLens[],
+/**
+ * Whether the kit tells the story's own time: only then has the work a timeline to show.
+ */
+storyTime: boolean,
 /**
  * Its branches in tree order.
  */
@@ -221,7 +305,19 @@ bold: boolean,
 /**
  * Whether it is italic.
  */
-italic: boolean, }
+italic: boolean,
+/**
+ * Whether it is struck through.
+ */
+strike: boolean,
+/**
+ * Whether it is inline code.
+ */
+code: boolean,
+/**
+ * Where it links to, when it is the text of a link.
+ */
+link: string | null, }
 
 export type Block = { "kind": "paragraph",
 /**
@@ -231,7 +327,15 @@ id: string,
 /**
  * Its text.
  */
-runs: Run[], } | { "kind": "fixed",
+runs: Run[], } | { "kind": "rich",
+/**
+ * The block's identifier.
+ */
+id: string,
+/**
+ * The block.
+ */
+node: RichBlock, } | { "kind": "fixed",
 /**
  * The block's identifier.
  */
@@ -460,6 +564,70 @@ branchId: string,
  */
 comment: Comment, }
 
+export type RichList = "bullet" | "ordered" | "task";
+
+export type RichAlign = "none" | "left" | "center" | "right";
+
+export interface RichItem {
+/**
+ * Whether the item is done, for a task list.
+ */
+checked: boolean | null,
+/**
+ * What the item holds: a paragraph first, then whatever nests under it.
+ */
+content: RichBlock[], }
+
+export type RichBlock = { "type": "paragraph",
+/**
+ * Its text.
+ */
+runs: Run[], } | { "type": "heading",
+/**
+ * Its level, 1 to 6.
+ */
+level: number,
+/**
+ * Its text.
+ */
+runs: Run[], } | { "type": "list",
+/**
+ * Bullet, ordered or task.
+ */
+list: RichList,
+/**
+ * The number its first item carries, for an ordered list.
+ */
+start: number,
+/**
+ * Its items.
+ */
+items: RichItem[], } | { "type": "quote",
+/**
+ * What it quotes.
+ */
+content: RichBlock[], } | { "type": "table",
+/**
+ * The alignment of each column.
+ */
+align: RichAlign[],
+/**
+ * The header cells.
+ */
+header: Run[][],
+/**
+ * The body rows.
+ */
+rows: Run[][][], } | { "type": "code",
+/**
+ * The language.
+ */
+info: string,
+/**
+ * The code.
+ */
+text: string, };
+
 export interface BranchView {
 /**
  * The branch's identifier.
@@ -468,11 +636,15 @@ id: string,
 /**
  * Its level.
  */
-level: LevelInfo,
+level: TypeInfo,
 /**
  * Its label.
  */
 label: string,
+/**
+ * How a sentence names it: its type's noun, its number and its title.
+ */
+reference: string,
 /**
  * The labels from the outermost branch to this one.
  */
@@ -546,11 +718,15 @@ branchId: string,
 /**
  * Its level.
  */
-level: LevelInfo,
+level: TypeInfo,
 /**
  * Its label, such as «Parte (II)».
  */
 label: string,
+/**
+ * How a sentence names it: its type's noun, its number and its title, such as «parte II «Marea»».
+ */
+reference: string,
 /**
  * When its file last changed, in seconds since 1970.
  */
@@ -574,7 +750,15 @@ id: string | null,
 /**
  * Its text.
  */
-runs: Run[], } | { "kind": "fixed",
+runs: Run[], } | { "kind": "rich",
+/**
+ * The block's identifier.
+ */
+id: string | null,
+/**
+ * The block as the editor holds it.
+ */
+node: RichBlock, } | { "kind": "fixed",
 /**
  * The block's identifier.
  */
@@ -624,13 +808,18 @@ id: string,
  */
 label: string,
 /**
- * Its number.
+ * Its number as it is written, empty when its type does not number.
  */
 number: string,
 /**
- * Its level.
+ * Its type.
  */
-level: LevelInfo, }
+level: TypeInfo,
+/**
+ * Whether it is a folder already. A branch that is a single file becomes one when something is
+ * added inside it.
+ */
+folder: boolean, }
 
 export interface AddOption {
 /**
@@ -638,15 +827,23 @@ export interface AddOption {
  */
 parent: AddParent | null,
 /**
- * The level of the new branch.
+ * The type of the new branch; none for a branch with no type.
  */
-level: LevelInfo, }
+level: TypeInfo | null,
+/**
+ * Whether the kit suggests this type in this place.
+ */
+suggested: boolean, }
 
 export interface AddedBranch {
 /**
  * Its identifier.
  */
-id: string, }
+id: string,
+/**
+ * The identifier its parent has now: it changes when the parent was a file and became a folder.
+ */
+parent: string | null, }
 
 export type BranchMove = { "kind": "up" } | { "kind": "down" } | { "kind": "before", target: string, } | { "kind": "after", target: string, } | { "kind": "into", target: string, };
 
@@ -906,7 +1103,7 @@ id: string,
 /**
  * Its level.
  */
-level: LevelInfo,
+level: TypeInfo,
 /**
  * Its label, such as «Parte (II)».
  */
@@ -950,7 +1147,11 @@ export type SystemPane = "microphone" | "spokenContent";
 
 export interface WorkForm { id: string, label: string, description: string, }
 
-export interface KitChoice { id: string, name: string, description: string, introduction: string, openingQuestion: string, defaultForm: string, forms: WorkForm[], }
+export interface KitChoice { id: string, name: string, description: string, introduction: string, openingQuestion: string, defaultForm: string, forms: WorkForm[],
+/**
+ * The kinds of root the kit gives a work, for the conversation that starts it.
+ */
+rootTypes: RootType[], }
 
 export interface Zeed { premise: string, centralProblem: string, intention: string, }
 
@@ -984,7 +1185,11 @@ changed: ZeedField[],
  */
 rootsProposed: number, }
 
-export interface NewTreeOptions { kit: KitChoice, rootTypes: RootType[], drafts: TreeDraft[], newDraftId: string, }
+export interface NewTreeOptions {
+/**
+ * Every kit, the first being the one offered by default.
+ */
+kits: KitChoice[], drafts: TreeDraft[], newDraftId: string, }
 
 export interface CreatedTree { library: SpaceStatus, versionPending: boolean, }
 
@@ -1364,11 +1569,11 @@ decided: number,
 /**
  * The kit's level of the chapter.
  */
-level: LevelInfo,
+level: TypeInfo,
 /**
- * Its number.
+ * Its number, when its type numbers.
  */
-number: number, }
+number: number | null, }
 
 export interface VoicePending {
 /**
@@ -1412,11 +1617,11 @@ count: number,
 /**
  * The kit's level of that chapter.
  */
-level: LevelInfo,
+level: TypeInfo,
 /**
- * Its number.
+ * Its number, when its type numbers.
  */
-number: number,
+number: number | null,
 /**
  * The chapter before it that has published parts, with its count.
  */
@@ -1428,9 +1633,9 @@ export interface GapSince {
  */
 count: number,
 /**
- * Its number.
+ * Its number, when its type numbers.
  */
-number: number, }
+number: number | null, }
 
 export type VoiceToward = "current" | "ideal";
 
@@ -1569,6 +1774,90 @@ log: VoiceLog[],
  * The voice proposals that closes left undecided, newest first.
  */
 pending: VoicePending[], }
+
+export interface TogetherReason {
+/**
+ * The member's root.
+ */
+member: string,
+/**
+ * The reasons, in a fixed order.
+ */
+why: TogetherWhy[], }
+
+export type TogetherWhy = "listed" | "named" | "speaks" | "addressed" | "narrates" | "aided";
+
+export interface RelationScenes {
+/**
+ * The two roots it joins.
+ */
+members: TogetherMember[],
+/**
+ * The parts where it happens, in reading order.
+ */
+parts: TogetherPart[],
+/**
+ * How many scenes in all.
+ */
+scenes: number,
+/**
+ * How many grouping branches (chapters) they are in.
+ */
+groups: number,
+/**
+ * Some scenes live outside the grouping level.
+ */
+ungrouped: boolean,
+/**
+ * Singular name for the grouping level.
+ */
+noun: string,
+/**
+ * Plural name for the grouping level.
+ */
+plural: string, }
+
+export interface TogetherMember {
+/**
+ * The root.
+ */
+id: string,
+/**
+ * Its name.
+ */
+name: string, }
+
+export interface TogetherPart {
+/**
+ * The part's branch.
+ */
+branchId: string,
+/**
+ * Its compact location in the tree.
+ */
+location: string,
+/**
+ * The scenes, in reading order.
+ */
+scenes: TogetherScene[], }
+
+export interface TogetherScene {
+/**
+ * The scene's number in its part, from 1.
+ */
+number: number,
+/**
+ * Where to open the part: the first name of either member in the scene, or its first paragraph.
+ */
+row: MentionRow,
+/**
+ * Why each member is taken to be there.
+ */
+reasons: TogetherReason[],
+/**
+ * One of them speaks to the other in the scene.
+ */
+talk: boolean, }
 
 export interface MentionDraft {
 /**
@@ -1710,7 +1999,12 @@ export interface ReviewLens { id: string, label: string,
 /**
  * The lens is the copy-editing pass of the check, so the review dialog leaves it unchecked.
  */
-atCheck: boolean, }
+atCheck: boolean,
+/**
+ * The lens is the consistency pass of the check: the one that reads the work's facts against the
+ * part. A kit with none has no such pass.
+ */
+consistency: boolean, }
 
 export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "reviewing" | "done" | "missing" | "outdated" | "signedOut" | "mcpUnavailable" | "usageLimit" | "integrityError" | "error";
 
@@ -1787,7 +2081,7 @@ roots: string[],
 /**
  * The roots' ids (their paths in the work), one for each name.
  */
-rootIds: string[], } | { "kind": "connectionDown", service: Model, problem: ConnectionProblem, } | { "kind": "dictationModelPartial", received: number, total: number, } | { "kind": "indexStale", branches: number, };
+rootIds: string[], } | { "kind": "connectionDown", service: Model, problem: ConnectionProblem, } | { "kind": "dictationModelPartial", received: number, total: number, } | { "kind": "ignoredType", id: string, } | { "kind": "indexStale", branches: number, };
 
 export type ConnectionProblem = "outdated" | "expired" | "error";
 
@@ -1845,11 +2139,15 @@ rootName: string | null, }
 
 export interface PlotDecision {
 /**
- * The root's id in the work.
+ * The file's id in the work.
  */
 id: string,
 /**
- * The root's title.
+ * The kind of notebook entry it is: `decision`, or the kind of another entry that keeps phrases.
+ */
+kind: string,
+/**
+ * The entry's title.
  */
 name: string,
 /**
@@ -1876,6 +2174,282 @@ retiredPhrases: string[],
  * Whether the decision itself was retired: it is no longer watched.
  */
 retired: boolean, }
+
+export interface Notebook {
+/**
+ * The sections, in the order the interface shows them.
+ */
+sections: NotebookSection[], }
+
+export interface NotebookSection {
+/**
+ * The kind: `decision`, `revision` or one the kit adds.
+ */
+kind: string,
+/**
+ * The name the kit gives the section; the interface names the two every work has.
+ */
+label: string | null,
+/**
+ * What the section keeps, in a line, when the kit says.
+ */
+hint: string | null,
+/**
+ * Its entries, newest first.
+ */
+entries: NotebookEntry[],
+/**
+ * The roots that declare what the section is about, for a kind the kit keeps in roots too.
+ */
+ledger: LedgerRow[], }
+
+export interface NotebookEntry {
+/**
+ * The file's id in the work.
+ */
+id: string,
+/**
+ * The hash of the file as read: what a save is based on.
+ */
+revision: string,
+/**
+ * The kind: `decision`, `revision` or one the kit adds.
+ */
+kind: string,
+/**
+ * What the entry is called.
+ */
+title: string,
+/**
+ * The day it is about, as the author wrote it.
+ */
+date: string | null,
+/**
+ * The branch it is about, when it is linked to one.
+ */
+about: string | null,
+/**
+ * Where that branch sits, when it is still in the work.
+ */
+aboutName: string | null,
+/**
+ * Who decided it.
+ */
+decidedBy: string | null,
+/**
+ * What holds now.
+ */
+decision: string | null,
+/**
+ * What it replaced.
+ */
+replaces: string | null,
+/**
+ * How the replaced version was told: the phrases Comprobar looks for.
+ */
+phrases: string[],
+/**
+ * The state the author gave it, as written.
+ */
+state: string | null,
+/**
+ * Whether it is retired: it is no longer watched.
+ */
+retired: boolean,
+/**
+ * Its text.
+ */
+text: string,
+/**
+ * Whether it is a root kept in the decision folder of `roots/`, where it stays.
+ */
+legacy: boolean, }
+
+export interface NotebookEdit {
+/**
+ * The new title.
+ */
+title: string | null,
+/**
+ * The new day.
+ */
+date: string | null,
+/**
+ * The branch it is about.
+ */
+about: string | null,
+/**
+ * Who decided it.
+ */
+decidedBy: string | null,
+/**
+ * What holds now.
+ */
+decision: string | null,
+/**
+ * What it replaced.
+ */
+replaces: string | null,
+/**
+ * The state.
+ */
+state: string | null,
+/**
+ * The retired phrases, all of them.
+ */
+phrases: string[] | null,
+/**
+ * The text.
+ */
+text: string | null, }
+
+export interface LedgerRow {
+/**
+ * The root's id.
+ */
+id: string,
+/**
+ * The root's name.
+ */
+name: string,
+/**
+ * Who knows it.
+ */
+knows: LedgerKnows[],
+/**
+ * Who does not.
+ */
+unaware: string[], }
+
+export interface LedgerKnows {
+/**
+ * The name of the one who knows.
+ */
+name: string,
+/**
+ * Where it comes to be known, when the root says.
+ */
+since: string | null, }
+
+export interface OutlineStructure {
+/**
+ * Its sections, in reading order.
+ */
+sections: OutlineSection[], }
+
+export interface OutlineSection {
+/**
+ * The branch whose own document is the section's: none for the texts that stand at the top of the work.
+ */
+id: string | null,
+/**
+ * Its label, as the navigator shows it; empty for the texts that stand at the top of the work.
+ */
+label: string,
+/**
+ * Its number as it is written.
+ */
+numberText: string | null,
+/**
+ * The title the author gave it.
+ */
+title: string | null,
+/**
+ * Its type, when it is a branch.
+ */
+level: TypeInfo | null,
+/**
+ * Its status, as the navigator shows it.
+ */
+status: NodeStatus | null,
+/**
+ * The day it was published, or the day it is planned for.
+ */
+day: string | null,
+/**
+ * The first lines of its plan, when its type holds one and its text says something.
+ */
+plan: string | null,
+/**
+ * Whether everything it holds that is published is published.
+ */
+published: boolean,
+/**
+ * Whether it holds where the author resumes.
+ */
+resume: boolean,
+/**
+ * The branches below it, down to the publishable units, in reading order.
+ */
+rows: OutlineRow[], }
+
+export interface OutlineRow {
+/**
+ * The branch's identifier: what opens it.
+ */
+id: string,
+/**
+ * How many branches of the section it sits inside.
+ */
+depth: number,
+/**
+ * Its label, as the navigator shows it.
+ */
+label: string,
+/**
+ * Its number as it is written, when its type numbers: the quiet prefix of its title.
+ */
+numberText: string | null,
+/**
+ * The title the author gave it.
+ */
+title: string | null,
+/**
+ * Its type.
+ */
+level: TypeInfo,
+/**
+ * Whether it has a type of its own.
+ */
+typed: boolean,
+/**
+ * Its status, as the navigator shows it.
+ */
+status: NodeStatus | null,
+/**
+ * The day it was published, or the day it is planned for, as `YYYY-MM-DD`.
+ */
+day: string | null,
+/**
+ * The name of the character who tells it, when its own file says one.
+ */
+pointOfView: string | null,
+/**
+ * The words of its prose; for a branch that holds others, the words of what it holds.
+ */
+words: number | null,
+/**
+ * Whether it holds other branches.
+ */
+container: boolean,
+/**
+ * Whether it is where the author resumes.
+ */
+resume: boolean, }
+
+export interface OutlineReference {
+/**
+ * Where the stretch starts.
+ */
+start: number,
+/**
+ * Where it ends.
+ */
+end: number,
+/**
+ * The branch it names.
+ */
+branchId: string, }
 
 export type PlaceKind = "branch" | "root" | "document";
 
@@ -2292,7 +2866,7 @@ export type BibleKind = "character" | "cast" | "place" | "object" | "relationshi
 
 export type GroupDecision = "pending" | "accepted" | "discarded";
 
-export type ItemFieldKind = "between" | "label" | "knownBy" | "fromBible" | "level" | "published" | "status" | "source";
+export type ItemFieldKind = "between" | "label" | "knownBy" | "fromBible" | "level" | "published" | "status" | "source" | "note";
 
 export interface ItemField {
 /**
@@ -2546,6 +3120,75 @@ problem: MigrationProblem | null,
  */
 report: MigrationReport | null, }
 
+export type WorkHow = "novel" | "folder" | "file";
+
+export type KitBy = "label" | "words" | "chosen" | "asked";
+
+export type NameSource = "chosen" | "existing" | "label" | "folder";
+
+export interface KitOption { id: string, name: string, }
+
+export interface SpaceName { value: string, source: NameSource, }
+
+export interface PlannedWork {
+/**
+ * The folder or file it is made of, relative to the space.
+ */
+source: string,
+/**
+ * The folder it will be in the space.
+ */
+id: string, how: WorkHow,
+/**
+ * The id of its kit and the name of it, as the author reads it.
+ */
+kit: string, kitName: string, kitBy: KitBy,
+/**
+ * What it will be called.
+ */
+title: string,
+/**
+ * How many files it holds.
+ */
+files: number,
+/**
+ * Whether it is brought in: a file nobody labelled is not, until the author asks.
+ */
+included: boolean,
+/**
+ * Where it stands once the plan was applied.
+ */
+stage: MigrationStage | null, }
+
+export interface Duplicate { first: string, second: string,
+/**
+ * Whether their text is the same, front matter aside.
+ */
+same: boolean,
+/**
+ * What the author decided: the path left out, or `both`. Nothing until she decides, unless the
+ * text is the same and one of them is loose in the folder of works.
+ */
+decision: string | null, }
+
+export interface SpacePlan { name: SpaceName, works: PlannedWork[], kits: KitOption[], duplicates: Duplicate[],
+/**
+ * What is left alone, whatever happens: `marca/`, `redes/`, `output/`, `AGENTS.md`.
+ */
+untouched: string[],
+/**
+ * The author's guides of the craft the chat can read where they are.
+ */
+guides: string[],
+/**
+ * Whether everything the author has to say is said.
+ */
+ready: boolean,
+/**
+ * Whether the plan was applied already.
+ */
+applied: boolean, }
+
 export type ZeedField = "premise" | "centralProblem" | "intention";
 
 export interface PlannedDelivery {
@@ -2678,7 +3321,7 @@ export type MapEdgeKind = "link" | "relationship" | "draft";
 
 export interface MapEdge { from: string, to: string, kind: MapEdgeKind, label: string | null, typeId: string | null, relationshipId: string | null, }
 
-export interface MapView { nodes: MapNode[], edges: MapEdge[], types: RootType[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: LevelInfo | null, }
+export interface MapView { nodes: MapNode[], edges: MapEdge[], types: RootType[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: TypeInfo | null, }
 
 export type Placement = "words" | "arranged" | "unplaced";
 
@@ -2758,7 +3401,7 @@ parts: TimelinePart[], threads: TimelineThread[],
 /**
  * The scenes of the parts shown, in the order they are told, each under its part.
  */
-scenes: TimelineScene[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: LevelInfo | null,
+scenes: TimelineScene[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: TypeInfo | null,
 /**
  * Whether the work's kit tells time at all.
  */
@@ -3343,9 +3986,111 @@ chat: ChatRootProposal[],
  */
 close: CloseRootProposal[], }
 
+export interface PointOfViewRoot {
+/**
+ * The root.
+ */
+id: string,
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * It is the chapter's, not the branch's own.
+ */
+inherited: boolean, }
+
+export interface PointOfView {
+/**
+ * The root the branch's own front matter names, when it names one.
+ */
+own: string | null,
+/**
+ * Who tells the branch: its own, or the one it takes from its chapter.
+ */
+tells: PointOfViewRoot | null, }
+
+export interface PointOfViewReceipt {
+/**
+ * A token for the bytes now on disk.
+ */
+revision: string,
+/**
+ * The root the branch names now.
+ */
+own: string | null, }
+
+export type PresenceScope = { "kind": "relation",
+/**
+ * The relationship's root id.
+ */
+root: string, } | { "kind": "part",
+/**
+ * The part's branch identifier.
+ */
+branch: string, };
+
+export interface PresencePreview {
+/**
+ * How many scenes.
+ */
+scenes: number,
+/**
+ * How many parts they are in.
+ */
+parts: number,
+/**
+ * How many characters it would look for.
+ */
+characters: number, }
+
+export interface PresenceProposal {
+/**
+ * The part's branch identifier.
+ */
+branchId: string,
+/**
+ * The part's name for the author.
+ */
+part: string,
+/**
+ * The scene's place in the part, from 0.
+ */
+scene: number,
+/**
+ * What the scene's text was when it was proposed: what accepting or dismissing names.
+ */
+sceneHash: string,
+/**
+ * The character's root id.
+ */
+root: string,
+/**
+ * The character's name.
+ */
+name: string,
+/**
+ * The exact words of the scene.
+ */
+evidence: string, }
+
+export interface PresenceChoice {
+/**
+ * The part's branch identifier.
+ */
+branchId: string,
+/**
+ * The scene's text, as the proposal gave it.
+ */
+sceneHash: string,
+/**
+ * The character's root id.
+ */
+root: string, }
+
 export type Appearance = "light" | "dark" | "system";
 
-export type Task = "chat" | "draft" | "review" | "consistency" | "close" | "migration";
+export type Task = "chat" | "draft" | "review" | "consistency" | "close" | "migration" | "presence";
 
 export type Model = "claude" | "codex";
 
@@ -3380,6 +4125,26 @@ navigator: number,
  * The panel on the right: the chat, the comments and the versions.
  */
 panel: number, }
+
+export type SkillMode = "always" | "whenNeeded" | "never";
+
+export type SkillKind = "skill" | "guide";
+
+export type SkillSource = "work" | "space";
+
+export interface SkillInfo {
+/**
+ * Its name; a guide's is its path in the space without the extension, such as `escritura/guia`.
+ */
+name: string,
+/**
+ * A skill with its folder, or a guide that is one file.
+ */
+kind: SkillKind,
+/**
+ * The `description` of the skill's front matter, which says when to use it.
+ */
+description: string, source: SkillSource, mode: SkillMode, }
 
 export interface DictationSettings {
 /**

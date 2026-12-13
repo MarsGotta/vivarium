@@ -96,6 +96,8 @@ test('scene-timeline-6 · the scene popover offers the places and characters the
   await page(browser, 'click', 'El puerto', 'dialog');
   await page(browser, 'click', 'Nora Vance', 'dialog');
   assert.equal(readFileSync(file, 'utf8'), before, 'choosing writes nothing');
+  // The button enables itself once the page has taken the two choices: a click before that is lost, as on a loaded machine.
+  await eventually(() => page(browser, 'isDisabled', 'Guardar', 'dialog'), (disabled) => disabled === false, { message: 'Guardar to be enabled' });
   await page(browser, 'click', 'Guardar', 'dialog');
   await eventually(() => readFileSync(file, 'utf8'), (now) => now !== before, { timeout: 8000, message: 'the marker written' });
   assert.match(readFileSync(file, 'utf8'), /<!-- scene: sc2299\nplace: El puerto\npresent: Nora Vance\n-->/);

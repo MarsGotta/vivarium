@@ -10,6 +10,7 @@ import {
   authorFiles, changeCount, decisionText, DECISION, FIRST, inDecisions, IRIS, listedPlaces, openDecision,
   OUTLINE, PART_1, PART_2, pressChange,
 } from '../support/plot-decisions.mjs';
+import { pressWhenReady, startEntry } from '../support/notebook.mjs';
 import { editInput } from '../support/roots.mjs';
 import { snapshotDiff, text } from '../support/space.mjs';
 import { eventually, openBranch, page } from '../support/ui.mjs';
@@ -28,24 +29,24 @@ async function check(browser) {
   await waitForResult(browser);
 }
 
-test('decisions-1 · the author creates a decision from the navigator, as a root of the kit', () => inDecisions(async ({ browser, space }) => {
+// Corrected for the owner's decision of 2026-12-12 (notebook-1): decisions are entries of the Cuaderno, not roots.
+test('decisions-1 · the author creates a decision from the Cuaderno, as a file of the notebook with the six fields', () => inDecisions(async ({ browser, space }) => {
   const before = authorFiles(space);
-  await page(browser, 'click', 'Raíces', 'navigator');
-  await eventually(() => page(browser, 'find', 'Añadir raíz o grupo', 'navigator'), (hits) => hits.length > 0, { message: 'the roots tab' });
-  await page(browser, 'click', 'Añadir raíz o grupo', 'navigator');
-  await page(browser, 'click', 'Decisión', 'navigator');
-  await eventually(() => page(browser, 'find', 'Nombre de la raíz', 'editor'), (hits) => hits.length > 0, { message: 'the name field' });
-  await editInput(browser, 'input[aria-label="Nombre de la raíz"]', 'La barca se hunde', true);
-  const file = 'tidewater/roots/decisions/la-barca-se-hunde.md';
+  await page(browser, 'click', 'Cuaderno', 'navigator');
+  await eventually(() => page(browser, 'find', 'Nueva entrada', 'editor'), (hits) => hits.length > 0, { message: 'the Cuaderno' });
+  await startEntry(browser, 'decision');
+  await eventually(() => page(browser, 'find', 'Título de la entrada', 'editor'), (hits) => hits.length > 0, { message: 'the title field' });
+  await editInput(browser, 'vv-notebook-new-entry input', 'La barca se hunde');
+  await pressWhenReady(browser, 'Crear');
+  const file = 'tidewater/notebook/decisions/la-barca-se-hunde.md';
   const source = await eventually(() => (existsSync(path.join(space, file)) ? text(space, file) : ''), Boolean, { message: 'the decision to be written' });
   assert.match(source, /^type: "?Decision"?$/m);
-  for (const key of ['x-vivarium-decided-on', 'x-vivarium-decided-by', 'x-vivarium-decision', 'x-vivarium-replaces', 'x-vivarium-retired-phrases', 'x-vivarium-state']) {
-    assert.ok(source.includes(`${key}:`), key);
-  }
-  const shown = await eventually(() => page(browser, 'shownText', 'editor'), (words) => words.includes('Frases retiradas'), { message: 'the fields' });
-  for (const label of ['Cuándo', 'Quién lo decidió', 'Qué se decidió', 'Qué sustituye', 'Frases retiradas', 'Estado']) assert.ok(shown.includes(label), label);
+  assert.ok(source.includes('x-vivarium-date:') && source.includes('x-vivarium-state: decidida'));
+  const shown = await eventually(() => browser.execute(() => document.querySelector('main')?.innerText ?? ''), (words) => words.includes('Frases retiradas'), { message: 'the fields' });
+  for (const label of ['Fecha', 'Quién lo decidió', 'Lo que vale ahora', 'Lo que sustituyó', 'Frases retiradas', 'Estado']) assert.ok(shown.includes(label), label);
   const after = authorFiles(space);
   delete after[file];
+  for (const folder of ['tidewater/notebook/', 'tidewater/notebook/decisions/']) delete after[folder];
   assert.equal(snapshotDiff(before, after), '', 'no other file changed');
 }));
 
@@ -126,13 +127,13 @@ test('decisions-5, decisions-6, decisions-7 · the changes are proposed apart an
   assert.deepEqual(await cards(browser), []);
 }));
 
-test('decisions-8 · the close proposes a decision as a new root and writes it only when accepted', () => withClose({ prepublished: true, review: 'close-decision' }, async ({ browser, space, claude }) => {
+test('decisions-8 · the close proposes a decision as a new notebook entry and writes it only when accepted', () => withClose({ prepublished: true, review: 'close-decision' }, async ({ browser, space, claude }) => {
   await reopen(browser);
   await waitForText(browser, '0 de 3 aceptadas');
   assert.deepEqual(JSON.parse(claude.read('decision')), [true, true]);
-  const made = 'tidewater/roots/decisions/la-barca-se-hunde.md';
+  const made = 'tidewater/notebook/decisions/la-barca-se-hunde.md';
   assert.ok(!existsSync(path.join(space, made)), 'a proposal makes no file');
-  assert.equal(pending(space).filter((proposal) => proposal.target === 'roots/decisions/la-barca-se-hunde.md').length, 1);
+  assert.equal(pending(space).filter((proposal) => proposal.target === 'notebook/decisions/la-barca-se-hunde.md').length, 1);
   await waitForText(browser, 'La barca se hunde en el episodio 2.');
   await accept(browser, 'La barca se hunde');
   await waitForText(browser, '1 de 3 aceptadas');

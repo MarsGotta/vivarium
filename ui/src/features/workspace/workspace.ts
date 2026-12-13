@@ -5,6 +5,7 @@ import type { BranchView, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { BranchDialogs } from '../../state/branch-dialogs';
 import { LayoutStore } from '../../state/layout.store';
+import { SpaceStore } from '../../state/space.store';
 import { EditorBridge } from '../../state/editor-bridge';
 import { MetricsStore } from '../../state/metrics.store';
 import { ShellActions } from '../../state/shell-actions';
@@ -19,6 +20,7 @@ import { WorkCalendar } from '../calendar';
 import { WorkTimeline } from '../timeline';
 import { WorkCanon } from '../canon';
 import { MetricsPane } from '../metrics';
+import { NotebookPane } from '../notebook';
 import { RootDialogs, RootNameDialog, RootPane } from '../roots';
 import { ColumnHandle } from './column-handle';
 import { CycleCloseScreen } from './cycle-close';
@@ -40,7 +42,7 @@ import { Toast } from './toast';
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ListenStore, MetricsStore, DraftStore],
-  imports: [BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, WorkTimeline, WorkCanon, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill],
+  imports: [BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, NotebookPane, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, WorkTimeline, WorkCanon, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
   host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'dictationShortcut($event)' },
@@ -90,6 +92,14 @@ export class Workspace {
     if (this.store.canonRequest() !== null && !untracked(this.canonOpen)) void this.toggleCanon();
   });
   protected readonly title = computed(() => this.store.work()?.title ?? '');
+  /** Whether the work's kit tells the story's own time: a work that does not has no timeline to open. */
+  protected readonly storyTime = computed(() => this.store.work()?.storyTime ?? true);
+  private readonly spaces = inject(SpaceStore);
+  /** The space's name: the space keeps none of its own (vivarium.yml is empty), so it is the name of its folder. */
+  protected readonly space = computed(() => {
+    const status = this.spaces.status();
+    return status?.kind === 'space' ? status.folder : '';
+  });
   private readonly shell = inject(ShellActions);
   /** What the buttons of the title bar do, and the macOS menu with them: both run the same handler. */
   private readonly actions = (() => {
@@ -130,13 +140,16 @@ export class Workspace {
   protected readonly calendarWork = computed(() => (this.calendarOpen() ? this.store.work()?.id ?? null : null));
 
   private writingCrumb(): string {
+    // The notebook is a place of its own: the trail must not keep the branch the author came from.
+    if (this.store.roots.notebookOpen()) return es.notebook.name;
+    return this.writingTrail().filter(Boolean).join(es.titleBar.crumbSeparator);
+  }
+
+  private writingTrail(): readonly (string | undefined)[] {
     const roots = this.store.roots;
     const view = roots.view();
-    const draft = roots.draft();
-    const trail = view || draft
-      ? [es.roots.tab, roots.type()?.plural ?? view?.summary.typeId, view?.summary.name ?? es.roots.menu]
-      : this.store.current()?.trail ?? [];
-    return trail.filter(Boolean).join(es.titleBar.crumbSeparator);
+    if (!view && !roots.draft()) return this.store.current()?.trail ?? [];
+    return [es.roots.tab, roots.type()?.plural ?? view?.summary.typeId, view?.summary.name ?? es.roots.menu];
   }
 
   private timelineCrumb(): string {
@@ -194,6 +207,7 @@ export class Workspace {
     this.metrics.view.set(null);
     const current = this.store.current();
     if (this.store.roots.active() && current) void this.store.openBranch(current.id);
+    else if (!current && this.store.resume()) this.store.follow();
   }
 
   protected async toggleMap(): Promise<void> {

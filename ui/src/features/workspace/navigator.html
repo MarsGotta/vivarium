@@ -1,7 +1,7 @@
 <div class="wrap">
   <nav class="vv-window nav" [attr.aria-label]="copy.label">
     <vv-navigator-documents />
-    <ki-tabs #tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" [value]="store.roots.active() ? 'raices' : 'ramas'">
+    <ki-tabs #tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" [value]="store.roots.active() && !store.roots.notebookOpen() ? 'raices' : 'ramas'">
       <ki-tab value="ramas">{{ copy.tab }}</ki-tab>
       <ki-tab value="raices">{{ rootsTab }}</ki-tab>
       <ki-tab-panel value="ramas">
@@ -12,7 +12,7 @@
               <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
             </ki-tooltip>
             <span class="grow"></span>
-            <vv-navigator-add [levels]="levels()" />
+            <vv-navigator-add [levels]="types()" />
           </div>
 
           @for (row of store.rows(); track row.id) {
@@ -46,12 +46,12 @@
                   <ki-icon class="chevron" [name]="isOpen(row) ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
                 </button>
               }
-              <button type="button" class="vv-row-open" [class.named]="row.name" (click)="open(row)">{{ row.label }}@if (row.name) {<span class="vv-row-sub">{{ row.name }}</span>}</button>
+              <button type="button" class="vv-row-open" [attr.title]="typeOf(row)" [attr.data-type]="row.typed ? row.level.id : null" (click)="open(row)">{{ row.label }}</button>
               <vv-scene-toggle [row]="row" />
               @if (word(row); as status) {
                 <span class="vv-row-meta">{{ status }}</span>
               }
-              @if (row.container) {
+              @if (true) {
                 <button type="button" class="vv-row-add" [attr.aria-label]="rowAddLabel(row)" [disabled]="store.editorBusy()" (click)="addInside(row)">
                   <ki-icon name="plus" aria-hidden="true" />
                 </button>

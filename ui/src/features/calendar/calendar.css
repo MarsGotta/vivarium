@@ -18,6 +18,8 @@
 .scroll {
   flex: 1;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vv-line-2) transparent;
   padding: var(--vv-s6) var(--vv-s8) var(--vv-s10);
   display: flex;
   flex-direction: column;
@@ -34,7 +36,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--vv-s3);
-  max-width: 880px;
+  width: 100%;
+  max-width: var(--vv-calendar-measure);
 }
 
 .month-title {

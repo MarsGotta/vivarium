@@ -43,6 +43,7 @@
 
 /* Keep the drawn alignment when it fits. The top layer lets the calendar overhang the editor. */
 .popover {
+  white-space: normal;
   --planned-width: 318px;
   position: fixed;
   position-anchor: --vv-planned-control;

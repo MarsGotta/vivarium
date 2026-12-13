@@ -78,11 +78,11 @@ pub struct Calendar {
 }
 
 /// The calendar of the publishable parts of a work.
-pub(crate) fn calendar(nodes: &[Node], publishable: Option<&String>) -> Calendar {
+pub(crate) fn calendar(nodes: &[Node], kit: &vivarium_core::Kit) -> Calendar {
     let mut entries: Vec<CalendarEntry> = nodes
         .iter()
         .enumerate()
-        .filter(|(_, node)| publishable == Some(&node.level.id))
+        .filter(|(_, node)| kit.is_publishable(&node.level.id))
         .filter_map(|(at, node)| {
             let status = node.saved_status?;
             let date = match status {

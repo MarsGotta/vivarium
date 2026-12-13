@@ -157,7 +157,7 @@ impl State {
         review.recover(&mut self.store, directory.path(), branch_id, &revision)?;
         review.finish_discussion(
             &mut self.store,
-            &Document::parse(source),
+            &Document::parse_as(source, crate::tree::is_verse(directory.path(), branch_id)),
             sent,
             answer.text,
             answer.proposal,

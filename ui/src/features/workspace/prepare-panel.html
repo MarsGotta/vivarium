@@ -1,0 +1,44 @@
+@if (empty()) {
+  <ki-empty-state class="empty" [heading]="copy.emptyTitle" heading-level="2" size="sm">
+    <ki-icon slot="media" name="book-open" class="glyph" aria-hidden="true" />
+    @if (plans()) {
+      <span class="body">{{ copy.emptyPlan }}</span>
+    }
+    <span class="body">{{ plans() ? copy.emptyCast : copy.emptyCastNoPlan }}</span>
+    <span class="body">{{ copy.emptyPractice }}</span>
+  </ki-empty-state>
+} @else {
+  <div class="prepare-body">
+    @if (context()?.moves_unread) {
+      <p class="vv-meta" role="status">{{ copy.movesUnread }}</p>
+    }
+    @if (context()?.plan; as plan) {
+      <section class="plan-section">
+        <h2 class="vv-eyebrow">{{ context()?.plan_label }}</h2>
+        <ki-markdown class="plan" [srcText]="plan" [streaming]="false" />
+      </section>
+    }
+    @if (cast().length || mentions().length) {
+      <section class="cast-section">
+        @if (cast().length) {
+          <h2 class="vv-eyebrow">{{ copy.cast }}</h2>
+          @for (root of cast(); track root.name) {
+            <p><strong>{{ root.name }}</strong>{{ root.detail ? ' · ' + root.detail : '' }}</p>
+          }
+        }
+        @if (mentions().length) {
+          <h2 class="vv-eyebrow">{{ copy.mentions }}</h2>
+          @for (root of mentions(); track root.name) {
+            <p><strong>{{ root.name }}</strong>{{ root.detail ? ' · ' + root.detail : '' }}</p>
+          }
+        }
+      </section>
+    }
+    @if (context()?.practice; as practice) {
+      <section class="practice-section">
+        <h2 class="vv-eyebrow">{{ copy.practice }}</h2>
+        <ki-markdown class="practice" [srcText]="practice" [streaming]="false" />
+      </section>
+    }
+  </div>
+}

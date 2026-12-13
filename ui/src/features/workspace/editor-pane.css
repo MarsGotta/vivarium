@@ -8,22 +8,21 @@
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: none;
+  /* A thin, calm scrollbar, as the panel and the calendar show; its thumb is the ink of strokes, so that it can be seen on paper. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--vv-ink-4) transparent;
   position: relative;
   background: var(--vv-paper);
   padding: 0 32px;
   box-sizing: border-box;
 }
 
-.pane::-webkit-scrollbar {
-  display: none;
-}
-
 .column {
   max-width: var(--vv-editor-measure, var(--vv-text-measure, 640px));
   margin: 0 auto;
   /* The row above is 48 tall, so the title starts 56 below the top, as writing-19 says (SinIA draws 56; Main, 52). */
-  padding: 8px 0 96px;
+  /* The text ends here: at most a quarter of the window of air below the last line, never an empty screen. */
+  padding: 8px 0 min(96px, 25vh);
 }
 
 .top {
@@ -36,9 +35,21 @@
 
 .heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   margin-bottom: 28px;
+}
+
+/* In a column too narrow for the whole row, what follows the title moves under it as a unit: no word of a
+   control or of the reading time breaks in two, and the title keeps its own line when it is long. */
+.heading > * {
+  white-space: nowrap;
+}
+
+.heading > h1,
+.heading [popover] {
+  white-space: normal;
 }
 
 /* While the resume is on screen the editor sits as Retomar draws it: 28 points of air above, a column 680
@@ -100,6 +111,8 @@ h1 {
 }
 
 .listening {
+  /* The player is drawn over a column of the canvas's width. */
+  --vv-text-measure: 640px;
   padding: 0;
   overflow: hidden;
 }

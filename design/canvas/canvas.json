@@ -406,7 +406,7 @@
    "x": 3040,
    "y": 0,
    "w": 1440,
-   "h": 1500,
+   "h": 2000,
    "title": "3 · Ajustes: el resto de secciones",
    "page": "autora"
   },
@@ -858,9 +858,81 @@
    "x": 3040,
    "y": 12480,
    "w": 1440,
-   "h": 1500,
+   "h": 2000,
    "title": "3 · Ajustes: el resto de secciones · oscuro",
    "page": "oscuro"
+  },
+  "Escaleta.dc.html": {
+   "x": 7600,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "3 · Escaleta, la obra rama a rama",
+   "page": "escribir",
+   "expand": "fill"
+  },
+  "OscuroEscaleta.dc.html": {
+   "x": 19760,
+   "y": 5340,
+   "w": 1440,
+   "h": 900,
+   "title": "3 · Escaleta, la obra rama a rama · oscuro",
+   "page": "oscuro",
+   "expand": "fill"
+  },
+  "Presencia.dc.html": {
+   "x": 7600,
+   "y": 2400,
+   "w": 1440,
+   "h": 900,
+   "title": "3 · Quién está en cada escena",
+   "page": "escribir",
+   "expand": "fill"
+  },
+  "OscuroPresencia.dc.html": {
+   "x": 19760,
+   "y": 6420,
+   "w": 1440,
+   "h": 900,
+   "title": "3 · Quién está en cada escena · oscuro",
+   "page": "oscuro",
+   "expand": "fill"
+  },
+  "TraerEspacio.dc.html": {
+   "x": 7600,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "3c · Traer un árbol, el espacio entero",
+   "page": "biblioteca",
+   "expand": "fill"
+  },
+  "OscuroTraerEspacio.dc.html": {
+   "x": 10640,
+   "y": 3560,
+   "w": 1440,
+   "h": 900,
+   "title": "3c · Traer un árbol, el espacio entero · oscuro",
+   "page": "oscuro",
+   "expand": "fill"
+  },
+  "VozVarias.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "4 · Tu voz, con varias clases de escritura",
+   "page": "autora",
+   "expand": "fill"
+  },
+  "OscuroVozVarias.dc.html": {
+   "x": 4560,
+   "y": 12480,
+   "w": 1440,
+   "h": 900,
+   "title": "4 · Tu voz, con varias clases de escritura · oscuro",
+   "page": "oscuro",
+   "expand": "fill"
   }
  },
  "order": [
@@ -879,6 +951,7 @@
   "NuevaObraConversacion.dc.html",
   "TraerObra.dc.html",
   "TraerObraPropuesta.dc.html",
+  "TraerEspacio.dc.html",
   "EstadosBiblioteca.dc.html",
   "EstadosMigracion.dc.html",
   "Retomar.dc.html",
@@ -906,6 +979,7 @@
   "Voz.dc.html",
   "Ajustes.dc.html",
   "AjustesSecciones.dc.html",
+  "VozVarias.dc.html",
   "BarraTitulo.dc.html",
   "BarraEstado.dc.html",
   "Navegador.dc.html",
@@ -913,6 +987,8 @@
   "Escuchar.dc.html",
   "MetricasOficio.dc.html",
   "EstadosOficio.dc.html",
+  "Escaleta.dc.html",
+  "Presencia.dc.html",
   "OscuroTokens.dc.html",
   "OscuroInicio.dc.html",
   "OscuroConexionesVacia.dc.html",
@@ -926,6 +1002,7 @@
   "OscuroNuevaObraConversacion.dc.html",
   "OscuroTraerObra.dc.html",
   "OscuroTraerObraPropuesta.dc.html",
+  "OscuroTraerEspacio.dc.html",
   "OscuroEstadosBiblioteca.dc.html",
   "OscuroEstadosMigracion.dc.html",
   "OscuroRetomar.dc.html",
@@ -941,6 +1018,8 @@
   "OscuroEstadosChat.dc.html",
   "OscuroEstadosNavegador.dc.html",
   "OscuroEstadosOficio.dc.html",
+  "OscuroEscaleta.dc.html",
+  "OscuroPresencia.dc.html",
   "OscuroRevision.dc.html",
   "OscuroComprobar.dc.html",
   "OscuroPublicar.dc.html",
@@ -957,7 +1036,8 @@
   "OscuroEstadosRaiz.dc.html",
   "OscuroVoz.dc.html",
   "OscuroAjustes.dc.html",
-  "OscuroAjustesSecciones.dc.html"
+  "OscuroAjustesSecciones.dc.html",
+  "OscuroVozVarias.dc.html"
  ],
  "notes": {
   "t-fund-0": {

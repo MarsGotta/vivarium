@@ -1,0 +1,29 @@
+<button type="button" class="control" [class.without]="tells() === null" [attr.aria-label]="name()"
+  [attr.aria-expanded]="open()" (click)="toggle()">
+  <ki-icon name="user" aria-hidden="true" />{{ words() }}
+</button>
+@if (open()) {
+  <form #popover popover="manual" class="vv-pop popover" role="dialog" [attr.aria-label]="copy.dialog"
+    (submit)="$event.preventDefault(); save()">
+    <span class="popover-title">{{ copy.dialog }}</span>
+    <ki-select [label]="copy.field" size="sm" [value]="chosen()" [disabled]="busy()" (change)="pick($event)">
+      <ki-option value="">{{ copy.nobody }}</ki-option>
+      @for (root of characters.hasValue() ? characters.value() : []; track root.id) {
+        <ki-option [value]="root.id">{{ root.name }}</ki-option>
+      }
+    </ki-select>
+    @if (inherited(); as line) {
+      <span class="vv-meta">{{ line }}</span>
+    }
+    <span class="vv-meta">{{ copy.note }}</span>
+    <div class="actions">
+      <ki-button type="button" variant="primary" size="sm" [disabled]="busy()" (click)="save()">{{ copy.save }}</ki-button>
+      @if (own() !== null) {
+        <ki-button type="button" variant="quaternary" size="sm" [disabled]="busy()" (click)="clear()">{{ copy.clear }}</ki-button>
+      }
+    </div>
+    @if (failed()) {
+      <span class="vv-meta" role="status">{{ copy.failed }}</span>
+    }
+  </form>
+}

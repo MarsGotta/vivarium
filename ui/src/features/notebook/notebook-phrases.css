@@ -1,0 +1,49 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--vv-sunk);
+  border-radius: var(--vv-r-sm);
+  padding: 0 2px 0 8px;
+  line-height: 24px;
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+input {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  width: 100%;
+  box-sizing: border-box;
+  caret-color: var(--vv-moss);
+}
+
+input::placeholder {
+  color: var(--vv-ink-3);
+  opacity: 1;
+}
+
+input:focus-visible {
+  outline: 1px solid var(--vv-moss);
+  outline-offset: 3px;
+  border-radius: var(--vv-r-sm);
+}

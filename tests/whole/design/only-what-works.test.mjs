@@ -44,7 +44,7 @@ const EXPECTED = {
   title: 'Parte (II)',
   badge: 'Borrador',
   // The workspace audit (item 8) brings SinIA's "Conectar una IA" under the text, as the drawing has it.
-  panel: ['Chat', 'Comentarios', 'Versiones', 'El chat necesita una IA', 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.', 'Conectar una IA'],
+  panel: ['Chat', 'Comentarios', 'Preparar', 'Versiones', 'El chat necesita una IA', 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.', 'Conectar una IA'],
   statusBar: ['Guardado', 'Salud: 4 avisos', 'Sin IA conectada'],
   notShown: [
     // Corrected for docs-1 and docs-5: the navigator lists the work's documents that exist (this work has none), and its foot

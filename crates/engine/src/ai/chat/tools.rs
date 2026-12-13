@@ -106,7 +106,7 @@ fn propose_prose(work: &store::Directory, scope: &Scope, arguments: JsonObject) 
         return refused("the branch cannot be read");
     };
     let revision = store::hash(source.as_bytes());
-    let document = Document::parse(source);
+    let document = Document::parse_as(source, crate::tree::is_verse(work.path(), &scope.branch.id));
     let prose = CommentProse::new(&document);
     let range = ChatAnchor::proposal_range(
         scope.selection.as_ref(),

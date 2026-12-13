@@ -278,13 +278,14 @@ impl Env<'_, '_> {
         labels
     }
 
-    /// The episode's own branch: the outermost around this one, or this one when it is outermost.
+    /// The branch that holds the plan: the nearest one around this one whose type holds a plan, or this
+    /// one when its own type does.
     fn plan_path(&self) -> Option<String> {
         self.fact().plan.clone().or_else(|| {
             self.fact()
                 .node
-                .parent
-                .is_none()
+                .level
+                .holds_plan
                 .then(|| self.fact().node.id.clone())
         })
     }
@@ -389,7 +390,7 @@ fn part(env: &Env<'_, '_>) -> Value {
             .collect::<Vec<_>>()
     });
     json!({
-        "id": fact.node.id, "label": fact.node.label, "level": fact.node.level.id,
+        "id": fact.node.id, "label": fact.node.label, "level": fact.node.level.id, "type": fact.node.level.id, "title": fact.node.title, "role": fact.role(),
         "status": fact.status(), "published": fact.published(), "locked": locked,
         "plannedFor": fact.node.planned, "publishedOn": fact.node.published_on,
         "words": fact.words,
@@ -409,7 +410,7 @@ fn body(env: &Env<'_, '_>, path: &str) -> Option<String> {
     Some(split(&String::from_utf8(bytes).ok()?).body.to_owned())
 }
 
-/// The plan of the episode around the branch, and the parts of that episode with their state.
+/// The plan around the branch, and the publishable branches it covers with their state.
 fn plan(env: &Env<'_, '_>) -> Value {
     let Some(path) = env.plan_path() else {
         return json!({ "exists": false });
@@ -421,11 +422,11 @@ fn plan(env: &Env<'_, '_>) -> Value {
         return json!({ "exists": false, "branch": path });
     };
     let (text, truncated) = clip(text.trim(), PLAN_CHARS);
-    let publishable = env.ctx.server.kit.publishable_level.as_deref();
+    let kit = &env.ctx.server.kit;
     let parts = env
         .facts
         .iter()
-        .filter(|fact| fact.plan.as_deref() == Some(path.as_str()) && publishable == Some(fact.node.level.id.as_str()))
+        .filter(|fact| fact.plan.as_deref() == Some(path.as_str()) && kit.is_publishable(&fact.node.level.id))
         .take(MAX_SCENES)
         .map(|fact| json!({ "id": fact.node.id, "label": fact.node.label, "status": fact.status(), "plannedFor": fact.node.planned }))
         .collect::<Vec<_>>();
@@ -518,11 +519,11 @@ fn tail(text: &str, limit: usize) -> (String, bool) {
 /// The end of the part before this branch, and of the scene before the scene in focus. What this run
 /// may not read is named and left out.
 fn previous(env: &Env<'_, '_>) -> Value {
-    let publishable = env.ctx.server.kit.publishable_level.as_deref();
+    let kit = &env.ctx.server.kit;
     let before = env.facts[..env.at]
         .iter()
         .rev()
-        .find(|fact| publishable == Some(fact.node.level.id.as_str()));
+        .find(|fact| kit.is_publishable(&fact.node.level.id));
     let part = before.map_or(Value::Null, |fact| {
         let about = json!({
             "id": fact.node.id, "label": fact.node.label, "status": fact.status(),

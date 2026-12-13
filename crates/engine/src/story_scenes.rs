@@ -157,19 +157,15 @@ fn clock(kit: &Kit) -> StoryClock {
     StoryClock::new(&story(kit).map_or_else(StoryVocabulary::default, |config| config.vocabulary()))
 }
 
-/// Each part's chapter (its parent) and the episode above it, as positions among the nodes.
-fn homes(
-    parts: &[PartRecord],
-    nodes: &[Node],
-    span_level: &str,
-) -> Vec<(Option<usize>, Option<usize>)> {
+/// Each part's chapter (its parent) and the nearest branch above it whose type marks a span of days, as positions among the nodes.
+fn homes(parts: &[PartRecord], nodes: &[Node]) -> Vec<(Option<usize>, Option<usize>)> {
     parts
         .iter()
         .map(|part| {
             let at = nodes.iter().position(|node| node.id == part.branch_id);
             let chapter = at.and_then(|at| nodes[at].parent);
             let mut up = chapter;
-            while let Some(index) = up.filter(|&index| nodes[index].level.id != span_level) {
+            while let Some(index) = up.filter(|&index| !nodes[index].level.spans_days) {
                 up = nodes[index].parent;
             }
             (chapter, up)
@@ -193,7 +189,7 @@ pub(crate) fn study(directory: &Directory, kit: &Kit) -> Study {
     let nodes = tree::scan_open(directory, kit);
     let scenes_config = kit_scenes(kit);
     let clock = clock(kit);
-    let homes = homes(&parts, &nodes, &scenes_config.timeline.span_level);
+    let homes = homes(&parts, &nodes);
     let span_days = span_days(directory, &scenes_config);
     let spans = spans(directory, &nodes, &scenes_config, span_days, &homes);
     let mut flat: Vec<(usize, usize)> = Vec::new();
@@ -450,7 +446,7 @@ pub(crate) struct Book {
     pub(crate) aliases: Vec<AliasRule>,
 }
 
-fn dialogue_rules(config: &ScenesConfig) -> DialogueRules {
+pub(crate) fn dialogue_rules(config: &ScenesConfig) -> DialogueRules {
     DialogueRules {
         dashes: config
             .dialogue

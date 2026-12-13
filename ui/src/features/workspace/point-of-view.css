@@ -1,0 +1,74 @@
+:host {
+  display: inline-flex;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* The header's control, as Main.dc.html draws it; with no date it takes the sunk surface of the state board. */
+.control {
+  anchor-name: --vv-pov-control;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--vv-r-sm);
+  background: transparent;
+  font: inherit;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-2);
+  cursor: pointer;
+}
+
+.control.without {
+  background: var(--vv-sunk);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+}
+
+.control ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Keep the drawn alignment when it fits. The top layer lets the calendar overhang the editor. */
+.popover {
+  white-space: normal;
+  --pov-width: 318px;
+  position: fixed;
+  position-anchor: --vv-pov-control;
+  inset: auto;
+  top: calc(anchor(bottom) + 8px);
+  left: min(anchor(left), calc(100% - var(--pov-width) - 8px));
+  box-sizing: border-box;
+  width: var(--pov-width);
+  margin: 0;
+  border: 0;
+  padding: 14px;
+  color: inherit;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 20px;
+  --ki-button-primary-neutral-disabled-fg: var(--vv-ink-2);
+  --ki-button-quaternary-neutral-disabled-fg: var(--vv-ink-2);
+}
+
+.popover:popover-open {
+  display: flex;
+}
+
+.popover-title {
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}

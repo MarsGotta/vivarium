@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, viewChild, type ElementRef } from '@angular/core';
 import { KiAlert, KiButton, KiConversation, KiMessage, KiPromptInput, KiTextarea } from '@kimen/angular';
 import { es } from '../../copy/es';
-import type { NewTreeOptions, RootDecision, TreeDraft, TreeReply, Zeed, ZeedField } from '../../engine/bindings';
+import type { KitChoice, NewTreeOptions, RootDecision, TreeDraft, TreeReply, Zeed, ZeedField } from '../../engine/bindings';
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { ConnectionsStore } from '../../state/connections.store';
@@ -42,8 +42,13 @@ export class NewTree {
   protected readonly sending = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal('');
-  protected readonly rootTypes = computed(() => this.options()?.rootTypes ?? []);
-  protected readonly kit = computed(() => this.options()?.kit);
+  protected readonly kitId = signal('');
+  /** The kit the author chose: the first one until she picks another. */
+  protected readonly kit = computed(() => {
+    const kits = this.options()?.kits ?? [];
+    return kits.find(({ id }) => id === this.kitId()) ?? kits[0];
+  });
+  protected readonly rootTypes = computed(() => this.kit()?.rootTypes ?? []);
   protected readonly ready = computed(() => !!this.kit() && !!this.name().trim() && !!this.form() && !!this.connections.connection());
   protected readonly hasZeed = computed(() => {
     const zeed = this.conversation()?.zeed;
@@ -67,9 +72,10 @@ export class NewTree {
       const options = await this.engine.newTreeOptions();
       if (this.destroy.destroyed) return;
       this.options.set(options);
-      this.form.set(options.kit.defaultForm);
+      this.chooseKit(options.kits[0]);
       const draft = options.drafts.find(({ id }) => id === this.resumeId());
       if (draft) {
+        this.kitId.set(draft.details.kitId);
         this.name.set(draft.details.name);
         this.form.set(draft.details.form);
         this.conversation.set(draft);
@@ -80,10 +86,18 @@ export class NewTree {
     }
   }
 
+  /** Picks a kit, and with it the form it offers first. */
+  protected chooseKit(kit: KitChoice | undefined): void {
+    if (!kit) return;
+    this.kitId.set(kit.id);
+    this.form.set(kit.defaultForm);
+  }
+
   protected next(): void {
     const options = this.options();
-    if (!options || !this.ready()) return;
-    const details = { name: this.name().trim(), kitId: options.kit.id, form: this.form() };
+    const kit = this.kit();
+    if (!options || !kit || !this.ready()) return;
+    const details = { name: this.name().trim(), kitId: kit.id, form: this.form() };
     this.conversation.update((prior) => prior
       ? { ...prior, details }
       : { id: options.newDraftId, details, turns: [], roots: [], zeed: blankZeed, authored: [] });

@@ -12,6 +12,7 @@ pub(crate) use maps::{
 };
 mod health;
 mod metrics;
+mod together;
 
 pub(crate) use health::HealthIndex;
 pub(crate) use health::WORK_FILES;
@@ -19,6 +20,10 @@ pub use health::{ConnectionProblem, HealthFinding, live_findings};
 pub use metrics::{
     CraftRow, FlatStretch, IndexedCraft, MetricType, MetricsDraft, Presence, RepeatedWord,
     RootMetrics, RootPair, WorkMetrics,
+};
+pub(crate) use together::{Pairs, PresentIn, Relation};
+pub use together::{
+    RelationScenes, TogetherMember, TogetherPart, TogetherReason, TogetherScene, TogetherWhy,
 };
 
 use std::{
@@ -29,7 +34,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use vivarium_core::{BlockKind, Document, Kit, Level, Quote};
+use vivarium_core::{BlockKind, Document, Kit, NodeType, Quote};
 
 use crate::{
     engine::refused,
@@ -171,7 +176,7 @@ pub struct RootMentions {
 }
 
 /// One appearance edge between a branch paragraph and a root in the derived index.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct Edge {
     pub(crate) root: String,
     pub(crate) paragraph: usize,
@@ -208,8 +213,7 @@ struct Dismissal {
 /// Keeps prior dismissal decisions attached to a moved branch.
 pub(crate) fn move_dismissals(
     work: &Directory,
-    from: &str,
-    to: &str,
+    moves: &[(String, String)],
 ) -> Result<Option<store::Change>, EngineError> {
     let path = Path::new(".vivarium").join(store::review::MENTION_DISMISSALS);
     let before = match work.read(&path) {
@@ -221,8 +225,12 @@ pub(crate) fn move_dismissals(
         serde_json::from_slice(&before).map_err(std::io::Error::other)?;
     let mut changed = false;
     for entry in &mut entries {
-        if entry.get("branch").and_then(serde_json::Value::as_str) == Some(from) {
-            entry["branch"] = to.into();
+        let moved = entry
+            .get("branch")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|branch| moves.iter().find(|(from, _)| from == branch));
+        if let Some((_, to)) = moved {
+            entry["branch"] = to.as_str().into();
             changed = true;
         }
     }
@@ -372,7 +380,8 @@ impl Mentions {
         draft: Option<&DraftBranch>,
     ) -> RootMentions {
         let nodes = tree::scan_open(&self.directory, kit);
-        let grouping = grouping_level(kit);
+        let grouping = grouping_type(&nodes);
+        let owners = tree::group_owners(&nodes);
         let mut report = RootMentions {
             rows: Vec::new(),
             groups: 0,
@@ -399,10 +408,8 @@ impl Mentions {
             }
             let trail = lineage(&nodes, index);
             let location = location(&trail);
-            let group =
-                grouping.and_then(|level| trail.iter().find(|node| node.level.id == level.id));
-            if let Some(group) = group {
-                groups.insert(&group.id);
+            if let Some(group) = owners[index] {
+                groups.insert(&nodes[group].id);
             } else {
                 report.ungrouped = true;
             }
@@ -429,7 +436,9 @@ impl Mentions {
         let (revision, source) = self.branch_source(branch)?;
         let document = std::cell::OnceCell::new();
         let edges = self.cached_edges(cache, branch, &revision, || {
-            document.get_or_init(|| Document::parse(source))
+            document.get_or_init(|| {
+                Document::parse_as(source, tree::is_verse(self.directory.path(), branch))
+            })
         });
         Some((revision, edges))
     }
@@ -594,14 +603,14 @@ pub(crate) fn paragraphs_of(document: &Document) -> Vec<MentionParagraph> {
         .collect()
 }
 
-fn grouping_level(kit: &Kit) -> Option<&Level> {
-    kit.levels.iter().rev().nth(1).or_else(|| kit.levels.last())
+fn grouping_type(nodes: &[Node]) -> Option<&NodeType> {
+    tree::grouping_type(nodes)
 }
 
 fn location(trail: &[&Node]) -> String {
     trail
         .iter()
-        .map(|node| node.level.compact_label_for(node.number))
+        .map(|node| node.compact_label())
         .collect::<Vec<_>>()
         .join(" · ")
 }

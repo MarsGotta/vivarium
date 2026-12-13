@@ -1,9 +1,9 @@
 ---
 type: Branch
 x-vivarium-level: part
-title: La orilla
 status: draft
 x-vivarium-order: 2
+x-vivarium-number: 2
 ---
 
 A media mañana, Nora bajó al muelle con una linterna envuelta en un trapo. La había encontrado en el cajón de la cocina, debajo de los manteles que su madre reservaba para las visitas. Todavía olía un poco a jabón y a metal húmedo. Cuando la sacó, vio que alguien había pulido el cristal con tanto cuidado que apenas se distinguía el borde.

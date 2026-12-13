@@ -163,10 +163,12 @@ impl Engine {
             }
         }
         SpaceStatus::Space {
-            folder: state.library.selected.as_ref().map_or_else(
-                || space::folder_name(root),
-                |selection| selection.name.clone(),
-            ),
+            folder: space::display_name(root).unwrap_or_else(|| {
+                state.library.selected.as_ref().map_or_else(
+                    || space::folder_name(root),
+                    |selection| selection.name.clone(),
+                )
+            }),
             path: root.to_string_lossy().into_owned(),
             works,
             versions: space::versions_state(

@@ -35,6 +35,18 @@ export class ChatComposer {
     });
   }
 
+  protected dropQuote(): void {
+    this.chat.dropQuote();
+    this.focus();
+  }
+
+  /** Backspace in an empty input takes the quote off, as it takes off a chip in other fields. */
+  protected backspace(event: Event): void {
+    if ((event as KeyboardEvent).key !== 'Backspace' || !this.chat.draft().selection || this.chat.draft().text) return;
+    event.preventDefault();
+    this.chat.dropQuote();
+  }
+
   focus(): void {
     this.input()?.nativeElement.shadowRoot?.querySelector('textarea')?.focus();
   }

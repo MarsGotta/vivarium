@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { bytes, makeSpace, removeSpace, splitBranch, text } from '../support/space.mjs';
-import { eventually, openBranch, openWork, page, showsPhrase, type, waitForLibrary } from '../support/ui.mjs';
+import { eventually, openBranch, openWork, page, pressSpaceCrumb, showsPhrase, type, waitForLibrary } from '../support/ui.mjs';
 
 const lastParagraph = (source) => splitBranch(Buffer.from(source)).body.trim().split(/\r?\n\r?\n/).pop();
 
@@ -60,7 +60,7 @@ test('writing-5 · closing the work less than 2 seconds after typing saves "Nadi
     await page(browser, 'caret', -1, 'end');
     await sleep(100);
     const lastKey = await type(browser, ' Nadie contestó.', { gap: 20 });
-    await page(browser, 'click', 'Tidewater', 'titleBar');
+    await pressSpaceCrumb(browser);
     const closedAfter = Date.now() - lastKey;
     assert.ok(closedAfter < 1000, `closing took ${closedAfter} ms to start; the check needs the work closed well before the 2-second pause`);
     await eventually(() => text(space, PART_2), (source) => source.includes('Nadie contestó.'), {

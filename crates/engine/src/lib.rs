@@ -17,23 +17,30 @@ mod kit;
 mod language;
 mod listen;
 mod migration;
+mod notebook;
 mod outputs;
 mod payload;
 mod planned;
+mod point_of_view;
+mod presence;
+pub use point_of_view::{PointOfView, PointOfViewReceipt, PointOfViewRoot};
 mod publication;
 mod publish;
 mod random;
+mod rich;
 mod roots;
 mod scenes;
 mod second_reading;
 mod settings;
 mod setups;
+mod skills;
 mod space;
 mod store;
 mod story_scenes;
 mod style;
 mod tree;
 mod voice;
+mod work_types;
 
 pub use ai::chat::{
     ChatAction, ChatBranch, ChatDecision, ChatPending, ChatProposal, ChatRequest, ChatStage,
@@ -65,6 +72,10 @@ pub use engine::{
     SpaceDocumentView, SystemPane, TreeDetails, TreeDraft, TreeReply, TreeTurn, VoicePart,
     WorkForm, Zeed, ZeedField,
 };
+pub use engine::{
+    LedgerKnows, LedgerRow, Notebook, NotebookSection, OutlineReference, OutlineRow,
+    OutlineSection, OutlineStructure,
+};
 pub use error::EngineError;
 pub use functions::{
     ArcFunction, CellState, CharacterFunction, FunctionCell, FunctionPart, FunctionWarning,
@@ -78,6 +89,9 @@ pub use index::{
     RootMentions, RootMetrics, RootPair, WorkMetrics,
 };
 pub use index::{Placement, ThreadState, Timeline, TimelineEvent, TimelinePart, TimelineThread};
+pub use index::{
+    RelationScenes, TogetherMember, TogetherPart, TogetherReason, TogetherScene, TogetherWhy,
+};
 #[cfg(debug_assertions)]
 pub use language::fixed_misspellings;
 #[cfg(debug_assertions)]
@@ -89,25 +103,29 @@ pub use language::{
 };
 pub use listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
 pub use migration::{
-    BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision,
-    GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration,
-    MigrationConflict, MigrationGroup, MigrationItem, MigrationOffer, MigrationProblem,
-    MigrationReport, MigrationStage, PlaceLevel, PlanHow, PlanKind, PlanRow, UnreadableFile,
+    BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, Duplicate, FileDecision,
+    GroupDecision, GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, KitBy,
+    KitOption, Migration, MigrationConflict, MigrationGroup, MigrationItem, MigrationOffer,
+    MigrationProblem, MigrationReport, MigrationStage, NameSource, PlaceLevel, PlanHow, PlanKind,
+    PlanRow, PlannedWork, SpaceName, SpacePlan, UnreadableFile, WorkHow,
 };
+pub use notebook::{NotebookEdit, NotebookEntry};
 pub use outputs::OutputsReceipt;
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
     BranchNode, BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal,
     CloseStatus, CodexStatus, CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose,
-    DiscussionRequest, ErrorCode, Follow, GapFrequency, GapSince, Gender, LevelInfo, MapStyle,
-    MovedBranch, NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport, NormSlip,
-    OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome,
-    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage,
-    RootCatalogue, RootEdits, RootField, RootFieldEdit, RootGroup, RootSummary, RootType,
-    RootValue, RootView, Run, SameModelReason, SaveReceipt, SpaceStatus, TreeEdit, VersionInfo,
-    VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage,
-    VoicePending, VoiceToward, VoiceView, WhereWeAre, WorkSummary, WorkView,
+    DiscussionRequest, ErrorCode, Follow, GapFrequency, GapSince, Gender, MapStyle, MovedBranch,
+    NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange,
+    PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome, PublishReceipt,
+    Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage, RichAlign, RichBlock,
+    RichItem, RichList, RootCatalogue, RootEdits, RootField, RootFieldEdit, RootGroup, RootSummary,
+    RootType, RootValue, RootView, Run, SameModelReason, SaveReceipt, SpaceStatus, TreeEdit,
+    TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap,
+    VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceToward, VoiceView, WhereWeAre,
+    WorkSummary, WorkType, WorkTypes, WorkView,
 };
+pub use presence::{PresenceChoice, PresencePreview, PresenceProposal, PresenceScope};
 pub use publication::{Calendar, CalendarEntry, PublicationChange, StateReceipt, UnlockReceipt};
 pub use roots::{
     ChatRootProposal, CloseRootProposal, FilledField, NewRelation, RootFault, RootFill,
@@ -125,6 +143,7 @@ pub use settings::{
     Width,
 };
 pub use setups::{SetupItem, SetupKind, StorySetups};
+pub use skills::{SkillInfo, SkillKind, SkillMode, SkillSource};
 pub use space::{Appearance, PlannedDelivery, VersionsState};
 pub use story_scenes::{SceneRef, SceneSuggestions, StoryWarning, StoryWarningKind, TimelineScene};
 pub use style::{

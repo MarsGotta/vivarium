@@ -1,0 +1,47 @@
+@let item = entry();
+<button type="button" class="entry-open" [attr.aria-expanded]="open()" [attr.data-entry]="item.id" (click)="toggle()">
+  <span class="entry-line">
+    <span class="entry-title">{{ item.title }}</span>
+    @if (stateLabel(); as label) {
+      <ki-badge size="xs" [tone]="item.retired ? 'neutral' : 'success'">{{ label }}</ki-badge>
+    }
+  </span>
+  @if (summary(); as line) {
+    <span class="vv-meta">{{ line }}</span>
+  }
+  @if (gist(); as line) {
+    <span class="entry-gist">{{ line }}</span>
+  }
+</button>
+@if (open()) {
+  <div class="entry-form">
+    <vv-notebook-notices [legacy]="item.legacy" (discarded)="discard()" />
+    <dl class="fields">
+      <dt>{{ copy.title }}</dt>
+      <dd><input [attr.aria-label]="copy.title" [value]="title()" (input)="title.set(read($event))" spellcheck="false" autocorrect="off" autocapitalize="off" /></dd>
+      <dt>{{ copy.date }}</dt>
+      <dd><input [attr.aria-label]="copy.date" [placeholder]="copy.dateHint" [value]="date()" (input)="date.set(read($event))" spellcheck="false" autocorrect="off" autocapitalize="off" /></dd>
+      @if (decision()) {
+        <vv-notebook-decision-fields [(state)]="state" [(now)]="now" [(replaces)]="replaces" [(decidedBy)]="decidedBy" />
+      } @else {
+        <vv-notebook-part-field [(about)]="about" [parts]="parts()" [saved]="item.about" (opened)="openPart()" />
+      }
+      <dt>{{ textLabel() }}</dt>
+      <dd><textarea rows="3" [attr.aria-label]="textLabel()" [value]="text()" (input)="text.set(read($event))" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea></dd>
+      <dt>{{ copy.phrases }}</dt>
+      <dd><vv-notebook-phrases [phrases]="phrases()" (changed)="phrases.set($event)" /></dd>
+    </dl>
+    <div class="actions">
+      @if (dirty()) {
+        <ki-button variant="primary" size="sm" [disabled]="store.busy()" (click)="save()">{{ copy.save }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [disabled]="store.busy()" (click)="discard()">{{ copy.discard }}</ki-button>
+      }
+      @if (showSaved()) {
+        <span class="vv-meta" role="status">{{ copy.saved }}</span>
+      }
+    </div>
+    @if (watched()) {
+      <vv-root-decision [rootId]="item.id" [revision]="item.revision" />
+    }
+  </div>
+}

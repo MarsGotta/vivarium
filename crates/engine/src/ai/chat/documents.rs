@@ -31,7 +31,7 @@ pub(super) fn label(work: &Directory, kit: &Kit, id: &str) -> Option<String> {
     }
     tree::scan_open(work, kit)
         .into_iter()
-        .find(|node| node.id == id && kit.publishable_level.as_ref() != Some(&node.level.id))
+        .find(|node| node.id == id && !kit.is_publishable(&node.level.id))
         .map(|node| node.label)
 }
 

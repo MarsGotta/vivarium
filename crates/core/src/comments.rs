@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use crate::document::{Block, BlockKind, Document};
-use crate::inline::{escaped, plain_map};
+use crate::inline::escaped;
 use crate::offsets::{byte_at_utf16, utf16_len};
 
 /// A range in one editor paragraph, measured in UTF-16 code units.
@@ -85,11 +85,7 @@ impl<'a> CommentProse<'a> {
                 continue;
             }
             let start = text.len();
-            text.extend(
-                plain_map(document.text_of(block))
-                    .into_iter()
-                    .map(|(ch, _)| ch),
-            );
+            text.extend(document.plain_map_of(block).into_iter().map(|(ch, _)| ch));
             paragraphs.push(Paragraph {
                 block,
                 range: start..text.len(),
@@ -269,7 +265,7 @@ impl<'a> CommentProse<'a> {
         })?;
         let local = offset - self.document.start_of(paragraph.block);
         let mut projected = paragraph.range.start;
-        for (ch, source) in plain_map(self.document.text_of(paragraph.block)) {
+        for (ch, source) in self.document.plain_map_of(paragraph.block) {
             if source.start >= local {
                 break;
             }
@@ -314,7 +310,13 @@ impl<'a> CommentProse<'a> {
         let mut wanted = self.text.clone();
         let shown = proposal
             .split("\n\n")
-            .map(|part| part.replace('\n', " "))
+            .map(|part| {
+                if self.document.is_verse() {
+                    part.to_owned()
+                } else {
+                    part.replace('\n', " ")
+                }
+            })
             .collect::<Vec<_>>()
             .join("\n\n");
         wanted.replace_range(range, &shown);
@@ -351,7 +353,7 @@ impl<'a> CommentProse<'a> {
         if end {
             index = index.checked_sub(1)?;
         }
-        let map = plain_map(self.document.text_of(paragraph.block));
+        let map = self.document.plain_map_of(paragraph.block);
         let (_, source) = map.get(index)?;
         let edge = if end { source.end } else { source.start };
         Some(self.document.start_of(paragraph.block) + edge)

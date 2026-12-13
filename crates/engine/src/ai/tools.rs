@@ -11,7 +11,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use vivarium_core::{markdown_prose, split};
 
-use super::{chat, draft, review::Discussion, server::Vivarium, story};
+use super::{chat, draft, review::Discussion, server::Vivarium, skill_tools, story};
 use crate::comments::{CommentLabel, Proposal};
 use crate::engine::EngineEvent;
 use crate::payload::CommentCreated;
@@ -32,6 +32,7 @@ const PROPOSE_GROUP: &str = "propose_group";
 const READ_THREAD: &str = "read_thread";
 const REPLY: &str = "reply_to_comment";
 const PROPOSE_ATTRIBUTION: &str = "propose_attribution";
+const PROPOSE_PRESENCE: &str = "propose_presence";
 
 /// What `read_branch` takes.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -79,7 +80,7 @@ pub(super) fn all(review: bool) -> Option<Vec<Tool>> {
     let mut tools = vec![
         read_tool(
             LIST_BRANCHES,
-            "The branches of the open work, in tree order, with the level, the status, the words, the day last saved, whether it is published and the plan of its episode. Takes no arguments.",
+            "The branches of the open work, in tree order, with its title and type, the status, the words, the day last saved, whether it is published and the branch that holds its plan. Takes no arguments.",
             empty_schema(),
         ),
         read_tool(
@@ -140,6 +141,7 @@ pub(super) fn for_chat(drafting: bool) -> Option<Vec<Tool>> {
     tools.pop();
     tools.extend(context_tools()?);
     tools.extend(story::context_tools()?);
+    tools.extend(skill_tools::definitions()?);
     if drafting {
         tools.push(chat::outline_tool());
         tools.push(draft::definition()?);
@@ -152,6 +154,7 @@ pub(super) fn for_chat(drafting: bool) -> Option<Vec<Tool>> {
 fn review_tools() -> Option<Vec<Tool>> {
     let mut tools = Vec::from(context_tools()?);
     tools.extend(story::context_tools()?);
+    tools.extend(skill_tools::definitions()?);
     tools.push(
         Tool::new(
             BEGIN_LENS,
@@ -199,6 +202,28 @@ pub(super) fn for_canon() -> Option<Vec<Tool>> {
     Some(tools)
 }
 
+/// The tools of a run that checks who is present in some scenes: it reads the scenes, the parts and the
+/// characters, and its one proposal tool queues a character in a scene for the author to decide.
+pub(super) fn for_presence() -> Option<Vec<Tool>> {
+    let mut tools = story::presence_tools()?;
+    tools.push(read_tool(
+        READ_BRANCH,
+        "The saved prose of one part. Takes the branch identifier from list_scenes.",
+        schema::<ReadBranch>()?,
+    ));
+    let [roots, ..] = context_tools()?;
+    tools.push(roots);
+    tools.push(
+        Tool::new(
+            PROPOSE_PRESENCE,
+            "Proposes that a character is present in a scene where no name or alias shows it, for example because only a pronoun refers to them. Give the part, the scene's place in it from 0, the character's root id and an exact quote from that scene's saved text that shows it. A quote that is not in the scene, or a root that is not a character of the work, is refused. For the author to decide.",
+            schema::<super::presence::Presence>()?,
+        )
+        .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+    );
+    Some(tools)
+}
+
 pub(super) fn for_close() -> Option<Vec<Tool>> {
     let mut tools = all(true)?;
     tools.retain(|tool| !matches!(tool.name.as_ref(), PROPOSE_COMMENT | BEGIN_LENS));
@@ -219,7 +244,7 @@ pub(super) fn for_close() -> Option<Vec<Tool>> {
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
         "propose_plan",
-        "Proposes a change to the plan of the part's episode for the author to decide, quoting an exact passage of the plan, with the question that is still open. Only when the part leaves a point of the plan open.",
+        "Proposes a change to the plan around the part for the author to decide, quoting an exact passage of the plan, with the question that is still open. Only when the part leaves a point of the plan open.",
         schema::<super::close::PlanProposal>()?,
     ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)));
     tools.push(Tool::new(
@@ -317,6 +342,16 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     {
         return propose_attribution(scope, arguments);
     }
+    if let Some(scope) = server
+        .presence
+        .as_ref()
+        .filter(|_| name == PROPOSE_PRESENCE)
+    {
+        return propose_presence(scope, arguments);
+    }
+    if skill_tools::handles(name) {
+        return skill_tools::call(server, name, arguments);
+    }
     if story::handles(name) {
         return story::call(server, name, arguments);
     }
@@ -342,6 +377,33 @@ fn call_work(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolRe
             |scope| draft::propose(scope, arguments),
         ),
         other => chat::call(server, other, arguments),
+    }
+}
+
+fn propose_presence(scope: &super::presence::Scope, arguments: JsonObject) -> CallToolResult {
+    use super::presence::Outcome;
+    let Ok(asked) = parse::<super::presence::Presence>(arguments) else {
+        return refused(
+            "propose_presence takes a branch, a scene, a root and an evidence quote, and nothing else",
+        );
+    };
+    if !scope.branches.contains(&asked.branch) {
+        return refused(format!(
+            "there is nothing to check in {}: ask only about the parts you were given",
+            asked.branch
+        ));
+    }
+    match (scope.write)(asked) {
+        Ok(Outcome::Queued) => answer(serde_json::json!({ "status": "pending" }).to_string()),
+        Ok(Outcome::Covered) => answer(
+            serde_json::json!({ "status": "dropped", "why": "the names already show they are there" })
+                .to_string(),
+        ),
+        Ok(Outcome::Dismissed) => answer(
+            serde_json::json!({ "status": "dropped", "why": "the author already set this aside for this text" })
+                .to_string(),
+        ),
+        Err(error) => refused(error.to_string()),
     }
 }
 
@@ -585,6 +647,13 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
 }
 
 pub(super) fn can_read(server: &Vivarium, work: &crate::store::Directory, branch: &str) -> bool {
+    if server
+        .presence
+        .as_ref()
+        .is_some_and(|scope| !scope.branches.iter().any(|allowed| allowed == branch))
+    {
+        return false;
+    }
     if server.close.as_ref().is_some_and(|scope| {
         scope.branch != branch
             && scope.plan.as_ref().is_none_or(|(plan, _)| plan != branch)
@@ -620,7 +689,10 @@ fn branch_passage(server: &Vivarium, branch: &str, source: String) -> CallToolRe
     let Some(scope) = server.scope.as_ref().filter(|scope| scope.branch == branch) else {
         return answer(split(&source).body);
     };
-    match scope.passage(source) {
+    let verse = server
+        .work_dir()
+        .is_some_and(|work| crate::tree::is_verse(work.path(), branch));
+    match scope.passage(source, verse) {
         Ok(passage) => answer(passage),
         Err(error) => refused(error.to_string()),
     }
@@ -645,7 +717,9 @@ fn query_graph(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     };
     let (passage, selection) = if let Some(scope) = &server.scope {
         (
-            branch_source(work, &scope.branch).and_then(|source| scope.passage(source)),
+            branch_source(work, &scope.branch).and_then(|source| {
+                scope.passage(source, crate::tree::is_verse(work.path(), &scope.branch))
+            }),
             scope.selection().is_some(),
         )
     } else if let Some(scope) = &server.close {
@@ -819,8 +893,9 @@ fn queue_consistency(
     if asked.label != CommentLabel::Continuidad || !scope.permits(&asked.branch) {
         return refused("consistency only accepts continuity comments on the checked branch");
     }
+    let verse = crate::tree::is_verse(work.path(), &asked.branch);
     let valid = branch_source(work, &asked.branch).is_ok_and(|source| {
-        crate::comments::check_consistency_quote(source, revision, &asked.quote)
+        crate::comments::check_consistency_quote(source, verse, revision, &asked.quote)
     });
     if !valid {
         return refused(
@@ -980,6 +1055,7 @@ mod tests {
                 "read_work_document",
                 "read_knowledge",
                 "read_decisions",
+                "read_notebook",
                 "read_craft_metrics",
                 "read_timeline",
                 "list_scenes",
@@ -992,6 +1068,8 @@ mod tests {
                 "read_task_context",
                 "read_character_functions",
                 "read_setups",
+                skill_tools::LIST_SKILLS,
+                skill_tools::READ_SKILL,
                 BEGIN_LENS,
                 PROPOSE_COMMENT
             ]

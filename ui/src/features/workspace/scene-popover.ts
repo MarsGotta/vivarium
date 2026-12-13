@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, type ElementRef, afterRenderEffect, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
-import { KiButton, KiInput, KiOption, KiSelect } from '@kimen/angular';
+import { KiButton, KiDialog, KiInput, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { presentText, sceneChanged, sceneData } from '../../rules/scenes';
 import { SceneStore } from '../../state/scenes.store';
@@ -12,7 +12,7 @@ import { SceneStore } from '../../state/scenes.store';
 @Component({
   selector: 'vv-scene-popover',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiInput, KiOption, KiSelect],
+  imports: [KiButton, KiDialog, KiInput, KiOption, KiSelect],
   templateUrl: './scene-popover.html',
   styleUrl: './scene-popover.css',
   host: { '(document:keydown.escape)': 'close()', '(document:pointerdown)': 'outside($event)' },
@@ -124,7 +124,23 @@ export class ScenePopover {
     await this.run(() => this.scenes.join(open.index));
   }
 
-  private async run(action: () => Promise<boolean>): Promise<void> {
+  protected async remove(confirmed = false): Promise<void> {
+    const open = this.at();
+    if (!open || this.busy() || !this.canJoin()) return;
+    await this.run(async () => (await this.scenes.remove(open.index, confirmed)) || this.scenes.pendingRemoval() !== null);
+  }
+
+  /** The author said yes to losing the later scene's data: both scenes had some. */
+  protected async confirmRemoval(): Promise<void> {
+    const index = this.scenes.pendingRemoval();
+    if (index === null || this.busy()) return;
+    this.busy.set(true);
+    const done = await this.scenes.remove(index, true);
+    this.busy.set(false);
+    if (!done) this.failed.set(true);
+  }
+
+  protected async run(action: () => Promise<boolean>): Promise<void> {
     this.busy.set(true);
     this.failed.set(false);
     const done = await action();

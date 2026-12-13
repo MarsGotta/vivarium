@@ -7,7 +7,7 @@ import { SecondReadingStore } from '../../state/second-reading.store';
 import { VoiceStore } from '../../state/voice.store';
 import { HealthSettings } from './health-settings';
 
-const TASKS: readonly Task[] = ['chat', 'draft', 'review', 'consistency', 'close', 'migration'];
+const TASKS: readonly Task[] = ['chat', 'draft', 'review', 'consistency', 'close', 'migration', 'presence'];
 
 /** The «Modelos y salud» panel of Ajustes.dc.html: which model does each task, «Pulir mi voz», and the health of the trees. */
 @Component({

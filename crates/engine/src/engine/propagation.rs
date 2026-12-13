@@ -97,7 +97,8 @@ impl Engine {
         ),
         EngineError,
     > {
-        let config = crate::kit::decisions(&self.kit).ok_or_else(missing)?;
+        let kit = self.kit_for(&self.work(work_id)?);
+        let config = crate::kit::decisions(kit).ok_or_else(missing)?;
         if self.claude.stopping() || !server.can_start_run(work_id) {
             return Err(EngineError::Invalid(
                 "an editorial run is already active or the work has closed".to_owned(),
@@ -106,8 +107,7 @@ impl Engine {
         let vivarium = server.vivarium.clone().ok_or_else(missing)?;
         let work = vivarium.directory().clone();
         self.known_decision(&work, decision_id)?;
-        let report =
-            decisions::report(&work, &self.kit, &config, decision_id).ok_or_else(missing)?;
+        let report = decisions::report(&work, kit, &config, decision_id).ok_or_else(missing)?;
         Ok((vivarium, work, report, config))
     }
 
@@ -147,7 +147,7 @@ impl Engine {
             prompt: prompt(report),
             write: self.propagation_writer(work, &id, config),
             voice: self.close_voice_writer(work, id.clone()),
-            read_voice: self.close_voice_reader(),
+            read_voice: self.close_voice_reader(work.path()),
             complete: self.propagation_completion(work.clone(), id.clone()),
             decision: id,
             audit,
@@ -157,7 +157,7 @@ impl Engine {
 
     /// A decision id from the UI is only ever one of the work's own decisions: never a path made up.
     fn known_decision(&self, work: &store::Directory, id: &str) -> Result<(), EngineError> {
-        crate::kit::decisions(&self.kit)
+        crate::kit::decisions(self.kit_for(work.path()))
             .and_then(|config| decisions::plot_decision(work, &config, id))
             .map(|_| ())
             .ok_or_else(|| EngineError::NotFound(id.to_owned()))
@@ -172,7 +172,7 @@ impl Engine {
     ) -> ai::close::Writer {
         let weak = Arc::downgrade(&self.state);
         let types = self.root_types_for(work.path()).to_vec();
-        let kit = self.kit.clone();
+        let kit = self.kit_for(work.path()).clone();
         let decision_id = decision_id.to_owned();
         Box::new(move |work, change| {
             let state = weak.upgrade().ok_or_else(missing)?;

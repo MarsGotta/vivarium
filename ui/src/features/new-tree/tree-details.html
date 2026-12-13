@@ -14,7 +14,11 @@
         </ki-tooltip>
       </legend>
       <div class="wizard-options">
-        <div class="wizard-option" aria-current="true"><strong>{{ kind.name }}</strong><span class="vv-meta">{{ kind.description }}</span></div>
+        @for (choice of kits(); track choice.id) {
+          <button type="button" class="wizard-option" [attr.aria-pressed]="choice.id === kind.id" (click)="kitChosen.emit(choice)">
+            <strong>{{ choice.name }}</strong><span class="vv-meta">{{ choice.description }}</span>
+          </button>
+        }
         @for (later of copy.laterKits; track later) {
           <button type="button" class="wizard-option" disabled><strong>{{ later }}</strong><span class="vv-meta">{{ copy.laterKit }}</span></button>
         }

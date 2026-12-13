@@ -5,6 +5,8 @@
   </header>
   @if (store.screen() === 'proposal') {
     <vv-proposal-step />
+  } @else if (store.screen() === 'space') {
+    <vv-space-step />
   } @else {
     <vv-bring-in-page />
     @if (store.screen() === 'inventory' || store.screen() === 'choose' || store.screen() === 'plan') {

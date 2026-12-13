@@ -7,9 +7,11 @@ pub(crate) mod close;
 pub(crate) mod codex;
 pub(crate) mod draft;
 pub(crate) mod migration;
+pub(crate) mod presence;
 pub(crate) mod propagate;
 pub(crate) mod review;
 mod server;
+mod skill_tools;
 mod story;
 #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
 pub(crate) mod test_agent;

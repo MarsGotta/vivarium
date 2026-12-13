@@ -5,11 +5,11 @@
 use std::path::{Path, PathBuf};
 
 use vivarium_core::{
-    Kit, Status, next_order, read_branch_header, split, with_archived, with_name, with_order,
+    Kit, next_order, read_branch_header, split, with_archived, with_name, with_order, with_type,
 };
 
-use super::reorder::{checked_source, edit_order, find, invalid_move, siblings};
-use super::{Node, scan_open};
+use super::reorder::{checked_source, find, invalid_move, read_node, siblings};
+use super::scan_open;
 use crate::engine::refused;
 use crate::error::EngineError;
 use crate::store::{Change, Directory, Store};
@@ -37,8 +37,8 @@ pub(crate) fn rename(
     let nodes = scan_open(work, kit);
     let node = &nodes[find(&nodes, id)?];
     let path = PathBuf::from(&node.id);
-    let before = work.read(&path)?;
-    let source = checked_source(&before, node, kit, open)?;
+    let (before, existed) = read_node(work, node)?;
+    let source = checked_source(&before, node, open)?;
     let after = with_name(source, name.as_deref()).ok_or_else(|| {
         EngineError::Invalid("the branch front matter cannot be edited".to_owned())
     })?;
@@ -47,7 +47,7 @@ pub(crate) fn rename(
     }
     let change = Change {
         path,
-        before: Some(before),
+        before: existed.then_some(before),
         after: Some(after.into_bytes()),
         permissions: None,
     };
@@ -55,7 +55,8 @@ pub(crate) fn rename(
 }
 
 /// Archives a branch that is not published, and the container of none that is: the file stays where it
-/// is with `status: deprecated` and the day, and the siblings after it are numbered again.
+/// is with `status: deprecated` and the day. Numbers follow from where the others stand, so nothing else
+/// is written.
 pub(crate) fn archive(
     store: &mut Store,
     work: &Directory,
@@ -73,33 +74,15 @@ pub(crate) fn archive(
     }
     let node = &nodes[at];
     let path = PathBuf::from(&node.id);
-    let before = work.read(&path)?;
-    let source = checked_source(&before, node, kit, open)?;
+    let (before, existed) = read_node(work, node)?;
+    let source = checked_source(&before, node, open)?;
     let after = with_archived(source, Some(day)).ok_or_else(invalid_move)?;
-    let mut changes = vec![Change {
+    let changes = vec![Change {
         path,
-        before: Some(before),
+        before: existed.then_some(before),
         after: Some(after.into_bytes()),
         permissions: None,
     }];
-    let later = siblings(&nodes, node.parent, &node.level.id)
-        .into_iter()
-        .filter(|&i| i != at)
-        .enumerate();
-    for (position, i) in later {
-        if nodes[i].saved_status == Some(Status::Stable) {
-            continue;
-        }
-        edit_order(
-            work,
-            kit,
-            &nodes[i],
-            &nodes[i].id,
-            position,
-            open,
-            &mut changes,
-        )?;
-    }
     store.reorder(work, &changes).map_err(refused)
 }
 
@@ -116,8 +99,8 @@ pub(crate) fn restore(
     }
     let before = work.read(&path)?;
     let source = std::str::from_utf8(&before).map_err(|_| invalid_move())?;
-    let info = read_branch_header(split(source).front)
-        .filter(|info| info.archived && kit.level(&info.level).is_some())
+    read_branch_header(split(source).front)
+        .filter(|info| info.archived)
         .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
     let nodes = scan_open(work, kit);
     let parent = holder(&nodes, &path);
@@ -129,7 +112,7 @@ pub(crate) fn restore(
             ));
         }
     };
-    let orders: Vec<Option<u32>> = siblings(&nodes, parent, &info.level)
+    let orders: Vec<Option<u32>> = siblings(&nodes, parent)
         .into_iter()
         .map(|i| nodes[i].order)
         .collect();
@@ -146,8 +129,8 @@ pub(crate) fn restore(
 }
 
 /// Whether the branch, or something it holds, is published.
-fn published_inside(nodes: &[Node], at: usize) -> bool {
-    nodes[at].saved_status == Some(Status::Stable)
+fn published_inside(nodes: &[super::Node], at: usize) -> bool {
+    nodes[at].published()
         || nodes
             .iter()
             .enumerate()
@@ -156,7 +139,7 @@ fn published_inside(nodes: &[Node], at: usize) -> bool {
 
 /// The branch whose folder holds the file: `Some(None)` at the top of the work, and `None` when the
 /// folder belongs to no branch of the tree.
-fn holder(nodes: &[Node], file: &Path) -> Option<Option<usize>> {
+fn holder(nodes: &[super::Node], file: &Path) -> Option<Option<usize>> {
     let folder = if file.file_name().is_some_and(|name| name == "branch.md") {
         file.parent()?.parent()?
     } else {
@@ -169,4 +152,44 @@ fn holder(nodes: &[Node], file: &Path) -> Option<Option<usize>> {
         .iter()
         .position(|node| Path::new(&node.id).parent() == Some(folder))
         .map(Some)
+}
+
+/// Gives the branch another type, or none when `kind` is `None`. Only its `x-vivarium-level` line
+/// changes. A published branch keeps its type: what was published stays what it was.
+pub(crate) fn set_type(
+    store: &mut Store,
+    work: &Directory,
+    kit: &Kit,
+    id: &str,
+    kind: Option<&str>,
+    open: Option<(&str, &str)>,
+) -> Result<(), EngineError> {
+    if let Some(kind) = kind
+        && kit.node_type(kind).is_none()
+    {
+        return Err(EngineError::Invalid(format!("unknown type {kind}")));
+    }
+    let nodes = scan_open(work, kit);
+    let node = &nodes[find(&nodes, id)?];
+    if node.published() {
+        return Err(EngineError::Invalid(
+            "a published branch keeps its type".to_owned(),
+        ));
+    }
+    let path = PathBuf::from(&node.id);
+    let (before, existed) = read_node(work, node)?;
+    let source = checked_source(&before, node, open)?;
+    let after = with_type(source, kind).ok_or_else(|| {
+        EngineError::Invalid("the branch front matter cannot be edited".to_owned())
+    })?;
+    if after == source {
+        return Ok(());
+    }
+    let change = Change {
+        path,
+        before: existed.then_some(before),
+        after: Some(after.into_bytes()),
+        permissions: None,
+    };
+    store.reorder(work, &[change]).map_err(refused)
 }

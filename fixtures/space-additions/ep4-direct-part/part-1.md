@@ -1,7 +1,6 @@
 ---
 type: Branch
 x-vivarium-level: part
-title: La primera carta
 status: draft
 x-vivarium-order: 1
 ---

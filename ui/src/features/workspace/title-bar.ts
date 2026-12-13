@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { es, fill } from '../../copy/es';
 import { CycleActions } from './cycle-actions';
 
 /** The title bar: the system's window controls, the work and where the author is in it, and the cycle's group. */
@@ -13,10 +13,14 @@ import { CycleActions } from './cycle-actions';
 })
 export class TitleBar {
   readonly work = input.required<string>();
+  /** The space's name: its folder, as no other name is kept. */
+  readonly space = input<string>('');
   readonly crumb = input<string>('');
   readonly rootOpen = input(false);
   readonly mapOpen = input(false);
   readonly timelineOpen = input(false);
+  /** Whether the work's kit has a story time: otherwise the timeline has nothing to show and is left out. */
+  readonly storyTime = input(true);
   readonly canonOpen = input(false);
   readonly calendarOpen = input(false);
   readonly metricsOpen = input(false);
@@ -32,7 +36,10 @@ export class TitleBar {
   readonly closingCycle = input(false);
   readonly busy = input(false);
   readonly openCycleClose = output<void>();
+  /** The space level: back to the library. */
   readonly closed = output<void>();
+  /** The work level: back to the work's editor. */
+  readonly workOpened = output<void>();
   readonly openPublish = output<void>();
   readonly returnToEditor = output<void>();
   protected readonly mapCopy = es.maps;
@@ -41,4 +48,5 @@ export class TitleBar {
   protected readonly calendarCopy = es.calendar;
   protected readonly metrics = es.metrics;
   protected readonly copy = es.titleBar;
+  protected readonly spaceLabel = computed(() => fill(this.copy.spaceLabel, { space: this.space() }));
 }

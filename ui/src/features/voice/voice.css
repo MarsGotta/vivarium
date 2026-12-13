@@ -92,6 +92,20 @@ h1 {
   color: var(--vv-ink-2);
 }
 
+.kind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s4);
+}
+
+.kind-name {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+}
+
 .columns {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

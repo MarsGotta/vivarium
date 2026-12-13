@@ -71,6 +71,7 @@
         <vv-root-decision [rootId]="roots.view()?.summary?.id ?? ''" />
         @if (roots.view(); as view) {
           <vv-function-strip [rootId]="view.summary.id" />
+          <vv-root-together />
           <vv-root-mentions [rootId]="view.summary.id" [name]="view.summary.name"
             [aliasEditable]="view.aliasEditable" [renamed]="renamed()" [data]="report.hasValue() ? report.value() : null"
             [loading]="report.isLoading()" (addAlias)="fields.openAlias()">

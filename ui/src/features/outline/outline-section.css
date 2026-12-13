@@ -1,0 +1,112 @@
+:host {
+  display: block;
+}
+
+/* A section is a card as the calendar draws its months: raised paper, a line, the large radius. */
+.section {
+  display: flex;
+  flex-direction: column;
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-lg);
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+  min-height: 40px;
+  padding: 0 var(--vv-s3) 0 var(--vv-s2);
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+  border-radius: var(--vv-r-sm);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  justify-content: center;
+  border-radius: var(--vv-r-sm);
+  color: var(--vv-ink-3);
+}
+
+.toggle:hover {
+  background: var(--vv-sunk);
+}
+
+.toggle ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.title {
+  min-width: 0;
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title:hover {
+  color: var(--vv-moss-ink);
+}
+
+.state {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.kind {
+  white-space: nowrap;
+}
+
+/* The plan is a few quiet lines, the way the navigator says what a row holds: no more than three. */
+.plan {
+  padding: 0 var(--vv-s3) var(--vv-s3) calc(var(--vv-s2) + 24px + var(--vv-s2));
+  font-size: var(--vv-text-sm);
+  line-height: 18px;
+  color: var(--vv-ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: var(--vv-s1) var(--vv-s1) var(--vv-s2);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-top: 1px solid var(--vv-line);
+}
+
+
+.resume {
+  flex: none;
+}

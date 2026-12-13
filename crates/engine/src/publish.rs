@@ -105,9 +105,11 @@ const HOLD_LIMIT: Duration = Duration::from_secs(60);
 /// When the file changed outside since it was read and the editor holds unsaved words, or since the
 /// read made to mark it (nothing is written), when the folder does not let the file be written
 /// (nothing is written), or when the branch has no front matter to mark.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn publish(
     store: &mut Store,
     work: &Path,
+    kit: &Kit,
     open: &mut Open,
     edits: Option<Vec<BlockEdit>>,
     editor_base: &str,
@@ -127,7 +129,7 @@ pub(crate) fn publish(
             None => document,
         };
         (
-            write_mark(store, work, open, edited, &base, today, placements)?,
+            write_mark(store, work, kit, open, edited, &base, today, placements)?,
             PublishOutcome::Marked,
         )
     };
@@ -165,16 +167,18 @@ fn read_to_publish(
         .map_err(|_| EngineError::Invalid("the file is not UTF-8 text".to_owned()))?;
     let changed_outside = split(&source).body != split(open.document.source()).body;
     let document = if changed_outside {
-        Document::parse(source)
+        open.document.reread(source)
     } else {
         open.document.resplice(source)
     };
     Ok((document, base, changed_outside || editor_is_behind))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_mark(
     store: &mut Store,
     work: &Path,
+    kit: &Kit,
     open: &Open,
     document: Document,
     base: &str,
@@ -183,6 +187,15 @@ fn write_mark(
 ) -> Result<Document, EngineError> {
     let marked = mark_published(document.source(), today)
         .ok_or_else(|| EngineError::Invalid("the branch has no front matter to mark".to_owned()))?;
+    // What the branch is called when it is published is what it stays called: its number is written
+    // with the mark, so that nothing counted before it can change it afterwards.
+    let number = crate::tree::scan(work, kit)
+        .iter()
+        .find(|node| node.id == open.branch_id)
+        .and_then(|node| node.number);
+    let marked = number
+        .and_then(|number| vivarium_core::with_number(&marked, Some(number)))
+        .unwrap_or(marked);
     let marked = document.resplice(marked);
     let revision = store::hash(marked.source().as_bytes());
     let review = if placements.is_some()

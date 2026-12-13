@@ -12,6 +12,8 @@ import { RetiredCards } from './retired-cards';
 import { StoryWarningCards } from './story-warning-cards';
 import { UnknownNameCards } from './unknown-name-cards';
 import { StoryWarnings } from '../story';
+import { PresenceCheck } from '../presence';
+import type { PresenceScope } from '../../engine/bindings';
 import { NormStore } from '../../state/norm.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
@@ -19,7 +21,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-check-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiProgress, ConsistencyFinding, CopyeditPhase, CraftCard, SameModelNotice, RetiredCards, StoryWarningCards, StoryWarnings, UnknownNameCards],
+  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiProgress, ConsistencyFinding, CopyeditPhase, CraftCard, PresenceCheck, SameModelNotice, RetiredCards, StoryWarningCards, StoryWarnings, UnknownNameCards],
   templateUrl: './check-panel.html',
   styleUrl: './check-panel.css',
 })
@@ -65,6 +67,11 @@ export class CheckPanel {
     return pending === 1 ? this.copy.spellingOne : fill(this.copy.spellingMany, { n: String(pending) });
   });
   protected readonly craft = this.norm.craft;
+  /** The part in the editor: the AI check of who is present in its scenes, on demand. */
+  protected readonly presenceScope = computed<PresenceScope | null>(() => {
+    const id = this.store.current()?.id;
+    return id ? { kind: 'part', branch: id } : null;
+  });
   protected readonly continuityCount = computed(() => fill(this.consistencyCopy.count, { n: String(this.findings().length) }));
   /** The badges at the panel's foot: continuity (when found), norm and voice; none while the check is stale. */
   protected readonly summary = computed(() => {

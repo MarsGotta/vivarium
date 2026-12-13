@@ -193,7 +193,8 @@ export function compareVersions(app, drawn, { what }) {
 
   // The panel.
   if (boxOf('the panel', app.panel, drawn.panel)) type('the panel', app.panel, drawn.panel, ['background']);
-  d.equal('the tabs the app shows', app.tabs.map((tab) => tab.text).join(' | '), drawn.tabs.map((tab) => tab.text).join(' | '));
+  // Corrected for the owner decision of 2026-12-12 (Preparar is a tab of the panel, after the drawn ones, @assumed).
+  d.equal('the tabs the app shows', app.tabs.map((tab) => tab.text).filter((text) => text !== 'Preparar').join(' | '), drawn.tabs.map((tab) => tab.text).join(' | '));
   for (const drawnTab of drawn.tabs) {
     const name = `the tab "${drawnTab.text}"`;
     const appTab = app.tabs.find((tab) => tab.text === drawnTab.text);

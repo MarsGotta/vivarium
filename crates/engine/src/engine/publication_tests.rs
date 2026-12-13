@@ -48,10 +48,7 @@ fn edit_first_paragraph(view: &crate::payload::BranchView) -> Vec<BlockEdit> {
                     runs,
                 }
             }
-            Block::Fixed { id, text, .. } => BlockEdit::Fixed {
-                id: id.clone(),
-                text: text.clone(),
-            },
+            other => other.clone().unchanged_edit(),
         })
         .collect()
 }

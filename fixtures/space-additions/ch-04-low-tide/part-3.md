@@ -1,7 +1,6 @@
 ---
 type: Branch
 x-vivarium-level: part
-title: El sello
 status: stable
 x-vivarium-order: 4
 ---

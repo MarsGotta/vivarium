@@ -198,12 +198,9 @@ fn scan_for(work: &Path, kit: &Kit) -> (Cow<'static, Kit>, Vec<tree::Node>) {
 
 /// The parts of a work in its order: the file, the label and what the file holds.
 fn parts_of(work: &Directory, kit: &Kit, nodes: &[tree::Node]) -> Vec<(String, String, Document)> {
-    let Some(level) = kit.publishable_level.clone() else {
-        return Vec::new();
-    };
     nodes
         .iter()
-        .filter(|node| node.level.id == level)
+        .filter(|node| kit.is_publishable(&node.level.id))
         .filter_map(|node| {
             let text = read_in(work, &node.id)?;
             Some((node.id.clone(), node.label.clone(), Document::parse(text)))

@@ -56,6 +56,9 @@ pub(crate) struct Applying {
     pub(crate) title: String,
     /// The version from before.
     pub(crate) version: Option<String>,
+    /// The folder of the space the work was made of, when it is not the work's own: a folder of `obras/`
+    /// that became a work of its own beside the others.
+    pub(crate) source: Option<String>,
     /// Every file the space held then, relative to the space.
     pub(crate) before_files: Vec<String>,
     /// What is done, in order.
@@ -186,7 +189,7 @@ impl Record {
 
 /// Whether a path the journal names is a plain path inside the space, below `folder/` or, for the
 /// author's skills, below `skills/`.
-fn safe(path: &str, folder: &str, skills: bool) -> bool {
+fn safe(path: &str, folder: &str, source: Option<&str>, skills: bool) -> bool {
     use std::path::{Component, Path};
     let path = Path::new(path);
     let space_wide = ["skills", "voice", "practice"];
@@ -200,23 +203,56 @@ fn safe(path: &str, folder: &str, skills: bool) -> bool {
     plain
         && undotted
         && (path.starts_with(folder)
+            || source.is_some_and(|source| path.starts_with(source))
             || (skills && space_wide.iter().any(|dir| path.starts_with(dir))))
+}
+
+/// Whether a folder a journal names is a plain folder of the space, below the top: no `..`, no link
+/// notation, nothing hidden and none of the folders of the author's own layer.
+fn plain_folder(path: &str) -> bool {
+    use std::path::{Component, Path};
+    let path = Path::new(path);
+    let own = [
+        "skills",
+        "voice",
+        "practice",
+        "escritura",
+        "marca",
+        "redes",
+        "output",
+    ];
+    path.components().count() >= 1
+        && path.components().all(|part| {
+            matches!(part, Component::Normal(name)
+                if !name.as_encoded_bytes().starts_with(b".") && !own.iter().any(|own| *own == name))
+        })
 }
 
 impl Applying {
     /// Drops every stored path that could lead out of the folder, and remembers that it did.
     pub(crate) fn sanitize(&mut self, folder: &str) {
         let before = (self.units.len(), self.before_files.len());
+        // A source that is not a plain folder of the space is forgotten, and the journal refused.
+        let named = self.source.clone();
+        let source = named.as_deref().filter(|source| plain_folder(source));
+        if named.is_some() && source.is_none() {
+            self.source = None;
+            self.refused = true;
+        }
         self.units.retain(|unit| {
-            unit.moves.iter().all(|path| safe(path, folder, false))
+            unit.moves
+                .iter()
+                .all(|path| safe(path, folder, source, false))
                 && unit
                     .writes
                     .iter()
-                    .all(|write| safe(&write.target, folder, true))
+                    .all(|write| safe(&write.target, folder, None, true))
         });
-        self.before_files.retain(|path| safe(path, folder, true));
-        self.created.retain(|path| safe(path, folder, true));
-        self.archived.retain(|path| safe(path, folder, false));
+        self.before_files
+            .retain(|path| safe(path, folder, source, true));
+        self.created.retain(|path| safe(path, folder, None, true));
+        self.archived
+            .retain(|path| safe(path, folder, source, false));
         if (self.units.len(), self.before_files.len()) != before {
             self.refused = true;
             self.next = self.next.min(self.units.len());

@@ -207,6 +207,8 @@ pub enum ItemFieldKind {
     Status,
     /// Where it comes from: a file, or a section of one.
     Source,
+    /// What the author's label made of it, or why it came in as something else.
+    Note,
 }
 
 /// One line of an item.

@@ -1,6 +1,6 @@
 use crate::{
     Block, BlockKind, Document, Run, TextOffsets,
-    inline::{parse_runs, plain_map, write_new},
+    inline::{parse_runs, write_new},
 };
 
 /// Inserts draft paragraphs at a UTF-16 caret. Original source bytes are only displaced.
@@ -74,6 +74,15 @@ fn at_start(document: &Document, draft: &str, eol: &str, gap: &str) -> (usize, S
     (document.body_start, format!("{prefix}{draft}"))
 }
 
+/// Where a draft goes next to a block that is not a paragraph, which is never cut: before it or after it.
+fn beside(at: usize, len: usize, units: u32, draft: &str, gap: &str) -> (usize, String) {
+    if units == 0 {
+        (at, format!("{draft}{gap}"))
+    } else {
+        (at + len, format!("{gap}{draft}"))
+    }
+}
+
 fn in_block(
     document: &Document,
     block: &Block,
@@ -83,6 +92,9 @@ fn in_block(
 ) -> Option<(usize, String)> {
     let raw = document.text_of(block);
     let at = document.start_of(block);
+    if block.kind != BlockKind::Paragraph {
+        return Some(beside(at, raw.len(), units, draft, gap));
+    }
     if units == 0 {
         return Some((at, format!("{draft}{gap}")));
     }
@@ -96,7 +108,7 @@ fn in_block(
         return Some((at + raw.len(), format!("{gap}{draft}")));
     }
     let index = plain.get(..byte)?.chars().count();
-    let map = plain_map(raw);
+    let map = document.plain_map_of(block);
     let before = marked(&shown);
     for edge in map.get(index - 1)?.1.end..=map.get(index)?.1.start {
         if let Some((close, open)) = seam(raw, edge, &before, index) {
@@ -138,11 +150,7 @@ mod tests {
     use super::*;
 
     fn prose() -> Vec<Vec<Run>> {
-        vec![vec![Run {
-            text: "Ada cierra la puerta.".to_owned(),
-            bold: false,
-            italic: false,
-        }]]
+        vec![vec![Run::plain("Ada cierra la puerta.")]]
     }
 
     #[test]

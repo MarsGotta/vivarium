@@ -166,11 +166,27 @@ fn log_lines(space: &Directory) -> Result<Vec<VoiceLog>, EngineError> {
     Ok(log)
 }
 
-/// The voice as it stands on disk.
+/// Whether the space already keeps a file of the voice of this kind of writing.
+pub(crate) fn keeps_files(root: &Path, kind: &VoiceKind) -> bool {
+    ["current", "ideal", "distance"]
+        .iter()
+        .any(|role| root.join(file(role, &kind.id)).is_file())
+}
+
+/// The voice as it stands on disk, for one kind of writing.
 pub(crate) fn view(
     root: &Path,
     store: &mut Store,
     kind: &VoiceKind,
+) -> Result<VoiceView, EngineError> {
+    view_of(root, store, &[kind])
+}
+
+/// The voice as it stands on disk, for each of `kinds` of writing.
+pub(crate) fn view_of(
+    root: &Path,
+    store: &mut Store,
+    kinds: &[&VoiceKind],
 ) -> Result<VoiceView, EngineError> {
     let space = Directory::open(root)?;
     if blocked(root) {
@@ -182,43 +198,52 @@ pub(crate) fn view(
             pending: Vec::new(),
         });
     }
-    let text = |role: &str| read(&space, &file(role, &kind.id));
-    let current = text("current")?.unwrap_or_default();
-    let ideal = text("ideal")?.unwrap_or_default();
-    let distance = text("distance")?.unwrap_or_default();
     let log = log_lines(&space)?;
     Ok(VoiceView {
         polish: polish(root, store, None)?,
         blocked: false,
-        kinds: vec![VoiceKindView {
-            id: kind.id.clone(),
-            name: kind.name.clone(),
-            traits: traits(&current),
-            declared: declared(&ideal),
-            passages: passages(&ideal)
-                .into_iter()
-                .map(|passage| VoicePassage {
-                    text: passage.text,
-                    work: passage.work,
-                    place: passage.place,
-                    date: passage.date,
-                })
-                .collect(),
-            gaps: gaps(&distance)
-                .into_iter()
-                .map(|gap| VoiceGap {
-                    title: gap.title,
-                    text: gap.text,
-                    cut: gap.cut,
-                    work: gap.work,
-                    place: gap.place,
-                    date: gap.date,
-                    frequency: None,
-                })
-                .collect(),
-        }],
+        kinds: kinds
+            .iter()
+            .map(|kind| kind_view(&space, kind))
+            .collect::<Result<_, _>>()?,
         log,
         pending: Vec::new(),
+    })
+}
+
+/// The voice of one kind of writing: how the author writes today, what they declare for the ideal and
+/// where the first falls short of the second.
+fn kind_view(space: &Directory, kind: &VoiceKind) -> Result<VoiceKindView, EngineError> {
+    let text = |role: &str| read(space, &file(role, &kind.id));
+    let current = text("current")?.unwrap_or_default();
+    let ideal = text("ideal")?.unwrap_or_default();
+    let distance = text("distance")?.unwrap_or_default();
+    Ok(VoiceKindView {
+        id: kind.id.clone(),
+        name: kind.name.clone(),
+        traits: traits(&current),
+        declared: declared(&ideal),
+        passages: passages(&ideal)
+            .into_iter()
+            .map(|passage| VoicePassage {
+                text: passage.text,
+                work: passage.work,
+                place: passage.place,
+                date: passage.date,
+            })
+            .collect(),
+        gaps: gaps(&distance)
+            .into_iter()
+            .map(|gap| VoiceGap {
+                title: gap.title,
+                text: gap.text,
+                cut: gap.cut,
+                work: gap.work,
+                place: gap.place,
+                date: gap.date,
+                frequency: None,
+            })
+            .collect(),
     })
 }
 

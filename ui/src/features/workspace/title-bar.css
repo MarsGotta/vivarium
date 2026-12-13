@@ -3,6 +3,7 @@
 }
 
 .bar {
+  container: bar / inline-size;
   flex: none;
   width: 100%;
   min-height: 52px;
@@ -33,42 +34,55 @@
   overflow: hidden;
 }
 
-.work {
+/* The levels give way in this order when the bar is short: the space first, then the work, the place last. Each keeps its full
+   text in its tooltip, and none is cut while there is room. */
+.level {
   margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--vv-ink);
-  cursor: pointer;
-  /* The title stays on one line, and gives way with an ellipsis before the crumb does. */
-  flex: 0 1 auto;
   min-width: 0;
-  max-width: 40%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.work:focus-visible {
+button.level {
+  color: var(--vv-ink-2);
+  cursor: pointer;
+}
+
+button.level:hover {
+  color: var(--vv-ink);
+}
+
+.space {
+  flex: 0 4 auto;
+}
+
+.work {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+.crumb {
+  flex: 0 2 auto;
+  color: var(--vv-ink-2);
+}
+
+button.level:focus-visible {
   outline: 2px solid var(--vv-moss);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
 .separator {
+  flex: none;
   font-size: 13px;
   color: var(--vv-ink-3);
-}
-
-.crumb {
-  font-size: 13px;
-  color: var(--vv-ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .grow {
@@ -91,4 +105,30 @@ nav {
 
 .panel-toggle {
   margin-left: 0;
+}
+
+/* The views the drawing has no room for (the timeline, the canon, the calendar) give their words up while the bar is short,
+   so that the trail keeps the space, the work and the place. The one that is open keeps its word, and each says it in its
+   tooltip and, for a screen reader, in its text. */
+@container bar (max-width: 1700px) {
+  .extra:not(.on) .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* In the narrowest windows the map and the metrics give theirs up too, so that the trail is not left with a few letters. */
+@container bar (max-width: 1300px) {
+  .view:not(.on) .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }

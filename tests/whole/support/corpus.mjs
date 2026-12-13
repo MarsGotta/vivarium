@@ -25,9 +25,9 @@ export async function corpusRows(browser, { open = true } = {}) {
   if (open) await openWork(browser);
   const rows = await expandAll(browser);
   const listing = rows.map((r) => r.text).join(' | ');
-  const episode = rows.findIndex((r) => r.label === 'Episodio 9');
-  assert.notEqual(episode, -1, `the navigator lists no "Episodio 9" for the corpus: ${listing}`);
-  assert.equal(rows[episode + 1]?.label, 'Capítulo 1', `the corpus episode holds "Capítulo 1": ${listing}`);
+  const episode = rows.findIndex((r) => r.label.includes('Ida y vuelta'));
+  assert.notEqual(episode, -1, `the navigator lists no episode "Ida y vuelta" for the corpus: ${listing}`);
+  assert.ok(rows[episode + 1]?.label.includes('Casos'), `the corpus episode holds its chapter "Casos": ${listing}`);
   const parts = [];
   for (let i = episode + 2; i < rows.length && rows[i].x > rows[episode + 1].x; i++) parts.push(i);
   assert.equal(parts.length, 7, `the corpus chapter should list its 7 parts, the navigator shows: ${listing}`);

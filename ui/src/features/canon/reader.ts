@@ -1,8 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, untracked } from '@angular/core';
 import { KiButton, KiIcon, KiInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CanonDocumentView, CanonLineView, CanonProposal } from '../../engine/bindings';
 import { canonRows, whoOf } from '../../rules/canon';
+
+/** How many lines are drawn at first, and how many more each time the author nears the end of what is drawn. */
+const FIRST = 120;
+const MORE = 80;
+/** What a line not drawn yet is taken to measure, so the scrollbar stands for the whole document. */
+const ESTIMATE = 36;
 
 /** What the author decided of one line: who speaks and to whom. */
 export interface Confirmation {
@@ -30,18 +36,48 @@ export class CanonReader {
   readonly attribute = output<void>();
   protected readonly copy = es.canon;
   protected readonly rows = computed(() => canonRows(this.view()));
+  /** A long transcript is drawn in steps: the lines the author has come near, never the whole document at once. */
+  private readonly drawn = signal({ document: '', count: FIRST });
+  protected readonly shown = computed(() => this.rows().slice(0, this.limit()));
+  protected readonly rest = computed(() => this.rows().length - this.shown().length);
+  protected readonly estimate = ESTIMATE;
+  private readonly limit = computed(() => this.drawn().document === this.view().document.id ? this.drawn().count : FIRST);
   protected readonly editing = signal<string | null>(null);
   protected readonly speakerDraft = signal('');
   protected readonly addresseeDraft = signal('');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  private readonly documentId = computed(() => this.view().document.id);
+
+  /** Another document starts at its first line. */
+  private readonly top = effect(() => {
+    this.documentId();
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.lines')?.scrollTo({ top: 0 }));
+  });
+
   /** A line asked for from a search comes into view. */
   private readonly reveal = effect(() => {
     const line = this.focus();
-    this.rows();
+    const rows = this.rows();
     if (line === null) return;
+    const index = rows.findIndex((row) => row.kind === 'line' && row.line.id === line);
+    untracked(() => {
+      if (index >= this.limit()) this.drawn.set({ document: this.view().document.id, count: index + MORE });
+    });
     setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(`#canon-${CSS.escape(line)}`)?.scrollIntoView({ block: 'center' }));
   });
+
+  /** Draws more lines when the window comes within a screen of the last one drawn, or lands in the part not drawn. */
+  protected grow(scroller: HTMLElement): void {
+    const left = this.rest();
+    if (left <= 0) return;
+    const rest = scroller.querySelector<HTMLElement>('.rest');
+    const drawnHeight = rest ? rest.offsetTop : scroller.scrollHeight;
+    const reach = scroller.scrollTop + scroller.clientHeight * 2;
+    if (reach < drawnHeight) return;
+    const wanted = Math.ceil((reach - drawnHeight) / ESTIMATE) + MORE;
+    this.drawn.set({ document: this.view().document.id, count: this.limit() + Math.min(left, wanted) });
+  }
 
   protected readonly summary = computed(() => {
     const document = this.view().document;

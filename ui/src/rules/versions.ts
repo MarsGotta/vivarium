@@ -1,6 +1,6 @@
 // Plain TypeScript, no framework: what the Versions tab says of a version and of the branch as it is now.
 import { agree, es, fill } from '../copy/es';
-import type { LevelInfo, VersionInfo } from '../engine/bindings';
+import type { TypeInfo, VersionInfo } from '../engine/bindings';
 import { capitalize } from './phrases';
 import { calendarOf, clockOf, daysBefore } from './time';
 
@@ -74,6 +74,6 @@ export function versionRows(versions: readonly VersionInfo[], modifiedAt: number
 }
 
 /** The name of the list for a screen reader: "Versiones de la parte", with the kit's word for the kind of branch. */
-export function versionsOf(level: LevelInfo): string {
+export function versionsOf(level: TypeInfo): string {
   return fill(agree(es.versions.listLabel, level.gender), { noun: level.noun });
 }

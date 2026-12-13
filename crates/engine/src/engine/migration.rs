@@ -41,7 +41,7 @@ impl Engine {
 
     /// Fills what the plan and the groups call things with the words of the kit.
     fn name_in_kit_words(&self, view: &mut Migration) {
-        let types = &self.root_types;
+        let types = self.default_root_types();
         for row in &mut view.plan {
             row.detail = plan_detail(row.kind, types);
         }
@@ -297,10 +297,10 @@ impl Engine {
             return Ok(Some(MigrationProblem::NoVersions));
         }
         let started_at = (self.now)();
-        let Some(version) = save_version_before(space, folder, &title, &started_at) else {
+        let Some(version) = save_version_before(space, folder, None, &title, &started_at) else {
             return Ok(Some(MigrationProblem::Failed));
         };
-        let before_files = migration::files_of(space, &migration::scope_of(folder))
+        let before_files = migration::files_of(space, &migration::scope_of(folder, None))
             .iter()
             .filter_map(|file| migration::relative_to(space, file))
             .collect();
@@ -443,7 +443,7 @@ impl Engine {
             return;
         };
         let title = work_title_of(applying, folder);
-        let scope = migration::after_scope(folder, &applying.created);
+        let scope = migration::after_scope(folder, applying.source.as_deref(), &applying.created);
         let files = migration::files_of(&space, &scope);
         let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
         let after = store::record_snapshot(
@@ -505,6 +505,7 @@ impl Engine {
             save_version_after_undo(
                 &space,
                 folder,
+                applying.source.as_deref(),
                 &title,
                 &key,
                 &(self.now)(),
@@ -539,12 +540,13 @@ fn check_undo(space: &Path, folder: &str, applying: &Applying) -> Result<(), Eng
 fn save_version_after_undo(
     space: &Path,
     folder: &str,
+    source: Option<&str>,
     title: &str,
     key: &str,
     now: &str,
     created: &[String],
 ) {
-    let scope = migration::after_scope(folder, created);
+    let scope = migration::after_scope(folder, source, created);
     let files = migration::files_of(space, &scope);
     let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
     store::record_snapshot(
@@ -809,13 +811,14 @@ fn work_title_of(applying: &Applying, folder: &str) -> String {
     }
 }
 
-fn save_version_before(
+pub(super) fn save_version_before(
     space: &Path,
     folder: &str,
+    source: Option<&str>,
     title: &str,
     started_at: &str,
 ) -> Option<String> {
-    let scope = migration::scope_of(folder);
+    let scope = migration::scope_of(folder, source);
     let scope: Vec<&str> = scope.iter().map(String::as_str).collect();
     store::record_snapshot(
         space,
@@ -823,7 +826,7 @@ fn save_version_before(
         &format!("before:{folder}:{started_at}"),
         started_at,
         &scope,
-        &migration::files_of(space, &migration::scope_of(folder)),
+        &migration::files_of(space, &migration::scope_of(folder, source)),
     )
 }
 

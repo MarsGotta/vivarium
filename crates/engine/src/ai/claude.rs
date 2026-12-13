@@ -34,6 +34,17 @@ const SHELL_TIMEOUT: Duration = Duration::from_secs(3);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
+/// What a light task asks of Claude Code: the fast model, the one it falls back to when that is busy,
+/// and low effort. Nothing else about the launch changes.
+pub(crate) const FAST: &[&str] = &[
+    "--model",
+    "haiku",
+    "--fallback-model",
+    "sonnet",
+    "--effort",
+    "low",
+];
+
 #[derive(Default)]
 pub(crate) struct Claude {
     path: Mutex<Option<OsString>>,
@@ -123,6 +134,22 @@ impl Claude {
         close: bool,
         reset: &ResetAt,
     ) -> ReviewStage {
+        self.run_editorial_with(server, prompt, stop, report, close, reset, &[])
+            .await
+    }
+
+    /// The same run with `tuning` flags (the model and the effort) added to the launch.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) async fn run_editorial_with(
+        &self,
+        server: &super::Running,
+        prompt: &str,
+        stop: &CancellationToken,
+        report: impl FnMut(ReviewStage),
+        close: bool,
+        reset: &ResetAt,
+        tuning: &[&str],
+    ) -> ReviewStage {
         match self.status(stop).await {
             ClaudeStatus::Connected { .. } => {}
             ClaudeStatus::Missing => return ReviewStage::Missing,
@@ -140,12 +167,13 @@ impl Claude {
             return ReviewStage::Error;
         };
         observe(
-            review_command(
+            review_command_with(
                 command,
                 directory.path(),
                 server.address,
                 &server.token,
                 prompt,
+                tuning,
             ),
             stop,
             report,
@@ -214,6 +242,7 @@ pub(crate) fn setup() -> io::Result<()> {
     }
 }
 
+#[cfg(test)]
 fn review_command(
     command: Command,
     directory: &Path,
@@ -221,7 +250,19 @@ fn review_command(
     token: &str,
     prompt: &str,
 ) -> Command {
+    review_command_with(command, directory, address, token, prompt, &[])
+}
+
+fn review_command_with(
+    command: Command,
+    directory: &Path,
+    address: SocketAddr,
+    token: &str,
+    prompt: &str,
+    tuning: &[&str],
+) -> Command {
     let mut command = agent_command(command, directory, address, token);
+    command.args(tuning);
     command.args(["--", prompt]);
     command
 }
@@ -248,6 +289,8 @@ fn agent_command(
 }
 
 fn restrict_agent(command: &mut Command, mcp: &str, allowed: Option<&str>) {
+    // The settings turn memory off too; the variable is what the SDK's documentation asks for beside them.
+    command.env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
     command.args([
         "--strict-mcp-config",
         "--mcp-config",

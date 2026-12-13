@@ -6,7 +6,7 @@ use tauri::{AppHandle, State};
 use vivarium_engine::{
     BibleKind, ConflictChoice, ConflictTexts, CreatedTree, Engine, EngineError, FileDecision,
     FolderPreview, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem,
-    NewTreeOptions, ReviewStage, SpaceChoice, SpaceStatus, TreeDraft, TreeReply,
+    NewTreeOptions, ReviewStage, SpaceChoice, SpacePlan, SpaceStatus, TreeDraft, TreeReply,
 };
 
 area! {
@@ -38,6 +38,13 @@ area! {
     migration_conflict_texts,
     apply_migration,
     undo_migration,
+    space_plan,
+    set_space_name,
+    set_work_kit,
+    set_work_title,
+    set_work_included,
+    decide_duplicate,
+    bring_in_space,
 }
 
 #[tauri::command]
@@ -277,4 +284,59 @@ async fn apply_migration(
 #[tauri::command]
 async fn undo_migration(engine: State<'_, Engine>, folder: String) -> Reply<Vec<String>> {
     blocking(&engine, move |engine| engine.undo_migration(&folder)).await
+}
+
+/// What the whole space holds that can be brought in, and what the author is asked before it is.
+#[tauri::command]
+async fn space_plan(engine: State<'_, Engine>) -> Reply<SpacePlan> {
+    blocking(&engine, |engine| engine.space_plan()).await
+}
+
+#[tauri::command]
+async fn set_space_name(engine: State<'_, Engine>, name: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.set_space_name(&name)).await
+}
+
+#[tauri::command]
+async fn set_work_kit(engine: State<'_, Engine>, source: String, kit: Option<String>) -> Reply<()> {
+    blocking(&engine, move |engine| engine.set_work_kit(&source, kit)).await
+}
+
+#[tauri::command]
+async fn set_work_title(engine: State<'_, Engine>, source: String, title: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.set_work_title(&source, &title)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn set_work_included(
+    engine: State<'_, Engine>,
+    source: String,
+    included: Option<bool>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.set_work_included(&source, included)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn decide_duplicate(
+    engine: State<'_, Engine>,
+    first: String,
+    second: String,
+    decision: Option<String>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.decide_duplicate(&first, &second, decision)
+    })
+    .await
+}
+
+/// Applies the plan of the space: its name and the works made of texts.
+#[tauri::command]
+async fn bring_in_space(engine: State<'_, Engine>) -> Reply<Option<MigrationProblem>> {
+    blocking(&engine, |engine| engine.bring_in_space()).await
 }

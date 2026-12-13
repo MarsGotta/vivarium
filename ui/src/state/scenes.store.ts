@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { SceneData, SceneInfo, SceneKind, SceneList, SceneSuggestions } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
-import { sceneOfBlock, sceneOpenedBy } from '../rules/scenes';
+import { hasSceneData, sceneData, sceneOfBlock, sceneOpenedBy } from '../rules/scenes';
 import { WorkStore } from './work.store';
 
 /** Where the scene popover stands, and which scene it is about. */
@@ -11,6 +11,24 @@ export interface ScenePopover {
   /** The place the popover hangs from, in the window. */
   left: number;
   top: number;
+}
+
+/** What a scene says about itself, as the engine takes it. */
+function dataOf(scene: SceneInfo): SceneData {
+  return sceneData({ when: scene.when ?? '', place: scene.place ?? '', present: scene.present.join(', '), kind: scene.kind ?? '' });
+}
+
+/** A scene the author started, so that undo can take it away again and redo put it back. */
+interface Started {
+  branchId: string;
+  /** Which block the scene was started after, counted among the blocks that are not read-only. */
+  after: number;
+  /** The scene's id, once it has one. */
+  scene: string | null;
+  /** How many steps the editor could undo when the scene was started: the scene is undone once these are all that is left. */
+  depth: number;
+  /** How many edits of their own the author had made when the scene was undone: redo is the next step only while they type nothing. */
+  undoneAt?: number;
 }
 
 /**
@@ -27,6 +45,10 @@ export class SceneStore {
   /** The places and characters the scene in the popover names, offered to fill its data quickly. */
   readonly suggestions = signal<SceneSuggestions | null>(null);
   private suggested = 0;
+  /** The scene whose removal waits for the author to say yes: both scenes have data. */
+  readonly pendingRemoval = signal<number | null>(null);
+  private readonly undone: Started[] = [];
+  private readonly redone: Started[] = [];
   /** The parts whose scenes the navigator shows. */
   readonly shown = signal<ReadonlySet<string>>(new Set());
   readonly kinds = computed<SceneKind[]>(() => this.list()?.kinds ?? []);
@@ -106,10 +128,95 @@ export class SceneStore {
     }
   }
 
-  /** Starts a scene after a block of the part in the editor. The new scene's id, or null when nothing was written. */
+  /**
+   * Starts a scene after a block of the part in the editor. The new scene's id, or null when nothing was
+   * written: a block that already has a break right after it, or that is itself a break, starts nothing.
+   */
   async start(blockId: string): Promise<string | null> {
+    const branch = this.work.current()?.id;
+    const next = this.followingBlock(blockId);
+    if (!branch || next === undefined || next === 'break') return null;
+    const after = this.writtenIndex(blockId);
+    const depth = this.work.undoDepth();
     const receipt = await this.work.sceneAction({ kind: 'splitAfter', block: blockId });
-    return receipt?.started ?? null;
+    const id = receipt?.started ?? null;
+    if (id) {
+      this.undone.push({ branchId: branch, after, scene: id, depth });
+      this.redone.length = 0;
+    }
+    return id;
+  }
+
+  /** The place of a block among the part's blocks that are not read-only; markers and breaks come and go. */
+  private writtenIndex(blockId: string): number {
+    const blocks = (this.work.current()?.blocks ?? []).filter((block) => block.kind !== 'fixed');
+    return blocks.findIndex((block) => block.id === blockId);
+  }
+
+  private writtenBlock(index: number): string {
+    return (this.work.current()?.blocks ?? []).filter((block) => block.kind !== 'fixed')[index]?.id ?? '';
+  }
+
+  /** What follows a block of the part in the editor: nothing, a scene break, or another block; undefined when it is not there. */
+  private followingBlock(blockId: string): 'none' | 'break' | 'block' | undefined {
+    const blocks = this.work.current()?.blocks ?? [];
+    const at = blocks.findIndex((block) => block.id === blockId);
+    if (at < 0) return undefined;
+    const after = blocks[at + 1];
+    if (!after) return 'none';
+    return after.kind === 'fixed' && after.rule ? 'break' : 'block';
+  }
+
+  /**
+   * Whether undo has a scene to take away, or redo one to put back, for the part in the editor, when the editor
+   * can undo `depth` steps. A scene is the next step to undo once what was typed after it is undone, and the next to redo
+   * until something is typed in its place.
+   */
+  hasHistory(redo: boolean, depth: number): boolean {
+    const entry = (redo ? this.redone : this.undone).at(-1);
+    if (!entry || entry.branchId !== this.work.current()?.id) return false;
+    return redo ? entry.depth === depth && entry.undoneAt === this.work.typedEdits() : depth <= entry.depth;
+  }
+
+  /** Undoes the last scene started, or redoes the last one undone, as one more edit of the part. */
+  async travel(redo: boolean): Promise<boolean> {
+    const from = redo ? this.redone : this.undone;
+    const entry = from.pop();
+    if (!entry || entry.branchId !== this.work.current()?.id) return false;
+    if (redo) {
+      const id = await this.work.sceneAction({ kind: 'splitAfter', block: this.writtenBlock(entry.after) }).then((receipt) => receipt?.started ?? null);
+      if (id) this.undone.push({ ...entry, scene: id, undoneAt: undefined });
+      return id !== null;
+    }
+    const scene = this.open().find((one) => one.id === entry.scene);
+    if (!scene || !(await this.join(scene.index))) return false;
+    this.redone.push({ ...entry, undoneAt: this.work.typedEdits() });
+    return true;
+  }
+
+  /**
+   * Takes a scene break away: the scene joins the one before it, which keeps its data. When only the later
+   * scene has data it goes to the earlier one first; when both have, the author is asked (`pendingRemoval`).
+   */
+  async remove(index: number, confirmed = false): Promise<boolean> {
+    const scenes = this.open();
+    const later = scenes.find((scene) => scene.index === index);
+    const earlier = scenes.find((scene) => scene.index === index - 1);
+    if (!later || !earlier) return false;
+    const both = hasSceneData(later) && hasSceneData(earlier);
+    if (both && !confirmed) {
+      this.pendingRemoval.set(index);
+      return false;
+    }
+    this.pendingRemoval.set(null);
+    if (hasSceneData(later) && !both && !(await this.save(earlier.index, dataOf(later)))) return false;
+    return this.join(index);
+  }
+
+  /** Takes away the scene break that is the block `blockId`. */
+  async removeBreak(blockId: string, confirmed = false): Promise<boolean> {
+    const scene = sceneOpenedBy(this.open(), blockId);
+    return scene ? this.remove(scene.index, confirmed) : false;
   }
 
   /** Joins a scene to the one before it. */

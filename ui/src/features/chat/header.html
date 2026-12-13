@@ -1,5 +1,5 @@
-<span class="title">{{ title() }}</span>
-<ki-button id="chat-conversations" class="pick" variant="quaternary" size="sm" [attr.aria-label]="copy.pick">
+<span class="title" [attr.title]="title()">{{ title() }}</span>
+<ki-button id="chat-conversations" class="pick" variant="quaternary" size="sm" [attr.aria-label]="copy.pick" [attr.title]="title()">
   <span class="pick-title">{{ title() }}</span><ki-icon slot="end" name="chevron-down" />
 </ki-button>
 <ki-menu anchor="chat-conversations" placement="bottom-start" [label]="copy.conversations" (ki-select)="picked($event)">

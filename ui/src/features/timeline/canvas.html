@@ -25,8 +25,14 @@
     <p class="vv-eyebrow caption telling">{{ copy.telling }} <span class="vv-meta">{{ copy.tellingHint }}</span></p>
     @if (drawing().scenesCaptionY; as top) {
       <p class="vv-eyebrow caption scenes" [style.top.px]="top">{{ scenesCopy.scenes }} <span class="vv-meta">{{ scenesCopy.scenesHint }}</span></p>
+      @if (drawing().scenes.length === 0) {
+        <p class="vv-meta caption-none" role="status" [style.top.px]="top + 28">{{ scenesCopy.scenesNone }}</p>
+      }
     }
     <p class="vv-eyebrow caption threads" [style.top.px]="drawing().threadsCaptionY">{{ copy.threads }} <span class="vv-meta">{{ copy.threadsHint }}</span></p>
+    @if (drawing().threads.length === 0) {
+      <p class="vv-meta caption-none" role="status" [style.top.px]="drawing().threadsCaptionY + 28">{{ copy.threadsNone }}</p>
+    }
 
     @if (bare()) {
       <div class="story-empty-row">

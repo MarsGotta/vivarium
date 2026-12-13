@@ -17,7 +17,8 @@ import {
 import { makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
 import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
 
-const TASKS = ['Chat', 'Borrador', 'Revisión', 'Consistencia', 'Cierre de ciclo', 'Migración'];
+// presence-7: «Comprobar quién está» is the seventh task of «Modelos y salud».
+const TASKS = ['Chat', 'Borrador', 'Revisión', 'Consistencia', 'Cierre de ciclo', 'Migración', 'Comprobar quién está'];
 
 function seedSettings(space, settings) {
   const file = path.join(space, SETTINGS_FILE);
@@ -42,10 +43,10 @@ async function withApp({ codex = false, codexState = 'connected', proposals = []
   }
 }
 
-test('settings-1 · Settings lists the six tasks with Claude, and only what works', () => withApp({}, async ({ browser }) => {
+test('settings-1 · Settings lists the seven tasks with Claude, and only what works', () => withApp({}, async ({ browser }) => {
   await waitForLibrary(browser);
   await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
-  assert.deepEqual(await sections(browser), ['Conexiones', 'Modelos y salud', 'Voz', 'Dictado', 'Ortografía', 'Apariencia', 'Espacio de autoría']);
+  assert.deepEqual(await sections(browser), ['Conexiones', 'Modelos y salud', 'Voz', 'Skills', 'Dictado', 'Ortografía', 'Tipos', 'Apariencia', 'Espacio de autoría']);
   // Owner decision of 2026-12-11: the Voz section holds «Pulir mi voz», which the app already has.
   const tasks = await loadedModels(browser);
   assert.deepEqual(tasks.map(({ task }) => task), TASKS);
@@ -75,9 +76,9 @@ test('settings-2 · with Codex connected consistency goes to it, and a choice is
     await waitForLibrary(browser);
     await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
     const tasks = await loadedModels(browser);
-    assert.deepEqual(tasks.map(({ value }) => value), ['claude', 'claude', 'claude', 'codex', 'claude', 'claude']);
+    assert.deepEqual(tasks.map(({ value }) => value), ['claude', 'claude', 'claude', 'codex', 'claude', 'claude', 'claude']);
     // Owner decision of 2026-12-11: Codex also does the chat and the drafts; the close and the migration are Claude's alone.
-    assert.deepEqual(tasks.map(({ options }) => options), [['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude'], ['Claude']]);
+    assert.deepEqual(tasks.map(({ options }) => options), [['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude'], ['Claude'], ['Claude', 'Codex']]);
 
     const before = snapshot(space);
     await chooseModel(browser, 'Revisión', 'Codex');
@@ -161,7 +162,7 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
   const space = makeReviewSpace();
   const original = bytes(space, PART_2);
   const marked = (browser) => browser.execute(() => [...document.querySelectorAll('[aria-pressed="true"]')].map((button) => button.textContent.trim()));
-  const georgia = (now) => now.family.includes('Georgia') && now.size === '20px' && now.width === '760px';
+  const georgia = (now) => now.family.includes('Georgia') && now.size === '20px' && now.width === 'clamp(680px, 85%, 1040px)';
   let app = await launchApp(space);
   try {
     const { browser } = app;
@@ -171,7 +172,7 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
     await browser.switchToWindow('main');
     await openPart(browser);
     const text = await editorText(browser);
-    assert.deepEqual({ ...text, family: text.family.includes('Literata') }, { family: true, size: '18px', width: '640px' });
+    assert.deepEqual({ ...text, family: text.family.includes('Literata') }, { family: true, size: '18px', width: 'clamp(640px, 70%, 880px)' });
 
     await browser.switchToWindow('settings');
     await press(browser, 'Letra', 'Georgia');

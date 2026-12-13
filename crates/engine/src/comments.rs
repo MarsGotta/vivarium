@@ -324,7 +324,8 @@ fn propose_named(
         .map_err(std::io::Error::other)?;
     let source = String::from_utf8(work.read(relative)?).map_err(std::io::Error::other)?;
     let revision = hash(source.as_bytes());
-    let document = Document::parse(source);
+    let verse = crate::tree::is_verse(work.path(), &relative.to_string_lossy());
+    let document = Document::parse_as(source, verse);
     let prose = CommentProse::new(&document);
     let body_revision = prose_revision(document.body());
     let mut review = Review::read_at(work, branch, &revision)?;
@@ -336,8 +337,13 @@ fn propose_named(
     Ok(comments)
 }
 
-pub(crate) fn check_consistency_quote(source: String, revision: &str, quote: &str) -> bool {
-    let document = Document::parse(source);
+pub(crate) fn check_consistency_quote(
+    source: String,
+    verse: bool,
+    revision: &str,
+    quote: &str,
+) -> bool {
+    let document = Document::parse_as(source, verse);
     prose_revision(document.body()) == revision
         && CommentProse::new(&document).proposal_range(quote).is_some()
 }

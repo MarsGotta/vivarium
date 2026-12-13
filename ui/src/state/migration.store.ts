@@ -2,12 +2,13 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { es, fill } from '../copy/es';
 import type {
   BibleKind, ConflictChoice, ConflictTexts, FileDecision, GroupDecision, GroupKind, Migration, MigrationOffer, MigrationProblem, ReviewStage,
+  SpacePlan,
 } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 import { SpaceStore } from './space.store';
 import { WorkStore } from './work.store';
 
-export type BringInScreen = 'choose' | 'inventory' | 'plan' | 'proposal' | 'applying' | 'interrupted' | 'report';
+export type BringInScreen = 'choose' | 'space' | 'inventory' | 'plan' | 'proposal' | 'applying' | 'interrupted' | 'report';
 
 /** Bringing in the author's existing folder: the offers in the library and the steps of the screen that does it. */
 @Injectable({ providedIn: 'root' })
@@ -25,6 +26,10 @@ export class MigrationStore {
   readonly notice = signal<string | null>(null);
   readonly problem = signal<MigrationProblem | null>(null);
   readonly busy = signal(false);
+  /** The plan of the whole space, while the author is going through it. */
+  readonly plan = signal<SpacePlan | null>(null);
+  /** How many works of the space are not the folder in the author's own format. */
+  readonly others = signal(0);
 
   constructor() {
     this.engine.onMigrationChanged((folder) => void this.changed(folder)).catch(() => undefined);
@@ -35,7 +40,11 @@ export class MigrationStore {
   /** The conversions that were cut off. */
   readonly stopped = computed(() => this.offers().filter((offer) => offer.stage === 'interrupted'));
 
+  /** Whether there is something to bring in: a folder in the author's own format, or other works of the space. */
+  readonly available = computed(() => this.candidates().length > 0 || this.others() > 0);
+
   readonly screen = computed<BringInScreen>(() => {
+    if (this.plan() !== null && this.view() === null) return 'space';
     const view = this.view();
     if (!view) return 'choose';
     if (view.stage === 'applying') return 'applying';
@@ -59,15 +68,94 @@ export class MigrationStore {
     } catch {
       this.offers.set([]);
     }
+    try {
+      this.others.set((await this.engine.spacePlan()).works.filter((work) => work.how !== 'novel').length);
+    } catch {
+      this.others.set(0);
+    }
   }
 
-  /** Opens the screen: on the only folder that can be brought in, or on the list of them. */
+  /** Opens the screen: on the plan of the space when it holds more than the folder in the author's own format, on the only folder that can be brought in, or on the list of them. */
   async start(): Promise<void> {
     await this.refresh();
     this.open.set(true);
+    if (this.others() > 0 && (await this.loadPlan())) {
+      this.view.set(null);
+      this.folder.set(null);
+      return;
+    }
     const candidates = this.candidates();
     if (candidates.length === 1 && candidates[0]) await this.show(candidates[0].folder);
     else this.view.set(null);
+  }
+
+  /** Reads the plan of the whole space, and shows it. */
+  private async loadPlan(): Promise<boolean> {
+    try {
+      this.plan.set(await this.engine.spacePlan());
+      return true;
+    } catch {
+      this.plan.set(null);
+      this.notice.set(es.bringIn.failed);
+      return false;
+    }
+  }
+
+  private async decideInPlan(decide: () => Promise<void>): Promise<boolean> {
+    this.notice.set(null);
+    try {
+      await decide();
+      this.plan.set(await this.engine.spacePlan());
+      return true;
+    } catch {
+      this.notice.set(es.bringIn.failed);
+      return false;
+    }
+  }
+
+  setSpaceName(name: string): Promise<boolean> {
+    return this.decideInPlan(() => this.engine.setSpaceName(name));
+  }
+
+  setWorkTitle(source: string, title: string): Promise<boolean> {
+    return this.decideInPlan(() => this.engine.setWorkTitle(source, title));
+  }
+
+  setWorkKit(source: string, kit: string | null): Promise<boolean> {
+    return this.decideInPlan(() => this.engine.setWorkKit(source, kit));
+  }
+
+  setWorkIncluded(source: string, included: boolean): Promise<boolean> {
+    return this.decideInPlan(() => this.engine.setWorkIncluded(source, included));
+  }
+
+  decideDuplicate(first: string, second: string, decision: string | null): Promise<boolean> {
+    return this.decideInPlan(() => this.engine.decideDuplicate(first, second, decision));
+  }
+
+  /** The author confirmed the plan: the space is named, the works made of texts are converted, and the folder in her own format goes on. */
+  async confirmPlan(): Promise<void> {
+    if (this.busy() || !this.plan()?.ready) return;
+    this.busy.set(true);
+    this.notice.set(null);
+    this.problem.set(null);
+    try {
+      const problem = await this.engine.bringInSpace();
+      if (problem) {
+        this.problem.set(problem);
+        return;
+      }
+      this.plan.set(null);
+      await this.space.load();
+      await this.refresh();
+      const candidates = this.candidates().filter((offer) => offer.stage === 'ready' || offer.stage === 'proposal');
+      if (candidates.length === 1 && candidates[0]) await this.show(candidates[0].folder);
+      else if (candidates.length === 0) await this.close();
+    } catch {
+      this.notice.set(es.bringIn.failed);
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   async show(folder: string): Promise<void> {
@@ -94,6 +182,7 @@ export class MigrationStore {
 
   async close(): Promise<void> {
     this.open.set(false);
+    this.plan.set(null);
     this.folder.set(null);
     this.view.set(null);
     await this.refresh();

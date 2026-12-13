@@ -14,7 +14,7 @@ use vivarium_core::{Kit, RootHeader, Status, StoryClock, normalize_name, split};
 
 use super::{MapGroup, Mentions, Scope};
 use crate::{
-    EngineError, LevelInfo, RootSummary,
+    EngineError, RootSummary, TypeInfo,
     kit::{StoryConfig, matches_kit, story},
     roots::{RootNames, root_sources},
     store::{Directory, index::Cache},
@@ -110,7 +110,7 @@ pub struct Timeline {
     pub groups: Vec<MapGroup>,
     pub group_id: Option<String>,
     pub suggested_group: Option<String>,
-    pub group_level: Option<LevelInfo>,
+    pub group_level: Option<TypeInfo>,
     /// Whether the work's kit tells time at all.
     pub supported: bool,
 }
@@ -181,7 +181,7 @@ pub(crate) fn read_timeline(
     timeline.groups = scope.options(&mentioned);
     timeline.group_id = group_id.map(str::to_owned);
     timeline.suggested_group = scope.suggested();
-    timeline.group_level = scope.level.map(LevelInfo::from);
+    timeline.group_level = scope.level.map(TypeInfo::from);
     Ok(timeline)
 }
 

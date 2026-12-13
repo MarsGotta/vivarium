@@ -5,24 +5,31 @@ use std::{borrow::Cow, fs, path::Path, sync::OnceLock};
 
 use serde::Deserialize;
 use vivarium_core::{
-    BibleHint, BringIn, Gender, GraphType, Kit, Level, Numerals, OpeningWord, RetiredWords,
-    StoryVocabulary, split, yaml_text,
+    BibleHint, BringIn, Gender, GraphType, Kit, LegacyMark, NodeType, Numbering, NumberingMode,
+    Numerals, RetiredWords, StoryVocabulary, split, yaml_text,
 };
 
 use crate::comments::CommentLabel;
 use crate::error::EngineError;
 use crate::payload::{ReviewLens, RootType};
 
-const LONG_FORM_NARRATIVE: &str = include_str!("../kits/long-form-narrative.json");
+/// The kits Vivarium ships, as data: the first is the one a work without a kit is read as.
+const KIT_SOURCES: [&str; 3] = [
+    include_str!("../kits/long-form-narrative.json"),
+    include_str!("../kits/poetry.json"),
+    include_str!("../kits/short-prose.json"),
+];
 
 pub(crate) fn matches_kit(front: &str, kit: &Kit) -> bool {
     yaml_text(front, "x-vivarium-kit").is_some_and(|id| id.trim() == kit.id)
 }
 
-#[derive(Deserialize)]
+/// How a kit prepares a part and keeps the author's practice. Only the practice is every kit's: what a
+/// kit has no use for (a plan, relationships, who knows what) is left out of its file and reads empty.
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PreparationConfig {
-    pub(crate) plan_level: String,
+    #[serde(default)]
     pub(crate) plan_label: String,
     pub(crate) practice_guide: String,
     /// The heading of the guide whose first paragraph says what the author practises now.
@@ -33,15 +40,20 @@ pub(crate) struct PreparationConfig {
     pub(crate) practice_log_title: String,
     /// What a new guide holds when the author asks for one.
     pub(crate) practice_seed: String,
+    #[serde(default)]
     pub(crate) relationship_members: String,
+    #[serde(default)]
     pub(crate) relationship_label: String,
+    #[serde(default)]
     pub(crate) knowledge: String,
+    #[serde(default)]
     pub(crate) knowledge_columns: Vec<String>,
+    #[serde(default)]
     pub(crate) unaware: String,
 }
 
 /// How the publish dialog words the facts a part establishes, as the kit writes them.
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PublishFacts {
     /// A root known by someone since the part; `{who}` and `{what}` are the two roots' names.
@@ -122,16 +134,62 @@ pub(crate) struct DecisionsConfig {
     /// The key of the state, and the words that say the decision itself was retired.
     pub(crate) state: String,
     pub(crate) retired_states: Vec<String>,
+    /// How the notebook that holds the decisions keeps its entries.
+    #[serde(skip)]
+    pub(crate) notebook: NotebookConfig,
 }
 
 pub(crate) fn decisions(kit: &Kit) -> Option<DecisionsConfig> {
-    let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).ok()?;
-    (file.id == kit.id).then_some(file.decisions).flatten()
+    let file = file_of(kit)?;
+    let mut config = file.decisions.clone()?;
+    config.notebook = file.notebook.clone().unwrap_or_default();
+    Some(config)
 }
 
+/// How the kit keeps the work's notebook: the keys every entry shares and the kinds it adds to the two
+/// every work has, decisions and revisions.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NotebookConfig {
+    /// The key of the day an entry is about.
+    pub(crate) date: String,
+    /// The key of the branch an entry is about.
+    pub(crate) about: String,
+    /// The kinds the kit adds.
+    pub(crate) kinds: Vec<NotebookKindFile>,
+}
+
+/// A kind of notebook entry a kit adds.
+#[derive(Clone, Deserialize)]
+pub(crate) struct NotebookKindFile {
+    pub(crate) id: String,
+    /// The OKF type of its entries.
+    #[serde(rename = "type")]
+    pub(crate) type_id: String,
+    /// The folder under `notebook/`.
+    pub(crate) folder: String,
+    /// The name of the section, in the author's language.
+    pub(crate) label: String,
+    /// What the section keeps, in a line.
+    pub(crate) hint: String,
+    /// Whether the section also shows the roots that declare who knows what, which stay where they are.
+    #[serde(default)]
+    pub(crate) ledger: bool,
+}
+
+impl Default for NotebookConfig {
+    fn default() -> Self {
+        Self {
+            date: "x-vivarium-date".to_owned(),
+            about: "x-vivarium-about".to_owned(),
+            kinds: Vec::new(),
+        }
+    }
+}
+
+/// The kit's words about the story's own time, when it tells one.
 pub(crate) fn story(kit: &Kit) -> Option<StoryConfig> {
-    let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).ok()?;
-    (file.id == kit.id).then_some(file.story).flatten()
+    file_of(kit)?.story.clone()
 }
 
 /// How the kit writes scenes: the scene break it gives a part and the kinds of scene it names.
@@ -168,8 +226,6 @@ impl Default for ScenesConfig {
 #[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct SceneTimeline {
-    /// The level whose files say where they start, and which the work gives a span of days.
-    pub(crate) span_level: String,
     /// The key of the work's index that says how many days one such level covers.
     pub(crate) span_days_key: String,
     /// The key of the span level's file that says where it starts.
@@ -191,10 +247,8 @@ pub(crate) struct SceneDialogue {
 
 /// The scene break and the scene kinds of a kit; a kit that says nothing uses `* * *` and no kinds.
 pub(crate) fn scenes(kit: &Kit) -> ScenesConfig {
-    serde_json::from_str::<KitFile>(LONG_FORM_NARRATIVE)
-        .ok()
-        .filter(|file| file.id == kit.id)
-        .and_then(|file| file.scenes)
+    file_of(kit)
+        .and_then(|file| file.scenes.clone())
         .unwrap_or_default()
 }
 
@@ -229,24 +283,30 @@ impl Default for FunctionsConfig {
 
 /// The kit's words about character function; a kit that says nothing has no characters to follow.
 pub(crate) fn functions(kit: &Kit) -> FunctionsConfig {
-    serde_json::from_str::<KitFile>(LONG_FORM_NARRATIVE)
-        .ok()
-        .filter(|file| file.id == kit.id)
-        .and_then(|file| file.functions)
+    file_of(kit)
+        .and_then(|file| file.functions.clone())
         .unwrap_or_default()
 }
 
+/// How the kit words the facts a part establishes, when it keeps any.
 pub(crate) fn publish_facts(kit: &Kit) -> Option<PublishFacts> {
-    let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).ok()?;
-    (file.id == kit.id).then_some(file.publish_facts)
+    file_of(kit)?.publish_facts.clone()
+}
+
+/// «Plan del episodio»: what the plan a node of this type holds is called.
+pub(crate) fn plan_label(kind: &NodeType) -> String {
+    let article = match kind.gender {
+        Gender::Masculine => "del",
+        Gender::Feminine => "de la",
+    };
+    format!("Plan {article} {}", kind.noun)
 }
 
 pub(crate) fn preparation(kit: &Kit) -> Option<PreparationConfig> {
-    let file: KitFile = serde_json::from_str(LONG_FORM_NARRATIVE).ok()?;
-    (file.id == kit.id).then_some(file.preparation)
+    Some(file_of(kit)?.preparation.clone())
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct KitFile {
     description: String,
@@ -256,16 +316,19 @@ struct KitFile {
     forms: Vec<FormFile>,
     id: String,
     name: String,
-    levels: Vec<LevelFile>,
-    publishable_level: Option<String>,
+    types: Vec<TypeFile>,
     root_types: Vec<RootType>,
     preparation: PreparationConfig,
     #[serde(default)]
-    publish_facts: PublishFacts,
+    publish_facts: Option<PublishFacts>,
+    #[serde(default)]
     story: Option<StoryConfig>,
     #[serde(default)]
     scenes: Option<ScenesConfig>,
+    #[serde(default)]
     decisions: Option<DecisionsConfig>,
+    #[serde(default)]
+    notebook: Option<NotebookConfig>,
     #[serde(default)]
     functions: Option<FunctionsConfig>,
     review_lenses: Vec<ReviewCriterion>,
@@ -275,14 +338,17 @@ struct KitFile {
 }
 
 /// How the kit recognizes the author's existing folder, as the kit file writes it.
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct BringInFile {
-    opening_words: Vec<OpeningFile>,
     where_we_are: Vec<String>,
     status_columns: Vec<String>,
     chapter_columns: Vec<String>,
     published_words: Vec<String>,
+    approved_words: Vec<String>,
+    scheduled_words: Vec<String>,
+    part_columns: Vec<String>,
+    date_columns: Vec<String>,
     guide_words: Vec<String>,
     note_labels: Vec<String>,
     bible_hints: Vec<HintFile>,
@@ -296,40 +362,53 @@ struct BringInFile {
     retired: RetiredFile,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct RetiredFile {
     files: Vec<String>,
     phrase_keys: Vec<String>,
     reason_keys: Vec<String>,
     since_keys: Vec<String>,
+    who_keys: Vec<String>,
+    until_keys: Vec<String>,
     now_keys: Vec<String>,
+    kind_keys: Vec<String>,
+    kind_labels: Vec<KindFile>,
+    kind_hints: Vec<KindFile>,
+    default_kind: String,
+    months: Vec<String>,
 }
 
-#[derive(Deserialize)]
-struct OpeningFile {
-    word: String,
-    level: String,
-    file: String,
+#[derive(Clone, Deserialize)]
+struct KindFile {
+    kind: String,
+    words: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct HintFile {
     words: Vec<String>,
     kind: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct GraphFile {
     words: Vec<String>,
     root: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct FolderFile {
     #[serde(rename = "type")]
     kind: String,
     folder: String,
+}
+
+fn kind_words(file: KindFile) -> vivarium_core::KindWords {
+    vivarium_core::KindWords {
+        kind: file.kind,
+        words: file.words,
+    }
 }
 
 impl From<RetiredFile> for RetiredWords {
@@ -339,7 +418,14 @@ impl From<RetiredFile> for RetiredWords {
             phrase_keys: file.phrase_keys,
             reason_keys: file.reason_keys,
             since_keys: file.since_keys,
+            who_keys: file.who_keys,
+            until_keys: file.until_keys,
             now_keys: file.now_keys,
+            kind_keys: file.kind_keys,
+            kind_labels: file.kind_labels.into_iter().map(kind_words).collect(),
+            kind_hints: file.kind_hints.into_iter().map(kind_words).collect(),
+            default_kind: file.default_kind,
+            months: file.months,
         }
     }
 }
@@ -347,19 +433,14 @@ impl From<RetiredFile> for RetiredWords {
 impl From<BringInFile> for BringIn {
     fn from(file: BringInFile) -> Self {
         BringIn {
-            opening_words: file
-                .opening_words
-                .into_iter()
-                .map(|opening| OpeningWord {
-                    word: opening.word,
-                    level: opening.level,
-                    file: opening.file,
-                })
-                .collect(),
             where_we_are: file.where_we_are,
             status_columns: file.status_columns,
             chapter_columns: file.chapter_columns,
             published_words: file.published_words,
+            approved_words: file.approved_words,
+            scheduled_words: file.scheduled_words,
+            part_columns: file.part_columns,
+            date_columns: file.date_columns,
             guide_words: file.guide_words,
             note_labels: file.note_labels,
             bible_hints: file
@@ -401,6 +482,7 @@ pub(crate) struct VoiceKind {
     pub(crate) name: String,
 }
 
+#[derive(Clone)]
 pub(crate) struct KitData {
     pub(crate) kit: Kit,
     pub(crate) root_types: Vec<RootType>,
@@ -424,123 +506,320 @@ pub(crate) struct ReviewCriterion {
 struct FormFile {
     #[serde(flatten)]
     choice: crate::WorkForm,
-    first_level: String,
-    publishes_branches: bool,
+    top_types: Vec<String>,
+    publishes: bool,
 }
 
-#[derive(Deserialize)]
-struct LevelFile {
-    id: String,
-    label: String,
-    noun: String,
-    plural: String,
-    gender: GenderFile,
-    numerals: NumeralsFile,
-    compact_label: Option<String>,
+/// A type as the kit file, or a work's own file of types, writes it.
+#[derive(Clone, Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TypeFile {
+    pub(crate) id: String,
+    pub(crate) label: String,
+    pub(crate) noun: String,
+    pub(crate) plural: String,
+    pub(crate) gender: GenderFile,
+    #[serde(default)]
+    pub(crate) compact_label: Option<String>,
+    #[serde(default)]
+    pub(crate) numbering: NumberingFile,
+    #[serde(default)]
+    pub(crate) publishable: bool,
+    #[serde(default)]
+    pub(crate) holds_plan: bool,
+    #[serde(default)]
+    pub(crate) spans_days: bool,
+    #[serde(default)]
+    pub(crate) groups: bool,
+    #[serde(default)]
+    pub(crate) has_scenes: bool,
+    #[serde(default)]
+    pub(crate) verse: bool,
+    #[serde(default)]
+    pub(crate) children: Vec<String>,
+    #[serde(default)]
+    pub(crate) bring_in_words: Vec<String>,
+    #[serde(default)]
+    pub(crate) legacy: Option<LegacyFile>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LegacyFile {
+    pub(crate) from: String,
+    #[serde(default)]
+    pub(crate) file_prefix: Option<String>,
+    #[serde(default)]
+    pub(crate) labelled_order: Option<u32>,
+}
+
+#[derive(Clone, Copy, Deserialize, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
-enum GenderFile {
+pub(crate) enum GenderFile {
     Masculine,
     Feminine,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Default, Deserialize, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
-enum NumeralsFile {
+pub(crate) enum NumeralsFile {
+    #[default]
     Arabic,
     RomanParenthesized,
 }
 
-pub(crate) fn new_tree_choice() -> Result<crate::KitChoice, EngineError> {
-    let file = kit_file()?;
-    Ok(crate::KitChoice {
-        id: file.id,
-        name: file.name,
-        description: file.description,
-        introduction: file.introduction,
-        opening_question: file.opening_question,
-        default_form: file.default_form,
-        forms: file.forms.into_iter().map(|form| form.choice).collect(),
-    })
+#[derive(Clone, Copy, Default, Deserialize, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum ModeFile {
+    #[default]
+    None,
+    Siblings,
+    Work,
 }
 
+#[derive(Clone, Copy, Default, Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NumberingFile {
+    #[serde(default)]
+    pub(crate) mode: ModeFile,
+    #[serde(default)]
+    pub(crate) numerals: NumeralsFile,
+}
+
+/// What the new-work screen offers for each kit: its words, its forms and its root types.
+pub(crate) fn new_tree_choices() -> Result<Vec<crate::KitChoice>, EngineError> {
+    Ok(kit_files()?
+        .iter()
+        .map(|file| crate::KitChoice {
+            id: file.id.clone(),
+            name: file.name.clone(),
+            description: file.description.clone(),
+            introduction: file.introduction.clone(),
+            opening_question: file.opening_question.clone(),
+            default_form: file.default_form.clone(),
+            forms: file.forms.iter().map(|form| form.choice.clone()).collect(),
+            root_types: file.root_types.clone(),
+        })
+        .collect())
+}
+
+/// The kit that has the id the front matter of a work's `index.md` names, when Vivarium knows it.
+pub(crate) fn by_front(front: &str) -> Option<&'static KitData> {
+    let id = yaml_text(front, "x-vivarium-kit")?;
+    kit_data(id.trim())
+}
+
+/// The kit of the work at `work`, when its `index.md` names one Vivarium knows.
+pub(crate) fn of_work(work: &Path) -> Option<&'static KitData> {
+    let source = fs::read_to_string(work.join("index.md")).ok()?;
+    by_front(split(&source).front)
+}
+
+/// The kit with identifier `id`.
+pub(crate) fn kit_data(id: &str) -> Option<&'static KitData> {
+    registry().iter().find(|data| data.kit.id == id)
+}
+
+/// The kit as one work uses it: its form's preset, and the types the work added or changed.
 pub(crate) fn for_work<'a>(kit: &'a Kit, work: &Path) -> Cow<'a, Kit> {
     let source = fs::read_to_string(work.join("index.md")).ok();
     let form = source
         .as_deref()
         .and_then(|source| yaml_text(split(source).front, "x-vivarium-form"));
-    form.map_or(Cow::Borrowed(kit), |form| for_form(kit, &form))
+    let shaped = form.map_or(Cow::Borrowed(kit), |form| for_form(kit, &form));
+    match fs::read(work.join(WORK_TYPES)) {
+        Ok(bytes) => Cow::Owned(with_work_types(&shaped, &bytes)),
+        Err(_) => shaped,
+    }
 }
 
-fn forms() -> &'static [FormFile] {
-    static FORMS: OnceLock<Vec<FormFile>> = OnceLock::new();
-    FORMS.get_or_init(|| kit_file().map(|file| file.forms).unwrap_or_default())
+/// Where a work keeps the types it added to the kit's or changed in them: plain JSON under `.vivarium/`.
+pub(crate) const WORK_TYPES: &str = ".vivarium/types.json";
+
+/// A work's own file of types.
+#[derive(Default, Deserialize, serde::Serialize)]
+pub(crate) struct WorkTypesFile {
+    #[serde(default)]
+    pub(crate) types: Vec<TypeFile>,
 }
 
-pub(crate) fn form_name(id: &str) -> Option<String> {
-    forms()
-        .iter()
-        .find(|form| form.choice.id == id)
-        .map(|form| form.choice.label.clone())
-}
-
-pub(crate) fn for_form<'a>(kit: &'a Kit, form: &str) -> Cow<'a, Kit> {
-    let choices = forms();
-    let Some(choice) = choices.iter().find(|choice| choice.choice.id == form) else {
-        return Cow::Borrowed(kit);
+/// The kit with the work's types merged over its own by id: one with the id of a kit type replaces it,
+/// the others are added after the kit's. A file that cannot be read changes nothing.
+pub(crate) fn with_work_types(kit: &Kit, bytes: &[u8]) -> Kit {
+    let Ok(file) = serde_json::from_slice::<WorkTypesFile>(bytes) else {
+        return kit.clone();
     };
-    let Some(first) = kit
-        .levels
+    let mut merged = kit.clone();
+    for custom in file.types {
+        if !vivarium_core::valid_type_id(&custom.id) {
+            continue;
+        }
+        let mut kind = node_type(custom);
+        if !merged.publishes {
+            kind.publishable = false;
+        }
+        match merged.types.iter().position(|known| known.id == kind.id) {
+            Some(at) => merged.types[at] = kind,
+            None => merged.types.push(kind),
+        }
+    }
+    merged
+}
+
+/// A kit type written back as a file entry.
+pub(crate) fn type_file(kind: &NodeType) -> TypeFile {
+    TypeFile {
+        id: kind.id.clone(),
+        label: kind.label.clone(),
+        noun: kind.noun.clone(),
+        plural: kind.plural.clone(),
+        gender: match kind.gender {
+            Gender::Masculine => GenderFile::Masculine,
+            Gender::Feminine => GenderFile::Feminine,
+        },
+        compact_label: kind.compact_label.clone(),
+        numbering: NumberingFile {
+            mode: match kind.numbering.mode {
+                NumberingMode::None => ModeFile::None,
+                NumberingMode::Siblings => ModeFile::Siblings,
+                NumberingMode::Work => ModeFile::Work,
+            },
+            numerals: match kind.numbering.numerals {
+                Numerals::Arabic => NumeralsFile::Arabic,
+                Numerals::RomanParenthesized => NumeralsFile::RomanParenthesized,
+            },
+        },
+        publishable: kind.publishable,
+        holds_plan: kind.holds_plan,
+        spans_days: kind.spans_days,
+        groups: kind.groups,
+        has_scenes: kind.has_scenes,
+        verse: kind.verse,
+        children: kind.children.clone(),
+        bring_in_words: kind.bring_in_words.clone(),
+        legacy: kind.legacy.as_ref().map(|legacy| LegacyFile {
+            from: legacy.from.clone(),
+            file_prefix: legacy.file_prefix.clone(),
+            labelled_order: legacy.labelled_order,
+        }),
+    }
+}
+
+/// The form a work of the kit `kit` made of a folder of texts starts with: the kit's default.
+pub(crate) fn collection_form(kit: &str) -> Option<String> {
+    file_by_id(kit).map(|file| file.default_form.clone())
+}
+
+/// The form of the kit `kit` that holds one text and nothing else: the one with a single top type.
+pub(crate) fn single_form(kit: &str) -> Option<String> {
+    file_by_id(kit)?
+        .forms
         .iter()
-        .position(|level| level.id == choice.first_level)
+        .find(|form| form.top_types.len() == 1)
+        .map(|form| form.choice.id.clone())
+}
+
+/// The name of the form `form` of the kit `kit`, as the author sees it.
+pub(crate) fn form_name(kit: &str, form: &str) -> Option<String> {
+    file_by_id(kit)?
+        .forms
+        .iter()
+        .find(|choice| choice.choice.id == form)
+        .map(|choice| choice.choice.label.clone())
+}
+
+/// The kit as a form shapes it: the types it suggests at the top, and whether the work publishes
+/// node by node. The form never removes a type: every node of the work keeps the type it says.
+pub(crate) fn for_form<'a>(kit: &'a Kit, form: &str) -> Cow<'a, Kit> {
+    let Some(choice) =
+        file_of(kit).and_then(|file| file.forms.iter().find(|choice| choice.choice.id == form))
     else {
         return Cow::Borrowed(kit);
     };
-    if first == 0 && choice.publishes_branches {
-        return Cow::Borrowed(kit);
-    }
     let mut shaped = kit.clone();
-    shaped.levels.drain(..first);
-    if !choice.publishes_branches {
-        shaped.publishable_level = None;
+    shaped.top_types.clone_from(&choice.top_types);
+    shaped.publishes = choice.publishes;
+    if !choice.publishes {
+        for kind in &mut shaped.types {
+            kind.publishable = false;
+        }
     }
     Cow::Owned(shaped)
 }
 
-fn kit_file() -> Result<KitFile, EngineError> {
-    serde_json::from_str(LONG_FORM_NARRATIVE)
+/// The files of the kits Vivarium ships, read once.
+fn kit_files() -> Result<&'static [KitFile], EngineError> {
+    static FILES: OnceLock<Result<Vec<KitFile>, String>> = OnceLock::new();
+    FILES
+        .get_or_init(|| {
+            KIT_SOURCES
+                .iter()
+                .map(|source| serde_json::from_str(source).map_err(|error| error.to_string()))
+                .collect()
+        })
+        .as_ref()
+        .map(Vec::as_slice)
         .map_err(|error| EngineError::Invalid(format!("the kit file: {error}")))
 }
 
-/// The kit every work uses in this version: «Narrativa larga», the long-form narrative kit.
+fn file_by_id(id: &str) -> Option<&'static KitFile> {
+    kit_files().ok()?.iter().find(|file| file.id == id)
+}
+
+/// The file the kit was read from.
+fn file_of(kit: &Kit) -> Option<&'static KitFile> {
+    file_by_id(&kit.id)
+}
+
+/// Every kit Vivarium ships, with what each brings. The first is the one a work with no kit is read as.
+pub(crate) fn registry() -> &'static [KitData] {
+    static KITS: OnceLock<Vec<KitData>> = OnceLock::new();
+    KITS.get_or_init(|| kit_files().unwrap_or_default().iter().map(data).collect())
+}
+
+/// The kit every work without a kit of its own is read as: «Narrativa larga», the long-form narrative kit.
 pub(crate) fn default_kit() -> Result<KitData, EngineError> {
-    let file = kit_file()?;
+    kit_files()?;
+    registry()
+        .first()
+        .cloned()
+        .ok_or_else(|| EngineError::Invalid("the kit file: no kit".to_owned()))
+}
+
+fn data(file: &KitFile) -> KitData {
     let kit = Kit {
-        id: file.id,
-        name: file.name,
-        levels: file.levels.into_iter().map(level).collect(),
-        publishable_level: file.publishable_level,
+        id: file.id.clone(),
+        name: file.name.clone(),
+        types: file.types.iter().cloned().map(node_type).collect(),
+        top_types: forms_default_top(&file.forms, &file.default_form),
+        publishes: true,
         bring_in: BringIn {
             voice_kind: file.voice.id.clone(),
             voice_name: file.voice.name.clone(),
             practice_path: file.preparation.practice_guide.clone(),
             practice_now: file.preparation.practice_now.clone(),
             practice_seed: file.preparation.practice_seed.clone(),
-            ..file.bring_in.into()
+            ..file.bring_in.clone().into()
         },
     };
-    Ok(KitData {
+    KitData {
         kit,
-        root_types: file.root_types,
-        review_lenses: file.review_lenses,
-        voice: file.voice,
-    })
+        root_types: file.root_types.clone(),
+        review_lenses: file.review_lenses.clone(),
+        voice: file.voice.clone(),
+    }
 }
 
-fn level(file: LevelFile) -> Level {
-    Level {
+fn forms_default_top(forms: &[FormFile], default: &str) -> Vec<String> {
+    forms
+        .iter()
+        .find(|form| form.choice.id == default)
+        .map(|form| form.top_types.clone())
+        .unwrap_or_default()
+}
+
+pub(crate) fn node_type(file: TypeFile) -> NodeType {
+    NodeType {
         id: file.id,
         label: file.label,
         noun: file.noun,
@@ -550,10 +829,30 @@ fn level(file: LevelFile) -> Level {
             GenderFile::Feminine => Gender::Feminine,
         },
         compact_label: file.compact_label,
-        numerals: match file.numerals {
-            NumeralsFile::Arabic => Numerals::Arabic,
-            NumeralsFile::RomanParenthesized => Numerals::RomanParenthesized,
+        numbering: Numbering {
+            mode: match file.numbering.mode {
+                ModeFile::None => NumberingMode::None,
+                ModeFile::Siblings => NumberingMode::Siblings,
+                ModeFile::Work => NumberingMode::Work,
+            },
+            numerals: match file.numbering.numerals {
+                NumeralsFile::Arabic => Numerals::Arabic,
+                NumeralsFile::RomanParenthesized => Numerals::RomanParenthesized,
+            },
         },
+        publishable: file.publishable,
+        holds_plan: file.holds_plan,
+        spans_days: file.spans_days,
+        groups: file.groups,
+        has_scenes: file.has_scenes,
+        verse: file.verse,
+        children: file.children,
+        bring_in_words: file.bring_in_words,
+        legacy: file.legacy.map(|legacy| LegacyMark {
+            from: legacy.from,
+            file_prefix: legacy.file_prefix,
+            labelled_order: legacy.labelled_order,
+        }),
     }
 }
 

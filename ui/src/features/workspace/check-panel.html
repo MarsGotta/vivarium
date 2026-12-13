@@ -48,6 +48,7 @@
   @if (copyeditShown()) {
     <vv-copyedit-phase />
   }
+  <vv-presence-check framed [scope]="presenceScope()" />
 </div>
 @if (publishable()) {
   <div class="check-end">

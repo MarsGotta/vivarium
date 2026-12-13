@@ -29,7 +29,7 @@ function assertNewPart(space, rel, order) {
   assert.equal(fields['x-vivarium-level'], 'part', `${rel} has "x-vivarium-level" part`);
   assert.equal(fields.status, 'draft', `${rel} has status "draft"`);
   assert.equal(fields['x-vivarium-order'], String(order), `${rel} has "x-vivarium-order" ${order}`);
-  assert.ok((fields.title ?? '').trim().length > 0, `${rel} has a title: ${frontMatter}`);
+  assert.equal(fields.title, undefined, `${rel} has no title: it is the author's to give (owner decision 2026-12-12): ${frontMatter}`);
   assert.match(body, /^\s*$/, `${rel} has no prose: ${JSON.stringify(body)}`);
 }
 

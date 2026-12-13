@@ -80,13 +80,13 @@ pub(super) fn space() -> Result<tempfile::TempDir, Box<dyn Error>> {
 
 fn branch(level: &str, order: u32, status: &str) -> String {
     format!(
-        "---\ntype: Branch\nx-vivarium-level: {level}\ntitle: \"{level} {order}\"\nstatus: {status}\nx-vivarium-order: {order}\n---\n\nGuía de la rama.\n"
+        "---\ntype: Branch\nx-vivarium-level: {level}\nstatus: {status}\nx-vivarium-order: {order}\n---\n\nGuía de la rama.\n"
     )
 }
 
 fn part(order: u32, status: &str, prose: &str) -> String {
     format!(
-        "---\ntype: Branch\nx-vivarium-level: part\ntitle: \"Parte {order}\"\nstatus: {status}\nx-vivarium-order: {order}\n---{prose}"
+        "---\ntype: Branch\nx-vivarium-level: part\nstatus: {status}\nx-vivarium-order: {order}\n---{prose}"
     )
 }
 
@@ -359,9 +359,12 @@ fn check_listing(listed: &str) -> Test {
     );
     let branches: Value = serde_json::from_str(listed)?;
     assert_eq!(
-        branches["branches"][0]["status"], "stable",
-        "the episode keeps its own saved status"
+        branches["branches"][0]["status"],
+        Value::Null,
+        "the episode only holds a plan: it is no draft and no published part"
     );
+    assert_eq!(branches["branches"][0]["role"], "plan");
+    assert_eq!(branches["branches"][2]["role"], "text");
     assert_eq!(
         branches["branches"][1]["status"], "draft",
         "the chapter keeps its own saved status"
@@ -821,5 +824,242 @@ async fn tools_3_a_saved_comment_detaches_before_the_editor_first_loads_it() -> 
         "the surviving repeat must not take over"
     );
     assert_eq!(cards[0].comment.quote, QUOTE);
+    Ok(())
+}
+
+// ── the author's skills ───────────────────────────────────────────────────────────────────────────
+
+fn put_skills(space: &Path) -> Test {
+    let skill = space.join("skills/oficio");
+    fs::create_dir_all(skill.join("references"))?;
+    fs::create_dir_all(skill.join("scripts"))?;
+    fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: oficio\ndescription: \"Úsala al escribir o revisar ficción.\"\n---\n\n# Oficio\n\nCada observación lleva su cita.\n",
+    )?;
+    fs::write(
+        skill.join("references/reglas.md"),
+        "Regla 8: cada observación con su cita.\n",
+    )?;
+    fs::write(skill.join("scripts/mantener.rb"), "puts 'no se ejecuta'\n")?;
+    fs::write(space.join("secreto.md"), "fuera de la skill\n")?;
+    symlink(space.join("secreto.md"), skill.join("references/fuera.md"))?;
+    Ok(())
+}
+
+/// A review's server of the open work, as an agent connects to it.
+async fn reviewing_client(run: &Run) -> Result<(Client, crate::ai::Running), Box<dyn Error>> {
+    let whole = lock(&run.engine.server)
+        .vivarium
+        .clone()
+        .ok_or("no serving work")?;
+    let reviewing = whole.reviewing(PART_2).ok_or("no review server")?;
+    let running = crate::ai::start(reviewing).ok_or("no server")?;
+    let config = Config {
+        url: format!("http://{}/mcp", running.address),
+        address: running.address,
+        token: running.token.to_string(),
+    };
+    Ok((connect(&config).await?, running))
+}
+
+/// What `list_skills` answers, as the agent reads it.
+async fn listed_skills(client: &Client) -> Result<Value, Box<dyn Error>> {
+    let answer = call(client, "list_skills", json!({})).await?;
+    Ok(serde_json::from_str::<Value>(&text(&answer))?["skills"].clone())
+}
+
+#[tokio::test]
+async fn a_review_is_offered_the_skill_tools_and_they_only_read() -> Test {
+    let run = opened()?;
+    let (client, _server) = reviewing_client(&run).await?;
+    let tools = client.peer().list_tools(None).await?.tools;
+    for name in ["list_skills", "read_skill"] {
+        let tool = tools.iter().find(|tool| tool.name == name).ok_or(name)?;
+        let read_only = tool
+            .annotations
+            .as_ref()
+            .and_then(|notes| notes.read_only_hint);
+        assert_eq!(read_only, Some(true), "{name} does not say it only reads");
+    }
+    assert_eq!(listed_skills(&client).await?, json!([]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_review_reads_the_authors_skills_and_nothing_outside_them() -> Test {
+    let run = opened()?;
+    put_skills(run.space.path())?;
+    let before = files(run.space.path())?;
+    let (client, _server) = reviewing_client(&run).await?;
+    assert_eq!(
+        listed_skills(&client).await?,
+        json!([{
+            "name": "oficio",
+            "kind": "skill",
+            "description": "Úsala al escribir o revisar ficción.",
+            "source": "space",
+            "mode": "whenNeeded"
+        }])
+    );
+    let skill = call(&client, "read_skill", json!({ "name": "oficio" })).await?;
+    assert!(text(&skill).contains("Cada observación lleva su cita."));
+    let path = json!({ "name": "oficio", "path": "references/reglas.md" });
+    let reference = call(&client, "read_skill", path).await?;
+    assert_eq!(text(&reference), "Regla 8: cada observación con su cita.\n");
+    check_skill_refusals(&client).await?;
+    let (after, before) = (files(run.space.path())?, before);
+    assert_eq!(
+        outside_the_cache(after),
+        outside_the_cache(before),
+        "reading a skill wrote nothing"
+    );
+    Ok(())
+}
+
+/// A space whose guides are readable and whose other files are not the chat's to read.
+fn put_guides(space: &Path) -> Test {
+    fs::create_dir_all(space.join("escritura"))?;
+    fs::create_dir_all(space.join("marca"))?;
+    fs::write(
+        space.join("escritura/guia.md"),
+        "Cierra la escena en el gesto.\n",
+    )?;
+    fs::write(
+        space.join("origen.md"),
+        "# Origen\n\nDe dónde sale cada archivo.\n",
+    )?;
+    fs::write(space.join("AGENTS.md"), "# Rio\n\nPara otros agentes.\n")?;
+    fs::write(space.join("marca/guia.md"), "# Marca\n")?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_review_lists_and_reads_the_guides_of_the_craft() -> Test {
+    let run = opened()?;
+    put_guides(run.space.path())?;
+    let (client, _server) = reviewing_client(&run).await?;
+    let listed = listed_skills(&client).await?;
+    let names: Vec<&str> = listed
+        .as_array()
+        .ok_or("a list")?
+        .iter()
+        .filter_map(|skill| skill["name"].as_str())
+        .collect();
+    assert_eq!(names, ["escritura/guia", "origen"]);
+    assert_eq!(listed[0]["kind"], "guide");
+    let guide = call(&client, "read_skill", json!({ "name": "escritura/guia" })).await?;
+    assert_eq!(text(&guide), "Cierra la escena en el gesto.\n");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_review_is_refused_the_files_that_address_other_agents_and_changes_nothing() -> Test {
+    let run = opened()?;
+    put_guides(run.space.path())?;
+    let before = files(run.space.path())?;
+    let (client, _server) = reviewing_client(&run).await?;
+    for name in [
+        "AGENTS",
+        "AGENTS.md",
+        "marca/guia",
+        "../AGENTS",
+        "escritura/../AGENTS",
+    ] {
+        let refused = call(&client, "read_skill", json!({ "name": name })).await?;
+        assert_eq!(refused.is_error, Some(true), "{name}");
+        assert!(!text(&refused).contains("otros agentes"));
+    }
+    assert_eq!(
+        outside_the_cache(files(run.space.path())?),
+        outside_the_cache(before)
+    );
+    Ok(())
+}
+
+/// What a snapshot holds of the space apart from the engine's own `.vivarium/` folders.
+fn outside_the_cache(snapshot: FileSnapshot) -> FileSnapshot {
+    let own = |path: &Path| {
+        path.components()
+            .any(|part| part.as_os_str() == ".vivarium")
+    };
+    snapshot
+        .into_iter()
+        .filter(|(path, _)| !own(path))
+        .collect()
+}
+
+async fn check_skill_refusals(client: &Client) -> Test {
+    for arguments in [
+        json!({ "name": "oficio", "path": "scripts/mantener.rb" }),
+        json!({ "name": "oficio", "path": "../../secreto.md" }),
+        json!({ "name": "oficio", "path": "/etc/hosts" }),
+        json!({ "name": "oficio", "path": "references/fuera.md" }),
+        json!({ "name": "../skills/oficio" }),
+        json!({ "name": "nada" }),
+        json!({ "name": "oficio", "extra": 1 }),
+    ] {
+        let refused = call(client, "read_skill", arguments.clone()).await?;
+        assert_eq!(refused.is_error, Some(true), "{arguments}");
+        assert!(!text(&refused).contains("fuera de la skill"));
+    }
+    Ok(())
+}
+
+async fn refused_names(client: &Client, name: &str) -> Result<Vec<bool>, Box<dyn Error>> {
+    let mut answers = Vec::new();
+    for arguments in [
+        json!({ "name": name }),
+        json!({ "name": name, "path": "references/reglas.md" }),
+    ] {
+        answers.push(call(client, "read_skill", arguments).await?.is_error == Some(true));
+    }
+    Ok(answers)
+}
+
+#[tokio::test]
+async fn a_skill_the_author_turned_off_is_neither_listed_nor_read() -> Test {
+    let run = opened()?;
+    put_skills(run.space.path())?;
+    run.engine
+        .set_skill_mode("oficio", crate::SkillMode::Never)?;
+    let (client, _server) = reviewing_client(&run).await?;
+    assert_eq!(listed_skills(&client).await?, json!([]));
+    assert_eq!(refused_names(&client, "oficio").await?, [true, true]);
+    run.engine
+        .set_skill_mode("oficio", crate::SkillMode::Always)?;
+    assert_eq!(listed_skills(&client).await?[0]["mode"], "always");
+    assert_eq!(refused_names(&client, "oficio").await?, [false, false]);
+    Ok(())
+}
+
+#[test]
+fn the_modes_of_a_skill_are_only_for_the_skills_of_the_space() -> Test {
+    let run = opened()?;
+    put_skills(run.space.path())?;
+    assert_eq!(run.engine.skills()?.len(), 1);
+    assert!(
+        run.engine
+            .set_skill_mode("nada", crate::SkillMode::Never)
+            .is_err()
+    );
+    run.engine
+        .set_skill_mode("oficio", crate::SkillMode::Never)?;
+    assert_eq!(run.engine.skills()?[0].mode, crate::SkillMode::Never);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_work_serving_the_open_comments_offers_no_skills() -> Test {
+    let run = opened()?;
+    put_skills(run.space.path())?;
+    let client = run.client().await?;
+    assert_eq!(client.peer().list_tools(None).await?.tools.len(), 5);
+    assert_eq!(
+        call(&client, "read_skill", json!({ "name": "oficio" }))
+            .await?
+            .is_error,
+        Some(true)
+    );
     Ok(())
 }

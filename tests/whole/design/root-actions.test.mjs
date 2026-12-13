@@ -217,13 +217,13 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
 function seedPicker(space) {
   const episode = 'tidewater/branches/ep3-harvest-festival';
   for (const old of ['ch-02', 'ch-03']) rmSync(path.join(space, episode, old), { recursive: true, force: true });
-  write(space, `${episode}/ch-04/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 4\ntitle: Antes');
-  write(space, `${episode}/ch-04/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable\ntitle: Un recuerdo', 'Iris miraba el mar.');
-  write(space, `${episode}/ch-05-iris/part-2.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 2\nstatus: draft\ntitle: Aparte', 'Theo vio Las cartas.');
-  write(space, `${episode}/ch-06-vacio/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 6\nstatus: draft\ntitle: Vacío');
-  write(space, 'tidewater/branches/ep2-start/branch.md', 'type: Branch\nx-vivarium-level: episode\nx-vivarium-order: 2\ntitle: Inicio', 'El pueblo antes de la fiesta.');
+  write(space, `${episode}/ch-04/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 4\nx-vivarium-number: 4');
+  write(space, `${episode}/ch-04/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable', 'Iris miraba el mar.');
+  write(space, `${episode}/ch-05-iris/part-2.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 2\nstatus: draft', 'Theo vio Las cartas.');
+  write(space, `${episode}/ch-06-vacio/branch.md`, 'type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 6\nx-vivarium-number: 6\nstatus: draft');
+  write(space, 'tidewater/branches/ep2-start/branch.md', 'type: Branch\nx-vivarium-level: episode\nx-vivarium-order: 2\nx-vivarium-number: 2', 'El pueblo antes de la fiesta.');
   for (const order of [1, 2, 3, 4, 5]) {
-    write(space, `tidewater/branches/ep2-start/ch-0${order}/branch.md`, `type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: ${order}\ntitle: Antes`);
-    write(space, `tidewater/branches/ep2-start/ch-0${order}/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable\ntitle: Un recuerdo', 'Iris miraba el mar.');
+    write(space, `tidewater/branches/ep2-start/ch-0${order}/branch.md`, `type: Branch\nx-vivarium-level: chapter\nx-vivarium-order: ${order}\nx-vivarium-number: ${order}`);
+    write(space, `tidewater/branches/ep2-start/ch-0${order}/part-1.md`, 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 1\nstatus: stable', 'Iris miraba el mar.');
   }
 }

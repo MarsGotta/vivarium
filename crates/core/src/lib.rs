@@ -22,23 +22,30 @@ mod functions;
 mod inline;
 mod kit;
 mod knowledge;
+mod labels;
 mod legacy;
 mod lines;
 mod markdown_context;
 mod mentions;
 mod norm;
+mod notebook;
+mod numbering;
 mod numerals;
 mod offsets;
+mod outline;
 mod outputs;
 mod planned;
 mod practice;
 mod preferences;
+mod presence;
 mod proposals;
 mod publish;
 mod publishing;
 mod relation;
 mod retired;
 mod retired_list;
+mod rich;
+mod rich_write;
 mod root_header;
 mod scene_ledger;
 mod scene_time;
@@ -49,12 +56,13 @@ mod style;
 mod voice;
 
 pub use branch::{
-    BranchInfo, Status, new_branch_file, next_order, order_cmp, read_branch, read_branch_header,
-    with_archived, with_name, with_order, with_planned_day, with_scheduled, with_state,
+    BranchInfo, POINT_OF_VIEW, Status, new_branch_file, next_order, order_cmp, point_of_view,
+    read_branch, read_branch_header, recognize, with_archived, with_name, with_number, with_order,
+    with_planned_day, with_point_of_view, with_scheduled, with_state, with_title, with_type,
 };
 pub use bring_in::{
-    Heading, Node, Section, Span, StatusRow, front_field, parse_heading, section_named, sections,
-    split_manuscript, status_table, text_of, type_of,
+    Heading, Node, PartState, Section, Span, StatusRow, front_field, parse_heading, section_named,
+    sections, split_manuscript, status_table, text_of, type_of,
 };
 pub use canon::{
     Canon, CanonError, FOLDER as CANON_FOLDER, Format as CanonFormat, Imported as ImportedCanon,
@@ -67,15 +75,21 @@ pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun};
 pub use document::{Block, BlockKind, Document, Edit};
 pub use draft::insert_draft;
 pub use error::EditError;
-pub use frontmatter::{Split, field, split, yaml_text};
+pub use frontmatter::{
+    Split, adopt_front, extra_front, field, fold_front, leading_len, split, yaml_text,
+};
 pub use functions::{
     MOVES, Move, PartFacts, QuietRun, StalledArc, quiet_runs, read_moves, stalled_arcs, with_moves,
 };
 pub use inline::{Run, parse_runs};
 pub use kit::{
-    BibleHint, BringIn, Gender, GraphType, Kit, Level, Numerals, OpeningWord, RetiredWords,
+    BibleHint, BringIn, Gender, GraphType, KindWords, Kit, LegacyMark, NodeType, Numbering,
+    NumberingMode, Numerals, RetiredWords, valid_type_id,
 };
 pub use knowledge::{Knowledge, knowledge_at};
+pub use labels::{
+    Labels, Marker, Row, marker_after, read_labels, rows_of, section_marker, split_pair,
+};
 pub use legacy::{
     BranchSpec, LegacyPart, RootSpec, after_heading, branch_file, document_file, heading,
     index_file, numbered, read_part, relative, root_file, slug, work_title,
@@ -85,7 +99,10 @@ pub use mentions::{
     Appearance, MentionNames, UnknownName, fold as normalize_name, same_name, unknown_names,
 };
 pub use norm::{Piece, Slip, SlipKind, check};
+pub use notebook::{with_list, with_text as with_entry_text};
+pub use numbering::{NumberingInput, numbers};
 pub use offsets::TextOffsets;
+pub use outline::{OutlineLink, OutlineNode, outline_links, plan_excerpt, word_count};
 pub use outputs::{OutputBlock, html_output, pdf_output};
 pub use planned::{PLANNED, is_iso_date, with_planned};
 pub use practice::{add_practice_entry, new_practice_log, practice_now};
@@ -94,12 +111,17 @@ pub use preferences::{
     new_preferences_file, next_id, preferences, proposal_from, proposals_file, remove_preference,
     replace_preference, rules_for, same_scene,
 };
+pub use presence::{Evidence, Together, Why, scenes_together};
 pub use proposals::{proposal_section, quoted_body_range, splice_quoted_body};
 pub use publish::{is_published, mark_published};
 pub use publishing::PublishingCopy;
 pub use relation::relation_title;
 pub use retired::{RetiredHit, find_retired};
-pub use retired_list::{RetiredEntry, read_retired_list};
+pub use retired_list::{RetiredEntry, classify_retired, day_in, read_retired_list};
+pub use rich::{
+    Align, CodeStyle, HeadStyle, Item, ItemStyle, List, ListKind, ListStyle, Node as RichNode,
+    Quiet, QuoteStyle, RowSource, Table, TableStyle, Text as RichText,
+};
 pub use root_header::{HeaderFault, RootHeader, quote};
 pub use scene_ledger::{
     AliasRule, DialogueRules, FactRule, Ledger, LedgerIssue, Line, Since, Spot, dialogue,

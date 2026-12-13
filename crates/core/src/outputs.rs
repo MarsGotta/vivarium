@@ -6,12 +6,16 @@
 //! that opens with «Nota». The title is the heading that opens the text. What is left is the
 //! author's prose, byte for byte in its words.
 
-use unicode_normalization::UnicodeNormalization;
+mod html;
+mod pdf;
 
 use crate::blocks::fixed_is_prose;
 use crate::inline::publishing_runs;
-use crate::publishing::escape_html;
+use crate::rich::{Item, ListKind, Node};
 use crate::{BlockKind, Document, Run};
+
+pub use html::html_output;
+pub use pdf::pdf_output;
 
 /// One piece of an output.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +24,33 @@ pub enum OutputBlock {
     Paragraph(Vec<Run>),
     /// A break between scenes.
     Rule,
+    /// A heading of level 1 to 6.
+    Heading {
+        /// The level.
+        level: u8,
+        /// The heading's text.
+        runs: Vec<Run>,
+    },
+    /// A quote: the blocks it holds.
+    Quote(Vec<OutputBlock>),
+    /// A list: the blocks each item holds, a paragraph first.
+    List {
+        /// Whether the items are numbered.
+        ordered: bool,
+        /// The number of the first item of a numbered list.
+        start: u32,
+        /// The items.
+        items: Vec<Vec<OutputBlock>>,
+    },
+    /// A table: its header cells and its rows.
+    Table {
+        /// The header cells.
+        header: Vec<Vec<Run>>,
+        /// The body rows, each a list of cells.
+        rows: Vec<Vec<Vec<Run>>>,
+    },
+    /// Code, as it was written.
+    Code(String),
 }
 
 /// The source with every HTML comment taken out, one that spans lines included; a comment that
@@ -82,15 +113,65 @@ impl Document {
             .blocks()
             .iter()
             .enumerate()
-            .filter_map(|(at, block)| output_block(block.kind, clean.text_of(block), at == 0))
+            .filter_map(|(at, block)| {
+                let source = clean.text_of(block);
+                match clean.rich_of(block) {
+                    Some(node) => rich_block(&node, source, at == 0),
+                    None => output_block(block.kind, source, at == 0),
+                }
+            })
             .collect()
     }
+}
+
+/// What a heading, list, quote, table or code block becomes: itself, formatted. The title that opens the text and a quote
+/// that opens with «Nota» never reach an output.
+fn rich_block(node: &Node, source: &str, opening: bool) -> Option<OutputBlock> {
+    match node {
+        Node::Heading { .. } if opening => None,
+        Node::Quote { .. } if is_note(source) => None,
+        _ => Some(from_node(node)),
+    }
+}
+
+fn from_node(node: &Node) -> OutputBlock {
+    match node {
+        Node::Paragraph(text) => OutputBlock::Paragraph(text.runs.clone()),
+        Node::Heading { level, text, .. } => OutputBlock::Heading {
+            level: *level,
+            runs: text.runs.clone(),
+        },
+        Node::List(list) => OutputBlock::List {
+            ordered: list.kind == ListKind::Ordered,
+            start: list.start,
+            items: list.items.iter().map(item_blocks).collect(),
+        },
+        Node::Quote { content, .. } => OutputBlock::Quote(content.iter().map(from_node).collect()),
+        Node::Table(table) => OutputBlock::Table {
+            header: table.header.iter().map(|cell| cell.runs.clone()).collect(),
+            rows: table
+                .rows
+                .iter()
+                .map(|row| row.iter().map(|cell| cell.runs.clone()).collect())
+                .collect(),
+        },
+        Node::Code { text, .. } => OutputBlock::Code(text.trim_end_matches('\n').to_owned()),
+    }
+}
+
+/// The blocks of a list item; a task item opens with its box.
+fn item_blocks(item: &Item) -> Vec<OutputBlock> {
+    let mut blocks: Vec<OutputBlock> = item.content.iter().map(from_node).collect();
+    if let (Some(done), Some(OutputBlock::Paragraph(runs))) = (item.checked, blocks.first_mut()) {
+        runs.insert(0, Run::plain(if done { "[x] " } else { "[ ] " }));
+    }
+    blocks
 }
 
 /// What one block of the text becomes in an output, or nothing when it is a title or a note.
 fn output_block(kind: BlockKind, source: &str, opening: bool) -> Option<OutputBlock> {
     let prose = |runs| Some(OutputBlock::Paragraph(runs));
-    match kind {
+    match kind.as_source() {
         BlockKind::Paragraph => prose(publishing_runs(source)),
         BlockKind::Fixed { rule: true } => Some(OutputBlock::Rule),
         BlockKind::Fixed { rule: false } if fixed_is_prose(source) => {
@@ -100,358 +181,12 @@ fn output_block(kind: BlockKind, source: &str, opening: bool) -> Option<OutputBl
         BlockKind::Fixed { rule: false } if is_heading(source) => {
             (!opening).then(|| OutputBlock::Paragraph(plain(heading_text(source))))
         }
-        BlockKind::Fixed { rule: false } => prose(plain(source)),
+        BlockKind::Fixed { rule: false } | BlockKind::Rich => prose(plain(source)),
     }
 }
 
 fn plain(text: &str) -> Vec<Run> {
-    vec![Run {
-        text: text.to_owned(),
-        bold: false,
-        italic: false,
-    }]
-}
-
-/// The HTML file of a part: its paragraphs, ready to paste in Wattpad.
-#[must_use]
-pub fn html_output(blocks: &[OutputBlock]) -> String {
-    let mut html = String::from(
-        "<!DOCTYPE html>\n<html lang=\"es\">\n<head><meta charset=\"utf-8\"></head>\n<body>\n",
-    );
-    for block in blocks {
-        match block {
-            OutputBlock::Rule => html.push_str("<hr>\n"),
-            OutputBlock::Paragraph(runs) => {
-                html.push_str("<p>");
-                for run in runs {
-                    let (open, close) = match (run.bold, run.italic) {
-                        (true, true) => ("<strong><em>", "</em></strong>"),
-                        (true, false) => ("<strong>", "</strong>"),
-                        (false, true) => ("<em>", "</em>"),
-                        (false, false) => ("", ""),
-                    };
-                    html.push_str(open);
-                    escape_html(&run.text, &mut html);
-                    html.push_str(close);
-                }
-                html.push_str("</p>\n");
-            }
-        }
-    }
-    html.push_str("</body>\n</html>\n");
-    html
-}
-
-// ---- PDF -------------------------------------------------------------------------------------
-
-/// A phone-shaped page, 4.5 by 8 inches, in points.
-const PAGE_WIDTH: f64 = 324.0;
-const PAGE_HEIGHT: f64 = 576.0;
-const MARGIN_X: f64 = 28.0;
-const MARGIN_TOP: f64 = 36.0;
-const MARGIN_BOTTOM: f64 = 36.0;
-const SIZE: f64 = 12.0;
-const LEADING: f64 = 17.0;
-const PARAGRAPH_GAP: f64 = 7.0;
-
-/// One word or space of a line, in a face.
-struct Piece {
-    text: String,
-    face: usize,
-    width: f64,
-}
-
-/// Times-Roman widths in thousandths of an em, for the characters a Spanish text holds; any other is 500.
-const WIDTHS: [(&str, u32); 14] = [
-    (" .,'", 250),
-    ("acez¿?", 444),
-    ("bdhknopquvxyg0123456789«»–", 500),
-    ("fr-()!¡I‘’", 333),
-    ("ijlt:;", 278),
-    ("m", 778),
-    ("s", 389),
-    ("wADGHKNOQUVXY", 722),
-    ("CRB", 667),
-    ("\"“”", 408),
-    ("—…", 1000),
-    ("ELTZ", 611),
-    ("FPSJ", 500),
-    ("MW", 900),
-];
-
-fn width_of(ch: char) -> f64 {
-    let base = ch.nfd().next().unwrap_or(ch);
-    let units = WIDTHS
-        .iter()
-        .find(|(chars, _)| chars.contains(base))
-        .map_or(500, |(_, units)| *units);
-    f64::from(units)
-}
-
-fn text_width(text: &str, face: usize) -> f64 {
-    let bold = if face % 2 == 1 { 1.04 } else { 1.0 };
-    text.chars().map(width_of).sum::<f64>() * SIZE / 1000.0 * bold
-}
-
-/// The byte WinAnsiEncoding gives a character, or `?` when the encoding has none.
-fn win_ansi(ch: char) -> u8 {
-    match ch {
-        '\u{20}'..='\u{7e}' | '\u{a0}'..='\u{ff}' => ch as u32 as u8,
-        '—' => 0x97,
-        '–' => 0x96,
-        '‘' => 0x91,
-        '’' => 0x92,
-        '“' => 0x93,
-        '”' => 0x94,
-        '…' => 0x85,
-        '•' => 0x95,
-        _ => b'?',
-    }
-}
-
-/// A PDF string of the text, with every byte outside plain ASCII written as an octal escape.
-fn pdf_string(text: &str) -> String {
-    let mut out = String::from("(");
-    for byte in text.chars().map(win_ansi) {
-        match byte {
-            b'(' | b')' | b'\\' => {
-                out.push('\\');
-                out.push(char::from(byte));
-            }
-            0x20..=0x7e => out.push(char::from(byte)),
-            _ => out.push_str(&format!("\\{byte:03o}")),
-        }
-    }
-    out.push(')');
-    out
-}
-
-/// The pieces of a paragraph: words and spaces in their faces, with a line break where the text has one.
-fn pieces(runs: &[Run]) -> Vec<Option<Piece>> {
-    let mut out = Vec::new();
-    for run in runs {
-        let face = usize::from(run.italic) + 2 * usize::from(run.bold);
-        let mut word = String::new();
-        let flush = |word: &mut String, out: &mut Vec<Option<Piece>>| {
-            if !word.is_empty() {
-                let text = std::mem::take(word);
-                out.push(Some(Piece {
-                    width: text_width(&text, face),
-                    text,
-                    face,
-                }));
-            }
-        };
-        for ch in run.text.chars() {
-            match ch {
-                '\r' => {}
-                '\n' => {
-                    flush(&mut word, &mut out);
-                    out.push(None);
-                }
-                ch if ch.is_whitespace() => {
-                    flush(&mut word, &mut out);
-                    let text = " ".to_owned();
-                    out.push(Some(Piece {
-                        width: text_width(&text, face),
-                        text,
-                        face,
-                    }));
-                }
-                ch => word.push(ch),
-            }
-        }
-        flush(&mut word, &mut out);
-    }
-    out
-}
-
-/// A line of a page: where it starts and its pieces.
-struct Line {
-    x: f64,
-    pieces: Vec<Piece>,
-}
-
-impl Line {
-    fn empty() -> Self {
-        Line {
-            x: MARGIN_X,
-            pieces: Vec::new(),
-        }
-    }
-}
-
-/// The pages being laid out: each holds its lines with the height they stand at.
-struct Pages {
-    done: Vec<Vec<(f64, Line)>>,
-    y: f64,
-}
-
-impl Pages {
-    fn new() -> Self {
-        Pages {
-            done: vec![Vec::new()],
-            y: PAGE_HEIGHT - MARGIN_TOP,
-        }
-    }
-
-    /// Puts a line on the page, on a new one when it does not fit, and leaves `gap` after it.
-    fn place(&mut self, line: Line, gap: f64) {
-        if self.y - LEADING < MARGIN_BOTTOM {
-            self.done.push(Vec::new());
-            self.y = PAGE_HEIGHT - MARGIN_TOP;
-        }
-        self.y -= LEADING;
-        if let Some(page) = self.done.last_mut() {
-            page.push((self.y, line));
-        }
-        self.y -= gap;
-    }
-}
-
-/// The lines of a paragraph, broken at the page's width and wherever the text breaks a line.
-fn paragraph_lines(runs: &[Run]) -> Vec<Line> {
-    let limit = PAGE_WIDTH - 2.0 * MARGIN_X;
-    let mut lines: Vec<Line> = Vec::new();
-    let mut current = Line::empty();
-    let mut used = 0.0;
-    for piece in pieces(runs) {
-        let Some(piece) = piece else {
-            lines.push(std::mem::replace(&mut current, Line::empty()));
-            used = 0.0;
-            continue;
-        };
-        let is_space = piece.text == " ";
-        if used + piece.width > limit && !current.pieces.is_empty() && !is_space {
-            while current.pieces.last().is_some_and(|last| last.text == " ") {
-                current.pieces.pop();
-            }
-            lines.push(std::mem::replace(&mut current, Line::empty()));
-            used = 0.0;
-        }
-        if is_space && current.pieces.is_empty() {
-            continue;
-        }
-        used += piece.width;
-        current.pieces.push(piece);
-    }
-    if !current.pieces.is_empty() {
-        lines.push(current);
-    }
-    lines
-}
-
-/// The line that stands for a break between scenes, centred.
-fn rule_line() -> Line {
-    let text = "*   *   *".to_owned();
-    let width = text_width(&text, 0);
-    Line {
-        x: (PAGE_WIDTH - width) / 2.0,
-        pieces: vec![Piece {
-            text,
-            face: 0,
-            width,
-        }],
-    }
-}
-
-/// The lines of every block, cut into pages.
-fn pages(blocks: &[OutputBlock]) -> Vec<Vec<(f64, Line)>> {
-    let mut pages = Pages::new();
-    for block in blocks {
-        let lines = match block {
-            OutputBlock::Rule => vec![rule_line()],
-            OutputBlock::Paragraph(runs) => paragraph_lines(runs),
-        };
-        let count = lines.len();
-        for (at, line) in lines.into_iter().enumerate() {
-            pages.place(line, if at + 1 == count { PARAGRAPH_GAP } else { 0.0 });
-        }
-    }
-    pages.done
-}
-
-const FACES: [&str; 4] = [
-    "Times-Roman",
-    "Times-Italic",
-    "Times-Bold",
-    "Times-BoldItalic",
-];
-
-/// The drawing operators of one page.
-fn page_content(page: &[(f64, Line)]) -> String {
-    let mut content = String::new();
-    for (y, line) in page {
-        let mut x = line.x;
-        for piece in &line.pieces {
-            if piece.text != " " {
-                content.push_str(&format!(
-                    "BT /F{} {SIZE} Tf {x:.2} {y:.2} Td {} Tj ET\n",
-                    piece.face,
-                    pdf_string(&piece.text)
-                ));
-            }
-            x += piece.width;
-        }
-    }
-    content
-}
-
-/// The objects of the file: the catalog, the page tree, the four faces, then each page and its content.
-fn pdf_objects(pages: &[Vec<(f64, Line)>]) -> Vec<String> {
-    let kids = (0..pages.len())
-        .map(|at| format!("{} 0 R", 7 + 2 * at))
-        .collect::<Vec<_>>()
-        .join(" ");
-    let mut objects = vec![
-        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
-        format!("<< /Type /Pages /Kids [{kids}] /Count {} >>", pages.len()),
-    ];
-    for face in FACES {
-        objects.push(format!(
-            "<< /Type /Font /Subtype /Type1 /BaseFont /{face} /Encoding /WinAnsiEncoding >>"
-        ));
-    }
-    for (at, page) in pages.iter().enumerate() {
-        objects.push(format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] /Resources << /Font << /F0 3 0 R /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents {} 0 R >>",
-            8 + 2 * at
-        ));
-        let content = page_content(page);
-        objects.push(format!(
-            "<< /Length {} >>\nstream\n{content}endstream",
-            content.len()
-        ));
-    }
-    objects
-}
-
-/// The PDF file of a part: the same paragraphs on phone-shaped pages. It holds no date and no
-/// author, so the same text always gives the same bytes.
-#[must_use]
-pub fn pdf_output(blocks: &[OutputBlock]) -> Vec<u8> {
-    let objects = pdf_objects(&pages(blocks));
-    let mut bytes = b"%PDF-1.4\n".to_vec();
-    let mut offsets = Vec::new();
-    for (at, object) in objects.iter().enumerate() {
-        offsets.push(bytes.len());
-        bytes.extend_from_slice(format!("{} 0 obj\n{object}\nendobj\n", at + 1).as_bytes());
-    }
-    let xref = bytes.len();
-    bytes.extend_from_slice(
-        format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes(),
-    );
-    for offset in offsets {
-        bytes.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
-    }
-    bytes.extend_from_slice(
-        format!(
-            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-            objects.len() + 1
-        )
-        .as_bytes(),
-    );
-    bytes
+    vec![Run::plain(text)]
 }
 
 #[cfg(test)]
@@ -466,6 +201,7 @@ mod tests {
             .map(|block| match block {
                 OutputBlock::Rule => "***".to_owned(),
                 OutputBlock::Paragraph(runs) => runs.iter().map(|run| run.text.as_str()).collect(),
+                other => format!("{other:?}"),
             })
             .collect()
     }
@@ -518,5 +254,88 @@ mod tests {
             "{}",
             pdf.matches("/Type /Page ").count()
         );
+    }
+
+    const RICH: &str = "---\ntype: Branch\n---\n\n# Título\n\n## Un apartado\n\nUn ~~tachado~~, `código` y [un enlace](https://example.com/a?x=1&y=2).\n\n- uno\n- dos con **negrita**\n  - anidado\n\n3. tercero\n4. cuarto\n\n- [ ] pendiente\n- [x] hecho\n\n> Una cita\n> de dos líneas\n\n> Nota: no se publica\n\n| Nombre | Edad |\n| :----- | ---: |\n| Iris   | 30   |\n\n~~~rust\nfn main() { 1 < 2 }\n~~~\n";
+
+    #[test]
+    fn strike_code_and_links_are_formatted_in_the_html() {
+        let html = html_output(&Document::parse(RICH.to_owned()).output_blocks());
+        assert!(html.contains("<s>tachado</s>"), "{html}");
+        assert!(html.contains("<code>código</code>"), "{html}");
+        assert!(
+            html.contains("<a href=\"https://example.com/a?x=1&amp;y=2\">un enlace</a>"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn a_link_that_is_not_the_web_or_a_mail_address_is_text_in_the_html() {
+        let source =
+            "---\ntype: Branch\n---\n\nUn [clic](javascript:alert(1)) y [otro](mailto:a@b.es).\n";
+        let html = html_output(&Document::parse(source.to_owned()).output_blocks());
+        assert!(
+            !html.contains("javascript") || !html.contains("href=\"javascript"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<a href=\"mailto:a@b.es\">otro</a>"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn headings_lists_quotes_tables_and_code_are_formatted_in_the_html() {
+        let html = html_output(&Document::parse(RICH.to_owned()).output_blocks());
+        assert!(
+            !html.contains(">Título<"),
+            "the title that opens the text stays out: {html}"
+        );
+        assert!(html.contains("<h2>Un apartado</h2>"), "{html}");
+        assert!(html.contains("<ul>\n<li>uno</li>\n<li>dos con <strong>negrita</strong>\n<ul>\n<li>anidado</li>\n</ul>\n</li>\n</ul>"), "{html}");
+        assert!(
+            html.contains("<ol start=\"3\">\n<li>tercero</li>\n<li>cuarto</li>\n</ol>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<li>[ ] pendiente</li>") && html.contains("<li>[x] hecho</li>"),
+            "{html}"
+        );
+        assert!(html.contains("<blockquote>\n<p>Una cita"), "{html}");
+        assert!(
+            !html.contains("Nota: no se publica"),
+            "a note never reaches an output: {html}"
+        );
+        assert!(
+            html.contains("<thead>\n<tr><th>Nombre</th><th>Edad</th></tr>\n</thead>"),
+            "{html}"
+        );
+        assert!(html.contains("<tr><td>Iris</td><td>30</td></tr>"), "{html}");
+        assert!(
+            html.contains("<pre><code>fn main() { 1 &lt; 2 }</code></pre>"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn the_pdf_strikes_underlines_and_sets_code_in_courier_and_stays_the_same_bytes() {
+        let blocks = Document::parse(RICH.to_owned()).output_blocks();
+        let pdf = pdf_output(&blocks);
+        assert_eq!(pdf, pdf_output(&blocks));
+        let text = String::from_utf8_lossy(&pdf);
+        assert!(
+            text.contains("/BaseFont /Courier") && text.contains("/F4 "),
+            "the Courier face is in the file"
+        );
+        assert!(
+            text.contains("0.5 w") && text.contains(" l S\n"),
+            "a struck or linked piece is drawn with a line"
+        );
+        assert!(
+            text.contains("(fn) Tj") || text.contains("(fn main\\(\\) { 1 < 2 }) Tj"),
+            "code is shown as it was written"
+        );
+        assert!(text.contains("\\225"), "the bullet of a list is drawn");
+        assert!(!text.contains("Nota") && !text.contains("(T\u{ed}tulo)"));
     }
 }

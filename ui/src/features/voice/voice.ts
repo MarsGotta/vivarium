@@ -31,7 +31,7 @@ export class VoiceScreen {
     const { evidence } = item;
     if (!evidence) return line;
     const where = fill(this.copy.pending.where, {
-      article: agree({ masculine: 'el', feminine: 'la' }, evidence.level.gender), noun: evidence.level.noun, number: String(evidence.number),
+      article: agree({ masculine: 'el', feminine: 'la' }, evidence.level.gender), noun: evidence.level.noun, number: evidence.number === null ? '' : String(evidence.number),
     });
     return `${line} ${fill(this.copy.pending.evidence, { accepted: String(evidence.accepted), decided: String(evidence.decided), where })}`;
   }

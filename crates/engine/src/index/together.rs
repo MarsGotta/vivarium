@@ -1,0 +1,565 @@
+//! Where a relationship happens: the scenes where both of its members are present.
+//!
+//! A relationship root is a pair of roots. Its own name («Anya y Elise») is seldom written in the
+//! prose, so the places it is named say little. The pair happens in a scene when each member is
+//! present in it, and a member is present for the reasons `vivarium_core::presence` joins: the scene's
+//! own list of who is there (the author's word, when it has one), the member's name or alias in the
+//! prose (the same matching the member's own mentions use, dismissals included), and the dialogue the
+//! scene ledger can attribute to them (as the speaker, or named as the one spoken to). A part with no
+//! scene break is one scene. A member only referred to by a pronoun is not seen: all of it is
+//! deterministic and knows only names.
+//!
+//! Another source, such as the part's point-of-view character, is one more reason in the core and one
+//! more kind of evidence collected in `evidence`; the rest does not change.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use serde::Serialize;
+use ts_rs::TS;
+use vivarium_core::{
+    DialogueRules, Document, Evidence, Kit, MentionNames, Scene, Together, Why, dialogue,
+    scenes_together,
+};
+
+use crate::payload::RootType;
+use crate::point_of_view::Narrators;
+use crate::store::Directory;
+use crate::store::index::Cache;
+use crate::tree::{self, Node};
+
+use super::{Edge, MentionParagraph, MentionRow, Mentions, lineage, location, paragraphs_of, row};
+
+/// A relationship root and the two roots it joins, as live root ids.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Relation {
+    pub(crate) id: String,
+    pub(crate) members: Vec<String>,
+}
+
+impl Relation {
+    /// The relationship, when it joins exactly two different roots.
+    pub(crate) fn new(id: &str, members: &[String]) -> Option<Self> {
+        let members: BTreeSet<&String> = members.iter().filter(|member| *member != id).collect();
+        (members.len() == 2).then(|| Self {
+            id: id.to_owned(),
+            members: members.into_iter().cloned().collect(),
+        })
+    }
+
+    fn members(&self) -> Vec<&str> {
+        self.members.iter().map(String::as_str).collect()
+    }
+}
+
+/// One scene where the pair happens, and the first place in it where a member is named.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TogetherScene {
+    /// The scene's number in its part, from 1.
+    pub number: u32,
+    /// Where to open the part: the first name of either member in the scene, or its first paragraph.
+    pub row: MentionRow,
+    /// Why each member is taken to be there.
+    pub reasons: Vec<TogetherReason>,
+    /// One of them speaks to the other in the scene.
+    pub talk: bool,
+}
+
+/// Why a member is taken to be present in a scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum TogetherWhy {
+    /// The scene's marker lists them as present.
+    Listed,
+    /// The prose names them, by name or alias.
+    Named,
+    /// A line of dialogue is theirs.
+    Speaks,
+    /// A line of dialogue is said to them.
+    Addressed,
+    /// They are the point of view of the part, so they are in every scene of it.
+    Narrates,
+    /// The AI proposed it, with a quote, and the author accepted.
+    Aided,
+}
+
+impl From<Why> for TogetherWhy {
+    fn from(why: Why) -> Self {
+        match why {
+            Why::Listed => Self::Listed,
+            Why::Named => Self::Named,
+            Why::Speaks => Self::Speaks,
+            Why::Addressed => Self::Addressed,
+            Why::Narrates => Self::Narrates,
+            Why::Aided => Self::Aided,
+        }
+    }
+}
+
+/// The reasons one member is present in a scene.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TogetherReason {
+    /// The member's root.
+    pub member: String,
+    /// The reasons, in a fixed order.
+    pub why: Vec<TogetherWhy>,
+}
+
+/// The scenes of one part where the pair happens.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TogetherPart {
+    /// The part's branch.
+    pub branch_id: String,
+    /// Its compact location in the tree.
+    pub location: String,
+    /// The scenes, in reading order.
+    pub scenes: Vec<TogetherScene>,
+}
+
+/// A member of the relationship.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TogetherMember {
+    /// The root.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+}
+
+/// Where a relationship happens, part by part in reading order.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RelationScenes {
+    /// The two roots it joins.
+    pub members: Vec<TogetherMember>,
+    /// The parts where it happens, in reading order.
+    pub parts: Vec<TogetherPart>,
+    /// How many scenes in all.
+    pub scenes: usize,
+    /// How many grouping branches (chapters) they are in.
+    pub groups: usize,
+    /// Some scenes live outside the grouping level.
+    pub ungrouped: bool,
+    /// Singular name for the grouping level.
+    pub noun: String,
+    /// Plural name for the grouping level.
+    pub plural: String,
+}
+
+impl RelationScenes {
+    /// A relationship with no member to look for.
+    pub(crate) fn empty(
+        members: Vec<TogetherMember>,
+        grouping: Option<&vivarium_core::NodeType>,
+    ) -> Self {
+        Self {
+            members,
+            parts: Vec::new(),
+            scenes: 0,
+            groups: 0,
+            ungrouped: false,
+            noun: grouping.map_or_else(String::new, |level| level.noun.clone()),
+            plural: grouping.map_or_else(String::new, |level| level.plural.clone()),
+        }
+    }
+}
+
+/// The relationships of a work that join two roots.
+pub(crate) fn relations_of(directory: &Directory, kit: &Kit, types: &[RootType]) -> Vec<Relation> {
+    let Some(config) = crate::kit::preparation(kit) else {
+        return Vec::new();
+    };
+    crate::roots::relation_pairs(directory, types, &config)
+        .into_iter()
+        .filter_map(|(id, members)| Relation::new(&id, &members))
+        .collect()
+}
+
+/// What the pairs need to read a part: the relationships, and the names and dialogue rules the
+/// ledger reads speakers with.
+pub(crate) struct Pairs {
+    relations: Vec<Relation>,
+    narrators: Narrators,
+    speakers: MentionNames,
+    rules: DialogueRules,
+}
+
+impl Pairs {
+    pub(crate) fn new(
+        relations: Vec<Relation>,
+        mentions: &Mentions,
+        kit: Option<&Kit>,
+        nodes: &[Node],
+    ) -> Self {
+        Self {
+            relations,
+            narrators: Narrators::read(&mentions.directory, nodes),
+            speakers: MentionNames::new(
+                mentions
+                    .names
+                    .entries()
+                    .iter()
+                    .map(|(id, name)| (id.as_str(), name.as_str())),
+            ),
+            rules: kit.map_or_else(DialogueRules::default, |kit| {
+                crate::story_scenes::dialogue_rules(&crate::kit::scenes(kit))
+            }),
+        }
+    }
+}
+
+/// Whether the text of a part has a scene that says who is there, in the author's own list or in what
+/// she accepted from the AI.
+fn lists_who_is_there(source: &str) -> bool {
+    source.contains("present:") || source.contains("present-ai:")
+}
+
+/// Whether the names of a branch and its point of view could put both members in a scene.
+fn may_be_together(pairs: &Pairs, index: usize, relation: &Relation, edges: &[Edge]) -> bool {
+    let narrator = pairs.narrators.of(index).map(|(root, _)| root);
+    relation.members.iter().all(|member| {
+        narrator == Some(member.as_str())
+            || edges
+                .iter()
+                .any(|edge| edge.former_name.is_none() && edge.root == *member)
+    })
+}
+
+/// A scene where the pair is together, with the place to open it at.
+struct Hit {
+    scene: usize,
+    together: Together,
+    edge: Edge,
+}
+
+/// Everything the sources say about who is in the scenes of a part, for the members of a relationship.
+///
+/// The marker's list is evidence for every root it names, and for the empty root when it names none we
+/// know, so that a list the author filled stays their word even when it names no one.
+fn evidence(
+    mentions: &Mentions,
+    pairs: &Pairs,
+    relation: &Relation,
+    edges: &[Edge],
+    document: &Document,
+    narrator: Option<&str>,
+) -> Vec<Evidence> {
+    let scenes = document.scenes();
+    let mut all = named(relation, edges, &scenes);
+    for (at, scene) in scenes.iter().enumerate() {
+        all.extend(narrator.map(|root| found(at, root, Why::Narrates, None)));
+        all.extend(listed(mentions, at, scene));
+        let named_here = all
+            .iter()
+            .any(|item| item.scene == at && item.why == Why::Named);
+        if named_here {
+            all.extend(spoken(pairs, at, document.scene_text(scene)));
+        }
+    }
+    all
+}
+
+fn found(scene: usize, root: &str, why: Why, with: Option<&str>) -> Evidence {
+    Evidence {
+        scene,
+        root: root.to_owned(),
+        why,
+        with: with.map(str::to_owned),
+    }
+}
+
+/// The names of the members the prose holds, by the scene each is in.
+fn named(relation: &Relation, edges: &[Edge], scenes: &[Scene]) -> Vec<Evidence> {
+    edges
+        .iter()
+        .filter(|edge| edge.former_name.is_none() && relation.members.contains(&edge.root))
+        .map(|edge| {
+            let scene = Scene::containing(scenes, edge.paragraph);
+            found(scene, &edge.root, Why::Named, None)
+        })
+        .collect()
+}
+
+/// Who the scene's marker lists as present.
+fn listed(mentions: &Mentions, at: usize, scene: &Scene) -> Vec<Evidence> {
+    let filled = (!scene.meta.present.is_empty()).then(|| found(at, "", Why::Listed, None));
+    let roots = scene
+        .meta
+        .present
+        .iter()
+        .flat_map(|name| mentions.names.appearances(name))
+        .map(|hit| found(at, hit.root, Why::Listed, None));
+    let accepted = scene
+        .meta
+        .ai_present()
+        .iter()
+        .flat_map(|name| mentions.names.appearances(name))
+        .map(|hit| found(at, hit.root, Why::Aided, None))
+        .collect::<Vec<_>>();
+    filled.into_iter().chain(roots).chain(accepted).collect()
+}
+
+/// The lines of dialogue the ledger can attribute: who speaks, and who is spoken to.
+fn spoken(pairs: &Pairs, at: usize, text: &str) -> Vec<Evidence> {
+    let mut all = Vec::new();
+    for line in dialogue(text, &pairs.speakers, &pairs.rules) {
+        let (speaker, addressee) = (line.speaker.as_deref(), line.addressee.as_deref());
+        all.extend(speaker.map(|root| found(at, root, Why::Speaks, addressee)));
+        all.extend(addressee.map(|root| found(at, root, Why::Addressed, speaker)));
+    }
+    all
+}
+
+/// The scenes of a part where both members are present, each with where to open it.
+fn hits(
+    mentions: &Mentions,
+    pairs: &Pairs,
+    index: usize,
+    relation: &Relation,
+    edges: &[Edge],
+    document: &Document,
+) -> Vec<Hit> {
+    let scenes = document.scenes();
+    let narrator = pairs.narrators.of(index).map(|(root, _)| root);
+    let all = evidence(mentions, pairs, relation, edges, document, narrator);
+    let paragraphs = paragraphs_of(document);
+    scenes_together(&all, &relation.members())
+        .into_iter()
+        .filter_map(|together| {
+            let named = edges.iter().find(|edge| {
+                edge.former_name.is_none()
+                    && relation.members.contains(&edge.root)
+                    && Scene::containing(&scenes, edge.paragraph) == together.scene
+            });
+            let edge = named.cloned().or_else(|| {
+                let first = paragraphs.iter().find(|paragraph| {
+                    Scene::containing(&scenes, paragraph.index) == together.scene
+                })?;
+                Some(opening(first, &relation.members[0]))
+            })?;
+            Some(Hit {
+                scene: together.scene,
+                together,
+                edge,
+            })
+        })
+        .collect()
+}
+
+/// An edge standing at the start of a paragraph, for a scene where nobody is named.
+fn opening(paragraph: &MentionParagraph, root: &str) -> Edge {
+    Edge {
+        root: root.to_owned(),
+        paragraph: paragraph.index,
+        start: 0,
+        end: 0,
+        sentence: paragraph.text.chars().take(160).collect(),
+        former_name: None,
+        excerpt: None,
+    }
+}
+
+/// One edge for the relationship in each scene where it happens, as if the relationship had been
+/// named there, so that what counts a root's places counts these too. `source` is the part's text.
+pub(super) fn together_edges<'a>(
+    mentions: &Mentions,
+    pairs: &Pairs,
+    index: usize,
+    edges: &[Edge],
+    source: &str,
+    document: impl Fn() -> &'a Document,
+) -> Vec<Edge> {
+    let listing = lists_who_is_there(source);
+    pairs
+        .relations
+        .iter()
+        .filter(|relation| listing || may_be_together(pairs, index, relation, edges))
+        .flat_map(|relation| {
+            hits(mentions, pairs, index, relation, edges, document())
+                .into_iter()
+                .map(|hit| Edge {
+                    root: relation.id.clone(),
+                    ..hit.edge
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The edges for the relationships in a saved branch, reading the file only when a pair may be in it.
+pub(super) fn together_in(
+    mentions: &Mentions,
+    pairs: &Pairs,
+    index: usize,
+    branch: &str,
+    revision: &str,
+    edges: &[Edge],
+) -> Vec<Edge> {
+    let Some((read, source)) = mentions.branch_source(branch) else {
+        return Vec::new();
+    };
+    if read != revision {
+        return Vec::new();
+    }
+    let document = std::cell::LazyCell::new(|| Document::parse(source.clone()));
+    together_edges(mentions, pairs, index, edges, &source, || &*document)
+}
+
+/// A scene of the report, with the place to open it at.
+fn together_scene(node: &Node, revision: &str, place: &str, hit: Hit) -> TogetherScene {
+    TogetherScene {
+        number: u32::try_from(hit.scene + 1).unwrap_or(u32::MAX),
+        row: row(node, revision, place, hit.edge),
+        reasons: hit
+            .together
+            .reasons
+            .into_iter()
+            .map(|(member, why)| TogetherReason {
+                member,
+                why: why.into_iter().map(TogetherWhy::from).collect(),
+            })
+            .collect(),
+        talk: hit.together.talk,
+    }
+}
+
+impl Mentions {
+    /// The pairs to look for in this work's parts.
+    pub(crate) fn pairs(
+        &self,
+        relations: Vec<Relation>,
+        kit: Option<&Kit>,
+        nodes: &[Node],
+    ) -> Pairs {
+        Pairs::new(relations, self, kit, nodes)
+    }
+
+    /// The pairs to look for among a work's relationships.
+    pub(crate) fn work_pairs(&self, kit: &Kit, types: &[RootType], nodes: &[Node]) -> Pairs {
+        let relations = relations_of(&self.directory, kit, types);
+        self.pairs(relations, Some(kit), nodes)
+    }
+
+    /// The relationship's scenes in every part, in reading order.
+    pub(crate) fn together(
+        &self,
+        space: &Path,
+        kit: &Kit,
+        relation: &Relation,
+        members: Vec<TogetherMember>,
+    ) -> RelationScenes {
+        let nodes = tree::scan_open(&self.directory, kit);
+        let grouping = tree::grouping_type(&nodes);
+        let owners = tree::group_owners(&nodes);
+        let mut report = RelationScenes::empty(members, grouping);
+        let pairs = self.pairs(vec![relation.clone()], Some(kit), &nodes);
+        let cache = (!self.names.entries().is_empty())
+            .then(|| Cache::open(space, &self.directory))
+            .flatten();
+        let mut groups = BTreeSet::new();
+        for (index, node) in nodes.iter().enumerate() {
+            let Some((revision, edges)) = self.branch_edges(cache.as_ref(), &node.id, None) else {
+                continue;
+            };
+            let Some((read, source)) = self.branch_source(&node.id) else {
+                continue;
+            };
+            if read != revision
+                || !(lists_who_is_there(&source)
+                    || may_be_together(&pairs, index, relation, &edges))
+            {
+                continue;
+            }
+            let document = Document::parse(source);
+            let found = hits(self, &pairs, index, relation, &edges, &document);
+            if found.is_empty() {
+                continue;
+            }
+            let trail = lineage(&nodes, index);
+            let place = location(&trail);
+            if let Some(group) = owners[index] {
+                groups.insert(nodes[group].id.clone());
+            } else {
+                report.ungrouped = true;
+            }
+            let scenes: Vec<_> = found
+                .into_iter()
+                .map(|hit| together_scene(node, &revision, &place, hit))
+                .collect();
+            report.scenes += scenes.len();
+            report.parts.push(TogetherPart {
+                branch_id: node.id.clone(),
+                location: place,
+                scenes,
+            });
+        }
+        report.groups = groups.len();
+        report
+    }
+}
+
+/// The scenes of one part where a root is present, whatever the reason: the scenes' place in the part.
+pub(crate) struct PresentIn {
+    /// The part's branch.
+    pub(crate) branch_id: String,
+    /// The scenes the root is present in, from 0.
+    pub(crate) present: Vec<usize>,
+}
+
+impl Mentions {
+    /// Where a root is present in every part, for the reasons the deterministic code knows: the same
+    /// reading a relationship's scenes use, for one member.
+    pub(crate) fn present_in(
+        &self,
+        space: &Path,
+        kit: &Kit,
+        root: &str,
+        only: Option<&[String]>,
+    ) -> Vec<PresentIn> {
+        let nodes = tree::scan_open(&self.directory, kit);
+        let relation = Relation {
+            id: root.to_owned(),
+            members: vec![root.to_owned()],
+        };
+        let pairs = self.pairs(vec![relation.clone()], Some(kit), &nodes);
+        let cache = (!self.names.entries().is_empty())
+            .then(|| Cache::open(space, &self.directory))
+            .flatten();
+        let mut parts = Vec::new();
+        for (index, node) in nodes.iter().enumerate() {
+            if nodes.iter().any(|other| other.parent == Some(index))
+                || only.is_some_and(|only| !only.contains(&node.id))
+            {
+                continue;
+            }
+            let Some((revision, edges)) = self.branch_edges(cache.as_ref(), &node.id, None) else {
+                continue;
+            };
+            let Some((read, source)) = self.branch_source(&node.id) else {
+                continue;
+            };
+            if read != revision {
+                continue;
+            }
+            let document = Document::parse(source);
+            let present = if lists_who_is_there(document.source())
+                || may_be_together(&pairs, index, &relation, &edges)
+            {
+                hits(self, &pairs, index, &relation, &edges, &document)
+                    .into_iter()
+                    .map(|hit| hit.scene)
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            parts.push(PresentIn {
+                branch_id: node.id.clone(),
+                present,
+            });
+        }
+        parts
+    }
+}

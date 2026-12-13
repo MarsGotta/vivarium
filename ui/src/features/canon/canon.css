@@ -15,9 +15,12 @@
 
 .documents {
   flex: 0 0 280px;
+  min-width: 0;
   min-height: 0;
+  box-sizing: border-box;
   border-right: 1px solid var(--vv-line);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .reading {

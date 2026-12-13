@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 use vivarium_core::{Kit, Status, field, split};
 
-use crate::kit::{for_form, form_name, matches_kit};
+use crate::kit::form_name;
 use crate::store::{self, Directory, Store};
 use crate::tree::{self, Node};
 
@@ -86,6 +86,49 @@ pub(crate) fn folder_name(path: &Path) -> String {
     )
 }
 
+/// The name the author gave the space in `vivarium.yml` (`name: Rio Barrera`), when she gave one.
+pub(crate) fn display_name(root: &Path) -> Option<String> {
+    let source = fs::read_to_string(root.join("vivarium.yml")).ok()?;
+    name_in(&source)
+}
+
+/// The value of `name:` at the top level of the text of a `vivarium.yml`.
+pub(crate) fn name_in(source: &str) -> Option<String> {
+    source.lines().find_map(|line| {
+        let value = line.strip_prefix("name:")?.trim();
+        let value = match value.chars().next() {
+            Some(quote @ ('"' | '\'')) => value[1..].strip_suffix(quote)?.replace("\\\"", "\""),
+            _ => value.to_owned(),
+        };
+        (!value.trim().is_empty()).then(|| value.trim().to_owned())
+    })
+}
+
+/// The text of a `vivarium.yml` with the name the author gave the space: the line is replaced when there
+/// is one and added when there is not, and every other line stays as it was.
+pub(crate) fn with_name(source: &str, name: &str) -> String {
+    let line = format!("name: {}", vivarium_core::quote(name));
+    let mut out = String::new();
+    let mut done = false;
+    for held in source.split_inclusive('\n') {
+        if held.starts_with("name:") && !done {
+            out.push_str(&line);
+            out.push_str(if held.ends_with('\n') { "\n" } else { "" });
+            done = true;
+        } else {
+            out.push_str(held);
+        }
+    }
+    if !done {
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
+
 /// Opens a folder as an author space only when `vivarium.yml` is at its root. Nothing is written.
 pub(crate) fn launch(folder: &Path) -> Launch {
     match fs::canonicalize(folder) {
@@ -113,7 +156,8 @@ pub(crate) fn works(root: &Path, kit: &Kit) -> Vec<WorkSummary> {
         .collect()
 }
 
-pub(crate) fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
+/// The work in `folder`, read with the kit its `index.md` names, or else with `default`.
+pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
     let id = folder_name(folder);
     if id.starts_with('.') {
         return None;
@@ -124,17 +168,19 @@ pub(crate) fn summary(folder: &Path, kit: &Kit) -> Option<WorkSummary> {
     if id == crate::voice::FOLDER && crate::voice::is_voice_index(&source) {
         return None;
     }
-    let kit_name = matches_kit(front, kit).then(|| kit.name.clone());
+    let named = crate::kit::by_front(front).map(|data| &data.kit);
+    let kit = named.unwrap_or(default);
+    let kit_name = named.map(|kit| kit.name.clone());
     let form = field(front, "x-vivarium-form");
-    let work_kit = for_form(kit, form.as_deref().unwrap_or_default());
+    let work_kit = crate::kit::for_work(kit, folder);
     let nodes = tree::scan(folder, &work_kit);
     let next_planned = next_planned(&nodes, &work_kit);
-    let (outline, following) = (outline(&nodes), following(folder, &nodes));
+    let (outline, following) = (outline(&nodes), following(folder, &nodes, &work_kit));
     Some(WorkSummary {
         title: field(front, "title").unwrap_or_else(|| id.clone()),
         id,
         kit_name,
-        form_name: form.as_deref().and_then(form_name),
+        form_name: form.as_deref().and_then(|form| form_name(&kit.id, form)),
         where_we_are: Directory::open(folder)
             .ok()
             .and_then(|folder| crate::roots::where_we_are_prose(&folder))
@@ -165,9 +211,9 @@ fn outline(nodes: &[Node]) -> Option<String> {
 }
 
 /// The labels of the branch whose file changed last and of those around it.
-fn following(work: &Path, nodes: &[Node]) -> Option<String> {
-    let (at, _) = tree::last_changed(work, nodes)?;
-    Some(tree::trail(nodes, at).join(" · "))
+fn following(work: &Path, nodes: &[Node], kit: &Kit) -> Option<String> {
+    let (at, _) = tree::last_changed(work, nodes, kit)?;
+    Some(tree::trail(nodes, at).join(" › "))
 }
 
 /// The day of the work's next planned delivery: the earliest one among the branches that are not
@@ -176,8 +222,7 @@ fn next_planned(nodes: &[Node], kit: &Kit) -> Option<String> {
     nodes
         .iter()
         .filter(|node| {
-            node.saved_status != Some(Status::Stable)
-                && kit.publishable_level.as_ref() == Some(&node.level.id)
+            node.saved_status != Some(Status::Stable) && kit.is_publishable(&node.level.id)
         })
         .filter_map(|node| node.planned.as_deref())
         .min()
@@ -191,8 +236,7 @@ fn deliveries(nodes: &[Node], kit: &Kit) -> Vec<PlannedDelivery> {
         .iter()
         .enumerate()
         .filter(|(_, node)| {
-            node.saved_status != Some(Status::Stable)
-                && kit.publishable_level.as_ref() == Some(&node.level.id)
+            node.saved_status != Some(Status::Stable) && kit.is_publishable(&node.level.id)
         })
         .filter_map(|(at, node)| {
             let date = node.planned.clone()?;
@@ -202,7 +246,7 @@ fn deliveries(nodes: &[Node], kit: &Kit) -> Vec<PlannedDelivery> {
                 branch_id: node.id.clone(),
                 label: labels[from..].join(" · "),
                 date,
-                gender: crate::payload::LevelInfo::from(&node.level).gender,
+                gender: crate::payload::TypeInfo::from(&node.level).gender,
                 status: node.saved_status.map_or(
                     crate::payload::BranchStatus::Draft,
                     crate::engine::branch_status,
@@ -288,7 +332,28 @@ pub(crate) fn versions_state(root: &Path, chosen_no: bool) -> VersionsState {
 
 #[cfg(test)]
 mod tests {
-    use vivarium_core::{Gender, Level, Numerals};
+    #[test]
+    fn the_name_of_a_space_is_read_and_written_in_its_marker() {
+        assert_eq!(
+            super::name_in("vivarium: 1\nname: \"Rio Barrera\"\n").as_deref(),
+            Some("Rio Barrera")
+        );
+        assert_eq!(super::name_in("vivarium: 1\n"), None);
+        assert_eq!(super::name_in(""), None);
+        assert_eq!(
+            super::with_name("", "Rio Barrera"),
+            "name: \"Rio Barrera\"\n"
+        );
+        assert_eq!(
+            super::with_name("vivarium: 1\nkind: author-space\n", "Rio \"B\""),
+            "vivarium: 1\nkind: author-space\nname: \"Rio \\\"B\\\"\"\n"
+        );
+        let renamed = super::with_name("vivarium: 1\nname: Viejo\nkind: x\n", "Nuevo");
+        assert_eq!(renamed, "vivarium: 1\nname: \"Nuevo\"\nkind: x\n");
+        assert_eq!(super::name_in(&renamed).as_deref(), Some("Nuevo"));
+    }
+
+    use vivarium_core::{Gender, NodeType, Numbering, NumberingMode, Numerals};
 
     use super::*;
 
@@ -296,16 +361,20 @@ mod tests {
         Kit {
             id: "test".to_owned(),
             name: "Test".to_owned(),
-            levels: vec![Level {
-                id: "part".to_owned(),
+            types: vec![NodeType {
                 label: "Parte".to_owned(),
-                compact_label: None,
                 noun: "parte".to_owned(),
                 plural: "partes".to_owned(),
                 gender: Gender::Feminine,
-                numerals: Numerals::RomanParenthesized,
+                numbering: Numbering {
+                    mode: NumberingMode::Siblings,
+                    numerals: Numerals::RomanParenthesized,
+                },
+                publishable: true,
+                ..NodeType::generic("part")
             }],
-            publishable_level: Some("part".to_owned()),
+            top_types: vec!["part".to_owned()],
+            publishes: true,
             bring_in: vivarium_core::BringIn::default(),
         }
     }
@@ -358,10 +427,10 @@ mod tests {
         let work = fs::canonicalize(work)?;
         let nodes = tree::scan(&work, &kit);
         assert_eq!(outline(&nodes).as_deref(), Some("2 partes"));
-        let last = following(&work, &nodes).ok_or("no branch was followed")?;
+        let last = following(&work, &nodes, &kit).ok_or("no branch was followed")?;
         assert!(last.starts_with("Parte ("), "{last}");
         assert_eq!(outline(&[]), None);
-        assert_eq!(following(&work, &[]), None);
+        assert_eq!(following(&work, &[], &kit), None);
         Ok(())
     }
 

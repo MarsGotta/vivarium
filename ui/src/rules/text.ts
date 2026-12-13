@@ -7,14 +7,22 @@ const FONTS: Readonly<Record<Font, string>> = {
   sans: 'var(--vv-font-ui)',
 };
 
-const MEASURES: Readonly<Record<Width, number>> = { narrow: 560, medium: 640, wide: 760 };
+/**
+ * The width of the column, as CSS: the medium one follows the editor pane, between 640 and 880 points and about seven tenths of
+ * the pane in between; on a small window it fills the pane, which keeps its own side margins.
+ */
+const MEASURES: Readonly<Record<Width, string>> = {
+  narrow: 'clamp(520px, 55%, 640px)',
+  medium: 'clamp(640px, 70%, 880px)',
+  wide: 'clamp(680px, 85%, 1040px)',
+};
 
 /** The variables the editor's text reads: its typeface, its size and the width of its column. */
 export function textVariables({ font, width, size }: TextSettings): Readonly<Record<string, string>> {
   return {
     '--vv-text-font': FONTS[font],
     '--vv-prose-size': `${size}px`,
-    '--vv-text-measure': `${MEASURES[width]}px`,
+    '--vv-text-measure': MEASURES[width],
   };
 }
 

@@ -55,7 +55,7 @@
         <span>{{ copy.empty }}</span>
         <ki-suggestions class="suggestions" [label]="copy.suggestions" (ki-select)="suggested($event)">
           <ki-suggestion [hidden]="!branchPrompt()">{{ branchPrompt() }}</ki-suggestion>
-          <ki-suggestion>{{ copy.outlinePrompt }}</ki-suggestion>
+          <ki-suggestion [hidden]="!work.plans()">{{ copy.outlinePrompt }}</ki-suggestion>
         </ki-suggestions>
       </div>
     </div>

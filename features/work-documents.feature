@@ -73,3 +73,97 @@ Feature: The work's documents in the navigator
         | appearance | drawing                          |
         | light      | design/canvas/Main.dc.html       |
         | dark       | design/canvas/OscuroMain.dc.html |
+
+  @assumed
+  Rule: Choosing «Escaleta» opens the outline's own text, formatted and editable as now, and below it, under «La obra, rama a rama», the work's real structure in reading order; the section is read from the tree and its types, never from fixed levels, and reading it writes nothing (owner request, 2026-12-12: the Escaleta "is impossible to read": make it "more intuitive and connected to the corresponding branches")
+
+    Background:
+      Given the fixture "fixtures/outline" is added to the work "Tidewater": its "outline.md", a published episode «Primera marea» with its eve «Marta» and a chapter told by Nora with two published parts, and the roots "nora.md"
+      And the work also holds episode 3 with chapter 5, whose part 1 is published and whose part 2 is a draft and the one the author wrote last
+
+    @brief:escaleta-view @id:docs-7
+    Scenario: The outline's text stays on top, formatted, and the work is shown below it section by section
+      When the author chooses «Escaleta» in the navigator
+      Then the editor shows the title «Escaleta» and, formatted and editable, the headings, the list and the table of "outline.md"
+      And below that text, after a heading «La obra, rama a rama», one section is shown for each branch whose type holds a plan, in reading order: «1 · Primera marea» and «Episodio 3»
+      And each section shows its title and its number as the navigator shows them, a quiet label with its type, its status, and, for a type that holds a plan, the first lines of the text the branch itself holds
+      And "outline.md" and every other file of the work are byte-identical after browsing
+
+    @brief:escaleta-view @id:docs-8
+    Scenario: A row says the title, the type, the status with its day, who tells it, the words, and where the author resumes
+      Given «Episodio 3» is open in the view
+      Then it lists, in reading order and indented by what each sits inside, «Capítulo 5», «Parte (I)» and «Parte (II)», each with its type as a quiet label, its status («publicada», «borrador») and its words
+      And a row that has a point of view of its own shows who tells it, and a row that has none shows nothing in that place
+      And a published row shows its day beside its status, and a scheduled one the day planned for it
+      And «Parte (II)», where the author resumes, carries «Sigues en», and no other row does
+
+    @brief:escaleta-view @id:docs-9
+    Scenario: A row opens its branch and a section's title opens the branch's own document
+      When the author chooses the row «Parte (II)» in the view
+      Then the editor shows part 2 under its title, with its text, and the navigator marks it
+      When the author goes back to «Escaleta» and chooses the title «Episodio 3»
+      Then the editor shows episode 3's own document
+
+    @brief:escaleta-view @id:docs-10
+    Scenario: A published section starts folded, the one that holds «Sigues en» starts open, and each can be folded or unfolded
+      When the author chooses «Escaleta» in the navigator
+      Then «1 · Primera marea», whose units are all published, is folded: its title and its status are shown and its rows are not, and «Episodio 3» is open
+      When the author unfolds «1 · Primera marea»
+      Then its rows are shown: the eve, the chapter and its two parts
+      When the author folds «Episodio 3»
+      Then «Sigues en» is still shown beside its title
+
+    @brief:escaleta-view @id:docs-11
+    Scenario: The words of the outline that name a branch are links to it, drawn over the text and never written into it
+      Given the outline says «capítulo 5», «Primera marea» between quotes, «parte (II) del capítulo 5», «Episodio 3» and «capítulo 9», and the work has no chapter 9
+      Then «capítulo 5», «Primera marea», «parte (II) del capítulo 5» and «Episodio 3» are shown as links, and «capítulo 9» is plain text
+      When the author ⌘-clicks the link «parte (II) del capítulo 5»
+      Then the editor shows part 2
+      And "outline.md" is byte-identical to what it was
+
+    @brief:escaleta-view @id:docs-12
+    Scenario: A work with no branch yet says what will appear and how to add branches
+      Given the work holds "outline.md" and no branch
+      When the author chooses «Escaleta» in the navigator
+      Then, under «La obra, rama a rama», the view says that the branches will appear there in reading order, with their status and point of view, and that they are added with «+» beside «Ramas» in the navigator
+      And it shows no section and no row
+
+    @brief:escaleta-view @id:docs-13
+    Scenario: A work of texts with no plan, no type and no point of view shows only rows
+      Given the work holds only two texts at its top, «Marea» and «Faro»
+      When the author chooses «Escaleta» in the navigator
+      Then the view shows one section with no title and the rows «Marea» and «Faro», each with its status and its words
+      And no row shows a type, a point of view or a plan, and no column is left empty for them
+
+  @assumed
+  Rule: A link of the outline's text is a link only with ⌘: a plain click places the caret for editing, ⌘-click opens the branch, the pointer over it shows a Kimen tooltip «⌘ clic para abrir {branch}», and a caret inside it shows a quiet «Abrir» button (and ⌘↵) that follows it (coordinator, 2026-12-12)
+
+    @brief:escaleta-view @id:docs-15
+    Scenario: A plain click keeps editing in place
+      Given the Escaleta is open with its links
+      When the author moves the pointer over «capítulo 5»
+      Then a tooltip says «⌘ clic para abrir Capítulo 5»
+      When the author clicks it, without ⌘
+      Then the Escaleta is still open, the caret is in the link, and a button «Abrir Capítulo 5» is shown beside it
+      And what the author types goes where the caret was, and the file changes by nothing else
+
+    @brief:escaleta-view @id:docs-16
+    Scenario: ⌘-click and the «Abrir» button open the branch
+      When the author ⌘-clicks «Episodio 3»
+      Then the editor shows episode 3
+      When the author goes back to «Escaleta», clicks «capítulo 5» and presses «Abrir Capítulo 5»
+      Then the editor shows chapter 5
+
+  @assumed
+  Rule: The view of the Escaleta matches the design canvas, in light and dark: no artboard drew it, so "design/canvas/Escaleta.dc.html" and "design/canvas/OscuroEscaleta.dc.html" draw it with the canvas's own paper, cards, rows, type and moss
+
+    @brief:escaleta-view @id:docs-14
+    Scenario Outline: The view looks as drawn, in <appearance>
+      Given the appearance is <appearance>, the window is 1440 by 900 points, and the work holds the fixture of docs-7
+      When the author opens the work "Tidewater" and chooses «Escaleta» in the navigator
+      Then the section's heading, a section's head, its plan and its rows, and the links of the text match their drawing in "<drawing>" in place, sizes, type, colors and copy
+
+      Examples:
+        | appearance | drawing                            |
+        | light      | design/canvas/Escaleta.dc.html     |
+        | dark       | design/canvas/OscuroEscaleta.dc.html |

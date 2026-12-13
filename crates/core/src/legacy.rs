@@ -1,7 +1,7 @@
 //! The author's current folder format, read as plain functions over text, and the files Vivarium's
 //! format makes of it. Nothing here reads a file: the engine hands it what it read.
 
-use crate::frontmatter::{split, yaml_text};
+use crate::frontmatter::{adopt_front, extra_front, leading_len, split, yaml_text};
 use crate::root_header::quote;
 
 /// A part of the manuscript as the author keeps it today: an optional front matter with `titulo`,
@@ -47,6 +47,7 @@ pub fn heading(source: &str) -> Option<String> {
 /// What follows the first level-one heading: the profile's text without the name it is filed under.
 #[must_use]
 pub fn after_heading(source: &str) -> &str {
+    let source = &source[leading_len(source)..];
     let mut at = 0;
     for line in source.split_inclusive('\n') {
         at += line.len();
@@ -114,10 +115,30 @@ pub struct BranchSpec<'a> {
     pub order: u32,
     /// The day it was published, when it was.
     pub published: Option<&'a str>,
+    /// Whether the author approved its text and it is not yet scheduled or published.
+    pub approved: bool,
+    /// The day it is scheduled for, when it is: approved and given a day.
+    pub planned: Option<&'a str>,
     /// The label of its own, such as «Víspera · Marta», when the kit says a word of its own opened it.
     pub label: Option<&'a str>,
+    /// Whether the title is the author's own words (a heading she wrote) and not a label the kit
+    /// generates: it is then also written as her name for the branch.
+    pub named: bool,
+    /// The number the author's own heading gave it («Capítulo 7»), written so that it stays as she numbered it.
+    pub number: Option<u32>,
     /// Its text, as it goes after the front matter.
     pub body: &'a str,
+}
+
+/// Where a branch stands, in the word its front matter says it with: published, scheduled for a day,
+/// approved, or a draft.
+fn status_of(spec: &BranchSpec<'_>) -> &'static str {
+    match (spec.published, spec.planned, spec.approved) {
+        (Some(_), _, _) => "stable",
+        (None, Some(_), _) => "scheduled",
+        (None, None, true) => "approved",
+        (None, None, false) => "draft",
+    }
 }
 
 /// The file of a branch: its front matter in the format of the work, then its text untouched.
@@ -127,26 +148,34 @@ pub fn branch_file(spec: &BranchSpec<'_>) -> String {
         "---\ntype: Branch\nx-vivarium-level: {}\ntitle: {}\nstatus: {}\nx-vivarium-order: {}\n",
         spec.level,
         quote(spec.title),
-        if spec.published.is_some() {
-            "stable"
-        } else {
-            "draft"
-        },
+        status_of(spec),
         spec.order,
     );
-    if let Some(date) = spec.published {
-        out.push_str("x-vivarium-published: ");
-        out.push_str(date);
-        out.push('\n');
-    }
-    if let Some(label) = spec.label {
-        out.push_str("x-vivarium-label: ");
-        out.push_str(&quote(label));
+    let lines = [
+        spec.planned
+            .filter(|_| spec.published.is_none())
+            .map(|day| format!("x-vivarium-planned: {day}")),
+        spec.named
+            .then(|| format!("x-vivarium-name: {}", quote(spec.title))),
+        spec.number
+            .map(|number| format!("x-vivarium-number: {number}")),
+        spec.published
+            .map(|date| format!("x-vivarium-published: {date}")),
+        spec.label
+            .map(|label| format!("x-vivarium-label: {}", quote(label))),
+    ];
+    for line in lines.into_iter().flatten() {
+        out.push_str(&line);
         out.push('\n');
     }
     out.push_str("---\n");
-    out.push_str(spec.body);
-    out
+    match extra_front(spec.body) {
+        Some((source, rest)) => adopt_front(&(out + rest), source),
+        None => {
+            out.push_str(spec.body);
+            out
+        }
+    }
 }
 
 /// What a root of the migrated work says about itself.
@@ -188,19 +217,28 @@ pub fn root_file(spec: &RootSpec<'_>) -> String {
         }
     }
     out.push_str("---\n");
-    let body = spec.body.trim_matches('\n');
+    let (source, body) = extra_front(spec.body).unwrap_or(("", spec.body));
+    let body = body.trim_matches('\n');
     if !body.is_empty() {
         out.push('\n');
         out.push_str(body);
         out.push('\n');
     }
-    out
+    adopt_front(&out, source)
 }
 
-/// A document of the work that has a type and nothing else, such as the tone: the front matter, then the text untouched.
+/// A document of the work that has a type and nothing else, such as the tone: the front matter, then the text
+/// untouched. A front matter the text begins with is folded into it, not left in the text.
 #[must_use]
 pub fn document_file(kind: &str, body: &str) -> String {
-    format!("---\ntype: {kind}\n---\n\n{body}")
+    let front = format!("---\ntype: {kind}\n---\n");
+    match extra_front(body) {
+        Some((source, rest)) => adopt_front(
+            &format!("{front}\n{}", rest.trim_start_matches(['\r', '\n'])),
+            source,
+        ),
+        None => format!("{front}\n{body}"),
+    }
 }
 
 /// The index of the migrated work.
@@ -244,6 +282,33 @@ mod tests {
         let source = "---\nestado: publicada\n---\nTexto\n";
         assert_eq!(read_part(source).published, None);
         assert_eq!(read_part("Texto\n").body, "Texto\n");
+    }
+
+    #[test]
+    fn a_part_is_approved_scheduled_or_published_in_its_front_matter() {
+        let made = |published, approved, planned| {
+            branch_file(&BranchSpec {
+                level: "part",
+                title: "Uno",
+                order: 1,
+                published,
+                approved,
+                planned,
+                label: None,
+                named: false,
+                number: None,
+                body: "\nTexto.\n",
+            })
+        };
+        assert!(made(None, true, None).contains("status: approved\n"));
+        let scheduled = made(None, true, Some("2026-12-13"));
+        assert!(
+            scheduled.contains(
+                "status: scheduled\nx-vivarium-order: 1\nx-vivarium-planned: 2026-12-13\n"
+            )
+        );
+        let published = made(Some("2026-12-12"), true, Some("2026-12-13"));
+        assert!(published.contains("status: stable\n") && !published.contains("planned"));
     }
 
     #[test]
@@ -294,5 +359,75 @@ mod tests {
         assert!(file.contains("status: draft\n"));
         assert!(file.contains("  - resource: \"../../branches/a/part-2.md\"\n"));
         assert!(file.ends_with("---\n\nTheo y Nora hacen las paces.\n"));
+    }
+
+    const SOURCE: &str = "---\ntype: Escaleta\ntitle: \"Escaleta\"\nstatus: draft\nowner: ana\nnotes: |\n  uno\n  dos\n# aparte\ntags: [a, b]\n---\n\n# Escaleta\n\nTexto.\n";
+
+    #[test]
+    fn a_document_made_of_a_file_with_front_matter_has_one_front_matter() {
+        let made = document_file("Outline", SOURCE);
+        assert_eq!(
+            made,
+            "---\ntype: Outline\ntitle: \"Escaleta\"\nstatus: draft\nowner: ana\nnotes: |\n  uno\n  dos\n# aparte\ntags: [a, b]\n---\n\n# Escaleta\n\nTexto.\n"
+        );
+    }
+
+    #[test]
+    fn a_document_without_front_matter_in_its_source_is_made_as_before() {
+        assert_eq!(
+            document_file("Tone", "# Tono\n\nSeco.\n"),
+            "---\ntype: Tone\n---\n\n# Tono\n\nSeco.\n"
+        );
+        let rule = "---\nUna línea\n---\n\nTexto\n";
+        assert_eq!(
+            document_file("Tone", rule),
+            format!("---\ntype: Tone\n---\n\n{rule}")
+        );
+    }
+
+    #[test]
+    fn a_root_and_a_branch_fold_the_front_matter_of_their_text_too() {
+        let root = root_file(&RootSpec {
+            kind: "Character",
+            title: "Nora",
+            draft: false,
+            lines: vec!["x-vivarium-label: \"a\"".to_owned()],
+            sources: vec!["../a.md".to_owned()],
+            body: SOURCE,
+        });
+        assert!(root.starts_with(
+            "---\ntype: Character\ntitle: \"Nora\"\nstatus: stable\nx-vivarium-label: \"a\"\nsources:\n  - resource: \"../a.md\"\nowner: ana\nnotes: |\n"
+        ));
+        assert!(root.ends_with("---\n\n# Escaleta\n\nTexto.\n"), "{root}");
+        assert_eq!(root.matches("\n---\n").count(), 1);
+        let branch = branch_file(&BranchSpec {
+            level: "part",
+            title: "Uno",
+            order: 1,
+            published: None,
+            approved: false,
+            planned: None,
+            label: None,
+            named: false,
+            number: None,
+            body: &format!("\n{SOURCE}"),
+        });
+        assert!(branch.starts_with("---\ntype: Branch\n"));
+        assert!(
+            branch.contains("title: \"Uno\"\nstatus: draft\nx-vivarium-order: 1\nowner: ana\n")
+        );
+        assert_eq!(branch.matches("\n---\n").count(), 1);
+        assert!(
+            branch.ends_with("---\n\n# Escaleta\n\nTexto.\n"),
+            "{branch}"
+        );
+    }
+
+    #[test]
+    fn the_text_after_the_heading_skips_every_front_matter() {
+        assert_eq!(
+            after_heading("---\n# nota\n---\n\n---\na: b\n---\n# Nora\nVigila\n"),
+            "Vigila\n"
+        );
     }
 }

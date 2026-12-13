@@ -125,7 +125,7 @@ test('bring-4, bring-7 · applying converts the folder and the report says what 
   assert.match(shown, /notes-loose\.md archivado/);
   await press(browser, 'Abrir el árbol');
   const labels = (await eventually(() => page(browser, 'rows'), (rows) => rows.length > 0)).map((row) => row.label);
-  assert.deepEqual(labels.slice(0, 2), ['Episodio 2', 'Episodio 3']);
+  assert.deepEqual(labels.slice(0, 2), ['2 · Concierto de invierno', '3 · Fiesta de la cosecha']);
   assert.equal(Object.keys(snapshot(space)).filter((path) => /^tidewater\/branches\/.*\/part-\d\.md$/.test(path)).length, 3);
 }));
 

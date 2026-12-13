@@ -36,6 +36,8 @@ pub struct KitChoice {
     pub opening_question: String,
     pub default_form: String,
     pub forms: Vec<WorkForm>,
+    /// The kinds of root the kit gives a work, for the conversation that starts it.
+    pub root_types: Vec<RootType>,
 }
 
 #[derive(Clone, Deserialize, Serialize, TS)]
@@ -120,8 +122,8 @@ pub struct TreeReply {
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct NewTreeOptions {
-    pub kit: KitChoice,
-    pub root_types: Vec<RootType>,
+    /// Every kit, the first being the one offered by default.
+    pub kits: Vec<KitChoice>,
     pub drafts: Vec<TreeDraft>,
     pub new_draft_id: String,
 }
@@ -142,8 +144,7 @@ impl Engine {
         let state = lock(&self.state);
         let drafts = state.library.drafts(state.root()?)?;
         Ok(NewTreeOptions {
-            kit: crate::kit::new_tree_choice()?,
-            root_types: self.root_types.to_vec(),
+            kits: crate::kit::new_tree_choices()?,
             drafts,
             new_draft_id: crate::random::uuid()?,
         })
@@ -182,12 +183,12 @@ impl Engine {
         draft: TreeDraft,
         question: String,
     ) -> Result<TreeReply, EngineError> {
-        self.check_tree_details(&draft.details)?;
-        let prompt = tree_prompt(&draft, &question, &self.root_types)?;
+        let kit = self.check_tree_details(&draft.details)?;
+        let prompt = tree_prompt(&draft, &question, &kit.root_types)?;
         let mut reply = self.claude.discuss_tree(prompt).await?;
         reply
             .roots
-            .retain(|root| valid_root(&self.root_types, &root.type_id, &root.name));
+            .retain(|root| valid_root(&kit.root_types, &root.type_id, &root.name));
         (reply.changed, reply.roots_proposed) = what_the_turn_changed(&draft, &reply);
         Ok(reply)
     }
@@ -197,10 +198,10 @@ impl Engine {
     /// # Errors
     /// If the tree details are invalid, the folder is taken, or the work cannot be saved.
     pub fn create_tree(&self, draft: &TreeDraft) -> Result<CreatedTree, EngineError> {
-        self.check_tree_details(&draft.details)?;
+        let kit = self.check_tree_details(&draft.details)?;
         let id = crate::roots::folder_slug(&draft.details.name);
         let now = (self.now)();
-        let files = work_files(draft, &self.root_types, &now)?;
+        let files = work_files(draft, kit, &now)?;
         let _recording = lock(&self.recording);
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
@@ -230,15 +231,18 @@ impl Engine {
         })
     }
 
-    fn check_tree_details(&self, details: &TreeDetails) -> Result<(), EngineError> {
-        let kit = crate::kit::new_tree_choice()?;
-        if valid_name(&details.name)
-            && details.kit_id == kit.id
-            && kit.forms.iter().any(|form| form.id == details.form)
-        {
-            Ok(())
+    /// The kit the details choose, when the name is a name and the kit has the form.
+    fn check_tree_details(
+        &self,
+        details: &TreeDetails,
+    ) -> Result<&'static crate::kit::KitData, EngineError> {
+        let invalid = || EngineError::Invalid("invalid tree details".into());
+        let kit = crate::kit::kit_data(&details.kit_id).ok_or_else(invalid)?;
+        let known = crate::kit::form_name(&kit.kit.id, &details.form).is_some();
+        if valid_name(&details.name) && known {
+            Ok(kit)
         } else {
-            Err(EngineError::Invalid("invalid tree details".into()))
+            Err(invalid())
         }
     }
 }
@@ -305,27 +309,11 @@ fn tree_prompt(
 
 fn work_files(
     draft: &TreeDraft,
-    kinds: &[RootType],
+    kit: &crate::kit::KitData,
     now: &str,
 ) -> Result<Vec<(PathBuf, String)>, EngineError> {
-    let details = &draft.details;
-    let index = format!(
-        "---\nokf_version: \"0.3\"\ntitle: {}\nx-vivarium-kit: {}\nx-vivarium-form: {}\n---\n",
-        quote(details.name.trim()),
-        quote(&details.kit_id),
-        quote(&details.form)
-    );
-    let mut files = vec![
-        ("index.md".into(), index),
-        ("zeed.md".into(), zeed_file(&draft.zeed)),
-    ];
-    for (path, kind) in [
-        ("tone.md", "Tone"),
-        ("outline.md", "Outline"),
-        ("where-we-are.md", "State"),
-    ] {
-        files.push((path.into(), format!("---\ntype: {kind}\n---\n")));
-    }
+    let kinds = &kit.root_types;
+    let mut files = starting_files(draft, kit);
     let mut paths = BTreeSet::new();
     let mut decisions = String::new();
     for root in &draft.roots {
@@ -357,6 +345,34 @@ fn work_files(
         files.push((".vivarium/decisions.jsonl".into(), decisions));
     }
     Ok(files)
+}
+
+/// The files every new work starts with: its index, the Zeed and the documents it keeps. A kit with no
+/// plan has no use for an outline.
+fn starting_files(draft: &TreeDraft, kit: &crate::kit::KitData) -> Vec<(PathBuf, String)> {
+    let details = &draft.details;
+    let index = format!(
+        "---\nokf_version: \"0.3\"\ntitle: {}\nx-vivarium-kit: {}\nx-vivarium-form: {}\n---\n",
+        quote(details.name.trim()),
+        quote(&details.kit_id),
+        quote(&details.form)
+    );
+    let plans = kit.kit.types.iter().any(|kind| kind.holds_plan);
+    let documents = [
+        ("tone.md", "Tone"),
+        ("outline.md", "Outline"),
+        ("where-we-are.md", "State"),
+    ]
+    .into_iter()
+    .filter(|(path, _)| plans || *path != "outline.md")
+    .map(|(path, kind)| (path.into(), format!("---\ntype: {kind}\n---\n")));
+    [
+        ("index.md".into(), index),
+        ("zeed.md".into(), zeed_file(&draft.zeed)),
+    ]
+    .into_iter()
+    .chain(documents)
+    .collect()
 }
 
 fn zeed_file(zeed: &Zeed) -> String {

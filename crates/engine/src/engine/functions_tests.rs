@@ -320,7 +320,7 @@ fn propose(
     moves: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
     let work = Directory::open(&path(run, ""))?;
-    let write = run.engine.close_function(branch);
+    let write = run.engine.close_function(work.path(), branch);
     Ok(write(
         &work,
         crate::ai::close::FunctionProposal {

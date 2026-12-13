@@ -34,7 +34,9 @@ impl Engine {
             version,
             keeps_versions,
             prepared: record.prepared() || saved,
-            plan_label: crate::kit::preparation(&self.kit).map(|config| config.plan_label),
+            plan_label: crate::kit::preparation(self.kit_for(work.path()))
+                .map(|config| config.plan_label)
+                .filter(|label| !label.is_empty()),
             proposals: record.visible_proposals(saved),
         })
     }
@@ -89,11 +91,11 @@ impl Engine {
         let model = self.model_for(Task::Close)?;
         let write = self.close_writer(&work, branch.to_owned());
         let voice = self.close_voice_writer(&work, branch.to_owned());
-        let read_voice = self.close_voice_reader();
+        let read_voice = self.close_voice_reader(work.path());
         let plan = self.close_plan(&work, branch);
         let practice = self.close_practice(&work, branch);
         let decision = self.close_decision_writer(&work, branch.to_owned());
-        let function = self.close_function(branch);
+        let function = self.close_function(work.path(), branch);
         let complete = self.close_completion(work, branch.to_owned());
         let (send, receive) = mpsc::channel();
         server.close = Some(ai::close::start(
@@ -150,12 +152,10 @@ impl Engine {
         work: &store::Directory,
         branch: &str,
     ) -> Option<(String, ai::close::PlanWriter)> {
-        let config = crate::kit::preparation(&self.kit)?;
-        let nodes = tree::scan_open(work, &self.kit);
+        let kit = self.work_kit(work.path());
+        let nodes = tree::scan_open(work, &kit);
         let at = nodes.iter().position(|node| node.id == branch)?;
-        let plan = std::iter::successors(Some(at), |&index| nodes[index].parent)
-            .find(|&index| nodes[index].level.id == config.plan_level)
-            .map(|index| nodes[index].id.clone())?;
+        let plan = tree::plan_of(&nodes, at).map(|index| nodes[index].id.clone())?;
         let weak = std::sync::Arc::downgrade(&self.state);
         let (branch, path) = (branch.to_owned(), plan.clone());
         let write: ai::close::PlanWriter = Box::new(move |work, change| {
@@ -172,10 +172,14 @@ impl Engine {
 
     /// The writer of the proposals of what a character moves in the part that is closing. The character
     /// and the arc are resolved against the roots the work has, by name, alias or root id.
-    pub(super) fn close_function(&self, branch: &str) -> ai::close::FunctionWriter {
+    pub(super) fn close_function(
+        &self,
+        work: &std::path::Path,
+        branch: &str,
+    ) -> ai::close::FunctionWriter {
         let weak = std::sync::Arc::downgrade(&self.state);
         let branch = branch.to_owned();
-        let config = crate::kit::functions(&self.kit);
+        let config = crate::kit::functions(self.kit_for(work));
         Box::new(move |work, change| {
             let state = weak.upgrade().ok_or_else(missing)?;
             let mut state = lock(&state);
@@ -194,7 +198,7 @@ impl Engine {
         work: &store::Directory,
         branch: &str,
     ) -> Option<(ai::close::VoiceReader, ai::close::PracticeWriter)> {
-        let config = crate::kit::preparation(&self.kit)?;
+        let config = crate::kit::preparation(self.kit_for(work.path()))?;
         let guide = std::path::PathBuf::from(&config.practice_guide);
         crate::voice::space_of(work).ok()?.read(&guide).ok()?;
         let read: ai::close::VoiceReader = Box::new(move |work| {
@@ -228,7 +232,7 @@ impl Engine {
     ) -> ai::close::DecisionWriter {
         let weak = std::sync::Arc::downgrade(&self.state);
         let types = self.root_types_for(work.path()).to_vec();
-        let config = crate::kit::decisions(&self.kit);
+        let config = crate::kit::decisions(self.kit_for(work.path()));
         let now = self.now.clone();
         Box::new(move |work, proposal| {
             let state = weak.upgrade().ok_or_else(missing)?;
@@ -406,12 +410,11 @@ impl Engine {
         work: &store::Directory,
         branch: &str,
     ) -> Result<(Option<String>, Option<String>, String), EngineError> {
-        let nodes = tree::scan_open(work, &self.kit);
+        let kit = self.work_kit(work.path());
+        let nodes = tree::scan_open(work, &kit);
         let node = nodes
             .iter()
-            .find(|node| {
-                node.id == branch && Some(&node.level.id) == self.kit.publishable_level.as_ref()
-            })
+            .find(|node| node.id == branch && kit.is_publishable(&node.level.id))
             .ok_or_else(missing)?;
         let source = String::from_utf8(work.read(Path::new(branch))?).map_err(io::Error::other)?;
         // A part that is still a draft may be closed too (owner decision 2026-12-11): it has no
@@ -470,14 +473,10 @@ fn saved_close(root: &Path, record: &Record) -> bool {
     record.id().is_some_and(|id| store::close_saved(root, id))
 }
 
+/// How a version names the branch it closes: its type's noun, its number and its title, never parsed
+/// back out of its label.
 fn version_label(node: &tree::Node) -> String {
-    let number = node
-        .label
-        .strip_prefix(&node.level.label)
-        .unwrap_or(&node.label)
-        .trim()
-        .trim_matches(['(', ')']);
-    format!("{} {number}", node.level.noun)
+    node.reference()
 }
 
 fn missing() -> EngineError {

@@ -2,21 +2,22 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import { KiButton, KiDialog } from '@kimen/angular';
 import { agree, es } from '../../copy/es';
-import { differing, textsOf } from '../../rules/blocks';
+import { type Shown, differing, shownBlocks } from '../../rules/blocks';
 import { outsideBody, outsideTitle } from '../../rules/phrases';
 import { EditorBridge } from '../../state/editor-bridge';
 import { WorkStore } from '../../state/work.store';
+import { RichView } from './rich-view';
 
 interface Versions {
-  mine: string[];
-  theirs: string[];
+  mine: Shown[];
+  theirs: Shown[];
 }
 
 /** The question when another program changed the open branch while the author has text unsaved. */
 @Component({
   selector: 'vv-conflict-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, NgTemplateOutlet],
+  imports: [KiButton, KiDialog, NgTemplateOutlet, RichView],
   templateUrl: './conflict-dialog.html',
   styleUrl: './conflict-dialog.css',
 })
@@ -50,7 +51,7 @@ export class ConflictDialog {
   protected readonly versions = computed<Versions | 'unreadable' | null>(() => {
     const conflict = this.store.conflict();
     if (!conflict?.differences) return null;
-    return conflict.theirs ? differing(this.bridge.editor?.texts() ?? [], textsOf(conflict.theirs.blocks)) : 'unreadable';
+    return conflict.theirs ? differing(shownBlocks(this.bridge.editor?.edits() ?? []), shownBlocks(conflict.theirs.blocks), (block) => block.text) : 'unreadable';
   });
 
   constructor() {
