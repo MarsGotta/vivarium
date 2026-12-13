@@ -535,8 +535,9 @@
     "publishedWords": ["publicado", "publicada"],
     "approvedWords": ["aprobad"],
     "scheduledWords": ["programad"],
-    "partColumns": ["Parte"],
+    "partColumns": ["Parte", "Pieza"],
     "dateColumns": ["Fecha", "Día"],
+    "pointOfViewColumns": ["Punto de vista"],
     "noteLabels": ["Guía", "Lo que mueve", "Propuesta", "Retocad", "Ajustado", "Rehecho", "Rehecha", "Reescrito", "Añadido", "Cambios", "Primera vuelta", "Segunda vuelta", "Tercera vuelta", "Para que lo mires", "Nota", "Inventado", "Decidido", "Sale de"],
     "guideWords": ["guia", "guía", "readme", "estado"],
     "bibleHints": [

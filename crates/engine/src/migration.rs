@@ -451,9 +451,9 @@ fn is_character(scan: &scan::Scan, record: &Record, kit: &Kit, name: &str) -> bo
             .any(|note| {
                 note.title.to_lowercase() == name
                     || note
-                        .alias
-                        .as_ref()
-                        .is_some_and(|alias| alias.to_lowercase() == name)
+                        .aliases
+                        .iter()
+                        .any(|alias| alias.to_lowercase() == name)
             })
 }
 

@@ -285,6 +285,8 @@ struct Planner<'a> {
     guessed: Vec<(Pending, BTreeSet<String>)>,
     /// The relationships the AI proposed, with the two roots each is between and where its root goes.
     proposed_between: Vec<(BTreeSet<String>, String)>,
+    /// The relationships the files made, with the two roots each is between and where its root goes.
+    made_between: Vec<(BTreeSet<String>, String)>,
 }
 
 /// A root that names characters, and is linked to their roots once they are all planned.
@@ -302,6 +304,9 @@ struct Pending {
     name: String,
     /// Whether only a rule of the names, and no label, says it.
     guessed: bool,
+    /// Whether it is a name that lists two known characters («Maddie y Leo»): the relationship between
+    /// them, which is only linked when another one is there already.
+    listed: bool,
 }
 
 /// The root type a note of a graph becomes, by the kind the author chose for it.
@@ -437,6 +442,7 @@ impl Planner<'_> {
             not_know: item.not_know.clone(),
             name: name.clone(),
             guessed: item.said == plan::Said::Guess,
+            listed: item.said == plan::Said::Listed,
         });
         self.units.push(Unit {
             to: Vec::new(),
@@ -563,6 +569,7 @@ impl Planner<'_> {
                     not_know: Vec::new(),
                     name,
                     guessed: section.said == plan::Said::Guess,
+                    listed: section.said == plan::Said::Listed,
                 });
             }
             writes.push(write);
@@ -622,9 +629,13 @@ impl Planner<'_> {
         let label = format!("Notas · {}", note.title);
         let known = (note.kind == BibleKind::Character)
             .then(|| {
+                let names: Vec<String> = std::iter::once(&note.title)
+                    .chain(&note.aliases)
+                    .map(|name| name.to_lowercase())
+                    .collect();
                 self.characters
                     .iter()
-                    .position(|named| named.names.contains(&note.title.to_lowercase()))
+                    .position(|named| names.iter().any(|name| named.names.contains(name)))
             })
             .flatten();
         if let Some(known) = known {
@@ -695,14 +706,14 @@ impl Planner<'_> {
             ..
         } = &mut write.make
         {
-            aliases.extend(note.alias.clone());
+            aliases.extend(note.aliases.clone());
             made.extend(lines);
         }
         if kind == "Character" {
             by_note.insert(note.rel.clone(), target.clone());
             self.characters.push(Named {
                 names: std::iter::once(note.title.to_lowercase())
-                    .chain(note.alias.iter().map(|alias| alias.to_lowercase()))
+                    .chain(note.aliases.iter().map(|alias| alias.to_lowercase()))
                     .collect(),
                 target,
                 at: Some((self.units.len(), 0)),
@@ -776,7 +787,10 @@ impl Planner<'_> {
     /// Links the relationships and the secrets that name characters to the roots of those characters. A
     /// relationship that is not between two characters the folder knows is a reference.
     fn link_pending(&mut self) {
-        for pending in std::mem::take(&mut self.pending) {
+        let mut all = std::mem::take(&mut self.pending);
+        // What lists characters is linked last, to the relationship another file already made.
+        all.sort_by_key(|pending| pending.listed);
+        for pending in all {
             let (unit, at) = pending.at;
             let folder = format!("roots/{}", self.root_folder(pending.kind));
             let lines = if pending.kind == "Relationship" {
@@ -804,11 +818,35 @@ impl Planner<'_> {
             self.demote(&pending, None);
             return None;
         }
+        if pending.listed
+            && let Some((_, root)) = self
+                .made_between
+                .iter()
+                .chain(&self.proposed_between)
+                .find(|(between, _)| *between == members)
+        {
+            let link = relative(&format!("roots/{}", self.root_folder("Reference")), root);
+            self.demote(
+                &pending,
+                Some(format!("x-vivarium-relation: {}", quote(&link))),
+            );
+            return None;
+        }
         let lines = vec![links("x-vivarium-between", &members, folder, false)];
         if pending.guessed {
             self.guessed.push((pending, members));
+        } else if let Some(target) = self.target_of(pending.at) {
+            self.made_between.push((members, target));
         }
         Some(lines)
+    }
+
+    /// Where the root a write makes goes, relative to the folder.
+    fn target_of(&self, (unit, at): (usize, usize)) -> Option<String> {
+        let target = &self.units.get(unit)?.writes.get(at)?.target;
+        target
+            .strip_prefix(&format!("{}/", self.folder))
+            .map(str::to_owned)
     }
 
     /// The lines that say who knows a secret and who does not.
@@ -885,21 +923,23 @@ impl Planner<'_> {
         }
     }
 
-    /// Another name of a root already planned: the note's file name.
+    /// Other names of a root already planned: the note's file name and the aliases the author gave it.
     fn merge_alias(&mut self, known: usize, note: &plan::GraphNote) {
-        let Some(alias) = note.alias.clone() else {
-            return;
-        };
-        self.characters[known].names.push(alias.to_lowercase());
-        if let Some((unit, write)) = self.characters[known].at
-            && let Some(Make::Root { aliases, .. }) = self
-                .units
-                .get_mut(unit)
-                .and_then(|unit| unit.writes.get_mut(write))
-                .map(|write| &mut write.make)
-            && !aliases.contains(&alias)
-        {
-            aliases.push(alias);
+        for alias in &note.aliases {
+            let said = alias.to_lowercase();
+            if !self.characters[known].names.contains(&said) {
+                self.characters[known].names.push(said);
+            }
+            if let Some((unit, write)) = self.characters[known].at
+                && let Some(Make::Root { aliases, .. }) = self
+                    .units
+                    .get_mut(unit)
+                    .and_then(|unit| unit.writes.get_mut(write))
+                    .map(|write| &mut write.make)
+                && !aliases.contains(alias)
+            {
+                aliases.push(alias.clone());
+            }
         }
     }
 
@@ -1619,6 +1659,7 @@ impl<'a> Planner<'a> {
             pending: Vec::new(),
             guessed: Vec::new(),
             proposed_between: Vec::new(),
+            made_between: Vec::new(),
         }
     }
 }

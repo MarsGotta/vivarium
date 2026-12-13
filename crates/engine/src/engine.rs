@@ -19,6 +19,8 @@ mod migration;
 #[cfg(test)]
 mod migration_labels_tests;
 #[cfg(test)]
+mod migration_part_labels_tests;
+#[cfg(test)]
 mod migration_real_tests;
 #[cfg(test)]
 mod migration_review_tests;
