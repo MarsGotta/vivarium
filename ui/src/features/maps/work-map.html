@@ -3,9 +3,10 @@
   (lostpointercapture)="stopPan()">
   @if (layout(); as drawing) {
     <div class="graph" [style.transform]="transform()">
-      <vv-map-graph [drawing]="drawing" [general]="general()" [selected]="selected()"
+      <vv-map-graph [drawing]="drawing" [general]="general()" [selected]="selected()" [chosenEdge]="edgeKeyOf(chosenEdge())"
         (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" (showOnly)="showOnly($event)"
-        (relate)="relate($event)" (knows)="showKnowledge($event)" />
+        (relate)="relate($event)" (linkFrom)="startLink($event)" (knows)="showKnowledge($event)"
+        (edgeChosen)="chooseEdge($event)" (linked)="startLink($event.from, $event.to)" />
     </div>
     <vv-map-alone [alone]="alone()" (relate)="relate($event)" />
     @if (knowledgeRoot(); as target) {
@@ -18,26 +19,21 @@
         <p class="message vv-meta" role="status">{{ copy.emptyScope }}</p>
       }
     }
-    @if (general()) {
+    @if (chosenEdge(); as placed) {
+      <vv-map-edge [workId]="workId()" [edge]="placed" [candidates]="roots()" [types]="view()?.types ?? []" [revision]="revision()"
+        (closed)="closeEdge()" (changed)="refresh()" (openRoot)="openRoot.emit($event)" (accept)="acceptSuggestion($event)" />
+    }
+    @if (linkEnds(); as ends) {
+      <vv-map-link [style.left.px]="ends.x" [style.top.px]="ends.y" [from]="ends.from" [to]="ends.to" [candidates]="roots()" [types]="view()?.types ?? []"
+        [busy]="linkBusy()" [failed]="linkFailed()" (saved)="saveLink($event)" (cancelled)="cancelLink()" />
+    }
+    @if (general() && !chosenEdge()) {
       @if (selected(); as root) {
-        <aside class="vv-pop detail" [attr.aria-label]="copy.rootDetail">
-          <p class="vv-eyebrow">{{ root.type?.label ?? root.node.root.typeId }}</p>
-          <span class="root-title">{{ root.node.root.name }}</span>
-          <div class="details">
-            @if (summary(root); as summaryText) { <span>{{ summaryText }}</span> }
-            @if (connections(root, drawing); as counts) { <span>{{ counts }}</span> }
-            <span class="vv-meta">{{ mentionSummary(root) }}</span>
-          </div>
-          <div><ki-button variant="secondary" size="sm" (click)="openRoot.emit(root.node.root.id)">{{ copy.openRoot }}</ki-button></div>
-        </aside>
+        <vv-map-detail [root]="root" [summary]="summary(root)" [connections]="connections(root, drawing)" [mentions]="mentionSummary(root)"
+          (open)="openRoot.emit($event)" (link)="startLink($event)" />
       }
       @if (drawing.nodes.length) {
-        <div class="legend">
-          <span><i class="relationship" aria-hidden="true"></i>{{ copy.relationship }}</span>
-          <span><i class="link" aria-hidden="true"></i>{{ copy.link }}</span>
-          <span><i class="draft" aria-hidden="true"></i>{{ copy.draftFact }}</span>
-          <span class="vv-meta">{{ copy.automatic }}</span>
-        </div>
+        <vv-map-legend [suggestions]="suggestions()" />
       }
     }
   } @else if (graph.error()) {
@@ -51,7 +47,9 @@
 
   @if (view(); as data) {
     <vv-map-controls [view]="data" [general]="general()" [groupOption]="groupOption()" [filters]="filters()"
-      (scope)="showScope($event)" (typeToggled)="toggle($event)" />
+      [suggestions]="suggestions()" [canRelate]="canRelate()"
+      (scope)="showScope($event)" (typeToggled)="toggle($event)"
+      (suggestionsToggled)="suggestions.set(!suggestions())" (newRelation)="newRelation()" />
   }
   <div class="vv-pop zoom" role="toolbar" [attr.aria-label]="copy.zoom">
     <ki-icon-button variant="quaternary" size="sm" [label]="copy.zoomOut" (click)="zoom(0.8)"><ki-icon name="zoom-out" /></ki-icon-button>

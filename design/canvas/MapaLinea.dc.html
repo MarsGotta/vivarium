@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Mapa, una línea elegida</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-node{position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 10px;border-radius:8px;background:var(--vv-raised);border:1px solid rgba(var(--vv-ink-rgb), 0.16);font:inherit;font-size:13px;color:var(--vv-ink);white-space:nowrap;cursor:pointer}
+.vv-node:hover{border-color:rgba(var(--vv-ink-rgb), 0.3)}
+.vv-edge-label{position:absolute;transform:translate(-50%,-50%);font-size:11px;line-height:16px;color:var(--vv-ink-2);background:var(--vv-paper);padding:0 6px;border-radius:4px;white-space:nowrap}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Mapa general" hint-size="100%,52px"></dc-import>
+
+  <main aria-label="Mapa del árbol" style="position: relative; height: 816px; overflow: hidden; border-top: 1px solid var(--vv-line); background-color: var(--vv-paper); background-image: radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px, transparent 1px); background-size: 24px 24px;">
+    <div style="position: absolute; left: 50%; top: 0; width: 1440px; height: 816px; margin-left: -720px;">
+      <svg aria-hidden="true" width="1440" height="816" viewBox="0 0 1440 816" style="position: absolute; inset: 0;">
+        <g fill="none" stroke-linecap="round">
+          <line x1="660" y1="420" x2="900" y2="360" stroke-width="2.5" style="stroke: var(--vv-moss);"/>
+          <line x1="640" y1="420" x2="520" y2="600" stroke-width="1.25" style="stroke: var(--vv-ink-2);"/>
+          <line x1="640" y1="420" x2="420" y2="330" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
+          <line x1="520" y1="600" x2="420" y2="330" stroke-width="1" stroke-dasharray="2 4" style="stroke: var(--vv-moss);"/>
+          <line x1="900" y1="360" x2="1060" y2="500" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
+          <line x1="640" y1="420" x2="700" y2="220" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
+          <line x1="520" y1="600" x2="820" y2="600" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
+          <line x1="900" y1="360" x2="820" y2="600" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
+          <line x1="700" y1="220" x2="900" y2="360" stroke-width="1" style="stroke: var(--vv-moss);"/>
+          <line x1="520" y1="600" x2="1060" y2="500" stroke-width="1" stroke-dasharray="8 5" style="stroke: var(--vv-moss-line);"/>
+        </g>
+      </svg>
+
+      <span class="vv-edge-label" style="left: 780px; top: 390px; color: var(--vv-moss-ink);">la marea entre ellas</span>
+      <span class="vv-edge-label" style="left: 580px; top: 510px;">primos</span>
+      <span class="vv-edge-label" style="left: 470px; top: 465px; color: var(--vv-moss-ink);">las ha visto · borrador</span>
+      <span class="vv-edge-label" style="left: 800px; top: 290px;">la visita</span>
+      <span class="vv-edge-label" style="left: 790px; top: 550px; color: var(--vv-moss-ink); font-style: italic;">2 escenas</span>
+
+      <button type="button" class="vv-node" style="left: 640px; top: 420px; box-shadow: 0 0 0 2px var(--vv-moss); border-color: transparent; font-weight: 600;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nora Vance</button>
+      <button type="button" class="vv-node" style="left: 900px; top: 360px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Iris</button>
+      <button type="button" class="vv-node" style="left: 520px; top: 600px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Theo</button>
+      <button type="button" class="vv-node" style="left: 420px; top: 330px; background: var(--vv-panel);"><ki-icon name="lock" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Las cartas</button>
+      <button type="button" class="vv-node" style="left: 820px; top: 600px; background: var(--vv-panel);"><ki-icon name="lock" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>El trato</button>
+      <button type="button" class="vv-node" style="left: 1060px; top: 500px; border-style: dashed;"><ki-icon name="bookmark" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>La campana</button>
+      <button type="button" class="vv-node" style="left: 700px; top: 220px; border-style: dashed;"><ki-icon name="map-pin" style="width: 14px; height: 14px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Casa de Nora</button>
+    </div>
+
+    <div class="vv-pop" style="position: absolute; left: 20px; top: 20px; width: 232px; padding: 14px; display: flex; flex-direction: column; gap: 14px;">
+      <ki-button-group label="Vista del mapa" style="display: flex;">
+        <ki-button variant="outline" size="sm" toggle selected>General</ki-button>
+        <ki-button variant="outline" size="sm" toggle>Capítulo 5</ki-button>
+      </ki-button-group>
+      <ki-checkbox-group label="Tipos de raíz">
+        <ki-checkbox checked>Personajes</ki-checkbox>
+        <ki-checkbox checked>Lugares</ki-checkbox>
+        <ki-checkbox checked>Objetos</ki-checkbox>
+        <ki-checkbox checked>Relaciones</ki-checkbox>
+        <ki-checkbox checked>Secretos</ki-checkbox>
+        <ki-checkbox>Eventos</ki-checkbox>
+        <ki-checkbox>Referencias</ki-checkbox>
+      </ki-checkbox-group>
+      <ki-checkbox checked>Sugerencias de las escenas</ki-checkbox>
+      <ki-button variant="secondary" size="sm" style="align-self: flex-start;">Nueva relación…</ki-button>
+    </div>
+
+    <aside class="vv-pop" aria-label="Línea seleccionada" style="position: absolute; right: 20px; top: 20px; width: 300px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <p class="vv-eyebrow">Relación</p>
+        <ki-icon-button variant="quaternary" size="sm" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button>
+      </div>
+      <span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Nora Vance y Iris</span>
+      <span class="vv-meta">Escenas en las que coinciden: 2</span>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+        <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Viene de la relación «La marea».</span>
+        <ki-input label="Etiqueta" size="sm" value="la marea entre ellas"></ki-input>
+        <ki-button variant="secondary" size="sm" style="align-self: flex-start;">Guardar etiqueta</ki-button>
+        <ki-details summary="Cambiar un extremo"></ki-details>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+          <ki-button variant="secondary" size="sm">Abrir «La marea»</ki-button>
+          <ki-button variant="quaternary" size="sm">Archivar relación</ki-button>
+          <ki-button variant="quaternary" size="sm">Eliminar relación</ki-button>
+          <span class="vv-meta">La relación se archiva: el archivo se queda donde está y la línea sale del mapa.</span>
+        </div>
+      </div>
+    </aside>
+
+    <div style="position: absolute; left: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--vv-ink-2);">
+      <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1.5px solid var(--vv-ink-2);"></span>Relación</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1px dashed var(--vv-ink-4);"></span>Enlace</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1.5px dotted var(--vv-moss);"></span>Hecho en borrador</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1px solid var(--vv-moss);"></span>Enlace con etiqueta</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1px dashed var(--vv-moss-line);"></span>Línea sugerida: coinciden en escena</span>
+      <span class="vv-meta">Colocación automática</span>
+    </div>
+
+    <div class="vv-pop" role="toolbar" aria-label="Zoom" style="position: absolute; right: 20px; bottom: 20px; display: flex; gap: 2px; padding: 4px; border-radius: 10px;">
+      <ki-icon-button variant="quaternary" size="sm" label="Alejar"><ki-icon name="zoom-out"></ki-icon></ki-icon-button>
+      <ki-icon-button variant="quaternary" size="sm" label="Acercar"><ki-icon name="zoom-in"></ki-icon></ki-icon-button>
+      <ki-icon-button variant="quaternary" size="sm" label="Centrar el mapa"><ki-icon name="locate"></ki-icon></ki-icon-button>
+    </div>
+  </main>
+
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

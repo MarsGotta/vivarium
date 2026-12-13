@@ -5,9 +5,16 @@ use vivarium_core::{Knowledge, RootHeader, markdown_links, split};
 use super::{Appearances, MapEdge, MapEdgeKind, MapFact, MapNode, Scope, Status, knowledge_at};
 use crate::{
     RootSummary,
-    roots::{RootSource, link_path, live_id, reference_path, root_sources},
+    roots::{
+        DISMISSED_LINKS, HIDDEN_LINKS, LINKS, RootSource, link_path, live_id, reference_path,
+        root_sources,
+    },
     store::{Directory, hash, index::Cache},
 };
+
+/// How many scenes a place, an object or any other root must share with a character before the map
+/// suggests a line between them.
+pub(crate) const SUGGESTION_SCENES: usize = 2;
 
 const MEMBERS: &str = "x-vivarium-between";
 const LABEL: &str = "x-vivarium-label";
@@ -22,12 +29,28 @@ pub(super) struct Declared {
 #[derive(Deserialize, Serialize)]
 pub(super) struct Root {
     pub(super) summary: RootSummary,
-    links: Vec<String>,
-    members: Vec<String>,
-    label: String,
+    pub(super) links: Vec<String>,
+    /// The roots the root's own text links to, except the links the author does not want drawn.
+    #[serde(default)]
+    pub(super) text_links: Vec<String>,
+    /// The labelled links the root starts: the roots they go to and what each says.
+    #[serde(default)]
+    pub(super) labelled: Vec<Labelled>,
+    /// The roots a suggestion from this root was dismissed for.
+    #[serde(default)]
+    pub(super) dismissed: Vec<String>,
+    pub(super) members: Vec<String>,
+    pub(super) label: String,
     knowledge: Vec<Declaration>,
     sources: Vec<String>,
     draft: bool,
+}
+
+/// A link the author drew from one root to another, with the words she put on it.
+#[derive(Clone, Deserialize, Serialize)]
+pub(super) struct Labelled {
+    pub(super) to: String,
+    pub(super) label: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -117,7 +140,7 @@ pub(super) fn read_declared(directory: &Directory, cache: Option<&Cache>) -> Dec
         .iter()
         .map(|root| (&root.id, hash(root.source.as_bytes())))
         .collect();
-    let fingerprint = serde_json::to_vec(&(4, stamped))
+    let fingerprint = serde_json::to_vec(&(5, stamped))
         .ok()
         .map(|bytes| hash(&bytes));
     let indexed = cache.zip(fingerprint.as_deref());
@@ -153,7 +176,19 @@ fn resolve_moved_roots(directory: &Directory, mut graph: Declared) -> Declared {
             };
             (id != root.summary.id && ids.contains(&id)).then_some(id)
         };
-        for targets in [&mut root.links, &mut root.members] {
+        root.labelled.retain_mut(|link| {
+            let Some(to) = resolve(&link.to) else {
+                return false;
+            };
+            link.to = to;
+            true
+        });
+        for targets in [
+            &mut root.links,
+            &mut root.text_links,
+            &mut root.members,
+            &mut root.dismissed,
+        ] {
             *targets = targets
                 .iter()
                 .filter_map(|target| resolve(target))
@@ -180,12 +215,22 @@ impl Root {
         if header.status() == "deprecated" {
             return None;
         }
+        let hidden = paths(&source.id, header.values(HIDDEN_LINKS));
+        let text_links: Vec<_> =
+            paths(&source.id, markdown_links(parts.body).filter_map(link_path))
+                .into_iter()
+                .filter(|to| !hidden.contains(to))
+                .collect();
         let links = paths(
             &source.id,
-            header
-                .field_values_except(&[MEMBERS, KNOWN_BY, UNKNOWN_BY])
-                .into_iter()
-                .chain(markdown_links(parts.body).filter_map(link_path)),
+            header.field_values_except(&[
+                MEMBERS,
+                KNOWN_BY,
+                UNKNOWN_BY,
+                LINKS,
+                HIDDEN_LINKS,
+                DISMISSED_LINKS,
+            ]),
         );
         let label = header.text(LABEL).filter(|label| !label.trim().is_empty());
         let sources = header
@@ -196,6 +241,9 @@ impl Root {
         Some(Self {
             summary: source.summary(&header),
             links,
+            text_links,
+            labelled: labelled_links(&source.id, &header),
+            dismissed: paths(&source.id, header.values(DISMISSED_LINKS)),
             members: paths(&source.id, header.values(MEMBERS)),
             label: label.unwrap_or(&source.name).to_owned(),
             knowledge: declarations(&source.id, &header),
@@ -228,6 +276,11 @@ impl Root {
         }
     }
 
+    /// Whether the root says, in its known-by or unknown-by lines, something about `who`.
+    pub(super) fn mentions_in_knowledge(&self, who: &str) -> bool {
+        self.knowledge.iter().any(|entry| entry.who == who)
+    }
+
     pub(super) fn declares_knowledge(&self) -> bool {
         !self.knowledge.is_empty()
     }
@@ -258,6 +311,25 @@ impl Root {
         }
         states
     }
+}
+
+/// The labelled links a root's front matter lists, each to a root other than itself.
+fn labelled_links(id: &str, header: &RootHeader<'_>) -> Vec<Labelled> {
+    let columns = ["to".to_owned(), "label".to_owned()];
+    header
+        .records(LINKS, &columns)
+        .into_iter()
+        .filter_map(|row| {
+            let [Some(to), label] = row.as_slice() else {
+                return None;
+            };
+            let label = label.map(str::trim).filter(|label| !label.is_empty());
+            Some(Labelled {
+                to: reference(id, to)?,
+                label: label.map(str::to_owned),
+            })
+        })
+        .collect()
 }
 
 fn declarations(id: &str, header: &RootHeader<'_>) -> Vec<Declaration> {
@@ -327,14 +399,64 @@ impl Declared {
                 edges.extend(
                     root.links
                         .iter()
+                        .chain(&root.text_links)
                         .filter(|to| visible.contains(to.as_str()))
                         .map(|to| MapEdge::between(id, to, MapEdgeKind::Link)),
+                );
+                edges.extend(
+                    root.labelled
+                        .iter()
+                        .filter(|link| visible.contains(link.to.as_str()))
+                        .map(|link| {
+                            let mut edge = MapEdge::between(id, &link.to, MapEdgeKind::Labelled);
+                            edge.label.clone_from(&link.label);
+                            edge
+                        }),
                 );
             }
             add_knowledge(root, scope, &visible, &mut edges, &mut facts);
         }
+        let suggested = self.suggestions(&visible, &edges, appearances);
+        edges.extend(suggested);
         let nodes = self.map_nodes(&visible, appearances, facts);
         (nodes, edges.into_iter().collect())
+    }
+
+    /// A dashed line from each place, object or other root to each character it coincides with in at
+    /// least [`SUGGESTION_SCENES`] scenes, when nothing joins them yet and the author did not dismiss it.
+    fn suggestions(
+        &self,
+        visible: &BTreeSet<&str>,
+        drawn: &BTreeSet<MapEdge>,
+        appearances: &Appearances,
+    ) -> Vec<MapEdge> {
+        let joined: BTreeSet<(&str, &str)> = drawn
+            .iter()
+            .map(|edge| (edge.from.as_str(), edge.to.as_str()))
+            .collect();
+        let dismissed: BTreeMap<&str, &Vec<String>> = self
+            .roots
+            .iter()
+            .map(|root| (root.summary.id.as_str(), &root.dismissed))
+            .collect();
+        appearances
+            .coincidences
+            .iter()
+            .filter(|(_, scenes)| **scenes >= SUGGESTION_SCENES)
+            .filter(|((other, person), _)| {
+                visible.contains(other.as_str())
+                    && visible.contains(person.as_str())
+                    && !dismissed
+                        .get(other.as_str())
+                        .is_some_and(|roots| roots.contains(person))
+            })
+            .map(|((other, person), scenes)| {
+                let mut edge = MapEdge::between(other, person, MapEdgeKind::Suggested);
+                edge.count = u32::try_from(*scenes).ok();
+                edge
+            })
+            .filter(|edge| !joined.contains(&(edge.from.as_str(), edge.to.as_str())))
+            .collect()
     }
 
     fn visible_roots(&self, scope: &Scope<'_>, appearances: &Appearances) -> BTreeSet<&str> {

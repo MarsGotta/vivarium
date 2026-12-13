@@ -1,0 +1,27 @@
+:host {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, var(--vv-s3));
+  pointer-events: auto;
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s3);
+  box-sizing: border-box;
+  width: 300px;
+  padding: var(--vv-s4);
+}
+
+.usual {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vv-s2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--vv-s2);
+}

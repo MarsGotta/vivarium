@@ -20,4 +20,8 @@
     </div>
     @if (scopeHint(); as hint) { <span class="vv-meta">{{ hint }}</span> }
   }
+  <ki-checkbox [checked]="suggestions()" [controlled]="true" (ki-activate)="suggestionsToggled.emit()">{{ copy.suggestions }}</ki-checkbox>
+  @if (canRelate()) {
+    <ki-button class="new" variant="secondary" size="sm" (click)="newRelation.emit()">{{ copy.newRelation }}</ki-button>
+  }
 </div>

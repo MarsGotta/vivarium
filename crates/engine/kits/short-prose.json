@@ -246,6 +246,7 @@
   },
   {
    "id": "Place",
+   "linkLabels": ["vive aquí", "la visita", "trabaja aquí"],
    "sceneRole": "place",
    "mapStyle": "dashed",
    "label": "Lugar",
@@ -287,6 +288,7 @@
   },
   {
    "id": "Object",
+   "linkLabels": ["es suyo", "lo tiene", "lo busca"],
    "mapStyle": "dashed",
    "tracksReturn": true,
    "label": "Objeto",

@@ -13,12 +13,23 @@ svg .link { stroke: var(--vv-ink-4); stroke-width: 1px; stroke-dasharray: 4 4; }
 svg .relationship { stroke: var(--vv-ink-2); stroke-width: 1.25px; }
 svg .relationship.accent { stroke: var(--vv-moss); stroke-width: 1.5px; }
 svg .draft { stroke: var(--vv-moss); stroke-width: 1px; stroke-dasharray: 2 4; }
+/* A line the author drew herself: solid and thin, in moss, so it reads as hers beside the grey relationships. */
+svg .labelled { stroke: var(--vv-moss); stroke-width: 1px; }
+/* A line the scenes suggest: long dashes, paler, until she accepts it. */
+svg .suggested { stroke: var(--vv-moss-line); stroke-width: 1px; stroke-dasharray: 8 5; }
+svg .chosen { stroke-width: 2.5px; }
+svg .pending { stroke: var(--vv-moss); stroke-width: 1.5px; stroke-dasharray: 3 4; }
+/* The wide, invisible stroke that makes a line easy to press. */
+svg .hit { stroke: transparent; stroke-width: 14px; pointer-events: stroke; cursor: pointer; outline: none; }
+svg .hit:focus-visible { stroke: rgba(var(--vv-moss-rgb), 0.25); }
 
 .vv-node,
 .vv-edge-label {
   position: absolute;
   transform: translate(-50%, -50%);
 }
+
+.vv-node { touch-action: none; }
 
 .vv-node button {
   pointer-events: auto;
@@ -78,14 +89,28 @@ svg .draft { stroke: var(--vv-moss); stroke-width: 1px; stroke-dasharray: 2 4; }
 .vv-knows.draft { border-style: dashed; }
 
 .vv-edge-label {
+  font: inherit;
   font-size: var(--vv-text-xs);
   line-height: var(--vv-s4);
   color: var(--vv-ink-2);
   background: var(--vv-paper);
+  border: 0;
   padding: 0 var(--vv-r-sm);
   border-radius: var(--vv-s1);
   white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
 }
+
+.vv-edge-label:hover,
+.vv-edge-label.chosen { color: var(--vv-ink); }
+
+.vv-edge-label:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+}
+
+.vv-edge-label.suggested { color: var(--vv-moss-ink); font-style: italic; }
 
 .vv-edge-label.draft,
 .vv-edge-label.accent { color: var(--vv-moss-ink); }

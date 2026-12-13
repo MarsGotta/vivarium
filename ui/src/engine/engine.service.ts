@@ -93,6 +93,15 @@ export class Engine {
   readonly clockNow = client.clockNow;
   readonly closeWork = client.closeWork;
   readonly workMap = client.workMap;
+  readonly mapEdge = client.mapEdge;
+  readonly addLink = client.addLink;
+  readonly changeLink = client.changeLink;
+  readonly removeLink = client.removeLink;
+  readonly hideTextLink = client.hideTextLink;
+  readonly dismissSuggestion = client.dismissSuggestion;
+  readonly changeRelationEnd = client.changeRelationEnd;
+  readonly changeRelationLabel = client.changeRelationLabel;
+  readonly setScenePresence = client.setScenePresence;
   readonly workTimeline = client.workTimeline;
   readonly canonDocuments = client.canonDocuments;
   readonly canonDocument = client.canonDocument;

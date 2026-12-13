@@ -2,6 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type {
+  MapEdgeDetail,
   PreferenceEdit,
   PreferencesView,
   StyleCapsView,
@@ -309,6 +310,23 @@ export const client = {
   clockNow: () => call<number>('clock_now'),
   closeWork: () => call<void>('close_work'),
   workMap: (workId: string, group: string | null, current: string | null) => call<MapView>('work_map', { workId, group, current }),
+  // What one line of the map is made of, and how many scenes its two ends share.
+  mapEdge: (workId: string, first: string, second: string) => call<MapEdgeDetail>('map_edge', { workId, first, second }),
+  // A labelled link is kept in the front matter of the root it starts from.
+  addLink: (workId: string, from: string, to: string, label: string) => call<void>('add_link', { workId, from, to, label }),
+  changeLink: (workId: string, link: { readonly owner: string; readonly to: string; readonly label: string }, change: { readonly to: string | null; readonly label: string | null }) =>
+    call<void>('change_link', { workId, owner: link.owner, to: link.to, label: link.label, newTo: change.to, newLabel: change.label }),
+  removeLink: (workId: string, link: { readonly owner: string; readonly to: string; readonly label: string }) =>
+    call<void>('remove_link', { workId, owner: link.owner, to: link.to, label: link.label }),
+  // The map stops drawing a link in a root's text; the text keeps it.
+  hideTextLink: (workId: string, owner: string, to: string) => call<void>('hide_text_link', { workId, owner, to }),
+  dismissSuggestion: (workId: string, owner: string, to: string) => call<void>('dismiss_suggestion', { workId, owner, to }),
+  changeRelationEnd: (workId: string, relation: string, old: string, replacement: string) =>
+    call<void>('change_relation_end', { workId, relation, old, new: replacement }),
+  changeRelationLabel: (workId: string, relation: string, label: string) => call<void>('change_relation_label', { workId, relation, label }),
+  // What the author says about a character in one scene: there, not there, or (null) the names decide.
+  setScenePresence: (workId: string, at: { readonly branchId: string; readonly scene: number }, root: string, said: boolean | null) =>
+    call<void>('set_scene_presence', { workId, branchId: at.branchId, scene: at.scene, root, said }),
   workTimeline: (workId: string, group: string | null, current: string | null) => call<Timeline>('work_timeline', { workId, group, current }),
   // Puts an event whose words do not place it before another event (or last), writing its order in its own file.
   arrangeEvent: (workId: string, eventId: string, base: string, before: string | null) => call<Timeline>('arrange_event', { workId, eventId, base, before }),

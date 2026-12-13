@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados de las líneas del mapa</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px 28px;height:320px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:20px}
+.st-dl{margin:0;display:grid;grid-template-columns:120px minmax(0,1fr);border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-dl dt{padding:8px 0;color:var(--vv-ink-3);border-bottom:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-dl dd{margin:0;padding:8px 0;border-bottom:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+.st-node{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 10px;border-radius:8px;background:var(--vv-raised);border:1px solid rgba(var(--vv-ink-rgb), 0.16);font-size:13px;white-space:nowrap}
+.st-pop{position:absolute;top:20px;line-height:normal}
+.st-map{background-color:var(--vv-paper);background-image:radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1700px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · P12</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Líneas del mapa: enlaces, sugerencias y relaciones</h1>
+  </div>
+
+  <div class="st-grid">
+    <div class="st-cell">
+      <p class="vv-eyebrow">Etiqueta de un enlace nuevo · lugar y personaje</p>
+      <div class="st-frame st-map" style="height: 420px; display: block; padding: 0;"><span class="st-node" style="position: absolute; left: 420px; top: 140px; border-style: dashed;"><ki-icon name="map-pin" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Casa de Nora</span><span class="st-node" style="position: absolute; left: 560px; top: 300px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Iris</span><div class="vv-pop st-pop" role="dialog" aria-label="Vincular Casa de Nora con Iris" style="left: 28px; width: 300px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;">
+          <span class="vv-eyebrow">Vincular Casa de Nora con Iris</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;"><ki-button variant="secondary" size="xs">vive aquí</ki-button><ki-button variant="secondary" size="xs">la visita</ki-button><ki-button variant="secondary" size="xs">trabaja aquí</ki-button></div>
+          <ki-input label="Etiqueta" size="sm" help-text="Con tus palabras. Aparece en la línea del mapa."></ki-input>
+          
+          <div style="display: flex; justify-content: flex-end; gap: 8px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="primary" size="sm">Guardar enlace</ki-button></div>
+        </div></div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Etiqueta de un enlace nuevo · dos personajes</p>
+      <div class="st-frame st-map" style="height: 420px; display: block; padding: 0;"><span class="st-node" style="position: absolute; left: 420px; top: 140px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nora Vance</span><span class="st-node" style="position: absolute; left: 560px; top: 300px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Theo</span><div class="vv-pop st-pop" role="dialog" aria-label="Vincular Nora Vance con Theo" style="left: 28px; width: 300px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;">
+          <span class="vv-eyebrow">Vincular Nora Vance con Theo</span>
+          
+          <ki-input label="Etiqueta" size="sm" help-text="Con tus palabras. Aparece en la línea del mapa."></ki-input>
+          <span class="vv-meta">Una relación es una raíz con su propio texto. El enlace es solo una línea.</span>
+          <div style="display: flex; justify-content: flex-end; gap: 8px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="secondary" size="sm">Solo un enlace</ki-button><ki-button variant="primary" size="sm">Nueva relación</ki-button></div>
+        </div></div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Línea · enlace con etiqueta</p>
+      <div class="st-frame st-map" style="height: 420px; display: block; padding: 0;"><span class="st-node" style="position: absolute; left: 80px; top: 140px; border-style: dashed;"><ki-icon name="map-pin" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Casa de Nora</span><span class="st-node" style="position: absolute; left: 200px; top: 300px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Iris</span><aside class="vv-pop st-pop" style="right: 20px; width: 300px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <p class="vv-eyebrow">Enlace con etiqueta</p>
+            <ki-icon-button variant="quaternary" size="sm" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button>
+          </div>
+          <span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Casa de Nora y Iris</span>
+          <span class="vv-meta">Escenas en las que coinciden: 3</span>
+          <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+            <span style="color: var(--vv-ink-2); font-size: 13px; line-height: 20px;">Enlace con etiqueta guardado en «Casa de Nora».</span>
+            <ki-input label="Etiqueta" size="sm" value="la visita"></ki-input><ki-button variant="secondary" size="sm" style="align-self: flex-start;">Guardar etiqueta</ki-button><ki-details summary="Cambiar un extremo"></ki-details>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><ki-button variant="secondary" size="sm">Abrir «Casa de Nora»</ki-button><ki-button variant="quaternary" size="sm">Quitar enlace</ki-button></div>
+          </div>
+        </aside></div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Línea · enlace escrito en el texto</p>
+      <div class="st-frame st-map" style="height: 420px; display: block; padding: 0;"><span class="st-node" style="position: absolute; left: 80px; top: 140px; border-style: dashed;"><ki-icon name="map-pin" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Casa de Nora</span><span class="st-node" style="position: absolute; left: 200px; top: 300px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nora Vance</span><aside class="vv-pop st-pop" style="right: 20px; width: 300px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <p class="vv-eyebrow">Enlace en el texto</p>
+            <ki-icon-button variant="quaternary" size="sm" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button>
+          </div>
+          <span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Casa de Nora y Nora Vance</span>
+          <span class="vv-meta">Escenas en las que coinciden: 5</span>
+          <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+            <span style="color: var(--vv-ink-2); font-size: 13px; line-height: 20px;">Enlace escrito en el texto de «Casa de Nora».</span>
+            
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><ki-button variant="secondary" size="sm">Abrir «Casa de Nora»</ki-button><ki-button variant="quaternary" size="sm">No dibujar</ki-button><span class="vv-meta">El texto sigue igual; solo el mapa deja de dibujar esta línea.</span></div>
+          </div>
+        </aside></div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Línea · sugerencia de las escenas</p>
+      <div class="st-frame st-map" style="height: 420px; display: block; padding: 0;"><span class="st-node" style="position: absolute; left: 80px; top: 140px; border-style: dashed;"><ki-icon name="bookmark" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>La campana</span><span class="st-node" style="position: absolute; left: 200px; top: 300px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Theo</span><aside class="vv-pop st-pop" style="right: 20px; width: 300px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <p class="vv-eyebrow">Sugerencia de las escenas</p>
+            <ki-icon-button variant="quaternary" size="sm" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button>
+          </div>
+          <span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">La campana y Theo</span>
+          <span class="vv-meta">Escenas en las que coinciden: 2</span>
+          <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+            <span style="color: var(--vv-ink-2); font-size: 13px; line-height: 20px;">Lo sugieren las escenas: «La campana» y Theo coinciden.</span>
+            
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><ki-button variant="primary" size="sm">Aceptar…</ki-button><ki-button variant="quaternary" size="sm">Descartar</ki-button><span class="vv-meta">No se vuelve a sugerir esta línea.</span></div>
+          </div>
+        </aside></div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Línea · relación archivada desde el panel</p>
+      <div class="st-frame st-map" style="height: 420px; display: block; padding: 0;"><span class="st-node" style="position: absolute; left: 80px; top: 140px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nora Vance</span><span class="st-node" style="position: absolute; left: 200px; top: 300px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Theo</span><aside class="vv-pop st-pop" style="right: 20px; width: 300px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <p class="vv-eyebrow">Relación</p>
+            <ki-icon-button variant="quaternary" size="sm" label="Cerrar"><ki-icon name="x"></ki-icon></ki-icon-button>
+          </div>
+          <span style="font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">Nora Vance y Theo</span>
+          
+          <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--vv-line);">
+            <span style="color: var(--vv-ink-2); font-size: 13px; line-height: 20px;">La relación se archiva: el archivo se queda donde está y la línea sale del mapa.</span>
+            <ki-button variant="secondary" size="sm">Nora Vance y Theo: volver a activarla</ki-button>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"></div>
+          </div>
+        </aside></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -134,7 +134,7 @@ pub use scene_time::{
     opening_sentence, read_moment, says,
 };
 pub use scenes::mark_breaks;
-pub use scenes::{Scene, SceneError, SceneMeta, marker_comment};
+pub use scenes::{Said, Scene, SceneError, SceneMeta, marker_comment};
 pub use setups::{SetupFinding, SetupGap, SetupSpot, Standing, setup_findings};
 pub use story_time::{ORDER_SPACE, StoryClock, StoryTime, StoryVocabulary, order_between};
 pub use style::{

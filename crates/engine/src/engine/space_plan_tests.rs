@@ -239,7 +239,9 @@ fn decided_between_two() -> Result<(tempfile::TempDir, std::path::PathBuf, Engin
     assert!(!engine.space_plan()?.ready);
     engine.decide_duplicate("obras/Te vi aparecer.md", LOSER, Some(LOSER.to_owned()))?;
     let plan = engine.space_plan()?;
-    assert!(plan.ready && work(&plan.works, "obras/Te vi aparecer.md")?.included);
+    // The kept file is no work of its own: it is in its twin's.
+    assert!(plan.ready && work(&plan.works, "obras/Te vi aparecer.md").is_err());
+    assert!(work(&plan.works, "obras/prosa-poetica")?.included);
     Ok((dir, space, engine))
 }
 
@@ -253,15 +255,63 @@ fn the_file_she_keeps_of_two_with_one_title_is_brought_and_the_other_goes_to_the
     assert_eq!(engine.bring_in_space()?, None);
     wait_until_done(&engine, &ids)?;
     let after = files(&space)?;
-    let archived = after.get("te-vi-aparecer/archive/te-vi-aparecer.md");
+    let archived = after.get("prosa-poetica/archive/te-vi-aparecer.md");
     assert_eq!(archived, before.get(LOSER));
     assert!(!after.contains_key(LOSER) && !after.contains_key("obras/Te vi aparecer.md"));
     assert!(kept_text(&after)?.contains("Otra versión, con otro final."));
+    // It takes its twin's place in the work: no work of its own, and the original of the kept one is archived there.
+    assert!(!after.keys().any(|path| path.starts_with("te-vi-aparecer/")));
+    assert!(after.contains_key("prosa-poetica/archive/Te vi aparecer.md"));
+    Ok(())
+}
+
+/// The prose poems of the space with two texts more, one before the twin and one after it, and the one with
+/// accents kept in the twin's place: brought in.
+fn brought_with_a_kept_text_among_three() -> Result<Files, Box<dyn Error>> {
+    let (_dir, space, engine) = started()?;
+    fs::write(
+        space.join("obras/prosa-poetica/a-primero.md"),
+        "# Primero\n\nUno.\n",
+    )?;
+    fs::write(
+        space.join("obras/prosa-poetica/z-ultimo.md"),
+        "# Último\n\nTres.\n",
+    )?;
+    fs::write(
+        space.join("obras/Te vi aparecer.md"),
+        "# Te vi aparecer\n\nOtra versión, con otro final.\n",
+    )?;
+    engine.decide_duplicate("obras/Te vi aparecer.md", LOSER, Some(LOSER.to_owned()))?;
+    let ids = included_ids(&engine.space_plan()?);
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    engine.set_space_name("Noria")?;
+    assert_eq!(engine.bring_in_space()?, None);
+    wait_until_done(&engine, &ids)?;
+    files(&space)
+}
+
+/// The order a branch of the prose poems says it has.
+fn order_of(after: &Files, name: &str) -> Result<String, Box<dyn Error>> {
+    let branch = text(after, &format!("prosa-poetica/branches/{name}.md"))?;
+    Ok(branch
+        .lines()
+        .find(|line| line.starts_with("x-vivarium-order:"))
+        .unwrap_or_default()
+        .to_owned())
+}
+
+#[test]
+fn the_kept_file_is_read_in_the_place_its_twin_had_among_the_texts_of_the_work() -> Test {
+    let after = brought_with_a_kept_text_among_three()?;
+    assert_eq!(order_of(&after, "a-primero")?, "x-vivarium-order: 1");
+    assert_eq!(order_of(&after, "te-vi-aparecer")?, "x-vivarium-order: 2");
+    assert_eq!(order_of(&after, "z-ultimo")?, "x-vivarium-order: 3");
+    assert!(kept_text(&after)?.contains("Otra versión"));
     Ok(())
 }
 
 fn kept_text(after: &Files) -> Result<String, Box<dyn Error>> {
-    text(after, "te-vi-aparecer/branches/te-vi-aparecer.md")
+    text(after, "prosa-poetica/branches/te-vi-aparecer.md")
 }
 
 /// The folders of the works of texts the plan brings.

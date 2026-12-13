@@ -12,15 +12,24 @@
             <span class="vv-meta">{{ part.location }}</span>
             <span class="together-scenes">
               @for (scene of part.scenes; track scene.number) {
-                <span class="together-scene">
-                  <ki-button variant="secondary" size="xs" [attr.aria-label]="sceneName(part, scene)" (click)="open(scene)">{{ sceneLabel(scene) }}</ki-button>
-                  <span class="vv-meta together-why">{{ whys(scene) }}</span>
+                <span class="together-item">
+                  <span class="together-scene">
+                    <ki-button variant="secondary" size="xs" [attr.aria-label]="sceneName(part, scene)" (click)="open(scene)">{{ sceneLabel(scene) }}</ki-button>
+                    <span class="vv-meta together-why">{{ whys(scene) }}</span>
+                  </span>
+                  <span class="together-said">
+                    @if (scene.setAside) { <span class="vv-meta">{{ aside(scene) }}</span> }
+                    <vv-together-said [scene]="scene" [members]="together.members" [anchor]="saidId(part, scene)" (chosen)="said(part, scene, $event)" />
+                  </span>
                 </span>
               }
             </span>
           </div>
         }
       </div>
+      @if (failed()) {
+        <span class="vv-meta" role="status">{{ copy.said.failed }}</span>
+      }
       @if (scope(); as presence) {
         <vv-presence-check [scope]="presence" (accepted)="reload()" />
       }

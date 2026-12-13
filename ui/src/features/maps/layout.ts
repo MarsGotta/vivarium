@@ -33,7 +33,12 @@ function position(index: number, total: number, grouped: boolean): number[] {
   return [720 + (index % columns - (columns - 1) / 2) * 260, 260 + Math.floor(index / columns) * 180];
 }
 
-export function mapLayout(view: MapView, filters: ReadonlyMap<string, boolean>): MapLayout {
+/** Which line a map edge is, so that a line stays chosen while the map is read again. */
+export function edgeKey(edge: MapEdge): string {
+  return [edge.from, edge.to, edge.kind, edge.label ?? ''].join('|');
+}
+
+export function mapLayout(view: MapView, filters: ReadonlyMap<string, boolean>, suggestions = true): MapLayout {
   const types = new Map(view.types.map((kind) => [kind.id, kind]));
   const enabled = (typeId: string): boolean => view.groupId !== null || (filters.get(typeId) ?? !types.get(typeId)?.mapHidden);
   const items = view.nodes.filter(({ root }) => enabled(root.typeId)).map((node) => ({
@@ -46,7 +51,7 @@ export function mapLayout(view: MapView, filters: ReadonlyMap<string, boolean>):
     return { ...item, x, y };
   });
   const byId = new Map(nodes.map((node) => [node.node.root.id, node]));
-  const edges = view.edges.flatMap((edge, index) => {
+  const edges = view.edges.filter((edge) => suggestions || edge.kind !== 'suggested').flatMap((edge, index) => {
     const from = byId.get(edge.from);
     const to = byId.get(edge.to);
     return from && to && (!edge.typeId || enabled(edge.typeId))
@@ -65,7 +70,7 @@ function placeLabels(edges: Omit<PlacedEdge, 'x' | 'y'>[]): PlacedEdge[] {
     const { edge, from, to } = placed;
     const pair = JSON.stringify([edge.from, edge.to]);
     const offset = labels.get(pair) ?? 0;
-    if (edge.label) labels.set(pair, offset + 1);
+    if (edge.label || edge.kind === 'suggested') labels.set(pair, offset + 1);
     return { ...placed, x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + offset * 16 };
   });
 }

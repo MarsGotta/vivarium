@@ -20,6 +20,7 @@ area! {
     presence_proposals,
     accept_presence,
     dismiss_presence,
+    set_scene_presence,
 }
 
 #[tauri::command]
@@ -156,6 +157,23 @@ async fn dismiss_presence(
 ) -> Reply<()> {
     blocking(&engine, move |engine| {
         engine.dismiss_presence(&work_id, &choice)
+    })
+    .await
+}
+
+/// The author says whether a character is in a scene, over what the names show (or, with no answer,
+/// lets the names decide again).
+#[tauri::command]
+async fn set_scene_presence(
+    engine: State<'_, Engine>,
+    work_id: String,
+    branch_id: String,
+    scene: u32,
+    root: String,
+    said: Option<bool>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.set_scene_presence(&work_id, &branch_id, scene, &root, said)
     })
     .await
 }

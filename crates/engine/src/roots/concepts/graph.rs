@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde::Serialize;
 use vivarium_core::{MentionNames, RootHeader, markdown_links, split};
 
-use super::{RootSource, live_id, reference_path, root_sources};
+use super::{DISMISSED_LINKS, HIDDEN_LINKS, RootSource, live_id, reference_path, root_sources};
 use crate::store::Directory;
 
 #[derive(Serialize)]
@@ -74,7 +74,7 @@ fn root_links<'a>(
     body: &str,
 ) -> impl Iterator<Item = Link<'a>> {
     header
-        .field_values()
+        .field_values_except(&[HIDDEN_LINKS, DISMISSED_LINKS])
         .into_iter()
         .chain(markdown_links(body).filter_map(link_path))
         .filter_map(|path| {

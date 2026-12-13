@@ -11,7 +11,9 @@
 //! The rule: a scene lists the characters the author says are there. When it lists any, that list is
 //! the author's word and is the only evidence that counts for the scene; otherwise every reason counts.
 //! What the author accepted from the AI ([`Why::Aided`]) counts either way and never makes a scene
-//! one that lists.
+//! one that lists. What the author says about one character in one scene beats every detection: a
+//! character she confirmed ([`Why::Confirmed`]) is there, and one she set aside ([`Why::Excluded`]) is
+//! not, whatever the list, the names or the dialogue say.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -31,6 +33,11 @@ pub enum Why {
     /// The AI proposed that they are there, with a quote, and the author accepted it. It adds to what
     /// the scene says without replacing the scene's own list: the author never wrote this name there.
     Aided,
+    /// The author said, for this character in this scene, that they are there.
+    Confirmed,
+    /// The author said, for this character in this scene, that they are not there. It is not a reason to
+    /// be present: it takes away every other.
+    Excluded,
 }
 
 /// One thing a source found about a character in a scene.
@@ -63,25 +70,7 @@ pub struct Together {
 /// ignored.
 #[must_use]
 pub fn scenes_together(evidence: &[Evidence], members: &[&str]) -> Vec<Together> {
-    let listed: BTreeSet<usize> = evidence
-        .iter()
-        .filter(|found| found.why == Why::Listed)
-        .map(|found| found.scene)
-        .collect();
-    let mut by_scene: BTreeMap<usize, BTreeMap<&str, BTreeSet<Why>>> = BTreeMap::new();
-    for found in evidence {
-        let counts =
-            !listed.contains(&found.scene) || matches!(found.why, Why::Listed | Why::Aided);
-        if counts && let Some(member) = members.iter().find(|member| **member == found.root) {
-            by_scene
-                .entry(found.scene)
-                .or_default()
-                .entry(member)
-                .or_default()
-                .insert(found.why);
-        }
-    }
-    by_scene
+    present_by_scene(evidence, members)
         .into_iter()
         .filter(|(_, present)| members.iter().all(|member| present.contains_key(member)))
         .map(|(scene, present)| Together {
@@ -93,17 +82,57 @@ pub fn scenes_together(evidence: &[Evidence], members: &[&str]) -> Vec<Together>
                     ((*member).to_owned(), why.collect())
                 })
                 .collect(),
-            talk: evidence.iter().any(|found| {
-                found.scene == scene
-                    && found.why == Why::Speaks
-                    && members.contains(&found.root.as_str())
-                    && found
-                        .with
-                        .as_deref()
-                        .is_some_and(|other| other != found.root && members.contains(&other))
-            }),
+            talk: talk_in(evidence, members, scene),
         })
         .collect()
+}
+
+/// One of the members speaks to another of them in the scene.
+fn talk_in(evidence: &[Evidence], members: &[&str], scene: usize) -> bool {
+    evidence.iter().any(|found| {
+        found.scene == scene
+            && found.why == Why::Speaks
+            && members.contains(&found.root.as_str())
+            && found
+                .with
+                .as_deref()
+                .is_some_and(|other| other != found.root && members.contains(&other))
+    })
+}
+
+/// For each scene, the reasons each member is there, once the scene's list and the author's own word
+/// have decided which evidence counts.
+fn present_by_scene<'a>(
+    evidence: &[Evidence],
+    members: &[&'a str],
+) -> BTreeMap<usize, BTreeMap<&'a str, BTreeSet<Why>>> {
+    let listed: BTreeSet<usize> = evidence
+        .iter()
+        .filter(|found| found.why == Why::Listed)
+        .map(|found| found.scene)
+        .collect();
+    let excluded: BTreeSet<(usize, &str)> = evidence
+        .iter()
+        .filter(|found| found.why == Why::Excluded)
+        .map(|found| (found.scene, found.root.as_str()))
+        .collect();
+    let mut by_scene: BTreeMap<usize, BTreeMap<&str, BTreeSet<Why>>> = BTreeMap::new();
+    for found in evidence {
+        let counts = !listed.contains(&found.scene)
+            || matches!(found.why, Why::Listed | Why::Aided | Why::Confirmed);
+        let set_aside =
+            found.why == Why::Excluded || excluded.contains(&(found.scene, found.root.as_str()));
+        let member = members.iter().find(|member| **member == found.root);
+        if let (true, false, Some(member)) = (counts, set_aside, member) {
+            by_scene
+                .entry(found.scene)
+                .or_default()
+                .entry(member)
+                .or_default()
+                .insert(found.why);
+        }
+    }
+    by_scene
 }
 
 #[cfg(test)]
@@ -159,6 +188,28 @@ mod tests {
         );
         assert_eq!(together[0].reasons[0].1, vec![Why::Aided]);
         assert_eq!(together[1].reasons[1].1, vec![Why::Aided]);
+    }
+
+    #[test]
+    fn what_the_author_says_about_one_character_in_one_scene_beats_the_detection() {
+        let evidence = [
+            found(0, "ana", Why::Named, None),
+            found(0, "eli", Why::Named, None),
+            found(0, "eli", Why::Excluded, None),
+            found(1, "ana", Why::Listed, None),
+            found(1, "", Why::Listed, None),
+            found(1, "eli", Why::Confirmed, None),
+            found(2, "ana", Why::Listed, None),
+            found(2, "eli", Why::Listed, None),
+            found(2, "eli", Why::Excluded, None),
+        ];
+        let together = scenes_together(&evidence, &["ana", "eli"]);
+        assert_eq!(
+            together.iter().map(|t| t.scene).collect::<Vec<_>>(),
+            [1],
+            "eli is set aside in scenes 0 and 2, even where a name or the list says she is there"
+        );
+        assert_eq!(together[0].reasons[1].1, vec![Why::Confirmed]);
     }
 
     #[test]

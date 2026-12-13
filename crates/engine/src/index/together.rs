@@ -64,6 +64,8 @@ pub struct TogetherScene {
     pub reasons: Vec<TogetherReason>,
     /// One of them speaks to the other in the scene.
     pub talk: bool,
+    /// The author said a member is not in the scene, so the scene does not count.
+    pub set_aside: bool,
 }
 
 /// Why a member is taken to be present in a scene.
@@ -82,6 +84,10 @@ pub enum TogetherWhy {
     Narrates,
     /// The AI proposed it, with a quote, and the author accepted.
     Aided,
+    /// The author said so for this scene.
+    Confirmed,
+    /// The author said they are not in this scene (kept only to show what she said).
+    Excluded,
 }
 
 impl From<Why> for TogetherWhy {
@@ -93,6 +99,8 @@ impl From<Why> for TogetherWhy {
             Why::Addressed => Self::Addressed,
             Why::Narrates => Self::Narrates,
             Why::Aided => Self::Aided,
+            Why::Confirmed => Self::Confirmed,
+            Why::Excluded => Self::Excluded,
         }
     }
 }
@@ -105,6 +113,8 @@ pub struct TogetherReason {
     pub member: String,
     /// The reasons, in a fixed order.
     pub why: Vec<TogetherWhy>,
+    /// What the author said about the member in this scene: they are there, they are not, or nothing.
+    pub said: Option<bool>,
 }
 
 /// The scenes of one part where the pair happens.
@@ -214,7 +224,9 @@ impl Pairs {
 /// Whether the text of a part has a scene that says who is there, in the author's own list or in what
 /// she accepted from the AI.
 fn lists_who_is_there(source: &str) -> bool {
-    source.contains("present:") || source.contains("present-ai:")
+    ["present:", "present-ai:", "present-yes:"]
+        .iter()
+        .any(|key| source.contains(key))
 }
 
 /// Whether the names of a branch and its point of view could put both members in a scene.
@@ -233,6 +245,10 @@ struct Hit {
     scene: usize,
     together: Together,
     edge: Edge,
+    /// What the author said about each member in this scene: there, not there, or nothing.
+    said: Vec<Option<bool>>,
+    /// The pair would be here, but the author said a member is not: the scene does not count.
+    set_aside: bool,
 }
 
 /// What is read from a part once, whatever relationship is asked about: its scenes, its paragraphs and the
@@ -332,7 +348,22 @@ fn listed(mentions: &Mentions, at: usize, scene: &Scene) -> Vec<Evidence> {
         .flat_map(|name| mentions.names.appearances(name))
         .map(|hit| found(at, hit.root, Why::Aided, None))
         .collect::<Vec<_>>();
-    filled.into_iter().chain(roots).chain(accepted).collect()
+    let said = |names: Vec<String>, why: Why| {
+        names
+            .iter()
+            .flat_map(|name| mentions.names.appearances(name))
+            .map(|hit| found(at, hit.root, why, None))
+            .collect::<Vec<_>>()
+    };
+    let confirmed = said(scene.meta.confirmed_present(), Why::Confirmed);
+    let set_aside = said(scene.meta.set_aside_present(), Why::Excluded);
+    filled
+        .into_iter()
+        .chain(roots)
+        .chain(accepted)
+        .chain(confirmed)
+        .chain(set_aside)
+        .collect()
 }
 
 /// The lines of dialogue the ledger can attribute: who speaks, and who is spoken to.
@@ -346,7 +377,9 @@ fn spoken(pairs: &Pairs, at: usize, text: &str) -> Vec<Evidence> {
     all
 }
 
-/// The scenes of a part where both members are present, each with where to open it.
+/// The scenes of a part where both members are present, each with where to open it. With
+/// `set_aside`, the scenes the pair would be in if the author had not said a member is not there come
+/// too, marked, so that she can take it back.
 fn hits(
     mentions: &Mentions,
     pairs: &Pairs,
@@ -354,14 +387,35 @@ fn hits(
     relation: &Relation,
     edges: &[Edge],
     reading: &Reading<'_>,
+    set_aside: bool,
 ) -> Vec<Hit> {
     let scenes = &reading.scenes;
     let narrator = pairs.narrators.of(index).map(|(root, _)| root);
     let all = evidence(mentions, pairs, relation, edges, reading, narrator);
     let paragraphs = reading.paragraphs();
-    scenes_together(&all, &relation.members())
+    let members = relation.members();
+    let mut found: Vec<(Together, bool)> = scenes_together(&all, &members)
         .into_iter()
-        .filter_map(|together| {
+        .map(|together| (together, false))
+        .collect();
+    if set_aside {
+        let kept: Vec<_> = all
+            .iter()
+            .filter(|item| item.why != Why::Excluded)
+            .cloned()
+            .collect();
+        let active: BTreeSet<usize> = found.iter().map(|(together, _)| together.scene).collect();
+        found.extend(
+            scenes_together(&kept, &members)
+                .into_iter()
+                .filter(|together| !active.contains(&together.scene))
+                .map(|together| (together, true)),
+        );
+        found.sort_by_key(|(together, _)| together.scene);
+    }
+    found
+        .into_iter()
+        .filter_map(|(together, set_aside)| {
             let named = edges.iter().find(|edge| {
                 edge.former_name.is_none()
                     && relation.members.contains(&edge.root)
@@ -373,11 +427,38 @@ fn hits(
                 })?;
                 Some(opening(first, &relation.members[0]))
             })?;
+            let said = said_about(mentions, relation, &scenes[together.scene]);
             Some(Hit {
                 scene: together.scene,
                 together,
                 edge,
+                said,
+                set_aside,
             })
+        })
+        .collect()
+}
+
+/// What the author said in a scene's marker about each member of the relationship.
+fn said_about(mentions: &Mentions, relation: &Relation, scene: &Scene) -> Vec<Option<bool>> {
+    let roots = |names: Vec<String>| -> BTreeSet<String> {
+        names
+            .iter()
+            .flat_map(|name| mentions.names.appearances(name))
+            .map(|hit| hit.root.to_owned())
+            .collect()
+    };
+    let there = roots(scene.meta.confirmed_present());
+    let not_there = roots(scene.meta.set_aside_present());
+    relation
+        .members
+        .iter()
+        .map(|member| {
+            if not_there.contains(member) {
+                Some(false)
+            } else {
+                there.contains(member).then_some(true)
+            }
         })
         .collect()
 }
@@ -422,7 +503,7 @@ pub(super) fn together_edges<'a>(
                         && Scene::containing(&reading.scenes, edge.paragraph) == scene
                 })
             };
-            hits(mentions, pairs, index, relation, edges, reading)
+            hits(mentions, pairs, index, relation, edges, reading, false)
                 .into_iter()
                 .filter(|hit| !written(hit.scene))
                 .map(|hit| Edge {
@@ -462,12 +543,15 @@ fn together_scene(node: &Node, revision: &str, place: &str, hit: Hit) -> Togethe
             .together
             .reasons
             .into_iter()
-            .map(|(member, why)| TogetherReason {
+            .zip(hit.said)
+            .map(|((member, why), said)| TogetherReason {
                 member,
                 why: why.into_iter().map(TogetherWhy::from).collect(),
+                said,
             })
             .collect(),
         talk: hit.together.talk,
+        set_aside: hit.set_aside,
     }
 }
 
@@ -514,6 +598,7 @@ impl Mentions {
             relation,
             edges,
             &Reading::new(&document),
+            true,
         )
     }
 
@@ -544,16 +629,19 @@ impl Mentions {
             }
             let trail = lineage(&nodes, index);
             let place = location(&trail);
-            if let Some(group) = owners[index] {
-                groups.insert(nodes[group].id.clone());
-            } else {
-                report.ungrouped = true;
+            let counted = found.iter().filter(|hit| !hit.set_aside).count();
+            if counted > 0 {
+                if let Some(group) = owners[index] {
+                    groups.insert(nodes[group].id.clone());
+                } else {
+                    report.ungrouped = true;
+                }
             }
             let scenes: Vec<_> = found
                 .into_iter()
                 .map(|hit| together_scene(node, &revision, &place, hit))
                 .collect();
-            report.scenes += scenes.len();
+            report.scenes += counted;
             report.parts.push(TogetherPart {
                 branch_id: node.id.clone(),
                 location: place,
@@ -562,6 +650,111 @@ impl Mentions {
         }
         report.groups = groups.len();
         report
+    }
+}
+
+/// For a saved part, one entry for each scene where a root other than a character is named and a
+/// character is present, as (root, character). The character is present for the reasons the core
+/// joins (the scene's list, the names, the dialogue, the point of view, what the author said). The
+/// root is named in the prose, whatever the scene lists: a place does not need a name in a list.
+pub(super) fn scene_coincidences(
+    mentions: &Mentions,
+    pairs: &Pairs,
+    (index, branch, revision): (usize, &str, &str),
+    edges: &[Edge],
+    (characters, others): (&BTreeSet<&str>, &BTreeSet<&str>),
+) -> Vec<(String, String)> {
+    let named: BTreeSet<&str> = edges
+        .iter()
+        .filter(|edge| edge.former_name.is_none() && others.contains(edge.root.as_str()))
+        .map(|edge| edge.root.as_str())
+        .collect();
+    let Some((read, source)) = mentions.branch_source(branch).filter(|_| !named.is_empty()) else {
+        return Vec::new();
+    };
+    if read != revision {
+        return Vec::new();
+    }
+    let document = Document::parse(source);
+    let reading = Reading::new(&document);
+    let narrator = pairs.narrators.of(index).map(|(root, _)| root);
+    let listing = lists_who_is_there(document.source());
+    let mut found = Vec::new();
+    for person in characters.iter().filter(|person| {
+        listing
+            || narrator == Some(**person)
+            || edges
+                .iter()
+                .any(|edge| edge.former_name.is_none() && edge.root == **person)
+    }) {
+        let relation = Relation {
+            id: (*person).to_owned(),
+            members: vec![(*person).to_owned()],
+        };
+        let all = evidence(mentions, pairs, &relation, edges, &reading, narrator);
+        let present: BTreeSet<usize> = scenes_together(&all, &[*person])
+            .into_iter()
+            .map(|together| together.scene)
+            .collect();
+        for other in &named {
+            let here = edges
+                .iter()
+                .filter(|edge| edge.former_name.is_none() && edge.root == *other)
+                .map(|edge| Scene::containing(&reading.scenes, edge.paragraph))
+                .collect::<BTreeSet<_>>();
+            found.extend(
+                here.intersection(&present)
+                    .map(|_| ((*other).to_owned(), (*person).to_owned())),
+            );
+        }
+    }
+    found
+}
+
+impl Mentions {
+    /// How many scenes two roots share: for two characters, the scenes both are present in; for a
+    /// character and another root, the scenes where the root is named and the character is present.
+    /// Two roots that are not characters have no count.
+    pub(crate) fn shared_scenes(
+        &self,
+        space: &Path,
+        kit: &Kit,
+        (first, second): (&super::maps::EdgeEnd, &super::maps::EdgeEnd),
+    ) -> Option<usize> {
+        let (other, person) = match (first.person, second.person) {
+            (true, true) => {
+                let relation = Relation::new("", &[first.id.clone(), second.id.clone()])?;
+                return Some(self.together(space, kit, &relation, Vec::new()).scenes);
+            }
+            (false, true) => (first, second),
+            (true, false) => (second, first),
+            (false, false) => return None,
+        };
+        let nodes = tree::scan_open(&self.directory, kit);
+        let pairs = self.pairs(Vec::new(), Some(kit), &nodes);
+        let cache = Cache::open(space, &self.directory);
+        let (characters, others) = (
+            BTreeSet::from([person.id.as_str()]),
+            BTreeSet::from([other.id.as_str()]),
+        );
+        let mut count = 0;
+        for (index, node) in nodes.iter().enumerate() {
+            if nodes.iter().any(|child| child.parent == Some(index)) {
+                continue;
+            }
+            let Some((revision, edges)) = self.branch_edges(cache.as_ref(), &node.id, None) else {
+                continue;
+            };
+            count += scene_coincidences(
+                self,
+                &pairs,
+                (index, &node.id, &revision),
+                &edges,
+                (&characters, &others),
+            )
+            .len();
+        }
+        Some(count)
     }
 }
 
@@ -619,6 +812,7 @@ impl Mentions {
                     &relation,
                     &edges,
                     &Reading::new(&document),
+                    false,
                 )
                 .into_iter()
                 .map(|hit| hit.scene)

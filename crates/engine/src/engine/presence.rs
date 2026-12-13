@@ -476,12 +476,56 @@ impl Engine {
             presence::settle(store, directory, choice, false)?;
             return Err(EngineError::StaleComment);
         };
-        Ok(Accepted {
-            name,
-            at,
-            document,
-            bytes,
-        })
+        Ok(Accepted { name, at, bytes })
+    }
+
+    /// The author says whether a character is in a scene, over what the names show: it goes in the
+    /// scene's marker, beside the list she wrote and what she accepted from the AI, and the
+    /// relationships count the scene (or leave it out) from then on. With `None` the names decide again.
+    ///
+    /// # Errors
+    /// If the part or the scene is gone, the part is locked, or it cannot be written.
+    pub fn set_scene_presence(
+        &self,
+        work_id: &str,
+        branch_id: &str,
+        scene: u32,
+        root: &str,
+        said: Option<bool>,
+    ) -> Result<(), EngineError> {
+        if !Path::new(branch_id).starts_with("branches") {
+            return Err(EngineError::NotFound(branch_id.to_owned()));
+        }
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let directory = Directory::open(&work)?;
+        let _files = store::review::lock_at(&directory)?;
+        let name = self.character_name(&work, root)?;
+        let said = said.map(|there| {
+            if there {
+                vivarium_core::Said::There
+            } else {
+                vivarium_core::Said::NotThere
+            }
+        });
+        let change = |document: &Document| scenes::set_said(document, scene as usize, &name, said);
+        let part = (work_id, branch_id);
+        rewrite_branch(&mut state, (&work, &directory), part, change)?;
+        drop(_files);
+        drop(state);
+        self.refresh_mentions(&work, work_id);
+        Ok(())
+    }
+
+    /// The name the scenes know a live root by.
+    fn character_name(&self, work: &Path, root: &str) -> Result<String, EngineError> {
+        let catalogue = crate::roots::catalogue(work, self.root_types_for(work))?;
+        catalogue
+            .roots
+            .iter()
+            .find(|found| found.id == root && !found.deprecated)
+            .map(|found| found.name.clone())
+            .ok_or_else(|| EngineError::NotFound(root.to_owned()))
     }
 
     /// The author sets a proposal aside: it is not offered again for the same text of the scene.
@@ -567,7 +611,6 @@ fn propose(
 struct Accepted {
     name: String,
     at: usize,
-    document: Document,
     bytes: Vec<u8>,
 }
 
@@ -578,11 +621,9 @@ fn write_open(
     work: &Path,
     found: &Accepted,
 ) -> Result<(), EngineError> {
-    let base = open.hash.clone();
-    open.read_revision(&base)?;
-    let text = scenes::accept_present(&open.document, found.at, &found.name)?;
-    engine_scenes::commit(store, open, work, &base, text, None)?;
-    Ok(())
+    rewrite_open(store, open, work, |document| {
+        scenes::accept_present(document, found.at, &found.name)
+    })
 }
 
 /// Writes the accepted name into a part that is not in the editor, over the bytes it was read from.
@@ -592,19 +633,82 @@ fn write_closed(
     choice: &PresenceChoice,
     found: &Accepted,
 ) -> Result<(), EngineError> {
-    let locked = vivarium_core::read_branch_header(split(found.document.source()).front)
+    rewrite_closed(
+        store,
+        directory,
+        (&choice.branch_id, &found.bytes),
+        |document| scenes::accept_present(document, found.at, &found.name),
+    )
+}
+
+/// Changes a part with the text `change` gives: in the editor when it is the open one, on disk when not.
+fn rewrite_branch(
+    state: &mut super::State,
+    (work, directory): (&Path, &Directory),
+    (work_id, branch_id): (&str, &str),
+    change: impl FnOnce(&Document) -> Result<String, EngineError>,
+) -> Result<(), EngineError> {
+    let super::State {
+        open,
+        store,
+        reported,
+        ..
+    } = state;
+    match open
+        .as_mut()
+        .filter(|open| open.work_id == work_id && open.branch_id == branch_id)
+    {
+        Some(open) => {
+            rewrite_open(store, open, work, change)?;
+            *reported = None;
+            Ok(())
+        }
+        None => {
+            let bytes = directory
+                .read(Path::new(branch_id))
+                .map_err(|_| EngineError::NotFound(branch_id.to_owned()))?;
+            rewrite_closed(store, directory, (branch_id, &bytes), change)
+        }
+    }
+}
+
+/// Changes the part in the editor with the text `change` gives, as one more change of the editor's text.
+fn rewrite_open(
+    store: &mut store::Store,
+    open: &mut super::Open,
+    work: &Path,
+    change: impl FnOnce(&Document) -> Result<String, EngineError>,
+) -> Result<(), EngineError> {
+    let base = open.hash.clone();
+    open.read_revision(&base)?;
+    let text = change(&open.document)?;
+    engine_scenes::commit(store, open, work, &base, text, None)?;
+    Ok(())
+}
+
+/// Changes a part that is not in the editor, over the bytes it was read from, unless it is locked.
+fn rewrite_closed(
+    store: &mut store::Store,
+    directory: &Directory,
+    (branch, bytes): (&str, &[u8]),
+    change: impl FnOnce(&Document) -> Result<String, EngineError>,
+) -> Result<(), EngineError> {
+    let source = String::from_utf8(bytes.to_vec())
+        .map_err(|_| EngineError::Invalid("the part is not UTF-8 text".to_owned()))?;
+    let document = Document::parse(source);
+    let locked = vivarium_core::read_branch_header(split(document.source()).front)
         .and_then(|info| info.status)
         .is_some_and(Status::is_locked);
     if locked {
         return Err(EngineError::Locked);
     }
-    let text = scenes::accept_present(&found.document, found.at, &found.name)?;
+    let text = change(&document)?;
     store
         .write_inside(
             directory,
-            Path::new(&choice.branch_id),
+            Path::new(branch),
             text.as_bytes(),
-            &store::hash(&found.bytes),
+            &store::hash(bytes),
         )
         .map_err(EngineError::from)
 }

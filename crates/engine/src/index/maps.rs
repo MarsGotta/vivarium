@@ -8,7 +8,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use vivarium_core::{Kit, Knowledge, Status, knowledge_at, split};
 
-use super::{Mentions, together::together_in};
+use super::{
+    Edge, Mentions, Pairs,
+    together::{scene_coincidences, together_in},
+};
 use crate::{
     EngineError, RootSummary, RootType, TypeInfo,
     kit::matches_kit,
@@ -18,10 +21,13 @@ use crate::{
 };
 
 mod declared;
+mod edges;
 mod knowledge;
 mod timeline;
 use declared::{Declared, Root, read_declared};
 pub(crate) use declared::{alias_lines, known_lines};
+pub(crate) use edges::read_edge;
+pub use edges::{EdgeEnd, EdgeOrigin, EdgeOriginKind, MapEdgeDetail};
 pub(crate) use knowledge::read_knowledge;
 pub use timeline::{Placement, ThreadState, Timeline, TimelineEvent, TimelinePart, TimelineThread};
 pub(crate) use timeline::{declarations as timeline_declarations, read_timeline};
@@ -113,6 +119,8 @@ pub struct MapEdge {
     pub label: Option<String>,
     pub type_id: Option<String>,
     pub relationship_id: Option<String>,
+    /// For a suggestion, how many scenes the two roots share.
+    pub count: Option<u32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize, TS)]
@@ -121,6 +129,10 @@ pub enum MapEdgeKind {
     Link,
     Relationship,
     Draft,
+    /// A line the author drew herself, with the words she put on it.
+    Labelled,
+    /// A line the scenes suggest and the author has not accepted.
+    Suggested,
 }
 
 impl MapEdge {
@@ -133,6 +145,7 @@ impl MapEdge {
             label: None,
             type_id: None,
             relationship_id: None,
+            count: None,
         }
     }
 }
@@ -150,8 +163,13 @@ pub struct MapView {
     pub group_level: Option<TypeInfo>,
 }
 
-pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 9] {
+pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 13] {
+    let [origin, detail, end, edge] = edges::declarations(config);
     [
+        origin,
+        detail,
+        end,
+        edge,
         KnowledgeFact::decl(config),
         RootKnowledge::decl(config),
         MapGroup::decl(config),
@@ -183,7 +201,13 @@ pub(crate) fn read_map(
     let declared = read_declared(&directory, cache.as_ref());
     let branches = scan_package(&directory, kit);
     let scope = Scope::new(&branches, kit, group_id, current)?;
-    let appearances = Appearances::read(directory.clone(), cache.as_ref(), &declared, &scope, kit)?;
+    let appearances = Appearances::read(
+        directory.clone(),
+        cache.as_ref(),
+        &declared,
+        &scope,
+        (kit, types),
+    )?;
     let (nodes, edges) = declared.project(&scope, &appearances);
     if !directory.is_current() {
         return Err(EngineError::NotFound(work.display().to_string()));
@@ -246,6 +270,14 @@ impl<'a> Scope<'a> {
         })
     }
 
+    /// Whether no branch sits inside the one at `index`, so that its own text is what is read.
+    fn is_leaf(&self, index: usize) -> bool {
+        !self
+            .branches
+            .iter()
+            .any(|other| other.parent == Some(index))
+    }
+
     fn includes(&self, index: usize) -> bool {
         self.group.is_none() || self.owners[index] == self.group
     }
@@ -287,15 +319,79 @@ struct Appearances {
     counts: BTreeMap<String, usize>,
     groups: BTreeMap<String, BTreeSet<usize>>,
     first: BTreeMap<String, (usize, usize, u32)>,
+    /// For each place, object or other root and each character, in how many scenes of the work the
+    /// root is named where the character is present.
+    coincidences: BTreeMap<(String, String), usize>,
+}
+
+/// The characters of a work, and the roots a map may suggest a line to them from.
+struct People<'a> {
+    characters: BTreeSet<&'a str>,
+    others: BTreeSet<&'a str>,
+}
+
+impl<'a> People<'a> {
+    fn of(declared: &'a Declared, types: &[RootType], kit: bool) -> Self {
+        let kind = |root: &Root| types.iter().find(|kind| kind.id == root.summary.type_id);
+        let mut people = Self {
+            characters: BTreeSet::new(),
+            others: BTreeSet::new(),
+        };
+        for root in declared.roots.iter().filter(|_| kit) {
+            let id = root.summary.id.as_str();
+            match kind(root) {
+                Some(kind) if kind.relation_member => people.characters.insert(id),
+                Some(kind) if !kind.relation => people.others.insert(id),
+                _ => false,
+            };
+        }
+        people
+    }
 }
 
 impl Appearances {
+    /// Counts the scenes of a part where a root other than a character is named and a character is there.
+    fn add_coincidences(
+        &mut self,
+        mentions: &Mentions,
+        pairs: &Pairs,
+        (index, branch, revision): (usize, &Node, &str),
+        edges: &[Edge],
+        people: &People<'_>,
+    ) {
+        for pair in scene_coincidences(
+            mentions,
+            pairs,
+            (index, &branch.id, revision),
+            edges,
+            (&people.characters, &people.others),
+        ) {
+            *self.coincidences.entry(pair).or_default() += 1;
+        }
+    }
+
+    /// Counts the appearances of each root in a part the map shows, and where each first appears.
+    fn add_appearances(&mut self, scope: &Scope<'_>, index: usize, edges: Vec<Edge>) {
+        for edge in edges {
+            *self.counts.entry(edge.root.clone()).or_default() += 1;
+            if let Some(owner) = scope.owners[index] {
+                self.groups
+                    .entry(edge.root.clone())
+                    .or_default()
+                    .insert(owner);
+            }
+            let position = (index, edge.paragraph, edge.start);
+            let first = self.first.entry(edge.root).or_insert(position);
+            *first = (*first).min(position);
+        }
+    }
+
     fn read(
         directory: Directory,
         cache: Option<&Cache>,
         declared: &Declared,
         scope: &Scope<'_>,
-        kit: Option<&Kit>,
+        (kit, types): (Option<&Kit>, &[RootType]),
     ) -> Result<Self, EngineError> {
         let mut result = Self::default();
         if declared.roots.is_empty() {
@@ -312,6 +408,7 @@ impl Appearances {
             kit,
             scope.branches,
         );
+        let people = People::of(declared, types, kit.is_some());
         for (index, branch) in scope.branches.iter().enumerate() {
             let Some((revision, edges)) = mentions.branch_edges(cache, &branch.id, None) else {
                 continue;
@@ -323,24 +420,20 @@ impl Appearances {
             // A relationship appears where both its members do, not only where its own name is written.
             let scenes = together_in(&mentions, &pairs, index, &branch.id, &revision, &edges);
             edges.extend(scenes);
+            if scope.is_leaf(index) {
+                result.add_coincidences(
+                    &mentions,
+                    &pairs,
+                    (index, branch, &revision),
+                    &edges,
+                    &people,
+                );
+            }
             if let (Some(owner), false) = (scope.owners[index], edges.is_empty()) {
                 result.owners.insert(owner);
             }
-            if !scope.includes(index) {
-                continue;
-            }
-            for edge in edges {
-                *result.counts.entry(edge.root.clone()).or_default() += 1;
-                if let Some(owner) = scope.owners[index] {
-                    result
-                        .groups
-                        .entry(edge.root.clone())
-                        .or_default()
-                        .insert(owner);
-                }
-                let position = (index, edge.paragraph, edge.start);
-                let first = result.first.entry(edge.root).or_insert(position);
-                *first = (*first).min(position);
+            if scope.includes(index) {
+                result.add_appearances(scope, index, edges);
             }
         }
         Ok(result)

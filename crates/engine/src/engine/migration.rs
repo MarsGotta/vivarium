@@ -506,12 +506,14 @@ impl Engine {
             kept = restore(&mut state.store, &space, folder, version, &applying)?;
         }
         migration::forget(&mut state.store, &space, folder)?;
-        if applying.after.is_some() {
+        let ignore_gone = remove_the_ignore_it_made(&mut state.store, &space);
+        if applying.after.is_some() || ignore_gone {
             let key = format!("undo:{folder}:{}", applying.started_at);
             let title = work_title_of(&applying, folder);
             let mut scope =
                 migration::after_scope(folder, applying.source.as_deref(), &applying.created);
             scope.extend(moved_from_beside(folder, &applying));
+            scope.extend(ignore_gone.then(|| ".gitignore".to_owned()));
             save_version_after_undo(&space, &title, &key, &(self.now)(), &scope);
         }
         let _ = self.events.send(EngineEvent::VersionsChanged);
@@ -804,10 +806,10 @@ fn work_title_of(applying: &Applying, folder: &str) -> String {
     }
 }
 
-/// What git never needs to hold of an author's space: the finder's litter, lock files and what Vivarium
-/// can rebuild.
+/// What git never needs to hold of an author's space: the finder's litter, lock files and the caches
+/// Vivarium rebuilds (its index). What else lives under `.vivarium/` is hers and is versioned.
 const IGNORED: &str =
-    ".DS_Store\n.vivarium/\n*.sqlite\n*.sqlite-journal\n*.sqlite-wal\n*.sqlite-shm\nlock\n*.lock\n";
+    ".DS_Store\n*.sqlite\n*.sqlite-journal\n*.sqlite-wal\n*.sqlite-shm\nlock\n*.lock\n";
 
 /// The first version of a space that is brought in holds every file of the author, with a `.gitignore`
 /// for what is not hers to keep. Taken once: a later call finds it already made.
@@ -857,6 +859,17 @@ pub(super) fn hidden_folders(files: &[String]) -> Vec<String> {
         .filter(|(dir, _)| dir.split('/').any(|part| part.starts_with('.')))
         .map(|(dir, _)| format!("{dir}/"))
         .collect()
+}
+
+/// The `.gitignore` the first conversion made goes with the last one that is undone, when it is still as it
+/// was made and no other conversion is left: the space is as it was. Whether it was removed.
+fn remove_the_ignore_it_made(store: &mut store::Store, space: &Path) -> bool {
+    let path = space.join(".gitignore");
+    let others = space.join(".vivarium/migration").exists();
+    let Ok(held) = fs::read(&path) else {
+        return false;
+    };
+    held == IGNORED.as_bytes() && !others && store.remove(&path, &store::hash(&held)).is_ok()
 }
 
 /// Whether a file of the space goes into its first version: nothing hidden (a key, an editor's settings)

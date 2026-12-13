@@ -1,0 +1,35 @@
+<div class="vv-pop link" role="dialog" [attr.aria-label]="title()" (keydown.escape)="cancelled.emit()">
+  <span class="vv-eyebrow">{{ title() }}</span>
+  @if (!to()) {
+    <ki-select [label]="copy.to" size="sm" [value]="target()?.id ?? ''" [disabled]="busy()" (change)="pick($event)">
+      <ki-option value="">{{ copy.pick }}</ki-option>
+      @for (root of choices(); track root.id) {
+        <ki-option [value]="root.id">{{ root.name }}</ki-option>
+      }
+    </ki-select>
+  }
+  @if (suggestions().length) {
+    <div class="usual" role="group" [attr.aria-label]="copy.suggestions">
+      @for (word of suggestions(); track word) {
+        <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="use(word)">{{ word }}</ki-button>
+      }
+    </div>
+  }
+  <ki-input [label]="copy.label" size="sm" [value]="label()" [helpText]="copy.labelHelp" [disabled]="busy()"
+    (input)="typed($event)" (keydown.enter)="save(false)" />
+  @if (between()) {
+    <span class="vv-meta">{{ copy.relationHelp }}</span>
+  }
+  @if (failed()) {
+    <span class="vv-meta" role="status">{{ copy.failed }}</span>
+  }
+  <div class="actions">
+    <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="cancelled.emit()">{{ copy.cancel }}</ki-button>
+    @if (between()) {
+      <ki-button variant="secondary" size="sm" [disabled]="busy() || !target()" (click)="save(false)">{{ copy.onlyLink }}</ki-button>
+      <ki-button variant="primary" size="sm" [disabled]="busy() || !target()" (click)="save(true)">{{ copy.newRelation }}</ki-button>
+    } @else {
+      <ki-button variant="primary" size="sm" [disabled]="busy() || !target()" (click)="save(false)">{{ copy.save }}</ki-button>
+    }
+  </div>
+</div>

@@ -6,21 +6,30 @@ import { Engine } from '../../engine/engine.service';
 import { WorkStore } from '../../state/work.store';
 import { MapControls } from './controls';
 import { MapAlone } from './alone';
+import { MapDetail } from './detail';
+import { MapLegend } from './legend';
 import { MapGraph } from './graph';
+import { MapEdgePanel, type SuggestionEnds } from './edge-panel';
 import { MapKnowledge } from './knowledge';
-import { mapLayout, neighbours, type MapLayout, type PlacedNode, rootConnections } from './layout';
+import { MapLink, type NewLink } from './link';
+import { edgeKey, mapLayout, neighbours, type MapLayout, type PlacedEdge, type PlacedNode, rootConnections } from './layout';
 
 const ORIGIN = { x: 0, y: 0, scale: 1 };
 /** How far the map may be zoomed out: a whole space's roots fit in the window before the nodes are unreadable. */
 const MIN_SCALE = 0.2;
 /** The air kept between the nodes and the edges of the map, and around the panels that float over it. */
 const MARGIN = 24;
+/** The size the graph is drawn at before the camera moves and scales it (see work-map.css). */
+const GRAPH = { width: 1440, height: 816 };
+/** The room the panel that asks for the words of a new line needs: its width, and about its height with its words and buttons. */
+const LINK_WIDTH = 300;
+const LINK_HEIGHT = 300;
 const PANS = new Map([['ArrowLeft', [-40, 0]], ['ArrowRight', [40, 0]], ['ArrowUp', [0, -40]], ['ArrowDown', [0, 40]]]);
 
 @Component({
   selector: 'vv-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState, KiIcon, KiIconButton, MapAlone, MapControls, MapGraph, MapKnowledge],
+  imports: [KiButton, KiEmptyState, KiIcon, KiIconButton, MapAlone, MapControls, MapDetail, MapEdgePanel, MapGraph, MapKnowledge, MapLegend, MapLink],
   templateUrl: './work-map.html',
   styleUrl: './work-map.css',
 })
@@ -35,6 +44,14 @@ export class WorkMap {
   private readonly group = signal<string | null>(null);
   private readonly lastGroup = signal<string | null>(null);
   protected readonly filters = signal(new Map<string, boolean>());
+  /** Whether the lines the scenes suggest are drawn. */
+  protected readonly suggestions = signal(true);
+  /** The line whose panel is open, by its key. */
+  private readonly edgeKeyChosen = signal<string | null>(null);
+  /** A new line being asked for its words: where it starts and goes (the end may still be open), and where the panel sits. */
+  protected readonly linking = signal<{ readonly from: string; readonly to: string | null; readonly x: number; readonly y: number } | null>(null);
+  protected readonly linkBusy = signal(false);
+  protected readonly linkFailed = signal(false);
   private readonly selection = signal<string | null>(null);
   /** The root whose neighbours alone are drawn, from the node menu. */
   protected readonly only = signal<string | null>(null);
@@ -84,7 +101,16 @@ export class WorkMap {
     const view = this.view();
     if (view?.groupId !== this.group() || this.graph.error()) return null;
     const only = this.only();
-    return mapLayout(only ? neighbours(view, only) : view, this.filters());
+    return mapLayout(only ? neighbours(view, only) : view, this.filters(), this.suggestions());
+  });
+  protected readonly chosenEdge = computed(() => this.layout()?.edges.find((placed) => edgeKey(placed.edge) === this.edgeKeyChosen()));
+  protected readonly roots = computed(() => (this.view()?.nodes ?? []).map(({ root }) => root));
+  protected readonly canRelate = computed(() => this.view()?.types.some((kind) => kind.relation) ?? false);
+  protected readonly linkEnds = computed(() => {
+    const link = this.linking();
+    const roots = this.roots();
+    const from = roots.find((root) => root.id === link?.from);
+    return link && from ? { from, to: roots.find((root) => root.id === link.to) ?? null, x: link.x, y: link.y } : null;
   });
   protected readonly selected = computed(() => {
     const nodes = this.layout()?.nodes ?? [];
@@ -132,6 +158,76 @@ export class WorkMap {
   protected showOnly(id: string): void {
     this.selection.set(id);
     this.only.set(id);
+  }
+
+  protected edgeKeyOf(placed: PlacedEdge | undefined): string | null {
+    return placed ? edgeKey(placed.edge) : null;
+  }
+
+  protected chooseEdge(placed: PlacedEdge): void {
+    this.linking.set(null);
+    this.edgeKeyChosen.set(edgeKey(placed.edge));
+  }
+
+  protected closeEdge(): void {
+    this.edgeKeyChosen.set(null);
+  }
+
+  /** Where the panel for a new line opens: under the middle of the two nodes, as the camera shows them. */
+  private anchor(from: string, to: string | null): { x: number; y: number } {
+    const nodes = this.layout()?.nodes ?? [];
+    const [first, second] = [nodes.find(({ node }) => node.root.id === from), nodes.find(({ node }) => node.root.id === to)];
+    const middle = first && second ? { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 } : first ?? { x: GRAPH.width / 2, y: GRAPH.height / 2 };
+    const frame = this.host.nativeElement.querySelector<HTMLElement>('.map');
+    const [width, height] = [frame?.clientWidth ?? GRAPH.width, frame?.clientHeight ?? GRAPH.height];
+    const { x, y, scale } = this.camera();
+    // The panel stays inside the map: it is as wide as LINK_WIDTH and about as tall as LINK_HEIGHT.
+    return {
+      x: Math.max(LINK_WIDTH / 2, Math.min(width - LINK_WIDTH / 2, width / 2 + x + scale * (middle.x - GRAPH.width / 2))),
+      y: Math.max(MARGIN, Math.min(height - LINK_HEIGHT, height / 2 + y + scale * (middle.y - GRAPH.height / 2))),
+    };
+  }
+
+  /** A node was dragged onto another, or «Vincular con…» was chosen (then there is no second end yet). */
+  protected startLink(from: string, to: string | null = null): void {
+    this.edgeKeyChosen.set(null);
+    this.linkFailed.set(false);
+    this.linking.set({ from, to, ...this.anchor(from, to) });
+  }
+
+  protected acceptSuggestion(ends: SuggestionEnds): void {
+    this.startLink(ends.owner, ends.to);
+  }
+
+  protected cancelLink(): void {
+    this.linking.set(null);
+    this.linkFailed.set(false);
+  }
+
+  /** Writes the line the author asked for: a labelled link in the root it starts from, or a relationship root. */
+  protected async saveLink(link: NewLink): Promise<void> {
+    if (this.linkBusy()) return;
+    this.linkBusy.set(true);
+    this.linkFailed.set(false);
+    try {
+      if (link.relation) await this.work.roots.createRelation(link.owner, link.to, link.label);
+      else await this.engine.addLink(this.workId(), link.owner, link.to, link.label);
+      this.linking.set(null);
+      this.revision.update((value) => value + 1);
+    } catch {
+      this.linkFailed.set(true);
+    } finally {
+      this.linkBusy.set(false);
+    }
+  }
+
+  /** The map reads again once the engine says a file changed, and at once when the panel wrote one. */
+  protected refresh(): void {
+    this.revision.update((value) => value + 1);
+  }
+
+  protected newRelation(): void {
+    this.work.roots.dialog.set({ kind: 'relation', first: null, open: false });
   }
 
   protected relate(id: string): void {

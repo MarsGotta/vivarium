@@ -389,3 +389,24 @@ pub(crate) fn accept_present(
         .with_scene_meta(index, &meta)
         .map_err(|error| invalid(&error))
 }
+
+/// The new text of a part after the author says, for scene `index`, that a character is there, is not
+/// there, or that the names should decide again. It goes in the marker beside what the author listed
+/// and what she accepted from the AI, never in her list.
+pub(crate) fn set_said(
+    document: &Document,
+    index: usize,
+    name: &str,
+    said: Option<vivarium_core::Said>,
+) -> Result<String, EngineError> {
+    if index >= document.scenes().len() {
+        return Err(EngineError::Invalid("there is no such scene".to_owned()));
+    }
+    let marked = document
+        .with_scene_ids(&mut mint)
+        .map_or_else(|| document.clone(), Document::parse);
+    let meta = marked.scenes()[index].meta.with_said(name, said);
+    marked
+        .with_scene_meta(index, &meta)
+        .map_err(|error| invalid(&error))
+}

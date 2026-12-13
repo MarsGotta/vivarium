@@ -311,7 +311,9 @@ impl<'a> RootHeader<'a> {
         }
         let quoted = quote(alias);
         wanted.push(alias.to_owned());
-        self.append_item(ALIASES, &quoted, |header| header.aliases() == wanted)
+        self.append_item(ALIASES, (&quoted, None), |header| {
+            header.aliases() == wanted
+        })
     }
 
     /// Drops every entry equal to `alias` from the alias sequence, keeping each other entry and its
@@ -380,7 +382,7 @@ impl<'a> RootHeader<'a> {
             self.unchanged()
         } else {
             wanted.push(old.to_owned());
-            self.append_item(FORMER_NAMES, &quote(old), |header| {
+            self.append_item(FORMER_NAMES, (&quote(old), None), |header| {
                 header.former_names() == wanted
             })?
         };
@@ -593,7 +595,7 @@ impl<'a> RootHeader<'a> {
     fn append_item(
         &self,
         key: &str,
-        item: &str,
+        (item, block): (&str, Option<&[String]>),
         changed: impl Fn(&RootHeader<'_>) -> bool,
     ) -> Option<String> {
         let Some(node) = self.node(key) else {
@@ -612,6 +614,11 @@ impl<'a> RootHeader<'a> {
         let line = self.line_start(span.start);
         let indent = self.yaml[line..].find('-')?;
         let at = self.line_start(span.end);
+        // A block list of mappings grows as a block mapping, the way the author or the bring-in wrote it.
+        let item = block.map_or_else(
+            || item.to_owned(),
+            |rows| rows.join(&format!("{}{}", self.eol(), " ".repeat(indent + 2))),
+        );
         let entry = format!("{}- {item}{}", " ".repeat(indent), self.eol());
         self.check(key, &self.splice(at..at, &entry), changed)
     }

@@ -99,7 +99,7 @@ fn member(
     })
 }
 
-fn existing(
+pub(super) fn existing(
     directory: &store::Directory,
     kind: &RootType,
     config: &PreparationConfig,
@@ -190,7 +190,7 @@ fn text(
 }
 
 /// The path of `target` as written from a file inside `folder`: `../characters/nora.md`.
-fn relative(folder: &Path, target: &str) -> String {
+pub(super) fn relative(folder: &Path, target: &str) -> String {
     let target = Path::new(target);
     let common = folder
         .components()

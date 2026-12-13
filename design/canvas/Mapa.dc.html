@@ -35,12 +35,16 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
           <line x1="640" y1="420" x2="700" y2="220" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
           <line x1="520" y1="600" x2="820" y2="600" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
           <line x1="900" y1="360" x2="820" y2="600" stroke-width="1" stroke-dasharray="4 4" style="stroke: var(--vv-ink-4);"/>
+          <line x1="700" y1="220" x2="900" y2="360" stroke-width="1" style="stroke: var(--vv-moss);"/>
+          <line x1="520" y1="600" x2="1060" y2="500" stroke-width="1" stroke-dasharray="8 5" style="stroke: var(--vv-moss-line);"/>
         </g>
       </svg>
 
       <span class="vv-edge-label" style="left: 780px; top: 390px; color: var(--vv-moss-ink);">la marea entre ellas</span>
       <span class="vv-edge-label" style="left: 580px; top: 510px;">primos</span>
       <span class="vv-edge-label" style="left: 470px; top: 465px; color: var(--vv-moss-ink);">las ha visto · borrador</span>
+      <span class="vv-edge-label" style="left: 800px; top: 290px;">la visita</span>
+      <span class="vv-edge-label" style="left: 790px; top: 550px; color: var(--vv-moss-ink); font-style: italic;">2 escenas</span>
 
       <button type="button" class="vv-node" style="left: 640px; top: 420px; box-shadow: 0 0 0 2px var(--vv-moss); border-color: transparent; font-weight: 600;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Nora Vance</button>
       <button type="button" class="vv-node" style="left: 900px; top: 360px;"><ki-icon name="user" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon>Iris</button>
@@ -65,6 +69,8 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <ki-checkbox>Eventos</ki-checkbox>
         <ki-checkbox>Referencias</ki-checkbox>
       </ki-checkbox-group>
+      <ki-checkbox checked>Sugerencias de las escenas</ki-checkbox>
+      <ki-button variant="secondary" size="sm" style="align-self: flex-start;">Nueva relación…</ki-button>
     </div>
 
     <div class="vv-pop" style="position: absolute; right: 20px; top: 20px; width: 280px; padding: 16px; display: flex; flex-direction: column; gap: 10px;">
@@ -75,13 +81,15 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <span>3 relaciones · 2 secretos</span>
         <span class="vv-meta">Menciones por nombre y alias: 41 en 14 capítulos</span>
       </div>
-      <div><ki-button variant="secondary" size="sm" href="Raiz.dc.html">Abrir raíz</ki-button></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px;"><ki-button variant="secondary" size="sm" href="Raiz.dc.html">Abrir raíz</ki-button><ki-button variant="quaternary" size="sm">Vincular con…</ki-button></div>
     </div>
 
     <div style="position: absolute; left: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--vv-ink-2);">
       <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1.5px solid var(--vv-ink-2);"></span>Relación</span>
       <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1px dashed var(--vv-ink-4);"></span>Enlace</span>
       <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1.5px dotted var(--vv-moss);"></span>Hecho en borrador</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1px solid var(--vv-moss);"></span>Enlace con etiqueta</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="width: 20px; height: 0; border-top: 1px dashed var(--vv-moss-line);"></span>Línea sugerida: coinciden en escena</span>
       <span class="vv-meta">Colocación automática</span>
     </div>
 
