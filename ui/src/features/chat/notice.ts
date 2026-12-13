@@ -28,6 +28,7 @@ export class ChatNotice {
     const turn = this.chat.turn();
     switch (turn?.stage) {
       case 'integrityError': return this.copy.integrity;
+      case 'launchRefused': return this.copy.refused;
       case 'stopped': return this.copy.stopped;
       case 'error': return turn.answer ? this.copy.interrupted : this.copy.failed;
       case 'disconnected': return this.chat.disconnected() ? '' : this.copy.failed;

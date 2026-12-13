@@ -11,6 +11,8 @@
   <ki-divider />
   <ki-menu-item value="new" [disabled]="chat.busy()"><ki-icon slot="start" name="plus" />{{ copy.newTitle }}</ki-menu-item>
 </ki-menu>
+<ki-icon-button id="chat-memory" class="memory" variant="quaternary" size="sm" [label]="memoryLabel" [attr.title]="memoryLabel" (click)="chat.memoryOpen.set(true)"><ki-icon name="brain" /></ki-icon-button>
+<ki-icon-button id="chat-tray" class="tray" variant="quaternary" size="sm" [label]="trayLabel" [attr.title]="trayLabel" (click)="openTray()"><ki-icon name="list-checks" /></ki-icon-button>
 <ki-button id="chat-model" class="model" variant="quaternary" size="sm" [attr.title]="chat.turn()?.model">
   {{ modelName() }}<ki-icon slot="end" name="chevron-down" />
 </ki-button>

@@ -7,6 +7,7 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use super::{Vivarium, claude, review};
+use crate::agent::Duty;
 use crate::{error::EngineError, payload::ReviewStage, store};
 
 #[derive(Deserialize, JsonSchema)]
@@ -167,9 +168,10 @@ pub(crate) fn start(
         readable: Vec::new(),
         function,
     });
+    let tuning = agent.tuning(Duty::Close);
     review::spawn("vivarium-close", stop, move |running, runtime| {
         let mut stage = match agent.claude() {
-            Some(claude) => runtime.block_on(run(vivarium, claude, &scope, &audit)),
+            Some(claude) => runtime.block_on(run(vivarium, (claude, &tuning), &scope, &audit)),
             None => ReviewStage::Error,
         };
         if stage == ReviewStage::Done && complete().is_err() {
@@ -182,7 +184,7 @@ pub(crate) fn start(
 
 async fn run(
     vivarium: Vivarium,
-    claude: &claude::Claude,
+    claude: review::Tuned<'_>,
     scope: &Arc<Scope>,
     audit: &Arc<store::ReviewIntegrity>,
 ) -> ReviewStage {

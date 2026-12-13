@@ -23,11 +23,11 @@ use crate::payload::{
     NumberingMode, NumeralStyle, OutsideChange, PlannedReceipt, Preparation, PreparationRoot,
     PublishInfo, PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress,
     ReviewSelection, ReviewStage, RichAlign, RichBlock, RichItem, RichList, RootCatalogue,
-    RootCell, RootEdits, RootField, RootFieldEdit, RootGroup, RootRecordEdit, RootReference,
-    RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus, TreeEdit, TypeInfo,
-    TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView,
-    VoiceLog, VoicePassage, VoicePending, VoiceToward, VoiceView, WhereWeAre, WorkDocument,
-    WorkSummary, WorkType, WorkTypes, WorkView,
+    RootCell, RootContext, RootEdits, RootField, RootFieldEdit, RootGroup, RootRecordEdit,
+    RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus,
+    TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap,
+    VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceToward, VoiceView, WhereWeAre,
+    WorkDocument, WorkSummary, WorkType, WorkTypes, WorkView,
 };
 use crate::settings::{
     DictationSettings, Font, LayoutSettings, Model, ModelSettings, Task, TaskModel, TextSettings,
@@ -296,6 +296,7 @@ fn root_declarations(cfg: &Config) -> Vec<String> {
         MapStyle::decl(cfg),
         RootValue::decl(cfg),
         RootView::decl(cfg),
+        RootContext::decl(cfg),
     ]
 }
 
@@ -452,6 +453,7 @@ fn story_declarations(cfg: &Config) -> Vec<String> {
         .chain(crate::roots::declarations(cfg))
         .chain(crate::point_of_view::declarations(cfg))
         .chain(crate::presence::declarations(cfg))
+        .chain(crate::agent::declarations(cfg))
         .collect()
 }
 

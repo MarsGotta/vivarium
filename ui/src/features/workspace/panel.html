@@ -20,6 +20,7 @@
       }
       <ki-tab-panel value="preparar"></ki-tab-panel>
     </ki-tabs>
+    <vv-tray-offer [work]="workId()" />
     @if (tab() === 'comentarios') {
       <vv-comment-panel />
     } @else if (tab() === 'preparar') {
@@ -42,6 +43,8 @@
           }
         }
       </div>
+    } @else if (showChat() && chat.memoryOpen()) {
+      <vv-memory-panel [closable]="true" [work]="workId()" [turn]="chat.turn()?.id ?? null" (closed)="chat.memoryOpen.set(false)" />
     } @else if (showChat()) {
       <vv-chat />
     } @else {

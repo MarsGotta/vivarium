@@ -2,9 +2,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { KiIcon, KiIconButton, KiInput, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { ChatStore } from '../../state/chat.store';
-import type { RootSummary, RootType } from '../../engine/bindings';
+import type { RootContext, RootSummary, RootType } from '../../engine/bindings';
 import { rootGroups } from '../../rules/roots';
 import { WorkStore } from '../../state/work.store';
+import { RootContextItems } from './root-context-items';
 import { RootTree } from './root-tree';
 
 interface MenuEntry {
@@ -23,7 +24,7 @@ interface ContextMenu {
 @Component({
   selector: 'vv-root-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, KiInput, KiTooltip, RootTree],
+  imports: [KiIcon, KiIconButton, KiInput, KiTooltip, RootContextItems, RootTree],
   templateUrl: './root-navigator.html',
   styleUrl: './root-navigator.css',
   host: {
@@ -52,6 +53,12 @@ export class RootNavigator {
     }
   }
 
+  /** What went wrong opening or moving a root, said calmly under the search. */
+  protected readonly issue = computed(() => {
+    const issue = this.roots.issue();
+    if (issue === 'open') return this.copy.openFailed;
+    return issue === 'move' ? this.copy.moveFailed : null;
+  });
   protected readonly menuTop = signal(0);
   protected readonly menuLeft = signal(0);
 
@@ -121,12 +128,18 @@ export class RootNavigator {
       separator,
       { id: 'map', label: this.copy.viewOnMap },
       { id: 'ask', label: this.askAbout(root) },
+      { id: 'context', label: '' },
       { ...separator, id: 'separator' },
       root.deprecated
         ? { id: 'reactivate', label: this.copy.reactivateMenu }
         : { id: 'retire', label: this.copy.obsoleteMenu, danger: true },
       { id: 'delete', label: this.copy.deleteMenu, danger: true },
     ];
+  }
+
+  protected async setContext(root: RootSummary, context: RootContext): Promise<void> {
+    this.closeMenu();
+    await this.roots.setContext(root, context);
   }
 
   protected run(id: string, root: RootSummary): void {

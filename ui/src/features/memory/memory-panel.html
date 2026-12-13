@@ -1,0 +1,18 @@
+<header class="bar">
+  @if (store.view().kind === 'tray') {
+    <ki-button variant="quaternary" size="sm" (click)="store.back()"><ki-icon slot="start" name="arrow-left" />{{ trayCopy.back }}</ki-button>
+    <h2 class="title">{{ trayCopy.heading }}</h2>
+  } @else {
+    @if (closable()) {
+      <ki-button variant="quaternary" size="sm" (click)="closed.emit()"><ki-icon slot="start" name="arrow-left" />{{ copy.back }}</ki-button>
+    }
+    <h2 class="title">{{ copy.heading }}</h2>
+  }
+</header>
+
+@switch (store.view().kind) {
+  @case ('edit') { <vv-memory-document /> }
+  @case ('memory') { <vv-memory-reader /> }
+  @case ('tray') { <vv-memory-tray /> }
+  @default { <vv-memory-overview [space]="space()" /> }
+}

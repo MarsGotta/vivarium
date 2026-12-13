@@ -74,11 +74,8 @@ impl Engine {
         let (send, receive) = mpsc::channel();
         let run = self.propagation_run(&work, &report, config, audit, send);
         let model = self.model_for(Task::Close)?;
-        server.close = Some(ai::propagate::start(
-            vivarium,
-            ai::claude::Agent::new(self.claude.clone(), model),
-            run,
-        )?);
+        let agent = self.agent_for(model, &work);
+        server.close = Some(ai::propagate::start(vivarium, agent, run)?);
         Ok(Some(receive))
     }
 

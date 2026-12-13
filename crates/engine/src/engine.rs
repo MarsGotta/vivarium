@@ -1,3 +1,4 @@
+mod agent;
 mod canon;
 mod chat;
 mod cycle;
@@ -61,6 +62,7 @@ mod story_reads;
 mod style;
 #[cfg(test)]
 mod style_tests;
+mod tray;
 mod tree_actions;
 #[cfg(test)]
 mod tree_delete_tests;
@@ -138,6 +140,10 @@ pub enum EngineEvent {
     ChatUpdated(Box<ai::chat::ChatUpdate>),
     /// A draft generation has changed stage.
     DraftUpdated(DraftUpdate),
+    /// What waits in the review tray «Por revisar» of this work changed.
+    TrayChanged(String),
+    /// A natural close left proposals waiting, and the author is told once.
+    TrayOffered(crate::agent::TrayOffer),
     /// The names, aliases or dismissals used by the open work changed.
     MentionRulesChanged(String),
     /// A source of the open work's graph changed on disk.
@@ -708,6 +714,8 @@ struct WorkServer {
     migration: Option<ai::review::AgentRun>,
     canon: Option<ai::review::AgentRun>,
     presence: Option<ai::review::AgentRun>,
+    /// The small run at the close of a part that reads what the author rejected.
+    lessons: Option<ai::review::AgentRun>,
     chat: Option<chat::RunningChat>,
     draft: Option<drafts::RunningDraft>,
     /// Set while the AI fills a new root, which is a run of its own.
@@ -1097,9 +1105,10 @@ impl Engine {
         target.second_reading = second_reading;
         let audit = state.store.review_integrity(vivarium.directory().clone());
         drop(state);
+        let agent = self.agent_for(model, vivarium.directory());
         server.review = Some(ai::review::start(
             vivarium,
-            ai::claude::Agent::new(self.claude.clone(), model),
+            agent,
             self.events.clone(),
             target,
             audit,
@@ -1214,6 +1223,7 @@ impl Engine {
     pub fn close_work(&self) {
         let mut server = lock(&self.server);
         *server = WorkServer::default();
+        self.claude.close_chats_except(None);
         self.version(Moment::Now);
         let mut state = lock(&self.state);
         state.open = None;
@@ -2951,6 +2961,12 @@ mod tests {
         Ok(())
     }
 
+    /// The outcomes line the engine writes down for a rejected comment.
+    fn assert_rejection_recorded(line: &str) {
+        assert!(line.contains("\"outcome\":\"rejected\""), "{line}");
+        assert!(line.contains(COMMENT_ID), "{line}");
+    }
+
     #[test]
     fn versioning_a_rejection_keeps_the_leaves_and_log_without_changing_prose() -> Tested {
         let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
@@ -2972,12 +2988,18 @@ mod tests {
 
         let leaves = format!("{WORK}/.vivarium/leaves/{BRANCH}.json");
         let log = format!("{WORK}/.vivarium/decisions.jsonl");
+        // The engine also writes down what became of the proposal, in the layer's outcomes.
+        let outcomes = format!("{WORK}/.vivarium/agent/outcomes.jsonl");
         let changed = ask_in(
             root,
             &["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"],
         )?;
-        assert_eq!(changed.lines().collect::<Vec<_>>(), [&log, &leaves]);
-        for file in [&log, &leaves] {
+        assert_eq!(
+            changed.lines().collect::<Vec<_>>(),
+            [&outcomes, &log, &leaves]
+        );
+        assert_rejection_recorded(&fs::read_to_string(root.join(&outcomes))?);
+        for file in [&outcomes, &log, &leaves] {
             assert_eq!(
                 ask_in(root, &["show", &format!("HEAD:{file}")])?,
                 fs::read_to_string(root.join(file))?,
@@ -3839,6 +3861,10 @@ mod tests {
 }
 
 #[cfg(test)]
+mod agent_models_tests;
+#[cfg(test)]
+mod agent_tests;
+#[cfg(test)]
 mod canon_tests;
 #[cfg(test)]
 mod decisions_tests;
@@ -3863,7 +3889,9 @@ mod story_checks_tests;
 #[cfg(test)]
 mod story_tests;
 #[cfg(test)]
-mod tool_server_tests;
+pub(crate) mod tool_server_tests;
+#[cfg(test)]
+mod tray_tests;
 
 #[cfg(test)]
 mod space_restore_tests {

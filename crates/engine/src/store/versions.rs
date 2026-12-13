@@ -1525,6 +1525,37 @@ mod tests {
     }
 
     #[test]
+    fn the_agent_layer_of_the_space_and_of_a_work_is_in_a_version_and_the_cache_is_not() -> Tested {
+        let space = Space::new("agent-layer")?.with_repository()?;
+        let kept = [
+            ".vivarium/agent/identity.md",
+            ".vivarium/agent/settings.json",
+            "work/.vivarium/agent/work.md",
+            "work/.vivarium/agent/memory/ritmo.md",
+        ];
+        let cache = [".vivarium/index.sqlite", "work/.vivarium/index.sqlite"];
+        for name in kept.iter().chain(&cache) {
+            space.write(name, "Text.")?;
+        }
+        let files: Vec<PathBuf> = cache
+            .iter()
+            .chain(&kept)
+            .map(|name| space.file(name))
+            .collect();
+
+        let id = recorded(record(&space.0, &files))?;
+
+        let tree = space.ask(&["ls-tree", "-r", "--name-only", &id])?;
+        let missing: Vec<&&str> = kept
+            .iter()
+            .filter(|name| !tree.lines().any(|line| line == **name))
+            .collect();
+        assert!(missing.is_empty(), "{missing:?} are not in {tree}");
+        assert!(!tree.contains("index.sqlite"));
+        Ok(())
+    }
+
+    #[test]
     fn redirects_inside_dot_git_disable_versions() -> Tested {
         let space = Space::new("redirects")?.with_repository()?;
         space.write("part.md", "Saved bytes.")?;

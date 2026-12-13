@@ -1,0 +1,27 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+.offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s3);
+  margin: var(--vv-s2) var(--vv-s3);
+  padding: var(--vv-s3);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-sm);
+  background: var(--vv-raised);
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+}
+
+.sentence {
+  color: var(--vv-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vv-s2);
+}

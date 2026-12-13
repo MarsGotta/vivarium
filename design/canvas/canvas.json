@@ -275,7 +275,7 @@
    "x": 3040,
    "y": 1320,
    "w": 1440,
-   "h": 1380,
+   "h": 1800,
    "title": "Estados · chat",
    "page": "escribir"
   },
@@ -381,7 +381,7 @@
    "x": 0,
    "y": 1320,
    "w": 1440,
-   "h": 1520,
+   "h": 1700,
    "title": "Desplegables · raíces y mapa",
    "page": "raices"
   },
@@ -415,7 +415,7 @@
    "x": 3040,
    "y": 0,
    "w": 1440,
-   "h": 2000,
+   "h": 2400,
    "title": "3 · Ajustes: el resto de secciones",
    "page": "autora"
   },
@@ -711,7 +711,7 @@
    "x": 15200,
    "y": 5340,
    "w": 1440,
-   "h": 1380,
+   "h": 1800,
    "title": "Estados · chat · oscuro",
    "page": "oscuro"
   },
@@ -842,7 +842,7 @@
    "x": 10640,
    "y": 10360,
    "w": 1440,
-   "h": 1520,
+   "h": 1700,
    "title": "Desplegables · raíces y mapa · oscuro",
    "page": "oscuro"
   },
@@ -876,7 +876,7 @@
    "x": 3040,
    "y": 12480,
    "w": 1440,
-   "h": 2000,
+   "h": 2400,
    "title": "3 · Ajustes: el resto de secciones · oscuro",
    "page": "oscuro"
   },
@@ -951,6 +951,70 @@
    "title": "4 · Tu voz, con varias clases de escritura · oscuro",
    "page": "oscuro",
    "expand": "fill"
+  },
+  "MemoriaEquipo.dc.html": {
+   "x": 6080,
+   "y": 0,
+   "w": 1440,
+   "h": 1900,
+   "title": "4 · Memoria del equipo",
+   "page": "autora"
+  },
+  "OscuroMemoriaEquipo.dc.html": {
+   "x": 6080,
+   "y": 12480,
+   "w": 1440,
+   "h": 1900,
+   "title": "4 · Memoria del equipo · oscuro",
+   "page": "oscuro"
+  },
+  "PorRevisar.dc.html": {
+   "x": 7600,
+   "y": 0,
+   "w": 1440,
+   "h": 2900,
+   "title": "6 · Por revisar",
+   "page": "autora"
+  },
+  "OfertaPorRevisar.dc.html": {
+   "x": 9120,
+   "y": 0,
+   "w": 1440,
+   "h": 1500,
+   "title": "6 · Aviso de «Por revisar» y preparar el equipo",
+   "page": "autora"
+  },
+  "EstadosContextoRaiz.dc.html": {
+   "x": 10640,
+   "y": 0,
+   "w": 1440,
+   "h": 1100,
+   "title": "5 · Contexto del equipo en las raíces",
+   "page": "autora"
+  },
+  "OscuroPorRevisar.dc.html": {
+   "x": 7600,
+   "y": 12480,
+   "w": 1440,
+   "h": 2900,
+   "title": "6 · Por revisar · oscuro",
+   "page": "oscuro"
+  },
+  "OscuroOfertaPorRevisar.dc.html": {
+   "x": 9120,
+   "y": 12480,
+   "w": 1440,
+   "h": 1500,
+   "title": "6 · Aviso de «Por revisar» y preparar el equipo · oscuro",
+   "page": "oscuro"
+  },
+  "OscuroEstadosContextoRaiz.dc.html": {
+   "x": 10640,
+   "y": 12480,
+   "w": 1440,
+   "h": 1100,
+   "title": "5 · Contexto del equipo en las raíces · oscuro",
+   "page": "oscuro"
   },
   "MapaLinea.dc.html": {
    "x": 10640,
@@ -1034,6 +1098,10 @@
   "Voz.dc.html",
   "Ajustes.dc.html",
   "AjustesSecciones.dc.html",
+  "MemoriaEquipo.dc.html",
+  "PorRevisar.dc.html",
+  "OfertaPorRevisar.dc.html",
+  "EstadosContextoRaiz.dc.html",
   "VozVarias.dc.html",
   "BarraTitulo.dc.html",
   "BarraEstado.dc.html",
@@ -1095,7 +1163,11 @@
   "OscuroVoz.dc.html",
   "OscuroAjustes.dc.html",
   "OscuroAjustesSecciones.dc.html",
-  "OscuroVozVarias.dc.html"
+  "OscuroMemoriaEquipo.dc.html",
+  "OscuroVozVarias.dc.html",
+  "OscuroPorRevisar.dc.html",
+  "OscuroOfertaPorRevisar.dc.html",
+  "OscuroEstadosContextoRaiz.dc.html"
  ],
  "notes": {
   "t-fund-0": {

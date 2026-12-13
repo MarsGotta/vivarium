@@ -30,14 +30,21 @@ if (args[0] === 'features' && args[1] === 'list') {
   for (const feature of ['memories', 'hooks']) if (!disabled.includes(feature)) throw new Error(`codex exec without --disable ${feature}`);
   for (const key of ['memories.generate_memories=false', 'memories.use_memories=false', 'skills.bundled.enabled=false']) if (!args.includes(key)) throw new Error(`codex exec without ${key}`);
   writeFileSync(file('codex-run'), prompt);
+  writeFileSync(file('codex-args'), JSON.stringify(args));
+  // The stable part of a chat turn's context goes in as developer instructions, a TOML string; nothing else carries it.
+  const instructions = args.find((item) => item.startsWith('developer_instructions='));
+  if (instructions) writeFileSync(file('codex-instructions'), JSON.parse(instructions.slice('developer_instructions='.length)));
   const event = (value) => console.log(JSON.stringify(value));
   event({ type: 'thread.started', thread_id: 'fake-thread' });
   const chatting = prompt.includes('editorial conversation partner');
+  if (chatting && !instructions) throw new Error('a chat turn without its fixed layer');
+  if (!chatting && instructions) throw new Error('only a chat turn carries the fixed layer');
   const drafting = prompt.startsWith('Draft a short passage');
   const checking = prompt.startsWith('Check who is present');
   // Only the presence check asks for low reasoning effort; the model stays the one the author configured.
-  if (args.includes('model_reasoning_effort="low"') !== checking) throw new Error('low effort belongs to the presence check only');
-  if (args.some((item) => item === '-m' || item === '--model' || item.startsWith('model='))) throw new Error('the configured model stays');
+  // A test that sets models in the author's settings says so with `tuned`, and reads the arguments itself.
+  if (!config.tuned && args.includes('model_reasoning_effort="low"') !== checking) throw new Error('low effort belongs to the presence check only');
+  if (!config.tuned && args.some((item) => item === '-m' || item === '--model' || item.startsWith('model='))) throw new Error('the configured model stays');
   if (config.run === 'limit') {
     event({ type: 'error', message: "You've hit your usage limit. Try again later." });
     event({ type: 'turn.failed', error: { message: "You've hit your usage limit." } });

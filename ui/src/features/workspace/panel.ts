@@ -3,6 +3,7 @@ import { KiButton, KiEmptyState, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, 
 import type { KiListChangeDetail, KiListCustomEvent, KiTabsCustomEvent } from '@kimen/elements/components';
 import { es, fill } from '../../copy/es';
 import { Chat } from '../chat';
+import { MemoryPanel, TrayOffer } from '../memory';
 import { ChatStore } from '../../state/chat.store';
 import { ConnectionsStore } from '../../state/connections.store';
 import { CommentsStore } from '../../state/comments.store';
@@ -18,7 +19,7 @@ import { PreparePanel } from './prepare-panel';
 @Component({
   selector: 'vv-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, PreparePanel, Chat],
+  imports: [KiButton, KiEmptyState, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, PreparePanel, Chat, MemoryPanel, TrayOffer],
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })
@@ -29,6 +30,7 @@ export class Panel {
   protected readonly chat = inject(ChatStore);
   protected readonly connections = inject(ConnectionsStore);
   protected readonly loaded = this.store.loaded;
+  protected readonly workId = computed(() => this.store.servedWork()?.id ?? null);
   protected readonly tab = computed(() => {
     const tab = this.comments.tab();
     if (tab === 'comentarios' && this.loaded()) return tab;

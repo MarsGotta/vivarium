@@ -46,7 +46,7 @@ async function withApp({ codex = false, codexState = 'connected', proposals = []
 test('settings-1 · Settings lists the seven tasks with Claude, and only what works', () => withApp({}, async ({ browser }) => {
   await waitForLibrary(browser);
   await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
-  assert.deepEqual(await sections(browser), ['Conexiones', 'Modelos y salud', 'Voz', 'Skills', 'Dictado', 'Ortografía', 'Tipos', 'Apariencia', 'Espacio de autoría']);
+  assert.deepEqual(await sections(browser), ['Conexiones', 'Modelos y salud', 'Modelos por tarea', 'Voz', 'Skills', 'Memoria del equipo', 'Dictado', 'Ortografía', 'Tipos', 'Apariencia', 'Espacio de autoría']);
   // Owner decision of 2026-12-11: the Voz section holds «Pulir mi voz», which the app already has.
   const tasks = await loadedModels(browser);
   assert.deepEqual(tasks.map(({ task }) => task), TASKS);

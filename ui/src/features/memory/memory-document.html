@@ -1,0 +1,20 @@
+@if (edit(); as current) {
+  <div class="body">
+    <h3 class="subtitle">{{ name() }}</h3>
+    <p class="vv-meta">{{ copy.editHint[current.view.document] }}</p>
+    <p class="vv-meta">{{ current.view.origin === 'app' ? copy.fromApp : copy.fromYou }} {{ cap() }}</p>
+    <ki-textarea #field class="field" spellcheck="false" [label]="label()" [rows]="14" [value]="current.text" (input)="store.type(field.value ?? '')" />
+    @if (store.issue() === 'changed') {
+      <p class="vv-meta" role="status">{{ copy.changedOutside }}</p>
+    } @else if (store.issue() === 'save') {
+      <p class="vv-meta" role="status">{{ copy.saveFailed }}</p>
+    }
+    <div class="actions">
+      <ki-button variant="primary" size="sm" [disabled]="store.busy()" (click)="store.save()">{{ copy.save }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [disabled]="store.busy()" (click)="store.back()">{{ copy.cancel }}</ki-button>
+      @if (restorable()) {
+        <ki-button variant="quaternary" size="sm" [disabled]="store.busy()" (click)="store.save('')">{{ copy.restore }}</ki-button>
+      }
+    </div>
+  </div>
+}

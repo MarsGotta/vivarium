@@ -199,6 +199,7 @@ export const agentsCopy = {
     interrupted: 'La respuesta se cortó. Lo escrito hasta aquí se queda.',
     failed: 'No se pudo completar la respuesta.',
     integrity: 'Se detectaron cambios fuera de Vivarium. Revisa los archivos antes de volver a intentarlo.',
+    refused: 'Claude Code arrancó con algo que Vivarium no le había dado, así que la respuesta se ha parado. Tu texto no ha cambiado.',
     historyError: 'No se pudieron leer las conversaciones.',
     sendError: 'No se pudo enviar el mensaje.',
     limit: 'Límite de uso de {model}',

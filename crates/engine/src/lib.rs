@@ -3,6 +3,7 @@
 //! The engine does not depend on the app. It reports what happens on disk through one channel the
 //! app hands it at startup, and the app forwards it to the UI.
 
+mod agent;
 mod ai;
 mod bindings;
 mod canon;
@@ -42,6 +43,11 @@ mod tree;
 mod voice;
 mod work_types;
 
+pub use agent::{
+    AgentContext, AgentDocument, AgentDocumentView, AgentLayer, AgentNotice, Duty, DutyRoute,
+    Effort, MemoryEntry, MemoryKind, MemoryStatus, MemoryView, ModelRoute, NoticeKind, Origin,
+    Piece, PieceId, SentContext, TrayDecision, TrayItem, TrayKind, TrayOffer, TrayOperation,
+};
 pub use ai::chat::{
     ChatAction, ChatBranch, ChatDecision, ChatPending, ChatProposal, ChatRequest, ChatStage,
     ChatTurn, ChatUpdate, Conversation, UndoScope,
@@ -121,9 +127,9 @@ pub use payload::{
     NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange,
     PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome, PublishReceipt,
     Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage, RichAlign, RichBlock,
-    RichItem, RichList, RootCatalogue, RootEdits, RootField, RootFieldEdit, RootGroup, RootSummary,
-    RootType, RootValue, RootView, Run, SameModelReason, SaveReceipt, SpaceStatus, TreeEdit,
-    TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap,
+    RichItem, RichList, RootCatalogue, RootContext, RootEdits, RootField, RootFieldEdit, RootGroup,
+    RootSummary, RootType, RootValue, RootView, Run, SameModelReason, SaveReceipt, SpaceStatus,
+    TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap,
     VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceToward, VoiceView, WhereWeAre,
     WorkSummary, WorkType, WorkTypes, WorkView,
 };

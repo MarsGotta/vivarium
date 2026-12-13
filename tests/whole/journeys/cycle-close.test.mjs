@@ -1,7 +1,7 @@
 // gdd:close-1, close-2, close-15, close-16, close-24, close-25, close-27, close-3, close-4, close-5,
 // close-6, close-17, close-19, close-7, close-18, close-8, close-20, close-9, close-21, close-26
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -301,6 +301,11 @@ for (const point of ['before', 'after']) {
         assertVersion(space, head);
         if (point === 'after') assert.equal(latest(space), interruptedHead);
         assert.equal(git(space, 'status', '--porcelain'), '');
+        // The close's records are in its own version, and the interrupted finish wrote its journal entry once.
+        const journals = readdirSync(path.join(space, WORK, '.vivarium/agent/journal'));
+        assert.equal(journals.length, 1);
+        assert.equal(text(space, `${WORK}/.vivarium/agent/journal/${journals[0]}`).split('· part closed').length - 1, 1);
+        assert.ok(git(space, 'diff', '--name-only', head.trim(), 'HEAD').split('\n').includes(`${WORK}/.vivarium/agent/outcomes.jsonl`));
         const resumed = await restart({ resume: true });
         await openWork(resumed);
         await waitForText(resumed, 'escrito al cerrar el ciclo, hoy');
@@ -348,7 +353,10 @@ test('close-8 · finishing part III keeps a deferred close out of its version', 
   // A8 (owner decision of 2026-12-11): the version also holds the pre-images that let each acceptance be taken back.
   const changed = git(space, 'diff', '--name-only', head, 'HEAD').trim().split('\n').sort();
   assert.ok(changed.some((name) => name.includes('.vivarium/proposals/undo/')));
-  assert.deepEqual(changed.filter((name) => !name.includes('.vivarium/proposals/undo/')), [part3, close3, ROOT_FILE, DECISIONS].sort());
+  // The records the close wrote (what became of each proposal, and the day's journal) belong to the close's own version.
+  const recorded = changed.filter((name) => name.startsWith(`${WORK}/.vivarium/agent/`));
+  assert.deepEqual(recorded.map((name) => name.replace(/\d{4}-\d{2}-\d{2}/, 'DAY')), [`${WORK}/.vivarium/agent/journal/DAY.md`, `${WORK}/.vivarium/agent/outcomes.jsonl`]);
+  assert.deepEqual(changed.filter((name) => !name.includes('.vivarium/proposals/undo/') && !recorded.includes(name)), [part3, close3, ROOT_FILE, DECISIONS].sort());
   assert.equal(git(space, 'show', `HEAD:${ROOT_FILE}`), root.replace('Sin cambios.', 'Sin cambios.\n\nIris vuelve al muelle.'));
   assert.ok(text(space, ROOT_FILE).includes(FACT));
   const log = git(space, 'show', `HEAD:${DECISIONS}`).trim().split('\n').map(JSON.parse);

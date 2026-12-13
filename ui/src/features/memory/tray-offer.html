@@ -1,0 +1,9 @@
+@if (text(); as sentence) {
+  <div class="offer" role="status" [attr.aria-label]="copy.label">
+    <span class="sentence">{{ sentence }}</span>
+    <div class="actions">
+      <ki-button id="tray-offer-open" variant="primary" size="xs" (click)="open()">{{ copy.open }}</ki-button>
+      <ki-button id="tray-offer-later" variant="quaternary" size="xs" (click)="later()">{{ copy.later }}</ki-button>
+    </div>
+  </div>
+}

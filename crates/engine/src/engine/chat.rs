@@ -9,13 +9,13 @@ use serde::Deserialize;
 use vivarium_core::{CommentProse, CommentSpan, Document};
 
 use super::{Engine, EngineEvent, Open, State, WorkServer, lock, refused};
+use crate::agent::{self, AgentLayer, Layers, Stored};
 use crate::ai::{
     Vivarium,
     chat::{
         self, ChatAction, ChatAnchor, ChatBranch, ChatRequest, ChatStage, ChatTurn, Conversation,
-        ProseProposal,
+        Kept, ProseProposal, TurnRecord,
     },
-    claude::Agent,
     review::AgentRun,
 };
 use crate::comments::{self, Proposal};
@@ -65,9 +65,13 @@ impl Engine {
         }
         let default = self.model_for(Task::Chat)?;
         let tools = server.tools(&work_id)?.clone();
+        let (ChatRequest::Send { panel, .. } | ChatRequest::Retry { panel, .. }) = &request;
+        let panel = panel.clone();
+        self.claude.close_chats_except(Some(&work_id));
         let conversation = self.prepare_chat(&tools, &work_id, request)?;
         let model = conversation.model.unwrap_or(default);
         let work = tools.directory().clone();
+        let agent = self.agent_for(model, &work);
         let audit = lock(&self.state).store.review_integrity(work.clone());
         let id = conversation.id.clone();
         let writer = ConversationWriter {
@@ -81,18 +85,27 @@ impl Engine {
         };
         let worker = chat::start(
             tools,
-            Agent::new(self.claude.clone(), model),
+            agent,
             self.events.clone(),
             conversation,
-            audit,
-            self.root_types_for(writer.work.path()).into(),
-            move |conversation, proposals| writer.finish(conversation, proposals),
+            chat::Turn {
+                audit,
+                root_types: self.root_types_for(writer.work.path()).into(),
+                panel,
+            },
+            move |conversation, kept| writer.finish(conversation, kept),
         )?;
         server.chat = Some(RunningChat {
             id: id.clone(),
             worker,
         });
         Ok(id)
+    }
+
+    /// The author closed this conversation: its live process ends once the reply it is giving, if any, does.
+    pub fn close_chat(&self, work_id: &str, conversation_id: &str) {
+        self.claude.close_chat(work_id, conversation_id);
+        self.session_ended(work_id, conversation_id);
     }
 
     /// Stops and reaps this reply, keeping any answer already received.
@@ -250,6 +263,7 @@ impl Engine {
                 branch_id,
                 text,
                 selection,
+                prepare,
                 ..
             } => {
                 let open = state
@@ -265,7 +279,12 @@ impl Engine {
                         label: node.label,
                     })
                     .ok_or(EngineError::NotFound(branch_id))?;
-                new_turn(work, &now, conversation_id, text, branch, open, selection)?
+                new_turn(
+                    work,
+                    &now,
+                    (conversation_id, text, prepare.unwrap_or(false)),
+                    (branch, open, selection),
+                )?
             }
             ChatRequest::Retry {
                 conversation_id, ..
@@ -291,6 +310,14 @@ impl WorkServer {
             .ok_or_else(|| EngineError::NotFound(work_id.to_owned()))
     }
 
+    /// The conversation a reply is being written for, while there is one.
+    pub(super) fn active_conversation(&self) -> Option<&str> {
+        self.chat
+            .as_ref()
+            .filter(|chat| chat.active())
+            .map(|chat| chat.id.as_str())
+    }
+
     pub(super) fn agent_active(&self) -> bool {
         self.filling.load(std::sync::atomic::Ordering::SeqCst)
             || self.chat.as_ref().is_some_and(RunningChat::active)
@@ -299,6 +326,7 @@ impl WorkServer {
             || self.migration.as_ref().is_some_and(AgentRun::active)
             || self.canon.as_ref().is_some_and(AgentRun::active)
             || self.presence.as_ref().is_some_and(AgentRun::active)
+            || self.lessons.as_ref().is_some_and(AgentRun::active)
             || self
                 .draft
                 .as_ref()
@@ -309,11 +337,8 @@ impl WorkServer {
 fn new_turn(
     work: &Directory,
     now: &str,
-    id: Option<String>,
-    text: String,
-    branch: ChatBranch,
-    open: &Open,
-    selection: Option<ReviewSelection>,
+    (id, text, prepare): (Option<String>, String, bool),
+    (branch, open, selection): (ChatBranch, &Open, Option<ReviewSelection>),
 ) -> Result<(Sidecar, Conversation), EngineError> {
     let question = text.trim().to_owned();
     if question.is_empty() {
@@ -337,6 +362,8 @@ fn new_turn(
         question,
         selection,
         anchor,
+        sent: None,
+        prepare,
         model: None,
         reading: Vec::new(),
         answer: String::new(),
@@ -444,8 +471,15 @@ struct ConversationWriter {
 }
 
 impl ConversationWriter {
-    fn finish(&self, conversation: &mut Conversation, proposals: Vec<ProseProposal>) {
-        let Err(error) = self.keep(conversation, proposals) else {
+    fn finish(&self, conversation: &mut Conversation, kept: Kept) {
+        let Kept {
+            prose,
+            tray,
+            record,
+        } = kept;
+        let result = self.keep(conversation, (prose, tray));
+        self.journal(conversation, &record);
+        let Err(error) = result else {
             return;
         };
         let conflict = matches!(error, EngineError::ExternalEditConflict);
@@ -471,7 +505,7 @@ impl ConversationWriter {
     fn keep(
         &self,
         conversation: &mut Conversation,
-        proposals: Vec<ProseProposal>,
+        (proposals, tray): (Vec<ProseProposal>, Vec<(AgentLayer, Stored)>),
     ) -> Result<(), EngineError> {
         let shared = self.state.upgrade().ok_or_else(missing_turn)?;
         let mut state = lock(&shared);
@@ -481,13 +515,71 @@ impl ConversationWriter {
         let saved = unchanged_turn(&mut bytes, &self.before)?;
         let turn = conversation.turns.last_mut().ok_or_else(missing_turn)?;
         let created = self.keep_proposals(&mut state.store, turn, proposals);
+        let waits = self.keep_tray(&mut state.store, turn, tray);
         *saved = serde_json::to_value(&*turn).map_err(std::io::Error::other)?;
         // Decisions on earlier turns and unrecognized fields stay as they are on disk.
         let current = Conversation::deserialize(&bytes).map_err(std::io::Error::other)?;
         file.save(&mut state.store, &bytes).map_err(refused)?;
         self.announce_proposals(&turn.branch.id, created);
+        self.announce_tray(waits);
         *conversation = current;
         Ok(())
+    }
+
+    /// Puts the reply's proposals for the review tray in the layers they are about; whether there were any.
+    /// When they cannot be kept the turn ends in error, as it does when a prose proposal cannot be.
+    fn keep_tray(
+        &self,
+        store: &mut store::Store,
+        turn: &mut ChatTurn,
+        tray: Vec<(AgentLayer, Stored)>,
+    ) -> bool {
+        if tray.is_empty() {
+            return false;
+        }
+        let kept = Layers::open(&self.work)
+            .map_err(EngineError::from)
+            .and_then(|layers| agent::keep_tray(store, &layers, tray));
+        if kept.is_err() {
+            turn.stage = ChatStage::Error;
+        }
+        kept.is_ok()
+    }
+
+    fn announce_tray(&self, waits: bool) {
+        if waits {
+            let _ = self
+                .events
+                .send(EngineEvent::TrayChanged(self.work_id.clone()));
+        }
+    }
+
+    /// Adds the turn to the day's journal. It is a record: when it cannot be written, the turn stands.
+    fn journal(&self, conversation: &Conversation, record: &TurnRecord) {
+        let (Some(shared), Some(turn)) = (self.state.upgrade(), conversation.turns.last()) else {
+            return;
+        };
+        let mut state = lock(&shared);
+        let Ok(_files) = store::review::lock_at(&self.work) else {
+            return;
+        };
+        let at = (self.now)();
+        let ended = record
+            .ended
+            .map(|stage| format!("{stage:?}").to_lowercase());
+        let entry = agent::Entry {
+            at: &at,
+            what: "chat",
+            conversation: &conversation.id,
+            work: &self.work_id,
+            branch: &turn.branch.id,
+            tools: &record.tools,
+            proposals: &record.proposals,
+            unknown: &record.unknown,
+            archive: record.archive,
+            ended: ended.as_deref().unwrap_or_default(),
+        };
+        drop(agent::journal(&mut state.store, &self.work, &entry));
     }
 
     fn announce_proposals(&self, branch: &str, created: Vec<comments::Comment>) {

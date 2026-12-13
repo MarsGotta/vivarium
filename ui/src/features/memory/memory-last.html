@@ -1,0 +1,18 @@
+<section [attr.aria-label]="copy.last">
+  <h3 class="vv-eyebrow">{{ copy.last }}</h3>
+  @if (last(); as sent) {
+    @for (piece of sent.pieces; track piece.id) {
+      <div class="piece">
+        <div class="about">
+          <span class="name">{{ copy.pieceNames[piece.id] }}</span>
+          <span class="vv-meta">{{ size(piece) }}</span>
+          @if (piece.cut) { <span class="cut">{{ cut(piece) }}</span> }
+        </div>
+      </div>
+    }
+    <span class="vv-meta">{{ copy.whereHeading }}</span>
+    <pre class="where">{{ sent.whereText }}</pre>
+  } @else {
+    <p class="vv-meta">{{ copy.lastNone }}</p>
+  }
+</section>

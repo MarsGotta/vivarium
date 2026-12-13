@@ -621,8 +621,42 @@ impl Review {
             },
             &pending.comment.id,
         )?;
+        self.remember_outcome(store, work, branch, &pending);
         self.record(store, pending.comment, pending.proposed.as_deref())?;
         self.cancel(store)
+    }
+
+    /// Writes down that the author accepted, edited or rejected the comment (proposal:decided).
+    fn remember_outcome(&self, store: &mut Store, work: &Path, branch: &str, pending: &Pending) {
+        use crate::agent::{Decided, Verdict, decided};
+        let outcome = match pending.action() {
+            Action::AcceptComment { .. } => Decided::Accepted,
+            Action::RejectComment { .. } => Decided::Rejected,
+            Action::AcceptChatProposal { rewritten, .. } if rewritten => Decided::Edited,
+            Action::AcceptChatProposal { .. } => Decided::Accepted,
+            _ => return,
+        };
+        let comment = &pending.comment;
+        let label = serde_json::to_value(comment.label)
+            .ok()
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        if let Ok(directory) = crate::store::Directory::open(work) {
+            decided(
+                store,
+                &directory,
+                &pending.date,
+                &Verdict {
+                    kind: "comment",
+                    label: &label,
+                    outcome,
+                    id: &comment.id,
+                    part: Some(branch),
+                    quote: &comment.quote,
+                    proposed: comment.proposal.as_deref().unwrap_or_default(),
+                },
+            );
+        }
     }
 
     pub(crate) fn cards(&self, document: &Document) -> Vec<CommentCard> {

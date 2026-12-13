@@ -1564,7 +1564,13 @@ fault: RootFault | null,
 /**
  * The day the author confirmed the root, when they did.
  */
-verifiedAt: string | null, }
+verifiedAt: string | null,
+/**
+ * How the root goes to the editorial team in a chat turn.
+ */
+context: RootContext, }
+
+export type RootContext = "always" | "detected" | "never";
 
 export interface VoiceEvidence {
 /**
@@ -4179,6 +4185,116 @@ sceneHash: string,
  */
 root: string, }
 
+export type Origin = "app" | "space" | "work" | "engine";
+
+export type PieceId = "identity" | "author" | "work" | "spaceMemory" | "workMemory" | "skills" | "where";
+
+export interface Piece { id: PieceId, origin: Origin,
+/**
+ * Whether there is anything of it: a missing file is the default, and sends nothing.
+ */
+present: boolean,
+/**
+ * How long it is, in characters, before the cap.
+ */
+size: number, cap: number,
+/**
+ * Whether it was longer than its cap, so only the first `cap` characters were sent.
+ */
+cut: boolean, }
+
+export interface SentContext { pieces: Piece[], whereText: string, }
+
+export type NoticeKind = "invalid" | "newer" | "unreadable";
+
+export interface AgentNotice { origin: Origin,
+/**
+ * The file, below the layer's folder.
+ */
+file: string, kind: NoticeKind, }
+
+export type AgentLayer = "space" | "work";
+
+export type MemoryKind = "agreement" | "preference" | "open-question" | "rejected" | "reference";
+
+export type MemoryStatus = "proposed" | "accepted" | "invalid";
+
+export interface MemoryEntry { layer: AgentLayer,
+/**
+ * The name of its file without the extension.
+ */
+slug: string,
+/**
+ * What the index calls it, or else the first line of the memory.
+ */
+title: string, kind: MemoryKind | null, status: MemoryStatus | null, modified: string | null, }
+
+export interface MemoryView { layer: AgentLayer, slug: string, text: string, hash: string, }
+
+export interface AgentContext {
+/**
+ * Identity, author, work, the two memory indexes and the skills, each with its size against its cap.
+ */
+pieces: Piece[],
+/**
+ * What was wrong with a file of the layer, if anything, said calmly in the panel.
+ */
+notices: AgentNotice[], memories: MemoryEntry[],
+/**
+ * What the last turn of the latest conversation sent, with the text of «dónde estás».
+ */
+last: SentContext | null, }
+
+export type TrayKind = "memory" | "skill";
+
+export type TrayOperation = "add" | "update" | "invalidate";
+
+export interface TrayItem { id: string, layer: AgentLayer, kind: TrayKind, target: string, operation: TrayOperation, title: string, text: string,
+/**
+ * What the entry says now, when there is one.
+ */
+current: string | null, source: string,
+/**
+ * The session that made it read files brought in from outside.
+ */
+fromArchive: boolean,
+/**
+ * The entry changed since the proposal was made: it is not applied.
+ */
+stale: boolean, created: string, }
+
+export interface TrayOffer { workId: string, count: number, }
+
+export type TrayDecision = { "kind": "accept", edited: string | null, } | { "kind": "reject" };
+
+export type AgentDocument = "identity" | "author" | "work";
+
+export interface AgentDocumentView { document: AgentDocument, origin: Origin, text: string, hash: string | null, }
+
+export type Duty = "chat" | "review" | "scene" | "presence" | "close" | "light";
+
+export type Effort = "low" | "medium" | "high";
+
+export interface ModelRoute {
+/**
+ * None: the model Claude Code or Codex would use on their own.
+ */
+model: string | null,
+/**
+ * None: the effort they would use on their own.
+ */
+effort: Effort | null, fallback: string[], }
+
+export interface DutyRoute { duty: Duty,
+/**
+ * What the space's own file says.
+ */
+chosen: ModelRoute,
+/**
+ * What holds for a key the file does not set.
+ */
+default: ModelRoute, }
+
 export type Appearance = "light" | "dark" | "system";
 
 export type Task = "chat" | "draft" | "review" | "consistency" | "close" | "migration" | "presence";
@@ -4281,7 +4397,7 @@ export type DictationEvent = { "kind": "listening" } | { "kind": "transcribing" 
 
 export interface ChatBranch { id: string, label: string, }
 
-export type ChatStage = "thinking" | "done" | "stopped" | "usageLimit" | "disconnected" | "error" | "integrityError";
+export type ChatStage = "thinking" | "done" | "stopped" | "usageLimit" | "disconnected" | "error" | "integrityError" | "launchRefused";
 
 export type ChatDecision = "open" | "accepted" | "rejected";
 
@@ -4289,7 +4405,11 @@ export interface ChatPending { replacement: string | null, result: string | null
 
 export interface ChatProposal { id: string, target: string, label: string, quote: string, replacement: string, rationale: string, status: ChatDecision, revision: string, field: string | null, pending: ChatPending | null, }
 
-export interface ChatTurn { id: string, branch: ChatBranch, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[], branchProposals: string[], }
+export interface ChatTurn { id: string, branch: ChatBranch, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[], branchProposals: string[],
+/**
+ * What the engine sent with this turn's question: the fixed layer's pieces and «dónde estás».
+ */
+sent: SentContext | null, }
 
 export interface Conversation { id: string, title: string, updatedAt: string,
 /**
@@ -4301,11 +4421,23 @@ export type ChatRequest = { "kind": "send", conversationId: string | null, branc
 /**
  * Moves the conversation to this model, from this question on.
  */
-model: Model | null, } | { "kind": "retry", conversationId: string,
+model: Model | null,
+/**
+ * The panel the author has open, as the UI names it.
+ */
+panel: string | null,
+/**
+ * This question is «Preparar el equipo»: the team reads her notes and proposes its identity.
+ */
+prepare: boolean | null, } | { "kind": "retry", conversationId: string,
 /**
  * Moves the conversation to this model before the failed turn runs again.
  */
-model: Model | null, };
+model: Model | null,
+/**
+ * The panel the author has open, as the UI names it.
+ */
+panel: string | null, };
 
 export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: string, } | { "kind": "reject" };
 

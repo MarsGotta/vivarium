@@ -167,7 +167,7 @@ impl Engine {
         let (send, receive) = mpsc::channel();
         server.canon = Some(ai::canon::start(
             vivarium,
-            ai::claude::Agent::new(self.claude.clone(), model),
+            self.agent_for(model, &work),
             ai::canon::Run {
                 document: document.to_owned(),
                 write,

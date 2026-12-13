@@ -1,0 +1,22 @@
+<div class="body">
+  <p class="intro">{{ space() ? copy.introSpace : copy.intro }}</p>
+  @if (notices().length) {
+    <div class="notices" role="status" [attr.aria-label]="copy.noticeLabel">
+      @for (notice of notices(); track notice.file + notice.origin) {
+        <ki-alert tone="warning">{{ noticeText(notice) }}</ki-alert>
+      }
+    </div>
+  }
+  @if (store.loading()) {
+    <p class="vv-meta" role="status">{{ copy.loading }}</p>
+  } @else if (store.unavailable() && !store.context()) {
+    <p class="vv-meta" role="status">{{ copy.failed }}
+      <ki-button variant="secondary" size="xs" (click)="store.refresh()">{{ copy.retry }}</ki-button>
+    </p>
+  } @else {
+    @if (!space()) { <vv-memory-team /> }
+    <vv-memory-pieces [space]="space()" />
+    @if (!space()) { <vv-memory-last /> }
+    <vv-memory-list [space]="space()" />
+  }
+</div>

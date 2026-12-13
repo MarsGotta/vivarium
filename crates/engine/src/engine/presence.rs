@@ -339,7 +339,7 @@ impl Engine {
         let (send, receive) = mpsc::channel();
         server.presence = Some(ai::presence::start(
             vivarium,
-            ai::claude::Agent::new(self.claude.clone(), model),
+            self.agent_for(model, &work),
             ai::presence::Run {
                 branches,
                 prompt,

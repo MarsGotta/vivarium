@@ -22,6 +22,8 @@ import { storyChecksCopy } from './story-checks';
 import { storyCopy } from './story';
 import { secondReadingCopy } from './second-reading';
 import { presenceCopy } from './presence';
+import { memoryCopy } from './memory';
+import { trayCopy } from './tray';
 
 export type { ByGender } from './gender';
 
@@ -44,6 +46,8 @@ export const es = {
   ...storyCopy,
   ...secondReadingCopy,
   ...presenceCopy,
+  ...memoryCopy,
+  ...trayCopy,
 } as const;
 
 /** Replaces each `{name}` of a copy string with its value. */

@@ -87,6 +87,10 @@ export function installCodex(claude, state = 'connected', proposals = [], extra 
   return {
     /** The prompt of the run Codex was given, or null when it was not run. */
     prompt: () => (existsSync(path.join(folder, 'codex-run')) ? readFileSync(path.join(folder, 'codex-run'), 'utf8') : null),
+    /** The developer instructions of the run (the stable part of a chat turn's context), or null. */
+    instructions: () => (existsSync(path.join(folder, 'codex-instructions')) ? readFileSync(path.join(folder, 'codex-instructions'), 'utf8') : null),
+    /** The whole argument list the run was given. */
+    args: () => (existsSync(path.join(folder, 'codex-args')) ? JSON.parse(readFileSync(path.join(folder, 'codex-args'), 'utf8')) : null),
   };
 }
 

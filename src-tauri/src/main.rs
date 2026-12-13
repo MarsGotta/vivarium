@@ -99,12 +99,16 @@ fn forward(handle: tauri::AppHandle, inbox: mpsc::Receiver<EngineEvent>) {
             EngineEvent::ReviewProgress(progress) => {
                 let _ = handle.emit(REVIEW_PROGRESS_EVENT, progress);
             }
-            event @ (EngineEvent::ChatUpdated(_) | EngineEvent::DraftUpdated(_)) => {
+            event @ (EngineEvent::ChatUpdated(_)
+            | EngineEvent::DraftUpdated(_)
+            | EngineEvent::TrayChanged(_)
+            | EngineEvent::TrayOffered(_)) => {
                 editorial(&handle, event);
             }
             EngineEvent::MigrationChanged(folder) => {
                 let _ = handle.emit("migration-changed", folder);
             }
+
             other => forward_settings(&handle, other),
         });
     });
@@ -117,6 +121,12 @@ fn editorial(handle: &tauri::AppHandle, event: EngineEvent) {
         }
         EngineEvent::DraftUpdated(update) => {
             let _ = handle.emit("draft-updated", update);
+        }
+        EngineEvent::TrayChanged(work) => {
+            let _ = handle.emit("tray-changed", work);
+        }
+        EngineEvent::TrayOffered(offer) => {
+            let _ = handle.emit("tray-offered", offer);
         }
         _ => {}
     }

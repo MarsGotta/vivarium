@@ -41,11 +41,12 @@ pub(crate) struct Vivarium {
     pub(super) write: CommentWriter,
     tools: Arc<Vec<Tool>>,
     pub(super) scope: Option<Arc<Scope>>,
-    pub(super) chat: Option<Arc<chat::Scope>>,
+    chat: Option<chat::Slot>,
     pub(super) close: Option<Arc<super::close::Scope>>,
     pub(super) migration: Option<Arc<super::migration::Scope>>,
     pub(super) canon: Option<Arc<super::canon::Scope>>,
     pub(super) presence: Option<Arc<super::presence::Scope>>,
+    pub(super) lessons: Option<Arc<super::lessons::Scope>>,
     pub(super) story: Option<Arc<story::Host>>,
 }
 
@@ -72,6 +73,7 @@ impl Vivarium {
             migration: None,
             canon: None,
             presence: None,
+            lessons: None,
             story: None,
         })
     }
@@ -117,10 +119,36 @@ impl Vivarium {
         self.for_review(Arc::new(scope))
     }
 
-    pub(super) fn for_chat(mut self, scope: Arc<chat::Scope>) -> Option<Self> {
-        self.tools = Arc::new(tools::for_chat(scope.drafting)?);
-        self.chat = Some(scope);
+    pub(super) fn for_chat(self, scope: Arc<chat::Scope>) -> Option<Self> {
+        self.for_chat_slot(chat::Slot::new(scope))
+    }
+
+    /// The server of a conversation whose live process outlives each reply: the slot holds the reply
+    /// the tools answer for.
+    pub(super) fn for_chat_slot(mut self, slot: chat::Slot) -> Option<Self> {
+        let scope = slot.get();
+        self.tools = Arc::new(tools::for_chat(scope.drafting, scope.prepare)?);
+        self.chat = Some(slot);
         Some(self)
+    }
+
+    /// The server as a chat answering the turn `turn_id` sees it, for the tests of what it may read.
+    #[cfg(test)]
+    pub(crate) fn chatting(self, branch: &str, turn_id: &str) -> Option<Self> {
+        self.for_chat(Arc::new(chat::Scope::for_test(branch, turn_id)))
+    }
+
+    /// The server as the chat of «Preparar el equipo» sees it, for the tests of its one extra read.
+    #[cfg(test)]
+    pub(crate) fn preparing(self, branch: &str, turn_id: &str) -> Option<Self> {
+        let mut scope = chat::Scope::for_test(branch, turn_id);
+        scope.prepare = true;
+        self.for_chat(Arc::new(scope))
+    }
+
+    /// The conversation reply the tools answer for, when this server is a chat's.
+    pub(super) fn chat(&self) -> Option<Arc<chat::Scope>> {
+        self.chat.as_ref().map(chat::Slot::get)
     }
 
     pub(super) fn for_close(mut self, scope: Arc<super::close::Scope>) -> Option<Self> {
@@ -154,16 +182,19 @@ impl Vivarium {
         Some(self)
     }
 
+    pub(super) fn for_lessons(mut self, scope: Arc<super::lessons::Scope>) -> Option<Self> {
+        self.lessons = Some(scope);
+        self.tools = Arc::new(tools::for_lessons()?);
+        Some(self)
+    }
+
     /// The folder of the open work, when it is still there.
     pub(super) fn work_dir(&self) -> Option<&Directory> {
         (self
             .scope
             .as_ref()
             .is_none_or(|scope| !scope.stop.is_cancelled())
-            && self
-                .chat
-                .as_ref()
-                .is_none_or(|chat| !chat.stop.is_cancelled())
+            && self.chat().is_none_or(|chat| !chat.stop.is_cancelled())
             && self
                 .close
                 .as_ref()
@@ -180,8 +211,18 @@ impl Vivarium {
                 .presence
                 .as_ref()
                 .is_none_or(|scope| !scope.stop.is_cancelled())
+            && self
+                .lessons
+                .as_ref()
+                .is_none_or(|scope| !scope.stop.is_cancelled())
             && self.directory.is_current())
         .then_some(&self.directory)
+    }
+
+    /// The tray proposals the chat's reply holds so far, for the tests of what the tools propose.
+    #[cfg(test)]
+    pub(crate) fn held_tray(&self) -> Vec<(crate::agent::AgentLayer, crate::agent::Stored)> {
+        self.chat().map(|chat| chat.held_tray()).unwrap_or_default()
     }
 
     /// The tools this server offers: each name with whether it only reads, for the tests of a scope.
@@ -237,7 +278,12 @@ impl Vivarium {
         // A refused read of another branch, or of a skill that is not there, is told to the agent and
         // is no failure of the run.
         let outside_read = (name == "read_branch" && !read_target) || skill_tools::handles(name);
+        let archive = reads_archive(name, &arguments);
         let result = tools::call(self, name, arguments);
+        // tool:after — the engine's own event: the chat's turn counts the call for its journal.
+        if let Some(chat) = self.chat() {
+            chat.tool_called(name, archive && result.is_error != Some(true));
+        }
         if let Some(scope) = &self.scope {
             let failed = result.is_error == Some(true) && !outside_read;
             scope.record_tool(name, read_target, failed);
@@ -255,10 +301,22 @@ impl Vivarium {
     }
 }
 
+/// Whether a read asks for a file below an `archive` folder, where a bring-in keeps the originals.
+fn reads_archive(name: &str, arguments: &rmcp::model::JsonObject) -> bool {
+    (name.starts_with("read_") || name.starts_with("list_"))
+        && arguments
+            .values()
+            .filter_map(serde_json::Value::as_str)
+            .filter(|value| value.len() <= 300)
+            .any(|value| value.split('/').any(|part| part == "archive"))
+}
+
 impl ServerHandler for Vivarium {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(if self.presence.is_some() {
+            .with_instructions(if self.lessons.is_some() {
+                "Read what the author rejected with read_rejections. Submit a preference with her before and after with propose_preference, for her decision."
+            } else if self.presence.is_some() {
                 "Read the scenes with list_scenes, read_scene and read_branch, and the characters with list_roots. Submit who is present in a scene, with a quote that shows it, with propose_presence for the author's decision."
             } else if self.canon.is_some() {
                 "Read the work's canon with read_canon and search_canon. Submit who speaks each line with propose_attribution for the author's decision."
@@ -295,7 +353,7 @@ impl ServerHandler for Vivarium {
                 CallToolResult::error(vec![ContentBlock::text("the review has stopped")]).into(),
             );
         }
-        if let Some(chat) = &self.chat
+        if let Some(chat) = self.chat()
             && !chat.allows_tools().await
         {
             return Ok(CallToolResult::error(vec![ContentBlock::text(

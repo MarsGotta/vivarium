@@ -13,6 +13,7 @@ const FORMER_NAMES: &str = "x-vivarium-former-names";
 const ALIASES: &str = "x-vivarium-alias";
 const ORDER: &str = "x-vivarium-order";
 const PREVIOUS_STATUS: &str = "x-vivarium-previous-status";
+const CONTEXT: &str = "x-vivarium-context";
 const VERIFIED: &str = "verified";
 const AUTHOR: &str = "human:author";
 const DEPRECATED: &str = "deprecated";
@@ -424,6 +425,27 @@ impl<'a> RootHeader<'a> {
         })
     }
 
+    /// How the root goes to the editorial team: `always`, `never`, or `detected` (the default, when
+    /// the field is not there or says anything else): only when the open part names it.
+    #[must_use]
+    pub fn context(&self) -> &str {
+        match self.text(CONTEXT) {
+            Some(state @ ("always" | "never")) => state,
+            _ => "detected",
+        }
+    }
+
+    /// Changes only how the root goes to the team. The default is written as no field at all.
+    #[must_use]
+    pub fn with_context(&self, state: &str) -> Option<String> {
+        match state {
+            "always" | "never" => self.with_text(CONTEXT, state),
+            "detected" if self.node(CONTEXT).is_some() => self.without(CONTEXT),
+            "detected" => Some(self.unchanged()),
+            _ => None,
+        }
+    }
+
     /// Takes a type into a header that names none, keeping every other byte.
     #[must_use]
     pub fn with_type(front: &str, kind: &str) -> Option<String> {
@@ -724,6 +746,37 @@ pub fn quote(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_root_goes_to_the_team_when_the_part_names_it_unless_its_header_says_otherwise() {
+        let bare = "---\ntype: Character\ntitle: 'Inés' # keep\n---\n";
+        let header = RootHeader::read(bare);
+        assert_eq!(header.as_ref().map(RootHeader::context), Some("detected"));
+        let always = header.and_then(|header| header.with_context("always"));
+        assert_eq!(
+            always.as_deref(),
+            Some(
+                "---\ntype: Character\ntitle: 'Inés' # keep\nx-vivarium-context: \"always\"\n---\n"
+            )
+        );
+        let read = always.as_deref().and_then(RootHeader::read);
+        assert_eq!(read.as_ref().map(RootHeader::context), Some("always"));
+        let never = read.and_then(|header| header.with_context("never"));
+        assert!(never.as_deref().is_some_and(|text| text.contains("never")));
+        let back = never
+            .as_deref()
+            .and_then(RootHeader::read)
+            .and_then(|header| header.with_context("detected"));
+        assert_eq!(
+            back.as_deref(),
+            Some(bare),
+            "the default leaves no field and no other byte changes"
+        );
+        assert_eq!(
+            RootHeader::read(bare).and_then(|header| header.with_context("often")),
+            None
+        );
+    }
 
     #[test]
     fn a_whole_number_is_inserted_or_replaced_and_every_other_byte_stays() {

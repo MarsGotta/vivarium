@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import type { ProseEditor } from '../editor/prose-editor';
-import type { Block, NewRelation, RootProposals, RootEdits, RootFill, RootRecordEdit, RootSummary, RootType, RootValue, RootView } from '../engine/bindings';
+import type { Block, NewRelation, RootContext, RootProposals, RootEdits, RootFill, RootRecordEdit, RootSummary, RootType, RootValue, RootView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -51,6 +51,8 @@ export class RootStore {
     params: () => this.workId() ?? undefined,
     loader: ({ params }) => this.engine.listRoots(params),
   });
+  /** How each root the author has opened or changed goes to the team; the others are asked as «cuando se menciona». */
+  private readonly known = signal<ReadonlyMap<string, RootContext>>(new Map());
   readonly draft = signal<RootType | null>(null);
   /** What the AI proposed for the open root and nobody has decided, read again whenever the root is. */
   readonly proposals = resource<RootProposals | undefined, { work: string; root: string; revision: string } | undefined>({
@@ -256,6 +258,28 @@ export class RootStore {
     this.catalogue.reload();
   }
 
+  contextOf(id: string): RootContext {
+    return this.known().get(id) ?? 'detected';
+  }
+
+  /** Says how a root goes to the editorial team in a chat turn. */
+  async setContext(root: Pick<RootSummary, 'id' | 'revision'>, context: RootContext): Promise<boolean> {
+    const workId = this.workId();
+    if (!workId) return false;
+    const before = this.view();
+    const base = before?.summary.id === root.id ? before.revision : root.revision;
+    try {
+      const saved = await this.engine.setRootContext(workId, root.id, base, context);
+      this.known.update((now) => new Map(now).set(root.id, saved.context));
+      this.catalogue.reload();
+      if (before?.summary.id === root.id) this.show(saved);
+      return true;
+    } catch {
+      this.issue.set('save');
+      return false;
+    }
+  }
+
   /** Brings an obsolete root back, from its card or from the notice that offers to take it back. */
   async reactivate(root: Pick<RootSummary, 'id' | 'revision'>): Promise<void> {
     const workId = this.workId();
@@ -356,6 +380,7 @@ export class RootStore {
 
   private show(view: RootView): void {
     this.leave();
+    this.known.update((now) => new Map(now).set(view.summary.id, view.context));
     this.view.set(view);
     this.loaded.set(view.unreadable === null ? view.blocks : null);
   }

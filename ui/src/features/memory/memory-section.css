@@ -1,0 +1,55 @@
+:host {
+  display: block;
+}
+
+section {
+  flex: none;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+}
+
+h3, p {
+  margin: 0;
+}
+
+.piece {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vv-s3);
+  min-width: 0;
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  color: var(--vv-ink);
+  overflow-wrap: anywhere;
+}
+
+.cut {
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-2);
+}
+
+.where {
+  margin: 0;
+  padding: var(--vv-s3);
+  max-height: 220px;
+  overflow: auto;
+  background: var(--vv-sunk);
+  border-radius: var(--vv-r-sm);
+  color: var(--vv-ink-2);
+  font: inherit;
+  font-size: var(--vv-text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

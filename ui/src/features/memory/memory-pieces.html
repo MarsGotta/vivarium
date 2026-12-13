@@ -1,0 +1,15 @@
+<section [attr.aria-label]="copy.piecesLabel">
+  <h3 class="vv-eyebrow">{{ copy.pieces }}</h3>
+  @for (piece of pieces(); track piece.id) {
+    <div class="piece">
+      <div class="about">
+        <span class="name">{{ copy.pieceNames[piece.id] }}</span>
+        <span class="vv-meta">{{ copy.origins[piece.origin] }} · {{ piece.present ? size(piece) : copy.notWritten }}</span>
+        @if (piece.cut) { <span class="cut">{{ cut(piece) }}</span> }
+      </div>
+      @if (documentOf(piece); as document) {
+        <ki-button variant="quaternary" size="xs" (click)="edit(document)">{{ piece.present && piece.origin !== 'app' ? copy.edit : copy.write }}</ki-button>
+      }
+    </div>
+  }
+</section>

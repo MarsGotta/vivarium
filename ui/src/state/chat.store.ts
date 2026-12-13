@@ -80,6 +80,11 @@ export class ChatStore {
       branch, await this.engine.peekBranch(params.work.id, branch).catch(() => null),
     ] as const))),
   });
+  /** Whether the memory panel is open in place of the conversation. */
+  readonly memoryOpen = linkedSignal<boolean>(() => {
+    this.served();
+    return false;
+  });
   readonly running = computed(() => this.rows().some((row) => row.turns.at(-1)?.stage === 'thinking'));
   readonly busy = signal(false);
   readonly blocked = computed(() => this.busy() || this.running() || this.review.busy() || this.work.editorBusy());
@@ -133,8 +138,16 @@ export class ChatStore {
   choose(id: string | null): void {
     if (this.busy()) return;
     this.issue.set(null);
+    this.closeSelected(id);
     this.selected.set(id);
     if (id === null) this.saveDraft({ text: '', selection: null });
+  }
+
+  /** Leaving a conversation closes it: the engine ends the AI process it kept for it. */
+  private closeSelected(next: string | null): void {
+    const work = this.served();
+    const leaving = this.selectedId();
+    if (work && leaving && leaving !== next) void this.engine.closeChat(work.id, leaving).catch(() => undefined);
   }
 
   private saveDraft(draft: Draft): void {
@@ -180,20 +193,41 @@ export class ChatStore {
       return {
         kind: 'send', conversationId: this.selectedId(), branchId: branch.id,
         text, selection: selection ? { revision: loaded.revision, ranges: selection.ranges } : null,
-        model: this.moved(),
+        model: this.moved(), panel: this.openPanel(), prepare: null,
       };
     });
   }
 
+  /** Starts the conversation that prepares the team: it reads her notes and proposes who the team is and how she works. */
+  async prepareTeam(): Promise<boolean> {
+    const branch = this.branch();
+    if (!branch || this.disconnected() || this.blocked()) return false;
+    await this.submit(async () => {
+      if (!await this.work.flushPending()) throw new Error('Pending editor save');
+      return {
+        kind: 'send', conversationId: null, branchId: branch.id, text: es.team.question,
+        selection: null, model: this.moved(), panel: 'memoria', prepare: true,
+      };
+    });
+    return this.issue() === null;
+  }
+
   async retry(): Promise<void> {
     const conversationId = this.selectedId();
-    if (conversationId && !this.disconnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: this.moved() }));
+    if (conversationId && !this.disconnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: this.moved(), panel: this.openPanel() }));
   }
 
   /** Moves the conversation to Codex and answers its last question again there. */
   async continueWithCodex(): Promise<void> {
     const conversationId = this.selectedId();
-    if (conversationId && this.models.codexConnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: 'codex' }));
+    if (conversationId && this.models.codexConnected()) await this.submit(() => ({ kind: 'retry', conversationId, model: 'codex', panel: this.openPanel() }));
+  }
+
+  /** The panel the author has open, in the app's own word for it: the engine tells the team where she is. */
+  private openPanel(): string {
+    const roots = this.work.roots;
+    if (roots.notebookOpen()) return 'cuaderno';
+    return roots.active() ? 'raiz' : this.comments.tab();
   }
 
   /** Answers this conversation with another model from the next question on. */

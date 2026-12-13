@@ -62,6 +62,7 @@ impl Engine {
         };
         let tools = server.tools(work_id)?.clone();
         let work = tools.directory().clone();
+        let agent = self.agent_for(model, &work);
         let (writer, view, audit, prompt) =
             self.prepare_draft(work_id, branch, work, action, model)?;
         let branch_info = ChatBranch {
@@ -70,7 +71,7 @@ impl Engine {
         };
         let worker = chat::start_draft(
             tools,
-            crate::ai::claude::Agent::new(self.claude.clone(), model),
+            agent,
             branch_info,
             audit,
             prompt,

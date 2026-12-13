@@ -1,0 +1,26 @@
+<section [attr.aria-label]="copy.entry">
+  <div class="piece">
+    <div class="about">
+      <span class="name">{{ copy.entry }}</span>
+      <span class="vv-meta">{{ entry() }}</span>
+    </div>
+    <ki-button id="memory-tray-open" variant="quaternary" size="xs" [attr.aria-label]="copy.openLabel" (click)="memory.view.set({ kind: 'tray' })">{{ copy.open }}</ki-button>
+  </div>
+</section>
+<section [attr.aria-label]="team.name">
+  <div class="piece">
+    <div class="about">
+      <span class="name">{{ team.name }}</span>
+      @if (tray.preparation() === 'running') { <span class="vv-meta">{{ team.running }}</span> }
+    </div>
+    @if (tray.preparation() === 'running') {
+      <ki-progress indeterminate shape="circular" size="sm" [label]="team.runningLabel" />
+    } @else {
+      <ki-button id="memory-prepare" variant="secondary" size="xs" (click)="prepare()">{{ team.action }}</ki-button>
+    }
+  </div>
+  @if (tray.preparation() === 'done') {
+    <p class="vv-meta" role="status">{{ waiting() ? team.done : team.doneNone }}</p>
+  }
+  <p class="vv-meta">{{ team.about }}</p>
+</section>

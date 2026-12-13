@@ -4,7 +4,6 @@ use std::sync::Arc;
 use vivarium_core::Document;
 
 use super::{Engine, EngineEvent, State, lock};
-use crate::ai::claude::Agent;
 use crate::ai::review::{self, Answer, Discussion, ReviewTarget};
 use crate::comments::{Comment, Review, prose_revision};
 use crate::error::EngineError;
@@ -38,6 +37,7 @@ impl Engine {
             state.begin_discussion(&directory, &work_id, &branch_id, request, &(self.now)())?;
         let audit = state.store.review_integrity(directory.clone());
         drop(state);
+        let agent = self.agent_for(model, &directory);
         self.discussion_changed(&work_id, &branch_id, comment.clone());
         let target = ReviewTarget {
             consistency: false,
@@ -56,7 +56,7 @@ impl Engine {
         };
         server.review = Some(review::start(
             vivarium,
-            Agent::new(self.claude.clone(), model),
+            agent,
             self.events.clone(),
             target,
             audit,
