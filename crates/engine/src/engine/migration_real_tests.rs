@@ -390,7 +390,7 @@ fn every_original_is_kept_byte_for_byte_and_nothing_outside_the_folder_changes()
     let after = files(&space)?;
     for (path, bytes) in &before {
         let now = if moved_beside(path) {
-            after.get(&format!("faro/archive/{path}"))
+            after.get(&format!("archive/{path}"))
         } else if path.starts_with("faro/") {
             kept(&after, path)
         } else {
@@ -699,10 +699,7 @@ fn the_voice_and_the_guide_move_to_the_archive_and_the_other_skills_and_the_soci
     }
     // One source: the originals are in the archive, byte for byte, and no longer in `skills/` nor `escritura/`.
     for moved in ["escritura/guia-narrativa.md", "skills/voz-faro/SKILL.md"] {
-        assert_eq!(
-            after.get(&format!("faro/archive/{moved}")),
-            before.get(moved)
-        );
+        assert_eq!(after.get(&format!("archive/{moved}")), before.get(moved));
         assert!(!after.contains_key(moved), "{moved} is still offered");
     }
     Ok(())

@@ -97,16 +97,40 @@ fn original_of_link(path: &str, ctx: &Ctx<'_>) -> Option<String> {
     }
     let from = ctx.source.rsplit_once('/').map_or("", |(dir, _)| dir);
     let original = nfc(&joined(path, from)?);
-    // A folder is moved when what was in it is.
-    let inside = format!("{original}/");
     ctx.moved
         .iter()
-        .any(|unit| {
-            unit.moves
-                .iter()
-                .any(|moved| nfc(moved) == original || nfc(moved).starts_with(&inside))
-        })
-        .then_some(original)
+        .any(|unit| unit.moves.iter().any(|moved| nfc(moved) == original))
+        .then_some(original.clone())
+        .or_else(|| folder_moved(&original, ctx).then_some(original))
+}
+
+/// Whether a folder is moved: something in it is, and nothing else is left in it.
+fn folder_moved(original: &str, ctx: &Ctx<'_>) -> bool {
+    let inside = format!("{original}/");
+    let moved: Vec<String> = ctx
+        .moved
+        .iter()
+        .flat_map(|unit| unit.moves.iter().map(|rel| nfc(rel)))
+        .collect();
+    moved.iter().any(|rel| rel.starts_with(&inside))
+        && files_in(&ctx.space.join(original), original)
+            .iter()
+            .all(|rel| moved.contains(&nfc(rel)))
+}
+
+/// The files under a folder of the space, as paths relative to the space; none when it is not there.
+fn files_in(dir: &std::path::Path, rel: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let path = format!("{rel}/{name}");
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            out.extend(files_in(&entry.path(), &path));
+        } else {
+            out.push(path);
+        }
+    }
+    out
 }
 
 /// The path a relative link names, from the folder `from` of the file that holds it.
@@ -128,7 +152,7 @@ fn joined(path: &str, from: &str) -> Option<String> {
 }
 
 /// The files the conversion makes of an original: its roots, its documents, its branches.
-fn writes_of<'a>(original: &str, moved: &'a [Unit]) -> Vec<&'a Write> {
+pub(super) fn writes_of<'a>(original: &str, moved: &'a [Unit]) -> Vec<&'a Write> {
     moved
         .iter()
         .flat_map(|unit| &unit.writes)
@@ -149,9 +173,12 @@ fn sources_of(make: &Make) -> Vec<&str> {
         Make::Compose { source, .. } | Make::Document { source, .. } => vec![source.as_str()],
         Make::Moved {
             source,
-            whole: true,
+            whole,
+            claims,
             ..
-        } => vec![source.as_str()],
+        } if *whole || !claims.is_empty() => {
+            vec![source.as_str()]
+        }
         _ => Vec::new(),
     }
 }
@@ -165,30 +192,50 @@ fn made_of(original: &str, fragment: &str, ctx: &Ctx<'_>) -> Option<(String, boo
         &percent_encoding::percent_decode_str(fragment.trim_start_matches('#')).decode_utf8_lossy(),
     );
     if wanted.is_empty() {
-        return match made.as_slice() {
-            [one] => Some((one.target.clone(), false)),
-            [] => None,
-            many => many
-                .iter()
-                .filter(|write| {
-                    matches!(write.make, Make::Compose { .. })
-                        && write.target.ends_with("/branch.md")
-                })
-                .min_by_key(|write| write.target.matches('/').count())
-                .map(|write| (write.target.clone(), false)),
-        };
+        return whole_target(&made);
     }
-    if let Some(write) = made
-        .iter()
-        .find(|write| titled(&write.make).is_some_and(|title| slug(title) == wanted))
-    {
+    if let Some(write) = made.iter().find(|write| {
+        titled(&write.make).is_some_and(|title| slug(title) == wanted)
+            || claims(&write.make, &wanted)
+    }) {
         return Some((write.target.clone(), false));
     }
     // A whole file that was copied keeps its headings, so the fragment still finds its place.
-    match made.as_slice() {
-        [one] if whole_file(&one.make) => Some((one.target.clone(), true)),
+    let wholes: Vec<&&Write> = made
+        .iter()
+        .filter(|write| whole_file(&write.make))
+        .collect();
+    match wholes.as_slice() {
+        [one] if made.len() == 1 || matches!(one.make, Make::Moved { .. }) => {
+            Some((one.target.clone(), true))
+        }
         _ => None,
     }
+}
+
+/// The file a link with no place in it means: the only one, the only whole one, or the episode.
+fn whole_target(made: &[&Write]) -> Option<(String, bool)> {
+    let wholes: Vec<&&Write> = made
+        .iter()
+        .filter(|write| whole_file(&write.make))
+        .collect();
+    match (made, wholes.as_slice()) {
+        ([one], _) => Some((one.target.clone(), false)),
+        ([], _) => None,
+        (_, [one]) => Some((one.target.clone(), false)),
+        _ => made
+            .iter()
+            .filter(|write| {
+                matches!(write.make, Make::Compose { .. }) && write.target.ends_with("/branch.md")
+            })
+            .min_by_key(|write| write.target.matches('/').count())
+            .map(|write| (write.target.clone(), false)),
+    }
+}
+
+/// Whether a file holds the section of its source that a heading names.
+fn claims(make: &Make, wanted: &str) -> bool {
+    matches!(make, Make::Moved { claims, .. } if claims.iter().any(|claim| claim == wanted))
 }
 
 /// Whether a file is a whole original, with its headings.

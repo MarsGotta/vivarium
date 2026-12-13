@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
 import { KiButton, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
+import type { PlaceKind } from '../../engine/bindings';
 import { describeFinding, fixOfFinding } from '../../rules/health';
 import { ConnectionsStore } from '../../state/connections.store';
 import { DictationStore } from '../../state/dictation.store';
@@ -18,6 +19,8 @@ import { Engine } from '../../engine/engine.service';
 })
 export class ProjectHealth {
   readonly openRoot = output<string>();
+  /** A place the Settings window asked for: a part, a document or a note of the notebook. */
+  readonly openPlace = output<{ kind: PlaceKind; id: string }>();
   private readonly store = inject(MetricsStore);
   private readonly live = inject(HealthStore);
   private readonly work = inject(WorkStore);
@@ -41,6 +44,9 @@ export class ProjectHealth {
     // A fix asked for in the Settings window opens the root here, in the window that has the work.
     void this.engine.onOpenRootRequest(({ workId, rootId }) => {
       if (workId === this.work.work()?.id) this.openRoot.emit(rootId);
+    }).then((stop) => this.destroyRef.onDestroy(stop));
+    void this.engine.onOpenPlaceRequest(({ workId, kind, id }) => {
+      if (workId === this.work.work()?.id) this.openPlace.emit({ kind, id });
     }).then((stop) => this.destroyRef.onDestroy(stop));
   }
 

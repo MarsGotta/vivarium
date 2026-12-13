@@ -911,14 +911,42 @@ fn guides(space: &Directory) -> Vec<String> {
 // ---------------------------------------------------------------------------------------------
 // The units of a work made of texts.
 
-/// The type whose nodes are the texts of a work: the last type that is published.
+/// The type whose nodes are the texts of a work: the last type that is published and is not verse.
 fn leaf_of(kit: &Kit) -> String {
     kit.types
         .iter()
         .rev()
-        .find(|kind| kind.publishable)
+        .find(|kind| kind.publishable && !kind.verse)
+        .or_else(|| kit.types.iter().rev().find(|kind| kind.publishable))
         .or_else(|| kit.types.last())
         .map_or_else(|| "part".to_owned(), |kind| kind.id.clone())
+}
+
+/// The type for a text the author wrote in lines, one line to a row: a type of the kit that is published and
+/// is verse, when the leaf is not it.
+fn lined_leaf_of(kit: &Kit, leaf: &str) -> Option<String> {
+    kit.types
+        .iter()
+        .find(|kind| kind.publishable && kind.verse && kind.id != leaf)
+        .map(|kind| kind.id.clone())
+}
+
+/// Whether a text has a paragraph of lines that single line breaks separate, with no hard break marked in it:
+/// read as prose, those lines would run together into one.
+fn is_in_lines(text: &str) -> bool {
+    let body = vivarium_core::split(text).body;
+    body.split("\n\n").any(|block| {
+        let rows: Vec<&str> = block.lines().filter(|row| !row.trim().is_empty()).collect();
+        rows.len() >= 2
+            && rows.iter().all(|row| {
+                let row = row.trim_start();
+                !row.starts_with(['#', '>', '|', '-', '*', '+', '`'])
+                    && !row.starts_with(|c: char| c.is_ascii_digit())
+            })
+            && !rows
+                .iter()
+                .any(|row| row.ends_with("  ") || row.ends_with('\\'))
+    })
 }
 
 /// A name nobody in the work has, from a file name: its slug, or a number after it when taken.
@@ -1022,6 +1050,7 @@ fn index_unit(made: &Resolved) -> Unit {
 /// same bytes under its new front matter takes its place; the index of the work is made last.
 pub(crate) fn units(made: &Resolved) -> Vec<Unit> {
     let leaf = leaf_of(&made.data.kit);
+    let lined = lined_leaf_of(&made.data.kit, &leaf);
     let mut branches = BTreeSet::new();
     let mut archive = BTreeSet::from(["legacy-index.md".to_owned(), "index.md".to_owned()]);
     let mut files: Vec<&SourceFile> = made
@@ -1040,9 +1069,14 @@ pub(crate) fn units(made: &Resolved) -> Vec<Unit> {
         .iter()
         .enumerate()
         .map(|(n, file)| {
+            // A text written in lines is of the type that shows its lines as she wrote them, her bytes as they are.
+            let kind = lined
+                .as_deref()
+                .filter(|_| is_in_lines(&file.text))
+                .unwrap_or(&leaf);
             let which = Text {
                 id: &made.work.id,
-                leaf: &leaf,
+                leaf: kind,
                 order: n + 1,
             };
             text_unit(file, &which, &mut branches, &mut archive)

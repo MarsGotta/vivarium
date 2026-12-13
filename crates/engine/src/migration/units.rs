@@ -15,6 +15,7 @@ use vivarium_core::{
 
 use super::conflicts::{self, Found};
 use super::links;
+use super::per_character;
 use super::plan::{self, BranchMade, accepted};
 use super::record::{AiItem, Record};
 use super::scan::{ExtraKind, Role, Scan};
@@ -128,6 +129,9 @@ pub(crate) enum Make {
         /// Whether it is the whole of what the source says, so that a link to a place in the source finds it.
         #[serde(default)]
         whole: bool,
+        /// The headings of the source whose text this file holds, as a link names them.
+        #[serde(default)]
+        claims: Vec<String>,
     },
     /// A document of the work made of a whole file: the tone, the Zeed, the outline.
     Document { kind: String, source: String },
@@ -212,8 +216,15 @@ fn assign_destinations(space: &Path, folder: &str, units: &mut [Unit]) {
     let mut taken: BTreeSet<String> = BTreeSet::new();
     for unit in units.iter_mut() {
         let mut to = Vec::new();
-        for original in &unit.moves {
-            let wanted = archive_of(folder, original);
+        for (at, original) in unit.moves.iter().enumerate() {
+            // What was named for it when it was planned stands: the originals of the whole space are kept in
+            // the space's own archive, not a work's.
+            let wanted = unit
+                .to
+                .get(at)
+                .filter(|to| !to.is_empty())
+                .cloned()
+                .unwrap_or_else(|| archive_of(folder, original));
             let free = |path: &str| {
                 !taken.contains(&super::scan::nfc(path).to_lowercase())
                     && fs::symlink_metadata(space.join(path)).is_err()
@@ -255,6 +266,7 @@ fn entry_lines(
     since: &Option<String>,
     now: Option<&str>,
     members: &[vivarium_core::RetiredEntry],
+    state: &str,
 ) -> Vec<String> {
     let decision = kind.id == crate::notebook::DECISION;
     let mut lines = Vec::new();
@@ -276,7 +288,7 @@ fn entry_lines(
             .map(|entry| format!("  - {}", quote(&entry.phrase))),
     );
     if decision {
-        lines.push(format!("{}: decidida", config.state));
+        lines.push(format!("{}: {state}", config.state));
     }
     lines
 }
@@ -1156,6 +1168,7 @@ impl Planner<'_> {
                     text: document_file("State", &body),
                     source: self.sp(rel),
                     whole: false,
+                    claims: Vec::new(),
                 },
             });
         }
@@ -1527,8 +1540,9 @@ impl Planner<'_> {
                 }
                 _ => Vec::new(),
             };
+            let to = moves.iter().map(|rel| format!("archive/{rel}")).collect();
             self.units.push(Unit {
-                to: Vec::new(),
+                to,
                 label: label.to_owned(),
                 moves,
                 writes,
@@ -1608,7 +1622,8 @@ impl Planner<'_> {
             .min()
             .map(str::to_owned)
             .or_else(|| reason.and_then(|why| vivarium_core::day_in(why, &words.months)));
-        let mut lines = entry_lines(config, &kind, &since, now, members);
+        let state = self.state_of(&[title, now.unwrap_or_default(), reason.unwrap_or_default()]);
+        let mut lines = entry_lines(config, &kind, &since, now, members, state);
         let who = members.iter().find_map(|entry| entry.who.as_deref());
         let until = members.iter().find_map(|entry| entry.until.as_deref());
         let said = match (who, until) {
@@ -1667,13 +1682,23 @@ impl Planner<'_> {
             ("voice/log.md".to_owned(), log_with(log)),
         ]
         .into_iter()
-        .map(|(target, text)| Write {
-            make: Make::Moved {
-                text,
-                source: rel.to_owned(),
-                whole: true,
-            },
-            target,
+        .map(|(target, text)| {
+            let current = target.starts_with("voice/current/");
+            let log = target == "voice/log.md";
+            Write {
+                make: Make::Moved {
+                    text,
+                    source: rel.to_owned(),
+                    // The voice itself is the skill; its register is in the log, and a link to it goes there.
+                    whole: current,
+                    claims: if log {
+                        vec!["registro".to_owned()]
+                    } else {
+                        Vec::new()
+                    },
+                },
+                target,
+            }
         })
         .collect()
     }
@@ -1729,6 +1754,7 @@ impl Planner<'_> {
                 text,
                 source: rel.to_owned(),
                 whole: true,
+                claims: Vec::new(),
             },
         }]
     }
@@ -1776,8 +1802,8 @@ impl Planner<'_> {
         {
             return false;
         }
-        let title = vivarium_core::heading(text)
-            .or_else(|| vivarium_core::front_field(text, "title"))
+        let title = vivarium_core::front_field(text, "title")
+            .or_else(|| vivarium_core::heading(text))
             .unwrap_or_else(|| vivarium_core::work_title(name.strip_suffix(".md").unwrap_or(name)));
         let name = self.record.name_of(&format!("bible:{}", found.rel), &title);
         let (_, write) = self.root_write("Reference", &name, &found.rel, RootBody::AfterHeading);
@@ -1979,7 +2005,11 @@ impl Planner<'_> {
                     lines.push(format!("{}: {}", config.decided_on, quote(&day)));
                 }
                 lines.push(format!("{}: {}", config.decision, quote(&rule)));
-                lines.push(format!("{}: decidida", config.state));
+                lines.push(format!(
+                    "{}: {}",
+                    config.state,
+                    self.state_of(&[&rule, &row.name])
+                ));
                 lines.push(format!(
                     "{}: {}",
                     config.notebook.origin,
@@ -1995,6 +2025,23 @@ impl Planner<'_> {
                 moves: Vec::new(),
                 writes,
             });
+        }
+    }
+
+    /// The state a decision has: decided, unless the words say it is only proposed.
+    fn state_of(&self, texts: &[&str]) -> &str {
+        let words = &self.kit.bring_in;
+        let said = texts.iter().any(|text| {
+            let text = text.to_lowercase();
+            words
+                .proposal_words
+                .iter()
+                .any(|word| text.contains(&word.to_lowercase()))
+        });
+        if said && !words.proposal_state.is_empty() {
+            &words.proposal_state
+        } else {
+            "decidida"
         }
     }
 
@@ -2026,6 +2073,7 @@ impl Planner<'_> {
                 text,
                 source: self.sp(source),
                 whole: false,
+                claims: Vec::new(),
             },
         }
     }
@@ -2232,6 +2280,157 @@ fn root_named(index: &[(Vec<String>, String)], name: &str) -> Option<String> {
     }
 }
 
+impl Planner<'_> {
+    /// A reference made of one part for each character gives each part to its character, so that what is said
+    /// of someone is in one place: its rows and subsections go into the character's root under the name of the
+    /// reference, and the reference keeps the rest and a link to each.
+    fn distribute_per_character(&mut self) {
+        let mut found: Vec<(usize, usize)> = Vec::new();
+        for (unit, step) in self.units.iter().enumerate() {
+            for (at, write) in step.writes.iter().enumerate() {
+                if matches!(&write.make, Make::Root { kind, body: RootBody::Span { .. }, .. } if kind == "Reference")
+                {
+                    found.push((unit, at));
+                }
+            }
+        }
+        for (unit, at) in found {
+            self.distribute_one(unit, at);
+        }
+    }
+
+    /// The character a name is among those planned, by one of its names or else by its first name when
+    /// no other has it: one only.
+    fn character_exactly(&self, name: &str) -> Option<usize> {
+        let name = name.trim().to_lowercase();
+        let planned = |at: &usize| self.characters[*at].at.is_some();
+        let only = |found: Vec<usize>| match found.as_slice() {
+            [one] => Some(*one),
+            _ => None,
+        };
+        let by_name: Vec<usize> = (0..self.characters.len())
+            .filter(planned)
+            .filter(|&at| self.characters[at].names.contains(&name))
+            .collect();
+        if !by_name.is_empty() {
+            return only(by_name);
+        }
+        only(
+            (0..self.characters.len())
+                .filter(planned)
+                .filter(|&at| {
+                    self.characters[at]
+                        .names
+                        .iter()
+                        .any(|full| full.split_whitespace().next() == Some(name.as_str()))
+                })
+                .collect(),
+        )
+    }
+
+    /// The source, the title and the text of a reference that is a range of a file.
+    fn reference_range(&self, unit: usize, at: usize) -> Option<(String, String, String)> {
+        let Some(Make::Root {
+            source,
+            title,
+            body: RootBody::Span { start, end, .. },
+            ..
+        }) = self.units[unit]
+            .writes
+            .get(at)
+            .map(|write| write.make.clone())
+        else {
+            return None;
+        };
+        let rel = source
+            .strip_prefix(&format!("{}/", self.folder))
+            .unwrap_or(&source);
+        let span = self
+            .scan
+            .find(rel)
+            .and_then(|found| found.text.as_deref())
+            .and_then(|text| text.get(start..end))?
+            .to_owned();
+        Some((source, title, span))
+    }
+
+    fn distribute_one(&mut self, unit: usize, at: usize) {
+        let Some((source, title, span)) = self.reference_range(unit, at) else {
+            return;
+        };
+        let out = per_character::split(&span, &|name| self.character_exactly(name));
+        if out.parts.len() < 2 {
+            return;
+        }
+        let mut who: Vec<usize> = Vec::new();
+        for (character, content) in &out.parts {
+            self.give_to(*character, &source, &title, content);
+            if !who.contains(character) {
+                who.push(*character);
+            }
+        }
+        let rest = format!(
+            "{}\n\n**En cada personaje, «{title}»:**\n\n{}\n",
+            out.rest.trim_end(),
+            self.links_to(&who, &title).join("\n")
+        );
+        if let Some(Make::Root { body, .. }) = self.units[unit]
+            .writes
+            .get_mut(at)
+            .map(|write| &mut write.make)
+        {
+            *body = RootBody::Text { text: rest };
+        }
+    }
+
+    /// A line for each character, linking to what the reference says of it.
+    fn links_to(&self, who: &[usize], title: &str) -> Vec<String> {
+        who.iter()
+            .map(|&character| {
+                let to = relative("roots/references", &self.characters[character].target);
+                let name = self.characters[character]
+                    .names
+                    .first()
+                    .cloned()
+                    .unwrap_or_default();
+                format!("- [{name}]({to}#{})", slug(title))
+            })
+            .collect()
+    }
+
+    /// Adds what a reference says of a character to the character's root, under a heading of its own.
+    fn give_to(&mut self, character: usize, source: &str, title: &str, content: &str) {
+        let Some((unit, at)) = self.characters[character].at else {
+            return;
+        };
+        let heading = format!("\n\n## {title}\n\n");
+        if let Some(Make::Root { more, .. }) = self
+            .units
+            .get_mut(unit)
+            .and_then(|step| step.writes.get_mut(at))
+            .map(|write| &mut write.make)
+        {
+            // What the same reference says again of the same character goes under the same heading.
+            let held = more.iter_mut().find_map(|part| match &mut part.body {
+                RootBody::Text { text } if part.source == source && text.starts_with(&heading) => {
+                    Some(text)
+                }
+                _ => None,
+            });
+            match held {
+                Some(text) => text.push_str(&format!("\n{content}\n")),
+                None => more.push(RootMore {
+                    source: source.to_owned(),
+                    body: RootBody::Text {
+                        text: format!("{heading}{content}\n"),
+                    },
+                    label: String::new(),
+                }),
+            }
+        }
+    }
+}
+
 impl<'a> Planner<'a> {
     fn new(
         space: &'a Path,
@@ -2275,6 +2474,7 @@ pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, ki
     );
     planner.proposed(Role::Secrets, GroupKind::Secrets, "Secret");
     planner.link_to_proposed();
+    planner.distribute_per_character();
     planner.merge_same_roots();
     planner.resolve_bonds();
     planner.decided_rules();
@@ -2429,11 +2629,12 @@ pub(super) fn archive_index(folder: &str, units: &[Unit]) -> Unit {
     for unit in units {
         for original in &unit.moves {
             let kept = destination(units, folder, original);
-            let kept = kept
+            let link = relative(&archive, &kept);
+            let shown = kept
                 .strip_prefix(&format!("{archive}/"))
                 .unwrap_or(&kept)
                 .to_owned();
-            text.push_str(&format!("- [{kept}]({kept})"));
+            text.push_str(&format!("- [{shown}]({link})"));
             let replaced: Vec<String> = unit
                 .writes
                 .iter()
@@ -2527,7 +2728,10 @@ fn render_root(
         let archived = archived
             .strip_prefix(&format!("{folder}/"))
             .unwrap_or(source);
-        sources.push(relative(&dir, archived));
+        let said = relative(&dir, archived);
+        if !sources.contains(&said) {
+            sources.push(said);
+        }
         let said = body_of_root(space, folder, moved, source, body)?;
         let ctx = links::Ctx {
             space,

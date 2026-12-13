@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KiIcon, KiIconButton, KiKbd } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { BranchView, ReviewStage } from '../../engine/bindings';
+import type { BranchView, PlaceKind, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { BranchDialogs } from '../../state/branch-dialogs';
 import { LayoutStore } from '../../state/layout.store';
@@ -391,6 +391,18 @@ export class Workspace {
     this.canonOpen.set(false);
     this.calendarOpen.set(false);
     this.metrics.toggle();
+  }
+
+  /** A part, a document or a note of the notebook that the Settings window asked for opens over any view. */
+  protected async openPlace(place: { kind: PlaceKind; id: string }): Promise<void> {
+    if (place.kind === 'root') return this.openViewRoot(place.id);
+    if (place.kind === 'entry') await this.store.openNotebook(place.id);
+    else await this.store.openBranch(place.id);
+    this.mapOpen.set(false);
+    this.timelineOpen.set(false);
+    this.canonOpen.set(false);
+    this.calendarOpen.set(false);
+    this.metrics.view.set(null);
   }
 
   protected async openViewRoot(id: string): Promise<void> {

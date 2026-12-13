@@ -123,7 +123,7 @@ test('real-2, real-3, real-4, real-5, real-6, real-7 · the folder is read, aske
   for (const [name, hash] of Object.entries(before)) {
     if (name.startsWith('faro/')) continue;
     if (moved.includes(name)) {
-      assert.equal(after[`faro/archive/${name}`], hash, `${name} is kept in the archive`);
+      assert.equal(after[`archive/${name}`], hash, `${name} is kept in the archive`);
       assert.equal(after[name], undefined, `${name} is not offered where it was`);
     } else if (hash === 'folder' && moved.some((file) => file.startsWith(name.endsWith('/') ? name : `${name}/`))) {
       assert.ok(after[name] === 'folder' || after[name] === undefined, `${name} may go once it is empty`);

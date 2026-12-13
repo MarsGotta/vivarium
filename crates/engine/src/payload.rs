@@ -1521,6 +1521,14 @@ pub struct VoiceLog {
     pub text: String,
 }
 
+/// Where the author's voice was saved as a skill.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceSkillReceipt {
+    /// The file written, as the system names it.
+    pub path: String,
+}
+
 /// The author's voice, shared across all their works.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

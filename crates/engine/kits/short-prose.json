@@ -43,7 +43,8 @@
    },
    "groups": true,
    "children": [
-    "texto"
+    "texto",
+    "texto-en-lineas"
    ],
    "bringInWords": [
     "cuentos",
@@ -75,6 +76,22 @@
     "Carta",
     "Prosa poética"
    ]
+  },
+  {
+   "id": "texto-en-lineas",
+   "label": "Texto en líneas",
+   "noun": "texto en líneas",
+   "plural": "textos en líneas",
+   "gender": "masculine",
+   "numbering": {
+    "mode": "none",
+    "numerals": "arabic"
+   },
+   "publishable": true,
+   "hasScenes": true,
+   "verse": true,
+   "children": [],
+   "bringInWords": []
   }
  ],
  "preparation": {

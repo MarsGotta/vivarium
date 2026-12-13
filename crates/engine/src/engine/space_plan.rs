@@ -339,11 +339,7 @@ fn archive_the_readmes(space: &Path, works: &mut [(&Resolved, Vec<migration::Uni
             0,
             migration::Unit {
                 label: format!("Archivado · {readme}"),
-                to: vec![format!(
-                    "{}/archive/{}-readme.md",
-                    made.work.id,
-                    slug_of(dir)
-                )],
+                to: vec![format!("archive/{readme}")],
                 moves: vec![readme],
                 writes: Vec::new(),
             },
@@ -371,11 +367,6 @@ fn relink_the_space(
     if let Some((_, units)) = works.first_mut() {
         units.extend(made);
     }
-}
-
-/// A folder name as a file name: its last part.
-fn slug_of(dir: &str) -> String {
-    dir.rsplit('/').next().unwrap_or(dir).to_owned()
 }
 
 /// Why the works cannot be made: a path that is not a plain path inside the space, a file in the way, or a

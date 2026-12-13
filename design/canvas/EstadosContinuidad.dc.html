@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados de continuidad: frases retiradas, enlaces y exportar la voz</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:380px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:20px}
+.st-h{margin:0;font-size:15px;font-weight:600}
+.st-list{display:block;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px;padding:4px 0}
+.st-line{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1180px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · continuidad</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Frases retiradas, enlaces y exportar la voz</h1>
+    <p style="margin: 0; max-width: 820px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Se comprueba en tu Mac y sin IA. Salud solo avisa y enseña dónde está cada cosa: no cambia nada. Exportar la voz escribe un archivo fuera de tu espacio.</p>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Salud · frases retiradas</p><div class="st-frame" style="height: auto; min-height: 520px; line-height: normal;">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <h3 style="margin: 0; font-size: 13px; font-weight: 600;">Dónde se sigue contando lo que cambiaste</h3>
+        <span class="vv-meta">Frases de decisiones tuyas que aún están en tus textos. Solo se avisa: nada cambia si tú no lo aceptas.</span>
+      </div>
+      <ki-list class="st-list" label="Escaleta">
+        <ki-list-item>
+          <strong>Escaleta</strong>
+          <ki-button slot="end" variant="secondary" size="sm">Abrir</ki-button>
+        </ki-list-item>
+        <ki-list-item>
+          <ki-status slot="start" tone="warning"></ki-status>
+          «Las dos esperaban juntas.»
+          <span slot="secondary">Frase retirada: «esperaban juntas» · párrafo 1</span>
+        </ki-list-item>
+      </ki-list>
+      <ki-list class="st-list" label="Iris">
+        <ki-list-item>
+          <strong>Iris</strong>
+          <ki-button slot="end" variant="secondary" size="sm">Abrir</ki-button>
+        </ki-list-item>
+        <ki-list-item>
+          <ki-status slot="start" tone="warning"></ki-status>
+          «En el muelle, Iris esperaba con Nora hasta que salía el ferry.»
+          <span slot="secondary">Frase retirada: «Iris esperaba con Nora» · párrafo 2</span>
+        </ki-list-item>
+      </ki-list>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Salud · enlaces</p><div class="st-frame" style="height: auto; min-height: 520px; line-height: normal;">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <h3 style="margin: 0; font-size: 13px; font-weight: 600;">Enlaces que no llevan a ningún sitio</h3>
+        <span class="vv-meta">No se arregla nada solo. Abre el archivo y cambia el enlace cuando quieras.</span>
+      </div>
+      <ki-list class="st-list" label="escritura/guia.md">
+        <ki-list-item>
+          <strong>escritura/guia.md</strong>
+          <ki-button slot="end" variant="secondary" size="sm">Abrir</ki-button>
+        </ki-list-item>
+        <ki-list-item>
+          <ki-status slot="start" tone="warning"></ki-status>
+          «el oficio» apunta a oficio.md#no-existe, y ese apartado ya no está
+        </ki-list-item>
+        <ki-list-item>
+          <ki-status slot="start" tone="warning"></ki-status>
+          «nada» apunta a falta.md, que ya no está
+        </ki-list-item>
+      </ki-list>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Ajustes · Voz · exportar</p><div class="st-frame">
+      <h2 class="st-h">Voz</h2>
+      <ki-switch checked help-text="Al cerrar un ciclo, la IA propone acercar tu voz actual a la ideal, siempre citando pasajes.">Pulir mi voz</ki-switch>
+      <div class="st-line"><span style="flex: 1 1 auto;">Exportar tu voz como skill<span class="vv-meta" style="display: block;">Guarda un archivo SKILL.md con tu voz y su registro, para subirlo a otra aplicación. Tu espacio no cambia.</span></span><ki-button variant="secondary" size="xs">Exportar como skill…</ki-button></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Ajustes · Voz · guardada</p><div class="st-frame">
+      <h2 class="st-h">Voz</h2>
+      <ki-switch checked help-text="Al cerrar un ciclo, la IA propone acercar tu voz actual a la ideal, siempre citando pasajes.">Pulir mi voz</ki-switch>
+      <div class="st-line"><span style="flex: 1 1 auto;">Exportar tu voz como skill<span class="vv-meta" style="display: block;">Guarda un archivo SKILL.md con tu voz y su registro, para subirlo a otra aplicación. Tu espacio no cambia.</span></span><ki-button variant="secondary" size="xs">Exportar como skill…</ki-button></div>
+      <p class="vv-meta" role="status" style="margin: 0;">Guardada como SKILL.md en «Descargas».</p>
+    </div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

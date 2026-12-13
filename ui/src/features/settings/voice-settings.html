@@ -3,5 +3,15 @@
   @if (voice.view(); as view) {
     <ki-switch [checked]="view.polish" [disabled]="voice.busy() || view.blocked"
       [helpText]="copy.polishHint" (change)="togglePolish($event)">{{ voiceCopy.polish }}</ki-switch>
+    <div class="line">
+      <span class="line-label">
+        {{ copy.voiceExport }}
+        <span class="vv-meta export-hint">{{ copy.voiceExportHint }}</span>
+      </span>
+      <ki-button variant="secondary" size="xs" [disabled]="exporting() || view.blocked" (click)="exportSkill()">{{ copy.voiceExportButton }}</ki-button>
+    </div>
+    @if (notice(); as message) {
+      <p class="vv-meta" role="status">{{ message }}</p>
+    }
   }
 </div>

@@ -8,6 +8,7 @@ mod ai;
 mod bindings;
 mod canon;
 mod comments;
+mod continuity;
 mod decisions;
 mod dictation;
 mod engine;
@@ -62,6 +63,7 @@ pub use comments::{
     Comment, CommentAction, CommentAuthor, CommentCard, CommentEditState, CommentLabel,
     CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
 };
+pub use continuity::{BrokenLink, LinkFile, LinkProblemKind};
 pub use decisions::{
     DecisionReport, PlaceKind, PlotDecision, RetiredFinding, RetiredHit, RetiredPlace,
 };
@@ -130,8 +132,8 @@ pub use payload::{
     RichItem, RichList, RootCatalogue, RootContext, RootEdits, RootField, RootFieldEdit, RootGroup,
     RootSummary, RootType, RootValue, RootView, Run, SameModelReason, SaveReceipt, SpaceStatus,
     TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap,
-    VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceToward, VoiceView, WhereWeAre,
-    WorkSummary, WorkType, WorkTypes, WorkView,
+    VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceSkillReceipt, VoiceToward, VoiceView,
+    WhereWeAre, WorkSummary, WorkType, WorkTypes, WorkView,
 };
 pub use presence::{PresenceChoice, PresencePreview, PresenceProposal, PresenceScope};
 pub use publication::{Calendar, CalendarEntry, PublicationChange, StateReceipt, UnlockReceipt};

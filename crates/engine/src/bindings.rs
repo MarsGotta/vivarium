@@ -26,8 +26,8 @@ use crate::payload::{
     RootCell, RootContext, RootEdits, RootField, RootFieldEdit, RootGroup, RootRecordEdit,
     RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus,
     TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap,
-    VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceToward, VoiceView, WhereWeAre,
-    WorkDocument, WorkSummary, WorkType, WorkTypes, WorkView,
+    VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceSkillReceipt, VoiceToward, VoiceView,
+    WhereWeAre, WorkDocument, WorkSummary, WorkType, WorkTypes, WorkView,
 };
 use crate::settings::{
     DictationSettings, Font, LayoutSettings, Model, ModelSettings, Task, TaskModel, TextSettings,
@@ -97,7 +97,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
 }
 
 /// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
-fn language_declarations(cfg: &Config) -> [String; 20] {
+fn language_declarations(cfg: &Config) -> [String; 23] {
     [
         crate::UnknownNameCard::decl(cfg),
         crate::PlotDecision::decl(cfg),
@@ -112,6 +112,9 @@ fn language_declarations(cfg: &Config) -> [String; 20] {
         crate::OutlineRow::decl(cfg),
         crate::OutlineReference::decl(cfg),
         crate::PlaceKind::decl(cfg),
+        crate::LinkProblemKind::decl(cfg),
+        crate::BrokenLink::decl(cfg),
+        crate::LinkFile::decl(cfg),
         crate::RetiredHit::decl(cfg),
         crate::RetiredPlace::decl(cfg),
         crate::DecisionReport::decl(cfg),
@@ -202,7 +205,7 @@ fn close_declarations(cfg: &Config) -> [String; 5] {
     ]
 }
 
-fn voice_declarations(cfg: &Config) -> [String; 11] {
+fn voice_declarations(cfg: &Config) -> [String; 12] {
     [
         VoiceEvidence::decl(cfg),
         VoicePending::decl(cfg),
@@ -215,6 +218,7 @@ fn voice_declarations(cfg: &Config) -> [String; 11] {
         VoiceKindView::decl(cfg),
         VoiceLog::decl(cfg),
         VoiceView::decl(cfg),
+        VoiceSkillReceipt::decl(cfg),
     ]
 }
 

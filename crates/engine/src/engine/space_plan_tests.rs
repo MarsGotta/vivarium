@@ -397,13 +397,9 @@ fn what_is_left_out_stays_where_it_was_and_nothing_that_is_not_hers_to_touch_cha
     ] {
         assert_eq!(after.get(kept), before.get(kept), "{kept}");
     }
-    // The README of `obras/` describes works that are not there any more: it is archived with them.
+    // The README of `obras/` describes works that are not there any more: it is archived in the space's own archive.
     assert!(!after.contains_key("obras/README.md"));
-    assert!(
-        after
-            .keys()
-            .any(|path| path.ends_with("/archive/obras-readme.md"))
-    );
+    assert!(after.contains_key("archive/obras/README.md"));
     // The novel waits for its own proposal.
     assert!(after.contains_key("noria/biblia/01-lena-vidal.md"));
     assert!(!after.keys().any(|path| path.starts_with("noria/roots/")));
@@ -486,5 +482,31 @@ fn the_default_name_of_a_space_is_its_folder_read_as_words_and_never_its_agents_
         (plan.name.value.as_str(), plan.name.source),
         ("Del marcador", NameSource::Label)
     );
+    Ok(())
+}
+
+const IN_LINES: &str =
+    "# Te vi aparecer\n\nSentada en el banco,\nmasticando lento,\nme sonreíste.\n";
+
+#[test]
+fn a_short_text_written_in_lines_is_of_the_type_that_shows_them_and_her_bytes_are_the_same() -> Test
+{
+    let (_dir, space, engine) = started()?;
+    fs::write(space.join("obras/prosa-poetica/lineas.md"), IN_LINES)?;
+    let ids = included_ids(&engine.space_plan()?);
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    engine.set_space_name("Noria")?;
+    assert_eq!(engine.bring_in_space()?, None);
+    wait_until_done(&engine, &ids)?;
+    let after = files(&space)?;
+    let branch = text(&after, "prosa-poetica/branches/lineas.md")?;
+    assert!(
+        branch.contains("x-vivarium-level: texto-en-lineas"),
+        "{branch}"
+    );
+    assert!(branch.ends_with("Sentada en el banco,\nmasticando lento,\nme sonreíste.\n"));
+    // The editor reads it as verse: each line is a line of the text.
+    let view = engine.open_branch("prosa-poetica", "branches/lineas.md")?;
+    assert!(view.level.verse);
     Ok(())
 }

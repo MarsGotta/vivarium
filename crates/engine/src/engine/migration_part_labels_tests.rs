@@ -15,7 +15,7 @@ use crate::migration::{FileDecision, GroupDecision};
 
 type Test = Result<(), Box<dyn Error>>;
 
-const FOLDER: &str = "noria";
+pub(super) const FOLDER: &str = "noria";
 
 /// Writes each file of `edits` in the space, over the one that is there or new.
 fn write_over(space: &Path, edits: &[(&str, &str)]) -> Test {
@@ -60,7 +60,9 @@ fn accepted(engine: &Engine, space: &Path) -> Test {
 
 /// The fixture with some files written over, brought in with the deterministic proposal, every group
 /// accepted.
-fn brought(edits: &[(&str, &str)]) -> Result<(tempfile::TempDir, PathBuf), Box<dyn Error>> {
+pub(super) fn brought(
+    edits: &[(&str, &str)],
+) -> Result<(tempfile::TempDir, PathBuf), Box<dyn Error>> {
     brought_with(edits, &[])
 }
 
@@ -80,24 +82,29 @@ fn brought_with(
     Ok((dir, space))
 }
 
-fn converted(edits: &[(&str, &str)]) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
+pub(super) fn converted(
+    edits: &[(&str, &str)],
+) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
     let (_dir, space) = brought(edits)?;
     files(&space)
 }
 
 /// Whether a text holds every one of the words.
-fn says(text: &str, words: &[&str]) -> bool {
+pub(super) fn says(text: &str, words: &[&str]) -> bool {
     words.iter().all(|word| text.contains(word))
 }
 
-const EPISODE: &str = "# Episodio 1 · La llegada\n\nPlan del episodio.\n\n## Víspera · Saúl\n\n> **Lo que mueve.** Saúl llega de noche.\n\nSaúl desembarca.\n\n## Capítulo 1 · Lena\n\nLena sube al muelle.\n\n### Parte I\n\n<!-- nota: Publicada el 20 de noviembre. -->\n\n> Inventado, por confirmar: la bufanda.\n\n> Partida en tres el 12 de diciembre.\n>\n> Sigue la misma nota.\n\nEl agua estaba quieta.\n\n> Dijo la carta: vuelve.\n\nFin de la parte.\n\n### Parte II\n\nSaúl la esperaba.\n\n## Capítulo 2 · Marta\n\n> Tercera vuelta del 11 de diciembre.\n\nMarta barre.\n\n### Parte I\n\nBarría el muelle.\n\n### Parte II\n\nLo vio todo.\n";
+pub(super) const EPISODE: &str = "# Episodio 1 · La llegada\n\nPlan del episodio.\n\n## Víspera · Saúl\n\n> **Lo que mueve.** Saúl llega de noche.\n\nSaúl desembarca.\n\n## Capítulo 1 · Lena\n\nLena sube al muelle.\n\n### Parte I\n\n<!-- nota: Publicada el 20 de noviembre. -->\n\n> Inventado, por confirmar: la bufanda.\n\n> Partida en tres el 12 de diciembre.\n>\n> Sigue la misma nota.\n\nEl agua estaba quieta.\n\n> Dijo la carta: vuelve.\n\nFin de la parte.\n\n### Parte II\n\nSaúl la esperaba.\n\n## Capítulo 2 · Marta\n\n> Tercera vuelta del 11 de diciembre.\n\nMarta barre.\n\n### Parte I\n\nBarría el muelle.\n\n### Parte II\n\nLo vio todo.\n";
 
-const GUIDE: &str = "# Noria: manuscrito\n\n## Estado de los capítulos\n\n| Parte | Episodio | Punto de vista | Estado | Fecha | Notas |\n| --- | --- | --- | --- | --- | --- |\n| Víspera 1 | 1 · La llegada | Saúl Roca | publicada | 15 nov 2026 | Suelta |\n| Capítulo 1 (I) | 1 · La llegada | Lena Vidal | publicada | 20 nov 2026 | |\n| Capítulo 1 (II) | 1 · La llegada | Lena Vidal | programada | 13 dic 2026 | |\n| Capítulo 2 (I) | 1 · La llegada | Marta Beltrán | aprobada | | |\n| Capítulo 2 (II) | 1 · La llegada | Marta Beltrán | borrador | 14 dic 2026 | |\n";
+pub(super) const GUIDE: &str = "# Noria: manuscrito\n\n## Estado de los capítulos\n\n| Parte | Episodio | Punto de vista | Estado | Fecha | Notas |\n| --- | --- | --- | --- | --- | --- |\n| Víspera 1 | 1 · La llegada | Saúl Roca | publicada | 15 nov 2026 | Suelta |\n| Capítulo 1 (I) | 1 · La llegada | Lena Vidal | publicada | 20 nov 2026 | |\n| Capítulo 1 (II) | 1 · La llegada | Lena Vidal | programada | 13 dic 2026 | |\n| Capítulo 2 (I) | 1 · La llegada | Marta Beltrán | aprobada | | |\n| Capítulo 2 (II) | 1 · La llegada | Marta Beltrán | borrador | 14 dic 2026 | |\n";
 
 /// A table that only says a state for each whole chapter, in another file.
 const OLD_TABLE: &str = "# Plan\n\n| Cap. | Estado |\n| --- | --- |\n| 1 | Borrador |\n| 2 | Publicada el 2026-01-01 |\n";
 
-fn branch(files: &BTreeMap<String, Vec<u8>>, name: &str) -> Result<String, Box<dyn Error>> {
+pub(super) fn branch(
+    files: &BTreeMap<String, Vec<u8>>,
+    name: &str,
+) -> Result<String, Box<dyn Error>> {
     text(files, &format!("noria/branches/ep1-la-llegada/{name}"))
 }
 
@@ -312,8 +319,8 @@ fn the_voice_and_the_guide_have_one_source_and_the_originals_go_to_the_archive()
     ));
     assert!(!files.contains_key("skills/voz-noria/SKILL.md"));
     assert!(!files.contains_key("escritura/guia-narrativa.md"));
-    assert!(files.contains_key("noria/archive/skills/voz-noria/SKILL.md"));
-    assert!(files.contains_key("noria/archive/escritura/guia-narrativa.md"));
+    assert!(files.contains_key("archive/skills/voz-noria/SKILL.md"));
+    assert!(files.contains_key("archive/escritura/guia-narrativa.md"));
     assert!(files.contains_key("practice/narrative-guide.md"));
     Ok(())
 }

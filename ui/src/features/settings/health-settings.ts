@@ -3,9 +3,11 @@ import { KiButton, KiList, KiListItem, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { ClaudeStatus, CodexStatus, HealthFinding } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { type Group, linkGroups, retiredGroups } from '../../rules/continuity';
 import { rowOfFinding } from '../../rules/health';
 import { DictationStore } from '../../state/dictation.store';
 import { HealthStore } from '../../state/health.store';
+import { HealthGroups } from './health-groups';
 
 interface Action {
   label: string;
@@ -29,7 +31,7 @@ interface Check {
 @Component({
   selector: 'vv-health-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiList, KiListItem, KiStatus],
+  imports: [KiButton, KiList, KiListItem, KiStatus, HealthGroups],
   templateUrl: './health-settings.html',
   styleUrl: './health-settings.css',
 })
@@ -49,6 +51,9 @@ export class HealthSettings {
   /** The rows now, kept while the next ones are read, so that the list never blinks. Null until the first reading. */
   protected readonly rowsNow = signal<Check[] | null>(null);
   protected readonly failed = signal(false);
+  /** The texts that still tell what the author changed, and the files with links that lead nowhere. */
+  protected readonly retired = signal<Group[]>([]);
+  protected readonly links = signal<Group[]>([]);
   private reading = 0;
 
   constructor() {
@@ -69,13 +74,49 @@ export class HealthSettings {
   ): Promise<void> {
     const turn = ++this.reading;
     try {
-      const rows = await this.load(services, live, model);
+      const [rows, found] = await Promise.all([this.load(services, live, model), this.continuity()]);
       if (turn !== this.reading) return;
-      this.rowsNow.set(rows);
+      this.rowsNow.set([...rows, ...this.continuityRows(found.retired.length, found.links.length)]);
+      this.retired.set(found.retired);
+      this.links.set(found.links);
       this.failed.set(false);
     } catch {
       if (turn === this.reading) this.failed.set(true);
     }
+  }
+
+  /** The retired phrases of every work and the broken links of the space, listed below the rows. */
+  private async continuity(): Promise<{ retired: Group[]; links: Group[] }> {
+    const status = await this.engine.spaceStatus();
+    const works = status.kind === 'space' ? status.works.filter((candidate) => !candidate.missing) : [];
+    const retired: Group[] = [];
+    for (const work of works) {
+      const places = await this.engine.retiredEverywhere(work.id).catch(() => []);
+      retired.push(...retiredGroups(work.id, work.title, places, works.length > 1));
+    }
+    return { retired, links: linkGroups(await this.engine.brokenLinks().catch(() => [])) };
+  }
+
+  private continuityRows(retired: number, links: number): Check[] {
+    const rows = this.rows;
+    const found = (count: number, one: string, many: string): string => count === 1 ? one : fill(many, { count: String(count) });
+    return [
+      retired === 0
+        ? { key: 'retired', tone: 'success', title: rows.retiredOk, detail: rows.retiredOkDetail }
+        : { key: 'retired', tone: 'warning', title: found(retired, rows.retiredOne, rows.retiredMany), detail: rows.retiredDetail },
+      links === 0
+        ? { key: 'links', tone: 'success', title: rows.linksOk, detail: rows.linksOkDetail }
+        : { key: 'links', tone: 'warning', title: found(links, rows.linksOne, rows.linksMany), detail: rows.linksDetail },
+    ];
+  }
+
+  protected async open(group: Group): Promise<void> {
+    await this.act({
+      label: this.health_.open,
+      run: () => group.workId
+        ? this.engine.showPlaceInMain(group.workId, group.kind, group.id)
+        : this.engine.openInDefaultApp({ kind: 'file', path: group.id }),
+    });
   }
 
   private async load(

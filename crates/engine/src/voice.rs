@@ -92,6 +92,41 @@ pub(crate) fn put_from(
     }
 }
 
+/// The author's voice as a skill another program can use: front matter with its name and what it is
+/// for, the voice exactly as the author keeps it, and the log of how it grew as its last section.
+pub(crate) fn skill_text(author: &str, current: &str, log: Option<&str>) -> String {
+    let body = split(current).body.trim();
+    let name = format!("voz-{}", vivarium_core::slug(author));
+    let description = format!(
+        "Úsala siempre que se escriba, reescriba, continúe o revise un texto de {author}, para que suene a la autora y para revisarlo sin quitarle la voz."
+    );
+    let mut text = format!(
+        "---\nname: {}\ndescription: {}\n---\n\n{body}\n",
+        vivarium_core::quote(&name),
+        vivarium_core::quote(&description)
+    );
+    let has_log = body.lines().any(|line| line.trim_end() == "## Registro");
+    if let Some(log) = log.filter(|_| !has_log) {
+        let log = split(log).body.trim();
+        let log = log.strip_prefix("# Registro").unwrap_or(log).trim();
+        if !log.is_empty() {
+            text.push_str(&format!("\n## Registro\n\n{log}\n"));
+        }
+    }
+    text
+}
+
+/// What the voice of a kind of writing says today and the log, or none when the kind has no voice yet.
+pub(crate) fn skill_sources(
+    space: &Directory,
+    kind: &str,
+) -> io::Result<Option<(String, Option<String>)>> {
+    let Some(current) = read(space, &file("current", kind))? else {
+        return Ok(None);
+    };
+    Ok(Some((current, read(space, &log_path())?)))
+}
+
 /// Whether an `index.md` is the voice's own, which is typed `Voice`, and not a work's.
 pub(crate) fn is_voice_index(source: &str) -> bool {
     field(split(source).front, "type").as_deref() == Some("Voice")

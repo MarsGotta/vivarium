@@ -450,6 +450,9 @@ impl Engine {
         let title = work_title_of(applying, folder);
         let mut scope =
             migration::after_scope(folder, applying.source.as_deref(), &applying.created);
+        if migration::refresh_map(&mut state.store, &space) {
+            scope.push(migration::MAP_PATH.to_owned());
+        }
         // What was moved from beside the folder is gone from where it was, and what was rewritten has its links.
         scope.extend(moved_from_beside(folder, applying));
         let files = migration::files_of(&space, &scope);
@@ -508,6 +511,7 @@ impl Engine {
         }
         migration::forget(&mut state.store, &space, folder)?;
         let ignore_gone = remove_the_ignore_it_made(&mut state.store, &space);
+        migration::refresh_map(&mut state.store, &space);
         if applying.after.is_some() || ignore_gone {
             let key = format!("undo:{folder}:{}", applying.started_at);
             let title = work_title_of(&applying, folder);
@@ -515,6 +519,7 @@ impl Engine {
                 migration::after_scope(folder, applying.source.as_deref(), &applying.created);
             scope.extend(moved_from_beside(folder, &applying));
             scope.extend(ignore_gone.then(|| ".gitignore".to_owned()));
+            scope.push(migration::MAP_PATH.to_owned());
             save_version_after_undo(&space, &title, &key, &(self.now)(), &scope);
         }
         let _ = self.events.send(EngineEvent::VersionsChanged);
@@ -928,7 +933,13 @@ fn moved_from_beside(folder: &str, applying: &Applying) -> Vec<String> {
                 .as_deref()
                 .is_some_and(|source| rel.starts_with(source))
         })
-        .cloned()
+        .flat_map(|rel| {
+            // Where it went, in the archive of the whole space, is a file the version after holds.
+            [
+                rel.clone(),
+                migration::destination(&applying.units, folder, rel),
+            ]
+        })
         .collect()
 }
 

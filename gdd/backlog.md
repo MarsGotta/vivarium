@@ -97,3 +97,7 @@ Give each item its expected color. Product work starts at `todo` and becomes `br
 | agent-archive-read-by-path | A turn counts as having read the bring-in archive only when a read tool is given a path with an `archive` folder in it; a read that returns archived text some other way is not marked | yellow | | | todo |
 | agent-proposal-diff-view | propose_memory and propose_skill carry the whole new text and the tray shows it beside what the entry says now; a skill's change is not drawn line by line | green | | | todo |
 | agent-tray-real-claude | The proposals, the bootstrap of the team and the preference run were exercised with the fakes only, not against a real Claude Code or Codex | yellow | | | todo |
+| continuity-open-other-work | A hit or a link of Salud in a work that is not the one open in the main window opens nothing there, as the fixes of Salud do today; it could open that work first | green | | | todo |
+| continuity-open-at-quote | A hit of Salud opens its document at the top, not at the paragraph that tells the retired phrase | green | | | todo |
+| continuity-skill-one-voice | Exportar como skill writes the first kind of writing that has a voice (narrative in her space); a space with several voices would need one file for each | green | | | todo |
+| continuity-links-outside-versiones | The link check skips `archive/` and `output/versiones/` only, so the Markdown the app exports under `output/` (wattpad) is checked like her own files | green | | | todo |

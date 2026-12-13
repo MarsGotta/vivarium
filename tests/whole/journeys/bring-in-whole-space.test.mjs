@@ -128,9 +128,9 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     for (const kept of ['marca/guia.md', 'redes/plan.md', 'output/a.md', 'AGENTS.md', 'escritura/guia-narrativa.md', 'origen.md']) {
       assert.equal(after[kept], before[kept], `${kept} changed`);
     }
-    // The README of `obras/` describes works that are not there any more: it is archived with the first of them.
+    // The README of `obras/` describes works that are not there any more: it is archived in the space's own archive.
     assert.equal(after['obras/README.md'], undefined, 'the README is not left where the works were');
-    assert.ok(Object.entries(after).some(([name, hash]) => name.endsWith('/archive/obras-readme.md') && hash === before['obras/README.md']), 'the README is in the archive');
+    assert.ok(after['archive/obras/README.md'] === before['obras/README.md'], 'the README is in the archive');
     assert.ok(after['obras/Te vi aparecer.md'], 'the copy left out stays where it was');
     assert.ok(!after['obras/poemas/marea.md'], 'the poem moved to the archive of its work');
     // The novel is still to be proposed: nothing of it was made.
