@@ -30,8 +30,9 @@ pub struct Node {
     /// The ranges of the file that are the text of the branch itself: what follows its heading up to
     /// the next heading, without the editorial notes when the branch is a part.
     pub body: Vec<Span>,
-    /// The editorial notes found in the text of a part: blockquotes that open with a bold label, and
-    /// comments of the form `<!-- nota: … -->`.
+    /// The editorial notes found in the text of a branch: the blockquotes that open it, right after its
+    /// heading, and those that open with a bold label of the kit, and comments of the form
+    /// `<!-- nota: … -->`.
     pub notes: Vec<Span>,
     /// Who tells it, when the author said so under its heading: `<!-- vivarium: punto de vista = X -->`.
     pub point_of_view: Option<String>,
@@ -254,9 +255,25 @@ fn note_block(text: &str, inside: &[&Line], first: usize) -> (usize, usize) {
     (last, end)
 }
 
-/// The editorial notes of a stretch of text, and the ranges left once they are out. A note is a
-/// blockquote whose first line opens with a bold label, such as `> **Guía.** …`; any other quotation
-/// is the author's text and stays.
+/// The last line of the comment that opens at `first`, when the line opens one.
+fn comment_end(text: &str, inside: &[&Line], first: usize) -> Option<usize> {
+    content(text, inside[first])
+        .trim_start()
+        .starts_with("<!--")
+        .then(|| {
+            (first..inside.len())
+                .find(|&n| content(text, inside[n]).contains("-->"))
+                .unwrap_or(first)
+        })
+}
+
+/// The editorial notes of a stretch of text, and the ranges left once they are out. A note is:
+/// - a blockquote that opens the stretch, right after its heading (blank lines and comments may come in
+///   between), whatever its first words, and every blockquote that directly follows it;
+/// - a blockquote anywhere whose first line opens with a bold label of the kit, such as `> **Guía.** …`;
+/// - a comment of the form `<!-- nota: … -->`, anywhere.
+///
+/// Any other quotation, later in the prose, is the author's text and stays.
 fn without_notes(
     text: &str,
     from: usize,
@@ -264,42 +281,67 @@ fn without_notes(
     lines: &[Line],
     kit: &Kit,
 ) -> (Vec<Span>, Vec<Span>) {
-    let fence = fenced(text, lines);
-    let inside: Vec<&Line> = lines
-        .iter()
-        .zip(&fence)
-        .filter(|(line, _)| line.start >= from && line.end <= to)
-        .map(|(line, _)| line)
-        .collect();
-    let inside_fence: Vec<bool> = lines
-        .iter()
-        .zip(&fence)
-        .filter(|(line, _)| line.start >= from && line.end <= to)
-        .map(|(_, fence)| *fence)
-        .collect();
+    let (inside, inside_fence) = lines_within(lines, &fenced(text, lines), from, to);
     let mut kept = Vec::new();
     let mut notes = Vec::new();
     let mut open = from;
     let mut i = 0;
+    // Whether nothing but blank lines, comments and notes has come since the heading.
+    let mut opening = true;
     while i < inside.len() {
-        let opens = opens_note(text, inside[i], &kit.bring_in.note_labels)
-            || opens_comment_note(text, inside[i]);
-        if inside_fence[i] || !opens {
+        if inside_fence[i] {
+            opening = false;
             i += 1;
-            continue;
+        } else if !is_note_line(text, inside[i], opening, kit) {
+            (i, opening) = pass_line(text, &inside, i, opening);
+        } else {
+            let (last, end) = note_block(text, &inside, i);
+            if inside[i].start > open {
+                kept.push((open, inside[i].start));
+            }
+            notes.push((inside[i].start, end));
+            open = end;
+            i = last + 1 + usize::from(end > inside[last].end);
         }
-        let (last, end) = note_block(text, &inside, i);
-        if inside[i].start > open {
-            kept.push((open, inside[i].start));
-        }
-        notes.push((inside[i].start, end));
-        open = end;
-        i = last + 1 + usize::from(end > inside[last].end);
     }
     if open < to {
         kept.push((open, to));
     }
     (kept, notes)
+}
+
+/// The lines between `from` and `to`, each with whether it is inside a fenced block.
+fn lines_within<'a>(
+    lines: &'a [Line],
+    fence: &[bool],
+    from: usize,
+    to: usize,
+) -> (Vec<&'a Line>, Vec<bool>) {
+    lines
+        .iter()
+        .zip(fence)
+        .filter(|(line, _)| line.start >= from && line.end <= to)
+        .map(|(line, fence)| (line, *fence))
+        .unzip()
+}
+
+/// Whether a line opens an editorial note, given whether the branch is still at its opening.
+fn is_note_line(text: &str, line: &Line, opening: bool, kit: &Kit) -> bool {
+    opens_comment_note(text, line)
+        || opens_note(text, line, &kit.bring_in.note_labels)
+        || (opening && quotes(text, line))
+}
+
+/// Past a line that is no note: where the next one is, and whether the branch is still at its opening.
+/// A comment that is not a note leaves the opening as it is.
+fn pass_line(text: &str, inside: &[&Line], i: usize, opening: bool) -> (usize, bool) {
+    if !opening || blank(text, inside[i]) {
+        return (i + 1, opening);
+    }
+    match comment_end(text, inside, i) {
+        Some(last) => (last + 1, true),
+        None => (i + 1, false),
+    }
 }
 
 struct Found {
@@ -405,8 +447,12 @@ pub enum PartState {
 /// A row of the status table of a guide.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatusRow {
-    /// The chapter's number.
+    /// The chapter's number; for a row about a piece that opens with a word of its own («Víspera 2»), the
+    /// number that word gives.
     pub chapter: u32,
+    /// The type of the piece, when its cell opens with a word that brings a type in without a number of
+    /// its own in the tree («Víspera»): the row is about the nth piece of that type, not about a chapter.
+    pub opening: Option<String>,
     /// The part of the chapter it is about, when the row names one: a `Parte` column, or «7 (II)».
     pub part: Option<u32>,
     /// What the state column says, as it is.
@@ -415,8 +461,14 @@ pub struct StatusRow {
     pub published: bool,
     /// Where the part stands: the state starts with a word of the kit for it.
     pub state: PartState,
-    /// The day the row gives, when it gives one as `YYYY-MM-DD`: in its date column or in the state.
+    /// The day the row gives, when it gives one as `YYYY-MM-DD`, or as «15 nov 2026»: in its date column
+    /// or in the state.
     pub date: Option<String>,
+    /// Who tells the part, when the table has a point-of-view column.
+    pub point_of_view: Option<String>,
+    /// Whether the row says what piece it is about with a label («Capítulo 3 (I)», «Víspera 1»): one row
+    /// for each part, which counts for more than a row about a whole chapter.
+    pub labelled: bool,
 }
 
 fn cells(line: &str) -> Vec<String> {
@@ -427,12 +479,85 @@ fn cells(line: &str) -> Vec<String> {
         .collect()
 }
 
+/// A word without case or accents, to compare what the author wrote with what the kit says.
+pub(crate) fn fold(word: &str) -> String {
+    word.trim()
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'ä' => 'a',
+            'é' | 'è' | 'ë' => 'e',
+            'í' | 'ì' | 'ï' => 'i',
+            'ó' | 'ò' | 'ö' => 'o',
+            'ú' | 'ù' | 'ü' => 'u',
+            other => other,
+        })
+        .collect()
+}
+
 fn first_date(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     (0..bytes.len().saturating_sub(9)).find_map(|at| {
         let candidate = text.get(at..at + 10)?;
         crate::planned::is_iso_date(candidate).then(|| candidate.to_owned())
     })
+}
+
+/// The first day a text says as «15 nov 2026», «1 de enero de 2027» or «1 enero 2027»: the month by its
+/// name or by three or more of its first letters.
+fn day_in_words(text: &str, months: &[String]) -> Option<String> {
+    let words: Vec<String> = text
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty() && *word != "de" && *word != "del")
+        .map(fold)
+        .collect();
+    words.windows(3).find_map(|window| {
+        let [day, month, year] = window else {
+            return None;
+        };
+        let month = months.iter().position(|name| {
+            let name = fold(name);
+            month.len() >= 3 && name.starts_with(month.as_str())
+        })? + 1;
+        let (day, year) = (day.parse::<u32>().ok()?, year.parse::<u32>().ok()?);
+        let found = format!("{year:04}-{month:02}-{day:02}");
+        ((1..=31).contains(&day) && year >= 1000 && crate::planned::is_iso_date(&found))
+            .then_some(found)
+    })
+}
+
+/// The day a cell gives, written as `YYYY-MM-DD` or in words.
+fn day_of(text: &str, kit: &Kit) -> Option<String> {
+    first_date(text).or_else(|| day_in_words(text, &kit.bring_in.retired.months))
+}
+
+/// What a cell that names a piece says: the type it opens with, the number and the part. «7», «7 (II)»,
+/// «7 · II» and «7.2» are chapter 7; «Capítulo 3 (I)» is chapter 3; «Víspera 1» is the first piece that
+/// opens with the word «Víspera». A cell that opens with the word of another level («Episodio 2») names
+/// no piece of the tree.
+fn piece_of(cell: &str, kit: &Kit) -> Option<(Option<String>, u32, Option<u32>)> {
+    let cell = cell.trim().trim_matches('*').trim();
+    let word = fold(
+        cell.split(|c: char| !c.is_alphabetic())
+            .find(|word| !word.is_empty())
+            .unwrap_or_default(),
+    );
+    let said = (!word.is_empty() && cell.starts_with(|c: char| c.is_alphabetic()))
+        .then(|| {
+            kit.types.iter().find(|kind| {
+                fold(&kind.label) == word
+                    || fold(&kind.noun) == word
+                    || kind.bring_in_words.iter().any(|said| fold(said) == word)
+            })
+        })
+        .flatten();
+    let (chapter, part) = chapter_and_part(cell)?;
+    match said {
+        None => Some((None, chapter, part)),
+        Some(kind) if !kind.numbered() => Some((Some(kind.id.clone()), chapter, part)),
+        Some(kind) if depth_of(kit, &kind.id) + 1 == leaf_depth(kit) => Some((None, chapter, part)),
+        Some(_) => None,
+    }
 }
 
 /// The chapter a cell numbers and the part it names after it: «7», «7 (II)», «7 · II», «7.2».
@@ -463,14 +588,14 @@ fn part_number(cell: &str) -> Option<u32> {
 
 /// Whether the state starts with one of the words.
 fn starts_with_any(lower: &str, words: &[String]) -> bool {
-    words
-        .iter()
-        .any(|word| lower.starts_with(&word.to_lowercase()))
+    let lower = fold(lower);
+    words.iter().any(|word| lower.starts_with(&fold(word)))
 }
 
-/// One row of a table of states: the chapter and what the state column says of it.
+/// One row of a table of states: the piece it is about and what the state column says of it.
 fn status_row(row: &[String], columns: &Columns, kit: &Kit) -> Option<StatusRow> {
-    let (chapter, named) = chapter_and_part(row.get(columns.chapter)?)?;
+    let cell = row.get(columns.piece)?;
+    let (opening, chapter, named) = piece_of(cell, kit)?;
     let part = columns
         .part
         .and_then(|at| row.get(at))
@@ -491,35 +616,73 @@ fn status_row(row: &[String], columns: &Columns, kit: &Kit) -> Option<StatusRow>
     let dated = columns
         .date
         .and_then(|at| row.get(at))
-        .and_then(|cell| first_date(cell));
+        .and_then(|cell| day_of(cell, kit));
+    let who = columns
+        .point_of_view
+        .and_then(|at| row.get(at))
+        .map(|cell| cell.trim().trim_matches('*').trim().to_owned())
+        .filter(|cell| !cell.is_empty());
     Some(StatusRow {
         chapter,
+        opening,
         part,
         published: state == PartState::Published,
         state,
-        date: dated.or_else(|| first_date(text)),
+        date: dated.or_else(|| day_of(text, kit)),
         text: text.clone(),
+        point_of_view: who,
+        labelled: columns.labelled,
     })
 }
 
-/// The position of the first column whose name is one of `wanted`.
+/// The position of the first column whose name is one of `wanted`, ignoring case and accents.
 fn column_of(names: &[String], wanted: &[String]) -> Option<usize> {
     names
         .iter()
-        .position(|name| wanted.iter().any(|word| word.to_lowercase() == *name))
+        .position(|name| wanted.iter().any(|word| fold(word) == *name))
 }
 
 /// Where each column of a status table is.
 struct Columns {
-    chapter: usize,
+    /// The column that says which piece a row is about.
+    piece: usize,
+    /// Whether that column is the one that holds labels («Capítulo 3 (I)») and not plain numbers.
+    labelled: bool,
     state: usize,
     part: Option<usize>,
     date: Option<usize>,
+    point_of_view: Option<usize>,
+}
+
+impl Columns {
+    /// The columns of a table whose header says them with the words of the kit: a column that numbers the
+    /// chapters, or else one that names each part («Parte», «Pieza»); and the one that says the state.
+    fn of(names: &[String], kit: &Kit) -> Option<Self> {
+        let words = &kit.bring_in;
+        let state = column_of(names, &words.status_columns)?;
+        let chapter = column_of(names, &words.chapter_columns);
+        let part = column_of(names, &words.part_columns);
+        let (piece, labelled, part) = match (chapter, part) {
+            (Some(chapter), part) => (chapter, false, part),
+            (None, Some(part)) => (part, true, None),
+            (None, None) => return None,
+        };
+        Some(Columns {
+            piece,
+            labelled,
+            state,
+            part,
+            date: column_of(names, &words.date_columns),
+            point_of_view: column_of(names, &words.point_of_view_columns),
+        })
+    }
 }
 
 /// The state of each chapter, from the table of a guide whose header names a chapter column and a state
-/// column the way the kit says. A part column, a date column and a chapter written «7 (II)» say which
-/// part of the chapter a row is about.
+/// column the way the kit says; or one whose part column names each piece («Capítulo 3 (I)», «Víspera 1»).
+/// A part column, a date column and a chapter written «7 (II)» say which part of the chapter a row is
+/// about; a point-of-view column says who tells it. Columns are found by their header, ignoring case and
+/// accents; no file name matters.
 #[must_use]
 pub fn status_table(text: &str, kit: &Kit) -> Vec<StatusRow> {
     let all = lines_of(text);
@@ -535,23 +698,11 @@ pub fn status_table(text: &str, kit: &Kit) -> Vec<StatusRow> {
             i += 1;
             continue;
         }
-        let names: Vec<String> = cells(header)
-            .iter()
-            .map(|cell| cell.to_lowercase())
-            .collect();
-        let columns = (
-            column_of(&names, &kit.bring_in.chapter_columns),
-            column_of(&names, &kit.bring_in.status_columns),
-        );
+        let names: Vec<String> = cells(header).iter().map(|cell| fold(cell)).collect();
+        let columns = Columns::of(&names, kit);
         i += 2;
-        let (Some(chapter), Some(state)) = columns else {
+        let Some(columns) = columns else {
             continue;
-        };
-        let columns = Columns {
-            chapter,
-            state,
-            part: column_of(&names, &kit.bring_in.part_columns),
-            date: column_of(&names, &kit.bring_in.date_columns),
         };
         while i < all.len() && quotes_row(content(text, &all[i])) {
             let row = cells(content(text, &all[i]));
@@ -670,6 +821,21 @@ mod tests {
         }
     }
 
+    const MONTHS: [&str; 12] = [
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre",
+    ];
+
     fn kit() -> Kit {
         let eve = NodeType {
             label: "Víspera".to_owned(),
@@ -693,8 +859,13 @@ mod tests {
                 published_words: vec!["publicad".to_owned()],
                 approved_words: vec!["aprobad".to_owned()],
                 scheduled_words: vec!["programad".to_owned()],
-                part_columns: vec!["Parte".to_owned()],
+                part_columns: vec!["Parte".to_owned(), "Pieza".to_owned()],
                 date_columns: vec!["Fecha".to_owned()],
+                point_of_view_columns: vec!["Punto de vista".to_owned()],
+                retired: crate::RetiredWords {
+                    months: MONTHS.map(str::to_owned).to_vec(),
+                    ..crate::RetiredWords::default()
+                },
                 note_labels: vec![
                     "Guía".to_owned(),
                     "Propuesta".to_owned(),
@@ -808,7 +979,7 @@ mod tests {
     #[test]
     fn a_bold_quotation_that_is_dialogue_or_an_epigraph_or_sits_in_a_code_block_stays() -> Test {
         let kit = kit();
-        let text = "# Episodio 1 · A\n\n## Capítulo 1 · B\n\n> **Nora:** hola.\n\n> **¡Corre!** gritó Nora.\n\n```\n> **Guía.** dentro de un bloque\n```\n\n> **Guía.** esta sí.\n\nFin.\n";
+        let text = "# Episodio 1 · A\n\n## Capítulo 1 · B\n\nLlovía.\n\n> **Nora:** hola.\n\n> **¡Corre!** gritó Nora.\n\n```\n> **Guía.** dentro de un bloque\n```\n\n> **Guía.** esta sí.\n\nFin.\n";
         let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
         let chapter = &nodes[0].children[0];
         let prose = text_of(text, &chapter.body);
@@ -819,12 +990,47 @@ mod tests {
     }
 
     #[test]
-    fn a_quotation_without_a_bold_label_stays_in_the_prose() -> Test {
+    fn a_quotation_later_in_the_prose_stays_even_without_a_bold_label() -> Test {
         let kit = kit();
-        let text = "# Episodio 1 · A\n\n## Capítulo 1 · B\n\n> Dijo la carta: vuelve.\n\nFin.\n";
+        let text = "# Episodio 1 · A\n\n## Capítulo 1 · B\n\nLlovía.\n\n> Dijo la carta: vuelve.\n\nFin.\n";
         let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
         assert!(nodes[0].children[0].notes.is_empty());
         assert!(text_of(text, &nodes[0].children[0].body).contains("> Dijo la carta"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_quotation_that_opens_a_part_is_a_note_whatever_its_first_words() -> Test {
+        let kit = kit();
+        let text = "# Episodio 1 · A\n\n## Capítulo 3 · Elise\n\n### Parte I\n\n<!-- nota: Publicada el 1 de diciembre. -->\n<!-- un comentario mío -->\n\n> **Inventado, por confirmar:** la bufanda.\n\n> Partida en tres el 12 de diciembre.\n>\n> Sigue la misma nota.\n\n> **Tus cambios, el 12 por la tarde.** Más conversación.\n\nElise llega.\n\n> Dijo la carta: vuelve.\n\nFin.\n\n### Parte II\n\nSegunda.\n";
+        let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
+        let first = &nodes[0].children[0].children[0];
+        let notes = text_of(text, &first.notes);
+        assert!(notes.contains("nota: Publicada"));
+        assert!(notes.contains("Inventado, por confirmar"));
+        assert!(notes.contains("Partida en tres") && notes.contains("Sigue la misma nota."));
+        assert!(notes.contains("Tus cambios"));
+        assert!(!notes.contains("Dijo la carta"));
+        let prose = text_of(text, &first.body);
+        assert!(prose.contains("<!-- un comentario mío -->"));
+        assert!(prose.contains("Elise llega.") && prose.contains("> Dijo la carta: vuelve."));
+        assert!(!prose.contains("Inventado") && !prose.contains("Partida en tres"));
+        // The second part opens with prose: nothing of it is a note.
+        assert!(nodes[0].children[0].children[1].notes.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn a_quotation_that_opens_an_eve_or_a_chapter_without_parts_is_a_note() -> Test {
+        let kit = kit();
+        let text = "# Episodio 1 · A\n\n## Víspera · Leo\n\n> Lo que mueve. Leo corre.\n\nLeo mira.\n\n## Capítulo 2 · B\n\n> **Sale de lo decidido:** x.\n\nTexto.\n";
+        let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
+        let eve = &nodes[0].children[0];
+        assert_eq!(text_of(text, &eve.notes), "> Lo que mueve. Leo corre.\n\n");
+        assert_eq!(text_of(text, &eve.body), "\nLeo mira.\n\n");
+        let chapter = &nodes[0].children[1];
+        assert!(text_of(text, &chapter.notes).contains("Sale de lo decidido"));
+        assert_eq!(text_of(text, &chapter.body), "\nTexto.\n");
         Ok(())
     }
 
@@ -955,5 +1161,68 @@ mod tests {
         );
         assert_eq!(rows[0].part, None);
         assert_eq!(rows[0].state, PartState::Published);
+    }
+
+    const PER_PART: &str = "| Parte | Episodio | Punto de vista | Estado | Fecha | Notas |\n| --- | --- | --- | --- | --- | --- |\n| Víspera 1 | 1 · A | Leo | publicada | 15 nov 2026 | Salió dentro del capítulo 1 |\n| Capítulo 1 | 1 · A | Elise | publicada | 15 nov 2026 | Una sola parte |\n| Capítulo 3 (I) | 2 · B | Elise | publicada | 17 nov 2026 | |\n| Capítulo 8 (IV) | 4 · D | Anya | borrador | 1 ene 2027 | |\n| Víspera 4 | 4 · D | Katie | programada | 1 de enero de 2027 | |\n| Episodio 9 | 9 · I | | borrador | | |\n";
+
+    #[test]
+    fn a_table_with_one_row_for_each_part_gives_each_its_state_day_and_narrator() {
+        let kit = kit();
+        let rows = status_table(PER_PART, &kit);
+        let seen: Vec<String> = rows
+            .iter()
+            .map(|row| {
+                format!(
+                    "{} {} {:?} {:?} {} {}",
+                    row.opening.as_deref().unwrap_or("-"),
+                    row.chapter,
+                    row.part,
+                    row.state,
+                    row.date.as_deref().unwrap_or("-"),
+                    row.point_of_view.as_deref().unwrap_or("-"),
+                )
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                "eve 1 None Published 2026-11-15 Leo",
+                "- 1 None Published 2026-11-15 Elise",
+                "- 3 Some(1) Published 2026-11-17 Elise",
+                "- 8 Some(4) Draft 2027-01-01 Anya",
+                "eve 4 None Scheduled 2027-01-01 Katie",
+            ]
+        );
+        assert!(rows.iter().all(|row| row.labelled));
+    }
+
+    #[test]
+    fn the_columns_are_found_by_their_header_without_case_or_accents() {
+        let kit = kit();
+        let text = "| PIEZA | ESTADO | punto DE vista |\n| --- | --- | --- |\n| Capítulo 2 | Publicada | Anya |\n";
+        let rows = status_table(text, &kit);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].chapter, 2);
+        assert_eq!(rows[0].point_of_view.as_deref(), Some("Anya"));
+    }
+
+    #[test]
+    fn a_day_in_words_is_read_with_the_month_in_full_or_cut() {
+        let kit = kit();
+        let months = &kit.bring_in.retired.months;
+        assert_eq!(
+            day_in_words("15 nov 2026", months).as_deref(),
+            Some("2026-11-15")
+        );
+        assert_eq!(
+            day_in_words("1 sept 2027", months).as_deref(),
+            Some("2027-09-01")
+        );
+        assert_eq!(
+            day_in_words("11 de diciembre de 2026", months).as_deref(),
+            Some("2026-12-11")
+        );
+        assert_eq!(day_in_words("sin fecha", months), None);
+        assert_eq!(day_in_words("31 feb 2026", months), None);
     }
 }

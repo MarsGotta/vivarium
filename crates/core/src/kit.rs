@@ -242,6 +242,8 @@ pub struct BringIn {
     pub part_columns: Vec<String>,
     /// Names of the column of a status table that gives the day of a state.
     pub date_columns: Vec<String>,
+    /// Names of the column of a status table that says who tells each part.
+    pub point_of_view_columns: Vec<String>,
     /// The bold words an editorial note opens with, such as `Guía.` or `Propuesta.`: a quotation that opens
     /// with anything else is the author's text.
     pub note_labels: Vec<String>,

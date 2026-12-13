@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use vivarium_core::{
     Kit, Marker, Node, PartState, Row, Section, Span, StatusRow, after_heading, front_field,
     heading, is_iso_date, numbered, read_part, rows_of as table_rows, section_marker, sections,
-    slug, split_manuscript, split_pair, status_table, type_of, work_title,
+    slug, split_manuscript, status_table, type_of, work_title,
 };
 
 use super::record::Record;
@@ -183,6 +183,8 @@ pub(crate) enum Said {
     Label,
     /// A rule that reads the names: a pair of known characters is a relationship.
     Guess,
+    /// A name that lists known characters («Maddie y Leo», «Claire, Katie y Blair»): it is never a person.
+    Listed,
 }
 
 /// A file of the bible, or a section of a cast file, with what it becomes.
@@ -367,6 +369,7 @@ pub(crate) fn bible_items(scan: &Scan, record: &Record, kit: &Kit) -> Vec<BibleI
     let known = known_characters(scan, record, kit, &out);
     for item in &mut out {
         guess_pair(item, record, &known);
+        name_listed(item, record, &known);
     }
     out
 }
@@ -381,7 +384,7 @@ fn known_characters(
 ) -> Vec<Vec<String>> {
     let mut known: Vec<Vec<String>> = items
         .iter()
-        .filter(|item| item.kind == BibleKind::Character && split_pair(&item.title).is_none())
+        .filter(|item| item.kind == BibleKind::Character && list_names(&item.title).len() < 2)
         .map(|item| {
             std::iter::once(character_name(item, record))
                 .chain(item.aliases.iter().cloned())
@@ -395,7 +398,7 @@ fn known_characters(
             .filter(|note| note.kind == BibleKind::Character)
             .map(|note| {
                 std::iter::once(note.title.clone())
-                    .chain(note.alias.clone())
+                    .chain(note.aliases.clone())
                     .map(|name| name.to_lowercase())
                     .collect()
             }),
@@ -440,6 +443,47 @@ pub(crate) fn one_character(name: &str, known: &[Vec<String>]) -> Option<usize> 
     }
 }
 
+/// The names a text lists: separated by commas, semicolons, « y » or « e ». One name is a list of one.
+pub(crate) fn list_names(text: &str) -> Vec<String> {
+    text.split([',', ';'])
+        .flat_map(|part| part.split(" y "))
+        .flat_map(|part| part.split(" e "))
+        .map(|name| name.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// What a name that lists characters stands for.
+pub(crate) enum Listed {
+    /// Exactly two known characters, each named as written.
+    Pair(String, String),
+    /// Several names, at least two of them known characters.
+    Group,
+}
+
+/// What a list of names stands for when it names known characters: the relationship between two, or a
+/// group. `None` when it is one name, or names fewer than two characters the folder knows.
+pub(crate) fn listed_characters(name: &str, known: &[Vec<String>]) -> Option<Listed> {
+    let parts = list_names(name);
+    if parts.len() < 2 {
+        return None;
+    }
+    let found: Vec<Option<usize>> = parts
+        .iter()
+        .map(|part| one_character(part, known))
+        .collect();
+    let people: BTreeSet<usize> = found.iter().flatten().copied().collect();
+    if people.len() < 2 {
+        return None;
+    }
+    match (parts.as_slice(), found.as_slice()) {
+        ([first, second], [Some(a), Some(b)]) if a != b => {
+            Some(Listed::Pair(first.clone(), second.clone()))
+        }
+        _ => Some(Listed::Group),
+    }
+}
+
 /// A profile or a section named «A y B» whose two names are known characters is the relationship between
 /// them, unless the author or a label said otherwise.
 fn guess_pair(item: &mut BibleItem, record: &Record, known: &[Vec<String>]) {
@@ -450,15 +494,35 @@ fn guess_pair(item: &mut BibleItem, record: &Record, known: &[Vec<String>]) {
     {
         return;
     }
-    let Some((a, b)) = split_pair(&item.title) else {
-        return;
-    };
-    if let (Some(first), Some(second)) = (one_character(&a, known), one_character(&b, known))
-        && first != second
-    {
+    if let Some(Listed::Pair(a, b)) = listed_characters(&item.title, known) {
         item.kind = BibleKind::Relationship;
         item.between = vec![a, b];
         item.said = Said::Guess;
+    }
+}
+
+/// A row of a table the author marked as characters, or a section, that lists known characters is not a
+/// person: two of them are the relationship between them (linked to the one that is already there), more
+/// are not a person either, and the text stays in the file that is archived whole.
+fn name_listed(item: &mut BibleItem, record: &Record, known: &[Vec<String>]) {
+    if item.kind != BibleKind::Character || record.kind(&item.id).is_some() {
+        return;
+    }
+    match listed_characters(&item.title, known) {
+        Some(Listed::Pair(a, b)) => {
+            item.kind = BibleKind::Relationship;
+            item.between = vec![a, b];
+            item.said = Said::Listed;
+        }
+        Some(Listed::Group) => {
+            item.kind = if item.row.is_some() {
+                BibleKind::Archive
+            } else {
+                BibleKind::Reference
+            };
+            item.said = Said::Listed;
+        }
+        None => {}
     }
 }
 
@@ -495,8 +559,9 @@ pub(crate) struct GraphNote {
     /// The type its front matter gives it, which is what the author decides by.
     pub(crate) bucket: String,
     pub(crate) kind: BibleKind,
-    /// The name the file has, when it is another name of the same thing.
-    pub(crate) alias: Option<String>,
+    /// The other names it answers to: the name its file has, when it is another name of the same thing,
+    /// and the `alias` the author gave it.
+    pub(crate) aliases: Vec<String>,
     /// The notes it links to, relative to the folder.
     pub(crate) links: Vec<String>,
     /// Whether it is typed as an arc or sits in a folder of arcs: it is a character's arc when its title
@@ -547,6 +612,19 @@ fn links_of(text: &str, rel: &str) -> Vec<String> {
     out
 }
 
+/// The names a note answers to: its file's name and the aliases the author gave it, each once and none
+/// that is its own title.
+fn aliases_of(stem: Option<String>, labelled: &[String], title: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for name in stem.iter().chain(labelled) {
+        let said = name.to_lowercase();
+        if said != title.to_lowercase() && !out.iter().any(|held| held.to_lowercase() == said) {
+            out.push(name.clone());
+        }
+    }
+    out
+}
+
 /// The notes of a generated graph the kit maps to roots, with what the author chose for each type.
 pub(crate) fn graph_notes(scan: &Scan, record: &Record, kit: &Kit) -> Vec<GraphNote> {
     scan.of(Role::Graph)
@@ -567,23 +645,25 @@ pub(crate) fn graph_notes(scan: &Scan, record: &Record, kit: &Kit) -> Vec<GraphN
             let title = front_field(text, "title")
                 .or_else(|| heading(text))
                 .unwrap_or_else(|| file_stem.clone());
-            let alias = (slug(&file_stem) != slug(&title) && !file_stem.is_empty()).then(|| {
-                let mut chars = file_stem
-                    .replace(['-', '_'], " ")
-                    .chars()
-                    .collect::<Vec<_>>()
-                    .into_iter();
-                chars.next().map_or_else(String::new, |first| {
-                    first.to_uppercase().chain(chars).collect()
-                })
-            });
+            let stem_alias =
+                (slug(&file_stem) != slug(&title) && !file_stem.is_empty()).then(|| {
+                    let mut chars = file_stem
+                        .replace(['-', '_'], " ")
+                        .chars()
+                        .collect::<Vec<_>>()
+                        .into_iter();
+                    chars.next().map_or_else(String::new, |first| {
+                        first.to_uppercase().chain(chars).collect()
+                    })
+                });
+            let aliases = aliases_of(stem_alias, &found.labels.aliases, &title);
             Some(GraphNote {
                 rel: found.rel.clone(),
                 title,
                 description: front_field(text, "description").unwrap_or_default(),
                 bucket,
                 kind,
-                alias,
+                aliases,
                 links: links_of(text, &found.rel),
                 arc: root == "Arc"
                     || found
@@ -652,11 +732,19 @@ fn summary(text: &str) -> String {
         .collect()
 }
 
+/// The rows of every status table the folder holds, found by their header and not by the name of the
+/// file: the rows that name their piece («Capítulo 3 (I)», «Víspera 1») come first, since they say more
+/// than a row about a whole chapter.
 pub(crate) fn guide_rows(scan: &Scan, kit: &Kit) -> Vec<StatusRow> {
-    scan.of(Role::Guide)
+    let mut rows: Vec<StatusRow> = scan
+        .files
+        .iter()
+        .filter(|found| !matches!(found.role, Role::Skill | Role::Unreadable | Role::Ignored))
         .filter_map(|found| found.text.as_deref())
         .flat_map(|text| status_table(text, kit))
-        .collect()
+        .collect();
+    rows.sort_by_key(|row| !row.labelled);
+    rows
 }
 
 /// The document an extra source makes, when it has anything to make one of.
@@ -844,6 +932,35 @@ struct Layout<'a> {
     by_parent: BTreeMap<String, u32>,
     /// The folders of branches made so far, so that two headings with one number keep two folders.
     dirs: BTreeSet<String>,
+    /// How many pieces of each type that opens with a word of its own («Víspera») the files hold so far.
+    openings: BTreeMap<String, u32>,
+}
+
+/// The piece of the work a heading opens, as the rows of the guide name it.
+fn slot_of(node: &Node, chapter: Option<u32>, order: u32, ordinal: u32) -> Slot {
+    match &node.heading.opening {
+        Some(opening) => Slot {
+            opening: Some(opening.clone()),
+            chapter: Some(ordinal),
+            part: None,
+        },
+        None => Slot {
+            opening: None,
+            chapter,
+            part: (node.heading.level == "part").then_some(order),
+        },
+    }
+}
+
+/// Which piece of the work a row of the guide can be about.
+#[derive(Debug, Clone, Default)]
+struct Slot {
+    /// The type of a piece that opens with a word of its own, such as the eve.
+    opening: Option<String>,
+    /// The chapter's number, or how many of the pieces of its type came before, counting it.
+    chapter: Option<u32>,
+    /// The part of the chapter.
+    part: Option<u32>,
 }
 
 fn part_label(kit: &Kit, order: u32) -> String {
@@ -852,16 +969,24 @@ fn part_label(kit: &Kit, order: u32) -> String {
 }
 
 impl Layout<'_> {
-    /// The row of the guide that is about a chapter, or about one of its parts.
-    fn row_of(&self, chapter: Option<u32>, part: Option<u32>) -> Option<&StatusRow> {
-        let number = chapter?;
+    /// The row of the guide that is about a piece: a chapter, one of its parts, or the nth piece that
+    /// opens with a word of its own («Víspera 2»).
+    fn row_of(&self, slot: &Slot) -> Option<&StatusRow> {
+        let number = slot.chapter?;
+        if slot.opening.is_some() {
+            return self
+                .rows
+                .iter()
+                .find(|row| row.opening == slot.opening && row.chapter == number);
+        }
         self.rows
             .iter()
-            .find(|row| row.chapter == number && part.is_some() && row.part == part)
+            .filter(|row| row.opening.is_none() && row.chapter == number)
+            .find(|row| slot.part.is_some() && row.part == slot.part)
             .or_else(|| {
-                self.rows
-                    .iter()
-                    .find(|row| row.chapter == number && row.part.is_none())
+                self.rows.iter().find(|row| {
+                    row.opening.is_none() && row.chapter == number && row.part.is_none()
+                })
             })
     }
 
@@ -871,10 +996,9 @@ impl Layout<'_> {
         &self,
         chain: &[String],
         own: Option<String>,
-        chapter: Option<u32>,
-        part: Option<u32>,
+        slot: &Slot,
     ) -> (Option<String>, Option<String>) {
-        let row = self.row_of(chapter, part);
+        let row = self.row_of(slot);
         let hint = row.map(|row| row.text.clone());
         for id in chain {
             if let Some(said) = self.record.said_published(id) {
@@ -895,8 +1019,7 @@ impl Layout<'_> {
         &self,
         chain: &[String],
         published: &Option<String>,
-        chapter: Option<u32>,
-        part: Option<u32>,
+        slot: &Slot,
     ) -> (PartState, Option<String>) {
         if published.is_some() {
             return (PartState::Published, None);
@@ -907,7 +1030,7 @@ impl Layout<'_> {
         {
             return (PartState::Draft, None);
         }
-        match self.row_of(chapter, part) {
+        match self.row_of(slot) {
             Some(row) if row.state == PartState::Scheduled && row.date.is_some() => {
                 (PartState::Scheduled, row.date.clone())
             }
@@ -918,6 +1041,11 @@ impl Layout<'_> {
         }
     }
 
+    /// Who the guide says tells a piece.
+    fn teller(&self, slot: &Slot) -> Option<String> {
+        self.row_of(slot).and_then(|row| row.point_of_view.clone())
+    }
+
     /// The folder of the episode a part is in, made when it is the first part of it.
     fn episode(&mut self, parts: &[&str]) -> String {
         let at = format!("{}/{}", parts[0], parts[1]);
@@ -926,7 +1054,8 @@ impl Layout<'_> {
             let order = number.unwrap_or_else(|| next_among(&self.episodes));
             let title = self.record.name_of(&format!("branches:{at}"), &name);
             let dir = format!("ep{order}-{}", slug(&title));
-            let (published, hint) = self.published(std::slice::from_ref(&at), None, None, None);
+            let (published, hint) =
+                self.published(std::slice::from_ref(&at), None, &Slot::default());
             self.out.push(Branch {
                 state: if published.is_some() {
                     PartState::Published
@@ -967,7 +1096,8 @@ impl Layout<'_> {
             let title = self.record.name_of(&format!("branches:{at}"), &name);
             let dir = format!("{folder}/ch-{order:02}-{}", slug(&title));
             let parent = format!("{}/{}", parts[0], parts[1]);
-            let (published, hint) = self.published(&[at.clone(), parent.clone()], None, None, None);
+            let (published, hint) =
+                self.published(&[at.clone(), parent.clone()], None, &Slot::default());
             self.out.push(Branch {
                 state: if published.is_some() {
                     PartState::Published
@@ -1009,7 +1139,7 @@ impl Layout<'_> {
         let mut ids = vec![part.rel.clone()];
         ids.extend(chain);
         let (published, hint) =
-            self.published(&ids, read.and_then(|read| read.published), None, None);
+            self.published(&ids, read.and_then(|read| read.published), &Slot::default());
         self.out.push(Branch {
             state: if published.is_some() {
                 PartState::Published
@@ -1063,6 +1193,7 @@ impl Layout<'_> {
         path: &str,
         parent: Option<&Place>,
         position: u32,
+        ordinal: u32,
     ) -> Facts {
         let id = format!("{}#{path}", found.rel);
         let level = node.heading.level.clone();
@@ -1089,13 +1220,13 @@ impl Layout<'_> {
                 .map(|parent| parent.chain.clone())
                 .unwrap_or_default(),
         );
-        let part = (level == "part").then_some(order);
-        let (published, hint) = self.published(&chain, None, chapter, part);
-        let (state, planned) = self.standing(&chain, &published, chapter, part);
+        let slot = slot_of(node, chapter, order, ordinal);
+        let (published, hint) = self.published(&chain, None, &slot);
+        let (state, planned) = self.standing(&chain, &published, &slot);
         Facts {
             state,
             planned,
-            narrator: node.point_of_view.clone(),
+            narrator: node.point_of_view.clone().or_else(|| self.teller(&slot)),
             id,
             level,
             order,
@@ -1125,7 +1256,16 @@ impl Layout<'_> {
         );
         let position = walk.siblings.entry(key).or_insert(0);
         *position += 1;
-        let facts = self.facts(found, node, path, parent, *position);
+        let position = *position;
+        let ordinal = match &node.heading.opening {
+            Some(opening) => {
+                let seen = self.openings.entry(opening.clone()).or_insert(0);
+                *seen += 1;
+                *seen
+            }
+            None => 0,
+        };
+        let facts = self.facts(found, node, path, parent, position, ordinal);
         let is_part = self
             .kit
             .node_type(&facts.level)
@@ -1283,12 +1423,17 @@ impl Layout<'_> {
         let title = self.record.name_of(&format!("branches:{id}"), &label);
         let mut chain = vec![id.clone()];
         chain.extend(place.chain.clone());
-        let (published, hint) = self.published(&chain, None, place.chapter, Some(1));
-        let (state, planned) = self.standing(&chain, &published, place.chapter, Some(1));
+        let slot = Slot {
+            opening: None,
+            chapter: place.chapter,
+            part: Some(1),
+        };
+        let (published, hint) = self.published(&chain, None, &slot);
+        let (state, planned) = self.standing(&chain, &published, &slot);
         self.out.push(Branch {
             state,
             planned,
-            narrator: None,
+            narrator: self.teller(&slot),
             opening: false,
             legacy: id,
             level: "part".to_owned(),
@@ -1323,6 +1468,7 @@ pub(crate) fn manuscript(scan: &Scan, record: &Record, kit: &Kit) -> Manuscript 
         chapters: BTreeMap::new(),
         by_parent: BTreeMap::new(),
         dirs: BTreeSet::new(),
+        openings: BTreeMap::new(),
     };
     for part in scan.of(Role::Part) {
         let parts: Vec<&str> = part.rel.split('/').collect();
@@ -2097,6 +2243,33 @@ mod tests {
             vec!["leo anderson".to_owned()],
             vec!["leo vidal".to_owned()],
         ]
+    }
+
+    #[test]
+    fn a_list_of_known_characters_is_a_pair_or_a_group_and_never_one_person() {
+        let known = known();
+        assert!(matches!(
+            listed_characters("Steven y Tyler", &known),
+            Some(Listed::Pair(first, second)) if first == "Steven" && second == "Tyler"
+        ));
+        assert!(matches!(
+            listed_characters("Anya e Elise", &known),
+            Some(Listed::Pair(..))
+        ));
+        assert!(matches!(
+            listed_characters("Steven, Tyler y Anya", &known),
+            Some(Listed::Group)
+        ));
+        // Some of the names are nobody the folder knows: still a group of the ones it knows.
+        assert!(matches!(
+            listed_characters("Anya, Elise, Blair y Olivia", &known),
+            Some(Listed::Group)
+        ));
+        // One character, one name, a name that means two, and a name no character answers to.
+        assert!(listed_characters("Anya y Anya Butler", &known).is_none());
+        assert!(listed_characters("El pueblo", &known).is_none());
+        assert!(listed_characters("Leo y Anya", &known).is_none());
+        assert!(listed_characters("Elise", &known).is_none());
     }
 
     #[test]
