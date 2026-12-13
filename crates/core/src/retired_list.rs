@@ -128,6 +128,146 @@ pub fn read_retired_list(source: &str, words: &RetiredWords) -> Vec<RetiredEntry
     found
 }
 
+/// The longest a notebook title brought in from a reason should run, in characters.
+const TITLE_LIMIT: usize = 64;
+
+/// How far past the limit a quotation may run to stay whole.
+const QUOTE_ROOM: usize = 40;
+
+fn is_year(token: &str) -> bool {
+    token.len() == 4
+        && token.chars().all(|c| c.is_ascii_digit())
+        && (token.starts_with('1') || token.starts_with('2'))
+}
+
+/// The reason without the attribution that closes it, such as «(Rio, 11 de diciembre de 2026)»: a final
+/// parenthesis that holds a year. What the attribution said is the day, which has its own field.
+#[must_use]
+pub fn without_attribution(reason: &str) -> String {
+    let text = reason.trim().trim_end_matches('.').trim_end();
+    if let Some(inner_end) = text.strip_suffix(')')
+        && let Some(open) = inner_end.rfind('(')
+        && inner_end[open..]
+            .split(|c: char| !c.is_alphanumeric())
+            .any(is_year)
+    {
+        return text[..open]
+            .trim_end()
+            .trim_end_matches('.')
+            .trim_end()
+            .to_owned();
+    }
+    text.to_owned()
+}
+
+/// Cuts `text` before the last opening mark that was never closed, so a title never ends inside one.
+fn closed(text: &str) -> &str {
+    let mut cut = text;
+    for (open, close) in [('(', ')'), ('«', '»')] {
+        let opened = cut.matches(open).count();
+        let shut = cut.matches(close).count();
+        if opened > shut
+            && let Some(at) = cut.rfind(open)
+        {
+            cut = cut[..at].trim_end();
+        }
+    }
+    cut
+}
+
+fn whole_words(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_owned();
+    }
+    let mut end = 0;
+    for (at, c) in text.char_indices() {
+        if text[..at].chars().count() > limit {
+            break;
+        }
+        if c.is_whitespace() {
+            end = at;
+        }
+    }
+    let mut kept = text[..end].trim_end();
+    // A quotation that the cut would split is kept whole when it closes soon after.
+    if kept.matches('«').count() > kept.matches('»').count()
+        && let Some(close) = text[end..].find('»')
+    {
+        let upto = end + close + '»'.len_utf8();
+        if text[..upto].chars().count() <= limit + QUOTE_ROOM {
+            kept = &text[..upto];
+            if upto == text.len() {
+                return kept.to_owned();
+            }
+        }
+    }
+    format!("{}…", loose_end(closed(kept)))
+}
+
+/// The text without what dangles at its end: punctuation, and short lower-case words such as «de» or «el»
+/// that only lead into the next word.
+fn loose_end(text: &str) -> &str {
+    let mut kept = text.trim_end_matches([',', ';', ':', '-', '(', '«', ' ']);
+    while let Some((head, last)) = kept.rsplit_once(' ') {
+        let short = last.chars().count() <= 3 && last.chars().all(|c| c.is_lowercase());
+        if !short {
+            break;
+        }
+        kept = head.trim_end_matches([',', ';', ':', '-', '(', '«', ' ']);
+    }
+    kept
+}
+
+/// A short, whole title from a reason: its first sentence, without the attribution, and cut at a word
+/// boundary with «…» when it is longer than about 64 characters.
+#[must_use]
+pub fn short_title(reason: &str) -> String {
+    short_title_within(reason, TITLE_LIMIT)
+}
+
+/// Like [`short_title`], with room for `limit` characters: for telling apart two titles that came out alike.
+#[must_use]
+pub fn short_title_within(reason: &str, limit: usize) -> String {
+    let text = without_attribution(reason);
+    let mut depth = 0_i32;
+    let mut end = text.len();
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    for (index, (at, c)) in chars.iter().enumerate() {
+        match c {
+            '«' | '(' => depth += 1,
+            '»' | ')' => depth -= 1,
+            '.' if depth <= 0
+                && chars
+                    .get(index + 1)
+                    .is_some_and(|(_, next)| next.is_whitespace()) =>
+            {
+                end = *at;
+                break;
+            }
+            _ => {}
+        }
+    }
+    whole_words(&without_attribution(&text[..end]), limit)
+}
+
+/// A title as it should be shown. One the bring-in once cut at 80 characters, mid-word or mid-parenthesis,
+/// is shortened at a word boundary; every other title is the author's and is left alone.
+#[must_use]
+pub fn tidy_title(title: &str) -> String {
+    let cut_by_hand =
+        title.chars().count() == 80 && !title.ends_with(['.', ')', '»', '!', '?', '…']);
+    if !cut_by_hand {
+        return title.to_owned();
+    }
+    let kept = closed(title);
+    let was_attribution = kept.len() < title.len();
+    let kept = kept.trim_end();
+    if was_attribution && kept.chars().count() <= TITLE_LIMIT {
+        return kept.to_owned();
+    }
+    whole_words(kept, TITLE_LIMIT)
+}
+
 /// The day a text says in words, such as «11 de diciembre de 2026», as `2026-12-11`. The first one counts.
 #[must_use]
 pub fn day_in(text: &str, months: &[String]) -> Option<String> {
@@ -387,5 +527,80 @@ mod tests {
         let entries = read_retired_list(source, &words);
         assert_eq!(entries[0].who.as_deref(), Some("Anya"));
         assert_eq!(entries[0].until.as_deref(), Some("episodio 6"));
+    }
+
+    #[test]
+    fn the_attribution_that_closes_a_reason_is_dropped_and_other_parentheses_stay() {
+        assert_eq!(
+            without_attribution(
+                "Katie ya no es la pareja de Elise (Rio, 11 de diciembre de 2026)."
+            ),
+            "Katie ya no es la pareja de Elise"
+        );
+        assert_eq!(
+            without_attribution(
+                "Catherine intentó desconectar a Grace (Biblia) (11 de diciembre de 2026)."
+            ),
+            "Catherine intentó desconectar a Grace (Biblia)"
+        );
+        assert_eq!(without_attribution("Sale de 12 (IV)."), "Sale de 12 (IV)");
+    }
+
+    #[test]
+    fn a_title_is_the_first_sentence_whole_or_cut_at_a_word_with_an_ellipsis() {
+        assert_eq!(
+            short_title("Explícito sí, crudo no (Rio, 11 de diciembre de 2026). Y algo más."),
+            "Explícito sí, crudo no"
+        );
+        let long = "Lisbeth ya no graba a Katie y a Claire; en 8 (I) le hace a Katie el «uno, dos, tres» en el círculo";
+        let title = short_title(long);
+        assert!(title.ends_with('…'), "{title}");
+        assert!(title.chars().count() <= 66, "{title}");
+        assert!(long.starts_with(title.trim_end_matches('…')), "{title}");
+        assert!(
+            !title.ends_with(" el…") && !title.ends_with(" a…"),
+            "{title}"
+        );
+    }
+
+    #[test]
+    fn a_quotation_is_never_cut_in_two_and_a_parenthesis_is_never_left_open() {
+        let quoted = short_title(
+            "Sonaba vulgar; pasa a «un relámpago que le subía desde las piernas hasta la nuca» (Rio, 11 de diciembre de 2026).",
+        );
+        assert_eq!(
+            quoted,
+            "Sonaba vulgar; pasa a «un relámpago que le subía desde las piernas hasta la nuca»"
+        );
+        let open = short_title(
+            "Se quitó la parte que contaba lo que pasaba en la casa de la playa (la que Rio escribió el lunes) y se rehizo",
+        );
+        assert!(!open.contains('(') || open.contains(')'), "{open}");
+    }
+
+    #[test]
+    fn a_title_cut_mid_word_by_an_earlier_bring_in_is_shown_whole() {
+        let cut =
+            "Los interludios pasan a ser partes numeradas: ahora es 12 (IV), contada por Anya";
+        assert_eq!(cut.chars().count(), 80);
+        assert_eq!(
+            tidy_title(cut),
+            "Los interludios pasan a ser partes numeradas: ahora es 12 (IV)…"
+        );
+        // Cut in the middle of its attribution: the sentence was whole.
+        let whole = "El juego quedó fuera de la noche del capítulo 8 en el café";
+        let attribution: String = format!("{whole} (Rio, 11 de diciembre de 2026)")
+            .chars()
+            .take(80)
+            .collect();
+        assert_eq!(attribution.chars().count(), 80);
+        assert_eq!(tidy_title(&attribution), whole);
+        // A title the author wrote, or one that is whole, is left as it is.
+        assert_eq!(
+            tidy_title("Nora ya no cuenta barcas"),
+            "Nora ya no cuenta barcas"
+        );
+        let theirs = "Una decisión que la autora tituló con una frase larga pero suya y completa, sin cortes";
+        assert_eq!(tidy_title(theirs), theirs);
     }
 }

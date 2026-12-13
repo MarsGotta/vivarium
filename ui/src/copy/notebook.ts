@@ -37,6 +37,8 @@ export const notebookCopy = {
       now: 'Lo que vale ahora',
       replaces: 'Lo que sustituyó',
       decidedBy: 'Quién lo decidió',
+      origin: 'De tu lista de frases retiradas',
+      legacyOrigin: 'Traída de la lista de frases retiradas',
       text: 'Texto',
       textRevision: 'Qué se hizo y por qué',
       textKnowledge: 'Quién sabe qué',

@@ -15,7 +15,7 @@
     <button type="button" class="level work" [title]="work()" (click)="workOpened.emit()">{{ work() }}</button>
     @if (crumb()) {
       <span class="separator" aria-hidden="true">{{ copy.separator }}</span>
-      <span class="level crumb" aria-current="page" [title]="crumb()">{{ crumb() }}</span>
+      <span class="level crumb" aria-current="page" [title]="crumbTitle() || crumb()">{{ crumb() }}</span>
     }
   </div>
   <div class="grow" data-tauri-drag-region></div>

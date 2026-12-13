@@ -1,6 +1,6 @@
 // gdd:notebook-1 notebook-2 notebook-3 notebook-4 notebook-5
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { waitForResult, pressComprobar } from '../support/norm.mjs';
@@ -85,4 +85,29 @@ test('notebook-5 · editing a decision saves it in its own file and keeps what t
   assert.match(source, /  - "contaba las barcas amarradas"/);
   assert.match(source, /x-vivarium-state: decidida/);
   assert.equal(readFileSync(path.join(space, DECISION), 'utf8'), source);
+}));
+
+test('notebook-6 · a closed entry shows a whole short title, no source path, no repeated title and no placeholder for a missing day', () => inNotebook(async ({ browser, space }) => {
+  const reason = 'Los interludios pasan a ser partes numeradas: ahora es 12 (IV), contada por Anya (Rio, 13 de diciembre de 2026).';
+  const folder = path.join(space, WORK, 'notebook', 'decisions');
+  mkdirSync(folder, { recursive: true });
+  const old = reason.slice(0, 80);
+  const entry = (title, lines, body) => `---\ntype: Decision\ntitle: ${JSON.stringify(title)}\n${lines}x-vivarium-state: decidida\n---\n\n${body}\n`;
+  // What an earlier bring-in wrote: a title cut at 80 characters, the reason as text, the path in the text.
+  writeFileSync(path.join(folder, 'old-cut.md'), entry(old, 'x-vivarium-decided-on: "2026-12-13"\n', `${reason}\n\nTraída de la lista de frases retiradas «fanfic/.continuidad/retirado.yml».`));
+  // What the bring-in writes now: a short title, the origin as a field and no day because the list had none.
+  writeFileSync(path.join(folder, 'new-whole.md'), entry('Elise ya no pide cambiar de pareja', 'x-vivarium-origin: "fanfic/.continuidad/retirado.yml"\n', ''));
+  const cards = async () => browser.execute(() => Object.fromEntries([...document.querySelectorAll('vv-notebook-entry')].map((card) => [card.querySelector('.entry-title')?.textContent?.trim(), card.querySelector('.entry-open')?.innerText.replace(/\s+/g, ' ').trim()])));
+  await openNotebook(browser);
+  const shown = await eventually(cards, (found) => Object.keys(found).some((title) => title.startsWith('Los interludios')) && 'Elise ya no pide cambiar de pareja' in found, { message: 'the two entries' });
+  const tidied = Object.keys(shown).find((title) => title.startsWith('Los interludios'));
+  assert.equal(tidied, 'Los interludios pasan a ser partes numeradas: ahora es 12 (IV)…', 'a title cut mid-word shows a word-boundary ellipsis');
+  assert.ok(!shown[tidied].includes('retirado.yml') && !shown[tidied].includes('Traída'), shown[tidied]);
+  assert.match(shown[tidied], /2026-12-13/);
+  assert.ok(shown[tidied].includes('…contada por Anya'), `the text goes on where the title stopped: ${shown[tidied]}`);
+  const fresh = shown['Elise ya no pide cambiar de pareja'];
+  assert.match(fresh, /De tu lista de frases retiradas/, 'the origin is shown in Spanish');
+  assert.ok(!fresh.includes('retirado.yml'), fresh);
+  assert.ok(!/Sin fecha|undefined|null|—|\d{4}-\d{2}-\d{2}/.test(fresh), `an undated entry shows no day: ${fresh}`);
+  assert.equal(fresh.split('Elise ya no pide cambiar de pareja').length, 2, 'the title is not said twice');
 }));

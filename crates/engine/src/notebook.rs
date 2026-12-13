@@ -113,6 +113,8 @@ pub struct NotebookEntry {
     pub state: Option<String>,
     /// Whether it is retired: it is no longer watched.
     pub retired: bool,
+    /// Where it was brought in from, when it was: a file of the author's, as its path says.
+    pub origin: Option<String>,
     /// Its text.
     pub text: String,
     /// Whether it is a root kept in the decision folder of `roots/`, where it stays.
@@ -175,7 +177,10 @@ pub(crate) fn entry_of(
         id: id.to_owned(),
         revision: store::hash(source.as_bytes()),
         kind: kind.to_owned(),
-        title: text_of(&header, "title").unwrap_or_else(|| name.to_owned()),
+        title: text_of(&header, "title").map_or_else(
+            || name.to_owned(),
+            |title| vivarium_core::tidy_title(&title),
+        ),
         date: text_of(&header, &config.decided_on)
             .or_else(|| text_of(&header, &keys.notebook.date)),
         about: text_of(&header, &keys.notebook.about),
@@ -191,6 +196,7 @@ pub(crate) fn entry_of(
             .collect(),
         state: text_of(&header, &config.state),
         retired: config.retired_states.contains(&state),
+        origin: text_of(&header, &keys.notebook.origin),
         text: parts.body.trim().to_owned(),
         legacy,
     })

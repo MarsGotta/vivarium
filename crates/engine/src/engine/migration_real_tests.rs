@@ -860,7 +860,11 @@ fn each_decision_of_the_list_is_a_notebook_entry_with_its_phrases_and_the_list_s
         "a shared reason is one decision"
     );
     assert!(rest.contains("farol apagado en la verbena"));
-    assert!(rest.contains("«faro/.continuidad/retirado.yml»"));
+    assert!(rest.contains("x-vivarium-origin: \"faro/.continuidad/retirado.yml\""));
+    assert!(
+        !rest.contains("Traída"),
+        "the origin is a field, not text: {rest}"
+    );
     // The work reads them as its own decisions.
     let found = engine.plot_decisions(FOLDER)?;
     assert_eq!(found.len(), 2);
@@ -1301,5 +1305,60 @@ fn vivariums_keys_come_first_and_the_sources_other_keys_follow() -> Test {
     )?;
     // The originals stay as they were.
     assert!(text(&after, "faro/archive/biblia/03-escaleta.md")?.contains("type: Escaleta"));
+    Ok(())
+}
+
+const SHORT_LIST: &str = "- frase: la llave del faro\n  motivo: \"Teo ya no guarda la llave del faro, que ahora tiene Ines desde el principio de la segunda temporada (Rio, 11 de diciembre de 2026).\"\n- frase: el cerrojo del faro\n  motivo: \"Teo ya no guarda la llave del faro, que ahora tiene Ines desde el principio de la segunda temporada (Rio, 12 de diciembre de 2026).\"\n- frase: el farol azul\n  motivo: \"El farol azul se apaga (11 de diciembre de 2026).\"\n- frase: la verja cerrada\n  motivo: La verja nunca estuvo cerrada\n";
+
+fn short_list_files() -> Result<std::collections::BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
+    let (_dir, space, engine) = started()?;
+    fs::create_dir_all(space.join("faro/.continuidad"))?;
+    fs::write(space.join("faro/.continuidad/retirado.yml"), SHORT_LIST)?;
+    converted(&engine, &space)?;
+    files(&space)
+}
+
+#[test]
+fn entries_whose_reason_differs_only_in_its_date_are_one_with_a_short_whole_title() -> Test {
+    let after = short_list_files()?;
+    let entries = notebook_files(&after, "decisions");
+    assert_eq!(entries.len(), 3, "the first two are one entry: {entries:?}");
+    let long = text(
+        &after,
+        "faro/notebook/decisions/teo-ya-no-guarda-la-llave-del-faro-que-ahora-tiene-ines-desde.md",
+    )?;
+    assert!(
+        long.contains("title: \"Teo ya no guarda la llave del faro, que ahora tiene Ines desde…\""),
+        "a whole word, then an ellipsis: {long}"
+    );
+    assert!(
+        long.contains("  - \"la llave del faro\"") && long.contains("  - \"el cerrojo del faro\"")
+    );
+    assert!(
+        long.contains("x-vivarium-decided-on: \"2026-12-11\""),
+        "{long}"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_origin_is_a_field_the_body_does_not_repeat_the_title_and_no_day_is_made_up() -> Test {
+    let after = short_list_files()?;
+    let long = text(
+        &after,
+        "faro/notebook/decisions/teo-ya-no-guarda-la-llave-del-faro-que-ahora-tiene-ines-desde.md",
+    )?;
+    assert!(long.contains("x-vivarium-origin: \"faro/.continuidad/retirado.yml\""));
+    assert!(
+        !long.contains("Traída") && !long.contains("\n\nfaro/"),
+        "{long}"
+    );
+    let short = text(&after, "faro/notebook/decisions/el-farol-azul-se-apaga.md")?;
+    assert!(short.trim_end().ends_with("---"), "an empty body: {short}");
+    let undated = text(
+        &after,
+        "faro/notebook/decisions/la-verja-nunca-estuvo-cerrada.md",
+    )?;
+    assert!(!undated.contains("x-vivarium-decided-on"), "{undated}");
     Ok(())
 }

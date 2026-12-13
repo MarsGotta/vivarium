@@ -6,7 +6,7 @@
       <div class="skill">
         <div class="about">
           <span class="name">{{ skill.name }}</span>
-          <span class="vv-meta">{{ (skill.kind === 'guide' ? copy.guide + ' · ' : '') + (skill.description || copy.noDescription) }}</span>
+          <span class="vv-meta">{{ (skill.kind === 'guide' ? copy.guide + ' · ' : '') + (plain(skill.description) || copy.noDescription) }}</span>
         </div>
         <ki-select size="sm" [label]="label(skill.name)" [value]="skill.mode" (change)="choose(skill.name, $event)">
           @for (mode of modes; track mode) {

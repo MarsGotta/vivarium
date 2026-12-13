@@ -66,7 +66,7 @@
 
 .work-detail { display: flex; flex-direction: column; gap: 16px; }
 .where { display: flex; flex-direction: column; gap: 4px; }
-.state { margin: 0; font: italic 17px/28px var(--vv-font-prose); }
+.state { margin: 0; font: italic 17px/28px var(--vv-font-prose); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .missing { display: block; max-width: 380px; }
 .missing h2 { margin: 0; font: 500 20px/28px var(--vv-font-prose); color: var(--vv-ink-2); }
 .missing-body { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }

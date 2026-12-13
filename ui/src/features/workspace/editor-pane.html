@@ -15,8 +15,8 @@
       <vv-resume-section [hidden]="focusedMode()" />
       <div class="part">
         @if (showHeading(); as current) {
-          <div class="heading" [class.preparing]="prepareContext() !== null">
-            <h1>{{ current.label }}</h1>
+          <div class="heading" [class.bare]="titleInText()" [class.preparing]="prepareContext() !== null">
+            <h1 [hidden]="titleInText()">{{ current.label }}</h1>
             @if (badge(); as word) {
               <ki-badge size="sm">{{ word }}</ki-badge>
             }

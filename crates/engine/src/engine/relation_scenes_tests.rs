@@ -231,3 +231,78 @@ fn together_6_a_scene_that_lists_who_is_present_is_the_only_word_and_dialogue_ma
     );
     Ok(())
 }
+
+/// The count of the relationship's row in the metrics, after the map has read the work too.
+fn together_count(engine: &Engine) -> Result<u64, Box<dyn Error>> {
+    engine.work_map(WORK, None, None)?;
+    let metrics = serde_json::to_value(engine.work_metrics(WORK, None)?)?;
+    metrics["roots"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["id"] == RELATION))
+        .and_then(|row| row["count"].as_u64())
+        .ok_or_else(|| "the relationship's row".into())
+}
+
+fn distinct_readings(space: &Path) -> Result<i64, Box<dyn Error>> {
+    let db = rusqlite::Connection::open(space.join(WORK).join(".vivarium/index.sqlite"))?;
+    Ok(db.query_row(
+        "SELECT count(DISTINCT substr(fingerprint, 1, instr(fingerprint, ':') - 1)) FROM appearance_cache",
+        [],
+        |row| row.get(0),
+    )?)
+}
+
+fn rewrite_part_2(space: &Path, text: &str) -> Test {
+    fs::write(space.join(WORK).join(PART_2), format!("{FRONT}{text}"))?;
+    Ok(())
+}
+
+#[test]
+fn cache_1_the_map_the_metrics_and_the_relation_page_read_a_part_once() -> Test {
+    let (space, engine) = tidewater("Nora Vance e Iris Calloway miraban la bahía.\n", "Nada.\n")?;
+    assert_eq!(together_count(&engine)?, 1);
+    engine.relation_scenes(WORK, RELATION)?;
+    assert_eq!(
+        distinct_readings(space.path())?,
+        1,
+        "the map, the metrics and the page do not take turns rewriting the cache"
+    );
+    Ok(())
+}
+
+#[test]
+fn cache_2_a_part_changed_outside_the_app_is_read_again() -> Test {
+    let (space, engine) = tidewater("Nora Vance e Iris Calloway miraban la bahía.\n", "Nada.\n")?;
+    assert_eq!(together_count(&engine)?, 1);
+    rewrite_part_2(
+        space.path(),
+        "Nora Vance e Iris Calloway volvieron.\n\n* * *\n\nNora Vance e Iris Calloway se despidieron.\n",
+    )?;
+    assert_eq!(together_count(&engine)?, 3);
+    assert_eq!(engine.relation_scenes(WORK, RELATION)?.scenes, 3);
+    rewrite_part_2(space.path(), "Nada de ellas.\n")?;
+    assert_eq!(together_count(&engine)?, 1);
+    Ok(())
+}
+
+#[test]
+fn together_7_a_scene_that_also_writes_the_relationship_name_is_one_appearance_not_two() -> Test {
+    // Part 1 writes «Nora e Iris» in the one scene both members are in: that scene counts once. Part 2
+    // has a scene with both members and no mention of the relationship: one more.
+    let (_space, engine) = tidewater(
+        "Nora Vance e Iris Calloway, Nora e Iris, miraban la bahía.\n",
+        "Nora Vance saludó a Iris Calloway.\n",
+    )?;
+    let metrics = serde_json::to_value(engine.work_metrics(WORK, None)?)?;
+    let row = metrics["roots"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["id"] == RELATION))
+        .ok_or("the relationship's row")?;
+    let report = engine.relation_scenes(WORK, RELATION)?;
+    assert_eq!(report.scenes, 2, "the page lists both scenes");
+    assert_eq!(
+        row["count"], 2,
+        "and the table counts the same two, not three"
+    );
+    Ok(())
+}

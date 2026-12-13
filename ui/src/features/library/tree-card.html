@@ -22,10 +22,10 @@
           @if (meta(); as label) { <span class="vv-meta">{{ label }}</span> }
         </div>
       }
-      @if (work().whereWeAre; as state) {
+      @if (state(); as text) {
         <div class="where">
           <p class="vv-eyebrow">{{ copy.whereWeAre }}</p>
-          <p class="state">{{ state }}</p>
+          <p class="state">{{ text }}</p>
         </div>
       }
     </div>

@@ -82,7 +82,7 @@ test('timeline-2 · each event links to its root and to the parts that mention i
   assert.match(card.text, /Cuándo: invierno del año 2/);
   assert.deepEqual(card.buttons.filter((label) => label.includes('·')), ['Episodio 3 · Capítulo 4 · Parte (I)', 'Episodio 3 · Capítulo 4 · Parte (II) · borrador']);
   await pressInCard(browser, 'Episodio 3 · Capítulo 4 · Parte (II)');
-  await eventually(() => page(browser, 'shownText', 'titleBar'), (title) => title.includes('Capítulo 4') && title.includes('Parte (II)'), { message: 'the part to open' });
+  await eventually(() => page(browser, 'shownText', 'titleBar'), (title) => title.includes('Parte (II)'), { message: 'the part to open' });
   assert.equal(await browser.execute(() => document.querySelector('vv-timeline')), null, 'the timeline gives way to the part');
   await openTimeline(browser);
   await pick(browser, 'La tormenta');

@@ -245,6 +245,8 @@ export const workspaceCopy = {
   resume: {
     heading: 'Dónde estamos',
     hide: 'Ocultar',
+    more: 'Ver más',
+    less: 'Ver menos',
     // The drawing puts a middle dot before the line that says when the section was written or edited.
     closed: '· escrito al cerrar el ciclo, {day}',
     edited: '· editado {day}',

@@ -29,7 +29,7 @@ import { checkOnlyWhatWorks, drawnMeasures, openPart2 } from '../support/design-
 
 const EXPECTED = {
   work: 'Tidewater',
-  titleBar: 'Tidewater / Episodio 3 · Capítulo 5 · Parte (II)',
+  titleBar: 'Tidewater / Parte (II)',
   // Corrected for norm-check, citing its norm-9 ("the title bar's "Comprobar" match the design canvas"): "Comprobar" is
   // shown once that change ships, so it may follow the crumb; norm-9's own check requires it and measures it.
   // Publish-3 and publish-12 add the mark action while the part is a draft.

@@ -16,6 +16,8 @@ export class TitleBar {
   /** The space's name: its folder, as no other name is kept. */
   readonly space = input<string>('');
   readonly crumb = input<string>('');
+  /** The whole way to the place, when the crumb shows only its own label. */
+  readonly crumbTitle = input<string>('');
   readonly rootOpen = input(false);
   readonly mapOpen = input(false);
   readonly timelineOpen = input(false);

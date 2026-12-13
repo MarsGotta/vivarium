@@ -192,6 +192,15 @@
    "page": "escribir",
    "expand": "fill"
   },
+  "RetomarLargo.dc.html": {
+   "x": 9120,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "1 · Retomar el árbol, con un texto largo",
+   "page": "escribir",
+   "expand": "fill"
+  },
   "Main.dc.html": {
    "x": 1520,
    "y": 0,
@@ -610,6 +619,15 @@
    "page": "oscuro",
    "expand": "fill"
   },
+  "OscuroRetomarLargo.dc.html": {
+   "x": 21280,
+   "y": 5340,
+   "w": 1440,
+   "h": 900,
+   "title": "1 · Retomar el árbol, con un texto largo · oscuro",
+   "page": "oscuro",
+   "expand": "fill"
+  },
   "OscuroMain.dc.html": {
    "x": 1520,
    "y": 5340,
@@ -955,6 +973,7 @@
   "EstadosBiblioteca.dc.html",
   "EstadosMigracion.dc.html",
   "Retomar.dc.html",
+  "RetomarLargo.dc.html",
   "Foco.dc.html",
   "Chat.dc.html",
   "Borrador.dc.html",
@@ -1006,6 +1025,7 @@
   "OscuroEstadosBiblioteca.dc.html",
   "OscuroEstadosMigracion.dc.html",
   "OscuroRetomar.dc.html",
+  "OscuroRetomarLargo.dc.html",
   "OscuroMain.dc.html",
   "OscuroFoco.dc.html",
   "OscuroChat.dc.html",

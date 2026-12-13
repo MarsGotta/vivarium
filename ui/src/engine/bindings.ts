@@ -2257,6 +2257,10 @@ state: string | null,
  */
 retired: boolean,
 /**
+ * Where it was brought in from, when it was: a file of the author's, as its path says.
+ */
+origin: string | null,
+/**
  * Its text.
  */
 text: string,

@@ -65,6 +65,9 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await inMaps(async (browser) => {
         await sizeViewport(browser, 1440, 900);
         await openMap(browser);
+        // The card opens when the author picks a root; the drawing shows one picked.
+        await browser.execute(() => document.querySelector('vv-map .vv-node button').dispatchEvent(new PointerEvent('pointerenter')));
+        await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map .detail'))), Boolean, { message: 'the card of the picked root' });
         compare(await browser.execute(measure), drawnGeneral, 'General map');
         await page(browser, 'click', 'Capítulo 5', 'editor');
         await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map .vv-knows'))), Boolean, { message: 'the chapter map knowledge cards' });

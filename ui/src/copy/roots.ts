@@ -161,6 +161,8 @@ export const rootsCopy = {
     knowsSummary: 'Sabe: {roots}',
     mentions: 'Menciones por nombre y alias: {mentions}',
     mentionsInGroups: 'Menciones por nombre y alias: {mentions} en {groups} {group}',
+    scenes: 'Escenas en las que coinciden: {mentions}',
+    scenesInGroups: 'Escenas en las que coinciden: {mentions} en {groups} {group}',
     relationship: 'Relación',
     link: 'Enlace',
     draftFact: 'Hecho en borrador',

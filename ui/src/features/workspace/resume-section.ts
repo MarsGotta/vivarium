@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { piecesOf } from '../../rules/links';
@@ -24,6 +24,19 @@ export class ResumeSection {
   protected readonly copy = es.resume;
   protected readonly resume = this.store.resume;
   protected readonly hidden = this.store.whereWeAreHidden;
+  /** The text shows four lines until the author asks for the rest, so that «Seguir en…» stays on the first screen. */
+  protected readonly expanded = signal(false);
+  protected readonly long = signal(false);
+  private readonly body = viewChild<ElementRef<HTMLElement>>('body');
+
+  constructor() {
+    afterRenderEffect(() => {
+      const body = this.body()?.nativeElement;
+      this.paragraphs();
+      this.expanded();
+      if (body && !this.expanded()) this.long.set(body.scrollHeight > body.clientHeight + 1);
+    });
+  }
 
   protected readonly written = computed(() => {
     const current = this.resume();
