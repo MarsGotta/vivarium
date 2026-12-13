@@ -3,6 +3,7 @@
 mod chat;
 mod fill_root;
 mod jobs;
+mod live;
 mod new_tree;
 pub(super) mod process;
 mod stream;
@@ -11,6 +12,7 @@ mod tests;
 
 pub(super) use chat::ChatOutput;
 pub(crate) use jobs::{Agent, Jobs};
+pub(super) use live::LiveTurn;
 
 use std::ffi::OsString;
 use std::io;
@@ -34,20 +36,10 @@ const SHELL_TIMEOUT: Duration = Duration::from_secs(3);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
-/// What a light task asks of Claude Code: the fast model, the one it falls back to when that is busy,
-/// and low effort. Nothing else about the launch changes.
-pub(crate) const FAST: &[&str] = &[
-    "--model",
-    "haiku",
-    "--fallback-model",
-    "sonnet",
-    "--effort",
-    "low",
-];
-
 #[derive(Default)]
 pub(crate) struct Claude {
     path: Mutex<Option<OsString>>,
+    pub(in crate::ai) sessions: live::Sessions,
 }
 
 /// When the usage limit a run met is lifted, in seconds since 1970, if Claude said. Each run keeps
@@ -63,6 +55,12 @@ impl ResetAt {
 
 impl Claude {
     async fn command(&self, stop: &CancellationToken) -> io::Result<Command> {
+        let launch = self.launch(stop).await?;
+        Ok(process::command(launch.program, &launch.path))
+    }
+
+    /// Where Claude Code is and the `PATH` to run it with.
+    async fn launch(&self, stop: &CancellationToken) -> io::Result<live::Launch> {
         let mut cached = tokio::select! {
             biased;
             () = stop.cancelled() => return Err(io::ErrorKind::Interrupted.into()),
@@ -71,16 +69,16 @@ impl Claude {
         if let Some(path) = cached.as_deref()
             && let Some(program) = executable(path, "claude")
         {
-            return Ok(process::command(program, path));
+            return Ok(live::Launch::new(program, path));
         }
         *cached = None;
         let path = process::login_path(stop, SHELL_TIMEOUT)
             .await
             .map_err(io::Error::other)?;
         let program = executable(&path, "claude").ok_or(io::ErrorKind::NotFound)?;
-        let command = process::command(program, &path);
+        let launch = live::Launch::new(program, &path);
         *cached = Some(path);
-        Ok(command)
+        Ok(launch)
     }
 
     pub(super) async fn status(&self, stop: &CancellationToken) -> ClaudeStatus {
@@ -125,6 +123,8 @@ impl Claude {
         }
     }
 
+    /// A run with `tuning` flags (the model, the effort and the fallback of its duty) added to the launch.
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn run_editorial(
         &self,
         server: &super::Running,
@@ -133,22 +133,7 @@ impl Claude {
         report: impl FnMut(ReviewStage),
         close: bool,
         reset: &ResetAt,
-    ) -> ReviewStage {
-        self.run_editorial_with(server, prompt, stop, report, close, reset, &[])
-            .await
-    }
-
-    /// The same run with `tuning` flags (the model and the effort) added to the launch.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) async fn run_editorial_with(
-        &self,
-        server: &super::Running,
-        prompt: &str,
-        stop: &CancellationToken,
-        report: impl FnMut(ReviewStage),
-        close: bool,
-        reset: &ResetAt,
-        tuning: &[&str],
+        tuning: &[String],
     ) -> ReviewStage {
         match self.status(stop).await {
             ClaudeStatus::Connected { .. } => {}
@@ -259,7 +244,7 @@ fn review_command_with(
     address: SocketAddr,
     token: &str,
     prompt: &str,
-    tuning: &[&str],
+    tuning: &[String],
 ) -> Command {
     let mut command = agent_command(command, directory, address, token);
     command.args(tuning);

@@ -20,6 +20,7 @@ impl Claude {
     pub(super) async fn fill_root(
         &self,
         prompt: &str,
+        tuning: &[String],
         stop: &CancellationToken,
     ) -> Result<RootFill, EngineError> {
         if !matches!(self.status(stop).await, ClaudeStatus::Connected { .. }) {
@@ -36,6 +37,7 @@ impl Claude {
             .args(["-p", "--output-format", "json", "--json-schema", &schema])
             .stdin(Stdio::piped());
         restrict_agent(&mut command, r#"{"mcpServers":{}}"#, None);
+        command.args(tuning);
         let (exit, bytes) =
             process::output_with_input(&mut command, stop, TURN_TIMEOUT, prompt.as_bytes()).await?;
         let reply = exit.success().then(|| read_reply(&bytes)).flatten();

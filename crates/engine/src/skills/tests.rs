@@ -237,7 +237,7 @@ fn a_skill_set_to_never_is_hidden_and_refused_as_if_it_were_not_there() -> Test 
             .collect::<Vec<_>>(),
         ["oficio"]
     );
-    assert!(!skills.prompt().contains("voz"));
+    assert!(!skills.index(1_500).text.contains("voz"));
     let listed = skills.all();
     assert_eq!(
         listed
@@ -401,13 +401,13 @@ fn the_listing_takes_the_description_from_the_front_matter() -> Test {
 #[test]
 fn the_prompt_indexes_the_skills_asks_for_the_always_ones_and_stays_short() -> Test {
     let fixture = fixture()?;
-    let prompt = fixture.skills()?.prompt();
+    let prompt = fixture.skills()?.index(1_500).text;
     assert!(prompt.contains("read_skill") && prompt.contains("which skills you used"));
     assert!(prompt.contains("\n- oficio: Use it to write or review fiction."));
     assert!(prompt.contains("\n- voz: Use it to keep the author's voice."));
     assert!(!prompt.contains("At the start of this turn"));
     fixture.mode("voz", SkillMode::Always)?;
-    let prompt = fixture.skills()?.prompt();
+    let prompt = fixture.skills()?.index(1_500).text;
     assert!(prompt.contains("At the start of this turn, read these with read_skill: voz."));
     assert!(
         prompt.contains("\n- voz:"),
@@ -420,14 +420,34 @@ fn the_prompt_indexes_the_skills_asks_for_the_always_ones_and_stays_short() -> T
             &skill(&"describes a long method ".repeat(20)),
         )?;
     }
-    let prompt = fixture.skills()?.prompt();
+    let prompt = fixture.skills()?.index(1_500).text;
     assert!(
-        prompt.chars().count() <= INDEX_LIMIT + 40,
+        prompt.chars().count() <= 1_500 + 40,
         "{}",
         prompt.chars().count()
     );
     assert!(prompt.contains("more: list_skills"));
     assert!(prompt.contains('…'));
+    Ok(())
+}
+
+#[test]
+fn an_index_that_leaves_skills_out_says_so_and_knows_its_full_size() -> Test {
+    let fixture = fixture()?;
+    for number in 0..40 {
+        put(
+            fixture.space.path(),
+            &format!("skills/extra-{number:02}/SKILL.md"),
+            &skill(&"describes a long method ".repeat(20)),
+        )?;
+    }
+    let index = fixture.skills()?.index(1_500);
+    assert!(index.cut, "the index says it left some skills out");
+    assert!(
+        index.full.chars().count() > 1_500,
+        "and its full size is known"
+    );
+    assert!(!fixture.skills()?.index(usize::MAX).cut);
     Ok(())
 }
 
@@ -442,7 +462,7 @@ fn a_space_without_skills_adds_nothing_to_the_prompt() -> Test {
     fs::create_dir_all(space.path().join("tidewater"))?;
     let work = Directory::open(&space.path().join("tidewater"))?;
     let skills = Skills::open(&work)?;
-    assert_eq!(skills.prompt(), "");
+    assert_eq!(skills.index(1_500).text, "");
     assert!(skills.all().is_empty());
     assert!(matches!(
         skills.read("oficio", None, 0),
@@ -693,7 +713,7 @@ fn a_guide_has_the_same_modes_as_a_skill() -> Test {
         Err(SkillError::NoSkill(_))
     ));
     assert!(skills.offered().iter().all(|skill| skill.name != "origen"));
-    let prompt = skills.prompt();
+    let prompt = skills.index(1_500).text;
     assert!(
         prompt.contains("read these with read_skill: escritura/guia-narrativa"),
         "{prompt}"

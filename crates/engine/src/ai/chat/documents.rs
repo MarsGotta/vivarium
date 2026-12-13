@@ -8,6 +8,7 @@ use ts_rs::TS;
 use vivarium_core::{Kit, RootHeader, field, replace_body_quote, split};
 
 use super::{ChatAction, ChatDecision, ChatProposal, Conversation};
+use crate::agent::{Decided, Verdict, decided};
 use crate::comments::CommentAuthor;
 use crate::engine::refused;
 use crate::error::EngineError;
@@ -356,6 +357,32 @@ impl DocumentDecision<'_> {
         Ok(())
     }
 
+    /// Writes down what the author decided about a card (proposal:decided).
+    fn remember(&mut self, proposal: &ChatProposal) {
+        let Some(pending) = proposal.pending.as_ref() else {
+            return;
+        };
+        let outcome = match &pending.replacement {
+            Some(replacement) if *replacement != proposal.replacement => Decided::Edited,
+            Some(_) => Decided::Accepted,
+            None => Decided::Rejected,
+        };
+        decided(
+            self.store,
+            self.work,
+            &pending.at,
+            &Verdict {
+                kind: "chat",
+                label: &proposal.label,
+                outcome,
+                id: &proposal.id,
+                part: None,
+                quote: &proposal.quote,
+                proposed: &proposal.replacement,
+            },
+        );
+    }
+
     fn record(&mut self, proposal: &mut ChatProposal) -> Result<(), EngineError> {
         let pending = proposal.pending.as_ref().ok_or_else(bad_quote)?;
         let (action, status) = if let Some(replacement) = &pending.replacement {
@@ -389,6 +416,7 @@ impl DocumentDecision<'_> {
         };
         self.store
             .append_review_decision(self.work.path(), &decision, &proposal.id)?;
+        self.remember(proposal);
         if let Some(replacement) = proposal
             .pending
             .take()

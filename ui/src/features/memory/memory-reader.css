@@ -1,0 +1,44 @@
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s3);
+  padding: var(--vv-s2) var(--vv-s4) var(--vv-s5);
+  color: var(--vv-ink-2);
+}
+
+p {
+  margin: 0;
+}
+
+.text {
+  margin: 0;
+  padding: var(--vv-s3);
+  background: var(--vv-sunk);
+  border-radius: var(--vv-r-sm);
+  color: var(--vv-ink);
+  font: inherit;
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ask {
+  color: var(--vv-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vv-s2);
+}

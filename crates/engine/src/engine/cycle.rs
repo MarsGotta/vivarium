@@ -7,6 +7,7 @@ use std::{
 use vivarium_core::{field, split};
 
 use super::{Engine, EngineEvent, WorkServer, lock};
+use crate::agent;
 use crate::ai;
 use crate::error::EngineError;
 use crate::payload::{CloseDecision, CycleClose, ReviewStage};
@@ -89,6 +90,7 @@ impl Engine {
         audit: std::sync::Arc<store::ReviewIntegrity>,
     ) -> Result<mpsc::Receiver<ReviewStage>, EngineError> {
         let model = self.model_for(Task::Close)?;
+        let agent = self.agent_for(model, &work);
         let write = self.close_writer(&work, branch.to_owned());
         let voice = self.close_voice_writer(&work, branch.to_owned());
         let read_voice = self.close_voice_reader(work.path());
@@ -100,7 +102,7 @@ impl Engine {
         let (send, receive) = mpsc::channel();
         server.close = Some(ai::close::start(
             vivarium,
-            ai::claude::Agent::new(self.claude.clone(), model),
+            agent,
             ai::close::Run {
                 branch: branch.to_owned(),
                 write,
@@ -364,6 +366,10 @@ impl Engine {
         let _files = store::review::lock_at(&work)?;
         self.finish_in_work(&mut state, &work, branch)?;
         let _ = self.events.send(EngineEvent::VersionsChanged);
+        drop(_files);
+        drop(state);
+        drop(_recording);
+        self.after_part_closed(work_id, branch);
         Ok(())
     }
 
@@ -376,13 +382,19 @@ impl Engine {
         let (_, _, subject) = self.close_branch(work, branch)?;
         let mut record = Record::read(work, branch)?;
         record.recover(&mut state.store, work, branch)?;
-        let root = state.root()?;
-        record.check_finish(saved_close(root, &record))?;
-        let id = record.id().ok_or_else(missing)?;
+        let root = state.root()?.to_path_buf();
+        let saved_before = saved_close(&root, &record);
+        record.check_finish(saved_before)?;
+        let id = record.id().ok_or_else(missing)?.to_owned();
+        // The records the close writes belong to its own version, so they are written first.
+        if !saved_before {
+            self.journal_part_closed(&mut state.store, work, (&id, branch));
+        }
         let mut paths = record.version_paths(work);
         paths.push(Path::new(branch).to_path_buf());
+        paths.extend(agent::close_records(work, &(self.now)()));
         let paths: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
-        let saved = store::record_close(root, work, &subject, branch, id, &(self.now)(), &paths)
+        let saved = store::record_close(&root, work, &subject, branch, &id, &(self.now)(), &paths)
             .ok_or_else(|| {
                 EngineError::SaveFailed("the named version could not be saved".to_owned())
             })?;

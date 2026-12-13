@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::claude::ResetAt;
 use super::{Vivarium, claude};
+use crate::agent::Duty;
 use crate::comments::CommentRange;
 use crate::engine::EngineEvent;
 use crate::kit::ReviewCriterion;
@@ -324,16 +325,23 @@ impl Session {
 
     async fn request(&self, scope: &Scope, server: &super::Running, route: Route) -> ReviewStage {
         let prompt = scope.prompt();
+        let duty = if self.target.consistency {
+            Duty::Scene
+        } else {
+            Duty::Review
+        };
         if route.provider == Some(ConsistencyProvider::Codex) {
             scope.ready();
             self.report(scope, ReviewStage::ReadingBranch, route);
+            let tuning = self.agent.tuning_for(duty, Model::Codex);
             return self
                 .agent
                 .jobs()
                 .codex
-                .check(server.address, &server.token, &prompt, &scope.stop)
+                .check(server.address, &server.token, &prompt, &tuning, &scope.stop)
                 .await;
         }
+        let tuning = self.agent.tuning_for(duty, Model::Claude);
         self.agent
             .jobs()
             .claude
@@ -351,6 +359,7 @@ impl Session {
                 // (the model often tries to read the branch) must not end the run.
                 scope.discussion.is_some(),
                 &self.reset,
+                &tuning,
             )
             .await
     }
@@ -378,33 +387,23 @@ impl Session {
     }
 }
 
+/// Claude Code and the flags of the duty it is asked for.
+pub(super) type Tuned<'a> = (&'a claude::Claude, &'a [String]);
+
+/// A run of Claude Code watched by the audit, with the flags of its duty added to the launch.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn audited_run(
     server: super::Running,
-    claude: &claude::Claude,
+    (claude, tuning): Tuned<'_>,
     prompt: &str,
     stop: &CancellationToken,
     audit: &Arc<ReviewIntegrity>,
     report: &impl Fn(ReviewStage),
     close: bool,
-) -> ReviewStage {
-    audited_run_with(server, claude, prompt, stop, audit, report, close, &[]).await
-}
-
-/// An audited run with `tuning` flags added to the launch of Claude Code.
-#[allow(clippy::too_many_arguments)]
-pub(super) async fn audited_run_with(
-    server: super::Running,
-    claude: &claude::Claude,
-    prompt: &str,
-    stop: &CancellationToken,
-    audit: &Arc<ReviewIntegrity>,
-    report: &impl Fn(ReviewStage),
-    close: bool,
-    tuning: &[&str],
 ) -> ReviewStage {
     let stage = {
         let reset = ResetAt::default();
-        let run = claude.run_editorial_with(&server, prompt, stop, report, close, &reset, tuning);
+        let run = claude.run_editorial(&server, prompt, stop, report, close, &reset, tuning);
         tokio::pin!(run);
         tokio::select! {
             biased;

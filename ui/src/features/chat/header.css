@@ -12,7 +12,9 @@
 .pick::part(button) { max-width: 100%; min-width: 0; }
 .pick::part(label) { min-width: 0; overflow: hidden; }
 .pick-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.model { flex: none; margin-inline-start: auto; }
+.memory { flex: none; margin-inline-start: auto; }
+.tray { flex: none; }
+.model { flex: none; }
 /* The thread passes under the title row: a line shows once it has scrolled. */
 
 :host { border-bottom: 1px solid transparent; }

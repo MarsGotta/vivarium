@@ -1,15 +1,20 @@
 //! Work-owned chat history and the data exchanged with the desktop.
 
 mod documents;
+mod live;
+mod orient;
 mod run;
 mod selection;
+mod slot;
 mod tools;
 
 pub use documents::ChatPending;
 pub(crate) use documents::DocumentDecision;
+pub(super) use live::Plan as LivePlan;
 pub(super) use run::Scope;
-pub(crate) use run::{ProseProposal, start, start_draft};
+pub(crate) use run::{Kept, ProseProposal, Turn, TurnRecord, start, start_draft};
 pub(crate) use selection::ChatAnchor;
+pub(super) use slot::Slot;
 pub(super) use tools::{call, definitions, graph, outline_tool};
 
 use std::io;
@@ -18,6 +23,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::agent::SentContext;
 use crate::payload::ReviewSelection;
 use crate::settings::Model;
 use crate::store::{Directory, review::Sidecar};
@@ -58,6 +64,13 @@ pub struct ChatTurn {
     #[ts(skip)]
     #[serde(default)]
     pub(crate) anchor: Option<ChatAnchor>,
+    /// What the engine sent with this turn's question: the fixed layer's pieces and «dónde estás».
+    #[serde(default)]
+    pub sent: Option<SentContext>,
+    /// The author asked the team to prepare itself with this question.
+    #[ts(skip)]
+    #[serde(default)]
+    pub(crate) prepare: bool,
 }
 
 #[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -70,6 +83,8 @@ pub enum ChatStage {
     Disconnected,
     Error,
     IntegrityError,
+    /// Claude Code started with something Vivarium did not give it, so the answer was stopped.
+    LaunchRefused,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -118,11 +133,18 @@ pub enum ChatRequest {
         selection: Option<ReviewSelection>,
         /// Moves the conversation to this model, from this question on.
         model: Option<Model>,
+        /// The panel the author has open, as the UI names it.
+        panel: Option<String>,
+        /// This question is «Preparar el equipo»: the team reads her notes and proposes its identity.
+        #[serde(default)]
+        prepare: Option<bool>,
     },
     Retry {
         conversation_id: String,
         /// Moves the conversation to this model before the failed turn runs again.
         model: Option<Model>,
+        /// The panel the author has open, as the UI names it.
+        panel: Option<String>,
     },
 }
 

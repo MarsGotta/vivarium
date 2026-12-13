@@ -3,9 +3,11 @@
 use super::{Reply, blocking, connections};
 use tauri::State;
 use vivarium_engine::{
-    ChatAction, ChatRequest, ClaudeStatus, CloseDecision, CodexStatus, Conversation, CycleClose,
-    DiscussionRequest, DraftAction, DraftState, Engine, EngineError, Model, ReviewSelection,
-    ReviewStage, SecondReadingSkip, SecondReadingState, SecondReadingTrigger, UndoScope,
+    AgentContext, AgentDocument, AgentDocumentView, AgentLayer, ChatAction, ChatRequest,
+    ClaudeStatus, CloseDecision, CodexStatus, Conversation, CycleClose, DiscussionRequest,
+    DraftAction, DraftState, Duty, DutyRoute, Effort, Engine, EngineError, MemoryView, Model,
+    ReviewSelection, ReviewStage, SecondReadingSkip, SecondReadingState, SecondReadingTrigger,
+    TrayDecision, TrayItem, UndoScope,
 };
 
 area! {
@@ -27,6 +29,7 @@ area! {
     conversations,
     start_chat,
     stop_chat,
+    close_chat,
     decide_chat,
     undo_proposal,
     draft_state,
@@ -36,6 +39,15 @@ area! {
     second_reading_state,
     start_second_reading,
     skip_second_reading,
+    agent_context,
+    agent_document,
+    save_agent_document,
+    agent_memory,
+    delete_agent_memory,
+    agent_models,
+    choose_agent_model,
+    tray,
+    decide_tray,
 }
 
 #[tauri::command]
@@ -212,6 +224,19 @@ async fn stop_chat(
 }
 
 #[tauri::command]
+async fn close_chat(
+    engine: State<'_, Engine>,
+    work_id: String,
+    conversation_id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.close_chat(&work_id, &conversation_id);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
 async fn undo_proposal(
     engine: State<'_, Engine>,
     work_id: String,
@@ -324,6 +349,111 @@ async fn skip_second_reading(
 ) -> Reply<()> {
     blocking(&engine, move |engine| {
         engine.skip_second_reading(&work_id, &branch_id, reason, trigger)
+    })
+    .await
+}
+
+/// The pieces the next chat turn would send, the author's memories and what the last turn sent.
+#[tauri::command]
+async fn agent_context(engine: State<'_, Engine>, work_id: Option<String>) -> Reply<AgentContext> {
+    blocking(&engine, move |engine| {
+        engine.agent_context(work_id.as_deref())
+    })
+    .await
+}
+
+/// One of the documents the author edits as plain text for the team.
+#[tauri::command]
+async fn agent_document(
+    engine: State<'_, Engine>,
+    work_id: Option<String>,
+    document: AgentDocument,
+) -> Reply<AgentDocumentView> {
+    blocking(&engine, move |engine| {
+        engine.agent_document(work_id.as_deref(), document)
+    })
+    .await
+}
+
+/// Keeps the author's text of one of those documents, if her file is as she opened it.
+#[tauri::command]
+async fn save_agent_document(
+    engine: State<'_, Engine>,
+    work_id: Option<String>,
+    document: AgentDocument,
+    text: String,
+    base: Option<String>,
+) -> Reply<AgentDocumentView> {
+    blocking(&engine, move |engine| {
+        engine.save_agent_document(work_id.as_deref(), document, &text, base.as_deref())
+    })
+    .await
+}
+
+/// One memory the author keeps, in full.
+#[tauri::command]
+async fn agent_memory(
+    engine: State<'_, Engine>,
+    work_id: Option<String>,
+    layer: AgentLayer,
+    slug: String,
+) -> Reply<MemoryView> {
+    blocking(&engine, move |engine| {
+        engine.agent_memory(work_id.as_deref(), layer, &slug)
+    })
+    .await
+}
+
+/// Deletes one memory: only the author does.
+#[tauri::command]
+async fn delete_agent_memory(
+    engine: State<'_, Engine>,
+    work_id: Option<String>,
+    layer: AgentLayer,
+    slug: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.delete_agent_memory(work_id.as_deref(), layer, &slug)
+    })
+    .await
+}
+
+/// The model and the effort of each kind of task in the author space, with the defaults.
+#[tauri::command]
+async fn agent_models(engine: State<'_, Engine>) -> Reply<Vec<DutyRoute>> {
+    blocking(&engine, |engine| engine.agent_models()).await
+}
+
+/// Keeps the model and the effort the author chose for a kind of task; none of them takes it back to the default.
+#[tauri::command]
+async fn choose_agent_model(
+    engine: State<'_, Engine>,
+    duty: Duty,
+    model: Option<String>,
+    effort: Option<Effort>,
+) -> Reply<Vec<DutyRoute>> {
+    blocking(&engine, move |engine| {
+        engine.choose_agent_model(duty, model, effort)
+    })
+    .await
+}
+
+/// What waits in the review tray «Por revisar».
+#[tauri::command]
+async fn tray(engine: State<'_, Engine>, work_id: Option<String>) -> Reply<Vec<TrayItem>> {
+    blocking(&engine, move |engine| engine.tray(work_id.as_deref())).await
+}
+
+/// Accepts, edits and accepts, or rejects a proposal of the tray.
+#[tauri::command]
+async fn decide_tray(
+    engine: State<'_, Engine>,
+    work_id: Option<String>,
+    id: String,
+    decision: TrayDecision,
+) -> Reply<Vec<TrayItem>> {
+    blocking(&engine, move |engine| {
+        engine.decide_tray(work_id.as_deref(), &id, decision)
     })
     .await
 }

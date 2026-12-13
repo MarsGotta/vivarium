@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use vivarium_core::{RootHeader, Status};
 
 use super::{Engine, lock};
+use crate::agent::Duty;
 use crate::error::EngineError;
 use crate::index::{RootKnowledge, read_knowledge};
 use crate::payload::{CloseStatus, RootView};
@@ -86,6 +87,23 @@ impl Engine {
     ) -> Result<RootView, EngineError> {
         self.change_root(work_id, id, base, |front| {
             RootHeader::read(front)?.reactivated()
+        })
+    }
+
+    /// Changes how a root goes to the editorial team: in every turn, only when the open part names it, or
+    /// never. Only that field of the header changes.
+    ///
+    /// # Errors
+    /// If the root changed since the author saw it or its header cannot be edited.
+    pub fn set_root_context(
+        &self,
+        work_id: &str,
+        id: &str,
+        base: &str,
+        context: crate::payload::RootContext,
+    ) -> Result<RootView, EngineError> {
+        self.change_root(work_id, id, base, |front| {
+            RootHeader::read(front)?.with_context(context.word())
         })
     }
 
@@ -215,7 +233,10 @@ impl Engine {
             let prompt = roots::fill_prompt(&kind, name, &others, &passages);
             (kind, prompt)
         };
-        let reply = self.claude.fill_root(prompt).await?;
+        let reply = self
+            .claude
+            .fill_root(prompt, self.space_tuning(Duty::Chat))
+            .await?;
         Ok(roots::clean_fill(&kind, reply))
     }
 

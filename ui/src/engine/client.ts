@@ -36,6 +36,18 @@ import type {
   LayoutSettings,
   SkillInfo,
   SkillMode,
+  AgentContext,
+  RootContext,
+  TrayDecision,
+  TrayItem,
+  TrayOffer,
+  AgentDocument,
+  AgentDocumentView,
+  AgentLayer,
+  Duty,
+  DutyRoute,
+  Effort,
+  MemoryView,
   BlockEdit,
   BranchView,
   BranchMove,
@@ -257,9 +269,26 @@ export const client = {
     call<void>('skip_second_reading', { workId, branchId, reason, trigger }),
   onReviewProgress: (handler: (progress: ReviewProgress) => void): Promise<() => void> =>
     listen<ReviewProgress>('review-progress', (event) => handler(event.payload)),
+  /** The pieces the next chat turn would send, the author's memories and what the last turn sent. */
+  agentContext: (workId: string | null) => call<AgentContext>('agent_context', { workId }),
+  agentDocument: (workId: string | null, document: AgentDocument) => call<AgentDocumentView>('agent_document', { workId, document }),
+  saveAgentDocument: (workId: string | null, document: AgentDocument, text: string, base: string | null) =>
+    call<AgentDocumentView>('save_agent_document', { workId, document, text, base }),
+  agentMemory: (workId: string | null, layer: AgentLayer, slug: string) => call<MemoryView>('agent_memory', { workId, layer, slug }),
+  deleteAgentMemory: (workId: string | null, layer: AgentLayer, slug: string) => call<void>('delete_agent_memory', { workId, layer, slug }),
+  /** The model and the effort of each kind of task in the author space, with the defaults. */
+  agentModels: () => call<DutyRoute[]>('agent_models'),
+  chooseAgentModel: (duty: Duty, model: string | null, effort: Effort | null) =>
+    call<DutyRoute[]>('choose_agent_model', { duty, model, effort }),
+  /** What waits in the review tray «Por revisar». */
+  tray: (workId: string | null) => call<TrayItem[]>('tray', { workId }),
+  decideTray: (workId: string | null, id: string, decision: TrayDecision) => call<TrayItem[]>('decide_tray', { workId, id, decision }),
+  onTrayChanged: (handler: (workId: string) => void): Promise<() => void> => listen<string>('tray-changed', (event) => handler(event.payload)),
+  onTrayOffered: (handler: (offer: TrayOffer) => void): Promise<() => void> => listen<TrayOffer>('tray-offered', (event) => handler(event.payload)),
   conversations: (workId: string) => call<Conversation[]>('conversations', { workId }),
   startChat: (workId: string, request: ChatRequest) => call<string>('start_chat', { workId, request }),
   stopChat: (workId: string, conversationId: string) => call<void>('stop_chat', { workId, conversationId }),
+  closeChat: (workId: string, conversationId: string) => call<void>('close_chat', { workId, conversationId }),
   undoProposal: (workId: string, scope: UndoScope, proposalId: string) =>
     call<void>('undo_proposal', { workId, scope, proposalId }),
   decideChat: (workId: string, conversationId: string, proposalId: string, action: ChatAction) =>
@@ -373,6 +402,8 @@ export const client = {
   deleteRoot: (workId: string, rootId: string, base: string) => call<void>('delete_root', { workId, rootId, base }),
   deprecateRoot: (workId: string, rootId: string, base: string, replacement: string | null) =>
     call<RootView>('deprecate_root', { workId, rootId, base, replacement }),
+  setRootContext: (workId: string, rootId: string, base: string, context: RootContext) =>
+    call<RootView>('set_root_context', { workId, rootId, base, context }),
   reactivateRoot: (workId: string, rootId: string, base: string) => call<RootView>('reactivate_root', { workId, rootId, base }),
   setRootType: (workId: string, rootId: string, base: string, typeId: string) =>
     call<RootView>('set_root_type', { workId, rootId, base, typeId }),

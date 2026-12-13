@@ -55,6 +55,26 @@ const READ_CHARACTER_FUNCTIONS: &str = "read_character_functions";
 const READ_SETUPS: &str = "read_setups";
 pub(super) const READ_TASK_CONTEXT: &str = "read_task_context";
 
+/// The threads the story has opened and not closed, one line each, for «dónde estás»: the name and
+/// where it was planted.
+pub(super) fn open_thread_lines(server: &Vivarium) -> Vec<String> {
+    let Ok(ctx) = Ctx::new(server) else {
+        return Vec::new();
+    };
+    timeline::open_threads(&ctx)["open"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|thread| {
+            let name = thread["name"].as_str()?;
+            Some(match thread["plantedIn"].as_str() {
+                Some(part) => format!("{name} (planted in {part})"),
+                None => name.to_owned(),
+            })
+        })
+        .collect()
+}
+
 /// What the engine lends the tools: the kit's data they cannot reach from the work's folder.
 #[derive(Clone)]
 pub(crate) struct Host {
@@ -217,7 +237,7 @@ pub(super) fn run_branch(server: &Vivarium) -> Option<String> {
         .scope
         .as_ref()
         .map(|scope| scope.branch.clone())
-        .or_else(|| server.chat.as_ref().map(|chat| chat.branch.id.clone()))
+        .or_else(|| server.chat().map(|chat| chat.branch.id.clone()))
         .or_else(|| server.close.as_ref().map(|close| close.branch.clone()))
 }
 
@@ -513,7 +533,7 @@ fn note_reading(server: &Vivarium, name: &str) {
         READ_TIMELINE => "Cronología",
         _ => scene_style_label(name),
     };
-    if let Some(chat) = &server.chat {
+    if let Some(chat) = server.chat() {
         chat.reading([label.to_owned()]);
     }
 }

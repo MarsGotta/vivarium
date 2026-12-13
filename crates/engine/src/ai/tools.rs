@@ -11,7 +11,10 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use vivarium_core::{markdown_prose, split};
 
-use super::{chat, draft, review::Discussion, server::Vivarium, skill_tools, story};
+use super::{
+    agent_tools, chat, draft, memory_tools, review::Discussion, server::Vivarium, skill_tools,
+    story,
+};
 use crate::comments::{CommentLabel, Proposal};
 use crate::engine::EngineEvent;
 use crate::payload::CommentCreated;
@@ -136,17 +139,19 @@ fn discuss(
     }
 }
 
-pub(super) fn for_chat(drafting: bool) -> Option<Vec<Tool>> {
+pub(super) fn for_chat(drafting: bool, prepare: bool) -> Option<Vec<Tool>> {
     let mut tools = all(false)?;
     tools.pop();
     tools.extend(context_tools()?);
     tools.extend(story::context_tools()?);
     tools.extend(skill_tools::definitions()?);
+    tools.extend(agent_tools::definitions()?);
     if drafting {
         tools.push(chat::outline_tool());
         tools.push(draft::definition()?);
     } else {
         tools.extend(chat::definitions()?);
+        tools.extend(memory_tools::offered(prepare)?);
     }
     Some(tools)
 }
@@ -222,6 +227,48 @@ pub(super) fn for_presence() -> Option<Vec<Tool>> {
         .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
     );
     Some(tools)
+}
+
+const READ_REJECTIONS: &str = "read_rejections";
+const PROPOSE_PREFERENCE: &str = "propose_preference";
+
+/// The tools of the run at the close of a part that reads what she rejected: one read, one proposal.
+pub(super) fn for_lessons() -> Option<Vec<Tool>> {
+    Some(vec![
+        read_tool(
+            READ_REJECTIONS,
+            "What the author rejected in the part she closed, by label: for each, the passage a suggestion was about and what was suggested. Takes no arguments.",
+            empty_schema(),
+        ),
+        Tool::new(
+            PROPOSE_PREFERENCE,
+            "Proposes a preference of the author, with her before and after, from several rejections of one label. For her to decide; nothing enters her preferences without her.",
+            schema::<super::lessons::Preference>()?,
+        )
+        .with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+    ])
+}
+
+fn call_lessons(
+    scope: &super::lessons::Scope,
+    name: &str,
+    arguments: JsonObject,
+) -> CallToolResult {
+    match name {
+        READ_REJECTIONS if arguments.is_empty() => {
+            answer(serde_json::json!({ "labels": scope.groups }).to_string())
+        }
+        PROPOSE_PREFERENCE => match parse::<super::lessons::Preference>(arguments) {
+            Ok(asked) if scope.accepts(&asked) => match (scope.write)(asked) {
+                Ok(()) => answer(serde_json::json!({ "status": "pending" }).to_string()),
+                Err(error) => refused(error.to_string()),
+            },
+            _ => refused(
+                "propose_preference takes a rejected label, a short rule, and a before and an after",
+            ),
+        },
+        other => refused(format!("there is no tool called {other}")),
+    }
 }
 
 pub(super) fn for_close() -> Option<Vec<Tool>> {
@@ -342,6 +389,9 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     {
         return propose_attribution(scope, arguments);
     }
+    if let Some(scope) = &server.lessons {
+        return call_lessons(scope, name, arguments);
+    }
     if let Some(scope) = server
         .presence
         .as_ref()
@@ -349,8 +399,20 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     {
         return propose_presence(scope, arguments);
     }
+    call_shared(server, name, arguments)
+}
+
+/// The tools a work's runs share: the author's skills, memories and story reads, then the close's and
+/// the review's or chat's own.
+fn call_shared(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
     if skill_tools::handles(name) {
         return skill_tools::call(server, name, arguments);
+    }
+    if agent_tools::handles(name) {
+        return agent_tools::call(server, name, arguments);
+    }
+    if memory_tools::handles(name) {
+        return memory_tools::call(server, name, arguments);
     }
     if story::handles(name) {
         return story::call(server, name, arguments);
@@ -372,9 +434,9 @@ fn call_work(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolRe
         QUERY_GRAPH => query_graph(server, arguments),
         PROPOSE_COMMENT => propose_comment(server, arguments),
         BEGIN_LENS => begin_lens(server, arguments),
-        draft::PROPOSE => server.chat.as_ref().map_or_else(
+        draft::PROPOSE => server.chat().map_or_else(
             || refused("no draft was requested"),
-            |scope| draft::propose(scope, arguments),
+            |scope| draft::propose(&scope, arguments),
         ),
         other => chat::call(server, other, arguments),
     }
@@ -628,7 +690,7 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     }
     match branch_source(work, &asked.branch) {
         Ok(source) => {
-            if let Some(chat) = &server.chat {
+            if let Some(chat) = server.chat() {
                 let name = tree::scan_open(work, &server.kit)
                     .into_iter()
                     .find(|node| node.id == asked.branch)
@@ -709,8 +771,8 @@ fn query_graph(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     if !arguments.is_empty() {
         return refused("query_graph takes no arguments");
     }
-    if let Some(chat) = &server.chat {
-        return chat::graph(server, chat);
+    if let Some(chat) = server.chat() {
+        return chat::graph(server, &chat);
     }
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
@@ -762,7 +824,7 @@ fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
         .and_then(|work| roots::agent_root(work, &asked.root))
     {
         Some(source) => {
-            if let Some(chat) = &server.chat {
+            if let Some(chat) = server.chat() {
                 let name =
                     vivarium_core::field(split(&source).front, "title").unwrap_or(asked.root);
                 chat.reading([name]);
@@ -794,7 +856,7 @@ fn read_where_we_are(server: &Vivarium) -> CallToolResult {
     };
     match roots::where_we_are_prose(work) {
         Some(prose) => {
-            if let Some(chat) = &server.chat {
+            if let Some(chat) = server.chat() {
                 chat.reading(["Dónde estamos".to_owned()]);
             }
             answer(prose)

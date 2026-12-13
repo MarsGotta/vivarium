@@ -14,6 +14,16 @@ const INIT_TIMEOUT: Duration = Duration::from_secs(45);
 
 pub(super) struct Stream(Lines<BufReader<ChildStdout>>);
 
+/// What Claude Code's `system/init` event says about the run that is starting.
+pub(super) enum Init {
+    /// Only Vivarium's server is connected, with only Vivarium's tools.
+    Ready(Value),
+    /// The run carries a tool, an MCP server or a plugin Vivarium did not give it.
+    Refused,
+    /// Vivarium's server did not connect, or no init arrived.
+    Failed,
+}
+
 impl Stream {
     pub(super) fn new(output: ChildStdout) -> Self {
         Self(BufReader::new(output).lines())
@@ -31,20 +41,21 @@ impl Stream {
     }
 
     pub(super) async fn init(&mut self) -> bool {
-        self.initialized().await.is_some()
+        matches!(self.initialized().await, Init::Ready(_))
     }
 
-    pub(super) async fn initialized(&mut self) -> Option<Value> {
-        tokio::time::timeout(INIT_TIMEOUT, self.await_init())
+    pub(super) async fn initialized(&mut self) -> Init {
+        let event = tokio::time::timeout(INIT_TIMEOUT, self.await_init())
             .await
             .ok()
-            .flatten()
+            .flatten();
+        event.map_or(Init::Failed, verdict)
     }
 
     async fn await_init(&mut self) -> Option<Value> {
         while let Some(event) = self.next().await {
             match (event["type"].as_str(), event["subtype"].as_str()) {
-                (Some("system"), Some("init")) => return connected(&event).then_some(event),
+                (Some("system"), Some("init")) => return Some(event),
                 (Some("result"), _) => return None,
                 _ => {}
             }
@@ -140,12 +151,101 @@ fn tool_results(event: &Value, pending: &mut HashMap<String, bool>, close: bool)
         })
 }
 
+/// Built-in tools that read or write files, run commands, reach the web or start agents. A launch that
+/// lists one of them is refused. `--allowedTools` with `dontAsk` already denies every tool but Vivarium's,
+/// so this check is a second line, and a harmless built-in it has not seen (`EndConversation`) is let by.
+const DENIED: [&str; 19] = [
+    "bash",
+    "bashoutput",
+    "killshell",
+    "killbash",
+    "read",
+    "write",
+    "edit",
+    "multiedit",
+    "notebookedit",
+    "glob",
+    "grep",
+    "ls",
+    "webfetch",
+    "websearch",
+    "task",
+    "agent",
+    "skill",
+    "slashcommand",
+    "monitor",
+];
+
+/// What a launch's `system/init` allows: its own MCP server connected and nothing that `unexpected` names.
+/// Every run reads it and stops before the model is asked anything when it is not `Ready`. The tools it
+/// lists that are neither Vivarium's nor denied go to the debug trace, to see them after a real run.
+pub(super) fn verdict(event: Value) -> Init {
+    if unexpected(&event) {
+        return Init::Refused;
+    }
+    #[cfg(debug_assertions)]
+    {
+        let unknown = unknown_tools(&event);
+        if !unknown.is_empty() {
+            super::debug_log(&format!(
+                "init lists tools that are not Vivarium's: {unknown:?}"
+            ));
+        }
+    }
+    if connected(&event) {
+        Init::Ready(event)
+    } else {
+        Init::Failed
+    }
+}
+
+/// The tools of a launch that are none of Vivarium's and none denied: kept in the trace of a run and in
+/// the turn's journal, so a real launch shows what Claude Code lists.
+pub(super) fn unknown_tools(init: &Value) -> Vec<String> {
+    tool_names(init)
+        .filter(|name| !name.starts_with("mcp__vivarium__"))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn tool_names(init: &Value) -> impl Iterator<Item = &str> {
+    init["tools"].as_array().into_iter().flatten().map(|tool| {
+        // A name that cannot be read is treated as a denied one.
+        tool.as_str()
+            .or_else(|| tool["name"].as_str())
+            .unwrap_or("bash")
+    })
+}
+
+fn denied(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    (name.starts_with("mcp__") && !name.starts_with("mcp__vivarium__"))
+        || DENIED.contains(&name.as_str())
+}
+
+fn absent(list: &Value) -> bool {
+    list.is_null() || list.as_array().is_some_and(Vec::is_empty)
+}
+
 fn connected(event: &Value) -> bool {
     let errors = &event["mcp_server_errors"];
     let clean = errors.is_null() || errors.as_array().is_some_and(Vec::is_empty);
     clean && event["mcp_servers"].as_array().is_some_and(|servers| {
         matches!(servers.as_slice(), [server] if server["name"] == "vivarium" && server["status"] == "connected")
     })
+}
+
+/// Whether the run lists an MCP server that is not Vivarium's, any plugin, or a tool that touches files,
+/// commands, the web or agents (or an MCP tool that is not Vivarium's). Claude Code is launched with none
+/// of them, so seeing one means the launch did not hold, and the run stops before the model is asked
+/// anything. A harmless built-in it has not seen (`EndConversation`) is let by.
+fn unexpected(event: &Value) -> bool {
+    let foreign_server = event["mcp_servers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|server| server["name"] != "vivarium");
+    foreign_server || !absent(&event["plugins"]) || tool_names(event).any(denied)
 }
 
 /// The tools that only read what the author's work holds.
@@ -175,6 +275,7 @@ const CONTEXT_READS: &[&str] = &[
     "read_canon",
     "read_scene_checks",
     "read_practice_guide",
+    "read_rejections",
     "list_skills",
     "read_skill",
     "query_graph",
@@ -191,6 +292,7 @@ const CLOSE_PROPOSALS: &[&str] = &[
     "propose_practice_entry",
     "propose_attribution",
     "propose_presence",
+    "propose_preference",
 ];
 
 fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {
@@ -230,6 +332,55 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    fn init(tools: &Value, servers: &Value, plugins: &Value) -> Value {
+        json!({ "type": "system", "subtype": "init", "tools": tools, "mcp_servers": servers, "plugins": plugins })
+    }
+
+    const OURS: &str = r#"[{"name":"vivarium","status":"connected"}]"#;
+
+    fn servers(text: &str) -> Value {
+        serde_json::from_str(text).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_run_with_only_vivariums_tools_and_server_goes_on() {
+        let event = init(
+            &json!(["mcp__vivarium__read_branch", "EndConversation"]),
+            &servers(OURS),
+            &json!([]),
+        );
+        assert!(!unexpected(&event));
+        assert!(connected(&event));
+        assert!(
+            !unexpected(&json!({ "mcp_servers": servers(OURS) })),
+            "an init that lists no tools names none"
+        );
+    }
+
+    #[test]
+    fn a_tool_that_is_not_vivariums_stops_the_run() {
+        for tool in ["Bash", "Read", "mcp__other__thing", "WebSearch"] {
+            let event = init(
+                &json!(["mcp__vivarium__read_branch", tool]),
+                &servers(OURS),
+                &json!([]),
+            );
+            assert!(unexpected(&event), "{tool}");
+        }
+        assert!(unexpected(&init(&json!([3]), &servers(OURS), &json!([]))));
+    }
+
+    #[test]
+    fn another_mcp_server_or_any_plugin_stops_the_run() {
+        let two = servers(
+            r#"[{"name":"vivarium","status":"connected"},{"name":"github","status":"connected"}]"#,
+        );
+        assert!(unexpected(&init(&json!([]), &two, &json!([]))));
+        let plugin = json!([{ "name": "memory", "path": "/somewhere" }]);
+        assert!(unexpected(&init(&json!([]), &servers(OURS), &plugin)));
+    }
+
     use crate::ai::tools;
 
     fn named(tool: &str) -> Value {

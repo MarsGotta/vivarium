@@ -76,6 +76,7 @@ impl Engine {
         let model = self.model_for(crate::settings::Task::Migration)?;
         let mut state = lock(&self.state);
         let space = state.root()?.to_path_buf();
+        let agent = self.agent_in_space(model, &space);
         let dir = migration::folder_dir(&space, folder)?;
         let files = migration::start_proposal(&mut state.store, &space, folder, &self.kit)?;
         let directory = store::Directory::open(&dir)?;
@@ -86,7 +87,7 @@ impl Engine {
         let (send, receive) = mpsc::channel();
         server.migration = Some(ai::migration::start(
             vivarium,
-            ai::claude::Agent::new(self.claude.clone(), model),
+            agent,
             ai::migration::Run {
                 folder: folder.to_owned(),
                 files,

@@ -40,8 +40,8 @@
   } @else if (!groups().length) {
     <p class="vv-meta" role="status">{{ query() ? copy.noMatches : copy.empty }}</p>
   }
-  @if (roots.issue() === 'open' || roots.issue() === 'move') {
-    <p class="vv-meta" role="status">{{ roots.issue() === 'open' ? copy.openFailed : copy.moveFailed }}</p>
+  @if (issue(); as text) {
+    <p class="vv-meta" role="status">{{ text }}</p>
   }
   <vv-root-tree [groups]="groups()" [groupDraft]="groupDraft()" (selected)="open($event)" (groupCreated)="newGroup($event)"
     (draftClosed)="groupDraft.set(null)" (template)="prepare($event.kind, $event.groupId)" (menu)="rootMenu($event.root, $event.trigger)" />
@@ -52,6 +52,8 @@
     @for (entry of menuItems(item.root); track $index) {
       @if (entry.id === 'separator') {
         <div class="vv-sep"></div>
+      } @else if (entry.id === 'context') {
+        <vv-root-context-items [current]="roots.contextOf(item.root.id)" (chosen)="setContext(item.root, $event)" />
       } @else {
         <button type="button" class="vv-mi" [class.vv-mi-danger]="entry.danger" role="menuitem" (click)="run(entry.id, item.root)">{{ entry.label }}</button>
       }

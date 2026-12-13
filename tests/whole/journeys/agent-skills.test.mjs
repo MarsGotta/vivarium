@@ -79,10 +79,12 @@ test('agent-skills-6, agent-skills-11 · Codex gets the same index in its prompt
     await waitForText(browser, 'Nueva conversación', 'panel');
     await sendChat(browser, '¿Qué falla en esta escena?');
     await waitForText(browser, 'Usé voz-rio-barrera.', 'panel');
-    const prompt = codex.prompt();
-    assert.match(prompt, /\n- oficio-narrativo: /);
-    assert.match(prompt, /read these with read_skill: voz-rio-barrera\./);
-    assert.doesNotMatch(prompt, /bocetos-privado/);
+    // The index is part of the fixed layer Codex gets as developer instructions, and no longer of the message.
+    const instructions = codex.instructions();
+    assert.match(instructions, /\n- oficio-narrativo: /);
+    assert.match(instructions, /read these with read_skill: voz-rio-barrera\./);
+    assert.doesNotMatch(instructions, /bocetos-privado/);
+    assert.doesNotMatch(codex.prompt(), /The author keeps skills/);
   }));
 
 test('agent-skills-9 · Ajustes lists the skills of the space and keeps each mode in the space settings, nowhere else', async () => {

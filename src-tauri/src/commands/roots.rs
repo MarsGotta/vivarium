@@ -4,8 +4,8 @@ use super::{Reply, blocking};
 use crate::shell;
 use tauri::State;
 use vivarium_engine::{
-    Engine, LinkAt, MapEdgeDetail, MapView, NewRelation, RootCatalogue, RootEdits, RootFill,
-    RootKnowledge, RootProposals, RootView, Timeline,
+    Engine, LinkAt, MapEdgeDetail, MapView, NewRelation, RootCatalogue, RootContext, RootEdits,
+    RootFill, RootKnowledge, RootProposals, RootView, Timeline,
 };
 
 area! {
@@ -31,6 +31,7 @@ area! {
     delete_root,
     reactivate_root,
     set_root_type,
+    set_root_context,
     fill_root,
     root_proposals,
     root_knowledge,
@@ -321,6 +322,20 @@ async fn set_root_type(
 ) -> Reply<RootView> {
     blocking(&engine, move |engine| {
         engine.set_root_type(&work_id, &root_id, &base, &type_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn set_root_context(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+    context: RootContext,
+) -> Reply<RootView> {
+    blocking(&engine, move |engine| {
+        engine.set_root_context(&work_id, &root_id, &base, context)
     })
     .await
 }

@@ -48,7 +48,7 @@ pub(in crate::ai) fn definitions() -> Option<[Tool; 3]> {
 }
 
 pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> CallToolResult {
-    let (Some(work), Some(scope)) = (server.work_dir(), &server.chat) else {
+    let (Some(work), Some(scope)) = (server.work_dir(), server.chat()) else {
         return refused("no conversation is open");
     };
     match name {
@@ -68,9 +68,9 @@ pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) 
                 None => refused("the Outline cannot be read"),
             }
         }
-        PROPOSE_DOCUMENT => propose_document(server, work, scope, arguments),
+        PROPOSE_DOCUMENT => propose_document(server, work, &scope, arguments),
         PROPOSE_PROSE => {
-            let result = propose_prose(work, scope, arguments);
+            let result = propose_prose(work, &scope, arguments);
             if result.is_error == Some(true) {
                 scope.prose_refused();
             }

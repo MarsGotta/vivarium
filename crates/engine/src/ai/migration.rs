@@ -8,6 +8,7 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use super::{Vivarium, claude, review};
+use crate::agent::Duty;
 use crate::{error::EngineError, payload::ReviewStage, store};
 
 /// The groups the AI proposes: what the bible says in prose and Vivarium cannot split without it.
@@ -96,9 +97,10 @@ pub(crate) fn start(
         stop: stop.clone(),
         write,
     });
+    let tuning = agent.tuning(Duty::Chat);
     review::spawn("vivarium-migration", stop, move |running, runtime| {
         let stage = match agent.claude() {
-            Some(claude) => runtime.block_on(run(vivarium, claude, &scope, &audit)),
+            Some(claude) => runtime.block_on(run(vivarium, (claude, &tuning), &scope, &audit)),
             None => ReviewStage::Error,
         };
         running.store(false, Ordering::Release);
@@ -108,7 +110,7 @@ pub(crate) fn start(
 
 async fn run(
     vivarium: Vivarium,
-    claude: &claude::Claude,
+    claude: review::Tuned<'_>,
     scope: &Arc<Scope>,
     audit: &Arc<store::ReviewIntegrity>,
 ) -> ReviewStage {

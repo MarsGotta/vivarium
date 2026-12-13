@@ -1,19 +1,25 @@
 // Installed as `claude` on the test's PATH. It speaks the CLI and MCP protocols, with no model or login.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
 
 const folder = new URL('./', import.meta.url);
 const file = (name) => new URL(name, folder);
-const config = JSON.parse(readFileSync(file('config.json')));
+// A live process reads the config again at each message, as the next message of a conversation may be a different scene.
+let config = JSON.parse(readFileSync(file('config.json')));
 const args = process.argv.slice(2);
+class Interrupted extends Error {}
+
+// The state of a conversation's live process: what its stdin said and whether the reply under way was interrupted.
+let live = null;
 // What each kind of run asks the context pack for.
 const PACK_TASKS = { draft: 'write', chat: 'chat', review: 'review', close: 'close' };
 const out = (message) => console.log(JSON.stringify(message));
 const option = (name) => args[args.indexOf(name) + 1];
 // Core Foundation adds this key to a freshly launched macOS process.
-const allowed = ['HOME', 'USER', 'LANG', 'TMPDIR', 'PATH', '__CF_USER_TEXT_ENCODING', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY'];
+const allowed = ['HOME', 'USER', 'LANG', 'TMPDIR', 'PATH', '__CF_USER_TEXT_ENCODING', 'CLAUDE_CODE_DISABLE_AUTO_MEMORY', 'DISABLE_AUTO_COMPACT'];
 const reviewing = args[0] === '-p';
 assert.deepEqual(Object.keys(process.env).filter((key) => !allowed.includes(key) && !(reviewing && key === 'VIVARIUM_MCP_TOKEN')), []);
 // Every launch turns Claude's own automatic memory off, besides the settings that already do.
@@ -151,8 +157,9 @@ async function review() {
   const migrating = config.review.startsWith('migration');
   const attributing = config.review.startsWith('canon');
   const checking = config.review.startsWith('presence');
-  // Only the presence check runs on the fast model; every other run keeps the model the author's Claude has.
-  for (const flag of ['--model', '--fallback-model', '--effort']) assert.equal(args.includes(flag), checking, `${flag} only in the presence check`);
+  // Only the presence check runs on the fast model, unless the author chose models in Settings (a test says so with
+  // a `tuned` file); every other run keeps the model the author's Claude has.
+  if (!existsSync(file('tuned'))) for (const flag of ['--model', '--fallback-model', '--effort']) assert.equal(args.includes(flag), checking, `${flag} only in the presence check`);
   if (!chatting && !migrating && !attributing && !checking) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   writeFileSync(file('pid'), String(process.pid));
   const { mcpServers } = JSON.parse(option('--mcp-config'));
@@ -172,8 +179,23 @@ async function review() {
     return;
   }
   const call = await connect(url, headers);
-  out({ type: 'system', subtype: 'init', model: 'claude-fixture', mcp_servers: [{ name: 'vivarium', status: 'connected' }] });
-  if (chatting) {
+  // What the real CLI lists when it starts: only Vivarium's tools and server, and no plugin. A run that asks for
+  // more (`chat-foreign-tool`, `chat-foreign-server`, `chat-plugin`) is one the engine must stop before any model work.
+  const tools = ['mcp__vivarium__read_branch', 'mcp__vivarium__read_task_context'];
+  const foreign = { 'chat-foreign-tool': { tools: [...tools, 'Bash'] }, 'chat-plugin': { plugins: [{ name: 'memory', path: '/x' }] } }[config.review] ?? {};
+  const servers = config.review === 'chat-foreign-server'
+    ? [{ name: 'vivarium', status: 'connected' }, { name: 'github', status: 'connected' }]
+    : [{ name: 'vivarium', status: 'connected' }];
+  out({ type: 'system', subtype: 'init', model: 'claude-fixture', mcp_servers: servers, tools, plugins: [], ...foreign });
+  if (Object.keys(foreign).length || config.review === 'chat-foreign-server') {
+    writeFileSync(file('refused-init'), '');
+    await pause(120000);
+    return;
+  }
+  writeFileSync(file('argv'), JSON.stringify(args));
+  appendFileSync(file('pids'), `${process.pid}\n`);
+  if (chatting && args.includes('--input-format')) await liveChat(call);
+  else if (chatting) {
     const prompt = readFileSync(0, 'utf8');
     if (config.review.startsWith('draft-')) await draft(call, prompt);
     else await chat(call, prompt);
@@ -188,6 +210,7 @@ async function review() {
 
 async function draft(call, prompt) {
   assert.ok(prompt.includes(config.BRANCH));
+  assert.ok(!args.includes('--append-system-prompt-file'), 'a draft carries no fixed layer');
   assert.ok(args.includes('--strict-mcp-config'));
   assert.equal(option('--permission-mode'), 'dontAsk');
   const tools = await call('tools/list');
@@ -219,15 +242,44 @@ function chatText(text) {
   out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } });
 }
 
+// The stable part of the turn's context goes to the system prompt, in a private file outside the author's space.
+function systemPrompt() {
+  const path = option('--append-system-prompt-file');
+  assert.ok(path, 'the chat gets its fixed layer as a system prompt file');
+  assert.match(path, /^\/private\/tmp\/vivarium-chat-[^/]+\/system-prompt\.md$/, 'the file is in the run\'s own folder, outside the author space');
+  assert.equal(statSync(path).mode & 0o777, 0o600, 'and only its owner reads it');
+  const text = readFileSync(path, 'utf8');
+  assert.match(text, /^These pages are put together by Vivarium for every turn\./);
+  assert.ok(!args.some((arg) => arg.includes(text.slice(0, 40))), 'the fixed layer stays off argv');
+  return text;
+}
+
 async function chat(call, prompt) {
   assert.ok(!args.some((arg) => arg.includes('¿') || arg.includes(config.BRANCH)), 'question and branch stay off argv');
   assert.ok(prompt.includes(config.BRANCH));
+  // Today's launch defenses hold, and nothing the design forbids is on the command line.
+  assert.deepEqual(JSON.parse(option('--settings')), { disableAllHooks: true, autoMemoryEnabled: false });
+  assert.equal(option('--allowedTools'), 'mcp__vivarium__*');
+  for (const flag of ['-p', '--strict-mcp-config', '--setting-sources=', '--no-session-persistence']) assert.ok(args.includes(flag), flag);
+  for (const flag of ['--bare', '--add-dir', '--plugin-dir', '--plugin-url', '--trust', '--dangerously-skip-permissions']) assert.ok(!args.includes(flag), flag);
+  assert.ok(!args.includes('bypassPermissions'));
+  writeFileSync(file('chat-args'), JSON.stringify(args));
+  const system = systemPrompt();
+  writeFileSync(file('chat-system'), system);
+  // The message of this turn: in a live process, the last one on stdin.
+  const latest = live?.latest ?? prompt;
+  writeFileSync(file('chat-message'), latest);
+  assert.match(latest, /^Where you are, worked out by Vivarium for this message:\n- Work: /, '«dónde estás» opens every message, the follow-ups too');
+  assert.match(prompt, /^Where you are, worked out by Vivarium for this message:\n- Work: /, '«dónde estás» opens the message');
+  assert.ok(!prompt.includes('The author keeps skills'), 'the skills index is part of the system prompt, not of the message');
   const tools = await call('tools/list');
   assert.deepEqual(tools.tools.map(({ name }) => name), [
     'list_branches', 'read_branch', 'read_where_we_are', 'read_story_state', 'list_roots', 'read_root', 'query_graph',
     'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_notebook', 'read_craft_metrics', 'read_timeline', 'list_scenes', 'read_scene',
     'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups', 'list_skills', 'read_skill',
-    'read_outline', 'propose_document', 'propose_prose',
+    'read_memory', 'search_memory', 'search_conversations',
+    'read_outline', 'propose_document', 'propose_prose', 'propose_memory', 'propose_skill',
+    ...(config.review === 'chat-prepare' ? ['read_author_notes'] : []),
   ]);
   for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
   if (config.review === 'chat-disconnected') {
@@ -252,19 +304,41 @@ async function chat(call, prompt) {
     return;
   }
   if (config.review === 'chat-thinking') await waitFor('finish');
+  // A live process that dies mid-reply, once: the process that replaces it answers.
+  if (config.review === 'chat-live-crash' && !existsSync(file('crashed'))) {
+    writeFileSync(file('crashed'), '');
+    chatText('La campana');
+    process.exit(1);
+  }
+  // A reply the author stops while it is still being written.
+  if (config.review === 'chat-live-hold') {
+    chatText('Empiezo por la campana');
+    writeFileSync(file('holding'), '');
+    await waitFor('finish');
+  }
   if (config.review === 'chat-documents') {
     await proposeDocuments(call, graph, branches);
     await waitFor('finish');
   }
+  if (config.review === 'chat-prepare') {
+    await prepareTeam(call, prompt);
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'Te dejo dos propuestas en «Por revisar».' });
+    return true;
+  }
+  if (config.review === 'chat-memory') {
+    await proposeMemories(call);
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'Te dejo una propuesta en «Por revisar».' });
+    return true;
+  }
   if (config.review === 'chat-skills') {
     await readSkills(call, prompt);
     out({ type: 'result', subtype: 'success', is_error: false, result: 'Usé oficio-narrativo.' });
-    return;
+    return true;
   }
   if (config.review === 'chat-guides') {
     await readGuides(call, prompt);
     out({ type: 'result', subtype: 'success', is_error: false, result: 'Usé escritura/guia-narrativa.' });
-    return;
+    return true;
   }
   if (config.review === 'chat-graph') {
     assert.match(prompt, /¿Cómo podría Theo descubrir el plan/);
@@ -272,7 +346,7 @@ async function chat(call, prompt) {
     assert.match(changed.source, /x-vivarium-label: "El recuerdo las une"/);
     assert.ok(graph.links.some(({ from, to }) => from === changed.id && to === 'roots/characters/iris-calloway.md'));
     out({ type: 'result', subtype: 'success', is_error: false, result: 'La relación ahora se llama El recuerdo las une.' });
-    return;
+    return true;
   }
   if (config.review === 'chat-prose' || config.review === 'chat-prose-held') {
     assert.equal(read.content[0].text, config.QUOTE);
@@ -286,13 +360,43 @@ async function chat(call, prompt) {
   chatText('marca la salida.');
   out({ type: 'assistant', message: { content: [{ type: 'text', text: 'La campana marca la salida.' }] } });
   out({ type: 'result', subtype: 'success', is_error: false, result: 'La campana marca la salida.' });
+  return true;
+}
+
+// «Preparar el equipo»: the chat reads her notes and proposes who the team is and how she works. Nothing is written.
+async function prepareTeam(call, prompt) {
+  assert.match(prompt, /read_author_notes/, 'the turn names the read of her notes');
+  const notes = await call('read_author_notes', {});
+  assert.equal(notes.isError, false, notes.content?.[0]?.text);
+  writeFileSync(file('author-notes'), notes.content[0].text);
+  const identity = await call('propose_memory', { layer: 'space', target: 'identity', operation: 'add', text: 'Somos el equipo de Marisa: leemos con calma y preguntamos antes de corregir.' });
+  assert.equal(identity.isError, false, identity.content?.[0]?.text);
+  const author = await call('propose_memory', { layer: 'space', target: 'author', operation: 'add', text: 'Prefiere que le preguntemos qué pretendía antes de proponer un cambio.' });
+  assert.equal(author.isError, false, author.content?.[0]?.text);
+}
+
+// A chat that leaves one memory for the tray: a new one, and an invisible character the engine strips.
+async function proposeMemories(call) {
+  const kept = await call('propose_memory', {
+    layer: 'work', target: 'memory/cierre-con-gesto', operation: 'add', kind: 'preference',
+    title: 'Cierre con gesto', text: 'Cerrar\u200b las escenas con un gesto, no con una idea.',
+  });
+  assert.equal(kept.isError, false, kept.content?.[0]?.text);
+}
+
+// The skills' part of the system prompt: from its first line to the next heading or the end.
+function skillsIndex(system) {
+  const from = system.indexOf('The author keeps skills');
+  const rest = system.slice(from);
+  const next = rest.indexOf('\n\n## ');
+  return next === -1 ? rest : rest.slice(0, next);
 }
 
 // A chat that uses the author's skills: the prompt indexes them, it reads one and a file of it, and what it must not
 // reach is refused. What it saw is kept for the journey to read.
 async function readSkills(call, prompt) {
   const asked = async (arguments_) => call('read_skill', arguments_);
-  const index = prompt.slice(prompt.indexOf('The author keeps skills'), prompt.indexOf('\n\n[{'));
+  const index = skillsIndex(readFileSync(file('chat-system'), 'utf8'));
   writeFileSync(file('skills-index'), index);
   const listed = JSON.parse((await call('list_skills', {})).content[0].text);
   writeFileSync(file('skills-listed'), JSON.stringify(listed));
@@ -317,7 +421,7 @@ async function readSkills(call, prompt) {
 // what addresses other agents or is never hers to share is refused. What it saw is kept for the journey to read.
 async function readGuides(call, prompt) {
   const asked = async (arguments_) => call('read_skill', arguments_);
-  writeFileSync(file('guides-index'), prompt.slice(prompt.indexOf('The author keeps skills'), prompt.indexOf('\n\n[{')));
+  writeFileSync(file('guides-index'), skillsIndex(readFileSync(file('chat-system'), 'utf8')));
   writeFileSync(file('guides-listed'), (await call('list_skills', {})).content[0].text);
   const guide = await asked({ name: 'escritura/guia-narrativa' });
   assert.equal(guide.isError, false);
@@ -773,7 +877,53 @@ async function readRoot(tool) {
 }
 
 async function waitFor(name) {
-  while (!existsSync(file(name))) await pause(50);
+  while (!existsSync(file(name))) {
+    if (live?.interrupted) throw new Interrupted();
+    await pause(50);
+  }
+}
+
+// One process for the whole conversation: each user line on stdin is a question, a control request that interrupts
+// stops the reply under way, and the end of stdin ends the process. Each line is kept for the journey to read.
+async function liveChat(call) {
+  assert.equal(option('--input-format'), 'stream-json');
+  assert.equal(option('--output-format'), 'stream-json');
+  for (const flag of ['--verbose', '--no-session-persistence', '--include-partial-messages', '--strict-mcp-config']) assert.ok(args.includes(flag), flag);
+  // Vivarium ends Claude Code's own compaction: it starts a new process from its transcript instead.
+  assert.equal(process.env.DISABLE_AUTO_COMPACT, '1');
+  live = { interrupted: false, questions: [], wake: null, ended: false };
+  const lines = createInterface({ input: process.stdin });
+  lines.on('line', (line) => {
+    appendFileSync(file('stdin-log'), `${line}\n`);
+    const message = JSON.parse(line);
+    if (message.type === 'control_request' && message.request.subtype === 'interrupt') live.interrupted = true;
+    else if (message.type === 'user') live.questions.push(message);
+    live.wake?.();
+  });
+  lines.on('close', () => { live.ended = true; live.wake?.(); });
+  const seen = [];
+  for (;;) {
+    while (!live.questions.length && !live.ended) await new Promise((resolve) => { live.wake = resolve; });
+    if (!live.questions.length) return;
+    const message = live.questions.shift();
+    assert.equal(message.type, 'user');
+    assert.equal(message.parent_tool_use_id, null);
+    assert.equal(message.message.role, 'user');
+    assert.equal(typeof message.message.content, 'string');
+    // A question that was waiting while the reply was interrupted starts the next one.
+    live.interrupted = false;
+    config = JSON.parse(readFileSync(file('config.json')));
+    seen.push(message.message.content);
+    live.latest = message.message.content;
+    try {
+      // A reply that ends without a result is a process that goes away; its stdin would keep it alive.
+      if (!await chat(call, seen.join('\n'))) process.exit(0);
+    } catch (error) {
+      if (!(error instanceof Interrupted)) throw error;
+      out({ type: 'result', subtype: 'error_during_execution', is_error: true });
+      live.interrupted = false;
+    }
+  }
 }
 
 async function connect(url, headers) {

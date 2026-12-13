@@ -5,6 +5,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use tokio_util::sync::CancellationToken;
 
 use super::Claude;
+use crate::agent::{Duty, Routing};
 use crate::ai::codex::Codex;
 use crate::engine::lock;
 use crate::payload::{ClaudeStatus, CodexStatus};
@@ -65,25 +66,37 @@ impl Jobs {
     pub(crate) async fn discuss_tree(
         self: &Arc<Self>,
         prompt: String,
+        tuning: Vec<String>,
     ) -> Result<crate::TreeReply, crate::EngineError> {
         let job = self
             .register(None)
             .ok_or_else(|| std::io::Error::other("Claude jobs are closing"))?;
-        tokio::spawn(async move { job.jobs.claude.discuss_tree(&prompt, &job.cancel).await })
-            .await
-            .map_err(std::io::Error::other)?
+        tokio::spawn(async move {
+            job.jobs
+                .claude
+                .discuss_tree(&prompt, &tuning, &job.cancel)
+                .await
+        })
+        .await
+        .map_err(std::io::Error::other)?
     }
 
     pub(crate) async fn fill_root(
         self: &Arc<Self>,
         prompt: String,
+        tuning: Vec<String>,
     ) -> Result<crate::RootFill, crate::EngineError> {
         let job = self
             .register(None)
             .ok_or_else(|| std::io::Error::other("Claude jobs are closing"))?;
-        tokio::spawn(async move { job.jobs.claude.fill_root(&prompt, &job.cancel).await })
-            .await
-            .map_err(std::io::Error::other)?
+        tokio::spawn(async move {
+            job.jobs
+                .claude
+                .fill_root(&prompt, &tuning, &job.cancel)
+                .await
+        })
+        .await
+        .map_err(std::io::Error::other)?
     }
 
     fn register(self: &Arc<Self>, auth: Option<usize>) -> Option<Job> {
@@ -122,6 +135,21 @@ impl Jobs {
             self.drained
                 .wait_while(lock(&self.state), |active| active.count > 0),
         );
+        // The conversations' processes end with the app, whatever they are doing.
+        self.claude.sessions.shutdown();
+    }
+
+    /// Ends the live process of a conversation the author closed.
+    pub(crate) fn close_chat(&self, work: &str, conversation: &str) {
+        self.claude.sessions.close(work, conversation);
+    }
+
+    /// Ends every live process that is not of this work, or every one when there is no work.
+    pub(crate) fn close_chats_except(&self, work: Option<&str>) {
+        match work {
+            Some(work) => self.claude.sessions.close_other_than(work),
+            None => self.claude.sessions.close_all(),
+        }
     }
 }
 
@@ -140,11 +168,34 @@ impl Drop for Job {
 pub(crate) struct Agent {
     jobs: Arc<Jobs>,
     model: Model,
+    routing: Routing,
 }
 
 impl Agent {
     pub(crate) fn new(jobs: Arc<Jobs>, model: Model) -> Self {
-        Self { jobs, model }
+        Self {
+            jobs,
+            model,
+            routing: Routing::default(),
+        }
+    }
+
+    /// The same run with the routes of the layers on disk instead of the defaults.
+    pub(crate) fn routed(mut self, routing: Routing) -> Self {
+        self.routing = routing;
+        self
+    }
+
+    /// The flags a task of this duty launches its model with: the model, the effort and the fallback
+    /// the settings ask for. Every launch asks here.
+    pub(crate) fn tuning(&self, duty: Duty) -> Vec<String> {
+        self.tuning_for(duty, self.model)
+    }
+
+    /// The same flags for a run that goes to the other model than the one chosen, as a check does when
+    /// the one chosen is not there.
+    pub(crate) fn tuning_for(&self, duty: Duty, model: Model) -> Vec<String> {
+        self.routing.arguments(duty, model)
     }
 
     pub(crate) fn jobs(&self) -> &Jobs {

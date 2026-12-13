@@ -91,19 +91,24 @@ fn part(order: u32, status: &str, prose: &str) -> String {
 }
 
 /// An engine on a fresh space, with the channel its events come through.
-pub(super) struct Run {
+pub(crate) struct Run {
     pub(super) engine: Engine,
     pub(super) space: tempfile::TempDir,
     pub(super) events: Receiver<EngineEvent>,
 }
 
 impl Run {
+    /// The tools of the open work, as a chat is given them.
+    pub(crate) fn tools(&self) -> Option<crate::ai::Vivarium> {
+        lock(&self.engine.server).vivarium.clone()
+    }
+
     pub(super) async fn client(&self) -> Result<Client, Box<dyn Error>> {
         connect(&self.config()?).await
     }
 }
 
-pub(super) fn started() -> Result<Run, Box<dyn Error>> {
+pub(crate) fn started() -> Result<Run, Box<dyn Error>> {
     let space = space()?;
     let (events, inbox) = mpsc::channel();
     let engine = Engine::start(events, || "2026-12-09T12:00:00Z".to_owned())?;
@@ -115,7 +120,7 @@ pub(super) fn started() -> Result<Run, Box<dyn Error>> {
     })
 }
 
-pub(super) fn opened() -> Result<Run, Box<dyn Error>> {
+pub(crate) fn opened() -> Result<Run, Box<dyn Error>> {
     let run = started()?;
     run.open_work()?;
     Ok(run)
@@ -123,9 +128,9 @@ pub(super) fn opened() -> Result<Run, Box<dyn Error>> {
 
 /// The bound address and the credential delivered to the MCP client in memory.
 pub(super) struct Config {
-    url: String,
-    address: SocketAddr,
-    token: String,
+    pub(super) url: String,
+    pub(super) address: SocketAddr,
+    pub(super) token: String,
 }
 
 impl Run {

@@ -162,6 +162,26 @@ fn pending_at(git: &Git, work: &Directory, path: &Path, except: Option<&str>) ->
     Some(false)
 }
 
+/// Whether a close of the work has not reached its named version yet.
+fn close_pending(git: &Git, work: &Directory) -> Option<bool> {
+    let mut found = Vec::new();
+    journals(work, Path::new(CLOSE_FOLDER), &mut found).ok()?;
+    for journal in found {
+        let marker = marker(&crate::store::hash(journal.id.as_bytes()));
+        if recorded(git, &Head::read(git)?, &marker)?.is_none() {
+            return Some(true);
+        }
+    }
+    Some(false)
+}
+
+/// What the engine writes down by itself (the outcomes and the journal) goes with the named version of the
+/// close that is under way, and with the next automatic version when none is.
+fn is_engine_record(relative: &Path) -> bool {
+    let agent = Path::new(".vivarium/agent");
+    relative == agent.join("outcomes.jsonl") || relative.starts_with(agent.join("journal"))
+}
+
 /// Close journals belong to named versions. Hold a branch or accepted target while its
 /// close is pending, leaving ordinary saves elsewhere in the work eligible.
 pub(super) fn automatic_path(root: &Path, git: &Git, path: &str, file: &SavedFile) -> bool {
@@ -175,6 +195,12 @@ pub(super) fn automatic_path(root: &Path, git: &Git, path: &str, file: &SavedFil
     let relative = Path::new(relative);
     if relative.starts_with(CLOSE_FOLDER) {
         return false;
+    }
+    if is_engine_record(relative) {
+        return Directory::open(&root.join(work))
+            .ok()
+            .and_then(|work| close_pending(git, &work))
+            == Some(false);
     }
     if relative.starts_with(PRE_IMAGES) {
         // A close holds back the pre-images of what it accepted, with the files it changed.

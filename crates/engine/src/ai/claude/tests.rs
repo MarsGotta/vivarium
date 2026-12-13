@@ -162,7 +162,7 @@ async fn each_run_keeps_its_own_usage_limit_reset() {
 }
 
 /// The arguments of a launch with `tuning` flags before the prompt.
-fn launched_with(tuning: &[&str]) -> Vec<String> {
+fn launched_with(tuning: &[String]) -> Vec<String> {
     review_command_with(
         process::command("/fixture/bin/claude", std::ffi::OsStr::new("/fixture/bin")),
         std::path::Path::new("/private/tmp/review-fixture"),
@@ -183,10 +183,16 @@ fn flag(args: &[String], name: &str) -> Option<String> {
         .and_then(|at| args.get(at + 1).cloned())
 }
 
+/// The flags the presence check asks for: what the app's routing gives that duty.
+fn fast_flags() -> Vec<String> {
+    crate::agent::Routing::default()
+        .arguments(crate::agent::Duty::Presence, crate::settings::Model::Claude)
+}
+
 // The presence check runs on the fast model: haiku, sonnet when haiku is busy, and low effort.
 #[test]
 fn the_fast_launch_asks_for_haiku_with_sonnet_as_the_fallback_at_low_effort() {
-    let (plain, fast) = (launched_with(&[]), launched_with(FAST));
+    let (plain, fast) = (launched_with(&[]), launched_with(&fast_flags()));
     assert_eq!(flag(&fast, "--model").as_deref(), Some("haiku"));
     assert_eq!(flag(&fast, "--fallback-model").as_deref(), Some("sonnet"));
     assert_eq!(flag(&fast, "--effort").as_deref(), Some("low"));
@@ -198,7 +204,7 @@ fn the_fast_launch_asks_for_haiku_with_sonnet_as_the_fallback_at_low_effort() {
 // ...and nothing is taken away: the same arguments, plus the three flags, before the prompt.
 #[test]
 fn the_fast_launch_keeps_every_restriction_of_a_review() {
-    let (plain, fast) = (launched_with(&[]), launched_with(FAST));
+    let (plain, fast) = (launched_with(&[]), launched_with(&fast_flags()));
     let mut without = fast.clone();
     for name in ["--model", "--fallback-model", "--effort"] {
         if let Some(at) = without.iter().position(|arg| arg == name) {
@@ -220,4 +226,83 @@ fn the_fast_launch_keeps_every_restriction_of_a_review() {
     );
     assert_eq!(flag(&fast, "--permission-mode").as_deref(), Some("dontAsk"));
     assert_eq!(fast.last().map(String::as_str), Some("check prompt"));
+}
+
+// The launch check of `system/init`: Vivarium's own server, no plugin, and no tool that touches files, commands,
+// the web or agents. A harmless built-in it has not seen is let by and recorded.
+fn init(tools: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "type": "system", "subtype": "init",
+        "mcp_servers": [{"name": "vivarium", "status": "connected"}],
+        "tools": tools, "plugins": [],
+    })
+}
+
+#[test]
+fn a_launch_with_vivarium_tools_and_a_harmless_unknown_built_in_is_isolated_and_the_built_in_is_recorded()
+ {
+    let launch = init(serde_json::json!([
+        "mcp__vivarium__read_branch",
+        "EndConversation"
+    ]));
+    assert!(isolated(&launch));
+    assert_eq!(stream::unknown_tools(&launch), ["EndConversation"]);
+    assert!(isolated(&serde_json::json!({
+        "mcp_servers": [{"name": "vivarium", "status": "connected"}]
+    })));
+    assert!(
+        stream::unknown_tools(&init(serde_json::json!(["mcp__vivarium__read_branch"]))).is_empty()
+    );
+}
+
+#[test]
+fn a_launch_that_lists_a_file_command_web_or_agent_tool_is_refused_whatever_its_case() {
+    for tool in [
+        "Bash",
+        "BashOutput",
+        "KillShell",
+        "KillBash",
+        "Read",
+        "Write",
+        "Edit",
+        "MultiEdit",
+        "NotebookEdit",
+        "Glob",
+        "Grep",
+        "LS",
+        "WebFetch",
+        "WebSearch",
+        "Task",
+        "Agent",
+        "Skill",
+        "SlashCommand",
+        "Monitor",
+        "bash",
+        "WEBFETCH",
+        "multiedit",
+    ] {
+        let launch = init(serde_json::json!(["mcp__vivarium__read_branch", tool]));
+        assert!(!isolated(&launch), "{tool}");
+    }
+    let named = init(serde_json::json!([{"name": "Bash"}]));
+    assert!(!isolated(&named));
+}
+
+#[test]
+fn a_launch_with_a_foreign_mcp_tool_server_or_plugin_is_refused() {
+    assert!(!isolated(&init(serde_json::json!([
+        "mcp__github__create_issue"
+    ]))));
+    let mut other = init(serde_json::json!([]));
+    other["mcp_servers"] = serde_json::json!([
+        {"name": "vivarium", "status": "connected"}, {"name": "github", "status": "connected"}
+    ]);
+    assert!(!isolated(&other));
+    let mut plugin = init(serde_json::json!([]));
+    plugin["plugins"] = serde_json::json!([{"name": "extra", "path": "/x"}]);
+    assert!(!isolated(&plugin));
+}
+
+fn isolated(init: &serde_json::Value) -> bool {
+    matches!(stream::verdict(init.clone()), stream::Init::Ready(_))
 }

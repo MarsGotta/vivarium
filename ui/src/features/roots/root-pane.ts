@@ -15,6 +15,7 @@ import { RootMentions } from './root-mentions';
 import { RootTogether } from './root-together';
 import { ChatStore } from '../../state/chat.store';
 import { RootCanon } from './root-canon';
+import { RootContextChip } from './root-context-chip';
 import { FunctionStrip } from '../story';
 import { RootFill } from './root-fill';
 import { RootMalformed } from './root-malformed';
@@ -25,7 +26,7 @@ import { RootRetired } from './root-retired';
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EditableTitle, FunctionStrip, KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootCanon, RootDecision, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootTogether, RootProseHint, RootRetired],
+  imports: [EditableTitle, FunctionStrip, KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootCanon, RootContextChip, RootDecision, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootTogether, RootProseHint, RootRetired],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })

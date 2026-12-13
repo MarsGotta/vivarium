@@ -597,6 +597,7 @@ impl Record {
             action,
         };
         store.append_review_decision(work.path(), &decision, &proposal.id)?;
+        remember_outcome(store, work, branch, (proposal, &deciding));
         if let (CloseDecision::Accept { edited }, Some(change)) =
             (&deciding.choice, &proposal.voice)
         {
@@ -1121,6 +1122,45 @@ fn check_place_change(change: &Change, phrases: &[String]) -> Result<String, Eng
         ));
     }
     Ok(told.phrase)
+}
+
+/// Writes down that the author accepted, edited or rejected a proposal of the close (proposal:decided).
+fn remember_outcome(
+    store: &mut Store,
+    work: &Directory,
+    branch: &str,
+    (proposal, deciding): (&CloseProposal, &Deciding),
+) {
+    use crate::agent::{Decided, Verdict, decided};
+    let outcome = match &deciding.choice {
+        CloseDecision::Accept { edited: Some(text) } if *text != proposal.replacement => {
+            Decided::Edited
+        }
+        CloseDecision::Accept { .. } => Decided::Accepted,
+        CloseDecision::Reject { .. } => Decided::Rejected,
+    };
+    let label = if proposal.voice.is_some() {
+        "voz".to_owned()
+    } else {
+        serde_json::to_value(proposal.kind)
+            .ok()
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_default()
+    };
+    decided(
+        store,
+        work,
+        &deciding.at,
+        &Verdict {
+            kind: "close",
+            label: &label,
+            outcome,
+            id: &proposal.id,
+            part: Some(branch),
+            quote: &proposal.quote,
+            proposed: &proposal.replacement,
+        },
+    );
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ use vivarium_core::quote;
 
 use super::{Engine, EngineEvent, lock};
 use crate::{
-    EngineError, RootType, SpaceStatus,
+    Duty, EngineError, RootType, SpaceStatus,
     store::{self, Outcome},
 };
 
@@ -185,7 +185,10 @@ impl Engine {
     ) -> Result<TreeReply, EngineError> {
         let kit = self.check_tree_details(&draft.details)?;
         let prompt = tree_prompt(&draft, &question, &kit.root_types)?;
-        let mut reply = self.claude.discuss_tree(prompt).await?;
+        let mut reply = self
+            .claude
+            .discuss_tree(prompt, self.space_tuning(Duty::Chat))
+            .await?;
         reply
             .roots
             .retain(|root| valid_root(&kit.root_types, &root.type_id, &root.name));

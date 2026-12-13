@@ -9,6 +9,7 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use super::{Vivarium, claude, codex, review};
+use crate::agent::Duty;
 use crate::payload::{CodexStatus, ReviewStage};
 use crate::{error::EngineError, store};
 
@@ -91,29 +92,30 @@ async fn run(
         return ReviewStage::McpUnavailable;
     };
     if let Some(codex) = agent.codex() {
-        return with_codex(codex, server, prompt, scope, audit).await;
+        let tuning = agent.tuning(Duty::Presence);
+        return with_codex(codex, server, (prompt, &tuning), scope, audit).await;
     }
     let Some(claude) = agent.claude() else {
         return ReviewStage::Error;
     };
-    review::audited_run_with(
+    let tuning = agent.tuning(Duty::Presence);
+    review::audited_run(
         server,
-        claude,
+        (claude, &tuning),
         prompt,
         &scope.stop,
         audit,
         &|_| {},
         true,
-        claude::FAST,
     )
     .await
 }
 
-/// The same run with Codex, at low effort.
+/// The same run with Codex, with the flags of its duty.
 async fn with_codex(
     codex: &codex::Codex,
     server: super::Running,
-    prompt: &str,
+    (prompt, tuning): (&str, &[String]),
     scope: &Arc<Scope>,
     audit: &Arc<store::ReviewIntegrity>,
 ) -> ReviewStage {
@@ -124,13 +126,7 @@ async fn with_codex(
         CodexStatus::SignedOut | CodexStatus::Expired => return ReviewStage::SignedOut,
     }
     let stage = {
-        let run = codex.check_with(
-            server.address,
-            &server.token,
-            prompt,
-            &scope.stop,
-            Some("low"),
-        );
+        let run = codex.check(server.address, &server.token, prompt, tuning, &scope.stop);
         tokio::pin!(run);
         tokio::select! {
             biased;

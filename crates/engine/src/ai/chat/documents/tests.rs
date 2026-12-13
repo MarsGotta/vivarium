@@ -57,6 +57,8 @@ impl Fixture {
                 branch_proposals: Vec::new(),
                 selection: None,
                 anchor: None,
+                sent: None,
+                prepare: false,
             }],
         };
         Ok(Self {
@@ -234,6 +236,8 @@ fn root_conversation(proposal: &ChatProposal) -> Conversation {
             branch_proposals: Vec::new(),
             selection: None,
             anchor: None,
+            sent: None,
+            prepare: false,
         }],
     }
 }

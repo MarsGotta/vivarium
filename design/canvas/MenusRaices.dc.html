@@ -17,12 +17,12 @@ body{margin:0;background:var(--vv-window)}
 a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 24px}
 .st-cell{display:flex;flex-direction:column;gap:10px}
-.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:380px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:20px}
+.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:470px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:20px}
 .st-trigger{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;background:var(--vv-sunk-2);font-size:13px;font-weight:500}
 .st-dialog{background:var(--vv-raised);border-radius:14px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.08),0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);padding:18px;display:flex;flex-direction:column;gap:12px}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1520px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 1700px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Desplegables · P6, P12, P13</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Menús de raíces y mapa</h1>
@@ -52,6 +52,11 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <div class="vv-sep"></div>
         <div class="vv-mi" role="menuitem">Ver en el mapa</div>
         <div class="vv-mi" role="menuitem">Preguntar a la IA sobre Theo</div>
+        <div class="vv-sep"></div>
+        <div class="vv-menu-label">Contexto del equipo</div>
+        <div class="vv-mi" role="menuitemradio" aria-checked="false"><span class="vv-mi-check"></span>Siempre<span class="vv-mi-key">Va en cada turno</span></div>
+        <div class="vv-mi" role="menuitemradio" aria-checked="true"><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Cuando se menciona<span class="vv-mi-key">Solo si la parte lo nombra</span></div>
+        <div class="vv-mi" role="menuitemradio" aria-checked="false"><span class="vv-mi-check"></span>Nunca<span class="vv-mi-key">No se envía nunca</span></div>
         <div class="vv-sep"></div>
         <div class="vv-mi vv-mi-danger" role="menuitem">Marcar como obsoleta…</div>
         <div class="vv-mi vv-mi-danger" role="menuitem">Eliminar…</div>
@@ -111,7 +116,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1520}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Memoria del equipo</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:760px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:20px}
+.st-settings{background:var(--vv-paper);padding:24px 28px;height:auto;min-height:420px;gap:14px}
+.st-h{margin:0;font-size:17px;font-weight:600}
+.mp{width:340px;max-width:100%;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border:1px solid var(--vv-line);border-radius:8px;background:var(--vv-window);overflow:hidden;font-size:var(--vv-text-ui);line-height:var(--vv-s5)}
+.mp-bar{display:flex;align-items:center;gap:var(--vv-s2);padding:var(--vv-s2) var(--vv-s3)}
+.mp-title{margin:0;font-size:var(--vv-text-ui);font-weight:600}
+.mp-body{display:flex;flex-direction:column;gap:var(--vv-s5);padding:var(--vv-s2) var(--vv-s4) var(--vv-s5);color:var(--vv-ink-2);overflow:hidden}
+.mp-sec{display:flex;flex-direction:column;gap:var(--vv-s2)}
+.mp-sec h3{margin:0}
+.mp-piece{display:flex;align-items:center;justify-content:space-between;gap:var(--vv-s3)}
+.mp-about{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mp-name{font-weight:600;color:var(--vv-ink)}
+.mp-cut{font-size:var(--vv-text-sm);color:var(--vv-ink-2)}
+.mp-where{margin:0;padding:var(--vv-s3);background:var(--vv-sunk);border-radius:var(--vv-r-sm);color:var(--vv-ink-2);font:inherit;font-size:var(--vv-text-sm);white-space:pre-wrap}
+.mp-text{margin:0;padding:var(--vv-s3);background:var(--vv-sunk);border-radius:var(--vv-r-sm);color:var(--vv-ink);font:inherit;white-space:pre-wrap}
+.mp-actions{display:flex;flex-wrap:wrap;gap:var(--vv-s2)}
+.mp-settings{max-width:760px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1900px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Fase 1 · capa del equipo</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Memoria del equipo</h1>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Se abre desde el botón del cerebro en la cabecera del chat, y desde Ajustes. Enseña lo que el equipo recibe antes de cada mensaje, con su tamaño frente al límite y de dónde viene, y deja escribir esos textos y borrar recuerdos. Nunca cuenta, mide ni presiona.</p>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Desde el chat · lo que recibe el equipo y lo que se envió</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body"><p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p><div class="mp-piece"><div class="mp-about"><span class="mp-name">Por revisar</span><span class="vv-meta">Tienes dos cosas por revisar cuando quieras.</span></div><ki-button variant="quaternary" size="xs">Abrir</ki-button></div><div class="mp-sec"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Preparar el equipo</span></div><ki-button variant="secondary" size="xs">Preparar el equipo</ki-button></div><p class="vv-meta" style="margin: 0;">El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabajas contigo.</p></div><div class="mp-sec"><h3 class="vv-eyebrow">Lo que recibe el equipo</h3><div class="mp-piece"><div class="mp-about"><span class="mp-name">Identidad del equipo</span><span class="vv-meta">Vivarium · 738 de 2500 caracteres</span></div><ki-button variant="quaternary" size="xs">Escribir</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre ti</span><span class="vv-meta">Tu espacio · 240 de 100 caracteres</span><span class="mp-cut">Recortado: se envían los primeros 100 de 240 caracteres.</span></div><ki-button variant="quaternary" size="xs">Editar</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre esta obra</span><span class="vv-meta">Esta obra · 31 de 2500 caracteres</span></div><ki-button variant="quaternary" size="xs">Editar</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Recuerdos de tu espacio</span><span class="vv-meta">Tu espacio · 48 de 2500 caracteres</span></div></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Recuerdos de esta obra</span><span class="vv-meta">Esta obra · Sin escribir</span></div></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Tus skills</span><span class="vv-meta">Tu espacio · 612 de 1500 caracteres</span></div></div></div><div class="mp-sec"><h3 class="vv-eyebrow">Lo que se envió en el último mensaje</h3><div class="mp-piece"><div class="mp-about"><span class="mp-name">Identidad del equipo</span><span class="vv-meta">738 de 2500 caracteres</span></div></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre ti</span><span class="vv-meta">100 de 100 caracteres</span><span class="mp-cut">Recortado: se envían los primeros 100 de 240 caracteres.</span></div></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre esta obra</span><span class="vv-meta">31 de 2500 caracteres</span></div></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Dónde estás</span><span class="vv-meta">412 de 3000 caracteres</span></div></div><span class="vv-meta">Dónde estás, tal como se envió</span><pre class="mp-where">Where you are, worked out by Vivarium for this message:
+- Work: tidewater
+- Branch: Parte (II) (id branches/ep3/ch-05/part-2.md, part, draft)
+- Open panel: chat
+- Open threads of the story: La señal del faro (planted in Parte (I))
+- Roots this part names: Iris; Nora; La campana</pre></div></div></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Desde el chat · recuerdos guardados</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body"><p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p><div class="mp-sec"><h3 class="vv-eyebrow">Recuerdos</h3><span class="vv-meta">Acuerdos y preferencias que guardas. Solo tú los borras.</span><div class="mp-piece"><div class="mp-about"><span class="mp-name">Cierre con gesto</span><span class="vv-meta">Tu espacio · Acuerdo</span></div><ki-button variant="quaternary" size="xs">Abrir</ki-button></div>
+<div class="mp-piece"><div class="mp-about"><span class="mp-name">El faro nunca se enciende</span><span class="vv-meta">Esta obra · Descartado · Ya no vale</span></div><ki-button variant="quaternary" size="xs">Abrir</ki-button></div></div></div></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Escribir un texto para el equipo</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body" style="gap: var(--vv-s3);"><h3 style="margin: 0; font-size: var(--vv-text-ui); font-weight: 600; color: var(--vv-ink);">Sobre esta obra</h3>
+<p class="vv-meta" style="margin: 0;">Lo que el equipo debe saber de esta obra. Se suma a lo demás.</p>
+<p class="vv-meta" style="margin: 0;">Este texto es tuyo y está en tu carpeta. Se envían los primeros 2500 caracteres.</p>
+<ki-textarea label="Texto de «Sobre esta obra»" rows="14" value="En esta novela Iris no miente y Nora calla."></ki-textarea>
+<div class="mp-actions"><ki-button variant="primary" size="sm">Guardar</ki-button><ki-button variant="quaternary" size="sm">Cancelar</ki-button></div></div></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Identidad · el archivo cambió fuera de Vivarium</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body" style="gap: var(--vv-s3);"><h3 style="margin: 0; font-size: var(--vv-text-ui); font-weight: 600; color: var(--vv-ink);">Identidad del equipo</h3>
+<p class="vv-meta" style="margin: 0;">Quién es el equipo, cómo habla y qué no hace nunca. Lo tuyo sustituye a lo de serie.</p>
+<p class="vv-meta" style="margin: 0;">Ahora es el texto de serie de Vivarium. Al guardar, tu texto lo sustituye. Se envían los primeros 2500 caracteres.</p>
+<ki-textarea label="Texto de «Identidad del equipo»" rows="14" value="# El equipo editorial&#10;&#10;Sois el equipo editorial de una autora que escribe con Vivarium. Trabajáis a su lado, con calma, en español de España."></ki-textarea>
+<p class="vv-meta" role="status" style="margin: 0;">El archivo cambió fuera de Vivarium mientras lo editabas. No se ha guardado nada: vuelve a abrirlo.</p>
+<div class="mp-actions"><ki-button variant="primary" size="sm">Guardar</ki-button><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="quaternary" size="sm">Volver al texto de serie</ki-button></div></div></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Un recuerdo abierto · borrar con pregunta</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body" style="gap: var(--vv-s3);"><span class="vv-meta">Tu espacio</span>
+<pre class="mp-text">---
+type: agreement
+status: accepted
+modified: 2026-12-12
+---
+Cerrar las escenas con un gesto, no con una idea.</pre>
+<p style="margin: 0; color: var(--vv-ink);" role="status">¿Borrar este recuerdo? Solo tú puedes hacerlo; las versiones de tu carpeta lo conservan.</p>
+<div class="mp-actions"><ki-button variant="primary" size="sm">Borrar el recuerdo</ki-button><ki-button variant="quaternary" size="sm">Conservarlo</ki-button></div></div></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Una obra recién empezada · y un aviso sobre un archivo</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body"><p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p><ki-alert tone="warning">.vivarium/agent/settings.json (Tu espacio) no se puede usar tal como está, así que el equipo sigue con los valores de serie. No se ha tocado el archivo.</ki-alert><div class="mp-sec"><h3 class="vv-eyebrow">Lo que recibe el equipo</h3><div class="mp-piece"><div class="mp-about"><span class="mp-name">Identidad del equipo</span><span class="vv-meta">Vivarium · 738 de 2500 caracteres</span></div><ki-button variant="quaternary" size="xs">Escribir</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre ti</span><span class="vv-meta">Tu espacio · Sin escribir</span></div><ki-button variant="quaternary" size="xs">Escribir</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre esta obra</span><span class="vv-meta">Esta obra · Sin escribir</span></div><ki-button variant="quaternary" size="xs">Escribir</ki-button></div></div><div class="mp-sec"><h3 class="vv-eyebrow">Lo que se envió en el último mensaje</h3><p class="vv-meta" style="margin: 0;">Todavía no has enviado ningún mensaje en esta obra.</p></div><div class="mp-sec"><h3 class="vv-eyebrow">Recuerdos</h3><span class="vv-meta">Acuerdos y preferencias que guardas. Solo tú los borras.</span><p class="vv-meta" style="margin: 0;">Todavía no hay recuerdos guardados.</p></div></div></div>
+    </div></div>
+
+    <div class="st-cell" style="grid-column: 1 / -1;"><p class="vv-eyebrow">Ajustes · Memoria del equipo (sin obra abierta: solo la capa del espacio)</p><div class="st-frame st-settings">
+      <h2 class="st-h">Memoria del equipo</h2>
+      <div class="mp-body mp-settings" style="padding: 0; gap: var(--vv-s5); overflow: visible;">
+        <p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje, en todas tus obras. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p>
+        <div class="mp-sec"><h3 class="vv-eyebrow">Lo que recibe el equipo</h3><div class="mp-piece"><div class="mp-about"><span class="mp-name">Identidad del equipo</span><span class="vv-meta">Tu espacio · 738 de 2500 caracteres</span></div><ki-button variant="quaternary" size="xs">Editar</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre ti</span><span class="vv-meta">Tu espacio · 240 de 2500 caracteres</span></div><ki-button variant="quaternary" size="xs">Editar</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Recuerdos de tu espacio</span><span class="vv-meta">Tu espacio · 48 de 2500 caracteres</span></div></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Tus skills</span><span class="vv-meta">Tu espacio · 612 de 1500 caracteres</span></div></div></div>
+        <div class="mp-sec"><h3 class="vv-eyebrow">Recuerdos</h3><span class="vv-meta">Acuerdos y preferencias que guardas. Solo tú los borras.</span><div class="mp-piece"><div class="mp-about"><span class="mp-name">Cierre con gesto</span><span class="vv-meta">Tu espacio · Acuerdo</span></div><ki-button variant="quaternary" size="xs">Abrir</ki-button></div></div>
+      </div>
+    </div></div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

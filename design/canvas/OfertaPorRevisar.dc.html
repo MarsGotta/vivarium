@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Aviso de «Por revisar» y preparar el equipo</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:520px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:20px}
+.mp{width:380px;max-width:100%;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border:1px solid var(--vv-line);border-radius:8px;background:var(--vv-window);overflow:hidden;font-size:var(--vv-text-ui);line-height:var(--vv-s5)}
+.mp-bar{display:flex;align-items:center;gap:var(--vv-s2);padding:var(--vv-s2) var(--vv-s3)}
+.mp-title{margin:0;font-size:var(--vv-text-ui);font-weight:600}
+.mp-body{display:flex;flex-direction:column;gap:var(--vv-s4);padding:var(--vv-s2) var(--vv-s4) var(--vv-s5);color:var(--vv-ink-2);overflow:hidden}
+.mp-sec{display:flex;flex-direction:column;gap:var(--vv-s2)}
+.mp-sec h3{margin:0}
+.mp-piece{display:flex;align-items:center;justify-content:space-between;gap:var(--vv-s3)}
+.mp-about{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mp-name{font-weight:600;color:var(--vv-ink)}
+.mp-actions{display:flex;flex-wrap:wrap;gap:var(--vv-s2)}
+.tr-card{display:flex;flex-direction:column;gap:var(--vv-s2);padding:var(--vv-s3);border:1px solid var(--vv-line);border-radius:var(--vv-r-sm);background:var(--vv-raised)}
+.tr-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--vv-s2)}
+.tr-title{font-weight:600;color:var(--vv-ink)}
+.tr-label{margin:0;font-size:var(--vv-text-sm);color:var(--vv-ink-3)}
+.tr-block{margin:0;padding:var(--vv-s3);background:var(--vv-sunk);border-radius:var(--vv-r-sm);font:inherit;white-space:pre-wrap;color:var(--vv-ink)}
+.tr-block-quiet{color:var(--vv-ink-2)}
+.tr-stale{opacity:.78}
+.tr-wide{width:100%}
+.tr-actions{display:flex;flex-wrap:wrap;gap:var(--vv-s2);margin-top:var(--vv-s1)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1500px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Fase 2 · memoria propuesta</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Por revisar: el aviso y la entrada en la memoria</h1>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Al terminar una conversación o al cerrar una parte, el motor ofrece la bandeja una sola vez y con calma: una frase, «Abrir» y «Luego». La memoria del equipo lleva la entrada «Por revisar» (el número va solo dentro de la frase, nunca como insignia) y la acción «Preparar el equipo», que arranca un turno de chat que lee tu AGENTS.md, tu voz y tu práctica.</p>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Al terminar una conversación · el aviso, una sola vez</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver</ki-button><h2 class="mp-title">Chat</h2></div><div class="mp-body"><span class="vv-meta">Conversación cerrada · Parte (II)</span><div class="tr-card" role="status" style="gap: var(--vv-s3);"><span style="color: var(--vv-ink);">Tienes dos cosas por revisar cuando quieras.</span><div class="tr-actions" style="margin-top: 0;"><ki-button variant="primary" size="xs">Abrir</ki-button><ki-button variant="quaternary" size="xs">Luego</ki-button></div></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Al cerrar una parte · el mismo aviso, con calma</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><h2 class="mp-title">Cierre de Parte (II)</h2></div><div class="mp-body"><p style="margin: 0;">Parte cerrada. Tu versión queda guardada.</p><div class="tr-card" role="status" style="gap: var(--vv-s3);"><span style="color: var(--vv-ink);">Tienes dos cosas por revisar cuando quieras.</span><div class="tr-actions" style="margin-top: 0;"><ki-button variant="primary" size="xs">Abrir</ki-button><ki-button variant="quaternary" size="xs">Luego</ki-button></div></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Memoria del equipo · con propuestas esperando</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body"><p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p><div class="mp-piece"><div class="mp-about"><span class="mp-name">Por revisar</span><span class="vv-meta">Tienes dos cosas por revisar cuando quieras.</span></div><ki-button variant="quaternary" size="xs">Abrir</ki-button></div><div class="mp-sec"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Preparar el equipo</span></div><ki-button variant="secondary" size="xs">Preparar el equipo</ki-button></div><p class="vv-meta" style="margin: 0;">El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabajas contigo.</p></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Memoria del equipo · sin nada por revisar</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body"><p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p><div class="mp-piece"><div class="mp-about"><span class="mp-name">Por revisar</span><span class="vv-meta">No hay nada por revisar.</span></div><ki-button variant="quaternary" size="xs">Abrir</ki-button></div><div class="mp-sec"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Preparar el equipo</span></div><ki-button variant="secondary" size="xs">Preparar el equipo</ki-button></div><p class="vv-meta" style="margin: 0;">El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabajas contigo.</p></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Preparar el equipo · en marcha</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body"><p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p><div class="mp-piece"><div class="mp-about"><span class="mp-name">Por revisar</span><span class="vv-meta">No hay nada por revisar.</span></div><ki-button variant="quaternary" size="xs">Abrir</ki-button></div><div class="mp-sec"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Preparar el equipo</span><span class="vv-meta">Preparando…</span></div><ki-progress indeterminate shape="circular" size="sm" aria-label="Preparando el equipo"></ki-progress></div><p class="vv-meta" style="margin: 0;">El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabajas contigo.</p></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Preparar el equipo · terminado: las propuestas están en «Por revisar»</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body"><p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p><p class="vv-meta" role="status" style="margin: 0;">El equipo ha dejado dos propuestas en «Por revisar»: su identidad y cómo trabajas contigo. Nada cambia hasta que las aceptes.</p><div class="mp-piece"><div class="mp-about"><span class="mp-name">Por revisar</span><span class="vv-meta">Tienes dos cosas por revisar cuando quieras.</span></div><ki-button variant="quaternary" size="xs">Abrir</ki-button></div><div class="mp-sec"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Preparar el equipo</span></div><ki-button variant="secondary" size="xs">Preparar el equipo</ki-button></div><p class="vv-meta" style="margin: 0;">El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabajas contigo.</p></div></div></div>
+    </div></div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

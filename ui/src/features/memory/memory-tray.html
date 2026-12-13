@@ -1,0 +1,19 @@
+<div class="body">
+  @if (!tray.loaded()) {
+    <p class="vv-meta" role="status">{{ copy.loading }}</p>
+  } @else if (tray.failed() && !tray.items().length) {
+    <p class="vv-meta" role="status">{{ copy.failed }}
+      <ki-button variant="secondary" size="xs" (click)="tray.refresh()">{{ copy.retry }}</ki-button>
+    </p>
+  } @else if (!tray.items().length) {
+    <p class="vv-meta" role="status">{{ copy.empty }}</p>
+  } @else {
+    <p class="intro">{{ copy.intro }}</p>
+    @for (item of tray.items(); track item.id) {
+      <vv-tray-card [item]="item" />
+    }
+    @if (tray.issue()) {
+      <p class="vv-meta" role="status">{{ copy.decideFailed }}</p>
+    }
+  }
+</div>

@@ -1268,6 +1268,40 @@ pub struct RootView {
     pub fault: Option<crate::roots::RootFault>,
     /// The day the author confirmed the root, when they did.
     pub verified_at: Option<String>,
+    /// How the root goes to the editorial team in a chat turn.
+    pub context: RootContext,
+}
+
+/// How a root goes to the editorial team: in every turn, only when the open part names it (the
+/// default), or never.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum RootContext {
+    Always,
+    Detected,
+    Never,
+}
+
+impl RootContext {
+    /// What a root's header says, with the default for anything else.
+    #[must_use]
+    pub fn of(word: &str) -> Self {
+        match word {
+            "always" => Self::Always,
+            "never" => Self::Never,
+            _ => Self::Detected,
+        }
+    }
+
+    /// The word the header holds.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Always => "always",
+            Self::Detected => "detected",
+            Self::Never => "never",
+        }
+    }
 }
 
 /// One field edited by the author.

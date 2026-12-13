@@ -1,0 +1,28 @@
+@let editing = tray.editing();
+@let one = item();
+<article class="card" [class.stale]="one.stale" [attr.aria-label]="title()">
+  <div class="head">
+    <ki-badge size="xs">{{ chip() }}</ki-badge>
+    <ki-badge size="xs" [tone]="tone()">{{ copy.operations[one.operation] }}</ki-badge>
+    <span class="name">{{ title() }}</span>
+  </div>
+  @if (editing?.id === one.id) {
+    <ki-textarea #field class="field" spellcheck="false" [label]="label()" [rows]="6" [value]="editing?.text ?? ''" (input)="tray.type(field.value ?? '')" />
+  } @else {
+    @if (one.current !== null) {
+      <p class="label">{{ copy.current }}</p>
+      <pre class="block quiet">{{ one.current }}</pre>
+    }
+    @if (one.operation !== 'invalidate') {
+      <p class="label">{{ copy.proposes }}</p>
+      <pre class="block">{{ one.text }}</pre>
+    }
+    @if (note(); as text) { <p class="vv-meta">{{ text }}</p> }
+    @if (one.fromArchive) {
+      <div class="head"><ki-badge size="xs" tone="warning">{{ copy.fromArchive }}</ki-badge></div>
+    }
+    @if (one.stale) { <p class="vv-meta" role="status">{{ copy.stale }}</p> }
+  }
+  <span class="vv-meta">{{ source() }}</span>
+  <vv-tray-actions [item]="one" />
+</article>

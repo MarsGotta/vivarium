@@ -1,0 +1,7 @@
+<div class="vv-sep"></div>
+<div class="vv-menu-label">{{ copy.menuLabel }}</div>
+@for (kind of contexts; track kind) {
+  <button type="button" class="vv-mi" role="menuitemradio" [attr.aria-checked]="current() === kind" [attr.data-context]="kind" (click)="chosen.emit(kind)">
+    <span class="vv-mi-check">@if (current() === kind) { <ki-icon name="check" aria-hidden="true" /> }</span>{{ copy[kind] }}<span class="vv-mi-key">{{ copy.hints[kind] }}</span>
+  </button>
+}

@@ -18,6 +18,7 @@
           @if (badge(); as status) {
             <ki-badge size="xs" [tone]="status === copy.firm ? 'success' : 'neutral'">{{ status }}</ki-badge>
           }
+          <vv-root-context-chip />
         </div>
         @if (roots.draft()) {
           <form (submit)="create($event)">

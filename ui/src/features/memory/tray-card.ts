@@ -1,0 +1,34 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { KiBadge, KiTextarea } from '@kimen/angular';
+import { es, fill } from '../../copy/es';
+import type { TrayItem } from '../../engine/bindings';
+import { chipOf, sourceText, titleOf } from '../../rules/tray';
+import { ChatStore } from '../../state/chat.store';
+import { TrayStore } from '../../state/tray.store';
+import { TrayActions } from './tray-actions';
+
+/** One proposal of the tray: what it is, what it says now and what it would say, and where the idea came from. */
+@Component({
+  selector: 'vv-tray-card',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KiBadge, KiTextarea, TrayActions],
+  templateUrl: './tray-card.html',
+  styleUrl: './tray-card.css',
+})
+export class TrayCard {
+  protected readonly tray = inject(TrayStore);
+  private readonly chat = inject(ChatStore);
+  protected readonly copy = es.tray;
+  readonly item = input.required<TrayItem>();
+  protected readonly chip = computed(() => this.copy.kinds[chipOf(this.item())]);
+  protected readonly title = computed(() => titleOf(this.item()));
+  protected readonly tone = computed(() => (this.item().operation === 'invalidate' ? 'warning' : 'neutral'));
+  protected readonly source = computed(() => sourceText(this.item(), this.chat.rows()));
+  protected readonly label = computed(() => fill(this.copy.editLabel, { title: this.title() }));
+  /** The note a proposal needs beside its text, when the kind of change has one. */
+  protected readonly note = computed(() => {
+    const item = this.item();
+    if (item.operation === 'invalidate') return this.copy.invalidateNote;
+    return item.kind === 'skill' ? this.copy.skillNote : null;
+  });
+}

@@ -8,8 +8,8 @@ use super::RootFault;
 use crate::engine::{blocks_of, edit, refused};
 use crate::error::EngineError;
 use crate::payload::{
-    RootCatalogue, RootCell, RootEdits, RootField, RootFieldEdit, RootRecordEdit, RootSummary,
-    RootType, RootValue, RootView,
+    RootCatalogue, RootCell, RootContext, RootEdits, RootField, RootFieldEdit, RootRecordEdit,
+    RootSummary, RootType, RootValue, RootView,
 };
 use crate::store::{self, Store};
 
@@ -104,6 +104,9 @@ impl OpenRoot {
             unreadable,
             fault,
             verified_at: header.as_ref().and_then(verified_at),
+            context: header.as_ref().map_or(RootContext::Detected, |header| {
+                RootContext::of(header.context())
+            }),
         }
     }
 

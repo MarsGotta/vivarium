@@ -53,6 +53,7 @@ export class Engine {
   readonly conversations = client.conversations;
   readonly startChat = client.startChat;
   readonly stopChat = client.stopChat;
+  readonly closeChat = client.closeChat;
   readonly decideChat = client.decideChat;
   readonly undoProposal = client.undoProposal;
   readonly onChatUpdated = client.onChatUpdated;
@@ -237,6 +238,18 @@ export class Engine {
   readonly textSettings = client.textSettings;
   readonly onTextChanged = client.onTextChanged;
   readonly layoutSettings = client.layoutSettings;
+  readonly agentContext = client.agentContext;
+  readonly tray = client.tray;
+  readonly decideTray = client.decideTray;
+  readonly onTrayChanged = client.onTrayChanged;
+  readonly onTrayOffered = client.onTrayOffered;
+  readonly setRootContext = client.setRootContext;
+  readonly agentDocument = client.agentDocument;
+  readonly saveAgentDocument = client.saveAgentDocument;
+  readonly agentMemory = client.agentMemory;
+  readonly deleteAgentMemory = client.deleteAgentMemory;
+  readonly agentModels = client.agentModels;
+  readonly chooseAgentModel = client.chooseAgentModel;
   readonly skills = client.skills;
   readonly setSkillMode = client.setSkillMode;
   readonly spaceFolder = client.spaceFolder;

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Contexto del equipo en las raíces</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:420px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:20px}
+.mp{width:380px;max-width:100%;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border:1px solid var(--vv-line);border-radius:8px;background:var(--vv-window);overflow:hidden;font-size:var(--vv-text-ui);line-height:var(--vv-s5)}
+.mp-bar{display:flex;align-items:center;gap:var(--vv-s2);padding:var(--vv-s2) var(--vv-s3)}
+.mp-title{margin:0;font-size:var(--vv-text-ui);font-weight:600}
+.mp-body{display:flex;flex-direction:column;gap:var(--vv-s4);padding:var(--vv-s2) var(--vv-s4) var(--vv-s5);color:var(--vv-ink-2);overflow:hidden}
+.mp-sec{display:flex;flex-direction:column;gap:var(--vv-s2)}
+.mp-sec h3{margin:0}
+.mp-piece{display:flex;align-items:center;justify-content:space-between;gap:var(--vv-s3)}
+.mp-about{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mp-name{font-weight:600;color:var(--vv-ink)}
+.mp-actions{display:flex;flex-wrap:wrap;gap:var(--vv-s2)}
+.tr-card{display:flex;flex-direction:column;gap:var(--vv-s2);padding:var(--vv-s3);border:1px solid var(--vv-line);border-radius:var(--vv-r-sm);background:var(--vv-raised)}
+.tr-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--vv-s2)}
+.tr-title{font-weight:600;color:var(--vv-ink)}
+.tr-label{margin:0;font-size:var(--vv-text-sm);color:var(--vv-ink-3)}
+.tr-block{margin:0;padding:var(--vv-s3);background:var(--vv-sunk);border-radius:var(--vv-r-sm);font:inherit;white-space:pre-wrap;color:var(--vv-ink)}
+.tr-block-quiet{color:var(--vv-ink-2)}
+.tr-stale{opacity:.78}
+.tr-wide{width:100%}
+.tr-actions{display:flex;flex-wrap:wrap;gap:var(--vv-s2);margin-top:var(--vv-s1)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1100px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Fase 2 · estados de contexto</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Contexto del equipo en una raíz</h1>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Cada raíz puede decir si va al equipo en cada turno (siempre), solo cuando la parte la nombra (lo normal) o nunca. Se cambia desde el menú de la raíz y se guarda en su cabecera como «x-vivarium-context». Solo el estado que no es el normal enseña una etiqueta.</p>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Menú de una raíz · «Cuando se menciona» (lo normal)</p><div class="st-frame">
+      <span class="vv-row" style="background: var(--vv-sunk); max-width: 340px; gap: 8px;"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Iris</span><div style="margin-left: 40px;"><div class="vv-menu" role="menu" style="width: 280px;">
+<div class="vv-mi" role="menuitem">Abrir</div>
+<div class="vv-mi" role="menuitem">Renombrar…</div>
+<div class="vv-sep"></div>
+<div class="vv-menu-label">Contexto del equipo</div>
+<div class="vv-mi" role="menuitemradio" aria-checked="false"><span class="vv-mi-check"></span>Siempre<span class="vv-mi-key">Va en cada turno</span></div>
+<div class="vv-mi" role="menuitemradio" aria-checked="true" data-active><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Cuando se menciona<span class="vv-mi-key">Solo si la parte lo nombra</span></div>
+<div class="vv-mi" role="menuitemradio" aria-checked="false"><span class="vv-mi-check"></span>Nunca<span class="vv-mi-key">No se envía nunca</span></div>
+</div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">«Siempre» · la raíz va en cada turno</p><div class="st-frame">
+      <span class="vv-row" style="background: var(--vv-sunk); max-width: 340px; gap: 8px;"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Iris<ki-badge size="xs">Contexto: siempre</ki-badge></span><div style="margin-left: 40px;"><div class="vv-menu" role="menu" style="width: 280px;">
+<div class="vv-mi" role="menuitem">Abrir</div>
+<div class="vv-mi" role="menuitem">Renombrar…</div>
+<div class="vv-sep"></div>
+<div class="vv-menu-label">Contexto del equipo</div>
+<div class="vv-mi" role="menuitemradio" aria-checked="true" data-active><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Siempre<span class="vv-mi-key">Va en cada turno</span></div>
+<div class="vv-mi" role="menuitemradio" aria-checked="false"><span class="vv-mi-check"></span>Cuando se menciona<span class="vv-mi-key">Solo si la parte lo nombra</span></div>
+<div class="vv-mi" role="menuitemradio" aria-checked="false"><span class="vv-mi-check"></span>Nunca<span class="vv-mi-key">No se envía nunca</span></div>
+</div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">«Nunca» · la raíz no se envía</p><div class="st-frame">
+      <span class="vv-row" style="background: var(--vv-sunk); max-width: 340px; gap: 8px;"><ki-icon name="user" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>Iris<ki-badge size="xs">Contexto: nunca</ki-badge></span><div style="margin-left: 40px;"><div class="vv-menu" role="menu" style="width: 280px;">
+<div class="vv-mi" role="menuitem">Abrir</div>
+<div class="vv-mi" role="menuitem">Renombrar…</div>
+<div class="vv-sep"></div>
+<div class="vv-menu-label">Contexto del equipo</div>
+<div class="vv-mi" role="menuitemradio" aria-checked="false"><span class="vv-mi-check"></span>Siempre<span class="vv-mi-key">Va en cada turno</span></div>
+<div class="vv-mi" role="menuitemradio" aria-checked="false"><span class="vv-mi-check"></span>Cuando se menciona<span class="vv-mi-key">Solo si la parte lo nombra</span></div>
+<div class="vv-mi" role="menuitemradio" aria-checked="true" data-active><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Nunca<span class="vv-mi-key">No se envía nunca</span></div>
+</div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Cabecera de la raíz · estado distinto del normal</p><div class="st-frame">
+      <div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="user" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><p class="vv-eyebrow">Personaje</p><ki-badge size="xs" tone="success">Firme</ki-badge><ki-badge size="xs">Contexto: siempre</ki-badge></div><h3 style="margin: 0; font-size: 17px; font-weight: 600;">Iris</h3><p class="vv-meta" style="margin: 0;">Va en «dónde estás» de cada turno, dentro del límite. Cuando el estado es «Cuando se menciona» no se muestra ninguna etiqueta.</p><div style="display: flex; align-items: center; gap: 8px;"><ki-icon name="user" style="width: 14px; height: 14px; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon><p class="vv-eyebrow">Personaje</p><ki-badge size="xs" tone="success">Firme</ki-badge><ki-badge size="xs">Contexto: nunca</ki-badge></div><h3 style="margin: 0; font-size: 17px; font-weight: 600;">Nora Vance</h3><p class="vv-meta" style="margin: 0;">No se envía al equipo, ni aunque la parte la nombre.</p>
+    </div></div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

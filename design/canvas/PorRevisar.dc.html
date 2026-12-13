@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Por revisar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:820px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:20px}
+.mp{width:380px;max-width:100%;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border:1px solid var(--vv-line);border-radius:8px;background:var(--vv-window);overflow:hidden;font-size:var(--vv-text-ui);line-height:var(--vv-s5)}
+.mp-bar{display:flex;align-items:center;gap:var(--vv-s2);padding:var(--vv-s2) var(--vv-s3)}
+.mp-title{margin:0;font-size:var(--vv-text-ui);font-weight:600}
+.mp-body{display:flex;flex-direction:column;gap:var(--vv-s4);padding:var(--vv-s2) var(--vv-s4) var(--vv-s5);color:var(--vv-ink-2);overflow:hidden}
+.mp-sec{display:flex;flex-direction:column;gap:var(--vv-s2)}
+.mp-sec h3{margin:0}
+.mp-piece{display:flex;align-items:center;justify-content:space-between;gap:var(--vv-s3)}
+.mp-about{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mp-name{font-weight:600;color:var(--vv-ink)}
+.mp-actions{display:flex;flex-wrap:wrap;gap:var(--vv-s2)}
+.tr-card{display:flex;flex-direction:column;gap:var(--vv-s2);padding:var(--vv-s3);border:1px solid var(--vv-line);border-radius:var(--vv-r-sm);background:var(--vv-raised)}
+.tr-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--vv-s2)}
+.tr-title{font-weight:600;color:var(--vv-ink)}
+.tr-label{margin:0;font-size:var(--vv-text-sm);color:var(--vv-ink-3)}
+.tr-block{margin:0;padding:var(--vv-s3);background:var(--vv-sunk);border-radius:var(--vv-r-sm);font:inherit;white-space:pre-wrap;color:var(--vv-ink)}
+.tr-block-quiet{color:var(--vv-ink-2)}
+.tr-stale{opacity:.78}
+.tr-wide{width:100%}
+.tr-actions{display:flex;flex-wrap:wrap;gap:var(--vv-s2);margin-top:var(--vv-s1)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 2900px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Fase 2 · memoria propuesta</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Por revisar</h1>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Las propuestas de memoria y de habilidades no interrumpen el chat: se acumulan aquí y las abres cuando quieres, desde el chat y desde la memoria del equipo. Cada una dice de dónde viene y qué cambiaría; aceptar, editar y aceptar o rechazar es siempre decisión tuya. Una propuesta cuya entrada ha cambiado caduca y no se aplica. Nunca cuenta, mide ni presiona.</p>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Recuerdo nuevo y recuerdo que cambia</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver a la memoria</ki-button><h2 class="mp-title">Por revisar</h2></div><div class="mp-body"><p style="margin: 0;">Lo que el equipo te ha propuesto. Nada cambia hasta que tú lo aceptas.</p><div class="tr-card"><div class="tr-head"><ki-badge size="xs">Recuerdo</ki-badge><ki-badge size="xs" tone="neutral">Nuevo</ki-badge><span class="tr-title">Cierre con gesto</span></div><p class="tr-label">Propone</p><pre class="tr-block">Cerrar las escenas con un gesto, no con una idea.</pre><span class="vv-meta">De la conversación del 12 dic · turno 14</span><div class="tr-actions"><ki-button variant="primary" size="sm">Aceptar</ki-button><ki-button variant="quaternary" size="sm">Editar y aceptar</ki-button><ki-button variant="quaternary" size="sm">Rechazar</ki-button></div></div><div class="tr-card"><div class="tr-head"><ki-badge size="xs">Recuerdo</ki-badge><ki-badge size="xs" tone="neutral">Cambio</ki-badge><span class="tr-title">Cuatro intervenciones como mucho</span></div><p class="tr-label">Ahora dice</p><pre class="tr-block tr-block-quiet">Al revisar una parte, dime primero qué arco mueve.</pre><p class="tr-label">Propone</p><pre class="tr-block">Al revisar una parte, dime primero qué arco mueve y después, como mucho, cuatro intervenciones.</pre><span class="vv-meta">De la conversación del 12 dic · turno 14</span><div class="tr-actions"><ki-button variant="primary" size="sm">Aceptar</ki-button><ki-button variant="quaternary" size="sm">Editar y aceptar</ki-button><ki-button variant="quaternary" size="sm">Rechazar</ki-button></div></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Dejar de valer y habilidad</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver a la memoria</ki-button><h2 class="mp-title">Por revisar</h2></div><div class="mp-body"><div class="tr-card"><div class="tr-head"><ki-badge size="xs">Recuerdo</ki-badge><ki-badge size="xs" tone="warning">Dejar de valer</ki-badge><span class="tr-title">El faro nunca se enciende</span></div><p class="tr-label">Ahora dice</p><pre class="tr-block tr-block-quiet">El faro de esta obra no se enciende en todo el episodio.</pre><p class="vv-meta" style="margin: 0;">Pasa a «Historial» y deja de enviarse al equipo. No se borra: solo tú puedes borrarlo.</p><span class="vv-meta">De la conversación del 12 dic · turno 14</span><div class="tr-actions"><ki-button variant="primary" size="sm">Aceptar</ki-button><ki-button variant="quaternary" size="sm">Rechazar</ki-button></div></div><div class="tr-card"><div class="tr-head"><ki-badge size="xs">Habilidad</ki-badge><ki-badge size="xs" tone="neutral">Cambio</ki-badge><span class="tr-title">revisar-ritmo</span></div><p class="tr-label">Ahora dice</p><pre class="tr-block tr-block-quiet">Revisa el ritmo de la escena y señala los párrafos largos.</pre><p class="tr-label">Propone</p><pre class="tr-block">Revisa el ritmo de la escena, señala los párrafos largos y propón un corte.</pre><p class="vv-meta" style="margin: 0;">La versión anterior se guarda en la carpeta «.archive» de la habilidad. No se borra.</p><span class="vv-meta">De la conversación del 12 dic · turno 14</span><div class="tr-actions"><ki-button variant="primary" size="sm">Aceptar</ki-button><ki-button variant="quaternary" size="sm">Editar y aceptar</ki-button><ki-button variant="quaternary" size="sm">Rechazar</ki-button></div></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Idea de un archivo traído de fuera · propuesta caducada</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver a la memoria</ki-button><h2 class="mp-title">Por revisar</h2></div><div class="mp-body"><div class="tr-card"><div class="tr-head"><ki-badge size="xs">Recuerdo</ki-badge><ki-badge size="xs" tone="neutral">Nuevo</ki-badge><span class="tr-title">Iris habla poco</span></div><p class="tr-label">Propone</p><pre class="tr-block">Iris contesta con frases cortas y nunca pregunta primero.</pre><div class="tr-head"><ki-badge size="xs" tone="warning">Idea de un archivo traído de fuera</ki-badge></div><span class="vv-meta">De la conversación del 12 dic · turno 3</span><div class="tr-actions"><ki-button variant="primary" size="sm">Aceptar</ki-button><ki-button variant="quaternary" size="sm">Editar y aceptar</ki-button><ki-button variant="quaternary" size="sm">Rechazar</ki-button></div></div><div class="tr-card tr-stale"><div class="tr-head"><ki-badge size="xs">Recuerdo</ki-badge><ki-badge size="xs" tone="neutral">Cambio</ki-badge><span class="tr-title">Ritmo de cierre</span></div><p class="tr-label">Ahora dice</p><pre class="tr-block tr-block-quiet">Cierra la escena con un gesto.</pre><p class="tr-label">Propone</p><pre class="tr-block">Cierra la escena con un gesto breve.</pre><p class="vv-meta" style="margin: 0;" role="status">Esta entrada ha cambiado desde que se propuso, así que no se aplica.</p><span class="vv-meta">De la conversación del 12 dic · turno 14</span><div class="tr-actions"><ki-button variant="quaternary" size="sm">Descartar</ki-button></div></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Editar y aceptar</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver a la memoria</ki-button><h2 class="mp-title">Por revisar</h2></div><div class="mp-body"><div class="tr-card"><div class="tr-head"><ki-badge size="xs">Recuerdo</ki-badge><ki-badge size="xs">Nuevo</ki-badge><span class="tr-title">Cierre con gesto</span></div><ki-textarea label="Texto de «Cierre con gesto»" rows="6" value="Cerrar las escenas con un gesto, no con una idea."></ki-textarea><span class="vv-meta">De la conversación del 12 dic · turno 14</span><div class="tr-actions"><ki-button variant="primary" size="sm">Aceptar con mis cambios</ki-button><ki-button variant="quaternary" size="sm">Cancelar</ki-button></div></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Identidad, sobre ti y sobre esta obra</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver a la memoria</ki-button><h2 class="mp-title">Por revisar</h2></div><div class="mp-body"><div class="tr-card"><div class="tr-head"><ki-badge size="xs">Identidad</ki-badge><ki-badge size="xs" tone="neutral">Cambio</ki-badge><span class="tr-title">Identidad del equipo</span></div><p class="tr-label">Ahora dice</p><pre class="tr-block tr-block-quiet">Sois el equipo editorial de una autora…</pre><p class="tr-label">Propone</p><pre class="tr-block">Sois el equipo editorial de Marisa. Hablad con calma y en español de España.</pre><span class="vv-meta">De la conversación del 12 dic · turno 14</span><div class="tr-actions"><ki-button variant="primary" size="sm">Aceptar</ki-button><ki-button variant="quaternary" size="sm">Editar y aceptar</ki-button><ki-button variant="quaternary" size="sm">Rechazar</ki-button></div></div><div class="tr-card"><div class="tr-head"><ki-badge size="xs">Tú</ki-badge><ki-badge size="xs" tone="neutral">Nuevo</ki-badge><span class="tr-title">Sobre ti</span></div><p class="tr-label">Propone</p><pre class="tr-block">Prefiere que se le pregunte qué pretendía antes de corregir.</pre><span class="vv-meta">De la conversación del 12 dic · turno 14</span><div class="tr-actions"><ki-button variant="primary" size="sm">Aceptar</ki-button><ki-button variant="quaternary" size="sm">Editar y aceptar</ki-button><ki-button variant="quaternary" size="sm">Rechazar</ki-button></div></div><div class="tr-card"><div class="tr-head"><ki-badge size="xs">Esta obra</ki-badge><ki-badge size="xs" tone="neutral">Nuevo</ki-badge><span class="tr-title">Sobre esta obra</span></div><p class="tr-label">Propone</p><pre class="tr-block">En esta novela Iris no miente y Nora calla.</pre><span class="vv-meta">De la conversación del 12 dic · turno 14</span><div class="tr-actions"><ki-button variant="primary" size="sm">Aceptar</ki-button><ki-button variant="quaternary" size="sm">Editar y aceptar</ki-button><ki-button variant="quaternary" size="sm">Rechazar</ki-button></div></div></div></div>
+    </div></div>
+    <div class="st-cell"><p class="vv-eyebrow">Bandeja vacía</p><div class="st-frame">
+      <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver a la memoria</ki-button><h2 class="mp-title">Por revisar</h2></div><div class="mp-body"><p class="vv-meta" style="margin: 0;">No hay nada por revisar.</p></div></div>
+    </div></div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

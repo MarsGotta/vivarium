@@ -1,11 +1,14 @@
 //! The MCP server serves the open work and keeps the comments agents propose.
 
+mod agent_tools;
 pub(crate) mod canon;
 pub(crate) mod chat;
 pub(crate) mod claude;
 pub(crate) mod close;
 pub(crate) mod codex;
 pub(crate) mod draft;
+pub(crate) mod lessons;
+mod memory_tools;
 pub(crate) mod migration;
 pub(crate) mod presence;
 pub(crate) mod propagate;

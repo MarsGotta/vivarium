@@ -119,24 +119,14 @@ impl Codex {
             .flatten()
     }
 
+    /// A check, with `tuning` flags (the model and the reasoning effort of its duty) added to the launch.
     pub(in crate::ai) async fn check(
         &self,
         address: SocketAddr,
         token: &str,
         prompt: &str,
+        tuning: &[String],
         stop: &CancellationToken,
-    ) -> ReviewStage {
-        self.check_with(address, token, prompt, stop, None).await
-    }
-
-    /// The same run, at the reasoning `effort` given (the configured model stays as it is).
-    pub(in crate::ai) async fn check_with(
-        &self,
-        address: SocketAddr,
-        token: &str,
-        prompt: &str,
-        stop: &CancellationToken,
-        effort: Option<&str>,
     ) -> ReviewStage {
         let Some(disable) = self.disabled_features(stop).await else {
             return if stop.is_cancelled() {
@@ -159,7 +149,7 @@ impl Codex {
             super::server::PATH,
         );
         command.current_dir(directory.path()).env(TOKEN, token);
-        command.args(arguments_with(&mcp, prompt, &disable, effort));
+        command.args(arguments(&mcp, prompt, &disable, (tuning, None)));
         let stage = observe(command, stop).await;
         if stage == ReviewStage::SignedOut {
             self.expired.store(true, Ordering::Release);
@@ -176,6 +166,7 @@ impl Codex {
         address: SocketAddr,
         token: &str,
         prompt: &str,
+        (instructions, tuning): (Option<&str>, &[String]),
         stop: &CancellationToken,
         report: impl FnMut(ChatOutput<'_>),
     ) -> ChatStage {
@@ -205,7 +196,7 @@ impl Codex {
             super::server::PATH,
         );
         command.current_dir(directory.path()).env(TOKEN, token);
-        command.args(arguments(&mcp, prompt, &disable));
+        command.args(arguments(&mcp, prompt, &disable, (tuning, instructions)));
         let Ok(mut child) = process::spawn(command.stdout(Stdio::piped()), stop) else {
             return ChatStage::Error;
         };
@@ -398,16 +389,12 @@ const DEFENSIVE_KEYS: [&str; 3] = [
     "skills.bundled.enabled=false",
 ];
 
-fn arguments(mcp: &str, prompt: &str, disable: &[String]) -> Vec<String> {
-    arguments_with(mcp, prompt, disable, None)
-}
-
-/// The launch, with the model's reasoning effort set when a light task asks for it.
-fn arguments_with(
+/// The launch, with the model flags of the task's duty and the developer instructions when it has any.
+fn arguments(
     mcp: &str,
     prompt: &str,
     disable: &[String],
-    effort: Option<&str>,
+    (tuning, instructions): (&[String], Option<&str>),
 ) -> Vec<String> {
     let mut arguments: Vec<String> = [
         "exec",
@@ -442,11 +429,9 @@ fn arguments_with(
     ) {
         arguments.extend(["--disable".to_owned(), feature.clone()]);
     }
-    if let Some(effort) = effort {
-        arguments.extend([
-            "-c".to_owned(),
-            format!(r#"model_reasoning_effort="{effort}""#),
-        ]);
+    arguments.extend(tuning.iter().cloned());
+    if let Some(text) = instructions {
+        arguments.extend(["-c".to_owned(), developer_instructions(text)]);
     }
     arguments.extend([
         "-c".to_owned(),
@@ -455,6 +440,15 @@ fn arguments_with(
         prompt.to_owned(),
     ]);
     arguments
+}
+
+/// The override that gives Codex the stable part of the turn's context as its developer
+/// instructions. The value is a TOML string, and a JSON string is one: its escapes are TOML's.
+fn developer_instructions(text: &str) -> String {
+    format!(
+        "developer_instructions={}",
+        serde_json::Value::String(text.to_owned())
+    )
 }
 
 async fn observe(mut command: Command, stop: &CancellationToken) -> ReviewStage {
@@ -512,7 +506,7 @@ mod tests {
     use std::error::Error;
     use std::process::Command;
 
-    use super::{KEPT, arguments, arguments_with, features_to_disable};
+    use super::{KEPT, arguments, features_to_disable};
 
     /// What the installed Codex keeps on whatever is asked (checked by hand: neither `--disable`
     /// nor `config.toml` switch it off). The read-only sandbox is what limits it.
@@ -587,9 +581,10 @@ mcp_connection_sharing                   stable             true
     fn the_light_launch_sets_only_the_effort_and_keeps_every_isolation_flag() {
         let mcp = r#"mcp_servers={vivarium={url="http://127.0.0.1:1/mcp"}}"#;
         let disable = vec!["shell_tool".to_owned()];
-        let plain = arguments(mcp, "check", &disable);
-        let light = arguments_with(mcp, "check", &disable, Some("low"));
+        let plain = arguments(mcp, "check", &disable, (&[], None));
         let effort = r#"model_reasoning_effort="low""#;
+        let tuning = ["-c".to_owned(), effort.to_owned()];
+        let light = arguments(mcp, "check", &disable, (&tuning, None));
         assert!(
             !plain
                 .iter()
@@ -628,7 +623,7 @@ mcp_connection_sharing                   stable             true
             ["shell_tool", "view_image", "memories", "chronicle"]
         );
         assert!(features_to_disable("nothing like a listing").is_none());
-        let arguments = arguments("mcp", "prompt", &disabled);
+        let arguments = arguments("mcp", "prompt", &disabled, (&[], None));
         for feature in &disabled {
             let at = arguments
                 .iter()
@@ -649,9 +644,33 @@ mcp_connection_sharing                   stable             true
     }
 
     #[test]
+    fn the_stable_context_goes_to_codex_as_developer_instructions_and_nothing_else_moves() {
+        let text = "## The editorial team\nDice \"hola\" y \\ y ñ.\n";
+        let plain = arguments("mcp", "prompt", &[], (&[], None));
+        let given = arguments("mcp", "prompt", &[], (&[], Some(text)));
+        let at = given
+            .iter()
+            .position(|item| item.starts_with("developer_instructions="))
+            .unwrap_or(0);
+        assert_eq!(given[at - 1], "-c");
+        assert_eq!(
+            given[at],
+            "developer_instructions=\"## The editorial team\\nDice \\\"hola\\\" y \\\\ y ñ.\\n\""
+        );
+        let mut rest = given.clone();
+        rest.drain(at - 1..=at);
+        assert_eq!(rest, plain);
+        assert_eq!(
+            given.last().map(String::as_str),
+            Some("prompt"),
+            "the message stays last"
+        );
+    }
+
+    #[test]
     fn memories_and_hooks_are_always_disabled_whatever_the_listing_says() {
         for disable in [vec![], vec!["memories".to_owned(), "shell_tool".to_owned()]] {
-            let arguments = arguments("mcp", "prompt", &disable);
+            let arguments = arguments("mcp", "prompt", &disable, (&[], None));
             for feature in ["memories", "hooks"] {
                 let at: Vec<usize> = arguments
                     .iter()

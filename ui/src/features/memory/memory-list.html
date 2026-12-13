@@ -1,0 +1,15 @@
+<section [attr.aria-label]="copy.memoriesLabel">
+  <h3 class="vv-eyebrow">{{ copy.memories }}</h3>
+  <span class="vv-meta">{{ copy.memoriesIntro }}</span>
+  @for (memory of memories(); track memory.layer + memory.slug) {
+    <div class="piece">
+      <div class="about">
+        <span class="name">{{ memory.title }}</span>
+        <span class="vv-meta">{{ copy.layers[memory.layer] + kindOf(memory) + (memory.status === 'invalid' ? ' · ' + copy.statuses.invalid : '') }}</span>
+      </div>
+      <ki-button variant="quaternary" size="xs" (click)="open(memory)">{{ copy.openMemory }}</ki-button>
+    </div>
+  } @empty {
+    <p class="vv-meta">{{ copy.memoriesEmpty }}</p>
+  }
+</section>

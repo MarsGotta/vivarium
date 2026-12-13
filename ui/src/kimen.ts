@@ -1,5 +1,7 @@
 // The glyphs the interface draws: each one is registered by its own import, before an icon mounts.
 import '@kimen/elements/icons/check';
+import '@kimen/elements/icons/brain';
+import '@kimen/elements/icons/arrow-left';
 import '@kimen/elements/icons/text';
 import '@kimen/elements/icons/between-vertical-start';
 import '@kimen/elements/icons/between-horizontal-start';

@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { KiButton, KiDivider, KiIcon, KiMenu, KiMenuGroup, KiMenuItem } from '@kimen/angular';
+import { KiButton, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { Model } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { daysBefore } from '../../rules/time';
 import { versionDay } from '../../rules/versions';
 import { ChatStore } from '../../state/chat.store';
+import { MemoryStore } from '../../state/memory.store';
 import { ModelsStore } from '../../state/models.store';
 
 /**
@@ -15,7 +16,7 @@ import { ModelsStore } from '../../state/models.store';
 @Component({
   selector: 'vv-chat-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDivider, KiIcon, KiMenu, KiMenuGroup, KiMenuItem],
+  imports: [KiButton, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem],
   templateUrl: './header.html',
   styleUrl: './header.css',
   host: { '[class.scrolled]': 'scrolled()', '[class.narrow]': 'narrow()' },
@@ -25,6 +26,9 @@ export class ChatHeader {
   private readonly engine = inject(Engine);
   private readonly settings = inject(ModelsStore);
   protected readonly copy = es.chat;
+  protected readonly memoryLabel = es.memory.open;
+  protected readonly trayLabel = es.tray.openLabel;
+  private readonly memory = inject(MemoryStore);
   readonly title = input.required<string>();
   /** The thread has scrolled under this row. */
   readonly scrolled = input(false);
@@ -59,5 +63,11 @@ export class ChatHeader {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
     if (value === 'settings') void this.engine.openSettings();
     else this.chat.moveTo(value as Model);
+  }
+
+  /** Opens what is waiting to be reviewed, in the memory panel. */
+  protected openTray(): void {
+    this.memory.view.set({ kind: 'tray' });
+    this.chat.memoryOpen.set(true);
   }
 }

@@ -23,7 +23,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-composer{margin-top:auto;background:var(--vv-raised);border:1px solid rgba(var(--vv-ink-rgb), 0.16);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:8px;color:var(--vv-ink-3)}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1380px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 1800px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Estados · P7</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Chat</h1>
@@ -93,10 +93,18 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       </div>
     </div>
 
+    <div class="st-cell">
+      <p class="vv-eyebrow">Respuesta parada: Claude Code arrancó con algo que Vivarium no le dio</p>
+      <div class="st-frame">
+        <div class="st-me">¿Qué falla en esta escena?</div>
+        <div style="display: flex; align-items: center; gap: 10px; color: var(--vv-ink-2);"><ki-icon name="circle-alert" style="width: 16px; height: 16px; color: var(--vv-spell);" aria-hidden="true"></ki-icon>Claude Code arrancó con algo que Vivarium no le había dado, así que la respuesta se ha parado. Tu texto no ha cambiado.<ki-button variant="secondary" size="xs">Reintentar</ki-button></div>
+      </div>
+    </div>
+
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1380}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};
