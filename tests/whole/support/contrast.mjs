@@ -1,5 +1,6 @@
 // The contrast of every text on screen, measured where it is drawn: WCAG relative luminance, 4.5:1 or more.
 import assert from 'node:assert/strict';
+import { eventually } from './ui.mjs';
 
 // Visit the rendered tree, including slotted text and the text inside Kimen's shadow roots.
 // Resolve transparent backgrounds through the same tree and apply ancestor opacity as a group
@@ -62,8 +63,16 @@ export function textContrast() {
 }
 
 export async function checkContrast(browser, screen, expected) {
-  const runs = await browser.execute(textContrast);
-  for (const text of expected) assert.ok(runs.some((run) => run.text.includes(text)), `${screen} measures "${text}"`);
+  // A screen can still be filling in (a passage that loads after the document, a mention underlined inside a sentence),
+  // so the texts are read again until every expected one shows, in one run or across consecutive runs.
+  const shows = (runs) => {
+    const joined = runs.map((run) => run.text).join('');
+    return expected.every((text) => runs.some((run) => run.text.includes(text)) || joined.includes(text));
+  };
+  let runs = await browser.execute(textContrast);
+  if (!shows(runs)) runs = await eventually(() => browser.execute(textContrast), shows, { message: `${screen} shows its texts` }).catch(() => runs);
+  const joined = runs.map((run) => run.text).join('');
+  for (const text of expected) assert.ok(runs.some((run) => run.text.includes(text)) || joined.includes(text), `${screen} measures "${text}"`);
   const fails = runs.filter(({ ratio }) => ratio < 4.5);
   assert.deepEqual(fails.map(({ text, ratio, foreground, backgrounds }) =>
     `${ratio.toFixed(2)}:1 "${text}" ${foreground} over ${backgrounds.join(' / ')}`), [], screen);

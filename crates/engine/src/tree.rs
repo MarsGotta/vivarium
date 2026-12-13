@@ -4,7 +4,7 @@
 mod edit;
 mod locations;
 mod reorder;
-pub(crate) use edit::{archive, rename, restore, set_type};
+pub(crate) use edit::{archive, delete, removal, rename, restore, set_type};
 pub(crate) use locations::{LOCATIONS, Locations};
 pub(crate) use reorder::{movable, move_branch};
 

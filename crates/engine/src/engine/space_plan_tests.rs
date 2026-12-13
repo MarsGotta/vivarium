@@ -147,8 +147,8 @@ fn files_that_look_alike_but_differ_wait_for_the_author() -> Test {
     let pair = &plan.duplicates[0];
     assert!(!pair.same);
     assert_eq!(pair.decision, None);
-    // The loose file is not brought in unless the author asks, so nothing is waiting for her yet.
-    assert!(plan.ready);
+    // The loose file is not brought in unless she asks, but she is asked which of the two she keeps.
+    assert!(!plan.ready);
     engine.set_work_included("obras/Te vi aparecer.md", Some(true))?;
     engine.set_work_kit("obras/Te vi aparecer.md", Some("short-prose".to_owned()))?;
     assert!(!engine.space_plan()?.ready);
@@ -225,6 +225,54 @@ fn the_name_of_the_space_and_of_a_work_are_the_authors_to_change() -> Test {
     Ok(())
 }
 
+const LOSER: &str = "obras/prosa-poetica/te-vi-aparecer.md";
+
+/// A space with two texts of one title, asked and decided: the one with accents is kept.
+fn decided_between_two() -> Result<(tempfile::TempDir, std::path::PathBuf, Engine), Box<dyn Error>>
+{
+    let (dir, space, engine) = started()?;
+    fs::write(
+        space.join("obras/Te vi aparecer.md"),
+        "# Te vi aparecer\n\nOtra versión, con otro final.\n",
+    )?;
+    // Asked, not picked: the plan waits for her word, though the loose file is not brought by itself.
+    assert!(!engine.space_plan()?.ready);
+    engine.decide_duplicate("obras/Te vi aparecer.md", LOSER, Some(LOSER.to_owned()))?;
+    let plan = engine.space_plan()?;
+    assert!(plan.ready && work(&plan.works, "obras/Te vi aparecer.md")?.included);
+    Ok((dir, space, engine))
+}
+
+#[test]
+fn the_file_she_keeps_of_two_with_one_title_is_brought_and_the_other_goes_to_the_archive() -> Test {
+    let (_dir, space, engine) = decided_between_two()?;
+    let before = files(&space)?;
+    let ids = included_ids(&engine.space_plan()?);
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    engine.set_space_name("Noria")?;
+    assert_eq!(engine.bring_in_space()?, None);
+    wait_until_done(&engine, &ids)?;
+    let after = files(&space)?;
+    let archived = after.get("te-vi-aparecer/archive/te-vi-aparecer.md");
+    assert_eq!(archived, before.get(LOSER));
+    assert!(!after.contains_key(LOSER) && !after.contains_key("obras/Te vi aparecer.md"));
+    assert!(kept_text(&after)?.contains("Otra versión, con otro final."));
+    Ok(())
+}
+
+fn kept_text(after: &Files) -> Result<String, Box<dyn Error>> {
+    text(after, "te-vi-aparecer/branches/te-vi-aparecer.md")
+}
+
+/// The folders of the works of texts the plan brings.
+fn included_ids(plan: &crate::migration::SpacePlan) -> Vec<String> {
+    plan.works
+        .iter()
+        .filter(|made| made.included && made.how != crate::migration::WorkHow::Novel)
+        .map(|made| made.id.clone())
+        .collect()
+}
+
 type Files = std::collections::BTreeMap<String, Vec<u8>>;
 
 /// The space before and after the plan was applied and every work of texts was made.
@@ -295,11 +343,17 @@ fn what_is_left_out_stays_where_it_was_and_nothing_that_is_not_hers_to_touch_cha
         "AGENTS.md",
         "escritura/guia-narrativa.md",
         "origen.md",
-        "obras/README.md",
         "skills/voz-noria/SKILL.md",
     ] {
         assert_eq!(after.get(kept), before.get(kept), "{kept}");
     }
+    // The README of `obras/` describes works that are not there any more: it is archived with them.
+    assert!(!after.contains_key("obras/README.md"));
+    assert!(
+        after
+            .keys()
+            .any(|path| path.ends_with("/archive/obras-readme.md"))
+    );
     // The novel waits for its own proposal.
     assert!(after.contains_key("noria/biblia/01-lena-vidal.md"));
     assert!(!after.keys().any(|path| path.starts_with("noria/roots/")));

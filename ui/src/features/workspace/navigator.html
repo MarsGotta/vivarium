@@ -45,6 +45,9 @@
                 <button type="button" class="vv-row-toggle" [attr.aria-label]="toggleLabel(row)" (click)="toggle(row)">
                   <ki-icon class="chevron" [name]="isOpen(row) ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
                 </button>
+              } @else if (row.folder) {
+                <!-- A folder with nothing inside keeps the place of its arrow, so its label lines up with its siblings'. -->
+                <span class="vv-row-toggle none" aria-hidden="true"><ki-icon class="chevron" name="chevron-right" /></span>
               }
               <button type="button" class="vv-row-open" [attr.title]="typeOf(row)" [attr.data-type]="row.typed ? row.level.id : null" (click)="open(row)">{{ row.label }}</button>
               <vv-scene-toggle [row]="row" />
@@ -57,7 +60,7 @@
                 </button>
               }
               @if (dropTarget()?.id === row.id) {
-                <span class="vv-drop-line" [style.left.px]="indent(row) + (row.container ? 22 : 0)" aria-hidden="true"></span>
+                <span class="vv-drop-line" [style.left.px]="indent(row) + (row.container || row.folder ? 22 : 0)" aria-hidden="true"></span>
               }
             </div>
             <vv-scene-list [row]="row" [indent]="indent(row)" />

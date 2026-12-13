@@ -42,7 +42,7 @@ test('order-9 · the editor cannot scroll past the end: the last block stays in 
   }
 });
 
-// order-10 (assumed): the text column follows the editor pane, between 640 and 880 points, and the header and the Preparar
+// order-10 (assumed): the text column follows the editor pane, between 720 and 880 points, and the header and the Preparar
 // bar share its width.
 test('order-10 · the text column grows with the editor pane, and the header and the Preparar bar line up with it', async () => {
   const space = mentionSpace();
@@ -60,7 +60,7 @@ test('order-10 · the text column grows with the editor pane, and the header and
         heading: box('main.pane .heading')?.left, bar: box('main.pane .prepare-bar')?.left, barWidth: box('main.pane .prepare-bar')?.width,
       };
     });
-    const expected = (room) => Math.min(Math.max(640, room * 0.7), 880, room);
+    const expected = (room) => Math.min(Math.max(720, room * 0.7), 880, room);
     const seen = [];
     for (const width of [1100, 1700]) {
       await sizeViewport(app.browser, width, 800);

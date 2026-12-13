@@ -22,7 +22,7 @@ const labels = (items) => items.map((item) => item.label);
 test('branch-menu-1 · the menu of a draft part offers what can be done to it, and the AI ones say they need an AI', () => withWork(async ({ browser, space }) => {
   const before = snapshot(space);
   const items = await openBranchMenu(browser, PART_2_ID);
-  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Tipo…', 'Pedir borrador', 'Revisar', 'Marcar como publicada…', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…']);
+  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Tipo…', 'Pedir borrador', 'Revisar', 'Marcar como publicada…', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…', 'Eliminar…']);
   assert.deepEqual(items.filter((item) => item.separated).map((item) => item.label), ['Pedir borrador', 'Mostrar en el Finder']);
   const unavailable = items.filter((item) => item.blocked);
   assert.deepEqual(labels(unavailable), ['Pedir borrador', 'Revisar'], 'with no AI connected only the two that need one are unavailable');
@@ -42,21 +42,25 @@ test('branch-menu-2 · «Mostrar en el Finder» asks the Mac to show the file of
 test('branch-menu-3 · a published part has no draft and no mark, and cannot be archived', () => withWork(async ({ browser, space }) => {
   const before = snapshot(space);
   const items = await openBranchMenu(browser, PART_1_ID);
-  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Tipo…', 'Revisar', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…']);
-  const archive = items.at(-1);
+  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Tipo…', 'Revisar', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…', 'Eliminar…']);
+  const [archive, remove] = items.slice(-2);
   assert.equal(archive.blocked, true);
   assert.match(archive.reason, /publicado no se archiva/);
+  assert.equal(remove.blocked, true);
+  assert.match(remove.reason, /publicado no se elimina/);
   await chooseFromBranchMenu(browser, 'archive');
   await sleep(300);
   assert.equal(await branchDialog(browser), null, 'no question is asked for what cannot be done');
   assert.deepEqual(snapshot(space), before);
 }));
 
-test('branch-menu-4 · a container offers to add a sibling, rename, show and archive; archiving is unavailable with a published part inside', () => withWork(async ({ browser }) => {
+test('branch-menu-4 · a container offers to add a sibling, rename, show, archive and delete; both are unavailable with a published part inside', () => withWork(async ({ browser }) => {
   const items = await openBranchMenu(browser, CH5_ID);
-  assert.deepEqual(labels(items), ['Abrir', 'Nuevo capítulo después', 'Renombrar…', 'Tipo…', 'Mostrar en el Finder', 'Archivar…']);
-  assert.equal(items.at(-1).blocked, true);
-  assert.match(items.at(-1).reason, /algo publicado/);
+  assert.deepEqual(labels(items), ['Abrir', 'Nuevo capítulo después', 'Renombrar…', 'Tipo…', 'Mostrar en el Finder', 'Archivar…', 'Eliminar…']);
+  for (const entry of items.slice(-2)) {
+    assert.equal(entry.blocked, true);
+    assert.match(entry.reason, /algo publicado/);
+  }
 }));
 
 test('branch-menu-5 · the menu opens from the keyboard, its first entry has the focus and Escape gives the focus back', () => withWork(async ({ browser }) => {

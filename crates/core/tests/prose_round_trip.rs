@@ -173,3 +173,57 @@ fn editing_one_rich_block_of_real_prose_changes_only_that_block() {
     println!("{edited} rich blocks edited");
     assert_eq!(broken, Vec::<String>::new());
 }
+
+/// Why the editor cannot model a block it shows read-only, or nothing when no reason holds.
+fn locked_because(text: &str) -> Option<&'static str> {
+    let rows: Vec<&str> = text.lines().collect();
+    let first = rows.first()?.trim_start();
+    let setext = rows
+        .iter()
+        .skip(1)
+        .any(|row| !row.trim().is_empty() && row.trim().chars().all(|c| c == '=' || c == '-'));
+    let hard_break = rows
+        .iter()
+        .take(rows.len() - 1)
+        .any(|row| row.ends_with("  ") || row.ends_with('\\'));
+    [
+        (first.starts_with('<'), "html"),
+        (first.starts_with('[') && first.contains("]:"), "definition"),
+        (setext, "setext heading"),
+        (hard_break, "hard break"),
+        (rows.len() == 1 && first.starts_with("- "), "spoken dash"),
+        (
+            text.starts_with("    ") || text.starts_with('\t'),
+            "indented code",
+        ),
+    ]
+    .into_iter()
+    .find_map(|(holds, why)| holds.then_some(why))
+}
+
+#[test]
+fn real_prose_shows_read_only_only_what_no_editor_block_can_hold() {
+    let Some(dir) = std::env::var_os("VIVARIUM_PROSE_DIR") else {
+        return;
+    };
+    let mut files = Vec::new();
+    markdown_files(Path::new(&dir), &mut files);
+    let mut unexplained = Vec::new();
+    let mut locked = 0;
+    for path in &files {
+        let Ok(source) = fs::read_to_string(path) else {
+            continue;
+        };
+        let doc = Document::parse(source);
+        for block in doc.blocks() {
+            if block.kind == (BlockKind::Fixed { rule: false }) {
+                locked += 1;
+                if locked_because(doc.text_of(block)).is_none() {
+                    unexplained.push(format!("{}: {}", path.display(), block.id));
+                }
+            }
+        }
+    }
+    println!("{locked} blocks read-only");
+    assert_eq!(unexplained, Vec::<String>::new());
+}

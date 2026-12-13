@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, comput
 import { KiButton, KiInput, KiOption, KiSelect } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchNode } from '../../engine/bindings';
+import { pieceCount } from '../../rules/tree';
 import { BranchDialogs, type BranchDialogKind } from '../../state/branch-dialogs';
 import { WorkStore } from '../../state/work.store';
 
@@ -20,6 +21,7 @@ export class BranchDialog {
   private readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
   protected readonly rename = es.branchRename;
   protected readonly archive = es.branchArchive;
+  protected readonly remove = es.branchDelete;
   protected readonly typed_ = es.branchType;
   protected readonly types = computed(() => this.store.work()?.types ?? []);
   protected readonly chosenType = signal<string | null>(null);
@@ -42,7 +44,17 @@ export class BranchDialog {
     if (dialog.kind === 'archive') {
       return fill(this.archive.title, { article: agree(es.resume.article, dialog.node.level.gender), label: dialog.node.name ?? dialog.node.label });
     }
+    if (dialog.kind === 'delete') {
+      return fill(this.remove.title, { article: agree(es.resume.article, dialog.node.level.gender), label: dialog.node.name ?? dialog.node.label });
+    }
     return this.named.title;
+  });
+  /** What goes with the branch besides its own file: how many pieces it holds, or nothing. */
+  protected readonly holds = computed(() => {
+    const dialog = this.dialog();
+    const count = dialog.kind === 'delete' ? pieceCount(this.store.work()?.nodes ?? [], dialog.node) : 0;
+    if (count === 0) return null;
+    return fill(count === 1 ? this.remove.holds.one : this.remove.holds.many, { count: String(count) });
   });
   protected readonly initial = computed(() => {
     const dialog = this.dialog();
@@ -61,7 +73,7 @@ export class BranchDialog {
     const dialog = this.dialog();
     if (dialog.kind === 'rename') return text !== (dialog.node.title ?? '');
     if (dialog.kind === 'type') return dialog.node.status !== 'published' && this.pickedType() !== (dialog.node.typed ? dialog.node.level.id : '');
-    return dialog.kind === 'archive' || text !== '';
+    return dialog.kind === 'archive' || dialog.kind === 'delete' || text !== '';
   });
 
   constructor() {
@@ -93,6 +105,7 @@ export class BranchDialog {
       const dialog = this.dialog();
       if (dialog.kind === 'rename') await this.saveName(dialog.node.id);
       else if (dialog.kind === 'archive') await this.archiveNode(dialog.node);
+      else if (dialog.kind === 'delete') await this.deleteNode(dialog.node);
       else if (dialog.kind === 'type') await this.saveType(dialog.node);
       else await this.saveVersion();
     } finally {
@@ -131,6 +144,16 @@ export class BranchDialog {
     const label = node.name ?? node.label;
     const text = fill(this.archive.toast, { Label: label, archived: agree(this.archive.archived, node.level.gender) });
     this.dialogs.say(text, this.archive.undo, () => void this.store.restoreBranch(node.id));
+  }
+
+  private async deleteNode(node: BranchNode): Promise<void> {
+    if (!await this.store.deleteBranch(node.id)) {
+      this.problem.set(this.remove.failed);
+      return;
+    }
+    this.dialogs.close();
+    const label = node.name ?? node.label;
+    this.dialogs.say(fill(this.remove.toast, { Label: label, deleted: agree(this.remove.deleted, node.level.gender) }));
   }
 
   private async saveVersion(): Promise<void> {

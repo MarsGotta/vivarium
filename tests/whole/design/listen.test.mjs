@@ -14,8 +14,10 @@ function measure(playerSelector) {
   const past = document.querySelector('.vv-read-done');
   const main = document.querySelector('main');
   const title = main.querySelector('h1');
-  const badge = title.parentElement.querySelector('ki-badge');
-  const readingTime = title.parentElement.querySelector('.vv-meta');
+  // In the app the title sits in its own element, inside the heading row; on the drawing its parent is the row.
+  const row = title.closest('.heading') ?? title.parentElement;
+  const badge = row.querySelector('ki-badge');
+  const readingTime = row.querySelector('.vv-meta');
   const trail = main.querySelector('p.vv-meta');
   const region = (element) => {
     const { x, y, width, height } = element.getBoundingClientRect();

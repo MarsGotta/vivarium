@@ -1,0 +1,243 @@
+//! Deleting a branch with everything it holds, and a root, driven through the engine on a space that
+//! keeps versions: the files go, the tree and the index follow, and the history keeps what went.
+
+use std::error::Error;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::mpsc;
+
+use super::Engine;
+
+type Test = Result<(), Box<dyn Error>>;
+
+fn file(level: &str, order: u32, status: &str, text: &str) -> String {
+    format!(
+        "---\ntype: Branch\nx-vivarium-level: {level}\nstatus: {status}\nx-vivarium-order: {order}\n---\n\n{text}\n"
+    )
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String, Box<dyn Error>> {
+    let out = Command::new("git")
+        .args([
+            "-c",
+            "user.name=Author",
+            "-c",
+            "user.email=author@example.invalid",
+        ])
+        .args(args)
+        .current_dir(root)
+        .output()?;
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+const NORA: &str = "roots/characters/nora.md";
+const NORA_TEXT: &str = "---\ntype: Character\ntitle: Nora\nstatus: draft\nx-vivarium-alias: []\n---\n\nNora cerró el cuaderno.\n";
+
+/// The files of a work: an episode, a chapter with two parts, a part of its own and a root.
+fn write_work(root: &Path, solo: &str) -> Test {
+    fs::create_dir_all(root.join("work/roots/characters"))?;
+    fs::write(
+        root.join("vivarium.yml"),
+        "vivarium: 1\nkind: author-space\n",
+    )?;
+    fs::write(
+        root.join("work/index.md"),
+        "---\nokf_version: \"0.3\"\ntitle: Obra\n---\n",
+    )?;
+    fs::write(root.join("work").join(NORA), NORA_TEXT)?;
+    let files = [
+        ("ep1/branch.md", file("episode", 1, "draft", "Plan.")),
+        ("ep1/ch-1/branch.md", file("chapter", 1, "draft", "")),
+        ("ep1/ch-1/part-1.md", file("part", 1, "draft", "Uno.")),
+        ("ep1/ch-1/part-2.md", file("part", 2, "draft", "Dos.")),
+        ("ep1/part-3.md", file("part", 3, solo, "Tres.")),
+    ];
+    for (path, source) in files {
+        let target = root.join("work/branches").join(path);
+        fs::create_dir_all(target.parent().ok_or("no folder")?)?;
+        fs::write(target, source)?;
+    }
+    Ok(())
+}
+
+/// A space with one work, kept in git when `versions` says so, and the engine open on it.
+fn space(name: &str, versions: bool, solo: &str) -> Result<(Engine, PathBuf), Box<dyn Error>> {
+    let root = std::env::temp_dir().join(format!("vivarium-delete-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    write_work(&root, solo)?;
+    if versions {
+        git(&root, &["init", "-q", "-b", "main"])?;
+        git(&root, &["add", "-A"])?;
+        git(&root, &["commit", "-q", "-m", "Prepared"])?;
+    }
+    let (sender, events) = mpsc::channel();
+    std::mem::forget(events);
+    let engine = Engine::start(sender, || "2026-12-13T12:00:00Z".to_owned())?;
+    engine.open_space(&root);
+    engine.open_work("work")?;
+    Ok((engine, root))
+}
+
+fn labels(nodes: &[crate::payload::BranchNode]) -> Vec<&str> {
+    nodes.iter().map(|node| node.label.as_str()).collect()
+}
+
+#[test]
+fn deleting_a_part_removes_its_file_renumbers_the_rest_and_the_history_keeps_it() -> Test {
+    let (engine, root) = space("part", true, "draft")?;
+    let edit = engine.delete_branch("work", "branches/ep1/ch-1/part-1.md")?;
+    assert!(!root.join("work/branches/ep1/ch-1/part-1.md").exists());
+    assert!(root.join("work/branches/ep1/ch-1/part-2.md").exists());
+    assert_eq!(
+        labels(&edit.nodes),
+        ["Episodio 1", "Capítulo 1", "Parte (I)", "Parte (I)"]
+    );
+    // The deletion is the newest version, and the version before it still holds the text.
+    let deleted = git(
+        &root,
+        &["log", "--diff-filter=D", "--name-only", "--format=", "-1"],
+    )?;
+    assert!(
+        deleted.contains("work/branches/ep1/ch-1/part-1.md"),
+        "{deleted}"
+    );
+    let kept = git(&root, &["show", "HEAD~1:work/branches/ep1/ch-1/part-1.md"])?;
+    assert!(kept.contains("Uno."), "{kept}");
+    assert_eq!(git(&root, &["status", "--porcelain"])?, "");
+    Ok(())
+}
+
+#[test]
+fn deleting_a_chapter_takes_its_whole_folder_and_nothing_else() -> Test {
+    let (engine, root) = space("chapter", true, "draft")?;
+    let edit = engine.delete_branch("work", "branches/ep1/ch-1/branch.md")?;
+    assert!(!root.join("work/branches/ep1/ch-1").exists());
+    assert!(root.join("work/branches/ep1/part-3.md").exists());
+    assert!(root.join("work/branches/ep1/branch.md").exists());
+    assert_eq!(labels(&edit.nodes), ["Episodio 1", "Parte (I)"]);
+    let deleted = git(
+        &root,
+        &["log", "--diff-filter=D", "--name-only", "--format=", "-1"],
+    )?;
+    for gone in ["branch.md", "part-1.md", "part-2.md"] {
+        assert!(
+            deleted.contains(&format!("work/branches/ep1/ch-1/{gone}")),
+            "{deleted}"
+        );
+    }
+    assert_eq!(
+        engine.open_work("work")?.nodes.len(),
+        2,
+        "the index and the tree agree"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_published_part_and_what_holds_one_are_not_deleted() -> Test {
+    let (engine, root) = space("published", true, "stable")?;
+    assert!(
+        engine
+            .delete_branch("work", "branches/ep1/part-3.md")
+            .is_err()
+    );
+    assert!(
+        engine
+            .delete_branch("work", "branches/ep1/branch.md")
+            .is_err()
+    );
+    assert!(root.join("work/branches/ep1/part-3.md").exists());
+    assert_eq!(git(&root, &["status", "--porcelain"])?, "");
+    Ok(())
+}
+
+#[test]
+fn nothing_is_deleted_where_no_version_would_keep_it() -> Test {
+    let (engine, root) = space("no-versions", false, "draft")?;
+    assert!(
+        engine
+            .delete_branch("work", "branches/ep1/ch-1/part-1.md")
+            .is_err()
+    );
+    assert!(root.join("work/branches/ep1/ch-1/part-1.md").exists());
+    Ok(())
+}
+
+#[test]
+fn an_id_that_is_no_branch_of_the_work_is_refused() -> Test {
+    let (engine, root) = space("outside", true, "draft")?;
+    fs::write(root.join("outside.md"), "fuera\n")?;
+    for id in [
+        "../outside.md",
+        "/etc/hosts",
+        "branches/../index.md",
+        "index.md",
+        "branches/ep1",
+    ] {
+        assert!(engine.delete_branch("work", id).is_err(), "{id}");
+    }
+    assert!(root.join("outside.md").exists() && root.join("work/index.md").exists());
+    Ok(())
+}
+
+#[test]
+fn a_text_changed_outside_while_it_was_open_is_not_deleted() -> Test {
+    let (engine, root) = space("conflict", true, "draft")?;
+    engine.open_branch("work", "branches/ep1/ch-1/part-1.md")?;
+    fs::write(
+        root.join("work/branches/ep1/ch-1/part-1.md"),
+        file("part", 1, "draft", "Otro programa."),
+    )?;
+    assert!(
+        engine
+            .delete_branch("work", "branches/ep1/ch-1/part-1.md")
+            .is_err()
+    );
+    assert!(root.join("work/branches/ep1/ch-1/part-1.md").exists());
+    Ok(())
+}
+
+#[test]
+fn deleting_a_root_removes_its_file_and_the_history_keeps_it() -> Test {
+    let (engine, root) = space("root", true, "draft")?;
+    let base = crate::store::hash(NORA_TEXT.as_bytes());
+    assert!(engine.delete_root("work", NORA, "stale").is_err());
+    assert!(root.join("work").join(NORA).exists());
+    engine.delete_root("work", NORA, &base)?;
+    assert!(!root.join("work").join(NORA).exists());
+    let deleted = git(
+        &root,
+        &["log", "--diff-filter=D", "--name-only", "--format=", "-1"],
+    )?;
+    assert!(deleted.contains(&format!("work/{NORA}")), "{deleted}");
+    assert!(git(&root, &["show", &format!("HEAD~1:work/{NORA}")])?.contains("Nora cerró"));
+    assert!(engine.list_roots("work")?.roots.is_empty());
+    let left: Vec<_> = fs::read_dir(root.join("work/roots/characters"))?
+        .map(|entry| entry.map(|entry| entry.file_name()))
+        .collect::<Result<_, _>>()?;
+    assert!(left.is_empty(), "nothing is left in the folder: {left:?}");
+    Ok(())
+}
+
+#[test]
+fn only_a_root_of_the_work_is_deleted() -> Test {
+    let (engine, root) = space("root-outside", true, "draft")?;
+    let base = crate::store::hash(b"---\ntype: Branch\n---\n");
+    for id in [
+        "index.md",
+        "branches/ep1/branch.md",
+        "roots/../index.md",
+        "/etc/hosts",
+        "roots",
+    ] {
+        assert!(engine.delete_root("work", id, &base).is_err(), "{id}");
+    }
+    assert!(root.join("work/index.md").exists());
+    Ok(())
+}

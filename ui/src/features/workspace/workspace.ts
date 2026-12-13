@@ -11,6 +11,8 @@ import { MetricsStore } from '../../state/metrics.store';
 import { ShellActions } from '../../state/shell-actions';
 import { DraftStore } from '../../state/draft.store';
 import { matchesShortcut } from '../../rules/dictation';
+import { type Place, type ViewName, samePlace } from '../../rules/history';
+import { ScreenHistory } from '../../state/screen-history';
 import { DictationStore } from '../../state/dictation.store';
 import { ListenStore } from '../../state/listen.store';
 import { ReviewStore } from '../../state/review.store';
@@ -41,17 +43,18 @@ import { Toast } from './toast';
 @Component({
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ListenStore, MetricsStore, DraftStore],
+  providers: [ListenStore, MetricsStore, DraftStore, ScreenHistory],
   imports: [BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, NotebookPane, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, WorkTimeline, WorkCanon, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
-  host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'dictationShortcut($event)' },
+  host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'keydown($event)' },
 })
 export class Workspace {
   protected readonly layout = inject(LayoutStore);
   /** The widths the author gave the side columns come back with the workspace. */
   private readonly layoutLoaded = this.layout.load();
   protected readonly metrics = inject(MetricsStore);
+  private readonly history = inject(ScreenHistory);
   protected readonly branchDialogs = inject(BranchDialogs);
   private readonly engine = inject(Engine);
   private readonly bridge = inject(EditorBridge);
@@ -137,6 +140,34 @@ export class Workspace {
   protected readonly covered = computed(() => (this.publication() || this.cycleClose() ? '' : null));
   /** A view of the work (map, timeline, calendar or metrics) stands in place of the writing row. */
   protected readonly viewOpen = computed(() => this.mapOpen() || this.timelineOpen() || this.canonOpen() || this.calendarOpen() || this.metrics.view() !== null);
+  /** Where the author is now, as «Atrás» remembers it: a view, the notebook, a root or the branch in the editor. */
+  private readonly openView = computed<ViewName | null>(() => {
+    const flags: readonly [boolean, ViewName][] = [
+      [this.mapOpen(), 'map'], [this.timelineOpen(), 'timeline'], [this.canonOpen(), 'canon'], [this.calendarOpen(), 'calendar'],
+    ];
+    const metrics = this.metrics.view();
+    return flags.find(([open]) => open)?.[1] ?? (metrics ? (metrics === 'craft' ? 'metrics-craft' : 'metrics-roots') : null);
+  });
+  private readonly place = computed<Place | null>(() => {
+    const view = this.openView();
+    if (view) return { kind: 'view', view };
+    if (this.store.roots.notebookOpen()) return { kind: 'notebook' };
+    const root = this.store.roots.view()?.summary.id;
+    if (root) return { kind: 'root', id: root };
+    const branch = this.store.current()?.id;
+    return branch ? { kind: 'branch', id: branch } : null;
+  });
+  private last: Place | null = null;
+  /** While «Atrás» moves the author, the places it passes through are not new ones to remember. */
+  private walking = 0;
+  private moving = false;
+  private readonly recorder = effect(() => {
+    const now = this.place();
+    untracked(() => {
+      if (this.walking === 0 && this.last && now && !samePlace(this.last, now)) this.history.note(this.last);
+      if (now) this.last = now;
+    });
+  });
   protected readonly calendarWork = computed(() => (this.calendarOpen() ? this.store.work()?.id ?? null : null));
 
   /** The place level of the trail: the open node's own label, and the whole way to it in its tooltip. */
@@ -202,6 +233,69 @@ export class Workspace {
     if (event.isComposing || !matchesShortcut(event, this.dictation.settings().shortcut)) return;
     event.preventDefault();
     if (!event.repeat) this.dictation.toggle();
+  }
+
+  /** ⌘[ goes back, as the button does; the dictation shortcut is read as before. */
+  protected keydown(event: KeyboardEvent): void {
+    if (event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && event.key === '[') {
+      event.preventDefault();
+      if (!event.repeat) void this.goBack();
+      return;
+    }
+    this.dictationShortcut(event);
+  }
+
+  /** «Atrás»: the screen the author was on before this one; with none to go back to, one level up the trail. */
+  protected async goBack(): Promise<void> {
+    if (this.moving || this.publication()) return;
+    if (this.cycleClose()) {
+      this.cycleClose.set(null);
+      return;
+    }
+    this.moving = true;
+    this.walking += 1;
+    try {
+      const target = this.history.take(this.place());
+      if (target) await this.restore(target);
+      else if (this.place()?.kind === 'branch' || this.place() === null) this.close();
+      else this.returnToEditor();
+    } finally {
+      this.moving = false;
+      setTimeout(() => {
+        this.walking -= 1;
+        this.last = untracked(this.place) ?? this.last;
+      }, 60);
+    }
+  }
+
+  private async restore(target: Place): Promise<void> {
+    if (target.kind === 'view') {
+      await this.showView(target.view);
+      return;
+    }
+    this.closeViews();
+    if (target.kind === 'branch') await this.store.openBranch(target.id);
+    else if (target.kind === 'root') await this.store.openMentionRoot(target.id);
+    else await this.store.openNotebook();
+  }
+
+  private async showView(view: ViewName): Promise<void> {
+    if (view === 'map') await this.toggleMap();
+    else if (view === 'timeline') await this.toggleTimeline();
+    else if (view === 'canon') await this.toggleCanon();
+    else if (view === 'calendar') await this.toggleCalendar();
+    else {
+      this.toggleMetrics();
+      this.metrics.view.set(view === 'metrics-craft' ? 'craft' : 'roots');
+    }
+  }
+
+  private closeViews(): void {
+    this.mapOpen.set(false);
+    this.timelineOpen.set(false);
+    this.canonOpen.set(false);
+    this.calendarOpen.set(false);
+    this.metrics.view.set(null);
   }
 
   protected close(): void {

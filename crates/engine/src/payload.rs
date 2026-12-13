@@ -281,6 +281,9 @@ pub struct BranchNode {
     /// A folder with no `branch.md` of its own: a group with no text to open. Its file is made when
     /// the author names it or gives it a type.
     pub headless: bool,
+    /// Whether it lives in a folder, so it can hold branches: its label keeps the place of the arrow
+    /// whether or not something is inside it now.
+    pub folder: bool,
 }
 
 /// A branch the author archived: its file stays where it is, out of the tree.

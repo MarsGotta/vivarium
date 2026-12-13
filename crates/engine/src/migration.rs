@@ -3,6 +3,7 @@
 //! reorganized; the originals go to its `archive/`, byte for byte.
 
 mod conflicts;
+mod links;
 mod plan;
 mod record;
 mod scan;
@@ -32,7 +33,9 @@ pub(crate) use space_plan::{
     RECORD as SPACE_RECORD, Resolved, SpaceRecord, inside, resolve as resolve_space,
     units as short_units,
 };
-pub(crate) use units::{Built, Unit, build, conflicts, destination, run};
+pub(crate) use units::{
+    Built, Make, Unit, build, collect_markdown, conflicts, destination, relinks, run,
+};
 pub use view::{
     BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, FileDecision, GroupDecision,
     GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, Migration,

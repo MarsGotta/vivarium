@@ -125,6 +125,7 @@ export class Engine {
   readonly renameRoot = client.renameRoot;
   readonly createRelation = client.createRelation;
   readonly deprecateRoot = client.deprecateRoot;
+  readonly deleteRoot = client.deleteRoot;
   readonly reactivateRoot = client.reactivateRoot;
   readonly setRootType = client.setRootType;
   readonly fillRoot = client.fillRoot;
@@ -147,6 +148,7 @@ export class Engine {
   readonly moveBranch = client.moveBranch;
   readonly renameBranch = client.renameBranch;
   readonly archiveBranch = client.archiveBranch;
+  readonly deleteBranch = client.deleteBranch;
   readonly setBranchType = client.setBranchType;
   readonly workTypes = client.workTypes;
   readonly saveWorkType = client.saveWorkType;

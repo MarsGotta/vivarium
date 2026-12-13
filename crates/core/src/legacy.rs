@@ -119,6 +119,8 @@ pub struct BranchSpec<'a> {
     pub approved: bool,
     /// The day it is scheduled for, when it is: approved and given a day.
     pub planned: Option<&'a str>,
+    /// The day a draft is due, when it has one: it stays a draft, and the day is its planned day.
+    pub due: Option<&'a str>,
     /// The label of its own, such as «Víspera · Marta», when the kit says a word of its own opened it.
     pub label: Option<&'a str>,
     /// Whether the title is the author's own words (a heading she wrote) and not a label the kit
@@ -154,6 +156,7 @@ pub fn branch_file(spec: &BranchSpec<'_>) -> String {
     let lines = [
         spec.planned
             .filter(|_| spec.published.is_none())
+            .or(spec.due)
             .map(|day| format!("x-vivarium-planned: {day}")),
         spec.named
             .then(|| format!("x-vivarium-name: {}", quote(spec.title))),
@@ -288,6 +291,7 @@ mod tests {
     fn a_part_is_approved_scheduled_or_published_in_its_front_matter() {
         let made = |published, approved, planned| {
             branch_file(&BranchSpec {
+                due: None,
                 level: "part",
                 title: "Uno",
                 order: 1,
@@ -401,6 +405,7 @@ mod tests {
         assert!(root.ends_with("---\n\n# Escaleta\n\nTexto.\n"), "{root}");
         assert_eq!(root.matches("\n---\n").count(), 1);
         let branch = branch_file(&BranchSpec {
+            due: None,
             level: "part",
             title: "Uno",
             order: 1,

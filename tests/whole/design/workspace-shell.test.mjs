@@ -18,14 +18,14 @@ const MEASURE_MENU = `(function (menu) {
   return { menu: { ...box(menu), padding: m.padding, radius: m.borderRadius, bg: m.backgroundColor, shadow: m.boxShadow, size: m.fontSize }, entries };
 })`;
 
-const PLAIN = ['Abrir', 'Nueva parte después', 'Renombrar…', 'Marcar como publicada…', 'Mostrar en el Finder', 'Archivar…'];
+const PLAIN = ['Abrir', 'Nueva parte después', 'Renombrar…', 'Marcar como publicada…', 'Mostrar en el Finder', 'Archivar…', 'Eliminar…'];
 
 for (const [appearance, board] of [['Light', 'MenusEscribir'], ['Dark', 'OscuroMenusEscribir']]) {
   test(`branch-menu-6 · in the ${appearance.toLowerCase()} appearance the menu of a branch matches ${board}.dc.html in size, spacing, type and colors`, async () => {
     const renderer = await artboardRenderer();
     let drawn;
     try {
-      const { page: artboard } = await renderer.render(board, { width: 1440, height: 1980 });
+      const { page: artboard } = await renderer.render(board, { width: 1440, height: 2400 });
       drawn = await artboard.evaluate(`(${MEASURE_MENU})(document.querySelectorAll('.vv-menu')[2])`);
     } finally {
       await renderer.close();

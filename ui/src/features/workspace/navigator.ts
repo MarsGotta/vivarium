@@ -231,6 +231,7 @@ export class Navigator {
     else if (item.id === 'rename') this.dialogs.show({ kind: 'rename', node });
     else if (item.id === 'type') this.dialogs.show({ kind: 'type', node });
     else if (item.id === 'archive') this.dialogs.show({ kind: 'archive', node });
+    else if (item.id === 'delete') this.dialogs.show({ kind: 'delete', node });
     else if (item.id === 'reveal') void this.reveal(node);
     else void this.act(node, item.id);
   }

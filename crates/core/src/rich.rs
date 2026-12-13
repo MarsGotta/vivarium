@@ -237,6 +237,62 @@ pub(crate) fn parse(source: &str) -> Option<Node> {
     (!matches!(node, Node::Paragraph(_))).then_some(node)
 }
 
+/// How many rows each block of `source` takes, when `source` holds several blocks that no blank line
+/// separates: a paragraph straight above a list, a heading straight above its text, an HTML comment
+/// straight under a heading. Each block is a block of its own, kept as the file wrote it. Nothing when
+/// the rows are one block, or when any of them is read as no block at all.
+pub(crate) fn pieces(source: &str) -> Option<Vec<usize>> {
+    let rows: Vec<&str> = source
+        .split('\n')
+        .map(|row| row.strip_suffix('\r').unwrap_or(row))
+        .collect();
+    if rows.iter().any(|row| has_tab_indent(row) || blank(row)) {
+        return None;
+    }
+    let mut counts = Vec::new();
+    let mut at = 0;
+    while at < rows.len() {
+        let used = if unmodelled(rows[at]) {
+            unmodelled_rows(&rows, at)
+        } else {
+            block_at(&rows, at, 0)?.1
+        };
+        counts.push(used);
+        at += used;
+    }
+    (counts.len() > 1).then_some(counts)
+}
+
+/// How many rows the block that starts at `rows[at]` takes when the editor cannot model it: a scene
+/// break with its marker, a thematic break, a comment up to its end, a definition, or code by indentation.
+fn unmodelled_rows(rows: &[&str], at: usize) -> usize {
+    let row = rows[at];
+    let rest = row.trim_start_matches([' ', '\t']);
+    if indent(row) >= 4 {
+        return rows[at..]
+            .iter()
+            .take_while(|next| indent(next) >= 4)
+            .count();
+    }
+    if is_thematic(rest) {
+        let longest = (2..=rows.len() - at).rev();
+        return longest
+            .into_iter()
+            .find(|used| crate::scenes::is_break_with_marker(&rows[at..at + used]))
+            .unwrap_or(1);
+    }
+    if rest.starts_with("<!--") {
+        return rows[at..]
+            .iter()
+            .position(|next| next.contains("-->"))
+            .map_or(rows.len() - at, |end| end + 1);
+    }
+    if is_html(rest) {
+        return rows.len() - at;
+    }
+    1
+}
+
 fn has_tab_indent(row: &str) -> bool {
     row.chars()
         .take_while(|c| matches!(c, ' ' | '\t'))
@@ -292,7 +348,7 @@ fn block_at(rows: &[&str], at: usize, depth: usize) -> Option<(Node, usize)> {
     if table_starts(rows, at) {
         return table(rows, at);
     }
-    paragraph(rows, at)
+    paragraph(rows, at, depth == 0)
 }
 
 // ── Paragraphs ──────────────────────────────────────────────────────────────────────────────────
@@ -302,9 +358,24 @@ fn interrupts_with_list(row: &str) -> bool {
     marker_of(row).is_some_and(|m| m.filled && m.number.is_none_or(|n| n == 1))
 }
 
-fn paragraph(rows: &[&str], at: usize) -> Option<(Node, usize)> {
+/// Whether a line ends the paragraph above it at the top of a document: a heading, a quote, a comment
+/// or a thematic break that is not the underline of a setext heading.
+fn interrupts_at_top(row: &str) -> bool {
+    let rest = row.trim_start_matches([' ', '\t']);
+    indent(row) < 4
+        && (is_heading(rest)
+            || rest.starts_with('>')
+            || rest.starts_with("<!--")
+            || (is_thematic(rest) && !is_setext(row)))
+}
+
+fn paragraph(rows: &[&str], at: usize, top: bool) -> Option<(Node, usize)> {
     let mut end = at + 1;
-    while end < rows.len() && !blank(rows[end]) && !interrupts_with_list(rows[end]) {
+    while end < rows.len()
+        && !blank(rows[end])
+        && !interrupts_with_list(rows[end])
+        && !(top && interrupts_at_top(rows[end]))
+    {
         let row = rows[end];
         if starts_block(row, false) || is_setext(row) || is_table_row(row) {
             return None;

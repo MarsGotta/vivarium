@@ -87,8 +87,10 @@ fn roots(files: &BTreeMap<String, Vec<u8>>, kind: &str) -> Vec<String> {
 fn a_label_says_what_a_file_is_and_nothing_else_the_names_say_decides_it() -> Test {
     let files = novel()?;
     // Relationship by label, with its two names; the secret with who knows it and who does not.
-    let barca = text(&files, "noria/roots/relationships/lo-de-la-barca.md")?;
+    // Two files say the same relationship, between Lena and Saúl: it is one root, with both after one another.
+    let barca = text(&files, "noria/roots/relationships/lena-y-saul.md")?;
     assert!(barca.contains("type: Relationship\n"));
+    assert!(!files.contains_key("noria/roots/relationships/lo-de-la-barca.md"));
     assert!(barca.contains(
         "x-vivarium-between:\n  - ../characters/lena-vidal.md\n  - ../characters/saul-roca.md\n"
     ));
@@ -152,10 +154,11 @@ fn a_section_marker_says_what_its_section_is() -> Test {
     );
     assert!(!characters.contains(&"los-vecinos.md".to_owned()));
     // «relación entre=…»: a relationship between the two, and «referencia»: a reference.
-    let gemelos = text(
-        &files,
-        "noria/roots/relationships/los-gemelos-del-muelle.md",
-    )?;
+    let gemelos = text(&files, "noria/roots/relationships/lena-y-marta.md")?;
+    assert!(
+        gemelos.contains("Se conocen de niñas")
+            && gemelos.contains("Dos nombres para una misma historia.")
+    );
     assert!(gemelos.contains(
         "x-vivarium-between:\n  - ../characters/lena-vidal.md\n  - ../characters/marta-beltran.md\n"
     ));
@@ -203,7 +206,7 @@ fn a_comment_under_a_chapter_says_who_tells_it_and_a_note_comment_leaves_the_pro
     );
     assert!(!chapter.contains("acortar el principio"));
     let notes = text(&files, "noria/branches/ep1-la-llegada/notes.md")?;
-    assert!(notes.contains("<!-- nota: acortar el principio -->"));
+    assert!(notes.contains("acortar el principio") && !notes.contains("<!--"));
     Ok(())
 }
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootGroup, RootSummary } from '../../engine/bindings';
@@ -20,6 +20,8 @@ export class RootFolder {
   readonly target = input(false);
   readonly add = output<void>();
   protected readonly expanded = signal(true);
+  /** The arrow shows only while the folder holds a root right now; an empty one shows its hint and no arrow. */
+  protected readonly filled = computed(() => this.folder().roots.length > 0);
   protected readonly empty = es.roots.dropRoots;
 
   protected toggle(): void {

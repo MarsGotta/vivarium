@@ -72,6 +72,12 @@
   align-items: center;
 }
 
+.vv-row-toggle.none {
+  color: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+
 .vv-row-open {
   flex: 1 1 auto;
   align-self: stretch;

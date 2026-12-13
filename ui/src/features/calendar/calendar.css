@@ -136,6 +136,10 @@
   font-size: var(--vv-text-ui);
 }
 
+.entry[data-state='draft'] {
+  border-inline-start-color: var(--vv-line-2);
+}
+
 .entry[data-state='scheduled'] {
   border-inline-start-color: var(--vv-moss-2);
   background: var(--vv-moss-wash);

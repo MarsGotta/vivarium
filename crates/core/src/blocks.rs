@@ -35,13 +35,42 @@ pub(crate) fn split_blocks_in(body: &str, verse: bool) -> Vec<Span> {
             continue;
         }
         let (last, kind) = block_at(body, &all, i, verse);
-        spans.push(Span {
-            range: all[i].start..all[last].content_end,
-            kind,
-        });
+        let whole = all[i].start..all[last].content_end;
+        match kind {
+            Kind::Fixed { rule: false } => spans.extend(separate(body, &all[i..=last], verse)),
+            _ => spans.push(Span { range: whole, kind }),
+        }
         i = last + 1;
     }
     spans
+}
+
+/// The blocks that rows with no blank line between them hold. A paragraph straight above a list, a
+/// heading straight above its text or a comment straight under a heading are blocks of their own; the
+/// rows that are one block stay one block, and a block the editor cannot model is kept whole.
+fn separate(body: &str, rows: &[Line], verse: bool) -> Vec<Span> {
+    let range = rows[0].start..rows[rows.len() - 1].content_end;
+    let whole = || {
+        vec![Span {
+            range: range.clone(),
+            kind: classify_in(&body[range.clone()], verse),
+        }]
+    };
+    let Some(counts) = crate::rich::pieces(&body[range.clone()]) else {
+        return whole();
+    };
+    let mut first = 0;
+    counts
+        .into_iter()
+        .map(|used| {
+            let piece = rows[first].start..rows[first + used - 1].content_end;
+            first += used;
+            Span {
+                kind: classify_in(&body[piece.clone()], verse),
+                range: piece,
+            }
+        })
+        .collect()
 }
 
 fn text<'a>(body: &'a str, line: &Line) -> &'a str {
@@ -102,7 +131,7 @@ fn non_prose_start(first: &str) -> bool {
 /// paragraph the editor cannot model only for its hard line break.
 fn list_or_paragraph(rows: &[&str], rest: &str) -> bool {
     if is_bullet(rest) {
-        return rows.len() == 1 && rest.starts_with('-');
+        return rows.len() == 1 && rest.starts_with('-') && may_be_speech(rest);
     }
     if is_ordered(rest) {
         return false;
@@ -110,6 +139,16 @@ fn list_or_paragraph(rows: &[&str], rest: &str) -> bool {
     !rows
         .iter()
         .any(|row| is_setext(row) || starts_block(row, false))
+}
+
+/// Whether the text after a lone `-` can be a spoken line. A link, a checkbox, a bold label or a
+/// date at the start, or a link anywhere, make it an item of a list the author keeps, not dialogue.
+fn may_be_speech(item: &str) -> bool {
+    let text = item.trim_start_matches('-').trim_start();
+    !(text.starts_with(['[', '`'])
+        || text.starts_with("**")
+        || text.starts_with(|c: char| c.is_ascii_digit())
+        || text.contains("]("))
 }
 
 /// Tells what one block (consecutive non-blank lines) is. In a body that is `verse` a line break

@@ -14,6 +14,7 @@ use vivarium_core::{
 };
 
 use super::conflicts::{self, Found};
+use super::links;
 use super::plan::{self, BranchMade, accepted};
 use super::record::{AiItem, Record};
 use super::scan::{ExtraKind, Role, Scan};
@@ -34,6 +35,19 @@ pub(crate) enum RootBody {
     },
     /// Text that was written when the conversion was planned.
     Text { text: String },
+    /// What follows the heading of the file the root comes from, after a line the file says of itself.
+    Described { description: String },
+}
+
+/// What another source says of a thing a root is already made of.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct RootMore {
+    /// The original it comes from, relative to the space.
+    pub(crate) source: String,
+    /// What it says.
+    pub(crate) body: RootBody,
+    /// What it is called where the root puts it, after a rule.
+    pub(crate) label: String,
 }
 
 /// A piece of a file made of ranges of another one.
@@ -44,6 +58,9 @@ pub(crate) enum Piece {
     Text { text: String },
     /// A range of the source file, byte for byte.
     Source { start: usize, end: usize },
+    /// A range of the source file that is a comment, as the paragraph it says: without the comment's marks
+    /// and the word «nota:» that opens it.
+    Plain { start: usize, end: usize },
 }
 
 /// How a file the conversion makes gets its bytes.
@@ -61,6 +78,13 @@ pub(crate) enum Make {
         aliases: Vec<String>,
         lines: Vec<String>,
         body: RootBody,
+        /// What other sources say of the same thing, in the order they are put after the first.
+        #[serde(default)]
+        more: Vec<RootMore>,
+        /// The links the author declared from it to other roots, each one «Name: label», until they are
+        /// resolved to the roots they name.
+        #[serde(default)]
+        bonds: Vec<String>,
     },
     /// A part made of a part of the manuscript.
     Part {
@@ -91,11 +115,32 @@ pub(crate) enum Make {
         /// The hash of the source as it was when the ranges were taken.
         hash: String,
         pieces: Vec<Piece>,
+        /// Whether the links of the text go where their targets are now: the notes and the plans of the
+        /// episodes and chapters, never the prose of a part.
+        #[serde(default)]
+        links: bool,
+    },
+    /// Text written when the conversion was planned, out of a file whose links it keeps: they go where their
+    /// targets are now.
+    Moved {
+        text: String,
+        source: String,
+        /// Whether it is the whole of what the source says, so that a link to a place in the source finds it.
+        #[serde(default)]
+        whole: bool,
     },
     /// A document of the work made of a whole file: the tone, the Zeed, the outline.
     Document { kind: String, source: String },
     /// A copy of a file, byte for byte.
     Raw { source: String },
+    /// A file of hers that stays where it is, with its relative links pointing where their targets are now.
+    /// Nothing else of it changes; the version from before holds it as it was.
+    Rewrite {
+        /// The file with its links as they will be.
+        text: String,
+        /// The hash of the file as it was when this was planned: a file she changed since is left as it is.
+        base: String,
+    },
     /// A file that was already there and that the author kept: nothing is made.
     Existing,
 }
@@ -196,6 +241,8 @@ pub(crate) struct Built {
     pub(crate) conflicts: Vec<Found>,
     pub(crate) by_hand: Vec<HandFile>,
     pub(crate) drafts: u32,
+    /// The links the author declared to a name that no root answers to, as «Root: name».
+    pub(crate) unresolved: Vec<String>,
 }
 
 struct Names(BTreeSet<String>);
@@ -247,6 +294,39 @@ impl Names {
     }
 }
 
+/// The text of the voice without its «Registro» section, and what that section says.
+fn apart_register(body: &str) -> (String, Option<String>) {
+    let register = vivarium_core::section_named(body, &["Registro".to_owned()]);
+    let Some(section) = register else {
+        return (body.to_owned(), None);
+    };
+    let mut voice = body[..section.heading.0].to_owned();
+    voice.push_str(body[section.body.1..].trim_start_matches('\n'));
+    (
+        voice.trim_end().to_owned(),
+        Some(body[section.body.0..section.body.1].trim().to_owned()),
+    )
+}
+
+/// The log of the voice: new, or holding what the voice's own register said.
+fn log_with(register: Option<String>) -> String {
+    match register {
+        Some(text) if !text.is_empty() => format!("{}\n{text}\n", new_log().trim_end()),
+        _ => new_log(),
+    }
+}
+
+/// What a note of the graph says: its line of description and the whole of its text.
+fn graph_body(note: &plan::GraphNote) -> RootBody {
+    if note.description.trim().is_empty() {
+        RootBody::AfterHeading
+    } else {
+        RootBody::Described {
+            description: note.description.clone(),
+        }
+    }
+}
+
 /// The id of the document an extra source makes in the proposal, and the label of its step.
 fn extra_words(kind: ExtraKind) -> (&'static str, &'static str) {
     match kind {
@@ -285,8 +365,8 @@ struct Planner<'a> {
     guessed: Vec<(Pending, BTreeSet<String>)>,
     /// The relationships the AI proposed, with the two roots each is between and where its root goes.
     proposed_between: Vec<(BTreeSet<String>, String)>,
-    /// The relationships the files made, with the two roots each is between and where its root goes.
-    made_between: Vec<(BTreeSet<String>, String)>,
+    /// The links the author declared to a name that no root answers to.
+    unresolved: Vec<String>,
 }
 
 /// A root that names characters, and is linked to their roots once they are all planned.
@@ -304,9 +384,6 @@ struct Pending {
     name: String,
     /// Whether only a rule of the names, and no label, says it.
     guessed: bool,
-    /// Whether it is a name that lists two known characters («Maddie y Leo»): the relationship between
-    /// them, which is only linked when another one is there already.
-    listed: bool,
 }
 
 /// The root type a note of a graph becomes, by the kind the author chose for it.
@@ -376,6 +453,8 @@ impl Planner<'_> {
                 aliases: Vec::new(),
                 lines: Vec::new(),
                 body,
+                more: Vec::new(),
+                bonds: Vec::new(),
             },
         };
         (target, write)
@@ -431,8 +510,9 @@ impl Planner<'_> {
     fn own_root(&mut self, item: &plan::BibleItem, kind: &'static str) {
         let name = self.record.name_of(&item.id, &item.title);
         let (_, mut write) = self.root_write(kind, &name, &item.file, RootBody::AfterHeading);
-        if let Make::Root { aliases, .. } = &mut write.make {
+        if let Make::Root { aliases, bonds, .. } = &mut write.make {
             aliases.extend(item.aliases.clone());
+            bonds.extend(item.bonds.clone());
         }
         self.pending.push(Pending {
             at: (self.units.len(), 0),
@@ -442,7 +522,6 @@ impl Planner<'_> {
             not_know: item.not_know.clone(),
             name: name.clone(),
             guessed: item.said == plan::Said::Guess,
-            listed: item.said == plan::Said::Listed,
         });
         self.units.push(Unit {
             to: Vec::new(),
@@ -466,13 +545,19 @@ impl Planner<'_> {
         let name = plan::character_name(item, self.record);
         let (target, mut write) =
             self.root_write("Character", &name, &item.file, RootBody::AfterHeading);
-        if let Make::Root { aliases, .. } = &mut write.make {
+        if let Make::Root { aliases, bonds, .. } = &mut write.make {
             aliases.extend(item.aliases.clone());
+            bonds.extend(item.bonds.clone());
+        }
+        let names: Vec<String> = std::iter::once(name.clone())
+            .chain(item.aliases.iter().cloned())
+            .collect();
+        if let Some(known) = self.same_character(&names) {
+            self.fold_into(known, write, &names);
+            return self.archived_only(format!("Personajes · {name}"), vec![self.sp(&item.file)]);
         }
         self.characters.push(Named {
-            names: std::iter::once(name.to_lowercase())
-                .chain(item.aliases.iter().map(|alias| alias.to_lowercase()))
-                .collect(),
+            names: names.iter().map(|name| name.to_lowercase()).collect(),
             target,
             at: Some((self.units.len(), 0)),
         });
@@ -487,8 +572,9 @@ impl Planner<'_> {
     fn single(&mut self, item: &plan::BibleItem, kind: &str) {
         let name = self.record.name_of(&item.id, &item.title);
         let (_, mut write) = self.root_write(kind, &name, &item.file, RootBody::AfterHeading);
-        if let Make::Root { aliases, .. } = &mut write.make {
+        if let Make::Root { aliases, bonds, .. } = &mut write.make {
             aliases.extend(item.aliases.clone());
+            bonds.extend(item.bonds.clone());
         }
         self.units.push(Unit {
             to: Vec::new(),
@@ -555,6 +641,11 @@ impl Planner<'_> {
                 continue;
             };
             if kind == "Character" {
+                let names = vec![name.clone()];
+                if let Some(known) = self.same_character(&names) {
+                    self.fold_into(known, write, &names);
+                    continue;
+                }
                 self.characters.push(Named {
                     names: vec![name.to_lowercase()],
                     target,
@@ -569,7 +660,6 @@ impl Planner<'_> {
                     not_know: Vec::new(),
                     name,
                     guessed: section.said == plan::Said::Guess,
-                    listed: section.said == plan::Said::Listed,
                 });
             }
             writes.push(write);
@@ -580,6 +670,7 @@ impl Planner<'_> {
             moves: vec![self.sp(&file.file)],
             writes,
         });
+        self.knowledge_entries(&file.file, &text);
     }
 
     /// A whole file that becomes a document of the work.
@@ -627,24 +718,16 @@ impl Planner<'_> {
     fn graph_note(&mut self, note: &plan::GraphNote, by_note: &mut BTreeMap<String, String>) {
         let moves = vec![self.sp(&note.rel)];
         let label = format!("Notas · {}", note.title);
-        let known = (note.kind == BibleKind::Character)
-            .then(|| {
-                let names: Vec<String> = std::iter::once(&note.title)
-                    .chain(&note.aliases)
-                    .map(|name| name.to_lowercase())
-                    .collect();
-                self.characters
-                    .iter()
-                    .position(|named| names.iter().any(|name| named.names.contains(name)))
-            })
-            .flatten();
-        if let Some(known) = known {
-            self.merge_alias(known, note);
-            by_note.insert(note.rel.clone(), self.characters[known].target.clone());
-            return self.archived_only(label, moves);
-        }
-        if note.kind == BibleKind::Relationship && self.relation_already(note, by_note) {
-            return self.archived_only(label, moves);
+        if note.kind == BibleKind::Character {
+            let names: Vec<String> = std::iter::once(note.title.clone())
+                .chain(note.aliases.iter().cloned())
+                .collect();
+            if let Some(known) = self.same_character(&names) {
+                let write = self.character_part(note);
+                self.fold_into(known, write, &names);
+                by_note.insert(note.rel.clone(), self.characters[known].target.clone());
+                return self.archived_only(label, moves);
+            }
         }
         let write = self.note_root(note, by_note);
         self.units.push(Unit {
@@ -653,6 +736,24 @@ impl Planner<'_> {
             moves,
             writes: vec![write],
         });
+    }
+
+    /// What a note of the graph says of a character, as a root that is folded into another one.
+    fn character_part(&self, note: &plan::GraphNote) -> Write {
+        Write {
+            target: String::new(),
+            make: Make::Root {
+                kind: "Character".to_owned(),
+                folder: String::new(),
+                title: note.title.clone(),
+                source: self.sp(&note.rel),
+                aliases: note.aliases.clone(),
+                lines: Vec::new(),
+                body: graph_body(note),
+                more: Vec::new(),
+                bonds: note.bonds.clone(),
+            },
+        }
     }
 
     /// A note whose root is already made, or that is only a map to one: its original is archived and nothing
@@ -696,18 +797,17 @@ impl Planner<'_> {
             root_of(note.kind)
         };
         let (kind, lines) = self.graph_lines(wanted, note, by_note);
-        let body = RootBody::Text {
-            text: note.description.clone(),
-        };
-        let (target, mut write) = self.root_write(&kind, &note.title, &note.rel, body);
+        let (target, mut write) = self.root_write(&kind, &note.title, &note.rel, graph_body(note));
         if let Make::Root {
             aliases,
             lines: made,
+            bonds,
             ..
         } = &mut write.make
         {
             aliases.extend(note.aliases.clone());
             made.extend(lines);
+            bonds.extend(note.bonds.clone());
         }
         if kind == "Character" {
             by_note.insert(note.rel.clone(), target.clone());
@@ -755,27 +855,6 @@ impl Planner<'_> {
         )
     }
 
-    /// The roots of the characters a note of a graph links to.
-    fn linked_roots(
-        note: &plan::GraphNote,
-        by_note: &BTreeMap<String, String>,
-    ) -> BTreeSet<String> {
-        note.links
-            .iter()
-            .filter_map(|link| by_note.get(link).cloned())
-            .collect()
-    }
-
-    /// Whether a relationship between the same two characters is already planned, from a file of the
-    /// bible: the note of the graph is then only a map to it, and is archived.
-    fn relation_already(&self, note: &plan::GraphNote, by_note: &BTreeMap<String, String>) -> bool {
-        let members = Self::linked_roots(note, by_note);
-        members.len() == 2
-            && self.pending.iter().any(|pending| {
-                pending.kind == "Relationship" && self.roots_named(&pending.between) == members
-            })
-    }
-
     /// The roots of the characters some names stand for; a name nobody answers to is left out.
     fn roots_named(&self, names: &[String]) -> BTreeSet<String> {
         names
@@ -787,10 +866,7 @@ impl Planner<'_> {
     /// Links the relationships and the secrets that name characters to the roots of those characters. A
     /// relationship that is not between two characters the folder knows is a reference.
     fn link_pending(&mut self) {
-        let mut all = std::mem::take(&mut self.pending);
-        // What lists characters is linked last, to the relationship another file already made.
-        all.sort_by_key(|pending| pending.listed);
-        for pending in all {
+        for pending in std::mem::take(&mut self.pending) {
             let (unit, at) = pending.at;
             let folder = format!("roots/{}", self.root_folder(pending.kind));
             let lines = if pending.kind == "Relationship" {
@@ -818,35 +894,11 @@ impl Planner<'_> {
             self.demote(&pending, None);
             return None;
         }
-        if pending.listed
-            && let Some((_, root)) = self
-                .made_between
-                .iter()
-                .chain(&self.proposed_between)
-                .find(|(between, _)| *between == members)
-        {
-            let link = relative(&format!("roots/{}", self.root_folder("Reference")), root);
-            self.demote(
-                &pending,
-                Some(format!("x-vivarium-relation: {}", quote(&link))),
-            );
-            return None;
-        }
         let lines = vec![links("x-vivarium-between", &members, folder, false)];
         if pending.guessed {
             self.guessed.push((pending, members));
-        } else if let Some(target) = self.target_of(pending.at) {
-            self.made_between.push((members, target));
         }
         Some(lines)
-    }
-
-    /// Where the root a write makes goes, relative to the folder.
-    fn target_of(&self, (unit, at): (usize, usize)) -> Option<String> {
-        let target = &self.units.get(unit)?.writes.get(at)?.target;
-        target
-            .strip_prefix(&format!("{}/", self.folder))
-            .map(str::to_owned)
     }
 
     /// The lines that say who knows a secret and who does not.
@@ -923,26 +975,6 @@ impl Planner<'_> {
         }
     }
 
-    /// Other names of a root already planned: the note's file name and the aliases the author gave it.
-    fn merge_alias(&mut self, known: usize, note: &plan::GraphNote) {
-        for alias in &note.aliases {
-            let said = alias.to_lowercase();
-            if !self.characters[known].names.contains(&said) {
-                self.characters[known].names.push(said);
-            }
-            if let Some((unit, write)) = self.characters[known].at
-                && let Some(Make::Root { aliases, .. }) = self
-                    .units
-                    .get_mut(unit)
-                    .and_then(|unit| unit.writes.get_mut(write))
-                    .map(|write| &mut write.make)
-                && !aliases.contains(alias)
-            {
-                aliases.push(alias.clone());
-            }
-        }
-    }
-
     /// The manuscript: branches, the files of a guide that is not a part, and the notes the prose gave up.
     fn branches(&mut self, manuscript: &plan::Manuscript) {
         if !accepted(self.record, GroupKind::Branches) {
@@ -1016,12 +1048,19 @@ impl Planner<'_> {
             .and_then(|found| found.text.clone())
             .unwrap_or_default();
         let head = branch_file(&BranchSpec {
+            due: branch
+                .planned
+                .as_deref()
+                .filter(|_| branch.state == PartState::Draft),
             level: &branch.level,
             title: &branch.title,
             order: branch.order,
             published: branch.published.as_deref(),
             approved: branch.state == PartState::Approved,
-            planned: branch.planned.as_deref(),
+            planned: branch
+                .planned
+                .as_deref()
+                .filter(|_| branch.state != PartState::Draft),
             label: branch.opening.then_some(branch.label.as_str()),
             named: self.is_named(branch),
             number: self.numbered(branch),
@@ -1040,6 +1079,11 @@ impl Planner<'_> {
                 source: self.sp(source),
                 hash: hash_of(&text),
                 pieces,
+                // The plan of an episode or a chapter follows the links; the prose of a part is hers as it is.
+                links: !self
+                    .kit
+                    .node_type(&branch.level)
+                    .is_some_and(|kind| kind.has_scenes),
             },
         }
     }
@@ -1062,11 +1106,13 @@ impl Planner<'_> {
             pieces.push(Piece::Text {
                 text: format!("\n## {label}\n\n"),
             });
-            pieces.extend(
-                spans
-                    .iter()
-                    .map(|&(start, end)| Piece::Source { start, end }),
-            );
+            pieces.extend(spans.iter().map(|&(start, end)| {
+                if text[start..end].trim_start().starts_with("<!--") {
+                    Piece::Plain { start, end }
+                } else {
+                    Piece::Source { start, end }
+                }
+            }));
         }
         Write {
             target: self.sp(&target),
@@ -1074,6 +1120,7 @@ impl Planner<'_> {
                 source: self.sp(&notes.source),
                 hash: hash_of(&text),
                 pieces,
+                links: true,
             },
         }
     }
@@ -1105,8 +1152,10 @@ impl Planner<'_> {
             );
             writes.push(Write {
                 target: self.sp(&target),
-                make: Make::Text {
+                make: Make::Moved {
                     text: document_file("State", &body),
+                    source: self.sp(rel),
+                    whole: false,
                 },
             });
         }
@@ -1163,6 +1212,99 @@ impl Planner<'_> {
         }
     }
 
+    /// The character planned so far that these names are: one whose name is one of them, or else the only
+    /// one that has a name of two words or more whose words are, in order, the words of another («Samuel Franklin» and «Padre
+    /// Samuel Franklin», «la hermana Imelda» and «Hermana Imelda»).
+    fn same_character(&self, names: &[String]) -> Option<usize> {
+        let names: Vec<String> = names.iter().map(|name| name.to_lowercase()).collect();
+        if let Some(at) = self
+            .characters
+            .iter()
+            .position(|named| names.iter().any(|name| named.names.contains(name)))
+        {
+            return Some(at);
+        }
+        // Only a name of two words or more is inside another: one word (a first name) is an alias, or nothing.
+        let inside = |short: &str, long: &str| {
+            let mut words = long.split_whitespace();
+            short.split_whitespace().count() >= 2
+                && short
+                    .split_whitespace()
+                    .all(|word| words.any(|next| next == word))
+        };
+        let like: Vec<usize> = (0..self.characters.len())
+            .filter(|&at| {
+                names.iter().any(|name| {
+                    self.characters[at]
+                        .names
+                        .iter()
+                        .any(|held| inside(name, held) || inside(held, name))
+                })
+            })
+            .collect();
+        match like.as_slice() {
+            [one] => Some(*one),
+            _ => None,
+        }
+    }
+
+    /// What another source says of a thing, as the first root puts it after its own text.
+    fn more_of(&self, source: String, body: RootBody) -> RootMore {
+        let inside = source
+            .strip_prefix(&format!("{}/", self.folder))
+            .unwrap_or(&source);
+        let label = format!("Del archivo «{inside}»");
+        RootMore {
+            source,
+            body,
+            label,
+        }
+    }
+
+    /// Puts what a root says of a character after what the root planned first says of the same one: the
+    /// source, the body and the names it answers to are the first root's now.
+    fn fold_into(&mut self, known: usize, write: Write, names: &[String]) {
+        let Make::Root {
+            source,
+            body,
+            aliases,
+            title,
+            bonds,
+            ..
+        } = write.make
+        else {
+            return;
+        };
+        let Some((unit, at)) = self.characters[known].at else {
+            return;
+        };
+        self.characters[known]
+            .names
+            .extend(names.iter().chain(&aliases).map(|name| name.to_lowercase()));
+        let part = self.more_of(source, body);
+        if let Some(Make::Root {
+            aliases: held,
+            more,
+            title: first,
+            bonds: held_bonds,
+            ..
+        }) = self
+            .units
+            .get_mut(unit)
+            .and_then(|unit| unit.writes.get_mut(at))
+            .map(|write| &mut write.make)
+        {
+            more.push(part);
+            held_bonds.extend(bonds);
+            for alias in aliases.into_iter().chain([title]) {
+                let said = alias.to_lowercase();
+                if said != first.to_lowercase() && !held.iter().any(|h| h.to_lowercase() == said) {
+                    held.push(alias);
+                }
+            }
+        }
+    }
+
     /// The root a name stands for among the characters planned so far: the one whose full name or
     /// another name it is, or else the only one whose first name it is.
     fn character_named(&self, name: &str) -> Option<&str> {
@@ -1207,6 +1349,7 @@ impl Planner<'_> {
 
     fn level_unit(&self, branch: &plan::Branch, target: &str) -> Unit {
         let text = branch_file(&BranchSpec {
+            due: None,
             level: &branch.level,
             title: &branch.title,
             order: branch.order,
@@ -1364,18 +1507,30 @@ impl Planner<'_> {
                 continue;
             }
             let writes = match extra.kind {
-                ExtraKind::Voice => self.voice(&extra.text),
-                ExtraKind::Practice => self.practice(&extra.text),
+                ExtraKind::Voice => self.voice(&extra.rel, &extra.text),
+                ExtraKind::Practice => self.practice(&extra.rel, &extra.text),
                 ExtraKind::Learnings => self.learnings(&extra.rel, &extra.text),
                 ExtraKind::Retired => self.decisions(&extra.rel, &extra.text),
             };
             if writes.is_empty() {
                 continue;
             }
+            // The voice and the practice guide have one source from now on: the original goes to the archive.
+            let moves = match extra.kind {
+                ExtraKind::Voice | ExtraKind::Practice
+                    if !self
+                        .units
+                        .iter()
+                        .any(|unit| unit.moves.contains(&extra.rel)) =>
+                {
+                    vec![extra.rel.clone()]
+                }
+                _ => Vec::new(),
+            };
             self.units.push(Unit {
                 to: Vec::new(),
                 label: label.to_owned(),
-                moves: Vec::new(),
+                moves,
                 writes,
             });
         }
@@ -1490,30 +1645,35 @@ impl Planner<'_> {
         }
     }
 
-    fn voice(&self, skill: &str) -> Vec<Write> {
+    fn voice(&self, rel: &str, skill: &str) -> Vec<Write> {
         let words = &self.kit.bring_in;
         if self.space.join("voice").exists() || words.voice_kind.is_empty() {
             return Vec::new();
         }
         let body = split(skill).body.trim();
         let (source, body) = extra_front(body).unwrap_or(("", body));
+        let (voice, log) = apart_register(body);
         let current = adopt_front(
             &format!(
                 "{}\n{}\n",
                 new_file("current", &words.voice_name),
-                body.trim()
+                voice.trim()
             ),
             source,
         );
         [
             ("voice/index.md".to_owned(), new_index()),
             (format!("voice/current/{}.md", words.voice_kind), current),
-            ("voice/log.md".to_owned(), new_log()),
+            ("voice/log.md".to_owned(), log_with(log)),
         ]
         .into_iter()
         .map(|(target, text)| Write {
+            make: Make::Moved {
+                text,
+                source: rel.to_owned(),
+                whole: true,
+            },
             target,
-            make: Make::Text { text },
         })
         .collect()
     }
@@ -1533,7 +1693,7 @@ impl Planner<'_> {
         }]
     }
 
-    fn practice(&self, guide: &str) -> Vec<Write> {
+    fn practice(&self, rel: &str, guide: &str) -> Vec<Write> {
         let words = &self.kit.bring_in;
         if words.practice_path.is_empty() || self.space.join(&words.practice_path).exists() {
             return Vec::new();
@@ -1565,13 +1725,19 @@ impl Planner<'_> {
         let text = adopt_front(&text, extra_front(body).map_or("", |(source, _)| source));
         vec![Write {
             target: words.practice_path.clone(),
-            make: Make::Text { text },
+            make: Make::Moved {
+                text,
+                source: rel.to_owned(),
+                whole: true,
+            },
         }]
     }
 
     fn unrecognized(&mut self) {
         for found in self.scan.of(Role::Unrecognized) {
-            self.archive_as_it_is(&found.rel);
+            if !self.as_reference(found) {
+                self.archive_as_it_is(&found.rel);
+            }
         }
         for found in self.scan.of(Role::Ignored) {
             self.by_hand.push(left(&found.rel));
@@ -1585,6 +1751,51 @@ impl Planner<'_> {
         }
         let kept = self.scan.left.iter().map(|rel| left(rel));
         self.by_hand.extend(kept);
+    }
+
+    /// A text of her own that nothing recognizes comes in as a reference of the work, once the author
+    /// accepted the bible; a README, the folder's own index, her guides and the typed notes of a graph that the
+    /// kit does not map stay archived.
+    fn as_reference(&mut self, found: &super::scan::Found) -> bool {
+        let name = found.rel.rsplit('/').next().unwrap_or_default();
+        let is_extra = self
+            .scan
+            .extras
+            .iter()
+            .any(|extra| extra.rel == self.sp(&found.rel));
+        let Some(text) = found.text.as_deref() else {
+            return false;
+        };
+        if !found.rel.ends_with(".md")
+            || found.rel == "index.md"
+            || name.to_lowercase().starts_with("readme")
+            || is_extra
+            // A note of a graph the kit does not map (its front matter has a type) is not a text of hers.
+            || vivarium_core::front_field(text, "type").is_some()
+            || !accepted(self.record, GroupKind::Bible)
+        {
+            return false;
+        }
+        let title = vivarium_core::heading(text)
+            .or_else(|| vivarium_core::front_field(text, "title"))
+            .unwrap_or_else(|| vivarium_core::work_title(name.strip_suffix(".md").unwrap_or(name)));
+        let name = self.record.name_of(&format!("bible:{}", found.rel), &title);
+        let (_, write) = self.root_write("Reference", &name, &found.rel, RootBody::AfterHeading);
+        // The original goes to the archive in a step of its own, before anything is made, so that a text
+        // named like something the conversion makes (an old `outline.md`) is out of the way first.
+        self.units.push(Unit {
+            to: Vec::new(),
+            label: format!("Referencias · {name}"),
+            moves: vec![self.sp(&found.rel)],
+            writes: Vec::new(),
+        });
+        self.units.push(Unit {
+            to: Vec::new(),
+            label: format!("Referencias · {name}"),
+            moves: Vec::new(),
+            writes: vec![write],
+        });
+        true
     }
 
     /// A transcript becomes a canon document of the work, and its original goes to the archive as it is.
@@ -1636,6 +1847,391 @@ impl Planner<'_> {
     }
 }
 
+impl Planner<'_> {
+    /// The roots two sources made of the same thing are one: the relationships between the same two
+    /// characters, and the references with the same name. What the later ones say goes after what the first
+    /// one says, under the name of its file, and the later ones are not made.
+    fn merge_same_roots(&mut self) {
+        let mut first: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+        let mut folds: Vec<((usize, usize), (usize, usize))> = Vec::new();
+        for (unit, step) in self.units.iter().enumerate() {
+            for (at, write) in step.writes.iter().enumerate() {
+                let Some(key) = same_root_key(&write.make) else {
+                    continue;
+                };
+                match first.get(&key) {
+                    Some(into) => folds.push(((unit, at), *into)),
+                    None => {
+                        first.insert(key, (unit, at));
+                    }
+                }
+            }
+        }
+        for (from, into) in &folds {
+            self.fold_root(*from, *into);
+        }
+        let mut gone: Vec<(usize, usize)> = folds.into_iter().map(|(from, _)| from).collect();
+        gone.sort_unstable_by(|a, b| b.cmp(a));
+        for (unit, at) in gone {
+            self.units[unit].writes.remove(at);
+        }
+    }
+
+    /// What the root at `from` says goes into the root at `into`, after what it says.
+    fn fold_root(&mut self, from: (usize, usize), into: (usize, usize)) {
+        let made = self
+            .units
+            .get(from.0)
+            .and_then(|step| step.writes.get(from.1))
+            .map(|write| write.make.clone());
+        let Some(Make::Root {
+            source,
+            body,
+            more,
+            bonds,
+            ..
+        }) = made
+        else {
+            return;
+        };
+        let part = self.more_of(source, body);
+        if let Some(Make::Root {
+            more: held,
+            bonds: held_bonds,
+            ..
+        }) = self
+            .units
+            .get_mut(into.0)
+            .and_then(|step| step.writes.get_mut(into.1))
+            .map(|write| &mut write.make)
+        {
+            held.push(part);
+            held.extend(more);
+            held_bonds.extend(bonds);
+        }
+    }
+
+    /// The table of «who knows what» of a file of the bible: one entry of the notebook for each row, of the
+    /// kind the author's list of retired phrases uses for what a character knows.
+    fn knowledge_entries(&mut self, file: &str, text: &str) {
+        let Some(config) = crate::kit::decisions(self.kit) else {
+            return;
+        };
+        let Some(kind) = config.kind("knowledge") else {
+            return;
+        };
+        let mut writes = Vec::new();
+        for section in vivarium_core::sections(text, 0)
+            .iter()
+            .filter(|section| plan::is_knowledge_section(&section.title, self.kit))
+        {
+            for row in vivarium_core::rows_of(text, section.body.0, section.body.1) {
+                let said: Vec<String> = row
+                    .fields
+                    .iter()
+                    .map(|(column, value)| format!("**{column}.** {value}"))
+                    .collect();
+                let lines = vec![format!(
+                    "{}: {}",
+                    config.notebook.origin,
+                    quote(&format!("{}/{file}", self.folder))
+                )];
+                writes.push(self.notebook_write(
+                    &kind,
+                    &row.name,
+                    lines,
+                    (&said.join("\n\n"), file),
+                ));
+            }
+        }
+        if !writes.is_empty() {
+            self.units.push(Unit {
+                to: Vec::new(),
+                label: "Quién sabe qué".to_owned(),
+                moves: Vec::new(),
+                writes,
+            });
+        }
+    }
+
+    /// The rules a guide says are already decided, one decision of the notebook for each row of its table.
+    fn decided_rules(&mut self) {
+        if !accepted(self.record, GroupKind::Documents) {
+            return;
+        }
+        let Some(config) = crate::kit::decisions(self.kit) else {
+            return;
+        };
+        let kind = config.decision_kind();
+        let mut writes = Vec::new();
+        for found in self.scan.of(Role::Guide) {
+            let Some(text) = found.text.as_deref() else {
+                continue;
+            };
+            let Some(section) = section_named(text, &self.kit.bring_in.decided_sections) else {
+                continue;
+            };
+            for row in vivarium_core::rows_of(text, section.body.0, section.body.1) {
+                let rule: Vec<&str> = row.fields.iter().map(|(_, value)| value.as_str()).collect();
+                let rule = rule.join(" ");
+                let mut lines = Vec::new();
+                if let Some(day) = vivarium_core::day_in(&rule, &self.kit.bring_in.retired.months) {
+                    lines.push(format!("{}: {}", config.decided_on, quote(&day)));
+                }
+                lines.push(format!("{}: {}", config.decision, quote(&rule)));
+                lines.push(format!("{}: decidida", config.state));
+                lines.push(format!(
+                    "{}: {}",
+                    config.notebook.origin,
+                    quote(&format!("{}/{}", self.folder, found.rel))
+                ));
+                writes.push(self.notebook_write(&kind, &row.name, lines, (&rule, &found.rel)));
+            }
+        }
+        if !writes.is_empty() {
+            self.units.push(Unit {
+                to: Vec::new(),
+                label: "Reglas ya decididas".to_owned(),
+                moves: Vec::new(),
+                writes,
+            });
+        }
+    }
+
+    /// One entry of the notebook.
+    fn notebook_write(
+        &mut self,
+        kind: &crate::notebook::KindDef,
+        title: &str,
+        lines: Vec<String>,
+        (body, source): (&str, &str),
+    ) -> Write {
+        let text = root_file(&RootSpec {
+            kind: &kind.type_id,
+            title,
+            draft: false,
+            lines,
+            sources: Vec::new(),
+            body,
+        });
+        let target = self.taken.unique(format!(
+            "{}/{}/{}.md",
+            crate::notebook::FOLDER,
+            kind.folder,
+            slug(title)
+        ));
+        Write {
+            target: self.sp(&target),
+            make: Make::Moved {
+                text,
+                source: self.sp(source),
+                whole: false,
+            },
+        }
+    }
+}
+
+/// What makes two roots the same one: a relationship is its two characters, a reference is its name.
+fn same_root_key(make: &Make) -> Option<String> {
+    let Make::Root {
+        kind, title, lines, ..
+    } = make
+    else {
+        return None;
+    };
+    match kind.as_str() {
+        "Relationship" => lines
+            .iter()
+            .find(|line| line.starts_with("x-vivarium-between"))
+            .map(|line| format!("relationship:{line}")),
+        "Reference" => Some(format!("reference:{}", title.trim().to_lowercase())),
+        _ => None,
+    }
+}
+
+impl Planner<'_> {
+    /// The files of hers that stay where they are and point at something the conversion moves: their links
+    /// follow it, and nothing else of them changes.
+    fn relink_beside(&mut self) {
+        let mut files = Vec::new();
+        collect_markdown(self.space, "", self.folder, &mut files);
+        let made = relinks(self.space, self.folder, &files, &self.units);
+        self.units.extend(made);
+    }
+}
+
+/// A unit for each of these files of hers that has a link to something the units move, with the links as they
+/// will be. A file that is itself moved is left to the unit that moves it.
+pub(crate) fn relinks(space: &Path, folder: &str, files: &[String], units: &[Unit]) -> Vec<Unit> {
+    let moved: BTreeSet<String> = units
+        .iter()
+        .flat_map(|unit| unit.moves.iter().map(|rel| super::scan::nfc(rel)))
+        .collect();
+    let mut made = Vec::new();
+    for rel in files {
+        if moved.contains(&super::scan::nfc(rel)) {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(space.join(rel)) else {
+            continue;
+        };
+        let ctx = links::Ctx {
+            space,
+            source: rel,
+            to_dir: rel.rsplit_once('/').map_or("", |(dir, _)| dir),
+            within: false,
+            folder,
+            moved: units,
+        };
+        let linked = links::rewrite(&text, &ctx);
+        if linked != text {
+            made.push(Unit {
+                to: Vec::new(),
+                label: format!("Enlaces · {rel}"),
+                moves: Vec::new(),
+                writes: vec![Write {
+                    target: rel.clone(),
+                    make: Make::Rewrite {
+                        base: hash_of(&text),
+                        text: linked,
+                    },
+                }],
+            });
+        }
+    }
+    made
+}
+
+/// The Markdown files of the space outside the work's folder, its archive and what is hidden.
+pub(crate) fn collect_markdown(space: &Path, rel: &str, folder: &str, out: &mut Vec<String>) {
+    let Ok(entries) = fs::read_dir(space.join(rel)) else {
+        return;
+    };
+    let mut names: Vec<(String, bool)> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let kind = entry.file_type().ok()?;
+            (!kind.is_symlink()).then_some((name, kind.is_dir()))
+        })
+        .collect();
+    names.sort();
+    for (name, is_dir) in names {
+        let path = if rel.is_empty() {
+            name.clone()
+        } else {
+            format!("{rel}/{name}")
+        };
+        if skipped_for_links(&name, &path, folder, rel.is_empty()) {
+            continue;
+        }
+        if is_dir {
+            collect_markdown(space, &path, folder, out);
+        } else if name.ends_with(".md") {
+            out.push(path);
+        }
+    }
+}
+
+/// Whether a name is left out of the files whose links follow what moved: what is hidden, the work's own
+/// folder, archives, and what the conversion never touches.
+fn skipped_for_links(name: &str, path: &str, folder: &str, at_top: bool) -> bool {
+    name.starts_with('.')
+        || path == folder
+        || matches!(name, "node_modules" | "archive")
+        || super::scan::untouched(name, at_top)
+}
+
+impl Planner<'_> {
+    /// The links the author declared («Name: label») become the root's `x-vivarium-links`, each one to the root
+    /// the name stands for: by its title or one of its aliases, or else by its first name when only one root has
+    /// it. A name nothing answers to is not invented: it is reported.
+    fn resolve_bonds(&mut self) {
+        let index: Vec<(Vec<String>, String)> = self
+            .units
+            .iter()
+            .flat_map(|unit| &unit.writes)
+            .filter_map(|write| match &write.make {
+                Make::Root { title, aliases, .. } => Some((
+                    std::iter::once(title)
+                        .chain(aliases)
+                        .map(|name| name.trim().to_lowercase())
+                        .collect(),
+                    work_path(self.folder, &write.target),
+                )),
+                _ => None,
+            })
+            .collect();
+        let mut unresolved = Vec::new();
+        for unit in &mut self.units {
+            for write in &mut unit.writes {
+                let Make::Root {
+                    title,
+                    lines,
+                    bonds,
+                    ..
+                } = &mut write.make
+                else {
+                    continue;
+                };
+                let mut made = Vec::new();
+                for bond in std::mem::take(bonds) {
+                    let (name, label) = bond.split_once(':').unwrap_or((&bond, ""));
+                    match root_named(&index, name) {
+                        Some(to) => made.push(format!(
+                            "  - to: {}\n    label: {}",
+                            quote(&to),
+                            quote(label.trim())
+                        )),
+                        None => unresolved.push(format!("{title}: {}", name.trim())),
+                    }
+                }
+                if !made.is_empty() {
+                    lines.push(format!("x-vivarium-links:\n{}", made.join("\n")));
+                }
+            }
+        }
+        self.unresolved.extend(unresolved);
+    }
+}
+
+/// A path inside the work, with the leading slash the work's own links have.
+fn work_path(folder: &str, target: &str) -> String {
+    format!(
+        "/{}",
+        target.strip_prefix(&format!("{folder}/")).unwrap_or(target)
+    )
+}
+
+/// The root a name stands for: the one with that title or alias, or else the only one whose first name it is.
+fn root_named(index: &[(Vec<String>, String)], name: &str) -> Option<String> {
+    let name = name.trim().to_lowercase();
+    let exact: Vec<&String> = index
+        .iter()
+        .filter(|(names, _)| names.contains(&name))
+        .map(|(_, to)| to)
+        .collect();
+    if let [one] = exact.as_slice() {
+        return Some((*one).clone());
+    }
+    if !exact.is_empty() {
+        return None;
+    }
+    let first: Vec<&String> = index
+        .iter()
+        .filter(|(names, _)| {
+            names
+                .iter()
+                .any(|full| full.split_whitespace().next() == Some(name.as_str()))
+        })
+        .map(|(_, to)| to)
+        .collect();
+    match first.as_slice() {
+        [one] => Some((*one).clone()),
+        _ => None,
+    }
+}
+
 impl<'a> Planner<'a> {
     fn new(
         space: &'a Path,
@@ -1659,7 +2255,7 @@ impl<'a> Planner<'a> {
             pending: Vec::new(),
             guessed: Vec::new(),
             proposed_between: Vec::new(),
-            made_between: Vec::new(),
+            unresolved: Vec::new(),
         }
     }
 }
@@ -1679,14 +2275,19 @@ pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, ki
     );
     planner.proposed(Role::Secrets, GroupKind::Secrets, "Secret");
     planner.link_to_proposed();
+    planner.merge_same_roots();
+    planner.resolve_bonds();
+    planner.decided_rules();
     planner.tone();
     planner.skills();
     planner.space_documents();
     planner.unrecognized();
+    planner.relink_beside();
     let Planner {
         mut units,
         by_hand,
         drafts,
+        unresolved,
         ..
     } = planner;
     // Archiving moves first, so that a file the conversion makes never meets an original of its own name.
@@ -1706,6 +2307,7 @@ pub(crate) fn build(space: &Path, folder: &str, scan: &Scan, record: &Record, ki
         conflicts,
         by_hand,
         drafts,
+        unresolved,
     }
 }
 
@@ -1902,7 +2504,8 @@ fn aliases_line(aliases: &[String]) -> Option<String> {
     })
 }
 
-/// A root made of a file of the bible, of a section of one or of a note of a graph.
+/// A root made of a file of the bible, of a section of one or of a note of a graph, with what the other
+/// sources of the same thing say after it: each one after a rule and the name of its file.
 fn render_root(
     space: &Path,
     folder: &str,
@@ -1912,102 +2515,65 @@ fn render_root(
     let dir = format!("roots/{}", root.folder);
     let mut lines = root.lines.to_vec();
     lines.extend(aliases_line(root.aliases));
-    let text;
-    let prose = match root.body {
-        RootBody::AfterHeading => {
-            text = read_text(space, folder, moved, root.source)?;
-            after_heading(&text)
+    let mut sources = Vec::new();
+    let mut prose = String::new();
+    let parts = std::iter::once((root.source, root.body, "")).chain(
+        root.more
+            .iter()
+            .map(|part| (part.source.as_str(), &part.body, part.label.as_str())),
+    );
+    for (source, body, label) in parts {
+        let archived = destination(moved, folder, source);
+        let archived = archived
+            .strip_prefix(&format!("{folder}/"))
+            .unwrap_or(source);
+        sources.push(relative(&dir, archived));
+        let said = body_of_root(space, folder, moved, source, body)?;
+        let ctx = links::Ctx {
+            space,
+            source,
+            to_dir: &dir,
+            within: true,
+            folder,
+            moved,
+        };
+        if !label.is_empty() {
+            prose.push_str(&format!("\n\n---\n\n**{label}**\n\n"));
         }
-        RootBody::Span { start, end, hash } => {
-            text = source_bytes(space, folder, moved, root.source, hash)?;
-            &text[*start..*end]
-        }
-        RootBody::Text { text: made } => made.as_str(),
-    };
-    let archived = destination(moved, folder, root.source);
-    let archived = archived
-        .strip_prefix(&format!("{folder}/"))
-        .unwrap_or(root.source);
-    let prose = follow_archived_links(prose, root.source, &dir, folder, moved);
+        prose.push_str(&links::rewrite(&said, &ctx));
+    }
     Ok(root_file(&RootSpec {
         kind: root.kind,
         title: root.title,
         draft: false,
         lines,
-        sources: vec![relative(&dir, archived)],
+        sources,
         body: &prose,
     })
     .into_bytes())
 }
 
-/// The text of a root with its relative links to originals that the conversion archived pointing at the
-/// archive, since the root is not where its source was and the original is not where the link says. A link
-/// to a file that is not among the originals, or that does not exist, is left as the author wrote it.
-fn follow_archived_links(
-    text: &str,
-    source: &str,
-    root_dir: &str,
+/// What one source says, as the root takes it.
+fn body_of_root(
+    space: &Path,
     folder: &str,
     moved: &[Unit],
-) -> String {
-    let from = source.rsplit_once('/').map_or("", |(dir, _)| dir);
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = rest.find("](") {
-        let (before, after) = rest.split_at(at + 2);
-        out.push_str(before);
-        let end = after.find([')', ' ', '\n']).unwrap_or(after.len());
-        let (target, tail) = after.split_at(end);
-        out.push_str(&archived_link(target, from, root_dir, folder, moved));
-        rest = tail;
-    }
-    out.push_str(rest);
-    out
-}
-
-fn archived_link(target: &str, from: &str, root_dir: &str, folder: &str, moved: &[Unit]) -> String {
-    let (path, fragment) = target
-        .find(['#', '?'])
-        .map_or((target, ""), |at| target.split_at(at));
-    let original =
-        (!path.is_empty() && !path.contains(':') && !path.starts_with('/') && !path.contains("//"))
-            .then(|| original_of(path, from))
-            .flatten()
-            .map(|original| super::scan::nfc(&original))
-            .filter(|original| {
-                moved.iter().any(|unit| {
-                    unit.moves
-                        .iter()
-                        .any(|moved| super::scan::nfc(moved) == *original)
-                })
-            });
-    let Some(original) = original else {
-        return target.to_owned();
-    };
-    let archived = destination(moved, folder, &original);
-    let archived = archived
-        .strip_prefix(&format!("{folder}/"))
-        .unwrap_or(&archived);
-    let link = relative(root_dir, archived).replace(' ', "%20");
-    format!("{link}{fragment}")
-}
-
-/// The path of the file a relative link points at, from the folder `from` of the file that holds it.
-fn original_of(path: &str, from: &str) -> Option<String> {
-    let decoded = percent_encoding::percent_decode_str(path)
-        .decode_utf8()
-        .ok()?;
-    let mut parts: Vec<&str> = from.split('/').filter(|part| !part.is_empty()).collect();
-    for part in decoded.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            name => parts.push(name),
+    source: &str,
+    body: &RootBody,
+) -> io::Result<String> {
+    Ok(match body {
+        RootBody::AfterHeading => {
+            after_heading(&read_text(space, folder, moved, source)?).to_owned()
         }
-    }
-    Some(parts.join("/"))
+        RootBody::Described { description } => format!(
+            "{description}\n\n{}",
+            after_heading(&read_text(space, folder, moved, source)?).trim_start()
+        ),
+        RootBody::Span { start, end, hash } => {
+            source_bytes(space, folder, moved, source, hash)?[*start..*end].to_owned()
+        }
+        RootBody::Text { text } => text.clone(),
+    })
 }
 
 /// What a root is made of, as `render_root` reads it.
@@ -2019,6 +2585,13 @@ struct RootMake<'a> {
     aliases: &'a [String],
     lines: &'a [String],
     body: &'a RootBody,
+    more: &'a [RootMore],
+}
+
+/// The folder a file of the work is in, relative to the work's own folder.
+fn dir_in_work<'a>(folder: &str, target: &'a str) -> &'a str {
+    let inside = target.strip_prefix(&format!("{folder}/")).unwrap_or(target);
+    inside.rsplit_once('/').map_or("", |(dir, _)| dir)
 }
 
 /// A file made of ranges of one file and text written when the conversion was planned.
@@ -2034,11 +2607,28 @@ fn render_compose(
     let made: String = pieces
         .iter()
         .map(|piece| match piece {
-            Piece::Text { text } => text.as_str(),
-            Piece::Source { start, end } => &text[*start..*end],
+            Piece::Text { text } => text.clone(),
+            Piece::Source { start, end } => text[*start..*end].to_owned(),
+            Piece::Plain { start, end } => plain_comment(&text[*start..*end]),
         })
         .collect();
     Ok(made.into_bytes())
+}
+
+/// What a comment says, as a paragraph of its own: `<!-- nota: Publicada el 1 de diciembre. -->` is
+/// «Publicada el 1 de diciembre.».
+fn plain_comment(comment: &str) -> String {
+    let inner = comment
+        .trim()
+        .strip_prefix("<!--")
+        .and_then(|rest| rest.trim_end().strip_suffix("-->"))
+        .unwrap_or(comment)
+        .trim();
+    let said = inner
+        .get(..5)
+        .filter(|head| head.eq_ignore_ascii_case("nota:"))
+        .map_or(inner, |_| inner[5..].trim());
+    format!("{said}\n\n")
 }
 
 /// The file of a part kept as the author kept it, with the front matter of the work.
@@ -2058,6 +2648,7 @@ fn part_file(text: &str, make: &Make) -> Vec<u8> {
         return Vec::new();
     };
     branch_file(&BranchSpec {
+        due: None,
         level,
         title,
         order: *order,
@@ -2072,17 +2663,32 @@ fn part_file(text: &str, make: &Make) -> Vec<u8> {
     .into_bytes()
 }
 
-pub(super) fn render(
+/// The file of a root, from what the conversion planned of it.
+fn render_made_root(
     space: &Path,
     folder: &str,
     moved: &[Unit],
     make: &Make,
 ) -> io::Result<Vec<u8>> {
-    match make {
-        Make::Existing => Ok(Vec::new()),
-        Make::Text { text } => Ok(text.clone().into_bytes()),
-        Make::Raw { source } => read_source(space, folder, moved, source),
-        Make::Root {
+    let Make::Root {
+        kind,
+        folder: root_folder,
+        title,
+        source,
+        aliases,
+        lines,
+        body,
+        more,
+        ..
+    } = make
+    else {
+        return Ok(Vec::new());
+    };
+    render_root(
+        space,
+        folder,
+        moved,
+        &RootMake {
             kind,
             folder: root_folder,
             title,
@@ -2090,31 +2696,81 @@ pub(super) fn render(
             aliases,
             lines,
             body,
-        } => render_root(
-            space,
-            folder,
-            moved,
-            &RootMake {
-                kind,
-                folder: root_folder,
-                title,
-                source,
-                aliases,
-                lines,
-                body,
-            },
-        ),
-        Make::Compose {
+            more,
+        },
+    )
+}
+
+/// A file made of ranges of one file: with its links where they are now when it is a plan or a note.
+fn render_composed(at: &Landing<'_>, make: &Make) -> io::Result<Vec<u8>> {
+    let Make::Compose {
+        source,
+        hash,
+        pieces,
+        links: follow,
+    } = make
+    else {
+        return Ok(Vec::new());
+    };
+    let text = render_compose(at.space, at.folder, at.moved, source, hash, pieces)?;
+    Ok(if *follow {
+        at.follow(&String::from_utf8_lossy(&text), source)
+            .into_bytes()
+    } else {
+        text
+    })
+}
+
+/// Where a file goes, and what it may look at to say where its links go.
+struct Landing<'a> {
+    space: &'a Path,
+    folder: &'a str,
+    moved: &'a [Unit],
+    target: &'a str,
+}
+
+impl Landing<'_> {
+    /// The text of a file made of `source`, with its links where they are now.
+    fn follow(&self, text: &str, source: &str) -> String {
+        let ctx = links::Ctx {
+            space: self.space,
             source,
-            hash,
-            pieces,
-        } => render_compose(space, folder, moved, source, hash, pieces),
+            to_dir: dir_in_work(self.folder, self.target),
+            within: self.target.starts_with(&format!("{}/", self.folder)),
+            folder: self.folder,
+            moved: self.moved,
+        };
+        links::rewrite(text, &ctx)
+    }
+}
+
+pub(super) fn render(
+    space: &Path,
+    folder: &str,
+    moved: &[Unit],
+    target: &str,
+    make: &Make,
+) -> io::Result<Vec<u8>> {
+    let at = Landing {
+        space,
+        folder,
+        moved,
+        target,
+    };
+    match make {
+        Make::Existing => Ok(Vec::new()),
+        Make::Rewrite { text, .. } | Make::Text { text } => Ok(text.clone().into_bytes()),
+        Make::Moved { text, source, .. } => Ok(at.follow(text, source).into_bytes()),
+        Make::Raw { source } => read_source(space, folder, moved, source),
+        Make::Root { .. } => render_made_root(space, folder, moved, make),
+        Make::Compose { .. } => render_composed(&at, make),
         Make::Part { source, .. } => {
             let text = read_text(space, folder, moved, source)?;
             Ok(part_file(&text, make))
         }
         Make::Document { kind, source } => {
-            Ok(document_file(kind, &read_text(space, folder, moved, source)?).into_bytes())
+            let text = read_text(space, folder, moved, source)?;
+            Ok(document_file(kind, &at.follow(&text, source)).into_bytes())
         }
     }
 }
@@ -2145,6 +2801,7 @@ pub(crate) fn run(
             && !replaced_already(space, folder, units, unit, original)
         {
             store.archive(&from, &to).map_err(failed)?;
+            remove_emptied_folders(space, folder, original);
             did.archived.push(original.clone());
         }
     }
@@ -2152,6 +2809,21 @@ pub(crate) fn run(
         make(store, space, folder, units, write, &mut did)?;
     }
     Ok(did)
+}
+
+/// Removes the folders an archived original left empty, from the one it was in up to, but not including,
+/// the work's own folder or the space. A folder with anything in it stays.
+fn remove_emptied_folders(space: &Path, folder: &str, original: &str) {
+    let mut dir = Path::new(original).parent();
+    while let Some(rel) = dir {
+        if rel.as_os_str().is_empty() || rel == Path::new(folder) {
+            break;
+        }
+        if !matches!(store::remove_empty_dir(&space.join(rel)), Ok(true)) {
+            break;
+        }
+        dir = rel.parent();
+    }
 }
 
 /// Whether a file the unit replaces was already archived by an earlier run, which then made the file
@@ -2177,9 +2849,24 @@ fn make(
     did: &mut Did,
 ) -> Result<(), MigrationProblem> {
     let failed = |_: io::Error| MigrationProblem::Failed;
-    let bytes = render(space, folder, units, &write.make).map_err(failed)?;
+    let bytes = render(space, folder, units, &write.target, &write.make).map_err(failed)?;
     let path = space.join(&write.target);
-    match fs::read(&path) {
+    if let Make::Rewrite { base, .. } = &write.make {
+        return rewrite_in_place(store, &path, &bytes, (write, base), did);
+    }
+    made_new(store, &path, &bytes, write, did)
+}
+
+/// A file the conversion makes: already there exactly so, or not there and made; anything else is in the way.
+fn made_new(
+    store: &mut Store,
+    path: &Path,
+    bytes: &[u8],
+    write: &Write,
+    did: &mut Did,
+) -> Result<(), MigrationProblem> {
+    let failed = |_: io::Error| MigrationProblem::Failed;
+    match fs::read(path) {
         Ok(held) if held == bytes => {
             did.written.push((write.target.clone(), store::hash(&held)));
             Ok(())
@@ -2189,10 +2876,9 @@ fn make(
             if let Some(parent) = path.parent() {
                 store::create_dir(parent).map_err(failed)?;
             }
-            store.create(&path, &bytes).map_err(failed)?;
+            store.create(path, bytes).map_err(failed)?;
             did.created.push(write.target.clone());
-            did.written
-                .push((write.target.clone(), store::hash(&bytes)));
+            did.written.push((write.target.clone(), store::hash(bytes)));
             Ok(())
         }
         Err(error) => Err(failed(error)),
@@ -2209,6 +2895,28 @@ fn through_link(space: &Path, rel: &str) -> bool {
     })
 }
 
+/// Puts the text with its links where they are now over the file of hers it was made from. A file she
+/// changed since it was planned is left as it is.
+fn rewrite_in_place(
+    store: &mut Store,
+    path: &Path,
+    bytes: &[u8],
+    (write, base): (&Write, &str),
+    did: &mut Did,
+) -> Result<(), MigrationProblem> {
+    let failed = |_: io::Error| MigrationProblem::Failed;
+    let held = fs::read(path).map_err(failed)?;
+    if held == bytes {
+        did.written.push((write.target.clone(), store::hash(bytes)));
+    } else if store::hash(&held) == base {
+        store
+            .write(path, bytes, base)
+            .map_err(|_| MigrationProblem::Conflict)?;
+        did.written.push((write.target.clone(), store::hash(bytes)));
+    }
+    Ok(())
+}
+
 /// Whether the conversion cannot go through as planned: a file it would make is already there and is not the
 /// original it replaces, or something it writes or archives would go through a link.
 pub(crate) fn conflicts(space: &Path, units: &[Unit]) -> bool {
@@ -2218,6 +2926,7 @@ pub(crate) fn conflicts(space: &Path, units: &[Unit]) -> bool {
         .collect();
     let in_the_way = units.iter().flat_map(|unit| &unit.writes).any(|write| {
         !moved.contains(write.target.as_str())
+            && !matches!(write.make, Make::Rewrite { .. })
             && write.make.makes_a_file()
             && fs::symlink_metadata(space.join(&write.target)).is_ok()
     });

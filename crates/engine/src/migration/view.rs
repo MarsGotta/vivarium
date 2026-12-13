@@ -402,6 +402,9 @@ pub struct MigrationReport {
     pub drafts: u32,
     /// Files that need the author's hand.
     pub by_hand: Vec<HandFile>,
+    /// The links she declared to a name that no root answers to, as «Root: name»: none is made up.
+    #[serde(default)]
+    pub unresolved_links: Vec<String>,
 }
 
 /// Everything the interface draws of one folder being brought in.

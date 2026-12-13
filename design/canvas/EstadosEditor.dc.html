@@ -22,7 +22,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-toast button{border:0;background:transparent;color:var(--vv-moss-4);font:inherit;font-weight:600;cursor:pointer;padding:4px 6px;border-radius:6px}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1660px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 2020px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Estados · P5, P9 y P15</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Editor, borrador y salud</h1>
@@ -126,10 +126,31 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         </div>
       </div>
     </div>
+    <div class="st-cell">
+      <p class="vv-eyebrow">Título que se cambia en su sitio</p>
+      <div class="st-frame">
+        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;">
+          <span role="textbox" aria-label="Título" style="font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em; outline: 1px solid var(--vv-moss); outline-offset: 3px; border-radius: 6px; flex: 1 1 14ch; min-width: 0;">La marea baja<span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.0em; background: var(--vv-moss); vertical-align: -0.12em;"></span></span>
+          <ki-badge size="sm">Borrador</ki-badge>
+          <span class="vv-meta">7 min de lectura</span>
+        </div>
+        <p class="vv-prose" style="margin: 0; color: var(--vv-ink-3);">Intro o salir del título lo guarda; Esc lo deja como estaba. El árbol, la ruta y las pestañas cambian a la vez.</p>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Título vacío · se rechaza con calma</p>
+      <div class="st-frame">
+        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;">
+          <span role="textbox" aria-label="Título" style="font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em; outline: 1px solid var(--vv-moss); outline-offset: 3px; border-radius: 6px; flex: 1 1 14ch; min-width: 0; color: var(--vv-ink-3);"><span aria-hidden="true" style="display: inline-block; width: 2px; height: 1.0em; background: var(--vv-moss); vertical-align: -0.12em;"></span>Parte (I)</span>
+          <p class="vv-meta" style="margin: 0; flex-basis: 100%;">El título no puede quedarse vacío. Escribe uno o pulsa Esc para dejarlo como estaba.</p>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1660}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2020}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

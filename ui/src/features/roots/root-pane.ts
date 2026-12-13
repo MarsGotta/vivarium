@@ -6,6 +6,7 @@ import { Engine } from '../../engine/engine.service';
 import { CommentsStore } from '../../state/comments.store';
 import { WorkStore } from '../../state/work.store';
 import { ProseEditor } from '../../editor/prose-editor';
+import { EditableTitle } from '../../shared/editable-title';
 import { RootStore } from '../../state/root.store';
 import { RootDecision } from './root-decision';
 import { RootFields } from './root-fields';
@@ -24,7 +25,7 @@ import { RootRetired } from './root-retired';
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FunctionStrip, KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootCanon, RootDecision, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootTogether, RootProseHint, RootRetired],
+  imports: [EditableTitle, FunctionStrip, KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootCanon, RootDecision, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootTogether, RootProseHint, RootRetired],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })
@@ -107,6 +108,22 @@ export class RootPane {
     });
     effect(() => this.nameInput()?.nativeElement.focus());
   }
+
+  /** The tree's own «Renombrar» for a root: the same call, from the title of its page. */
+  protected readonly renameRoot = async (name: string): Promise<boolean> => {
+    const summary = this.roots.view()?.summary;
+    if (!summary) return false;
+    let renamed = false;
+    try {
+      await this.work.enterRoots(async () => {
+        await this.roots.rename(summary, name);
+        renamed = true;
+      });
+    } catch {
+      return false;
+    }
+    return renamed;
+  };
 
   protected async create(event: Event): Promise<void> {
     event.preventDefault();

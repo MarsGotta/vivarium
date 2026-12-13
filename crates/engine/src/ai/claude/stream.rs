@@ -109,11 +109,24 @@ fn register_tools(
                 return false;
             };
             report(stage);
-            // A read the server refuses (the model looks at another branch for context) is answered
-            // with the refusal and the run goes on; the scope still demands the reviewed branch read.
-            pending.insert(id.to_owned(), part["name"] == "mcp__vivarium__read_branch");
+            // A read the server refuses (the model looks at another branch for context, or asks for a
+            // skill that is not there) is answered with the refusal and the run goes on; the scope
+            // still demands the reviewed branch read.
+            pending.insert(id.to_owned(), may_be_refused(part["name"].as_str()));
             true
         })
+}
+
+/// The reads whose refusal is told to the model and is no failure of the run.
+fn may_be_refused(name: Option<&str>) -> bool {
+    matches!(
+        name,
+        Some(
+            "mcp__vivarium__read_branch"
+                | "mcp__vivarium__list_skills"
+                | "mcp__vivarium__read_skill"
+        )
+    )
 }
 
 fn tool_results(event: &Value, pending: &mut HashMap<String, bool>, close: bool) -> bool {
@@ -135,57 +148,66 @@ fn connected(event: &Value) -> bool {
     })
 }
 
+/// The tools that only read what the author's work holds.
+const CONTEXT_READS: &[&str] = &[
+    "list_branches",
+    "list_legacy_files",
+    "read_legacy_file",
+    "read_where_we_are",
+    "list_roots",
+    "read_root",
+    "read_voice",
+    "read_story_state",
+    "read_work_document",
+    "read_knowledge",
+    "read_decisions",
+    "read_notebook",
+    "read_craft_metrics",
+    "read_timeline",
+    "list_scenes",
+    "read_character_functions",
+    "read_setups",
+    "read_scene",
+    "read_style",
+    "read_preferences",
+    "read_task_context",
+    "search_canon",
+    "read_canon",
+    "read_scene_checks",
+    "read_practice_guide",
+    "list_skills",
+    "read_skill",
+    "query_graph",
+];
+
+/// The tools that propose a change for the author to decide, offered to a close and the runs like it.
+const CLOSE_PROPOSALS: &[&str] = &[
+    "propose_change",
+    "propose_group",
+    "propose_voice",
+    "propose_plan",
+    "propose_decision",
+    "propose_function",
+    "propose_practice_entry",
+    "propose_attribution",
+    "propose_presence",
+];
+
 fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {
-    match part["name"].as_str()? {
-        "mcp__vivarium__read_branch" | "mcp__vivarium__read_thread" => {
-            Some(ReviewStage::ReadingBranch)
-        }
-        "mcp__vivarium__list_branches"
-        | "mcp__vivarium__list_legacy_files"
-        | "mcp__vivarium__read_legacy_file"
-        | "mcp__vivarium__read_where_we_are"
-        | "mcp__vivarium__list_roots"
-        | "mcp__vivarium__read_root"
-        | "mcp__vivarium__read_voice"
-        | "mcp__vivarium__read_story_state"
-        | "mcp__vivarium__read_work_document"
-        | "mcp__vivarium__read_knowledge"
-        | "mcp__vivarium__read_decisions"
-        | "mcp__vivarium__read_notebook"
-        | "mcp__vivarium__read_craft_metrics"
-        | "mcp__vivarium__read_timeline"
-        | "mcp__vivarium__list_scenes"
-        | "mcp__vivarium__read_character_functions"
-        | "mcp__vivarium__read_setups"
-        | "mcp__vivarium__read_scene"
-        | "mcp__vivarium__read_style"
-        | "mcp__vivarium__read_preferences"
-        | "mcp__vivarium__read_task_context"
-        | "mcp__vivarium__search_canon"
-        | "mcp__vivarium__read_canon"
-        | "mcp__vivarium__read_scene_checks"
-        | "mcp__vivarium__read_practice_guide"
-        | "mcp__vivarium__query_graph" => Some(ReviewStage::ReadingContext),
-        "mcp__vivarium__propose_change"
-        | "mcp__vivarium__propose_group"
-        | "mcp__vivarium__propose_voice"
-        | "mcp__vivarium__propose_plan"
-        | "mcp__vivarium__propose_decision"
-        | "mcp__vivarium__propose_function"
-        | "mcp__vivarium__propose_practice_entry"
-        | "mcp__vivarium__propose_attribution"
-        | "mcp__vivarium__propose_presence"
-            if close =>
-        {
-            Some(ReviewStage::Reviewing)
-        }
-        "mcp__vivarium__begin_lens"
-        | "mcp__vivarium__propose_comment"
-        | "mcp__vivarium__reply_to_comment" => Some(ReviewStage::Reviewing),
+    let name = part["name"].as_str()?;
+    let Some(tool) = name.strip_prefix("mcp__vivarium__") else {
         // The CLI can emit this built-in terminal signal when MCP tools are enabled.
-        "EndConversation" => Some(ReviewStage::Reviewing),
-        _ => None,
+        return (name == "EndConversation").then_some(ReviewStage::Reviewing);
+    };
+    if matches!(tool, "read_branch" | "read_thread") {
+        return Some(ReviewStage::ReadingBranch);
     }
+    if CONTEXT_READS.contains(&tool) {
+        return Some(ReviewStage::ReadingContext);
+    }
+    let proposes = close && CLOSE_PROPOSALS.contains(&tool);
+    let comments = matches!(tool, "begin_lens" | "propose_comment" | "reply_to_comment");
+    (proposes || comments).then_some(ReviewStage::Reviewing)
 }
 
 pub(super) fn result(event: &Value) -> ReviewStage {
@@ -200,5 +222,71 @@ pub(super) fn result(event: &Value) -> ReviewStage {
         ReviewStage::UsageLimit
     } else {
         ReviewStage::Error
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::ai::tools;
+
+    fn named(tool: &str) -> Value {
+        json!({ "type": "tool_use", "id": "t1", "name": format!("mcp__vivarium__{tool}") })
+    }
+
+    /// Every tool a review run offers must have a stage: a tool without one is cut as unavailable
+    /// the first time a model calls it, so a new tool cannot be forgotten.
+    #[test]
+    fn every_tool_a_review_may_call_has_a_stage() {
+        let runs = [
+            ("review", tools::all(true), false),
+            ("discussion", tools::discussion_tools(), false),
+            ("close", tools::for_close(), true),
+            ("propagation", tools::for_propagation(), true),
+            ("canon", tools::for_canon(), true),
+            ("presence", tools::for_presence(), true),
+            ("migration", tools::for_migration(), true),
+        ];
+        for (run, list, close) in runs {
+            let list = list.unwrap_or_default();
+            assert!(!list.is_empty(), "{run} offers no tools");
+            for tool in list {
+                assert!(
+                    tool_stage(&named(&tool.name), close).is_some(),
+                    "{run}: {} has no stage",
+                    tool.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_consistency_run_that_reads_a_skill_is_not_cut() {
+        let mut stages = Vec::new();
+        let mut pending = HashMap::new();
+        let call = json!({ "message": { "content": [named("list_skills"), {
+            "type": "tool_use", "id": "t2", "name": "mcp__vivarium__read_skill" }] } });
+        assert!(register_tools(
+            &call,
+            &mut pending,
+            &mut |s| stages.push(s),
+            false
+        ));
+        assert_eq!(stages, [ReviewStage::ReadingContext; 2]);
+        // The server answered the unknown skill with a refusal; the run goes on.
+        let refused = json!({ "message": { "content": [
+            { "type": "tool_result", "tool_use_id": "t1", "is_error": false },
+            { "type": "tool_result", "tool_use_id": "t2", "is_error": true }] } });
+        assert!(tool_results(&refused, &mut pending, false));
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn a_tool_without_a_stage_is_still_cut() {
+        let mut pending = HashMap::new();
+        let call = json!({ "message": { "content": [named("delete_everything")] } });
+        assert!(!register_tools(&call, &mut pending, &mut |_| {}, false));
     }
 }

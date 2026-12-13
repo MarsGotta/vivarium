@@ -338,7 +338,8 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   const titleControls = await screen.design('controls', 'titleBar');
   // Copy-1 requires the labeled menu button in addition to the title bar's visible text.
   const required = expected.titleBarRequired ?? [];
-  const allowed = [expected.work, ...may, ...required];
+  // «Atrás» is in the bar of every view of a work, as BarraTitulo draws it.
+  const allowed = [expected.work, ...may, ...required, 'Atrás'];
   const others = titleControls.filter((c) => !allowed.includes(c.text) && !c.text.startsWith('Biblioteca · '));
   d.ok('the title bar has only the controls that work', others.length === 0, others.map((c) => `<${c.tag}> "${c.text}"`).join(', '));
   for (const label of required) {

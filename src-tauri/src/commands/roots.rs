@@ -28,6 +28,7 @@ area! {
     dismiss_mention,
     create_relation,
     deprecate_root,
+    delete_root,
     reactivate_root,
     set_root_type,
     fill_root,
@@ -271,6 +272,20 @@ async fn deprecate_root(
 ) -> Reply<RootView> {
     blocking(&engine, move |engine| {
         engine.deprecate_root(&work_id, &root_id, &base, replacement.as_deref())
+    })
+    .await
+}
+
+/// Deletes a root: its file goes, and the version history keeps a copy.
+#[tauri::command]
+async fn delete_root(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.delete_root(&work_id, &root_id, &base)
     })
     .await
 }

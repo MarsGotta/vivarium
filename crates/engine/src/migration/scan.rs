@@ -315,6 +315,12 @@ fn kept_by_git(folder: &Path) -> Option<BTreeSet<String>> {
     )
 }
 
+/// Whether a name at the top of the space is one the conversion never touches nor reads: the author's social
+/// and brand folders, her saved versions and the file that tells her agents how to work.
+pub(crate) fn untouched(name: &str, at_top: bool) -> bool {
+    at_top && (OUTSIDE.contains(&name) || matches!(name, "AGENTS.md" | "CLAUDE.md"))
+}
+
 /// A name in its composed form, which is how every name is compared.
 pub(crate) fn nfc(name: &str) -> String {
     name.nfc().collect()
@@ -329,6 +335,15 @@ fn skipped(rel: &str, name: &str, is_dir: bool) -> bool {
         || (at_top && is_dir && name == "archive")
 }
 
+/// What a folder lists. A folder that is gone by the time it is read, as a conversion that is running
+/// empties and removes it, holds nothing.
+fn entries_of(dir: &Path) -> io::Result<Vec<fs::DirEntry>> {
+    match fs::read_dir(dir) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        other => Ok(other?.filter_map(Result::ok).collect()),
+    }
+}
+
 fn walk(
     dir: &Path,
     rel: &str,
@@ -337,11 +352,13 @@ fn walk(
     out: &mut Vec<Found>,
     left: &mut Vec<String>,
 ) -> io::Result<()> {
-    let mut entries: Vec<_> = fs::read_dir(dir)?.filter_map(Result::ok).collect();
+    let mut entries = entries_of(dir)?;
     entries.sort_by_key(fs::DirEntry::file_name);
     for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let kind = entry.file_type()?;
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
         if skipped(rel, &name, kind.is_dir()) {
             continue;
         }

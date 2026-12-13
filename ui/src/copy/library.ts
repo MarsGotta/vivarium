@@ -254,6 +254,7 @@ export const libraryCopy = {
     },
     section: 'Sección',
     handArchived: 'archivado',
+    linkUnresolved: 'vínculo sin raíz con ese nombre',
     handLeft: 'sin tocar',
     openTree: 'Abrir el árbol',
     when: '{day}, {time}',

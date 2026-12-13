@@ -358,6 +358,8 @@ struct BringInFile {
     part_columns: Vec<String>,
     date_columns: Vec<String>,
     point_of_view_columns: Vec<String>,
+    knowledge_sections: Vec<String>,
+    decided_sections: Vec<String>,
     guide_words: Vec<String>,
     note_labels: Vec<String>,
     bible_hints: Vec<HintFile>,
@@ -451,6 +453,8 @@ impl From<BringInFile> for BringIn {
             part_columns: file.part_columns,
             date_columns: file.date_columns,
             point_of_view_columns: file.point_of_view_columns,
+            knowledge_sections: file.knowledge_sections,
+            decided_sections: file.decided_sections,
             guide_words: file.guide_words,
             note_labels: file.note_labels,
             bible_hints: file

@@ -114,6 +114,28 @@ fn the_calendar_and_the_navigator_read_the_scheduled_state_from_the_front_matter
 }
 
 #[test]
+fn a_draft_with_a_day_it_is_due_is_on_the_calendar_and_stays_a_draft() -> Test {
+    let run = started()?;
+    let path = part(&run);
+    let source = fs::read_to_string(&path)?;
+    let due = source.replacen(
+        "status: draft",
+        "status: draft\nx-vivarium-planned: 2026-12-20",
+        1,
+    );
+    fs::write(&path, due)?;
+    let calendar = run.engine.work_calendar(WORK)?;
+    let entry = calendar
+        .entries
+        .iter()
+        .find(|entry| entry.branch_id == PART_2)
+        .ok_or("the draft is on the calendar")?;
+    assert_eq!(entry.status, BranchStatus::Draft);
+    assert_eq!(entry.date.as_deref(), Some("2026-12-20"));
+    Ok(())
+}
+
+#[test]
 fn a_scheduled_part_whose_day_is_cleared_is_approved_again() -> Test {
     let run = started()?;
     let view = run.engine.open_branch(WORK, PART_2)?;

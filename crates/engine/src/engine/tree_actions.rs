@@ -8,6 +8,7 @@ use crate::error::EngineError;
 use crate::index::Mentions;
 use crate::kit::preparation;
 use crate::payload::{BranchMove, MovedBranch, Preparation, TreeEdit};
+use crate::store::{Moment, Outcome};
 use crate::{roots, store, tree};
 
 impl Engine {
@@ -161,6 +162,52 @@ impl Engine {
         self.edit_tree(work_id, |store, directory, kit, open| {
             tree::archive(store, directory, kit, branch_id, day, open)
         })
+    }
+
+    /// Deletes a branch that is not published, and all it holds: its file, or its whole folder. What
+    /// was saved goes into a version first, with the files that go, and the deletion is a version of
+    /// its own: the author gets them back from the history.
+    ///
+    /// # Errors
+    /// If the branch or something it holds is published, the space keeps no versions, files changed
+    /// outside Vivarium, or the store cannot complete it. Nothing is deleted then.
+    pub fn delete_branch(&self, work_id: &str, branch_id: &str) -> Result<TreeEdit, EngineError> {
+        self.keep_copies_of(work_id, branch_id)?;
+        let edit = self.edit_tree(work_id, |store, directory, kit, open| {
+            tree::delete(store, directory, kit, branch_id, open)
+        })?;
+        self.version(Moment::Now);
+        Ok(edit)
+    }
+
+    /// Puts what a deletion takes in a version before anything is deleted.
+    fn keep_copies_of(&self, work_id: &str, branch_id: &str) -> Result<(), EngineError> {
+        {
+            let mut state = lock(&self.state);
+            let work = state.work(work_id)?;
+            let directory = store::Directory::open(&work)?;
+            let _files = store::review::lock_at(&directory)?;
+            let kit = self.work_kit(&work);
+            let open = state
+                .open
+                .as_ref()
+                .filter(|open| open.work_id == work_id)
+                .map(|open| (open.branch_id.clone(), open.hash.clone()));
+            let base = open.as_ref().map(|(id, hash)| (id.as_str(), hash.as_str()));
+            let taken = tree::removal(&directory, &kit, branch_id, base)?;
+            if !store::keeps(state.root()?) {
+                return Err(EngineError::Invalid(
+                    "this space keeps no versions, so nothing is deleted".to_owned(),
+                ));
+            }
+            state.store.keep_copies(&directory, &taken.files);
+        }
+        match self.version(Moment::Now) {
+            Outcome::Failed => Err(EngineError::SaveFailed(
+                "a copy could not be put in the history".to_owned(),
+            )),
+            _ => Ok(()),
+        }
     }
 
     /// Takes an archived branch back into the tree, as a draft after its siblings.

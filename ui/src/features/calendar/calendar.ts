@@ -59,6 +59,7 @@ export class WorkCalendar {
 }
 
 function stateWord(status: BranchStatus, gender: 'masculine' | 'feminine'): string {
+  if (status === 'draft') return es.badge.draft;
   const word = status === 'approved' ? es.state.badgeApproved
     : status === 'scheduled' ? es.state.badgeScheduled
       : es.badge.published;

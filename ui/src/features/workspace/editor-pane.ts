@@ -55,6 +55,7 @@ import { PlannedDate } from './planned-date';
 import { PointOfView } from './point-of-view';
 import { ScenePopover } from './scene-popover';
 import { PublicationState } from './publication-state';
+import { EditableTitle } from '../../shared/editable-title';
 import { ResumeSection } from './resume-section';
 import type { SpellingTarget } from '../../editor/spelling-marks';
 import { SpellingMenu } from './spelling-menu';
@@ -70,7 +71,7 @@ import { VersionReader } from './version-reader';
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController, OutlineLinks],
-  imports: [KiBadge, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PlannedDate, PointOfView, PublicationState, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint],
+  imports: [KiBadge, EditableTitle, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PlannedDate, PointOfView, PublicationState, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
@@ -169,6 +170,15 @@ export class EditorPane {
     return this.editorReady() && label !== undefined && sameTitle(this.prose?.firstHeading() ?? null, label);
   });
   protected readonly showHeading = computed(() => this.focusedMode() ? null : this.view());
+  /** The title the author gave the open branch: what the field starts with. A document of the work has no branch row, and no title to change. */
+  private readonly row = computed(() => this.store.work()?.nodes.find((node) => node.id === this.view()?.id) ?? null);
+  protected readonly ownTitle = computed(() => this.row()?.title ?? '');
+  protected readonly canRename = computed(() => this.row() !== null && !this.listening() && !this.reading());
+  /** The tree's own «Renombrar»: the same store call, so the tree, the trail and the tabs follow at once. */
+  protected readonly renameTitle = (title: string): Promise<boolean> => {
+    const id = this.row()?.id;
+    return id ? this.store.renameBranch(id, title) : Promise.resolve(false);
+  };
   protected readonly listenError = computed(() => this.focusedMode() ? null : this.listen.error());
   protected readonly listenErrorText = computed(() => {
     const error = this.listenError();

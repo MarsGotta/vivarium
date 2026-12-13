@@ -259,7 +259,7 @@
    "x": 0,
    "y": 1320,
    "w": 1440,
-   "h": 1980,
+   "h": 2400,
    "title": "Desplegables · escritura",
    "page": "escribir"
   },
@@ -267,7 +267,7 @@
    "x": 1520,
    "y": 1320,
    "w": 1440,
-   "h": 1660,
+   "h": 2020,
    "title": "Estados · editor, borrador y salud",
    "page": "escribir"
   },
@@ -381,7 +381,7 @@
    "x": 0,
    "y": 1320,
    "w": 1440,
-   "h": 1100,
+   "h": 1520,
    "title": "Desplegables · raíces y mapa",
    "page": "raices"
   },
@@ -389,7 +389,7 @@
    "x": 1520,
    "y": 1320,
    "w": 1440,
-   "h": 1700,
+   "h": 2060,
    "title": "Estados · raíces, mapa y métricas",
    "page": "raices"
   },
@@ -695,7 +695,7 @@
    "x": 12160,
    "y": 5340,
    "w": 1440,
-   "h": 1980,
+   "h": 2400,
    "title": "Desplegables · escritura · oscuro",
    "page": "oscuro"
   },
@@ -703,7 +703,7 @@
    "x": 13680,
    "y": 5340,
    "w": 1440,
-   "h": 1660,
+   "h": 2020,
    "title": "Estados · editor, borrador y salud · oscuro",
    "page": "oscuro"
   },
@@ -842,7 +842,7 @@
    "x": 10640,
    "y": 10360,
    "w": 1440,
-   "h": 1100,
+   "h": 1520,
    "title": "Desplegables · raíces y mapa · oscuro",
    "page": "oscuro"
   },
@@ -850,7 +850,7 @@
    "x": 12160,
    "y": 10360,
    "w": 1440,
-   "h": 1700,
+   "h": 2060,
    "title": "Estados · raíces, mapa y métricas · oscuro",
    "page": "oscuro"
   },

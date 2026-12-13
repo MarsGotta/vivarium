@@ -7,7 +7,7 @@ import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Decoration, NodeView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
-import { BLOCK_ID, FIXED } from '../rules/blocks';
+import { BLOCK_ID, FIXED, lockedBecause } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
 import { isSceneMarker } from '../rules/scenes';
 import type { FixedCommentMark } from './comment-marks';
@@ -112,6 +112,7 @@ class FixedBlockView implements NodeView {
     }
     this.dom.className = 'vv-fixed';
     const text = String(node.attrs['text'] ?? '');
+    this.dom.title = es.formatting.locked[lockedBecause(text)];
     this.dom.textContent = '';
     const marks = markedRanges(decorations);
     const edges = [...new Set([0, text.length, ...marks.flatMap(({ from, to }) => [from, to])])].sort((a, b) => a - b);

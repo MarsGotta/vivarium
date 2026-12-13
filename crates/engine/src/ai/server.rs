@@ -21,7 +21,7 @@ use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use tokio_util::sync::CancellationToken;
 use vivarium_core::Kit;
 
-use super::{CommentWriter, Now, chat, review::Scope, story, tools};
+use super::{CommentWriter, Now, chat, review::Scope, skill_tools, story, tools};
 use crate::engine::EngineEvent;
 use crate::{store::Directory, tree};
 
@@ -210,6 +210,21 @@ impl Vivarium {
         tools::call(self, name, arguments)
     }
 
+    /// A call as an agent makes it, with the scope taking note of it, and how a run that stopped on an error would end.
+    #[cfg(test)]
+    pub(crate) fn call_as_agent(
+        &self,
+        name: &str,
+        arguments: rmcp::model::JsonObject,
+    ) -> (CallToolResult, Option<crate::payload::ReviewStage>) {
+        let result = self.run_tool(name, arguments);
+        let outcome = self
+            .scope
+            .as_ref()
+            .map(|scope| scope.outcome(crate::payload::ReviewStage::Error, false));
+        (result, outcome)
+    }
+
     fn run_tool(&self, name: &str, arguments: rmcp::model::JsonObject) -> CallToolResult {
         if !self.tools.iter().any(|tool| tool.name == name) {
             return tools::refused(format!("there is no tool called {name}"));
@@ -219,8 +234,9 @@ impl Vivarium {
                 && arguments.get("branch").and_then(serde_json::Value::as_str)
                     == Some(&scope.branch)
         });
-        // A refused read of another branch is told to the agent and is no failure of the run.
-        let outside_read = name == "read_branch" && !read_target;
+        // A refused read of another branch, or of a skill that is not there, is told to the agent and
+        // is no failure of the run.
+        let outside_read = (name == "read_branch" && !read_target) || skill_tools::handles(name);
         let result = tools::call(self, name, arguments);
         if let Some(scope) = &self.scope {
             let failed = result.is_error == Some(true) && !outside_read;

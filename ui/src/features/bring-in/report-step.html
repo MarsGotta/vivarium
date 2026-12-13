@@ -11,6 +11,9 @@
         @for (file of report.byHand; track file.path) {
           <div class="row"><ki-status tone="warning" /><span class="path">{{ file.path }}</span><span class="vv-meta">{{ file.reason === 'archived' ? copy.handArchived : copy.handLeft }}</span></div>
         }
+        @for (link of report.unresolvedLinks; track link) {
+          <div class="row"><ki-status tone="warning" /><span class="path">{{ link }}</span><span class="vv-meta">{{ copy.linkUnresolved }}</span></div>
+        }
       </div>
     }
     <div class="actions">

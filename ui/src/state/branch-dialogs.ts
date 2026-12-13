@@ -5,6 +5,7 @@ import type { BranchNode } from '../engine/bindings';
 export type BranchDialogKind =
   | { readonly kind: 'rename'; readonly node: BranchNode }
   | { readonly kind: 'archive'; readonly node: BranchNode }
+  | { readonly kind: 'delete'; readonly node: BranchNode }
   | { readonly kind: 'type'; readonly node: BranchNode }
   | { readonly kind: 'named' };
 

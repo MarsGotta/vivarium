@@ -22,7 +22,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-dialog{background:var(--vv-raised);border-radius:14px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.08),0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);padding:18px;display:flex;flex-direction:column;gap:12px}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1100px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 1520px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Desplegables · P6, P12, P13</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Menús de raíces y mapa</h1>
@@ -54,6 +54,15 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <div class="vv-mi" role="menuitem">Preguntar a la IA sobre Theo</div>
         <div class="vv-sep"></div>
         <div class="vv-mi vv-mi-danger" role="menuitem">Marcar como obsoleta…</div>
+        <div class="vv-mi vv-mi-danger" role="menuitem">Eliminar…</div>
+      </div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Eliminar una raíz</p><div class="st-frame" style="background: var(--vv-dim); justify-content: center;">
+      <div class="st-dialog" role="dialog" aria-label="¿Eliminar «Theo»?">
+        <span style="font-size: 15px; font-weight: 600;">¿Eliminar «Theo»?</span>
+        <span class="vv-meta">Se borra su archivo de tu carpeta y sale del mapa y de las métricas. Antes se guarda una copia en el historial de versiones, por si la necesitas. El texto que la nombra no cambia.</span>
+        <div style="display: flex; justify-content: flex-end; gap: 6px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="primary" size="sm">Eliminar</ki-button></div>
       </div>
     </div></div>
 
@@ -102,7 +111,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1520}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

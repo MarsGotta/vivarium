@@ -125,6 +125,7 @@ export class RootNavigator {
       root.deprecated
         ? { id: 'reactivate', label: this.copy.reactivateMenu }
         : { id: 'retire', label: this.copy.obsoleteMenu, danger: true },
+      { id: 'delete', label: this.copy.deleteMenu, danger: true },
     ];
   }
 
@@ -138,6 +139,7 @@ export class RootNavigator {
       ask: () => this.ask(root),
       reactivate: () => this.reactivate(root),
       retire: () => this.retire(root),
+      delete: () => this.remove(root),
     };
     void actions[id]?.();
   }
@@ -160,6 +162,11 @@ export class RootNavigator {
   protected retire(root: RootSummary): void {
     this.closeMenu();
     this.roots.dialog.set({ kind: 'obsolete', root });
+  }
+
+  protected remove(root: RootSummary): void {
+    this.closeMenu();
+    this.roots.dialog.set({ kind: 'delete', root });
   }
 
   protected async reactivate(root: RootSummary): Promise<void> {

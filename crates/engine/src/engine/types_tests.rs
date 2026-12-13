@@ -413,6 +413,32 @@ fn a_published_numbered_branch_keeps_its_number_when_the_ones_before_it_change()
     Ok(())
 }
 
+#[test]
+fn a_folder_row_is_a_container_only_while_it_holds_a_branch() -> Test {
+    let files = vec![
+        ("ch/branch.md", file("chapter", 1, "draft", "", "Texto.")),
+        ("ch/part-1.md", file("part", 1, "draft", "", "Una parte.")),
+    ];
+    let (engine, _root) = space("emptied", &files)?;
+    let view = engine.open_work("work")?;
+    assert!(
+        view.nodes[0].container,
+        "a chapter with a part is a container"
+    );
+    // Archiving its only part leaves the folder, but nothing inside: no arrow.
+    let edit = engine.archive_branch("work", "branches/ch/part-1.md", "2026-12-12")?;
+    assert_eq!(edit.nodes.len(), 1);
+    assert!(
+        !edit.nodes[0].container,
+        "an emptied chapter shows no arrow"
+    );
+    assert!(!engine.open_work("work")?.nodes[0].container);
+    // Adding a branch inside it brings the arrow back.
+    engine.add_branch("work", Some("branches/ch/branch.md"), Some("part"))?;
+    assert!(engine.open_work("work")?.nodes[0].container);
+    Ok(())
+}
+
 fn types_file(root: &Path, json: &str) -> Test {
     fs::create_dir_all(root.join("work/.vivarium"))?;
     fs::write(root.join("work/.vivarium/types.json"), json)?;

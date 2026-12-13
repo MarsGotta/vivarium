@@ -153,13 +153,48 @@ pub(crate) fn kind_of(found: &Found, record: &Record, kit: &Kit) -> BibleKind {
         .unwrap_or_else(|| default_kind(found, kit))
 }
 
-/// The sections of a cast file: one level-two heading each.
+/// The sections of a cast file: one level-two heading each, and then each section below them that the
+/// author labelled herself. A labelled section inside another is its own, and is not part of the one it is
+/// in: the section that holds it ends where it begins.
 fn cast_sections(found: &Found) -> Vec<Section> {
-    found
-        .text
-        .as_deref()
-        .map(|text| sections(text, 2))
-        .unwrap_or_default()
+    let Some(text) = found.text.as_deref() else {
+        return Vec::new();
+    };
+    let all = sections(text, 0);
+    let labelled = |section: &Section| section_marker(text, section).is_some();
+    let nested_in = |outer: &Section| -> Vec<&Section> {
+        all.iter()
+            .filter(|inner| {
+                inner.depth > outer.depth
+                    && inner.heading.0 >= outer.body.0
+                    && inner.heading.1 <= outer.body.1
+                    && labelled(inner)
+            })
+            .collect()
+    };
+    let cut = |section: &Section| {
+        let end = nested_in(section)
+            .iter()
+            .map(|inner| inner.heading.0)
+            .min()
+            .unwrap_or(section.body.1);
+        Section {
+            body: (section.body.0, end),
+            ..section.clone()
+        }
+    };
+    let top = all.iter().filter(|section| section.depth == 2).map(cut);
+    let below = all
+        .iter()
+        .filter(|section| {
+            section.depth > 2
+                && labelled(section)
+                && all
+                    .iter()
+                    .any(|outer| outer.depth == 2 && nested_in(outer).contains(section))
+        })
+        .map(cut);
+    top.chain(below).collect()
 }
 
 /// Whether some file of the bible needs the author's word on what it is.
@@ -207,6 +242,8 @@ pub(crate) struct BibleItem {
     pub(crate) not_know: Vec<String>,
     /// The other names it answers to.
     pub(crate) aliases: Vec<String>,
+    /// The links it declares to other roots, each one «Name: label».
+    pub(crate) bonds: Vec<String>,
     /// For a character made of a row of a table or a bullet, what the row says.
     pub(crate) row: Option<Row>,
     pub(crate) said: Said,
@@ -283,6 +320,7 @@ fn file_item(found: &Found, kind: BibleKind, kit: &Kit) -> BibleItem {
         know: found.labels.know.clone(),
         not_know: found.labels.not_know.clone(),
         aliases: found.labels.aliases.clone(),
+        bonds: found.labels.bonds.clone(),
         row: None,
         said: if found.labels.kind.is_some() {
             Said::Label
@@ -310,6 +348,7 @@ fn section_items(found: &Found, n: usize, section: &Section, record: &Record) ->
         know: Vec::new(),
         not_know: Vec::new(),
         aliases: Vec::new(),
+        bonds: Vec::new(),
         row: None,
         said,
         root: None,
@@ -371,6 +410,8 @@ pub(crate) fn bible_items(scan: &Scan, record: &Record, kit: &Kit) -> Vec<BibleI
         guess_pair(item, record, &known);
         name_listed(item, record, &known);
     }
+    let more = relation_sections(scan, record, kit, &mut out, &known);
+    out.extend(more);
     out
 }
 
@@ -526,6 +567,84 @@ fn name_listed(item: &mut BibleItem, record: &Record, known: &[Vec<String>]) {
     }
 }
 
+/// The sections, below its level-two headings, of a file of relationships that name known characters, each one the relationship between
+/// two of them, or a reference when there are more. A file with such sections is a cast from now on: its
+/// sections become roots and the file is archived whole.
+fn relation_sections(
+    scan: &Scan,
+    record: &Record,
+    kit: &Kit,
+    items: &mut [BibleItem],
+    known: &[Vec<String>],
+) -> Vec<BibleItem> {
+    let mut made = Vec::new();
+    for item in items.iter_mut() {
+        let Some(found) = scan.find(&item.file) else {
+            continue;
+        };
+        if item.section || item.kind != BibleKind::Relationship || item.makes_its_own() {
+            continue;
+        }
+        let text = found.text.as_deref().unwrap_or_default();
+        // Level three and below: a file that keeps a relationship under each of its own level-two headings
+        // is the kind the author's list of relationships is proposed from.
+        let sections: Vec<BibleItem> = sections(text, 0)
+            .into_iter()
+            .enumerate()
+            .filter(|(_, section)| section.depth >= 3)
+            .filter(|(_, section)| !is_knowledge_section(&section.title, kit))
+            .filter_map(|(n, section)| listed_section(found, n, &section, record, known))
+            .collect();
+        if !sections.is_empty() {
+            item.kind = BibleKind::Cast;
+            made.extend(sections);
+        }
+    }
+    made
+}
+
+/// What a section that lists known characters is: the relationship between two, or a reference.
+fn listed_section(
+    found: &Found,
+    n: usize,
+    section: &Section,
+    record: &Record,
+    known: &[Vec<String>],
+) -> Option<BibleItem> {
+    let text = found.text.as_deref().unwrap_or_default();
+    let id = format!("bible:{}#{n}", found.rel);
+    let (kind, between) = match listed_characters(&section.title, known)? {
+        Listed::Pair(first, second) => (BibleKind::Relationship, vec![first, second]),
+        Listed::Group => (BibleKind::Reference, Vec::new()),
+    };
+    Some(BibleItem {
+        kind: record.kind(&id).unwrap_or(kind),
+        id,
+        file: found.rel.clone(),
+        title: section.title.clone(),
+        body: Some(trimmed(text, section.body)),
+        section: true,
+        between,
+        know: Vec::new(),
+        not_know: Vec::new(),
+        aliases: Vec::new(),
+        bonds: Vec::new(),
+        row: None,
+        said: Said::Listed,
+        root: None,
+        fallback: None,
+    })
+}
+
+/// Whether a section says who knows what: its table is made of notebook entries, one for each row.
+pub(crate) fn is_knowledge_section(title: &str, kit: &Kit) -> bool {
+    let title = fold(title);
+    kit.bring_in
+        .knowledge_sections
+        .iter()
+        .any(|word| title.starts_with(&fold(word)))
+}
+
 /// The profiles that become character roots: a file that is one profile, or a section of a cast.
 pub(crate) fn profiles(scan: &Scan, record: &Record, kit: &Kit) -> Vec<BibleItem> {
     bible_items(scan, record, kit)
@@ -562,6 +681,8 @@ pub(crate) struct GraphNote {
     /// The other names it answers to: the name its file has, when it is another name of the same thing,
     /// and the `alias` the author gave it.
     pub(crate) aliases: Vec<String>,
+    /// The links it declares to other roots, each one «Name: label».
+    pub(crate) bonds: Vec<String>,
     /// The notes it links to, relative to the folder.
     pub(crate) links: Vec<String>,
     /// Whether it is typed as an arc or sits in a folder of arcs: it is a character's arc when its title
@@ -664,6 +785,7 @@ pub(crate) fn graph_notes(scan: &Scan, record: &Record, kit: &Kit) -> Vec<GraphN
                 bucket,
                 kind,
                 aliases,
+                bonds: found.labels.bonds.clone(),
                 links: links_of(text, &found.rel),
                 arc: root == "Arc"
                     || found
@@ -1037,7 +1159,9 @@ impl Layout<'_> {
             Some(row) if matches!(row.state, PartState::Scheduled | PartState::Approved) => {
                 (PartState::Approved, None)
             }
-            _ => (PartState::Draft, None),
+            // A draft keeps the day it is due: it is not scheduled for that.
+            Some(row) => (PartState::Draft, row.date.clone()),
+            None => (PartState::Draft, None),
         }
     }
 
@@ -1494,10 +1618,55 @@ pub(crate) fn manuscript(scan: &Scan, record: &Record, kit: &Kit) -> Manuscript 
         }
         layout.part(part, &folder, parent, chain);
     }
+    let mut branches = layout.out;
+    containers_follow_their_parts(&mut branches);
     Manuscript {
-        branches: layout.out,
+        branches,
         notes: layout.notes,
     }
+}
+
+/// A chapter or an episode whose parts are all published is published, on the day of the last one. The
+/// engine reads a container's state from what it holds when it shows it; this makes the file say the same.
+fn containers_follow_their_parts(branches: &mut [Branch]) {
+    // The deepest first: a chapter is settled before the episode that holds it.
+    let mut order: Vec<usize> = (0..branches.len()).collect();
+    order.sort_by_key(|&at| std::cmp::Reverse(depth_of_branch(branches, at)));
+    for at in order {
+        let own = branches[at].legacy.clone();
+        let below: Vec<&Branch> = branches
+            .iter()
+            .filter(|branch| branch.parent.as_deref() == Some(own.as_str()))
+            .collect();
+        let all_published = !below.is_empty()
+            && below
+                .iter()
+                .all(|branch| branch.state == PartState::Published);
+        if !all_published || branches[at].state == PartState::Published {
+            continue;
+        }
+        let last = below
+            .iter()
+            .filter_map(|branch| branch.published.clone())
+            .max();
+        branches[at].state = PartState::Published;
+        branches[at].published = last;
+        branches[at].planned = None;
+    }
+}
+
+/// How many branches sit above this one.
+fn depth_of_branch(branches: &[Branch], at: usize) -> usize {
+    let mut depth = 0;
+    let mut parent = branches[at].parent.clone();
+    while let Some(id) = parent {
+        depth += 1;
+        parent = branches
+            .iter()
+            .find(|branch| branch.legacy == id)
+            .and_then(|branch| branch.parent.clone());
+    }
+    depth
 }
 
 /// The branches the manuscript becomes, in tree order.
@@ -2296,6 +2465,7 @@ mod tests {
             know: Vec::new(),
             not_know: Vec::new(),
             aliases: Vec::new(),
+            bonds: Vec::new(),
             row: None,
             said: Said::Default,
             root: None,

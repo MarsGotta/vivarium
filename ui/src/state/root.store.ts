@@ -23,7 +23,8 @@ function hasValues(record: RootRecordEdit): boolean {
 /** A dialog the roots and the map open: a relation between two roots, or the retirement of one. */
 export type RootDialog =
   | { readonly kind: 'relation'; readonly first: string | null; readonly open: boolean }
-  | { readonly kind: 'obsolete'; readonly root: RootSummary };
+  | { readonly kind: 'obsolete'; readonly root: RootSummary }
+  | { readonly kind: 'delete'; readonly root: RootSummary };
 
 /** What asking the AI to fill the root being created has come to. Nothing of it is written. */
 export type FillState =
@@ -242,6 +243,17 @@ export class RootStore {
     this.catalogue.reload();
     if (replacement && before?.summary.id === root.id) await this.open(replacement);
     else if (before?.summary.id === root.id) this.show(saved);
+  }
+
+  /** Deletes a root. The version history keeps a copy; the open root, when it is this one, is let go. */
+  async remove(root: RootSummary): Promise<void> {
+    const workId = this.workId();
+    if (!workId) throw new Error('No open work');
+    const before = this.view();
+    const base = before?.summary.id === root.id ? before.revision : root.revision;
+    await this.engine.deleteRoot(workId, root.id, base);
+    if (before?.summary.id === root.id) this.leave();
+    this.catalogue.reload();
   }
 
   /** Brings an obsolete root back, from its card or from the notice that offers to take it back. */

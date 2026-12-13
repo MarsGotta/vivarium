@@ -236,7 +236,12 @@ publishable: boolean,
  * A folder with no `branch.md` of its own: a group with no text to open. Its file is made when
  * the author names it or gives it a type.
  */
-headless: boolean, }
+headless: boolean,
+/**
+ * Whether it lives in a folder, so it can hold branches: its label keeps the place of the arrow
+ * whether or not something is inside it now.
+ */
+folder: boolean, }
 
 export type DocumentKind = "zeed" | "tone" | "outline" | "whereWeAre";
 
@@ -3052,7 +3057,11 @@ drafts: number,
 /**
  * Files that need the author's hand.
  */
-byHand: HandFile[], }
+byHand: HandFile[],
+/**
+ * The links she declared to a name that no root answers to, as «Root: name»: none is made up.
+ */
+unresolvedLinks: string[], }
 
 export interface Migration {
 /**
