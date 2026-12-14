@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Guía de práctica en el editor</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Lía Montero / Guía de práctica" acciones="ninguna" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" modo="ramas" activo="parte2" hint-size="100%,820px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper); padding: 36px 32px 0; box-sizing: border-box;">
+      <!-- As every document of the work (PropDocumento): the 640 column, the eyebrow on a row of 24, the guide's first heading as its 32-point title. -->
+      <div style="max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px;">
+        <p class="vv-doc-eyebrow" style="min-height: 24px;">Lía Montero · Guía de práctica</p>
+        <div class="vv-prose" style="max-width: 640px; display: flow-root;">
+          <h1 style="margin: 0 0 28px; font-size: 32px; line-height: 40px; letter-spacing: -0.01em;">Guía de práctica</h1>
+          <h2>Ahora</h2>
+          <p>Subtexto en el diálogo: que el silencio diga lo que ellas no.</p>
+          <p style="color: var(--vv-ink-3);"><i>Anotado el 26 de noviembre</i></p>
+          <h2>Cómo lo reconoces</h2>
+          <p>Qué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».</p>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dc-import name="BarraEstado" ia="listo" salud="ok" hint-size="100%,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

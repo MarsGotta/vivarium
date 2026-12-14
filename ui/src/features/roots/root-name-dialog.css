@@ -16,7 +16,7 @@ dialog[open] {
 }
 
 dialog::backdrop {
-  background: var(--vv-dim);
+  background: var(--vv-veil);
 }
 
 h2 {

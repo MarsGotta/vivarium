@@ -2,168 +2,100 @@
   display: contents;
 }
 
-/* The column the drawing gives the navigator: 248 wide to start with, a line on its right. */
+/* The column the drawing gives the lateral: 248 wide (or what the author dragged it to), a line on its right. Nothing in
+   the centre widens it. */
 .wrap {
-  flex: 1 1 var(--vv-navigator-width, 248px);
+  grid-area: lateral;
+  width: var(--vv-navigator-width, 248px);
   min-width: 0;
   border-right: 1px solid var(--vv-line);
   overflow: hidden;
 }
 
+/* The control of the modes stays on top and the foot stays below: only what is between them scrolls, so no row is cut under them. */
 .nav {
   width: 100%;
   height: 100%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 10px;
   font-family: var(--vv-font-ui);
   color: var(--vv-ink);
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: none;
+  overflow: hidden;
 }
 
-.nav::-webkit-scrollbar {
-  display: none;
+.modes {
+  flex: none;
+  padding: 12px 10px 10px;
 }
 
-.tabs {
-  display: block;
-  flex: 1 1 auto;
-  min-height: 0;
+/* While the list is scrolled a line separates it from the modes (PropEstados); in Raíces the line is under the search. */
+.nav[data-scrolled]:not([data-mode='raices']) > vv-navigator-modes {
+  position: relative;
+  z-index: 3;
+  box-shadow: 0 1px 0 var(--vv-line);
 }
+
+
 
 .tree {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding-top: 8px;
 }
 
+/* The heading of the levels and, under it, the level of the top the author is in: both stay at the top of the list while the
+   rows under them scroll (PropEstados, «El lateral al desplazar»). The heading is one line, «Episodios y partes». */
 .tree-head {
-  position: relative;
-  display: flex;
-  align-items: center;
   gap: 4px;
-  padding: 0 8px 4px;
+  white-space: nowrap;
 }
 
-.grow {
-  flex: 1 1 auto;
-}
-
-/* A row is a tree item holding two native buttons: the chevron that opens it out, and its label. */
-.vv-row-toggle,
-.vv-row-open {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.vv-row-toggle {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-}
-
-.vv-row-toggle.none {
-  color: transparent;
-  cursor: default;
-  pointer-events: none;
-}
-
-.vv-row-open {
-  flex: 1 1 auto;
-  align-self: stretch;
-  text-align: left;
+.tree-head > span:first-child {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.vv-row-toggle:focus-visible,
-.vv-row-open:focus-visible {
-  outline: 2px solid var(--vv-moss);
-  outline-offset: 1px;
-  border-radius: var(--vv-r-sm);
+.vv-row.top {
+  position: sticky;
+  top: 38px;
+  z-index: 1;
+  background: var(--vv-window);
 }
 
-.vv-row:focus {
-  outline: none;
+/* The list rests on whole rows: each settles right under the heading and the level that stay on top, so no row is ever
+   half hidden under them. */
+.tree .vv-row {
+  scroll-snap-align: start;
+  scroll-margin-top: 66px;
 }
 
-.chevron {
-  width: 14px;
-  height: 14px;
-  color: var(--vv-ink-3);
+.tree .vv-row.top {
+  scroll-margin-top: 38px;
 }
 
-/* A leaf keeps its status when the pointer is over it; a container swaps it for its «+», as the drawing does. */
-.vv-row:hover .vv-row-meta {
-  display: inline;
+/* A folded episode or chapter reads in the second ink, an open one in ink (PropLateral). */
+.vv-row.folded:not([aria-current='page']) {
+  color: var(--vv-ink-2);
 }
 
-.vv-row:hover:has(.vv-row-add) .vv-row-meta,
-.vv-row:has(.vv-row-add:focus) .vv-row-meta {
-  display: none;
-}
-
-/* The «+» sits over the end of the row, so the status keeps the place it has when the pointer is away. */
-.vv-row .vv-row-add {
-  position: absolute;
-  inset-inline-end: var(--vv-s2);
-  display: inline-flex;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.vv-row:hover .vv-row-add,
-.vv-row .vv-row-add:focus {
-  opacity: 1;
-}
-
-.vv-row .vv-row-add:hover {
+/* The row a menu or a question is about stays marked while they are open (MenusEscribir, «Menú contextual de una rama»). */
+.vv-row[data-menu-open]:not([aria-current='page']) {
   background: var(--vv-sunk-2);
+  box-shadow: inset 0 0 0 1px var(--vv-ink-4);
 }
 
-.vv-row .vv-row-add:focus-visible {
-  outline: 2px solid var(--vv-moss);
-  outline-offset: 1px;
+.vv-row.top:hover {
+  background: var(--vv-sunk);
 }
 
-.vv-row .vv-row-add ki-icon {
-  width: 14px;
-  height: 14px;
+.vv-row.top[aria-current="page"] {
+  background: var(--vv-moss-tint);
 }
 
-.tabs {
-  display: block;
-  flex: 1 1 auto;
-  min-height: 0;
-}
 
-.tree {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding-top: 8px;
-}
 
-.tree-head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px 4px;
-}
 
 .grow {
   flex: 1 1 auto;
@@ -187,11 +119,15 @@
   align-items: center;
 }
 
+/* A row is one line: a long name ends in an ellipsis and shows whole in its tooltip (PropLateral). */
 .vv-row-open {
   flex: 1 1 auto;
   align-self: stretch;
   text-align: left;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .vv-row-toggle:focus-visible,
@@ -269,11 +205,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.tabs {
-  overflow: auto;
-  scrollbar-width: none;
 }
 
 .vv-grip ki-icon {

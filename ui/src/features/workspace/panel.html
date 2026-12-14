@@ -1,33 +1,28 @@
-<aside class="panel" [class.check-open]="norm.open()" [class.chat-open]="showChat()" [attr.aria-label]="norm.open() ? normHeading : copy.label">
-  @if (norm.open()) {
-    <vv-check-panel (publish)="publish.emit()" />
+<aside class="panel" [attr.aria-label]="norm.open() ? normHeading : copy.label">
+  @if (mapDetail(); as detail) {
+    <div class="map-detail"><ng-container *ngTemplateOutlet="detail" /></div>
+  } @else if (norm.open()) {
+    <vv-check-panel />
   } @else {
-    <ki-tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" [value]="tab()" (ki-change)="chosenTab($event)">
-      <ki-tab value="chat">{{ copy.chatTab }}</ki-tab>
-      @if (loaded()) {
-        <ki-tab value="comentarios">{{ copy.commentsTab }}</ki-tab>
-      }
-      @if (keepsVersions()) {
-        <ki-tab value="versiones">{{ versions.tab }}</ki-tab>
-      }
-      <ki-tab value="preparar">{{ prepare.tab }}</ki-tab>
-      <ki-tab-panel value="chat"></ki-tab-panel>
-      @if (loaded()) {
-        <ki-tab-panel value="comentarios"></ki-tab-panel>
-      }
-      @if (keepsVersions()) {
-        <ki-tab-panel value="versiones"></ki-tab-panel>
-      }
-      <ki-tab-panel value="preparar"></ki-tab-panel>
-    </ki-tabs>
+    @if (tab() !== 'versiones') {
+      <div class="tabs">
+        <div class="vv-tab-line" [attr.aria-label]="copy.tabsLabel" role="tablist">
+          <a href="#" role="tab" [attr.aria-selected]="tab() === 'chat'" [attr.aria-current]="tab() === 'chat' ? 'page' : null" (click)="chooseTab($event, 'chat')">{{ copy.chatTab }}</a>
+          @if (loaded()) {
+            <a href="#" role="tab" [attr.aria-selected]="tab() === 'comentarios'" [attr.aria-current]="tab() === 'comentarios' ? 'page' : null" (click)="chooseTab($event, 'comentarios')">{{ copy.commentsTab }}@if (openComments() > 0) {<span class="vv-count count">{{ openComments() }}</span>}</a>
+          }
+        </div>
+      </div>
+    }
     <vv-tray-offer [work]="workId()" />
     @if (tab() === 'comentarios') {
       <vv-comment-panel />
-    } @else if (tab() === 'preparar') {
-      <vv-prepare-panel />
     } @else if (tab() === 'versiones') {
       <div class="head">
-        <span class="title">{{ versions.title }}</span>
+        <div class="head-line">
+          <span class="title">{{ versions.title }}</span>
+          <ki-icon-button variant="quaternary" size="xs" [label]="versions.close" (click)="closeVersions()"><ki-icon name="x" /></ki-icon-button>
+        </div>
         <span class="vv-meta">{{ versions.hint }}</span>
       </div>
       <div class="list-wrap">
@@ -37,7 +32,7 @@
           } @else {
             <ki-list class="list" [label]="listLabel()" selection="single" [value]="selected()" (ki-change)="chosen($event)">
               @for (row of rows(); track row.id) {
-                <ki-list-item [value]="row.id">{{ row.primary }}<span slot="secondary">{{ row.secondary }}</span></ki-list-item>
+                <ki-list-item [value]="row.id">{{ row.primary }}<span slot="secondary" [hidden]="!row.secondary">{{ row.secondary }}</span></ki-list-item>
               }
             </ki-list>
           }
@@ -48,11 +43,17 @@
     } @else if (showChat()) {
       <vv-chat />
     } @else {
-      <ki-empty-state class="empty" [heading]="copy.chatTitle" heading-level="2" size="sm">
-        <ki-icon slot="media" name="messages-square" class="glyph" aria-hidden="true" />
-        <span class="body">{{ copy.chatBody }}</span>
-        <ki-button slot="actions" variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
-      </ki-empty-state>
+      <div class="without-ai">
+        <span class="tile" aria-hidden="true"><ki-icon name="message-square" /></span>
+        <h2>{{ copy.noAiTitle }}</h2>
+        <p>{{ copy.noAiBody }}</p>
+        <div class="buttons">
+          <ki-button variant="secondary" size="sm" (click)="connections.open()">{{ copy.connectShort }}</ki-button>
+          @if (chat.rows().length) {
+            <ki-button variant="quaternary" size="sm" (click)="readingSaved.set(true)">{{ savedLabel() }}</ki-button>
+          }
+        </div>
+      </div>
     }
   }
 </aside>

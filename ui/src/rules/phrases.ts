@@ -23,9 +23,16 @@ function counted(types: readonly TypeInfo[]): readonly TypeInfo[] {
   return numbered.length > 0 ? numbered : types;
 }
 
-/** "Episodios, capítulos y partes": the types that number, plural. */
+/** A branch's label inside a sentence: «la parte (IV)», where the label starts with its kit's noun; a name of its own stays as it is. */
+export function labelInSentence(label: string, noun: string): string {
+  return label.toLocaleLowerCase('es').startsWith(noun.toLocaleLowerCase('es')) ? lowerFirst(label) : label;
+}
+
+/** "Episodios y partes": the outermost and the innermost of the types that number, plural, so that it fits one line (PropLateral). */
 export function levelsHeading(levels: readonly TypeInfo[]): string {
-  return capitalize(joinWith(counted(levels).map((level) => level.plural), 'y'));
+  const all = counted(levels);
+  const ends = all.length > 2 ? [all[0], all[all.length - 1]] : all;
+  return capitalize(joinWith(ends.flatMap((level) => (level ? [level.plural] : [])), 'y'));
 }
 
 /** The help of the navigator's «?»: the kit's levels, singular. */

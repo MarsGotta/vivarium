@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { KiBadge, KiButton } from '@kimen/angular';
-import { es } from '../../copy/es';
-import type { NotebookEdit, NotebookEntry } from '../../engine/bindings';
+import { KiButton } from '@kimen/angular';
+import { es, fill } from '../../copy/es';
+import type { NotebookEdit, NotebookEntry, RetiredPlace } from '../../engine/bindings';
+import { type WorkPlaces, opensInWindow, pendingWhere } from '../../rules/notebook';
+import { shortDay } from '../../rules/planned';
+import { Engine } from '../../engine/engine.service';
 import { NotebookStore } from '../../state/notebook.store';
 import { WorkStore } from '../../state/work.store';
 import { RootDecision } from '../roots';
@@ -9,7 +12,8 @@ import { NotebookDecisionFields } from './notebook-decision-fields';
 import { NotebookNotices } from './notebook-notices';
 import { NotebookPartField } from './notebook-part-field';
 import { NotebookPhrases } from './notebook-phrases';
-import { type PartChoice, gistOf, isDecision, isWatched } from './notebook-rules';
+import { NotebookStanding } from './notebook-standing';
+import { type PartChoice, gistOf, isDecision, isWatched, partsOf, titleOf } from './notebook-rules';
 
 /**
  * One entry of the Cuaderno. Closed it is a row with its title, its day and its state; open it is the form
@@ -18,7 +22,7 @@ import { type PartChoice, gistOf, isDecision, isWatched } from './notebook-rules
 @Component({
   selector: 'vv-notebook-entry',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
+  imports: [KiButton, NotebookStanding, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
   templateUrl: './notebook-entry.html',
   styleUrl: './notebook-entry.css',
 })
@@ -27,7 +31,9 @@ export class NotebookEntryCard {
   readonly parts = input.required<readonly PartChoice[]>();
   protected readonly store = inject(NotebookStore);
   private readonly work = inject(WorkStore);
+  private readonly engine = inject(Engine);
   protected readonly copy = es.notebook.entry;
+  protected readonly standingCopy = es.notebook.standing;
 
   protected readonly open = computed(() => this.store.selected() === this.entry().id);
   protected readonly decision = computed(() => isDecision(this.entry()));
@@ -49,8 +55,43 @@ export class NotebookEntryCard {
     const kind = this.entry().kind;
     return kind === 'revision' ? this.copy.textRevision : kind === 'decision' ? this.copy.text : this.copy.textKnowledge;
   });
-  protected readonly stateLabel = computed(() => (this.entry().retired ? this.copy.retired : this.entry().state ? this.copy.decided : null));
-  protected readonly summary = computed(() => [this.entry().date, this.part()?.label ?? this.entry().aboutName, this.entry().origin ? this.copy.origin : null].filter(Boolean).join(' · '));
+  /** Where a decision stands: held in the text, still told the old way somewhere, or retired. */
+  protected readonly standing = computed(() => (this.decision() ? this.store.standing(this.entry()) : null));
+  protected readonly places = computed(() => (this.standing() === 'pending' ? this.store.placesOf(this.entry().id) : []));
+  protected readonly pending = computed(() => this.standing() === 'pending');
+  private readonly workPlaces = computed<WorkPlaces>(() => ({ nodes: this.work.work()?.nodes ?? [], documents: this.work.work()?.documents ?? [] }));
+  protected readonly stateLabel = computed(() => {
+    const standing = this.standing();
+    if (standing) return this.standingCopy[standing];
+    return this.entry().retired ? this.copy.retired : this.entry().state ? this.copy.decided : null;
+  });
+  /** The line that says where the old version is still told. */
+  protected readonly pendingLine = computed(() => (this.pending() ? fill(this.standingCopy.pendingLine, { where: pendingWhere(this.places(), this.workPlaces()) }) : null));
+  /** «13 dic · afecta a 8 (I)»: the day and the parts the decision affects, as PropCuaderno writes the meta line. */
+  protected readonly summary = computed(() => {
+    const entry = this.entry();
+    const affected = partsOf(entry, this.places(), this.workPlaces());
+    const affects = this.decision() && affected ? fill(this.standingCopy.affects, { parts: affected }) : affected;
+    return [entry.date ? shortDay(entry.date) : null, affects].filter(Boolean).join(' · ');
+  });
+  /** «Ir a la frase · Ya no aplica» end the meta line of a decision that waits for the text. */
+  protected readonly links = computed(() => this.pending() && !this.open());
+  /** What the meta line says before its links: the summary, and the dot that leads to them when there are links. */
+  protected readonly metaLead = computed(() => {
+    const summary = this.summary();
+    return this.links() && summary ? `${summary} · ` : summary;
+  });
+  /** Whether the first place that still tells the old version opens in the window; a file it cannot show goes to the Finder. */
+  private readonly target = computed(() => this.places().find((place) => opensInWindow(place, this.workPlaces())) ?? this.places()[0] ?? null);
+  private readonly firstOpens = computed(() => {
+    const place = this.target();
+    return !place || opensInWindow(place, this.workPlaces());
+  });
+  /** «Ir a la frase», or «Mostrar en el Finder» for a file the window cannot open, such as an episode's notes. */
+  protected readonly goToText = computed(() => (this.firstOpens() ? this.standingCopy.goTo : this.standingCopy.reveal));
+  protected readonly goToLabel = computed(() => fill(this.firstOpens() ? this.standingCopy.goToLabel : this.standingCopy.revealLabel, { title: this.entry().title }));
+  protected readonly noLongerLabel = computed(() => fill(this.standingCopy.noLongerLabel, { title: this.entry().title }));
+  protected readonly titleLine = computed(() => titleOf(this.entry()));
   protected readonly gist = computed(() => (this.open() ? null : gistOf(this.entry())));
 
   /** The author's changes against the entry as the engine holds it, and only those. */
@@ -103,6 +144,42 @@ export class NotebookEntryCard {
   protected discard(): void {
     this.reset(this.entry());
     this.store.reload();
+  }
+
+  /** «Ir a la frase»: the first place of the work that still tells the old version, at its sentence; or that file in the Finder. */
+  protected async goToSentence(): Promise<void> {
+    const place = this.target();
+    if (!place) return;
+    if (!this.firstOpens()) return this.reveal(place);
+    if (place.kind === 'root') return void this.work.openMentionRoot(place.id);
+    if (place.kind === 'entry') return void this.work.openNotebook(place.id);
+    await this.work.openBranch(place.id);
+    this.pointAt(place);
+  }
+
+  /** The editor goes to the paragraph where the old version is still told, as a mention row does. */
+  private pointAt(place: RetiredPlace): void {
+    const loaded = this.work.loaded();
+    const paragraph = place.hits[0]?.block;
+    if (paragraph === undefined || loaded?.view.id !== place.id || this.work.roots.active()) return;
+    this.work.mentionDestination.set({
+      loaded,
+      row: { branchId: place.id, revision: loaded.revision, location: '', sentence: '', formerName: null, excerpt: null, paragraph, start: 0, end: 0 },
+    });
+  }
+
+  /** A file the window cannot show is shown in the Finder: the engine finds it in the tree, no path is built here. */
+  private async reveal(place: RetiredPlace): Promise<void> {
+    const workId = this.work.work()?.id;
+    if (!workId) return;
+    const target = place.kind === 'branch' ? { kind: 'branch' as const, workId, branchId: place.id } : { kind: 'work' as const, workId };
+    await this.engine.revealInFinder(target).catch(() => undefined);
+  }
+
+  /** «Ya no aplica»: the decision is retired, so the work is no longer searched for what it replaced. */
+  protected async retire(): Promise<void> {
+    const none = { title: null, date: null, about: null, decidedBy: null, decision: null, replaces: null, phrases: null, text: null };
+    await this.store.save(this.entry(), { ...none, state: 'retirada' });
   }
 
   protected openPart(): void {

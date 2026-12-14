@@ -1,5 +1,7 @@
-//! What the author chooses in Settings and the space keeps in `.vivarium/space.json`: which model does
-//! each task, and how the text looks. Every write goes through the store.
+//! What the author chooses in Settings and the space keeps in `.vivarium/space.json`: how the text
+//! looks, the columns, dictation. Which model does each task is the agent's settings' to keep (see
+//! `agent::models`); the choices this file held before are read until they move there. Every write
+//! goes through the store.
 
 use std::path::Path;
 
@@ -8,6 +10,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use crate::EngineError;
+use crate::agent::{self, Duty, Layers};
 use crate::store::{self, Store};
 
 /// The work an AI model is asked to do.
@@ -22,11 +25,13 @@ pub enum Task {
     Migration,
     /// The fast check of who is present in a scene.
     Presence,
+    /// The background passes: the audit and the preferences proposed.
+    Light,
 }
 
 impl Task {
     /// Every task, in the order Settings draws them.
-    pub(crate) const ALL: [Task; 7] = [
+    pub(crate) const ALL: [Task; 8] = [
         Task::Chat,
         Task::Draft,
         Task::Review,
@@ -34,19 +39,18 @@ impl Task {
         Task::Close,
         Task::Migration,
         Task::Presence,
+        Task::Light,
     ];
 
     /// Whether a run of this task can be done by Codex: the chat, the draft, the review and the
-    /// consistency check (owner decision of 2026-12-11) and the presence check; the close and the
-    /// migration are Claude's.
+    /// consistency check (owner decision of 2026-12-11), the presence check and the background
+    /// passes; the close and the migration are Claude's.
     #[must_use]
     pub const fn runs_on_codex(self) -> bool {
-        matches!(
-            self,
-            Task::Chat | Task::Draft | Task::Review | Task::Consistency | Task::Presence
-        )
+        !matches!(self, Task::Close | Task::Migration)
     }
 
+    /// The key the task had in `.vivarium/space.json`, where the choices were kept before.
     fn key(self) -> &'static str {
         match self {
             Task::Chat => "chat",
@@ -56,6 +60,7 @@ impl Task {
             Task::Close => "close",
             Task::Migration => "migration",
             Task::Presence => "presence",
+            Task::Light => "light",
         }
     }
 }
@@ -69,7 +74,7 @@ pub enum Model {
 }
 
 /// The model that does one task.
-#[derive(Clone, Debug, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct TaskModel {
     pub task: Task,
     pub model: Model,
@@ -100,50 +105,60 @@ pub(crate) fn resolve(stored: Option<Model>, task: Task, codex_connected: bool) 
     }
 }
 
+/// The model a task had in `.vivarium/space.json`, where the choices were kept before.
 fn stored(data: &Map<String, Value>, task: Task) -> Option<Model> {
     data.get("models")?
         .get(task.key())
         .and_then(|value| serde_json::from_value(value.clone()).ok())
 }
 
-/// The model of every task in the space.
+/// The model of every task in the space: the one the agent's settings name for it, or the one chosen
+/// before they kept it, or the default.
 pub(crate) fn models(root: &Path, connected: &[Model]) -> Result<Vec<TaskModel>, EngineError> {
     let codex_connected = connected.contains(&Model::Codex);
     let (_lock, file) = store::review::space_settings(root)?;
-    let data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    let before = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    let space = agent::space_models(&Layers::space_only(root)?);
     Ok(Task::ALL
         .into_iter()
-        .map(|task| TaskModel {
-            task,
-            model: resolve(stored(&data, task), task, codex_connected),
-            offers: connected
-                .iter()
-                .copied()
-                .filter(|model| *model == Model::Claude || task.runs_on_codex())
-                .collect(),
+        .map(|task| {
+            let named = space.provider(Duty::of(task));
+            TaskModel {
+                task,
+                model: resolve(
+                    named.or_else(|| stored(&before, task)),
+                    task,
+                    codex_connected,
+                ),
+                offers: connected
+                    .iter()
+                    .copied()
+                    .filter(|model| *model == Model::Claude || task.runs_on_codex())
+                    .collect(),
+            }
         })
         .collect())
 }
 
-/// Keeps the model the author chose for a task.
-pub(crate) fn choose_model(
-    root: &Path,
-    store: &mut Store,
-    task: Task,
-    model: Model,
-) -> Result<(), EngineError> {
+/// Moves the models chosen before the agent's settings kept them out of `.vivarium/space.json`, once:
+/// each goes to the space's agent settings where they name no model for its task, and the old key
+/// goes away. While the agent's settings do not validate nothing moves, and the runs read the old
+/// choices where they are.
+pub(crate) fn adopt_old_models(root: &Path, store: &mut Store) -> Result<(), EngineError> {
     let (_lock, mut file) = store::review::space_settings(root)?;
-    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
-    let mut chosen = match data.remove("models") {
-        Some(Value::Object(chosen)) => chosen,
-        _ => Map::new(),
+    let Some(mut data) = file.decode::<Map<String, Value>>()? else {
+        return Ok(());
     };
-    let value = serde_json::to_value(model).map_err(std::io::Error::other)?;
-    if chosen.get(task.key()) != Some(&value) {
-        chosen.insert(task.key().to_owned(), value);
-        data.insert("models".into(), Value::Object(chosen));
-        file.save(store, &data)?;
+    if !data.contains_key("models") {
+        return Ok(());
     }
+    let before: Vec<(Duty, Model)> = Task::ALL
+        .into_iter()
+        .filter_map(|task| stored(&data, task).map(|model| (Duty::of(task), model)))
+        .collect();
+    agent::adopt_models(store, &Layers::space_only(root)?, &before)?;
+    data.remove("models");
+    file.save(store, &data)?;
     Ok(())
 }
 
@@ -385,11 +400,22 @@ mod tests {
             .map(|choice| choice.model)
     }
 
+    fn put(space: &Path, relative: &str, text: &str) -> std::io::Result<()> {
+        let file = space.join(relative);
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(file, text)
+    }
+
+    const AGENT: &str = ".vivarium/agent/settings.json";
+    const SPACE: &str = ".vivarium/space.json";
+
     #[test]
     fn everything_goes_to_claude_except_consistency_when_codex_is_connected() -> Tested {
         let space = space()?;
         let alone = models(space.path(), &[Model::Claude])?;
-        assert_eq!(alone.len(), 7);
+        assert_eq!(alone.len(), 8);
         assert!(alone.iter().all(|choice| choice.model == Model::Claude));
         assert!(alone.iter().all(|choice| choice.offers == [Model::Claude]));
         let both = models(space.path(), &[Model::Claude, Model::Codex])?;
@@ -403,31 +429,122 @@ mod tests {
             let codex_offered = choice.offers.contains(&Model::Codex);
             assert_eq!(
                 codex_offered,
-                matches!(
-                    choice.task,
-                    Task::Chat | Task::Draft | Task::Review | Task::Consistency | Task::Presence
-                )
+                !matches!(choice.task, Task::Close | Task::Migration)
             );
         }
         Ok(())
     }
 
     #[test]
-    fn a_choice_is_kept_in_the_space_settings_and_a_missing_model_falls_back_to_claude() -> Tested {
+    fn the_agent_settings_name_who_runs_each_task_and_a_missing_codex_falls_back_to_claude()
+    -> Tested {
         let space = space()?;
-        let mut store = Store::default();
-        choose_model(space.path(), &mut store, Task::Review, Model::Codex)?;
-        let saved = std::fs::read_to_string(space.path().join(".vivarium/space.json"))?;
-        assert_eq!(saved.trim(), r#"{"models":{"review":"codex"}}"#);
+        put(
+            space.path(),
+            AGENT,
+            r#"{"version":1,"models":{"review":"codex","chat":{"model":"gpt-5","effort":"high"},"scene":"opus","close":"codex"}}"#,
+        )?;
         let connected = models(space.path(), &[Model::Claude, Model::Codex])?;
         assert_eq!(model_of(&connected, Task::Review), Some(Model::Codex));
-        // Owner decision of 2026-12-11: the chat and the draft can run with Codex too; the close cannot.
-        choose_model(space.path(), &mut store, Task::Chat, Model::Codex)?;
-        let chat = models(space.path(), &[Model::Claude, Model::Codex])?;
-        assert_eq!(model_of(&chat, Task::Chat), Some(Model::Codex));
-        assert!(!Task::Close.runs_on_codex() && !Task::Migration.runs_on_codex());
+        assert_eq!(model_of(&connected, Task::Chat), Some(Model::Codex));
+        assert_eq!(
+            model_of(&connected, Task::Consistency),
+            Some(Model::Claude),
+            "a Claude model named for the consistency keeps it on Claude"
+        );
+        assert_eq!(
+            model_of(&connected, Task::Close),
+            Some(Model::Claude),
+            "the close is Claude's whatever the file says"
+        );
         let dropped = models(space.path(), &[Model::Claude])?;
         assert_eq!(model_of(&dropped, Task::Review), Some(Model::Claude));
+        Ok(())
+    }
+
+    /// A space whose `space.json` kept models before the agent's settings did, beside a model the agent's
+    /// settings already name.
+    fn space_with_old_models() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
+        let space = space()?;
+        put(
+            space.path(),
+            SPACE,
+            r#"{"models":{"chat":"codex","review":"codex","presence":"claude"},"text":{"font":"georgia","width":"medium","size":18}}"#,
+        )?;
+        put(
+            space.path(),
+            AGENT,
+            r#"{"version":1,"caps":{"author":900},"models":{"review":"sonnet","presence":{"effort":"medium"}}}"#,
+        )?;
+        Ok(space)
+    }
+
+    #[test]
+    fn the_choices_kept_before_are_read_where_they_are_until_they_move() -> Tested {
+        let space = space_with_old_models()?;
+        let read = models(space.path(), &[Model::Claude, Model::Codex])?;
+        assert_eq!(model_of(&read, Task::Chat), Some(Model::Codex));
+        assert_eq!(
+            model_of(&read, Task::Review),
+            Some(Model::Claude),
+            "the agent's settings speak first"
+        );
+        Ok(())
+    }
+
+    fn json(space: &Path, relative: &str) -> Result<Value, Box<dyn std::error::Error>> {
+        Ok(serde_json::from_slice(&std::fs::read(
+            space.join(relative),
+        )?)?)
+    }
+
+    #[test]
+    fn the_choices_kept_before_move_once_where_the_agent_settings_name_none() -> Tested {
+        let space = space_with_old_models()?;
+        let mut store = Store::default();
+        adopt_old_models(space.path(), &mut store)?;
+        let kept = json(space.path(), AGENT)?;
+        assert_eq!(kept["models"]["chat"]["model"], "codex");
+        assert_eq!(kept["models"]["review"], "sonnet", "a named model is kept");
+        assert_eq!(kept["models"]["presence"]["model"], "claude");
+        assert_eq!(kept["models"]["presence"]["effort"], "medium");
+        assert_eq!(kept["caps"]["author"], 900);
+        let left = json(space.path(), SPACE)?;
+        assert!(left.get("models").is_none(), "{left}");
+        assert_eq!(left["text"]["font"], "georgia");
+        let before = std::fs::read(space.path().join(AGENT))?;
+        adopt_old_models(space.path(), &mut store)?;
+        assert_eq!(std::fs::read(space.path().join(AGENT))?, before, "once");
+        Ok(())
+    }
+
+    #[test]
+    fn the_runs_keep_the_same_models_after_the_move() -> Tested {
+        let space = space_with_old_models()?;
+        let both = [Model::Claude, Model::Codex];
+        let read = models(space.path(), &both)?;
+        adopt_old_models(space.path(), &mut Store::default())?;
+        assert_eq!(models(space.path(), &both)?, read);
+        Ok(())
+    }
+
+    #[test]
+    fn agent_settings_that_do_not_validate_leave_the_old_choices_where_they_are() -> Tested {
+        let space = space()?;
+        put(space.path(), SPACE, r#"{"models":{"chat":"codex"}}"#)?;
+        put(
+            space.path(),
+            AGENT,
+            r#"{"version":1,"models":{"chat":"two words"}}"#,
+        )?;
+        let mut store = Store::default();
+        assert!(adopt_old_models(space.path(), &mut store).is_err());
+        assert_eq!(
+            std::fs::read_to_string(space.path().join(SPACE))?,
+            r#"{"models":{"chat":"codex"}}"#
+        );
+        let read = models(space.path(), &[Model::Claude, Model::Codex])?;
+        assert_eq!(model_of(&read, Task::Chat), Some(Model::Codex));
         Ok(())
     }
 

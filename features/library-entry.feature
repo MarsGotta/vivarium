@@ -1,7 +1,7 @@
-Feature: The library asks before keeping versions, lists the planned deliveries and opens the practice guide
+Feature: The library asks before keeping versions, says each tree's next planned delivery and opens the practice guide
   The product owner decided on 2026-12-11 that everything the design canvas draws belongs to the first version.
-  The library (Biblioteca, EstadosBiblioteca, EstadosOficio) offers what the author space needs and never pushes:
-  a question about versions that can wait, the planned dates of every tree with no notice and no countdown, and the
+  The library (Biblioteca, EstadosBiblioteca) offers what the author space needs and never pushes: a question about
+  versions that can wait, the next planned date of a tree on its card with no notice and no countdown, and the
   author's practice guide.
 
   Background:
@@ -41,22 +41,25 @@ Feature: The library asks before keeping versions, lists the planned deliveries 
       Then the card says "No se ha podido empezar a guardar versiones. No se ha tocado nada de tu carpeta." and offers the buttons again
       And no file of the space changed and no repository was made inside it
 
-  Rule: «Próximas entregas» lists every planned date of every tree and treats a date that has passed like any other (E57)
+  # 13 December decision, PropBiblioteca: the library has no list of deliveries. The card of the tree says its next planned
+  # date, and every planned date of a work lives in Cuaderno › Entregas.
+  @assumed
+  Rule: The card of a tree says its next planned delivery and treats a date that has passed like any other (E57)
 
     @brief:library-entry @id:library-5
-    Scenario: The planned dates, earliest first, with no notice
-      Given part 2 of chapter 5 of "Tidewater" is planned for 2031-12-12 and part 1 is planned for 2020-12-05 and not published
+    Scenario: The next planned date on the tree's card, with no notice
+      Given part 2 of chapter 5 of "Tidewater" is planned for 2031-12-12 and part 3 is planned for 2025-12-05 and not published
       When the author opens the library
-      Then "Próximas entregas" lists both rows, the earlier date first, each with the tree, the branch and its date as "vie 5 dic", as EstadosOficio.dc.html draws them
-      And the past date has the same color as the future one and the library shows no «retraso», no countdown and no counter
-      When the author presses a row
-      Then that branch of that tree opens in the editor
+      Then the card of "Tidewater" says "Próxima entrega prevista: vie 5 dic", the earlier of the two, as PropBiblioteca draws it
+      When part 3 is planned for 2031-12-05 instead
+      Then the card says "Próxima entrega prevista: vie 5 dic" with the same color and type as the date that had passed
+      And the library shows no «Próximas entregas», no «retraso», no countdown and no counter
 
     @brief:library-entry @id:library-6
-    Scenario: A tree with no planned date lists nothing
+    Scenario: A tree with no planned date says none
       Given no branch of any tree has a planned date
       When the author opens the library
-      Then the library has no "Próximas entregas"
+      Then the card of "Tidewater" has no «Próxima entrega prevista» line and the library has no «Próximas entregas»
 
   Rule: The practice guide opens from the library, and the library says what the author practises now
 
@@ -76,6 +79,6 @@ Feature: The library asks before keeping versions, lists the planned deliveries 
 
     @brief:library-entry @id:library-9
     Scenario: Every drawn state matches its artboard in light and dark
-      Given the artboards "Biblioteca", "BibliotecaVacia" and "EstadosOficio" and their dark twins
+      Given the artboards "Biblioteca", "BibliotecaVacia" and "EstadosBiblioteca" and their dark twins
       When the author opens the library with a planned date and a practice guide, and with the question about versions
-      Then the title bar, the question, the deliveries card and the «Lo tuyo» list have the boxes and computed styles of the drawing
+      Then the title bar, the question, the card's «Próxima entrega prevista» line and the «Lo tuyo» list have the boxes and computed styles of the drawing

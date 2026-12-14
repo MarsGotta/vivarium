@@ -1,13 +1,31 @@
 .bar {
   display: flex;
   align-items: center;
-  gap: var(--vv-s4);
-  padding: var(--vv-s3) var(--vv-s5);
+  gap: 10px;
+  min-height: 32px;
+  padding: var(--vv-s3) var(--vv-s4);
   border-bottom: 1px solid var(--vv-line);
+  background: var(--vv-window);
 }
 
-.picker {
-  display: flex;
-  align-items: center;
-  gap: var(--vv-s2);
+.modes {
+  flex: none;
+  width: 300px;
+}
+
+.hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What the axis spans sits at the right, as the board puts it. */
+.meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

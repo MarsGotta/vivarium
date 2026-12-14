@@ -2,11 +2,13 @@
   display: contents;
 }
 
-/* The page's own heading: Literata 30 over 40, wherever the title stands. */
+/* The page's own heading: Literata 32 over 40, wherever the title stands. */
 .title {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 30px;
+  font-size: 32px;
   line-height: 40px;
   font-weight: 500;
   letter-spacing: var(--vv-title-spacing, -0.01em);

@@ -17,7 +17,7 @@
     }
   }
   @for (passage of kind().passages; track $index) {
-    <div class="quote">{{ passage.text }}</div>
+    <div class="quote">{{ passage.text | markdownLine }}</div>
     <span class="vv-meta">{{ marked(passage.place) }}</span>
   }
 </section>

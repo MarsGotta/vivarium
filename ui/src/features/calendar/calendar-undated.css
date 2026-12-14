@@ -1,0 +1,97 @@
+:host {
+  display: block;
+  margin-top: var(--vv-s6);
+}
+
+.undated {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s3);
+}
+
+.month-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  max-width: 480px;
+}
+
+/* A part on a day: what is out is filled in moss, what is approved is sunk, what is only planned has a line. */
+.entry {
+  display: block;
+  margin: 0;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 500;
+  color: var(--vv-ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.entry[data-shown='published'],
+.swatch[data-shown='published'] {
+  background: var(--vv-cal-published);
+}
+
+.entry[data-shown='approved'],
+.swatch[data-shown='approved'] {
+  background: var(--vv-cal-approved);
+}
+
+.entry[data-shown='scheduled'],
+.swatch[data-shown='scheduled'] {
+  background: var(--vv-cal-scheduled);
+  box-shadow: inset 0 0 0 1px var(--vv-cal-scheduled-line);
+}
+
+.entry[data-shown='planned'],
+.swatch[data-shown='planned'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--vv-line-2);
+  color: var(--vv-ink-2);
+}
+
+.entry:hover {
+  box-shadow: inset 0 0 0 1px var(--vv-moss-2);
+}
+
+.entry:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+}
+
+/* The state is told in words for whoever cannot tell the fills apart; the grid keeps the words for them alone. */
+.entry-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.entry.wide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: var(--vv-s2) var(--vv-s3);
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+}
+
+.entry-state-wide {
+  color: var(--vv-ink-2);
+  font-size: var(--vv-text-xs);
+}

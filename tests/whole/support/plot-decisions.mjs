@@ -41,6 +41,7 @@ export async function inDecisions(run, { review = 'propagate', appearance, state
 /** Opens the decision's entry in the Cuaderno, where its page shows where the old version is still told. */
 export async function openDecision(browser) {
   await page(browser, 'click', 'Cuaderno', 'navigator');
+  await page(browser, 'click', 'Decisiones', 'navigator');
   await eventually(() => page(browser, 'find', 'Nora espera sola', 'editor'), (hits) => hits.length > 0, { message: 'the decision in the Cuaderno' });
   await page(browser, 'click', 'Nora espera sola', 'editor');
   await eventually(() => decisionText(browser), (shown) => shown.includes('Dónde sigue contándose lo anterior'), { message: "the decision's page" });

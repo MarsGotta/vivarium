@@ -1,6 +1,5 @@
 // gdd:roots-7
-// The search is measured from the tab strip, not from the top of the navigator: a work with no documents shows no documents
-// section (owner decision of 2026-12-11, no empty zones), where the drawing's navigator lists four, and the fixture has none.
+// The search is measured from the top of the lateral, under its control of the three modes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
@@ -15,8 +14,8 @@ function measure() {
   const box = getComputedStyle(main);
   const heading = getComputedStyle(title);
   const nav = document.querySelector('nav[aria-label="Navegador del árbol"]');
-  const search = nav.querySelector('ki-input');
-  const navBox = (nav.querySelector('ki-tabs') ?? nav).getBoundingClientRect();
+  const search = nav.querySelector('ki-input') ?? nav.querySelector('input[type=search]').closest('label');
+  const navBox = nav.getBoundingClientRect();
   const searchBox = search.getBoundingClientRect();
   const mainBox = main.getBoundingClientRect();
   return {
@@ -46,6 +45,26 @@ function compare(app, drawing, description) {
   differences.assertNone();
 }
 
+/**
+ * Fix pass (R69, R23, R27): the head of a root says its type in sentence case, grey and without an icon or «?», offers «+ Alias» once,
+ * and the page says its source once, in the column, with no separate block of links.
+ */
+function measureHead() {
+  const main = document.querySelector('main');
+  const board = !document.querySelector('vv-root-pane');
+  const kind = board ? main.querySelector('header p.vv-meta') : main.querySelector('vv-root-head .type-name');
+  const style = getComputedStyle(kind);
+  const add = [...main.querySelectorAll('button.vv-chip')].find((button) => button.textContent.trim().endsWith('Alias'));
+  const heads = [...main.querySelectorAll('h3')].map((heading) => heading.textContent.trim().toLowerCase());
+  const terms = [...main.querySelectorAll('dl dt')].map((term) => term.textContent.trim());
+  return {
+    kind: [style.fontSize, style.color, style.textTransform, kind.parentElement.querySelector('ki-icon') ? 'icon' : 'plain'].join('|'),
+    alias: add?.textContent.trim() ?? '',
+    links: heads.includes('enlaces'),
+    sources: String(heads.filter((heading) => heading === 'fuente').length + terms.filter((term) => term === 'Fuente').length),
+  };
+}
+
 function measureKnowledgeRows() {
   const heading = [...document.querySelectorAll('main dt')].find((term) => term.textContent.trim() === 'Quién lo sabe');
   const list = heading.nextElementSibling;
@@ -61,6 +80,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const root = await renderer.render(`${prefix}Raiz`);
       const drawn = await root.page.evaluate(measure);
       const knowledgeRows = await root.page.evaluate(measureKnowledgeRows);
+      const head = await root.page.evaluate(measureHead);
       const newRoot = await renderer.render(`${prefix}RaizNueva`);
       const drawnNew = await newRoot.page.evaluate(measure);
 
@@ -71,6 +91,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await openRoot(browser, 'Las cartas');
         compare(await browser.execute(measure), drawn, 'The Roots tab and root card');
         compare(await browser.execute(measureKnowledgeRows), knowledgeRows, 'The rows of people who know a root');
+        compare(await browser.execute(measureHead), head, 'The head of the root and its one source');
         assert.equal(await browser.execute(() => document.querySelector('.root-row[aria-current="page"]').textContent.trim()), 'Las cartas');
 
         await choosePlace(browser);

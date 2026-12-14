@@ -1,11 +1,11 @@
 @if (view() === 'roots') {
-  <div class="cards">
+  <div class="cards roots">
     <section class="card dormant">
       <h2 class="vv-eyebrow">{{ copy.dormant }}</h2>
       @for (item of dormant(); track item.root.id) {
         <div class="plant">
           <span><strong>{{ item.root.name }}</strong> · {{ dormantSince(item.missed) }}</span>
-          <span class="vv-meta">{{ lastSeen(item.root) }}</span>
+          <span class="vv-meta">{{ lastSeen(item.root, item.missed) }}</span>
         </div>
       } @empty {
         <span class="vv-meta">{{ copy.noDormant }}</span>
@@ -29,8 +29,9 @@
       } @empty {
         <span class="vv-meta">{{ copy.noTogether }}</span>
       }
+      <span class="vv-meta" [hidden]="!apart()">{{ apart() }}</span>
     </section>
-    <vv-story-warnings class="story" />
+    <vv-story-warnings class="story" show="function" />
   </div>
 } @else {
   <div class="cards">

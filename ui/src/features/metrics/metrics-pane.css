@@ -84,8 +84,14 @@ ki-select {
   border-radius: var(--vv-r-lg);
 }
 
+/* A wide table scrolls sideways without a bar of its own, so its header band reaches its frame on both sides. */
 .table {
   overflow: auto;
+  scrollbar-width: none;
+}
+
+.table::-webkit-scrollbar {
+  display: none;
 }
 
 .table-row {
@@ -162,9 +168,12 @@ strong {
   overflow: auto;
 }
 
+/* The legend of the strip sits right above the table, so it is in sight with its first rows; the page scrolls whole, so
+   the table's frame never cuts a row. */
 .legend {
   display: flex;
   gap: var(--vv-s4);
+  margin-bottom: calc(var(--vv-s3) - var(--vv-s6));
   font-size: var(--vv-text-sm);
   color: var(--vv-ink-2);
 }

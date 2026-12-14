@@ -61,6 +61,7 @@ function panel(title) {
   };
   const lines = [...root.querySelectorAll('.st-line, .line')].map((line) => ({
     line: look(line),
+    name: (line.querySelector('strong')?.textContent ?? '').trim(),
     label: look(line.firstElementChild.localName === 'ki-icon' ? line.children[1] : line.firstElementChild),
     segments: [...line.querySelectorAll('.st-seg, .seg')].map((group) => ({ group: look(group), buttons: [...group.querySelectorAll('button')].map(look) })),
     buttons: [...line.querySelectorAll('ki-button')].map(look),
@@ -75,12 +76,13 @@ function samePanel(actual, drawn, title, { extra = [], stateful = [] } = {}) {
   for (const line of actual.lines) {
     // A line the artboard does not draw (the local dictation model beside the connections) is checked by its own feature.
     if (extra.includes(line.label.text)) continue;
-    const twin = drawn.lines.find((candidate) => candidate.label.text === line.label.text);
+    // A connection is named by its bold name: the rest of its label (its size, its state) comes from the data of each side.
+    const twin = drawn.lines.find((candidate) => (line.name ? candidate.name === line.name : candidate.label.text === line.label.text));
     assert.ok(twin, `${title}: the artboard draws "${line.label.text}"`);
     same({ ...line.line, text: '', height: 0 }, { ...twin.line, text: '', height: 0 }, `${title}: the line "${line.label.text}"`);
     same({ ...line.label, text: '', height: 0 }, { ...twin.label, text: '', height: 0 }, `${title}: its label`);
     // The artboard draws Codex with its session expired; the app, connected: only its frame and label are compared.
-    if (stateful.includes(line.label.text)) continue;
+    if (stateful.includes(line.label.text) || stateful.includes(line.name)) continue;
     same(line.segments, twin.segments, `${title}: its choices`);
     same(line.buttons, twin.buttons.slice(0, line.buttons.length), `${title}: its buttons`);
     same(line.statuses, twin.statuses.slice(0, line.statuses.length), `${title}: its status`);
@@ -108,24 +110,26 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     const sectionsBoard = (await renderer.render(`${prefix}AjustesSecciones`, { height: 1500 })).page;
     const drawnFrame = await frame.evaluate(measures, {
       header: 'header', title: 'header > span', main: 'main', row: 'nav .vv-row', heading: 'main h1', section: 'main h2',
-      hint: 'main section > div > .vv-meta', grid: 'main section > div[style*="grid"]', select: 'main ki-select',
+      hint: 'main section > div > .vv-meta', task: 'main .aj-task', name: 'main .aj-about > span:first-child',
+      about: 'main .aj-about > .vv-meta', select: 'main ki-select',
     });
 
     await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
     await loadedModels(browser);
     const actualFrame = await browser.execute(measures, {
       header: 'header', title: 'header > span', main: 'main', row: 'nav .vv-row', heading: 'main h1', section: 'main h2',
-      hint: 'main .head .vv-meta', grid: 'main .grid', select: 'main ki-select',
+      hint: 'main .head .vv-meta', task: 'main .task', name: 'main .about > .name', about: 'main .about > .vv-meta', select: 'main ki-select',
     });
-    for (const part of ['header', 'title', 'main', 'heading', 'section', 'hint']) {
+    for (const part of ['header', 'title', 'main', 'heading', 'section', 'hint', 'name', 'about']) {
       const bare = (item) => ({ ...item, height: 0, text: part === 'main' ? '' : item.text });
       same(actualFrame[part].map(bare), drawnFrame[part].slice(0, actualFrame[part].length).map(bare), `Ajustes: ${part}`);
     }
     // Kimen's dark theme names a typeface of its own for its controls, which the app's styles replace.
     const control = ({ text, fontFamily, ...rest }) => rest;
-    // presence-7: «Comprobar quién está» is the seventh task, drawn beside the other six.
-    same(actualFrame.select.map(control), drawnFrame.select.slice(0, 7).map(control), 'Ajustes: the task lists');
-    for (const grid of [actualFrame.grid[0], drawnFrame.grid[0]]) assert.deepEqual(grid.gap, ['16px', '20px']);
+    // P15 and «Una sola fuente»: one row per task, with its model and its effort; presence-7: «Comprobar quién está» is one.
+    same(actualFrame.select.map(control), drawnFrame.select.map(control), 'Ajustes: the selects of every task');
+    same(actualFrame.task.map((row) => ({ ...row, text: '' })), drawnFrame.task.map((row) => ({ ...row, text: '' })), 'Ajustes: the rows of the tasks');
+    assert.equal(actualFrame.task.length, 8);
     // The window lists the sections that work, as drawn: each row is as its twin on the artboard.
     for (const row of actualFrame.row) {
       const twin = drawnFrame.row.find((candidate) => candidate.text === row.text);
@@ -141,13 +145,18 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       Boolean, { message: 'the health checks as list items with a leading status' });
     // Corrected for the live checks (project-health-live-2, owner decision of 2026-12-11): the rows for the connections and the
     // dictation arrive a moment after the first ones, and a row that has just come in is still fading in until it is looked at.
-    await eventually(() => page(browser, 'shownText', null), (shown) => shown.includes('Dictado e índice'), { message: 'the live health rows' });
+    // The one list of the tasks (P15) is longer than the window: the health is read where the section scrolls to it.
+    await browser.execute(() => document.querySelector('vv-health-settings').scrollIntoView({ block: 'start' }));
+    await eventually(() => page(browser, 'shownText', null), (shown) => /Modelo (sin descargar|descargado)\./.test(shown), { message: 'the live health rows' });
     await checkContrast(browser, 'Modelos y salud', ['Ajustes', 'Modelos y salud', 'Qué modelo hace cada tarea', 'Chat', 'Consistencia', 'Claude',
-      'Pulir mi voz', 'Salud del proyecto', 'Comprobaciones sin IA. Nunca impiden escribir.']);
+      'Salud del proyecto', 'Comprobaciones sin IA. Nunca impiden escribir.']);
 
     await goToSection(browser, 'Conexiones', 'Vivarium nunca lee ni guarda tus credenciales');
-    await eventually(() => browser.execute(() => document.querySelectorAll('.panel .status').length >= 2 && !document.querySelector('.panel ki-status[tone="info"]')), Boolean, { message: 'Claude and Codex shown' });
-    samePanel(await browser.execute(panel, 'Conexiones'), await sectionsBoard.evaluate(panel, 'Conexiones'), 'Conexiones', { extra: ['Dictado local'], stateful: ['Codex · cuenta de ChatGPT'] });
+    await eventually(() => browser.execute(() => document.querySelectorAll('.panel .status').length >= 3 && !document.querySelector('.panel ki-status[tone="info"]')), Boolean, { message: 'Claude, Codex and the dictation shown' });
+    // PropEstados cell 8: the three connections are always there, each with its state; the artboard draws them as they stand when
+    // nothing is installed, so the lines are compared by their frame and label and the state of each by its own journey.
+    samePanel(await browser.execute(panel, 'Conexiones'), await sectionsBoard.evaluate(panel, 'Conexiones'), 'Conexiones',
+      { stateful: ['Claude', 'Codex', 'Dictado local'] });
     await checkContrast(browser, 'Conexiones', ['Conexiones', 'Claude', 'Codex', 'Conectada', 'Desconectar']);
 
     await goToSection(browser, 'Apariencia', 'Letra del texto');

@@ -1,26 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { KiButton, KiProgress } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { entryText } from '../../rules/tray';
 import { ChatStore } from '../../state/chat.store';
-import { MemoryStore } from '../../state/memory.store';
 import { TrayStore } from '../../state/tray.store';
+import { MemoryTrayEntry } from './memory-tray-entry';
 
 /** The two things the panel offers beside the pieces, as MemoriaEquipo.dc.html and OfertaPorRevisar.dc.html draw them. */
 @Component({
   selector: 'vv-memory-team',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiProgress],
+  imports: [KiButton, KiProgress, MemoryTrayEntry],
   templateUrl: './memory-team.html',
   styleUrl: './memory-section.css',
 })
 export class MemoryTeam {
   protected readonly tray = inject(TrayStore);
-  protected readonly memory = inject(MemoryStore);
   private readonly chat = inject(ChatStore);
-  protected readonly copy = es.tray;
   protected readonly team = es.team;
-  protected readonly entry = computed(() => (this.tray.count() ? entryText(this.tray.count()) : this.copy.empty));
   protected readonly waiting = computed(() => this.tray.count() > 0);
 
   constructor() {

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { KiEmptyState, KiIcon, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchStatus, CraftRow } from '../../engine/bindings';
-import { flatNote, repeated } from '../../rules/metrics';
+import { flatNote, groupSpanLabel, repeated } from '../../rules/metrics';
 import { MetricsStore } from '../../state/metrics.store';
 import { WorkStore } from '../../state/work.store';
 import { MetricCards } from './metric-cards';
@@ -22,7 +22,18 @@ export class MetricsPane {
   protected readonly active = computed(() => this.work.current()?.id);
   protected readonly type = signal('');
   protected readonly report = computed(() => this.store.metrics.hasValue() ? this.store.metrics.value() : null);
-  protected readonly rows = computed(() => this.report()?.roots.filter((row) => !this.type() || row.typeId === this.type()) ?? []);
+  /**
+   * The roots the text names, of the type chosen, in the order the kit gives its types (people first) and the most named
+   * first within each: one it never names has no strip to show (Metricas.dc.html).
+   */
+  protected readonly rows = computed(() => {
+    const report = this.report();
+    if (!report) return [];
+    const order = (typeId: string): number => report.types.findIndex((kind) => kind.id === typeId);
+    return report.roots
+      .filter((row) => row.count > 0 && (!this.type() || row.typeId === this.type()))
+      .sort((a, b) => order(a.typeId) - order(b.typeId) || b.count - a.count || a.name.localeCompare(b.name, 'es'));
+  });
   private readonly part = computed(() => this.work.work()?.types.find((kind) => kind.publishable && kind.numbering !== 'none') ?? this.work.work()?.types.find((kind) => kind.publishable));
 
   protected readonly craftTitle = computed(() => fill(this.copy.craftTitle, { noun: this.part()?.noun ?? this.copy.noun }));
@@ -33,9 +44,12 @@ export class MetricsPane {
     this.store.view.set(view);
   }
 
+  /** «Capítulos 1 a 14 (Ep. 1 a 3)»: which groups the strip of each root runs through, as Metricas.dc.html heads it. */
   protected groupLabel(): string {
-    const label = this.report()?.groupLabel ?? '';
-    return label ? label[0].toLocaleUpperCase('es') + label.slice(1) : this.copy.branches;
+    const report = this.report();
+    const label = report?.groupLabel ?? '';
+    const groups = label ? label[0].toLocaleUpperCase('es') + label.slice(1) : this.copy.branches;
+    return report?.groupSpan ? groupSpanLabel(groups, report.groupSpan) : groups;
   }
 
   protected status(status: BranchStatus | null): string {

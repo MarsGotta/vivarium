@@ -40,3 +40,20 @@ export function draftWidget(doc: Node, element: HTMLElement | null, cursor: Draf
     ignoreSelection: true,
   })]);
 }
+
+/**
+ * A section of the page that stands inside the text without being part of it, right after the block `blockId` (at the end when the
+ * text has no such block): a relationship's scenes after its drawing. Nothing of it reaches the document or a save.
+ */
+export function afterBlockWidget(doc: Node, element: HTMLElement, blockId: string | null): DecorationSet {
+  let position = doc.content.size;
+  doc.forEach((node, at) => {
+    if (blockId !== null && node.attrs[BLOCK_ID] === blockId) position = at + node.nodeSize;
+  });
+  return DecorationSet.create(doc, [Decoration.widget(position, element, {
+    side: 1,
+    key: 'page-section',
+    stopEvent: () => true,
+    ignoreSelection: true,
+  })]);
+}

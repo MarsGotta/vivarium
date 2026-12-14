@@ -27,8 +27,8 @@ import {
   openDialogFromCheckPanel,
   openDialogFromTitleBar,
   openPart2,
+  barOffers,
   part2Row,
-  pressComprobar,
   pressConfirm,
   publishEnv,
   waitForDialog,
@@ -248,7 +248,14 @@ test('publish-17 · a change from another program lands while the confirmation i
   }
 });
 
-const publishedHeader = (browser) => browser.execute(() => document.querySelector('.control.published')?.textContent.replace(/\s+/g, ' ').trim() ?? null);
+/** A published part's bar offers «Copiar para publicar», and neither the bar nor its «⋯» menu offers a marking or a state change. */
+async function assertNoSecondMarking(browser) {
+  const { bar, menu } = await eventually(() => barOffers(browser), ({ bar }) => bar.includes(COPY.copyShort), { message: 'the bar of a published part' });
+  assert.ok(!bar.includes(COPY.mark) && !bar.includes(COPY.check), `the title bar offers neither "${COPY.mark}" nor "${COPY.check}": ${bar.join(' | ')}`);
+  assert.deepEqual(menu.filter((item) => /Marcar como publicada|Aprobar|Programar|programación/.test(item)), [], `the «⋯» menu offers no marking: ${menu.join(' | ')}`);
+}
+
+const publishedHeader = (browser) => browser.execute(() => document.querySelector('vv-part-meta .published-on')?.textContent.replace(/\s+/g, ' ').trim() ?? null);
 
 test('publish-11 · a published part offers no second marking and keeps its first day; nothing is written', async () => {
   const space = makePublishSpace({ part2: markedBytes(fixturePart2(), TODAY) });
@@ -258,13 +265,14 @@ test('publish-11 · a published part offers no second marking and keeps its firs
   try {
     const { browser } = app;
     await openPart2(browser);
-    await pressComprobar(browser);
-    // The check records its required entry (copy-3); what follows is measured from here.
-    const before = snapshot(space);
-    assert.equal((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length, 0, 'the check panel does not offer "Marcar como publicada…"');
-    assert.equal((await page(browser, 'find', COPY.mark, 'titleBar')).length, 0, 'the title bar does not offer "Marcar como publicada"');
+    // 13 December (PropBarra `publicada`, R53): the bar of a published part has no «Comprobar»; what shows it is published is the
+    // bar's «Copiar para publicar» and the header's badge with its day.
     const header = await eventually(() => publishedHeader(browser), Boolean, { message: 'the published header' });
-    assert.match(header, /^Publicada el miércoles 9 de diciembre$/, 'the header says the first day');
+    assert.match(header, /^mié 9 dic · \d+ min de lectura$/, 'the header says the first day, short, before how long it reads');
+    assert.equal((await page(browser, 'find', 'Publicada', 'editor')).length, 1, 'the «Publicada» badge');
+    await sleep(500);
+    const before = snapshot(space);
+    await assertNoSecondMarking(browser);
     await sleep(1500); // a write would have landed by now
 
     assertSameBytes(bytes(space, PART_2), original, '"part-2.md" is byte for byte as it was');
@@ -288,12 +296,11 @@ test('publish-16 · a stable part with no day stays published and shows «Public
   try {
     const { browser } = app;
     await openPart2(browser);
-    await pressComprobar(browser);
-    const before = snapshot(space);
-    assert.equal((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length, 0, 'the check panel does not offer "Marcar como publicada…"');
-    assert.equal((await page(browser, 'find', COPY.mark, 'titleBar')).length, 0, 'the title bar does not offer "Marcar como publicada"');
     await eventually(() => page(browser, 'find', 'Publicada', 'editor'), (matches) => matches.length === 1, { message: 'the «Publicada» badge, with no day beside it' });
     assert.equal(await publishedHeader(browser), null, 'no day is shown');
+    await sleep(500);
+    const before = snapshot(space);
+    await assertNoSecondMarking(browser);
     await sleep(1500);
 
     assert.equal(frontMatterOf(space)['x-vivarium-published'], undefined, '"part-2.md" still has no "x-vivarium-published" line');

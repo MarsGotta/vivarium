@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · El lateral en sus tres modos</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.pl-scroll{flex:1 1 auto;min-height:0;overflow:hidden;padding:0 10px 8px;display:flex;flex-direction:column;gap:1px}
+.pl-tw{width:14px;height:14px;color:var(--vv-ink-3);flex:none}
+.vv-row.pl-group{color:var(--vv-ink-2)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; box-sizing: border-box; padding: 40px 48px; background: var(--vv-paper);">
+  <p class="vv-eyebrow">Lateral · tres modos</p>
+  <h1 style="margin: 6px 0 24px; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500;">Ramas para escribir, Raíces para el mundo, Cuaderno para la memoria</h1>
+  <div style="display: grid; grid-template-columns: repeat(3, 264px); gap: 48px; align-items: start;">
+    <figure style="margin: 0;"><div style="border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden; height: 820px;"><dc-import name="Navegador" modo="ramas" activo="parte2" hint-size="264px,820px"></dc-import></div><figcaption class="vv-meta" style="margin-top: 10px;">Ramas: la Escaleta y el árbol. Solo las partes dicen en qué estado están.</figcaption></figure>
+    <figure style="margin: 0;"><div style="border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden; height: 820px;"><dc-import name="Navegador" modo="raices" activo="mapa" hint-size="264px,820px"></dc-import></div><figcaption class="vv-meta" style="margin-top: 10px;">Raíces: La obra, las vistas y la fuente de la verdad.</figcaption></figure>
+    <figure style="margin: 0;"><div style="border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden; height: 820px;"><dc-import name="Navegador" modo="cuaderno" activo="decisiones" hint-size="264px,820px"></dc-import></div><figcaption class="vv-meta" style="margin-top: 10px;">Cuaderno: dónde estamos, lo que se decidió y el seguimiento.</figcaption></figure>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

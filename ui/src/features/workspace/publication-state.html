@@ -1,7 +1,4 @@
 @if (available()) {
-  <button type="button" class="control" [attr.aria-expanded]="open()" (click)="toggle()">
-    <ki-icon name="circle-check" aria-hidden="true" />{{ label() }}
-  </button>
   @if (open()) {
     <form #popover popover="manual" class="vv-pop popover" role="dialog" [attr.aria-label]="dialog()"
       (submit)="$event.preventDefault()">
@@ -26,9 +23,9 @@
       }
       <div class="actions">
         @if (status() === 'draft') {
-          <ki-button type="button" variant="primary" size="sm" [disabled]="busy()" (click)="approve()">{{ reading.running() ? readingCopy.approveWithout : copy.approveNow }}</ki-button>
+          <ki-button type="button" variant="secondary" size="sm" [disabled]="busy()" (click)="approve()">{{ reading.running() ? readingCopy.approveWithout : copy.approveNow }}</ki-button>
         } @else {
-          <ki-button type="button" variant="primary" size="sm" [disabled]="!valid() || busy()" (click)="schedule()">{{ status() === 'scheduled' ? copy.saveDay : copy.scheduleNow }}</ki-button>
+          <ki-button type="button" variant="secondary" size="sm" [disabled]="!valid() || busy()" (click)="schedule()">{{ status() === 'scheduled' ? copy.saveDay : copy.scheduleNow }}</ki-button>
           @if (status() === 'scheduled') {
             <ki-button type="button" variant="quaternary" size="sm" [disabled]="busy()" (click)="unschedule()">{{ copy.unschedule }}</ki-button>
           }

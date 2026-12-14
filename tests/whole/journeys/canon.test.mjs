@@ -30,23 +30,26 @@ test('canon-1 · a transcript is imported as a canon document, the original is k
   assert.match(made, /^La marea subía despacio y nadie contestó\. \^l0003$/m);
   assert.match(made, /^### Sección 2 \^s002$/m);
   const shown = await lines(browser);
-  assert.equal(shown[2].who, 'Sin atribuir');
+  assert.equal(shown[2].who, '¿Quién?');
 }));
+
+/** The one search field asks when the author presses Enter in it (PropCanon draws no «Buscar» button). */
+const search = (browser) => browser.execute(() => document.querySelector('vv-canon-finder ki-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+/** Takes every filter off, with the small button at the end of the field. */
+const clearSearch = (browser) => browser.execute(() => [...document.querySelectorAll('vv-canon-finder ki-icon-button')].find((button) => button.label === 'Quitar filtros').click());
 
 test('canon-2 · the author asks who said what to whom and where, and each answer says where it is', () => inCanon(async (browser) => {
   await openCanon(browser);
-  await fillField(browser, 'Quién lo dice', 'iris');
-  await fillField(browser, 'A quién', 'NORA');
-  await press(browser, 'Buscar');
+  await fillField(browser, 'Qué dice', 'habla:iris a:NORA');
+  await search(browser);
   await eventually(() => hits(browser), (found) => found.length === 1, { message: 'the line Iris says to Nora' });
   const [hit] = await hits(browser);
   assert.equal(hit.who, 'IRIS → NORA');
   assert.match(hit.said, /Qué llave/);
   assert.equal(hit.where, 'La noche de las luces · Episodio 1');
-  await press(browser, 'Quitar filtros');
-  await fillField(browser, 'Dónde (episodio o escena)', 'seccion 2');
-  await fillField(browser, 'Qué dice', 'BARCA');
-  await press(browser, 'Buscar');
+  await clearSearch(browser);
+  await fillField(browser, 'Qué dice', 'en:«seccion 2» BARCA');
+  await search(browser);
   await eventually(() => hits(browser), (found) => found.length === 1 && found[0].where.endsWith('Sección 2'), { message: 'the line in the second section' });
   await press(browser, 'Abrir en el documento');
   await eventually(() => lines(browser), (shown) => shown.length === 5, { message: 'the document with its lines' });
@@ -95,7 +98,7 @@ const longTranscript = () => Buffer.from(Array.from({ length: LONG_LINES }, (_, 
 
 const boxOf = (browser, selector) => browser.execute((query) => {
   const box = document.querySelector(query)?.getBoundingClientRect();
-  return box ? { top: box.top, bottom: box.bottom, left: box.left, right: box.right, height: box.height } : null;
+  return box ? { top: Math.round(box.top), bottom: Math.round(box.bottom), left: Math.round(box.left), right: Math.round(box.right), height: Math.round(box.height) } : null;
 }, selector);
 
 // canon-9 (assumed): a long document scrolls on its own, the open document is marked as the navigator marks its row, and the
@@ -113,7 +116,7 @@ test('canon-9 · a long transcript scrolls to its line 1000 while the search and
 
   // The lines scroll on their own; the search bar and the header keep their place.
   const finderBefore = await boxOf(browser, 'vv-canon-finder .finder');
-  const headBefore = await boxOf(browser, 'vv-canon-reader .head');
+  const headBefore = await boxOf(browser, 'vv-canon .head');
   const scroller = await browser.execute(() => {
     const lines = document.querySelector('vv-canon-reader .lines');
     return { scrolls: lines.scrollHeight > lines.clientHeight, clips: getComputedStyle(lines).overflowY };
@@ -133,17 +136,22 @@ test('canon-9 · a long transcript scrolls to its line 1000 while the search and
     return box.top >= view.top && box.bottom <= view.bottom ? target.textContent : null;
   }), (shown) => shown?.includes('Línea número 1000 '), { message: 'line 1,000 in view' });
   assert.deepEqual(await boxOf(browser, 'vv-canon-finder .finder'), finderBefore, 'the search bar stays in place');
-  assert.deepEqual(await boxOf(browser, 'vv-canon-reader .head'), headBefore, 'the document header stays in place');
+  assert.deepEqual(await boxOf(browser, 'vv-canon .head'), headBefore, 'the document header stays in place');
   const outside = await browser.execute(() => [document.scrollingElement.scrollTop, document.querySelector('main.canon').scrollTop]);
   assert.deepEqual(outside, [0, 0], 'only the lines moved');
 
-  // The reader uses the width the window gives it, to a readable maximum, and leaves no empty band.
+  // The reader uses the width the window gives it, to a readable maximum, and leaves no empty band: only the column's own
+  // padding (32 px on each side, as PropCanon draws it) and the scroll bar of its lines.
   const width = await browser.execute(() => {
     const rows = document.querySelector('vv-canon-reader .rows').getBoundingClientRect();
-    const reading = document.querySelector('.reading').getBoundingClientRect();
-    return { rows: rows.width, reading: reading.width, measure: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vv-canon-measure')) };
+    const column = document.querySelector('.reading');
+    const lines = document.querySelector('vv-canon-reader .lines');
+    const style = getComputedStyle(column);
+    const room = column.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (lines.offsetWidth - lines.clientWidth);
+    return { rows: rows.width, room, padding: [style.paddingLeft, style.paddingRight], measure: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vv-canon-measure')) };
   });
-  assert.ok(width.rows >= Math.min(width.reading - 60, width.measure) - 1, JSON.stringify(width));
+  assert.deepEqual(width.padding, ['32px', '32px'], 'the column keeps PropCanon\'s padding');
+  assert.ok(width.rows >= Math.min(width.room, width.measure) - 1, JSON.stringify(width));
 
   // The open document is marked as the navigator marks its selected row.
   const marked = await browser.execute(() => {

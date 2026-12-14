@@ -250,6 +250,9 @@ pub struct BringIn {
     /// Titles of the section of a file of the bible that says who knows what, one entry of the notebook for
     /// each row of its table.
     pub knowledge_sections: Vec<String>,
+    /// The names of the columns of that table that list who knows the secret and who does not.
+    pub known_columns: Vec<String>,
+    pub unknown_columns: Vec<String>,
     /// Titles of the sections of a file of relationships that are about the document itself, not about
     /// the story: they stay in the archived file.
     pub document_sections: Vec<String>,
@@ -276,6 +279,11 @@ pub struct BringIn {
     pub scene_kinds: Vec<String>,
     /// Titles of the section of a guide whose first paragraph says what the author practises now.
     pub practice_now_sections: Vec<String>,
+    /// Names of the column of a guide's practice log that says what comes next: its last row is what
+    /// the author practises now, before any section of `practice_now_sections`.
+    pub practice_next_columns: Vec<String>,
+    /// The line under what the author practises now that says the day it was noted, with `{date}`.
+    pub practice_noted: String,
     /// The folder each root type is kept in, under `roots/`.
     pub root_folders: Vec<(String, String)>,
     /// What the files of the author's voice for this kind of writing are called.

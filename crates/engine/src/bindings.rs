@@ -72,6 +72,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
         NodeStatus::decl(cfg),
         BranchStatus::decl(cfg),
         WorkSummary::decl(cfg),
+        crate::Followed::decl(cfg),
         SpaceStatus::decl(cfg),
         BranchNode::decl(cfg),
         DocumentKind::decl(cfg),
@@ -97,7 +98,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
 }
 
 /// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
-fn language_declarations(cfg: &Config) -> [String; 23] {
+fn language_declarations(cfg: &Config) -> [String; 24] {
     [
         crate::UnknownNameCard::decl(cfg),
         crate::PlotDecision::decl(cfg),
@@ -106,6 +107,7 @@ fn language_declarations(cfg: &Config) -> [String; 23] {
         crate::NotebookEntry::decl(cfg),
         crate::NotebookEdit::decl(cfg),
         crate::LedgerRow::decl(cfg),
+        crate::KnowledgeView::decl(cfg),
         crate::LedgerKnows::decl(cfg),
         crate::OutlineStructure::decl(cfg),
         crate::OutlineSection::decl(cfg),
@@ -222,7 +224,7 @@ fn voice_declarations(cfg: &Config) -> [String; 12] {
     ]
 }
 
-fn metrics_declarations(cfg: &Config) -> [String; 11] {
+fn metrics_declarations(cfg: &Config) -> [String; 12] {
     [
         HealthFinding::decl(cfg),
         crate::ConnectionProblem::decl(cfg),
@@ -233,6 +235,7 @@ fn metrics_declarations(cfg: &Config) -> [String; 11] {
         RootMetrics::decl(cfg),
         RootPair::decl(cfg),
         MetricType::decl(cfg),
+        crate::GroupSpan::decl(cfg),
         WorkMetrics::decl(cfg),
         MetricsDraft::decl(cfg),
     ]

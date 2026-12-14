@@ -5,7 +5,7 @@
   @for (gap of kind().gaps; track $index) {
     @let shown = example(gap.text, gap.cut);
     <div class="gap">
-      <span class="gap-title">{{ gap.title }}</span>
+      <span class="gap-title">{{ gap.title | markdownLine }}</span>
       <span class="gap-example">«{{ shown.before }}<span class="vv-del" [hidden]="!shown.cut">{{ shown.cut }}</span>{{ shown.after }}»</span>
       <span class="vv-meta">{{ gap.frequency ? frequency(gap.frequency) : gap.place }}</span>
     </div>
@@ -14,7 +14,13 @@
     <h2 class="log-heading">{{ copy.log }}</h2>
     <div class="log">
       @for (entry of log(); track $index) {
-        <div class="log-row"><span class="vv-meta">{{ day(entry.date) }}</span><span>{{ logText(entry.kind, entry.text) }}</span></div>
+        @let line = entryOf(entry);
+        @if (line.rest) {
+          <!-- A long entry shows its first sentence, never cut; the whole entry opens where it is (T25). -->
+          <div class="log-row"><span class="vv-meta">{{ day(entry.date) }}</span><button type="button" class="log-more" [attr.aria-expanded]="opened().has($index)" (click)="toggle($index)">{{ opened().has($index) ? line.whole : line.first }}</button></div>
+        } @else {
+          <div class="log-row"><span class="vv-meta">{{ day(entry.date) }}</span><span>{{ line.whole }}</span></div>
+        }
       }
     </div>
   }

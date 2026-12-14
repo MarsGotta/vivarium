@@ -1,6 +1,7 @@
-// gdd:library-9 — The question about versions, «Próximas entregas» and the practice guide match their artboards, light and dark.
+// gdd:library-9 — The question about versions, the card's «Próxima entrega prevista» and the practice guide's button match their artboards,
+// light and dark. The library lists no deliveries since the decision of 13 December (PropBiblioteca): the card of the tree says its next one.
 //
-// Each test renders the artboards Biblioteca and EstadosOficio and EstadosBiblioteca (or their Oscuro twins) in WebKit at
+// Each test renders the artboards Biblioteca and EstadosBiblioteca (or their Oscuro twins) in WebKit at
 // 1440×900, opens the library in the app in the same appearance, with a planned delivery, a practice guide and no
 // repository, and compares the computed styles of what the drawing decides in the app and in the drawing.
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ import { makeSpace, removeSpace } from '../support/space.mjs';
 import { eventually, waitForLibrary } from '../support/ui.mjs';
 
 /**
- * What the drawing decides of the part of the library called `part` ('versions', 'deliveries' or 'guide'): the colors,
+ * What the drawing decides of the part of the library called `part` ('versions', 'delivery' or 'guide'): the colors,
  * type, corners, shadow, padding and gaps of its boxes, read inside the app's page or the artboard's. The function
  * is sent to the page as plain source, so everything it needs is inside it.
  */
@@ -37,27 +38,17 @@ function measure(part) {
     const buttons = [...actions.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), button.getAttribute('variant'), button.getAttribute('size')]);
     return { sheet: look(sheet), title: look(title), body: look(body), buttons, actions: getComputedStyle(actions).columnGap };
   }
-  if (part === 'deliveries') {
-    const heading = [...document.querySelectorAll('span')].find((span) => span.textContent.trim() === 'Próximas entregas');
-    const card = inApp ? document.querySelector('.upcoming') : heading.parentElement;
-    const rows = [...card.children].slice(1, 3).map((row) => {
-      const [icon, what, date] = row.children;
-      return { row: look(row), icon: [icon.getAttribute('name'), getComputedStyle(icon).width], date: look(date), whatSize: getComputedStyle(what).fontSize };
-    });
-    return { card: look(card), title: look(card.children[0]), rows };
+  if (part === 'delivery') {
+    // The card's line «Próxima entrega prevista: …», on the large card of the tree in progress.
+    const line = [...document.querySelectorAll('.vv-work-foot span')].find((span) => span.textContent.trim().startsWith('Próxima entrega prevista'));
+    return { line: look(line), foot: look(line.parentElement), listed: Boolean(document.querySelector('.upcoming')) };
   }
   const bar = [...document.querySelectorAll('header ki-button')].find((button) => button.textContent.includes('Guía de práctica'));
-  const row = [...document.querySelectorAll('ki-list-item')].find((item) => item.textContent.includes('Guía de práctica'));
-  const secondary = row.querySelector('[slot="secondary"]');
-  return {
-    bar: [bar.getAttribute('variant'), bar.getAttribute('size'), bar.querySelector('ki-icon').getAttribute('name'), Math.round(bar.getBoundingClientRect().height)],
-    row: [row.querySelector('ki-icon').getAttribute('name'), Math.round(row.getBoundingClientRect().height)],
-    secondary: [secondary.textContent.trim(), getComputedStyle(secondary).fontSize, getComputedStyle(secondary).color],
-  };
+  return { bar: [bar.getAttribute('variant'), bar.getAttribute('size'), bar.querySelector('ki-icon').getAttribute('name'), Math.round(bar.getBoundingClientRect().height)] };
 }
 
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
-  test(`the library's versions question, deliveries and practice guide match the ${appearance} artboards`, async () => {
+  test(`the library's versions question, the card's next delivery and the practice guide match the ${appearance} artboards`, async () => {
     const space = makeSpace({ gitRepo: false });
     writeGuide(space, NOW_GUIDE);
     writeFileSync(path.join(space, CHAPTER_5, 'part-3.md'), readFileSync(path.join(space, PART_2), 'utf8').replace('x-vivarium-order: 2', 'x-vivarium-order: 3'));
@@ -71,13 +62,13 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await sizeViewport(browser, 1440, 900);
       await waitForLibrary(browser);
       await waitForVersionsCard(browser);
-      await eventually(() => browser.execute(() => document.querySelectorAll('.upcoming-line').length), (count) => count === 2, { message: 'two deliveries' });
+      await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-tree-card .featured .delivery'))), Boolean, { message: 'the card\'s next delivery' });
       const compare = async (artboard, part) => {
         const drawing = await renderer.render(prefix + artboard);
         assert.deepEqual(await browser.execute(measure, part), await drawing.page.evaluate(measure, part), `${artboard} (${appearance})`);
       };
       await compare('EstadosBiblioteca', 'versions');
-      await compare('EstadosOficio', 'deliveries');
+      await compare('Biblioteca', 'delivery');
       await compare('Biblioteca', 'guide');
     } finally {
       await app?.close();

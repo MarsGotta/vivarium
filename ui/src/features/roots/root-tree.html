@@ -1,30 +1,35 @@
   <div class="root-list">
     @for (group of groups(); track group.id) {
       <div class="root-group" role="group" [attr.aria-label]="group.label">
-        <div class="vv-group-h">
-          <p class="vv-eyebrow">{{ group.label }}</p>
-          @if (group.id) {
-            <button type="button" class="vv-row-add" [attr.aria-label]="label(copy.addToType, group.label)" (click)="groupCreated.emit(group.id)">
-              <ki-icon name="plus" />
-            </button>
-          }
+        <div class="vv-group-h group-row">
+          <button type="button" class="vv-row group-toggle" [attr.aria-expanded]="!collapsed(group.id)" (click)="toggle(group.id)">
+            <ki-icon class="tw" [name]="chevron(group.id)" aria-hidden="true" />
+            <span class="group-name">{{ group.label }}</span>
+            <span class="vv-count">{{ total(group) }}</span>
+          </button>
+          <button type="button" class="vv-row-add" [hidden]="!group.id" [attr.aria-label]="label(copy.addToType, group.label)" (click)="groupCreated.emit(group.id)">
+            <ki-icon name="plus" />
+          </button>
         </div>
-        @if (group.kind; as kind) {
-          @if (groupDraft() === kind.id) {
-            <vv-root-group-name [type]="kind.id" (closed)="draftClosed.emit()" />
+        @if (!collapsed(group.id)) {
+          @if (group.kind; as kind) {
+            @if (groupDraft() === kind.id) {
+              <vv-root-group-name [type]="kind.id" (closed)="draftClosed.emit()" />
+            }
+            @for (folder of group.groups; track folder.id) {
+              <vv-root-folder [folder]="folder" [target]="target() === folder.id"
+                (dragover)="hover($event, folder)" (dragleave)="target.set(null)" (drop)="drop($event, folder)"
+                (add)="template.emit({ kind, groupId: folder.id })">
+                @for (root of folder.roots; track root.id) {
+                  <ng-container *ngTemplateOutlet="rootRow; context: { $implicit: root, icon: group.icon }" />
+                }
+              </vv-root-folder>
+            }
           }
-          @for (folder of group.groups; track folder.id) {
-            <vv-root-folder [folder]="folder" [target]="target() === folder.id"
-              (dragover)="hover($event, folder)" (dragleave)="target.set(null)" (drop)="drop($event, folder)"
-              (add)="template.emit({ kind, groupId: folder.id })">
-              @for (root of folder.roots; track root.id) {
-                <ng-container *ngTemplateOutlet="rootRow; context: { $implicit: root, icon: group.icon }" />
-              }
-            </vv-root-folder>
+          @for (root of shown(group); track root.id) {
+            <ng-container *ngTemplateOutlet="rootRow; context: { $implicit: root, icon: group.icon }" />
           }
-        }
-        @for (root of group.roots; track root.id) {
-          <ng-container *ngTemplateOutlet="rootRow; context: { $implicit: root, icon: group.icon }" />
+          <button type="button" class="vv-row root-more" [hidden]="!hiddenCount(group)" (click)="unfold(group.id)">{{ moreLabel(group) }}</button>
         }
       </div>
     }
@@ -34,10 +39,10 @@
   @if (insertionAt(root.id, true)) {
     <div class="vv-drop-line" aria-hidden="true"></div>
   }
-  <button type="button" class="vv-row root-row" [class.vv-drag-origin]="dragging()?.id === root.id" [attr.aria-current]="openedRootId() === root.id ? 'page' : null"
-    [attr.title]="root.malformed ? copy.malformedMark : null"
-    [attr.aria-label]="root.malformed ? root.name + ' · ' + copy.malformedMark : null"
-    [attr.aria-haspopup]="root.malformed ? null : 'menu'"
+  <button type="button" class="vv-row root-row" [attr.data-root]="root.id" [class.vv-drag-origin]="dragging()?.id === root.id" [attr.aria-current]="currentRootId() === root.id ? 'page' : null"
+    [attr.title]="markOf(root)"
+    [attr.aria-label]="labelOf(root)"
+    [attr.aria-haspopup]="popupOf(root)"
     (click)="selected.emit(root.id)" (contextmenu)="rootMenu($event, root)" (keydown)="rowKey($event, root)"
     (dragover)="hoverRow($event, root)" (dragleave)="clearInsertion()" (drop)="dropRow($event, root)">
     @if (!root.malformed) {
@@ -46,7 +51,7 @@
       </span>
     }
     <ki-icon [name]="icon" aria-hidden="true" />
-    <span class="root-row-name" [class.obsolete]="root.deprecated">{{ root.name }}</span>
+    <vv-fit-label class="root-row-name" [class.obsolete]="root.deprecated" [text]="root.name" />
     @if (root.malformed) {
       <ki-icon class="root-mark" name="triangle-alert" aria-hidden="true" />
     }

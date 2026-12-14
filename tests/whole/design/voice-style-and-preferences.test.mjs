@@ -26,7 +26,10 @@ for (const appearance of ['light', 'dark']) {
         app = await launchApp(space, { appearance });
         await sizeViewport(app.browser, 1440, 900);
         await waitForLibrary(app.browser);
-        await page(app.browser, 'click', row, 'library');
+        // S16 of the second design review: the two pages are reached from the foot of Tu voz.
+        await page(app.browser, 'click', 'Tu voz', 'library');
+        await eventually(() => page(app.browser, 'shownWords', null), (words) => words.includes('Voz actual'), { message: 'Tu voz' });
+        await page(app.browser, 'click', row, null);
         await eventually(() => page(app.browser, 'shownWords', null), (words) => words.includes(ready), { message: row });
         const shown = await app.browser.execute(`return (${look.toString()})();`);
         const [first] = shown.background.match(/[\d.]+/g).map(Number);

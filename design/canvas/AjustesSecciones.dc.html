@@ -18,6 +18,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
 .st-cell{display:flex;flex-direction:column;gap:10px}
 .st-frame{background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px 28px;height:360px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:20px}
+.st-frame{--vv-text-sm:13px;--vv-text-xs:13px}
 .st-h{margin:0;font-size:17px;font-weight:600}
 .st-line{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
 .st-type{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
@@ -26,12 +27,17 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-task{display:grid;grid-template-columns:minmax(0,1fr) 190px 150px;align-items:center;gap:16px}
 .st-task .st-about{gap:2px;min-width:0}
 .st-skill .st-about{gap:2px;min-width:0}
+.st-skill ki-select::part(label){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .st-seg{display:inline-flex;background:var(--vv-panel-3);border-radius:8px;padding:2px}
-.st-seg button{border:0;background:transparent;font:inherit;font-size:12px;padding:4px 12px;border-radius:6px;color:var(--vv-ink-2);cursor:pointer}
+.st-seg button{border:0;background:transparent;font:inherit;font-size:13px;padding:4px 12px;border-radius:6px;color:var(--vv-ink-2);cursor:pointer}
 .st-seg button[aria-pressed="true"]{background:var(--vv-raised);color:var(--vv-ink);font-weight:600;box-shadow:0 1px 2px rgba(var(--vv-shadow-rgb), 0.12)}
+.vv-dark .st-seg button[aria-pressed="true"]{background:var(--vv-sunk-2);box-shadow:0 0 0 0.5px rgba(var(--vv-ink-rgb), 0.14),0 1px 2px rgba(var(--vv-shadow-rgb), 0.4)}
+.st-pref{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.st-head{display:flex;flex-direction:column;gap:2px;padding-top:8px}
+.st-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 2400px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window vv-settings" style="width: 1440px; min-height: 2400px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">P15 · Ajustes</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">El resto de secciones</h1>
@@ -41,20 +47,26 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
     <div class="st-cell"><p class="vv-eyebrow">Conexiones</p><div class="st-frame">
       <h2 class="st-h">Conexiones</h2>
       <div>
-        <div class="st-line"><ki-icon name="terminal" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;"><strong>Claude</strong> <span class="vv-meta">· Claude Code · tu cuenta</span></span><span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="success"></ki-status>Conectada</span><ki-button variant="quaternary" size="xs">Desconectar</ki-button></div>
-        <div class="st-line"><ki-icon name="code" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;"><strong>Codex</strong> <span class="vv-meta">· cuenta de ChatGPT</span></span><span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="warning"></ki-status>Sesión caducada</span><ki-button variant="secondary" size="xs">Volver a conectar</ki-button></div>
+        <div class="st-line"><ki-icon name="terminal" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;"><strong>Claude</strong> <span class="vv-meta">con Claude Code</span></span><span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="neutral"></ki-status>No instalado</span><ki-button variant="secondary" size="xs">Instalar</ki-button></div>
+        <div class="st-line"><ki-icon name="code" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;"><strong>Codex</strong> <span class="vv-meta">con tu cuenta de ChatGPT</span></span><span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="neutral"></ki-status>No instalado</span><ki-button variant="secondary" size="xs">Instalar</ki-button></div>
+        <div class="st-line"><ki-icon name="mic" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon><span style="flex: 1 1 auto;"><strong>Dictado local</strong> <span class="vv-meta">671 MB</span></span><span style="display: inline-flex; align-items: center; gap: 6px;"><ki-status tone="neutral"></ki-status>Sin descargar</span><ki-button variant="secondary" size="xs">Descargar</ki-button></div>
       </div>
       <span class="vv-meta">Vivarium nunca lee ni guarda tus credenciales. Cada servicio guarda su propia sesión.</span>
+      <div><ki-button variant="quaternary" size="xs">Ver las conexiones con sus notas</ki-button></div>
     </div></div>
 
     <div class="st-cell"><p class="vv-eyebrow">Modelo por tarea · desplegable abierto</p><div class="st-frame">
       <h2 class="st-h">Qué modelo hace cada tarea</h2>
       <div style="display: flex; flex-direction: column; gap: 6px; max-width: 280px;">
-        <span style="font-size: 13px; font-weight: 600;">Consistencia</span>
-        <div style="display: flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--vv-line-2); background: var(--vv-raised); box-shadow: 0 0 0 3px rgba(var(--vv-moss-rgb), 0.22); border-color: var(--vv-moss);">Codex<ki-icon name="chevron-up" style="width: 14px; height: 14px; margin-left: auto; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon></div>
-        <div class="vv-menu" role="listbox" aria-label="Consistencia" style="min-width: 0;">
-          <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Claude<span class="vv-mi-key">conectado</span></div>
-          <div class="vv-mi" role="option" aria-selected="true" data-active><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Codex<span class="vv-mi-key">sesión caducada</span></div>
+        <span style="font-size: 13px; font-weight: 600;">Modelo de Consistencia</span>
+        <div style="display: flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--vv-line-2); background: var(--vv-raised); box-shadow: 0 0 0 3px rgba(var(--vv-moss-rgb), 0.22); border-color: var(--vv-moss); white-space: nowrap;">Predeterminado (Codex)<ki-icon name="chevron-up" style="width: 14px; height: 14px; margin-left: auto; color: var(--vv-ink-3);" aria-hidden="true"></ki-icon></div>
+        <div class="vv-menu" role="listbox" aria-label="Modelo de Consistencia" style="min-width: 0;">
+          <div class="vv-mi" role="option" aria-selected="true" data-active><span class="vv-mi-check"><ki-icon name="check" style="width: 14px; height: 14px;" aria-hidden="true"></ki-icon></span>Predeterminado (Codex)</div>
+          <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Claude</div>
+          <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Opus</div>
+          <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Sonnet</div>
+          <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Haiku</div>
+          <div class="vv-mi" role="option"><span class="vv-mi-check"></span>Codex</div>
           <div class="vv-sep"></div>
           <span class="vv-meta" style="padding: 4px 8px 6px;">Si Codex no está, la consistencia la hace Claude y te avisamos.</span>
         </div>
@@ -69,7 +81,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <span class="vv-meta">Escribe en el campo activo. El audio no se guarda ni sale de tu Mac.</span>
     </div></div>
 
-    <div class="st-cell"><p class="vv-eyebrow">Ortografía</p><div class="st-frame">
+    <div class="st-cell"><p class="vv-eyebrow">Ortografía</p><div class="st-frame" style="height: auto; min-height: 360px;">
       <h2 class="st-h">Ortografía</h2>
       <span style="color: var(--vv-ink-2);">Local y sin IA. Conoce los nombres y alias de tus raíces. Tu diccionario propio:</span>
       <div style="display: flex; flex-wrap: wrap; gap: 6px;">
@@ -77,6 +89,20 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <span style="background: var(--vv-sunk); border-radius: 6px; padding: 0 4px 0 8px; line-height: 26px; display: inline-flex; align-items: center; gap: 2px;">Ris<ki-icon-button variant="quaternary" size="xs" label="Quitar Ris"><ki-icon name="x"></ki-icon></ki-icon-button></span>
         <span style="background: var(--vv-sunk); border-radius: 6px; padding: 0 4px 0 8px; line-height: 26px; display: inline-flex; align-items: center; gap: 2px;">porfa<ki-icon-button variant="quaternary" size="xs" label="Quitar porfa"><ki-icon name="x"></ki-icon></ki-icon-button></span>
       </div>
+      <ki-input label="Añadir una palabra" size="sm" placeholder="Palabra"><ki-button slot="action" variant="secondary" size="sm">Añadir</ki-button></ki-input>
+      <div class="st-pref"><label>Revisar ortografía al escribir</label><ki-switch aria-label="Revisar ortografía al escribir" checked></ki-switch></div>
+      <div class="st-head"><span style="font-weight: 600;">Reglas de norma</span><span style="color: var(--vv-ink-2);">Fijas y sin IA: Comprobar las usa para avisar y para arreglar. Desactiva las que no quieras.</span></div>
+      <div class="st-pref"><label>Raya de diálogo</label><ki-switch aria-label="Raya de diálogo" checked></ki-switch></div>
+      <div class="st-pref"><label>Comillas angulares</label><ki-switch aria-label="Comillas angulares" checked></ki-switch></div>
+      <div class="st-pref"><label>Signos de apertura</label><ki-switch aria-label="Signos de apertura" checked></ki-switch></div>
+      <div class="st-pref"><label>Puntos suspensivos</label><ki-switch aria-label="Puntos suspensivos" checked></ki-switch></div>
+      <div class="st-pref"><label>Espacios dobles</label><ki-switch aria-label="Espacios dobles" checked></ki-switch></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Ortografía · diccionario vacío</p><div class="st-frame" style="height: auto; min-height: 0;">
+      <h2 class="st-h">Ortografía</h2>
+      <span style="color: var(--vv-ink-2);">Local y sin IA. Conoce los nombres y alias de tus raíces. Tu diccionario propio:</span>
+      <span class="vv-meta">Aún no tiene palabras: añade las que la ortografía no conozca.</span>
       <ki-input label="Añadir una palabra" size="sm" placeholder="Palabra"><ki-button slot="action" variant="secondary" size="sm">Añadir</ki-button></ki-input>
     </div></div>
 
@@ -106,19 +132,19 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <h2 class="st-h">Skills</h2>
       <span style="color: var(--vv-ink-2);">Tus skills son métodos de trabajo guardados en la carpeta skills/ de tu espacio. Aquí eliges cómo las usa el chat. Vivarium nunca escribe en esas carpetas.</span>
       <div class="st-skill">
-        <div class="st-about"><span style="font-weight: 600;">oficio-narrativo</span><span class="vv-meta">Úsala al escribir, reescribir o revisar ficción en español, también si piden «échale un ojo».</span></div>
+        <div class="st-about"><span class="st-name">oficio-narrativo</span><span class="vv-meta">Úsala al escribir, reescribir o revisar ficción en español, también si piden «échale un ojo».</span></div>
         <ki-select size="sm" label="Modo de oficio-narrativo" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
       </div>
       <div class="st-skill">
-        <div class="st-about"><span style="font-weight: 600;">revision-de-estilo</span><span class="vv-meta">Úsala siempre que haya que revisar o medir el estilo de un texto breve.</span></div>
+        <div class="st-about"><span class="st-name">revision-de-estilo</span><span class="vv-meta">Úsala siempre que haya que revisar o medir el estilo de un texto breve.</span></div>
         <ki-select size="sm" label="Modo de revision-de-estilo" value="always"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
       </div>
       <div class="st-skill">
-        <div class="st-about"><span style="font-weight: 600;">escritura/guia-narrativa</span><span class="vv-meta">Guía · Cómo cierro una escena.</span></div>
+        <div class="st-about"><span class="st-name">escritura/guia-narrativa</span><span class="vv-meta">Guía · Cómo cierro una escena.</span></div>
         <ki-select size="sm" label="Modo de escritura/guia-narrativa" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
       </div>
       <div class="st-skill">
-        <div class="st-about"><span style="font-weight: 600;">origen</span><span class="vv-meta">Guía · De dónde sale cada archivo.</span></div>
+        <div class="st-about"><span class="st-name">origen</span><span class="vv-meta">Guía · De dónde sale cada archivo.</span></div>
         <ki-select size="sm" label="Modo de origen" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
       </div>
       <span class="vv-meta">Tus guías son los archivos sueltos de escritura/ y origen.md. Vivarium nunca escribe en ellos ni los mueve.</span>
@@ -136,40 +162,6 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <div><ki-button variant="secondary" size="sm">Añadir un tipo</ki-button></div>
     </div></div>
 
-    <div class="st-cell"><p class="vv-eyebrow">Modelos por tarea</p><div class="st-frame" style="height: auto; min-height: 360px;">
-      <h2 class="st-h">Modelos por tarea</h2>
-      <span style="color: var(--vv-ink-2);">Qué modelo hace cada tarea y cuánto piensa antes de responder. «Predeterminado» deja el modelo de tu cuenta, o el que Vivarium propone para las tareas ligeras. Se guarda en .vivarium/agent/settings.json, en tu espacio.</span>
-      <div class="st-task">
-        <div class="st-about"><span style="font-weight: 600;">Chat</span><span class="vv-meta">La conversación, los borradores, traer una carpeta y repartir las líneas del canon.</span></div>
-        <ki-select size="sm" label="Modelo de Chat" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option></ki-select>
-        <ki-select size="sm" label="Esfuerzo de Chat" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-      </div>
-      <div class="st-task">
-        <div class="st-about"><span style="font-weight: 600;">Revisión</span><span class="vv-meta">Las lentes de revisión y las respuestas a tus comentarios.</span></div>
-        <ki-select size="sm" label="Modelo de Revisión" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option></ki-select>
-        <ki-select size="sm" label="Esfuerzo de Revisión" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-      </div>
-      <div class="st-task">
-        <div class="st-about"><span style="font-weight: 600;">Comprobaciones de escena</span><span class="vv-meta">La consistencia entre escenas.</span></div>
-        <ki-select size="sm" label="Modelo de Comprobaciones de escena" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option></ki-select>
-        <ki-select size="sm" label="Esfuerzo de Comprobaciones de escena" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-      </div>
-      <div class="st-task">
-        <div class="st-about"><span style="font-weight: 600;">Presencia</span><span class="vv-meta">Quién aparece en cada escena.</span></div>
-        <ki-select size="sm" label="Modelo de Presencia" value=""><ki-option value="">Predeterminado (Haiku)</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option></ki-select>
-        <ki-select size="sm" label="Esfuerzo de Presencia" value=""><ki-option value="">Predeterminado (Bajo)</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-      </div>
-      <div class="st-task">
-        <div class="st-about"><span style="font-weight: 600;">Cierre de parte</span><span class="vv-meta">El cierre de una parte y lo que cambia en las demás.</span></div>
-        <ki-select size="sm" label="Modelo de Cierre de parte" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option></ki-select>
-        <ki-select size="sm" label="Esfuerzo de Cierre de parte" value=""><ki-option value="">Predeterminado</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-      </div>
-      <div class="st-task">
-        <div class="st-about"><span style="font-weight: 600;">Tareas de fondo</span><span class="vv-meta">Las pasadas ligeras que Vivarium haga por detrás.</span></div>
-        <ki-select size="sm" label="Modelo de Tareas de fondo" value=""><ki-option value="">Predeterminado (Haiku)</ki-option><ki-option value="opus">Opus</ki-option><ki-option value="sonnet">Sonnet</ki-option><ki-option value="haiku">Haiku</ki-option></ki-select>
-        <ki-select size="sm" label="Esfuerzo de Tareas de fondo" value=""><ki-option value="">Predeterminado (Bajo)</ki-option><ki-option value="low">Bajo</ki-option><ki-option value="medium">Medio</ki-option><ki-option value="high">Alto</ki-option></ki-select>
-      </div>
-    </div></div>
   </div>
 </div>
 </x-dc>

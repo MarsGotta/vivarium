@@ -1,8 +1,8 @@
-<div class="vv-phase-h" [class.waiting]="waiting()"><span class="vv-phase-n" [class.pending-step]="waiting()">3</span>{{ copy.heading }}@if (waiting()) {<span class="vv-meta phase-done">{{ copy.waiting }}</span>} @else if (copyedit.phase() === 'done') {<span class="vv-meta phase-done">{{ copy.done }}</span>}</div>
-@if (copyedit.phase() === 'running') {
+<h3 class="vv-sec-h"><span>{{ copy.stepNumber }}</span><span>{{ copy.heading }}</span>@if (phase() === 'waiting') {<span class="vv-meta push">{{ copy.waiting }}</span>} @else if (phase() === 'done') {<span class="vv-meta push">{{ copy.done }}</span>}</h3>
+@if (phase() === 'running') {
   <ki-progress indeterminate [label]="copy.reading" />
 }
-<span class="vv-meta" role="status">{{ line() }}</span>
+<p class="vv-sec-text" role="status">{{ line() }}</p>
 @if (offered()) {
-  <div class="norm-row"><ki-button variant="secondary" size="xs" [disabled]="!copyedit.canStart()" (click)="start()">{{ copy.start }}</ki-button></div>
+  <div class="vv-sec-actions"><ki-button variant="quaternary" size="sm" [disabled]="!copyedit.canStart()" (click)="start()">{{ copy.start }}</ki-button></div>
 }

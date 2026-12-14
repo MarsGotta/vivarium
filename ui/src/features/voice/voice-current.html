@@ -11,7 +11,12 @@
     </div>
   } @else {
     @for (trait of kind().traits; track $index) {
-      <div class="trait"><ki-icon name="check" aria-hidden="true" />{{ trait }}</div>
+      @let line = lead(trait);
+      @if (line.lead) {
+        <div class="trait"><ki-icon name="check" aria-hidden="true" /><span><strong>{{ line.lead }}</strong> {{ line.rest }}</span></div>
+      } @else {
+        <div class="trait"><ki-icon name="check" aria-hidden="true" />{{ line.rest }}</div>
+      }
     } @empty {
       <p class="empty">{{ copy.empty.current }}</p>
     }

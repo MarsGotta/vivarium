@@ -7,9 +7,9 @@ import { launchApp } from '../support/app.mjs';
 import { openPart } from '../support/appearance.mjs';
 import { checkContrast } from '../support/contrast.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { DAY, NOW, makeStateSpace } from '../support/publication.mjs';
+import { DAY, NOW, closeState, makeStateSpace, pressState } from '../support/publication.mjs';
 import { removeSpace } from '../support/space.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, page, openView } from '../support/ui.mjs';
 
 for (const appearance of ['light', 'dark']) {
   test(`calendar-1 · the calendar, the lock line and the state popover are legible and use the canvas's surfaces in ${appearance}`, async (t) => {
@@ -22,33 +22,34 @@ for (const appearance of ['light', 'dark']) {
     await openPart(browser);
 
     // The lock line and the badge.
-    await checkContrast(browser, `the locked part in ${appearance}`, ['Aprobada', 'su texto está bloqueado.', 'Desbloquear para editar']);
+    await checkContrast(browser, `the locked part in ${appearance}`, ['Aprobada', 'El texto aprobado está protegido.', 'Editar igualmente']);
     const lock = await browser.execute(() => {
       const box = [...document.querySelectorAll('vv-lock-notice .lock')][0];
       const css = box && getComputedStyle(box);
       const root = getComputedStyle(document.documentElement);
-      return css && { background: css.backgroundColor, raised: root.getPropertyValue('--vv-raised').trim(), radius: css.borderTopLeftRadius };
+      return css && { background: css.backgroundColor, panel: root.getPropertyValue('--vv-panel').trim(), radius: css.borderTopLeftRadius };
     });
     assert.ok(lock, 'the lock line is on screen');
-    assert.equal(lock.radius, '12px');
+    assert.equal(lock.radius, '8px');
 
     // The state popover.
-    await page(browser, 'click', 'Programar…', 'editor');
+    await pressState(browser, 'Programar…');
     await eventually(() => page(browser, 'find', 'Programar', 'dialog'), (hits) => hits.length > 0);
     await checkContrast(browser, `the state popover in ${appearance}`, ['Programar', 'Volver a borrador']);
-    await page(browser, 'click', 'Programar…', 'editor');
+    await closeState(browser);
 
     // The calendar.
-    await page(browser, 'click', 'Calendario', 'titleBar');
-    await eventually(() => page(browser, 'find', 'Calendario de entregas'), (hits) => hits.length > 0);
+    await openView(browser, 'Calendario');
+    await eventually(() => page(browser, 'find', 'Entregas', 'editor'), (hits) => hits.length > 0);
     await checkContrast(browser, `the calendar in ${appearance}`, ['diciembre 2026', 'Publicada', 'Sin fecha', 'Aprobada']);
     const grid = await browser.execute(() => {
-      const css = getComputedStyle(document.querySelector('vv-calendar .grid'));
+      const css = getComputedStyle(document.querySelector('vv-calendar .day:not(.blank)'));
       return { radius: css.borderTopLeftRadius, background: css.backgroundColor };
     });
-    assert.equal(grid.radius, '12px');
-    const pressed = await page(browser, 'find', 'Calendario', 'titleBar');
-    assert.equal(pressed.length, 1);
+    assert.equal(grid.radius, '8px', 'each day is a cell of its own, as Entregas.dc.html draws it');
+    // The lateral keeps the entry of the view that is open marked, in its Cuaderno mode, and the bar names the place.
+    assert.equal((await page(browser, 'find', 'Entregas', 'navigator')).length, 1);
+    assert.ok((await page(browser, 'shownText', 'titleBar')).includes('Entregas'));
     assert.ok(DAY);
   });
 }

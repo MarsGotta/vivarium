@@ -42,7 +42,7 @@ function visibleHighlights() {
 }
 
 for (const [appearance, artboard] of [['light', 'Versiones'], ['dark', 'OscuroVersiones']]) {
-  test(`versions-3 · in the ${appearance} appearance at 1440×900, the Versions panel and the read-only view of a version match ${artboard}.dc.html in layout, spacing, sizes, type, colors, icons and copy, and show the tabs that work`, async (t) => {
+  test(`versions-3 · in the ${appearance} appearance at 1440×900, the Versions panel and the read-only view of a version match ${artboard}.dc.html in layout, spacing, sizes, type, colors, icons and copy, and give the panel to the versions, with no tabs over them`, async (t) => {
     mkdirSync(OUT, { recursive: true });
     const renderer = await artboardRenderer();
     const space = prepareDrawnSpace(NOW);
@@ -51,7 +51,8 @@ for (const [appearance, artboard] of [['light', 'Versiones'], ['dark', 'OscuroVe
       const { page: drawing } = await renderer.render(artboard);
       const drawn = await measureOnArtboard(drawing);
       // The drawing says what the scenarios say.
-      assert.deepEqual(drawn.tabs.map((tab) => tab.text), ['Chat', 'Comentarios', 'Versiones'], `the artboard ${artboard} does not draw the three tabs of the panel`);
+      // The versions take the panel for a while (the December proposal): the drawing has no tabs over them, and a way back to the chat.
+      assert.deepEqual(drawn.tabs.map((tab) => tab.text), [], `the artboard ${artboard} draws tabs over the versions`);
       assert.equal(drawn.title?.text, 'Versiones de esta rama', `the artboard ${artboard} does not show "Versiones de esta rama"`);
       assert.equal(drawn.hint?.text, HINT, `the artboard ${artboard} disagrees with versions-3 on the line under the title`);
       assert.deepEqual(drawn.rows.map((row) => row.primary), ['Ahora', ...DRAWN_NAMES], `the artboard ${artboard} disagrees with versions-3 on the versions of the branch`);

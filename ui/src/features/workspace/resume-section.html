@@ -10,19 +10,7 @@
         </ki-icon-button>
       </div>
       <div #body class="body" [class.clamped]="!expanded()">
-        @for (paragraph of paragraphs(); track $index) {
-          <p class="text">
-            @for (piece of paragraph; track $index) {
-              @if (piece.branchId; as id) {
-                <ki-button variant="quaternary" size="xs" (click)="open(id)">{{ piece.text }}</ki-button>
-              } @else if (piece.bold) {
-                <strong>{{ piece.text }}</strong>
-              } @else if (piece.italic) {
-                <em>{{ piece.text }}</em>
-              } @else {{{ piece.text }}}
-            }
-          </p>
-        }
+        <vv-markdown class="text" [text]="current.whereWeAre.text" />
       </div>
       @if (long()) {
         <ki-button class="more" variant="quaternary" size="xs" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">{{ expanded() ? copy.less : copy.more }}</ki-button>

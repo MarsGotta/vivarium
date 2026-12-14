@@ -23,14 +23,14 @@ Eight pages, ordered by the flow. Artboards are 1440 × 900 desktop screens unle
 
 | Page | Artboards |
 |---|---|
-| 0 · Index and foundations | Scenario index (titled "E01–E50", predates scenarios E51–E58); foundations (tokens and components); components: title bar, status bar, navigator |
+| 0 · Index and foundations | Scenario index (titled "E01–E50", predates scenarios E51–E58); foundations (tokens and components); components: title bar (with the actions of what is open), status bar (saved, the AI state, Salud only when it asks), lateral with three modes |
 | 1 · First launch | Welcome; connections with nothing connected; author space with a new folder; author space with an existing folder; empty library without AI; connections with Claude connected; connection states |
 | 2 · Library and trees | Library with one tree; new tree step 1; new tree conversation; bring in a tree: plan; bring in a tree: proposal by groups; library and new-tree states; bring-in (migration) states |
-| 3 · Writing | Resume the tree; write with the chat; focus mode; expanded chat; AI draft; read a version; write without AI; listen to the part; writing menus; editor, draft and health states; chat states; navigator states (add, group, reorder); listen, norm, craft and delivery-date states |
+| 3 · Writing | Resume the tree; write with the chat; focus mode; expanded chat; AI draft; read a version; write without AI (the panel says «Escribes sin IA»); listen to the part; writing menus; editor, draft and health states; chat states; navigator states (add, group, reorder); listen, norm, craft and delivery-date states; how the window is navigated (five fixed zones); the lateral in its three modes; the states of the shell (no AI, a published part, Salud, the «/» menu, deleting, the lateral when scrolling) |
 | 4 · Review and publish | Review and comments; check before publishing; mark as published; cycle close; review, comment and check states |
 | 5 · Roots and map | A root; new root from a template; renamed root; general map; chapter map; metrics; craft metrics by part; roots and map menus; roots, map and metrics states |
 | 6 · Voice and settings | Your voice; settings: models and health; settings: remaining sections |
-| 7 · Dark mode | Dark tokens, then every artboard of pages 1–6 in dark. Each dark artboard imports its light screen and wraps it in the dark root, so a change to a light screen carries over. |
+| 7 · Dark mode | Dark tokens, then every artboard of pages 1–6 in dark (the shell boards included). Each dark artboard imports its light screen and wraps it in the dark root, so a change to a light screen carries over. |
 
 ## Gaps the canvas fills by hand
 

@@ -19,6 +19,8 @@ export const presenceCopy = {
     foundNone: 'La IA no ha encontrado a nadie más.',
     stopped: 'Comprobación detenida. Lo que ya había propuesto sigue aquí.',
     offline: 'Conecta Claude Code o Codex en Ajustes, en Conexiones, para comprobar quién está. Mientras tanto, nada cambia.',
+    // In the check panel with no AI connected: the step says in one line what it needs, as «2 · Consistencia» does (S32).
+    waiting: '{label} · necesita Claude o Codex conectados.',
     failed: 'La IA no ha podido terminar la comprobación. Puedes volver a intentarlo.',
     busy: 'Hay otra tarea de la IA en marcha. Vuelve a intentarlo cuando termine.',
     proposal: 'Según la IA, {name} está en la escena {number}: “{quote}”',

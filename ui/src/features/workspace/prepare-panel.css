@@ -5,32 +5,28 @@
   min-height: 0;
 }
 
+/* Three short blocks in the interface's face, 13 over 20, under the folded line. */
 .prepare-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--vv-s5);
-  padding: var(--vv-s3) var(--vv-s4) var(--vv-s5);
+  gap: var(--vv-s4);
+  padding: var(--vv-s3) var(--vv-s3) var(--vv-s4);
+  font-family: var(--vv-font-ui);
   font-size: var(--vv-text-ui);
   line-height: var(--vv-s5);
   color: var(--vv-ink-2);
 }
 
 section {
-  flex: none;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--vv-s1);
   overflow-wrap: anywhere;
 }
 
-h2 {
-  margin: 0;
-}
-
+h2,
 p {
   margin: 0;
 }
@@ -40,12 +36,51 @@ strong {
   color: var(--vv-ink);
 }
 
+/* Each person is one line, two at most: what is known of them is there, not a wall. */
+.who {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* «Ver el plan entero», «Ver lo que sabe cada uno»: moss links, as «Editar igualmente» (T28). */
+.link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--vv-moss);
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--vv-moss-ink);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Kimen's Markdown takes the card's face and size: the plan and the practice read as the rest of the card. */
+ki-markdown {
+  align-self: stretch;
+  --ki-typography-family-body: var(--vv-font-ui);
+  --ki-typography-size-body-1: var(--vv-text-ui);
+  --ki-typography-size-body-2: var(--vv-text-ui);
+  --ki-typography-line-height-body-2: var(--vv-s5);
+  --ki-markdown-fg: var(--vv-ink-2);
+}
+
 .empty {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--vv-s8);
+  padding: var(--vv-s6);
   --ki-empty-state-gap: var(--vv-s3);
 }
 

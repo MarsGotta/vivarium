@@ -1,18 +1,40 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { PresenceScope, TogetherPart, TogetherScene, TogetherWhy } from '../../engine/bindings';
+import type { PresenceScope, TogetherPart, TogetherScene } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { chaptersOf, episodeDots, type Presence, sceneTally, spokenList } from '../../rules/connections';
 import { RootStore } from '../../state/root.store';
 import { PresenceCheck } from '../presence';
-import { type SaidChoice, TogetherSaid } from './root-said';
+import { type SaidChoice } from './root-said';
+import { TogetherList } from './root-together-list';
+import { type LatestScene, TogetherLatest } from './root-together-latest';
 import { WorkStore } from '../../state/work.store';
+
+/**
+ * The three latest scenes together, newest first, each from a different chapter while there are enough chapters (fix pass S44): three
+ * rows that read the same say less than three moments of the story.
+ */
+function latestThree(newest: readonly LatestScene[], parents: ReadonlyMap<string, string>): LatestScene[] {
+  const chosen: LatestScene[] = [];
+  const chapters = new Set<string>();
+  for (const row of newest) {
+    const chapter = parents.get(row.part.branchId) ?? row.part.branchId;
+    if (chosen.length < 3 && !chapters.has(chapter)) {
+      chosen.push(row);
+      chapters.add(chapter);
+    }
+  }
+  const rest = newest.filter((row) => !chosen.includes(row)).slice(0, 3 - chosen.length);
+  const order = new Map(newest.map((row, at) => [row, at] as const));
+  return [...chosen, ...rest].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+}
 
 /** Where a relationship happens: the scenes that name both of its members, part by part. */
 @Component({
   selector: 'vv-root-together',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, PresenceCheck, TogetherSaid],
+  imports: [KiButton, PresenceCheck, TogetherLatest, TogetherList],
   templateUrl: './root-together.html',
   styleUrl: './root-together.css',
 })
@@ -34,7 +56,52 @@ export class RootTogether {
   protected readonly data = computed(() => (this.report.hasValue() ? this.report.value() : null));
   protected readonly loading = computed(() => this.report.isLoading());
   protected readonly failed = signal(false);
-  /** What the AI check looks at: the parts where one member is present and the other is not. */
+  /** The complete list of scenes, each with its menu: the detail the strip and the latest three lead to. */
+  protected readonly all = signal(false);
+  private readonly nodes = computed(() => this.work.work()?.nodes ?? []);
+  protected readonly episodes = computed(() => episodeDots(this.nodes(), new Set((this.data()?.parts ?? []).map((part) => part.branchId))));
+  protected readonly latest = computed<LatestScene[]>(() => {
+    const published = new Map(this.nodes().map((node) => [node.id, node.status === 'published'] as const));
+    const rows = (this.data()?.parts ?? []).flatMap((part) => part.scenes.map((scene) => ({
+      key: `${part.branchId}-${scene.number}`, part, scene, published: published.get(part.branchId) === true,
+    })));
+    const counted = rows.filter((row) => !row.scene.setAside).reverse();
+    // The scenes of the chapters the strip draws come first; a plan's or an eve's only when the chapters hold fewer than three.
+    const chapters = new Set(chaptersOf(this.nodes()).map((chapter) => chapter.id));
+    const inChapters = counted.filter((row) => chapters.has(this.parents().get(row.part.branchId) ?? ''));
+    return latestThree(inChapters.length >= 3 ? inChapters : counted, this.parents());
+  });
+  private readonly parents = computed(() => new Map(this.nodes().map((node) => [node.id, node.parentId ?? ''] as const)));
+  /** How many episodes the canon keeps: the scenes of before, which the link names by them (fix pass S44). */
+  private readonly canon = resource({
+    params: () => {
+      const work = this.work.work()?.id;
+      return work && this.shown() ? { work } : undefined;
+    },
+    loader: ({ params }) => this.engine.canonDocuments(params.work),
+  });
+  protected readonly canonLink = computed(() => {
+    const count = this.canon.hasValue() ? this.canon.value().length : 0;
+    if (!count) return null;
+    return count === 1 ? this.copy.inCanonOne : fill(this.copy.inCanon, { episodes: fill(es.canon.count.many, { count: String(count) }) });
+  });
+  /**
+   * The link to every scene, in numbers the strip's line agrees with: «Ver la escena», «Ver las 2 escenas», and when some stand
+   * outside the chapters the strip draws, where they are: «Ver las 56 escenas, con las de vísperas y episodios».
+   */
+  protected readonly allLabel = computed(() => {
+    if (this.all()) return this.copy.hideAll;
+    const count = this.data()?.scenes ?? 0;
+    const tally = this.tally();
+    const outside = tally?.chapters ? tally.outside : [];
+    if (count === 1) return this.copy.showOne;
+    if (!outside.length) return fill(this.copy.showAll, { count: String(count) });
+    return fill(this.copy.showAllWith, { count: String(count), kinds: spokenList(outside, es.roots.connections.and) });
+  });
+  /**
+   * What the AI check looks at: the parts where one member is present and the other is not. It stays offered without an AI, because
+   * presence-6 has the author press it then and read, calmly, how to connect one; it stands apart from the link to every scene.
+   */
   protected readonly scope = computed<PresenceScope | null>(() => {
     const view = this.roots.view();
     return view ? { kind: 'relation', root: view.summary.id } : null;
@@ -46,45 +113,42 @@ export class RootTogether {
     return fill(this.copy.empty, { first: first?.name ?? '', second: second?.name ?? '' });
   });
 
+  /**
+   * «38 escenas en 14 capítulos», in the unit the strip draws: the scenes in its chapters and how many chapters hold them, the dots
+   * that are not grey. A work with no chapters says only its scenes.
+   */
+  private readonly tally = computed(() => {
+    const data = this.data();
+    if (!data) return null;
+    return sceneTally(this.nodes(), data.parts.map((part) => ({ branchId: part.branchId, count: part.scenes.filter((scene) => !scene.setAside).length })), es.roots.connections.plan);
+  });
   protected readonly summary = computed(() => {
     const data = this.data();
-    if (!data) return '';
-    const scenes = fill(data.scenes === 1 ? this.copy.sceneOne : this.copy.sceneMany, { count: String(data.scenes) });
-    if (!data.groups) return fill(this.copy.ungrouped, { scenes });
-    const template = data.ungrouped ? this.copy.mixed : this.copy.summary;
-    return fill(template, { scenes, groups: String(data.groups), level: data.groups === 1 ? data.noun : data.plural });
+    const tally = this.tally();
+    if (!data || !tally) return '';
+    const scenes = (count: number): string => fill(count === 1 ? this.copy.sceneOne : this.copy.sceneMany, { count: String(count) });
+    if (!tally.chapters) return fill(this.copy.ungrouped, { scenes: scenes(data.scenes) });
+    return fill(this.copy.summary, { scenes: scenes(tally.inside), groups: String(tally.chapters), level: tally.chapters === 1 ? data.noun : data.plural });
   });
+  /** One column for each episode of the strip, as the drawing spreads them over the page's width. */
+  protected readonly columns = computed(() => `repeat(${Math.max(1, this.episodes().length)}, minmax(0, 1fr))`);
 
   /** A proposal was accepted: the scenes where the pair happens are read again. */
   protected reload(): void {
     this.report.reload();
   }
 
-  protected sceneLabel(scene: TogetherScene): string {
-    return fill(this.copy.scene, { number: String(scene.number) });
+  /** How dark a dot of the strip is: 2 when the scenes there are all published, 1 for drafts, 0 for none. */
+  protected level(state: Presence): number {
+    return state === 'published' ? 2 : state === 'draft' ? 1 : 0;
   }
 
-  /** Why each member counts in a scene, quietly: «Anya Butler: nombre, habla · Elise Zakaria: presente · hablan». */
-  protected whys(scene: TogetherScene): string {
-    const names = new Map((this.data()?.members ?? []).map((member) => [member.id, member.name]));
-    const why: Record<TogetherWhy, string> = this.copy.why;
-    const parts = scene.reasons.map((reason) => {
-      const name = names.get(reason.member) ?? reason.member;
-      return reason.said === false ? `${name}: ${why.excluded}` : `${name}: ${reason.why.map((item) => why[item]).join(', ')}`;
-    });
-    if (scene.talk) parts.push(this.copy.talk);
-    return parts.join(' · ');
+  protected failedText(): string {
+    return this.failed() ? this.copy.said.failed : '';
   }
 
-  /** Why a scene the author set aside does not count, in words. */
-  protected aside(scene: TogetherScene): string {
-    const names = new Map((this.data()?.members ?? []).map((member) => [member.id, member.name]));
-    const out = scene.reasons.filter((reason) => reason.said === false).map((reason) => names.get(reason.member) ?? reason.member);
-    return fill(out.length === 1 ? this.copy.said.setAside : this.copy.said.setAsideMany, { names: out.join(', ') });
-  }
-
-  protected saidId(part: TogetherPart, scene: TogetherScene): string {
-    return `said-${part.branchId.replace(/[^a-z0-9]/gi, '-')}-${scene.number}`;
+  protected pendingText(): string {
+    return this.loading() ? this.copy.loading : this.copy.unavailable;
   }
 
   /** What the author chose in a scene's menu is written in the scene's marker, and the scenes are read again. */
@@ -100,10 +164,6 @@ export class RootTogether {
     }
   }
 
-  protected sceneName(part: TogetherPart, scene: TogetherScene): string {
-    return fill(this.copy.open, { location: part.location, number: String(scene.number) });
-  }
-
   protected open(scene: TogetherScene): void {
     void this.work.openMentionBranch(scene.row);
   }
@@ -114,5 +174,13 @@ export class RootTogether {
 
   protected openMember(id: string): void {
     void this.work.openMentionRoot(id);
+  }
+
+  /** The canon, with the lines of the pair's first person: the scenes of before, which the work keeps there and never lists as links. */
+  protected openCanon(): void {
+    const first = this.data()?.members[0];
+    const view = this.roots.view();
+    if (first) this.work.showInCanon(first.id, first.name);
+    else if (view) this.work.showInCanon(view.summary.id, view.summary.name);
   }
 }

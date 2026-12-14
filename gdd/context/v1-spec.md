@@ -247,7 +247,7 @@ The v1 design is in the design canvas (private), "Vivarium · v1 macOS": every s
 
 ## Scenarios
 
-v1 meets 58 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy has them in English Gherkin in [v1-scenarios.md](v1-scenarios.md), with the same IDs (E01–E58). In parentheses, the screen where each one happens.
+v1 meets 60 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy has them in English Gherkin in [v1-scenarios.md](v1-scenarios.md), with the same IDs (E01–E60). In parentheses, the screen where each one happens.
 
 Project health needs no scenarios of its own: each P15 check shows up as a notice with its fix and never prevents writing.
 
@@ -549,7 +549,7 @@ The product owner took the decisions in this table on December 8, 2026. The open
 - **The editor regenerates the Markdown.** If the formatter is not stable, the versions fill up with noise.
 - **The migration.** The AI may extract a fact from the bible wrongly; that is why it is reviewed by groups before applying.
 - **Dictation in Spanish.** Parakeet's quality has to be measured with the author's own voice.
-- **Size.** Fifteen screens, 58 scenarios and five additions from the research. To keep v1 from growing, each piece starts in its minimal version.
+- **Size.** Fifteen screens, 60 scenarios and five additions from the research. To keep v1 from growing, each piece starts in its minimal version.
 
 ## Sources
 

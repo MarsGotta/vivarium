@@ -1,7 +1,7 @@
 @if (memory(); as current) {
   <div class="body">
     <span class="vv-meta">{{ copy.layers[current.view.layer] }}</span>
-    <pre class="text" tabindex="0">{{ current.view.text }}</pre>
+    <vv-markdown class="text" tabindex="0" [text]="current.view.text" />
     @if (store.issue() === 'delete') {
       <p class="vv-meta" role="status">{{ copy.deleteFailed }}</p>
     }

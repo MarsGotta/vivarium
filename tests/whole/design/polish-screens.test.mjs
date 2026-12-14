@@ -11,7 +11,7 @@ import { notebookSpace, openNotebook } from '../support/notebook.mjs';
 import { commitAt, WHERE, whereWeAreFile } from '../support/resume.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
 import { timelineSpace } from '../support/timeline.mjs';
-import { eventually, openBranch, openWork, expandAll, page } from '../support/ui.mjs';
+import { eventually, openBranch, openWork, expandAll, page, openView } from '../support/ui.mjs';
 
 /** Runs `run` on the app opened on `space`, whatever its appearance, and clears the space after it. */
 async function within(space, run, { appearance = 'light', width = 1440 } = {}) {
@@ -49,28 +49,25 @@ test('polish-1 · «Dónde estamos» draws its bold and italic words, and no mar
   });
 });
 
-test('polish-2 · the views the drawing has no room for give their words up, and the trail keeps all its levels', () => within(timelineSpace(), async (browser) => {
+test('polish-2 · the bar carries no destinations, only the actions of what is open, and its trail keeps all its levels', () => within(timelineSpace(), async (browser) => {
   await openWork(browser);
   await expandAll(browser);
   await openBranch(browser, 'Parte (II)');
   const bar = () => browser.execute(() => {
     const levels = [...document.querySelectorAll('header .trail .level')].map((level) => [level.textContent.trim(), level.scrollWidth <= level.clientWidth]);
-    const words = [...document.querySelectorAll('header nav .extra .word')].map((word) => [word.textContent.trim(), word.getBoundingClientRect().width]);
-    const names = [...document.querySelectorAll('header nav ki-button')].map((button) => button.textContent.trim());
-    return { levels, words, names };
+    const names = [...document.querySelectorAll('header ki-button, header button')].map((button) => button.textContent.trim()).filter(Boolean);
+    return { levels, names };
   });
   const closed = await bar();
-  assert.ok(closed.levels.length >= 3, 'the space, the work and the place are in the trail');
-  // With a long place the space gives way first, then the place; the work is always read whole.
+  assert.ok(closed.levels.length >= 3, 'the work and the way to the place are in the trail');
   assert.deepEqual(closed.levels.filter(([text, whole]) => !whole && text === 'Tidewater'), [], 'the work is read whole');
-  assert.ok(closed.words.length >= 2, 'the timeline, the canon and the calendar have their word in their text');
-  assert.ok(closed.words.every(([, width]) => width <= 1), 'and show it only as the tooltip and the screen reader do');
-  await page(browser, 'click', 'Canon', 'titleBar');
-  const open = await eventually(bar, (now) => now.words.some(([text, width]) => text === 'Canon' && width > 1), { message: 'the open view keeping its word' });
+  for (const destination of ['Mapa', 'Cronología', 'Canon', 'Calendario', 'Métricas']) assert.ok(!closed.names.includes(destination), `the bar has no «${destination}»: it is in the lateral`);
+  await openView(browser, 'Canon');
+  const open = await eventually(bar, (now) => now.levels.some(([text]) => text === 'Canon'), { message: 'the canon in the trail' });
   assert.deepEqual(open.levels.filter(([, whole]) => !whole), [], 'no level of the trail is cut');
 }));
 
-test('polish-3 · a title stays whole when the column is narrow: what follows it moves under it', () => within(makeSpace(), async (browser) => {
+test('polish-3 · a title stays whole when the column is narrow: the line under it keeps each word whole', () => within(makeSpace(), async (browser) => {
   await openWork(browser);
   await expandAll(browser);
   await openBranch(browser, 'Parte (II)');
@@ -78,11 +75,11 @@ test('polish-3 · a title stays whole when the column is narrow: what follows it
   await sizeViewport(browser, 1100, 720);
   const heading = await eventually(() => browser.execute(() => {
     const title = document.querySelector('main h1');
-    const row = title?.parentElement;
-    if (!row) return null;
+    const row = document.querySelector('main .heading .meta');
+    if (!title || !row) return null;
     return {
       title: [title.textContent.trim(), Math.round(title.getBoundingClientRect().height)],
-      lines: [...row.children].filter((item) => item !== title && item.getClientRects().length).map((item) => [item.textContent.trim().slice(0, 24), Math.round(item.getBoundingClientRect().height)]),
+      lines: [...row.children].filter((item) => item.getClientRects().length).map((item) => [item.textContent.trim().slice(0, 24), Math.round(item.getBoundingClientRect().height)]),
       line: Math.round(parseFloat(getComputedStyle(title).lineHeight)),
     };
   }), Boolean, { message: 'the heading of the part' });
@@ -93,7 +90,7 @@ test('polish-3 · a title stays whole when the column is narrow: what follows it
 test('polish-4 · every caption of the timeline has something under it, and the Cuaderno says where it is', async () => {
   await within(timelineSpace(), async (browser) => {
     await openWork(browser);
-    await page(browser, 'click', 'Cronología', 'titleBar');
+    await openView(browser, 'Cronología');
     await eventually(() => browser.execute(() => document.querySelectorAll('vv-timeline .caption').length), (count) => count >= 3, { message: 'the captions' });
     const empty = await browser.execute(() => ({
       threads: document.querySelectorAll('vv-timeline .vv-thread').length,
@@ -110,8 +107,8 @@ test('polish-4 · every caption of the timeline has something under it, and the 
     await openBranch(browser, 'Parte (II)');
     const document_ = await eventually(() => browser.execute(() => document.querySelector('header .crumb')?.textContent.trim()), (crumb) => Boolean(crumb) && crumb !== 'Cuaderno', { message: 'the part in the trail' });
     await openNotebook(browser);
-    assert.notEqual(document_, 'Cuaderno');
-    await eventually(() => browser.execute(() => document.querySelector('header .crumb')?.textContent.trim()), (crumb) => crumb === 'Cuaderno', { message: 'the Cuaderno in the trail, not the document it came from' });
+    assert.notEqual(document_, 'Decisiones');
+    await eventually(() => browser.execute(() => [...document.querySelectorAll('header .trail .level')].map((level) => level.textContent.trim())), (levels) => levels.slice(-2).join('/') === 'Cuaderno/Decisiones', { message: 'the Cuaderno and its page in the trail, not the document it came from' });
   });
 });
 
@@ -141,22 +138,15 @@ test('polish-6 · the comments panel says what puts a comment there when it has 
   await page(browser, 'click', 'Comentarios', 'sidePanel', 0);
   const shown = await eventually(() => browser.execute(() => {
     const panel = document.querySelector('vv-comment-panel');
-    const state = panel?.querySelector('ki-empty-state');
-    return state ? { heading: state.heading ?? state.getAttribute('heading'), text: panel.innerText } : null;
+    const state = panel?.querySelector('vv-comments-nothing .nothing');
+    if (!state) return null;
+    const heading = state.querySelector('h2');
+    return { heading: heading?.textContent.trim(), text: panel.innerText, left: getComputedStyle(state).alignItems, tile: Boolean(state.querySelector('.tile')) };
   }), Boolean, { message: 'the empty state of the comments' });
+  // R54 of the design review: the panel's own pattern («Escribes sin IA»): a tile, the title said once, left-aligned.
   assert.equal(shown.heading, 'Tus comentarios aparecerán aquí');
+  assert.equal(shown.tile, true);
+  assert.equal(shown.left, 'flex-start');
+  assert.doesNotMatch(shown.text, /Sin comentarios/);
   assert.match(shown.text, /pulsa «Comentar»/);
 }));
-
-test('polish-7 · in the narrowest window the views keep their names for the tooltip and the screen reader, and the trail keeps the work', () => within(timelineSpace(), async (browser) => {
-  await openWork(browser);
-  await expandAll(browser);
-  await openBranch(browser, 'Parte (II)');
-  const bar = await browser.execute(() => ({
-    words: [...document.querySelectorAll('header nav .view:not(.on) .word')].map((word) => [word.textContent.trim(), word.getBoundingClientRect().width]),
-    work: (() => { const work = document.querySelector('header .trail .work'); return [work.textContent.trim(), work.scrollWidth <= work.clientWidth]; })(),
-  }));
-  assert.deepEqual(bar.words.map(([text]) => text).sort(), ['Calendario', 'Canon', 'Cronología', 'Mapa', 'Métricas']);
-  assert.ok(bar.words.every(([, width]) => width <= 1), 'no view shows its word while the window is this narrow');
-  assert.deepEqual(bar.work, ['Tidewater', true], 'the work is read whole');
-}, { width: 1100 }));

@@ -1,0 +1,44 @@
+<div class="block">
+  <span class="origin" [hidden]="!sentence()">{{ sentence() }}</span>
+  @if (named()) {
+    <ki-input [label]="copy.labelField" size="sm" [helpText]="labelHelp" [value]="labelText()" [disabled]="busy()"
+      (input)="type($event)" (keydown.enter)="saveLabel.emit()" (change)="saveLabel.emit()" />
+  }
+  <dl class="vv-fields" [hidden]="!fields().length">
+    @for (field of fields(); track field.label) { <dt>{{ field.label }}</dt><dd>{{ field.value }}</dd> }
+  </dl>
+  <div class="actions">
+    @if (origin().kind === 'suggestion') {
+      <ki-button variant="primary" size="sm" [disabled]="busy()" (click)="suggest.emit()">{{ copy.accept }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="dismiss.emit()">{{ copy.dismiss }}</ki-button>
+      <span class="vv-meta">{{ copy.dismissHelp }}</span>
+    } @else {
+      <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="open.emit()">{{ openLabel() }}</ki-button>
+      @if (named()) {
+        <ki-button variant="quaternary" size="sm" [disabled]="busy()" [attr.aria-expanded]="changing()" (click)="changing.set(!changing())">{{ copy.changeEnd }}</ki-button>
+      }
+      @if (origin().kind === 'labelled') {
+        <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="remove.emit()">{{ copy.remove }}</ki-button>
+      } @else if (origin().kind === 'text') {
+        <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="hide.emit()">{{ copy.hide }}</ki-button>
+        <span class="vv-meta">{{ copy.hideHelp }}</span>
+      }
+    }
+  </div>
+  @if (changing() && named()) {
+    <div class="end" role="group" [attr.aria-label]="copy.changeEnd">
+      <ki-select [label]="copy.end" size="sm" [value]="replaced() ?? ends()[0].id" [disabled]="busy()" (change)="replaced.set(read($event) || null)">
+        @for (root of ends(); track root.id) {
+          <ki-option [value]="root.id">{{ root.name }}</ki-option>
+        }
+      </ki-select>
+      <ki-select [label]="copy.endTo" size="sm" [value]="replacement()" [disabled]="busy()" (change)="replacement.set(read($event))">
+        <ki-option value="">{{ copy.pick }}</ki-option>
+        @for (root of options(); track root.id) {
+          <ki-option [value]="root.id">{{ root.name }}</ki-option>
+        }
+      </ki-select>
+      <ki-button variant="secondary" size="sm" [disabled]="busy() || !replacement()" (click)="saveEnd()">{{ copy.saveEnd }}</ki-button>
+    </div>
+  }
+</div>

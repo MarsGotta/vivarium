@@ -93,6 +93,8 @@ export class WorkStore {
   private readonly savedEditSerial = signal(0);
 
   readonly work = signal<WorkView | null>(null);
+  /** The work the author opened last in this session: the library's tree in progress once she goes back. */
+  readonly lastOpened = signal<string | null>(null);
   /** Whether the work's kit plans what is to come: otherwise there is no plan, no outline and nothing to prepare from one. */
   readonly plans = computed(() => this.work()?.types.some((kind) => kind.holdsPlan) ?? true);
   readonly servedWork = signal<WorkView | null>(null);
@@ -115,6 +117,8 @@ export class WorkStore {
   readonly rootPanel = signal(false);
   /** A root whose canon lines the author asked to see; the canon view takes it and clears it. */
   readonly canonRequest = signal<{ readonly root: string; readonly name: string } | null>(null);
+  /** The canon document open in Canon, by its heading («Temporada 1 · Episodio 1»): the trail ends with it (PropCanon). */
+  readonly canonPlace = signal('');
   readonly mapRequest = signal<{ readonly root: string; readonly only: boolean } | null>(null);
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
@@ -221,6 +225,7 @@ export class WorkStore {
       this.panelShown.set(true);
     }
     this.work.set(work);
+    this.lastOpened.set(work.id);
     this.roots.setWork(work.id, work.kitName ?? '');
     const place = placeToResume(work.nodes);
     this.expanded.set(new Set(place === null ? [] : ancestorsOf(work.nodes, place)));
@@ -304,8 +309,8 @@ export class WorkStore {
   }
 
   /** The Cuaderno takes the place of the editor once it is saved, with one entry opened when asked. */
-  openNotebook(entry: string | null = null): Promise<void> {
-    return this.enterRoots(async () => this.roots.openNotebook(entry));
+  openNotebook(entry: string | null = null, section: string | null = null): Promise<void> {
+    return this.enterRoots(async () => this.roots.openNotebook(entry, section));
   }
 
   openMentionRoot(id: string): Promise<void> {

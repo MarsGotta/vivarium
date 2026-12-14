@@ -2,8 +2,9 @@
 //! file has no more. It is deterministic and only reads: nothing is fixed, and nothing asks a model.
 //!
 //! The check covers the Markdown of the space (the works, the voice, the practice guide, the skills and
-//! every other folder of the author's), and leaves out what is a historical copy or comes from the
-//! app: the archive of each work, the versions made for reading, and the hidden folders.
+//! every other folder of the author's), and leaves out what is a historical copy, comes from the
+//! app or is not Vivarium's to look after: the archive of each work, the versions made for reading,
+//! the hidden folders, and the author's `redes/` and `marca/` folders, which stay outside Vivarium.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -12,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::Serialize;
 use ts_rs::TS;
 use vivarium_core::{
-    Destination, destination, heading_anchors, names_a_heading, split, text_links,
+    Destination, RootHeader, destination, heading_anchors, names_a_heading, split, text_links,
 };
 
 use crate::decisions::PlaceKind;
@@ -54,12 +55,18 @@ pub struct LinkFile {
     pub kind: PlaceKind,
     /// The file's path in the space.
     pub name: String,
+    /// What the file is called, for the author: its title, its first heading, or its name in words.
+    pub title: String,
     /// Its broken links, in the order of the text.
     pub problems: Vec<BrokenLink>,
 }
 
 /// The folders that are not looked at, wherever they are.
 const SKIPPED: [&str; 3] = ["archive", "node_modules", "target"];
+
+/// The folders of the author's own that are not looked at when they sit at the top of the space: their
+/// social-media and brand files keep their own folders, and Vivarium does not touch them.
+const OUTSIDE: [&str; 2] = ["redes", "marca"];
 
 /// The folder of the space the versions made for reading are kept in, which is not looked at.
 const VERSIONS: [&str; 2] = ["output", "versiones"];
@@ -126,8 +133,29 @@ impl<'a> Space<'a> {
 
 /// Every file of the space that has a link leading nowhere, by path.
 pub(crate) fn broken_links(space: &Directory, root: &Path) -> Vec<LinkFile> {
+    links_below(space, root, Path::new(""))
+}
+
+/// The Markdown files of one work that the check reads, relative to the space, in order.
+pub(crate) fn work_files(space: &Directory, work: &str) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    collect(space, Path::new(""), &mut files);
+    collect(space, Path::new(work), &mut files);
+    files.sort();
+    files
+}
+
+/// The files among `files` (relative to the space, in order) with links that lead nowhere.
+pub(crate) fn links_of(space: &Directory, root: &Path, files: &[PathBuf]) -> Vec<LinkFile> {
+    let mut known = Space::new(space);
+    files
+        .iter()
+        .filter_map(|file| check_file(&mut known, root, file))
+        .collect()
+}
+
+fn links_below(space: &Directory, root: &Path, folder: &Path) -> Vec<LinkFile> {
+    let mut files = Vec::new();
+    collect(space, folder, &mut files);
     files.sort();
     let mut known = Space::new(space);
     files
@@ -147,7 +175,10 @@ fn collect(space: &Directory, folder: &Path, files: &mut Vec<PathBuf>) {
             if text.ends_with(".md") {
                 files.push(path);
             }
-        } else if !SKIPPED.contains(&text) && !is_versions(&path) {
+        } else if !SKIPPED.contains(&text)
+            && !is_versions(&path)
+            && !(folder.as_os_str().is_empty() && OUTSIDE.contains(&text))
+        {
             collect(space, &path, files);
         }
     }
@@ -183,8 +214,32 @@ fn check_file(known: &mut Space<'_>, root: &Path, file: &Path) -> Option<LinkFil
         id,
         kind,
         name: file.display().to_string(),
+        title: title_of(&source, body, file),
         problems,
     })
+}
+
+/// What a file is called for the author, never its path: the title of its front matter, its first
+/// heading, or its file name in words.
+fn title_of(source: &str, body: &str, file: &Path) -> String {
+    let titled = RootHeader::read(split(source).front)
+        .and_then(|header| header.text("title").map(str::to_owned));
+    let heading = || {
+        body.lines()
+            .find_map(|line| line.strip_prefix("# "))
+            .map(|text| text.trim().to_owned())
+    };
+    titled
+        .filter(|title| !title.trim().is_empty())
+        .or_else(heading)
+        .filter(|title| !title.is_empty())
+        .unwrap_or_else(|| {
+            let stem = file
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .unwrap_or("");
+            stem.replace(['-', '_'], " ")
+        })
 }
 
 /// What is wrong with one link of `file`, when something is.

@@ -3,9 +3,9 @@
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
     <span class="bar-title">{{ copy.heading }}</span>
     <div class="grow" data-tauri-drag-region></div>
+    <ki-button variant="quaternary" size="sm" (click)="voice.show()"><ki-icon slot="start" name="feather" />{{ copy.voice }}@if (voice.pending().length > 0) { <ki-status tone="info" [attr.title]="voiceNote()" /> }</ki-button>
     <vv-guide-button />
-    <ki-button variant="quaternary" size="sm" (click)="connections.open()">{{ connectionsCopy.open }}</ki-button>
-    <ki-icon-button variant="quaternary" size="sm" [label]="copy.settings" (click)="openSettings()"><ki-icon name="settings" /></ki-icon-button>
+    <ki-button variant="quaternary" size="sm" (click)="openSettings()"><ki-icon slot="start" name="settings" />{{ copy.settings }}</ki-button>
   </header>
 
   <main class="body">
@@ -17,10 +17,7 @@
             <h1>{{ current.folder }}</h1>
           </div>
           @if (works().length > 0) {
-            <ki-button variant="primary" size="sm" (click)="newTree.emit('new')"><ki-icon slot="start" name="plus" />{{ copy.newTree }}</ki-button>
-          }
-          @if (works().length > 0 && migration.available()) {
-            <ki-button variant="secondary" size="sm" (click)="migration.start()">{{ copy.bringIn }}</ki-button>
+            <ki-button variant="secondary" size="md" (click)="newTree.emit('new')"><ki-icon slot="start" name="plus" />{{ copy.newTree }}</ki-button>
           }
         </div>
 
@@ -36,54 +33,10 @@
         }
 
         @if (works().length > 0) {
-          <div class="trees">
-            <h2>{{ copy.trees }}</h2>
-            <ki-tooltip [label]="help.tree" placement="top">
-              <ki-icon-button variant="quaternary" size="xs" [label]="help.treeLabel"><ki-icon name="circle-help" /></ki-icon-button>
-            </ki-tooltip>
-          </div>
-          <div class="layout">
-            <div class="grid">
-              @for (work of works(); track work.id) {
-                <vv-tree-card [work]="work" [path]="current.path"
-                  [class.wide]="!work.missing" [locateError]="locationError() === work.id"
-                  (opened)="open(work.id)" (forgotten)="forget(work.id)" (located)="locate(work.id)" />
-              }
-            </div>
-            @if (connections.available()) {
-              <aside class="start-together">
-                <ki-icon name="sprout" aria-hidden="true" />
-                <strong>{{ copy.startTogether }}</strong>
-                <span>{{ copy.togetherNote }}</span>
-                <div><ki-button variant="ghost" size="sm" (click)="newTree.emit('new')">{{ copy.newTree }}</ki-button></div>
-              </aside>
-            }
-          </div>
+          <vv-library-trees [works]="works()" [path]="current.path" [locationError]="locationError()"
+            (opened)="open($event)" (forgotten)="forget($event)" (located)="locate($event)" />
         } @else {
-          @if (offline()) {
-            <ki-alert tone="neutral" [heading]="copy.noAi">
-              {{ copy.noAiNote }}
-              <ki-button slot="actions" variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
-            </ki-alert>
-          }
-          <div class="empty">
-            <h2>{{ copy.empty }}
-              <ki-tooltip [label]="help.tree" placement="top">
-                <ki-icon-button variant="quaternary" size="xs" [label]="help.treeLabel"><ki-icon name="circle-help" /></ki-icon-button>
-              </ki-tooltip>
-            </h2>
-            <p>{{ copy.emptyStart }} <span class="display-path">{{ current.path }}</span>.</p>
-          </div>
-          <div class="empty-actions">
-            <ki-card variant="outlined" class="empty-start">
-              <h2 slot="header"><button type="button" class="work-open" (click)="newTree.emit('new')">{{ copy.emptyAction }}</button></h2>
-              <div><ki-icon name="sprout" aria-hidden="true" /><span>{{ copy.emptyNote }}</span></div>
-            </ki-card>
-            <ki-card variant="outlined" class="empty-start">
-              <h2 slot="header"><button type="button" class="work-open" (click)="migration.start()">{{ copy.bringIn }}</button></h2>
-              <div><ki-icon name="folder-open" class="plain" aria-hidden="true" /><span>{{ copy.bringInNote }}</span></div>
-            </ki-card>
-          </div>
+          <vv-library-empty [path]="current.path" (newTree)="newTree.emit('new')" />
         }
 
         @for (saved of drafts(); track saved.id) {
@@ -95,10 +48,6 @@
             <ki-button slot="footer" variant="quaternary" size="sm" (click)="discardDraft(saved.id)">{{ copy.discard }}</ki-button>
           </ki-card>
         }
-
-        <vv-upcoming [works]="works()" />
-
-        <vv-yours />
 
       </div>
     }

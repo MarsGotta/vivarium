@@ -1,30 +1,38 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KiIcon, KiIconButton, KiKbd } from '@kimen/angular';
-import { es, fill } from '../../copy/es';
-import type { BranchView, PlaceKind, ReviewStage } from '../../engine/bindings';
+import { es } from '../../copy/es';
+import type { BranchView, PlaceKind, RevealTarget, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { BranchDialogs } from '../../state/branch-dialogs';
+import { PracticeStore } from '../../state/practice.store';
+import { RulesStore } from '../../state/rules.store';
+import { VoiceStore } from '../../state/voice.store';
 import { LayoutStore } from '../../state/layout.store';
 import { SpaceStore } from '../../state/space.store';
 import { EditorBridge } from '../../state/editor-bridge';
 import { MetricsStore } from '../../state/metrics.store';
+import { NotebookStore } from '../../state/notebook.store';
 import { ShellActions } from '../../state/shell-actions';
 import { DraftStore } from '../../state/draft.store';
 import { matchesShortcut } from '../../rules/dictation';
 import { type Place, type ViewName, samePlace } from '../../rules/history';
 import { ScreenHistory } from '../../state/screen-history';
 import { DictationStore } from '../../state/dictation.store';
+import { ChatStore } from '../../state/chat.store';
 import { ListenStore } from '../../state/listen.store';
 import { ReviewStore } from '../../state/review.store';
 import { WorkStore } from '../../state/work.store';
+import { MapPanel } from '../../state/map-panel';
+import { WorkspaceViews } from '../../state/workspace-views';
 import { WorkMap } from '../maps';
 import { WorkCalendar } from '../calendar';
 import { WorkTimeline } from '../timeline';
-import { WorkCanon } from '../canon';
 import { MetricsPane } from '../metrics';
 import { NotebookPane } from '../notebook';
 import { RootDialogs, RootNameDialog, RootPane } from '../roots';
+import { AuthorPage } from './author-page';
 import { ColumnHandle } from './column-handle';
+import { RootsViews } from './roots-views';
 import { CycleCloseScreen } from './cycle-close';
 import { BranchDialog } from './branch-dialog';
 import { ConflictDialog } from './conflict-dialog';
@@ -39,12 +47,15 @@ import { StatusBar } from './status-bar';
 import { TitleBar } from './title-bar';
 import { Toast } from './toast';
 
+/** The window width below which the panel folds by itself (PropModelo): the author may open it again over the text. */
+const NARROW_WINDOW = '(max-width: 1199px)';
+
 /** The workspace of an open work, as SinIA draws it: title bar, navigator, editor, panel and status bar. */
 @Component({
   selector: 'vv-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ListenStore, MetricsStore, DraftStore, ScreenHistory],
-  imports: [BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, NotebookPane, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, WorkTimeline, WorkCanon, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill],
+  providers: [ListenStore, MetricsStore, DraftStore, ScreenHistory, WorkspaceViews, MapPanel],
+  imports: [AuthorPage, BranchDialog, ColumnHandle, KiIcon, KiIconButton, KiKbd, MetricsPane, Toast, TitleBar, Navigator, EditorPane, Panel, StatusBar, ConflictDialog, PublicationDialogs, NotebookPane, RootPane, RootNameDialog, RootDialogs, ReviewDialog, WorkMap, WorkTimeline, RootsViews, WorkCalendar, CycleCloseScreen, DraftDialog, DictationPill],
   templateUrl: './workspace.html',
   styleUrl: './workspace.css',
   host: { '(document:keydown.escape)': 'leaveFocus($event)', '(document:keydown)': 'keydown($event)' },
@@ -55,6 +66,7 @@ export class Workspace {
   private readonly layoutLoaded = this.layout.load();
   protected readonly metrics = inject(MetricsStore);
   private readonly history = inject(ScreenHistory);
+  protected readonly canForward = this.history.canForward;
   protected readonly branchDialogs = inject(BranchDialogs);
   private readonly engine = inject(Engine);
   private readonly bridge = inject(EditorBridge);
@@ -76,17 +88,22 @@ export class Workspace {
   protected readonly listen = inject(ListenStore);
   protected readonly store = inject(WorkStore);
   protected readonly drafts = inject(DraftStore);
+  private readonly chat = inject(ChatStore);
   protected readonly review = inject(ReviewStore);
-  protected readonly mapOpen = signal(false);
-  protected readonly mapScope = signal('');
-  protected readonly timelineOpen = signal(false);
-  protected readonly calendarOpen = signal(false);
-  protected readonly timelineScope = signal('');
-  protected readonly canonOpen = signal(false);
-  /** The root card's «Abrir en el mapa» and the menus' «Ver en el mapa» open the map from wherever the author is. */
+  private readonly views = inject(WorkspaceViews);
+  protected readonly mapOpen = this.views.mapOpen;
+  protected readonly mapScope = this.views.mapScope;
+  protected readonly timelineOpen = this.views.timelineOpen;
+  protected readonly calendarOpen = this.views.calendarOpen;
+  protected readonly timelineScope = this.views.timelineScope;
+  protected readonly canonOpen = this.views.canonOpen;
+  protected readonly knowledgeOpen = this.views.knowledgeOpen;
+  /** The panel the author opened on a place that starts without it goes away when the author goes somewhere else. */
   private readonly rootPanelReset = effect(() => {
-    if (!this.store.roots.active()) this.store.rootPanel.set(false);
+    this.panelPlace();
+    untracked(() => this.store.rootPanel.set(false));
   });
+  /** The root card's «Abrir en el mapa» and the menus' «Ver en el mapa» open the map from wherever the author is. */
   private readonly mapRequested = effect(() => {
     if (this.store.mapRequest() && !untracked(this.mapOpen)) void this.toggleMap();
   });
@@ -94,7 +111,16 @@ export class Workspace {
   private readonly canonRequested = effect(() => {
     if (this.store.canonRequest() !== null && !untracked(this.canonOpen)) void this.toggleCanon();
   });
-  protected readonly title = computed(() => this.store.work()?.title ?? '');
+  /** Whatever opens a branch, a root or the notebook in the centre takes the place of a view that stood there. */
+  private readonly placeKey = computed(() => [this.store.current()?.id, this.store.roots.view()?.summary.id, this.store.roots.notebookOpen(), this.store.roots.draft() !== null].join('|'));
+  private readonly placeOpened = effect(() => {
+    this.placeKey();
+    untracked(() => {
+      this.closeAuthorPages();
+      if (this.viewOpen()) this.closeViews();
+    });
+  });
+  protected readonly title = computed(() => (this.authorPage() ? this.space() : this.store.work()?.title ?? ''));
   /** Whether the work's kit tells the story's own time: a work that does not has no timeline to open. */
   protected readonly storyTime = computed(() => this.store.work()?.storyTime ?? true);
   private readonly spaces = inject(SpaceStore);
@@ -111,45 +137,114 @@ export class Workspace {
       this.shell.register('publish', () => this.openPublish(), () => when() && this.store.current()?.publishable === true && this.store.current()?.status !== 'published'),
       this.shell.register('outputs', () => this.openOutputs(), () => when() && this.store.current()?.publishable === true),
       this.shell.register('close', () => void this.openCycleClose(), () => when() && this.closeTarget() !== null),
-      this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.mapOpen() && !this.timelineOpen() && !this.canonOpen() && !this.calendarOpen() && this.metrics.view() === null),
+      this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.mapOpen() && !this.timelineOpen() && !this.canonOpen() && !this.knowledgeOpen() && !this.calendarOpen() && this.metrics.view() === null),
       this.shell.register('map', () => void this.toggleMap(), when),
       this.shell.register('metrics', () => this.toggleMetrics(), when),
       this.shell.register('reveal', () => void this.revealBranch(), () => when() && this.store.current() !== null && !this.store.roots.active()),
       this.shell.register('navigator', () => this.navigatorShown.set(!this.navigatorShown()), () => !this.focused()),
-      this.shell.register('panel', () => this.panelShown.set(!this.panelShown()), () => !this.focused()),
+      this.shell.register('panel', () => this.togglePanel(), () => !this.focused()),
     ];
     inject(DestroyRef).onDestroy(() => owned.forEach((release) => release()));
   })();
-  protected readonly crumb = computed(() => {
-    if (this.mapOpen()) return this.mapCrumb();
-    if (this.timelineOpen()) return this.timelineCrumb();
-    if (this.canonOpen()) return es.canon.crumb;
-    if (this.calendarOpen()) return es.calendar.heading;
+  /** The way to the place the author is in, as the title bar draws it after the work: the section, then the element. */
+  protected readonly trail = computed<readonly string[]>(() => {
+    if (this.authorPage()) return [this.authorPageName()];
+    // The views are named as the lateral names them (PropMapa, PropCronologia: «Raíces / Mapa»), and a chapter they are
+    // narrowed to follows: «Mapa · Capítulo 5». Never «general». Canon adds the episode open in it (PropCanon).
+    if (this.mapOpen()) return [es.roots.tab, this.scoped(es.maps.title, this.mapScope())];
+    if (this.timelineOpen()) return [es.roots.tab, this.scoped(es.timeline.title, this.timelineScope())];
+    if (this.canonOpen()) return [es.roots.tab, es.canon.crumb, ...(this.store.canonPlace() ? [this.store.canonPlace()] : [])];
+    if (this.knowledgeOpen()) return [es.roots.tab, es.whoKnows.crumb];
+    if (this.calendarOpen()) return [es.notebook.name, es.calendar.title];
     const metrics = this.metrics.view();
-    if (metrics === 'roots') return es.metrics.title;
-    if (metrics === 'craft') return [es.metrics.title, es.metrics.craft].join(es.titleBar.crumbSeparator);
-    return this.writingCrumb();
+    if (metrics === 'roots') return [es.notebook.name, es.metrics.title];
+    if (metrics === 'craft') return [es.notebook.name, es.metrics.title, es.metrics.craft];
+    return this.writingTrail();
   });
 
   protected readonly navigatorShown = this.store.navigatorShown;
   protected readonly panelShown = this.store.panelShown;
+  /** Whether the panel was folded by the window being narrow, not by the author: it comes back when the window grows. */
+  private foldedByWidth = false;
+  /** The panel folds by itself only below 1200 points, and comes back above them if the author did not fold it. */
+  private readonly narrowWindow = (() => {
+    const query = window.matchMedia(NARROW_WINDOW);
+    const apply = (narrow: boolean): void => {
+      if (narrow && this.panelShown()) {
+        this.foldedByWidth = true;
+        this.panelShown.set(false);
+      } else if (!narrow && this.foldedByWidth) {
+        this.foldedByWidth = false;
+        this.panelShown.set(true);
+      }
+    };
+    const listener = (event: MediaQueryListEvent): void => apply(event.matches);
+    apply(query.matches);
+    query.addEventListener('change', listener);
+    inject(DestroyRef).onDestroy(() => query.removeEventListener('change', listener));
+  })();
+
+  /** A document of the work is open in the editor (Semilla, Tono, Escaleta, Dónde estamos): the panel opens folded then, as PropDocumento draws it. */
+  private readonly documentOpen = computed(() => {
+    const id = this.store.current()?.id;
+    return id !== undefined && !this.store.roots.active() && (this.store.work()?.documents ?? []).some((document) => document.id === id);
+  });
+  private foldedByDocument = false;
+  private readonly documentFold = effect(() => {
+    const document = this.documentOpen();
+    untracked(() => {
+      if (document && this.panelShown()) {
+        this.foldedByDocument = true;
+        this.panelShown.set(false);
+      } else if (!document && this.foldedByDocument) {
+        this.foldedByDocument = false;
+        this.panelShown.set(true);
+      }
+    });
+  });
 
   protected readonly cycleClose = signal<{ workId: string; branch: BranchView; justPublished: boolean } | null>(null);
   protected readonly publication = signal<{ workId: string; branch: BranchView; outputsOnly: boolean } | null>(null);
   /** The window is covered by a question: the cycle close, the publish dialog or the outputs. */
   protected readonly covered = computed(() => (this.publication() || this.cycleClose() ? '' : null));
+  private readonly voice = inject(VoiceStore);
+  private readonly practice = inject(PracticeStore);
+  private readonly rules = inject(RulesStore);
+  /** One of the author's own pages (voice, practice guide, preferences) stands in the centre: the lateral and the bar stay. */
+  protected readonly authorPage = computed(() => this.voice.open() || this.practice.open() || this.rules.open());
+  /** The name of that page, for the bar. */
+  private readonly authorPageName = computed(() => {
+    if (this.practice.open()) return this.practice.document() === 'practiceLog' ? es.practice.log : es.practice.guide;
+    if (this.rules.open()) return this.rules.page() === 'caps' ? es.caps.title : es.preferences.title;
+    return es.voice.title;
+  });
   /** A view of the work (map, timeline, calendar or metrics) stands in place of the writing row. */
-  protected readonly viewOpen = computed(() => this.mapOpen() || this.timelineOpen() || this.canonOpen() || this.calendarOpen() || this.metrics.view() !== null);
+  protected readonly viewOpen = computed(() => this.authorPage() || this.mapOpen() || this.timelineOpen() || this.canonOpen() || this.knowledgeOpen() || this.calendarOpen() || this.metrics.view() !== null);
+  /** The lateral marks the place in the centre only: a view or a page over it takes the mark away from it. */
+  private readonly centreTaken = effect(() => {
+    const taken = this.viewOpen();
+    untracked(() => this.views.centreTaken.set(taken));
+  });
   /** Where the author is now, as «Atrás» remembers it: a view, the notebook, a root or the branch in the editor. */
-  private readonly openView = computed<ViewName | null>(() => {
+  /** A view of the lateral opened over the author's page: the page gives way, as a view gives way to another. */
+  private readonly viewOverPage = effect(() => {
+    const view = this.mapOpen() || this.timelineOpen() || this.canonOpen() || this.knowledgeOpen() || this.calendarOpen() || this.metrics.view() !== null;
+    if (view) untracked(() => this.closeAuthorPages());
+  });
+  private closeAuthorPages(): void {
+    if (this.voice.open()) this.voice.hide();
+    if (this.rules.open()) this.rules.hide();
+    if (this.practice.open()) void this.practice.hide();
+  }
+  private readonly openViewName = computed<ViewName | null>(() => {
     const flags: readonly [boolean, ViewName][] = [
-      [this.mapOpen(), 'map'], [this.timelineOpen(), 'timeline'], [this.canonOpen(), 'canon'], [this.calendarOpen(), 'calendar'],
+      [this.mapOpen(), 'map'], [this.timelineOpen(), 'timeline'], [this.canonOpen(), 'canon'], [this.knowledgeOpen(), 'knowledge'], [this.calendarOpen(), 'calendar'],
     ];
     const metrics = this.metrics.view();
     return flags.find(([open]) => open)?.[1] ?? (metrics ? (metrics === 'craft' ? 'metrics-craft' : 'metrics-roots') : null);
   });
   private readonly place = computed<Place | null>(() => {
-    const view = this.openView();
+    const view = this.openViewName();
     if (view) return { kind: 'view', view };
     if (this.store.roots.notebookOpen()) return { kind: 'notebook' };
     const root = this.store.roots.view()?.summary.id;
@@ -164,43 +259,50 @@ export class Workspace {
   private readonly recorder = effect(() => {
     const now = this.place();
     untracked(() => {
-      if (this.walking === 0 && this.last && now && !samePlace(this.last, now)) this.history.note(this.last);
+      if (this.walking === 0 && this.last && now && !samePlace(this.last, now)) {
+        this.history.note(this.last);
+        this.history.clearAhead();
+      }
       if (now) this.last = now;
     });
   });
   protected readonly calendarWork = computed(() => (this.calendarOpen() ? this.store.work()?.id ?? null : null));
 
-  /** The place level of the trail: the open node's own label, and the whole way to it in its tooltip. */
-  protected readonly crumbTitle = computed(() => {
-    if (this.viewOpen() || this.store.roots.notebookOpen() || this.store.roots.view() || this.store.roots.draft()) return '';
-    return this.writingTrail().filter(Boolean).join(es.titleBar.crumbSeparator);
-  });
-
-  private writingCrumb(): string {
+  private writingTrail(): readonly string[] {
     // The notebook is a place of its own: the trail must not keep the branch the author came from.
-    if (this.store.roots.notebookOpen()) return es.notebook.name;
     const roots = this.store.roots;
-    const trail = this.writingTrail().filter(Boolean);
-    // A branch shows its own label: the levels above it are in the tooltip and in the navigator.
-    if (!roots.view() && !roots.draft()) return trail.at(-1) ?? '';
-    return trail.join(es.titleBar.crumbSeparator);
+    if (roots.notebookOpen()) return [es.notebook.name, ...this.notebookSectionTrail()];
+    return roots.view() || roots.draft() ? this.rootTrail() : this.branchTrail();
   }
 
-  private writingTrail(): readonly (string | undefined)[] {
+  /** The name of the section the Cuaderno is open at, when it is open at one. */
+  private notebookSectionTrail(): readonly string[] {
+    const kind = this.store.roots.notebookSection();
+    const known = es.notebook.sections as Record<string, { name: string } | undefined>;
+    return kind ? [known[kind]?.name ?? kind] : [];
+  }
+
+  /** Raíces, the type, then the root: the way to the root card that is open. */
+  private rootTrail(): readonly string[] {
     const roots = this.store.roots;
     const view = roots.view();
-    if (!view && !roots.draft()) return this.store.current()?.trail ?? [];
-    return [es.roots.tab, roots.type()?.plural ?? view?.summary.typeId, view?.summary.name ?? es.roots.menu];
+    return [es.roots.tab, roots.type()?.plural ?? view?.summary.typeId ?? '', view?.summary.name ?? es.roots.menu].filter(Boolean);
   }
 
-  private timelineCrumb(): string {
-    const scope = this.timelineScope();
-    return scope ? fill(es.timeline.scopeTitle, { scope }) : es.timeline.generalTitle;
+  /** The way to the open branch, with the section its document belongs to ahead of it. */
+  private branchTrail(): readonly string[] {
+    const current = this.store.current();
+    const kind = this.store.work()?.documents.find((document) => document.id === current?.id)?.kind;
+    const trail = (current?.trail ?? []).filter((level): level is string => Boolean(level));
+    // Semilla and Tono live in Raíces (PropDocumento: «Mírame otra vez / Raíces / Semilla»).
+    if (kind === 'zeed' || kind === 'tone') return [es.roots.tab, ...trail];
+    // The Escaleta heads Ramas (PropModelo): «Mírame otra vez / Ramas / Escaleta» (S42).
+    if (kind === 'outline') return [es.navigator.tab, ...trail];
+    return kind === 'whereWeAre' ? [es.notebook.name, ...trail] : trail;
   }
 
-  private mapCrumb(): string {
-    const scope = this.mapScope();
-    return scope ? fill(es.maps.scopeTitle, { scope }) : es.maps.generalTitle;
+  private scoped(view: string, scope: string): string {
+    return scope ? `${view}${es.titleBar.crumbSeparator}${scope}` : view;
   }
 
   /** «Mostrar en el Finder» of the macOS menu: the file of the branch that is open, which the engine resolves. */
@@ -235,11 +337,11 @@ export class Workspace {
     if (!event.repeat) this.dictation.toggle();
   }
 
-  /** ⌘[ goes back, as the button does; the dictation shortcut is read as before. */
+  /** ⌘[ goes back and ⌘] forward, as the buttons do; the dictation shortcut is read as before. */
   protected keydown(event: KeyboardEvent): void {
-    if (event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && event.key === '[') {
+    if (event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && (event.key === '[' || event.key === ']')) {
       event.preventDefault();
-      if (!event.repeat) void this.goBack();
+      if (!event.repeat) void (event.key === '[' ? this.goBack() : this.goForward());
       return;
     }
     this.dictationShortcut(event);
@@ -248,6 +350,10 @@ export class Workspace {
   /** «Atrás»: the screen the author was on before this one; with none to go back to, one level up the trail. */
   protected async goBack(): Promise<void> {
     if (this.moving || this.publication()) return;
+    if (this.authorPage()) {
+      this.closeAuthorPages();
+      return;
+    }
     if (this.cycleClose()) {
       this.cycleClose.set(null);
       return;
@@ -259,6 +365,23 @@ export class Workspace {
       if (target) await this.restore(target);
       else if (this.place()?.kind === 'branch' || this.place() === null) this.close();
       else this.returnToEditor();
+    } finally {
+      this.moving = false;
+      setTimeout(() => {
+        this.walking -= 1;
+        this.last = untracked(this.place) ?? this.last;
+      }, 60);
+    }
+  }
+
+  /** «Adelante»: the screen «Atrás» came from, when there is one. */
+  protected async goForward(): Promise<void> {
+    if (this.moving || this.publication() || this.cycleClose()) return;
+    this.moving = true;
+    this.walking += 1;
+    try {
+      const target = this.history.takeAhead(this.place());
+      if (target) await this.restore(target);
     } finally {
       this.moving = false;
       setTimeout(() => {
@@ -283,6 +406,7 @@ export class Workspace {
     if (view === 'map') await this.toggleMap();
     else if (view === 'timeline') await this.toggleTimeline();
     else if (view === 'canon') await this.toggleCanon();
+    else if (view === 'knowledge') await this.toggleKnowledge();
     else if (view === 'calendar') await this.toggleCalendar();
     else {
       this.toggleMetrics();
@@ -294,6 +418,7 @@ export class Workspace {
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
     this.canonOpen.set(false);
+    this.knowledgeOpen.set(false);
     this.calendarOpen.set(false);
     this.metrics.view.set(null);
   }
@@ -304,14 +429,86 @@ export class Workspace {
 
   /** The cycle actions work on the open branch: a root, the map or the metrics give way to the editor first. */
   protected returnToEditor(): void {
+    this.closeAuthorPages();
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
     this.canonOpen.set(false);
+    this.knowledgeOpen.set(false);
     this.calendarOpen.set(false);
     this.metrics.view.set(null);
     const current = this.store.current();
     if (this.store.roots.active() && current) void this.store.openBranch(current.id);
     else if (!current && this.store.resume()) this.store.follow();
+  }
+
+  /**
+   * The places that open with the panel folded, as their boards draw them (PropPersonaje, PropCuaderno, PropCronologia,
+   * PropCanon, the author's pages): every view but the map, a root's card and the Cuaderno. The panel shows there only once
+   * the author opens it, with its toggle or by asking the AI about a root. The writing and the map keep it as the author left it.
+   */
+  private readonly panelFolds = computed(() => (this.viewOpen() ? !this.mapOpen() : this.store.roots.active()));
+  /** Where the author is, for the panel opened on a place that starts without it. */
+  private readonly panelPlace = computed(() => `${this.openViewName() ?? ''}|${this.authorPage()}|${this.placeKey()}`);
+  protected readonly panelAllowed = computed(() => !this.panelFolds() || this.store.rootPanel());
+  /** Whether the panel is on screen: its toggle in the bar shows pressed only then. */
+  protected readonly panelOpen = computed(() => this.panelAllowed() && !this.focused() && this.listen.session() === null && (this.panelFolds() ? this.store.rootPanel() : this.panelShown()));
+
+  /** The panel's toggle: on a place that starts without the panel it opens it there only; elsewhere it is the author's choice. */
+  protected togglePanel(): void {
+    if (this.panelFolds()) this.store.rootPanel.set(!this.panelOpen());
+    else this.panelShown.set(!this.panelShown());
+  }
+
+  /** Whether the bar's «⋯» is the place's own: what is open is not a part of the tree, whose «⋯» holds the cycle's actions. */
+  protected readonly placeMore = computed(() => this.cycleClose() === null && !(!this.viewOpen() && !this.store.roots.active() && this.store.current()?.publishable === true));
+
+  /** «Mostrar en el Finder» of the bar's «⋯»: the file of what is open, or the folder of the work (or of the space, for the author's pages). */
+  protected revealPlace(): void {
+    const workId = this.store.work()?.id;
+    if (!workId) return;
+    void this.engine.revealInFinder(this.revealTarget(workId)).catch(() => undefined);
+  }
+
+  private revealTarget(workId: string): RevealTarget {
+    if (this.authorPage()) return { kind: 'space' };
+    if (this.viewOpen() || this.store.roots.notebookOpen()) return { kind: 'work', workId };
+    const root = this.store.roots.view()?.summary.id;
+    if (root && this.store.roots.active()) return { kind: 'root', workId, rootId: root };
+    const branchId = this.store.current()?.id;
+    return branchId ? { kind: 'branch', workId, branchId } : { kind: 'work', workId };
+  }
+
+  /** Whether a root's page is open, which gives the bar its own two actions. */
+  protected readonly rootOpen = computed(() => this.store.roots.view() !== null && !this.store.roots.draft() && !this.viewOpen());
+
+  /** Whether a page of one section of the Cuaderno is open, which gives the bar its «Nueva entrada». */
+  protected readonly notebookPage = computed(() => this.store.roots.notebookOpen() && this.store.roots.notebookSection() !== null && !this.viewOpen());
+  private readonly notebook = inject(NotebookStore);
+
+  protected newNotebookEntry(): void {
+    this.notebook.startEntry(this.store.roots.notebookSection());
+  }
+
+  protected showRootOnMap(): void {
+    const id = this.store.roots.view()?.summary.id;
+    if (id) this.store.showOnMap(id);
+  }
+
+  protected askAboutRoot(): void {
+    const name = this.store.roots.view()?.summary.name;
+    if (name) this.chat.askAboutRoot(name);
+  }
+
+  /** The lateral's entries for the views: each opens its view in the centre, or stays on it when it is open already. */
+  protected async openView(view: ViewName): Promise<void> {
+    if (this.openViewName() === view) return;
+    await this.showView(view);
+  }
+
+  /** What the lateral opened in the centre stands in place of any view that was there. */
+  protected closeViewsForPlace(): void {
+    this.closeAuthorPages();
+    this.closeViews();
   }
 
   protected async toggleMap(): Promise<void> {
@@ -324,6 +521,7 @@ export class Workspace {
     this.metrics.view.set(null);
     this.timelineOpen.set(false);
     this.canonOpen.set(false);
+    this.knowledgeOpen.set(false);
     this.calendarOpen.set(false);
     this.mapScope.set('');
     this.mapOpen.set(true);
@@ -339,6 +537,7 @@ export class Workspace {
     this.metrics.view.set(null);
     this.mapOpen.set(false);
     this.canonOpen.set(false);
+    this.knowledgeOpen.set(false);
     this.calendarOpen.set(false);
     this.timelineScope.set('');
     this.timelineOpen.set(true);
@@ -353,6 +552,7 @@ export class Workspace {
   protected async toggleCanon(): Promise<void> {
     if (this.canonOpen()) {
       this.canonOpen.set(false);
+    this.knowledgeOpen.set(false);
       return;
     }
     if (!await this.store.flushPending()) return;
@@ -361,7 +561,23 @@ export class Workspace {
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
     this.calendarOpen.set(false);
+    this.knowledgeOpen.set(false);
     this.canonOpen.set(true);
+  }
+
+  protected async toggleKnowledge(): Promise<void> {
+    if (this.knowledgeOpen()) {
+      this.knowledgeOpen.set(false);
+      return;
+    }
+    if (!await this.store.flushPending()) return;
+    this.listen.stop();
+    this.metrics.view.set(null);
+    this.mapOpen.set(false);
+    this.timelineOpen.set(false);
+    this.canonOpen.set(false);
+    this.calendarOpen.set(false);
+    this.knowledgeOpen.set(true);
   }
 
   protected async toggleCalendar(): Promise<void> {
@@ -375,6 +591,7 @@ export class Workspace {
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
     this.canonOpen.set(false);
+    this.knowledgeOpen.set(false);
     this.calendarOpen.set(true);
   }
 
@@ -389,6 +606,7 @@ export class Workspace {
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
     this.canonOpen.set(false);
+    this.knowledgeOpen.set(false);
     this.calendarOpen.set(false);
     this.metrics.toggle();
   }
@@ -401,6 +619,7 @@ export class Workspace {
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
     this.canonOpen.set(false);
+    this.knowledgeOpen.set(false);
     this.calendarOpen.set(false);
     this.metrics.view.set(null);
   }
@@ -411,6 +630,7 @@ export class Workspace {
     this.mapOpen.set(false);
     this.timelineOpen.set(false);
     this.canonOpen.set(false);
+    this.knowledgeOpen.set(false);
     this.calendarOpen.set(false);
     this.metrics.view.set(null);
   }

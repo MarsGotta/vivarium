@@ -45,6 +45,18 @@ export function longPlanned(date: string): string {
   return fill(es.planned.long, { date: longDate(date) });
 }
 
+/** «Próxima entrega prevista: dom 13 dic», the library card's line, with the short date. */
+export function shortPlannedLine(date: string): string {
+  const calendar = calendarOfDate(date);
+  if (!calendar) return es.planned.none;
+  const short = fill(es.planned.shortDate, {
+    weekday: es.when.shortWeekdays[calendar.weekday] ?? '',
+    day: String(calendar.day),
+    month: es.versions.shortMonths[calendar.month] ?? '',
+  });
+  return fill(es.planned.long, { date: short });
+}
+
 /** The name of the header's control: "Entrega prevista: viernes 12 de diciembre. Cambiar fecha". */
 export function plannedName(date: string | null): string {
   return fill(es.planned.name, { date: date ? longDate(date) : es.planned.none.toLocaleLowerCase('es') });
@@ -53,4 +65,11 @@ export function plannedName(date: string | null): string {
 /** "viernes 12 de diciembre", the day alone. */
 export function plannedDay(date: string): string {
   return longDate(date);
+}
+
+/** "13 dic", a day written the short way in Spanish; a day that is not one is given back as it was written. */
+export function shortDay(date: string): string {
+  const calendar = calendarOfDate(date);
+  if (!calendar) return date;
+  return `${calendar.day} ${es.versions.shortMonths[calendar.month] ?? ''}`.trim();
 }

@@ -38,7 +38,8 @@ test('pending-2, history-1 · accepting on the root is accepting in the chat: th
     await eventually(async () => {
       await browser.execute(() => document.querySelectorAll('*').forEach((el) => { if (el.scrollHeight > el.clientHeight + 4) el.scrollTop = el.scrollHeight; }));
       return page(browser, 'shownText', 'editor');
-    }, (shown) => /Verificada por ti el \d+ de \w+/.test(shown), { message: 'the history line' });
+    // Fix pass S51: Historial says its days in short («Verificada por ti el 14 dic»).
+    }, (shown) => /Verificada por ti el \d+ \p{L}+/u.test(shown), { message: 'the history line' });
     const saved = conversation(seeded.file);
     assert.deepEqual(saved.turns.map((turn) => turn.proposals[0].status), ['accepted', 'open']);
     const logged = decisionLines(space).map(JSON.parse);

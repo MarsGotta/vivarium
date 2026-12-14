@@ -76,7 +76,7 @@ export class MentionController {
   }
 
   private async calculate(request: number, editor: ProseEditor, work: string, branch: string): Promise<void> {
-    const snapshot = editor.mentionParagraphs();
+    const snapshot = editor.mentionBlocks();
     const unchanged = new Set(snapshot.filter((item) => sameParagraph(this.checked.get(item.blockId), item)).map((item) => item.blockId));
     const changed = snapshot.filter((item) => !unchanged.has(item.blockId));
     try {

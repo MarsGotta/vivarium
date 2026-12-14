@@ -1,27 +1,32 @@
 @let item = section();
-<section class="section" [attr.data-kind]="item.kind" [attr.aria-labelledby]="'notebook-' + item.kind">
-  <div class="section-head">
-    <h2 [id]="'notebook-' + item.kind">{{ name() }}</h2>
-    <ki-badge size="xs" tone="neutral">{{ count() }}</ki-badge>
-    <span class="spacer"></span>
-    <ki-button variant="secondary" size="sm" [disabled]="store.busy()" (click)="store.startEntry(item.kind)">
-      <ki-icon slot="start" name="plus" />{{ copy.newEntry }}
-    </ki-button>
-  </div>
-  @if (hint(); as text) {
-    <p class="vv-meta">{{ text }}</p>
+<section class="section" [class.page]="page()" [attr.data-kind]="item.kind" [attr.aria-labelledby]="page() ? null : 'notebook-' + item.kind" [attr.aria-label]="page() ? name() : null">
+  @if (!page()) {
+    <div class="section-head">
+      <h2 [id]="'notebook-' + item.kind">{{ name() }}</h2>
+      <ki-badge size="xs" tone="neutral">{{ count() }}</ki-badge>
+      <span class="spacer"></span>
+      <ki-button variant="secondary" size="sm" [disabled]="store.busy()" (click)="store.startEntry(item.kind)">
+        <ki-icon slot="start" name="plus" />{{ copy.newEntry }}
+      </ki-button>
+    </div>
+    @if (hint(); as text) {
+      <p class="vv-meta">{{ text }}</p>
+    }
   }
   @if (store.creating() === item.kind) {
     <vv-notebook-new-entry [kind]="item.kind" [parts]="parts()" />
   }
-  @if (item.entries.length) {
+  @if (entries().length) {
     <ul class="entries" [attr.aria-label]="listLabel()">
-      @for (entry of item.entries; track entry.id) {
-        <li class="entry">
+      @for (entry of entries(); track entry.id) {
+        <li class="entry" [attr.data-standing]="item.kind === 'decision' ? store.standing(entry) : null">
           <vv-notebook-entry [entry]="entry" [parts]="parts()" />
         </li>
       }
     </ul>
+  }
+  @if (noneInFilter()) {
+    <p class="vv-meta empty" role="status">{{ copy.filter.none }}</p>
   }
   @if (showEmpty()) {
     <p class="vv-meta empty">{{ empty() }}</p>

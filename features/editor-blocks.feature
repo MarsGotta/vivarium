@@ -28,19 +28,20 @@ Feature: The editor edits every block it can model, with live preview and a slas
       And reopening the part shows the edited cell
 
   @assumed
-  Rule: Typing "/" at the start of a block or after a space opens a menu that filters as the author types, with Texto, Título 1 to 3, Lista, Lista numerada, Lista de tareas, Cita, Tabla, Bloque de código, Separador and Cambio de escena; it takes the arrow keys, Enter, Escape and the mouse, and choosing an item removes the typed "/query"
+  Rule: Typing "/" at the start of a block or after a space opens a menu that filters as the author types; it takes the arrow keys, Enter, Escape and the mouse, and choosing an item removes the typed "/query". Since the design of 13 December (PropEstados «El menú «/» junto al cursor»), what it offers depends on the text: in a part, its prose's own blocks, Texto, Cita and Cambio de escena (Separador where the kit's parts hold no scenes), then Comentario and «Pedir un borrador aquí», which is off while no AI is connected and says how to connect one; in a document of the work (Semilla, Tono, Escaleta, Dónde estamos) and in notes, every block, Texto, Título 1 to 3, Lista, Lista numerada, Lista de tareas, Cita, Tabla, Bloque de código and Separador, then Comentario
 
     @brief:editor-blocks @id:editor-blocks-4
-    Scenario: The menu inserts a 3×3 table with a header row
-      Given part 2 is open and the cursor is in a new empty line at its end
-      When the author types "/tab" and presses Enter
+    Scenario: In a document the menu offers every block and inserts a 3×3 table with a header row
+      Given the Semilla is open and the cursor is in a new empty line at its end
+      When the author types "/" and sees every block and Comentario, then types "tab" and presses Enter
       Then the menu offered only "Tabla", and the file holds a table of three columns and three rows, the first a header row, written "| --- | --- | --- |" in its alignment row
 
     @brief:editor-blocks @id:editor-blocks-5
-    Scenario: The menu answers the arrow keys, Escape and a click
-      Given the menu is open on an empty line
+    Scenario: In a part the menu offers its prose's blocks, a comment and a draft, and answers the arrow keys, Escape and a click
+      Given part 2 is open, no AI is connected, and the menu is open on an empty line
+      Then it offers Texto, Cita, Cambio de escena, Comentario and «Pedir un borrador aquí», the last off and saying how to connect Claude or Codex
       When the author presses the down arrow, then Escape, and opens the menu again and clicks "Cita"
-      Then the first press moved the highlight to "Título 1", Escape closed the menu, and the line is a quote
+      Then the first press moved the highlight to "Cita", Escape closed the menu, and the line is a quote
 
   @assumed
   Rule: Typing "- ", "* ", "1. ", "[ ] ", "> ", "---", three backticks, "**text**", "*text*", "~~text~~" or a backtick pair converts on the fly; the file underneath stays Markdown, and Backspace at the start of a heading or quote makes it a paragraph again

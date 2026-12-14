@@ -1,46 +1,11 @@
-<main class="root-paper" [class.new-root]="roots.draft()" [class.renamed-root]="renamed()" [attr.aria-label]="copy.tab">
+<main class="root-paper" [class.new-root]="roots.draft()" [class.renamed-root]="renamed()" [class.relation-page]="relation()" [attr.aria-label]="copy.tab">
   <div class="root-card">
     @if (roots.view()?.summary?.malformed) {
       <h1 class="malformed">{{ roots.view()?.summary?.name }}</h1>
       <vv-root-malformed />
       <div class="root-original">{{ roots.view()?.unreadable }}</div>
     } @else {
-      <div class="root-top">
-      <header class="root-header">
-        <div class="root-type">
-          <ki-icon class="type-icon" [name]="roots.type()?.icon ?? 'file-text'" aria-hidden="true" />
-          <p class="vv-eyebrow">{{ eyebrow() }}</p>
-          @if (!roots.draft() && !renamed()) {
-            <ki-tooltip [label]="copy.definition" placement="bottom">
-              <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
-            </ki-tooltip>
-          }
-          @if (badge(); as status) {
-            <ki-badge size="xs" [tone]="status === copy.firm ? 'success' : 'neutral'">{{ status }}</ki-badge>
-          }
-          <vv-root-context-chip />
-        </div>
-        @if (roots.draft()) {
-          <form (submit)="create($event)">
-            <h1><input #nameInput [attr.aria-label]="copy.name" [attr.title]="copy.confirmName" [placeholder]="copy.menu"
-              [value]="roots.name()" [readOnly]="roots.busy()" (input)="roots.name.set(nameInput.value)"
-              (keydown.escape)="roots.busy() ? null : roots.leave()" spellcheck="false" autocorrect="off" autocapitalize="off" required /></h1>
-          </form>
-        } @else {
-          <vv-editable-title [text]="roots.view()?.summary?.name ?? ''" [editable]="!roots.busy()" [save]="renameRoot" />
-        }
-      </header>
-      @if (actionsFor(); as target) {
-        <div class="root-actions">
-          <ki-button variant="quaternary" size="sm" (click)="work.showOnMap(target.id)"><ki-icon slot="start" name="waypoints" />{{ copy.openOnMap }}</ki-button>
-          <vv-root-canon [rootId]="target.id" [name]="target.name" [revision]="roots.view()?.revision ?? ''" />
-          <ki-button variant="secondary" size="sm" (click)="chat.askAboutRoot(target.name)"><ki-icon slot="start" name="message-circle-question" />{{ copy.askAi }}</ki-button>
-          @if (roots.view()?.summary?.deprecated) {
-            <ki-button variant="quaternary" size="sm" (click)="reactivate(target.id, roots.view()?.revision ?? '')">{{ copy.reactivate }}</ki-button>
-          }
-        </div>
-      }
-      </div>
+      <vv-root-head />
 
       @if (roots.issue() === 'create') {
         <ki-alert tone="danger" [heading]="copy.createFailed"></ki-alert>
@@ -61,22 +26,40 @@
         </ki-alert>
       }
 
-      <vv-root-fields #fields />
+      <div class="root-grid" [class.with-rail]="rail()">
+        <div class="root-main">
+          @if (relation()) {
+            <vv-root-field-proposals />
+          } @else {
+            <vv-root-fields />
+          }
 
-      @if (roots.draft(); as draft) {
-        <vv-root-prose-hint [hint]="draft.proseHint" />
-        <vv-root-fill />
-      } @else {
-        <vv-root-proposals [rootId]="roots.view()?.summary?.id ?? ''" [field]="null" />
-        <div class="root-prose" #prose></div>
-        <vv-root-decision [rootId]="roots.view()?.summary?.id ?? ''" />
+          @if (roots.draft(); as draft) {
+            <vv-root-prose-hint [hint]="draft.proseHint" />
+            <vv-root-fill />
+          } @else {
+            <vv-root-proposals [rootId]="roots.view()?.summary?.id ?? ''" [field]="null" />
+            <div class="root-prose" [class.hide-sheet]="sheetFolded()" #prose></div>
+            <ng-container #togetherOutlet />
+            @if (roots.view()?.sheet) {
+              <button type="button" class="sheet-toggle" [attr.aria-expanded]="showSheet()" (click)="showSheet.set(!showSheet())">{{ sheetLabel() }}</button>
+            }
+            <vv-root-decision [rootId]="roots.view()?.summary?.id ?? ''" />
+            @if (roots.view(); as view) {
+              <vv-function-strip [rootId]="view.summary.id" />
+            }
+          }
+        </div>
+        @if (rail(); as view) {
+          <vv-root-connections [rootId]="view.summary.id" [name]="view.summary.name" [mentions]="report.hasValue() ? report.value() : null" />
+        }
+      </div>
+      @if (!roots.draft()) {
         @if (roots.view(); as view) {
-          <vv-function-strip [rootId]="view.summary.id" />
-          <vv-root-together />
           <vv-root-mentions [rootId]="view.summary.id" [name]="view.summary.name"
             [aliasEditable]="view.aliasEditable" [renamed]="renamed()" [data]="report.hasValue() ? report.value() : null"
-            [loading]="report.isLoading()" (addAlias)="fields.openAlias()">
-            <vv-root-aside [rootId]="view.summary.id" />
+            [loading]="report.isLoading()" (addAlias)="roots.aliasRequest.set(view.summary.id)">
+            <vv-root-aside [rootId]="view.summary.id" [source]="relation() ? source() : null" />
           </vv-root-mentions>
         }
       }

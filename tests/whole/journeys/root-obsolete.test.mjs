@@ -6,7 +6,7 @@ import { marks, mentionSpace, openMentionBranch } from '../support/mentions.mjs'
 import { openRoot } from '../support/roots.mjs';
 import { IRIS, THEO, THEO_SOURCE, chooseFromRootMenu, inRootActions, pick } from '../support/root-actions.mjs';
 import { git, removeSpace, text } from '../support/space.mjs';
-import { eventually, openWork, page } from '../support/ui.mjs';
+import { eventually, openWork, page, openView } from '../support/ui.mjs';
 
 const confirm = (browser) => page(browser, 'click', 'Marcar como obsoleta', 'dialog');
 const asRelative = (id) => id.replace('tidewater/', '');
@@ -32,6 +32,8 @@ test('obsolete-3 · «Deshacer» and «Volver a activar» return the file to the
   await eventually(() => page(browser, 'find', 'Deshacer', null), (hits) => hits.length > 0, { message: 'the notice with its way back' });
   await page(browser, 'click', 'Deshacer', null);
   await eventually(() => text(space, THEO), (source) => source === THEO_SOURCE, { message: 'the file as it was' });
+  // Marking a root closes its card, and the lateral follows the author back to the branches: the roots are one click away.
+  await page(browser, 'click', 'Raíces', 'navigator');
   await chooseFromRootMenu(browser, 'Theo', 'Marcar como obsoleta…');
   await confirm(browser);
   await eventually(() => page(browser, 'find', 'Volver a activar', 'editor'), (hits) => hits.length > 0);
@@ -65,7 +67,7 @@ test('obsolete-2 · an obsolete root leaves the map and is no longer a mention',
     await eventually(() => page(browser, 'shownText', 'editor'), (shown) => shown.includes('Obsoleta'));
     await openMentionBranch(browser);
     await eventually(() => marks(browser), (items) => items.length > 0 && !items.some((item) => item.startsWith('Nora')), { message: 'Nora no longer underlined' });
-    await page(browser, 'click', 'Mapa', 'titleBar');
+    await openView(browser, 'Mapa');
     const names = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].map((node) => node.textContent.trim())), (found) => found.length > 0);
     assert.ok(!names.includes('Nora Vance'));
   } finally {

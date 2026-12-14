@@ -17,6 +17,8 @@ export async function inRoots(run, options) {
     await eventually(() => page(browser, 'find', 'Nora Vance', 'navigator'), (hits) => hits.length > 0, {
       message: 'roots appearing in the navigator',
     });
+    // The lateral opens with the people and their ties only (S37): the checks here reach roots of every type.
+    await unfoldRootTypes(browser);
     return await run(browser, space);
   } finally {
     try {
@@ -27,7 +29,16 @@ export async function inRoots(run, options) {
   }
 }
 
+/** Opens every type of roots the lateral shows folded: it opens with the people and their ties only (PropLateral, S37). */
+export async function unfoldRootTypes(browser) {
+  await browser.execute(() => document.querySelectorAll('nav .group-toggle[aria-expanded="false"]').forEach((toggle) => toggle.click()));
+  await eventually(() => browser.execute(() => document.querySelectorAll('nav .group-toggle[aria-expanded="false"]').length), (folded) => folded === 0, {
+    message: 'every type of roots open',
+  });
+}
+
 export async function openRoot(browser, name) {
+  if (!(await page(browser, 'find', name, 'navigator')).length) await unfoldRootTypes(browser);
   await page(browser, 'click', name, 'navigator');
   await openRootView(browser, name);
 }
@@ -55,4 +66,14 @@ export function editInput(browser, selector, value, submit = false) {
     input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: value }));
     if (submit) input.form.requestSubmit();
   }, selector, value, submit);
+}
+
+/** Opens the whole list of scenes of a relation's page («Ver las N escenas») and waits for it to be drawn. */
+export async function showAllScenes(browser) {
+  await eventually(() => browser.execute(() => {
+    const more = document.querySelector('vv-root-together .all-link');
+    if (!more) return false;
+    if (more.getAttribute('aria-expanded') !== 'true') more.click();
+    return Boolean(document.querySelector('vv-root-together .together-scene'));
+  }), Boolean, { message: 'the whole list of scenes' });
 }

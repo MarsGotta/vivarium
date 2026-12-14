@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
-import { KiButton, KiEmptyState, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs } from '@kimen/angular';
-import type { KiListChangeDetail, KiListCustomEvent, KiTabsCustomEvent } from '@kimen/elements/components';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, untracked } from '@angular/core';
+import { KiButton, KiIcon, KiIconButton, KiList, KiListItem } from '@kimen/angular';
+import type { KiListChangeDetail, KiListCustomEvent } from '@kimen/elements/components';
 import { es, fill } from '../../copy/es';
 import { Chat } from '../chat';
 import { MemoryPanel, TrayOffer } from '../memory';
@@ -9,17 +10,17 @@ import { ConnectionsStore } from '../../state/connections.store';
 import { CommentsStore } from '../../state/comments.store';
 import { NOW, nowWhen, versionsOf } from '../../rules/versions';
 import { DraftStore } from '../../state/draft.store';
+import { MapPanel } from '../../state/map-panel';
 import { NormStore } from '../../state/norm.store';
 import { WorkStore } from '../../state/work.store';
 import { CheckPanel } from './check-panel';
 import { CommentPanel } from './comment-panel';
-import { PreparePanel } from './prepare-panel';
 
 /** The side panel shows the norm check, chat, branch comments or version history. */
 @Component({
   selector: 'vv-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState, KiIcon, KiList, KiListItem, KiTab, KiTabPanel, KiTabs, CheckPanel, CommentPanel, PreparePanel, Chat, MemoryPanel, TrayOffer],
+  imports: [KiButton, KiIcon, KiIconButton, KiList, KiListItem, NgTemplateOutlet, CheckPanel, CommentPanel, Chat, MemoryPanel, TrayOffer],
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })
@@ -35,14 +36,25 @@ export class Panel {
     const tab = this.comments.tab();
     if (tab === 'comentarios' && this.loaded()) return tab;
     if (tab === 'versiones' && this.keepsVersions()) return tab;
-    if (tab === 'preparar') return tab;
     return 'chat';
   });
-  protected readonly showChat = computed(() => this.tab() === 'chat' && this.chat.available() && !this.norm.open());
+  /** How many comments are open on the part: the count the tab draws beside its name, whatever the list is narrowed to. */
+  protected readonly openComments = computed(() =>
+    (this.store.commentCards() ?? []).filter(({ comment, ranges }) => comment.status === 'open' && ranges.length > 0).length);
+  /** The author chose to read the saved conversations with no AI connected. */
+  protected readonly readingSaved = signal(false);
+  /** The panel says «Escribes sin IA»: no AI is connected and the author has not asked for the saved conversations. */
+  protected readonly withoutAi = computed(() => this.tab() === 'chat' && this.chat.noAi() && !this.readingSaved());
+  protected readonly showChat = computed(() => this.tab() === 'chat' && this.chat.available() && !this.norm.open() && !this.withoutAi());
+  protected readonly savedLabel = computed(() => {
+    const count = this.chat.rows().length;
+    return count === 1 ? this.copy.savedOne : fill(this.copy.saved, { count: String(count) });
+  });
   protected readonly copy = es.panel;
   protected readonly versions = es.versions;
-  protected readonly prepare = es.prepare;
   protected readonly normHeading = es.norm.heading;
+  /** What the map has chosen takes the panel for a while, as the check does. */
+  protected readonly mapDetail = inject(MapPanel).detail;
   protected readonly norm = inject(NormStore);
   /** Whether the author space keeps versions: the tab that lists them is shown then, and only then. */
   protected readonly keepsVersions = computed(() => this.store.keepsVersions() || this.drafts.versions().length > 0);
@@ -73,12 +85,27 @@ export class Panel {
     return level ? versionsOf(level) : '';
   });
 
-  protected chosenTab(event: KiTabsCustomEvent<{ value: string }>): void {
-    const tab = event.detail.value;
-    if (tab !== 'chat' && tab !== 'comentarios' && tab !== 'versiones' && tab !== 'preparar') return;
+  /** The versions are those of one branch: another branch, or another work, gives the panel back to the chat. */
+  private readonly branchId = computed(() => this.store.current()?.id);
+  private readonly versionsLeft = effect(() => {
+    this.branchId();
+    untracked(() => {
+      if (this.comments.tab() === 'versiones') this.comments.tab.set('chat');
+    });
+  });
+
+  protected chooseTab(event: Event, tab: 'chat' | 'comentarios'): void {
+    event.preventDefault();
     if (this.store.editorBusy()) return;
-    if (tab !== 'versiones') this.store.backToNow();
+    this.store.backToNow();
     this.comments.tab.set(tab);
+  }
+
+  /** The versions give the panel back to the chat: the text goes back to what it is now. */
+  protected closeVersions(): void {
+    if (this.store.editorBusy()) return;
+    this.store.backToNow();
+    this.comments.tab.set('chat');
   }
 
   protected chosen(event: KiListCustomEvent<KiListChangeDetail>): void {

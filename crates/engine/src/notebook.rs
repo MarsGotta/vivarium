@@ -39,6 +39,8 @@ pub(crate) struct KindDef {
     pub(crate) hint: Option<String>,
     /// Whether the section also shows the roots that declare who knows what.
     pub(crate) ledger: bool,
+    /// Whether the kind lives in the roots' view of who knows what, not in the notebook.
+    pub(crate) in_roots: bool,
 }
 
 impl DecisionsConfig {
@@ -51,6 +53,7 @@ impl DecisionsConfig {
             label: None,
             hint: None,
             ledger: false,
+            in_roots: false,
         }
     }
 
@@ -65,6 +68,7 @@ impl DecisionsConfig {
                 label: None,
                 hint: None,
                 ledger: false,
+                in_roots: false,
             },
         ];
         kinds.extend(self.notebook.kinds.iter().map(|kind| KindDef {
@@ -74,6 +78,7 @@ impl DecisionsConfig {
             label: Some(kind.label.clone()),
             hint: Some(kind.hint.clone()),
             ledger: kind.ledger,
+            in_roots: kind.in_roots,
         }));
         kinds
     }

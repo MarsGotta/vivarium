@@ -1,12 +1,14 @@
 Feature: Norm rules the author can turn off
-  The four fixed rules of the Spanish norm (dialogue dash, angle quotes, ellipsis and double space) can be turned off
-  one by one in Ajustes › Ortografía (P15). A rule that is off finds nothing and fixes nothing.
+  The five fixed rules of the Spanish norm (dialogue dash, angle quotes, opening marks, ellipsis and double space) can be
+  turned off one by one in Ajustes › Ortografía (P15). A rule that is off finds nothing and fixes nothing. A question or an
+  exclamation with no ¿ or ¡ in its sentence is the opening-marks slip, and its fix puts the mark before the first word of
+  the clause the sign closes.
 
   @norm-rules-1
   Scenario: Ajustes › Ortografía has one switch per rule, all on by default
     Given a space where the author never changed the rules
     When the author opens Ajustes › Ortografía
-    Then four switches are on: raya de diálogo, comillas angulares, puntos suspensivos and espacios dobles
+    Then five switches are on: raya de diálogo, comillas angulares, signos de apertura, puntos suspensivos and espacios dobles
 
   @norm-rules-2
   Scenario: A rule turned off disappears from Comprobar and from the fix

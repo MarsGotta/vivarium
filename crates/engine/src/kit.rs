@@ -178,6 +178,9 @@ pub(crate) struct NotebookKindFile {
     /// Whether the section also shows the roots that declare who knows what, which stay where they are.
     #[serde(default)]
     pub(crate) ledger: bool,
+    /// Whether the kind is kept in the roots' own view, not in the notebook: its old entries show there.
+    #[serde(default, rename = "inRoots")]
+    pub(crate) in_roots: bool,
 }
 
 fn default_origin() -> String {
@@ -362,6 +365,8 @@ struct BringInFile {
     proposal_words: Vec<String>,
     proposal_state: String,
     knowledge_sections: Vec<String>,
+    known_columns: Vec<String>,
+    unknown_columns: Vec<String>,
     decided_sections: Vec<String>,
     guide_words: Vec<String>,
     note_labels: Vec<String>,
@@ -372,6 +377,8 @@ struct BringInFile {
     learnings_words: Vec<String>,
     scene_kinds: Vec<String>,
     practice_now_sections: Vec<String>,
+    practice_next_columns: Vec<String>,
+    practice_noted: String,
     root_folders: Vec<FolderFile>,
     retired: RetiredFile,
 }
@@ -460,6 +467,8 @@ impl From<BringInFile> for BringIn {
             proposal_words: file.proposal_words,
             proposal_state: file.proposal_state,
             knowledge_sections: file.knowledge_sections,
+            known_columns: file.known_columns,
+            unknown_columns: file.unknown_columns,
             decided_sections: file.decided_sections,
             guide_words: file.guide_words,
             note_labels: file.note_labels,
@@ -484,6 +493,8 @@ impl From<BringInFile> for BringIn {
             learnings_words: file.learnings_words,
             scene_kinds: file.scene_kinds,
             practice_now_sections: file.practice_now_sections,
+            practice_next_columns: file.practice_next_columns,
+            practice_noted: file.practice_noted,
             root_folders: file
                 .root_folders
                 .into_iter()

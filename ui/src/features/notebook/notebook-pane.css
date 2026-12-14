@@ -13,50 +13,65 @@
   scrollbar-width: thin;
   scrollbar-color: var(--vv-line-2) transparent;
   background: var(--vv-paper);
-  padding: 24px 32px min(96px, 25vh);
+  padding: 36px 32px min(96px, 25vh);
 }
 
 .notebook-card {
   /* The column of the text when the author narrows it, and never wider than a root's card. */
-  max-width: min(880px, max(var(--vv-editor-measure, 880px), 640px));
+  max-width: min(760px, max(var(--vv-editor-measure, 760px), 640px));
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
 
+/* The page of one section keeps the drawing's rhythm: the header, then the list sixteen points below. */
+.notebook-card.page {
+  gap: 16px;
+}
+
 .notebook-header {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
+/* The eyebrow of every page of the Cuaderno, as PropCuaderno draws it: «Cuaderno» in the quiet meta type with the notebook in moss. */
 .notebook-type {
+  margin: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .type-icon {
   width: 14px;
   height: 14px;
-  color: var(--vv-ink-3);
+  color: var(--vv-moss);
 }
 
 h1 {
-  margin: 0;
+  margin: 4px 0 0;
   font-family: var(--vv-font-prose);
-  font-size: 30px;
+  font-size: 32px;
   line-height: 40px;
   font-weight: 500;
-  letter-spacing: -0.01em;
 }
 
 .intro {
-  margin: 0;
-  max-width: 62ch;
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink-2);
 }
 
 p {
   margin: 0;
 }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 20px;
+}
+

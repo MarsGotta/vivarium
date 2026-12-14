@@ -13,7 +13,7 @@ Feature: Marking a part as published
       And the author then replaced the straight quotes around "el Faro" with «» by hand and stopped typing for 2 seconds
       When the author presses "Comprobar" again
       Then the end of the check panel shows "Norma 2" and no other count
-      And it says "Nada bloquea: tú decides cuándo está lista." next to the button "Marcar como publicada…"
+      And the foot of the check panel says only "Nada bloquea: publicas cuando quieras.", and "Marcar como publicada" stays in the bar (13 December decision, PropComprobar)
 
     @brief:mark-published @id:publish-2
     Scenario: Confirming with every finding still open marks the part published

@@ -6,29 +6,29 @@
   display: none;
 }
 
-/* The header's control, as Main.dc.html draws it; with no date it takes the sunk surface of the state board. */
+/* A word of the line under the title, as PropEscribir draws it: the same small ink as the line; with no value it takes the sunk surface of the state board. */
 .control {
   anchor-name: --vv-planned-control;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 8px;
+  gap: 4px;
+  padding: 0;
   border: 0;
-  border-radius: var(--vv-r-sm);
+  border-radius: 0;
   background: transparent;
   font: inherit;
-  font-size: var(--vv-text-sm);
-  color: var(--vv-ink-2);
+  font-size: inherit;
+  color: inherit;
   cursor: pointer;
 }
 
-.control.published {
-  cursor: default;
-}
-
 .control.without {
+  border-radius: var(--vv-r-sm);
+  height: 24px;
+  padding: 0 8px;
+  gap: 6px;
   background: var(--vv-sunk);
+  color: var(--vv-ink-2);
 }
 
 .control:focus-visible {
@@ -37,12 +37,15 @@
 }
 
 .control ki-icon {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 
 /* Keep the drawn alignment when it fits. The top layer lets the calendar overhang the editor. */
 .popover {
+  /* The popover is not part of the small line it opens from: it reads in the full ink. */
+  color: var(--vv-ink);
+  font-size: var(--vv-text-ui);
   white-space: normal;
   --planned-width: 318px;
   position: fixed;
@@ -55,7 +58,6 @@
   margin: 0;
   border: 0;
   padding: 14px;
-  color: inherit;
   flex-direction: column;
   gap: 10px;
   line-height: 20px;

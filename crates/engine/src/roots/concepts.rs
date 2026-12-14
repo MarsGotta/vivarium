@@ -32,6 +32,12 @@ pub(crate) use relations::{create_relation, relation_pairs};
 pub(crate) use retire::stamp_verified;
 
 const DIRECTORY: &str = "roots";
+/// Where a bring-in keeps the originals a work was made of.
+const ARCHIVE: &str = "archive";
+/// The author's own fields: the rows of her data sheet that no field of the kit answers to, each with the
+/// words she gave it, as a list of `label` and `value`.
+pub(crate) const OWN_FIELDS: &str = "x-vivarium-fields";
+const OWN_COLUMNS: [&str; 2] = ["label", "value"];
 
 #[derive(Clone)]
 pub(crate) struct OpenRoot {
@@ -77,9 +83,14 @@ impl OpenRoot {
         if summary.malformed {
             summary.name = named(&summary.name, self.document.source());
         }
-        let fields = header
+        let fields = header.as_ref().map_or_else(Vec::new, |header| {
+            let mut fields = self.fields(&summary, header, types);
+            fields.extend(own_fields(header));
+            fields
+        });
+        let replaces = header
             .as_ref()
-            .map_or_else(Vec::new, |header| self.fields(&summary, header, types));
+            .map_or_else(Vec::new, |header| self.replaced(header));
         let unreadable = summary.malformed.then(|| {
             let parts = split(self.document.source());
             if parts.front.is_empty() {
@@ -90,6 +101,10 @@ impl OpenRoot {
             .to_owned()
         });
         let fault = summary.malformed.then(|| self.fault()).flatten();
+        let sheet = types
+            .iter()
+            .find(|kind| kind.id == summary.type_id)
+            .is_some_and(|kind| self.sheet_covers(kind));
         RootView {
             summary,
             fields,
@@ -104,10 +119,37 @@ impl OpenRoot {
             unreadable,
             fault,
             verified_at: header.as_ref().and_then(verified_at),
+            sheet,
             context: header.as_ref().map_or(RootContext::Detected, |header| {
                 RootContext::of(header.context())
             }),
+            replaces,
         }
+    }
+
+    /// The originals the root replaces: its sources inside the work's archive, relative to the archive.
+    fn replaced(&self, header: &RootHeader<'_>) -> Vec<String> {
+        header
+            .records("sources", &["resource".to_owned()])
+            .into_iter()
+            .filter_map(|cells| cells.first().copied().flatten())
+            .filter_map(|value| reference_path(&self.id, value))
+            .filter_map(|path| {
+                path.strip_prefix(ARCHIVE)
+                    .ok()
+                    .and_then(Path::to_str)
+                    .filter(|rest| !rest.is_empty())
+                    .map(str::to_owned)
+            })
+            .collect()
+    }
+
+    /// Whether the data sheet the text opens with gives at least one field of the kind its value.
+    fn sheet_covers(&self, kind: &RootType) -> bool {
+        let sheet = vivarium_core::leading_pairs(split(self.document.source()).body);
+        kind.fields
+            .iter()
+            .any(|field| !field.structured && sheet_value(field, &sheet).is_some())
     }
 
     fn fault(&self) -> Option<RootFault> {
@@ -132,21 +174,33 @@ impl OpenRoot {
         let Some(kind) = types.iter().find(|kind| kind.id == summary.type_id) else {
             return Vec::new();
         };
+        let sheet = vivarium_core::leading_pairs(split(self.document.source()).body);
         kind.fields
             .iter()
-            .map(|field| RootValue {
-                editable: if field.structured {
-                    field.editable && header.can_append(&field.key)
-                } else {
-                    header.can_edit_text(&field.key)
-                },
-                values: if field.structured {
+            .map(|field| {
+                let values = if field.structured {
                     Vec::new()
                 } else {
                     header.values(&field.key)
-                },
-                records: self.field_records(header, field),
-                field: field.clone(),
+                };
+                let said = if values.is_empty() && !field.structured {
+                    sheet_value(field, &sheet)
+                } else {
+                    None
+                };
+                RootValue {
+                    editable: said.is_none()
+                        && if field.structured {
+                            field.editable && header.can_append(&field.key)
+                        } else {
+                            header.can_edit_text(&field.key)
+                        },
+                    from_text: said.is_some(),
+                    values: said.map_or(values, |value| vec![value]),
+                    records: self.field_records(header, field),
+                    field: field.clone(),
+                    own: None,
+                }
             })
             .collect()
     }
@@ -382,11 +436,63 @@ pub(crate) fn edit_text(
         })
 }
 
+/// The columns of the author's own fields, as a structured field says its columns.
+fn own_columns() -> Vec<String> {
+    OWN_COLUMNS.map(str::to_owned).to_vec()
+}
+
+/// The author's own fields, after the kit's: one row for each item of her list, named with her words. Each
+/// value is edited in its place; a row without a name is not shown.
+fn own_fields(header: &RootHeader<'_>) -> Vec<RootValue> {
+    let columns = own_columns();
+    header
+        .records(OWN_FIELDS, &columns)
+        .into_iter()
+        .enumerate()
+        .filter_map(|(row, cells)| {
+            let label = cells.first().copied().flatten()?.trim();
+            let value = cells.get(1).copied().flatten().unwrap_or_default();
+            (!label.is_empty()).then(|| RootValue {
+                field: RootField {
+                    key: OWN_FIELDS.to_owned(),
+                    label: label.to_owned(),
+                    hint: String::new(),
+                    structured: false,
+                    editable: true,
+                    columns: columns.clone(),
+                    column_labels: Vec::new(),
+                    references: Vec::new(),
+                    separator: None,
+                    words: Vec::new(),
+                },
+                values: (!value.is_empty())
+                    .then(|| value.to_owned())
+                    .into_iter()
+                    .collect(),
+                records: Vec::new(),
+                editable: header.can_edit_cell(OWN_FIELDS, row, Some(OWN_COLUMNS[1])),
+                from_text: false,
+                own: Some(row),
+            })
+        })
+        .collect()
+}
+
 fn edit_record(
     front: &str,
     kind: Option<&RootType>,
     edit: &RootRecordEdit,
 ) -> Result<String, EngineError> {
+    if edit.key == OWN_FIELDS {
+        return RootHeader::read(front)
+            .filter(|header| header.can_edit_cell(OWN_FIELDS, edit.row, Some(OWN_COLUMNS[1])))
+            .and_then(|header| {
+                header.with_record(OWN_FIELDS, edit.row, &own_columns(), &edit.values)
+            })
+            .ok_or_else(|| {
+                EngineError::Invalid("the author's field cannot be edited independently".to_owned())
+            });
+    }
     let field = kind
         .and_then(|kind| {
             kind.fields
@@ -887,6 +993,19 @@ fn root_template(
     text
 }
 
+/// What the data sheet at the top of the root's text says for a field: the pair whose key is the field's
+/// label or one of its other names.
+fn sheet_value(field: &RootField, sheet: &[vivarium_core::SheetPair]) -> Option<String> {
+    let names: Vec<String> = std::iter::once(&field.label)
+        .chain(&field.words)
+        .map(|name| vivarium_core::normalize_name(name))
+        .collect();
+    sheet
+        .iter()
+        .find(|pair| names.contains(&vivarium_core::normalize_name(&pair.key)))
+        .map(|pair| pair.value.clone())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -956,6 +1075,94 @@ mod tests {
             aliases: Vec::new(),
         }
     }
+
+    #[test]
+    fn a_table_at_the_top_of_the_text_fills_the_empty_fields_without_touching_it()
+    -> Result<(), EngineError> {
+        let work = tempfile::tempdir()?;
+        let types = default_kit()?.root_types;
+        let id = "roots/characters/nora-vance.md";
+        let path = work.path().join(id);
+        let source = "---\ntype: Character\ntitle: Nora Vance\nx-vivarium-role: Quien busca\n---\n\n| Campo | Dato |\n| --- | --- |\n| Edad | 18 años, último curso |\n| Rol | Otra cosa |\n| Qué quiere | Que Iris se quede |\n\nEmpieza la temporada.\n";
+        store::create_dir(&work.path().join("roots/characters"))?;
+        Store::default().create(&path, source.as_bytes())?;
+        let view = OpenRoot::read(work.path(), id)?.view(&types);
+        let row = |key: &str| view.fields.iter().find(|row| row.field.key == key);
+        let shown =
+            |key: &str| row(key).map(|row| (row.values.clone(), row.from_text, row.editable));
+        assert_eq!(
+            shown("x-vivarium-age"),
+            Some((vec!["18 años, último curso".to_owned()], true, false))
+        );
+        assert_eq!(
+            shown("x-vivarium-desire"),
+            Some((vec!["Que Iris se quede".to_owned()], true, false))
+        );
+        // A value the header already has wins, and stays editable.
+        assert_eq!(
+            shown("x-vivarium-role"),
+            Some((vec!["Quien busca".to_owned()], false, true))
+        );
+        assert!(view.sheet, "the page may fold the sheet away");
+        assert_eq!(fs::read_to_string(path)?, source);
+        Ok(())
+    }
+
+    #[test]
+    fn the_authors_own_fields_follow_the_kits_and_each_value_is_edited_in_its_place()
+    -> Result<(), EngineError> {
+        let work = tempfile::tempdir()?;
+        let types = default_kit()?.root_types;
+        let id = "roots/characters/nora-vance.md";
+        let path = work.path().join(id);
+        store::create_dir(&work.path().join("roots/characters"))?;
+        let mut store = Store::default();
+        store.create(&path, OWN_SOURCE.as_bytes())?;
+        let mut root = OpenRoot::read(work.path(), id)?;
+        let view = root.view(&types);
+        let own: Vec<String> = view
+            .fields
+            .iter()
+            .filter(|row| row.editable)
+            .filter_map(|row| {
+                Some(format!(
+                    "{}={}@{}",
+                    row.field.label,
+                    row.values.join(""),
+                    row.own?
+                ))
+            })
+            .collect();
+        assert_eq!(
+            own,
+            ["Barca=La Gaviota@0", "Pelo=Rubio@1"],
+            "after the kit's, editable"
+        );
+        assert_eq!(
+            view.replaces,
+            ["biblia/01-nora.md"],
+            "only what the archive keeps"
+        );
+        let edit = RootEdits {
+            blocks: None,
+            fields: Vec::new(),
+            records: vec![RootRecordEdit {
+                key: OWN_FIELDS.to_owned(),
+                row: 1,
+                values: vec![None, Some("Rubio, largo".to_owned())],
+            }],
+            aliases: Vec::new(),
+        };
+        root.save(&mut store, &types, &view.revision, edit)?;
+        assert_eq!(
+            fs::read_to_string(&path)?,
+            OWN_SOURCE.replace("value: \"Rubio\"", "value: \"Rubio, largo\"")
+        );
+        Ok(())
+    }
+
+    /// A character with two fields of her own, an original in the archive and a part it comes from.
+    const OWN_SOURCE: &str = "---\ntype: Character\ntitle: Nora Vance\nx-vivarium-age: \"18\"\nx-vivarium-fields:\n  - label: \"Barca\"\n    value: \"La Gaviota\"\n  - label: \"Pelo\"\n    value: \"Rubio\"\nsources:\n  - resource: \"../../archive/biblia/01-nora.md\"\n  - resource: \"../../branches/ep-1/parte-1.md\"\n---\n\nEmpieza.\n";
 
     #[test]
     fn a_template_collision_creates_a_distinct_draft_and_keeps_the_first_file()

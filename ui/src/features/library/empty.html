@@ -1,0 +1,24 @@
+@if (offline()) {
+  <ki-alert tone="neutral" [heading]="copy.noAi">
+    {{ copy.noAiNote }}
+    <ki-button slot="actions" variant="secondary" size="sm" (click)="connections.open()">{{ copy.connect }}</ki-button>
+  </ki-alert>
+}
+<div class="empty">
+  <h2>{{ copy.empty }}
+    <ki-tooltip [label]="help.tree" placement="top">
+      <ki-icon-button variant="quaternary" size="xs" [label]="help.treeLabel"><ki-icon name="circle-help" /></ki-icon-button>
+    </ki-tooltip>
+  </h2>
+  <p>{{ copy.emptyStart }} <span class="display-path">{{ path() }}</span>.</p>
+</div>
+<div class="empty-actions">
+  <ki-card variant="outlined" class="empty-start">
+    <h2 slot="header"><button type="button" class="work-open" (click)="newTree.emit()">{{ copy.emptyAction }}</button></h2>
+    <div><ki-icon name="sprout" aria-hidden="true" /><span>{{ copy.emptyNote }}</span></div>
+  </ki-card>
+  <ki-card variant="outlined" class="empty-start">
+    <h2 slot="header"><button type="button" class="work-open" (click)="migration.start()">{{ copy.bringIn }}</button></h2>
+    <div><ki-icon name="folder-open" class="plain" aria-hidden="true" /><span>{{ copy.bringInNote }}</span></div>
+  </ki-card>
+</div>

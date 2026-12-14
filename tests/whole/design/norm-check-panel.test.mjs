@@ -62,7 +62,7 @@ async function drawing(renderer, artboard) {
 }
 
 for (const [appearance, artboard] of [['Light', 'Comprobar'], ['Dark', 'OscuroComprobar']]) {
-  test(`norm-9 · in the ${appearance.toLowerCase()} appearance at 1440×900 the check panel and the title bar's "Comprobar" measure as ${artboard}.dc.html draws them and show only the "Sin IA" step with its norm line`, async () => {
+  test(`norm-9 · in the ${appearance.toLowerCase()} appearance at 1440×900 the check panel and the title bar's "Comprobar" measure as ${artboard}.dc.html draws them and show the "Sin IA" step first`, async () => {
     const renderer = await artboardRenderer();
     let drawn;
     try {

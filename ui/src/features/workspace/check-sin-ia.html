@@ -1,0 +1,37 @@
+  <h3 id="vv-sec-step-1" class="vv-sec-h"><span>{{ copy.stepNumber }}</span><span>{{ copy.step }}</span><ki-badge size="sm" tone="success" class="push">{{ copy.done }}</ki-badge></h3>
+  <div class="vv-line-row">
+    <ki-icon name="spell-check" class="row-glyph" aria-hidden="true" />
+    <span>{{ copy.spelling }}</span>
+    @if (spellingCount() > 0) {
+      <ki-button variant="ghost" size="xs" class="nowrap" [title]="spellingLine()" (click)="goToSpelling()">{{ copy.goToSpelling }}</ki-button>
+      <span class="vv-line-n">{{ spellingCount() }}</span>
+    } @else {
+      <span class="vv-line-n">{{ copy.inOrder }}</span>
+    }
+  </div>
+  <div class="vv-line-row">
+    <ki-icon name="quote" class="row-glyph" aria-hidden="true" />
+    <span>{{ line() }}</span>
+    @if (count() > 0) {
+      <span class="vv-line-n">{{ count() }}</span>
+    } @else if (!norm.stale()) {
+      <span class="vv-line-n">{{ copy.inOrder }}</span>
+    }
+  </div>
+  @if (count() > 0) {
+    <div class="vv-sec-actions indent">
+      <ki-button variant="secondary" size="sm" (click)="fix()">{{ fixText() }}</ki-button>
+      <ki-button variant="quaternary" size="sm" (click)="oneByOne()">{{ copy.oneByOne }}</ki-button>
+    </div>
+  }
+  <div class="vv-line-row">
+    <ki-icon name="user" class="row-glyph" aria-hidden="true" />
+    <span>{{ copy.names }}</span>
+    @if (unknownNames.cards().length === 0) {
+      <span class="vv-line-n">{{ copy.inOrder }}</span>
+    }
+  </div>
+  <vv-unknown-name-cards />
+  <vv-retired-cards />
+  <vv-story-warning-cards />
+  <vv-story-warnings />

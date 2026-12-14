@@ -559,6 +559,49 @@ fn the_plan_is_the_nearest_branch_around_whose_type_holds_one() -> Test {
 }
 
 #[test]
+fn an_approved_or_scheduled_part_is_not_prepared_and_a_draft_gets_the_practice_line() -> Test {
+    let files = vec![
+        (
+            "ep1/branch.md",
+            file("episode", 1, "draft", "", "Plan del episodio."),
+        ),
+        ("ep1/part-1.md", file("part", 1, "draft", "", "Uno.")),
+        ("ep1/part-2.md", file("part", 2, "approved", "", "Dos.")),
+        (
+            "ep1/part-3.md",
+            file(
+                "part",
+                3,
+                "scheduled",
+                "x-vivarium-planned: 2026-12-20\n",
+                "Tres.",
+            ),
+        ),
+    ];
+    let (engine, root) = space("prepare-state", &files)?;
+    fs::create_dir_all(root.join("practice"))?;
+    fs::write(
+        root.join("practice/narrative-guide.md"),
+        "# Guía de práctica\n\n## Ahora\n\nSubtexto en el **diálogo**.\n",
+    )?;
+    engine.open_work("work")?;
+    engine.open_branch("work", "branches/ep1/part-1.md")?;
+    let draft = engine.branch_preparation("work", "branches/ep1/part-1.md")?;
+    assert_eq!(
+        draft.and_then(|found| found.practice_now).as_deref(),
+        Some("Subtexto en el **diálogo**.")
+    );
+    for finished in ["branches/ep1/part-2.md", "branches/ep1/part-3.md"] {
+        engine.open_branch("work", finished)?;
+        assert!(
+            engine.branch_preparation("work", finished)?.is_none(),
+            "{finished} is not being written"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn the_metrics_columns_follow_the_type_that_groups() -> Test {
     let files = vec![
         ("ep1/branch.md", file("episode", 1, "draft", "", "")),

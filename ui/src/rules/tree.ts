@@ -78,6 +78,8 @@ export interface BranchMenuItem {
   readonly label: string;
   /** Why it cannot be chosen now, shown as its hint; null when it can. */
   readonly blocked: string | null;
+  /** A word at its end that says it waits for something, «Sin IA», so a greyed entry reads as an entry, not a heading. */
+  readonly hint: string | null;
   readonly danger: boolean;
   /** Whether a line separates it from the entries before. */
   readonly separated: boolean;
@@ -105,16 +107,17 @@ export function pieceCount(nodes: readonly BranchNode[], node: BranchNode): numb
 function publishableItems(
   node: BranchNode,
   ai: MenuAi,
-  item: (id: BranchMenuId, label: string, extra?: Partial<Pick<BranchMenuItem, 'blocked' | 'danger' | 'separated'>>) => BranchMenuItem,
+  item: (id: BranchMenuId, label: string, extra?: Partial<Pick<BranchMenuItem, 'blocked' | 'danger' | 'separated' | 'hint'>>) => BranchMenuItem,
 ): BranchMenuItem[] {
   const copy = es.branchMenu;
   const needsAi = ai.connected ? null : copy.needsAi;
+  const hint = ai.connected ? null : copy.noAi;
   const published = node.status === 'published';
   // Approved text is locked: nothing is drafted into it, though it can still be reviewed and published.
   const locked = node.status === 'approved' || node.status === 'scheduled';
   const items: BranchMenuItem[] = [];
-  if (!published && !locked) items.push(item('draft', copy.draft, { blocked: needsAi, separated: true }));
-  if (ai.lenses) items.push(item('review', copy.review, { blocked: needsAi, separated: published || locked }));
+  if (!published && !locked) items.push(item('draft', copy.draft, { blocked: needsAi, hint, separated: true }));
+  if (ai.lenses) items.push(item('review', copy.review, { blocked: needsAi, hint, separated: published || locked }));
   if (!published) items.push(item('publish', fill(copy.publish, { published: agree(es.status.published, node.level.gender) })));
   items.push(item('outputs', copy.outputs, { separated: published && !ai.lenses }));
   return items;
@@ -134,8 +137,8 @@ function publishedBlock(node: BranchNode, nodes: readonly BranchNode[], publishe
 export function branchMenu(node: BranchNode, nodes: readonly BranchNode[], ai: MenuAi): BranchMenuItem[] {
   const copy = es.branchMenu;
   const gender = node.level.gender;
-  const item = (id: BranchMenuId, label: string, extra: Partial<Pick<BranchMenuItem, 'blocked' | 'danger' | 'separated'>> = {}): BranchMenuItem =>
-    ({ id, label, blocked: null, danger: false, separated: false, ...extra });
+  const item = (id: BranchMenuId, label: string, extra: Partial<Pick<BranchMenuItem, 'blocked' | 'danger' | 'separated' | 'hint'>> = {}): BranchMenuItem =>
+    ({ id, label, blocked: null, hint: null, danger: false, separated: false, ...extra });
   const items: BranchMenuItem[] = [
     item('open', copy.open),
     item('after', fill(copy.after, { new: agree(es.newBranch.new, node.typed ? gender : 'feminine'), noun: node.typed ? node.level.noun : 'rama' })),
@@ -144,7 +147,8 @@ export function branchMenu(node: BranchNode, nodes: readonly BranchNode[], ai: M
   ];
   if (node.publishable) items.push(...publishableItems(node, ai, item));
   items.push(item('reveal', copy.reveal, { separated: true }));
-  items.push(item('archive', copy.archive, { danger: true, blocked: publishedBlock(node, nodes, copy.blockedPublished) }));
+  // Red only on what deletes (Diseño, «El rojo solo aparece al borrar»): archiving keeps the file.
+  items.push(item('archive', copy.archive, { blocked: publishedBlock(node, nodes, copy.blockedPublished) }));
   items.push(item('delete', copy.delete, { danger: true, blocked: publishedBlock(node, nodes, copy.blockedPublishedDelete) }));
   return items;
 }

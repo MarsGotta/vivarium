@@ -16,6 +16,13 @@ import { chooseRow, chooseVersionsTab, commitFile, launchVersions, moment, space
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openBranch, openWork, page } from '../support/ui.mjs';
 
+/** «Nueva escena», which R50 of the design review moved from an icon of the writing's header into the bar's «⋯». */
+async function newScene(browser) {
+  await page(browser, 'click', 'Más acciones del ciclo', 'titleBar');
+  await eventually(() => page(browser, 'find', 'Nueva escena', null), (hits) => hits.length > 0, { message: 'the entry «Nueva escena» of the «⋯»' });
+  await page(browser, 'click', 'Nueva escena', null);
+}
+
 const EVERY_KIND = [['space-additions/part-2-every-kind.md', PART_2]];
 const blocksOf = (browser) => browser.execute(() => [...document.querySelector('.vv-prose').children].map((el) => ({ tag: el.localName, text: el.textContent, html: el.innerHTML })));
 const cells = (browser) => browser.execute(() => [...document.querySelectorAll('.vv-prose td, .vv-prose th')].map((td) => td.textContent));
@@ -78,7 +85,8 @@ test('polish-3 · in a kit whose scene break is a rule the «/» menu offers «C
   await browser.keys('Enter');
   await typeKeys(browser, '/');
   const all = await eventually(() => slashItems(browser), (items) => items.length > 0);
-  assert.deepEqual(all, ['Texto', 'Título 1', 'Título 2', 'Título 3', 'Lista', 'Lista numerada', 'Lista de tareas', 'Cita', 'Tabla', 'Bloque de código', 'Cambio de escena']);
+  // A part's prose has its own short menu since 13 December (PropEstados, S6): its blocks, a comment and a draft.
+  assert.deepEqual(all, ['Texto', 'Cita', 'Cambio de escena', 'Comentario', 'Pedir un borrador aquí']);
   await typeKeys(browser, 'sep');
   assert.deepEqual(await slashItems(browser), [], 'nothing is called «Separador» there');
 });
@@ -114,7 +122,7 @@ test('polish-4 · starting a scene is one step of the history: Cmd+Z takes the s
   await typeKeys(browser, ' Antes.');
   await eventually(() => text(space, PART_2), (source) => source.includes(' Antes.'), { timeout: 12_000, message: 'the typing is saved' });
   await sleep(500);
-  await page(browser, 'click', 'Nueva escena');
+  await newScene(browser);
   await eventually(() => text(space, PART_2), (source) => source.includes('* * *'), { timeout: 12_000, message: 'a break in the file' });
   await sleep(500);
   assert.ok((await page(browser, 'editor')).text.includes('Antes.'), 'the typing is still in the editor');

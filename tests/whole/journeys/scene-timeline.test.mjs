@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { snapshot } from '../support/space.mjs';
 import { byKind, cards, checked, PART_2, SCENES, storyApp, storySpace } from '../support/scene-story.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, page, openView } from '../support/ui.mjs';
 
 const authored = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.includes('.vivarium')));
 
@@ -64,7 +64,7 @@ test('scene-timeline-5 · Cronología draws the scenes in a lane under their par
   const space = storySpace(t);
   const { browser } = await storyApp(t, space);
   const before = authored(space);
-  await page(browser, 'click', 'Cronología', 'titleBar');
+  await openView(browser, 'Cronología');
   const chips = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-timeline .vv-scene-chip')].map((chip) => ({
     scene: Number(chip.dataset.scene),
     text: chip.querySelector('button').innerText.replace(/\s+/g, ' ').trim(),

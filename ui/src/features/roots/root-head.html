@@ -1,0 +1,41 @@
+<div class="root-top" [class.relation-top]="relation() && !renamed()">
+      <header class="root-header">
+        @if (avatar(); as mark) {
+          <span class="vv-ini" data-size="lg" aria-hidden="true">@if (mark.icon) {<ki-icon class="avatar-icon" [name]="mark.icon" />} @else {<span>{{ mark.initials }}</span>}</span>
+        }
+        <div class="root-title">
+        <div class="root-type">
+          <p class="vv-meta type-name">{{ eyebrow() }}</p>
+          @if (badge(); as status) {
+            <ki-badge size="xs" [tone]="firm() ? 'success' : 'neutral'">{{ status }}</ki-badge>
+          }
+          <vv-root-context-chip />
+        </div>
+        @if (roots.draft()) {
+          <form (submit)="create($event)">
+            <h1><input #nameInput [attr.aria-label]="copy.name" [attr.title]="copy.confirmName" [placeholder]="copy.menu"
+              [value]="roots.name()" [readOnly]="roots.busy()" (input)="roots.name.set(nameInput.value)"
+              (keydown.escape)="roots.busy() ? null : roots.leave()" spellcheck="false" autocorrect="off" autocapitalize="off" required /></h1>
+          </form>
+        } @else if (relation() && !renamed()) {
+          <vv-root-relation-head />
+        } @else {
+          <vv-editable-title [text]="roots.view()?.summary?.name ?? ''" [editable]="!roots.busy()" [save]="renameRoot" />
+        }
+        </div>
+        @if (aliasesHere()) {
+          <vv-root-aliases class="root-aliases-head" />
+        }
+      </header>
+      @if (aliasesBelow()) {
+        <vv-root-aliases class="root-aliases-below" />
+      }
+      @if (actionsFor(); as target) {
+        <div class="root-actions">
+          <vv-root-canon [rootId]="target.id" [name]="target.name" [revision]="roots.view()?.revision ?? ''" />
+          @if (roots.view()?.summary?.deprecated) {
+            <ki-button variant="quaternary" size="sm" (click)="reactivate(target.id, roots.view()?.revision ?? '')">{{ copy.reactivate }}</ki-button>
+          }
+        </div>
+      }
+</div>

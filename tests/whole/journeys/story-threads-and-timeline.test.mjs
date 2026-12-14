@@ -11,7 +11,7 @@ import {
   chooseChapter, detail, DISPUTA, dragEvent, eventNames, EVENTS, inTimeline, openTimeline, partIds, partXs, PARTS, pick,
   pressInCard, pressOnEvent, threads, toldIn,
 } from '../support/timeline.mjs';
-import { eventually, openWork, page } from '../support/ui.mjs';
+import { eventually, openWork, page, openView } from '../support/ui.mjs';
 
 const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.includes('/.vivarium/')));
 
@@ -152,7 +152,7 @@ test('timeline-9 · with no in-story dates yet, Cronología says what it will sh
     const { browser } = app;
     await openWork(browser);
     const before = authorFiles(space);
-    await page(browser, 'click', 'Cronología', 'titleBar');
+    await openView(browser, 'Cronología');
     const note = await eventually(() => browser.execute(() => document.querySelector('vv-timeline .story-empty')?.innerText ?? null), Boolean, { message: 'the story track note' });
     assert.match(note, /Aún no hay fechas dentro de la historia/);
     assert.match(note, /escena/);

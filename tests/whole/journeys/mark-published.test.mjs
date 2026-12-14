@@ -23,7 +23,6 @@ import {
   holdPublish,
   makePublishSpace,
   markedBytes,
-  openDialogFromCheckPanel,
   openDialogFromTitleBar,
   openPart2,
   panelWords,
@@ -50,10 +49,12 @@ test('publish-1 · the summary counts the open findings by label: "Norma 3", the
     assert.ok(first.includes(COPY.normThree), `the check panel says "${COPY.normThree}"; it shows: ${first.join(' | ')}`);
     assert.ok((await page(browser, 'find', 'Norma 3', 'sidePanel')).length > 0, 'the end of the check panel shows "Norma 3"');
     assert.equal((await panelWords(browser)).filter((word) => /^Continuidad\b/.test(word)).length, 0, 'the end of the check panel shows no continuity count');
-    // Comprobar.dc.html draws a "Voz 0" badge beside the norm one.
-    assert.deepEqual((await panelWords(browser)).filter((word) => /^Voz\b/.test(word)), ['Voz 0']);
+    // R15 of the design review (PropComprobar): no count of what is not open («Voz 0»), and the panel's foot is only its
+    // sentence: the one ink action, «Marcar como publicada», is the bar's.
+    assert.deepEqual((await panelWords(browser)).filter((word) => /^Voz\b/.test(word)), []);
     assert.ok(showsPhrase(await panelWords(browser), COPY.nothingBlocks), `the end of the check panel says "${COPY.nothingBlocks}"`);
-    assert.ok((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length > 0, `the end of the check panel shows the button "${COPY.markInPanel}"`);
+    assert.equal((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length, 0, `the end of the check panel has no "${COPY.markInPanel}"`);
+    assert.ok((await page(browser, 'find', COPY.mark, 'titleBar')).length > 0, `the bar offers "${COPY.mark}"`);
 
     // The author replaces the straight quotes around "el Faro" with «» by hand, then stops typing.
     await page(browser, 'selectBetween', '"el Faro"', 0, '"el Faro"', 9);
@@ -67,10 +68,9 @@ test('publish-1 · the summary counts the open findings by label: "Norma 3", the
     assert.ok((await page(browser, 'find', 'Norma 2', 'sidePanel')).length > 0, 'the end of the check panel shows "Norma 2"');
     assert.equal((await page(browser, 'find', 'Norma 3', 'sidePanel')).length, 0, 'the end of the check panel no longer shows "Norma 3"');
     assert.equal((await panelWords(browser)).filter((word) => /^Continuidad\b/.test(word)).length, 0, 'the end of the check panel shows no continuity count');
-    // Comprobar.dc.html draws a "Voz 0" badge beside the norm one.
-    assert.deepEqual((await panelWords(browser)).filter((word) => /^Voz\b/.test(word)), ['Voz 0']);
+    assert.deepEqual((await panelWords(browser)).filter((word) => /^Voz\b/.test(word)), []);
     assert.ok(showsPhrase(await panelWords(browser), COPY.nothingBlocks), `the end of the check panel still says "${COPY.nothingBlocks}"`);
-    assert.ok((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length > 0, `the button "${COPY.markInPanel}" is still beside it`);
+    assert.equal((await page(browser, 'find', COPY.markInPanel, 'sidePanel')).length, 0, `still no "${COPY.markInPanel}" in the panel`);
   } finally {
     await app.close();
     removeSpace(space);
@@ -86,7 +86,8 @@ test('publish-2 · confirming with every finding still open marks the part publi
     await openPart2(browser);
     const found = await pressComprobar(browser);
     assert.ok(found.includes(COPY.normThree), `the check panel says "${COPY.normThree}"; it shows: ${found.join(' | ')}`);
-    await openDialogFromCheckPanel(browser);
+    // R15 of the design review: the panel has no second ink button; the part is marked from the bar.
+    await openDialogFromTitleBar(browser);
     await pressConfirm(browser);
     await dismissCycleClose(browser);
 

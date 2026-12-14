@@ -5,17 +5,17 @@
 .bar {
   flex: none;
   width: 100%;
-  min-height: 32px;
+  min-height: 28px;
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 16px;
-  padding: 0 8px 0 16px;
+  padding: 0 14px;
   border-top: 1px solid var(--vv-line);
   font-family: var(--vv-font-ui);
   font-size: 12px;
-  color: var(--vv-ink-2);
+  color: var(--vv-ink-3);
 }
 
 .item {
@@ -25,8 +25,34 @@
 }
 
 .glyph {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
+}
+
+/* An item with a glyph keeps the 5 points of the drawing between it and its words. */
+.item:has(.glyph) {
+  gap: 5px;
+}
+
+/* The state of the AI and of the rest, as PropEstado draws it: a 7-point dot, moss when ready and hollow when there is no AI. */
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.dot[data-tone='success'] {
+  background: var(--vv-moss);
+}
+
+.dot[data-tone='neutral'] {
+  border: 1.5px solid var(--vv-ink-4);
+}
+
+.dot[data-tone='warning'] {
+  background: var(--vv-warn);
 }
 
 .grow {
@@ -69,7 +95,7 @@
 
 /* The review's progress, as EstadosEditor draws it: a small circle before the words. */
 .working {
-  --ki-progress-circular-size: 14px;
+  --ki-progress-circular-size: 12px;
   --ki-progress-circular-track-width: 2px;
   flex: none;
 }

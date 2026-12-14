@@ -5,7 +5,7 @@ date: 2026-12-08
 
 # Vivarium · v1 scenarios
 
-v1 meets these 58 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy translates them to English Gherkin. In parentheses, the screen where they happen (P1–P15, as in [v1-spec.md](v1-spec.md)).
+v1 meets these 60 scenarios. The original writes them in Gherkin in Spanish so they also serve as acceptance tests; this copy translates them to English Gherkin. In parentheses, the screen where they happen (P1–P15, as in [v1-spec.md](v1-spec.md); E59 and E60 happen on every screen of an open work).
 
 Project health needs no scenarios of its own: each P15 check shows up as a notice with its fix and never prevents writing.
 
@@ -354,4 +354,20 @@ Feature: Navigator, listening, norm, craft, deliveries and appearance (P2, P5, P
     When macOS switches to dark mode
     Then Vivarium switches to dark without restarting
     And all text keeps a contrast of 4.5:1 or more
+
+Feature: Navigation (all screens)
+
+  Scenario: E59 The lateral does not go away
+    Given the author is writing part (II) of chapter 5
+    When they open the Map from Roots
+    Then the map opens in the centre
+    And the lateral stays in view, now in Roots mode
+    And they return to the part with Branches or with Back
+
+  Scenario: E60 Writing without AI, calmly
+    Given no AI is connected
+    When the author opens a part
+    Then the panel says "You write without AI" with no red notice
+    And the status bar shows no counter of misspellings or of health
+    And Check before publishing still does the phase that needs no AI
 ```

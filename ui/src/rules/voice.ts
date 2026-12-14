@@ -1,12 +1,24 @@
 // Plain TypeScript, no framework: how the voice's dates and examples are worded.
 import { agree, es, fill } from '../copy/es';
 import type { GapFrequency } from '../engine/bindings';
+import { markdownLine } from './markdown';
 
-/** "2 dic" for a day written as `YYYY-MM-DD`; the text itself when it is not one. */
-export function voiceDay(date: string): string {
-  const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(date);
-  const month = match ? es.versions.shortMonths[Number(match[1]) - 1] : undefined;
-  return match && month ? `${Number(match[2])} ${month}` : date;
+/**
+ * A day of the log, short: «2 dic» for one written `YYYY-MM-DD`, with its year only when it is not `year`. A day the author
+ * wrote in her own words («13 dic 2026», «15 a 17 nov 2026») keeps them, without the year when it is this one.
+ */
+export function voiceDay(date: string, year: number): string {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const month = iso ? es.versions.shortMonths[Number(iso[2]) - 1] : undefined;
+  if (iso && month) return Number(iso[1]) === year ? `${Number(iso[3])} ${month}` : `${Number(iso[3])} ${month} ${iso[1]}`;
+  const own = /^(.*\S)\s+(\d{4})$/.exec(date.trim());
+  return own && Number(own[2]) === year ? own[1] : date;
+}
+
+/** A line of the voice with its bold opening words apart, marks removed: «**Se detiene.** Una emoción…» keeps «Se detiene.» bold. */
+export function leadIn(text: string): { lead: string | null; rest: string } {
+  const found = /^\*\*(.+?)\*\*\s*(.*)$/s.exec(text.trim());
+  return found ? { lead: markdownLine(found[1]), rest: markdownLine(found[2]) } : { lead: null, rest: markdownLine(text) };
 }
 
 /** An example split around the part the author would cut. */

@@ -191,7 +191,12 @@ export function pageHelpers() {
       const hits = all(root).filter(
         (e) => !SKIP.has(e.tagName) && shown(e) && !isCurrentPlace(e) && (shownTextOf(e) === text || ownLabel(e) === text || labelsOf(e).map(norm).includes(text)),
       );
-      const innermost = hits.filter((e) => !hits.some((o) => o !== e && contains(e, o)));
+      let innermost = hits.filter((e) => !hits.some((o) => o !== e && contains(e, o)));
+      // A tab of the panel carries a small count after its name («Comentarios 2»): it is still the tab of that name.
+      if (!innermost.length) {
+        const counted = all(root).filter((e) => e.getAttribute('role') === 'tab' && shown(e) && shownTextOf(e).replace(/\s*\d+$/, '') === text);
+        innermost = counted;
+      }
       const el = innermost[nth];
       if (!el) throw new Error(`nothing on screen reads "${text}"${scope ? ' in the ' + scope : ''}`);
       H.clickElement(el);
@@ -521,19 +526,56 @@ export async function openBranch(browser, label, nth = 0) {
   });
 }
 
-/** Presses the space's name in the title bar's trail, which leads back to the library. */
+/** Opens the menu of the author space at the foot of the lateral and chooses «Biblioteca», which leads back to the library. */
 export function pressSpaceCrumb(browser) {
-  return eventually(() => browser.execute(() => {
-    const crumb = document.querySelector('header .level.space');
-    crumb?.click();
-    return Boolean(crumb);
-  }), Boolean, { message: 'the space level of the title bar' });
+  return chooseFromSpaceMenu(browser, 'Biblioteca');
 }
 
-/** Closes the work: the space's name in the title bar leads back to the library. */
+/** Closes the work: the author space's menu leads back to the library. */
 export async function closeWork(browser, work = 'Tidewater') {
   await pressSpaceCrumb(browser);
   return waitForLibrary(browser, work);
+}
+
+/** Chooses an entry of the author space menu at the foot of the lateral (Biblioteca, Tu voz, Guía de práctica, Ajustes). */
+export async function chooseFromSpaceMenu(browser, entry) {
+  await eventually(() => browser.execute(() => {
+    const menu = document.querySelector('#space-menu');
+    menu?.click();
+    return Boolean(menu);
+  }), Boolean, { message: 'the author space menu at the foot of the lateral' });
+  await eventually(() => page(browser, 'click', entry).then(() => true, () => false), Boolean, { message: `the «${entry}» entry of the space menu`, timeout: 5000 });
+}
+
+/** The mode of the lateral each view of the work is found in. */
+const MODE_OF = { Mapa: 'Raíces', 'Cronología': 'Raíces', 'Quién sabe qué': 'Raíces', Canon: 'Raíces', Entregas: 'Cuaderno', 'Métricas': 'Cuaderno', Decisiones: 'Cuaderno', Revisiones: 'Cuaderno', 'Dónde estamos': 'Cuaderno', Semilla: 'Raíces', Tono: 'Raíces', Escaleta: 'Ramas' };
+
+/** Opens a view of the work from the lateral, as the author does: the mode that holds it, then its entry. «Calendario» is «Entregas». */
+export async function openView(browser, name, { days = false } = {}) {
+  const entry = name === 'Calendario' ? 'Entregas' : name;
+  await page(browser, 'click', MODE_OF[entry], 'navigator');
+  await sleep(150);
+  await page(browser, 'click', entry, 'navigator');
+  // Cronología opens on the days of the story; the checks that read its parts, events and scenes in the order they are told
+  // ask for the telling, unless they come for the days.
+  if (entry === 'Cronología' && !days) {
+    await eventually(() => page(browser, 'click', 'En el relato', 'editor').then(() => true, () => false), Boolean, { message: 'the order of the telling in Cronología' });
+  }
+}
+
+/** Goes back from a view of the work to the part that was in the editor, as the author does: «Atrás» in the bar. */
+export async function backToEditor(browser, label = 'Parte (II)') {
+  await page(browser, 'click', 'Atrás', 'titleBar');
+  return eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === label, { message: `the editor showing "${label}"` });
+}
+
+/** Shows or hides the right-hand panel with the button of the title bar, whichever label it has now. */
+export async function togglePanel(browser) {
+  await browser.execute(() => {
+    const button = [...document.querySelectorAll('header button, header ki-icon-button')].find((item) => /el panel \(⌥⌘0\)/.test(item.getAttribute('aria-label') || item.getAttribute('label') || ''));
+    if (!button) throw new Error('no button for the panel in the title bar');
+    button.click();
+  });
 }
 
 /**

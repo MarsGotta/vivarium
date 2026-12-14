@@ -6,7 +6,7 @@ import { launchApp } from './app.mjs';
 import { fakeClaude } from './claude-review.mjs';
 import { FIXTURES } from './paths.mjs';
 import { makeSpace, removeSpace } from './space.mjs';
-import { eventually, openWork, page } from './ui.mjs';
+import { eventually, openWork, page, openView } from './ui.mjs';
 
 export const DOCUMENT = 'tidewater/canon/noche-de-las-luces.md';
 export const TRANSCRIPT = path.join(FIXTURES, 'canon-transcripts', 'noche-de-las-luces.html');
@@ -58,7 +58,7 @@ export function fillField(browser, label, value, scope = 'vv-canon') {
 }
 
 export async function openCanon(browser) {
-  await page(browser, 'click', 'Canon', 'titleBar');
+  await openView(browser, 'Canon');
   await eventually(() => documents(browser), (names) => names.length > 0, { message: 'the canon documents' });
 }
 

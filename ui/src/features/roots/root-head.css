@@ -1,0 +1,106 @@
+:host {
+  display: block;
+}
+
+.root-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.root-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+/* Nothing to offer (no canon lines, not obsolete): the row takes no room, so a relationship's line reaches the column's edge. */
+.root-actions:not(:has(ki-button)) {
+  display: none;
+}
+
+.root-header {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.root-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+:host-context(.new-root) .root-title, :host-context(.renamed-root) .root-title {
+  gap: 6px;
+}
+
+.root-aliases-head {
+  margin-left: auto;
+}
+
+.root-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.type-name {
+  margin: 0;
+}
+
+/* A relationship (PropRelacion): its two people span the column, with the type and state above them. */
+.relation-top .root-header, .relation-top .root-title {
+  flex: 1 1 auto;
+}
+
+.relation-top .root-title {
+  gap: 10px;
+}
+
+.root-aliases-below {
+  flex: 1 0 100%;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+input {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  width: 100%;
+  box-sizing: border-box;
+  caret-color: var(--vv-moss);
+}
+
+input::placeholder {
+  color: var(--vv-ink-3);
+  opacity: 1;
+}
+
+input:focus-visible {
+  outline: 1px solid var(--vv-moss);
+  outline-offset: 3px;
+  border-radius: var(--vv-r-sm);
+}
+
+
+.avatar-icon {
+  width: 20px;
+  height: 20px;
+}

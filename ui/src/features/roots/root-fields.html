@@ -1,24 +1,8 @@
-<dl class="root-fields" [class.template]="roots.draft()" [class.renamed]="roots.view()?.summary?.formerNames?.length">
-  <dt>{{ copy.alias }}</dt>
-  <dd class="root-aliases">
-    @if (roots.draft()) {
-      {{ copy.aliasHint }}
-    } @else {
-      @for (alias of roots.displayedAliases(); track alias) {
-        <span class="alias-chip">{{ alias }}</span>
-      }
-      @if (aliasOpen()) {
-        <form (submit)="addAlias($event, aliasInput.value)">
-          <input #aliasInput [attr.aria-label]="copy.alias" [placeholder]="copy.alias" [readOnly]="roots.busy()"
-            (keydown.escape)="closeAlias()" spellcheck="false" autocorrect="off" autocapitalize="off" required />
-        </form>
-      } @else if (roots.view()?.aliasEditable) {
-        <ki-button variant="ghost" size="xs" [disabled]="roots.busy()" (click)="openAlias()">
-          <ki-icon slot="start" name="plus" />{{ copy.addAlias }}
-        </ki-button>
-      }
-    }
-  </dd>
+<dl class="root-fields vv-fields" [class.template]="roots.draft()" [class.renamed]="roots.view()?.summary?.formerNames?.length">
+  @if (roots.draft()) {
+    <dt>{{ copy.alias }}</dt>
+    <dd class="root-aliases">{{ copy.aliasHint }}</dd>
+  }
   @if (roots.view()?.summary?.formerNames?.length) {
     <dt>{{ copy.formerNames }}</dt>
     <dd class="former-names">
@@ -30,7 +14,7 @@
   @if (roots.draft(); as draft) {
     <vv-root-draft-fields [fields]="draft.fields" />
   } @else {
-    @for (row of roots.view()?.fields; track row.field.key) {
+    @for (row of shown(); track row.field.key + ':' + (row.own ?? '')) {
       <dt>
         @if (row.field.structured && row.editable) {
           <button type="button" class="field-action" [attr.aria-label]="addLabel(row.field.label)" [disabled]="roots.busy()"
@@ -39,18 +23,26 @@
           {{ row.field.label }}
         }
       </dt>
-      <dd [class.record-list]="row.field.columns.length > 1">
-        @if (row.field.structured) {
-          <vv-root-records [field]="row" />
-        } @else if (row.editable) {
-          <textarea #field rows="1" [attr.aria-label]="row.field.label" [value]="roots.fieldText(row)" [placeholder]="row.field.hint"
-            [readOnly]="roots.busy()" (input)="roots.changeField(row.field.key, field.value)"
-            spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
-        } @else {
-          <span class="field-text">{{ row.values.join(' · ') }}</span>
+      <dd [class.record-list]="row.field.columns.length > 1 && row.own === null">
+        <vv-root-field-value [field]="row" />
+        @if (row.own === null) {
+          <vv-root-proposals [rootId]="roots.view()?.summary?.id ?? ''" [field]="row.field.key" />
         }
-        <vv-root-proposals [rootId]="roots.view()?.summary?.id ?? ''" [field]="row.field.key" />
       </dd>
     }
   }
 </dl>
+@if (!roots.draft() && hidden().length) {
+  <div class="add-field">
+    <button type="button" class="vv-chip add" [attr.aria-expanded]="menu()" (click)="menu.set(!menu())">
+      <ki-icon name="plus" />{{ copy.addField }}
+    </button>
+    @if (menu()) {
+      <div class="hidden-fields" role="group" [attr.aria-label]="copy.fieldsMenu">
+        @for (row of hidden(); track row.field.key + ':' + (row.own ?? '')) {
+          <button type="button" class="vv-chip" [disabled]="roots.busy()" (click)="reveal(row)">{{ row.field.label }}</button>
+        }
+      </div>
+    }
+  </div>
+}

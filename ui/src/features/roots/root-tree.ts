@@ -1,23 +1,76 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootGroup, RootSummary, RootType } from '../../engine/bindings';
-import type { RootTypeRows } from '../../rules/roots';
+import { type RootTypeRows, openByDefault } from '../../rules/roots';
+import { RootFolds } from '../../state/root-folds';
 import { WorkStore } from '../../state/work.store';
+import { WorkspaceViews } from '../../state/workspace-views';
+import { FitLabel } from '../../shared/fit-label';
 import { RootGroupName } from './root-group-name';
 import { RootFolder } from './root-folder';
+
+/** The roots each type lists before the rest fold into «N más». */
+const SHOWN = 4;
+
+/** Whether the list rests in the middle of another type or of the views: one of their headings stays on top. */
+function restsInOther(list: HTMLElement, group: HTMLElement): boolean {
+  if (list.scrollTop <= 0) return false;
+  const top = list.getBoundingClientRect().top;
+  return [...list.querySelectorAll<HTMLElement>('.vv-group-h, .groups > .vv-side-h')].some((heading) => {
+    const line = top + (Number.parseFloat(getComputedStyle(heading).top) || 0);
+    return !group.contains(heading) && Math.abs(heading.getBoundingClientRect().top - line) < 1;
+  });
+}
+
+/**
+ * Brings the open root's row into sight when it, or its type's heading, is out of sight, or when the list rests in the
+ * middle of another type: the list then rests with the heading right under the headings that stay on top (the search and
+ * «Fuente de la verdad»), so the type reads whole from its start; a row too far down its type rests whole at the foot (T10).
+ */
+function revealRow(row: HTMLElement): void {
+  const list = row.closest<HTMLElement>('.scroll');
+  const group = row.closest<HTMLElement>('.root-group');
+  const heading = group?.querySelector<HTMLElement>('.vv-group-h');
+  if (!list || !group || !heading) return;
+  const frame = list.getBoundingClientRect();
+  const line = frame.top + (Number.parseFloat(getComputedStyle(heading).top) || 0);
+  const box = row.getBoundingClientRect();
+  const head = heading.getBoundingClientRect();
+  const still = !restsInOther(list, group) && box.top >= line + head.height - 0.5 && box.bottom <= frame.bottom + 0.5 && head.top >= line - 0.5;
+  if (!still) list.scrollTop = Math.round(restingPlace(list, group, box.bottom - frame.bottom, line));
+  // The lateral then settles where it rests, as after any scrolling: no row half hidden, no sliver at the foot.
+  else list.dispatchEvent(new Event('scroll'));
+}
+
+/**
+ * Where the list rests: the start of the row's own type right under the headings that stay on top, or, near the end of the
+ * list where it cannot scroll that far, the start of the nearest type above it from which the row is still in sight; a
+ * row too far down its type rests whole at the foot. `below` is how far the row's foot is under the list's foot now.
+ */
+function restingPlace(list: HTMLElement, group: HTMLElement, below: number, line: number): number {
+  const most = list.scrollHeight - list.clientHeight;
+  const groups = [...list.querySelectorAll<HTMLElement>('.root-group')];
+  for (const candidate of groups.slice(0, groups.indexOf(group) + 1).reverse()) {
+    const place = list.scrollTop + candidate.getBoundingClientRect().top - line;
+    if (place <= most + 0.5 && below - (place - list.scrollTop) <= 0.5) return Math.max(0, place);
+  }
+  return list.scrollTop + below;
+}
 
 @Component({
   selector: 'vv-root-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, NgTemplateOutlet, RootGroupName, RootFolder],
+  imports: [FitLabel, KiIcon, NgTemplateOutlet, RootGroupName, RootFolder],
   templateUrl: './root-tree.html',
   styleUrl: './root-tree.css',
 })
 export class RootTree {
   readonly groups = input.required<readonly RootTypeRows[]>();
   readonly groupDraft = input<string | null>(null);
+  /** Every root shows, as when the author searches. */
+  readonly everything = input(false);
   readonly draftClosed = output<void>();
   readonly selected = output<string>();
   readonly groupCreated = output<string>();
@@ -27,9 +80,85 @@ export class RootTree {
   private readonly injector = inject(Injector);
   private readonly work = inject(WorkStore);
   protected readonly roots = this.work.roots;
+  private readonly views = inject(WorkspaceViews, { optional: true });
   protected readonly openedRootId = computed(() => this.roots.view()?.summary.id);
+  /** The root whose page is in the centre: a view or a page standing over it leaves its row unmarked (one selected row). */
+  protected readonly currentRootId = computed(() => (this.views?.centreTaken() || this.roots.notebookOpen() ? null : this.openedRootId() ?? null));
   protected readonly copy = es.roots;
   protected readonly dragging = signal<RootSummary | null>(null);
+  private readonly folds = inject(RootFolds);
+  private readonly workId = computed(() => this.work.work()?.id ?? '');
+  /** The types open in the lateral: Personajes and Relaciones the first time, then what the author left (S37). */
+  private readonly opened = computed(() => this.folds.open(this.workId(), openByDefault(this.groups())));
+
+  private readonly unfolded = signal<ReadonlySet<string>>(new Set());
+
+  constructor() {
+    // A root opened from anywhere (Quién sabe qué, the map, a mention) shows where it lives: its type opens (S19)...
+    effect(() => {
+      const id = this.currentRootId();
+      const type = id ? this.groups().find((group) => group.roots.some((root) => root.id === id) || group.groups.some((folder) => folder.roots.some((root) => root.id === id))) : undefined;
+      if (type && untracked(() => this.collapsed(type.id))) untracked(() => this.folds.set(this.workId(), type.id, true, this.opened()));
+    });
+    // ...and its row comes into sight with its type's heading, whatever was folded (T10).
+    afterRenderEffect(() => {
+      const id = this.currentRootId();
+      if (!id) return;
+      this.opened();
+      const row = this.element.nativeElement.querySelector<HTMLElement>(`.root-row[data-root="${CSS.escape(id)}"]`);
+      if (row) revealRow(row);
+    });
+  }
+
+  /** The roots a type lists: the first few, then «N más»; the one that is open always shows, and a search shows all. */
+  protected shown(group: RootTypeRows): readonly RootSummary[] {
+    if (this.everything() || this.unfolded().has(group.id) || group.roots.length <= SHOWN) return group.roots;
+    const opened = this.openedRootId();
+    return group.roots.filter((root, at) => at < SHOWN || root.id === opened);
+  }
+
+  protected hiddenCount(group: RootTypeRows): number {
+    return group.roots.length - this.shown(group).length;
+  }
+
+  protected moreLabel(group: RootTypeRows): string {
+    return fill(this.copy.moreRoots, { count: String(this.hiddenCount(group)) });
+  }
+
+  protected unfold(id: string): void {
+    this.unfolded.set(new Set([...this.unfolded(), id]));
+  }
+
+  /** Whether a type is folded; a search shows every type open, so that what it finds can be seen. */
+  protected collapsed(id: string): boolean {
+    return !this.everything() && !this.opened().has(id);
+  }
+
+  /** What a root that cannot be read says on its row. */
+  protected markOf(root: RootSummary): string | null {
+    return root.malformed ? this.copy.malformedMark : null;
+  }
+
+  protected labelOf(root: RootSummary): string | null {
+    return root.malformed ? `${root.name} · ${this.copy.malformedMark}` : null;
+  }
+
+  protected popupOf(root: RootSummary): string | null {
+    return root.malformed ? null : 'menu';
+  }
+
+  protected chevron(id: string): string {
+    return this.collapsed(id) ? 'chevron-right' : 'chevron-down';
+  }
+
+  protected toggle(id: string): void {
+    this.folds.set(this.workId(), id, this.collapsed(id), this.opened());
+  }
+
+  /** How many roots the type holds, the ones in its groups too. */
+  protected total(group: RootTypeRows): number {
+    return group.roots.length + group.groups.reduce((sum, folder) => sum + folder.roots.length, 0);
+  }
   protected readonly target = signal<string | null>(null);
   private readonly insertion = signal<{ id: string; before: boolean } | null>(null);
 

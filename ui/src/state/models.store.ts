@@ -2,7 +2,7 @@ import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import type { Model, Task } from '../engine/bindings';
 import { Engine } from '../engine/engine.service';
 
-/** The model that does each task, and the models connected now. */
+/** The model that does each task, as the space's agent settings name it (Ajustes › Modelos y salud), and the models connected now. */
 @Injectable({ providedIn: 'root' })
 export class ModelsStore {
   private readonly engine = inject(Engine);
@@ -11,10 +11,8 @@ export class ModelsStore {
     params: () => this.request(),
     loader: () => this.engine.models(),
   });
-  private readonly refusal = signal(false);
   readonly loaded = computed(() => this.settings.hasValue());
   readonly unavailable = computed(() => this.settings.error() !== undefined);
-  readonly failed = this.refusal.asReadonly();
   /** The models connected now. */
   readonly connected = computed<readonly Model[]>(() => this.settings.value()?.connected ?? []);
   readonly codexConnected = computed(() => this.connected().includes('codex'));
@@ -33,15 +31,5 @@ export class ModelsStore {
     const entry = this.settings.value()?.tasks.find((candidate) => candidate.task === task);
     const current = entry?.model;
     return (['claude', 'codex'] as const).filter((model) => model === current || entry?.offers.includes(model));
-  }
-
-  async choose(task: Task, model: Model): Promise<void> {
-    this.refusal.set(false);
-    try {
-      await this.engine.chooseModel(task, model);
-    } catch {
-      this.refusal.set(true);
-    }
-    this.refresh();
   }
 }

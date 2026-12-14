@@ -4,7 +4,8 @@
     <div class="line">
       <span class="line-label">{{ copy.folder }}</span>
       @if (folder.hasValue()) {
-        <span class="path">{{ folder.value() }}</span>
+        @let path = folder.value();
+        <span class="path" [title]="path"><span class="path-head">{{ head(path) }}</span><span class="path-tail">{{ tail(path) }}</span></span>
       }
       <ki-button variant="quaternary" size="xs" (click)="reveal()">{{ copy.reveal }}</ki-button>
     </div>

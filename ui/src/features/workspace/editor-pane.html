@@ -3,9 +3,9 @@
     <vv-version-reader [version]="version" [label]="view()?.label ?? ''" [note]="readingNote()" [busy]="editorBusy()" (back)="back()" (restore)="recover()" />
   }
   <div #scroller class="listen-scroll" (scroll)="mentions.close()">
-    @if (showTop()) {
-      <vv-editor-top class="top" [trail]="listenTrail()" [help]="listening() ? '' : branchHelp()" [actions]="showActions()" [canListen]="canStart()"
-        [canScene]="canScene()" (sceneRequested)="newScene()" [busy]="editorBusy()" (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />
+    @if (listeningTop()) {
+      <vv-editor-top class="top" [trail]="listenTrail()" [help]="''" [actions]="false" [canListen]="false"
+        [busy]="editorBusy()" />
     }
     @if (emptyTree()) {
       <vv-empty-tree [busy]="editorBusy()" [canAsk]="chat.connection.connected()" [body]="emptyBody()" [plans]="store.plans()" (create)="createFirstBranch()" (outline)="askOutline()" />
@@ -16,23 +16,24 @@
       <div class="part">
         @if (showHeading(); as current) {
           <div class="heading" [class.bare]="titleInText()" [class.preparing]="prepareContext() !== null">
-            <vv-editable-title [hidden]="titleInText()" [text]="current.label" [value]="ownTitle()" [editable]="canRename()" [save]="renameTitle" />
-            @if (badge(); as word) {
-              <ki-badge size="sm">{{ word }}</ki-badge>
+            @if (documentKind(); as kind) {
+              <vv-document-eyebrow [kind]="kind" />
             }
-            @if (!resuming()) {
-              <span class="vv-meta">{{ readingTime() }}</span>
-            }
-            <vv-point-of-view [hidden]="listening() || resuming()" />
-            <vv-planned-date [hidden]="!current.publishable || listening() || resuming()" />
-            <vv-publication-state [hidden]="!current.publishable || listening() || resuming()" />
+            <div class="title-row">
+              <vv-editable-title [hidden]="titleInText()" [text]="current.label" [value]="ownTitle()" [editable]="canRename()" [save]="renameTitle" />
+              @if (actionsShown()) {
+                <vv-editor-actions class="actions" [canListen]="canStart()" [busy]="editorBusy()"
+                  (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />
+              }
+            </div>
+            <vv-part-meta class="meta" [document]="documentKind()" [modified]="current.modifiedAt" [badge]="documentKind() ? null : badge()" [explained]="!documentKind() && badgeExplained()" [reading]="resuming() || documentKind() ? null : readingTime()" [chipsHidden]="chipsHidden()" [publishHidden]="publishHidden()" [published]="documentKind() ? null : publishedDay()" />
           </div>
-          <vv-lock-notice [hidden]="listening() || resuming() || focusedMode()" />
+          <vv-lock-notice [hidden]="chipsHidden() || focusedMode()" />
         }
         @if (prepareContext()) {
           <vv-prepare-bar [hidden]="focusedMode()" />
         }
-        <div #host class="prose-host" [hidden]="!view()"></div>
+        <div #host class="prose-host" [class.repeats-title]="repeatedTitle()" [hidden]="!view()"></div>
         @if (emptyBranch(); as card) {
           <vv-empty-branch [direction]="card.direction" (requested)="drafts.openRequest()" />
         }

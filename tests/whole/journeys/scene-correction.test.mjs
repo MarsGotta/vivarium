@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { PART_2 } from '../support/paths.mjs';
-import { ROOTS, openRoot } from '../support/roots.mjs';
+import { ROOTS, openRoot, showAllScenes } from '../support/roots.mjs';
 import { inRootActions } from '../support/root-actions.mjs';
 import { eventually } from '../support/ui.mjs';
 
@@ -25,6 +25,8 @@ const prepare = (space) => {
 
 const together = (browser) => browser.execute(() => {
   const section = document.querySelector('vv-root-together');
+  const more = section?.querySelector('.all-link');
+  if (more && more.getAttribute('aria-expanded') !== 'true') more.click();
   return section && {
     text: section.textContent.replace(/\s+/g, ' ').trim(),
     scenes: [...section.querySelectorAll('.together-scene ki-button')].map((button) => button.textContent.trim()),
@@ -33,6 +35,7 @@ const together = (browser) => browser.execute(() => {
 
 /** Opens the menu of corrections of the last scene and presses the entry with these words. */
 async function choose(browser, words) {
+  await showAllScenes(browser);
   await browser.execute(() => [...document.querySelectorAll('vv-root-together vv-together-said ki-icon-button')].at(-1).click());
   await eventually(() => browser.execute((words) => {
     const menu = [...document.querySelectorAll('vv-root-together vv-together-said ki-menu')].find((found) => found.open);

@@ -23,8 +23,12 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 </style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Métricas" hint-size="100%,52px"></dc-import>
-  <main style="height: 816px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 32px 40px 0; box-sizing: border-box;">
+  <dc-import name="BarraTitulo" crumb="Cuaderno / Métricas" acciones="ninguna" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap;">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); border-top: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" modo="cuaderno" activo="metricas" hint-size="100%,820px"></dc-import>
+    </div>
+  <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 32px 40px 0; box-sizing: border-box;">
     <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
       <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
         <div style="display: flex; flex-direction: column; gap: 6px; max-width: 640px;">
@@ -78,6 +82,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       </div>
     </div>
   </main>
+  </div>
   <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
 </div>
 </x-dc>

@@ -46,14 +46,14 @@ export function versionsCard(browser) {
   });
 }
 
-/** The rows of «Próximas entregas»: what each says, its date, and the color of its text. */
-export function deliveryRows(browser) {
-  return browser.execute(() => [...document.querySelectorAll('vv-library .upcoming-line')].map((row) => ({
-    what: row.querySelector('.upcoming-what').textContent.trim(),
-    date: row.querySelector('.vv-meta').textContent.trim(),
-    color: getComputedStyle(row.querySelector('.upcoming-what')).color,
-    dateColor: getComputedStyle(row.querySelector('.vv-meta')).color,
-  })));
+/** The «Próxima entrega prevista» line of the card of the tree in progress: what it says and how it looks, or null when it has none. */
+export function deliveryLine(browser) {
+  return browser.execute(() => {
+    const line = document.querySelector('vv-library vv-tree-card .featured .vv-work-foot .delivery');
+    if (!line) return null;
+    const css = getComputedStyle(line);
+    return { text: line.textContent.replace(/\s+/g, ' ').trim(), look: [css.color, css.fontSize, css.fontWeight, css.fontFamily].join('|') };
+  });
 }
 
 export async function waitForVersionsCard(browser) {

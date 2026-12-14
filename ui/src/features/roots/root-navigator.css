@@ -1,19 +1,46 @@
 .root-nav {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.root-nav {
-  padding-top: 8px;
-}
-
-.root-nav-head {
-  position: relative;
-  display: flex;
-  align-items: center;
   gap: 4px;
-  padding: 0 8px;
+  /* The list's very top is a place it can rest on: the search and the first heading whole, nothing scrolled. */
+  scroll-snap-align: start;
+}
+
+/* The search, as PropLateral draws it: a tinted field with no border, 28 high, that matches a name or an alias. It stays on
+   top of the list, so it is never cut, and the headings stand under it. */
+.root-nav > ki-input {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--vv-window);
+  box-shadow: 0 4px 0 var(--vv-window);
+  --ki-input-sm-height: 28px;
+  --ki-input-sm-icon-size: 14px;
+  --ki-input-sm-font-size: 12px;
+}
+
+/* Once the list scrolls under it, a line separates the search from it (PropEstados, «El lateral al desplazar»). */
+.root-nav > ki-input[data-stuck] {
+  box-shadow: 0 4px 0 var(--vv-window), 0 5px 0 var(--vv-line);
+}
+
+.root-nav > ki-input::part(field) {
+  min-block-size: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--vv-sunk);
+  box-shadow: none;
+}
+
+.root-nav > ki-input ki-icon {
+  color: var(--vv-ink-3);
+}
+
+/* «Fuente de la verdad» stays above the heading of a type that leaves the top as its type scrolls away. */
+.root-nav-head {
+  gap: 4px;
+  top: 32px;
+  z-index: 2;
 }
 
 .grow {

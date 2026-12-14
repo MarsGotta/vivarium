@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiIcon, KiTooltip } from '@kimen/angular';
+import { KiDivider, KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { PracticeStore } from '../../state/practice.store';
@@ -8,13 +8,13 @@ import { VoiceStore } from '../../state/voice.store';
 import { WorkStore } from '../../state/work.store';
 
 /**
- * The foot of the navigator, as Navegador draws it: under the author space's name, the author's voice, the
- * practice guide and the settings.
+ * The foot of the lateral, as PropLateral draws it: the author space's name, which opens a menu with the library, the author's
+ * voice, the practice guide and the settings. They belong to the space, not to the work that is open.
  */
 @Component({
   selector: 'vv-navigator-footer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiTooltip],
+  imports: [KiDivider, KiIcon, KiMenu, KiMenuItem],
   templateUrl: './navigator-footer.html',
   styleUrl: './navigator-footer.css',
 })
@@ -24,33 +24,40 @@ export class NavigatorFooter {
   private readonly voice = inject(VoiceStore);
   private readonly practice = inject(PracticeStore);
   private readonly work = inject(WorkStore);
-  protected readonly copy = es.library;
+  protected readonly copy = es.navigator;
   protected readonly label = es.navigator.footerLabel;
+  protected readonly voiceName = es.library.voice;
+  protected readonly settingsName = es.library.settings;
   protected readonly guide = es.practice.guide;
   protected readonly hint = es.practice.hint;
   protected readonly author = computed(() => {
     const status = this.space.status();
     return status?.kind === 'space' ? status.folder : '';
   });
+  /** The first letters of the space's name, as the drawing's avatar. */
+  protected readonly initials = computed(() => this.author().split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join(''));
 
-  /** The voice takes the window, so what was typed is saved first. */
-  protected async openVoice(): Promise<void> {
+  protected selected(event: Event): void {
+    const { value } = (event as CustomEvent<{ value: string }>).detail;
+    if (value === 'library') void this.openLibrary();
+    else if (value === 'voice') void this.openVoice();
+    else if (value === 'guide') void this.openGuide();
+    else if (value === 'settings') void this.engine.openSettings();
+  }
+
+  private async openLibrary(): Promise<void> {
+    await this.work.closeWork();
+  }
+
+  /** The voice opens in the centre of the workspace, with the lateral and the bar: what was typed is saved first. */
+  private async openVoice(): Promise<void> {
     if (!await this.work.flushPending()) return;
-    // The editor is built again on coming back, from what was last read: read the open branch as it is saved now.
-    const open = this.work.current();
-    if (open) await this.work.openBranch(open.id);
     await this.voice.show();
   }
 
-  /** The guide takes the window as the voice does: what was typed is saved first, and the work comes back as it was. */
-  protected async openGuide(): Promise<void> {
+  /** The guide opens in the centre too, written in the editor of every document. */
+  private async openGuide(): Promise<void> {
     if (!await this.work.flushPending()) return;
-    const open = this.work.current();
-    if (open) await this.work.openBranch(open.id);
     await this.practice.show('practiceGuide');
-  }
-
-  protected openSettings(): void {
-    void this.engine.openSettings();
   }
 }

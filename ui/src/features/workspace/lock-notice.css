@@ -2,24 +2,23 @@
   display: block;
 }
 
+/* One line, as PropEstados draws the published part: a lock, a sentence and the way to edit anyway. */
 .lock {
   display: flex;
   align-items: center;
-  gap: var(--vv-s3);
+  gap: 8px;
   margin-bottom: var(--vv-s5);
-  padding: var(--vv-s3) var(--vv-s4);
-  background: var(--vv-raised);
-  border: 1px solid var(--vv-line);
-  border-radius: 12px;
-  font-size: var(--vv-text-ui);
-  line-height: 20px;
+  padding: 8px 12px;
+  background: var(--vv-panel);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--vv-ink-2);
 }
 
 .lock ki-icon {
   flex: none;
-  width: var(--vv-s4);
-  height: var(--vv-s4);
-  color: var(--vv-ink-3);
+  width: 14px;
+  height: 14px;
 }
 
 .lock-text {
@@ -27,6 +26,22 @@
   min-width: 0;
 }
 
-.lock-text strong {
-  font-weight: 600;
+.link {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--vv-moss);
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--vv-moss-ink);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+  border-radius: 4px;
 }

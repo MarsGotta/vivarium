@@ -37,7 +37,7 @@
 }
 
 .text {
-  margin: 0;
+  gap: 10px;
   font-family: var(--vv-font-prose);
   font-size: 17px;
   line-height: 28px;

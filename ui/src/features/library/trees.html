@@ -1,0 +1,17 @@
+@if (featured(); as current) {
+  <p class="vv-meta section">{{ copy.continueHeading }}</p>
+  <vv-tree-card [work]="current" [path]="path()" [featured]="true" (opened)="opened.emit(current.id)" />
+}
+<div class="trees">
+  <p class="vv-meta section">{{ copy.trees }}</p>
+  <ki-tooltip [label]="help.tree" placement="top">
+    <ki-icon-button variant="quaternary" size="xs" [label]="help.treeLabel"><ki-icon name="circle-help" /></ki-icon-button>
+  </ki-tooltip>
+</div>
+<div class="grid">
+  @for (work of others(); track work.id) {
+    <vv-tree-card [work]="work" [path]="path()" [locateError]="locationError() === work.id"
+      (opened)="opened.emit(work.id)" (forgotten)="forgotten.emit(work.id)" (located)="located.emit(work.id)" />
+  }
+  <button type="button" class="vv-work bring-in" (click)="migration.start()"><ki-icon name="plus" aria-hidden="true" />{{ copy.bringIn }}</button>
+</div>

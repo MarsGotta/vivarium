@@ -5,6 +5,15 @@
   min-height: 0;
 }
 
+:host(.framed) {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+:host(.framed) main {
+  border-top: 0;
+}
+
 .bar {
   flex: none;
   min-height: 52px;
@@ -116,4 +125,24 @@ h1 {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* fix pass: write — the two pages about the author's own rules, as two quiet links at the foot of her voice (S16). */
+.also {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-bottom: var(--vv-s8);
+  font-size: var(--vv-text-ui);
+  color: var(--vv-ink-3);
+}
+
+.also a {
+  color: var(--vv-moss);
+  text-decoration: none;
+}
+
+.also a:hover {
+  color: var(--vv-moss-ink);
 }

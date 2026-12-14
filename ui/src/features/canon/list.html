@@ -1,23 +1,24 @@
-<div class="list">
-  <p class="vv-eyebrow">{{ copy.documents }}</p>
-  <ul [attr.aria-label]="copy.documentsList">
-    @for (document of documents(); track document.id) {
-      <li>
-        <button type="button" class="document" [attr.aria-current]="document.id === opened() ? 'page' : null"
-          (click)="open.emit(document.id)">
-          <span class="title">{{ document.title }}</span>
-          <span class="vv-meta">{{ count(document) }}</span>
-          @if (document.proposed) { <span class="vv-meta proposed">{{ proposed(document) }}</span> }
-        </button>
-      </li>
-    }
-  </ul>
+<nav class="list" [attr.aria-label]="copy.documentsList">
+  @for (group of groups(); track group.label) {
+    <p class="vv-eyebrow">{{ group.label }}</p>
+    <ul>
+      @for (item of group.items; track item.document.id) {
+        <li>
+          <button type="button" class="vv-row document" [attr.aria-current]="item.document.id === opened() ? 'page' : null"
+            [attr.title]="count(item.document)" (click)="open.emit(item.document.id)">
+            <span class="title">{{ item.name.row }}</span>
+            <span class="vv-row-meta share">{{ share(item.document) }}</span>
+          </button>
+          @if (item.document.proposed) { <span class="vv-meta proposed">{{ proposed(item.document) }}</span> }
+        </li>
+      }
+    </ul>
+  }
   <div class="import">
+    <p class="vv-meta">{{ copy.localOnly }}</p>
     <input #file class="file" type="file" accept=".html,.htm,.txt,.md,.markdown" [attr.aria-label]="copy.import" (change)="pick(file)" />
-    <ki-button variant="secondary" size="sm" (click)="file.click()"><ki-icon slot="start" name="file-up" />{{ copy.import }}</ki-button>
-    <span class="vv-meta">{{ copy.importHint }}</span>
+    <ki-button variant="quaternary" size="sm" (click)="file.click()"><ki-icon slot="start" name="plus" />{{ copy.import }}</ki-button>
     @if (notice()) { <span class="vv-meta" role="status">{{ notice() }}</span> }
     @if (failed()) { <span class="vv-meta" role="status">{{ copy.importFailed }}</span> }
   </div>
-  <p class="vv-meta">{{ copy.localOnly }}</p>
-</div>
+</nav>

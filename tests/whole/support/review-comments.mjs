@@ -44,3 +44,9 @@ export async function openComments(browser) {
 export function commentHighlights(browser) {
   return browser.execute(() => [...document.querySelectorAll('.ProseMirror .vv-leaf')].map((mark) => mark.textContent));
 }
+
+/** Presses «Comentarios» in the panel, giving the panel back to the chat first when something else (the versions) holds it. */
+export async function clickComments(browser) {
+  if ((await page(browser, 'find', 'Volver al chat', 'panel')).length) await page(browser, 'click', 'Volver al chat', 'panel');
+  await page(browser, 'click', 'Comentarios', 'panel');
+}

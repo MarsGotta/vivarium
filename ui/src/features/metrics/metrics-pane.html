@@ -24,6 +24,10 @@
         <ki-empty-state class="nothing" icon-name="chart-column" [heading]="copy.nothingTitle" role="status">{{ copy.nothingDetail }}</ki-empty-state>
       } @else if (store.view() === 'roots') {
         <vv-metric-cards view="roots" [report]="data" [rows]="rows()" />
+        <div class="legend">
+          <span><span class="dot" data-presence="published"></span>{{ copy.published }}</span>
+          <span><span class="dot" data-presence="draft"></span>{{ copy.draft }}</span>
+        </div>
         <div class="table" role="table" [attr.aria-label]="copy.table">
           <div class="table-row headings" role="row">
             <span role="columnheader">{{ copy.root }}</span>
@@ -50,10 +54,6 @@
           } @empty {
             <p class="empty">{{ copy.noRoots }}</p>
           }
-        </div>
-        <div class="legend">
-          <span><span class="dot" data-presence="published"></span>{{ copy.published }}</span>
-          <span><span class="dot" data-presence="draft"></span>{{ copy.draft }}</span>
         </div>
       } @else {
         <div class="table" role="table" [attr.aria-label]="craftTitle()">

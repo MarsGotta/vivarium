@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { MentionRow, RootMentions as Report } from '../../engine/bindings';
+import { mentionTally, placesLine } from '../../rules/connections';
 import { CommentsStore } from '../../state/comments.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -27,15 +28,26 @@ export class RootMentions {
   readonly addAlias = output<void>();
 
   protected readonly empty = computed(() => fill(this.copy.empty, { name: this.name() }));
+  /** One row for each sentence: a sentence that names the root twice is shown once (fix pass S47). */
+  protected readonly rows = computed(() => {
+    const seen = new Set<string>();
+    return (this.data()?.rows ?? []).filter((row) => {
+      const key = `${row.branchId}\u0000${row.paragraph}\u0000${row.sentence}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  });
+  private readonly shortOf = computed(() => new Map((this.work.work()?.nodes ?? []).map((node) => [node.id, node.short] as const)));
   protected readonly summary = computed(() => {
     const data = this.data();
     if (!data) return '';
     if (this.renamed()) return this.renamedSummary(data);
-    const template = data.ungrouped ? this.copy.mixed : this.copy.summary;
-    return fill(data.groups ? template : this.copy.ungrouped, {
-      count: String(data.rows.length),
-      groups: String(data.groups),
-      level: data.groups === 1 ? data.noun : data.plural,
+    // The same tally the column of connections says, over the same chapters: one count for the whole page.
+    const tally = mentionTally(this.work.work()?.nodes ?? [], data.rows.map((row) => row.branchId), es.roots.connections.plan);
+    return fill(tally.places.length ? this.copy.summary : this.copy.ungrouped, {
+      count: String(tally.count),
+      places: placesLine(tally.places, es.roots.connections.and),
     });
   });
 
@@ -51,6 +63,11 @@ export class RootMentions {
       names.push(fill(es.roots.formerPending, { count: String(count), name }));
     }
     return names.join(', ');
+  }
+
+  /** Where a mention is, in short («18 · Anya (III)», «Víspera · Melanie»), so the place never wraps. */
+  protected where(row: MentionRow): string {
+    return this.shortOf().get(row.branchId) ?? row.location;
   }
 
   protected open(event: Event, row: MentionRow): void {

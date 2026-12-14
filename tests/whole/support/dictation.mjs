@@ -9,6 +9,7 @@ import path from 'node:path';
 import { launchApp } from './app.mjs';
 import { makeSpace } from './space.mjs';
 import { eventually, openBranch, openWork, page } from './ui.mjs';
+import { openConnectionsScreen } from './settings.mjs';
 
 export const WORDS = 'Esto lo dicté sin teclado.';
 export const BUTTON = 'Dictar';
@@ -135,7 +136,7 @@ export function pressShortcut(browser) {
 }
 
 export async function openConnections(browser) {
-  await page(browser, 'click', 'Conexiones');
+  await openConnectionsScreen(browser);
   await eventually(() => cardText(browser), (text) => text.length > 0, { message: 'the dictation card' });
 }
 

@@ -1,6 +1,10 @@
 <div class="root-nav">
-  <div class="root-nav-head">
-    <span class="vv-meta">{{ copy.heading }}</span>
+  <ki-input type="search" size="sm" labelHidden [attr.label]="copy.search" [label]="copy.search" [placeholder]="copy.searchHint" (input)="search($event)">
+    <ki-icon slot="start" name="search" />
+  </ki-input>
+  <ng-content select="[before]" />
+  <div class="root-nav-head vv-side-h">
+    <span>{{ copy.heading }}</span>
     <ki-tooltip [label]="copy.definition" placement="bottom">
       <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
     </ki-tooltip>
@@ -30,9 +34,6 @@
       </div>
     }
   </div>
-  <ki-input type="search" size="sm" [attr.label]="copy.search" [label]="copy.search" [placeholder]="copy.searchHint" (input)="search($event)">
-    <ki-icon slot="start" name="search" />
-  </ki-input>
   @if (roots.catalogue.isLoading()) {
     <p class="vv-meta" role="status">{{ copy.loading }}</p>
   } @else if (roots.catalogue.error()) {
@@ -43,7 +44,7 @@
   @if (issue(); as text) {
     <p class="vv-meta" role="status">{{ text }}</p>
   }
-  <vv-root-tree [groups]="groups()" [groupDraft]="groupDraft()" (selected)="open($event)" (groupCreated)="newGroup($event)"
+  <vv-root-tree [groups]="groups()" [everything]="query() !== ''" [groupDraft]="groupDraft()" (selected)="open($event)" (groupCreated)="newGroup($event)"
     (draftClosed)="groupDraft.set(null)" (template)="prepare($event.kind, $event.groupId)" (menu)="rootMenu($event.root, $event.trigger)" />
 </div>
 @if (context(); as item) {

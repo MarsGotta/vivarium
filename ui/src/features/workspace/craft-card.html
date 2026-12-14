@@ -1,30 +1,15 @@
 @if (craft()) {
   <div class="craft">
     <div class="craft-head">
-      <span class="craft-title">{{ copy.craft }}</span>
+      <h3 class="craft-title">{{ copy.craft }}</h3>
       <a href="#oficio" class="craft-more" (click)="openCraft($event)">{{ copy.craftMore }}</a>
     </div>
-    <div class="craft-grid">
-      <div class="craft-cell">
-        <span class="vv-meta">{{ copy.rhythm }}</span>
-        <span class="rhythm" role="img" [attr.aria-label]="barsLabel()">
-          @for (height of bars(); track $index) {
-            <span class="bar" [style.height.px]="height"></span>
-          }
-        </span>
-      </div>
-      <div class="craft-cell">
-        <span class="vv-meta">{{ copy.dialogue }}</span>
-        <span>{{ craft()?.dialogue }} %</span>
-        <span class="track" aria-hidden="true"><span class="fill" [style.width.%]="craft()?.dialogue"></span></span>
-      </div>
-      <div class="craft-cell">
-        <span class="vv-meta">{{ copy.repeats }}</span>
-        @for (repeat of repeats(); track repeat) {
-          <span>{{ repeat }}</span>
-        }
-      </div>
-    </div>
+    <span class="rhythm" role="img" [attr.aria-label]="barsLabel()">
+      @for (height of bars(); track $index) {
+        <span class="bar" [style.height.%]="height"></span>
+      }
+    </span>
+    <p class="vv-meta line">{{ line() }}</p>
     <vv-style-findings />
   </div>
 }

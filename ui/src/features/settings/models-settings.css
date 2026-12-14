@@ -2,25 +2,26 @@
   display: block;
 }
 
-/* The panel as Ajustes.dc.html draws it: a 22 point title, then each section 32 points apart. */
+/* The panel as Ajustes.dc.html draws it: the title every section of Ajustes has, then each section 32 points apart. */
+/* Compact enough that «Salud del proyecto» and its line show when the section opens. */
 .models {
   max-width: 760px;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 20px;
 }
 
 h1 {
   margin: 0;
-  font-size: var(--vv-text-xl);
-  line-height: 30px;
+  font-size: var(--vv-text-lg);
+  line-height: 20px;
   font-weight: 600;
 }
 
 section {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
 }
 
 .head {
@@ -35,10 +36,25 @@ h2 {
   font-weight: 600;
 }
 
-.grid {
+/* A task's row: its name and what it covers, then the model and the effort, each select wide enough for its longest value
+   and its whole label. */
+.task {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 20px;
+  grid-template-columns: minmax(0, 1fr) 220px 232px;
+  align-items: center;
+  gap: 16px;
+  line-height: 20px;
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
 }
 
 .polish {

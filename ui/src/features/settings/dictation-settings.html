@@ -26,6 +26,11 @@
     </div>
     @if (model.kind === 'ready') {
       <vv-dictation-language />
+    } @else {
+      <div class="line">
+        <span class="grow">{{ copy.settings.language }}</span>
+        <span>{{ languageName() }}</span>
+      </div>
     }
   }
   <span class="vv-meta">{{ copy.settings.note }}</span>

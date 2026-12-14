@@ -83,6 +83,19 @@ The rules are in `.agents/skills/vivarium-architecture`.
 
 - **Decisions are not roots; the work has a «Cuaderno»** (2026-12-12). Roots are what the text names. What the author decided, what each character knows and the notes on revisions are the work's working memory, kept in a separate section named «Cuaderno», for every kind of writing: «Decisiones» and «Revisiones» always, plus what the kit adds (narrative adds «Quién sabe qué»). Entries are Markdown under `notebook/<kind>/`; decisions kept as roots under `roots/decisions/` are read as notebook decisions and never move. The Cuaderno is the last of the fixed documents of the navigator. Retired phrases, propagation and Comprobar work for both places. A list of retired phrases is brought in by kind: an explicit `tipo` wins, otherwise the words of the reason decide, and the rest are decisions. Who knows what stays declared on the secrets (roots) that are named in the text; the Cuaderno shows it and opens each secret to edit it there. Decided by the product owner; the scenarios are `notebook-1` to `notebook-7`, marked @assumed for the choices made.
 
+## Decided 13 December
+
+Taken after reviewing the app with the screenshots of that day (the December proposal, canvas page 8). Where they contradict an older note in this file, they win, with two exceptions that stay as they were: the `--vv-ink-3` value (an approved contrast fix) and the Apache-2.0 license.
+
+- **Navigation.** The lateral has three modes, «Ramas», «Raíces» and «Cuaderno», and it never goes away: the views (map, timeline, canon, deliveries, metrics) open in the centre beside it. The bar carries only the actions of what is open, always with text; the destinations live in the lateral. The author's voice, the practice guide and the settings move to the menu of the author space at the foot of the lateral, together with the library. This replaces the 2026-12-11 note that the navigator lists the work's documents at its top: Semilla and Tono are in «Raíces», «Escaleta» heads «Ramas» and «Dónde estamos» is in «Cuaderno».
+- **Panel.** Chat and Comentarios. Comprobar, Versiones and the detail of the map take the panel for a while; Preparar stops being a tab and lives only as the card above the text, folded to one line. The panel is 340 points wide and folds by itself only below 1200 points. This replaces the 2026-12-11 note that Versiones is a tab of the panel.
+- **One source.** «Quién sabe qué» is calculated from the Secretos and seen in «Raíces»; it stops being a section of the Cuaderno. The fields of a root live only in its card.
+- **New screens.** The Cuaderno, the Cronología and the Canon enter v1 with a fixed place (P16 to P18).
+- **Calm.** No fixed counters anywhere in the shell: misspellings show only for the open part, and health only appears, as a dot, when something asks to be put right. Having no AI is a neutral state, never red («Escribes sin IA»). The only red is on the action that deletes. What is selected is marked in moss or raised, never filled with ink; ink fills only the main action, one per screen.
+- **Other rules of the proposal.** The text column is 640 points wide in every state. Dates are short and in Spanish («dom 13 dic»). Dialogs show the window behind them under a translucent veil. The «/» menu opens under the line where the author types. The continuity check leaves out the author's `redes/` and `marca/` folders. No Markdown is shown as such: it is read in every list and panel.
+
+The scenarios are E59 «El lateral no se va» and E60 «Escribir sin IA en calma».
+
 ## Repository and development
 
 - **Open source.** Everything in the repository is in English: code, documentation, commits, briefs and scenarios. The product's UI ships in Spanish.

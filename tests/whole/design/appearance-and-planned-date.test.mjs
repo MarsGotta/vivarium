@@ -9,7 +9,8 @@ import { makeSpace, removeSpace } from '../support/space.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
 
 const BRANCH_DATE = 'button[aria-label^="Entrega prevista:"]';
-const DELIVERY = 'ki-card [slot="footer"] span:has(ki-icon[name="calendar"])';
+// PropBiblioteca: the delivery is the last line of the card's quiet footer, a short date with no icon.
+const DELIVERY = '.vv-work-foot span:last-child';
 const THEME = '[role="group"][aria-label="Tema"]';
 
 function styles(selector) {
@@ -135,7 +136,9 @@ for (const appearance of ['light', 'dark']) {
     await sizeViewport(browser, 1440, 900);
     await waitForLibrary(browser);
     const library = (await renderer.render(`${prefix}Biblioteca`)).page;
-    assert.deepEqual(await browser.execute(styles, DELIVERY), await library.evaluate(styles, DELIVERY));
+    // The artboard's example date is its own: what is compared is how the line is set.
+    const setLike = (found) => found.map(({ text, ...rest }) => ({ ...rest, shown: text.startsWith('Próxima entrega prevista: ') }));
+    assert.deepEqual(setLike(await browser.execute(styles, DELIVERY)), setLike(await library.evaluate(styles, DELIVERY)).slice(0, 1));
     await checkContrast(browser, 'the library', ['Biblioteca', 'Tidewater', LIBRARY_DATE]);
 
     await openSettings(browser);
@@ -178,7 +181,8 @@ for (const appearance of ['light', 'dark']) {
       const picker = field.getBoundingClientRect();
       const visible = (selector) => document.querySelector(selector).getBoundingClientRect().width > 0;
       return {
-        panels: visible('vv-navigator nav') && visible('vv-panel aside'),
+        // Below 1200 points the panel folds by itself (PropModelo); the lateral stays.
+        panels: visible('vv-navigator nav') && !visible('vv-panel aside'),
         inWindow: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight,
         picker: document.elementFromPoint(picker.right - 10, picker.top + picker.height / 2) === field,
       };

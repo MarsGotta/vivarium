@@ -1,8 +1,9 @@
-import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
+import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, output, resource, signal, type TemplateRef, untracked, viewChild } from '@angular/core';
 import { KiButton, KiEmptyState, KiIcon, KiIconButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
-import type { MapView } from '../../engine/bindings';
+import type { MapView, RootSummary, RootType } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { MapPanel } from '../../state/map-panel';
 import { WorkStore } from '../../state/work.store';
 import { MapControls } from './controls';
 import { MapAlone } from './alone';
@@ -12,13 +13,17 @@ import { MapGraph } from './graph';
 import { MapEdgePanel, type SuggestionEnds } from './edge-panel';
 import { MapKnowledge } from './knowledge';
 import { MapLink, type NewLink } from './link';
-import { edgeKey, mapLayout, neighbours, type MapLayout, type PlacedEdge, type PlacedNode, rootConnections } from './layout';
+import { aroundRoots, edgeKey, isRelation, mapLayout, type MapMode, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
 
 const ORIGIN = { x: 0, y: 0, scale: 1 };
 /** How far the map may be zoomed out: a whole space's roots fit in the window before the nodes are unreadable. */
 const MIN_SCALE = 0.2;
+/** The least a map is shrunk to when it opens: its 12 px names stay readable, and what does not fit is reached by panning. */
+const LEGIBLE = 0.9;
 /** The air kept between the nodes and the edges of the map, and around the panels that float over it. */
 const MARGIN = 24;
+/** The legend and the zoom have their own band under the map, so the room below the drawing is only its margin. */
+const BELOW = 0;
 /** The size the graph is drawn at before the camera moves and scales it (see work-map.css). */
 const GRAPH = { width: 1440, height: 816 };
 /** The room the panel that asks for the words of a new line needs: its width, and about its height with its words and buttons. */
@@ -41,36 +46,74 @@ export class WorkMap {
 
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
+  private readonly panel = inject(MapPanel);
   private readonly group = signal<string | null>(null);
   private readonly lastGroup = signal<string | null>(null);
   protected readonly filters = signal(new Map<string, boolean>());
-  /** Whether the lines the scenes suggest are drawn. */
-  protected readonly suggestions = signal(true);
+  /** Whether the lines the scenes suggest are drawn: off until the author asks (PropMapa). */
+  protected readonly suggestions = signal(false);
+  /** The ring whose «N más» the author opened, listed in the panel. */
+  protected readonly moreRing = signal<MoreChip['ring'] | null>(null);
   /** The line whose panel is open, by its key. */
   private readonly edgeKeyChosen = signal<string | null>(null);
   /** A new line being asked for its words: where it starts and goes (the end may still be open), and where the panel sits. */
   protected readonly linking = signal<{ readonly from: string; readonly to: string | null; readonly x: number; readonly y: number } | null>(null);
   protected readonly linkBusy = signal(false);
   protected readonly linkFailed = signal(false);
-  private readonly selection = signal<string | null>(null);
+  protected readonly selection = signal<string | null>(null);
   /** The root whose neighbours alone are drawn, from the node menu. */
   protected readonly only = signal<string | null>(null);
+  /** What the map draws: what is around a root, one chapter, or everything. */
+  protected readonly mode = signal<MapMode>('around');
+  /** The root «Alrededor de» is around. */
+  protected readonly centreId = signal<string | null>(null);
   private readonly requested = effect(() => {
     const request = this.work.mapRequest();
     if (!request) return;
     this.work.mapRequest.set(null);
     this.selection.set(request.root);
-    this.only.set(request.only ? request.root : null);
+    this.around(request.root);
+  });
+  /** Opening the map with no root asked for: around the root the author last opened, or else the work's first character, chosen. */
+  private readonly starting = effect(() => {
+    const view = this.view();
+    if (!view || untracked(this.centreId) !== null || untracked(this.mode) !== 'around') return;
+    const first = untracked(() => this.firstCentre(view));
+    if (!first) return;
+    this.centreId.set(first);
+    this.only.set(first);
+    this.selection.set(first);
+  });
+  private readonly detailTemplate = viewChild<TemplateRef<unknown>>('panelDetail');
+  /** The detail of what is chosen takes the shell's panel; it gives it back when nothing is chosen. */
+  private readonly hasDetail = computed(() => Boolean(this.chosenEdge() || this.linkEnds() || this.knowledgeRoot() || this.moreShown() || (this.general() && this.selected())));
+  private readonly publishDetail = effect(() => {
+    const template = this.hasDetail() ? this.detailTemplate() : null;
+    untracked(() => this.panel.detail.set(template ?? null));
   });
   /** The root whose knowledge chapter by chapter the author asked to see, from the node menu. */
   protected readonly knowledgeRoot = signal<{ readonly id: string; readonly name: string } | null>(null);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** The room the map has at its usual size, without its margins and the legend and zoom below: «Todo» packs to fit it. */
+  private readonly room = signal<{ width: number; height: number } | undefined>(undefined);
+  private readonly measuring = (() => {
+    const watch = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) this.room.set({ width: Math.round(width - 2 * MARGIN), height: Math.round(height - MARGIN - BELOW) });
+    });
+    inject(DestroyRef).onDestroy(() => watch.disconnect());
+    afterNextRender(() => {
+      const map = this.host.nativeElement.querySelector<HTMLElement>('.map');
+      if (map) watch.observe(map);
+    });
+  })();
   private readonly camera = signal(ORIGIN);
   /** What the camera was last fitted to: a map is fitted when it opens and when its scope changes, not when a filter moves a node. */
   private fitted = '';
   private readonly fitting = afterRenderEffect(() => {
     const nodes = this.layout()?.nodes.length ?? 0;
-    const key = `${this.workId()}|${this.group()}|${this.only()}`;
+    const room = this.room();
+    const key = `${this.workId()}|${this.mode()}|${this.group()}|${this.only()}|${room?.width}x${room?.height}`;
     if (!nodes || this.fitted === key) return;
     this.fitted = key;
     this.fit();
@@ -91,20 +134,71 @@ export class WorkMap {
     source: () => this.graph.hasValue() ? this.graph.value() : null,
     computation: (next, previous) => next ?? previous?.value ?? null,
   });
+  /** Where the author left off, the part the library says «Sigues en»: «Un capítulo» opens on its chapter when no part is open. */
+  private readonly resume = resource({
+    params: () => ({ work: this.workId() }),
+    loader: ({ params }) => this.engine.resume(params.work),
+  });
+  /**
+   * The chapter «Un capítulo» draws: the one last chosen, else the chapter of the part in progress (the open part, else «Sigues
+   * en»), as the chronology marks it (fix pass T15), else the engine's suggestion.
+   */
   protected readonly groupOption = computed(() => {
     const view = this.view();
-    return view?.groups.find((option) => option.id === this.lastGroup())
-      ?? view?.groups.find((option) => option.id === view.suggestedGroup);
+    if (!view) return undefined;
+    const followed = this.resume.hasValue() ? this.resume.value().follow?.branchId ?? null : null;
+    const inProgress = this.chapterOf(view, this.current()) ?? this.chapterOf(view, followed);
+    return view.groups.find((option) => option.id === this.lastGroup())
+      ?? inProgress
+      ?? view.groups.find((option) => option.id === view.suggestedGroup);
   });
   protected readonly general = computed(() => this.group() === null);
   protected readonly layout = computed(() => {
     const view = this.view();
     if (view?.groupId !== this.group() || this.graph.error()) return null;
-    const only = this.only();
-    return mapLayout(only ? neighbours(view, only) : view, this.filters(), this.suggestions());
+    const centre = this.mode() === 'around' ? this.centreId() : null;
+    return mapLayout(view, this.filters(), { mode: this.mode(), suggestions: this.suggestions(), centre, room: this.room() });
   });
   protected readonly chosenEdge = computed(() => this.layout()?.edges.find((placed) => edgeKey(placed.edge) === this.edgeKeyChosen()));
   protected readonly roots = computed(() => (this.view()?.nodes ?? []).map(({ root }) => root));
+  protected readonly centre = computed(() => this.roots().find((root) => root.id === this.centreId()) ?? null);
+  /** What «Alrededor de» draws, in a sentence: «Alrededor de Nora: 5 personas, 2 lugares y 1 secreto. «Todo» las dibuja todas.» */
+  protected readonly aroundSummary = computed(() => {
+    const centre = this.centre();
+    const layout = this.layout();
+    if (this.mode() !== 'around' || !centre || !layout) return '';
+    const view = this.view();
+    const around = view ? aroundRoots(view, this.filters(), this.suggestions(), centre.id) : [];
+    const list = describeAround(centre.id, around, view?.types ?? [], this.copy.nothingAround);
+    return fill(this.copy.aroundSummary, { name: centre.name, list });
+  });
+  /** The types the drawing holds a root of, so that a type chip with nothing drawn does not look active. */
+  protected readonly drawnTypes = computed(() => {
+    const layout = this.layout();
+    const roots = [...(layout?.nodes ?? []).map(({ node }) => node.root), ...(layout?.more ?? []).flatMap((chip) => chip.roots)];
+    return new Set(roots.map((root) => root.typeId));
+  });
+  /** The kinds of line the drawing holds, so that the legend names only what is drawn. */
+  protected readonly looks = computed(() => {
+    const edges = this.layout()?.edges ?? [];
+    return {
+      relation: edges.some(({ edge }) => isRelation(edge) && edge.kind !== 'labelled'),
+      suggested: edges.some(({ edge }) => edge.kind === 'suggested'),
+      link: edges.some(({ edge }) => edge.kind !== 'suggested' && (!isRelation(edge) || edge.kind === 'labelled')),
+    };
+  });
+  /** What «Un capítulo» draws, said over the legend. */
+  protected readonly chapterHint = computed(() => {
+    const level = this.view()?.groupLevel;
+    return this.mode() === 'chapter' && level ? fill(agree(this.copy.scopeHint, level.gender), { level: level.noun }) : '';
+  });
+  /** The roots a ring had no room for, listed in the panel when its «N más» is pressed. */
+  protected readonly moreShown = computed(() => {
+    const ring = this.moreRing();
+    const chip = this.layout()?.more.find((item) => item.ring === ring);
+    const centre = this.centre();
+    return chip && centre ? { title: fill(this.copy.moreTitle, { name: centre.name }), count: fill(this.copy.moreChip, { count: String(chip.roots.length) }), roots: chip.roots } : null;
+  });
   protected readonly canRelate = computed(() => this.view()?.types.some((kind) => kind.relation) ?? false);
   protected readonly linkEnds = computed(() => {
     const link = this.linking();
@@ -132,6 +226,7 @@ export class WorkMap {
 
   private async listenForChanges(): Promise<void> {
     const destroy = inject(DestroyRef);
+    destroy.onDestroy(() => this.panel.detail.set(null));
     const stop = await this.engine.onGraphChanged((work) => {
       if (!destroy.destroyed && work === this.workId()) this.revision.update((value) => value + 1);
     }).catch(() => undefined);
@@ -156,8 +251,66 @@ export class WorkMap {
   }
 
   protected showOnly(id: string): void {
+    this.moreRing.set(null);
     this.selection.set(id);
+    this.around(id);
+  }
+
+  protected showMore(ring: MoreChip['ring']): void {
+    this.edgeKeyChosen.set(null);
+    this.moreRing.set(ring);
+  }
+
+  /** «Alrededor de»: the root and what is joined to it, with nothing else drawn. */
+  private around(id: string): void {
+    this.mode.set('around');
+    this.centreId.set(id);
+    this.showScope(null);
     this.only.set(id);
+  }
+
+  /** The chapter a part sits in, as the map lists them: the part's own branch or the nearest one above it. */
+  private chapterOf(view: MapView, partId: string | null): MapView['groups'][number] | undefined {
+    const nodes = new Map((this.work.work()?.nodes ?? []).map((node) => [node.id, node.parentId] as const));
+    for (let id: string | null | undefined = partId; id; id = nodes.get(id)) {
+      const group = view.groups.find((option) => option.id === id);
+      if (group) return group;
+    }
+    return undefined;
+  }
+
+  /** The character the author last opened when the map has it (never a secret or a place), else the work's first character. */
+  private firstCentre(view: MapView): string | null {
+    const open = this.work.roots.view()?.summary.id;
+    const people = new Set(view.types.filter((kind) => kind.relationMember).map((kind) => kind.id));
+    const character = view.nodes.find(({ root }) => root.id === open && people.has(root.typeId));
+    return character ? character.root.id : firstCharacter(view);
+  }
+
+  protected chooseMode(mode: MapMode): void {
+    this.moreRing.set(null);
+    if (mode === 'around') {
+      const view = this.view();
+      const centre = this.centreId() ?? (view ? this.firstCentre(view) : null);
+      if (centre) this.around(centre);
+      else {
+        this.mode.set('around');
+        this.showScope(null);
+      }
+    } else if (mode === 'all') {
+      this.mode.set('all');
+      this.showScope(null);
+    } else {
+      this.mode.set('chapter');
+      const group = this.groupOption();
+      if (group) this.showScope(group.id);
+    }
+  }
+
+  /** A chapter chosen in its list: the map is of that chapter then. */
+  protected chooseScope(id: string): void {
+    this.mode.set('chapter');
+    this.showScope(id);
   }
 
   protected edgeKeyOf(placed: PlacedEdge | undefined): string | null {
@@ -166,6 +319,7 @@ export class WorkMap {
 
   protected chooseEdge(placed: PlacedEdge): void {
     this.linking.set(null);
+    this.moreRing.set(null);
     this.edgeKeyChosen.set(edgeKey(placed.edge));
   }
 
@@ -226,10 +380,6 @@ export class WorkMap {
     this.revision.update((value) => value + 1);
   }
 
-  protected newRelation(): void {
-    this.work.roots.dialog.set({ kind: 'relation', first: null, open: false });
-  }
-
   protected relate(id: string): void {
     this.work.roots.dialog.set({ kind: 'relation', first: id, open: false });
   }
@@ -242,7 +392,7 @@ export class WorkMap {
   /** A chapter chosen in the knowledge list opens that chapter's map. */
   protected showChapter(id: string): void {
     this.knowledgeRoot.set(null);
-    this.showScope(id);
+    this.chooseScope(id);
   }
 
   /** The root alone on the map, with nothing drawn to it: the words that say so, and the way to add a relation. */
@@ -262,26 +412,33 @@ export class WorkMap {
     this.selection.set(id);
   }
 
-  protected summary(root: PlacedNode): string {
+  /** What the root is joined to, counted by type as «Alrededor de» would draw it: «7 personajes · 4 secretos». */
+  protected connections(root: PlacedNode): string {
+    const view = this.view();
+    if (!view) return '';
+    const counts = new Map<string, number>();
+    for (const other of aroundRoots(view, this.filters(), this.suggestions(), root.node.root.id)) counts.set(other.typeId, (counts.get(other.typeId) ?? 0) + 1);
+    return view.types.flatMap((kind) => {
+      const total = counts.get(kind.id);
+      return total ? [`${total} ${(total === 1 ? kind.label : kind.plural).toLocaleLowerCase('es')}`] : [];
+    }).join(' · ');
+  }
+
+  /** What the root knows, short: «Las pastillas y 3 más». */
+  protected knows(root: PlacedNode): string {
     const facts = root.node.facts.filter((fact) => fact.state === 'known');
-    const names = facts.map((fact) => fact.name).join(', ');
-    return names ? fill(this.copy.knowsSummary, { roots: names }) : '';
+    if (!facts.length) return '';
+    return facts.length === 1 ? facts[0].name : fill(this.copy.knowsShort, { first: facts[0].name, count: String(facts.length - 1) });
   }
 
-  protected connections(root: PlacedNode, layout: MapLayout): string {
-    return rootConnections(root, layout, this.view()?.types ?? []);
-  }
-
-  /** What a root appears in: names for most, and for a relationship the scenes where both members are. */
-  protected mentionSummary(root: PlacedNode): string {
+  /** How often a root is named: «1183 en 18 capítulos». */
+  protected mentions(root: PlacedNode): string {
     const { mentions, groups } = root.node;
     const level = this.view()?.groupLevel;
     const group = groups === 1 ? level?.noun : level?.plural;
-    const relation = this.view()?.edges.some((edge) => edge.relationshipId === root.node.root.id) ?? false;
-    const [alone, inGroups] = relation ? [this.copy.scenes, this.copy.scenesInGroups] : [this.copy.mentions, this.copy.mentionsInGroups];
     return groups && group
-      ? fill(inGroups, { mentions: String(mentions), groups: String(groups), group })
-      : fill(alone, { mentions: String(mentions) });
+      ? fill(this.copy.mentionsShortInGroups, { mentions: String(mentions), groups: String(groups), group })
+      : fill(this.copy.mentionsShort, { mentions: String(mentions) });
   }
 
   protected zoom(factor: number): void {
@@ -293,8 +450,10 @@ export class WorkMap {
   }
 
   /**
-   * Puts every node in view: the graph is scaled and moved into the part of the map the floating panels leave free (the
-   * filters on the left, the legend and the zoom below), never larger than it is drawn.
+   * Puts the map in view, in the part the floating pieces leave free (the legend and the zoom below), never larger than it is
+   * drawn. «Alrededor de» fits whole. «Todo» and «Un capítulo» open readable: when everything would be shrunk below legible,
+   * they open at legible size from the top of the drawing (the people first), and the rest is reached by panning. The scale
+   * is the whole map's, never its first block's alone, so that a map that fits at a legible size opens whole (fix pass T2).
    */
   private fit(): void {
     const root = this.host.nativeElement;
@@ -305,39 +464,12 @@ export class WorkMap {
       this.camera.set(ORIGIN);
       return;
     }
-    const bounds = nodes.reduce(
-      (box, node) => {
-        const [x, y] = [parseFloat(node.style.left), parseFloat(node.style.top)];
-        const [halfWidth, halfHeight] = [node.offsetWidth / 2, node.offsetHeight / 2];
-        return { left: Math.min(box.left, x - halfWidth), right: Math.max(box.right, x + halfWidth), top: Math.min(box.top, y - halfHeight), bottom: Math.max(box.bottom, y + halfHeight) };
-      },
-      { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity },
-    );
     const frame = map.getBoundingClientRect();
-    const panels = (selector: string): DOMRect[] => [...root.querySelectorAll(selector)].map((panel) => panel.getBoundingClientRect());
-    const inset = {
-      left: Math.max(MARGIN, ...panels('.controls').map((box) => box.right - frame.left + MARGIN)),
-      right: MARGIN,
-      top: MARGIN,
-      bottom: Math.max(MARGIN, ...panels('.legend, .zoom').map((box) => frame.bottom - box.top + MARGIN)),
-    };
-    const free = { width: Math.max(1, frame.width - inset.left - inset.right), height: Math.max(1, frame.height - inset.top - inset.bottom) };
-    const [width, height] = [bounds.right - bounds.left, bounds.bottom - bounds.top];
-    // A map that already sits inside the free part, as it is drawn, stays as it is drawn.
-    const drawn = {
-      left: frame.width / 2 + bounds.left - graph.offsetWidth / 2,
-      right: frame.width / 2 + bounds.right - graph.offsetWidth / 2,
-      top: frame.height / 2 + bounds.top - graph.offsetHeight / 2,
-      bottom: frame.height / 2 + bounds.bottom - graph.offsetHeight / 2,
-    };
-    if (drawn.left >= inset.left && drawn.right <= frame.width - inset.right && drawn.top >= inset.top && drawn.bottom <= frame.height - inset.bottom) {
-      this.camera.set(ORIGIN);
-      return;
-    }
-    const scale = Math.max(MIN_SCALE, Math.min(1, free.width / width, free.height / height));
-    const target = { x: inset.left + free.width / 2 - frame.width / 2, y: inset.top + free.height / 2 - frame.height / 2 };
-    const [centerX, centerY] = [(bounds.left + bounds.right) / 2 - graph.offsetWidth / 2, (bounds.top + bounds.bottom) / 2 - graph.offsetHeight / 2];
-    this.camera.set({ x: target.x - scale * centerX, y: target.y - scale * centerY, scale });
+    const panels = [...root.querySelectorAll('.legend, .zoom')].map((panel) => panel.getBoundingClientRect());
+    const room = roomOf(frame, panels);
+    const whole = boundsOf(nodes);
+    const crowded = this.mode() !== 'around' && Math.min(room.width / whole.width, room.height / whole.height) < LEGIBLE;
+    this.camera.set(cameraFor(whole, frame, room, { half: { width: graph.offsetWidth / 2, height: graph.offsetHeight / 2 }, crowded }));
   }
 
   protected startPan(event: PointerEvent): void {
@@ -368,4 +500,64 @@ export class WorkMap {
   private pan(dx: number, dy: number): void {
     this.camera.update((camera) => ({ ...camera, x: camera.x + dx, y: camera.y + dy }));
   }
+}
+
+/** The work's first character in the lateral's order (by its own order, then by name): where a map opens by itself. */
+function firstCharacter(view: MapView): string | null {
+  const people = new Set(view.types.filter((kind) => kind.relationMember).map((kind) => kind.id));
+  const names = new Intl.Collator('es', { sensitivity: 'base' });
+  const ranked = view.nodes.map(({ root }) => root).filter((root) => people.has(root.typeId))
+    .sort((a, b) => ((a.order ?? Infinity) - (b.order ?? Infinity)) || names.compare(a.name, b.name));
+  return ranked[0]?.id ?? view.nodes[0]?.root.id ?? null;
+}
+
+/** The part of the map the floating pieces leave free (the legend and the zoom below), inside a margin. */
+function roomOf(frame: DOMRect, panels: readonly DOMRect[]): { left: number; top: number; width: number; height: number } {
+  const bottom = Math.max(MARGIN, ...panels.map((box) => frame.bottom - box.top + MARGIN));
+  return { left: MARGIN, top: MARGIN, width: Math.max(1, frame.width - 2 * MARGIN), height: Math.max(1, frame.height - MARGIN - bottom) };
+}
+
+type Bounds = ReturnType<typeof boundsOf>;
+type Room = ReturnType<typeof roomOf>;
+
+/**
+ * Where the camera puts a box of the graph: a box that fits at its size keeps it, a larger one is shrunk to fit (never
+ * below legible when the map is crowded). A crowded map starts at the top of the drawing; any other is centred.
+ */
+function cameraFor(box: Bounds, frame: DOMRect, room: Room, how: { half: { width: number; height: number }; crowded: boolean }): { x: number; y: number; scale: number } {
+  const { half, crowded } = how;
+  const fits = Math.min(room.width / box.width, room.height / box.height);
+  const scale = fits >= 1 ? 1 : Math.max(crowded ? LEGIBLE : MIN_SCALE, fits);
+  const [centreX, centreY] = [(box.left + box.right) / 2 - half.width, (box.top + box.bottom) / 2 - half.height];
+  const x = room.left + room.width / 2 - frame.width / 2 - scale * centreX;
+  const y = crowded
+    ? room.top - frame.height / 2 - scale * (box.top - half.height)
+    : room.top + room.height / 2 - frame.height / 2 - scale * centreY;
+  return { x, y, scale };
+}
+
+/** The box the nodes take, in the graph's own coordinates. */
+function boundsOf(nodes: readonly HTMLElement[]): { left: number; right: number; top: number; bottom: number; width: number; height: number } {
+  const box = nodes.reduce(
+    (found, node) => {
+      const [x, y] = [parseFloat(node.style.left), parseFloat(node.style.top)];
+      const [halfWidth, halfHeight] = [node.offsetWidth / 2, node.offsetHeight / 2];
+      return { left: Math.min(found.left, x - halfWidth), right: Math.max(found.right, x + halfWidth), top: Math.min(found.top, y - halfHeight), bottom: Math.max(found.bottom, y + halfHeight) };
+    },
+    { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity },
+  );
+  return { ...box, width: Math.max(1, box.right - box.left), height: Math.max(1, box.bottom - box.top) };
+}
+
+/** What is around a root, in words: «2 personajes, 1 lugar y 1 secreto». */
+function describeAround(centre: string, roots: readonly RootSummary[], kinds: readonly RootType[], nothing: string): string {
+  const counts = new Map<string, number>();
+  for (const root of roots) {
+    if (root.id !== centre) counts.set(root.typeId, (counts.get(root.typeId) ?? 0) + 1);
+  }
+  const parts = kinds.filter((kind) => counts.has(kind.id)).map((kind) => {
+    const count = counts.get(kind.id) ?? 0;
+    return `${count} ${(count === 1 ? kind.label : kind.plural).toLocaleLowerCase('es')}`;
+  });
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}` : (parts[0] ?? nothing);
 }

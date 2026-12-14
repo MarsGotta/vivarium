@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, resource, signal, untracked } from '@angular/core';
-import { KiButton, KiEmptyState } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { KiButton, KiEmptyState, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CanonSearchQuery } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { emptyQuery, isAsked } from '../../rules/canon';
+import { canonName, countText, emptyQuery, isAsked } from '../../rules/canon';
+import { ConnectionsStore } from '../../state/connections.store';
 import { WorkStore } from '../../state/work.store';
 import { CanonFinder } from './finder';
 import { CanonList } from './list';
@@ -14,7 +15,7 @@ import { CanonResults } from './results';
 @Component({
   selector: 'vv-canon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState, CanonFinder, CanonList, CanonReader, CanonResults],
+  imports: [KiButton, KiEmptyState, KiIcon, CanonFinder, CanonList, CanonReader, CanonResults],
   templateUrl: './canon.html',
   styleUrl: './canon.css',
 })
@@ -33,6 +34,9 @@ export class WorkCanon {
   protected readonly saveFailed = signal(false);
   protected readonly attributing = signal(false);
   protected readonly attributeMessage = signal('');
+  private readonly connections = inject(ConnectionsStore);
+  /** Without an AI, «Atribuir con la IA» is dimmed and says how to connect one, as the bar's AI actions do (fix pass T8). */
+  protected readonly noAi = computed(() => (this.connections.anyConnected() ? null : es.branchMenu.needsAi));
   /** The root whose lines the author asked for: the search then answers with the lines it speaks or is spoken to in. */
   private readonly rootAsked = signal<string | null>(null);
 
@@ -53,6 +57,26 @@ export class WorkCanon {
       return asked ? { work: this.workId(), asked, root: this.rootAsked(), revision: this.revision() } : undefined;
     },
     loader: ({ params }) => params.root ? this.engine.rootCanon(params.work, params.root) : this.engine.canonSearch(params.work, params.asked),
+  });
+
+  /** The open document's own names: «Canon · 1.373 líneas · atribuidas 165» over «Temporada 1 · Episodio 1». */
+  protected readonly header = computed(() => {
+    const document = this.document.hasValue() ? this.document.value().document : null;
+    return document ? fill(this.copy.header, { lines: countText(document.lines), attributed: countText(document.attributed) }) : '';
+  });
+  protected readonly heading = computed(() => (this.document.hasValue() ? canonName(this.document.value().document.title, this.copy).heading : ''));
+  /** How many lines answer the search, said in the field while one is asked. */
+  /** The trail ends with the open document's heading (PropCanon «Raíces / Canon / Temporada 1 · Episodio 1»). */
+  private readonly place = effect(() => {
+    const heading = this.heading();
+    untracked(() => this.work.canonPlace.set(heading));
+  });
+  private readonly leaving = inject(DestroyRef).onDestroy(() => this.work.canonPlace.set(''));
+  /** How many lines the field stands for: those that answer the search, or those of the open document («1.373 líneas»). */
+  protected readonly resultCount = computed(() => {
+    const found = this.query() && this.results.hasValue() ? this.results.value() : null;
+    if (found) return fill(this.copy.results, { count: countText(found.total) });
+    return this.document.hasValue() ? fill(this.copy.results, { count: countText(this.document.value().document.lines) }) : '';
   });
 
   /** The first document opens by itself; a root that asked for its lines opens the search. */
@@ -131,7 +155,7 @@ export class WorkCanon {
   /** Asks the AI who speaks the lines nobody marks; its answer waits in the document for the author. */
   protected async attribute(): Promise<void> {
     const id = this.opened();
-    if (!id || this.attributing()) return;
+    if (!id || this.attributing() || this.noAi()) return;
     this.attributing.set(true);
     this.attributeMessage.set('');
     try {

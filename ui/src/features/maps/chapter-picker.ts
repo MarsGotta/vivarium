@@ -8,6 +8,9 @@ import { pickerRows, rangeEnd, type PickerRow } from '../../rules/map-picker';
  * The map's scope picker, as MenusRaices «Mapa · elegir capítulo» draws it: the scopes under the branch they sit in,
  * a word for a draft or an empty one, and the older ones folded into a range that opens in place.
  */
+/** The menu value of the whole work. */
+const WHOLE = 'whole:';
+
 @Component({
   selector: 'vv-map-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,8 +22,14 @@ export class MapPicker {
   readonly groups = input.required<readonly MapGroup[]>();
   readonly current = input<MapGroup>();
   readonly label = input.required<string>();
+  /** The name of the whole work, when the picker also offers it (Cronología): «Toda la obra». */
+  readonly whole = input<string | null>(null);
+  /** The whole work is what is shown now. */
+  readonly general = input(false);
+  /** A scope chosen, or the empty string for the whole work. */
   readonly chosen = output<string>();
   protected readonly copy = es.maps.picker;
+  protected readonly wholeValue = WHOLE;
   protected readonly open = signal(false);
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
   private readonly menu = viewChild<string, ElementRef<HTMLKiMenuElement>>('menu', { read: ElementRef });
@@ -37,7 +46,8 @@ export class MapPicker {
     }
     return sections;
   });
-  protected readonly trigger = computed(() => this.current()?.trail ?? '');
+  /** The chosen scope by its own name («18 · Anya»), the whole work's name while it is shown; the trail stays in its title. */
+  protected readonly trigger = computed(() => (this.whole() && this.general() ? this.whole() : this.current()?.label) ?? '');
 
   constructor() {
     const destroy = inject(DestroyRef);
@@ -65,7 +75,9 @@ export class MapPicker {
 
   protected choose(event: Event): void {
     const value = (event as CustomEvent<{ value: string }>).detail.value;
-    if (value.startsWith('range:')) {
+    if (value === WHOLE) {
+      this.chosen.emit('');
+    } else if (value.startsWith('range:')) {
       this.expanded.update((open) => new Set([...open, value.slice('range:'.length)]));
       queueMicrotask(() => this.show());
     } else if (value) {

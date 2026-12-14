@@ -50,3 +50,49 @@ p {
 .empty {
   padding: 4px 0;
 }
+
+/* The page of one section, as Cuaderno.dc.html draws it: flat rows apart by a line, the one that waits for the text on leaf. */
+.section.page {
+  border-top: 0;
+  padding-top: 0;
+  gap: 0;
+}
+
+.page .entries {
+  gap: 0;
+}
+
+.page .entry {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--vv-line);
+  border-radius: 0;
+}
+
+.page .entry:first-child {
+  border-top-color: transparent;
+}
+
+.page .entry[data-standing='pending'] {
+  margin: 0 -14px;
+  padding: 0 14px;
+  background: var(--vv-leaf);
+  border-color: transparent;
+  border-radius: 10px;
+}
+
+/* On the leaf wash of the dark appearance the third ink is too faint to read: the meta lines take the second. */
+:host-context(.vv-dark) .page .entry[data-standing='pending'] {
+  --vv-ink-3: var(--vv-ink-2);
+  /* The links keep 4.5:1 on the leaf wash too. */
+  --vv-moss: var(--vv-moss-ink);
+}
+
+.page .entry[data-standing='pending'] + .entry {
+  border-top-color: transparent;
+}
+
+/* Two decisions that wait for the text are two leaves, a little apart. */
+.page .entry[data-standing='pending'] + .entry[data-standing='pending'] {
+  margin-top: 6px;
+}

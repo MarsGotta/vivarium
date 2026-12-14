@@ -38,23 +38,22 @@ Feature: Reorder branches, write in focus mode, and prepare a draft
   Scenario: Prepare an unfinished branch using local context (E14)
     Given an episode plan, a practice guide, and roots with relationships and timed knowledge
     When the author opens an unfinished branch with mentions
-    Then the Preparar tab of the right panel shows the plan, planned and mentioned roots with their context at this branch, and the practice guide
+    Then the Preparar card above the text, once unfolded, shows the part's plan in a sentence or two, who appears, and what the author is practising now, with the whole plan and what each person knows at this branch a click away
     And a published branch has no Prepare bar
 
   @order-6 @assumed
-  # Owner decision of 2026-12-12 (the card was too small): Prepare is a tab of the right panel, and the card above the text is a slim bar.
-  Scenario: Prepare lives in the right panel and a slim bar above the text opens it
+  # Owner decision of 13 December (PropEscribir), replacing the one of 12 December: Preparar is only a card above the text, folded to one line; the panel has no Preparar tab.
+  Scenario: Prepare is a card above the text, folded to one line, that unfolds in place
     Given an unfinished branch with a plan, planned roots and a practice guide
-    Then above the text there is only a one-line bar «Preparar · Plan, quién sale y qué practicar»
-    When the author presses the bar
-    Then the right panel opens on its Preparar tab, even if it was closed
-    And the tab shows the plan, who appears and what to practise stacked at full height, scrolling with the panel
+    Then above the text there is only a one-line card «Preparar» composed of the plan, who appears and what to practise, and the panel's tabs are only Chat and Comentarios
+    When the author presses the card
+    Then it unfolds in place into three short blocks, the plan, who appears and what to practise, stacked, with the text still below
     And a branch with no plan, no cast and no practice shows a calm empty state saying where each comes from
 
   @order-8
   Scenario: The episode plan in Prepare is read as formatted text and never as HTML
     Given the episode plan holds bold, italics, a list, a quote and an HTML tag
-    When the author opens an unfinished branch and its Preparar tab
+    When the author opens an unfinished branch, unfolds its Preparar card and asks for the whole plan
     Then the plan shows bold, italics, list items and a quote with no Markdown symbols
     And the HTML tag shows as text and nothing from the plan is executed
     And the author's files are byte-identical

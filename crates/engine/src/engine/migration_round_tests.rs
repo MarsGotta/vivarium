@@ -3,8 +3,15 @@
 //! relationships, parts the guide lists, what is said of each character, proposals, texts in lines and titles.
 
 use std::error::Error;
+use std::fs;
+use std::sync::mpsc;
+use std::time::{Duration, SystemTime};
 
-use super::migration_part_labels_tests::{EPISODE, GUIDE, converted, says};
+use super::Engine;
+use super::migration_labels_tests::wait_until_done;
+use super::migration_part_labels_tests::{
+    EPISODE, FOLDER, GUIDE, accepted, converted, prepared, says,
+};
 use super::migration_real_tests::text;
 
 type Test = Result<(), Box<dyn Error>>;
@@ -217,5 +224,80 @@ fn a_reference_is_named_by_its_title_then_its_first_heading_then_its_file() -> T
             "{name}"
         );
     }
+    Ok(())
+}
+
+const OTHER_EPISODE: &str = "# Episodio 2 · La marea\n\n## Capítulo 4 · Rosa\n\n### Parte I\n\nRosa lee.\n\n### Parte II\n\nRosa escribe.\n";
+
+fn set_modified(space: &std::path::Path, rel: &str, seconds: u64) -> Test {
+    let file = fs::File::options().write(true).open(space.join(rel))?;
+    file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds))?;
+    Ok(())
+}
+
+fn seconds_of(space: &std::path::Path, rel: &str) -> Result<u64, Box<dyn Error>> {
+    let modified = fs::metadata(space.join(rel))?.modified()?;
+    Ok(modified.duration_since(SystemTime::UNIX_EPOCH)?.as_secs())
+}
+
+/// Two episodes, the first older, with the parts of chapter 3 only the guide lists, brought in.
+fn two_episodes_brought_in(
+    older: u64,
+    newer: u64,
+) -> Result<(tempfile::TempDir, std::path::PathBuf, Engine), Box<dyn Error>> {
+    let episode = format!("{EPISODE}\n## Capítulo 3 · Rosa\n\nRosa abre la puerta.\n");
+    let guide = format!(
+        "{GUIDE}| Capítulo 3 (I) | 1 · La llegada | Lena Vidal | borrador | 20 dic 2026 | |\n| Capítulo 3 (II) | 1 · La llegada | Marta Beltrán | borrador | 21 dic 2026 | |\n"
+    );
+    let (dir, space) = prepared(&[
+        ("noria/manuscrito/ep1-la-llegada.md", &episode),
+        ("noria/manuscrito/ep2-la-marea.md", OTHER_EPISODE),
+        ("noria/manuscrito/00-guia-y-estado.md", &guide),
+    ])?;
+    set_modified(&space, "noria/manuscrito/ep1-la-llegada.md", older)?;
+    set_modified(&space, "noria/manuscrito/ep2-la-marea.md", newer)?;
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-11T10:00:00+01:00".to_owned())?;
+    engine.open_space(&space);
+    accepted(&engine, &space)?;
+    assert_eq!(engine.apply_migration(FOLDER)?, None);
+    wait_until_done(&engine, FOLDER)?;
+    Ok((dir, space, engine))
+}
+
+#[test]
+fn a_branch_has_the_day_its_source_was_changed() -> Test {
+    let (older, newer) = (1_800_000_000, 1_800_100_000);
+    let (_dir, space, _engine) = two_episodes_brought_in(older, newer)?;
+    let at = |rel: &str| seconds_of(&space, rel);
+    assert_eq!(
+        at("noria/branches/ep1-la-llegada/ch-01-lena/part-1.md")?,
+        older
+    );
+    assert_eq!(
+        at("noria/branches/ep2-la-marea/ch-04-rosa/part-2.md")?,
+        newer
+    );
+    // A part made of a row of the guide has the day of the file it comes from.
+    assert_eq!(
+        at("noria/branches/ep1-la-llegada/ch-03-rosa/part-2.md")?,
+        older
+    );
+    Ok(())
+}
+
+#[test]
+fn the_library_goes_on_where_she_worked_last_and_never_in_a_part_made_of_the_guide() -> Test {
+    let (_dir, space, engine) = two_episodes_brought_in(1_800_000_000, 1_800_100_000)?;
+    let summary = crate::space::summary(&space.join("noria"), &engine.kit).ok_or("a work")?;
+    let following = summary.following.ok_or("somewhere to go on")?;
+    assert!(
+        following.contains("Rosa") && following.contains("4 · "),
+        "{following}"
+    );
+    assert!(
+        !following.contains("Capítulo 3") && !following.contains("3 · Rosa"),
+        "{following}"
+    );
     Ok(())
 }

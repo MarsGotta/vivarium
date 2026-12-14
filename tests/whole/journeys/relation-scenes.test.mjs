@@ -9,7 +9,7 @@ import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
 import { ROOTS, openRoot } from '../support/roots.mjs';
 import { THEO, inRootActions } from '../support/root-actions.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, page, openView } from '../support/ui.mjs';
 
 const PART_1 = PART_2.replace('part-2', 'part-1');
 const PART_1_BODY = [
@@ -35,6 +35,9 @@ const prepare = (space) => {
 
 const together = (browser) => browser.execute(() => {
   const section = document.querySelector('vv-root-together');
+  // The page leads with a strip and the latest scenes; the whole list, with each scene's menu, opens from «Ver las N escenas».
+  const more = section?.querySelector('.all-link');
+  if (more && more.getAttribute('aria-expanded') !== 'true') more.click();
   return section && {
     text: section.textContent.replace(/\s+/g, ' ').trim(),
     // presence-1: the page also holds the AI check's button, which is not a scene or a member.
@@ -46,7 +49,7 @@ const together = (browser) => browser.execute(() => {
 test('relations-7 and relations-8 · a relation lists the scenes where both are named, and a scene number opens the part there', () => inRootActions(async ({ browser }) => {
   await openRoot(browser, 'Nora e Iris');
   const found = await eventually(() => together(browser), (section) => section?.scenes.length > 0, { message: 'the scenes of the relation' });
-  assert.match(found.text, /Coinciden en escena/);
+  assert.match(found.text, /Juntas a lo largo de la historia/);
   assert.match(found.text, /2 escenas en 1 capítulo/);
   assert.deepEqual(found.scenes, ['Esc. 1', 'Esc. 2'], 'part 1 is one scene; part 2 is together in its second scene only');
   assert.ok(found.before, 'above «Menciones»');
@@ -67,7 +70,7 @@ test('relations-9 · a pair that never coincides says so, how the check works an
 }, { prepare }));
 
 test('relations-10 · the metrics count the relation where the two are together, though its name is never written', () => inRootActions(async ({ browser }) => {
-  await page(browser, 'click', 'Métricas', 'titleBar');
+  await openView(browser, 'Métricas');
   const rows = await eventually(() => browser.execute(() => {
     const table = document.querySelector('main [role=table][aria-label="Menciones por raíz"]');
     return table && [...table.querySelectorAll('[role=row]')].map((row) => row.innerText.trim());

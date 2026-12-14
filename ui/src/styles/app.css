@@ -8,6 +8,14 @@ body {
   background: var(--vv-window);
 }
 
+/* The window never scrolls as a whole (PropModelo, «Las cinco zonas no cambian de sitio»): the body and the app's root
+   clip what goes past them instead of scrolling, so not even a script can move the bar or the status bar. Each zone
+   scrolls inside itself. */
+body,
+vv-root {
+  overflow: clip;
+}
+
 a {
   color: var(--vv-moss);
 }
@@ -160,7 +168,8 @@ vv-root {
   box-shadow: var(--vv-shadow-pop);
 }
 
-.slash-menu { min-width: 240px; position: fixed; }
+/* The «/» menu lives inside the text's scroll area, under the line being typed (PropEstados): it scrolls with the text. */
+.slash-menu { min-width: 240px; position: absolute; z-index: 30; max-height: 320px; overflow-y: auto; }
 
 .slash-menu[hidden],
 .vv-table-tools[hidden] { display: none; }
@@ -294,4 +303,58 @@ vv-root {
   .vv-prose .vv-scene-tab {
     transition: opacity 120ms;
   }
+}
+
+/* fix pass: write */
+
+/* Headings in the text are Literata's display cut at 500, as PropDocumento draws «Temporada 2: lo que has decidido»: a
+   document's own headings sit clearly below the 32-point title of its template (the first at 24, the next at 22). */
+.vv-prose h1,
+.vv-prose h2 {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.vv-prose h1 { font-size: 1.35em; line-height: 1.3; }
+.vv-prose h2 { font-size: 1.22em; line-height: 30px; }
+.vv-prose h3 { font-size: 1.05em; }
+.vv-prose > :first-child { margin-top: 0; }
+
+/* A document whose text opens with the title its template already shows («# Escaleta», «# Tono de …») says it once: the
+   template's eyebrow, title and line stay in that order, and the text starts after its own heading. */
+.prose-host.repeats-title .ProseMirror > h1:first-child {
+  display: none;
+}
+
+/* The lock line of an approved, scheduled or published part sits 16 under the line of its state, as PropEstados draws it. */
+.heading:has(+ vv-lock-notice .lock) {
+  margin-bottom: 16px;
+}
+
+/* The practice guide's first heading is its title, as a document's template draws it (S41); a dated note is muted. */
+vv-practice.framed .vv-prose > h1:first-child {
+  margin: 0 0 28px;
+  font-size: 32px;
+  line-height: 40px;
+  letter-spacing: -0.01em;
+}
+
+.vv-prose p.vv-note {
+  color: var(--vv-ink-3);
+}
+
+/* The headings of the lateral that stay on top draw the board's soft shadow while rows pass under them
+   (PropEstados, «El lateral al desplazar»). */
+nav[aria-label='Navegador del árbol'] [data-stuck]:not(ki-input) {
+  box-shadow: 0 6px 6px -6px rgba(var(--vv-shadow-rgb), 0.15);
+}
+
+/* A shadow does not read on the dark window: there the stuck heading draws a light edge under it (T17). */
+.vv-dark nav[aria-label='Navegador del árbol'] [data-stuck]:not(ki-input) {
+  box-shadow: 0 1px 0 var(--vv-line-2), 0 6px 6px -6px rgba(var(--vv-shadow-rgb), 0.6);
+}
+
+/* The open entry's icon is moss, as its words are (PropLateral). */
+.vv-row-link[aria-current='page'] ki-icon {
+  color: var(--vv-moss);
 }

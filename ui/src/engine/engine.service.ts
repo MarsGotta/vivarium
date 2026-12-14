@@ -15,6 +15,7 @@ export class Engine {
   readonly ignoreSpelling = client.ignoreSpelling;
   readonly unknownNames = client.unknownNames;
   readonly notebook = client.notebook;
+  readonly knowledgeView = client.knowledgeView;
   readonly outlineStructure = client.outlineStructure;
   readonly outlineReferences = client.outlineReferences;
   readonly createNotebookEntry = client.createNotebookEntry;
@@ -124,6 +125,8 @@ export class Engine {
   readonly liveHealth = client.liveHealth;
   readonly rebuildIndex = client.rebuildIndex;
   readonly resolveAlias = client.resolveAlias;
+  readonly dropAlias = client.dropAlias;
+  readonly keepAlias = client.keepAlias;
   readonly recoverFile = client.recoverFile;
   readonly codexSetup = client.codexSetup;
   readonly showRootInMain = client.showRootInMain;
@@ -175,6 +178,7 @@ export class Engine {
   readonly onAppMenu = client.onAppMenu;
   readonly openSpaceDocument = client.openSpaceDocument;
   readonly saveSpaceDocument = client.saveSpaceDocument;
+  readonly saveSpaceDocumentEdits = client.saveSpaceDocumentEdits;
   readonly createSpaceDocument = client.createSpaceDocument;
   readonly branchPreparation = client.branchPreparation;
   readonly addBranch = client.addBranch;
@@ -215,6 +219,8 @@ export class Engine {
   readonly editVoice = client.editVoice;
   readonly appearance = client.appearance;
   readonly onAppearanceChanged = client.onAppearanceChanged;
+  readonly openConnectionsScreen = client.openConnectionsScreen;
+  readonly onOpenConnections = client.onOpenConnections;
   readonly setBranchPlanned = client.setBranchPlanned;
   readonly branchPointOfView = client.branchPointOfView;
   readonly setBranchPointOfView = client.setBranchPointOfView;
@@ -238,8 +244,8 @@ export class Engine {
   readonly chooseOutputsFolder = client.chooseOutputsFolder;
   readonly writeOutputs = client.writeOutputs;
   readonly openSettings = client.openSettings;
+  readonly openWorkId = client.openWorkId;
   readonly models = client.models;
-  readonly chooseModel = client.chooseModel;
   readonly textSettings = client.textSettings;
   readonly onTextChanged = client.onTextChanged;
   readonly layoutSettings = client.layoutSettings;

@@ -1,4 +1,11 @@
-<main class="map" [attr.aria-label]="mapLabel()" tabindex="0"
+<main class="map-page" [attr.aria-label]="mapLabel()">
+@if (view(); as data) {
+  <vv-map-controls [view]="data" [mode]="mode()" [centre]="centre()" [roots]="roots()" [groupOption]="groupOption()" [filters]="filters()"
+    [suggestions]="suggestions()" [drawn]="drawnTypes()"
+    (modeChosen)="chooseMode($event)" (centreChosen)="showOnly($event)" (scope)="chooseScope($event)" (typeToggled)="toggle($event)"
+    (suggestionsToggled)="suggestions.set(!suggestions())" />
+}
+<div class="map" tabindex="0"
   (keydown)="keyboardPan($event)" (pointerdown)="startPan($event)" (pointermove)="movePan($event)"
   (lostpointercapture)="stopPan()">
   @if (layout(); as drawing) {
@@ -6,34 +13,16 @@
       <vv-map-graph [drawing]="drawing" [general]="general()" [selected]="selected()" [chosenEdge]="edgeKeyOf(chosenEdge())"
         (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" (showOnly)="showOnly($event)"
         (relate)="relate($event)" (linkFrom)="startLink($event)" (knows)="showKnowledge($event)"
-        (edgeChosen)="chooseEdge($event)" (linked)="startLink($event.from, $event.to)" />
+        (edgeChosen)="chooseEdge($event)" (linked)="startLink($event.from, $event.to)" (moreChosen)="showMore($event)" />
     </div>
     <vv-map-alone [alone]="alone()" (relate)="relate($event)" />
-    @if (knowledgeRoot(); as target) {
-      <vv-map-knowledge [workId]="workId()" [rootId]="target.id" [name]="target.name" (chosen)="showChapter($event)" (closed)="knowledgeRoot.set(null)" />
-    }
     @if (!drawing.nodes.length) {
-      @if (general()) {
+      @if (mode() === 'around' && !centre() && roots().length) {
+        <ki-empty-state class="message empty" icon-name="waypoints" [heading]="copy.noCentreTitle" role="status">{{ copy.noCentreDetail }}</ki-empty-state>
+      } @else if (general()) {
         <ki-empty-state class="message empty" icon-name="waypoints" [heading]="copy.emptyTitle" role="status">{{ copy.emptyDetail }}</ki-empty-state>
       } @else {
-        <p class="message vv-meta" role="status">{{ copy.emptyScope }}</p>
-      }
-    }
-    @if (chosenEdge(); as placed) {
-      <vv-map-edge [workId]="workId()" [edge]="placed" [candidates]="roots()" [types]="view()?.types ?? []" [revision]="revision()"
-        (closed)="closeEdge()" (changed)="refresh()" (openRoot)="openRoot.emit($event)" (accept)="acceptSuggestion($event)" />
-    }
-    @if (linkEnds(); as ends) {
-      <vv-map-link [style.left.px]="ends.x" [style.top.px]="ends.y" [from]="ends.from" [to]="ends.to" [candidates]="roots()" [types]="view()?.types ?? []"
-        [busy]="linkBusy()" [failed]="linkFailed()" (saved)="saveLink($event)" (cancelled)="cancelLink()" />
-    }
-    @if (general() && !chosenEdge()) {
-      @if (selected(); as root) {
-        <vv-map-detail [root]="root" [summary]="summary(root)" [connections]="connections(root, drawing)" [mentions]="mentionSummary(root)"
-          (open)="openRoot.emit($event)" (link)="startLink($event)" />
-      }
-      @if (drawing.nodes.length) {
-        <vv-map-legend [suggestions]="suggestions()" />
+        <ki-empty-state class="message empty" icon-name="waypoints" [heading]="copy.emptyScopeTitle" role="status">{{ copy.emptyScope }}</ki-empty-state>
       }
     }
   } @else if (graph.error()) {
@@ -45,15 +34,51 @@
     <p class="message vv-meta" role="status">{{ copy.loading }}</p>
   }
 
-  @if (view(); as data) {
-    <vv-map-controls [view]="data" [general]="general()" [groupOption]="groupOption()" [filters]="filters()"
-      [suggestions]="suggestions()" [canRelate]="canRelate()"
-      (scope)="showScope($event)" (typeToggled)="toggle($event)"
-      (suggestionsToggled)="suggestions.set(!suggestions())" (newRelation)="newRelation()" />
+</div>
+<!-- The legend and the zoom have their own band under the drawing (PropMapa): no node is ever drawn under them. -->
+<div class="foot">
+  @if (layout(); as drawing) {
+    @if (drawing.nodes.length) { <vv-map-legend [hint]="chapterHint()" [looks]="looks()" /> }
   }
   <div class="vv-pop zoom" role="toolbar" [attr.aria-label]="copy.zoom">
     <ki-icon-button variant="quaternary" size="sm" [label]="copy.zoomOut" (click)="zoom(0.8)"><ki-icon name="zoom-out" /></ki-icon-button>
     <ki-icon-button variant="quaternary" size="sm" [label]="copy.zoomIn" (click)="zoom(1.25)"><ki-icon name="zoom-in" /></ki-icon-button>
     <ki-icon-button variant="quaternary" size="sm" [label]="copy.center" (click)="center()"><ki-icon name="locate" /></ki-icon-button>
   </div>
+</div>
 </main>
+
+<!-- What is chosen on the map goes in the shell's panel, never over the drawing (PropMapa), with what «Alrededor de» draws at its foot. -->
+<ng-template #panelDetail>
+  <div class="panel-frame">
+    @if (chosenEdge(); as placed) {
+      <vv-map-edge [workId]="workId()" [edge]="placed" [candidates]="roots()" [types]="view()?.types ?? []" [revision]="revision()"
+        (closed)="closeEdge()" (changed)="refresh()" (openRoot)="openRoot.emit($event)" (accept)="acceptSuggestion($event)" />
+    } @else if (linkEnds(); as ends) {
+      <vv-map-link [from]="ends.from" [to]="ends.to" [candidates]="roots()" [types]="view()?.types ?? []"
+        [busy]="linkBusy()" [failed]="linkFailed()" (saved)="saveLink($event)" (cancelled)="cancelLink()" />
+    } @else if (knowledgeRoot(); as target) {
+      <vv-map-knowledge [workId]="workId()" [rootId]="target.id" [name]="target.name" (chosen)="showChapter($event)" (closed)="knowledgeRoot.set(null)" />
+    } @else if (moreShown(); as list) {
+      <aside class="more" [attr.aria-label]="list.title">
+        <div class="head">
+          <p class="vv-eyebrow">{{ list.title }}</p>
+          <ki-icon-button variant="quaternary" size="xs" [label]="copy.close" (click)="moreRing.set(null)"><ki-icon name="x" /></ki-icon-button>
+        </div>
+        <span class="title">{{ list.count }}</span>
+        <p class="vv-meta">{{ copy.moreHint }}</p>
+        <ul>
+          @for (root of list.roots; track root.id) {
+            <li><button type="button" class="vv-row" (click)="showOnly(root.id)">{{ root.name }}</button></li>
+          }
+        </ul>
+      </aside>
+    } @else if (selected(); as root) {
+      <vv-map-detail [root]="root" [knows]="knows(root)" [connections]="connections(root)" [mentions]="mentions(root)" [canRelate]="canRelate()"
+        (open)="openRoot.emit($event)" (relate)="relate($event)" (closed)="selection.set(null)" />
+    }
+    @if (aroundSummary(); as text) {
+      <p class="vv-meta around-note">{{ text }}</p>
+    }
+  </div>
+</ng-template>

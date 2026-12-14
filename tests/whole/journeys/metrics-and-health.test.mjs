@@ -7,7 +7,7 @@ import { INDEX } from '../support/mentions.mjs';
 import { authorFiles, BROKEN, metricsFixture, openHealth, openMetrics, TARGET, TONE } from '../support/metrics.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { text } from '../support/space.mjs';
-import { eventually, page, typeAtEnd } from '../support/ui.mjs';
+import { eventually, page, typeAtEnd, backToEditor } from '../support/ui.mjs';
 
 async function table(browser, label) {
   return eventually(() => browser.execute((label) => {
@@ -29,12 +29,7 @@ test('metrics-1 · an object with no later mention is listed until it returns', 
   assert.deepEqual(cards, ['Llevan tiempo sin aparecer', 'Plantados que no han vuelto', 'Quién coincide con quién']);
   assert.match(await page(browser, 'shownText', 'editor'), /Menciones por nombre y alias/);
   const source = text(space, PART_2);
-  await browser.execute(() => {
-    const button = [...document.querySelectorAll('vv-title-bar nav ki-button')]
-      .find((control) => control.textContent.trim() === 'Métricas');
-    button.shadowRoot.querySelector('button').click();
-  });
-  await eventually(() => page(browser, 'editor'), (editor) => editor.exists, { message: 'the editor to return' });
+  await backToEditor(browser);
   await typeAtEnd(browser, -1, ' La brújula volvió.', { gap: 0 });
   await openMetrics(browser);
   await eventually(planted, (value) => value && !value.includes('La brújula'), { message: 'the object to return in the draft' });
@@ -63,17 +58,20 @@ test('metrics-2 and metrics-5 · craft is descriptive and survives a cache rebui
   assert.equal(fixture.fake.saw('pid'), false);
 });
 
-test('metrics-3 and metrics-4 · the health dot names each issue and its fix', async (t) => {
+test('metrics-3 and metrics-4 · the health dot names each issue in plain words, with no path and no counter, and offers its fix', async (t) => {
   const { browser, space } = await metricsFixture(t, { problems: true });
   const health = await openHealth(browser);
-  for (const detail of [/tone\.md/, /shell\.md/, /Nora e Iris/, new RegExp(TARGET.replaceAll('.', '\\.')), /NORA/i,
-    /Recupera el archivo/, /Corrige el YAML/, /Corrige el destino/, /Distingue los alias/]) {
+  // REVISION2 S14, S34: each document and root by its name in words, never its file, and every row a sentence.
+  for (const detail of [/Falta el Tono\./, /la raíz «shell»\./, /Nora e Iris/, /enlaza a un archivo que ya no existe\./, /NORA/i, /es alias de .+ y de /]) {
     assert.match(health, detail);
   }
+  // The popover is for the author, not for a file listing: no folders, no «../» and no count of notices.
+  assert.doesNotMatch(health, /\.\.\/|\w\/\w|\d+ avisos?/, 'plain words: no path, no counter');
+  assert.ok(!health.includes(TARGET), 'the target of the broken link is not shown');
   assert.ok((await page(browser, 'editor')).text.includes('Corre'));
   writeFileSync(path.join(space, TONE), '---\ntype: Tone\n---\n');
   await eventually(() => browser.execute(() => document.querySelector('footer [role=region]')?.innerText),
-    (value) => value?.includes('shell.md') && !value.includes('tone.md'), { message: 'health after restoring the file' });
+    (value) => value?.includes('«shell»') && !value.includes('Falta el Tono'), { message: 'health after restoring the file' });
   const source = text(space, BROKEN);
   await page(browser, 'click', 'Arreglar', 'statusBar');
   await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Nora e Iris');

@@ -9,6 +9,7 @@ import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../sup
 import { PART_2 } from '../support/paths.mjs';
 import { removeSpace, snapshot, text } from '../support/space.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { openConnectionsScreen } from '../support/settings.mjs';
 
 async function withReview(options, run) {
   const space = makeReviewSpace();
@@ -31,7 +32,7 @@ function files(space) {
 
 async function connections(browser) {
   await waitForLibrary(browser);
-  await page(browser, 'click', 'Conexiones');
+  await openConnectionsScreen(browser);
   await waitForText(browser, 'Conecta tu equipo editorial');
 }
 

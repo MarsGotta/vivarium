@@ -54,12 +54,13 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await sizeViewport(browser, 1440, 900);
         await openMap(browser);
         await browser.execute(() => {
-          const hit = [...document.querySelectorAll('vv-map svg line[data-from]')].find((edge) => edge.getAttribute('class').startsWith('relationship'));
-          document.querySelector(`vv-map line[data-hit="${hit.id}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+          const hit = [...document.querySelectorAll('vv-map svg [data-from]')].find((edge) => edge.getAttribute('class').startsWith('relationship'));
+          document.querySelector(`vv-map [data-hit="${hit.id}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true }));
         });
-        await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-edge aside ki-button')].filter((button) => !button.closest('ki-details')).length), (count) => count === 4, { message: 'the panel of the line, with what it comes from' });
+        // PropMapa «Detalle de la línea»: «Abrir la relación» and «Cambiar un extremo»; archiving and deleting wait in «⋯».
+        await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-edge aside ki-button')].filter((button) => !button.closest('ki-details')).length), (count) => count === 2, { message: 'the panel of the line, with what it comes from' });
         compare(await browser.execute(measure, 'vv-map-edge aside'), drawnLine, 'The panel of a line');
-        await browser.execute(() => document.querySelector('vv-map-edge ki-icon-button').click());
+        await browser.execute(() => document.querySelector('vv-map-edge ki-icon-button.close').click());
         await browser.execute(() => {
           const node = (name) => [...document.querySelectorAll('vv-map .vv-node button')].find((button) => button.textContent.trim() === name);
           const centre = (name) => {
@@ -71,8 +72,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
           document.dispatchEvent(new PointerEvent('pointermove', init('Iris')));
           document.dispatchEvent(new PointerEvent('pointerup', init('Iris')));
         });
-        await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map-link .vv-pop'))), Boolean, { message: 'the panel of the words' });
-        compare(await browser.execute(measure, 'vv-map-link .vv-pop'), drawnWords, 'The panel of the words of a new line');
+        await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map-link .link'))), Boolean, { message: 'the panel of the words' });
+        compare(await browser.execute(measure, 'vv-map-link .link'), drawnWords, 'The panel of the words of a new line');
       }, { appearance });
     } finally {
       await renderer.close();

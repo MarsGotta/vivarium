@@ -633,3 +633,57 @@ fn the_story_state_lists_scheduled_and_published_parts_on_the_calendar() -> Test
     );
     Ok(())
 }
+
+#[test]
+fn the_chronology_dates_parts_and_events_from_the_episodes_when_line_and_invents_nothing() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    story_root(&run, "events", "Event", "El pacto", "")?;
+    story_root(
+        &run,
+        "events",
+        "Event",
+        "La regata",
+        "x-vivarium-when: día 3\n",
+    )?;
+    say(&run, PART_1, "Todo empezó con El pacto y La regata.")?;
+    say(
+        &run,
+        EPISODE,
+        "**Cuándo.** Primera semana de Adviento, desde el domingo 28 de noviembre de 2004.",
+    )?;
+    run.open_work()?;
+    let timeline = run.engine.work_timeline(WORK, None, None)?;
+    assert_eq!(timeline.episodes.len(), 1);
+    assert_eq!(timeline.episodes[0].from, "2004-11-28");
+    assert!(timeline.parts.iter().all(|part| part.episode == Some(0)));
+    let day = |name: &str| {
+        timeline
+            .events
+            .iter()
+            .find(|event| event.root.name == name)
+            .and_then(|event| event.day.clone())
+    };
+    assert_eq!(day("El pacto").as_deref(), Some("2004-11-28"));
+    // An event the author's own words already place by order keeps that place: no day is made up for it.
+    assert_eq!(day("La regata"), None);
+    Ok(())
+}
+
+#[test]
+fn an_object_the_kit_tracks_runs_as_a_thread_from_the_part_that_plants_it() -> Test {
+    let run = started()?;
+    narrative(&run)?;
+    story_root(&run, "objects", "Object", "El farol", "")?;
+    say(&run, PART_1, "Nora encendió El farol.")?;
+    run.open_work()?;
+    let timeline = run.engine.work_timeline(WORK, None, None)?;
+    let thread = timeline
+        .threads
+        .iter()
+        .find(|thread| thread.root.name == "El farol")
+        .ok_or("the object the story plants has no thread")?;
+    assert!(thread.open_ended, "nothing closes it yet");
+    assert_eq!(thread.start, Some(0), "it starts in the part that names it");
+    Ok(())
+}

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { KiButton, KiIcon } from '@kimen/angular';
+import { KiIcon } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import { lowerFirst } from '../../rules/phrases';
 import { WorkStore } from '../../state/work.store';
@@ -11,7 +11,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-lock-notice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon],
+  imports: [KiIcon],
   templateUrl: './lock-notice.html',
   styleUrl: './lock-notice.css',
 })
@@ -24,10 +24,10 @@ export class LockNotice {
     const view = this.store.current();
     const status = view?.status;
     if (!view || !status || status === 'draft') return null;
-    const gender = view.level.gender;
-    const state = status === 'published' ? agree(es.status.published, gender)
-      : agree(status === 'approved' ? es.state.approved : es.state.scheduled, gender);
-    return fill(this.copy[status], { Label: `${agree(es.outside.article, gender)} ${lowerFirst(view.label)}`, state: lowerFirst(state) });
+    // The sentence speaks of the text, which is masculine whatever the part is.
+    const state = status === 'published' ? agree(es.status.published, 'masculine')
+      : agree(status === 'approved' ? es.state.approved : es.state.scheduled, 'masculine');
+    return fill(this.copy.protected, { state: lowerFirst(state) });
   });
 
   protected async unlock(): Promise<void> {

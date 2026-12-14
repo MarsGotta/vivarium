@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
-import { eventually, expandAll, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, openWork, page, waitForLibrary, chooseFromSpaceMenu } from '../support/ui.mjs';
 
 const GUIDE = 'practice/narrative-guide.md';
 const EXAMPLE = '«subtexto en el diálogo»';
@@ -19,9 +19,9 @@ test('shell-6 · the guide explains itself on its screen, in its empty state, in
     await openWork(browser);
     await expandAll(browser);
     await openBranch(browser, 'Parte (II)');
-    const tip = await browser.execute(() => document.querySelector('vv-navigator-footer ki-tooltip')?.label ?? null);
-    assert.ok(tip?.includes('lo que practicas ahora') || tip?.includes('Lo que practicas ahora'), `the navigator's row carries a hint: ${tip}`);
-    await page(browser, 'click', 'Guía de práctica', 'navigator');
+    const tip = await browser.execute(() => document.querySelector('vv-navigator-footer ki-menu-item[value="guide"]')?.getAttribute('title') ?? null);
+    assert.ok(tip?.includes('lo que practicas ahora') || tip?.includes('Lo que practicas ahora'), `the menu's entry carries a hint: ${tip}`);
+    await chooseFromSpaceMenu(browser, 'Guía de práctica');
     const words = await eventually(() => page(browser, 'shownWords', null), (found) => found.includes('Aún no tienes una guía de práctica'), { message: 'the empty guide' });
     assert.ok(words.some((word) => word.includes('Aquí anotas qué estás practicando') && word.includes(EXAMPLE)), 'one line under the title says what the guide is, with an example');
     assert.ok(words.some((word) => word.includes('qué cambia en el texto') && word.includes(EXAMPLE)), 'the empty state says how to start, with the example');
@@ -39,11 +39,11 @@ test('shell-6 · the guide explains itself on its screen, in its empty state, in
   try {
     await waitForLibrary(again.browser);
     const entry = await eventually(() => again.browser.execute(() => {
-      const item = [...document.querySelectorAll('ki-list-item')].find((candidate) => candidate.textContent.includes('Guía de práctica'));
-      return item ? { title: item.querySelector('a')?.getAttribute('title'), secondary: item.querySelector('[slot="secondary"]')?.textContent.trim() } : null;
+      const item = [...document.querySelectorAll('vv-library header ki-button')].find((candidate) => candidate.textContent.includes('Guía de práctica'));
+      return item ? { title: item.getAttribute('title') } : null;
     }), Boolean, { message: 'the library entry' });
-    assert.match(entry.title, /subtexto en el diálogo/);
-    assert.match(entry.secondary, /Lo que practicas ahora como escritor/, 'with no line to show, the entry says what the guide is for');
+    // R65 of the design review: the hint says it in neutral words, never «como escritor».
+    assert.match(entry.title, /Lo que practicas ahora al escribir/, 'with no line to show, the entry says what the guide is for');
   } finally {
     await again.close();
     removeSpace(space);

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, comput
 import { KiButton, KiInput, KiOption, KiSelect } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchNode } from '../../engine/bindings';
+import { labelInSentence } from '../../rules/phrases';
 import { pieceCount } from '../../rules/tree';
 import { BranchDialogs, type BranchDialogKind } from '../../state/branch-dialogs';
 import { WorkStore } from '../../state/work.store';
@@ -41,12 +42,7 @@ export class BranchDialog {
     const dialog = this.dialog();
     if (dialog.kind === 'rename') return fill(this.rename.title, { label: dialog.node.label });
     if (dialog.kind === 'type') return fill(this.typed_.title, { label: dialog.node.label });
-    if (dialog.kind === 'archive') {
-      return fill(this.archive.title, { article: agree(es.resume.article, dialog.node.level.gender), label: dialog.node.name ?? dialog.node.label });
-    }
-    if (dialog.kind === 'delete') {
-      return fill(this.remove.title, { article: agree(es.resume.article, dialog.node.level.gender), label: dialog.node.name ?? dialog.node.label });
-    }
+    if (dialog.kind === 'archive' || dialog.kind === 'delete') return this.removalTitle(dialog.kind, dialog.node);
     return this.named.title;
   });
   /** What goes with the branch besides its own file: how many pieces it holds, or nothing. */
@@ -75,6 +71,20 @@ export class BranchDialog {
     if (dialog.kind === 'type') return dialog.node.status !== 'published' && this.pickedType() !== (dialog.node.typed ? dialog.node.level.id : '');
     return dialog.kind === 'archive' || dialog.kind === 'delete' || text !== '';
   });
+
+  /**
+   * «¿Eliminar la parte (IV)?» for the branch open in the editor, as PropEstados draws it; any other branch is named with
+   * the branch that holds it, «¿Eliminar 8 · Anya › Parte (IV)?», so the author sees which one goes (S7).
+   */
+  private removalTitle(kind: 'archive' | 'delete', node: BranchNode): string {
+    const copy = kind === 'archive' ? this.archive : this.remove;
+    const parent = this.store.work()?.nodes.find((other) => other.id === node.parentId);
+    if (node.id === this.open()?.id || !parent) {
+      const label = node.name ?? labelInSentence(node.label, node.level.noun);
+      return fill(copy.title, { article: agree(es.resume.article, node.level.gender), label });
+    }
+    return fill(copy.titleElsewhere, { place: [parent.label, node.name ?? node.label].join(es.navigator.placeSeparator) });
+  }
 
   constructor() {
     afterNextRender(() => {

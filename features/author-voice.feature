@@ -23,10 +23,10 @@ Feature: The author's voice grows from what they accept and mark as their own
 
     @brief:author-voice @id:voice-2
     Scenario Outline: The voice screen shows the voice as drawn, in <appearance>
-      Given the space holds the voice files of the drawing "design/canvas/Voz.dc.html", with "Polish my voice" on
+      Given the space holds the voice files of the drawing "design/canvas/Voz.dc.html"
       And the appearance is <appearance> and the window is 1440 by 900 points
       When the author chooses "Tu voz" in the library
-      Then the screen shows "Tu voz" and "Sale de lo que escribes y de lo que aceptas como tuyo. Es común a todos tus árboles; cada árbol añade su tono." with the switch "Pulir mi voz" on
+      Then the screen shows "Tu voz" and "Sale de lo que escribes y de lo que aceptas como tuyo. Es común a todos tus árboles; cada árbol añade su tono.", with no "Pulir mi voz" switch, which lives only in Ajustes › Voz (13 December decision)
       And under "Voz actual" and "Ficción por entregas" it shows the four traits of the current voice, each with its check
       And under "Voz ideal" it shows what the author declares and the two marked passages, each with "Esto es · Ep. 3 · Cap. 5 · (II)"
       And under "La distancia" it shows "Explicar después del gesto" with its example, "con las manos hundidas en el chaquetón" and ", como hacía su padre," struck out, and "Ep. 3 · Cap. 5 · (II)", and under "Registro" the three dated lines, newest first, "2 dic", "21 nov" and "14 nov"
@@ -41,15 +41,15 @@ Feature: The author's voice grows from what they accept and mark as their own
   Rule: The author edits the voice by hand, and every edit is written through the store with its line in the log
 
     @brief:author-voice @id:voice-3
-    Scenario: Editing the traits and what is declared, and turning polishing on and off
+    Scenario: Editing the traits and what is declared, and turning polishing on and off in Ajustes
       Given the space holds the voice files of the drawing, with "Polish my voice" on, and "Tu voz" is open
       When the author presses "Editar" under "Voz actual", replaces the traits with "Diálogo con raya.\nObjetos que vuelven." and presses "Guardar"
       Then "voice/current/narrative.md" holds exactly those two traits, as list items, and its other lines are as they were
       And "voice/log.md" ends with a dated line for the trait added and a dated line for each trait removed
       When the author presses "Editar" under "Voz ideal", writes "Que el final no se explique." and presses "Guardar"
       Then "voice/ideal/narrative.md" declares that text and still holds both marked passages, byte for byte
-      When the author turns "Pulir mi voz" off
-      Then ".vivarium/space.json" holds the choice and the screen shows the switch off
+      When the author turns "Pulir mi voz" off in Ajustes › Voz, the only place it lives (13 December decision)
+      Then ".vivarium/space.json" holds the choice and Ajustes shows the switch off
 
   Rule: At a cycle close the agent proposes voice changes quoting passages of the part, and the author accepts or rejects them like the other proposals; with "Polish my voice" off it proposes nothing toward the ideal voice
 

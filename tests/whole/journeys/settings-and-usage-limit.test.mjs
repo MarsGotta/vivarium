@@ -1,7 +1,7 @@
 // gdd:settings-1, settings-2, settings-3, settings-4, settings-5, settings-6
 import { sendChat } from '../support/chat.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -12,13 +12,18 @@ import { fakeClaude, goToReview, QUOTE, startReview, waitForText } from '../supp
 import { PART_2 } from '../support/paths.mjs';
 import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
 import {
-  chooseModel, editorText, installCodex, loadedModels, openSection, press, savedSettings, sections,
+  TASKS, chooseModel, editorText, installCodex, loadedModels, openSection, press, savedSettings, sections,
 } from '../support/settings.mjs';
 import { makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
 import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
 
-// presence-7: «Comprobar quién está» is the seventh task of «Modelos y salud».
-const TASKS = ['Chat', 'Borrador', 'Revisión', 'Consistencia', 'Cierre de ciclo', 'Migración', 'Comprobar quién está'];
+// P15 and «Una sola fuente» (13 December): «Modelos y salud» is the one place for the model of each task, kept in the space's
+// agent settings that every run reads. presence-7: «Comprobar quién está» is one of its tasks.
+const AGENT_FILE = '.vivarium/agent/settings.json';
+const agentSettings = (space) => JSON.parse(readFileSync(path.join(space, AGENT_FILE), 'utf8'));
+const CLAUDE = ['Claude', 'Opus', 'Sonnet', 'Haiku'];
+/** What each task offers when Codex is not there: its default, then Claude and its models. */
+const claudeOnly = (tasks) => tasks.map(({ task }) => [task.startsWith('Comprobar') || task === 'Tareas de fondo' ? 'Predeterminado (Haiku)' : 'Predeterminado (Claude)', ...CLAUDE]);
 
 function seedSettings(space, settings) {
   const file = path.join(space, SETTINGS_FILE);
@@ -43,25 +48,26 @@ async function withApp({ codex = false, codexState = 'connected', proposals = []
   }
 }
 
-test('settings-1 · Settings lists the seven tasks with Claude, and only what works', () => withApp({}, async ({ browser }) => {
+test('settings-1 · Settings lists every task with its default, and only what works', () => withApp({}, async ({ browser }) => {
   await waitForLibrary(browser);
   await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
-  assert.deepEqual(await sections(browser), ['Conexiones', 'Modelos y salud', 'Modelos por tarea', 'Voz', 'Skills', 'Memoria del equipo', 'Dictado', 'Ortografía', 'Tipos', 'Apariencia', 'Espacio de autoría']);
-  // Owner decision of 2026-12-11: the Voz section holds «Pulir mi voz», which the app already has.
+  assert.deepEqual(await sections(browser), ['Conexiones', 'Modelos y salud', 'Voz', 'Skills', 'Memoria del equipo', 'Dictado', 'Ortografía', 'Tipos', 'Apariencia', 'Espacio de autoría']);
+  // Owner decision of 2026-12-11: the Voz section holds «Pulir mi voz»; Modelos no longer repeats it (PropEstados cell 8).
   const tasks = await loadedModels(browser);
   assert.deepEqual(tasks.map(({ task }) => task), TASKS);
-  assert.deepEqual(tasks.map(({ value }) => value), TASKS.map(() => 'claude'));
-  assert.deepEqual(tasks.map(({ options }) => options), TASKS.map(() => ['Claude']));
+  assert.deepEqual(tasks.map(({ value }) => value), TASKS.map(() => ''), 'every task on its default, which is Claude');
+  assert.deepEqual(tasks.map(({ options }) => options), claudeOnly(tasks));
   const shown = await browser.execute(() => document.body.textContent);
   assert.ok(!shown.includes('Codex'), 'Codex is not installed, so nothing is drawn for it');
-  for (const drawn of ['Pulir mi voz', 'Salud del proyecto']) assert.ok(shown.includes(drawn), `${drawn} is drawn`);
+  assert.ok(shown.includes('Salud del proyecto'), 'Salud del proyecto is drawn');
+  assert.ok(!shown.includes('Pulir mi voz'), '«Pulir mi voz» lives only in Voz');
 }));
 
-test('settings-1 · Settings offers nothing to choose while Claude is not connected', () => withApp({ state: 'signedOut' }, async ({ browser }) => {
+test('settings-1 · Settings offers no Codex while Claude is not connected either', () => withApp({ state: 'signedOut' }, async ({ browser }) => {
   await waitForLibrary(browser);
   await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
   const tasks = await loadedModels(browser);
-  assert.deepEqual(tasks.map(({ options }) => options), TASKS.map(() => ['Claude']));
+  assert.deepEqual(tasks.map(({ options }) => options), claudeOnly(tasks));
 }));
 
 test('settings-2 · with Codex connected consistency goes to it, and a choice is kept through the store', async () => {
@@ -76,15 +82,17 @@ test('settings-2 · with Codex connected consistency goes to it, and a choice is
     await waitForLibrary(browser);
     await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
     const tasks = await loadedModels(browser);
-    assert.deepEqual(tasks.map(({ value }) => value), ['claude', 'claude', 'claude', 'codex', 'claude', 'claude', 'claude']);
+    assert.deepEqual(tasks.map(({ value }) => value), TASKS.map(() => ''));
+    assert.equal(tasks[3].options[0], 'Predeterminado (Codex)', 'the consistency goes to Codex by default');
     // Owner decision of 2026-12-11: Codex also does the chat and the drafts; the close and the migration are Claude's alone.
-    assert.deepEqual(tasks.map(({ options }) => options), [['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude', 'Codex'], ['Claude'], ['Claude'], ['Claude', 'Codex']]);
+    assert.deepEqual(tasks.map(({ options }) => options.includes('Codex')), [true, true, true, true, false, false, true, true]);
 
     const before = snapshot(space);
-    await chooseModel(browser, 'Revisión', 'Codex');
-    await eventually(() => savedSettings(space), ({ models }) => models?.review === 'codex', { message: 'the choice saved' });
-    assert.deepEqual(savedSettings(space), { models: { review: 'codex' } });
-    assert.deepEqual(snapshotDiff(before, snapshot(space)).split('\n').filter((line) => line !== 'added .vivarium/'), [`added ${SETTINGS_FILE}`]);
+    await chooseModel(browser, 'Modelo de Revisión', 'Codex');
+    await eventually(() => (existsSync(path.join(space, AGENT_FILE)) ? agentSettings(space) : {}), ({ models }) => models?.review?.model === 'codex', { message: 'the choice saved' });
+    assert.deepEqual(agentSettings(space), { models: { review: { model: 'codex' } }, version: 1 });
+    const changed = snapshotDiff(before, snapshot(space)).split('\n').filter((line) => !line.endsWith('/'));
+    assert.deepEqual(changed, [`added ${AGENT_FILE}`], 'only the agent settings are written');
     await app.close();
 
     app = await launchApp(space, { env });
@@ -99,13 +107,26 @@ test('settings-2 · with Codex connected consistency goes to it, and a choice is
     await waitForLibrary(app.browser);
     await openSection(app.browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
     assert.equal((await loadedModels(app.browser))[2].value, 'claude');
-    assert.deepEqual(savedSettings(space), { models: { review: 'codex' } });
+    assert.deepEqual(agentSettings(space), { models: { review: { model: 'codex' } }, version: 1 });
   } finally {
     await app?.close();
     claude.close();
     removeSpace(space);
   }
 });
+
+test('settings-2 · the models the space kept before move to its agent settings once, and the runs keep them', () => withApp(
+  { codex: true, settings: { models: { review: 'codex', presence: 'claude' }, text: { font: 'georgia', width: 'medium', size: 18 } } },
+  async ({ browser }, space) => {
+    await waitForLibrary(browser);
+    await openSection(browser, 'Modelos y salud', 'Qué modelo hace cada tarea');
+    const tasks = await loadedModels(browser);
+    assert.equal(tasks[2].value, 'codex');
+    assert.equal(tasks[6].value, 'claude');
+    assert.deepEqual(agentSettings(space).models, { review: { model: 'codex' }, presence: { model: 'claude' } });
+    assert.deepEqual(savedSettings(space), { text: { font: 'georgia', width: 'medium', size: 18 } }, 'the old key is gone, the rest stays');
+  },
+));
 
 test('settings-3 · a review and a chat run with Claude when it is the model of their task', () => withApp(
   { settings: { models: { review: 'claude', chat: 'claude' } } },
@@ -172,7 +193,7 @@ test('settings-4 · the text takes the chosen font, width and size at once, and 
     await browser.switchToWindow('main');
     await openPart(browser);
     const text = await editorText(browser);
-    assert.deepEqual({ ...text, family: text.family.includes('Literata') }, { family: true, size: '18px', width: 'clamp(720px, 70%, 880px)' });
+    assert.deepEqual({ ...text, family: text.family.includes('Literata') }, { family: true, size: '18px', width: 'min(100%, 640px)' });
 
     await browser.switchToWindow('settings');
     await press(browser, 'Letra', 'Georgia');

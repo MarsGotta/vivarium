@@ -39,7 +39,7 @@ mod new_tree;
 mod notebook;
 #[cfg(test)]
 mod space_plan_tests;
-pub use notebook::{LedgerKnows, LedgerRow, Notebook, NotebookSection};
+pub use notebook::{KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection};
 mod outline;
 pub use outline::{OutlineReference, OutlineRow, OutlineSection, OutlineStructure};
 mod outside;
@@ -556,6 +556,8 @@ struct State {
     library: library::Library,
     open: Option<Open>,
     open_root: Option<roots::OpenRoot>,
+    /// The document of the space the editor holds open, whose blocks the editor's edits name.
+    space_open: Option<space_documents::OpenSpaceDocument>,
     reported: Option<String>,
     store: Store,
 }
@@ -751,6 +753,7 @@ impl Engine {
             library: library::Library::default(),
             open: None,
             open_root: None,
+            space_open: None,
             reported: None,
             store: Store::default(),
         }));
@@ -1220,6 +1223,12 @@ impl Engine {
                 modified_at,
             }),
         })
+    }
+
+    /// The work open in the main window, if one is: Settings starts its per-work sections there.
+    #[must_use]
+    pub fn open_work_id(&self) -> Option<String> {
+        lock(&self.server).work_id.clone()
     }
 
     /// Closes the work: nothing stays open. What was saved and is in no version yet goes into one first.
@@ -2432,6 +2441,7 @@ fn branch_node(nodes: &[Node], index: usize, kit: &Kit) -> BranchNode {
         depth: node.depth,
         level: TypeInfo::from(&node.level),
         label: node.label.clone(),
+        short: tree::short_label(nodes, index),
         status: node.shown,
         // A row shows its arrow only while something is inside it right now: a folder whose branches
         // were all archived holds none, so it reads as a leaf until another is added. Nodes are in tree order: the first child follows its parent.
@@ -2577,6 +2587,7 @@ fn norm_kind(slip: &CoreSlip) -> NormKind {
     match slip.kind {
         vivarium_core::SlipKind::Dash => NormKind::Dash,
         vivarium_core::SlipKind::Quotes => NormKind::Quotes,
+        vivarium_core::SlipKind::Opening => NormKind::Opening,
         vivarium_core::SlipKind::Dots => NormKind::Dots,
         vivarium_core::SlipKind::Space => NormKind::Space,
     }
@@ -3889,6 +3900,8 @@ mod presence_tests;
 mod scenes_tests;
 #[cfg(test)]
 mod second_reading_tests;
+#[cfg(test)]
+mod space_documents_tests;
 #[cfg(test)]
 mod story_checks_tests;
 #[cfg(test)]

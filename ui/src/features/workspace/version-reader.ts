@@ -88,7 +88,7 @@ import { VersionProse } from './version-prose';
 h1 {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 30px;
+  font-size: 32px;
   line-height: 40px;
   font-weight: 500;
   letter-spacing: -0.01em;

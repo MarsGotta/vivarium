@@ -5,8 +5,8 @@
 
 button {
   height: var(--vv-s8);
-  padding: 0 var(--vv-s3);
-  border-radius: var(--vv-r-md);
+  padding: 0 var(--vv-s2);
+  border-radius: 999px;
   background: var(--vv-panel);
   border: 1px solid rgba(var(--vv-ink-rgb), 0.16);
   font: inherit;
@@ -14,10 +14,17 @@ button {
   color: var(--vv-ink);
   white-space: nowrap;
   cursor: pointer;
+  max-width: var(--part-room, none);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-button:hover { border-color: rgba(var(--vv-ink-rgb), 0.3); }
-button.draft { border: 1px dotted var(--vv-moss); background: var(--vv-paper); }
+/* Filled when published, a plain outline when still a draft, drawn as the parts of «En la historia» are (PropCronologia, T14). */
+button:not(.draft) { background: var(--vv-moss-tint); border-color: var(--vv-moss); color: var(--vv-moss-ink); }
+button:hover { border-color: var(--vv-moss-ink); }
+button.draft { border: 1.5px solid var(--vv-moss); background: var(--vv-paper); color: var(--vv-ink); }
+/* The part in progress, ringed as «En la historia» rings it. */
+button.now { box-shadow: 0 0 0 3px var(--vv-moss-tint); font-weight: 600; }
 
 button:focus-visible {
   outline: 2px solid var(--vv-moss);

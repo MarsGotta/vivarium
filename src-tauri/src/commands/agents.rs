@@ -421,7 +421,8 @@ async fn delete_agent_memory(
 /// The model and the effort of each kind of task in the author space, with the defaults.
 #[tauri::command]
 async fn agent_models(engine: State<'_, Engine>) -> Reply<Vec<DutyRoute>> {
-    blocking(&engine, |engine| engine.agent_models()).await
+    let (_, codex) = connections(&engine).await;
+    blocking(&engine, move |engine| engine.agent_models(codex)).await
 }
 
 /// Keeps the model and the effort the author chose for a kind of task; none of them takes it back to the default.
@@ -432,8 +433,9 @@ async fn choose_agent_model(
     model: Option<String>,
     effort: Option<Effort>,
 ) -> Reply<Vec<DutyRoute>> {
+    let (_, codex) = connections(&engine).await;
     blocking(&engine, move |engine| {
-        engine.choose_agent_model(duty, model, effort)
+        engine.choose_agent_model(duty, model, effort, codex)
     })
     .await
 }

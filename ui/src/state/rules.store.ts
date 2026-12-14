@@ -7,7 +7,7 @@ import { Engine } from '../engine/engine.service';
 export type RulesPage = 'preferences' | 'caps';
 
 /**
- * The author's preference rules and their caps: two pages of the author space, opened from the library's «Lo tuyo».
+ * The author's preference rules and their caps: two pages of the author space, opened from the foot of Tu voz.
  * Everything is read from and written to Markdown files of the space through the engine.
  */
 @Injectable({ providedIn: 'root' })

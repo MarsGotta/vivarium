@@ -215,11 +215,12 @@ test('real-11, real-12, real-13, real-14, real-15 · after the bring-in the libr
     // real-11: whatever time each file has, the library follows after the last published part.
     await waitForLibrary(second.browser, TITLE);
     const footer = await eventually(
-      () => second.browser.execute(() => [...document.querySelectorAll('ki-card [slot="footer"]')].map((node) => node.textContent.replace(/\s+/g, ' ').trim())),
+      () => second.browser.execute(() => [...document.querySelectorAll('vv-tree-card .vv-work-foot .following')].map((node) => `${node.textContent.replace(/\s+/g, ' ').trim()} | ${node.getAttribute('title')}`)),
       (texts) => texts.some((text) => text.includes('Sigues en')),
       { message: 'the footer of the work saying where to follow' },
     );
-    assert.ok(footer.some((text) => text.includes('Sigues en 2 · La tormenta › 4 · Teo › Parte (I)')), footer.join(' | '));
+    // The card says it in short, as PropBiblioteca does («Sigues en 8 · Anya (III)»); the whole place is its tooltip.
+    assert.ok(footer.some((text) => text.includes('Sigues en 4 · Teo (I) | 2 · La tormenta › 4 · Teo › Parte (I)')), footer.join(' || '));
     await openWork(second.browser, TITLE);
     const rows = await expandAll(second.browser);
     // real-12: the eve has the word of its own in the navigator.
@@ -227,10 +228,14 @@ test('real-11, real-12, real-13, real-14, real-15 · after the bring-in the libr
     assert.ok(!rows.some((row) => row.label === 'Parte (0)'));
     // real-13: a published part says the day it was published, has no planned-day chip and offers no marking.
     await openBranch(second.browser, 'Víspera · Marta');
-    await waitForText(second.browser, 'Publicada el', 'editor');
+    // R53 of the design review: the day it came out, short, before the reading time.
+    await waitForText(second.browser, 'vie 27 nov', 'editor');
     assert.equal((await page(second.browser, 'find', 'Sin fecha', 'editor')).length, 0);
-    await page(second.browser, 'click', 'Comprobar', 'titleBar');
-    await waitForText(second.browser, 'Norma', null);
+    // The bar of a published part is PropBarra's `publicada`: nothing is left to check before publishing, so it has no
+    // «Comprobar» to offer a marking from, and neither its actions nor its «⋯» offer one.
+    assert.equal((await page(second.browser, 'find', 'Comprobar', 'titleBar')).length, 0, 'no «Comprobar» on a published part');
+    const offers = await second.browser.execute(() => [...document.querySelectorAll('header ki-button, header ki-menu-item')].map((item) => item.textContent.replace(/\s+/g, ' ').trim()));
+    assert.ok(offers.length > 0 && !offers.some((text) => /^Marcar como publicad/.test(text)), offers.join(' | '));
     assert.equal((await page(second.browser, 'find', 'Marcar como publicada…')).length, 0);
   } finally {
     await second.close();

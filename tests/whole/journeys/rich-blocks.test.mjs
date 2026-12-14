@@ -7,9 +7,11 @@ import { launchApp } from '../support/app.mjs';
 import { openPart } from '../support/appearance.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { spaceWith } from '../support/work-documents.mjs';
+import { eventually, openWork, page } from '../support/ui.mjs';
 
 const EVERY_KIND = [['space-additions/part-2-every-kind.md', PART_2]];
+const ZEED_FILE = 'tidewater/zeed.md';
 
 /** Types `chars` one at a time, as the author does, without checking what the editor shows. */
 async function typeKeys(browser, chars) {
@@ -84,26 +86,33 @@ test('editor-blocks-3 · editing a table cell changes only that cell, and reopen
   assert.deepEqual(cells, ['Irisx', '30', 'Theo', '41']);
 });
 
-test('editor-blocks-4 · the «/» menu inserts a 3×3 table with a header row, filtered by what is typed, with Enter', async (t) => {
-  const space = makeSpace();
+test('editor-blocks-4 · in a document of the work the «/» menu offers every block, and «/tab» inserts a 3×3 table with a header row', async (t) => {
+  // 13 December (PropEstados «El menú «/» junto al cursor», S6): a document keeps every block and adds «Comentario»; a part's
+  // prose has its own short menu (editor-blocks-5).
+  const space = spaceWith(['zeed.md']);
   t.after(() => removeSpace(space));
-  const original = text(space, PART_2);
+  const original = text(space, ZEED_FILE);
   const app = await launchApp(space);
   t.after(() => app.close());
   const { browser } = app;
-  await openPart(browser);
+  await openWork(browser);
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await sleep(200);
+  await page(browser, 'click', 'Semilla', 'navigator');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Semilla', { message: 'Semilla open' });
   await page(browser, 'caret', -1, 'end');
   await sleep(100);
   await browser.keys('Enter');
   await typeKeys(browser, '/');
   const all = await eventually(() => browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => o.textContent)), (items) => items.length > 0);
-  assert.deepEqual(all, ['Texto', 'Título 1', 'Título 2', 'Título 3', 'Lista', 'Lista numerada', 'Lista de tareas', 'Cita', 'Tabla', 'Bloque de código', 'Cambio de escena']);
+  assert.deepEqual(all, ['Texto', 'Título 1', 'Título 2', 'Título 3', 'Lista', 'Lista numerada', 'Lista de tareas', 'Cita', 'Tabla', 'Bloque de código', 'Separador', 'Comentario']);
   await typeKeys(browser, 'tab');
   const filtered = await browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => o.textContent));
   assert.deepEqual(filtered, ['Tabla']);
   await browser.keys('Enter');
-  const now = await saved(space, original);
-  assert.equal(now, `${original.replace(/\n$/, '')}\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n`);
+  await eventually(() => text(space, ZEED_FILE), (source) => source !== original, { timeout: 12_000, message: 'the Semilla is saved' });
+  await sleep(600);
+  assert.equal(text(space, ZEED_FILE), `${original.replace(/\n$/, '')}\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n`);
 });
 
 test('editor-blocks-5 · the «/» menu takes the arrow keys and Escape, and a click chooses an item', async (t) => {
@@ -119,9 +128,15 @@ test('editor-blocks-5 · the «/» menu takes the arrow keys and Escape, and a c
   await browser.keys('Enter');
   await typeKeys(browser, '/');
   const options = () => browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => [o.textContent, o.hasAttribute('data-active')]));
-  await eventually(options, (items) => items.length > 0);
+  // 13 December (PropEstados «El menú «/» junto al cursor», S6): a part's prose offers its own blocks, a comment and a draft,
+  // which waits, saying how to connect an AI, while none is connected.
+  const listed = await eventually(options, (items) => items.length > 0);
+  assert.deepEqual(listed.map(([label]) => label), ['Texto', 'Cita', 'Cambio de escena', 'Comentario', 'Pedir un borrador aquí']);
+  const draft = await browser.execute(() => { const row = document.querySelector('.slash-menu [data-action="draft"]'); return [row?.getAttribute('aria-disabled'), row?.title]; });
+  assert.equal(draft[0], 'true');
+  assert.match(draft[1] ?? '', /conecta Claude o Codex en Ajustes/);
   await browser.keys('ArrowDown');
-  assert.deepEqual((await options()).find(([, active]) => active), ['Título 1', true]);
+  assert.deepEqual((await options()).find(([, active]) => active), ['Cita', true]);
   await browser.keys('Escape');
   assert.equal(await browser.execute(() => document.querySelector('.slash-menu')?.hidden ?? true), true, 'Escape closes the menu');
   await browser.execute(() => document.execCommand('delete'));

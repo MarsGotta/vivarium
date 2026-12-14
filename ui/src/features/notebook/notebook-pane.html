@@ -1,15 +1,18 @@
-<main class="notebook-paper" [attr.aria-label]="copy.name">
-  <div class="notebook-card">
+<main class="notebook-paper" [attr.aria-label]="title()">
+  <div class="notebook-card" [class.page]="page() !== null">
     <header class="notebook-header">
-      <div class="notebook-type">
-        <ki-icon class="type-icon" name="book-open" aria-hidden="true" />
-        <p class="vv-eyebrow">{{ copy.name }}</p>
-        <ki-tooltip [label]="copy.helpTip" placement="bottom">
-          <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
-        </ki-tooltip>
-      </div>
-      <h1>{{ copy.name }}</h1>
-      <p class="vv-meta intro">{{ copy.intro }}</p>
+      <p class="vv-meta notebook-type"><ki-icon class="type-icon" name="notebook" aria-hidden="true" />{{ copy.name }}</p>
+      <h1>{{ title() }}</h1>
+      @if (hint(); as text) {
+        <p class="intro">{{ text }}</p>
+      }
+      @if (decisions()) {
+        <div class="filters" role="group" [attr.aria-label]="copy.filter.label">
+          @for (item of filters(); track item.filter) {
+            <button type="button" class="vv-chip" [attr.data-filter]="item.filter" [attr.aria-pressed]="store.filter() === item.filter" (click)="choose(item.filter)">{{ item.label }}</button>
+          }
+        </div>
+      }
     </header>
 
     @if (store.data.error()) {
@@ -24,8 +27,8 @@
       <ki-alert tone="danger" [heading]="copy.createFailed"></ki-alert>
     }
 
-    @for (section of store.sections(); track section.kind) {
-      <vv-notebook-section [section]="section" [parts]="parts()" />
+    @for (section of store.shown(); track section.kind) {
+      <vv-notebook-section [section]="section" [parts]="parts()" [page]="page() !== null" />
     }
   </div>
 </main>

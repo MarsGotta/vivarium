@@ -83,6 +83,8 @@ pub struct RetiredPlace {
     pub kind: PlaceKind,
     /// The name the author knows it by; for a branch, where it sits.
     pub name: String,
+    /// The same on one short line: «8 · Anya (I)» for a part, its name for anything else.
+    pub short: String,
     /// Whether it is published text: it changes only when the author accepts a change.
     pub published: bool,
     /// Every sentence of it that tells the old version.
@@ -177,16 +179,8 @@ pub(crate) fn places(
     let phrases = &decision.retired_phrases;
     let mut found = Vec::new();
     let nodes = tree::scan_open(work, kit);
-    for (at, node) in nodes.iter().enumerate() {
-        let name = tree::trail(&nodes, at).join(" › ");
-        let published = node.shown == Some(NodeStatus::Published);
-        push(
-            &mut found,
-            work,
-            (&node.id, PlaceKind::Branch, name),
-            published,
-            phrases,
-        );
+    for at in 0..nodes.len() {
+        push_branch(&mut found, work, &nodes, at, phrases);
     }
     for name in DOCUMENTS {
         let place = (name, PlaceKind::Document, name.to_owned());
@@ -230,17 +224,8 @@ pub(crate) fn everywhere(
         .collect();
     let mut found = Vec::new();
     let nodes = tree::scan_open(work, kit);
-    for (at, node) in nodes.iter().enumerate() {
-        let name = tree::trail(&nodes, at).join(" › ");
-        let published = node.shown == Some(NodeStatus::Published);
-        let kind = PlaceKind::Branch;
-        push(
-            &mut found,
-            work,
-            (&node.id, kind, name),
-            published,
-            &phrases,
-        );
+    for at in 0..nodes.len() {
+        push_branch(&mut found, work, &nodes, at, &phrases);
     }
     for id in notes_beside(work, kit, &nodes) {
         let name = id.trim_start_matches("branches/").to_owned();
@@ -333,10 +318,34 @@ fn push(
     found.push(RetiredPlace {
         id: id.to_owned(),
         kind,
+        short: name.clone(),
         name,
         published,
         hits,
     });
+}
+
+/// Adds the branch at `at` to `found` when it tells one of the phrases, named where it sits and in short.
+fn push_branch(
+    found: &mut Vec<RetiredPlace>,
+    work: &Directory,
+    nodes: &[tree::Node],
+    at: usize,
+    phrases: &[String],
+) {
+    let node = &nodes[at];
+    let name = tree::trail(nodes, at).join(" › ");
+    let published = node.shown == Some(NodeStatus::Published);
+    push(
+        found,
+        work,
+        (&node.id, PlaceKind::Branch, name),
+        published,
+        phrases,
+    );
+    if let Some(place) = found.last_mut().filter(|place| place.id == node.id) {
+        place.short = tree::short_label(nodes, at);
+    }
 }
 
 fn hits_in(work: &Directory, id: &str, phrases: &[String]) -> Option<Vec<RetiredHit>> {

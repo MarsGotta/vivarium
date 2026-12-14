@@ -1,0 +1,49 @@
+<main class="who" [attr.aria-label]="copy.title">
+  <div class="page">
+    <header>
+      <h1>{{ copy.title }}</h1>
+      <p class="intro">{{ copy.intro }}</p>
+    </header>
+    @if (view.error()) {
+      <p class="vv-meta" role="status">{{ copy.failed }} <ki-button size="sm" variant="secondary" (click)="view.reload()">{{ copy.retry }}</ki-button></p>
+    } @else if (!view.hasValue()) {
+      <p class="vv-meta" role="status">{{ copy.loading }}</p>
+    } @else if (!rows().length) {
+      <ki-empty-state class="empty" icon-name="key-round" [heading]="copy.emptyTitle" role="status">{{ copy.emptyDetail }}</ki-empty-state>
+    } @else {
+      <ul class="rows" [attr.aria-label]="copy.title">
+        @for (row of rows(); track row.id) {
+          <li class="row">
+            <button type="button" class="secret" [attr.aria-label]="openLabel(row)" (click)="open(row)">{{ row.name }}</button>
+            <dl>
+              @if (saysKnows(row)) {
+                <dt>{{ copy.knowsHead }}</dt>
+                <dd>{{ knows(row) }}</dd>
+              }
+              @if (row.unaware.length) {
+                <dt>{{ copy.unawareHead }}</dt>
+                <dd>{{ unaware(row) }}</dd>
+              }
+            </dl>
+          </li>
+        }
+      </ul>
+    }
+    @if (notes().length) {
+      <section class="notes">
+        <h2>{{ copy.notesTitle }}</h2>
+        <p class="vv-meta">{{ copy.notesHelp }}</p>
+        <ul class="note-list" [attr.aria-label]="copy.notesTitle">
+          @for (note of notes(); track note.id) {
+            <li>
+              <span class="note-title">{{ note.title }}</span>
+              @if (note.phrases.length) {
+                <ki-button variant="quaternary" size="xs" (click)="openNote(note)">{{ copy.retiredPhrases }}</ki-button>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+</main>

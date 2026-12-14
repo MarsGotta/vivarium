@@ -22,6 +22,8 @@ export const secondReadingCopy = {
       failed: 'Sin segunda lectura: no pudo terminar.',
     },
     noModel: 'No hay ningún modelo conectado para la segunda lectura.',
+    // What «segunda lectura» is, in one clause, where the popover names it with nothing else to say what it is.
+    explained: 'Es otra IA que lee la parte antes de aprobarla y solo deja comentarios.',
     failed: 'No se ha podido empezar la segunda lectura.',
     panelRunning: 'Segunda lectura · {model} · en curso',
     panelRan: 'Segunda lectura · {model} · {found}',

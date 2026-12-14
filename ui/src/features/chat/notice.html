@@ -3,7 +3,7 @@
     <ki-button variant="secondary" size="xs" (click)="chat.reload()">{{ copy.retry }}</ki-button>
   </div>
 } @else if (chat.disconnected()) {
-  <ki-alert tone="danger" [heading]="copy.disconnected">{{ copy.disconnectedBody }}
+  <ki-alert [tone]="chat.turn()?.stage === 'disconnected' ? 'danger' : 'info'" [heading]="copy.disconnected">{{ copy.disconnectedBody }}
     <ki-button slot="actions" variant="primary" size="sm" [disabled]="chat.connection.state() === 'connecting'" (click)="chat.reconnect()">
       {{ chat.connection.state() === 'connecting' ? copy.reconnecting : copy.reconnect }}
     </ki-button>

@@ -1,0 +1,206 @@
+// gdd:shell-lateral-1 … shell-lateral-5 — The five fixed zones of the workspace (E59 «El lateral no se va», E60 «Escribir sin IA
+// en calma»): the lateral stays beside every view and follows where the author goes, the bar carries only the actions of what
+// is open, the panel has Chat and Comentarios and gives itself to the versions for a while, the author goes back and forward,
+// and with no AI the shell is calm. Each test opens the prepared work and does what the author does.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { sizeViewport } from '../support/design-page.mjs';
+import { openPart2 as openPart } from '../support/norm.mjs';
+import { launchApp } from '../support/app.mjs';
+import { makeSpace, removeSpace } from '../support/space.mjs';
+import { ROOTS } from '../support/roots.mjs';
+import { eventually, openView, openWork, page, typeAtEnd } from '../support/ui.mjs';
+
+async function inPart(run) {
+  const space = makeSpace();
+  const app = await launchApp(space);
+  try {
+    await sizeViewport(app.browser, 1440, 900);
+    await openPart(app.browser);
+    await run(app.browser);
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+}
+
+const mode = (browser) => browser.execute(() => document.querySelector('nav[aria-label="Navegador del árbol"] .vv-seg [aria-selected="true"]')?.textContent.trim() ?? null);
+const lateralShown = (browser) => page(browser, 'regionExists', 'navigator');
+const bar = (browser) => browser.execute(() => ({
+  trail: [...document.querySelectorAll('header .trail .level')].map((level) => level.textContent.trim()),
+  buttons: [...document.querySelectorAll('header ki-button, header button')].filter((button) => button.getClientRects().length).map((button) => button.textContent.trim()).filter(Boolean),
+}));
+
+test('shell-lateral-1 · E59: opening the map from Raíces shows it in the centre, the lateral stays in Raíces mode, and Ramas or Atrás bring the part back', () => inPart(async (browser) => {
+  assert.equal(await mode(browser), 'Ramas', 'writing a part, the lateral is in Ramas mode');
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await page(browser, 'click', 'Mapa', 'navigator');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map main'))), Boolean, { message: 'the map in the centre' });
+  assert.ok(await lateralShown(browser), 'the lateral is still on screen beside the map');
+  assert.equal(await mode(browser), 'Raíces', 'and it is in Raíces mode');
+  assert.deepEqual((await bar(browser)).trail.slice(0, 2), ['Tidewater', 'Raíces']);
+  await page(browser, 'click', 'Ramas', 'navigator');
+  await page(browser, 'click', 'Parte (II)', 'navigator');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Parte (II)', { message: 'the part again, with Ramas' });
+  await openView(browser, 'Mapa');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map main'))), Boolean, { message: 'the map again' });
+  await page(browser, 'click', 'Atrás', 'titleBar');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Parte (II)', { message: 'the part again, with Atrás' });
+  assert.equal(await mode(browser), 'Ramas', 'and the lateral goes back to Ramas');
+}));
+
+test('shell-lateral-2 · every view opens in the centre with the lateral beside it, and the bar has no destination buttons', () => inPart(async (browser) => {
+  for (const [view, within] of [['Mapa', 'vv-map'], ['Cronología', 'vv-timeline'], ['Canon', 'vv-canon'], ['Entregas', 'vv-calendar'], ['Métricas', 'vv-metrics-pane']]) {
+    await openView(browser, view);
+    await eventually(() => browser.execute((tag) => Boolean(document.querySelector(tag)?.getClientRects().length), within), Boolean, { message: `${view} in the centre` });
+    assert.ok(await lateralShown(browser), `the lateral is beside ${view}`);
+    const { buttons } = await bar(browser);
+    for (const destination of ['Mapa', 'Cronología', 'Canon', 'Calendario', 'Métricas', 'Entregas']) assert.ok(!buttons.includes(destination), `the bar has no «${destination}» on ${view}`);
+    for (const action of ['Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada']) assert.ok(!buttons.includes(action), `the actions of a part are not on ${view}`);
+  }
+  // Choosing a part in the lateral gives the centre back to the writing, with the part's actions in the bar.
+  await page(browser, 'click', 'Ramas', 'navigator');
+  await page(browser, 'click', 'Parte (II)', 'navigator');
+  await eventually(() => bar(browser), (shown) => shown.buttons.includes('Comprobar') && shown.buttons.includes('Marcar como publicada'), { message: 'the actions of the part' });
+}));
+
+test('shell-lateral-3 · the panel has Chat and Comentarios only, and the versions take it for a while with a way back', () => inPart(async (browser) => {
+  const tabs = () => browser.execute(() => [...document.querySelectorAll('aside[aria-label="Panel"] [role="tab"]')].map((tab) => tab.textContent.trim()));
+  assert.deepEqual(await tabs(), ['Chat', 'Comentarios']);
+  await page(browser, 'click', 'Más acciones del ciclo', 'titleBar');
+  await eventually(() => page(browser, 'find', 'Ver versiones de esta rama', null), (hits) => hits.length > 0, { message: 'the entry of the versions in the menu of the cycle' });
+  await page(browser, 'click', 'Ver versiones de esta rama', null);
+  await eventually(() => page(browser, 'find', 'Versiones de esta rama', 'panel'), (hits) => hits.length > 0, { message: 'the versions in the panel' });
+  assert.deepEqual(await tabs(), [], 'no tabs over the versions');
+  await page(browser, 'click', 'Volver al chat', 'panel');
+  await eventually(tabs, (found) => found.length === 2, { message: 'the tabs of the panel again' });
+  const menu = await browser.execute(() => document.querySelector('vv-cycle-actions')?.textContent ?? '');
+  assert.ok(!menu.includes('Preparar'), 'Preparar is not an entry of the cycle');
+}));
+
+test('shell-lateral-4 · «Atrás» and «Adelante» walk through the places, ⌘[ and ⌘] do the same, and going somewhere new forgets what was ahead', () => inPart(async (browser) => {
+  const forward = () => browser.execute(() => document.querySelector('header ki-icon-button[label="Adelante"]')?.disabled === true);
+  assert.equal(await forward(), true, 'with nothing ahead, «Adelante» is unavailable');
+  await openView(browser, 'Mapa');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map main'))), Boolean);
+  await page(browser, 'click', 'Atrás', 'titleBar');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Parte (II)', { message: 'the part, going back' });
+  await eventually(forward, (disabled) => disabled === false, { message: '«Adelante» available after going back' });
+  await page(browser, 'click', 'Adelante', 'titleBar');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map main'))), Boolean, { message: 'the map again, going forward' });
+  await browser.execute(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', metaKey: true, bubbles: true, cancelable: true })));
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Parte (II)', { message: '⌘[ back to the part' });
+  await browser.execute(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: ']', metaKey: true, bubbles: true, cancelable: true })));
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map main'))), Boolean, { message: '⌘] forward to the map' });
+  // Going somewhere new (another view) forgets what was ahead.
+  await page(browser, 'click', 'Atrás', 'titleBar');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists, { message: 'the part' });
+  await openView(browser, 'Métricas');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-metrics-pane main'))), Boolean);
+  assert.equal(await forward(), true, 'after going somewhere new nothing is ahead');
+}));
+
+test('shell-lateral-5 · E60: with no AI the panel says «Escribes sin IA» in calm, the bar shows no counters, and Comprobar still does the phase that needs no AI', () => inPart(async (browser) => {
+  await eventually(() => page(browser, 'find', 'Escribes sin IA', 'panel'), (hits) => hits.length > 0, { message: 'the panel saying «Escribes sin IA»' });
+  const red = await browser.execute(() => [...document.querySelectorAll('aside[aria-label="Panel"] ki-alert')].filter((alert) => alert.getAttribute('tone') === 'danger').length);
+  assert.equal(red, 0, 'no red notice in the panel');
+  const status = await page(browser, 'shownText', 'statusBar');
+  assert.ok(status.includes('Sin IA'), `the bar says there is no AI: ${status}`);
+  assert.ok(!/\d+ (falta|aviso)/.test(status), `the bar shows no counters: ${status}`);
+  await page(browser, 'click', 'Comprobar', 'titleBar');
+  await eventually(() => page(browser, 'shownText', 'sidePanel'), (text) => Boolean(text) && text.includes('Comprobar antes de publicar') && text.includes('Sin IA'), { message: 'the phase of Comprobar that needs no AI' });
+}));
+
+test('shell-lateral-6 · the «/» menu opens under the line where the author types, and above it when the window has no room below', async () => {
+  // A part's «/» menu is five rows since 13 December (PropEstados, S6): a window of 520 leaves it no room under the last line.
+  for (const [height, above] of [[1100, false], [520, true]]) {
+    const space = makeSpace();
+    const app = await launchApp(space);
+    try {
+      const { browser } = app;
+      await sizeViewport(browser, 1440, height);
+      await openPart(browser);
+      await typeAtEnd(browser, -1, ' /', { gap: 0 });
+      const menu = await eventually(() => browser.execute(() => {
+        const box = document.querySelector('.slash-menu');
+        const selection = getSelection();
+        if (!box || box.hidden || !selection.rangeCount) return null;
+        const caret = selection.getRangeAt(0).getBoundingClientRect();
+        const rect = box.getBoundingClientRect();
+        const area = box.parentElement.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, caretTop: caret.top, caretBottom: caret.bottom, window: innerHeight, areaTop: area.top, areaBottom: area.bottom,
+          inEditor: Boolean(box.closest('main')), scrolled: document.scrollingElement.scrollTop + document.body.scrollTop, bar: document.querySelector('header').getBoundingClientRect().top };
+      }), Boolean, { message: `the menu at ${height} high` });
+      if (above) assert.ok(menu.bottom <= menu.caretTop + 1, `with no room below the menu goes above the line: ${JSON.stringify(menu)}`);
+      else assert.ok(menu.top >= menu.caretBottom - 1, `with room the menu opens under the line: ${JSON.stringify(menu)}`);
+      assert.ok(menu.top >= 0 && menu.bottom <= menu.window, `the menu is inside the window: ${JSON.stringify(menu)}`);
+      // R7 and R12 of the design review: the menu lives in the text's own scroll area, and the window never moves.
+      assert.ok(menu.inEditor && menu.top >= menu.areaTop && menu.bottom <= menu.areaBottom, `the menu is inside the text's area: ${JSON.stringify(menu)}`);
+      assert.equal(menu.scrolled, 0, 'the window has not scrolled');
+      assert.equal(menu.bar, 0, 'the bar is still at the top of the window');
+    } finally {
+      await app.close();
+      removeSpace(space);
+    }
+  }
+});
+
+test('shell-lateral-7 · the headings of the lateral stay at the top while the rows scroll, and the modes do not scroll away', () => inPart(async (browser) => {
+  await sizeViewport(browser, 1440, 420);
+  await sleep(300);
+  const sticky = await browser.execute(() => {
+    const nav = document.querySelector('nav[aria-label="Navegador del árbol"]');
+    const scroll = nav.querySelector('.scroll');
+    const seg = nav.querySelector('.vv-seg').getBoundingClientRect();
+    scroll.scrollTop = scroll.scrollHeight;
+    const top = [...scroll.querySelectorAll('.vv-row.top')].map((row) => getComputedStyle(row).position);
+    const head = getComputedStyle(scroll.querySelector('.vv-side-h')).position;
+    return { top, head, segAfter: nav.querySelector('.vv-seg').getBoundingClientRect().top === seg.top, overflowed: getComputedStyle(scroll).overflowY };
+  });
+  assert.ok(sticky.top.every((position) => position === 'sticky'), `the levels of the top stay: ${sticky.top}`);
+  assert.equal(sticky.head, 'sticky');
+  assert.equal(sticky.segAfter, true, 'the control of the modes does not move');
+  assert.equal(sticky.overflowed, 'auto', 'only what is between the control and the foot scrolls');
+}));
+
+test('shell-lateral-7 · S37: Raíces opens with the people and their ties open and the other types folded, and keeps what the author changes', async () => {
+  const space = makeSpace({ additions: [['roots', ROOTS]] });
+  const app = await launchApp(space);
+  try {
+    await runFolds(app.browser);
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+async function runFolds(browser) {
+  await openWork(browser);
+  const types = () => browser.execute(() => [...document.querySelectorAll('nav .group-toggle')].map((toggle) => [toggle.querySelector('.group-name').textContent.trim(), toggle.getAttribute('aria-expanded')]));
+  await page(browser, 'click', 'Raíces', 'navigator');
+  const opened = await eventually(types, (found) => found.length >= 5, { message: 'the types of roots in the lateral' });
+  assert.deepEqual(opened.filter(([, open]) => open === 'true').map(([name]) => name), ['Personajes', 'Relaciones']);
+  assert.ok(opened.some(([name, open]) => name === 'Secretos' && open === 'false'), `the other types start folded: ${JSON.stringify(opened)}`);
+  await browser.execute(() => [...document.querySelectorAll('nav .group-toggle')].find((toggle) => toggle.textContent.includes('Lugares')).click());
+  await page(browser, 'click', 'Ramas', 'navigator');
+  await page(browser, 'click', 'Raíces', 'navigator');
+  const kept = await eventually(types, (found) => found.length >= 5, { message: 'the types again' });
+  assert.ok(kept.some(([name, open]) => name === 'Lugares' && open === 'true'), `the type the author opened stays open: ${JSON.stringify(kept)}`);
+}
+
+test('shell-lateral-8 · S8: in a narrow window the bar folds the middle levels whole into «…» and still names the work and the open part', () => inPart(async (browser) => {
+  await sizeViewport(browser, 960, 800);
+  const trail = await eventually(() => browser.execute(() => {
+    const box = document.querySelector('header .trail');
+    return {
+      levels: [...box.querySelectorAll('.level')].map((level) => ({ text: level.textContent.trim(), cut: level.scrollWidth > level.clientWidth + 1 })),
+      fold: box.querySelector('.fold')?.getAttribute('aria-label') ?? null,
+      fits: box.scrollWidth <= box.clientWidth + 1,
+    };
+  }), (found) => found.fold !== null && found.fits, { message: 'the middle levels folded' });
+  assert.equal(trail.levels[0].text, 'Tidewater');
+  assert.equal(trail.levels.at(-1).text, 'Parte (II)');
+  assert.deepEqual(trail.levels.slice(1).filter((level) => level.cut), [], 'no level under the work is cut: they fold whole or stay whole');
+  assert.match(trail.fold, /Episodio 3/, 'the folded levels are named in its tooltip');
+}));

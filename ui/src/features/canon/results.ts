@@ -1,3 +1,4 @@
+import { initials } from '../../rules/connections';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
@@ -23,6 +24,10 @@ export class CanonResults {
     const count = String(found.total);
     return found.hits.length < found.total ? fill(this.copy.resultsMore, { shown: String(found.hits.length), count }) : fill(this.copy.results, { count });
   });
+
+  protected ini(name: string | null): string | null {
+    return name ? initials(name) : null;
+  }
 
   protected who(hit: CanonHit): string {
     return whoOf(hit.line.speaker, hit.line.addressee) || this.copy.narration;

@@ -8,9 +8,9 @@ Feature: Choose the dictation language and shortcut
   Rule: The language drives how the dictated text is written
 
     @brief:dictation-settings @id:dictation-settings-1
-    Scenario: The language row shows only with the model, starts in Spanish and keeps the choice
+    Scenario: The language row shows the language, starts in Spanish, and with the model keeps the choice
       Given the dictation model is not downloaded
-      Then the Dictado section has no «Idioma» row
+      Then the Dictado section says «Idioma» with «Español», with nothing to choose, as AjustesSecciones draws it (R89)
       When the dictation model is downloaded
       Then the row says «Idioma» with «español» chosen, among the languages the model understands
       When the author chooses «inglés»

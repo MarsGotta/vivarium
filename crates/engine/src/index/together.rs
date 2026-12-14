@@ -125,6 +125,8 @@ pub struct TogetherPart {
     pub branch_id: String,
     /// Its compact location in the tree.
     pub location: String,
+    /// How a line names it in short, as the page's other lists do: «8 · Anya (III)», «Víspera · Katie».
+    pub short: String,
     /// The scenes, in reading order.
     pub scenes: Vec<TogetherScene>,
 }
@@ -645,6 +647,7 @@ impl Mentions {
             report.parts.push(TogetherPart {
                 branch_id: node.id.clone(),
                 location: place,
+                short: tree::short_label(&nodes, index),
                 scenes,
             });
         }

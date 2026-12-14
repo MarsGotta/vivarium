@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { KiButton, KiIcon, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { ConnectionsStore } from '../../state/connections.store';
+import { Engine } from '../../engine/engine.service';
+import { progressOf, sizeOf, totalOf } from '../../rules/dictation';
 import { DictationStore } from '../../state/dictation.store';
 
 type Tone = 'success' | 'neutral' | 'warning' | 'info';
@@ -28,6 +30,7 @@ interface Row {
 export class ConnectionsSettings {
   private readonly store = inject(ConnectionsStore);
   private readonly dictation = inject(DictationStore);
+  private readonly engine = inject(Engine);
   protected readonly copy = es.settings;
   protected readonly connections = es.connections;
   protected readonly codexCopy = es.codex;
@@ -41,7 +44,8 @@ export class ConnectionsSettings {
       case 'signedOut':
         return { tone: 'neutral', status: text.signedOut, action: this.action(text.connect, () => void this.store.authenticate(true)) };
       case 'missing':
-        return { tone: 'warning', status: text.missing, action: this.action(text.install, () => void this.store.setup()) };
+        // Not installed is a calm state, the same for Claude as for Codex: the warning colour is Salud's alone.
+        return { tone: 'neutral', status: text.missing, action: this.action(text.installShort, () => void this.store.setup()) };
       case 'outdated':
         return { tone: 'warning', status: text.outdated, action: this.action(text.update, () => void this.store.setup()) };
       case 'error':
@@ -55,13 +59,12 @@ export class ConnectionsSettings {
     }
   });
 
-  /** Codex shows only once it is installed. */
-  protected readonly codex = computed<Row | null>(() => {
+  /** Codex, always: «No instalado» with its way to install when the command is not there. */
+  protected readonly codex = computed<Row>(() => {
     const text = this.connections;
     switch (this.store.codexState()) {
-      case undefined:
       case 'missing':
-        return null;
+        return { tone: 'neutral', status: text.missing, action: this.action(text.installShort, () => void this.install()) };
       case 'connected':
         return { tone: 'success', status: text.connected, action: null };
       case 'expired':
@@ -70,23 +73,48 @@ export class ConnectionsSettings {
         return { tone: 'neutral', status: text.signedOut, action: this.action(text.connect, () => void this.store.connectCodex()) };
       case 'connecting':
         return { tone: 'info', status: text.connecting, action: this.quiet(text.cancel, () => void this.store.cancelCodex()) };
+      case undefined:
+        return { tone: 'info', status: text.checking, action: null };
       default:
         return { tone: 'warning', status: text.unavailable, action: this.action(text.retry, () => this.store.refreshCodex()) };
     }
   });
 
-  /** Dictation shows once its model is known. */
-  protected readonly dictationRow = computed<Row | null>(() => {
+  /** Dictation, always: its model's size before anything is downloaded, and how the download stands. */
+  protected readonly dictationRow = computed<Row & { size: string | null }>(() => {
     const model = this.dictation.model();
-    if (!model) return null;
-    return model.kind === 'ready'
-      ? { tone: 'success', status: this.dictationCopy.ready, action: null }
-      : { tone: 'neutral', status: this.copy.dictationOff, action: null };
+    const text = this.dictationCopy;
+    if (!model) return { tone: 'info', status: this.connections.checking, action: null, size: null };
+    const size = sizeOf(totalOf(model));
+    switch (model.kind) {
+      case 'ready':
+        return { tone: 'success', status: text.ready, action: null, size };
+      case 'downloading':
+        return { tone: 'info', status: progressOf(model.received, model.total), action: this.quiet(text.pause, () => this.dictation.pause()), size };
+      case 'partial':
+        return { tone: 'warning', status: text.interruptedShort, action: this.action(text.resume, () => this.dictation.download()), size };
+      default:
+        return { tone: 'neutral', status: this.copy.dictationOff, action: this.action(text.download, () => this.dictation.download()), size };
+    }
   });
 
   constructor() {
     this.store.refresh();
     this.store.refreshCodex();
+  }
+
+  /** Opens OpenAI's instructions for the Codex command, as the welcome's card does. */
+  private async install(): Promise<void> {
+    try {
+      await this.engine.codexSetup();
+    } catch {
+      // The card of the welcome says when the setup cannot start; here the row stays as it was.
+    }
+  }
+
+  /** Shows the Connections screen in the main window, with all three services and their notes. */
+  protected openScreen(): void {
+    void this.engine.openConnectionsScreen();
   }
 
   private action(label: string, run: () => void): Row['action'] {

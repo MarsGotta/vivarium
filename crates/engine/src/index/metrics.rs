@@ -31,6 +31,8 @@ pub struct WorkMetrics {
     pub(crate) parts: Vec<CraftRow>,
     pub(crate) groups: Vec<String>,
     pub(crate) group_label: String,
+    /// The first and the last of the groups, by number, and what they sit in.
+    pub(crate) group_span: Option<GroupSpan>,
     pub(crate) part_label: String,
     pub(crate) types: Vec<MetricType>,
     pub(crate) pairs: Vec<RootPair>,
@@ -38,7 +40,45 @@ pub struct WorkMetrics {
     pub(crate) crutch_words: Vec<String>,
 }
 
-/// Two roots of one type that are named in the same branch files, and how many files they share.
+/// Where the strip of the roots starts and ends, by number: «1 a 14», and «Ep. 1 a 3» for what holds them.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupSpan {
+    /// What the type of the groups calls one of them: «Capítulo», for a span of one group.
+    label: String,
+    /// The number of the first group, as it is written: «1».
+    first: String,
+    /// The number of the last group: «14».
+    last: String,
+    /// What the first group sits in, as a location names it: «Ep. 1»; none when it sits in nothing numbered.
+    within: Option<String>,
+    /// The number of what the last group sits in, when that is another one: «3».
+    within_last: Option<String>,
+}
+
+impl GroupSpan {
+    /// The span of the groups at `first` and `last`, when their types number them.
+    fn of(nodes: &[Node], first: usize, last: usize) -> Option<Self> {
+        let container = |at: usize| {
+            nodes[at]
+                .parent
+                .filter(|&parent| nodes[parent].number.is_some())
+        };
+        let (start, end) = (container(first), container(last));
+        Some(Self {
+            label: nodes[first].level.label.clone(),
+            first: nodes[first].number_text()?,
+            last: nodes[last].number_text()?,
+            within: start.map(|at| nodes[at].compact_label()),
+            within_last: end
+                .filter(|&at| Some(at) != start)
+                .and_then(|at| nodes[at].number_text()),
+        })
+    }
+}
+
+/// Two roots of one type that are named in the same branch files, and how many files they share. The last
+/// pair of the list may share none: two of the most named roots that never meet.
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RootPair {
@@ -216,6 +256,7 @@ impl Mentions {
             pairs,
             parts,
             groups: groups.labels,
+            group_span: groups.span,
             group_label: level_text(group, |level| &level.plural),
             part_label: level_text(part, |level| &level.label),
             types: metric_types(catalogue),
@@ -239,8 +280,11 @@ fn level_text(level: Option<&NodeType>, word: fn(&NodeType) -> &String) -> Strin
 }
 
 fn metric_types(catalogue: RootCatalogue) -> Vec<MetricType> {
-    catalogue
-        .types
+    let mut types = catalogue.types;
+    // The relationships come after every other type: the table lists what the text names first (Metricas.dc.html), and
+    // a relationship still has its row where its two are together (relations-10).
+    types.sort_by_key(|kind| kind.relation);
+    types
         .into_iter()
         .map(|kind| MetricType {
             id: kind.id,
@@ -351,6 +395,7 @@ fn craft_row(node: &Node, trail: &[&Node], craft: IndexedCraft) -> CraftRow {
 struct Groups {
     labels: Vec<String>,
     positions: BTreeMap<String, usize>,
+    span: Option<GroupSpan>,
 }
 
 impl Groups {
@@ -366,7 +411,16 @@ impl Groups {
             positions.insert(node.id.clone(), labels.len());
             labels.push(super::location(&lineage(nodes, index)));
         }
-        Self { labels, positions }
+        let first = is_group.iter().position(|&group| group);
+        let last = is_group.iter().rposition(|&group| group);
+        let span = first
+            .zip(last)
+            .and_then(|(first, last)| GroupSpan::of(nodes, first, last));
+        Self {
+            labels,
+            positions,
+            span,
+        }
     }
 
     fn containing(&self, trail: &[&Node]) -> Option<usize> {
@@ -435,6 +489,7 @@ fn metric_roots(catalogue: &RootCatalogue, groups: usize) -> Vec<RootTally> {
 
 /// The most shared pairs, with at least two files in common, most first.
 fn most_together(roots: &[RootTally], together: BTreeMap<(usize, usize), usize>) -> Vec<RootPair> {
+    let apart = apart(roots, &together);
     let mut pairs = together
         .into_iter()
         .filter(|&(_, count)| count >= 2)
@@ -453,7 +508,39 @@ fn most_together(roots: &[RootTally], together: BTreeMap<(usize, usize), usize>)
             .then_with(|| a.second_name.cmp(&b.second_name))
     });
     pairs.truncate(5);
+    pairs.extend(apart);
     pairs
+}
+
+/// How many of the most named roots of one type are looked at for two that never meet.
+const APART_AMONG: usize = 4;
+
+/// Two of the most named roots of the most named type that are never named in the same branch, as a pair that
+/// shares none: «Iris y Theo nunca coinciden». None when they all meet somewhere.
+fn apart(roots: &[RootTally], together: &BTreeMap<(usize, usize), usize>) -> Option<RootPair> {
+    let mut named: Vec<usize> = (0..roots.len())
+        .filter(|&at| roots[at].row.count > 0)
+        .collect();
+    named.sort_by(|&a, &b| roots[b].row.count.cmp(&roots[a].row.count).then(a.cmp(&b)));
+    let kind = roots[*named.first()?].row.type_id.clone();
+    let top: Vec<usize> = named
+        .into_iter()
+        .filter(|&at| roots[at].row.type_id == kind)
+        .take(APART_AMONG)
+        .collect();
+    let (first, second) = top.iter().enumerate().find_map(|(at, &first)| {
+        top[at + 1..]
+            .iter()
+            .find(|&&second| !together.contains_key(&(first.min(second), first.max(second))))
+            .map(|&second| (first, second))
+    })?;
+    Some(RootPair {
+        first_id: roots[first].row.id.clone(),
+        first_name: roots[first].row.name.clone(),
+        second_id: roots[second].row.id.clone(),
+        second_name: roots[second].row.name.clone(),
+        count: 0,
+    })
 }
 
 /// Counts what a branch holds into the roots: the names written in it and the scenes where a
@@ -542,10 +629,72 @@ mod tests {
     use super::*;
 
     #[test]
+    fn two_of_the_most_named_roots_that_never_meet_are_told_apart() {
+        let root = |id: &str, count: usize| RootTally {
+            row: RootMetrics {
+                id: id.to_owned(),
+                type_id: "Character".to_owned(),
+                name: id.to_owned(),
+                icon: None,
+                count,
+                presence: Vec::new(),
+                latest: None,
+                planted_at: None,
+            },
+            tracks_return: false,
+        };
+        let roots = [root("Nora", 40), root("Iris", 30), root("Theo", 10)];
+        let together = BTreeMap::from([((0, 1), 11), ((0, 2), 3)]);
+        let pairs = most_together(&roots, together);
+        let last = pairs.last().ok_or("no pair");
+        assert!(
+            matches!(last, Ok(pair) if pair.count == 0 && pair.first_name == "Iris" && pair.second_name == "Theo")
+        );
+        let all = BTreeMap::from([((0, 1), 11), ((0, 2), 3), ((1, 2), 2)]);
+        assert!(most_together(&roots, all).iter().all(|pair| pair.count > 0));
+    }
+
+    #[test]
+    fn the_span_of_the_groups_names_the_first_and_the_last_and_what_holds_them()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let work = tempfile::tempdir()?;
+        let branch = |level: &str, order: u32| {
+            format!(
+                "---\ntype: Branch\nx-vivarium-level: {level}\nstatus: draft\nx-vivarium-order: {order}\n---\n"
+            )
+        };
+        for (folder, episode, chapter) in [
+            ("ep1/ch-01", 1, 1),
+            ("ep2/ch-02", 2, 1),
+            ("ep2/ch-03", 2, 2),
+        ] {
+            let path = work.path().join("branches").join(folder);
+            std::fs::create_dir_all(&path)?;
+            let parent = path.parent().ok_or("the episode")?;
+            std::fs::write(parent.join("branch.md"), branch("episode", episode))?;
+            std::fs::write(path.join("branch.md"), branch("chapter", chapter))?;
+            std::fs::write(path.join("part-1.md"), branch("part", 1))?;
+        }
+        let kit = crate::kit::default_kit()?.kit;
+        let nodes = tree::scan(work.path(), &kit);
+        let span = Groups::new(&nodes).span.ok_or("no span")?;
+        assert_eq!(
+            (span.first.as_str(), span.last.as_str()),
+            ("1", "3"),
+            "chapters count across the work"
+        );
+        assert_eq!(span.label, "Capítulo");
+        assert_eq!(span.within.as_deref(), Some("Ep. 1"));
+        assert_eq!(span.within_last.as_deref(), Some("2"));
+        Ok(())
+    }
+
+    #[test]
     fn ungrouped_mentions_neither_plant_nor_return_a_root() {
         let groups = Groups {
             labels: vec!["Earlier".to_owned(), "Later".to_owned()],
             positions: BTreeMap::new(),
+            span: None,
         };
         let tally = |returns| {
             let mut tally = RootTally {

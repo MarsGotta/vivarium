@@ -5,6 +5,15 @@
   min-height: 0;
 }
 
+:host(.framed) {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+:host(.framed) main {
+  border-top: 0;
+}
+
 .bar {
   flex: none;
   min-height: 52px;

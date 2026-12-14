@@ -43,7 +43,7 @@ Feature: Checking a part against the Spanish norm
     Scenario: Correct dialogue, incisos, compound words and «» quotes pass clean
       Given a part whose dialogue opens with "—", with incisos such as "—dijo Nora—", compound words such as "franco-alemán", quotes in «» and "…"
       When the author presses "Comprobar" with that part open
-      Then the check panel says "Sin avisos de norma"
+      Then the check panel's norm row says «Norma» with «en orden» (PropComprobar, T28 of the third design review)
 
   Rule: Fixing the norm slips is one change the author can undo
 
@@ -52,7 +52,7 @@ Feature: Checking a part against the Spanish norm
       Given the check of part 2 found its three norm slips
       When the author presses "Arreglar los 3" in the check panel
       Then the two dialogue lines open with "—", the quotes read «el Faro», and no other byte of "part-2.md" has changed
-      And the check panel says "Sin avisos de norma"
+      And the check panel's norm row says «Norma» with «en orden» (PropComprobar, T28 of the third design review)
 
     @brief:norm-check @id:norm-6
     Scenario: Undoing the fix brings back every byte
@@ -71,7 +71,7 @@ Feature: Checking a part against the Spanish norm
       When the author presses "Arreglar los 4" in the check panel
       Then its dialogue lines read "—No lo sé…" and "—¿Vienes?" and the sentence reads "La campana sonó."
       And its front matter, the lines "- sal" and "- velas", "*nunca*", "**Vance**", the line "---", the two spaces before the line break and every other byte of the file are as they were
-      And the check panel says "Sin avisos de norma"
+      And the check panel's norm row says «Norma» with «en orden» (PropComprobar, T28 of the third design review)
 
   @assumed
   Rule: Comprobar writes nothing of its own: it first saves any typing not yet saved, as a pause would, and then checks the part as saved

@@ -1,14 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { KiButton, KiButtonGroup } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { MapGroup, Timeline } from '../../engine/bindings';
 import { MapPicker } from '../maps';
 
-/** The view's controls: the whole story or one chapter of it, as the maps offer. */
+/** The view's controls: the two orders, one chip for the whole work or one chapter of it, and what the axis spans. */
 @Component({
   selector: 'vv-timeline-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiButtonGroup, MapPicker],
+  imports: [MapPicker],
   templateUrl: './bar.html',
   styleUrl: './bar.css',
 })
@@ -16,7 +15,11 @@ export class TimelineBar {
   readonly view = input.required<Timeline>();
   readonly general = input.required<boolean>();
   readonly groupOption = input<MapGroup>();
+  readonly mode = input<'story' | 'telling'>('story');
+  /** What the axis spans and how many parts it places by order, at the right (PropCronologia). */
+  readonly meta = input('');
   readonly scope = output<string | null>();
+  readonly modeChosen = output<'story' | 'telling'>();
   protected readonly copy = es.timeline;
   protected readonly level = computed(() => this.view().groupLevel?.label ?? this.copy.scopeLabel);
   protected readonly hint = computed(() => {

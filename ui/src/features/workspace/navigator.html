@@ -1,23 +1,26 @@
 <div class="wrap">
-  <nav class="vv-window nav" [attr.aria-label]="copy.label">
-    <vv-navigator-documents />
-    <ki-tabs #tabs class="tabs" [label]="copy.tabsLabel" variant="secondary" [value]="store.roots.active() && !store.roots.notebookOpen() ? 'raices' : 'ramas'">
-      <ki-tab value="ramas">{{ copy.tab }}</ki-tab>
-      <ki-tab value="raices">{{ rootsTab }}</ki-tab>
-      <ki-tab-panel value="ramas">
-        <div class="tree" role="tree" [attr.aria-label]="copy.treeLabel">
-          <div class="tree-head">
-            <span class="vv-meta">{{ heading() }}</span>
-            <ki-tooltip [label]="help()" placement="bottom">
-              <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
-            </ki-tooltip>
-            <span class="grow"></span>
-            <vv-navigator-add [levels]="types()" />
-          </div>
+  <nav class="vv-window nav" [attr.aria-label]="copy.label" [attr.data-mode]="mode()">
+    <vv-navigator-modes [mode]="mode()" (chosen)="mode.set($event)" />
+
+    @switch (mode()) {
+      @case ('ramas') {
+        <div class="scroll" aria-label="Ramas">
+          <vv-navigator-outline (opened)="opened.emit()" />
+          <div class="tree" role="tree" [attr.aria-label]="copy.treeLabel">
+            <div class="vv-side-h tree-head">
+              <span>{{ heading() }}</span>
+              <ki-tooltip [label]="help()" placement="bottom">
+                <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
+              </ki-tooltip>
+              <span class="grow"></span>
+              <vv-navigator-add [levels]="types()" />
+            </div>
 
           @for (row of store.rows(); track row.id) {
             <div
               class="vv-row"
+              [class.top]="row.depth === 0"
+              [class.folded]="row.container && !isOpen(row)"
               role="treeitem"
               tabindex="-1"
               [attr.data-branch]="row.id"
@@ -27,6 +30,7 @@
               [attr.aria-current]="isCurrent(row) ? 'page' : null"
               [attr.aria-keyshortcuts]="row.movable ? 'Alt+ArrowUp Alt+ArrowDown' : null"
               [class.vv-drag-origin]="dragged()?.id === row.id"
+              [attr.data-menu-open]="asked(row) ? '' : null"
               [attr.data-drop]="dropTarget()?.id === row.id ? dropTarget()?.kind : null"
               [attr.aria-haspopup]="'menu'"
               (keydown)="onKey($event, row)"
@@ -49,32 +53,34 @@
                 <!-- A folder with nothing inside keeps the place of its arrow, so its label lines up with its siblings'. -->
                 <span class="vv-row-toggle none" aria-hidden="true"><ki-icon class="chevron" name="chevron-right" /></span>
               }
-              <button type="button" class="vv-row-open" [attr.title]="typeOf(row)" [attr.data-type]="row.typed ? row.level.id : null" (click)="open(row)">{{ row.label }}</button>
+              <button type="button" class="vv-row-open" [attr.title]="rowTitle(row)" [attr.data-type]="row.typed ? row.level.id : null" (click)="open(row)"><vv-fit-label [text]="row.label" /></button>
               <vv-scene-toggle [row]="row" />
               @if (word(row); as status) {
                 <span class="vv-row-meta">{{ status }}</span>
               }
-              @if (true) {
-                <button type="button" class="vv-row-add" [attr.aria-label]="rowAddLabel(row)" [disabled]="store.editorBusy()" (click)="addInside(row)">
-                  <ki-icon name="plus" aria-hidden="true" />
-                </button>
-              }
+              <button type="button" class="vv-row-add" [attr.aria-label]="rowAddLabel(row)" [disabled]="store.editorBusy()" (click)="addInside(row)">
+                <ki-icon name="plus" aria-hidden="true" />
+              </button>
               @if (dropTarget()?.id === row.id) {
                 <span class="vv-drop-line" [style.left.px]="indent(row) + (row.container || row.folder ? 22 : 0)" aria-hidden="true"></span>
               }
             </div>
             <vv-scene-list [row]="row" [indent]="indent(row)" />
           }
-          @if (moveFailed()) {
-            <p class="vv-meta" role="status">{{ copy.moveError }}</p>
-          }
-          <vv-archived-branches />
+            @if (moveFailed()) {
+              <p class="vv-meta" role="status">{{ copy.moveError }}</p>
+            }
+            <vv-archived-branches />
+          </div>
         </div>
-      </ki-tab-panel>
-      <ki-tab-panel value="raices">
-        <vv-root-navigator />
-      </ki-tab-panel>
-    </ki-tabs>
+      }
+      @case ('raices') {
+        <vv-navigator-roots (view)="view.emit($event)" (opened)="opened.emit()" />
+      }
+      @case ('cuaderno') {
+        <vv-navigator-notebook (view)="view.emit($event)" (opened)="opened.emit()" />
+      }
+    }
     <vv-navigator-footer />
   </nav>
 </div>

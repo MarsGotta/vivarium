@@ -19,12 +19,12 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 </style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Parte (II)" hint-size="100%,52px"></dc-import>
+  <dc-import name="BarraTitulo" crumb="Episodio 3 / Capítulo 5 / Parte (II)" hint-size="100%,52px"></dc-import>
   <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
-    <div style="flex: 1 1 248px; min-width: 0; height: 816px; border-right: 1px solid var(--vv-line); overflow: hidden;">
-      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,816px"></dc-import>
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="ramas" active="parte2" hint-size="100%,820px"></dc-import>
     </div>
-    <main style="flex: 999 1 560px; min-width: 0; height: 816px; overflow: hidden; background: var(--vv-panel); display: flex; flex-direction: column;">
+    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-panel); display: flex; flex-direction: column;">
       <div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 20px 12px 32px; background: var(--vv-sunk); border-bottom: 1px solid var(--vv-line);">
         <ki-icon name="history" style="width: 16px; height: 16px; color: var(--vv-ink-2);" aria-hidden="true"></ki-icon>
         <span style="font-size: 13px;"><strong>Automática · hoy, 14:20</strong> <span style="color: var(--vv-ink-2);">· solo lectura</span></span>
@@ -33,8 +33,8 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <ki-button variant="primary" size="sm">Recuperar esta versión</ki-button>
       </div>
       <div style="padding: 40px 32px 0;">
-        <div style="max-width: 720px; margin: 0 auto;">
-          <h1 style="margin: 0 0 28px; font-family: var(--vv-font-prose); font-size: 30px; line-height: 40px; font-weight: 500; color: var(--vv-ink-2);">Parte (II)</h1>
+        <div style="max-width: 640px; margin: 0 auto;">
+          <h1 style="margin: 0 0 28px; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; color: var(--vv-ink-2);">Parte (II)</h1>
           <div class="vv-prose" style="color: var(--vv-ink-2);">
             <p>El muelle olía a sal y a gasóleo. Iris caminaba delante, con las manos hundidas en el chaquetón, como hacía su padre, y Nora contaba barcas.</p>
             <p>—No hace falta que te quedes.</p>
@@ -45,13 +45,12 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         </div>
       </div>
     </main>
-    <aside aria-label="Panel" style="flex: 1 1 340px; min-width: 0; height: 816px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column;">
-      <ki-tabs label="Panel del árbol" variant="secondary" value="versiones" style="display: block; padding: 0 12px;">
-        <ki-tab value="chat">Chat</ki-tab><ki-tab value="comentarios">Comentarios</ki-tab><ki-tab value="versiones">Versiones</ki-tab>
-        <ki-tab-panel value="chat"></ki-tab-panel><ki-tab-panel value="comentarios"></ki-tab-panel><ki-tab-panel value="versiones"></ki-tab-panel>
-      </ki-tabs>
+    <aside aria-label="Panel" style="flex: 0 0 340px; box-sizing: border-box; min-width: 0; height: 820px; overflow: hidden; border-left: 1px solid var(--vv-line); background: var(--vv-window); display: flex; flex-direction: column;">
       <div style="padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 2px;">
-        <span style="font-size: 13px; font-weight: 600;">Versiones de esta rama</span>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+          <span style="font-size: 13px; font-weight: 600;">Versiones de esta rama</span>
+          <ki-icon-button variant="quaternary" size="xs" label="Volver al chat"><ki-icon name="x"></ki-icon></ki-icon-button>
+        </div>
         <span class="vv-meta">Automáticas al hacer una pausa larga, al aceptar una propuesta y al cerrar un ciclo.</span>
       </div>
       <div style="padding: 8px;">

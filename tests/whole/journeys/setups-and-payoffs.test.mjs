@@ -5,11 +5,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
 import { accept, publish, withClose } from '../support/cycle-close.mjs';
-import { openMetrics } from '../support/metrics.mjs';
 import { openPart2, pressComprobar } from '../support/publish.mjs';
 import { authorFiles, inFunction, waitForStoryCards } from '../support/story-function.mjs';
 import { text } from '../support/space.mjs';
-import { eventually, openWork, page } from '../support/ui.mjs';
+import { eventually, openWork, page, openView } from '../support/ui.mjs';
 
 const PAID = /«La carta» se cumple en Parte \(IV\), escena 2 \(La cocina\), y nada lo plantó antes\./;
 const PLANTED = /«La llave» se planta en Parte \(I\), escena 1, y no ha vuelto\./;
@@ -31,12 +30,14 @@ test('setups-1, setups-2, setups-7 · Comprobar says what was paid with no setup
     assert.deepEqual(authorFiles(space), before);
   }));
 
+// setups-3 says «When the author opens Comprobar»: the card of setups and payoffs is no longer drawn again in Métricas, where
+// it repeated the card «Plantados que no han vuelto» (design review R82; it belongs to Comprobar and to the threads of Cronología).
 test('setups-3 · an object that pays off in one scene is found like a thread', () =>
   inFunction(async (browser, space) => {
     mkdirSync(path.join(space, 'tidewater/roots/objects'), { recursive: true });
     writeFileSync(path.join(space, 'tidewater/roots/objects/pluma.md'), '---\ntype: Object\ntitle: La pluma\nx-vivarium-state: cumplido\n---\n\nUna pluma.\n');
-    await openWork(browser);
-    await openMetrics(browser);
+    await openPart2(browser);
+    await pressComprobar(browser);
     const cards = await waitForStoryCards(browser, ['setups']);
     assert.match(cards.find((item) => item.group === 'setups').text, /«La pluma» se cumple en Parte \(IV\), escena 1, y nada lo plantó antes\./);
   }));
@@ -44,7 +45,7 @@ test('setups-3 · an object that pays off in one scene is found like a thread', 
 test('setups-4 · Cronología marks the thread span and its card says the gap with the sentence and the place', () =>
   inFunction(async (browser) => {
     await openWork(browser);
-    await page(browser, 'click', 'Cronología', 'titleBar');
+    await openView(browser, 'Cronología');
     await eventually(() => browser.execute(() => document.querySelectorAll('vv-timeline .vv-thread').length), (count) => count > 0, { message: 'the thread spans' });
     const marked = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-timeline .vv-thread')]
       .filter((thread) => thread.querySelector('ki-icon.gap')).map((thread) => thread.querySelector('button').textContent.trim().replace(/\s+/g, ' '))),

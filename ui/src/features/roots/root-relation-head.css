@@ -1,0 +1,65 @@
+:host {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.joined {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--vv-ink);
+}
+
+.name {
+  font-family: var(--vv-font-prose);
+  font-size: 24px;
+}
+
+.line {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 120px;
+}
+
+.rule {
+  flex: 1;
+  height: 2px;
+  background: var(--vv-moss);
+}
+
+.label {
+  font-family: var(--vv-font-prose);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--vv-moss-ink);
+  white-space: nowrap;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

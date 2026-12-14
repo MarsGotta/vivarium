@@ -8,7 +8,7 @@ import { bytes, frontMatterFields, splitBranch } from '../support/space.mjs';
 import { ROOTS } from '../support/roots.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { CLOSE_PART_2, NOW, TEXT, at, commitAt, launchAt, prepareSpace, readResume, waitForOffer, writeWhereWeAre } from '../support/resume.mjs';
-import { eventually, openWork, page } from '../support/ui.mjs';
+import { eventually, openWork, page, openView } from '../support/ui.mjs';
 import { branchDialog, chooseFromBranchMenu, openBranchMenu, typeInDialog, withWork } from '../support/workspace-shell.mjs';
 
 const EPISODE = 'branches/ep3-harvest-festival';
@@ -181,9 +181,11 @@ test('types-titles-and-numbers-8 · a type of her own that is published can be p
 }));
 
 test('types-titles-and-numbers-9 · the metrics columns follow the type that groups', () => withWork(async ({ browser }) => {
-  await page(browser, 'click', 'Métricas', 'titleBar');
-  const words = await eventually(() => page(browser, 'shownWords', null), (list) => list.includes('Episodios') || list.includes('Capítulos'), { message: 'the column header of the metrics' });
-  assert.ok(words.includes('Episodios') && !words.includes('Capítulos'), 'the episode is the type that groups, so its plural names the columns');
+  await openView(browser, 'Métricas');
+  // R82 of the design review: the header names the groups the strip spans, «Capítulos 1 a 14», and «Episodio 3» for one.
+  const header = await eventually(() => browser.execute(() => document.querySelectorAll('vv-metrics-pane [role=columnheader]')[2]?.textContent.trim() ?? ''), Boolean, { message: 'the column header of the metrics' });
+  assert.match(header, /^Episodios? \d/, `the episode is the type that groups, so it names the columns: ${header}`);
+  assert.doesNotMatch(header, /Cap/, header);
 }, {
   additions: [['roots', ROOTS]],
   beforeOpen: (space) => {

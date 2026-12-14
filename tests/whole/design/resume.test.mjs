@@ -90,7 +90,7 @@ for (const [appearance, artboard, workspace] of [['light', 'Retomar', 'Main'], [
       const measure = await screen.design('measure');
       checkRegionsAsDrawn(measure, withPanel, panel);
       for (const name of ['editor', 'navigator', 'panel']) panel.equal(`the ${name}'s background`, measure.backgrounds[name], withPanel.backgrounds[name]);
-      for (const tab of ['Chat', 'Comentarios', 'Versiones']) panel.ok(`the panel shows the tab "${tab}"`, (await screen.ui('find', tab, 'panel')).length > 0);
+      for (const tab of ['Chat', 'Comentarios']) panel.ok(`the panel shows the tab "${tab}"`, (await screen.ui('find', tab, 'panel')).length > 0);
       panel.assertNone();
 
       // What the drawing shows and this change leaves for later is absent.
@@ -112,17 +112,17 @@ for (const [appearance, artboard, workspace] of [['light', 'Retomar', 'Main'], [
 const PART_1_SIZES = {
   viewport: { width: 1440, height: 900 },
   titleBar: 52,
-  row: 816,
-  statusBar: 32,
+  row: 820,
+  statusBar: 28,
   widthTolerance: 1,
-  column: { width: 720, top: 56 },
-  title: { text: 'Parte (I)', family: 'Literata', size: 30, lineHeight: 40, weight: 500 },
+  column: { width: 640, top: 36 },
+  title: { text: 'Parte (I)', family: 'Literata', size: 32, lineHeight: 40, weight: 500 },
   prose: { family: 'Literata', size: 18, lineHeight: 1.7 },
   statusText: { size: 12 },
 };
-const LIGHT = { editor: '#FDFDFB', navigator: '#F3F2EE', panel: '#F3F2EE', prose: '#1E201C', statusText: '#555950' };
+const LIGHT = { editor: '#FDFDFB', navigator: '#F3F2EE', panel: '#F3F2EE', prose: '#1E201C', statusText: '#646860' };
 
-test('resume-9 · after choosing part 1 in the navigator, the workspace measures as writing-19 says in the light appearance: regions 52/816/32, widths of SinIA, a 720-point column 56 below the top, Literata 30/40/500 and 18/1.7, and the light colors', async () => {
+test('resume-9 · after choosing part 1 in the navigator, the workspace measures as writing-19 says in the light appearance: regions 52/820/28, widths of SinIA, a 640-point column 36 below the top, Literata 32/40/500 and 18/1.7, and the light colors', async () => {
   const renderer = await artboardRenderer();
   const space = prepareResume6();
   let app;

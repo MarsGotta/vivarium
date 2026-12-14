@@ -60,7 +60,7 @@ test('order-10 · the text column grows with the editor pane, and the header and
         heading: box('main.pane .heading')?.left, bar: box('main.pane .prepare-bar')?.left, barWidth: box('main.pane .prepare-bar')?.width,
       };
     });
-    const expected = (room) => Math.min(Math.max(720, room * 0.7), 880, room);
+    const expected = (room) => Math.min(640, room);
     const seen = [];
     for (const width of [1100, 1700]) {
       await sizeViewport(app.browser, width, 800);
@@ -70,7 +70,7 @@ test('order-10 · the text column grows with the editor pane, and the header and
       assert.ok(Math.abs(shown.barWidth - shown.column) <= 2, `the bar is as wide as the text: ${JSON.stringify(shown)}`);
       seen.push(shown.column);
     }
-    assert.ok(seen[1] > seen[0] + 100, `the column grew with the window: ${seen}`);
+    assert.ok(seen[1] >= seen[0] && seen[1] === 640, `the column is the drawn measure once the window has room for it: ${seen}`);
   } finally {
     await app.close();
     removeSpace(space);

@@ -10,11 +10,11 @@ button {
   gap: 2px;
   max-width: 148px;
   padding: var(--vv-s2) var(--vv-s3);
-  border-radius: var(--vv-r-md);
+  border-radius: 999px;
   background: var(--vv-raised);
   border: 1px solid rgba(var(--vv-ink-rgb), 0.16);
   font: inherit;
-  font-size: var(--vv-text-ui);
+  font-size: 12px;
   color: var(--vv-ink);
   cursor: pointer;
   touch-action: none;

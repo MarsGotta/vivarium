@@ -1,18 +1,44 @@
 :host {
   display: block;
   flex: none;
+  min-width: 0;
 }
 
+/* One field with the filters as chips inside it and how many lines answer at its end (PropCanon). */
 .finder {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-  align-items: end;
-  gap: var(--vv-s3);
-  padding: var(--vv-s4) var(--vv-s5);
-  border-bottom: 1px solid var(--vv-line);
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+  max-width: var(--vv-canon-measure);
 }
 
-.actions {
-  display: flex;
-  gap: var(--vv-s2);
+.finder ki-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* At rest the field is drawn as PropCanon draws it, a quiet line, never as if it had the focus. */
+  --ki-input-rest-border: var(--vv-line-2);
+  --ki-input-outlined-border: var(--vv-line-2);
+  --ki-input-hover-border: var(--vv-ink-4);
+}
+
+/* A filter not set yet: offered quietly, with a light edge. */
+.vv-chip.offer {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--vv-line-2);
+  color: var(--vv-ink-3);
+}
+
+.lens {
+  width: 15px;
+  height: 15px;
+  color: var(--vv-ink-3);
+}
+
+.vv-chip {
+  min-height: 22px;
+  cursor: pointer;
+}
+
+.count {
+  white-space: nowrap;
 }

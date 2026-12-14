@@ -1,0 +1,44 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+p,
+ul,
+blockquote {
+  margin: 0;
+}
+
+ul {
+  padding-left: var(--vv-s5);
+}
+
+ul.ordered {
+  list-style: decimal;
+}
+
+li + li {
+  margin-top: var(--vv-s1);
+}
+
+/* A heading inside a note is a line of weight, not a page title: the interface's own size. */
+.heading {
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+blockquote {
+  padding-left: var(--vv-s3);
+  border-left: 2px solid var(--vv-line-2);
+  color: var(--vv-ink-2);
+}
+
+hr {
+  width: 100%;
+  margin: var(--vv-s1) 0;
+  border: 0;
+  border-top: 1px solid var(--vv-line);
+}

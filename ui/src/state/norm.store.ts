@@ -72,6 +72,14 @@ export class NormStore {
     if (checked?.view.publishable && work.reviewLenses.some((lens) => lens.consistency)) void this.consistency.start(work.id, checked);
   }
 
+  /** «Comprobar la consistencia»: the AI reads the checked part against what was published, when the author asks for it. */
+  async checkConsistency(): Promise<void> {
+    const work = this.work.work();
+    const current = this.state();
+    if (!work || !current || current.stale || !current.loaded.view.publishable) return;
+    await this.consistency.start(work.id, current.loaded);
+  }
+
   /**
    * "Arreglar": fix every slip over the bytes the check read, then read the part again. A stale result
    * is never fixed: typing not yet saved would leave the file's revision unchanged, so only this guard

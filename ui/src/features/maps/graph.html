@@ -1,10 +1,7 @@
 <svg width="100%" height="100%">
   <g fill="none" stroke-linecap="round" aria-hidden="true">
     @for (placed of drawing().edges; track placed.id) {
-      <line [attr.id]="placed.id" [class]="placed.edge.kind"
-        [class.accent]="placed.edge.kind === 'relationship' && placed.id === accent()"
-        [class.chosen]="key(placed) === chosenEdge()"
-        [attr.x1]="placed.from.x" [attr.y1]="placed.from.y" [attr.x2]="placed.to.x" [attr.y2]="placed.to.y"
+      <path [attr.id]="placed.id" [attr.class]="lineClass(placed)" [attr.d]="placed.d"
         [attr.data-from]="placed.from.node.root.name" [attr.data-to]="placed.to.node.root.name" />
     }
     @if (pending(); as line) {
@@ -13,8 +10,7 @@
   </g>
   <g fill="none" stroke-linecap="round">
     @for (placed of drawing().edges; track placed.id) {
-      <line class="hit" role="button" tabindex="0" [attr.data-hit]="placed.id" [attr.aria-label]="edgeName(placed)"
-        [attr.x1]="placed.from.x" [attr.y1]="placed.from.y" [attr.x2]="placed.to.x" [attr.y2]="placed.to.y"
+      <path class="hit" role="button" tabindex="0" [attr.data-hit]="placed.id" [attr.aria-label]="edgeName(placed)" [attr.d]="placed.d"
         (click)="edgeChosen.emit(placed)" (keydown.enter)="edgeChosen.emit(placed)" (keydown.space)="edgeChosen.emit(placed)" />
     }
   </g>
@@ -28,22 +24,30 @@
   }
 }
 @for (root of drawing().nodes; track root.node.root.id) {
-  @let known = general() ? [] : root.node.facts;
-  <div class="vv-node" [class.grouped]="known.length" [style.left.px]="root.x"
-    [style.top.px]="root.y + (known.length ? 20 : 0)">
-    <button type="button" [attr.id]="nodeId(root.node.root.id)" [attr.data-root]="root.node.root.id" [class]="root.type?.mapStyle ?? ''" [class.selected]="selected() === root"
+  @let known = root.caption ?? [];
+  <div class="vv-node" [class.grouped]="known.length" [attr.data-cluster]="root.cluster" [style.left.px]="root.x"
+    [style.top.px]="root.y">
+    <button type="button" [attr.id]="nodeId(root.node.root.id)" [attr.data-root]="root.node.root.id" [class]="root.type?.mapStyle ?? ''" [class.person]="root.person" [class.centre]="root.centre" [attr.data-ini]="root.person ? ini(root.node.root.name) : null" [class.selected]="selected() === root"
+      [attr.title]="root.node.root.name"
       (contextmenu)="openMenu($event, root.node.root.id)"
       (pointerdown)="startDrag($event, root)"
       (focus)="selectedRoot.emit(root.node.root.id)" (pointerenter)="selectedRoot.emit(root.node.root.id)" (click)="open(root.node.root.id)">
-      <ki-icon [name]="root.type?.icon ?? 'file-text'" aria-hidden="true" />{{ root.node.root.name }}
+      @if (!root.person) {
+        <ki-icon [name]="root.type?.icon ?? 'file-text'" aria-hidden="true" />
+      }<span class="name">{{ root.display ?? root.node.root.name }}</span>
     </button>
     @if (known.length) {
-      <span class="vv-knows" [class.draft]="hasDraft(known)">
-        @for (fact of known; track fact.rootId) {
-          <span>{{ factText(fact) }}</span>
+      <span class="vv-knows" [class.draft]="hasDraft(root.node.facts)" [attr.title]="factsTitle(root.node.facts)">
+        @for (line of known; track $index) {
+          <span>{{ line }}</span>
         }
       </span>
     }
+  </div>
+}
+@for (chip of drawing().more; track chip.ring) {
+  <div class="vv-more" [style.left.px]="chip.x" [style.top.px]="chip.y">
+    <button type="button" class="more" aria-haspopup="dialog" [attr.aria-label]="moreName(chip)" (click)="moreChosen.emit(chip.ring)">{{ moreLabel(chip) }}</button>
   </div>
 }
 <ki-menu #menu [anchor]="menuAnchor()" [label]="menuCopy.label" (ki-select)="chose($event)">

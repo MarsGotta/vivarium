@@ -9,6 +9,7 @@ import { makeReviewSpace, openComments } from '../support/review-comments.mjs';
 import { installCodex } from '../support/settings.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { openConnectionsScreen } from '../support/settings.mjs';
 
 function connectionMeasures() {
   const heading = document.querySelector('main h1');
@@ -78,10 +79,10 @@ function dialogMeasures() {
 
 function statusMeasures() {
   const bar = document.querySelector('footer.vv-window');
-  const status = [...bar.querySelectorAll('ki-status')].find((item) => item.parentElement.textContent.trim() === 'Revisión terminada');
+  const status = [...bar.querySelectorAll('[data-tone]')].find((item) => item.parentElement.textContent.trim() === 'Revisión terminada');
   const label = status.parentElement;
   return [bar.getBoundingClientRect().height, getComputedStyle(bar).backgroundColor, getComputedStyle(label).fontSize,
-    getComputedStyle(label).color, getComputedStyle(label).columnGap, status.getAttribute('tone')];
+    getComputedStyle(label).color, getComputedStyle(label).columnGap, status.getAttribute('data-tone')];
 }
 
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
@@ -110,7 +111,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const { browser } = app;
       await sizeViewport(browser, 1440, 900);
       await waitForLibrary(browser);
-      await page(browser, 'click', 'Conexiones');
+      await openConnectionsScreen(browser);
       await waitForText(browser, 'Sin conectar');
       assert.deepEqual(await browser.execute(connectionMeasures), emptyMeasures);
       // Corrected for dictate-1 ("the dictation card states the model's size") and, citing the owner decision of 2026-12-11 and
@@ -148,7 +149,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
 
       await closeWork(browser);
       fake.set('error', 'success');
-      await page(browser, 'click', 'Conexiones');
+      await openConnectionsScreen(browser);
       await waitForText(browser, 'No responde');
       assert.deepEqual(await browser.execute(errorCardMeasures), error);
     } finally {

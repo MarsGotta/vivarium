@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { BRANCH } from '../support/claude-review.mjs';
 import { press } from '../support/canon.mjs';
 import { PART_2 } from '../support/paths.mjs';
-import { openRoot } from '../support/roots.mjs';
+import { openRoot, showAllScenes } from '../support/roots.mjs';
 import { inRootActions } from '../support/root-actions.mjs';
 import { installCodex } from '../support/settings.mjs';
 import { eventually, page } from '../support/ui.mjs';
@@ -65,7 +65,8 @@ test('presence-1 and presence-2 · from a relation the AI checks the scenes wher
   assert.deepEqual(results.map((item) => item.isError), [false, true], 'the quote that is not in the scene was refused');
   assert.match(results[1].text, /not in that scene/);
   await press(browser, 'Aceptar', RELATION);
-  await eventually(() => together(browser), (text) => text.includes('Iris Calloway: según la IA (aceptado)'), { message: 'the relation counts the scene with its new reason', timeout: 30_000 });
+  // Fix pass R25: the latest scenes say who is there in plain words, and the one the AI found and the author accepted says so.
+  await eventually(() => together(browser), (text) => text.includes('Escena 2 · está Iris (según la IA)'), { message: 'the relation counts the scene with its new reason', timeout: 30_000 });
   assert.match(part2(space), /present-ai: Iris Calloway/, 'the marker keeps who the AI proposed and the author accepted');
   assert.doesNotMatch(part2(space), /^present:/m, 'her own list is untouched');
   assert.equal((await cards(browser, RELATION)).length, 0);
@@ -94,7 +95,8 @@ test('presence-4 · Comprobar checks the scenes of the part in the editor and an
   const { browser, space } = context;
   withProposals(context);
   await openRoot(browser, 'Nora e Iris');
-  await eventually(() => together(browser), (text) => text.includes('Esc. 3'), { message: 'the scenes of the relation' });
+  await eventually(() => together(browser), (text) => text.includes('Escena 3'), { message: 'the scenes of the relation' });
+  await showAllScenes(browser);
   await browser.execute(() => [...document.querySelectorAll('vv-root-together .together-scene ki-button')].at(-1).click());
   await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes('se miraron'), { message: 'the part in the editor' });
   await page(browser, 'click', 'Comprobar', 'titleBar');

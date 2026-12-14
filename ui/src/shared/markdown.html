@@ -1,0 +1,23 @@
+@for (block of blocks(); track $index) {
+  @switch (block.kind) {
+    @case ('heading') {
+      <p class="heading" [attr.data-level]="block.level" vv-markdown-inline [pieces]="block.pieces" (opened)="open($event)"></p>
+    }
+    @case ('list') {
+      <ul [attr.role]="block.ordered ? 'list' : null" [class.ordered]="block.ordered">
+        @for (item of block.items; track $index) {
+          <li vv-markdown-inline [pieces]="item" (opened)="open($event)"></li>
+        }
+      </ul>
+    }
+    @case ('quote') {
+      <blockquote vv-markdown-inline [pieces]="block.pieces" (opened)="open($event)"></blockquote>
+    }
+    @case ('rule') {
+      <hr />
+    }
+    @default {
+      <p vv-markdown-inline [pieces]="block.pieces" (opened)="open($event)"></p>
+    }
+  }
+}

@@ -6,6 +6,7 @@ import { makeNormSpace, openPart2, panelWords } from './norm.mjs';
 import { CHAPTER_5, PART_2 } from './paths.mjs';
 import { git, removeSpace } from './space.mjs';
 import { eventually, page, waitForLibrary } from './ui.mjs';
+import { openConnectionsScreen } from './settings.mjs';
 
 const BIBLE = {
   root: 'roots/characters/daniel.md', name: 'Daniel', type: 'Character',
@@ -66,7 +67,7 @@ export async function withConsistency(options, run) {
 }
 
 export async function openConnections(browser) {
-  await page(browser, 'click', 'Conexiones');
+  await openConnectionsScreen(browser);
 }
 
 export async function waitForCheck(browser, words) {

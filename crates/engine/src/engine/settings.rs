@@ -10,9 +10,18 @@ use crate::settings::{
     self, DictationSettings, LayoutSettings, Model, ModelSettings, Task, TextSettings,
 };
 use crate::space::{self, Launch};
+use crate::store::Store;
+
+/// Moves the model choices the space kept before the agent's settings did, once. When the agent's
+/// settings do not validate they stay where they are, and the runs go on reading them there: Settings
+/// says the file needs mending, and nothing is lost.
+pub(super) fn adopt_old_models(root: &Path, store: &mut Store) {
+    let _ = settings::adopt_old_models(root, store);
+}
 
 impl Engine {
-    /// The model of each task, and the models that are connected now.
+    /// The model of each task, and the models that are connected now. The choices the space kept
+    /// before the agent's settings did move there first, once.
     ///
     /// # Errors
     /// When the app was not launched on a space, or its settings cannot be read.
@@ -28,30 +37,11 @@ impl Engine {
         .into_iter()
         .filter_map(|(on, model)| on.then_some(model))
         .collect();
-        let state = lock(&self.state);
-        let tasks = settings::models(state.root()?, &connected)?;
-        Ok(ModelSettings { tasks, connected })
-    }
-
-    /// Keeps the model the author chose for a task, through the store. Codex is only for the tasks
-    /// that run on it, and only while it is connected.
-    ///
-    /// # Errors
-    /// When the model cannot do the task, is not connected, or the space's settings cannot be written.
-    pub fn choose_model(
-        &self,
-        task: Task,
-        model: Model,
-        codex_connected: bool,
-    ) -> Result<(), EngineError> {
-        if model == Model::Codex && !(task.runs_on_codex() && codex_connected) {
-            return Err(EngineError::Invalid(
-                "Codex cannot do this task now".to_owned(),
-            ));
-        }
         let mut state = lock(&self.state);
         let root = state.root()?.to_path_buf();
-        settings::choose_model(&root, &mut state.store, task, model)
+        adopt_old_models(&root, &mut state.store);
+        let tasks = settings::models(&root, &connected)?;
+        Ok(ModelSettings { tasks, connected })
     }
 
     /// The model that does `task` in the space at `root`: the `requested` one when the author asks

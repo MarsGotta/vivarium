@@ -39,7 +39,12 @@ export class MetricCards {
   protected readonly crutchWords = computed(() => this.report().crutchWords);
   protected readonly planted = computed(() => this.rows().filter((row) => row.plantedAt));
   protected readonly dormant = computed(() => dormantRoots(this.rows()));
-  protected readonly pairs = computed(() => this.report().pairs.slice(0, 3));
+  protected readonly pairs = computed(() => this.report().pairs.filter((pair) => pair.count > 0).slice(0, 3));
+  /** «Iris y Theo nunca coinciden»: two of the most named that are never named in the same branch (Metricas.dc.html). */
+  protected readonly apart = computed(() => {
+    const pair = this.report().pairs.find((found) => found.count === 0);
+    return pair ? fill(this.copy.apart, { pair: pairName(pair) }) : null;
+  });
   protected readonly deliveries = computed(() => (this.work.work()?.nodes ?? [])
     .filter((node) => node.planned)
     .map((node) => ({ id: node.id, label: node.label, day: plannedDay(node.planned ?? ''), state: node.status === 'approved' || node.status === 'scheduled' ? statusWord(node) : null })));
@@ -64,8 +69,10 @@ export class MetricCards {
     return fill(this.copy.flatSame, { count });
   }
 
-  protected lastSeen(root: RootMetrics): string {
-    return fill(this.copy.lastSeen, { where: root.latest ?? this.copy.emptyValue });
+  /** «Última vez: Ep. 2 · Cap. 4»: the last group it was named in, the same unit «16 capítulos» counts in, so an eve after it does not count. */
+  protected lastSeen(root: RootMetrics, missed: number): string {
+    const where = this.report().groups[root.presence.length - 1 - missed] ?? root.latest ?? this.copy.emptyValue;
+    return fill(this.copy.lastSeen, { where });
   }
 
   protected dormantSince(missed: number): string {

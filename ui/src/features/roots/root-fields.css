@@ -1,21 +1,6 @@
-.root-fields {
-  margin: 0;
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  column-gap: 24px;
-  font-size: var(--vv-text-ui);
-  line-height: 20px;
-  border-top: 1px solid var(--vv-line);
-}
-
 .root-fields.template {
+  column-gap: 24px;
   grid-template-columns: 180px minmax(0, 1fr);
-  border-color: rgba(var(--vv-ink-rgb), 0.09);
-}
-
-.root-fields dt, .root-fields dd {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--vv-line);
 }
 
 .root-fields.template dt, .root-fields.template dd {
@@ -28,8 +13,34 @@
 }
 
 .root-fields dd {
-  margin: 0;
   overflow-wrap: anywhere;
+}
+
+.add-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.add-field .add {
+  background: transparent;
+  color: var(--vv-ink-3);
+  padding-left: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.hidden-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hidden-fields .vv-chip {
+  border: 0;
+  cursor: pointer;
 }
 
 .root-aliases {
@@ -113,7 +124,7 @@ textarea {
   display: flex;
   gap: 4px;
 }
-:host(vv-root-records), :host(vv-root-record-editor) {
+:host(vv-root-records), :host(vv-root-record-editor), :host(vv-root-field-value) {
   display: contents;
 }
 
@@ -135,4 +146,18 @@ textarea {
   background: none;
   padding: 0;
   line-height: inherit;
+}
+
+.unnoted {
+  color: var(--vv-ink-3);
+}
+
+.field-link {
+  color: var(--vv-moss);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.field-link:hover {
+  color: var(--vv-moss-ink);
 }

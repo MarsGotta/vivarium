@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { waitForText } from '../support/claude-review.mjs';
 import { accept, action, authorFiles, CLOSE_FILE, closeWords, confirmed, FACT, finish, later, pending, PUBLISH_LINE, publish, ready, reopen, ROOT_FILE, SECTION, UNAVAILABLE, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { PART_2 } from '../support/paths.mjs';
-import { decisionLines, DECISIONS, markedBytes, openDialogFromTitleBar, pressComprobar, pressConfirm, WORK } from '../support/publish.mjs';
+import { checkFromMenu, decisionLines, DECISIONS, markedBytes, openDialogFromTitleBar, pressConfirm, WORK } from '../support/publish.mjs';
 import { CLOSE_PART_2, OLDER_TEXT, PART_1, TEXT, WHERE, whereWeAreFile } from '../support/resume.mjs';
 import { bytes, git, splitBranch, text } from '../support/space.mjs';
 import { closeWork, eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
@@ -385,13 +385,14 @@ test('close-9 · quitting versions other parts while a close is deferred', () =>
 
   await openBranch(browser, 'Parte (I)');
   // Corrected for pubstate-11 and pubstate-9 (published text is locked until the author unlocks it, and the unlock is recorded).
-  await page(browser, 'click', 'Desbloquear para editar', 'editor');
+  await page(browser, 'click', 'Editar igualmente', 'editor');
   await eventually(() => page(browser, 'editor'), (editor) => editor.blocks.some((block) => block.editable), { message: 'the unlocked text' });
   await sleep(400);
   const edit = ' Las gaviotas volvieron.';
   await typeAtEnd(browser, -1, edit);
   const saved = await eventually(() => text(space, PART_1), (source) => source.includes(edit));
-  await pressComprobar(browser);
+  // 13 December (PropBarra `publicada`): a published part's bar has no «Comprobar»; the author checks it from the macOS menu.
+  await checkFromMenu(browser);
   await restart({ quit: true });
 
   assert.equal(git(space, 'log', '-1', '--format=%s').trim(), 'Automática');

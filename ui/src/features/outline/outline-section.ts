@@ -6,6 +6,7 @@ import { type OutlineColumns, columnsTemplate, hasHeading, startsOpen } from '..
 import { WorkStore } from '../../state/work.store';
 import { OutlineRowView } from './outline-row';
 import { sectionStatusText } from './outline-words';
+import { MarkdownLine } from '../../shared/markdown-line';
 
 /**
  * A branch that holds a plan, with the plan's first lines and the rows below it. Its title opens its own document and
@@ -14,7 +15,7 @@ import { sectionStatusText } from './outline-words';
 @Component({
   selector: 'vv-outline-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiIcon, OutlineRowView],
+  imports: [KiBadge, KiIcon, MarkdownLine, OutlineRowView],
   templateUrl: './outline-section.html',
   styleUrl: './outline-section.css',
 })

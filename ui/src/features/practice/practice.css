@@ -109,24 +109,32 @@ h1 {
   padding-bottom: var(--vv-s8);
 }
 
-.document {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 420px;
-  resize: vertical;
-  padding: var(--vv-s4) var(--vv-s5);
-  border: 1px solid var(--vv-line);
-  border-radius: var(--vv-r-lg);
-  background: var(--vv-raised);
-  color: var(--vv-ink);
-  font-family: var(--vv-font-prose);
-  font-size: 17px;
-  line-height: 28px;
+.eyebrow {
+  margin: 0;
 }
 
-.document:focus-visible {
-  outline: 2px solid var(--vv-moss);
-  outline-offset: 1px;
+/* One line that says what the document is for, with its example (shell-6). */
+.intro-line {
+  margin: calc(var(--vv-s3) * -1) 0 0;
+  max-width: 680px;
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  color: var(--vv-ink-2);
+}
+
+/* The page of a document: the text column of the editor, as PropEstados draws the guide. */
+.prose-host {
+  max-width: var(--vv-text-measure, 640px);
+}
+
+:host(.framed) {
+  flex: 999 1 560px;
+  min-width: 0;
+  background: var(--vv-paper);
+}
+
+:host(.framed) main {
+  border-top: 0;
 }
 
 .missing,
@@ -170,4 +178,23 @@ h1 {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* fix pass: write — the guide stands as every document of the work stands (PropDocumento, S41): the same 640 column in the
+   pane, its eyebrow 36 below the top on a row of 24, and the guide's own first heading as the page's 32-point title. */
+:host(.framed) main {
+  padding: 0 32px;
+  /* The pane's thin scrollbar, as the editor's: the column then sits where every document's sits. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--vv-ink-4) transparent;
+}
+
+:host(.framed) .content {
+  max-width: var(--vv-text-measure, 640px);
+  padding-top: 36px;
+  gap: 8px;
+}
+
+:host(.framed) .eyebrow {
+  min-height: 24px;
 }

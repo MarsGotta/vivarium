@@ -18,7 +18,25 @@
   gap: 1px;
 }
 
+/* The heading of each type stays on top of its roots while they scroll, under the search and «Fuente de la verdad»
+   (PropEstados, «El lateral al desplazar»). */
+.root-group > .vv-group-h {
+  position: sticky;
+  top: 70px;
+  z-index: 1;
+  background: var(--vv-window);
+}
+
+/* The list rests on whole rows, right under the headings that stay on top: no row is ever half hidden under them. */
+.root-row,
+.root-more {
+  scroll-snap-align: start;
+  scroll-margin-top: 98px;
+}
+
+/* Each root stands under its type, with its own icon (PropLateral). */
 .root-row {
+  padding-left: 26px;
   border: 0;
   background: transparent;
   cursor: pointer;
@@ -53,6 +71,11 @@
   background: var(--vv-moss-tint);
 }
 
+/* The open root's icon is moss, as its words are (PropLateral). */
+.root-row[aria-current="page"] ki-icon {
+  color: var(--vv-moss);
+}
+
 .vv-grip ki-icon {
   width: 12px;
   height: 14px;
@@ -63,7 +86,12 @@
   opacity: 1;
 }
 
+/* The «+» of a type stands over the end of its heading, where the count is, so that the count keeps the right edge. */
 .vv-group-h .vv-row-add {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   opacity: 0;
   border: 0;
@@ -73,6 +101,11 @@
 
 .vv-group-h:hover .vv-row-add, .vv-row-add:focus-visible {
   opacity: 1;
+}
+
+.vv-group-h:hover .vv-count,
+.vv-group-h:has(.vv-row-add:focus-visible) .vv-count {
+  visibility: hidden;
 }
 
 .vv-row-add:hover {
@@ -87,4 +120,49 @@
 .root-row-name.obsolete {
   text-decoration: line-through;
   color: var(--vv-ink-3);
+}
+
+.group-row {
+  position: relative;
+  padding: 0;
+}
+
+/* A type that is open reads in ink, a folded one in the second ink (PropLateral). */
+.group-toggle {
+  flex: 1 1 auto;
+  padding-left: 6px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  color: var(--vv-ink);
+}
+
+.group-toggle .tw {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-ink-3);
+}
+
+.group-name {
+  flex: 1 1 auto;
+}
+
+.root-more[hidden] {
+  display: none;
+}
+
+.root-more {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  padding-left: 26px;
+  color: var(--vv-ink-3);
+}
+
+.group-toggle[aria-expanded='false'] {
+  color: var(--vv-ink-2);
 }

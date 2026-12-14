@@ -5,13 +5,16 @@ import type { Timeline, TimelineEvent, TimelinePart, TimelineScene, TimelineThre
 export const PAD = 64;
 export const EVENT_Y = 92;
 export const PART_Y = 276;
-export const THREADS_Y = 396;
+export const THREADS_Y = 420;
 /** Where the scene lanes start under the parts, when the work has scenes to show. */
 export const SCENES_Y = 400;
 const SCENE_STEP = 42;
 export const THREAD_STEP = 48;
 const EVENT_STEP = 156;
 const PART_STEP = 116;
+/** The least room a part and an event get when the window is narrower than the whole telling: their words are cut, never the row. */
+const PART_MIN = 72;
+const EVENT_MIN = 96;
 const NARROWEST = 720;
 
 export interface PlacedEvent {
@@ -67,6 +70,9 @@ export interface SceneLane {
 }
 
 export interface TimelineLayout {
+  /** The room each part and each event has on its axis. */
+  readonly partStep: number;
+  readonly eventStep: number;
   readonly lanes: SceneLane[];
   /** The scenes of the parts, in lanes under them; none when no part has scenes worth drawing. */
   readonly scenes: PlacedScene[];
@@ -90,13 +96,27 @@ function spread(count: number, from: number, width: number): number[] {
   return Array.from({ length: count }, (_, index) => from + ((index + 0.5) * width) / count);
 }
 
-export function timelineLayout(view: Timeline): TimelineLayout {
-  const inner = Math.max(NARROWEST, view.events.length * EVENT_STEP, view.parts.length * PART_STEP);
+/** The step an axis of `count` places takes: the usual one, or less when the window cannot hold them, down to a floor. */
+function fitted(count: number, step: number, floor: number, room: number): number {
+  return count === 0 ? step : Math.max(floor, Math.min(step, room / count));
+}
+
+/** The room each axis gets, and the width of the drawing inside its margins. */
+function axes(view: Timeline, available: number): { partStep: number; eventStep: number; inner: number } {
+  const room = available > 0 ? Math.max(1, available - 2 * PAD) : Number.POSITIVE_INFINITY;
+  const partStep = fitted(view.parts.length, PART_STEP, PART_MIN, room);
+  const eventStep = fitted(view.events.length, EVENT_STEP, EVENT_MIN, room);
+  const inner = Math.max(Math.min(NARROWEST, room), view.events.length * eventStep, view.parts.length * partStep);
+  return { partStep, eventStep, inner };
+}
+
+/** `available` is the width of the drawing's window: the rows narrow to fit it before they would run past its right edge. */
+export function timelineLayout(view: Timeline, available = 0): TimelineLayout {
+  const { partStep, eventStep, inner } = axes(view, available);
   const width = inner + 2 * PAD;
   const eventsX = spread(view.events.length, PAD, inner);
   const partsX = spread(view.parts.length, PAD, inner);
-  const events = view.events.map((event, index) => ({ event, x: eventsX[index] }));
-  const parts = view.parts.map((part, index) => ({ part, x: partsX[index] }));
+  const [events, parts] = [view.events.map((event, index) => ({ event, x: eventsX[index] })), view.parts.map((part, index) => ({ part, x: partsX[index] }))];
   const links = events.flatMap(({ event, x }) =>
     event.toldIn.map((at) => {
       const to = partsX[at];
@@ -121,8 +141,11 @@ export function timelineLayout(view: Timeline): TimelineLayout {
     closing: thread.end !== null && !thread.continues,
   }));
   return {
+    partStep,
+    eventStep,
     width,
-    height: threadsY + Math.max(placed.length, 1) * THREAD_STEP + 72,
+    // The last thread's bar and a little air, and no empty band above the scrollbar (fix pass T6).
+    height: threadsY + Math.max(placed.length - 1, 0) * THREAD_STEP + 48,
     scenes: lanes.map(({ scene, part, partLabel, x, row }) => ({ scene, part, partLabel, x, y: SCENES_Y + row * SCENE_STEP })),
     lanes: [...new Set(lanes.map((lane) => lane.part))].map((part) => {
       const mine = lanes.filter((lane) => lane.part === part);

@@ -340,6 +340,7 @@ pub(crate) fn start(
                 prompt: &message,
                 system: system.as_deref(),
                 live: plan.as_ref(),
+                duty: Duty::Chat,
             };
             let stage = runtime.block_on(run(server, &agent, &scope, &ask, || {
                 publish(&events, &work_id, update(&conversation, &lock(&scope.live)));
@@ -359,6 +360,8 @@ struct Ask<'a> {
     system: Option<&'a str>,
     /// The conversation's live Claude process, for a chat; drafts and Codex run turn by turn.
     live: Option<&'a LivePlan>,
+    /// Whose model and effort the run asks for: the chat's, or the draft's.
+    duty: Duty,
 }
 
 pub(crate) fn start_draft(
@@ -379,6 +382,7 @@ pub(crate) fn start_draft(
                 prompt: &prompt,
                 system: None,
                 live: None,
+                duty: Duty::Draft,
             };
             let mut stage = runtime.block_on(run(server, &agent, &scope, &ask, || {}));
             let proposal = if stage == ChatStage::Done {
@@ -539,7 +543,7 @@ async fn answer(
     ask: &Ask<'_>,
     lost: &CancellationToken,
 ) -> ChatStage {
-    let tuning = agent.tuning(Duty::Chat);
+    let tuning = agent.tuning(ask.duty);
     if let (Some(claude), Some(plan)) = (agent.claude(), ask.live) {
         let turn = LiveTurn {
             work: &plan.work,
@@ -596,7 +600,7 @@ async fn run_agent(
     (address, token): (std::net::SocketAddr, &str),
 ) -> ChatStage {
     let Ask { prompt, system, .. } = *ask;
-    let tuning = agent.tuning(Duty::Chat);
+    let tuning = agent.tuning(ask.duty);
     if let Some(claude) = agent.claude() {
         claude
             .chat(

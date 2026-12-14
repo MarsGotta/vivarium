@@ -4,9 +4,10 @@ use std::{collections::BTreeMap, path::Path};
 
 use serde::Serialize;
 use ts_rs::TS;
-use vivarium_core::{Document, RootHeader, normalize_name};
+use vivarium_core::{Document, RootHeader, alias_in_name, normalize_name};
 
 use crate::{
+    decisions::PlaceKind,
     dictation::DictationModel,
     error::EngineError,
     payload::{ClaudeStatus, CodexStatus, RootField, RootType},
@@ -42,6 +43,16 @@ pub enum HealthFinding {
         target: String,
         editable: bool,
     },
+    /// An alias of one root is also a whole word of other roots' names (a house called by a family's
+    /// surname): the root collects mentions of the others.
+    AliasInName {
+        alias: String,
+        /// The root that declares the alias, by its name and its id.
+        root: String,
+        root_id: String,
+        /// The names of the other roots it is part of.
+        names: Vec<String>,
+    },
     /// The same alias is declared by different roots.
     RepeatedAlias {
         alias: String,
@@ -61,6 +72,20 @@ pub enum HealthFinding {
     IgnoredType { id: String },
     /// The cache of mentions and craft holds rows made from text that has changed since.
     IndexStale { branches: u32 },
+    /// A file of the work has links to a file or a heading that is not there.
+    LinksNowhere {
+        /// What kind of place the file is: it says how the screen opens it.
+        place: PlaceKind,
+        /// The file's id in its work.
+        id: String,
+        /// What the file is called for the author.
+        title: String,
+        /// How many of its links lead nowhere.
+        links: u32,
+        /// Whether the main window can show the file: a branch of the tree, one of its documents, a root or
+        /// a note of the notebook. A file it cannot show (an episode's notes) is shown in the Finder.
+        opens: bool,
+    },
 }
 
 /// What is wrong with a connection that was working.
@@ -116,6 +141,32 @@ pub fn live_findings(
     found
 }
 
+/// The work's own documents that are not there. A work keeps its index always; the other documents
+/// are missing only in a work that keeps any of them: a kind of writing whose works have none (a book of
+/// letters, a collection of poems) is not told it lacks them.
+fn missing_documents(work: &Directory) -> Vec<&'static str> {
+    let absent: Vec<&'static str> = WORK_FILES
+        .into_iter()
+        .filter(|file| work.open_regular(Path::new(file)).is_err())
+        .collect();
+    let keeps_documents = WORK_FILES[1..].iter().any(|file| !absent.contains(file));
+    absent
+        .into_iter()
+        .filter(|file| *file == WORK_FILES[0] || keeps_documents)
+        .collect()
+}
+
+/// The file of the work that keeps the aliases the author chose to keep though they are part of other names.
+pub(crate) const KEPT_ALIASES: &str = ".vivarium/kept-aliases.json";
+
+/// The aliases (folded) the author chose to keep in their root: Salud says nothing more of them.
+fn kept_aliases(work: &Directory) -> Vec<String> {
+    work.read(Path::new(KEPT_ALIASES))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
 type Aliases = BTreeMap<String, (String, BTreeMap<String, String>)>;
 
 /// The current roots' headers and outgoing paths, rebuilt from files when their bytes change.
@@ -129,6 +180,9 @@ struct IndexedRoot {
 
 struct RootFacts {
     name: String,
+    /// Whether it is a person, as its kit says (the type's scene role is «present»); `None` when no kit type
+    /// says what it is.
+    person: Option<bool>,
     aliases: Vec<(String, String)>,
     targets: BTreeMap<String, bool>,
 }
@@ -140,9 +194,8 @@ impl HealthIndex {
         types: &[RootType],
     ) -> Result<Vec<HealthFinding>, EngineError> {
         self.refresh(work, types)?;
-        let mut findings: Vec<_> = WORK_FILES
+        let mut findings: Vec<_> = missing_documents(work)
             .into_iter()
-            .filter(|file| work.open_regular(Path::new(file)).is_err())
             .map(|path| HealthFinding::MissingFile {
                 path: path.to_owned(),
             })
@@ -160,6 +213,8 @@ impl HealthIndex {
                 findings.push(HealthFinding::MalformedRoot { path: id.clone() });
             }
         }
+        let kept = kept_aliases(work);
+        findings.extend(self.aliases_in_names(&aliases, &kept));
         findings.extend(aliases.into_values().filter_map(|(alias, roots)| {
             (roots.len() > 1).then(|| HealthFinding::RepeatedAlias {
                 alias,
@@ -171,6 +226,36 @@ impl HealthIndex {
             return Err(EngineError::NotFound("the work moved".to_owned()));
         }
         Ok(findings)
+    }
+
+    /// Each alias that one root alone declares, when that root is not a person, and that is a whole word of the
+    /// names of people (a house called by its family's surname), unless the author chose to keep it. A person's
+    /// own first name or surname as her alias is natural, and the longer name wins in mentions: it is not said.
+    fn aliases_in_names(&self, aliases: &Aliases, kept: &[String]) -> Vec<HealthFinding> {
+        let person = |id: &str| self.0.get(id).and_then(|root| root.facts.as_ref()?.person);
+        aliases
+            .iter()
+            .filter(|(key, (_, roots))| roots.len() == 1 && !kept.contains(key))
+            .filter_map(|(key, (alias, roots))| {
+                let (root_id, root) = roots.iter().next()?;
+                if person(root_id) != Some(false) {
+                    return None;
+                }
+                let names: Vec<String> = self
+                    .0
+                    .values()
+                    .filter_map(|other| other.facts.as_ref())
+                    .filter(|facts| facts.person == Some(true) && alias_in_name(key, &facts.name))
+                    .map(|facts| facts.name.clone())
+                    .collect();
+                (!names.is_empty()).then(|| HealthFinding::AliasInName {
+                    alias: alias.clone(),
+                    root: root.clone(),
+                    root_id: root_id.clone(),
+                    names,
+                })
+            })
+            .collect()
     }
 
     fn refresh(&mut self, work: &Directory, types: &[RootType]) -> Result<(), EngineError> {
@@ -231,9 +316,21 @@ fn root_facts(id: &str, bytes: &[u8], types: &[RootType]) -> Option<RootFacts> {
     }
     Some(RootFacts {
         name,
+        person: kind.map(|kind| kind.scene_role.as_deref() == Some("present")),
         aliases,
         targets,
     })
+}
+
+/// Adds the aliases a root declares to those of the work, each with the roots that declare it.
+fn aliases_of(id: &str, facts: &RootFacts, aliases: &mut Aliases) {
+    for (key, alias) in &facts.aliases {
+        aliases
+            .entry(key.clone())
+            .or_insert_with(|| (alias.clone(), BTreeMap::new()))
+            .1
+            .insert(id.to_owned(), facts.name.clone());
+    }
 }
 
 fn collect_issues(
@@ -243,15 +340,10 @@ fn collect_issues(
     aliases: &mut Aliases,
     findings: &mut Vec<HealthFinding>,
 ) {
-    for (key, alias) in &facts.aliases {
-        aliases
-            .entry(key.clone())
-            .or_insert_with(|| (alias.clone(), BTreeMap::new()))
-            .1
-            .insert(id.to_owned(), facts.name.clone());
-    }
+    aliases_of(id, facts, aliases);
     let unresolved = facts.targets.iter().filter(|(target, _)| {
-        reference_path(id, target).is_none_or(|path| work.open_regular(&path).is_err())
+        !leads_outside(id, target)
+            && reference_path(id, target).is_none_or(|path| work.open_regular(&path).is_err())
     });
     findings.extend(
         unresolved.map(|(target, &editable)| HealthFinding::BrokenLink {
@@ -261,6 +353,33 @@ fn collect_issues(
             editable,
         }),
     );
+}
+
+/// The folders of the author's own, beside the works, that stay outside Vivarium: their social-media
+/// and brand files are not looked at, so a link into one of them is not checked either.
+const OUTSIDE: [&str; 2] = ["redes", "marca"];
+
+/// Whether a root's link climbs out of the work and goes into one of the folders that stay outside.
+fn leads_outside(id: &str, target: &str) -> bool {
+    let decoded = percent_encoding::percent_decode_str(target).decode_utf8_lossy();
+    let path = Path::new(id)
+        .parent()
+        .unwrap_or_else(|| Path::new(""))
+        .join(decoded.as_ref());
+    let mut depth = 0_usize;
+    let mut out = false;
+    for part in path.components() {
+        match part {
+            std::path::Component::Normal(name) if out => {
+                return name.to_str().is_some_and(|name| OUTSIDE.contains(&name));
+            }
+            std::path::Component::Normal(_) => depth += 1,
+            std::path::Component::ParentDir if depth == 0 => out = true,
+            std::path::Component::ParentDir => depth -= 1,
+            _ => {}
+        }
+    }
+    false
 }
 
 fn field_links<'a>(
@@ -351,6 +470,116 @@ x-vivarium-known-by:
                 .into()
         );
         Ok(())
+    }
+
+    /// A health index of the given roots, each read with the default kit's types.
+    fn index_of(roots: &[(&str, &str)]) -> Result<HealthIndex, EngineError> {
+        let types = crate::kit::default_kit()?.root_types;
+        let mut index = BTreeMap::new();
+        for (id, source) in roots {
+            let facts = root_facts(id, source.as_bytes(), &types)
+                .ok_or_else(|| EngineError::Invalid("invalid test root".to_owned()))?;
+            let revision = String::new();
+            index.insert(
+                (*id).to_owned(),
+                IndexedRoot {
+                    revision,
+                    facts: Some(facts),
+                },
+            );
+        }
+        Ok(HealthIndex(index))
+    }
+
+    /// The aliases in names the index finds: each alias with the names it is part of.
+    fn clashes(index: &HealthIndex, kept: &[String]) -> Vec<(String, Vec<String>)> {
+        let mut aliases = Aliases::new();
+        for (id, entry) in &index.0 {
+            if let Some(facts) = &entry.facts {
+                aliases_of(id, facts, &mut aliases);
+            }
+        }
+        let found = index.aliases_in_names(&aliases, kept).into_iter();
+        found
+            .filter_map(|finding| match finding {
+                HealthFinding::AliasInName { alias, names, .. } => Some((alias, names)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_alias_of_a_thing_clashes_with_peoples_names_and_a_persons_own_name_does_not()
+    -> Result<(), EngineError> {
+        let index = index_of(&[
+            (
+                "roots/places/casa.md",
+                "---\ntype: Place\ntitle: Casa de los Anderson\nx-vivarium-alias: [Anderson]\n---\n",
+            ),
+            (
+                "roots/characters/lisbeth.md",
+                "---\ntype: Character\ntitle: Lisbeth Anderson\n---\n",
+            ),
+            (
+                "roots/relationships/familia.md",
+                "---\ntype: Relationship\ntitle: Los Anderson y Nora\n---\n",
+            ),
+            (
+                "roots/characters/anya.md",
+                "---\ntype: Character\ntitle: Anya Butler\nx-vivarium-alias: [Anya]\n---\n",
+            ),
+            (
+                "roots/arcs/secreto.md",
+                "---\ntype: Secret\ntitle: El secreto de Anya\n---\n",
+            ),
+            (
+                "roots/characters/elise.md",
+                "---\ntype: Character\ntitle: Elise Zakaria\nx-vivarium-alias: [Elise]\n---\n",
+            ),
+            (
+                "roots/characters/madre.md",
+                "---\ntype: Character\ntitle: Madre de Elise\n---\n",
+            ),
+            (
+                "roots/places/coche.md",
+                "---\ntype: Place\ntitle: Coche de Elise\n---\n",
+            ),
+        ])?;
+        let anderson = ("Anderson".to_owned(), vec!["Lisbeth Anderson".to_owned()]);
+        assert_eq!(clashes(&index, &[]), [anderson]);
+        assert!(
+            clashes(&index, &["anderson".to_owned()]).is_empty(),
+            "kept, it is said no more"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_link_that_leaves_the_work_for_redes_or_marca_is_not_checked() {
+        let id = "roots/references/plan.md";
+        for target in [
+            "../../../redes/calendario.md",
+            "../../../marca/lienzo/README.md",
+            "../../../../redes/plan.md",
+            "../../../redes/plan%20de%20redes.md",
+        ] {
+            assert!(
+                leads_outside(id, target),
+                "{target} goes into a folder outside Vivarium"
+            );
+        }
+        for target in [
+            "../../outline.md",
+            "../../redes/plan.md",
+            "../../../otra-obra/redes.md",
+            "../../../archive/redes/plan.md",
+            "redes/plan.md",
+        ] {
+            assert!(
+                !leads_outside(id, target),
+                "{target} stays where health looks"
+            );
+        }
     }
 
     #[test]

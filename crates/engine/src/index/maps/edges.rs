@@ -170,7 +170,7 @@ impl Declared {
                 found.push(origin(
                     EdgeOriginKind::Relationship,
                     root,
-                    Some(root.label.clone()),
+                    root.own_label(),
                     None,
                 ));
             }

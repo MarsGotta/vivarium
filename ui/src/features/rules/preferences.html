@@ -1,10 +1,12 @@
-<header class="bar" data-tauri-drag-region>
-  <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
-  <button type="button" class="crumb-home" [attr.aria-label]="common.back" (click)="rules.hide()">{{ author() }}</button>
-  <span class="crumb-separator">/</span>
-  <span class="crumb-here">{{ copy.title }}</span>
-  <div class="grow" data-tauri-drag-region></div>
-</header>
+@if (!framed()) {
+  <header class="bar" data-tauri-drag-region>
+    <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+    <button type="button" class="crumb-home" [attr.aria-label]="common.back" (click)="rules.hide()">{{ author() }}</button>
+    <span class="crumb-separator">/</span>
+    <span class="crumb-here">{{ copy.title }}</span>
+    <div class="grow" data-tauri-drag-region></div>
+  </header>
+}
 <main>
   <div class="content">
     <div class="intro">

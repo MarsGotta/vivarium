@@ -6,11 +6,12 @@ import { CommentsStore, commentLabel } from '../../state/comments.store';
 import { SceneStore } from '../../state/scenes.store';
 import { CommentActions } from './comment-actions';
 import { CommentMenu } from './comment-menu';
+import { MarkdownLine } from '../../shared/markdown-line';
 
 @Component({
   selector: 'vv-comment-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiButtonGroup, CommentActions, CommentMenu],
+  imports: [KiBadge, KiButton, KiButtonGroup, CommentActions, CommentMenu, MarkdownLine],
   templateUrl: './comment-card.html',
   styleUrl: './comment-panel.css',
   host: {

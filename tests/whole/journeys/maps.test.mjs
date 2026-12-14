@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { inMaps, nodes, openMap, selectChapter } from '../support/maps.mjs';
+import { inMaps, nodes, openChapterMap, openMap, selectChapter, toggleType } from '../support/maps.mjs';
 import { openRootView } from '../support/roots.mjs';
 import { snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
@@ -27,9 +27,9 @@ test('maps-1 · the general map connects the declared members and labels the lin
   });
   assert.deepEqual(line.sort(), ['Nora Vance', 'Theo']);
   assert.ok((await nodes(browser)).includes('El trato'));
-  await page(browser, 'click', 'Relaciones', 'editor');
+  await toggleType(browser, 'Relaciones');
   assert.ok(!(await edges(browser)).includes('allies'));
-  await page(browser, 'click', 'Relaciones', 'editor');
+  await toggleType(browser, 'Relaciones');
   assert.ok((await edges(browser)).includes('allies'));
   await page(browser, 'click', 'Acercar', 'editor');
   const scale = () => browser.execute(() => document.querySelector('vv-map .graph').style.transform);
@@ -40,7 +40,7 @@ test('maps-1 · the general map connects the declared members and labels the lin
 
 test('maps-2 · a chapter contains only the roots mentioned there and their relationships', () => inMaps(async (browser) => {
   await openMap(browser);
-  await page(browser, 'click', 'Capítulo 5', 'editor');
+  await openChapterMap(browser);
   await eventually(() => nodes(browser), (names) => names.length === 5, { message: 'only the roots from chapter 5' });
   assert.deepEqual(await nodes(browser), ['Iris', 'La campana', 'Las cartas', 'Nora Vance', 'Theo']);
   assert.ok((await edges(browser)).includes('allies'));
@@ -70,7 +70,7 @@ test('maps-3 · a root learns a fact only at the declared point in branch order'
   const branch = path.join(space, 'tidewater/branches/ep3-harvest-festival/ch-02/part-1.md');
   writeFileSync(branch, readFileSync(branch, 'utf8').replace('guardaron Las cartas', 'lo guardaron'));
   await openMap(browser);
-  await page(browser, 'click', 'Capítulo 5', 'editor');
+  await openChapterMap(browser);
   await selectChapter(browser, 'Capítulo 2');
   await eventually(() => knownBy(browser, 'Iris'), (text) => text === 'sabe: Las cartas', { message: 'Iris already knows' });
   assert.deepEqual(await nodes(browser), ['Iris', 'Nora Vance']);
@@ -83,7 +83,7 @@ test('maps-4 and maps-5 · a node opens its root and browsing leaves author byte
   const authorFiles = () => Object.fromEntries(Object.entries(snapshot(space)).filter(([file]) => !file.includes('/.vivarium/index.sqlite')));
   const before = authorFiles();
   await openMap(browser);
-  await page(browser, 'click', 'Capítulo 5', 'editor');
+  await openChapterMap(browser);
   await selectChapter(browser, 'Capítulo 2');
   await page(browser, 'click', 'Nora Vance', 'editor');
   await openRootView(browser, 'Nora Vance');

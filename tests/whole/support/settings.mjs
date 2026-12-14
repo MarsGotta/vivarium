@@ -27,37 +27,43 @@ export function sections(browser) {
   return browser.execute(() => [...document.querySelectorAll('nav button')].map((button) => button.textContent.trim()));
 }
 
-/** The tasks of «Modelos y salud», each with its model and the models it offers. */
+/** The tasks of «Modelos y salud», one row each: its name, the model it holds with the models it offers, and its effort. */
 export function taskModels(browser) {
-  return browser.execute(() => [...document.querySelectorAll('vv-models-settings ki-select')].map((select) => ({
-    task: select.label ?? select.getAttribute('label'),
-    value: select.value,
-    options: [...select.querySelectorAll('ki-option')].map((option) => option.textContent.trim()),
-  })));
+  return browser.execute(() => [...document.querySelectorAll('vv-models-settings .task')].map((row) => {
+    const [model, effort] = [...row.querySelectorAll('ki-select')];
+    const options = (select) => [...select.querySelectorAll('ki-option')].map((option) => option.textContent.trim());
+    return {
+      task: row.querySelector('.name').textContent.trim(),
+      value: model.value,
+      options: options(model),
+      effort: effort.value,
+      efforts: options(effort),
+    };
+  }));
 }
+
+/** The eight tasks of «Modelos y salud», in their order. */
+export const TASKS = ['Chat', 'Borrador', 'Revisión', 'Consistencia', 'Cierre de ciclo', 'Migración', 'Comprobar quién está', 'Tareas de fondo'];
 
 /** Waits until the models have loaded, and returns them. */
 export function loadedModels(browser) {
-  return eventually(() => taskModels(browser), (tasks) => tasks.length === 7 && tasks.every(({ value }) => value),
-    { message: 'the seven tasks with their models' });
+  return eventually(() => taskModels(browser), (tasks) => tasks.length === TASKS.length, { message: 'the eight tasks with their models' });
 }
 
-/** Opens a task's list and chooses a model in it, as the author does. */
-export async function chooseModel(browser, task, model) {
-  const open = (name) => browser.execute((label) => {
+/** Opens a select of «Modelos y salud» by its label («Modelo de Revisión», «Esfuerzo de Chat») and chooses an option in it. */
+export async function chooseModel(browser, label, option) {
+  await eventually(() => browser.execute((text) => [...document.querySelectorAll('vv-models-settings ki-select')]
+    .find((item) => (item.label ?? item.getAttribute('label')) === text)?.shadowRoot?.querySelector('[role="combobox"]') != null, label),
+  Boolean, { message: `${label} drawn` });
+  await browser.execute((text) => [...document.querySelectorAll('vv-models-settings ki-select')]
+    .find((item) => (item.label ?? item.getAttribute('label')) === text).shadowRoot.querySelector('[role="combobox"]').click(), label);
+  await eventually(() => browser.execute((text, name) => {
     const select = [...document.querySelectorAll('vv-models-settings ki-select')]
-      .find((item) => (item.label ?? item.getAttribute('label')) === label);
-    select.shadowRoot.querySelector('[role="combobox"]').click();
-  }, name);
-  await open(task);
-  await eventually(() => browser.execute((label, name) => {
-    const select = [...document.querySelectorAll('vv-models-settings ki-select')]
-      .find((item) => (item.label ?? item.getAttribute('label')) === label);
-    const option = [...select.shadowRoot.querySelectorAll('[role="option"]')]
-      .find((item) => item.textContent.trim() === name);
-    option?.click();
-    return Boolean(option);
-  }, task, model), Boolean, { message: `${model} offered for ${task}` });
+      .find((item) => (item.label ?? item.getAttribute('label')) === text);
+    const found = [...select.shadowRoot.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim() === name);
+    found?.click();
+    return Boolean(found);
+  }, label, option), Boolean, { message: `${option} offered for ${label}` });
 }
 
 /** Presses a button of one of the segmented controls of «Apariencia». */
@@ -119,4 +125,16 @@ export async function chooseSkillMode(browser, skill, mode) {
     option?.click();
     return Boolean(option);
   }, skill, mode), Boolean, { message: `${mode} offered for ${skill}` });
+}
+
+/**
+ * Shows the Connections screen of the main window the way the author does since the library header has no «Conexiones»: from
+ * Ajustes › Conexiones, then back in the main window.
+ */
+export async function openConnectionsScreen(browser) {
+  await openSection(browser, 'Conexiones', 'Vivarium nunca lee ni guarda tus credenciales');
+  await browser.execute(() => [...document.querySelectorAll('vv-connections-settings ki-button')]
+    .find((button) => button.textContent.includes('Ver las conexiones')).click());
+  await browser.switchToWindow('main');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-connections'))), Boolean, { message: 'the Connections screen' });
 }

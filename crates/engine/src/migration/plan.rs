@@ -125,7 +125,7 @@ fn is_bible(found: &Found) -> bool {
 }
 
 /// A word without accents or case, which is how the author's words are compared.
-fn fold(word: &str) -> String {
+pub(crate) fn fold(word: &str) -> String {
     word.to_lowercase()
         .replace(['á', 'à'], "a")
         .replace('é', "e")

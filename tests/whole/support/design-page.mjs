@@ -298,8 +298,6 @@ export function checkColors(measure, palette, { what } = {}) {
 
 // ── writing-18: only what works is shown ────────────────────────────────────────────────────────
 
-const overlapsVertically = (a, b) => a.top < b.bottom && b.top < a.bottom;
-
 /** Every region keeps the size it has in the drawing (within 1 point). */
 export function checkRegionsAsDrawn(measure, drawn, d) {
   for (const name of ['titleBar', 'navigator', 'editor', 'panel', 'statusBar']) {
@@ -339,7 +337,7 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   // Copy-1 requires the labeled menu button in addition to the title bar's visible text.
   const required = expected.titleBarRequired ?? [];
   // «Atrás» is in the bar of every view of a work, as BarraTitulo draws it.
-  const allowed = [expected.work, ...may, ...required, 'Atrás'];
+  const allowed = [expected.work, ...may, ...required, 'Atrás', 'Adelante'];
   const others = titleControls.filter((c) => !allowed.includes(c.text) && !c.text.startsWith('Biblioteca · '));
   d.ok('the title bar has only the controls that work', others.length === 0, others.map((c) => `<${c.tag}> "${c.text}"`).join(', '));
   for (const label of required) {
@@ -356,13 +354,14 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
   const rows = ((await screen.ui('rows')) ?? []).map((r) => `${r.label}${r.status ? ` + ${r.status}` : ''}`);
   d.equal("the navigator's rows", rows.join(' | '), expected.rows.join(' | '));
 
-  // The editor: the title with its badge, above the prose.
+  // The editor: the title with its badge under it, above the prose.
   const title = measure.title;
   d.equal("the editor's title", title?.text, expected.title);
   const badges = await screen.design('boxesOf', expected.badge, 'editor');
   d.ok(`the editor shows the badge "${expected.badge}" once`, badges.length === 1, `found ${badges.length}`);
   if (title && badges.length === 1) {
-    d.ok('the badge sits beside the title', overlapsVertically(badges[0], title.box) && badges[0].left >= title.box.right - 1, JSON.stringify({ badge: badges[0], title: title.box }));
+    // PropEscribir draws the line under the title: the badge opens it, with the reading time after it, and the title is alone above.
+    d.ok('the badge sits under the title, at its left', badges[0].top >= title.box.bottom - 1 && Math.abs(badges[0].left - title.box.left) <= 1, JSON.stringify({ badge: badges[0], title: title.box }));
     if (measure.firstBlock) d.ok('the title and its badge sit above the prose', badges[0].bottom <= measure.firstBlock.box.top && title.box.bottom <= measure.firstBlock.box.top);
   }
 
@@ -429,10 +428,11 @@ export async function sizeViewport(browser, width, height) {
 
 /**
  * Opens a fresh copy of the Tidewater space in the app, in the `appearance` ("Light" or "Dark") asked through VIVARIUM_DEBUG_APPEARANCE,
- * with a 1440×900 web view, and opens part 2 from the navigator.
+ * with a 1440×900 web view, and opens part 2 from the navigator. `prepare`, when given, adds to the copy before the app opens it.
  */
-export async function openPart2(appearance, { width = 1440, height = 900 } = {}) {
+export async function openPart2(appearance, { width = 1440, height = 900, prepare } = {}) {
   const space = makeSpace();
+  prepare?.(space);
   let app;
   try {
     app = await launchApp(space, { appearance: appearance.toLowerCase() });

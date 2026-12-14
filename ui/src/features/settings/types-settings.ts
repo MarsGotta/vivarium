@@ -40,7 +40,13 @@ export class TypesSettings {
       return status.kind === 'space' ? status.works.filter((work) => !work.missing) : [];
     },
   });
-  protected readonly work = computed(() => this.chosen() ?? this.works.value()?.[0]?.id ?? null);
+  /** The work open in the main window when Ajustes was opened: the list starts there. */
+  private readonly opened = resource({ loader: () => this.engine.openWorkId().catch(() => null) });
+  protected readonly work = computed(() => {
+    const works = this.works.value() ?? [];
+    const opened = this.opened.value();
+    return this.chosen() ?? works.find((work) => work.id === opened)?.id ?? works[0]?.id ?? null;
+  });
   protected readonly types = resource({
     params: () => ({ work: this.work(), changed: this.changed() }),
     loader: async ({ params }): Promise<WorkTypes | null> => (params.work ? this.engine.workTypes(params.work) : null),

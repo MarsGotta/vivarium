@@ -10,28 +10,24 @@
   <vv-project-health (openRoot)="openRoot.emit($event)" (openPlace)="openPlace.emit($event)" />
   <div class="grow"></div>
   @if (drafts.busy()) {
-    <span class="item" role="status"><ki-status tone="info" />{{ draftRunning() }}</span>
+    <span class="item" role="status"><ng-container *ngTemplateOutlet="dot; context: { $implicit: 'info' }" />{{ draftRunning() }}</span>
     <ki-button variant="quaternary" size="xs" (click)="drafts.stop()">{{ draftsCopy.stop }}</ki-button>
   } @else if (consistency.activity(); as activity) {
-    <span class="item" role="status"><ki-status tone="info" />{{ activity }}</span>
+    <span class="item" role="status"><ng-container *ngTemplateOutlet="dot; context: { $implicit: 'info' }" />{{ activity }}</span>
   } @else if (closingCycle()) {
     @if (closeReady()) {
-      <span class="item"><ki-status tone="success" />{{ closeCopy.ready }}</span>
+      <span class="item"><ng-container *ngTemplateOutlet="dot; context: { $implicit: 'success' }" />{{ closeCopy.ready }}</span>
     }
   } @else if (chat.running()) {
-    <span class="item" role="status"><ki-status tone="info" />{{ chatBusy() }}</span>
+    <span class="item" role="status"><ng-container *ngTemplateOutlet="dot; context: { $implicit: 'info' }" />{{ chatBusy() }}</span>
   } @else if (reviewActivity(); as status) {
     <span class="item" role="status">
-      @if (review.busy()) {
-        <ki-progress shape="circular" indeterminate class="working" [label]="reviewCopy.working" />
-      } @else {
-        <ki-status [tone]="status.tone" />
-      }{{ status.text }}</span>
+      <ng-container *ngTemplateOutlet="dot; context: { $implicit: review.busy() ? 'info' : status.tone }" />{{ status.text }}</span>
     @if (review.busy()) {
       <ki-button variant="quaternary" size="sm" [disabled]="!review.canCancel()" (click)="review.cancel()">{{ reviewCopy.cancel }}</ki-button>
     }
   } @else {
-    <span class="item"><ki-status tone="neutral" />{{ activity() }}</span>
+    <span class="item"><ng-container *ngTemplateOutlet="dot; context: { $implicit: 'neutral' }" />{{ activity() }}</span>
   }
   <span class="dictation">
     <ki-icon-button variant="quaternary" size="xs" [label]="dictation.active() ? dictationCopy.stopButton : dictationCopy.button"
@@ -40,6 +36,13 @@
     </ki-icon-button>
     <span class="vv-kbd">{{ dictation.shortcutText() }}</span>
   </span>
+  <ng-template #dot let-tone>
+    @if (tone === 'info') {
+      <ki-progress shape="circular" indeterminate class="working" [label]="reviewCopy.working" />
+    } @else {
+      <span class="dot" [attr.data-tone]="tone" aria-hidden="true"></span>
+    }
+  </ng-template>
   @if (dictation.notice()) {
     <div class="vv-pop notice" role="status" [attr.aria-label]="dictationCopy.notice">
       <div class="row">

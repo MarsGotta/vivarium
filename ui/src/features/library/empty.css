@@ -1,0 +1,38 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.empty-start div { font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.empty-start ki-icon { width: 22px; height: 22px; color: var(--vv-moss); }
+.empty-start ki-icon.plain { color: var(--vv-ink-2); }
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 40px 24px 8px; }
+.empty h2 { margin: 0; display: inline-flex; align-items: center; gap: 6px; font: 500 28px/36px var(--vv-font-prose); }
+.empty p { margin: 0; max-width: 460px; font-size: 15px; line-height: 24px; color: var(--vv-ink-2); }
+.display-path { font-family: var(--vv-font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.empty-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 760px; width: 100%; align-self: center; }
+.empty-start { display: block; position: relative; }
+.empty-start h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 24px; }
+.empty-start div { display: flex; flex-direction: column; gap: 10px; }
+.work-open {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.work-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.work-open:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 4px;
+}

@@ -62,6 +62,8 @@ pub struct CalendarEntry {
     pub branch_id: String,
     /// Its label with its chapter, such as «Capítulo 5 · Parte (II)».
     pub label: String,
+    /// The same place on one short line, as a day of the month shows it: «5 · Elise (II)», «Víspera · Katie».
+    pub short: String,
     /// Its state: approved, scheduled or published.
     pub status: BranchStatus,
     /// The day it is delivered, planned for or was published, as `YYYY-MM-DD`; an approved part
@@ -96,6 +98,7 @@ pub(crate) fn calendar(nodes: &[Node], kit: &vivarium_core::Kit) -> Calendar {
             Some(CalendarEntry {
                 branch_id: node.id.clone(),
                 label: labels[from..].join(" · "),
+                short: tree::short_label(nodes, at),
                 status: branch_status(status),
                 date,
             })

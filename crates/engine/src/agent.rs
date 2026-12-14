@@ -38,8 +38,10 @@ pub(crate) use documents::{delete_memory, read_document, save_document};
 pub(crate) use events::{Events, TurnPiece, resolve as resolve_events};
 pub(crate) use layers::Layers;
 pub(crate) use memory::{entries, read_memory};
-pub(crate) use model_choice::{choose as choose_model, routing, space_routes};
-pub(crate) use models::Routing;
+pub(crate) use model_choice::{
+    adopt as adopt_models, choose as choose_model, routing, space_models, space_routes,
+};
+pub(crate) use models::{Routing, provider as model_provider};
 pub(crate) use records::{Decided, Entry, Verdict, close_records, decided, journal, journal_tells};
 pub(crate) use search::{conversation_hits, memory_hits};
 pub(crate) use stage::{Context, New, Provenance, Refusal, Target, elsewhere, stage};

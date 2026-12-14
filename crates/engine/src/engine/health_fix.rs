@@ -7,7 +7,7 @@ use vivarium_core::{RootHeader, normalize_name, split};
 
 use super::{Engine, lock};
 use crate::error::EngineError;
-use crate::index::WORK_FILES;
+use crate::index::{KEPT_ALIASES, WORK_FILES};
 use crate::roots::root_files;
 use crate::store::{self, Directory};
 
@@ -112,6 +112,51 @@ impl Engine {
         }
         drop(state);
         self.refresh_mentions(&work, work_id);
+        Ok(())
+    }
+
+    /// Takes `alias` out of every root of the work that declares it: an alias that is part of other
+    /// roots' names, which the author chose to drop. Only the alias entry of each header changes.
+    ///
+    /// # Errors
+    /// When the work is not there, no root declares the alias, or a header cannot be edited.
+    pub fn drop_alias(&self, work_id: &str, alias: &str) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let directory = Directory::open(&work)?;
+        let (_, edits) = declarations(&directory, &normalize_name(alias.trim()), "")?;
+        if edits.is_empty() {
+            return Err(EngineError::NotFound(alias.to_owned()));
+        }
+        for (id, next, base) in &edits {
+            state
+                .store
+                .write_in(&directory, id, next.as_bytes(), base)?;
+        }
+        drop(state);
+        self.refresh_mentions(&work, work_id);
+        Ok(())
+    }
+
+    /// Keeps `alias` where it is though it is part of other roots' names: the choice goes to the work's
+    /// own record, through the store, and Salud says nothing more of it. The roots are not touched.
+    ///
+    /// # Errors
+    /// When the work is not there or its record cannot be written.
+    pub fn keep_alias(&self, work_id: &str, alias: &str) -> Result<(), EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let directory = Directory::open(&work)?;
+        let mut file = store::review::read_sidecar(&directory, PathBuf::from(KEPT_ALIASES))?;
+        let mut kept: Vec<String> = file.decode()?.unwrap_or_default();
+        let key = normalize_name(alias.trim());
+        if !kept.contains(&key) {
+            kept.push(key);
+            kept.sort();
+            file.save(&mut state.store, &kept)?;
+        }
         Ok(())
     }
 

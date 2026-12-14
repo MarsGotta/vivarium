@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton, KiProgress, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
@@ -17,7 +18,7 @@ import { ProjectHealth } from '../metrics';
 @Component({
   selector: 'vv-status-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiProgress, KiStatus, ProjectHealth],
+  imports: [KiButton, KiIcon, KiIconButton, KiProgress, KiStatus, NgTemplateOutlet, ProjectHealth],
   templateUrl: './status-bar.html',
   styleUrl: './status-bar.css',
   host: {
@@ -51,8 +52,9 @@ export class StatusBar {
     return (this.dictationCopy.languages as Readonly<Record<string, string>>)[code] ?? code;
   }
   private readonly spelling = inject(SpellingStore);
+  /** Spelling shows only for the part that is open: no other place of the work keeps a count in the bar. */
   protected readonly spellingStatus = computed(() =>
-    this.store.current() && !this.store.roots.active() && !this.store.reading() ? this.spelling.status() : null,
+    this.store.current()?.publishable && !this.store.roots.active() && !this.store.reading() ? this.spelling.status() : null,
   );
   private readonly listen = inject(ListenStore);
   protected readonly consistency = inject(ConsistencyStore);

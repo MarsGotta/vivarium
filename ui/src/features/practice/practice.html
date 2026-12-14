@@ -1,16 +1,15 @@
-<header class="bar" data-tauri-drag-region>
-  <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
-  <button type="button" class="crumb-home" [attr.aria-label]="copy.back" (click)="practice.hide()">{{ author() }}</button>
-  <span class="crumb-separator">/</span>
-  <span class="crumb-here">{{ isLog() ? copy.log : copy.guide }}</span>
-  <div class="grow" data-tauri-drag-region></div>
-</header>
-<main>
+@if (!framed()) {
+  <header class="bar" data-tauri-drag-region>
+    <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+    <button type="button" class="crumb-home" [attr.aria-label]="copy.back" (click)="practice.hide()">{{ author() }}</button>
+    <span class="crumb-separator">/</span>
+    <span class="crumb-here">{{ title() }}</span>
+    <div class="grow" data-tauri-drag-region></div>
+  </header>
+}
+<main [class.framed]="framed()">
   <div class="content">
-    <div class="intro">
-      <h1>{{ isLog() ? copy.log : copy.guide }}</h1>
-      <p>{{ isLog() ? copy.logIntro : copy.intro }}</p>
-    </div>
+    <p class="vv-doc-eyebrow eyebrow">{{ author() }} · {{ title() }}</p>
     @if (practice.failed()) {
       <p class="vv-meta" role="status">{{ copy.failed }}</p>
     }
@@ -22,7 +21,9 @@
       </section>
     }
     @if (practice.view(); as view) {
-      @if (!view.exists && practice.draft() === null) {
+      @if (!view.exists) {
+        <!-- Only an empty guide says what it is for: once written, the page is the author's text alone, as PropEstados draws it. -->
+        <p class="intro-line">{{ isLog() ? copy.logIntro : copy.intro }}</p>
         <section class="missing">
           <h2>{{ copy.missingTitle }}</h2>
           <p>{{ copy.missingBody }}</p>
@@ -31,8 +32,8 @@
           }
         </section>
       } @else {
-        <textarea class="document" [attr.aria-label]="isLog() ? copy.logField : copy.field" spellcheck="true"
-          [value]="text()" (input)="type($event)"></textarea>
+        <!-- The document is written in the editor of every document: real headings, no Markdown to read. -->
+        <div #host class="prose-host" [attr.aria-label]="isLog() ? copy.logField : copy.field"></div>
         @if (!isLog() && view.logExists) {
           <button type="button" class="link" (click)="practice.switchTo('practiceLog')">{{ copy.openLog }}</button>
         } @else if (isLog()) {

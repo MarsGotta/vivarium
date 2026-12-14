@@ -1,10 +1,16 @@
 <form class="finder" role="search" [attr.aria-label]="copy.finder" (submit)="submit($event)">
-  <ki-input size="sm" [label]="copy.speaker" [value]="speaker()" (input)="speaker.set(read($event))" (keydown.enter)="submit($event)" />
-  <ki-input size="sm" [label]="copy.addressee" [value]="addressee()" (input)="addressee.set(read($event))" (keydown.enter)="submit($event)" />
-  <ki-input size="sm" [label]="copy.words" [value]="words()" (input)="words.set(read($event))" (keydown.enter)="submit($event)" />
-  <ki-input size="sm" [label]="copy.scene" [value]="scene()" (input)="scene.set(read($event))" (keydown.enter)="submit($event)" />
-  <div class="actions">
-    <ki-button variant="primary" size="sm" (click)="submit($event)">{{ copy.search }}</ki-button>
-    @if (query()) { <ki-button variant="quaternary" size="sm" (click)="clear()">{{ copy.clear }}</ki-button> }
-  </div>
+  <ki-input #field type="search" size="sm" labelHidden [label]="copy.words" [placeholder]="copy.wordsHint" [value]="words()"
+    (input)="words.set(read($event))" (keydown.enter)="submit($event)">
+    <ki-icon slot="start" class="lens" name="search" aria-hidden="true" />
+    @for (chip of chips(); track chip.key) {
+      <button slot="start" type="button" class="vv-chip" aria-pressed="true" [attr.aria-label]="chip.remove" (click)="drop(chip.key)">{{ chip.label }}<ki-icon name="x" /></button>
+    }
+    @for (offer of offers(); track offer.key) {
+      <button slot="start" type="button" class="vv-chip offer" [attr.aria-label]="offer.help" (click)="offerFilter(offer.key)">{{ offer.label }}</button>
+    }
+    @if (count()) { <span slot="end" class="vv-meta count">{{ count() }}</span> }
+  </ki-input>
+  @if (query()) {
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.clear" (click)="clear()"><ki-icon name="x" /></ki-icon-button>
+  }
 </form>

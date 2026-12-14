@@ -11,18 +11,15 @@ import { makeChatSpace, sendChat } from '../support/chat.mjs';
 import { page } from '../support/ui.mjs';
 
 function measures() {
-  const panel = document.querySelector('aside.chat-open, aside[aria-label="Chat"]');
-  const nav = panel.querySelector('nav');
+  const panel = document.querySelector('aside[aria-label="Chat"], aside.panel');
+  const found = (what, node) => { if (!node) throw new Error(`the chat panel has no ${what}`); return node; };
   const box = panel.querySelector('vv-chat-composer .composer') ?? panel.querySelector('textarea').parentElement;
   const message = panel.querySelector('ki-message[message-role="user"]');
-  const bubble = message ? message.shadowRoot.querySelector('.user') : [...panel.querySelectorAll('div')].find((item) => item.style.alignSelf === 'flex-end');
-  const card = [...panel.querySelectorAll('p.vv-eyebrow')].find((item) => item.textContent.startsWith('Propuesta')).parentElement;
+  const bubble = found('user message', message ? message.shadowRoot.querySelector('.user') : [...panel.querySelectorAll('div')].find((item) => item.style.alignSelf === 'flex-end'));
+  const card = found('proposal card', [...panel.querySelectorAll('p.vv-eyebrow')].find((item) => item.textContent.startsWith('Propuesta'))).parentElement;
   const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]);
-  const active = nav.querySelector('a.vv-row[aria-current="page"]');
   return {
-    row: [...pick(active, ['fontSize', 'fontWeight', 'rowGap', 'paddingTop', 'paddingLeft']), ...pick(active.querySelector('span:last-child'), ['fontSize', 'fontWeight'])],
     panel: [panel.getBoundingClientRect().width, ...pick(panel, ['backgroundColor', 'borderLeftColor'])],
-    list: [nav.getBoundingClientRect().width, ...pick(nav, ['paddingTop', 'paddingLeft', 'borderRightColor'])],
     composer: pick(box, ['backgroundColor', 'borderTopColor', 'borderRadius', 'rowGap', 'paddingTop']),
     bubble: pick(bubble, ['backgroundColor', 'borderTopLeftRadius', 'borderBottomRightRadius', 'paddingTop', 'paddingLeft', 'fontSize', 'lineHeight']),
     card: pick(card, ['backgroundColor', 'borderTopColor', 'borderRadius', 'rowGap', 'paddingTop']),
@@ -35,7 +32,8 @@ function headerMeasures() {
   const panel = document.querySelector('vv-chat, aside[aria-label="Chat"]');
   const trigger = [...panel.querySelectorAll('ki-button')].find((button) => button.textContent.trim() === 'Claude' && button.querySelector('ki-icon[name="chevron-down"]'));
   const row = trigger.parentElement;
-  const title = [...row.querySelectorAll('span')].find((span) => span.textContent.trim() && !span.closest('ki-button'));
+  // At 340 the title row trades the list for the conversation menu: its button carries the title.
+  const title = row.querySelector('#chat-conversations') ?? row.querySelector('ki-button');
   const css = getComputedStyle(row);
   return [trigger.getAttribute('variant'), trigger.getAttribute('size'), trigger.querySelector('ki-icon').getAttribute('slot'),
     css.paddingTop, css.paddingRight, css.paddingBottom, css.paddingLeft, css.columnGap, getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight];
@@ -147,11 +145,6 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const conversations = await app.browser.execute(menuItems, 'chat-conversations');
       assert.equal(conversations.items.at(-1)[0], drawnMenus.conversations.items.at(-1));
       assert.equal(conversations.items.length, 2, 'the work\'s conversation and a new one');
-      const lines = await app.browser.execute(() => {
-        const title = document.querySelector('vv-chat nav .row-title');
-        return { height: title.getBoundingClientRect().height, clipped: title.scrollWidth > title.clientWidth, overflow: getComputedStyle(title).textOverflow };
-      });
-      assert.deepEqual(lines, { height: 20, clipped: true, overflow: 'ellipsis' }, 'a long title stays on one line');
       const divider = (scroll) => app.browser.execute((top) => {
         const thread = document.querySelector('vv-chat .thread');
         document.querySelector('vv-chat .history').style.minHeight = '2400px';

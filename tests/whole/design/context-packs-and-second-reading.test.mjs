@@ -8,6 +8,7 @@ import { openPart } from '../support/appearance.mjs';
 import { fakeClaude, waitForText } from '../support/claude-review.mjs';
 import { checkContrast } from '../support/contrast.mjs';
 import { LEAVES, makeReviewSpace } from '../support/review-comments.mjs';
+import { closeState, pressState } from '../support/publication.mjs';
 import { openSection } from '../support/settings.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
@@ -24,7 +25,7 @@ for (const appearance of ['light', 'dark']) {
     const { browser } = app;
     await waitForLibrary(browser);
     await openPart(browser);
-    await page(browser, 'click', 'Aprobar…', 'editor');
+    await pressState(browser, 'Aprobar…');
     await waitForText(browser, READ, 'dialog');
     await checkContrast(browser, `the state popover in ${appearance}`, [READ, 'Aprobar']);
     const drawn = await browser.execute(() => {
@@ -43,9 +44,9 @@ for (const appearance of ['light', 'dark']) {
     assert.equal(drawn.width, 318, 'the popover keeps the width the state board draws');
     assert.equal(drawn.radius, drawn.radiusToken, 'the block takes the small radius of the system');
     assert.equal(drawn.alerts, 0, 'no alert, no warning: the reading is told, not announced');
-    assert.deepEqual(drawn.buttons, ['primary']);
-    await page(browser, 'click', 'Aprobar…', 'editor');
-    await eventually(() => browser.execute(() => !document.querySelector('vv-publication-state [role="dialog"]')), Boolean, { message: 'the popover closes' });
+    // S33 of the second design review: one ink action per screen, the bar's «Marcar como publicada»; the popover's is not ink.
+    assert.deepEqual(drawn.buttons, ['secondary']);
+    await closeState(browser);
 
     // The review panel carries the same fact as one line of its summary.
     await page(browser, 'click', 'Comentarios', 'panel');
@@ -63,7 +64,7 @@ for (const appearance of ['light', 'dark']) {
     assert.ok(LEAVES);
   });
 
-  test(`second-8 · the setting is a switch beside «Pulir mi voz» in ${appearance}`, async (t) => {
+  test(`second-8 · the setting is a switch, and «Pulir mi voz» is not in Modelos, in ${appearance}`, async (t) => {
     const space = makeReviewSpace();
     const claude = fakeClaude({});
     t.after(() => { claude.close(); removeSpace(space); });
@@ -72,6 +73,10 @@ for (const appearance of ['light', 'dark']) {
     const { browser } = app;
     await waitForLibrary(browser);
     await openSection(browser, 'Modelos y salud', 'Segunda lectura antes de aprobar');
+    // The one list of the tasks (P15) puts the health below the window: a row of it fades in once it is looked at, so the
+    // panel is measured once its rows have been in view.
+    await browser.execute(() => document.querySelector('vv-health-settings').scrollIntoView({ block: 'start' }));
+    await eventually(() => page(browser, 'shownText', null), (shown) => /Modelo (sin descargar|descargado)\./.test(shown), { message: 'the health rows' });
     await checkContrast(browser, `the models panel in ${appearance}`, ['Segunda lectura antes de aprobar']);
     const shape = await browser.execute(() => {
       const switches = [...document.querySelectorAll('vv-models-settings ki-switch')];
@@ -86,6 +91,7 @@ for (const appearance of ['light', 'dark']) {
     });
     assert.match(shape.help, /otro modelo la lee de nuevo/);
     assert.equal(shape.display, 'block');
-    assert.match(shape.sameClass, /polish/, 'it is set like the switch below it');
+    assert.match(shape.sameClass, /polish/, 'it is set like the switches of the panels');
+    assert.equal(shape.count, 1, '«Pulir mi voz» lives only in Ajustes › Voz (PropEstados cell 8)');
   });
 }

@@ -1,0 +1,140 @@
+//! Dates for the chronology: the days an episode's plan says in its bold «Cuándo.» sentence, and the parts and events
+//! that take them. Nothing is worked out beyond what the author wrote.
+
+use std::path::Path;
+
+use super::timeline::{Timeline, TimelineEpisode};
+use crate::store::Directory;
+use crate::tree::Node;
+
+/// The «Cuándo.» of a branch: the one in its own text, or else the one the outline says under a heading that names it.
+fn when_of(directory: &Directory, outline: &str, node: &Node) -> Option<String> {
+    let own = directory
+        .read(Path::new(&node.id))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .and_then(|text| {
+            vivarium_core::when_line(vivarium_core::split(&text).body).map(str::to_owned)
+        });
+    own.or_else(|| outline_when(outline, &node.label))
+}
+
+/// The «Cuándo.» under the first heading of the outline that holds the label.
+fn outline_when(outline: &str, label: &str) -> Option<String> {
+    let label = label.to_lowercase();
+    let mut at = 0;
+    let mut under = None;
+    for line in outline.split_inclusive('\n') {
+        if line.starts_with('#') {
+            if under.is_some() {
+                break;
+            }
+            if line.to_lowercase().contains(&label) {
+                under = Some(at + line.len());
+            }
+        }
+        at += line.len();
+    }
+    let start = under?;
+    let end = outline[start..]
+        .find("\n#")
+        .map_or(outline.len(), |end| start + end);
+    vivarium_core::when_line(&outline[start..end]).map(str::to_owned)
+}
+
+/// The episodes dated so far, in reading order, with the branch each one is.
+struct Dated {
+    episodes: Vec<(usize, TimelineEpisode)>,
+}
+
+impl Dated {
+    /// The last day the episodes read so far say: what a day written without its year is read after.
+    fn last_day(&self) -> Option<&str> {
+        self.episodes
+            .last()
+            .map(|(_, episode)| episode.to.as_deref().unwrap_or(&episode.from))
+    }
+}
+
+/// The episode that dates a part: its own branch or the nearest one above it that says a «Cuándo.», added to `dated` once.
+fn episode_of(
+    directory: &Directory,
+    outline: &str,
+    nodes: &[Node],
+    start: usize,
+    months: &[String],
+    dated: &mut Dated,
+) -> Option<usize> {
+    let mut at = start;
+    loop {
+        if let Some(found) = dated.episodes.iter().position(|(node, _)| *node == at) {
+            return Some(found);
+        }
+        let days = when_of(directory, outline, &nodes[at])
+            .map(|said| vivarium_core::story_days(&said, months, dated.last_day()))
+            .unwrap_or_default();
+        if let Some(from) = days.first() {
+            let to = (days.len() > 1).then(|| days[days.len() - 1].clone());
+            dated.episodes.push((
+                at,
+                TimelineEpisode {
+                    label: nodes[at].label.clone(),
+                    from: from.clone(),
+                    to,
+                },
+            ));
+            return Some(dated.episodes.len() - 1);
+        }
+        at = nodes[at].parent?;
+    }
+}
+
+/// Gives the parts their episodes and the events a day, from what the plans say.
+pub(super) fn date(
+    timeline: &mut Timeline,
+    directory: &Directory,
+    nodes: &[Node],
+    months: &[String],
+) {
+    let outline = directory
+        .read(Path::new("outline.md"))
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .unwrap_or_default();
+    let mut dated = Dated {
+        episodes: Vec::new(),
+    };
+    for part in &mut timeline.parts {
+        if let Some(at) = nodes.iter().position(|node| node.id == part.id) {
+            part.episode = episode_of(directory, &outline, nodes, at, months, &mut dated);
+        }
+    }
+    timeline.episodes = dated
+        .episodes
+        .into_iter()
+        .map(|(_, episode)| episode)
+        .collect();
+    for event in &mut timeline.events {
+        let context = event
+            .told_in
+            .first()
+            .and_then(|at| timeline.parts.get(*at))
+            .and_then(|part| part.episode)
+            .or_else(|| (!timeline.episodes.is_empty()).then_some(0))
+            .and_then(|episode| timeline.episodes.get(episode))
+            .map(|episode| episode.from.clone());
+        let own = event.when.as_deref().and_then(|words| {
+            vivarium_core::story_days(words, months, context.as_deref())
+                .into_iter()
+                .next()
+        });
+        let told = event
+            .told_in
+            .first()
+            .and_then(|at| timeline.parts.get(*at))
+            .and_then(|part| part.episode)
+            .and_then(|episode| timeline.episodes.get(episode))
+            .map(|episode| episode.from.clone());
+        event.day = own.or_else(|| event.order.is_none().then_some(told).flatten());
+    }
+}

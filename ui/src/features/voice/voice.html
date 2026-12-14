@@ -1,13 +1,12 @@
-<header class="bar" data-tauri-drag-region>
-  <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
-  <button type="button" class="crumb-home" [attr.aria-label]="copy.back" (click)="voice.hide()">{{ author() }}</button>
-  <span class="crumb-separator">/</span>
-  <span class="crumb-here">{{ copy.title }}</span>
-  <div class="grow" data-tauri-drag-region></div>
-  @if (voice.view(); as view) {
-    <ki-switch size="sm" [checked]="view.polish" [disabled]="voice.busy() || view.blocked" (change)="togglePolish($event)">{{ copy.polish }}</ki-switch>
-  }
-</header>
+@if (!framed()) {
+  <header class="bar" data-tauri-drag-region>
+    <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+    <button type="button" class="crumb-home" [attr.aria-label]="copy.back" (click)="voice.hide()">{{ author() }}</button>
+    <span class="crumb-separator">/</span>
+    <span class="crumb-here">{{ copy.title }}</span>
+    <div class="grow" data-tauri-drag-region></div>
+  </header>
+}
 <main>
   <div class="content">
     <div class="intro">
@@ -38,5 +37,11 @@
         }
       }
     }
+    <!-- What the author keeps about her own writing, whatever the tree: two quiet links at the foot of her voice (S16). -->
+    <nav class="also" [attr.aria-label]="rulesCopy.voiceLinks">
+      <a href="#" (click)="$event.preventDefault(); rules.show('preferences')">{{ rulesCopy.preferencesRow }}</a>
+      <span aria-hidden="true">·</span>
+      <a href="#" (click)="$event.preventDefault(); rules.show('caps')">{{ rulesCopy.capsRow }}</a>
+    </nav>
   </div>
 </main>

@@ -5,7 +5,7 @@ import { mentionSpace, openMentionApp } from './mentions.mjs';
 import { installCodex } from './settings.mjs';
 import { PART_2 } from './paths.mjs';
 import { removeSpace, snapshot, splitBranch, text } from './space.mjs';
-import { eventually, page } from './ui.mjs';
+import { eventually, page, openView } from './ui.mjs';
 
 export const TONE = 'tidewater/tone.md';
 export const MALFORMED = 'tidewater/roots/objects/shell.md';
@@ -62,7 +62,7 @@ export async function metricsFixture(t, { appearance, problems = false, state = 
 }
 
 export async function openMetrics(browser, craft = false) {
-  await page(browser, 'click', 'Métricas', 'titleBar');
+  await openView(browser, 'Métricas');
   if (craft) await page(browser, 'click', 'Oficio', null);
   const title = craft ? 'Oficio por parte' : 'Métricas de consistencia';
   return eventually(() => page(browser, 'shownText', 'editor'), (value) => value?.includes(title), { message: title });
@@ -70,7 +70,7 @@ export async function openMetrics(browser, craft = false) {
 
 export async function openHealth(browser) {
   await eventually(() => browser.execute(() => document.querySelector('footer button[aria-expanded]')?.textContent.trim()),
-    (text) => text?.startsWith('Salud:'), { message: 'the project health dot' });
+    (text) => text === 'Salud: revisar', { message: 'the project health dot, which shows only when something asks to be put right' });
   await browser.execute(() => document.querySelector('footer button[aria-expanded]').click());
   return eventually(() => browser.execute(() => document.querySelector('footer [role=region]')?.innerText),
     Boolean, { message: 'the project health checks' });

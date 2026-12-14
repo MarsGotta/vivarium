@@ -30,6 +30,16 @@ export class SpaceSettings {
     void this.engine.onSpaceChanged(() => this.changed.update((count) => count + 1)).catch(() => undefined);
   }
 
+  /** The folders of the space's path, which give way to an ellipsis when the line is short. */
+  protected head(path: string): string {
+    return path.slice(0, path.lastIndexOf('/') + 1);
+  }
+
+  /** The space's own folder, always shown whole. */
+  protected tail(path: string): string {
+    return path.slice(path.lastIndexOf('/') + 1);
+  }
+
   /** Shows the space's folder in the Finder: the engine resolves it, so no path is built here. */
   protected async reveal(): Promise<void> {
     this.notice.set(null);

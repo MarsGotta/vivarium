@@ -2,21 +2,31 @@
   display: contents;
 }
 
-/* Navegador's foot: a line, 10 points of air, the author space's name and its rows 1 point apart. */
+/* The foot of the lateral, as PropLateral draws it: a line and the author space's menu, whose rows are the space's, not this work's. */
 .footer {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding-top: 10px;
   border-top: 1px solid var(--vv-line);
+  padding: 8px 10px;
 }
 
-.footer .vv-eyebrow {
-  padding: 0 8px 4px;
+.space {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: default;
 }
 
-/* The hint on the guide's row wraps the row without changing its box. */
-.guide-tip {
-  display: block;
+.vv-ini {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+
+.more {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  color: var(--vv-ink-3);
 }

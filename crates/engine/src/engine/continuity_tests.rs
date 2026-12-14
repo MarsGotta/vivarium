@@ -76,6 +76,18 @@ fn a_retired_decision_has_no_phrases_to_look_for_everywhere() -> Test {
     Ok(())
 }
 
+/// The author's social-media and brand folders stay outside Vivarium: their links are not looked at.
+fn folders_outside_vivarium(root: &std::path::Path) -> Test {
+    for outside in ["redes", "marca"] {
+        fs::create_dir_all(root.join(outside))?;
+        fs::write(
+            root.join(outside).join("hilo.md"),
+            "[roto](../../../nada.md)\n",
+        )?;
+    }
+    Ok(())
+}
+
 fn space_with_links(run: &super::tool_server_tests::Run) -> Test {
     let root = run.space.path();
     fs::create_dir_all(root.join("escritura"))?;
@@ -92,6 +104,7 @@ a [perdido](oficio.md#no-existe), a [nada](falta.md), a [web](https://example.or
 a [aquí](#Guía) y a [allá](#sin-titulo).\n",
     )?;
     fs::write(root.join("archive/viejo.md"), "[roto](nada.md)\n")?;
+    folders_outside_vivarium(root)?;
     fs::write(root.join("output/versiones/v1.md"), "[roto](nada.md)\n")?;
     Ok(())
 }
@@ -137,7 +150,74 @@ fn a_link_to_a_missing_file_or_heading_is_listed_by_file_and_a_good_one_with_acc
     assert_eq!(notes.id, "branches/ep3-harvest-festival/notes.md");
     assert_eq!(notes.problems.len(), 1);
     assert_eq!(notes.problems[0].target, "../../../escritura/guia.md#falta");
+    assert_eq!(
+        (guide.title.as_str(), notes.title.as_str()),
+        ("Guía", "Notas"),
+        "each file is called by its title or its first heading, never by its path"
+    );
     assert_eq!(snapshot(&run)?, before, "the check changes no file");
+    Ok(())
+}
+
+#[test]
+fn the_health_of_a_tree_names_its_files_with_links_that_lead_nowhere_once_and_by_title() -> Test {
+    let run = told()?;
+    space_with_links(&run)?;
+    write(
+        &run,
+        "branches/ep3-harvest-festival/notes.md",
+        "---\ntype: Reference\ntitle: Notas\n---\n\nVer [la guía](../../../escritura/guia.md#falta) y [otra](nada.md).\n",
+    )?;
+    write(
+        &run,
+        "roots/characters/iris.md",
+        "---\ntype: Character\ntitle: Iris\n---\n\nVer [Nora](nora.md).\n",
+    )?;
+    let findings = run.engine.project_health(WORK)?;
+    let nowhere: Vec<_> = findings
+        .iter()
+        .filter_map(|finding| match finding {
+            crate::HealthFinding::LinksNowhere {
+                place,
+                id,
+                title,
+                links,
+                ..
+            } => Some((*place, id.as_str(), title.as_str(), *links)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        nowhere,
+        [(
+            PlaceKind::Branch,
+            "branches/ep3-harvest-festival/notes.md",
+            "Notas",
+            2
+        )],
+        "the guide is the space's, not this tree's, and the root's link is said by its own check"
+    );
+    assert!(findings.iter().any(|finding| matches!(
+        finding,
+        crate::HealthFinding::BrokenLink { root_name, .. } if root_name == "Iris"
+    )));
+    Ok(())
+}
+
+#[test]
+fn a_tree_that_is_not_open_is_checked_as_it_is_on_disk() -> Test {
+    let run = told()?;
+    write(
+        &run,
+        "branches/ep3-harvest-festival/notes.md",
+        "---\ntype: Reference\ntitle: Notas\n---\n\nVer [nada](nada.md).\n",
+    )?;
+    run.engine.close_work();
+    let findings = run.engine.project_health(WORK)?;
+    assert!(findings.iter().any(|finding| matches!(
+        finding,
+        crate::HealthFinding::LinksNowhere { title, .. } if title == "Notas"
+    )));
     Ok(())
 }
 
@@ -194,5 +274,154 @@ fn write_voice(run: &super::tool_server_tests::Run) -> Test {
         voice.join("log.md"),
         "---\ntype: Voice\nx-vivarium-voice: log\n---\n\n# Registro\nUna línea por hito.\n\n- **1 dic.** Primera prueba ciega.\n",
     )?;
+    Ok(())
+}
+
+#[test]
+fn a_link_mended_in_a_file_leaves_the_health_of_the_open_tree() -> Test {
+    let run = told()?;
+    let notes = "branches/ep3-harvest-festival/notes.md";
+    write(
+        &run,
+        notes,
+        "---\ntype: Reference\ntitle: Notas\n---\n\nVer [nada](nada.md).\n",
+    )?;
+    let nowhere = |findings: &[crate::HealthFinding]| {
+        findings
+            .iter()
+            .any(|finding| matches!(finding, crate::HealthFinding::LinksNowhere { .. }))
+    };
+    assert!(nowhere(&run.engine.project_health(WORK)?));
+    write(
+        &run,
+        notes,
+        "---\ntype: Reference\ntitle: Notas\n---\n\nSin enlaces.\n",
+    )?;
+    assert!(!nowhere(&run.engine.project_health(WORK)?));
+    Ok(())
+}
+
+#[test]
+fn a_tree_that_keeps_no_documents_is_not_told_it_misses_them_and_one_that_keeps_some_is() -> Test {
+    let run = told()?;
+    let missing = |findings: &[crate::HealthFinding]| -> Vec<String> {
+        findings
+            .iter()
+            .filter_map(|finding| match finding {
+                crate::HealthFinding::MissingFile { path } => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let work = run.space.path().join(WORK);
+    for name in ["zeed.md", "tone.md", "outline.md", "where-we-are.md"] {
+        let _ = fs::remove_file(work.join(name));
+    }
+    assert!(missing(&run.engine.project_health(WORK)?).is_empty());
+    fs::write(work.join("zeed.md"), "---\ntype: Zeed\n---\n")?;
+    assert_eq!(
+        missing(&run.engine.project_health(WORK)?),
+        ["tone.md", "outline.md", "where-we-are.md"]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_file_of_a_tree_that_is_not_one_of_its_branches_is_shown_in_the_finder_not_opened() -> Test {
+    let run = told()?;
+    write(
+        &run,
+        "branches/ep3-harvest-festival/notes.md",
+        "---\ntype: Reference\ntitle: Notas\n---\n\nVer [nada](nada.md).\n",
+    )?;
+    write(
+        &run,
+        "outline.md",
+        "---\ntype: Outline\n---\n\nVer [el plan](plan.md).\n",
+    )?;
+    let opens: Vec<(String, bool)> = run
+        .engine
+        .project_health(WORK)?
+        .into_iter()
+        .filter_map(|finding| match finding {
+            crate::HealthFinding::LinksNowhere { id, opens, .. } => Some((id, opens)),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        opens.contains(&("outline.md".to_owned(), true)),
+        "{opens:?}"
+    );
+    assert!(
+        opens.contains(&("branches/ep3-harvest-festival/notes.md".to_owned(), false)),
+        "{opens:?}"
+    );
+    assert!(
+        run.engine
+            .open_branch(WORK, "branches/ep3-harvest-festival/notes.md")
+            .is_err(),
+        "the editor cannot show it"
+    );
+    Ok(())
+}
+
+/// An alias that is part of other names, as Salud says it: the alias, its root and the names.
+type Clash = (String, String, Vec<String>);
+
+/// The alias that is part of other names Salud finds, if any.
+fn alias_in_name(
+    run: &super::tool_server_tests::Run,
+) -> Result<Option<Clash>, Box<dyn std::error::Error>> {
+    let findings = run.engine.project_health(WORK)?;
+    Ok(findings.into_iter().find_map(|finding| match finding {
+        crate::HealthFinding::AliasInName {
+            alias, root, names, ..
+        } => Some((alias, root, names)),
+        _ => None,
+    }))
+}
+
+/// A told work where the house «Casa de los Anderson» has the alias «Anderson», a word of «Catherine Anderson».
+fn anderson() -> Result<super::tool_server_tests::Run, Box<dyn std::error::Error>> {
+    // The kit says who is a person: the house is not one, Catherine is.
+    let run = super::tool_server_tests::started()?;
+    let index =
+        "---\nokf_version: \"0.3\"\ntitle: Tidewater\nx-vivarium-kit: long-form-narrative\n---\n";
+    write(&run, "index.md", index)?;
+    let house =
+        "---\ntype: Place\ntitle: Casa de los Anderson\nx-vivarium-alias:\n  - Anderson\n---\n";
+    write(&run, "roots/places/casa.md", house)?;
+    write(
+        &run,
+        "roots/characters/catherine.md",
+        "---\ntype: Character\ntitle: Catherine Anderson\n---\n",
+    )?;
+    run.open_work()?;
+    Ok(run)
+}
+
+#[test]
+fn an_alias_that_is_part_of_other_names_is_said_and_kept_where_it_is() -> Test {
+    let run = anderson()?;
+    let said = (
+        "Anderson".to_owned(),
+        "Casa de los Anderson".to_owned(),
+        vec!["Catherine Anderson".to_owned()],
+    );
+    assert_eq!(alias_in_name(&run)?, Some(said));
+    run.engine.keep_alias(WORK, "Anderson")?;
+    assert_eq!(alias_in_name(&run)?, None, "kept, it is said no more");
+    let house = fs::read_to_string(run.space.path().join(WORK).join("roots/places/casa.md"))?;
+    assert!(house.contains("- Anderson\n"), "keeping touches no root");
+    Ok(())
+}
+
+#[test]
+fn an_alias_that_is_part_of_other_names_can_be_dropped_from_its_root() -> Test {
+    let run = anderson()?;
+    run.engine.drop_alias(WORK, "Anderson")?;
+    let house = fs::read_to_string(run.space.path().join(WORK).join("roots/places/casa.md"))?;
+    assert!(!house.contains("Anderson\n---"), "dropped from the house");
+    assert_eq!(alias_in_name(&run)?, None);
     Ok(())
 }

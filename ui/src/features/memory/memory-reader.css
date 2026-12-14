@@ -29,7 +29,6 @@ p {
   font: inherit;
   font-size: var(--vv-text-ui);
   line-height: var(--vv-s5);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
