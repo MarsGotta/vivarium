@@ -8,6 +8,11 @@
   gap: var(--vv-s4);
 }
 
+/* Each card of the roots view is as tall as what it holds (Metricas.dc.html). */
+.cards.roots {
+  align-items: start;
+}
+
 .card {
   grid-column: 2;
   display: flex;

@@ -1,0 +1,27 @@
+<div class="scroll" aria-label="Cuaderno">
+  @if (whereWeAre(); as where) {
+    <button type="button" class="vv-row vv-row-link" data-document="whereWeAre" [attr.aria-current]="isCurrent(where) ? 'page' : null" (click)="openDocument(where)">
+      <ki-icon [name]="icons.whereWeAre" aria-hidden="true" /><span>{{ documentNames.whereWeAre }}</span>
+      @if (written(); as when) {
+        <span class="vv-row-meta">{{ when }}</span>
+      }
+    </button>
+  }
+  <div class="vv-side-h">{{ copy.memory }}</div>
+  <button type="button" class="vv-row vv-row-link" data-document="notebook" [attr.aria-current]="isSection('decision') ? 'page' : null" (click)="openSection('decision')">
+    <ki-icon name="flag" aria-hidden="true" /><span>{{ copy.decisions }}</span>
+    @if (decisions(); as count) {
+      <span class="vv-count">{{ count }}</span>
+    }
+  </button>
+  <button type="button" class="vv-row vv-row-link" data-document="reviews" [attr.aria-current]="isSection('revision') ? 'page' : null" (click)="openSection('revision')">
+    <ki-icon name="history" aria-hidden="true" />{{ copy.reviews }}
+  </button>
+  <div class="vv-side-h">{{ copy.tracking }}</div>
+  <button type="button" class="vv-row vv-row-link" data-view="calendar" [attr.aria-current]="views.calendarOpen() ? 'page' : null" (click)="view.emit('calendar')">
+    <ki-icon name="calendar-days" aria-hidden="true" />{{ copy.deliveries }}
+  </button>
+  <button type="button" class="vv-row vv-row-link" data-view="metrics" [attr.aria-current]="metrics.view() ? 'page' : null" (click)="view.emit('metrics-roots')">
+    <ki-icon name="chart-column" aria-hidden="true" />{{ metricsCopy.title }}
+  </button>
+</div>

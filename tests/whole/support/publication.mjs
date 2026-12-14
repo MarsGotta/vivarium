@@ -60,8 +60,9 @@ export async function enterDay(browser, day) {
     field.dispatchEvent(new Event('change', { bubbles: true }));
     return true;
   }, day), 'the popover has a date field');
+  // The popover's first action saves the day; it is not ink since S33 of the second design review (one ink action per screen).
   await eventually(() => browser.execute(() => {
-    const save = document.querySelector('[role="dialog"] ki-button[variant="primary"]');
+    const save = document.querySelector('[role="dialog"] .actions ki-button');
     return save?.shadowRoot?.querySelector('button')?.disabled === false;
   }), Boolean, { message: 'the day enables the button' });
 }
@@ -73,7 +74,7 @@ function assert(ok, message) {
 /** The words of the lock line under the title, or null when the text is not locked. */
 export async function lockLine(browser) {
   const words = await page(browser, 'shownWords', 'editor');
-  const line = words.find((word) => /su texto está bloqueado\.$/.test(word));
+  const line = words.find((word) => /^El texto \w+ está protegido\.$/.test(word));
   return line ?? null;
 }
 
@@ -85,4 +86,20 @@ export async function proseBlocks(browser) {
 export function ensureFolder(folder) {
   mkdirSync(folder, { recursive: true });
   return folder;
+}
+
+/**
+ * Opens the state's popover the way the author does since the design review (R51): the state is the badge of the part, and
+ * what changes it («Aprobar…», «Programar…», «Cambiar la programación…») is an item of the cycle's «⋯» menu.
+ */
+export async function pressState(browser, label) {
+  await page(browser, 'click', 'Más acciones del ciclo', 'titleBar');
+  await eventually(() => page(browser, 'find', label, null), (found) => found.length > 0, { message: `the «⋯» menu offering «${label}»` });
+  await page(browser, 'click', label, null);
+}
+
+/** Closes the state's popover with Escape, as the author does. */
+export async function closeState(browser) {
+  await browser.execute(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  await eventually(() => browser.execute(() => !document.querySelector('vv-publication-state [role="dialog"]')), Boolean, { message: 'the state popover closed' });
 }

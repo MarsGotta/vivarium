@@ -197,7 +197,7 @@ impl Engine {
             .clone()
             .ok_or_else(|| EngineError::NotFound(work_id.to_owned()))?;
         let work = vivarium.directory().clone();
-        let model = self.model_for(Task::Presence)?;
+        let model = self.model_for(Task::Light)?;
         let audit = lock(&self.state).store.review_integrity(work.clone());
         let (send, _receive) = mpsc::channel();
         let prompt = lessons::prompt(&groups);

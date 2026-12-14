@@ -9,12 +9,23 @@
     } @else if (!documents.value().length) {
       <ki-empty-state class="message empty" icon-name="library" [heading]="copy.emptyTitle" role="status">{{ copy.emptyDetail }}</ki-empty-state>
     } @else {
-      <vv-canon-finder [query]="query()" (asked)="ask($event)" (cleared)="clear()" />
+      @if (document.hasValue()) {
+        <header class="head">
+          <div class="names">
+            <p class="vv-meta">{{ header() }}</p>
+            <h1>{{ heading() }}</h1>
+          </div>
+          <ki-button variant="secondary" size="sm" [attr.title]="noAi()" [disabled]="attributing() || noAi() !== null" (click)="attribute()">
+            <ki-icon slot="start" name="sparkles" />{{ attributing() ? copy.attributing : copy.attribute }}
+          </ki-button>
+        </header>
+      }
+      <vv-canon-finder [query]="query()" [count]="resultCount()" (asked)="ask($event)" (cleared)="clear()" />
       @if (query(); as asked) {
         <vv-canon-results [search]="results.hasValue() ? results.value() : null" [failed]="!!results.error()" (open)="openLine($event)" />
       } @else if (document.hasValue()) {
-        <vv-canon-reader [view]="document.value()" [focus]="focus()" [busy]="attributing()" [saveFailed]="saveFailed()"
-          [attributeMessage]="attributeMessage()" (confirm)="confirm($event)" (dismiss)="dismiss($event)" (attribute)="attribute()" />
+        <vv-canon-reader [view]="document.value()" [focus]="focus()" [saveFailed]="saveFailed()"
+          [attributeMessage]="attributeMessage()" (confirm)="confirm($event)" (dismiss)="dismiss($event)" />
       } @else if (document.error()) {
         <p class="message" role="status">{{ copy.failed }}</p>
       } @else {

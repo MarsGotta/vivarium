@@ -88,13 +88,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     const renderer = await artboardRenderer();
     t.after(() => renderer.close());
     const editorDrawing = (await renderer.render(`${prefix}SinIA`)).page;
-    const barDrawing = (await renderer.render('BarraEstado')).page;
-    if (prefix) {
-      await barDrawing.evaluate(() => {
-        document.documentElement.classList.add('vv-dark');
-        document.documentElement.setAttribute('data-ki-color-scheme', 'dark');
-      });
-    }
+    // The status bar is drawn in the writing screen (Main): the faltas of the open part show there, and only there.
+    const barDrawing = (await renderer.render(`${prefix}Main`)).page;
     const settingsDrawing = (await renderer.render(`${prefix}AjustesSecciones`)).page;
     const switchDrawing = (await renderer.render('OscuroTokens')).page;
     const menuDrawing = (await renderer.render(`${prefix}MenusEscribir`)).page;

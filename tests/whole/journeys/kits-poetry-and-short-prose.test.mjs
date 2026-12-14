@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { fakeClaude, goToReview } from '../support/claude-review.mjs';
 import { authorSession, click, treeDetails } from '../support/new-tree.mjs';
-import { mainText, openNotebook } from '../support/notebook.mjs';
+import { openNotebook } from '../support/notebook.mjs';
 import { pressComprobar, waitForResult } from '../support/norm.mjs';
 import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
@@ -165,7 +165,7 @@ test('kits-poetry-and-short-prose-6, -8 · Comprobar reports no slip for the two
   const original = text(space, POEM);
   await pressComprobar(browser);
   const { line, words } = await waitForResult(browser);
-  assert.equal(line, 'Sin avisos de norma');
+  assert.equal(line, 'Norma'); // T28: the clean row is «Norma · en orden»
   assert.ok(!words.some((word) => word.includes('Consistencia')), words.join(' | '));
   assert.equal(text(space, POEM), original);
 }, { env: fakeClaude({ state: 'connected' }).env }));
@@ -194,15 +194,17 @@ test('kits-poetry-and-short-prose-7 · a short text opens with its scenes, and t
 });
 
 test('kits-poetry-and-short-prose-8 · a poem has no timeline and no outline to ask for, and its notebook has no ledger of who knows what', () => inPoem(async ({ browser: view }) => {
-  assert.equal((await page(view, 'find', 'Cronología', 'titleBar')).length, 0, 'no timeline in the title bar');
-  assert.ok((await page(view, 'find', 'Mapa', 'titleBar')).length > 0, 'the map is still there');
+  await page(view, 'click', 'Raíces', 'navigator');
+  assert.equal((await page(view, 'find', 'Cronología', 'navigator')).length, 0, 'no timeline in the views of the lateral');
+  assert.ok((await page(view, 'find', 'Mapa', 'navigator')).length > 0, 'the map is still there');
+  await page(view, 'click', 'Ramas', 'navigator');
   await page(view, 'click', 'Añadir rama', 'navigator');
   await eventually(() => page(view, 'find', 'Nuevo poema', null), (hits) => hits.length > 0, { message: 'the menu of «Añadir rama»' });
   assert.equal((await page(view, 'find', 'escaleta', null)).length, 0, 'no outline to ask for');
   await view.keys('Escape');
-  await openNotebook(view);
-  const shown = await mainText(view);
-  assert.ok(shown.includes('Decisiones') && shown.includes('Revisiones'));
+  const shown = await openNotebook(view);
+  assert.ok(shown.includes('Decisiones'));
+  assert.equal((await page(view, 'find', 'Revisiones', 'navigator')).length, 1, 'the page of the revisions is one row of the lateral');
   assert.ok(!shown.includes('Quién sabe qué'), 'no ledger of who knows what');
 }));
 

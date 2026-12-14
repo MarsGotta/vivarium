@@ -191,7 +191,6 @@ journey('comments-8 · review shows its working controls and keeps disconnected 
     for (const action of ['Aceptar', 'Rechazar']) {
       assert.ok((await page(browser, 'find', action, 'panel')).length > 0, action);
     }
-    assert.ok((await page(browser, 'find', 'Versiones', 'panel')).length > 0);
     // review-8 places a disabled Review action in the toolbar when disconnected.
     assert.equal(await browser.execute(() => document.querySelector('vv-cycle-actions ki-button').disabled), true);
     for (const action of ['Responder', 'Ir a la raíz', 'Enviar a la IA']) {

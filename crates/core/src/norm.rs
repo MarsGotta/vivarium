@@ -1,4 +1,4 @@
-//! The Spanish norm rules: the four slips a deterministic check warns about, and the one-step fix
+//! The Spanish norm rules: the five slips a deterministic check warns about, and the one-step fix
 //! for each. No model and no network — the same text always gives the same slips.
 //!
 //! A slip is found in the block's source bytes and placed twice: on the source, so the fix is a
@@ -11,13 +11,15 @@ use crate::blocks::fixed_is_prose;
 use crate::document::{Block, BlockKind, Document};
 use crate::lines::lines;
 
-/// Which of the four norm slips a warning is about.
+/// Which of the five norm slips a warning is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlipKind {
     /// A dialogue line opening with `-` or `--` instead of an em dash.
     Dash,
     /// A pair of straight double quotes instead of «».
     Quotes,
+    /// A question or an exclamation that closes with `?` or `!` and never opens with `¿` or `¡`.
+    Opening,
     /// Three dots instead of an ellipsis.
     Dots,
     /// Two or more spaces between two words.
@@ -110,6 +112,9 @@ impl RawSlip {
 fn raw_slips(source: &str) -> Vec<RawSlip> {
     let all = lines(source);
     let code = code_spans(source);
+    // A question may run over a hard-wrapped line, so its opening mark is looked for in the whole
+    // block; each slip is then listed with the line that closes it.
+    let mut openings = opening_slips(source, &code).into_iter().peekable();
     let mut out = Vec::new();
     for (i, line) in all.iter().enumerate() {
         let text = &source[line.start..line.content_end];
@@ -122,7 +127,11 @@ fn raw_slips(source: &str) -> Vec<RawSlip> {
                 .into_iter()
                 .filter(|slip| in_code(&code, line.start + slip.mark.start)),
         );
+        while let Some(slip) = openings.next_if(|slip| slip.mark.start < line.content_end) {
+            out.push(slip);
+        }
     }
+    out.extend(openings);
     out
 }
 
@@ -266,6 +275,123 @@ fn quote_slips(text: &str, offset: usize) -> Vec<RawSlip> {
             ],
         })
         .collect()
+}
+
+/// The characters that may follow a closing `?` or `!`: what closes a quote, a bracket or an emphasis,
+/// and the punctuation after them. A mark followed by a letter (a link's query, `¿Qué?no`) is not one.
+const AFTER_CLOSING: &[char] = &[
+    '»', '”', '"', '’', '\'', ')', ']', '*', '_', '.', ',', ';', ':', '…', '—',
+];
+
+/// What may stand between where a sentence starts and its first word: spaces, a dialogue dash, an
+/// opening quote or bracket, an emphasis mark.
+const BEFORE_WORD: &[char] = &['—', '–', '-', '«', '“', '"', '‘', '\'', '(', '[', '*', '_'];
+
+/// Each question or exclamation whose opening mark is missing: a run of `?` or `!` that closes a
+/// sentence with no `¿` or `¡` anywhere in it. The fix puts the opening mark before the first word
+/// of the clause it closes: after the sentence before it, a colon or semicolon, or an opening quote
+/// or bracket. Nothing is marked when that first word cannot be told (code, a link, only signs).
+fn opening_slips(source: &str, code: &[Range<usize>]) -> Vec<RawSlip> {
+    let chars: Vec<(usize, char)> = source.char_indices().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let run = chars[i..]
+            .iter()
+            .take_while(|(_, ch)| matches!(ch, '?' | '!'))
+            .count();
+        if run == 0 {
+            i += 1;
+            continue;
+        }
+        if let Some(slip) = opening_slip(source, &chars, (i, run))
+            .filter(|slip| in_code(code, slip.mark.start) && in_code(code, slip.pieces[0].0.start))
+        {
+            out.push(slip);
+        }
+        i += run;
+    }
+    out
+}
+
+/// The slip of one run of closing marks at `chars[i..i + run]`, when it closes a sentence that never
+/// opened.
+fn opening_slip(
+    source: &str,
+    chars: &[(usize, char)],
+    (i, run): (usize, usize),
+) -> Option<RawSlip> {
+    let (at, first) = chars[i];
+    let closes = i > 0
+        && !chars[i - 1].1.is_whitespace()
+        && !is_escaped(source, at)
+        && chars
+            .get(i + run)
+            .is_none_or(|(_, next)| next.is_whitespace() || AFTER_CLOSING.contains(next));
+    if !closes || opened(chars, i) {
+        return None;
+    }
+    let word = first_word(chars, clause_start(chars, i), i)?;
+    let end = chars.get(i + run).map_or(source.len(), |(next, _)| *next);
+    let opening = if first == '?' { "¿" } else { "¡" };
+    Some(RawSlip {
+        kind: SlipKind::Opening,
+        mark: at..end,
+        pieces: vec![(word..word, opening.to_owned())],
+    })
+}
+
+/// Whether the sentence that closes at `chars[i]` holds an opening mark: everything back to the end of
+/// the sentence before it.
+fn opened(chars: &[(usize, char)], i: usize) -> bool {
+    (0..i)
+        .rev()
+        .take_while(|&k| !ends_sentence(chars, k))
+        .any(|k| matches!(chars[k].1, '¿' | '¡'))
+}
+
+/// Whether `chars[k]` ends a sentence: a `.`, `?` or `!` followed, past any closing quote or bracket,
+/// by a space or the end of the block.
+fn ends_sentence(chars: &[(usize, char)], k: usize) -> bool {
+    if !matches!(chars[k].1, '.' | '?' | '!') {
+        return false;
+    }
+    chars[k + 1..]
+        .iter()
+        .find(|(_, ch)| !matches!(ch, '»' | '”' | '"' | '’' | ')' | ']' | '*' | '_'))
+        .is_none_or(|(_, ch)| ch.is_whitespace())
+}
+
+/// Where the clause that closes at `chars[i]` starts: after the sentence before it, a colon or a
+/// semicolon, or an opening quote or bracket; at the block's start when there is none.
+fn clause_start(chars: &[(usize, char)], i: usize) -> usize {
+    (0..i)
+        .rev()
+        .find(|&k| ends_sentence(chars, k) || opens_clause(chars, k))
+        .map_or(0, |k| k + 1)
+}
+
+/// Whether `chars[k]` opens a clause inside a sentence: a colon or semicolon before a space, «, “, (,
+/// or a straight quote that opens (a space or nothing before it, a word after it).
+fn opens_clause(chars: &[(usize, char)], k: usize) -> bool {
+    let next = chars.get(k + 1).map(|(_, ch)| *ch);
+    match chars[k].1 {
+        ':' | ';' => next.is_some_and(char::is_whitespace),
+        '«' | '“' | '(' => true,
+        '"' => {
+            (k == 0 || chars[k - 1].1.is_whitespace()) && next.is_some_and(|ch| !ch.is_whitespace())
+        }
+        _ => false,
+    }
+}
+
+/// The byte where the first word of a clause starts, past spaces, a dialogue dash and opening marks;
+/// none when what comes first is not a letter or a digit, or the clause holds no word before `end`.
+fn first_word(chars: &[(usize, char)], from: usize, end: usize) -> Option<usize> {
+    let (at, ch) = chars[from..end]
+        .iter()
+        .find(|(_, ch)| !ch.is_whitespace() && !BEFORE_WORD.contains(ch))?;
+    ch.is_alphanumeric().then_some(*at)
 }
 
 /// A `"` preceded by an odd number of backslashes is escaped, not a slip.
@@ -488,13 +614,16 @@ mod tests {
 
     #[test]
     fn the_mark_of_a_dash_covers_only_the_dashes() {
-        let source = format!("{FRONT}-- Dónde está la boya?\n");
+        let source = format!("{FRONT}-- ¿Dónde está la boya?\n");
         let doc = Document::parse(source.clone());
         let slips = check(&doc);
         assert_eq!(slips.len(), 1);
         let text = doc.text_of(&doc.blocks()[0]);
         assert_eq!(&text[slips[0].mark.clone()], "--");
-        assert_eq!(fixed(&source, &slips), source.replace("-- Dónde", "—Dónde"));
+        assert_eq!(
+            fixed(&source, &slips),
+            source.replace("-- ¿Dónde", "—¿Dónde")
+        );
     }
 
     #[test]
@@ -581,6 +710,79 @@ mod tests {
         let source = format!("{FRONT}El flag `--quiet` y la ruta `./...` no son desliz.\n");
         let doc = Document::parse(source);
         assert!(check(&doc).is_empty());
+    }
+
+    #[test]
+    fn a_question_or_an_exclamation_without_its_opening_mark_is_a_slip_and_the_fix_opens_it() {
+        let source = format!(
+            "{FRONT}—Vienes? —preguntó Nora.\n\nLe dijo: ven conmigo!\n\nEl mar estaba quieto. Lo has visto?\n"
+        );
+        let doc = Document::parse(source.clone());
+        let slips = check(&doc);
+        assert_eq!(
+            kinds(&slips),
+            vec![SlipKind::Opening, SlipKind::Opening, SlipKind::Opening]
+        );
+        let want = source
+            .replace("—Vienes?", "—¿Vienes?")
+            .replace("Le dijo: ven", "Le dijo: ¡ven")
+            .replace("quieto. Lo has", "quieto. ¿Lo has");
+        assert_eq!(fixed(&source, &slips), want);
+        // The mark is the closing sign, in the shown text's UTF-16 units: «—Vienes» is seven.
+        assert_eq!(slips[0].mark, 7..8);
+    }
+
+    #[test]
+    fn an_opening_mark_anywhere_in_the_sentence_is_enough() {
+        let doc = Document::parse(format!(
+            "{FRONT}—¿Vienes? —preguntó Nora—. ¡Ay!\n\nSi quieres, ¿vienes conmigo?\n\n¿Y… vienes o no vienes?\n\n¿Qué dices?!\n\n¿Vienes\nconmigo esta noche?\n\n—¿Vienes —dijo ella— o no?\n"
+        ));
+        assert!(check(&doc).is_empty());
+    }
+
+    #[test]
+    fn the_opening_mark_goes_inside_the_quote_or_the_emphasis_that_holds_the_question() {
+        let source = format!(
+            "{FRONT}Dijo «vienes?» y se fue.\n\n*Qué frío!*\n\n—Vienes —dijo ella— o no?\n\nLe preguntó \"vienes?\" a gritos.\n"
+        );
+        let doc = Document::parse(source.clone());
+        let slips = check(&doc);
+        assert_eq!(
+            kinds(&slips),
+            vec![
+                SlipKind::Opening,
+                SlipKind::Opening,
+                SlipKind::Opening,
+                SlipKind::Quotes,
+                SlipKind::Opening
+            ]
+        );
+        let want = source
+            .replace("«vienes?»", "«¿vienes?»")
+            .replace("*Qué frío!*", "*¡Qué frío!*")
+            .replace("—Vienes —dijo", "—¿Vienes —dijo")
+            .replace("\"vienes?\"", "«¿vienes?»");
+        assert_eq!(fixed(&source, &slips), want);
+    }
+
+    #[test]
+    fn a_mark_that_does_not_close_a_sentence_or_sits_in_code_is_left_alone() {
+        let doc = Document::parse(format!(
+            "{FRONT}Mira [el enlace](https://ejemplo.org/?q=1) y la ruta `¿quién? ls -la?`.\n\nEl comando `vienes?` no.\n\nUn signo suelto ? en medio.\n\n—…?\n\nEscribe \\?que no.\n"
+        ));
+        assert!(check(&doc).is_empty(), "{:?}", check(&doc));
+    }
+
+    #[test]
+    fn a_question_closed_on_another_line_of_the_same_paragraph_is_one_sentence() {
+        let source = format!("{FRONT}Vienes\nconmigo esta noche?\n");
+        let doc = Document::parse(source.clone());
+        let slips = check(&doc);
+        assert_eq!(kinds(&slips), vec![SlipKind::Opening]);
+        assert_eq!(
+            fixed(&source, &slips),
+            source.replace("Vienes\n", "¿Vienes\n")
+        );
     }
 
     #[test]

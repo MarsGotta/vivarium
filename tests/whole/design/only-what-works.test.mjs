@@ -23,29 +23,32 @@
 //
 // The drawing is design/canvas/SinIA.dc.html, rendered in WebKit at 1440×900 for the regions' sizes and
 // the place of the window controls. The copy below is the scenario's, which is the drawing's.
+import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { checkOnlyWhatWorks, drawnMeasures, openPart2 } from '../support/design-page.mjs';
 
 const EXPECTED = {
   work: 'Tidewater',
-  titleBar: 'Tidewater / Parte (II)',
+  titleBar: 'Tidewater / Episodio 3 / Capítulo 5 / Parte (II)',
   // Corrected for norm-check, citing its norm-9 ("the title bar's "Comprobar" match the design canvas"): "Comprobar" is
   // shown once that change ships, so it may follow the crumb; norm-9's own check requires it and measures it.
   // Publish-3 and publish-12 add the mark action while the part is a draft.
   // Maps-6 and metrics-6 bring both work views from BarraTitulo.dc.html.
-  titleBarMay: ['Mapa', 'Cronología', 'Canon', 'Calendario', 'Métricas', 'Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada'],
+  titleBarMay: ['Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada'],
   // Copy-1 opens the publishing menu through the button drawn in BarraTitulo.dc.html.
   // Corrected for docs-6: the title bar draws the buttons that hide and show the navigator and the panel, and they work.
-  titleBarRequired: ['Mapa', 'Métricas', 'Revisar', 'Borrador', 'Más acciones del ciclo', 'Mostrar u ocultar el navegador', 'Mostrar u ocultar el panel'],
+  titleBarRequired: ['Revisar', 'Borrador', 'Más acciones del ciclo', 'Mostrar u ocultar el lateral (⌃⌘S)', 'Ocultar el panel (⌥⌘0)'],
   // roots-1 makes the Roots tab an available navigator control.
-  navigator: ['Ramas', 'Raíces', 'Episodios, capítulos y partes', 'Qué es una rama', 'Añadir rama', 'Tu voz', 'Guía de práctica', 'Ajustes'],
+  navigator: ['Ramas', 'Raíces', 'Cuaderno', 'Episodios y partes', 'Qué es una rama', 'Añadir rama'],
   rows: ['Episodio 3', 'Capítulo 5', 'Parte (I) + publicada', 'Parte (II) + borrador'],
   title: 'Parte (II)',
   badge: 'Borrador',
   // The workspace audit (item 8) brings SinIA's "Conectar una IA" under the text, as the drawing has it.
-  panel: ['Chat', 'Comentarios', 'Preparar', 'Versiones', 'El chat necesita una IA', 'Conecta Claude o Codex para idear, revisar y pedir borradores. Todo lo demás funciona igual.', 'Conectar una IA'],
-  statusBar: ['Guardado', 'Salud: 4 avisos', 'Sin IA conectada'],
+  panel: ['Chat', 'Comentarios', 'Escribes sin IA', 'El editor, las raíces, el mapa y la fase sin IA de Comprobar funcionan igual. Para idear y revisar, conecta Claude o Codex.', 'Conectar'],
+  // Corrected for the 13 December Salud (REVISION2 S14; writing-18 says the screen shows no project health): Tidewater never had
+  // documents, so nothing asks to be put right and the status bar shows no «Salud: revisar».
+  statusBar: ['Guardado', 'Sin IA'],
   notShown: [
     // Corrected for docs-1 and docs-5: the navigator lists the work's documents that exist (this work has none), and its foot
     // offers "Tu voz" and "Ajustes", so those two are shown; "Guía de práctica" has no screen yet.
@@ -72,6 +75,7 @@ test('writing-18 · with part 2 open and no AI, only what works is shown, with t
   const opened = await openPart2('Light');
   try {
     await checkOnlyWhatWorks(opened.screen, drawn, EXPECTED, { what: 'part 2 does not show exactly what works, as drawn' });
+    assert.deepEqual(await opened.screen.ui('find', 'Salud: revisar', 'statusBar'), [], 'a clean tree shows no project health');
   } finally {
     await opened.close();
   }

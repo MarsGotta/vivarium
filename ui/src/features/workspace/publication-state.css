@@ -1,40 +1,16 @@
 :host {
-  display: inline-flex;
+  display: contents;
 }
 
 :host([hidden]) {
   display: none;
 }
 
-/* The header's control, as Main.dc.html draws it; with no date it takes the sunk surface of the state board. */
-.control {
-  anchor-name: --vv-state-control;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--vv-r-sm);
-  background: transparent;
-  font: inherit;
-  font-size: var(--vv-text-sm);
-  color: var(--vv-ink-2);
-  cursor: pointer;
-}
-
-.control:focus-visible {
-  outline: 2px solid var(--vv-moss);
-  outline-offset: 2px;
-}
-
-.control ki-icon {
-  width: 14px;
-  height: 14px;
-}
-
 /* Keep the drawn alignment when it fits. The top layer lets the calendar overhang the editor. */
 .popover {
+  /* The popover is not part of the small line it opens from: it reads in the full ink. */
+  color: var(--vv-ink);
+  font-size: var(--vv-text-ui);
   white-space: normal;
   --state-width: 318px;
   position: fixed;
@@ -47,7 +23,6 @@
   margin: 0;
   border: 0;
   padding: 14px;
-  color: inherit;
   flex-direction: column;
   gap: 10px;
   line-height: 20px;

@@ -1,7 +1,8 @@
-// gdd:docs-1 — The navigator lists, above its tabs, the work's documents that exist, as drawn.
-// gdd:docs-2 — A work without any of them shows no section and takes no space.
-// gdd:docs-5 — The foot of the navigator opens the voice and the settings.
-// gdd:docs-6 — The title bar's buttons hide and show the navigator and the panel.
+// gdd:docs-1 — The lateral lists the work's documents that exist in the mode each belongs to (Semilla and Tono in Raíces, Dónde
+// estamos in Cuaderno), and Escaleta heads Ramas when the work has one.
+// gdd:docs-2 — A work without any of them shows no group for them and takes no space.
+// gdd:docs-5 — The menu of the author space at the foot of the lateral opens the voice, the guide and the settings.
+// gdd:docs-6 — The title bar's buttons hide and show the lateral and the panel.
 // gdd:docs-3 — Choosing a document opens it in the editor, editable and saved like a branch; "where-we-are.md" keeps the
 // resume's rules.
 //
@@ -11,51 +12,57 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { removeSpace, snapshot, snapshotDiff, splitBranch, text } from '../support/space.mjs';
-import { eventually, openWork, page, showsPhrase, type } from '../support/ui.mjs';
+import { eventually, openWork, page, showsPhrase, togglePanel, type } from '../support/ui.mjs';
 import { chooseWork, launchAt, readResume, resumePage, waitForOffer, waitForSection } from '../support/resume.mjs';
 import { CHAPTER_5 } from '../support/paths.mjs';
-import { DOCUMENTS, TONE, TONE_TEXT, WHERE_TEXT, WORK, sectionInApp, spaceWith } from '../support/work-documents.mjs';
+import { DOCUMENTS, TONE, TONE_TEXT, WHERE_TEXT, WORK, spaceWith } from '../support/work-documents.mjs';
 
 const NAMES = DOCUMENTS.map((document) => document.name);
-// Corrected for the owner's decision of 2026-12-12 (notebook-1): the Cuaderno is the last of the fixed documents, whichever files exist.
-const WITH_NOTEBOOK = [...NAMES, 'Cuaderno'];
 const NOW = new Date(2026, 11, 9, 22, 30, 0);
 
-test('docs-1 · the navigator lists, above its tabs, the documents that exist (Semilla, Tono, Dónde estamos) in order, and no Escaleta, with the tabs 12 points below the last row', async () => {
+/** The words the lateral shows in a mode, after choosing it. */
+async function inMode(browser, mode) {
+  await page(browser, 'click', mode, 'navigator');
+  await sleep(200);
+  return page(browser, 'shownWords', 'navigator');
+}
+
+test('docs-1 · the lateral lists the documents that exist where they belong: Semilla and Tono in Raíces, Dónde estamos in Cuaderno, and no Escaleta when there is none', async () => {
   const space = spaceWith(['zeed.md', 'tone.md', 'where-we-are.md']);
   const app = await launchAt(space, NOW);
   try {
     const { browser } = app;
     await openWork(browser);
-    const section = await eventually(() => sectionInApp(browser, WITH_NOTEBOOK), (now) => now?.heading && now.rows.length > 0, { message: 'docs-1: the navigator showing its section "Árbol"' });
-    assert.equal(section.heading.text, 'Árbol', 'docs-1: the section is not headed "Árbol"');
-    assert.deepEqual(section.rows.map((row) => row.name), ['Semilla', 'Tono', 'Dónde estamos', 'Cuaderno'], 'docs-1: the rows are not the documents that exist, in order');
-    assert.ok(section.heading.top < section.rows[0].top, 'docs-1: the heading is not above the rows');
-    assert.ok(section.rows[section.rows.length - 1].bottom <= section.tabTop, 'docs-1: the tabs are not below the last row');
-    assert.ok(Math.abs(section.tabsTop - section.rows[section.rows.length - 1].bottom - 12) <= 1, `docs-1: the tabs start ${section.tabsTop - section.rows[section.rows.length - 1].bottom} points below the last row, as the drawing has 12`);
-    const words = await page(browser, 'shownWords', 'navigator');
-    assert.ok(!showsPhrase(words, 'Escaleta'), 'docs-1: the navigator shows "Escaleta" although the work has no "outline.md"');
-    assert.ok(showsPhrase(words, 'Ramas') && showsPhrase(words, 'Raíces'), 'docs-1: the tabs "Ramas" and "Raíces" are not shown');
+    await eventually(() => page(browser, 'shownWords', 'navigator'), (words) => showsPhrase(words, 'Ramas') && showsPhrase(words, 'Raíces') && showsPhrase(words, 'Cuaderno'), { message: 'docs-1: the three modes of the lateral' });
+    const branches = await page(browser, 'shownWords', 'navigator');
+    for (const name of [...NAMES, 'Árbol']) assert.ok(!showsPhrase(branches, name), `docs-1: Ramas shows "${name}" above the tree`);
+    const roots = await inMode(browser, 'Raíces');
+    for (const name of ['La obra', 'Semilla', 'Tono', 'Vistas', 'Mapa', 'Fuente de la verdad']) assert.ok(showsPhrase(roots, name), `docs-1: Raíces does not show "${name}"`);
+    assert.ok(!showsPhrase(roots, 'Dónde estamos'), 'docs-1: Raíces shows "Dónde estamos"');
+    const notebook = await inMode(browser, 'Cuaderno');
+    for (const name of ['Dónde estamos', 'Decisiones', 'Revisiones', 'Entregas', 'Métricas']) assert.ok(showsPhrase(notebook, name), `docs-1: Cuaderno does not show "${name}"`);
+    assert.ok(!showsPhrase(notebook, 'Semilla') && !showsPhrase(notebook, 'Tono'), 'docs-1: Cuaderno shows Semilla or Tono');
+    await page(browser, 'click', 'Ramas', 'navigator');
+    assert.ok(!showsPhrase(await page(browser, 'shownWords', 'navigator'), 'Escaleta'), 'docs-1: the lateral shows "Escaleta" although the work has no "outline.md"');
     const view = await waitForOffer(browser, null, { message: 'docs-1: the offer to follow part 2' });
-    assert.deepEqual(view.marked.map((row) => row.label), ['Parte (II)'], 'docs-1: the navigator marks a row of the section, or not part 2');
-    assert.ok(section.rows.every((row) => !row.current), 'docs-1: a row of the section is marked');
+    assert.deepEqual(view.marked.filter((row) => row.label === 'Parte (II)').map((row) => row.label), ['Parte (II)'], 'docs-1: the lateral marks a row of the tree, or not part 2');
   } finally {
     await app.close();
     removeSpace(space);
   }
 });
 
-test('docs-2 · a work without any of the documents shows the "Árbol" section with only the Cuaderno', async () => {
+test('docs-2 · a work without any of the documents shows no group for them: Raíces has no «La obra» and Cuaderno has no «Dónde estamos»', async () => {
   const space = spaceWith([]);
   const app = await launchAt(space, NOW);
   try {
     const { browser } = app;
     await openWork(browser);
-    const section = await eventually(() => sectionInApp(browser, WITH_NOTEBOOK), (now) => now && now.tabsTop !== null, { message: 'docs-2: the navigator showing its tabs' });
-    assert.equal(section.heading?.text, 'Árbol', 'docs-2: the navigator does not show the heading "Árbol"');
-    assert.deepEqual(section.rows.map((row) => row.name), ['Cuaderno'], 'docs-2: the navigator shows a row of the documents');
-    const words = await page(browser, 'shownWords', 'navigator');
-    for (const name of NAMES) assert.ok(!showsPhrase(words, name), `docs-2: the navigator shows "${name}"`);
+    await eventually(() => page(browser, 'shownWords', 'navigator'), (words) => showsPhrase(words, 'Cuaderno'), { message: 'docs-2: the lateral' });
+    const roots = await inMode(browser, 'Raíces');
+    for (const name of ['La obra', ...NAMES]) assert.ok(!showsPhrase(roots, name), `docs-2: Raíces shows "${name}"`);
+    const notebook = await inMode(browser, 'Cuaderno');
+    assert.ok(!showsPhrase(notebook, 'Dónde estamos') && showsPhrase(notebook, 'Decisiones'), 'docs-2: Cuaderno shows a document that does not exist, or no Decisiones');
   } finally {
     await app.close();
     removeSpace(space);
@@ -63,6 +70,8 @@ test('docs-2 · a work without any of the documents shows the "Árbol" section w
 });
 
 const clickDocument = async (browser, name) => {
+  await page(browser, 'click', name === 'Dónde estamos' ? 'Cuaderno' : 'Raíces', 'navigator');
+  await sleep(200);
   await page(browser, 'click', name, 'navigator');
   return eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === name, { message: `docs-3: the editor showing "${name}"` });
 };
@@ -88,10 +97,10 @@ test('docs-3 · choosing Tono opens tone.md under its name without its front mat
     assert.ok(!shown.text.includes('type:') && !shown.text.includes('---'), 'docs-3: the editor shows the front matter of tone.md');
     assert.ok(shown.blocks.every((block) => block.editable), 'docs-3: the paragraph of tone.md is not editable');
     const view = await readResume(browser, null);
-    assert.deepEqual(view.marked.map((row) => row.label), ['Tono'], `docs-3: the navigator marks ${JSON.stringify(view.marked.map((row) => row.label))}`);
+    assert.deepEqual(view.marked.map((row) => row.label).filter((label) => label !== 'Raíces'), ['Tono'], `docs-3: the navigator marks ${JSON.stringify(view.marked.map((row) => row.label))}`);
     assert.deepEqual(view.offers, [], 'docs-3: the offer "Seguir en…" is still shown');
     assert.deepEqual(view.headings.filter((hit) => hit.inMain), [], 'docs-3: the "Dónde estamos" section of the resume is still shown');
-    assert.ok((await page(browser, 'regionExists', 'panel')), 'docs-3: the panel is not shown beside a document');
+    assert.equal(await page(browser, 'regionExists', 'panel'), false, 'docs-3: the panel opens folded beside a document (PropDocumento)');
 
     await page(browser, 'caret', -1, 'end');
     await sleep(100);
@@ -117,14 +126,14 @@ test('docs-3 · choosing Tono opens tone.md under its name without its front mat
     const view = await waitForSection(browser, `${WHERE_TEXT} Iris duda.`, { message: 'docs-3: "Dónde estamos" with the edited text at the next opening' });
     assert.deepEqual(view.days.filter((hit) => hit.inMain).map((hit) => hit.text.replace(/^·\s*/, '')), ['editado hoy'], 'docs-3: "Dónde estamos" does not read "editado hoy"');
     assert.equal(view.paragraphs.filter((hit) => hit.inMain).length, 1, 'docs-3: the section does not show the edited text once');
-    assert.equal(await resumePage(browser, 'marked').then((rows) => rows.length), 1, 'docs-3: the navigator marks more than the part to follow');
+    assert.equal(await resumePage(browser, 'marked').then((rows) => rows.filter((row) => row.label === 'Parte (II)').length), 1, 'docs-3: the navigator marks more than the part to follow');
   } finally {
     await app.close();
     removeSpace(space);
   }
 });
 
-test('docs-5 · the foot of the navigator shows the author space and the rows "Tu voz" and "Ajustes" and no "Guía de práctica"; "Tu voz" saves what was just typed, opens the voice, and going back returns to part 2 as it was', async () => {
+test('docs-5 · the author space menu at the foot of the lateral offers the library, "Tu voz", "Guía de práctica" and "Ajustes"; "Tu voz" saves what was just typed, opens the voice, and going back returns to part 2 as it was', async () => {
   const space = spaceWith([]);
   const part2 = `${CHAPTER_5}/part-2.md`;
   const app = await launchAt(space, NOW);
@@ -132,18 +141,20 @@ test('docs-5 · the foot of the navigator shows the author space and the rows "T
     const { browser } = app;
     await openWork(browser);
     await waitForOffer(browser, null, { message: 'docs-5: part 2 open below the offer' });
-    const foot = await eventually(() => page(browser, 'shownWords', 'navigator'), (words) => showsPhrase(words, 'Tu voz'), { message: 'docs-5: the navigator showing "Tu voz"' });
-    assert.ok(showsPhrase(foot, 'Ajustes'), 'docs-5: the foot does not show "Ajustes"');
-    // Corrected for the owner's decision of 2026-12-11 (every feature the canvas draws is in the first version): the guide has its
-    // screen now (practice-guide-1), so the foot shows "Guía de práctica" between "Tu voz" and "Ajustes".
-    assert.ok(showsPhrase(foot, 'Guía de práctica'), 'docs-5: the foot shows "Guía de práctica", as Navegador draws it');
+    await eventually(() => browser.execute(() => Boolean(document.querySelector('#space-menu'))), Boolean, { message: 'docs-5: the author space menu at the foot' });
+    await browser.execute(() => document.querySelector('#space-menu').click());
+    const menu = await eventually(() => page(browser, 'shownWords', null), (words) => showsPhrase(words, 'Tu voz'), { message: 'docs-5: the menu showing "Tu voz"' });
+    for (const entry of ['Biblioteca', 'Guía de práctica', 'Ajustes']) assert.ok(showsPhrase(menu, entry), `docs-5: the menu does not show "${entry}"`);
+    await browser.execute(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     await page(browser, 'caret', -1, 'end');
     await sleep(100);
     await type(browser, ' Ya.', { gap: 20 });
-    await page(browser, 'click', 'Tu voz', 'navigator');
-    await eventually(() => page(browser, 'shownWords', null), (words) => showsPhrase(words, 'Pulir mi voz'), { message: 'docs-5: the voice screen' });
+    await browser.execute(() => document.querySelector('#space-menu').click());
+    await page(browser, 'click', 'Tu voz', null);
+    // R37 of the design review: «Pulir mi voz» lives in Ajustes › Voz only, so the voice screen is known by its own words.
+    await eventually(() => page(browser, 'shownWords', null), (words) => showsPhrase(words, 'Voz actual'), { message: 'docs-5: the voice screen' });
     await savedAt(space, part2, ' Ya.');
-    await page(browser, 'click', 'Volver a la biblioteca', null);
+    await page(browser, 'click', 'Atrás', 'titleBar');
     await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Parte (II)' && editor.text.includes('Ya.'), { message: 'docs-5: part 2 back in the editor with its text' });
   } finally {
     await app.close();
@@ -151,7 +162,7 @@ test('docs-5 · the foot of the navigator shows the author space and the rows "T
   }
 });
 
-test('docs-6 · the buttons of the title bar hide and show the navigator and the panel, and the choice is kept while the work is open', async () => {
+test('docs-6 · the buttons of the title bar hide and show the lateral and the panel, and the choice is kept while the work is open', async () => {
   const space = spaceWith(['tone.md']);
   const app = await launchAt(space, NOW);
   try {
@@ -162,18 +173,20 @@ test('docs-6 · the buttons of the title bar hide and show the navigator and the
     const shownRegion = (name) => page(browser, 'regionExists', name);
     const editorWidth = await width('editor');
     assert.ok((await shownRegion('navigator')) && (await shownRegion('panel')), 'docs-6: the navigator and the panel are not shown at the start');
-    await page(browser, 'click', 'Mostrar u ocultar el navegador', 'titleBar');
+    await page(browser, 'click', 'Mostrar u ocultar el lateral (⌃⌘S)', 'titleBar');
     await eventually(() => shownRegion('navigator'), (shown) => shown === false, { message: 'docs-6: the navigator hidden' });
     assert.ok(await shownRegion('panel'), 'docs-6: hiding the navigator hid the panel');
-    await page(browser, 'click', 'Mostrar u ocultar el panel', 'titleBar');
+    await togglePanel(browser);
     await eventually(() => shownRegion('panel'), (shown) => shown === false, { message: 'docs-6: the panel hidden' });
     assert.ok((await width('editor')) > editorWidth + 500, 'docs-6: the editor did not take the room of the navigator and the panel');
-    await page(browser, 'click', 'Mostrar u ocultar el navegador', 'titleBar');
+    await page(browser, 'click', 'Mostrar u ocultar el lateral (⌃⌘S)', 'titleBar');
     await eventually(() => shownRegion('navigator'), (shown) => shown === true, { message: 'docs-6: the navigator shown again' });
+    await page(browser, 'click', 'Raíces', 'navigator');
+    await sleep(200);
     await page(browser, 'click', 'Tono', 'navigator');
     await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Tono', { message: 'docs-6: the document Tono open' });
     assert.equal(await shownRegion('panel'), false, 'docs-6: choosing a document showed the panel again');
-    await page(browser, 'click', 'Mostrar u ocultar el panel', 'titleBar');
+    await togglePanel(browser);
     await eventually(() => shownRegion('panel'), (shown) => shown === true, { message: 'docs-6: the panel shown again' });
   } finally {
     await app.close();

@@ -1,12 +1,14 @@
 //! Which model does each kind of task, and how hard it thinks: the `models` block of the agent's
-//! `settings.json`. It is merged key by key from the app's defaults to the space's layer and the
-//! work's, and one function turns a task's route into the arguments of a launch for Claude Code or
-//! for Codex. A route says nothing about what a run may do: every isolation flag stays where it is.
+//! `settings.json`, the one place Settings keeps both. It is merged key by key from the app's
+//! defaults to the space's layer and the work's, and one function turns a task's route into the
+//! arguments of a launch for Claude Code or for Codex. A route's model also says which of the two
+//! runs the task: `claude` or `codex` alone, or a model name that belongs to one of them. A route
+//! says nothing about what a run may do: every isolation flag stays where it is.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::settings::Model;
+use crate::settings::{Model, Task};
 
 /// The most characters a model name may have.
 const NAME_LIMIT: usize = 80;
@@ -17,30 +19,66 @@ const FALLBACK_LIMIT: usize = 4;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Duty {
-    /// The conversation, drafts and the work that needs her model's full judgment.
+    /// The conversation and the work that needs her model's full judgment.
     Chat,
+    /// A draft the author asks for.
+    Draft,
     /// The review lenses and the replies to a comment.
     Review,
     /// The checks that read scenes: consistency.
     Scene,
-    /// The fast check of who is present in a scene.
-    Presence,
     /// The close of a part.
     Close,
+    /// Bringing a folder in and sharing out the lines of the canon.
+    Migration,
+    /// The fast check of who is present in a scene.
+    Presence,
     /// The background passes: the audit and the preferences proposed.
     Light,
 }
 
 impl Duty {
     /// Every duty, in the order Settings draws them.
-    pub(crate) const ALL: [Duty; 6] = [
+    pub(crate) const ALL: [Duty; 8] = [
         Duty::Chat,
+        Duty::Draft,
         Duty::Review,
         Duty::Scene,
-        Duty::Presence,
         Duty::Close,
+        Duty::Migration,
+        Duty::Presence,
         Duty::Light,
     ];
+
+    /// The task whose runs this duty tunes: the same work under the name the runs use.
+    #[must_use]
+    pub const fn task(self) -> Task {
+        match self {
+            Duty::Chat => Task::Chat,
+            Duty::Draft => Task::Draft,
+            Duty::Review => Task::Review,
+            Duty::Scene => Task::Consistency,
+            Duty::Close => Task::Close,
+            Duty::Migration => Task::Migration,
+            Duty::Presence => Task::Presence,
+            Duty::Light => Task::Light,
+        }
+    }
+
+    /// The duty that tunes the runs of a task.
+    #[must_use]
+    pub const fn of(task: Task) -> Self {
+        match task {
+            Task::Chat => Duty::Chat,
+            Task::Draft => Duty::Draft,
+            Task::Review => Duty::Review,
+            Task::Consistency => Duty::Scene,
+            Task::Close => Duty::Close,
+            Task::Migration => Duty::Migration,
+            Task::Presence => Duty::Presence,
+            Task::Light => Duty::Light,
+        }
+    }
 
     fn index(self) -> usize {
         Self::ALL
@@ -53,10 +91,12 @@ impl Duty {
     pub(crate) fn key(self) -> &'static str {
         match self {
             Duty::Chat => "chat",
+            Duty::Draft => "draft",
             Duty::Review => "review",
             Duty::Scene => "scene",
-            Duty::Presence => "presence",
             Duty::Close => "close",
+            Duty::Migration => "migration",
+            Duty::Presence => "presence",
             Duty::Light => "light",
         }
     }
@@ -114,10 +154,12 @@ impl RawRoute {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(crate) struct RawModels {
     chat: Option<RawRoute>,
+    draft: Option<RawRoute>,
     review: Option<RawRoute>,
     scene: Option<RawRoute>,
-    presence: Option<RawRoute>,
     close: Option<RawRoute>,
+    migration: Option<RawRoute>,
+    presence: Option<RawRoute>,
     light: Option<RawRoute>,
 }
 
@@ -125,13 +167,25 @@ impl RawModels {
     fn of(&self, duty: Duty) -> Option<&RawRoute> {
         match duty {
             Duty::Chat => &self.chat,
+            Duty::Draft => &self.draft,
             Duty::Review => &self.review,
             Duty::Scene => &self.scene,
-            Duty::Presence => &self.presence,
             Duty::Close => &self.close,
+            Duty::Migration => &self.migration,
+            Duty::Presence => &self.presence,
             Duty::Light => &self.light,
         }
         .as_ref()
+    }
+
+    /// The model this layer names for a duty, if it names one.
+    pub(crate) fn named(&self, duty: Duty) -> Option<String> {
+        self.of(duty)?.detail().model
+    }
+
+    /// Which of the two this layer asks to run a duty, when its model names one.
+    pub(crate) fn provider(&self, duty: Duty) -> Option<Model> {
+        self.named(duty).as_deref().map(provider)
     }
 
     /// Whether every name is a model name and no route falls back to too many.
@@ -157,6 +211,34 @@ pub(crate) fn name_ok(name: &str) -> bool {
         && name.chars().all(|ch| {
             ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-' | ':' | '[' | ']' | '/')
         })
+}
+
+/// The words a route's model may hold to choose who runs a task and leave the model to their own
+/// default: they never reach a command line as a model's name.
+const CLAUDE: &str = "claude";
+const CODEX: &str = "codex";
+
+/// Which of the two runs a task whose route names this model: Claude for its word and its names,
+/// Codex for its word and every other name.
+pub(crate) fn provider(name: &str) -> Model {
+    if name == CLAUDE || claude_name(name) {
+        Model::Claude
+    } else {
+        Model::Codex
+    }
+}
+
+/// The word a route holds to have a task run by `model` on its own default.
+pub(crate) const fn word(model: Model) -> &'static str {
+    match model {
+        Model::Claude => CLAUDE,
+        Model::Codex => CODEX,
+    }
+}
+
+/// Whether a name is one to pass on as a model's, not one of the two words that only choose who runs.
+fn names_a_model(name: &str) -> bool {
+    name != CLAUDE && name != CODEX
 }
 
 /// Whether a name is one of Claude's: the aliases Claude Code knows or an Anthropic id.
@@ -233,7 +315,11 @@ impl ModelRoute {
     /// Claude's never reaches it.
     fn codex_arguments(&self) -> Vec<String> {
         let mut arguments = Vec::new();
-        if let Some(model) = self.model.as_deref().filter(|name| !claude_name(name)) {
+        if let Some(model) = self
+            .model
+            .as_deref()
+            .filter(|name| !claude_name(name) && names_a_model(name))
+        {
             arguments.extend(["-m".to_owned(), model.to_owned()]);
         }
         if let Some(effort) = self.effort {
@@ -248,7 +334,7 @@ impl ModelRoute {
 
 /// The route of every kind of task.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Routing([ModelRoute; 6]);
+pub(crate) struct Routing([ModelRoute; 8]);
 
 impl Default for Routing {
     /// The tasks that need her model's judgment run on it, as they always did; the light ones (the
@@ -257,7 +343,12 @@ impl Default for Routing {
     fn default() -> Self {
         Self(Duty::ALL.map(|duty| match duty {
             Duty::Presence | Duty::Light => ModelRoute::light(),
-            Duty::Chat | Duty::Review | Duty::Scene | Duty::Close => ModelRoute::default(),
+            Duty::Chat
+            | Duty::Draft
+            | Duty::Review
+            | Duty::Scene
+            | Duty::Close
+            | Duty::Migration => ModelRoute::default(),
         }))
     }
 }
@@ -283,7 +374,8 @@ impl Routing {
     }
 }
 
-/// One duty as Settings shows it: what the space sets, and what holds when it sets nothing.
+/// One duty as Settings shows it: what the space sets, what holds when it sets nothing, and who may
+/// run it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DutyRoute {
@@ -292,18 +384,37 @@ pub struct DutyRoute {
     pub chosen: ModelRoute,
     /// What holds for a key the file does not set.
     pub default: ModelRoute,
+    /// Who runs the duty when the file names no model for it, with the connections of now.
+    pub by_default: Model,
+    /// Who the author can choose to run it now: Claude, and Codex where it can do the duty and is
+    /// connected.
+    pub offers: Vec<Model>,
+    /// Whether the file asks for Codex where Codex cannot run the duty now: the runs go to Claude, and
+    /// Settings shows Claude, until Codex is back.
+    pub away: bool,
 }
 
-/// What a duty's route is in the space's layer alone, laid over the defaults.
-pub(crate) fn duty_routes(space: &RawModels) -> Vec<DutyRoute> {
+/// What a duty's route is in the space's layer alone, laid over the defaults, with who runs each
+/// while Codex is or is not connected.
+pub(crate) fn duty_routes(space: &RawModels, codex_connected: bool) -> Vec<DutyRoute> {
     let defaults = Routing::default();
     let chosen = Routing::default().over(space);
     Duty::ALL
         .into_iter()
-        .map(|duty| DutyRoute {
-            duty,
-            chosen: chosen.route(duty).clone(),
-            default: defaults.route(duty).clone(),
+        .map(|duty| {
+            let task = duty.task();
+            let codex = task.runs_on_codex() && codex_connected;
+            DutyRoute {
+                duty,
+                chosen: chosen.route(duty).clone(),
+                default: defaults.route(duty).clone(),
+                by_default: crate::settings::resolve(None, task, codex_connected),
+                offers: [Some(Model::Claude), codex.then_some(Model::Codex)]
+                    .into_iter()
+                    .flatten()
+                    .collect(),
+                away: space.provider(duty) == Some(Model::Codex) && !codex,
+            }
         })
         .collect()
 }
@@ -435,13 +546,108 @@ mod tests {
 
     #[test]
     fn the_settings_view_tells_what_the_space_chose_and_what_holds_without_it() {
-        let rows = duty_routes(&models(r#"{"close":{"model":"opus","effort":"high"}}"#));
+        let rows = duty_routes(
+            &models(r#"{"close":{"model":"opus","effort":"high"}}"#),
+            false,
+        );
         let close = rows.iter().find(|row| row.duty == Duty::Close);
         assert_eq!(
             close.map(|row| row.chosen.model.as_deref()),
             Some(Some("opus"))
         );
         assert_eq!(close.map(|row| row.default.model.as_deref()), Some(None));
-        assert_eq!(rows.len(), 6);
+        assert_eq!(rows.len(), 8);
+        let duties: Vec<Duty> = rows.iter().map(|row| row.duty).collect();
+        assert_eq!(duties, Duty::ALL);
+    }
+
+    #[test]
+    fn the_two_words_choose_who_runs_a_task_and_never_reach_a_command_line() {
+        assert_eq!(provider("claude"), Model::Claude);
+        assert_eq!(provider("opus"), Model::Claude);
+        assert_eq!(provider("claude-opus-4-1"), Model::Claude);
+        assert_eq!(provider("codex"), Model::Codex);
+        assert_eq!(provider("gpt-5"), Model::Codex);
+        let routing = Routing::default().over(&models(
+            r#"{"chat":"claude","scene":{"model":"codex","effort":"high"}}"#,
+        ));
+        assert!(launch(&routing, Duty::Chat, Model::Claude).is_empty());
+        assert!(launch(&routing, Duty::Chat, Model::Codex).is_empty());
+        assert_eq!(
+            launch(&routing, Duty::Scene, Model::Codex),
+            ["-c", r#"model_reasoning_effort="high""#]
+        );
+        assert_eq!(
+            launch(&routing, Duty::Scene, Model::Claude),
+            ["--effort", "high"]
+        );
+    }
+
+    #[test]
+    fn a_draft_and_a_migration_have_routes_of_their_own() {
+        let routing = Routing::default().over(&models(
+            r#"{"chat":"opus","draft":{"model":"sonnet","effort":"high"},"migration":{"effort":"low"}}"#,
+        ));
+        assert_eq!(
+            launch(&routing, Duty::Draft, Model::Claude),
+            ["--model", "sonnet", "--effort", "high"]
+        );
+        assert_eq!(
+            launch(&routing, Duty::Migration, Model::Claude),
+            ["--effort", "low"]
+        );
+        assert_eq!(
+            launch(&routing, Duty::Chat, Model::Claude),
+            ["--model", "opus"]
+        );
+        let space = models(r#"{"draft":"codex","close":"gpt-5"}"#);
+        assert_eq!(space.provider(Duty::Draft), Some(Model::Codex));
+        assert_eq!(space.provider(Duty::Close), Some(Model::Codex));
+        assert_eq!(space.provider(Duty::Chat), None);
+    }
+
+    #[test]
+    fn codex_is_offered_where_it_can_run_and_is_connected_or_already_chosen() {
+        let offers = |rows: &[DutyRoute], duty: Duty| {
+            rows.iter()
+                .find(|row| row.duty == duty)
+                .map(|row| (row.offers.clone(), row.by_default))
+        };
+        let connected = duty_routes(&RawModels::default(), true);
+        assert_eq!(
+            offers(&connected, Duty::Scene),
+            Some((vec![Model::Claude, Model::Codex], Model::Codex)),
+            "the consistency goes to Codex when it is there"
+        );
+        assert_eq!(
+            offers(&connected, Duty::Chat),
+            Some((vec![Model::Claude, Model::Codex], Model::Claude))
+        );
+        assert_eq!(
+            offers(&connected, Duty::Close),
+            Some((vec![Model::Claude], Model::Claude)),
+            "the close is Claude's"
+        );
+        let alone = duty_routes(&models(r#"{"review":"codex","close":"gpt-5"}"#), false);
+        assert_eq!(
+            offers(&alone, Duty::Review),
+            Some((vec![Model::Claude], Model::Claude)),
+            "no Codex while it is away"
+        );
+        assert_eq!(
+            offers(&alone, Duty::Scene),
+            Some((vec![Model::Claude], Model::Claude))
+        );
+        let away: Vec<Duty> = alone
+            .iter()
+            .filter(|row| row.away)
+            .map(|row| row.duty)
+            .collect();
+        assert_eq!(away, [Duty::Review, Duty::Close], "its runs go to Claude");
+        let back = duty_routes(&models(r#"{"review":"codex"}"#), true);
+        assert!(back.iter().all(|row| !row.away));
+        for duty in Duty::ALL {
+            assert_eq!(Duty::of(duty.task()), duty);
+        }
     }
 }

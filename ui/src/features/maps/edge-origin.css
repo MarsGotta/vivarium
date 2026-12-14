@@ -1,0 +1,32 @@
+:host {
+  display: block;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vv-fields {
+  grid-template-columns: 120px minmax(0, 1fr);
+}
+
+.origin {
+  font-size: var(--vv-text-ui);
+  line-height: var(--vv-s5);
+  color: var(--vv-ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+}

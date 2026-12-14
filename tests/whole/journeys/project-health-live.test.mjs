@@ -1,4 +1,4 @@
-// gdd:project-health-live-1, project-health-live-2, project-health-live-3, project-health-live-4, project-health-live-5, project-health-live-6
+// gdd:project-health-live-1, project-health-live-2, project-health-live-3, project-health-live-4, project-health-live-5, project-health-live-6, project-health-live-7, project-health-live-8
 // Owner decision of 2026-12-11: the live checks and the fix buttons that Ajustes draws belong to v1.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,19 +8,28 @@ import { launchApp } from '../support/app.mjs';
 import { dictationApp, makePartSpace, modelFolder, serveModel } from '../support/dictation.mjs';
 import { fakeClaude } from '../support/claude-review.mjs';
 import { mentionSpace, openMentionApp } from '../support/mentions.mjs';
-import { DUPLICATE, MALFORMED, TONE, metricsFixture } from '../support/metrics.mjs';
+import { DUPLICATE, MALFORMED, TONE, metricsFixture, openHealth as openPopover } from '../support/metrics.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { installCodex } from '../support/settings.mjs';
 import { git, removeSpace, snapshot, snapshotDiff, splitBranch, text } from '../support/space.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { backToEditor, chooseFromSpaceMenu, eventually, openView, page } from '../support/ui.mjs';
 
 const health = (browser) => browser.execute(() => document.querySelector('vv-health-settings')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+/** Brings a button of the health into view: the one list of the tasks (P15) comes first, so the author scrolls down to it. */
+const reveal = (browser, label) => browser.execute((text) => [...document.querySelectorAll('vv-health-settings ki-button')]
+  .find((button) => button.textContent.trim() === text)?.scrollIntoView({ block: 'center' }), label);
+/** Presses a button of the health as the author does: scrolled to first, and again if the list moved under it while the
+ *  trees were still being read. */
+const press = (browser, label) => eventually(async () => {
+  await reveal(browser, label);
+  return page(browser, 'click', label).then(() => true, () => false);
+}, Boolean, { message: `«${label}» pressed` });
 const barHealth = (browser) => browser.execute(() => document.querySelector('footer button[aria-expanded]')?.textContent.trim() ?? '');
 
 /** Opens Settings from the open work, on «Modelos y salud», and returns the handle of the work's window. */
 async function openHealth(browser) {
   const main = await browser.getWindowHandle();
-  await page(browser, 'click', 'Ajustes', 'navigator');
+  await chooseFromSpaceMenu(browser, 'Ajustes');
   await eventually(() => browser.getWindowHandles(), (handles) => handles.includes('settings'));
   await browser.switchToWindow('settings');
   await eventually(() => page(browser, 'find', 'Modelos y salud'), (hits) => hits.length > 0);
@@ -31,19 +40,18 @@ async function openHealth(browser) {
 
 test('project-health-live-1 · a connection that stopped answering is a finding with the way back', async (t) => {
   const { browser, fake } = await metricsFixture(t, { state: 'outdated' });
-  await eventually(() => barHealth(browser), (shown) => /Salud: \d+ aviso/.test(shown));
+  await eventually(() => barHealth(browser), (shown) => shown === 'Salud: revisar');
   const dot = await barHealth(browser);
   const main = await openHealth(browser);
   await eventually(() => health(browser), (shown) => shown.includes('Claude Code está desactualizado'), { message: 'the finding' });
   assert.match(await health(browser), /Claude Code está desactualizado Vuelve a conectar desde Conexiones\./);
   assert.ok(!/Conexiones Claude Code responde/.test(await health(browser)), 'the row that says all is well is not there');
   assert.equal(fake.saw('pid'), false);
-  await page(browser, 'click', 'Volver a conectar');
+  await press(browser, 'Volver a conectar');
   await eventually(() => browser.execute(() => document.querySelector('vv-connections-settings')?.innerText ?? ''), (shown) => shown.includes('Claude'), { message: 'the Conexiones section' });
   await browser.switchToWindow(main);
-  // The bottom bar counts it as one more notice.
-  const count = (shown) => Number(/(\d+) aviso/.exec(shown)?.[1] ?? 0);
-  await eventually(() => barHealth(browser), (shown) => count(shown) === count(dot) + 1 || count(shown) > 0, { message: 'the bottom bar' });
+  // The bottom bar names no count: the dot is still there while something asks to be put right.
+  await eventually(() => barHealth(browser), (shown) => shown === dot, { message: 'the bottom bar' });
 });
 
 test('project-health-live-2 · everything in order is drawn as Ajustes draws it', async (t) => {
@@ -51,7 +59,8 @@ test('project-health-live-2 · everything in order is drawn as Ajustes draws it'
   await openHealth(browser);
   await eventually(() => health(browser), (shown) => shown.includes('Claude Code responde · Codex con permiso vigente'), { message: 'both answering' });
   const shown = await health(browser);
-  for (const row of ['Raíces bien formadas Todas tienen YAML válido y tipo', 'Conexiones Claude Code responde · Codex con permiso vigente', 'Dictado e índice']) {
+  // REVISION2 S2, S65: plain words, one status per item (the dictation row says nothing of the index).
+  for (const row of ['Raíces bien formadas Todas tienen su cabecera y su tipo.', 'Conexiones Claude Code responde · Codex con permiso vigente.', 'Dictado Modelo']) {
     assert.ok(shown.includes(row), row);
   }
   assert.equal(fake.saw('claude-run'), false);
@@ -65,10 +74,10 @@ test('project-health-live-6 · a work document that is gone comes back from the 
   git(space, 'commit', '-qm', 'Keep the tone');
   rmSync(tone);
   await openHealth(browser);
-  await eventually(() => health(browser), (shown) => shown.includes('Falta un archivo'), { message: 'the missing file' });
-  await page(browser, 'click', 'Recuperar de una versión');
+  await eventually(() => health(browser), (shown) => shown.includes('Falta un documento'), { message: 'the missing file' });
+  await press(browser, 'Recuperar de una versión');
   await eventually(() => (existsSync(tone) ? readFileSync(tone) : null), (bytes) => bytes?.equals(original), { message: 'the file back' });
-  await eventually(() => health(browser), (shown) => !shown.includes('Falta un archivo'), { message: 'the row to leave' });
+  await eventually(() => health(browser), (shown) => !shown.includes('Falta un documento'), { message: 'the row to leave' });
 });
 
 test('project-health-live-5 · a repeated alias stays in the root the author chooses', async (t) => {
@@ -77,14 +86,14 @@ test('project-health-live-5 · a repeated alias stays in the root the author cho
   const before = readFileSync(iris, 'utf8');
   await openHealth(browser);
   await eventually(() => health(browser), (shown) => shown.includes('Alias repetido'), { message: 'the repeated alias' });
-  await page(browser, 'click', 'Elegir');
+  await press(browser, 'Elegir');
   const choices = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-health-settings ki-list-item ki-button')]
     .map((button) => button.textContent.trim()).filter((label) => label.startsWith('Dejarlo en'))),
   (labels) => labels.length > 0, { message: 'the roots to keep it in' });
   assert.equal(choices.length, 2);
   const keep = choices.find((label) => !label.includes('Iris'));
   assert.ok(keep, choices.join(' | '));
-  await page(browser, 'click', keep);
+  await press(browser, keep);
   await eventually(() => readFileSync(iris, 'utf8'), (source) => !source.includes('NORA'), { message: 'the alias to leave the other root' });
   assert.equal(readFileSync(iris, 'utf8'), before.replace('\n  - NORA', ''), 'only the alias entry changed');
   await eventually(() => health(browser), (shown) => !shown.includes('Alias repetido'), { message: 'the row to leave' });
@@ -93,19 +102,17 @@ test('project-health-live-5 · a repeated alias stays in the root the author cho
 test('project-health-live-4 · an index row made from text that has changed is rebuilt from the files', async (t) => {
   const { browser, space } = await metricsFixture(t);
   const cache = path.join(space, 'tidewater/.vivarium/index.sqlite');
-  await page(browser, 'click', 'Métricas', 'titleBar');
+  await openView(browser, 'Métricas');
   await eventually(() => existsSync(cache), Boolean, { message: 'the index to be written' });
-  await browser.execute(() => [...document.querySelectorAll('vv-title-bar nav ki-button')]
-    .find((control) => control.textContent.trim() === 'Métricas').shadowRoot.querySelector('button').click());
-  await eventually(() => page(browser, 'editor'), (editor) => editor.exists, { message: 'the editor to return' });
+  await backToEditor(browser);
   // The author changes a branch with another program: what the index kept of it is out of date.
   const part = splitBranch(Buffer.from(text(space, PART_2)));
   writeFileSync(path.join(space, PART_2), `${part.frontMatter}\n—Corre, corre, corre.\n\nLa marea subió.\n`);
   await openHealth(browser);
-  await eventually(() => health(browser), (shown) => shown.includes('El índice no está al día'), { message: 'the stale index', timeout: 20_000 });
+  await eventually(() => health(browser), (shown) => shown.includes('Vivarium tiene que volver a leer «Tidewater»; tu texto no cambia.'), { message: 'the stale index', timeout: 20_000 });
   const before = snapshot(space);
-  await page(browser, 'click', 'Reconstruir');
-  await eventually(() => health(browser), (shown) => !shown.includes('El índice no está al día'), { message: 'the row to leave', timeout: 20_000 });
+  await press(browser, 'Reconstruir');
+  await eventually(() => health(browser), (shown) => !shown.includes('volver a leer'), { message: 'the row to leave', timeout: 20_000 });
   const changed = snapshotDiff(before, snapshot(space)).split('\n').filter(Boolean);
   assert.ok(changed.every((line) => line.includes('.vivarium')), changed.join('\n'));
 });
@@ -128,7 +135,46 @@ test('project-health-live-3 · a dictation download that stopped is a finding wh
   await page(browser, 'click', 'Modelos y salud');
   await eventually(() => health(browser), (shown) => shown.includes('La descarga del modelo de dictado se cortó'), { message: 'the stopped download' });
   assert.equal(server.requests.length, asked, 'nothing was downloaded until asked');
-  await page(browser, 'click', 'Descargar');
+  await press(browser, 'Descargar');
   await eventually(() => health(browser), (shown) => shown.includes('Modelo descargado') && !shown.includes('se cortó'), { message: 'the download to finish', timeout: 30_000 });
   assert.equal(server.requests.filter(({ name }) => name === 'encoder.int8.onnx').at(-1).range, 'bytes=1000-', 'it continued from the bytes it held');
+});
+
+test('project-health-live-7 · the status bar and Ajustes say the same items of the tree, in plain words', async (t) => {
+  const { browser, space } = await metricsFixture(t, { problems: true });
+  writeFileSync(path.join(space, 'tidewater/branches/ep3-harvest-festival/notes.md'), '---\ntype: Reference\ntitle: Notas de la cala\n---\n\nVer [nada](nada.md).\n');
+  await openPopover(browser);
+  const popover = await eventually(() => browser.execute(() => document.querySelector('footer [role=region]')?.innerText ?? ''),
+    (shown) => shown.includes('Notas de la cala'), { message: 'the notes in the popover', timeout: 20_000 });
+  const lines = popover.split('\n').map((line) => line.trim()).filter((line) => line.endsWith('.') && !line.startsWith('Los enlaces dentro'));
+  assert.ok(lines.length >= 4, popover);
+  await openHealth(browser);
+  const items = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-health-settings ki-list-item')]
+    .filter((row) => row.textContent.includes('«Tidewater»')).map((row) => row.querySelector('[slot="secondary"]')?.textContent.trim())),
+  (found) => found.length >= lines.length, { message: 'the items of the tree in Ajustes' });
+  assert.deepEqual([...items].sort(), [...lines].sort(), 'the same items, said the same');
+  for (const line of items) {
+    assert.ok(line.endsWith('.'), line);
+    assert.doesNotMatch(line, /\.md\b|\w\/\w|\.\.\//, 'no path and no file name');
+  }
+  assert.ok(items.some((line) => /«NORA» es alias de .+ y de .+\./i.test(line)), items.join(' | '));
+  assert.ok(items.includes('«Notas de la cala» tiene un enlace que no lleva a ningún sitio.'), items.join(' | '));
+  // The notes are not a branch the editor can show: in both places their button shows them in the Finder.
+  assert.match(popover, /«Notas de la cala» tiene un enlace que no lleva a ningún sitio\.\s*Mostrar en el Finder/);
+  const notes = await browser.execute(() => [...document.querySelectorAll('vv-health-settings ki-list-item')]
+    .find((row) => row.textContent.includes('Notas de la cala'))?.querySelector('ki-button')?.textContent.trim());
+  assert.equal(notes, 'Mostrar en el Finder');
+});
+
+test('project-health-live-8 · an alias that is part of other names is said in plain words, and «Elegir» drops it from its root', async (t) => {
+  const { browser, space } = await metricsFixture(t);
+  const house = path.join(space, 'tidewater/roots/places/casa-calloway.md');
+  writeFileSync(house, '---\ntype: Place\ntitle: Casa de los Calloway\nx-vivarium-alias:\n  - Calloway\n---\n');
+  await openHealth(browser);
+  const line = '«Calloway» es alias de Casa de los Calloway y parte del nombre de Iris Calloway.';
+  await eventually(() => health(browser), (shown) => shown.includes(line), { message: 'the alias that is part of a name', timeout: 20_000 });
+  await press(browser, 'Elegir');
+  await press(browser, 'Quitarlo de Casa de los Calloway');
+  await eventually(() => readFileSync(house, 'utf8'), (source) => !source.includes('- Calloway'), { message: 'the alias out of the house' });
+  await eventually(() => health(browser), (shown) => !shown.includes(line), { message: 'the row to leave' });
 });

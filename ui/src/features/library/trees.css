@@ -1,0 +1,29 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.section { margin: 0 0 -22px; display: flex; align-items: center; gap: 6px; }
+.trees { display: flex; align-items: center; gap: 4px; margin: 0 0 -22px; }
+.trees .section { margin: 0; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.bring-in {
+  align-items: flex-start;
+  justify-content: center;
+  border-style: dashed;
+  background: transparent;
+  color: var(--vv-ink-2);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bring-in ki-icon { width: 18px; height: 18px; }

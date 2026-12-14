@@ -244,7 +244,7 @@ export function versionsHelpers() {
         .flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).map((n) => norm(n.data)));
       return {
         exists: true,
-        tabs: all(panel).filter((e) => e.localName === 'ki-tab' && shown(e)).map((e) => norm(e.textContent)),
+        tabs: all(panel).filter((e) => e.localName === 'a' && e.getAttribute('role') === 'tab' && shown(e)).map((e) => norm(e.textContent)),
         title: texts.find((t) => /^Versiones de esta rama$/.test(t)) ?? null,
         hint: texts.find((t) => /^Automáticas al hacer una pausa larga/.test(t)) ?? null,
         rows: items().map(rowOf),
@@ -336,14 +336,19 @@ export function readPanel(browser) {
 
 /**
  * Chooses the tab "Versiones" of the panel, as the author does to see the versions of the open branch. The panel
- * opens on the chat, which needs an AI, as writing-18 says; the tab is beside it since versions-3.
+ * opens on the chat, which needs an AI, as writing-18 says; since the December proposal the versions are not a tab: «Ver versiones de esta rama» in the menu of the cycle (⋯) gives the panel to them.
  */
 export async function chooseVersionsTab(browser) {
-  await eventually(() => page(browser, 'find', 'Versiones', 'panel'), (found) => found.length > 0, {
+  await page(browser, 'click', 'Más acciones del ciclo', 'titleBar');
+  await eventually(() => page(browser, 'find', 'Ver versiones de esta rama', null), (found) => found.length > 0, {
     timeout: 8000,
-    message: 'the panel showing the tab "Versiones"',
+    message: 'the menu of the cycle offering «Ver versiones de esta rama»',
   });
-  await page(browser, 'click', 'Versiones', 'panel');
+  await page(browser, 'click', 'Ver versiones de esta rama', null);
+  await eventually(() => page(browser, 'find', 'Versiones de esta rama', 'panel'), (found) => found.length > 0, {
+    timeout: 8000,
+    message: 'the versions taking the panel',
+  });
 }
 
 /** Presses the row of the list whose primary text is `primary`. */

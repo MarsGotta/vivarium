@@ -9,7 +9,7 @@ import { pressComprobar } from '../support/norm.mjs';
 
 function phase() {
   const progress = document.querySelector('ki-progress[label="Leyendo contra lo publicado"]');
-  const section = progress.closest('section');
+  const section = progress.closest('section, vv-check-consistency');
   const title = section.firstElementChild;
   const step = title.firstElementChild;
   const css = (node, fields) => fields.map((field) => getComputedStyle(node)[field]);

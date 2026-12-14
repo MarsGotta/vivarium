@@ -20,7 +20,7 @@ test('copyedit-1 · the check shows the third phase waiting, and the author star
     assert.equal(fake.saw('claude-copyedit'), false, 'the pass does not start by itself');
     const before = written(fake.space);
     await browser.execute(() => [...document.querySelectorAll('vv-check-panel ki-button')]
-      .find((button) => button.textContent.trim() === 'Corregir ahora').shadowRoot.querySelector('button').click());
+      .find((button) => button.textContent.trim() === 'Pasar la corrección').shadowRoot.querySelector('button').click());
     await waitForCheck(browser, '1 comentario de norma');
     assert.ok(fake.saw('claude-copyedit') || fake.saw('codex-copyedit'));
     assert.deepEqual(written(fake.space), before, 'the author\'s text is not changed');

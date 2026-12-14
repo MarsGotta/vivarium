@@ -86,6 +86,9 @@ pub(crate) enum Make {
         /// resolved to the roots they name.
         #[serde(default)]
         bonds: Vec<String>,
+        /// The kit the work is brought in with: its fields take the rows of a data sheet in the root's text.
+        #[serde(default)]
+        kit: String,
     },
     /// A part made of a part of the manuscript.
     Part {
@@ -398,6 +401,96 @@ struct Pending {
     guessed: bool,
 }
 
+/// The fields of a root's card that the data sheet its text opens with already answers («Edad: 18 años»):
+/// one header line for each, so the card shows them. The text itself is kept as it is.
+fn names_in(cell: &str) -> Vec<String> {
+    cell.split([',', ';', '/'])
+        .flat_map(|part| part.split(" y "))
+        .flat_map(|part| part.split(" e "))
+        .map(|name| name.trim().trim_matches(['*', '_']).trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+fn sheet_lines(kit_id: &str, kind: &str, text: &str) -> Vec<String> {
+    let Some(root_type) = crate::kit::kit_data(kit_id).and_then(|data| {
+        data.root_types
+            .iter()
+            .find(|root_type| root_type.id == kind)
+    }) else {
+        return Vec::new();
+    };
+    let sheet = vivarium_core::leading_pairs(text);
+    root_type
+        .fields
+        .iter()
+        .filter(|field| !field.structured)
+        .filter_map(|field| {
+            let pair = sheet.iter().find(|pair| named_as(field, &pair.key))?;
+            Some(format!("{}: {}", field.key, quote(&pair.value)))
+        })
+        .collect()
+}
+
+/// Whether a field of the kit bears the very name a key of a data sheet gives: the author's own words for a field are kept
+/// as hers («Lo que quiere» stays «Lo que quiere»), and only the kit's own name fills the kit's field.
+fn named_as(field: &crate::payload::RootField, key: &str) -> bool {
+    vivarium_core::normalize_name(&field.label) == vivarium_core::normalize_name(key)
+}
+
+/// A root type as a kit defines it: the kit the work was brought in with, else the first kit that knows the type.
+fn kind_type(kit: &str, kind: &str) -> Option<&'static crate::payload::RootType> {
+    let of = |data: &'static crate::kit::KitData| {
+        data.root_types
+            .iter()
+            .find(|root_type| root_type.id == kind)
+    };
+    crate::kit::kit_data(kit)
+        .and_then(of)
+        .or_else(|| crate::kit::registry().iter().find_map(of))
+}
+
+/// The front matter a data sheet in a root's text gives it, and the text without the sheet: a row a field of
+/// the kit answers to goes to that field (unless the plan already gave it), and the rest are the author's own
+/// fields, each with her words for it. No table of data stays in the text; a person's profile gives also the
+/// tables a generic word heads («| Clave | En Nora |»).
+fn sheet_front(kit: &str, kind: &str, planned: &[String], prose: &str) -> (Vec<String>, String) {
+    let root_type = kind_type(kit, kind);
+    let person = root_type.is_some_and(|root_type| root_type.relation_member);
+    let Some(taken) = vivarium_core::take_sheet(prose, person) else {
+        return (Vec::new(), prose.to_owned());
+    };
+    let fields = root_type.map_or(&[][..], |root_type| root_type.fields.as_slice());
+    let mut front: Vec<String> = Vec::new();
+    let mut own = Vec::new();
+    for pair in taken.pairs {
+        match fields
+            .iter()
+            .find(|field| !field.structured && named_as(field, &pair.key))
+        {
+            Some(field) => {
+                let key = format!("{}:", field.key);
+                if !planned
+                    .iter()
+                    .chain(&front)
+                    .any(|line| line.starts_with(&key))
+                {
+                    front.push(format!("{key} {}", quote(&pair.value)));
+                }
+            }
+            None => own.push(format!(
+                "  - label: {}\n    value: {}",
+                quote(&pair.key),
+                quote(&pair.value)
+            )),
+        }
+    }
+    if !own.is_empty() {
+        front.push(format!("{}:\n{}", crate::roots::OWN_FIELDS, own.join("\n")));
+    }
+    (front, taken.body)
+}
+
 /// The root type a note of a graph becomes, by the kind the author chose for it.
 fn root_of(kind: BibleKind) -> &'static str {
     match kind {
@@ -467,6 +560,7 @@ impl Planner<'_> {
                 body,
                 more: Vec::new(),
                 bonds: Vec::new(),
+                kit: self.kit.id.clone(),
             },
         };
         (target, write)
@@ -557,9 +651,23 @@ impl Planner<'_> {
         let name = plan::character_name(item, self.record);
         let (target, mut write) =
             self.root_write("Character", &name, &item.file, RootBody::AfterHeading);
-        if let Make::Root { aliases, bonds, .. } = &mut write.make {
+        let said = self
+            .scan
+            .find(&item.file)
+            .and_then(|found| found.text.as_deref())
+            .map(after_heading)
+            .map(|text| sheet_lines(&self.kit.id, "Character", text))
+            .unwrap_or_default();
+        if let Make::Root {
+            aliases,
+            bonds,
+            lines,
+            ..
+        } = &mut write.make
+        {
             aliases.extend(item.aliases.clone());
             bonds.extend(item.bonds.clone());
+            lines.extend(said);
         }
         let names: Vec<String> = std::iter::once(name.clone())
             .chain(item.aliases.iter().cloned())
@@ -631,8 +739,26 @@ impl Planner<'_> {
         } else {
             self.record.name_of(&section.id, &section.title)
         };
-        let (target, write) = self.root_write(kind, &name, &section.file, body);
+        let said = self.sheet_of(kind, &section.file, &body);
+        let (target, mut write) = self.root_write(kind, &name, &section.file, body);
+        if let Make::Root { lines, .. } = &mut write.make {
+            lines.extend(said);
+        }
         Some((kind, name, target, write))
+    }
+
+    /// The header lines the data sheet a section's text opens with gives its root.
+    fn sheet_of(&self, kind: &str, file: &str, body: &RootBody) -> Vec<String> {
+        let text = match body {
+            RootBody::Text { text } => Some(text.as_str()),
+            RootBody::Span { start, end, .. } => self
+                .scan
+                .find(file)
+                .and_then(|found| found.text.as_deref())
+                .and_then(|text| text.get(*start..*end)),
+            _ => None,
+        };
+        text.map_or_else(Vec::new, |text| sheet_lines(&self.kit.id, kind, text))
     }
 
     /// A cast: the file is archived once and each of its sections becomes the root the author chose.
@@ -764,6 +890,7 @@ impl Planner<'_> {
                 body: graph_body(note),
                 more: Vec::new(),
                 bonds: note.bonds.clone(),
+                kit: self.kit.id.clone(),
             },
         }
     }
@@ -1724,19 +1851,7 @@ impl Planner<'_> {
             return Vec::new();
         }
         let body = split(guide).body;
-        let now = section_named(body, &words.practice_now_sections).and_then(|section| {
-            body[section.body.0..section.body.1]
-                .split("\n\n")
-                .map(str::trim)
-                .find(|paragraph| !paragraph.is_empty() && !paragraph.starts_with('#'))
-                .map(|paragraph| {
-                    paragraph
-                        .lines()
-                        .map(str::trim)
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                })
-        });
+        let now = practice_now_text(body, words);
         let title = words
             .practice_seed
             .lines()
@@ -1937,40 +2052,34 @@ impl Planner<'_> {
         }
     }
 
-    /// The table of «who knows what» of a file of the bible: one entry of the notebook for each row, of the
-    /// kind the author's list of retired phrases uses for what a character knows.
+    /// The table of «who knows what» of a file of the bible: one Secret root for each row, with who knows it
+    /// and who does not as the roots' own lines. There is no copy of it in the notebook: the work's view of
+    /// who knows what is computed from these roots.
     fn knowledge_entries(&mut self, file: &str, text: &str) {
-        let Some(config) = crate::kit::decisions(self.kit) else {
-            return;
-        };
-        let Some(kind) = config.kind("knowledge") else {
-            return;
-        };
         let mut writes = Vec::new();
+        let mut pending = Vec::new();
         for section in vivarium_core::sections(text, 0)
             .iter()
             .filter(|section| plan::is_knowledge_section(&section.title, self.kit))
         {
             for row in vivarium_core::rows_of(text, section.body.0, section.body.1) {
-                let said: Vec<String> = row
-                    .fields
-                    .iter()
-                    .map(|(column, value)| format!("**{column}.** {value}"))
-                    .collect();
-                let lines = vec![format!(
-                    "{}: {}",
-                    config.notebook.origin,
-                    quote(&format!("{}/{file}", self.folder))
-                )];
-                writes.push(self.notebook_write(
-                    &kind,
-                    &row.name,
-                    lines,
-                    (&said.join("\n\n"), file),
-                ));
+                let (know, not_know, rest) = self.knowledge_row(&row);
+                let body = RootBody::Text { text: rest };
+                let (_, write) = self.root_write("Secret", &row.name, file, body);
+                pending.push(Pending {
+                    at: (self.units.len(), writes.len()),
+                    kind: "Secret",
+                    between: Vec::new(),
+                    know,
+                    not_know,
+                    name: row.name.clone(),
+                    guessed: false,
+                });
+                writes.push(write);
             }
         }
         if !writes.is_empty() {
+            self.pending.extend(pending);
             self.units.push(Unit {
                 to: Vec::new(),
                 label: "Quién sabe qué".to_owned(),
@@ -1978,6 +2087,36 @@ impl Planner<'_> {
                 writes,
             });
         }
+    }
+
+    /// What a row of that table says: who knows, who does not, and the rest of its columns as the text.
+    fn knowledge_row(&self, row: &vivarium_core::Row) -> (Vec<String>, Vec<String>, String) {
+        let words = &self.kit.bring_in;
+        let is = |wanted: &[String], column: &str| {
+            wanted
+                .iter()
+                .any(|word| plan::fold(word) == plan::fold(column))
+        };
+        let named = |wanted: &[String]| -> Vec<String> {
+            row.fields
+                .iter()
+                .filter(|(column, _)| is(wanted, column))
+                .flat_map(|(_, value)| names_in(value))
+                .collect()
+        };
+        let rest: Vec<String> = row
+            .fields
+            .iter()
+            .filter(|(column, _)| {
+                !is(&words.known_columns, column) && !is(&words.unknown_columns, column)
+            })
+            .map(|(column, value)| format!("**{column}.** {value}"))
+            .collect();
+        (
+            named(&words.known_columns),
+            named(&words.unknown_columns),
+            rest.join("\n\n"),
+        )
     }
 
     /// The rules a guide says are already decided, one decision of the notebook for each row of its table.
@@ -2714,8 +2853,30 @@ fn render_root(
     root: &RootMake<'_>,
 ) -> io::Result<Vec<u8>> {
     let dir = format!("roots/{}", root.folder);
+    let (sources, prose) = root_prose(space, folder, moved, root, &dir)?;
+    let (sheet, prose) = sheet_front(root.kit, root.kind, root.lines, &prose);
     let mut lines = root.lines.to_vec();
+    lines.extend(sheet);
     lines.extend(aliases_line(root.aliases));
+    Ok(root_file(&RootSpec {
+        kind: root.kind,
+        title: root.title,
+        draft: false,
+        lines,
+        sources,
+        body: &prose,
+    })
+    .into_bytes())
+}
+
+/// The text of a root, with what each other source says of it after a rule, and the files it is made of.
+fn root_prose(
+    space: &Path,
+    folder: &str,
+    moved: &[Unit],
+    root: &RootMake<'_>,
+    dir: &str,
+) -> io::Result<(Vec<String>, String)> {
     let mut sources = Vec::new();
     let mut prose = String::new();
     let parts = std::iter::once((root.source, root.body, "")).chain(
@@ -2728,7 +2889,7 @@ fn render_root(
         let archived = archived
             .strip_prefix(&format!("{folder}/"))
             .unwrap_or(source);
-        let said = relative(&dir, archived);
+        let said = relative(dir, archived);
         if !sources.contains(&said) {
             sources.push(said);
         }
@@ -2736,7 +2897,7 @@ fn render_root(
         let ctx = links::Ctx {
             space,
             source,
-            to_dir: &dir,
+            to_dir: dir,
             within: true,
             folder,
             moved,
@@ -2746,15 +2907,7 @@ fn render_root(
         }
         prose.push_str(&links::rewrite(&said, &ctx));
     }
-    Ok(root_file(&RootSpec {
-        kind: root.kind,
-        title: root.title,
-        draft: false,
-        lines,
-        sources,
-        body: &prose,
-    })
-    .into_bytes())
+    Ok((sources, prose))
 }
 
 /// What one source says, as the root takes it.
@@ -2790,6 +2943,7 @@ struct RootMake<'a> {
     lines: &'a [String],
     body: &'a RootBody,
     more: &'a [RootMore],
+    kit: &'a str,
 }
 
 /// The folder a file of the work is in, relative to the work's own folder.
@@ -2883,6 +3037,7 @@ fn render_made_root(
         lines,
         body,
         more,
+        kit,
         ..
     } = make
     else {
@@ -2901,6 +3056,7 @@ fn render_made_root(
             lines,
             body,
             more,
+            kit,
         },
     )
 }
@@ -3058,7 +3214,44 @@ fn make(
     if let Make::Rewrite { base, .. } = &write.make {
         return rewrite_in_place(store, &path, &bytes, (write, base), did);
     }
-    made_new(store, &path, &bytes, write, did)
+    made_new(store, &path, &bytes, write, did)?;
+    keep_the_time(space, folder, units, write);
+    Ok(())
+}
+
+/// A branch made of a file of hers has the day that file was last changed, as a copy that keeps its times
+/// would: what the conversion made is not what she changed last. A branch with no text of its own (a part the
+/// guide lists) has the day of the file it was derived from.
+fn keep_the_time(space: &Path, folder: &str, units: &[Unit], write: &Write) {
+    let (Make::Compose { source, .. } | Make::Part { source, .. }) = &write.make else {
+        return;
+    };
+    let Ok(modified) = read_source_path(space, folder, units, source)
+        .and_then(fs::metadata)
+        .and_then(|meta| meta.modified())
+    else {
+        return;
+    };
+    if let Ok(file) = fs::File::options()
+        .write(true)
+        .open(space.join(&write.target))
+    {
+        let _ = file.set_modified(modified);
+    }
+}
+
+/// Where a source is now: where it was, or in the archive when it has been moved.
+fn read_source_path(
+    space: &Path,
+    folder: &str,
+    units: &[Unit],
+    source: &str,
+) -> io::Result<std::path::PathBuf> {
+    let there = space.join(source);
+    if fs::symlink_metadata(&there).is_ok() {
+        return Ok(there);
+    }
+    Ok(space.join(destination(units, folder, source)))
 }
 
 /// A file the conversion makes: already there exactly so, or not there and made; anything else is in the way.
@@ -3142,4 +3335,63 @@ pub(crate) fn conflicts(space: &Path, units: &[Unit]) -> bool {
                     .iter()
                     .any(|write| through_link(space, &write.target))
         })
+}
+
+/// What the author practises now, for the «now» section of the guide brought in: what the last row of
+/// the guide's practice log says comes next, with the day it was noted, or else the first paragraph of
+/// the section the kit names for it («Qué practicar», «Dónde estás»).
+fn practice_now_text(body: &str, words: &vivarium_core::BringIn) -> Option<String> {
+    if let Some(next) = vivarium_core::practice_next(body, &words.practice_next_columns) {
+        return Some(next.day.map_or_else(
+            || next.text.clone(),
+            |day| {
+                format!(
+                    "{}\n\n_{}_",
+                    next.text,
+                    words.practice_noted.replace("{date}", &day)
+                )
+            },
+        ));
+    }
+    section_named(body, &words.practice_now_sections).and_then(|section| {
+        body[section.body.0..section.body.1]
+            .split("\n\n")
+            .map(str::trim)
+            .find(|paragraph| !paragraph.is_empty() && !paragraph.starts_with('#'))
+            .map(|paragraph| {
+                paragraph
+                    .lines()
+                    .map(str::trim)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+    })
+}
+
+#[cfg(test)]
+mod practice_tests {
+    use super::practice_now_text;
+
+    #[test]
+    fn the_guide_brought_in_practises_what_its_log_says_comes_next_with_its_day()
+    -> Result<(), crate::error::EngineError> {
+        let kit = crate::kit::default_kit()?.kit;
+        let guide = "# Guía\n\n## Dónde estás\n\nA 26 de noviembre, cuatro capítulos.\n\n## Bitácora de práctica\n\n| Parte | Qué salió | Qué sigue |\n| --- | --- | --- |\n| 6 · Anya (II) | 11 de diciembre: frenó. | En el capítulo 7, dejar que el gesto diga el tono. |\n";
+        assert_eq!(
+            practice_now_text(guide, &kit.bring_in).as_deref(),
+            Some(
+                "En el capítulo 7, dejar que el gesto diga el tono.\n\n_Anotado el 11 de diciembre_"
+            )
+        );
+        // With no log, the section the kit names still says it, as before.
+        assert_eq!(
+            practice_now_text(
+                "# Guía\n\n## Dónde estás\n\nA 26 de noviembre.\n",
+                &kit.bring_in
+            )
+            .as_deref(),
+            Some("A 26 de noviembre.")
+        );
+        Ok(())
+    }
 }

@@ -9,50 +9,42 @@
   }
   <ki-tooltip [label]="copy.backTip" placement="bottom">
     <ki-icon-button class="back" variant="quaternary" size="sm" [label]="copy.back" (click)="back.emit()">
-      <ki-icon name="arrow-left" />
+      <ki-icon name="chevron-left" />
     </ki-icon-button>
   </ki-tooltip>
-  <div class="trail" role="navigation" [attr.aria-label]="copy.trail">
-    @if (space()) {
-      <button type="button" class="level space" [title]="space()" [attr.aria-label]="spaceLabel()" (click)="closed.emit()">{{ space() }}</button>
-      <span class="separator" aria-hidden="true">{{ copy.separator }}</span>
-    }
-    <button type="button" class="level work" [title]="work()" (click)="workOpened.emit()">{{ work() }}</button>
-    @if (crumb()) {
-      <span class="separator" aria-hidden="true">{{ copy.separator }}</span>
-      <span class="level crumb" aria-current="page" [title]="crumbTitle() || crumb()">{{ crumb() }}</span>
-    }
-  </div>
-  <div class="grow" data-tauri-drag-region></div>
-  <nav [attr.aria-label]="copy.workViews">
-          <ki-button [attr.title]="mapCopy.title" class="view" [class.on]="mapOpen()" variant="quaternary" size="sm" toggle [controlled]="true" [selected]="mapOpen()" [attr.aria-current]="mapOpen() ? 'page' : null" (click)="mapToggled.emit()">
-        <ki-icon slot="start" name="waypoints" /><span class="word">{{ mapCopy.title }}</span>
-      </ki-button>
-    @if (storyTime()) {
-              <ki-button [attr.title]="timelineCopy.title" class="view extra" [class.on]="timelineOpen()" variant="quaternary" size="sm" toggle [controlled]="true" [selected]="timelineOpen()" [attr.aria-current]="timelineOpen() ? 'page' : null" (click)="timelineToggled.emit()">
-        <ki-icon slot="start" name="calendar-range" /><span class="word">{{ timelineCopy.title }}</span>
-      </ki-button>
-    }
-            <ki-button [attr.title]="canonCopy.title" class="view extra" [class.on]="canonOpen()" variant="quaternary" size="sm" toggle [controlled]="true" [selected]="canonOpen()" [attr.aria-current]="canonOpen() ? 'page' : null" (click)="canonToggled.emit()">
-      <ki-icon slot="start" name="book-open" /><span class="word">{{ canonCopy.title }}</span>
-    </ki-button>
-    <!-- The close of a cycle draws the three views it always had, and no more: its bar has no room for a fourth. -->
-    @if (!closingCycle()) {
-              <ki-button [attr.title]="calendarCopy.title" class="view extra" [class.on]="calendarOpen()" variant="quaternary" size="sm" toggle [controlled]="true" [selected]="calendarOpen()" [attr.aria-current]="calendarOpen() ? 'page' : null" (click)="calendarToggled.emit()">
-        <ki-icon slot="start" name="calendar-check" /><span class="word">{{ calendarCopy.title }}</span>
-      </ki-button>
-    }
-          <ki-button [attr.title]="metrics.title" class="view" [class.on]="metricsOpen()" variant="quaternary" size="sm" toggle [controlled]="true" [selected]="metricsOpen()" [attr.aria-current]="metricsOpen() ? 'page' : null" (click)="toggleMetrics.emit()">
-        <ki-icon slot="start" name="chart-column" /><span class="word">{{ metrics.title }}</span>
-      </ki-button>
-  </nav>
-  <span class="divider" aria-hidden="true"></span>
-  <vv-cycle-actions [closingCycle]="closingCycle()" [busy]="busy()" (returnToEditor)="returnToEditor.emit()"
-    (publish)="openPublish.emit()" (cycleClose)="openCycleClose.emit()" />
-  @if (!closingCycle()) {
-    <ki-icon-button class="panel-toggle" variant="quaternary" size="sm" [label]="copy.panelToggle" [expanded]="panelShown()" (click)="togglePanel.emit()">
-      <ki-icon name="panel-right" />
+  <ki-tooltip [label]="copy.forwardTip" placement="bottom">
+    <ki-icon-button class="forward" variant="quaternary" size="sm" [label]="copy.forward" [disabled]="!canForward()" (click)="forward.emit()">
+      <ki-icon name="chevron-right" />
     </ki-icon-button>
+  </ki-tooltip>
+  <vv-title-trail [work]="work()" [trail]="trail()" (workOpened)="workOpened.emit()" />
+  <div class="grow" data-tauri-drag-region></div>
+  <vv-cycle-actions [closingCycle]="closingCycle()" [active]="partActions()" [busy]="busy()" (returnToEditor)="returnToEditor.emit()"
+    (publish)="openPublish.emit()" (cycleClose)="openCycleClose.emit()" />
+  @if (rootActions()) {
+    <div class="root-actions" role="toolbar" [attr.aria-label]="copy.rootActions">
+      <ki-button variant="quaternary" size="sm" (click)="showOnMap.emit()"><ki-icon slot="start" name="waypoints" />{{ copy.onMap }}</ki-button>
+      <ki-button variant="quaternary" size="sm" [disabled]="!connections.connected()" [attr.title]="connections.connected() ? null : noAi" (click)="askAi.emit()"><ki-icon slot="start" name="sparkles" />{{ copy.askAi }}</ki-button>
+    </div>
+  }
+  @if (notebookActions()) {
+    <div class="root-actions" role="toolbar" [attr.aria-label]="copy.notebookActions">
+      <ki-button variant="secondary" size="sm" (click)="newEntry.emit()"><ki-icon slot="start" name="plus" />{{ notebookCopy.newEntry }}</ki-button>
+    </div>
+  }
+  @if (placeMore()) {
+    <vv-place-more (reveal)="revealPlace.emit()" />
+  }
+  @if (!closingCycle()) {
+    @if (panelShown()) {
+      <button type="button" class="vv-chip panel-chip" aria-pressed="true" [attr.aria-label]="copy.panelHide" [attr.aria-expanded]="true" (click)="togglePanel.emit()">
+        <ki-icon name="panel-right" />
+      </button>
+    } @else {
+      <ki-icon-button class="panel-toggle" variant="quaternary" size="sm" [label]="copy.panelShow" [expanded]="false" (click)="togglePanel.emit()">
+        <ki-icon name="panel-right" />
+      </ki-icon-button>
+    }
   } @else {
     <span class="slot panel-toggle" aria-hidden="true"></span>
   }

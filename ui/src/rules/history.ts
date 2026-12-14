@@ -1,7 +1,7 @@
 // Plain TypeScript, no framework: the places the author has been in an open work, so that «Atrás» can walk back through them.
 
 /** A view of the work that stands in place of the writing row. */
-export type ViewName = 'map' | 'timeline' | 'canon' | 'calendar' | 'metrics-roots' | 'metrics-craft';
+export type ViewName = 'map' | 'timeline' | 'canon' | 'knowledge' | 'calendar' | 'metrics-roots' | 'metrics-craft';
 
 /** One screen of the work: a view, a branch in the editor, a root's page or the notebook. */
 export type Place =

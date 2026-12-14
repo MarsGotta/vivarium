@@ -31,7 +31,7 @@ function measures(selector) {
         style.fontFamily, style.paddingTop, style.paddingBottom, style.columnGap, style.borderTopWidth],
     };
   };
-  const trail = selector ? titleBar.querySelector('.trail') : titleBar.children[3]; // lights, the navigator's button, «Atrás», then the trail
+  const trail = selector ? titleBar.querySelector('.trail') : titleBar.children[4]; // lights, the lateral's button, «Atrás», «Adelante», then the trail
   const chrome = [
     titleBar.querySelector('.vv-controls-slot, .vv-lights'), trail, ...trail.children,
     ...['Revisar', 'Comprobar', 'Más acciones del ciclo'].map(control),
@@ -48,7 +48,7 @@ function measures(selector) {
       return { label: button.textContent.trim(), box: { x, y, width, height } };
     }),
     barIcons: [...chrome.map((item) => item?.querySelector('ki-icon')?.getAttribute('name') ?? null),
-      status('Claude · listo')?.querySelector('ki-status')?.getAttribute('tone')],
+      (status('Claude · listo')?.querySelector('ki-status')?.getAttribute('tone') ?? null)],
     buttons: card.map((item) => [...item.querySelectorAll('ki-button')].map((button) => button.textContent.trim())),
     trail: [...trail.children].map((item) => item.textContent.trim()),
     elements: elements.map(measureItem),
@@ -103,9 +103,10 @@ for (const [appearance, drawing] of [['light', 'Cierre'], ['dark', 'OscuroCierre
       assert.deepEqual(shown.buttons, expected.buttons);
       assert.deepEqual(shown.trail, expected.trail);
       assert.deepEqual(shown.barIcons, expected.barIcons);
-      // The health item has no implementation in the app yet. Corrected for dictate-6 ("the bottom bar's button ... match the
-      // artboards"): the dictation button and its shortcut are shown, so the bar no longer reserves their room.
-      assert.deepEqual(expected.futureStatus, [true, true]);
+      // Salud shows only when something asks to be put right (the December proposal), so neither the drawing nor the app has it
+      // here. Corrected for dictate-6 ("the bottom bar's button ... match the artboards"): the dictation button and its shortcut
+      // are shown, so the bar no longer reserves their room.
+      assert.deepEqual(expected.futureStatus, [false, true]);
       assert.deepEqual(shown.futureStatus, [false, true]);
       assert.deepEqual(shown.footerButtons.map((button) => button.label), expected.footerButtons.map((button) => button.label));
       const differences = new Differences(drawing);

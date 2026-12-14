@@ -1,0 +1,197 @@
+:host {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.days {
+  padding: 28px 24px 24px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-family: var(--vv-font-prose);
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 500;
+}
+
+h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.intro {
+  margin: 0 0 24px;
+}
+
+.wrap {
+  position: relative;
+  margin-left: 120px;
+  margin-right: 24px;
+}
+
+.ticks {
+  position: relative;
+  height: 22px;
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  font-size: 11px;
+  color: var(--vv-ink-3);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.lane {
+  position: relative;
+  height: 44px;
+  border-top: 1px solid var(--vv-line);
+}
+
+.lab {
+  position: absolute;
+  left: -120px;
+  top: 0;
+  width: 110px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vv-ink-3);
+}
+
+.ep {
+  position: absolute;
+  top: 8px;
+  height: 28px;
+  display: block;
+  padding: 0 8px;
+  /* A gap between two bands that meet: the right edge is left clear. The colour is set alone, after it, so that no
+     background shorthand paints the gap again (fix pass T13). */
+  border-right: 3px solid transparent;
+  border-radius: 6px;
+  background-color: var(--vv-moss-tint);
+  background-clip: padding-box;
+  color: var(--vv-moss-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 28px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+.ep.later {
+  background-color: var(--vv-sunk);
+  color: var(--vv-ink-3);
+}
+
+.part, .event {
+  position: absolute;
+  top: 12px;
+  width: 14px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--vv-moss);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.event {
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  top: 15px;
+}
+
+.part.draft {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--vv-moss);
+}
+
+/* A thread's name is drawn over the marker line, so that the line never runs through its words. */
+.hilo {
+  position: absolute;
+  z-index: 1;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--vv-sunk);
+  color: var(--vv-ink-2);
+  cursor: pointer;
+}
+
+.hilo.open {
+  background: linear-gradient(90deg, var(--vv-sunk) 70%, transparent);
+}
+
+.hilo.closed {
+  background: var(--vv-moss-tint);
+  color: var(--vv-moss-ink);
+}
+
+/* The marker runs from the parts down, under the episodes' names, never across one (fix pass T13). */
+.now-line {
+  position: absolute;
+  top: 66px;
+  bottom: 0;
+  width: 1px;
+  background: var(--vv-moss);
+}
+
+.now-pill {
+  position: absolute;
+  bottom: -26px;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--vv-moss);
+  color: var(--vv-on-accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Near an edge the pill hangs inward from its line, so that it never runs off the content. */
+.now-pill.start { transform: translateX(-12px); }
+.now-pill.end { transform: translateX(calc(-100% + 12px)); }
+
+.part.now {
+  box-shadow: inset 0 0 0 1.5px var(--vv-moss), 0 0 0 3px var(--vv-moss-tint);
+}
+
+.under {
+  margin-top: 28px;
+}
+
+/* The pill of the open part hangs under the axis: the cards leave it room. */
+.under.marked {
+  margin-top: 56px;
+}
+
+.empty {
+  --ki-empty-state-heading-font-family: var(--vv-font-prose);
+  --ki-empty-state-heading-size: 22px;
+  --ki-empty-state-heading-line-height: 30px;
+  --ki-empty-state-heading-weight: 500;
+  --ki-empty-state-description-fg: var(--vv-ink-2);
+  --ki-empty-state-max-width: 420px;
+  --ki-empty-state-padding: 24px 0;
+}

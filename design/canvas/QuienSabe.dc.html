@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Quién sabe qué</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>body{margin:0;background:var(--vv-window)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Raíces / Quién sabe qué" acciones="ninguna" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" modo="raices" activo="quien" hint-size="100%,820px"></dc-import>
+    </div>
+    <main aria-label="Quién sabe qué" style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper); border-top: 0;">
+      <div style="max-width: 760px; margin: 0 auto; padding: 32px 40px 48px; display: flex; flex-direction: column; gap: 20px;">
+        <header>
+          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Quién sabe qué</h1>
+          <p style="margin: 6px 0 0; color: var(--vv-ink-2); font-size: 13px; line-height: 20px;">Sale de los secretos: cada uno dice quién lo sabe y quién no. Para cambiarlo, abre el secreto.</p>
+        </header>
+        <ul style="list-style: none; margin: 0; padding: 0;" aria-label="Quién sabe qué">
+          <li style="display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--vv-line); font-size: 13px; line-height: 20px;">
+            <a href="Raiz.dc.html" style="font-weight: 500;">Las cartas</a>
+            <dl style="margin: 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 2px 12px;">
+              <dt style="color: var(--vv-ink-3);">Lo saben</dt><dd style="margin: 0;">Iris, desde siempre, Nora Vance, desde 3 · 2</dd>
+              <dt style="color: var(--vv-ink-3);">No lo saben</dt><dd style="margin: 0;">Theo</dd>
+            </dl>
+          </li>
+          <li style="display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--vv-line); font-size: 13px; line-height: 20px;">
+            <a href="#" style="font-weight: 500;">El trato</a>
+            <dl style="margin: 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 2px 12px;">
+              <dt style="color: var(--vv-ink-3);">Lo saben</dt><dd style="margin: 0;">Theo, desde siempre</dd>
+            </dl>
+          </li>
+        </ul>
+        <section style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px;">
+          <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Notas de antes</h2>
+          <p class="vv-meta" style="margin: 0;">Estas notas se guardaban en el Cuaderno. Se quedan aquí, sin cambios, hasta que las quites.</p>
+          <ul style="list-style: none; margin: 0; padding: 0;" aria-label="Notas de antes">
+            <li style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--vv-line); font-size: 13px;"><span style="color: var(--vv-ink-2);">Iris no sabe de las cartas</span><ki-button variant="quaternary" size="xs">Frases retiradas</ki-button></li>
+          </ul>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

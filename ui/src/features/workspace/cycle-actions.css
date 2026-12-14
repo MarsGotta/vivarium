@@ -2,33 +2,51 @@
   display: contents;
 }
 
-/* The "Ciclo de la parte" group, where BarraTitulo.dc.html draws it. The menu opens under the group. */
+/* The actions of the open part, as BarraTitulo.dc.html draws them: each with its words, a line, and the one main action in ink. */
 .cycle {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
 }
 
-/* Keep unavailable actions legible against the title bar in either appearance. */
+/* Each action keeps its words on one line, the main one too: the bar stays 52 high (PropBarra). */
+.cycle ki-button {
+  white-space: nowrap;
+}
+
+.cycle[hidden] {
+  display: none;
+}
+
+/* An unavailable action looks unavailable (E05: «Revisar» and «Borrador» without an AI) by its ink alone, the third ink,
+   as the row's menu greys them; its words still meet 4.5:1 against the title bar in either appearance. */
 .cycle ki-button {
   --ki-button-quaternary-neutral-disabled-fg: var(--vv-ink-3);
 }
 
-/* Keep the drawn space for publishing and the panel toggle around the ellipsis. */
-.cycle-end {
-  display: flex;
-  justify-content: flex-end;
-  box-sizing: border-box;
-  inline-size: 212px;
-  gap: 2px;
+.sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--vv-line-2);
 }
 
-.cycle-mark {
-  margin-inline-start: 6px;
-  margin-inline-end: auto;
+.checking {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  cursor: pointer;
 }
 
 .cycle-options {
   position: relative;
+  flex: none;
   display: flex;
+  margin-left: 2px;
+}
+
+/* The «⋯» shows pressed while its menu is open (MenusEscribir draws its trigger filled then). */
+.cycle-options > ki-icon-button:has(+ ki-menu[open])::part(button) {
+  background: var(--vv-sunk-2);
 }

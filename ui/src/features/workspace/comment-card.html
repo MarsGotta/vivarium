@@ -26,12 +26,12 @@
     </p>
   }
   @if (!resolved() && !item().proposalUpdated) {
-    <p class="review-rationale">{{ rationale() }}</p>
+    <p class="review-rationale">{{ rationale() | markdownLine }}</p>
   }
   @if (threaded()) {
     <div class="review-thread" [class.review-thread-updated]="item().proposalUpdated">
       @for (message of item().thread; track $index) {
-        <span><strong>{{ message.author === 'author' ? copy.you : copy.claude }}</strong>&ngsp;{{ message.text }}</span>
+        <span><strong>{{ message.author === 'author' ? copy.you : copy.claude }}</strong>&ngsp;{{ message.text | markdownLine }}</span>
       }
     </div>
   }

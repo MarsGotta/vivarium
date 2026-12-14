@@ -1,27 +1,45 @@
-<div class="vv-pop controls">
-  <ki-button-group [label]="copy.view">
-    <ki-button variant="outline" size="sm" toggle [controlled]="true" [selected]="general()" (click)="scope.emit(null)">{{ copy.general }}</ki-button>
-    @if (groupOption(); as group) {
-      <ki-button variant="outline" size="sm" toggle [controlled]="true" [selected]="!general()" (click)="scope.emit(group.id)">{{ group.label }}</ki-button>
-    }
-  </ki-button-group>
-  @if (general()) {
-    @if (view().types.length) {
-      <ki-checkbox-group [label]="copy.types">
-        @for (kind of view().types; track kind.id) {
-          <ki-checkbox [checked]="checked(kind)" [controlled]="true" (ki-activate)="typeToggled.emit(kind.id)">{{ kind.plural }}</ki-checkbox>
-        }
-      </ki-checkbox-group>
-    }
-  } @else {
-    <div class="picker">
-      <span class="vv-meta">{{ view().groupLevel?.label ?? copy.scopeLabel }}</span>
-      <vv-map-picker [groups]="view().groups" [current]="groupOption()" [label]="view().groupLevel?.label ?? copy.scopeLabel" (chosen)="scope.emit($event)" />
+<div class="toolbar" role="toolbar" [attr.aria-label]="copy.view">
+  <div class="vv-seg modes" role="group" [attr.aria-label]="copy.view">
+    <button type="button" [attr.aria-pressed]="mode() === 'around'" (click)="modeChosen.emit('around')">{{ copy.around }}</button>
+    <button type="button" [attr.aria-pressed]="mode() === 'chapter'" [disabled]="!groupOption()" (click)="modeChosen.emit('chapter')">{{ chapterWord() }}</button>
+    <button type="button" [attr.aria-pressed]="mode() === 'all'" (click)="modeChosen.emit('all')">{{ copy.all }}</button>
+  </div>
+  @if (mode() === 'around') {
+    <button type="button" id="map-root-picker" class="vv-chip picker" aria-haspopup="listbox" [attr.aria-label]="copy.rootPicker">
+      @if (centre(); as root) {
+        @if (centreIcon(); as icon) { <ki-icon class="kind" [name]="icon" aria-hidden="true" /> } @else { <span class="vv-ini small" aria-hidden="true">{{ initials(root.name) }}</span> }
+        <span class="name">{{ root.name }}</span>
+      } @else {
+        {{ copy.pickRoot }}
+      }
+      <ki-icon name="chevron-down" aria-hidden="true" />
+    </button>
+    <ki-menu anchor="map-root-picker" [label]="copy.rootPicker" (ki-select)="pickCentre($event)">
+      @for (root of roots(); track root.id) {
+        <ki-menu-item type="radio" [value]="root.id" [checked]="root.id === centre()?.id">{{ root.name }}</ki-menu-item>
+      }
+    </ki-menu>
+  } @else if (mode() === 'chapter') {
+    <vv-map-picker [groups]="view().groups" [current]="groupOption()" [label]="view().groupLevel?.label ?? copy.scopeLabel" (chosen)="scope.emit($event)" />
+  }
+  @if (mode() !== 'chapter' && view().types.length) {
+    <span class="sep" aria-hidden="true"></span>
+    <div class="chips" role="group" [attr.aria-label]="copy.types">
+      @for (kind of shownTypes(); track kind.id) {
+        <button type="button" class="vv-chip" [class.none]="none(kind)" [attr.aria-pressed]="checked(kind)" [attr.title]="none(kind) ? copy.noneDrawn : null" (click)="typeToggled.emit(kind.id)">{{ kind.plural }}</button>
+      }
+      @if (moreTypes().length) {
+        <button type="button" id="map-more-types" class="vv-chip" aria-haspopup="menu">{{ moreLabel() }}<ki-icon name="chevron-down" aria-hidden="true" /></button>
+        <ki-menu anchor="map-more-types" [label]="copy.types">
+          @for (kind of moreTypes(); track kind.id) {
+            <ki-menu-item type="checkbox" [value]="kind.id" [checked]="checked(kind)" (click)="typeToggled.emit(kind.id)">{{ kind.plural }}</ki-menu-item>
+          }
+        </ki-menu>
+      }
     </div>
-    @if (scopeHint(); as hint) { <span class="vv-meta">{{ hint }}</span> }
   }
-  <ki-checkbox [checked]="suggestions()" [controlled]="true" (ki-activate)="suggestionsToggled.emit()">{{ copy.suggestions }}</ki-checkbox>
-  @if (canRelate()) {
-    <ki-button class="new" variant="secondary" size="sm" (click)="newRelation.emit()">{{ copy.newRelation }}</ki-button>
-  }
+  <span class="suggestions">
+    <ki-switch size="sm" [checked]="suggestions()" [attr.aria-label]="copy.suggestions" (change)="suggestionsToggled.emit()"></ki-switch>
+    <span class="vv-meta">{{ copy.suggestionsShort }}</span>
+  </span>
 </div>

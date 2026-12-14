@@ -46,3 +46,8 @@ h2 {
   gap: var(--vv-s2);
   justify-content: flex-end;
 }
+
+/* A row of a group, unfolded under it. */
+.member {
+  padding-left: 16px;
+}

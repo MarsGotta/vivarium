@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Documento de la obra (Semilla)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="La obra / Semilla" acciones="ninguna" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" modo="raices" activo="semilla" hint-size="100%,820px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper);">
+      <div style="width: 100%; max-width: 640px; margin: 0 auto; padding: 36px 32px 0; box-sizing: content-box;">
+        <p class="vv-doc-eyebrow"><ki-icon name="sprout" aria-hidden="true"></ki-icon>La obra · Semilla<ki-tooltip label="Semilla (Zeed) · La idea de la que nace la obra: premisa, problema central y qué historia se quiere contar." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es la Semilla"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></p>
+        <h1 style="margin: 8px 0 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Semilla</h1>
+        <p class="vv-meta" style="margin: 8px 0 0;">Actualizada el 14 de noviembre · la lee la IA antes de proponer nada</p>
+
+        <div class="vv-prose" style="margin-top: 28px;">
+          <h2>Temporada 2: lo que has decidido</h2>
+          <p>Esta página fija la temporada 2 tal como la decidiste. Cuando otra página diga algo distinto, manda esta; lo que no está decidido entra como propuesta.</p>
+          <p><b>Título.</b> <i>Mírame otra vez</i>. Los papeles se invierten: ahora es Nora la que busca e Iris la que se protege.</p>
+          <p><b>El centro.</b> Nora e Iris marcan el ritmo. Hay una escena de las dos en cada capítulo, y solo se cuenta lo que ellas ven u oyen.</p>
+          <p style="margin: 0;"><b>La contradicción de Iris.</b> Quiere y no se fía. No lo supera hasta que perdona, y el perdón llega al ver que Nora ha cambiado de verdad.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dc-import name="BarraEstado" ia="listo" salud="ok" hint-size="100%,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

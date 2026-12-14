@@ -97,7 +97,7 @@ pub(crate) fn start(
         stop: stop.clone(),
         write,
     });
-    let tuning = agent.tuning(Duty::Chat);
+    let tuning = agent.tuning(Duty::Migration);
     review::spawn("vivarium-migration", stop, move |running, runtime| {
         let stage = match agent.claude() {
             Some(claude) => runtime.block_on(run(vivarium, (claude, &tuning), &scope, &audit)),

@@ -1,16 +1,23 @@
 <main class="timeline" [attr.aria-label]="label()">
   @if (view(); as data) {
-    <vv-timeline-bar [view]="data" [general]="general()" [groupOption]="groupOption()" (scope)="showScope($event)" />
+    <vv-timeline-bar [view]="data" [mode]="mode()" [general]="general()" [groupOption]="groupOption()" [meta]="meta()"
+      (scope)="showScope($event)" (modeChosen)="mode.set($event)" />
   }
-  @if (drawing(); as drawn) {
+  @if (mode() === 'story' && view(); as data) {
+    <vv-timeline-days [view]="data" [current]="focus()" (openPart)="openPart.emit($event)" (openRoot)="openRoot.emit($event)" />
+  } @else if (drawing(); as drawn) {
     @if (empty(); as kind) {
       <vv-timeline-empty [kind]="kind" />
     } @else {
-      <vv-timeline-canvas [drawing]="drawn" [general]="general()" [selection]="selection()" [current]="current()"
-        (picked)="selection.set($event)" (openPart)="openPart.emit($event)" (arranged)="arrange($event)" />
+      <div class="telling">
+        <h1>{{ copy.title }}</h1>
+        <p class="vv-meta intro">{{ copy.tellingIntro }}</p>
+        <vv-timeline-canvas [drawing]="drawn" [general]="general()" [selection]="selection()" [current]="focus()"
+          (picked)="selection.set($event)" (openPart)="openPart.emit($event)" (arranged)="arrange($event)" />
+        <vv-timeline-cards class="under" [view]="drawn.view" [current]="focus()" />
+      </div>
       <vv-timeline-detail [view]="drawn.view" [general]="general()" [selection]="selection()"
         (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" />
-      <vv-timeline-legend [threads]="drawn.unplanted" [withScenes]="drawn.scenes.length > 0" />
     }
   } @else if (timeline.error()) {
     <vv-timeline-empty kind="failed" (retry)="timeline.reload()" />

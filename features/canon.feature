@@ -57,8 +57,10 @@ Feature: Canon, queryable by who said what to whom
     When the author chooses it
     Then the original is archived byte for byte and a canon document is made of it, and going back removes the document
 
+  # Decided on 13 December: the December proposal (page 8, PropCanon) wins over the earlier boards, and it sets a transcript in the interface face.
   Scenario: canon-8 Match the canvas's visual language
-    Then Canon uses the canvas's paper, type and surfaces in light and dark, and every text keeps the 4.5:1 contrast
+    Then Canon uses the canvas's paper, type and surfaces in light and dark, as PropCanon draws them: a transcript's lines in the interface face at 14 px and the episode's heading in the prose face
+    And every text keeps the 4.5:1 contrast
 
   @assumed
   # Orchestrator choice under the owner report of 2026-12-12: a long transcript could not be scrolled, the open document was not marked and the left column was cut.

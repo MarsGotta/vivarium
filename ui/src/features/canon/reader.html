@@ -1,13 +1,4 @@
 <div class="reader">
-  <header class="head">
-    <div>
-      <h2>{{ view().document.title }}</h2>
-      <p class="vv-meta">{{ summary() }}</p>
-    </div>
-    <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="attribute.emit()">
-      <ki-icon slot="start" name="sparkles" />{{ busy() ? copy.attributing : copy.attribute }}
-    </ki-button>
-  </header>
   @if (attributeMessage()) { <p class="vv-meta note" role="status">{{ attributeMessage() }}</p> }
   @if (saveFailed()) { <p class="vv-meta note" role="status">{{ copy.saveFailed }}</p> }
   <div class="lines" #lines (scroll)="grow(lines)">
@@ -18,10 +9,14 @@
       } @else {
         <li class="row" [attr.id]="'canon-' + row.line.id" [class.focus]="focus() === row.line.id">
           <div class="line">
-            <span class="who" [class.unknown]="!row.line.speaker">{{ who(row.line) }}</span>
-            <span class="said">{{ row.line.text }}</span>
+            @if (row.line.speaker) {
+              <span class="who" [attr.data-ini]="ini(row.line.speaker)">{{ who(row.line) }}</span>
+            } @else {
+              <span><button type="button" class="who unknown" [attr.aria-label]="editLabel(row.line)" (click)="edit(row.line)">{{ who(row.line) }}</button></span>
+            }
+            <span class="said" [class.stage]="isStage(row.line)">{{ said(row.line) }}</span>
             <span class="tools">
-              <span class="anchor vv-meta">{{ row.line.id }}</span>
+              <span class="anchor vv-meta" [attr.aria-label]="lineLabel(row.line.id)">{{ number(row.line.id) }}</span>
               <ki-button variant="quaternary" size="xs" [attr.aria-label]="editLabel(row.line)" (click)="edit(row.line)">{{ copy.edit }}</ki-button>
             </span>
           </div>

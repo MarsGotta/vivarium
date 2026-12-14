@@ -1,21 +1,22 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, resource, untracked, viewChild } from '@angular/core';
-import { KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, type ComponentRef, ElementRef, ViewContainerRef, computed, effect, inject, resource, signal, untracked, viewChild } from '@angular/core';
+import { KiAlert, KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { MentionRow } from '../../engine/bindings';
+import type { Block, MentionRow } from '../../engine/bindings';
+import { replacedLine } from '../../rules/roots';
 import { Engine } from '../../engine/engine.service';
 import { CommentsStore } from '../../state/comments.store';
 import { WorkStore } from '../../state/work.store';
 import { ProseEditor } from '../../editor/prose-editor';
-import { EditableTitle } from '../../shared/editable-title';
 import { RootStore } from '../../state/root.store';
 import { RootDecision } from './root-decision';
+import { RootHead } from './root-head';
+import { RootConnections } from './root-connections';
+import { RootFieldProposals } from './root-field-proposals';
 import { RootFields } from './root-fields';
 import { RootAside } from './root-aside';
 import { RootMentions } from './root-mentions';
 import { RootTogether } from './root-together';
 import { ChatStore } from '../../state/chat.store';
-import { RootCanon } from './root-canon';
-import { RootContextChip } from './root-context-chip';
 import { FunctionStrip } from '../story';
 import { RootFill } from './root-fill';
 import { RootMalformed } from './root-malformed';
@@ -26,7 +27,7 @@ import { RootRetired } from './root-retired';
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EditableTitle, FunctionStrip, KiAlert, KiBadge, KiButton, KiIcon, KiIconButton, KiTooltip, RootAside, RootCanon, RootContextChip, RootDecision, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootTogether, RootProseHint, RootRetired],
+  imports: [FunctionStrip, RootHead, RootConnections, KiAlert, KiButton, RootAside, RootDecision, RootFieldProposals, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootProseHint, RootRetired],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })
@@ -57,29 +58,32 @@ export class RootPane {
         action: fill(single ? this.copy.formerReviewOne : this.copy.formerReview, { count }) }];
     });
   });
-  protected readonly actionsFor = computed(() => {
-    const summary = this.roots.draft() ? null : this.roots.view()?.summary;
-    return summary ? { id: summary.id, name: summary.name } : null;
+  protected readonly relation = computed(() => Boolean(this.roots.type()?.relation) && !this.roots.draft() && !this.roots.view()?.summary.malformed);
+  /** The data sheet at the top of the text is folded away while the card shows its values; the author may unfold it to edit it. */
+  protected readonly showSheet = signal(false);
+  protected readonly sheetFolded = computed(() => Boolean(this.roots.view()?.sheet) && !this.showSheet());
+  protected readonly sheetLabel = computed(() => (this.showSheet() ? this.copy.hideSheet : this.copy.showSheet));
+  private readonly rootId = computed(() => this.roots.view()?.summary.id);
+  private readonly sheetReset = effect(() => {
+    this.rootId();
+    untracked(() => this.showSheet.set(false));
   });
   protected readonly renamed = computed(() => Boolean(this.roots.view()?.summary.formerNames.length));
   protected readonly copy = es.roots;
-  protected readonly kit = computed(() => this.roots.kitName());
+  /** The connections column stands beside a saved root that is not a relationship: that one has its own two-person page. */
+  protected readonly rail = computed(() => {
+    const view = this.roots.draft() ? null : this.roots.view();
+    return view && !view.summary.malformed && !this.roots.type()?.relation ? view : null;
+  });
+  /** The root's own file and what it replaced, in words: said once, in the column or, on a relationship, under its history. */
+  protected readonly source = computed(() => {
+    const view = this.roots.view();
+    if (!view) return null;
+    const words = es.roots.connections;
+    return { file: view.summary.id, replaced: replacedLine(view.replaces, { ...words.original, replaces: words.replaces }) };
+  });
   private readonly prose = viewChild<ElementRef<HTMLElement>>('prose');
-  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
-  protected readonly eyebrow = computed(() => {
-    const type = this.roots.type()?.label ?? this.roots.view()?.summary.typeId;
-    if (!type) return this.copy.noType;
-    if (this.renamed()) return type;
-    return this.roots.draft() ? fill(this.copy.template, { type, kit: this.kit() }) : fill(this.copy.type, { type });
-  });
-  protected readonly badge = computed(() => {
-    if (this.roots.draft()) return this.copy.draft;
-    const status = this.roots.view()?.status;
-    if (status === 'stable') return this.copy.firm;
-    if (status === 'draft') return this.copy.draft;
-    if (status === 'deprecated') return this.copy.deprecated;
-    return status || null;
-  });
+  private readonly togetherOutlet = viewChild('togetherOutlet', { read: ViewContainerRef });
 
   constructor() {
     effect((cleanup) => {
@@ -94,11 +98,18 @@ export class RootPane {
         // A root's free text takes no comments yet: comments are anchored to branches.
         onSelection: () => undefined,
         onComment: () => undefined,
+        canonRuns: {
+          line: (lead, count) => fill(this.copy.canonRun, { lead, scenes: fill(count === 1 ? es.together.sceneOne : es.together.sceneMany, { count: String(count) }) }),
+          tip: this.copy.canonRunTip,
+          open: () => this.openCanon(),
+        },
       });
       editor.load(blocks);
       editor.setEditable(!untracked(this.roots.busy));
       this.roots.editor = editor;
+      const together = untracked(() => (this.relation() ? this.placeTogether(editor, blocks) : null));
       cleanup(() => {
+        together?.destroy();
         if (this.roots.editor === editor) this.roots.editor = null;
         editor.destroy();
       });
@@ -107,37 +118,30 @@ export class RootPane {
       const busy = this.roots.busy();
       this.roots.editor?.setEditable(!busy);
     });
-    effect(() => this.nameInput()?.nativeElement.focus());
   }
 
-  /** The tree's own «Renombrar» for a root: the same call, from the title of its page. */
-  protected readonly renameRoot = async (name: string): Promise<boolean> => {
-    const summary = this.roots.view()?.summary;
-    if (!summary) return false;
-    let renamed = false;
-    try {
-      await this.work.enterRoots(async () => {
-        await this.roots.rename(summary, name);
-        renamed = true;
-      });
-    } catch {
-      return false;
-    }
-    return renamed;
-  };
+  /**
+   * A relationship's page (PropRelacion): its scenes together stand right after its drawing, the first table of its text, and the
+   * rest of the text follows. They sit in the editor's page without being part of the text.
+   */
+  private placeTogether(editor: ProseEditor, blocks: readonly Block[]): ComponentRef<RootTogether> | null {
+    const outlet = this.togetherOutlet();
+    if (!outlet) return null;
+    const together = outlet.createComponent(RootTogether);
+    const drawing = blocks.find((block) => block.kind === 'rich' && block.node.type === 'table') ?? blocks[0];
+    editor.showAfter(together.location.nativeElement as HTMLElement, drawing?.id ?? null);
+    return together;
+  }
 
-  protected async create(event: Event): Promise<void> {
-    event.preventDefault();
-    await this.roots.create();
+  /** The canon, with the lines of the open root: where the scenes a run of links in its text names live. */
+  private openCanon(): void {
+    const summary = this.roots.view()?.summary;
+    if (summary) this.work.showInCanon(summary.id, summary.name);
   }
 
   protected openComments(row: MentionRow): void {
     const rootId = this.roots.view()?.summary.id;
     if (rootId) void this.comments.openFormerMention(row, rootId);
-  }
-
-  protected reactivate(id: string, revision: string): void {
-    void this.work.enterRoots(() => this.roots.reactivate({ id, revision }));
   }
 
   protected retry(): void {

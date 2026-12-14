@@ -21,12 +21,13 @@ export const COPY = {
   mark: 'Marcar como publicada',
   cancel: 'Cancelar',
   copy: 'Copiar el texto para publicar',
+  copyShort: 'Copiar para publicar',
   title: '¿Marcar la parte (II) como publicada?',
   body: 'Vivarium no publica por ti. Hazlo en Wattpad y vuelve aquí para marcarla.',
   reading: 'Unos 2 minutos de lectura',
   comments: 'Quedan 2 comentarios abiertos. No bloquean nada.',
   marking: 'Al marcarla',
-  nothingBlocks: 'Nada bloquea: tú decides cuándo está lista.',
+  nothingBlocks: 'Nada bloquea: publicas cuando quieras.',
   normThree: '3 avisos de norma: 2 rayas, 1 comillas',
   normTwo: '2 avisos de norma: 2 rayas',
   failed: 'No se ha podido guardar la parte (II). No se ha marcado como publicada.',
@@ -124,11 +125,34 @@ export async function openPart2(browser) {
 /** Presses the title bar's "Comprobar" and waits until the check panel says what it found. */
 export async function pressComprobar(browser) {
   await page(browser, 'click', COPY.check, 'titleBar');
-  return eventually(() => panelWords(browser), (words) => words.some((word) => /avisos? de norma|^Sin avisos de norma/.test(word)), {
+  return eventually(() => panelWords(browser), (words) => words.some((word) => /avisos? de norma|^Norma$/.test(word)), {
     timeout: 15_000,
     interval: 100,
     message: 'the check panel saying what the check found',
   });
+}
+
+/**
+ * Runs «Comprobar antes de publicar» from the macOS menu, as the author does on a published part, whose bar has no «Comprobar»
+ * since 13 December (PropBarra `publicada`), and waits for the check panel to say what it found.
+ */
+export async function checkFromMenu(browser) {
+  await browser.executeAsync((done) => {
+    window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'app-menu', payload: 'check' }).then(() => done(true), (error) => done(String(error)));
+  });
+  return eventually(() => panelWords(browser), (words) => words.some((word) => /avisos? de norma|^Norma$/.test(word)), {
+    timeout: 15_000,
+    interval: 100,
+    message: 'the check panel saying what the check found',
+  });
+}
+
+/** What the title bar and its «⋯» menu offer for the open part: the bar's words and the menu items on offer. */
+export async function barOffers(browser) {
+  const bar = (await page(browser, 'shownWords', 'titleBar')) ?? [];
+  const menu = await browser.execute(() => [...document.querySelectorAll('ki-menu[anchor="cycle-more"] ki-menu-item')]
+    .filter((item) => !item.hidden).map((item) => item.textContent.trim()));
+  return { bar, menu };
 }
 
 /** Every piece of text and label shown in the right-hand panel. */

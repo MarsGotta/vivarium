@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, computed, inject, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { RulesStore } from '../../state/rules.store';
@@ -11,9 +11,11 @@ import { SpaceStore } from '../../state/space.store';
   imports: [KiButton],
   templateUrl: './caps.html',
   styleUrl: './rules.css',
-  host: { class: 'vv-window', '(keydown.escape)': 'rules.hide()' },
+  host: { '[class.vv-window]': '!framed()', '[class.framed]': 'framed()', '(keydown.escape)': 'rules.hide()' },
 })
 export class CapsScreen {
+  /** Whether it stands in the centre of the workspace, with the lateral and the bar of the work. */
+  readonly framed = input(false);
   protected readonly rules = inject(RulesStore);
   private readonly space = inject(SpaceStore);
   protected readonly copy = es.caps;

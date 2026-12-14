@@ -33,8 +33,9 @@ async function check(browser) {
 test('decisions-1 · the author creates a decision from the Cuaderno, as a file of the notebook with the six fields', () => inDecisions(async ({ browser, space }) => {
   const before = authorFiles(space);
   await page(browser, 'click', 'Cuaderno', 'navigator');
-  await eventually(() => page(browser, 'find', 'Nueva entrada', 'editor'), (hits) => hits.length > 0, { message: 'the Cuaderno' });
-  await startEntry(browser, 'decision');
+  await page(browser, 'click', 'Decisiones', 'navigator');
+  await eventually(() => page(browser, 'find', 'Nueva entrada', 'titleBar'), (hits) => hits.length > 0, { message: 'the page of the decisions, with «Nueva entrada» in the bar' });
+  await startEntry(browser);
   await eventually(() => page(browser, 'find', 'Título de la entrada', 'editor'), (hits) => hits.length > 0, { message: 'the title field' });
   await editInput(browser, 'vv-notebook-new-entry input', 'La barca se hunde');
   await pressWhenReady(browser, 'Crear');

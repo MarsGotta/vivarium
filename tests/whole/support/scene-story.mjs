@@ -8,9 +8,9 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { FIXTURES, PART_2 } from './paths.mjs';
-import { languageApp, languageSpace, openPart } from './language.mjs';
+import { languageApp, languageSpace } from './language.mjs';
 import { pressComprobar, waitForResult } from './norm.mjs';
-import { eventually } from './ui.mjs';
+import { eventually, openBranch, openWork } from './ui.mjs';
 
 export { PART_2 };
 const STORY = path.join(FIXTURES, 'scene-story');
@@ -32,7 +32,16 @@ export function storySpace(t, { body = SCENES, extra = [] } = {}) {
 
 export async function storyApp(t, space, options, word = 'Nora llegó al muelle') {
   const app = await languageApp(t, space, options);
-  await openPart(app.browser, word);
+  await openWork(app.browser);
+  await openBranch(app.browser, 'Parte (II)');
+  // The part's words in their own order (scene-timeline-8 and the scene journeys only need the part open): the shown-text
+  // walk reads a paragraph's own words before the words its marks wrap («Nora», a root's name), so a phrase across a mark
+  // was found only while the marks were still loading, and the setup failed whenever they came first.
+  await eventually(
+    () => app.browser.execute(() => [...document.querySelectorAll('main .ProseMirror')].map((editor) => editor.textContent).join('\n')),
+    (text) => text.includes(word),
+    { message: `the words «${word}» of Parte (II)` },
+  );
   return app;
 }
 

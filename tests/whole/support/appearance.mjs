@@ -5,8 +5,8 @@ import { bytes } from './space.mjs';
 import { eventually, expandAll, openBranch, openWork, page } from './ui.mjs';
 
 export const FRIDAY = '2031-12-12';
-export const HEADER_DATE = 'Prevista: vie 12 dic';
-export const LIBRARY_DATE = 'Próxima entrega prevista: viernes 12 de diciembre';
+export const HEADER_DATE = 'Prevista vie 12 dic';
+export const LIBRARY_DATE = 'Próxima entrega prevista: vie 12 dic';
 export const SETTINGS_FILE = '.vivarium/space.json';
 export const THEMES = ['Claro', 'Oscuro', 'Como el sistema'];
 

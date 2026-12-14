@@ -7,16 +7,17 @@ Feature: Settings: which model does each task, how the text looks, the author sp
     Given the prepared author space "fixtures/tidewater-space" with the work "Tidewater" as write-next-part describes it
     And the space is a git repository with no uncommitted changes
 
-  Rule: Each task has a model, Claude by default, and only connected models are offered
+  Rule: Each task has a model and an effort, kept in one place, Claude by default, and only connected models are offered
 
     @brief:settings-and-usage-limit @id:settings-1
-    Scenario: Settings shows which model does each task (P15)
+    Scenario: Settings shows which model does each task (P15; «Una sola fuente», 13 December)
       Given Claude is connected and Codex is not installed
       When the author opens Settings and chooses "Modelos y salud"
-      Then Settings lists "Chat", "Borrador", "Revisión", "Consistencia", "Cierre de ciclo" and "Migración" as Ajustes.dc.html draws them
-      And every task shows Claude
-      And the only model each task offers is Claude
-      And "Modelos y salud" also holds "Pulir mi voz" and "Salud del proyecto", the checks of every tree, as Ajustes.dc.html draws them
+      Then «Qué modelo hace cada tarea» lists "Chat", "Borrador", "Revisión", "Consistencia", "Cierre de ciclo", "Migración", "Comprobar quién está" and "Tareas de fondo", one row each with its model and its effort, as Ajustes.dc.html draws them
+      And every task is on its default, which runs Claude
+      And each task offers Claude and its models, and nothing of Codex
+      And there is no other section with the models of the tasks
+      And "Modelos y salud" also holds the second reading and "Salud del proyecto", the checks of every tree, as Ajustes.dc.html draws them
       And the sections shown are "Conexiones", "Modelos y salud", "Dictado", "Ortografía", "Apariencia" and "Espacio de autoría", with their panels as AjustesSecciones.dc.html and its dark twin draw them, in the light and dark appearances
       And "Conexiones" lists Claude, Codex once it is installed, and the local dictation model
       And nothing is drawn for Codex while it is not installed
@@ -25,14 +26,15 @@ Feature: Settings: which model does each task, how the text looks, the author sp
     Scenario: With Codex connected, consistency goes to Codex by default and the choice is kept through the store (P15)
       Given Claude and Codex are both connected
       When the author opens Settings and chooses "Modelos y salud"
-      Then every task shows Claude except "Consistencia", which shows Codex
-      And "Chat", "Borrador", "Revisión" and "Consistencia" offer Claude and Codex, the runs Vivarium starts Codex for (owner decision of 2026-12-11)
+      Then every task is on its default, and the default of "Consistencia" is Codex
+      And "Chat", "Borrador", "Revisión", "Consistencia", "Comprobar quién está" and "Tareas de fondo" offer Codex, the runs Vivarium starts Codex for (owner decision of 2026-12-11)
       And "Cierre de ciclo" and "Migración" offer Claude alone
       When the author chooses Codex for "Revisión"
-      Then the space's settings file holds "review": "codex" under "models", written through the store
+      Then the space's agent settings hold "review": {"model": "codex"} under "models", written through the store, the file every run reads
       And every other byte of the space is as it was
       And after reopening the app "Revisión" still shows Codex
       But when Codex is no longer connected, a task whose saved model is Codex shows Claude
+      And the models a space kept in ".vivarium/space.json" before move to its agent settings once, where they name none, and the runs keep them
 
   Rule: Every agent run uses the model chosen for its task
 

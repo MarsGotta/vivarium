@@ -4,7 +4,7 @@ mod maps;
 pub use maps::{
     EdgeEnd, EdgeOrigin, EdgeOriginKind, KnowledgeFact, MapEdge, MapEdgeDetail, MapEdgeKind,
     MapFact, MapGroup, MapKnowledge, MapNode, MapView, Placement, RootKnowledge, ThreadState,
-    Timeline, TimelineEvent, TimelinePart, TimelineThread,
+    Timeline, TimelineEpisode, TimelineEvent, TimelinePart, TimelineThread,
 };
 pub(crate) use maps::{alias_lines, known_lines, read_edge};
 pub(crate) use maps::{
@@ -16,11 +16,11 @@ mod metrics;
 mod together;
 
 pub(crate) use health::HealthIndex;
-pub(crate) use health::WORK_FILES;
 pub use health::{ConnectionProblem, HealthFinding, live_findings};
+pub(crate) use health::{KEPT_ALIASES, WORK_FILES};
 pub use metrics::{
-    CraftRow, FlatStretch, IndexedCraft, MetricType, MetricsDraft, Presence, RepeatedWord,
-    RootMetrics, RootPair, WorkMetrics,
+    CraftRow, FlatStretch, GroupSpan, IndexedCraft, MetricType, MetricsDraft, Presence,
+    RepeatedWord, RootMetrics, RootPair, WorkMetrics,
 };
 pub(crate) use together::{Pairs, PresentIn, Relation};
 pub use together::{

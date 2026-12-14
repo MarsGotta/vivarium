@@ -1,21 +1,25 @@
 @let item = entry();
 <button type="button" class="entry-open" [attr.aria-expanded]="open()" [attr.data-entry]="item.id" (click)="toggle()">
   <span class="entry-line">
-    <span class="entry-title">{{ item.title }}</span>
+    <span class="entry-title">{{ titleLine() }}</span>
     @if (stateLabel(); as label) {
-      <ki-badge size="xs" [tone]="item.retired ? 'neutral' : 'success'">{{ label }}</ki-badge>
+      <vv-notebook-standing [label]="label" [standing]="standing()" [retired]="item.retired" />
     }
   </span>
-  @if (summary(); as line) {
-    <span class="vv-meta">{{ line }}</span>
+  @if (pendingLine(); as line) {
+    <span class="entry-gist" data-pending-line>{{ line }}</span>
   }
   @if (gist(); as line) {
     <span class="entry-gist">{{ line }}</span>
   }
 </button>
+@if (summary() || links()) {
+  <div class="vv-meta entry-meta">{{ metaLead() }}@if (links()) {<button type="button" class="link" [attr.aria-label]="goToLabel()" (click)="goToSentence()">{{ goToText() }}</button><span aria-hidden="true"> · </span><button type="button" class="link" [attr.aria-label]="noLongerLabel()" [disabled]="store.busy()" (click)="retire()">{{ standingCopy.noLonger }}</button>}</div>
+}
 @if (open()) {
   <div class="entry-form">
     <vv-notebook-notices [legacy]="item.legacy" (discarded)="discard()" />
+    <p class="vv-meta" [hidden]="!item.origin">{{ copy.origin }}</p>
     <dl class="fields">
       <dt>{{ copy.title }}</dt>
       <dd><input [attr.aria-label]="copy.title" [value]="title()" (input)="title.set(read($event))" spellcheck="false" autocorrect="off" autocapitalize="off" /></dd>

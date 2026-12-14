@@ -13,8 +13,8 @@ import { eventually, page } from '../support/ui.mjs';
 
 function measure() {
   const panel = document.querySelector('aside[aria-label="Panel"]');
-  const strip = panel.querySelector('ki-tabs');
-  const tabs = [...strip.querySelectorAll('ki-tab')].filter((tab) => getComputedStyle(tab).visibility === 'visible');
+  const strip = panel.querySelector('.vv-tab-line');
+  const tabs = [...strip.querySelectorAll('a')].filter((tab) => getComputedStyle(tab).visibility === 'visible');
   const marks = [...document.querySelectorAll('main .vv-leaf')];
   const badge = [...panel.querySelectorAll('ki-badge')].find((item) => item.textContent.trim() === 'Norma');
   const card = badge.parentElement.parentElement;
@@ -83,11 +83,11 @@ for (const [appearance, artboard, states] of [
       assert.ok(Math.abs(actual.height - expected.height) <= 1, 'panel height');
       // Comments-8 and versions-3 share the three drawn tab positions.
       // Corrected for the owner decision of 2026-12-12 (Preparar is a tab after the drawn ones, @assumed).
-      assert.deepEqual(actual.tabs.map(({ name }) => name).filter((name) => name !== 'Preparar'), expected.tabs.map(({ name }) => name), 'tab order');
+      assert.deepEqual(actual.tabs.map(({ name }) => name.replace(/\d+$/, '')).filter((name) => name !== 'Preparar'), expected.tabs.map(({ name }) => name.replace(/\d+$/, '')), 'tab order');
       for (const [index, tab] of actual.tabs.filter(({ name }) => name !== 'Preparar').entries()) {
         assert.equal(tab.disabled, false, `${tab.name} is enabled`);
         assert.ok(Math.abs(tab.left - expected.tabs[index].left) <= 1, `${tab.name} left edge`);
-        assert.ok(Math.abs(tab.width - expected.tabs[index].width) <= 1, `${tab.name} width`);
+        assert.ok(Math.abs(tab.width - expected.tabs[index].width) <= 1, `${tab.name} width ${tab.width} vs ${expected.tabs[index].width}`);
       }
       for (const key of ['panel', 'strip', 'card', 'diff', 'marks']) assert.deepEqual(actual[key], expected[key], key);
       await page(app.browser, 'click', '1 comentario suelto: su fragmento ya no está', 'panel');

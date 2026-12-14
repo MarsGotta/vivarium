@@ -1,22 +1,28 @@
-// gdd:notebook-1 notebook-2 notebook-3 notebook-4 notebook-5
+// gdd:notebook-1 notebook-2 notebook-3 notebook-4 notebook-5 (the pages of Decisiones and Revisiones, the filter by state, «Por llevar al texto» and «Nueva entrada» in the bar: the design round of 13 December)
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { waitForResult, pressComprobar } from '../support/norm.mjs';
-import { authorFiles, choose, pressWhenReady, startEntry, DECISION, inNotebook, LEGACY, mainText, openEntry, openNotebook, WORK } from '../support/notebook.mjs';
-import { editInput } from '../support/roots.mjs';
+import { authorFiles, choose, pressWhenReady, startEntry, DECISION, inNotebook, LEGACY, mainText, openEntry, openNotebook, pageTitle, WORK } from '../support/notebook.mjs';
+import { openerEnv, openerRequests } from '../support/opener.mjs';
+import { editInput, unfoldRootTypes } from '../support/roots.mjs';
 import { snapshotDiff, text } from '../support/space.mjs';
-import { eventually, openBranch, page } from '../support/ui.mjs';
+import { eventually, openBranch, page, openView } from '../support/ui.mjs';
 
-test('notebook-1 · the Cuaderno opens after the documents and shows decisions, revisions and who knows what, and browsing writes nothing', () => inNotebook(async ({ browser, space }) => {
+test('notebook-1 · the Cuaderno mode of the lateral opens the pages of decisions and revisions, and browsing writes nothing', () => inNotebook(async ({ browser, space }) => {
   const before = authorFiles(space);
-  const rows = await browser.execute(() => [...document.querySelectorAll('vv-navigator-documents [data-document]')].map((row) => row.getAttribute('data-document')));
-  assert.equal(rows.at(-1), 'notebook', 'the Cuaderno is the last of the fixed documents');
-  const shown = await openNotebook(browser);
-  for (const heading of ['Decisiones', 'Revisiones', 'Quién sabe qué']) assert.ok(shown.includes(heading), heading);
-  for (const entry of ['Nora ya no cuenta barcas', 'El faro se apaga', 'Parte (I) rehecha por densidad', 'Iris no sabe de las cartas', 'Las cartas']) assert.ok(shown.includes(entry), entry);
-  assert.match(shown, /Lo saben: Nora/);
+  await page(browser, 'click', 'Cuaderno', 'navigator');
+  const rows = await browser.execute(() => [...document.querySelectorAll('nav[aria-label="Navegador del árbol"] [data-document]')].map((row) => row.getAttribute('data-document')));
+  assert.ok(rows.includes('notebook') && rows.includes('reviews'), 'the Cuaderno mode of the lateral has a row for each page');
+  const decisions = await openNotebook(browser, 'Decisiones');
+  for (const entry of ['Nora ya no cuenta barcas', 'El faro se apaga']) assert.ok(decisions.includes(entry), entry);
+  const revisions = await openNotebook(browser, 'Revisiones');
+  assert.ok(revisions.includes('Parte (I) rehecha por densidad'));
+  // Who knows what moved to Raíces, computed from the secrets: the notebook no longer lists it.
+  assert.ok(!decisions.includes('Quién sabe qué') && !revisions.includes('Quién sabe qué'), 'no section of who knows what in the notebook');
+  await openNotebook(browser, 'Decisiones');
   await openEntry(browser, 'Nora ya no cuenta barcas');
   const decision = await mainText(browser);
   for (const label of ['Lo que vale ahora', 'Lo que sustituyó', 'Frases retiradas', 'Fecha', 'Estado']) assert.ok(decision.includes(label), label);
@@ -29,8 +35,8 @@ test('notebook-1 · the Cuaderno opens after the documents and shows decisions, 
 }));
 
 test('notebook-2 · a new revision linked to a part is a file under notebook/revisions and opens the part', () => inNotebook(async ({ browser, space }) => {
-  await openNotebook(browser);
-  await startEntry(browser, 'revision');
+  await openNotebook(browser, 'Revisiones');
+  await startEntry(browser);
   await eventually(() => page(browser, 'find', 'Título de la entrada', 'editor'), (hits) => hits.length > 0, { message: 'the new entry form' });
   await editInput(browser, 'vv-notebook-new-entry input', '7 (II) rehecha por densidad');
   await choose(browser, 'Parte a la que se refiere', 'branches/ep3-harvest-festival/ch-05-iris/part-2.md');
@@ -47,10 +53,13 @@ test('notebook-2 · a new revision linked to a part is a file under notebook/rev
 
 test('notebook-3 · decisions are not roots: the list of Raíces and the table of metrics leave them out', () => inNotebook(async ({ browser }) => {
   await page(browser, 'click', 'Raíces', 'navigator');
-  const words = await eventually(() => page(browser, 'shownWords', 'navigator'), (list) => list.includes('Nora'), { message: 'the roots' });
+  await eventually(() => page(browser, 'shownWords', 'navigator'), (list) => list.includes('Nora'), { message: 'the roots' });
+  // Corrected for S37 of the second review: the lateral opens with the people and their ties; every type is opened to read them all.
+  await unfoldRootTypes(browser);
+  const words = await page(browser, 'shownWords', 'navigator');
   for (const decision of ['Nora ya no cuenta barcas', 'El faro se apaga', 'Decisiones', 'Decisión']) assert.ok(!words.some((word) => word.includes(decision)), decision);
   assert.ok(words.some((word) => word.includes('Las cartas')), 'a secret is still a root');
-  await page(browser, 'click', 'Métricas', 'titleBar');
+  await openView(browser, 'Métricas');
   const metrics = await eventually(() => browser.execute(() => document.querySelector('vv-metrics-pane')?.innerText ?? ''), (shown) => shown.includes('Menciones por nombre y alias') && shown.includes('Nora'), { message: 'the metrics with the roots' });
   assert.ok(!metrics.includes('El faro se apaga') && !metrics.includes('Decisión'));
   assert.ok(metrics.includes('Nora'));
@@ -82,7 +91,7 @@ test('notebook-5 · editing a decision saves it in its own file and keeps what t
   await eventually(() => browser.execute(() => document.querySelectorAll('vv-notebook-entry [data-phrase]').length), (count) => count === 2, { message: 'the second chip' });
   await pressWhenReady(browser, 'Guardar');
   const source = await eventually(() => text(space, DECISION), (saved) => saved.includes('cuenta las barcas'), { message: 'the phrase saved' });
-  assert.match(source, /  - "contaba las barcas amarradas"/);
+  assert.match(source, /  - "?contaba las barcas amarradas"?/);
   assert.match(source, /x-vivarium-state: decidida/);
   assert.equal(readFileSync(path.join(space, DECISION), 'utf8'), source);
 }));
@@ -97,17 +106,114 @@ test('notebook-6 · a closed entry shows a whole short title, no source path, no
   writeFileSync(path.join(folder, 'old-cut.md'), entry(old, 'x-vivarium-decided-on: "2026-12-13"\n', `${reason}\n\nTraída de la lista de frases retiradas «fanfic/.continuidad/retirado.yml».`));
   // What the bring-in writes now: a short title, the origin as a field and no day because the list had none.
   writeFileSync(path.join(folder, 'new-whole.md'), entry('Elise ya no pide cambiar de pareja', 'x-vivarium-origin: "fanfic/.continuidad/retirado.yml"\n', ''));
-  const cards = async () => browser.execute(() => Object.fromEntries([...document.querySelectorAll('vv-notebook-entry')].map((card) => [card.querySelector('.entry-title')?.textContent?.trim(), card.querySelector('.entry-open')?.innerText.replace(/\s+/g, ' ').trim()])));
+  const cards = async () => browser.execute(() => Object.fromEntries([...document.querySelectorAll('vv-notebook-entry')].map((card) => [card.querySelector('.entry-title')?.textContent?.trim(), card.innerText.replace(/\s+/g, ' ').trim()])));
   await openNotebook(browser);
   const shown = await eventually(cards, (found) => Object.keys(found).some((title) => title.startsWith('Los interludios')) && 'Elise ya no pide cambiar de pareja' in found, { message: 'the two entries' });
+  // The design reviews of December (R42, S9; PropCuaderno): a title an older bring-in cut is the first clause of the text,
+  // whole, and the description goes on from there without saying the title again or starting with an ellipsis.
   const tidied = Object.keys(shown).find((title) => title.startsWith('Los interludios'));
-  assert.equal(tidied, 'Los interludios pasan a ser partes numeradas: ahora es 12 (IV)…', 'a title cut mid-word shows a word-boundary ellipsis');
+  assert.equal(tidied, 'Los interludios pasan a ser partes numeradas', 'a title cut mid-word becomes the first clause of its text');
   assert.ok(!shown[tidied].includes('retirado.yml') && !shown[tidied].includes('Traída'), shown[tidied]);
-  assert.match(shown[tidied], /2026-12-13/);
-  assert.ok(shown[tidied].includes('…contada por Anya'), `the text goes on where the title stopped: ${shown[tidied]}`);
+  assert.match(shown[tidied], /13 dic/, 'the day is short and in Spanish');
+  assert.ok(shown[tidied].includes('Ahora es 12 (IV), contada por Anya'), `the description goes on where the title stops: ${shown[tidied]}`);
+  assert.equal(shown[tidied].split('Los interludios pasan a ser partes numeradas').length, 2, `the title is not said twice: ${shown[tidied]}`);
+  assert.ok(!/(^|\s)…/.test(shown[tidied]), `no line starts with an ellipsis: ${shown[tidied]}`);
   const fresh = shown['Elise ya no pide cambiar de pareja'];
-  assert.match(fresh, /De tu lista de frases retiradas/, 'the origin is shown in Spanish');
   assert.ok(!fresh.includes('retirado.yml'), fresh);
   assert.ok(!/Sin fecha|undefined|null|—|\d{4}-\d{2}-\d{2}/.test(fresh), `an undated entry shows no day: ${fresh}`);
   assert.equal(fresh.split('Elise ya no pide cambiar de pareja').length, 2, 'the title is not said twice');
+  // Where it came from is told in Spanish once the entry is open, never as a path.
+  await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry .entry-open')].find((open) => open.textContent.includes('Elise ya no pide cambiar de pareja')).click());
+  const open = await eventually(cards, (found) => /De tu lista de frases retiradas/.test(found['Elise ya no pide cambiar de pareja'] ?? ''), { message: 'the origin of the open entry' });
+  assert.ok(!open['Elise ya no pide cambiar de pareja'].includes('retirado.yml'), open['Elise ya no pide cambiar de pareja']);
+}));
+
+/** The filters of the decisions as the page shows them: their words and which one is pressed. */
+const filters = (browser) => browser.execute(() => [...document.querySelectorAll('main [data-filter]')].map((chip) => `${chip.textContent.trim()}${chip.getAttribute('aria-pressed') === 'true' ? ' ✓' : ''}`));
+const titles = (browser) => browser.execute(() => [...document.querySelectorAll('vv-notebook-entry .entry-title')].map((title) => title.textContent.trim()));
+
+test('notebook-7 · the page of the decisions says where each stands, searches the whole work for what was retired and filters by state', () => inNotebook(async ({ browser, space }) => {
+  const before = authorFiles(space);
+  const shown = await openNotebook(browser);
+  assert.ok(shown.includes('Lo que decidiste y la versión que sustituyó. Vivarium busca en toda la obra las frases que retiraste.'), 'the intro is the drawing\'s');
+  assert.ok(!shown.includes('Revisiones') && !shown.includes('Quién sabe qué'), 'the page is about decisions alone');
+  await eventually(() => filters(browser), (chips) => chips.join('|') === 'Todas · 2 ✓|Por llevar al texto · 1|Decididas · 1|Retiradas · 0', { message: 'the filters, once the work was searched' });
+  const pending = await eventually(() => browser.execute(() => document.querySelector('vv-notebook-entry [data-standing="pending"]')?.closest('li')?.innerText.replace(/\s+/g, ' ').trim() ?? ''), Boolean, { message: 'the decision that waits for the text' });
+  assert.match(pending, /^Nora ya no cuenta barcas Por llevar al texto/);
+  assert.match(pending, /Lo anterior sigue en 5 \(II\), párrafo \d+/, 'it says where, naming the part in short as PropCuaderno does («8 (I)»)');
+  assert.match(pending, /afecta a 5 \(II\) · Ir a la frase · Ya no aplica/, 'the meta line names the part in short and ends with the two links (PropCuaderno)');
+  assert.match(pending, /Ir a la frase/);
+  assert.match(pending, /Ya no aplica/);
+  assert.match(await browser.execute(() => document.querySelector('vv-notebook-entry [data-standing="decided"]')?.textContent.trim() ?? ''), /^Decidida$/, 'the other one is decided');
+  await page(browser, 'click', 'Por llevar al texto · 1', 'editor');
+  assert.deepEqual(await eventually(() => titles(browser), (list) => list.length === 1, { message: 'only what waits' }), ['Nora ya no cuenta barcas']);
+  await page(browser, 'click', 'Decididas · 1', 'editor');
+  assert.deepEqual(await eventually(() => titles(browser), (list) => list.length === 1 && list[0] === 'El faro se apaga', { message: 'only what is decided' }), ['El faro se apaga']);
+  await page(browser, 'click', 'Retiradas · 0', 'editor');
+  await eventually(() => mainText(browser), (text) => text.includes('Ninguna decisión está en este estado.'), { message: 'the calm empty filter' });
+  assert.equal(snapshotDiff(before, authorFiles(space)), '', 'looking and filtering write nothing');
+}));
+
+test('notebook-8 · «Ir a la frase» opens the part that still tells the old version, and «Ya no aplica» retires the decision and nothing else', () => inNotebook(async ({ browser, space }) => {
+  await openNotebook(browser);
+  await eventually(() => page(browser, 'find', 'Ir a la frase', 'editor'), (hits) => hits.length > 0, { message: 'the link to the sentence' });
+  await page(browser, 'click', 'Ir a la frase', 'editor');
+  await eventually(() => page(browser, 'shownText', 'editor'), (words) => words.includes('El muelle olía a sal'), { message: 'part 2 open' });
+  await openNotebook(browser);
+  await eventually(() => page(browser, 'find', 'Ya no aplica', 'editor'), (hits) => hits.length > 0, { message: 'the second link' });
+  const before = authorFiles(space);
+  await page(browser, 'click', 'Ya no aplica', 'editor');
+  const source = await eventually(() => text(space, DECISION), (saved) => /x-vivarium-state: "?retirada"?/.test(saved), { message: 'the decision retired' });
+  assert.match(source, /  - "?contaba las barcas amarradas"?/, 'its phrases stay');
+  const after = authorFiles(space);
+  const changed = Object.keys(after).filter((name) => after[name] !== before[name]);
+  assert.deepEqual(changed, [DECISION], 'only the decision changed');
+  await eventually(() => filters(browser), (chips) => chips.join('|') === 'Todas · 2 ✓|Por llevar al texto · 0|Decididas · 1|Retiradas · 1', { message: 'the filters after it' });
+  const row = await browser.execute(() => document.querySelector('vv-notebook-entry [data-standing="retired"]')?.textContent.trim() ?? '');
+  assert.equal(row, 'Retirada');
+}));
+
+// A phrase can be still told in a file the window cannot open, such as an episode's notes: the button that would do nothing
+// there is «Mostrar en el Finder» instead, as in Salud (the engine finds the file in the tree; no path is built in the window).
+test('notebook-8 · a phrase still told only in an episode\'s notes offers «Mostrar en el Finder», which asks the Mac to show that file', async () => {
+  const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-opener-')));
+  const env = openerEnv(home);
+  const NOTES = `${WORK}/branches/ep3-harvest-festival/notes.md`;
+  try {
+    await inNotebook(async ({ browser, space }) => {
+      writeFileSync(path.join(space, NOTES), 'Notas del episodio.\n\nIris guardaba la marea de los martes en un cuaderno.\n');
+      writeFileSync(path.join(space, WORK, 'notebook/decisions/la-marea.md'), '---\ntype: Decision\ntitle: La marea ya no se apunta\nx-vivarium-decided-on: "2026-12-12"\nx-vivarium-retired-phrases:\n  - la marea de los martes\nx-vivarium-state: decidida\n---\n\nIris ya no apunta las mareas.\n');
+      const before = authorFiles(space);
+      await openNotebook(browser);
+      const row = () => browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.textContent.includes('La marea ya no se apunta'))?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+      const shown = await eventually(row, (text) => text.includes('Mostrar en el Finder'), { message: 'the pending decision told in the notes' });
+      assert.match(shown, /Por llevar al texto/);
+      assert.match(shown, /las notas de/, `the notes are named by their episode: ${shown}`);
+      assert.ok(!shown.includes('Ir a la frase'), `no button that would do nothing: ${shown}`);
+      await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.textContent.includes('La marea ya no se apunta'))
+        .querySelector('.entry-meta .link').click());
+      const requests = await eventually(() => openerRequests(env), (list) => list.length > 0, { message: 'the request to the Mac' });
+      assert.deepEqual(requests, [{ kind: 'reveal', target: realpathSync(path.join(space, NOTES)) }]);
+      assert.equal(snapshotDiff(before, authorFiles(space)), '', 'showing the file writes nothing');
+    }, { env });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('notebook-9 · the page of the revisions has its own lateral row, its own bar with «Nueva entrada» and none of the decisions', () => inNotebook(async ({ browser }) => {
+  const shown = await openNotebook(browser, 'Revisiones');
+  assert.ok(shown.includes('Una nota con fecha sobre una parte: qué rehiciste y por qué.'));
+  assert.ok(shown.includes('Parte (I) rehecha por densidad'));
+  assert.ok(!shown.includes('Nora ya no cuenta barcas') && !shown.includes('Por llevar al texto'), 'no decisions here');
+  assert.equal((await browser.execute(() => document.querySelectorAll('main [data-filter]').length)), 0, 'no filter by state on the revisions');
+  assert.equal((await page(browser, 'find', 'Nueva entrada', 'titleBar')).length, 1, 'the bar offers «Nueva entrada»');
+  const marked = await browser.execute(() => [...document.querySelectorAll('nav[aria-label="Navegador del árbol"] [aria-current="page"]')].map((row) => row.textContent.trim()));
+  assert.ok(marked.includes('Revisiones') && !marked.includes('Decisiones'), `the lateral marks Revisiones: ${marked}`);
+  const trail = await browser.execute(() => [...document.querySelectorAll('header .trail .level')].map((level) => level.textContent.trim()));
+  assert.deepEqual(trail.slice(-2), ['Cuaderno', 'Revisiones'], 'the trail names the Cuaderno and the page');
+  assert.equal(await pageTitle(browser), 'Revisiones');
+  await page(browser, 'click', 'Decisiones', 'navigator');
+  await eventually(() => pageTitle(browser), (title) => title === 'Decisiones', { message: 'the other page' });
+  assert.equal((await page(browser, 'find', 'Nueva entrada', 'titleBar')).length, 1);
 }));

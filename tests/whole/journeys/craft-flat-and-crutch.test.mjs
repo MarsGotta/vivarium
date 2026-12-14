@@ -78,7 +78,8 @@ test('craft-crutch-2 · watched words are counted whole, ignoring accents and ca
   await pressComprobar(browser);
   await waitForResult(browser);
   const checked = await eventually(() => browser.execute(() => document.querySelector('vv-craft-card')?.innerText.replace(/\s+/g, ' ')), Boolean);
-  assert.match(checked, /Se repite «todavía» ×2 «de repente» ×2/);
+  // R75 of the design review (PropComprobar): one line under the rhythm, «Diálogo … · lo que más repites: …».
+  assert.match(checked, /lo que más repites: «todavía» ×2, «de repente» ×2/);
   assert.doesNotMatch(checked, /«mirar»/);
   await page(browser, 'click', 'Ver más');
   await eventually(() => row(browser, 'Parte (II)'), (text) => text?.includes('«todavía» ×2, «de repente» ×2'), { message: 'the part row counting the watched words' });

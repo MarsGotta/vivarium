@@ -11,7 +11,7 @@ ki-dialog {
   --ki-dialog-bg-image: none;
   --ki-dialog-border: none;
   --ki-dialog-shadow: 0 24px 64px -16px rgba(var(--vv-shadow-rgb), 0.4);
-  --ki-dialog-backdrop-bg: rgba(var(--vv-scrim-rgb), 0.32);
+  --ki-dialog-backdrop-bg: var(--vv-veil);
   --ki-dialog-backdrop-filter: none;
   --ki-dialog-divider-width: 0;
   --ki-dialog-heading-font-family: var(--vv-font-prose);

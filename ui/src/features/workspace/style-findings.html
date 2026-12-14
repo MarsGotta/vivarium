@@ -1,12 +1,15 @@
-@if (lines().length) {
+@if (shown().length) {
   <div class="findings">
     <span class="vv-meta heading">{{ copy.heading }}</span>
-    @for (line of lines(); track $index) {
+    @for (line of shown(); track $index) {
       <div class="finding">
         <span>{{ line.text }}@if (line.place) { <span class="vv-meta"> · {{ line.place }}</span> }</span>
         @if (line.quote) { <span class="quote">{{ line.quote }}</span> }
         @if (line.note) { <span class="vv-meta">{{ line.note }}</span> }
       </div>
+    }
+    @if (more(); as rest) {
+      <span class="vv-meta">{{ rest }}</span>
     }
   </div>
 }

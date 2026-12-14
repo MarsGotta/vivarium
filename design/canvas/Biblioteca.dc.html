@@ -15,82 +15,52 @@
 <style>body{margin:0;background:var(--vv-window)}a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}</style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <header style="min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 12px 0 18px;">
-    <div class="vv-lights" aria-hidden="true" style="margin-right: 16px;"><span></span><span></span><span></span></div>
+  <header style="display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 14px 0 18px;">
+    <div class="vv-lights" aria-hidden="true" style="margin-right: 18px;"><span></span><span></span><span></span></div>
     <span style="font-size: 13px; font-weight: 600;">Biblioteca</span>
-    <div style="flex: 1 1 auto;"></div>
+    <span style="flex: 1 1 auto;"></span>
     <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="feather"></ki-icon>Tu voz</ki-button>
-    <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="notebook-pen"></ki-icon>Guía de práctica</ki-button>
-    <ki-icon-button variant="quaternary" size="sm" label="Ajustes" href="Ajustes.dc.html"><ki-icon name="settings"></ki-icon></ki-icon-button>
+    <ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="book-marked"></ki-icon>Guía de práctica</ki-button>
+    <ki-button variant="quaternary" size="sm" href="Ajustes.dc.html"><ki-icon slot="start" name="settings"></ki-icon>Ajustes</ki-button>
   </header>
-
-  <main style="flex: 1 1 auto; border-top: 1px solid var(--vv-line); background: var(--vv-paper); display: flex; justify-content: center; padding: 56px 24px 64px;">
-    <div style="width: 100%; max-width: 1040px; display: flex; flex-direction: column; gap: 32px;">
-      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
-        <div style="display: flex; flex-direction: column; gap: 6px;">
+  <main style="flex: 1 1 auto; border-top: 1px solid var(--vv-line); background: var(--vv-paper);">
+    <div style="max-width: 1040px; margin: 0 auto; padding: 44px 40px 40px;">
+      <div style="display: flex; align-items: flex-end; gap: 16px;">
+        <div>
           <p class="vv-eyebrow">Espacio de autoría</p>
-          <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 36px; line-height: 44px; font-weight: 500; letter-spacing: -0.015em;">Lía Montero</h1>
+          <h1 style="margin: 6px 0 0; font-family: var(--vv-font-prose); font-size: 34px; line-height: 42px; font-weight: 500;">Rio Barrera</h1>
         </div>
-        <div style="display: flex; gap: 8px;">
-          <ki-button variant="secondary" size="sm">Traer un árbol existente</ki-button>
-          <ki-button variant="primary" size="sm"><ki-icon slot="start" name="plus"></ki-icon>Nuevo árbol</ki-button>
-        </div>
+        <ki-button variant="secondary" size="md" style="margin-left: auto;"><ki-icon slot="start" name="plus"></ki-icon>Nuevo árbol</ki-button>
       </div>
 
-      <ki-alert tone="info" heading="«Tidewater» cambió fuera de Vivarium">Dos archivos de la biblia se editaron con otro programa. Ya están releídos y guardados en una versión.</ki-alert>
-
-      <div style="display: flex; align-items: center; gap: 4px; margin-bottom: -16px;"><h2 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--vv-ink-2);">Tus árboles</h2><ki-tooltip label="Árbol (Tree) · La obra entera: una carpeta dentro de tu espacio de autoría." placement="top"><ki-icon-button variant="quaternary" size="xs" label="Qué es un árbol"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip></div>
-      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start;">
-        <div style="grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;">
-        <ki-card variant="outlined" href="Main.dc.html" style="display: block; grid-column: span 2;">
-          <h2 slot="header" style="margin: 0; font-family: var(--vv-font-prose); font-size: 26px; line-height: 34px; font-weight: 500;">Tidewater</h2>
-          <div style="display: flex; flex-direction: column; gap: 16px;">
-            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-              <ki-badge size="sm">Narrativa larga</ki-badge>
-              <span class="vv-meta">Serie por entregas · 3 episodios</span>
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 4px;">
-              <p class="vv-eyebrow">Dónde estamos</p>
-              <p style="margin: 0; font-family: var(--vv-font-prose); font-size: 17px; line-height: 28px; font-style: italic; color: var(--vv-ink);">Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo.</p>
-            </div>
-          </div>
-          <div slot="footer" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; width: 100%; font-size: 12px; color: var(--vv-ink-3);">
-            <span>Sigues en Episodio 3 · Capítulo 5 · Parte (II)</span>
-            <span style="display: inline-flex; align-items: center; gap: 6px;"><ki-icon name="calendar" style="width: 13px; height: 13px;" aria-hidden="true"></ki-icon>Próxima entrega prevista: viernes 12 de diciembre</span>
-          </div>
-        </ki-card>
+      <p class="vv-meta" style="margin: 32px 0 10px; display: flex; align-items: center; gap: 6px;">Seguir escribiendo</p>
+      <div class="vv-work" style="flex-direction: row; gap: 28px; padding: 22px 24px;">
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="sm">Narrativa larga</ki-badge><span class="vv-meta">Serie por entregas · 9 episodios</span></div>
+          <h2 style="font-size: 28px; line-height: 34px;">Mírame otra vez</h2>
+          <p style="margin: 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">El episodio 4 está entero salvo 8 (III) y (IV). Mañana sale 8 (IV); la parte nueva se decidió el 12 por la noche.</p>
+          <div class="vv-work-foot"><span>Sigues en 8 · Anya (III)</span><span>Próxima entrega prevista: dom 13 dic</span></div>
         </div>
-
-        <div style="grid-column: 3; grid-row: 1; position: sticky; top: 0; border: 1px dashed var(--vv-line-2); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px; justify-content: center;">
-          <ki-icon name="sprout" style="width: 22px; height: 22px; color: var(--vv-moss);" aria-hidden="true"></ki-icon>
-          <span style="font-size: 15px; font-weight: 600;">Empieza un árbol conversando</span>
-          <span style="font-size: 13px; line-height: 20px; color: var(--vv-ink-2);">Cuéntale a la IA de qué va. La Semilla y las primeras raíces toman forma mientras habláis.</span>
-          <div><ki-button variant="ghost" size="sm">Nuevo árbol</ki-button></div>
-        </div>
+        <div style="flex: 0 0 auto; display: flex; align-items: center;"><ki-button variant="primary" size="md" href="Main.dc.html">Seguir en la parte (III)</ki-button></div>
       </div>
 
-      <section style="display: flex; flex-direction: column; gap: 8px;">
-        <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--vv-ink-2);">Lo tuyo, en todos tus árboles</h2>
-        <ki-list label="Espacio de autoría" style="display: block; max-width: 680px;">
-          <ki-list-item href="#">
-            <ki-icon slot="start" name="feather" aria-hidden="true"></ki-icon>
-            Tu voz
-            <span slot="secondary">Voz actual y voz ideal · tres propuestas del último cierre</span>
-          </ki-list-item>
-          <ki-list-item href="#">
-            <ki-icon slot="start" name="notebook-pen" aria-hidden="true"></ki-icon>
-            Guía de práctica
-            <span slot="secondary">Ahora: subtexto en el diálogo</span>
-          </ki-list-item>
-        </ki-list>
-      </section>
+      <p class="vv-meta" style="margin: 32px 0 10px;">Tus árboles</p>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;">
+        <a class="vv-work" href="#"><div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="sm">Poesía</ki-badge><span class="vv-meta">7 poemas</span></div><h2>Poemas</h2><div class="vv-work-foot"><span>Sigues en «A veces suelo quererme»</span></div></a>
+        <a class="vv-work" href="#"><div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="sm">Texto breve</ki-badge><span class="vv-meta">4 textos</span></div><h2>Prosa poética</h2><div class="vv-work-foot"><span>Sigues en «La chica de las zapatillas rojas»</span></div></a>
+        <a class="vv-work" href="#"><div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="sm">Texto breve</ki-badge><span class="vv-meta">2 textos</span></div><h2>Cartas literarias</h2><div class="vv-work-foot"><span>Sigues en «Lo lamento»</span></div></a>
+        <a class="vv-work" href="#"><div style="display: flex; align-items: center; gap: 8px;"><ki-badge size="sm">Texto breve</ki-badge><span class="vv-meta">2 textos</span></div><h2>Cuentos</h2><div class="vv-work-foot"><span>Sigues en «Cachorro»</span></div></a>
+        <a class="vv-work" href="#" style="border-style: dashed; background: transparent; align-items: flex-start; justify-content: center; color: var(--vv-ink-2);"><ki-icon name="plus" style="width: 18px; height: 18px;"></ki-icon><span style="font-size: 14px;">Traer un árbol existente</span></a>
+      </div>
     </div>
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
 class Component extends DCLogic {
-  renderVals() { return {}; }
+  renderVals() {
+    return {};
+  }
 }
 </script>
 </body>

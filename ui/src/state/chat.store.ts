@@ -119,9 +119,11 @@ export class ChatStore {
   /** «Propuesta aplicada en …»: the notice that stays a few seconds after an acceptance. */
   readonly applied = signal<{ id: string; name: string } | null>(null);
   private appliedTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the author writes with no AI connected and no question under way: a state like any other, not a fault. */
+  readonly noAi = computed(() => !this.modelConnected() && !this.running() && this.connection.state() !== 'checking');
   readonly disconnected = computed(() => this.turn()?.stage === 'disconnected'
     ? !this.reconnected()
-    : !this.modelConnected() && !this.running() && this.connection.state() !== 'checking');
+    : this.noAi());
   private readonly reconnected = linkedSignal({
     source: () => this.turn()?.id,
     computation: () => false,

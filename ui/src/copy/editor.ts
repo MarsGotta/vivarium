@@ -17,6 +17,10 @@ export const editorCopy = {
     codeBlock: 'Bloque de código',
     separator: 'Separador',
     sceneChange: 'Cambio de escena',
+    // The «/» menu of a part (PropEstados «El menú «/» junto al cursor»): a comment on the line and a draft where it is.
+    comment: 'Comentario',
+    draftHere: 'Pedir un borrador aquí',
+    draftNeedsAi: 'Para pedir un borrador, conecta Claude o Codex en Ajustes › Conexiones.',
     tableTools: 'Tabla',
     addRow: 'Añadir fila debajo',
     removeRow: 'Quitar fila',

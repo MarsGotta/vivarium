@@ -84,6 +84,75 @@ pub fn practice_now(source: &str, heading: &str) -> Option<String> {
     (!paragraph.is_empty()).then(|| paragraph.join(" "))
 }
 
+/// What a guide's practice log says comes next: the last row's cell under the column that says it, and
+/// the day its row opens one of its cells with («11 de diciembre: …»), when one does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PracticeNext {
+    /// What the author practises next, as the log says it.
+    pub text: String,
+    /// The day the row was written, as the log writes it: «11 de diciembre».
+    pub day: Option<String>,
+}
+
+/// The last row of the first table of the guide that has one of `columns` (compared without case or
+/// accents), with what it says comes next. None when no table has such a column or no row fills it.
+#[must_use]
+pub fn practice_next(guide: &str, columns: &[String]) -> Option<PracticeNext> {
+    let mut column = None;
+    let mut last = None;
+    for line in split(guide).body.lines().map(str::trim) {
+        if !line.starts_with('|') {
+            if last.is_some() {
+                break;
+            }
+            column = None;
+            continue;
+        }
+        let row = cells(line);
+        match column {
+            None => column = row.iter().position(|cell| named(cell, columns)),
+            Some(at) if !is_rule(&row) => {
+                if let Some(text) = row.get(at).filter(|text| !text.is_empty()) {
+                    last = Some(PracticeNext {
+                        text: text.clone(),
+                        day: row.iter().find_map(|cell| day_of(cell)),
+                    });
+                }
+            }
+            Some(_) => {}
+        }
+    }
+    last
+}
+
+fn cells(line: &str) -> Vec<String> {
+    line.trim_matches('|')
+        .split('|')
+        .map(|cell| cell.trim().to_owned())
+        .collect()
+}
+
+fn is_rule(row: &[String]) -> bool {
+    row.iter()
+        .all(|cell| !cell.is_empty() && cell.chars().all(|ch| matches!(ch, '-' | ':' | ' ')))
+}
+
+fn named(cell: &str, columns: &[String]) -> bool {
+    let key = crate::bring_in::fold(cell);
+    columns
+        .iter()
+        .any(|column| crate::bring_in::fold(column) == key)
+}
+
+/// «11 de diciembre» when a cell opens with a day of the month and its month.
+fn day_of(cell: &str) -> Option<String> {
+    let digits = cell.chars().take_while(char::is_ascii_digit).count();
+    let rest = cell.get(digits..)?.strip_prefix(" de ")?;
+    let month: String = rest.chars().take_while(|ch| ch.is_alphabetic()).collect();
+    (matches!(digits, 1 | 2) && !month.is_empty())
+        .then(|| format!("{} de {month}", &cell[..digits]))
+}
+
 fn is_heading(line: &str, heading: &str) -> bool {
     let line = line.trim();
     line.starts_with('#')
@@ -121,6 +190,43 @@ mod tests {
             "# Mi bitácora\n\nNotas mías.\n\n## 2026-12-11\n\nDespués.\n\n## 2026-11-02\n"
         ));
         assert!(next.ends_with("Antes.\n"));
+    }
+
+    #[test]
+    fn the_last_row_of_the_log_says_what_comes_next_and_when_it_was_noted() {
+        let guide = "# Guía\n\n## Qué practicar, por orden\n\n| Orden | Herramienta | Estado |\n| --- | --- | --- |\n| 1 | El sentido elegido | Pendiente |\n\n## Bitácora de práctica\n\n| Parte | Qué salió | Qué sigue |\n| --- | --- | --- |\n| 4 · Anya (I) | 25 de noviembre: el gusto. | Repetirlo sin borrador. |\n| 6 · Anya (II) | 11 de diciembre: frenó en lo decisivo. | En el capítulo 7, dejar que el gesto diga el tono. |\n\nDespués.\n";
+        let columns = ["que sigue".to_owned()];
+        assert_eq!(
+            practice_next(guide, &columns),
+            Some(PracticeNext {
+                text: "En el capítulo 7, dejar que el gesto diga el tono.".to_owned(),
+                day: Some("11 de diciembre".to_owned()),
+            })
+        );
+    }
+
+    #[test]
+    fn a_guide_with_no_such_column_or_an_empty_one_has_nothing_next() {
+        let columns = ["Qué sigue".to_owned()];
+        assert_eq!(
+            practice_next(
+                "| Orden | Estado |\n| --- | --- |\n| 1 | Pendiente |\n",
+                &columns
+            ),
+            None
+        );
+        assert_eq!(
+            practice_next("| Parte | Qué sigue |\n| --- | --- |\n| 4 |  |\n", &columns),
+            None
+        );
+        let undated = practice_next(
+            "| Parte | Qué sigue |\n|---|---|\n| 6 · Anya | Escribir con tildes. |\n",
+            &columns,
+        );
+        assert_eq!(
+            undated.map(|next| (next.text, next.day)),
+            Some(("Escribir con tildes.".to_owned(), None))
+        );
     }
 
     const GUIDE: &str = "---\ntype: Practice\n---\n\n# Guía\n\n## Otra\n\nNo.\n\n## Ahora\n\n<!-- una frase\n-->\n\nSubtexto en el diálogo:\nque nadie nombre lo que pasa.\n\n## Después\n\nTampoco.\n";

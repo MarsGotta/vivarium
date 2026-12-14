@@ -11,7 +11,8 @@ use std::{
 use crate::{
     EngineError, EngineEvent, MentionDraft, MentionMark, MentionParagraph, RelationScenes,
     RootMentions, TogetherMember,
-    index::{DraftBranch, Mentions, Relation},
+    decisions::PlaceKind,
+    index::{DraftBranch, HealthIndex, Mentions, Relation},
     payload::RootType,
     roots::{self, RootNames},
     store::{self, index::Cache},
@@ -180,15 +181,88 @@ impl Engine {
     /// # Errors
     /// If the work or its root index cannot be read.
     pub fn project_health(&self, work_id: &str) -> Result<Vec<crate::HealthFinding>, EngineError> {
-        let open = self.index_work(work_id)?;
-        let mut findings = lock(&open.health).query(&open.directory, &open.types)?;
-        let stale = self.stale_branches(&open).unwrap_or_default();
-        if !stale.is_empty() {
-            findings.push(crate::HealthFinding::IndexStale {
-                branches: u32::try_from(stale.len()).unwrap_or(u32::MAX),
-            });
-        }
+        let mut findings = match self.index_work(work_id) {
+            Ok(open) => {
+                let mut findings = lock(&open.health).query(&open.directory, &open.types)?;
+                let stale = self.stale_branches(&open).unwrap_or_default();
+                if !stale.is_empty() {
+                    findings.push(crate::HealthFinding::IndexStale {
+                        branches: u32::try_from(stale.len()).unwrap_or(u32::MAX),
+                    });
+                }
+                findings
+            }
+            // A tree that is not open is read as it is on disk: its cache is only read while it is open.
+            Err(_) => {
+                let path = self.work(work_id)?;
+                let directory = store::Directory::open(&path)?;
+                HealthIndex::default().query(&directory, self.root_types_for(&path))?
+            }
+        };
+        let links = self.links_nowhere(work_id, &findings)?;
+        findings.extend(links);
         Ok(findings)
+    }
+
+    /// The files of a work whose links lead nowhere, each said once: a root whose links the checks of its
+    /// fields and text already name is not said again.
+    fn links_nowhere(
+        &self,
+        work_id: &str,
+        found: &[crate::HealthFinding],
+    ) -> Result<Vec<crate::HealthFinding>, EngineError> {
+        let root = self.root()?;
+        let space = store::Directory::open(&root)?;
+        let files = crate::continuity::work_files(&space, work_id);
+        let stamps: Vec<_> = files
+            .iter()
+            .map(|file| {
+                let stamp = space
+                    .open_regular(file)
+                    .and_then(|opened| opened.metadata());
+                (file.clone(), stamp.ok().map(|meta| file_stamp(&meta)))
+            })
+            .collect();
+        let read = || crate::continuity::links_of(&space, &root, &files);
+        let linked = match self.index_work(work_id) {
+            Ok(open) => open.links(stamps, read),
+            Err(_) => read(),
+        };
+        let named: Vec<&str> = found
+            .iter()
+            .filter_map(|finding| match finding {
+                crate::HealthFinding::BrokenLink { root_id, .. } => Some(root_id.as_str()),
+                _ => None,
+            })
+            .collect();
+        let branches = self.branch_ids(work_id, &linked)?;
+        Ok(linked
+            .into_iter()
+            .filter(|file| !named.contains(&file.id.as_str()))
+            .map(|file| crate::HealthFinding::LinksNowhere {
+                opens: file.kind != PlaceKind::Branch || branches.contains(&file.id),
+                place: file.kind,
+                id: file.id,
+                title: file.title,
+                links: u32::try_from(file.problems.len()).unwrap_or(u32::MAX),
+            })
+            .collect())
+    }
+
+    /// The ids of the work's branches, read only when one of `files` is a branch's: what the editor can open.
+    fn branch_ids(
+        &self,
+        work_id: &str,
+        files: &[crate::continuity::LinkFile],
+    ) -> Result<Vec<String>, EngineError> {
+        if !files.iter().any(|file| file.kind == PlaceKind::Branch) {
+            return Ok(Vec::new());
+        }
+        let work = self.work(work_id)?;
+        Ok(crate::tree::scan(&work, &self.work_kit(&work))
+            .into_iter()
+            .map(|node| node.id)
+            .collect())
     }
 
     /// Rebuilds what the index kept of the branches that changed since: its rows are forgotten and
@@ -358,7 +432,12 @@ pub(super) struct Work {
     rules: Mutex<Rules>,
     health: Mutex<crate::index::HealthIndex>,
     map_sources: Mutex<Option<MapSources>>,
+    /// The work's files with links that lead nowhere, as last read, and the stamps of the files they were read from.
+    links: Mutex<Option<(Stamps, Vec<crate::continuity::LinkFile>)>>,
 }
+
+/// The stamps of a work's Markdown files, by path; a file that could not be stamped has none.
+type Stamps = Vec<(PathBuf, Option<FileStamp>)>;
 
 #[derive(Default)]
 struct Rules {
@@ -390,7 +469,26 @@ impl Work {
             rules: Mutex::default(),
             map_sources: Mutex::default(),
             health: Mutex::default(),
+            links: Mutex::default(),
         })
+    }
+
+    /// The files with links that lead nowhere: read again only when a Markdown file of the work changed, came or went, so
+    /// that asking often costs a look at the folder and not a reading of every file.
+    fn links(
+        &self,
+        stamps: Stamps,
+        read: impl FnOnce() -> Vec<crate::continuity::LinkFile>,
+    ) -> Vec<crate::continuity::LinkFile> {
+        let mut kept = lock(&self.links);
+        if let Some((seen, files)) = kept.as_ref()
+            && *seen == stamps
+        {
+            return files.clone();
+        }
+        let files = read();
+        *kept = Some((stamps, files.clone()));
+        files
     }
 
     pub(super) fn watch_map(&self) {

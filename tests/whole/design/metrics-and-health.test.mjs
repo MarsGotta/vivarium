@@ -6,12 +6,11 @@ import { metricsFixture, openHealth, openMetrics } from '../support/metrics.mjs'
 import { eventually, page } from '../support/ui.mjs';
 
 function measure() {
-  const main = document.querySelector('main');
+  const main = document.querySelector('vv-metrics-pane main') ?? document.querySelector('main');
   const table = main.querySelector('[role=table]');
   const tab = main.querySelector('[aria-current=page]');
   const row = table.querySelector('[role=row]:nth-child(2)');
   const heading = main.querySelector('h1');
-  const health = [...document.querySelectorAll('footer ki-status')][0]?.parentElement;
   const props = (element, ...names) => names.map((name) => getComputedStyle(element)[name]).join('|');
   return {
     main: props(main, 'height', 'padding', 'backgroundColor', 'borderTopColor'),
@@ -19,16 +18,15 @@ function measure() {
     tab: props(tab, 'padding', 'borderRadius', 'fontSize', 'backgroundColor', 'color', 'boxShadow'),
     table: props(table, 'borderRadius', 'borderColor', 'backgroundColor'),
     row: props(row, 'padding', 'columnGap', 'fontSize', 'lineHeight', 'borderTopColor'),
-    health: props(health, 'gap', 'color', 'fontSize'),
-    healthTone: health.querySelector('ki-status').getAttribute('tone'),
   };
 }
 
 function measureHealth() {
   const panel = document.querySelector('footer [role=region]') ??
-    [...document.querySelectorAll('.vv-pop')].find((item) => item.textContent.includes('Un enlace roto'));
+    [...document.querySelectorAll('.vv-pop')].find((item) => item.textContent.includes('Salud del árbol'));
   const box = getComputedStyle(panel);
-  const row = getComputedStyle(panel.firstElementChild);
+  // The first child is the title of the popover; the rows of what to put right come after it.
+  const row = getComputedStyle(panel.children[1]);
   return {
     frame: [box.width, box.padding, box.borderRadius, box.backgroundColor, box.boxShadow].join('|'),
     row: [row.gap, row.padding, row.fontSize, row.lineHeight].join('|'),

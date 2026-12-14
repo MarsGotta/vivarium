@@ -1,9 +1,9 @@
 // gdd:knowledge-1 knowledge-2 knowledge-3 knowledge-4 picker-1 picker-2 picker-3
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inMaps, openMap, selectChapter, write } from '../support/maps.mjs';
+import { chosenChapter, inMaps, openChapterMap, openMap, selectChapter, write } from '../support/maps.mjs';
 import { chooseFromNodeMenu } from '../support/root-actions.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually } from '../support/ui.mjs';
 
 const EPISODE = 'tidewater/branches/ep3-harvest-festival';
 const START = 'tidewater/branches/ep2-start';
@@ -33,7 +33,7 @@ test('knowledge-1, knowledge-2 and knowledge-3 · a character lists what she kno
   await chooseFromNodeMenu(browser, 'Theo', 'knows');
   await eventually(() => rows(browser), (found) => found.some((line) => /Capítulo 5.*Las cartas · borrador/.test(line)), { message: 'the draft source is marked' });
   await browser.execute(() => [...document.querySelectorAll('vv-map-knowledge li button')].find((row) => row.innerText.includes('Capítulo 5')).click());
-  await eventually(() => page(browser, 'shownText', 'titleBar'), (title) => title.includes('Capítulo 5'), { message: 'the map of that chapter' });
+  await eventually(() => chosenChapter(browser), (shown) => shown.includes('Capítulo 5'), { message: 'the map of that chapter' });
 }, undefined, seedMore));
 
 test('knowledge-4 · a secret lists who knows it and who does not yet', () => inMaps(async (browser) => {
@@ -46,10 +46,11 @@ test('knowledge-4 · a secret lists who knows it and who does not yet', () => in
 
 test('picker-1, picker-2 and picker-3 · chapters sit under their episode, draft and empty ones say so, and earlier episodes fold into a range', () => inMaps(async (browser) => {
   await openMap(browser);
-  await browser.execute(() => [...document.querySelectorAll('vv-map ki-button')].find((button) => button.textContent.trim().startsWith('Capítulo')).click());
-  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map-picker button'))), Boolean, { message: 'the picker' });
+  await openChapterMap(browser);
   await selectChapter(browser, 'Capítulo 5');
-  assert.equal(await browser.execute(() => document.querySelector('vv-map-picker button').textContent.trim()), 'Episodio 3 · Capítulo 5');
+  // The chip names the chapter by its own label, its place in the tree in its title (PropMapa «18 · Anya»).
+  assert.equal(await browser.execute(() => document.querySelector('vv-map-picker button').textContent.trim()), 'Capítulo 5');
+  assert.equal(await browser.execute(() => document.querySelector('vv-map-picker button').getAttribute('title')), 'Episodio 3 · Capítulo 5');
   await browser.execute(() => document.querySelector('vv-map-picker button').click());
   const menu = () => browser.execute(() => {
     const open = document.querySelector('vv-map-picker ki-menu');

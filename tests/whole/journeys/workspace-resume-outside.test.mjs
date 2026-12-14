@@ -12,6 +12,7 @@ import { PART_2 } from '../support/paths.mjs';
 import { NOW, TEXT, commitAt, at, chooseWork, launchAt, prepareSpace, waitForOffer, waitForSection, writeWhereWeAre, touch, WHERE, CLOSE_PART_2 } from '../support/resume.mjs';
 import { bytes, makeSpace, removeSpace, replaceLastParagraph, snapshot } from '../support/space.mjs';
 import { eventually, expandAll, openBranch, openWork, page, pressSpaceCrumb, typeAtEnd } from '../support/ui.mjs';
+import { chooseVersionsTab } from '../support/versions.mjs';
 import { branchDialog, typeInDialog } from '../support/workspace-shell.mjs';
 
 const words0 = (words) => words.find((word) => /^Seguir en /.test(word));
@@ -72,7 +73,7 @@ test('named-version-1, named-version-2 and named-version-3 · the cycle menu nam
     await page(browser, 'click', 'Guardar versión', 'dialog');
     await eventually(() => subjects(space), (list) => list.includes('Versión con nombre: Antes del cambio del muelle'), { message: 'the version in the history' });
     assert.deepEqual(bytes(space, PART_2), original, 'the text is the same bytes');
-    await page(browser, 'click', 'Versiones', 'panel');
+    await chooseVersionsTab(browser);
     const listed = await eventually(() => page(browser, 'shownWords', 'panel'), (list) => list.includes('Antes del cambio del muelle'), { message: 'the Versions tab listing the name' });
     assert.ok(listed.some((word) => /con nombre/.test(word)) || listed.includes('Antes del cambio del muelle'));
 

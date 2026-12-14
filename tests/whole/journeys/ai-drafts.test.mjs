@@ -10,7 +10,7 @@ import { waitForText } from '../support/claude-review.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { DECISIONS, openComments } from '../support/review-comments.mjs';
 import { replaceLastParagraph, text } from '../support/space.mjs';
-import { chooseRow } from '../support/versions.mjs';
+import { chooseRow, chooseVersionsTab } from '../support/versions.mjs';
 import { closeWork, eventually, page } from '../support/ui.mjs';
 
 const section = 'section[aria-label="Borrador de la IA"]';
@@ -99,7 +99,7 @@ test('drafts-4, drafts-5 · each version can be restored after discarding', () =
     assert.deepEqual(decisions(space).map(({ kind }) => kind), ['draft', 'draft', 'discardDraft']);
     await closeWork(browser);
     await openComments(browser);
-    await page(browser, 'click', 'Versiones', 'panel');
+    await chooseVersionsTab(browser);
     await waitForText(browser, 'Borrador de la IA · versión 1', 'panel');
     await chooseRow(browser, 'Borrador de la IA · versión 1');
     await waitForText(browser, DRAFT, 'editor');

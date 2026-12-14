@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { accept, action, authorFiles as closeFiles, later, pending, publish, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { openMetrics } from '../support/metrics.mjs';
 import { decisionLines, openPart2, pressComprobar, proseOf, TYPED } from '../support/publish.mjs';
-import { openRootView } from '../support/roots.mjs';
+import { openRootView, unfoldRootTypes } from '../support/roots.mjs';
 import { authorFiles, inFunction, stripCells, waitForStoryCards } from '../support/story-function.mjs';
 import { bytes, text } from '../support/space.mjs';
 import { PART_2 } from '../support/paths.mjs';
@@ -70,6 +70,8 @@ test('charfunc-8 · the root card of a character draws a cell for each part and 
     const nora = await eventually(() => stripCells(browser), (cells) => cells.length === 5, { message: 'the strip of Nora' });
     assert.deepEqual(nora.map((cell) => cell.state), ['quiet', 'quiet', 'quiet', 'quiet', 'quiet']);
     assert.match(nora[2].title, /aparece y no mueve nada/);
+    // Corrected for S37 of the second review: the lateral opens with the people and their ties; the arcs' type is opened first.
+    await unfoldRootTypes(browser);
     await page(browser, 'click', 'El deshielo', 'navigator');
     await openRootView(browser, 'El deshielo');
     const arc = await eventually(() => stripCells(browser), (cells) => cells.length === 5, { message: 'the strip of the arc' });
@@ -136,7 +138,7 @@ test('charfunc-3 · after accepting, the editor takes the part in again and the 
     const before = bytes(space, PART_2);
     await sleep(1500);
     // The closed part is published, so its text is locked until the author unlocks it (publication-state).
-    await page(browser, 'click', 'Desbloquear para editar', null);
+    await page(browser, 'click', 'Editar igualmente', null);
     await sleep(500);
     await typeAtEnd(browser, -1, TYPED, { gap: 20 });
     const saved = await eventually(() => bytes(space, PART_2), (now) => now.includes('Fin.'), { timeout: 10_000, message: 'the typed words saved' });

@@ -1081,6 +1081,25 @@ fn the_modes_of_a_skill_are_only_for_the_skills_of_the_space() -> Test {
     Ok(())
 }
 
+#[test]
+fn settings_leave_out_the_skills_of_redes_and_marca() -> Test {
+    let run = opened()?;
+    put_skills(run.space.path())?;
+    for outside in ["redes-calendario", "marca", "Redes"] {
+        let folder = run.space.path().join("skills").join(outside);
+        fs::create_dir_all(&folder)?;
+        fs::write(folder.join("SKILL.md"), "---\ndescription: fuera\n---\n")?;
+    }
+    let names: Vec<String> = run
+        .engine
+        .skills()?
+        .into_iter()
+        .map(|skill| skill.name)
+        .collect();
+    assert_eq!(names, ["oficio"]);
+    Ok(())
+}
+
 #[tokio::test]
 async fn the_work_serving_the_open_comments_offers_no_skills() -> Test {
     let run = opened()?;

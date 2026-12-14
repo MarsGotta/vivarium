@@ -9,6 +9,7 @@
     @case ('choose') {
       <section class="choose" [attr.aria-label]="copy.choose">
         <h1>{{ copy.choose }}</h1>
+        <p class="nothing" role="status" [hidden]="store.candidates().length > 0">{{ copy.nothing }}</p>
         @for (offer of store.candidates(); track offer.folder) {
           <ki-button variant="secondary" size="sm" (click)="store.show(offer.folder)">{{ offer.title }}</ki-button>
         }

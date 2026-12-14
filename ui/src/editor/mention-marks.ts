@@ -34,6 +34,60 @@ export function mentionParagraphs(doc: ProseNode): MentionParagraph[] {
   return paragraphs;
 }
 
+/** The lists of the text: a name in a list item is marked as it is in a paragraph. */
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
+
+/** Where a stretch of a block's text starts, in the text and in the document. */
+interface Run {
+  readonly at: number;
+  readonly pos: number;
+}
+
+/** A list's text as the engine reads it for mentions, one line per item, and where each line sits in the document. */
+function listText(node: ProseNode, pos: number): { text: string; runs: Run[] } {
+  let text = '';
+  const runs: Run[] = [];
+  node.descendants((child, offset) => {
+    if (!child.isTextblock) return true;
+    if (runs.length) text += '\n';
+    runs.push({ at: text.length, pos: pos + offset + 2 });
+    text += child.textContent;
+    return false;
+  });
+  return { text, runs };
+}
+
+/** Every block whose names are marked: the paragraphs, and the lists, each as one text. */
+export function mentionBlocks(doc: ProseNode): MentionParagraph[] {
+  const blocks: MentionParagraph[] = [];
+  doc.forEach((node, pos, index) => {
+    const id = node.attrs[BLOCK_ID];
+    if (typeof id !== 'string') return;
+    if (node.type.name === PARAGRAPH) blocks.push({ blockId: id, index, text: node.textContent });
+    else if (LISTS.has(node.type.name)) blocks.push({ blockId: id, index, text: listText(node, pos).text });
+  });
+  return blocks;
+}
+
+/** Where an offset of a block's text sits in the document: in a paragraph, straight after its start; in a list, in its line. */
+function positionsOf(doc: ProseNode): Map<string, (offset: number) => number> {
+  const positions = new Map<string, (offset: number) => number>();
+  doc.forEach((node, pos) => {
+    const id = node.attrs[BLOCK_ID];
+    if (typeof id !== 'string') return;
+    if (!LISTS.has(node.type.name)) {
+      positions.set(id, (offset) => textPosition(pos, offset));
+      return;
+    }
+    const { runs } = listText(node, pos);
+    positions.set(id, (offset) => {
+      const run = runs.filter((candidate) => candidate.at <= offset).at(-1) ?? { at: 0, pos: pos + 2 };
+      return run.pos + (offset - run.at);
+    });
+  });
+  return positions;
+}
+
 function mapMentions(tr: Transaction, old: DecorationSet): DecorationSet {
   const mapped = old.map(tr.mapping, tr.doc);
   if (mapped === DecorationSet.empty) return mapped;
@@ -42,7 +96,7 @@ function mapMentions(tr: Transaction, old: DecorationSet): DecorationSet {
     const rest = tr.mapping.slice(index + 1);
     map.forEach((_oldStart, _oldEnd, start, end) => {
       tr.doc.nodesBetween(rest.map(start, -1), rest.map(end, 1), (node, pos) => {
-        if (node.type.name === PARAGRAPH) {
+        if (node.type.name === PARAGRAPH || LISTS.has(node.type.name)) {
           for (const mark of mapped.find(pos + 1, pos + node.nodeSize - 1)) affected.add(mark);
         }
         return false;
@@ -77,14 +131,10 @@ export function groupMentions(marks: readonly MentionMark[]): MentionGroup[] {
 }
 
 export function mentionDecorations(doc: ProseNode, groups: readonly MentionGroup[]): DecorationSet {
-  const positions = new Map<string, number>();
-  doc.forEach((node, pos) => {
-    const id = node.attrs[BLOCK_ID];
-    if (typeof id === 'string') positions.set(id, pos);
-  });
+  const positions = positionsOf(doc);
   const decorations = groups.flatMap(({ blockId, start, end, key }) => {
-    const pos = positions.get(blockId);
-    return pos === undefined ? [] : [mentionDecoration(textPosition(pos, start), textPosition(pos, end), key)];
+    const at = positions.get(blockId);
+    return at === undefined ? [] : [mentionDecoration(at(start), at(end), key)];
   });
   return DecorationSet.create(doc, decorations);
 }

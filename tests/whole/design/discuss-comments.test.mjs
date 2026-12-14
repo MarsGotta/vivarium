@@ -81,7 +81,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await waitForText(browser, 'Enviar a la IA', 'editor');
       assert.deepEqual(await browser.execute(commentBox, 'vv-comment-box .box'), drawnBox);
       assert.equal(await browser.execute(() => document.querySelector('vv-comment-panel textarea')), null, 'the form is not in the panel');
-      assert.equal(await browser.execute(() => document.querySelector('aside[aria-label="Panel"] ki-tabs')?.value), 'comentarios', 'the panel stays on its tab');
+      assert.equal(await browser.execute(() => [...document.querySelectorAll('aside[aria-label="Panel"] [role="tab"]')].find((tab) => tab.getAttribute('aria-current') === 'page')?.textContent.trim().replace(/\d+$/, '')), 'Comentarios', 'the panel stays on its tab');
       const under = await browser.execute(() => {
         const box = document.querySelector('vv-comment-box .box').getBoundingClientRect();
         const mark = document.querySelector('.ProseMirror .vv-select');

@@ -158,7 +158,7 @@ test('norm-1 · "Comprobar" on part 2 says "3 avisos de norma: 2 rayas, 1 comill
   await session({}, async ({ space, browser }) => {
     const { before, commits } = await opened(browser, space);
     const status = await page(browser, 'shownText', 'statusBar');
-    assert.ok(status.includes('Sin IA conectada'), `no AI is connected: the status bar should say so, it says "${status}"`);
+    assert.ok(status.includes('Sin IA'), `no AI is connected: the status bar should say so, it says "${status}"`);
 
     await check(browser, COPY.three);
     assertMarks(await blocksOf(browser), MARKS_2, 'the check marks the two dashes and the quotes of part 2, and nothing else');
@@ -217,7 +217,7 @@ test('norm-3 · the part with "--No lo sé...", "- ¿Vienes?" and "La campana  s
 
 // ── norm-4 (@property): text that follows the norm raises no warning ────────────────────────────────
 
-test('norm-4 · a part with "—" dialogue, incisos, "franco-alemán", «» quotes and "…" says "Sin avisos de norma" and marks nothing', async () => {
+test('norm-4 · a part with "—" dialogue, incisos, "franco-alemán", «» quotes and "…" says «Norma · en orden» and marks nothing', async () => {
   await session({ part2: 'part-2-clean.md' }, async ({ browser }) => {
     await openPart2(browser);
     await sleep(500);
@@ -263,7 +263,7 @@ function cleanVariants(seed) {
   return variants;
 }
 
-test('norm-4 · variation: three seeded parts built from the rule\'s own cases (lists, "---", hard breaks, indented lines, emphasis, hyphenated words) say "Sin avisos de norma" and mark nothing', async () => {
+test('norm-4 · variation: three seeded parts built from the rule\'s own cases (lists, "---", hard breaks, indented lines, emphasis, hyphenated words) say «Norma · en orden» and mark nothing', async () => {
   const variants = cleanVariants(20261209);
   const extra = variants.map((paragraphs, i) => [`${CHAPTER_5}/part-${i + 3}.md`, `${frontMatterOf(i + 3, ['Parte (III)', 'Parte (IV)', 'Parte (V)'][i])}${paragraphs.join('\n\n')}\n`]);
   await session({ extra }, async ({ browser }) => {

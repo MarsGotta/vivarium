@@ -8,6 +8,7 @@ import { accept, action, closeWords, FINISH, later, pending, publish, ROOT_FILE,
 import { decisionLines, openPart2 } from '../support/publish.mjs';
 import { CLOSE_PART_2 } from '../support/resume.mjs';
 import { git, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
+import { openSection } from '../support/settings.mjs';
 import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
 import {
   CURRENT, DECLARED, DISTANCE, GAP, IDEAL, INDEX, LOG, LOG_LINES, logOf, makeVoiceSpace, launchVoice, openVoice,
@@ -66,13 +67,15 @@ test('voice-2 · the voice screen shows what the voice files hold', () => withVo
   const words = await page(browser, 'shownWords', null);
   for (const expected of [
     'Tu voz', 'Sale de lo que escribes y de lo que aceptas como tuyo. Es común a todos tus árboles; cada árbol añade su tono.',
-    'Pulir mi voz', 'Voz actual', 'Voz ideal', 'Lo que declaras y lo que marcas como «esto es»', 'La distancia',
+    'Voz actual', 'Voz ideal', 'Lo que declaras y lo que marcas como «esto es»', 'La distancia',
     'Dónde la actual aún no llega a la ideal', 'Registro', 'Ficción por entregas', ...TRAITS, DECLARED, ...PASSAGES,
     GAP.title, `«${GAP.before}`, GAP.cut, '»', PLACE, '2 dic', '21 nov', '14 nov', ...LOG_LINES.map(([, line]) => line),
   ]) assert.ok(words.some((word) => word.includes(expected)), `the screen shows "${expected}"`);
   assert.equal(words.filter((word) => word === `Esto es · ${PLACE}`).length, 2);
   assert.ok(!words.some((word) => /propuesta del último cierre/.test(word)));
-  assert.equal(await browser.execute(() => document.querySelector('vv-voice ki-switch').checked), true);
+  // R37 of the design review (decided on 13 December): «Pulir mi voz» is set in Ajustes › Voz only, never on this screen.
+  assert.ok(!words.some((word) => word.includes('Pulir mi voz')), 'the voice screen holds no «Pulir mi voz»');
+  assert.equal(await browser.execute(() => document.querySelector('vv-voice ki-switch')), null);
   assert.deepEqual(snapshotDiff(before, snapshot(space)), '');
 }));
 
@@ -95,9 +98,16 @@ test('voice-3 · editing by hand is written through the store with its line in t
   await eventually(() => text(space, IDEAL), (source) => source.includes('Que el final no se explique.'), { message: 'the declared text saved' });
   assert.equal(text(space, IDEAL), VOICE_FILES[IDEAL].replace(DECLARED, 'Que el final no se explique.'));
   await waitForText(browser, 'Que el final no se explique.');
-  await page(browser, 'click', 'Pulir mi voz', null);
+  // R37 of the design review: polishing is turned off where it lives, Ajustes › Voz.
+  await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  await openSection(browser, 'Voz', 'Pulir mi voz');
+  // The switch says what it does under its label, so it is pressed as the control it is.
+  await browser.execute(() => {
+    const control = [...document.querySelectorAll('ki-switch')].find((item) => item.textContent.includes('Pulir mi voz'));
+    (control.shadowRoot?.querySelector('[role="switch"], input, button') ?? control).click();
+  });
   await eventually(() => settings(space).voicePolish, (polish) => polish === false, { message: 'the switch saved' });
-  assert.equal(await browser.execute(() => document.querySelector('vv-voice ki-switch').checked), false);
+  assert.equal(await browser.execute(() => [...document.querySelectorAll('ki-switch')].find((item) => item.textContent.includes('Pulir mi voz'))?.checked), false);
 }));
 
 test('voice-4 · the close proposes a trait and a gap, quoting the part, and the author decides', () => withClose({
@@ -164,7 +174,7 @@ test('voice-5 · looking at the voice, a close left for later and polishing off 
   const files = voiceFiles(space);
   await closeWork(browser);
   await openVoice(browser);
-  assert.equal(await browser.execute(() => document.querySelector('vv-voice ki-switch').checked), false);
+  assert.equal(settings(space).voicePolish, false, 'polishing stays off; its switch lives in Ajustes › Voz (R37)');
   await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
   await eventually(() => page(browser, 'find', 'Tidewater', 'library'), (hits) => hits.length > 0, { message: 'the library again' });
   assert.deepEqual(outsideVivarium(snapshotDiff(before, snapshot(space))), []);

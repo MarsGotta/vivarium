@@ -3,7 +3,7 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { launchApp } from './app.mjs';
 import { fakeClaude } from './claude-review.mjs';
 import { PART_2 } from './paths.mjs';
-import { ROOTS, editInput, openRoot } from './roots.mjs';
+import { ROOTS, editInput, openRoot, unfoldRootTypes } from './roots.mjs';
 import { git, makeSpace, removeSpace } from './space.mjs';
 import { eventually, openWork, page } from './ui.mjs';
 
@@ -31,6 +31,8 @@ export async function inRenameSpace(run, appearance = 'light', prepare = () => {
     await openWork(app.browser);
     await page(app.browser, 'click', 'Raíces', 'navigator');
     await eventually(() => page(app.browser, 'find', 'Theo', 'navigator'), (hits) => hits.length > 0);
+    // The lateral opens with the people and their ties only (S37): the checks here reach roots of every type.
+    await unfoldRootTypes(app.browser);
     return app.browser;
   };
   try {

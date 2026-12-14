@@ -1,41 +1,60 @@
 :host {
   display: block;
-  margin-top: var(--vv-s5);
-  margin-bottom: var(--vv-s8);
+  margin-top: 20px;
+  margin-bottom: 28px;
 }
 
+/* One line, as PropEscribir draws it: 36 tall, a line around it, the panel's colour and the plan, the cast and the practice in the ink of the second order. */
 .prepare-bar {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: var(--vv-s2);
-  padding: var(--vv-s2) var(--vv-s3);
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 12px;
   border: 1px solid var(--vv-line);
-  border-radius: var(--vv-r-lg);
-  background: var(--vv-raised);
+  border-radius: 8px;
+  background: var(--vv-panel);
   text-align: left;
-  cursor: pointer;
+  cursor: default;
   font: inherit;
-  font-size: var(--vv-text-ui);
-  color: var(--vv-ink);
+  font-size: 12px;
+  color: var(--vv-ink-2);
 }
 
 .prepare-bar ki-icon {
-  width: var(--vv-s4);
-  height: var(--vv-s4);
+  width: 14px;
+  height: 14px;
+  flex: none;
   color: var(--vv-moss);
 }
 
 .prepare-bar .chevron {
-  margin-inline-start: auto;
   color: var(--vv-ink-3);
+}
+
+.prepare-bar strong {
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+.summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .prepare-bar:focus-visible {
   outline: 2px solid var(--vv-moss);
-  outline-offset: var(--vv-s1);
+  outline-offset: 2px;
 }
 
-strong {
-  font-weight: 600;
+/* Unfolded, the card grows under its line and the text goes on beneath it. */
+.unfolded {
+  margin-top: 6px;
+  border: 1px solid var(--vv-line);
+  border-radius: 8px;
+  background: var(--vv-panel);
 }

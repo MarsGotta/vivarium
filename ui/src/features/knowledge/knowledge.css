@@ -1,0 +1,142 @@
+:host {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  border-top: 1px solid var(--vv-line);
+  background: var(--vv-paper);
+}
+
+.page {
+  max-width: 760px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 32px 40px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  container-type: inline-size;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+}
+
+.intro {
+  margin: 6px 0 0;
+  color: var(--vv-ink-2);
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+}
+
+.rows, .note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--vv-line);
+  font-size: var(--vv-text-ui);
+  line-height: 20px;
+}
+
+.row > * {
+  min-width: 0;
+}
+
+.secret {
+  justify-self: start;
+  align-self: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--vv-moss);
+  text-align: start;
+  cursor: pointer;
+}
+
+.secret:hover {
+  color: var(--vv-moss-ink);
+}
+
+dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 2px 12px;
+}
+
+dt {
+  color: var(--vv-ink-3);
+}
+
+dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* A narrow centre (the panel open beside it) stacks each secret over who knows it, so the names wrap by words, never by letters. */
+@container (max-width: 440px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.note-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--vv-line);
+  font-size: var(--vv-text-ui);
+}
+
+.note-title {
+  color: var(--vv-ink-2);
+}
+
+.empty {
+  --ki-empty-state-heading-font-family: var(--vv-font-prose);
+  --ki-empty-state-heading-size: 22px;
+  --ki-empty-state-heading-line-height: 30px;
+  --ki-empty-state-heading-weight: 500;
+  --ki-empty-state-description-fg: var(--vv-ink-2);
+  --ki-empty-state-max-width: 340px;
+  --ki-empty-state-padding: 0;
+}

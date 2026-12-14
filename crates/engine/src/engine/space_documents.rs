@@ -4,14 +4,16 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-use vivarium_core::{practice_now, split};
+use vivarium_core::{Document, practice_now, split};
 
-use super::{Engine, lock};
+use super::{Engine, State, blocks_of, edit, lock, reading_minutes};
 use crate::error::EngineError;
 use crate::kit::{PreparationConfig, preparation};
+use crate::payload::{Block, BlockEdit, SaveReceipt};
 use crate::store::{self, Directory};
 
 /// Which document of the space the author asks for.
@@ -42,6 +44,15 @@ pub struct SpaceDocumentView {
     pub log_exists: bool,
     /// Whether the kit has the text a new document starts with, so that one can be created.
     pub can_create: bool,
+    /// The blocks the editor shows, as `open_space_document` reads them; empty from any other call.
+    pub blocks: Vec<Block>,
+}
+
+/// The document the editor holds open: the blocks its edits name, and the bytes they were read from.
+pub(crate) struct OpenSpaceDocument {
+    document: SpaceDocument,
+    parsed: Arc<Document>,
+    hash: String,
 }
 
 /// What the library and the preparation read of the practice guide without opening it.
@@ -62,7 +73,9 @@ impl Engine {
     /// # Errors
     /// When the app was not launched on a space or the guide cannot be read.
     pub fn practice_guide(&self) -> Result<PracticeGuide, EngineError> {
-        let view = self.open_space_document(SpaceDocument::PracticeGuide)?;
+        let state = lock(&self.state);
+        let space = Directory::open(state.root()?)?;
+        let view = view(&space, &config(&self.kit)?, SpaceDocument::PracticeGuide)?;
         Ok(PracticeGuide {
             exists: view.exists,
             now: view.now,
@@ -78,10 +91,70 @@ impl Engine {
         &self,
         document: SpaceDocument,
     ) -> Result<SpaceDocumentView, EngineError> {
-        let state = lock(&self.state);
+        let mut state = lock(&self.state);
         let space = Directory::open(state.root()?)?;
         let config = config(&self.kit)?;
-        view(&space, &config, document)
+        let mut opened = view(&space, &config, document)?;
+        let source = read(&space, &path(&config, document))?;
+        state.space_open = source.map(|source| {
+            let hash = store::hash(source.as_bytes());
+            // The same bytes keep the numbering the editor already holds.
+            let parsed = state
+                .space_open
+                .as_ref()
+                .filter(|open| open.document == document && open.hash == hash)
+                .map_or_else(
+                    || Arc::new(Document::parse(source)),
+                    |open| open.parsed.clone(),
+                );
+            opened.blocks = blocks_of(&parsed);
+            OpenSpaceDocument {
+                document,
+                parsed,
+                hash,
+            }
+        });
+        Ok(opened)
+    }
+
+    /// Saves what the editor holds for the open document of the space, composed over the blocks it was read as, so that every
+    /// byte the author did not touch stays. The file is written only over the bytes it was read from, unless `keep_mine`
+    /// says the author chose theirs over what another program wrote.
+    ///
+    /// # Errors
+    /// When the file changed outside (nothing is written), the document is not the open one, or the folder does not let it be written.
+    pub fn save_space_document_edits(
+        &self,
+        document: SpaceDocument,
+        edits: Vec<BlockEdit>,
+        base: &str,
+        keep_mine: bool,
+    ) -> Result<SaveReceipt, EngineError> {
+        let mut state = lock(&self.state);
+        let space = Directory::open(state.root()?)?;
+        let config = config(&self.kit)?;
+        let relative = path(&config, document);
+        let _files = store::review::lock_at(&space)?;
+        let State {
+            space_open, store, ..
+        } = &mut *state;
+        let open = space_open
+            .as_ref()
+            .filter(|open| open.document == document)
+            .ok_or_else(|| EngineError::Invalid("the document is not the open one".to_owned()))?;
+        let composed =
+            compose_and_write(open, store, (&space, &relative), edits, (base, keep_mine))?;
+        let revision = store::hash(composed.source().as_bytes());
+        let minutes = reading_minutes(&composed);
+        state.space_open = Some(OpenSpaceDocument {
+            document,
+            parsed: Arc::new(composed),
+            hash: revision.clone(),
+        });
+        Ok(SaveReceipt {
+            revision,
+            reading_minutes: minutes,
+        })
     }
 
     /// Writes the text the author typed over a document, only over the bytes it was read from. The
@@ -136,8 +209,44 @@ impl Engine {
     }
 }
 
+/// Composes the edits over the blocks the editor was given and writes the result, over the bytes it was read from.
+fn compose_and_write(
+    open: &OpenSpaceDocument,
+    store: &mut store::Store,
+    (space, relative): (&Directory, &Path),
+    edits: Vec<BlockEdit>,
+    (base, keep_mine): (&str, bool),
+) -> Result<Document, EngineError> {
+    let source = read(space, relative)?
+        .ok_or_else(|| EngineError::NotFound(relative.display().to_string()))?;
+    let on_disk = store::hash(source.as_bytes());
+    guard_base(&open.hash, base, &on_disk, keep_mine)?;
+    let composed = open
+        .parsed
+        .compose(&edits.into_iter().map(edit).collect::<Vec<_>>())?;
+    if composed.source() != source {
+        store.write_in(space, relative, composed.source().as_bytes(), &on_disk)?;
+    }
+    Ok(composed)
+}
+
+/// Whether the edits may be written: they name the blocks the editor was given, and the file is as it was read unless the
+/// author chose their own text over another program's.
+fn guard_base(open: &str, base: &str, on_disk: &str, keep_mine: bool) -> Result<(), EngineError> {
+    if open != base || (on_disk != base && !keep_mine) {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    Ok(())
+}
+
 fn config(kit: &vivarium_core::Kit) -> Result<PreparationConfig, EngineError> {
     preparation(kit).ok_or_else(|| EngineError::Invalid("the kit has no practice".to_owned()))
+}
+
+/// Where the guide lives in the space, for the tests that read its file.
+#[cfg(test)]
+pub(super) fn guide_path(engine: &Engine) -> Result<PathBuf, EngineError> {
+    Ok(path(&config(&engine.kit)?, SpaceDocument::PracticeGuide))
 }
 
 fn path(config: &PreparationConfig, document: SpaceDocument) -> PathBuf {
@@ -191,6 +300,7 @@ fn view(
             .and_then(|source| practice_now(source, &config.practice_now)),
         log_exists,
         can_create: !seed(config, document).unwrap_or_default().is_empty(),
+        blocks: Vec::new(),
     })
 }
 

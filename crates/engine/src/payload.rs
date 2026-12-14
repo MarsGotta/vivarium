@@ -196,6 +196,27 @@ pub struct WorkSummary {
     /// Where the author last wrote: the labels of that branch and the ones around it, such as
     /// «Episodio 3 · Capítulo 5 · Parte (II)».
     pub following: Option<String>,
+    /// The same branch as the library names it and goes back to it.
+    pub followed: Option<Followed>,
+    /// When the author was last in the work in Vivarium, in seconds since 1970: none when she never opened it here.
+    pub opened_at: Option<u32>,
+}
+
+/// The branch where the author last wrote in a work, as the library names it: on one line, by its own title,
+/// by the label its type gives its number, and when she wrote there.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Followed {
+    /// The branch on one short line: «8 · Anya (III)», «Una incómoda verdad».
+    pub short: String,
+    /// The title the author gave it, when it has one.
+    pub title: Option<String>,
+    /// The label its type gives its number, in lower case, when its type numbers it: «parte (III)».
+    pub numbered: Option<String>,
+    /// The gender of its type's noun, which the article before `numbered` agrees with.
+    pub gender: Gender,
+    /// When she last wrote there, in seconds since 1970; 0 when nothing says.
+    pub at: u32,
 }
 
 impl WorkSummary {
@@ -212,6 +233,8 @@ impl WorkSummary {
             deliveries: Vec::new(),
             outline: None,
             following: None,
+            followed: None,
+            opened_at: None,
         }
     }
 }
@@ -258,6 +281,9 @@ pub struct BranchNode {
     pub level: TypeInfo,
     /// Its label, such as «Parte (II)».
     pub label: String,
+    /// How a line names it in short, «8 · Anya (III)», «Víspera · Katie»: a numbered branch with no title of its own
+    /// goes with the label of the branch it sits in.
+    pub short: String,
     /// What the row says about it.
     pub status: Option<NodeStatus>,
     /// Whether it holds other branches.
@@ -349,6 +375,8 @@ pub struct Preparation {
     pub roots: Vec<PreparationRoot>,
     /// The author's practice guide.
     pub practice: Option<String>,
+    /// What the author practises now: the first paragraph under the guide's heading for it.
+    pub practice_now: Option<String>,
     /// Whether the record of where parts moved could not be read.
     pub moves_unread: bool,
 }
@@ -822,7 +850,7 @@ pub struct OutsideChange {
     pub modified_at: u32,
 }
 
-/// Which of the four norm slips a warning is about.
+/// Which of the five norm slips a warning is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum NormKind {
@@ -830,6 +858,8 @@ pub enum NormKind {
     Dash,
     /// A pair of straight double quotes instead of «».
     Quotes,
+    /// A question or an exclamation that never opens with ¿ or ¡.
+    Opening,
     /// Three dots instead of an ellipsis.
     Dots,
     /// Two or more spaces between two words.
@@ -1102,6 +1132,9 @@ pub struct RootType {
     pub plural: String,
     /// The icon shown in the navigator and card.
     pub icon: String,
+    /// The icon the head of one of its roots shows in place of initials, when it is not a person (a secret's key).
+    #[serde(default)]
+    pub avatar: Option<String>,
     /// The folder under the work's roots directory.
     pub folder: String,
     /// The fields drawn by the template.
@@ -1160,6 +1193,10 @@ pub struct RootField {
     pub references: Vec<RootReference>,
     /// Text between the columns of a record.
     pub separator: Option<String>,
+    /// The other names a table in the root's text gives this field («rol» for «Papel»).
+    #[serde(default, skip_serializing)]
+    #[ts(skip)]
+    pub(crate) words: Vec<String>,
 }
 
 /// A kind of document a root field can refer to.
@@ -1233,6 +1270,14 @@ pub struct RootValue {
     pub records: Vec<Vec<RootCell>>,
     /// Whether this value can be changed independently.
     pub editable: bool,
+    /// Whether the values come from the data sheet the root's text opens with, not from its header: shown,
+    /// never rewritten.
+    #[serde(rename = "fromText")]
+    #[ts(rename = "fromText")]
+    pub from_text: bool,
+    /// For one of the author's own fields (a row of her data sheet no field of the kit answers to), where it
+    /// stands in her list; none for a field of the kit.
+    pub own: Option<usize>,
 }
 
 /// A root record cell in source and display form.
@@ -1270,6 +1315,12 @@ pub struct RootView {
     pub verified_at: Option<String>,
     /// How the root goes to the editorial team in a chat turn.
     pub context: RootContext,
+    /// Whether the text opens with a data sheet (a table or list) whose keys are fields of the card: the card shows
+    /// those values, so the page may leave the sheet folded away. The text itself is never touched.
+    pub sheet: bool,
+    /// The originals the root replaces, where the author kept them before they were brought in: its sources in
+    /// the work's archive, relative to the archive («biblia/04-nora.md»).
+    pub replaces: Vec<String>,
 }
 
 /// How a root goes to the editorial team: in every turn, only when the open part names it (the
@@ -1513,7 +1564,7 @@ pub struct VoiceKindView {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceLog {
-    /// The day, as `YYYY-MM-DD`.
+    /// The day, as `YYYY-MM-DD`; in a log written by hand, the words the author gave it.
     pub date: String,
     /// What kind of change it was.
     pub kind: String,

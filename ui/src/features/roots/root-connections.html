@@ -1,0 +1,41 @@
+<aside class="rail" [attr.aria-label]="label()">
+  @if (shownRelations().length) {
+    <section>
+      <h3>{{ copy.relations }}</h3>
+      @for (line of shownRelations(); track line.relationId) {
+        <a class="link" href="#" (click)="open($event, line.relationId)">
+          <span class="vv-ini">{{ initials(line.other.name) }}</span>
+          <span>{{ line.other.name }}@if (line.note) {<small>{{ line.note }}</small>}</span>
+        </a>
+      }
+      @if (moreRelations()) {
+        <button type="button" class="more" (click)="everyRelation.set(true)">{{ moreText() }}</button>
+      }
+    </section>
+  }
+  @if (knows().length) {
+    <section>
+      <h3>{{ copy.knows }}</h3>
+      <p class="plain">
+        @for (item of knows(); track item.secret) {
+          <span class="known"><ki-icon name="key-round" aria-hidden="true" /> {{ lead(item.secret) }} <span class="since">{{ lastWord(item.secret) }} · {{ since(item.since) }}</span></span>
+        }
+      </p>
+    </section>
+  }
+  @if (appears(); as text) {
+    <section>
+      <h3>{{ copy.appears }}</h3>
+      <div class="chapters" role="img" [attr.aria-label]="copy.stripLabel">
+        @for (cell of strip(); track cell.chapter.id) {
+          <span [attr.data-v]="level(cell.state)" [attr.title]="cell.chapter.label"></span>
+        }
+      </div>
+      <p class="vv-meta">{{ text }}</p>
+    </section>
+  }
+  <section>
+    <h3>{{ copy.source }}</h3>
+    <p class="vv-meta source"><span class="file" [attr.title]="rootId()">{{ rootId() }}</span>@if (replaced(); as words) {<span>{{ words }}</span>}</p>
+  </section>
+</aside>

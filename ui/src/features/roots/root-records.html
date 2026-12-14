@@ -11,7 +11,7 @@
       }
     }
     @for (cell of record.slice(1); track $index) {
-      @if (cell.label) { {{ row.field.separator ?? ' · ' }}{{ cell.label }} }
+      @if (cell.label) { {{ row.field.separator ?? ' · ' }}{{ cellLabel(cell) }} }
     }
   </span>
 }

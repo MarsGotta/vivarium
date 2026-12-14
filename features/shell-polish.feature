@@ -49,6 +49,6 @@ Feature: The window shell keeps its buttons on the title bar's line, the side co
     @brief:shell-polish @id:shell-6
     Scenario: The guide's screen, its empty state, its starting text and the entries that open it explain it briefly
       Given the author opens «Guía de práctica» from the foot of the navigator
-      Then the screen says in one line under its title that the guide is what the author is practising now, with an example
-      And with no guide the screen says how to start with an example, and the guide the kit creates starts with that example in comments
+      Then a guide with text shows its title and its text, with no line of introduction (PropEstados, 13 December decision)
+      And with no guide the screen says in one line that the guide is what the author is practising now and how to start, with an example, and the guide the kit creates starts with that example in comments
       And the navigator's row and the library's entry carry a short hint of what the guide is for

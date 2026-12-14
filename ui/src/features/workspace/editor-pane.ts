@@ -17,14 +17,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { KiBadge } from '@kimen/angular';
 import { OutlineStructureView } from '../outline';
-import type { Preparation } from '../../engine/bindings';
+import type { BranchStatus, Preparation } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { es, fill } from '../../copy/es';
-import { sameTitle } from '../../rules/titles';
+import { repeatsTitle, sameTitle } from '../../rules/titles';
+import { shortDay } from '../../rules/dates';
 import { ProseEditor, type ProseEditorOptions } from '../../editor/prose-editor';
-import { badgeWord, branchHelp, emptyTreeBody } from '../../rules/phrases';
+import { badgeWord, emptyTreeBody } from '../../rules/phrases';
 import { ChatStore } from '../../state/chat.store';
 import { PreparationStore } from '../../state/preparation.store';
 import { CommentsStore } from '../../state/comments.store';
@@ -48,19 +48,24 @@ import { MentionController } from './mention-controller';
 import { OutlineHint } from './outline-hint';
 import { OutlineLinks } from './outline-links';
 import { MentionOverlay } from './mention-overlay';
+import { DocumentEyebrow } from './document-meta';
+import { EditorActions } from './editor-actions';
+import { PartMeta } from './part-meta';
 import { EditorTop } from './editor-top';
 import { PrepareBar } from './prepare-bar';
 import { LockNotice } from './lock-notice';
-import { PlannedDate } from './planned-date';
-import { PointOfView } from './point-of-view';
 import { ScenePopover } from './scene-popover';
-import { PublicationState } from './publication-state';
 import { EditableTitle } from '../../shared/editable-title';
 import { ResumeSection } from './resume-section';
 import type { SpellingTarget } from '../../editor/spelling-marks';
 import { SpellingMenu } from './spelling-menu';
 import { Toast } from './toast';
 import { VersionReader } from './version-reader';
+
+/** Preparar is for a part still being written: an approved, scheduled or published part shows no card. */
+function finished(status: BranchStatus | null | undefined): boolean {
+  return status === 'approved' || status === 'scheduled' || status === 'published';
+}
 
 /**
  * The editor: the branch's title and status above its prose, which is edited in place, and above
@@ -71,7 +76,7 @@ import { VersionReader } from './version-reader';
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController, OutlineLinks],
-  imports: [KiBadge, EditableTitle, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PlannedDate, PointOfView, PublicationState, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint],
+  imports: [EditableTitle, DocumentEyebrow, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorActions, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PartMeta, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
@@ -87,8 +92,8 @@ export class EditorPane {
   private readonly preparation = signal<{ branchId: string; context: Preparation } | null>(null);
   protected readonly prepareContext = computed(() => {
     const current = this.preparation();
-    return current?.branchId === this.view()?.id && !this.listening() && !this.resuming() &&
-      this.view()?.status !== 'published' ? current?.context ?? null : null;
+    const shown = current?.branchId === this.view()?.id && !this.listening() && !this.resuming() && !finished(this.view()?.status);
+    return shown ? current?.context ?? null : null;
   });
 
   private readonly store = inject(WorkStore);
@@ -140,7 +145,6 @@ export class EditorPane {
   protected readonly canListen = computed(() => Boolean(this.view()?.publishable && !this.reading() && this.listen.voice()));
   /** The row above the title: where the branch sits, and the two actions on it. The resume has none (Retomar.dc.html). */
   protected readonly showTop = computed(() => Boolean(this.view() && !this.reading() && !this.focusedMode() && !this.resuming()));
-  protected readonly branchHelp = computed(() => branchHelp(this.store.work()?.types ?? []));
   /** A work with no branch at all: EstadosEditor's «Árbol vacío». */
   protected readonly emptyTree = computed(() => {
     const work = this.store.work();
@@ -167,8 +171,30 @@ export class EditorPane {
     this.store.editSerial();
     this.store.loaded();
     const label = this.view()?.label;
-    return this.editorReady() && label !== undefined && sameTitle(this.prose?.firstHeading() ?? null, label);
+    return this.documentKind() === null && this.editorReady() && label !== undefined && sameTitle(this.prose?.firstHeading() ?? null, label);
   });
+  /**
+   * A document of the work whose text opens with its own title («# Escaleta», «# Tono de …»): the template keeps its eyebrow,
+   * its title and the line under it, in that order, and the text's heading is not shown a second time.
+   */
+  protected readonly repeatedTitle = computed(() => {
+    this.store.editSerial();
+    this.store.loaded();
+    const label = this.view()?.label;
+    return this.documentKind() !== null && this.editorReady() && label !== undefined && repeatsTitle(this.prose?.firstHeading() ?? null, label);
+  });
+  /** Which document of the work is open (Semilla, Tono, Escaleta, Dónde estamos), or none when it is a branch. */
+  protected readonly documentKind = computed(() => {
+    const id = this.view()?.id;
+    return this.store.work()?.documents.find((document) => document.id === id)?.kind ?? null;
+  });
+  /** The caption above the part while it is read aloud, which draws no actions. */
+  protected readonly listeningTop = computed(() => this.showTop() && this.listening());
+  /** The two actions of the page, at the far side of the title: not while it is read aloud. */
+  protected readonly actionsShown = computed(() => this.showTop() && !this.listening() && this.documentKind() === null);
+  /** What a part adds to the line under its title waits while it is read aloud and while the resume shows. */
+  protected readonly chipsHidden = computed(() => this.listening() || this.resuming());
+  protected readonly publishHidden = computed(() => !this.view()?.publishable || this.chipsHidden());
   protected readonly showHeading = computed(() => this.focusedMode() ? null : this.view());
   /** The title the author gave the open branch: what the field starts with. A document of the work has no branch row, and no title to change. */
   private readonly row = computed(() => this.store.work()?.nodes.find((node) => node.id === this.view()?.id) ?? null);
@@ -213,11 +239,24 @@ export class EditorPane {
     const view = this.view();
     return view ? badgeWord(view.status, view.level) : null;
   });
+  /** The day a published part came out, said short («dom 13 dic»), or '' when it has none; null while it is not published. */
+  protected readonly publishedDay = computed(() => {
+    const view = this.store.current();
+    if (view?.status !== 'published') return null;
+    return view.publishedOn ? shortDay(view.publishedOn) : '';
+  });
+  /** «Aprobada» and «Programada» say what they are with a «?»: the state between the draft and what is published. */
+  protected readonly badgeExplained = computed(() => {
+    const status = this.view()?.status;
+    return status === 'approved' || status === 'scheduled';
+  });
 
   constructor() {
     // «Escuchar la parte» of the macOS menu starts what ⌥⌘L starts.
     const released = this.shell.register('listen', () => this.startListen(false), () => this.canStart() && !this.focusedMode() && !this.store.conflict());
     this.destroy.onDestroy(released);
+    // «Nueva escena» of the bar's «⋯»: an action of the text, offered while a part of the tree is in the editor.
+    this.destroy.onDestroy(this.shell.register('scene', () => this.newScene(), () => this.canScene() && !this.store.editorBusy()));
     afterNextRender(() => this.start());
     effect(() => {
       const serial = this.store.focusSerial();
@@ -407,6 +446,7 @@ export class EditorPane {
         }),
       },
       ...this.sceneHooks(),
+      slash: this.slashHooks(),
       onComment: (id) => {
         if (this.focusedMode() || this.listening()) return;
         this.norm.close();
@@ -471,6 +511,18 @@ export class EditorPane {
     event.preventDefault();
   }
 
+  /**
+   * The «/» menu of what is open: a part's prose offers its own blocks, «Comentario» and «Pedir un borrador aquí» (off, with how
+   * to connect, while no AI is); a document of the work offers every block and «Comentario» (13 December, PropEstados).
+   */
+  private slashHooks(): NonNullable<ProseEditorOptions['slash']> {
+    return {
+      prose: () => this.documentKind() === null,
+      comment: () => this.comment(),
+      draft: { run: () => this.drafts.openRequest(), can: () => this.chat.connection.connected() && this.drafts.canRequest() },
+    };
+  }
+
   protected comment(): void {
     const selection = this.prose?.commentSelection();
     if (!selection) return;
@@ -507,10 +559,10 @@ export class EditorPane {
   }
 
   /** Whether a scene can be started in the part in the editor: it is a branch of the tree. */
-  protected readonly canScene = computed(() => this.showActions() && this.view()?.level.id !== 'document' && !this.store.conflict());
+  protected readonly canScene = computed(() => this.showActions() && this.view()?.level.id !== 'document' && !this.store.conflict() && !this.store.locked());
 
   /** «Nueva escena»: the text after the paragraph where the cursor is becomes a new scene. */
-  protected newScene(): void {
+  private newScene(): void {
     if (this.store.editorBusy()) return;
     const block = this.prose?.caretBlockId() ?? null;
     if (!block) {
@@ -551,10 +603,14 @@ export class EditorPane {
     return true;
   }
 
-  /** Whether nothing is focused but this pane (the scene button was just pressed), so that undo and redo are for the text's own history. */
+  /**
+   * Whether nothing is focused but this pane or the window's bar (the «⋯» that started a scene was just used), so that undo
+   * and redo are for the text's own history.
+   */
   private textHistoryFollows(): boolean {
     const active = document.activeElement;
-    return !this.focusedMode() && !this.listening() && (active === document.body || this.pane().nativeElement.contains(active));
+    const inBar = active instanceof Element && active.closest('header.bar') !== null;
+    return !this.focusedMode() && !this.listening() && (active === document.body || inBar || this.pane().nativeElement.contains(active));
   }
 
   protected listenShortcut(event: KeyboardEvent): void {

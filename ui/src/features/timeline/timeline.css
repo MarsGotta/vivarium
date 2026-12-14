@@ -15,6 +15,35 @@
   background: var(--vv-paper);
 }
 
+/* «En el relato» is the same page as «En la historia», in the order the parts are told: title, drawing, cards. */
+.telling {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 28px var(--vv-s6) var(--vv-s6);
+}
+
+.telling h1 {
+  margin: 0 0 var(--vv-s1);
+  font-family: var(--vv-font-prose);
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 500;
+}
+
+.telling .intro {
+  margin: 0 0 var(--vv-s2);
+}
+
+.telling .under {
+  flex: none;
+  margin-top: 28px;
+}
+
 .notice {
   position: absolute;
   left: 50%;

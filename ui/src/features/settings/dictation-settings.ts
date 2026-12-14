@@ -20,6 +20,13 @@ export class DictationSettings {
   protected readonly settingsCopy = es.settings;
   protected readonly progress = progressOf;
 
+  /** The language dictation writes in, by its name: shown as it is until the model that can change it is there. */
+  protected languageName(): string {
+    const code = this.dictation.settings().language;
+    const name = (this.copy.languages as Record<string, string>)[code] ?? code;
+    return name.charAt(0).toLocaleUpperCase('es') + name.slice(1);
+  }
+
   protected withSize(template: string, total: number): string {
     return fill(template, { size: sizeOf(total) });
   }

@@ -14,7 +14,7 @@
       <ki-button variant="secondary" size="xs" (click)="store.refresh()">{{ copy.retry }}</ki-button>
     </p>
   } @else {
-    @if (!space()) { <vv-memory-team /> }
+    @if (space()) { <vv-memory-tray-entry /> } @else { <vv-memory-team /> }
     <vv-memory-pieces [space]="space()" />
     @if (!space()) { <vv-memory-last /> }
     <vv-memory-list [space]="space()" />

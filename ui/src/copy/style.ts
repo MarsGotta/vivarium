@@ -2,12 +2,14 @@
 // Re-exported by `es.ts`: every string is still read as `es.<namespace>.<key>`.
 export const styleCopy = {
   rules: {
-    back: 'Volver a la biblioteca',
+    back: 'Volver a Tu voz',
     preferencesRow: 'Preferencias',
     preferencesNote: 'Lo que has corregido y quieres que se recuerde',
     preferencesNotePending: 'Lo que has corregido · {n} por decidir',
     capsRow: 'Topes y dialecto',
     capsNote: 'Frases, comparaciones, palabras que limitas y cómo hablan tus personajes',
+    // The foot of Tu voz, where the two pages about the author's own rules are reached (S16).
+    voiceLinks: 'También de tu voz',
     failed: 'No se pudo leer o guardar. Puedes intentarlo de nuevo.',
     save: 'Guardar',
     cancel: 'Cancelar',
@@ -52,7 +54,7 @@ export const styleCopy = {
     dialects: { neutro: 'neutro', peninsular: 'peninsular', rioplatense: 'rioplatense' },
   },
   style: {
-    heading: 'Tus topes',
+    heading: 'Tus topes: frases que limitas',
     place: 'Párrafo {n}',
     meanSentence: 'Frase media de {count} palabras; tu tope es {limit}.',
     comparison: '«como» {count} veces; tu tope es {limit}.',
@@ -64,7 +66,10 @@ export const styleCopy = {
     both: 'Forma de vos o vosotros en el diálogo: «{form}»',
     dialectOf: 'El diálogo de la obra es {dialect}.',
     suggestion: 'Sería «{text}».',
-    phrase: '«{phrase}» aparece en {n} partes: {parts}.',
+    // What the work repeats is counted in the whole work, not in this part (T28).
+    phrase: '«{phrase}» aparece en {n} partes de toda la obra: {parts}.',
+    phraseMany: '«{phrase}» aparece en {n} partes de toda la obra.',
+    more: 'Y {n} más.',
     trait: 'El rasgo «{name}» lo tienen {who}.',
     holder: '{name} ({part})',
   },

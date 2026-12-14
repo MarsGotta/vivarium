@@ -13,7 +13,7 @@ use crate::store::{self, Directory, Store};
 use crate::tree::{self, Node};
 
 use crate::error::EngineError;
-use crate::payload::WorkSummary;
+use crate::payload::{Followed, WorkSummary};
 
 /// The appearance the space is shown in.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize, TS)]
@@ -175,7 +175,8 @@ pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
     let work_kit = crate::kit::for_work(kit, folder);
     let nodes = tree::scan(folder, &work_kit);
     let next_planned = next_planned(&nodes, &work_kit);
-    let (outline, following) = (outline(&nodes), following(folder, &nodes, &work_kit));
+    let (following, followed) = resumed(folder, &nodes, &work_kit).unzip();
+    let outline = outline(&nodes);
     Some(WorkSummary {
         title: field(front, "title").unwrap_or_else(|| id.clone()),
         id,
@@ -184,18 +185,92 @@ pub(crate) fn summary(folder: &Path, default: &Kit) -> Option<WorkSummary> {
         where_we_are: Directory::open(folder)
             .ok()
             .and_then(|folder| crate::roots::where_we_are_prose(&folder))
-            .and_then(|body| first_written_line(&body)),
+            .and_then(|body| where_we_are_line(&body, &work_kit.bring_in.retired.months)),
         missing: false,
         changed_outside: false,
         next_planned,
         deliveries: deliveries(&nodes, &work_kit),
         outline,
         following,
+        followed,
+        opened_at: last_opened(folder),
     })
+}
+
+/// When the author was last in the work: the time its index cache was last written, which opening the work or writing
+/// in it does and nothing else. The cache is the space's own and outside the versions; none when it was never made.
+fn last_opened(folder: &Path) -> Option<u32> {
+    ["index.sqlite", "index.sqlite-wal"]
+        .iter()
+        .filter_map(|name| {
+            fs::metadata(folder.join(".vivarium").join(name))
+                .ok()?
+                .modified()
+                .ok()
+        })
+        .max()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .and_then(|elapsed| u32::try_from(elapsed.as_secs()).ok())
 }
 
 /// What the template of "Dónde estamos" says about the file itself, which is not something the author wrote.
 const GUIDE_LINE: &str = "Esto se lee lo primero";
+
+/// What the library's card quotes of «Dónde estamos»: the newest dated entry when the author keeps them
+/// (a paragraph that opens in bold with a day, such as «**13 de diciembre, por la noche.**»), else the
+/// first line of her own words. `months` are the names of the months in the work's language, from its kit.
+fn where_we_are_line(body: &str, months: &[String]) -> Option<String> {
+    newest_dated(body, months).or_else(|| first_written_line(body))
+}
+
+/// The paragraph that opens in bold with the latest day, the first one in the text when several share it.
+/// Such a day is written without its year, so when both December and January are told, the first half of
+/// the year counts as the next one.
+fn newest_dated(body: &str, months: &[String]) -> Option<String> {
+    let dated: Vec<(u32, u32, &str)> = body
+        .lines()
+        .map(str::trim)
+        .filter_map(|line| lead_day(line, months).map(|(month, day)| (month, day, line)))
+        .collect();
+    let wraps = dated.iter().any(|entry| entry.0 == 12) && dated.iter().any(|entry| entry.0 == 1);
+    let order = |&(month, day, _): &(u32, u32, &str)| {
+        (
+            if wraps && month <= 6 {
+                month + 12
+            } else {
+                month
+            },
+            day,
+        )
+    };
+    dated
+        .iter()
+        .rev()
+        .max_by_key(|entry| order(entry))
+        .map(|&(_, _, line)| line.to_owned())
+}
+
+/// The month and day the bold lead of a line names, «**A 9 de diciembre.**» as (12, 9).
+fn lead_day(line: &str, months: &[String]) -> Option<(u32, u32)> {
+    let lead = line.strip_prefix("**")?.split("**").next()?.to_lowercase();
+    let words: Vec<&str> = lead
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    words.windows(3).find_map(|window| {
+        let [day, de, month] = window else {
+            return None;
+        };
+        let day = day
+            .parse::<u32>()
+            .ok()
+            .filter(|day| (1..=31).contains(day))?;
+        let month = months
+            .iter()
+            .position(|name| name.to_lowercase() == *month)?;
+        (*de == "de").then(|| (u32::try_from(month).unwrap_or(0) + 1, day))
+    })
+}
 
 /// The first line of the author's own words: not a blank, a heading, a line of a comment or the template's
 /// own explanation of what the file is for.
@@ -232,9 +307,34 @@ fn outline(nodes: &[Node]) -> Option<String> {
 }
 
 /// The labels of the branch whose file changed last and of those around it.
+#[cfg(test)]
 fn following(work: &Path, nodes: &[Node], kit: &Kit) -> Option<String> {
-    let (at, _) = tree::last_changed(work, nodes, kit)?;
-    Some(tree::trail(nodes, at).join(" › "))
+    resumed(work, nodes, kit).map(|(trail, _)| trail)
+}
+
+/// Where the author last wrote: the labels of that branch and of those around it, and the branch as the
+/// library names it and goes back to it.
+fn resumed(work: &Path, nodes: &[Node], kit: &Kit) -> Option<(String, Followed)> {
+    let (at, seconds) = tree::last_changed(work, nodes, kit)?;
+    let node = &nodes[at];
+    let followed = Followed {
+        short: tree::short_label(nodes, at),
+        title: node.title.clone(),
+        numbered: node
+            .number
+            .map(|number| lower_first(&node.level.label_for(number))),
+        gender: crate::payload::TypeInfo::from(&node.level).gender,
+        at: seconds,
+    };
+    Some((tree::trail(nodes, at).join(" › "), followed))
+}
+
+/// A label as it reads inside a sentence: «Parte (III)» becomes «parte (III)».
+fn lower_first(label: &str) -> String {
+    let mut chars = label.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_lowercase().chain(chars).collect()
+    })
 }
 
 /// The day of the work's next planned delivery: the earliest one among the branches that are not
@@ -448,6 +548,67 @@ mod tests {
         let kit = kit();
         let nodes = tree::scan(&work, &kit);
         assert_eq!(next_planned(&nodes, &kit).as_deref(), Some("2026-12-12"));
+        Ok(())
+    }
+
+    /// A chapter named «Anya» with one part, and an eve with a label of its own, in the shipped narrative kit.
+    fn chapter_and_eve() -> Result<(tempfile::TempDir, PathBuf), Box<dyn std::error::Error>> {
+        let (space, work) = space_with(&[(
+            "eve-katie.md",
+            "---\ntype: Branch\nx-vivarium-level: eve\nx-vivarium-label: \"Víspera · Katie\"\nstatus: stable\nx-vivarium-order: 1\n---\n\nKatie.\n".to_owned(),
+        )])?;
+        let chapter = work.join("branches/ch-08");
+        fs::create_dir_all(&chapter)?;
+        fs::write(
+            chapter.join("branch.md"),
+            "---\ntype: Branch\nx-vivarium-level: chapter\nx-vivarium-name: Anya\nx-vivarium-order: 2\n---\n",
+        )?;
+        fs::write(chapter.join("part-1.md"), branch("part", "draft", None))?;
+        Ok((space, work))
+    }
+
+    #[test]
+    fn the_card_quotes_the_newest_dated_entry_of_where_we_are_or_else_its_first_line() {
+        let months = crate::kit::default_kit()
+            .map(|data| data.kit.bring_in.retired.months)
+            .unwrap_or_default();
+        let body = "Esto se lee lo primero.\n\n**Publicado.** Todo lo de antes.\n\n**A 9 de diciembre.** Antes.\n\n- [ ] **Repaso del 14 de diciembre.** Una tarea.\n\n**13 de diciembre, por la noche.** Lo último.\n\n**13 de diciembre, por la tarde.** Lo de esa tarde.\n\n**12 de diciembre.** Antes aún.\n";
+        assert_eq!(
+            where_we_are_line(body, &months).as_deref(),
+            Some("**13 de diciembre, por la noche.** Lo último.")
+        );
+        let turn = "**30 de diciembre.** Fin de año.\n\n**2 de enero.** Año nuevo.\n";
+        assert_eq!(
+            where_we_are_line(turn, &months).as_deref(),
+            Some("**2 de enero.** Año nuevo.")
+        );
+        assert_eq!(
+            where_we_are_line("**Publicado.** El capítulo 5.\n", &months).as_deref(),
+            Some("**Publicado.** El capítulo 5.")
+        );
+    }
+
+    #[test]
+    fn a_part_is_named_short_with_its_chapter_and_a_titled_branch_by_its_own_label()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (_space, work) = chapter_and_eve()?;
+        let kit = crate::kit::default_kit()?.kit;
+        let work = fs::canonicalize(work)?;
+        let nodes = tree::scan(&work, &kit);
+        let at = |label: &str| nodes.iter().position(|node| node.label.ends_with(label));
+        let part = at("Parte (I)").ok_or("the part")?;
+        let chapter = nodes[part].parent.ok_or("the chapter")?;
+        assert_eq!(
+            tree::short_label(&nodes, part),
+            format!("{} (I)", nodes[chapter].label)
+        );
+        let eve = at("Víspera · Katie").ok_or("the eve")?;
+        assert_eq!(tree::short_label(&nodes, eve), "Víspera · Katie");
+        let (_, followed) = resumed(&work, &nodes, &kit).ok_or("no branch was followed")?;
+        assert_eq!(followed.short, format!("{} (I)", nodes[chapter].label));
+        assert_eq!(followed.numbered.as_deref(), Some("parte (I)"));
+        assert_eq!(followed.title, None);
+        assert_eq!(followed.gender, crate::payload::Gender::Feminine);
         Ok(())
     }
 

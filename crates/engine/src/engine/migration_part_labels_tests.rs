@@ -28,7 +28,9 @@ fn write_over(space: &Path, edits: &[(&str, &str)]) -> Test {
 }
 
 /// The fixture with some files written over, as a space under git.
-fn prepared(edits: &[(&str, &str)]) -> Result<(tempfile::TempDir, PathBuf), Box<dyn Error>> {
+pub(super) fn prepared(
+    edits: &[(&str, &str)],
+) -> Result<(tempfile::TempDir, PathBuf), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
     let space: PathBuf = fs::canonicalize(dir.path())?;
     copy(
@@ -43,7 +45,7 @@ fn prepared(edits: &[(&str, &str)]) -> Result<(tempfile::TempDir, PathBuf), Box<
 }
 
 /// The deterministic proposal of the folder, with what cannot be read archived and every group accepted.
-fn accepted(engine: &Engine, space: &Path) -> Test {
+pub(super) fn accepted(engine: &Engine, space: &Path) -> Test {
     {
         let mut state = super::lock(&engine.state);
         crate::migration::start_proposal(&mut state.store, space, FOLDER, &engine.kit)?;
@@ -415,8 +417,7 @@ fn every_source_of_a_character_is_one_root_and_a_graph_note_brings_its_whole_tex
 const RELATIONS: &str = "---\ntype: Relaciones\ntitle: \"Relaciones\"\n---\n\n# Relaciones\n\n## Las parejas\n\n### Lena y Marta\n\nSe conocen de niñas y no se lo dicen.\n\n### Lena, Marta y Saúl\n\nLos tres, en la barca.\n\n### Lena y Saúl\n\nHermanos.\n\n## Quién sabe qué, hoy\n\n| Secreto | Lo saben | No lo saben |\n| --- | --- | --- |\n| La deuda de la barca | Lena | Saúl y Marta |\n| El nombre de la barca | Todos | Nadie |\n";
 
 #[test]
-fn the_sections_of_a_file_of_relationships_are_each_pair_once_and_its_table_is_the_notebook() -> Test
-{
+fn the_sections_of_a_file_of_relationships_are_each_pair_once_and_its_table_is_secrets() -> Test {
     let files = converted(&[
         ("noria/biblia/07-apuntes.md", "# Apuntes\n"),
         ("noria/biblia/12-relaciones.md", RELATIONS),
@@ -443,16 +444,22 @@ fn the_sections_of_a_file_of_relationships_are_each_pair_once_and_its_table_is_t
             .keys()
             .any(|path| path.starts_with("noria/roots/characters/lena-marta"))
     );
-    let entry = text(&files, "noria/notebook/knowledge/la-deuda-de-la-barca.md")?;
-    assert!(says(
-        &entry,
-        &[
-            "type: Knowledge",
-            "**Lo saben.** Lena",
-            "**No lo saben.** Saúl y Marta"
-        ]
-    ));
-    assert!(files.contains_key("noria/notebook/knowledge/el-nombre-de-la-barca.md"));
+    // The table is not copied to the notebook: each row is a Secret root, and the view of who knows what is
+    // computed from them.
+    assert!(!files.contains_key("noria/notebook/knowledge/la-deuda-de-la-barca.md"));
+    let debt = text(&files, "noria/roots/secrets/la-deuda-de-la-barca.md")?;
+    assert!(
+        says(
+            &debt,
+            &[
+                "type: Secret",
+                "x-vivarium-known-by:",
+                "x-vivarium-unknown-by:"
+            ]
+        ),
+        "{debt}"
+    );
+    assert!(files.contains_key("noria/roots/secrets/el-nombre-de-la-barca.md"));
     // The file is archived whole, and nothing is lost of it.
     assert!(files.contains_key("noria/archive/biblia/12-relaciones.md"));
     Ok(())
@@ -665,5 +672,63 @@ fn undoing_the_only_conversion_leaves_no_gitignore_it_made_and_the_space_clean()
     assert!(!space.join(".gitignore").exists());
     let status = git(&space, &["status", "--porcelain", "--", ".", ":!.vivarium"])?;
     assert_eq!(status.trim(), "");
+    Ok(())
+}
+
+#[test]
+fn the_rows_of_who_knows_what_become_secret_roots_and_not_notebook_entries() -> Test {
+    let files = converted(&[
+        ("noria/biblia/12-relaciones.md", RELATIONS),
+        ("noria/biblia/08-reparto.md", CAST_WITH_SAUL),
+    ])?;
+    let secrets: Vec<&String> = files
+        .keys()
+        .filter(|path| path.starts_with("noria/roots/secrets/"))
+        .collect();
+    let debt = secrets
+        .iter()
+        .find(|path| path.contains("la-deuda-de-la-barca"))
+        .ok_or_else(|| format!("a secret for the first row: {secrets:?}"))?;
+    let debt = text(&files, debt)?;
+    assert!(
+        says(
+            &debt,
+            &[
+                "type: Secret",
+                "x-vivarium-known-by:",
+                "x-vivarium-unknown-by:"
+            ]
+        ),
+        "{debt}"
+    );
+    assert!(!files.contains_key("noria/notebook/knowledge/la-deuda-de-la-barca.md"));
+    Ok(())
+}
+
+const SHEET_PROFILE: &str = "# Lena Vidal\n\nLlegó con la marea.\n\n## Ficha\n\n| Campo | Dato |\n| --- | --- |\n| Edad y curso | 18 años, último curso |\n| Rol | Quien busca |\n| Barca | La [Gaviota](../02-gaviota.md), azul |\n\nViste de azul.\n\n## Por dentro\n\nQuiere volver.\n\n| Clave | En Lena |\n| --- | --- |\n| Lo que quiere | Volver a casa |\n| Lo que teme | El mar |\n";
+
+/// The owner's decision of 13 December («Los campos de una raíz viven solo en su ficha»; «llenar la ficha de las
+/// raíces y quitar la tabla que la repite dentro del texto»): a data table in a profile goes to the card's fields,
+/// the rows no field of the kit answers to are her own fields, and no table stays in the text. Fix pass S17: a
+/// person's «Por dentro» table («Clave | En Lena») goes the same way, and the «Ficha» heading goes with its table. Fix
+/// pass T19: a row fills a kit field only under the kit's own name; «Rol» and «Lo que quiere» keep the author's words.
+#[test]
+fn a_profile_with_a_data_table_fills_its_card_and_keeps_no_table_in_the_text() -> Test {
+    let files = converted(&[("noria/biblia/01-lena-vidal.md", SHEET_PROFILE)])?;
+    let lena = text(&files, "noria/roots/characters/lena-vidal.md")?;
+    assert!(
+        says(
+            &lena,
+            &[
+                "x-vivarium-age: \"18 años, último curso\"",
+                "x-vivarium-fields:\n  - label: \"Rol\"\n    value: \"Quien busca\"\n  - label: \"Barca\"\n    value: \"La [Gaviota]",
+                "  - label: \"Lo que quiere\"\n    value: \"Volver a casa\"",
+                "  - label: \"Lo que teme\"\n    value: \"El mar\"",
+                "Llegó con la marea.\n\nViste de azul.\n\n## Por dentro\n\nQuiere volver.\n",
+            ]
+        ),
+        "{lena}"
+    );
+    assert!(!lena.contains('|') && !lena.contains("## Ficha"), "{lena}");
     Ok(())
 }

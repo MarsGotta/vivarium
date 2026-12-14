@@ -1,6 +1,6 @@
 // The one typed client of the engine: the only place that calls `invoke` or listens to an engine event.
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
 import type {
   MapEdgeDetail,
   PreferenceEdit,
@@ -10,6 +10,7 @@ import type {
   IgnoreEdit,
   IgnoredWords,
   UnknownNameCard,
+  KnowledgeView,
   Notebook,
   NotebookEdit,
   NotebookEntry,
@@ -35,7 +36,6 @@ import type {
   DictationSettings,
   Model,
   ModelSettings,
-  Task,
   TextSettings,
   LayoutSettings,
   SkillInfo,
@@ -223,6 +223,7 @@ export const client = {
   unknownNames: (workId: string, branchId: string, flagged: string[]) =>
     call<UnknownNameCard[]>('unknown_names', { workId, branchId, flagged }),
   notebook: (workId: string) => call<Notebook>('notebook', { workId }),
+  knowledgeView: (workId: string) => call<KnowledgeView>('knowledge_view', { workId }),
   // The work in reading order for the Escaleta, and the words of its text that name a branch.
   outlineStructure: (workId: string) => call<OutlineStructure>('outline_structure', { workId }),
   outlineReferences: (workId: string, texts: string[]) =>
@@ -389,6 +390,8 @@ export const client = {
     call<HealthFinding[]>('live_health', { claude, codex, model }),
   rebuildIndex: (workId: string) => call<void>('rebuild_index', { workId }),
   resolveAlias: (workId: string, alias: string, keep: string) => call<void>('resolve_alias', { workId, alias, keep }),
+  dropAlias: (workId: string, alias: string) => call<void>('drop_alias', { workId, alias }),
+  keepAlias: (workId: string, alias: string) => call<void>('keep_alias', { workId, alias }),
   recoverFile: (workId: string, path: string) => call<void>('recover_file', { workId, path }),
   codexSetup: () => call<void>('codex_setup'),
   /** Asks the main window to open a root, from the Settings window. */
@@ -483,6 +486,8 @@ export const client = {
   openSpaceDocument: (document: SpaceDocument) => call<SpaceDocumentView>('open_space_document', { document }),
   saveSpaceDocument: (document: SpaceDocument, text: string, base: string) =>
     call<SpaceDocumentView>('save_space_document', { document, text, base }),
+  saveSpaceDocumentEdits: (document: SpaceDocument, edits: readonly BlockEdit[], base: string, keepMine: boolean) =>
+    call<SaveReceipt>('save_space_document_edits', { document, edits, base, keepMine }),
   createSpaceDocument: (document: SpaceDocument) => call<SpaceDocumentView>('create_space_document', { document }),
   branchPreparation: (workId: string, branchId: string) =>
     call<Preparation | null>('branch_preparation', { workId, branchId }),
@@ -548,6 +553,10 @@ export const client = {
   /** Calls `handler` each time the space's appearance is chosen, in this window or another. Returns how to stop. */
   onAppearanceChanged: (handler: (appearance: Appearance) => void): Promise<() => void> =>
     listen<Appearance>('appearance-changed', (event) => handler(event.payload)),
+  /** Asks the main window to show its Connections screen: Settings is another window, so it says so with an event. */
+  openConnectionsScreen: () => emit('open-connections'),
+  /** Calls `handler` each time Settings asks for the Connections screen. Returns how to stop. */
+  onOpenConnections: (handler: () => void): Promise<() => void> => listen('open-connections', () => handler()),
   // Who tells the branch, and the front matter's point of view: a character root, or none.
   branchPointOfView: (workId: string, branchId: string) => call<PointOfView>('branch_point_of_view', { workId, branchId }),
   setBranchPointOfView: (workId: string, branchId: string, root: string | null, base: string) =>
@@ -600,9 +609,9 @@ export const client = {
     call<OutputsReceipt>('write_outputs', { workId, branchId, revision }),
   /** Opens the Settings window beside this one, or brings it to the front when it is open. */
   openSettings: () => call<void>('open_settings'),
+  openWorkId: () => call<string | null>('open_work_id'),
   /** The model of each task and the models that are connected now. */
   models: () => call<ModelSettings>('models'),
-  chooseModel: (task: Task, model: Model) => call<void>('choose_model', { task, model }),
   /** How the text looks, or what it is changed to. */
   textSettings: (next: TextSettings | null = null) => call<TextSettings>('text_settings', { next }),
   /** Calls `handler` each time the text's look is chosen, in this window or another. Returns how to stop. */

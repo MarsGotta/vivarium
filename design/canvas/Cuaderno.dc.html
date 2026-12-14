@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Cuaderno · Decisiones</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vv-nrow{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid var(--vv-line)}
+.vv-nrow:first-child{border-top-color:transparent}
+.vv-nrow-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vv-nrow h3{margin:0;font-size:14px;line-height:20px;font-weight:600}
+.vv-nrow p{margin:0;font-size:13px;line-height:20px;color:var(--vv-ink-2)}
+.vv-nrow .vv-nmeta{font-size:12px;color:var(--vv-ink-3)}
+.vv-nrow[data-standing="pending"]{background:var(--vv-leaf);margin:0 -14px;padding:12px 14px;border-radius:10px;border-top-color:transparent}
+.vv-dark .vv-nrow[data-standing="pending"]{--vv-ink-3:var(--vv-ink-2);--vv-moss:var(--vv-moss-ink)}
+.vv-nrow[data-standing="pending"] + .vv-nrow{border-top-color:transparent}
+.vv-nmeta a{color:var(--vv-moss)}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Cuaderno / Decisiones" acciones="cuaderno" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap;">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); border-top: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" modo="cuaderno" activo="decisiones" hint-size="100%,820px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper);">
+      <div style="width: 100%; max-width: 760px; margin: 0 auto; padding: 36px 32px 0; box-sizing: content-box; display: flex; flex-direction: column; gap: 16px;">
+        <header style="display: flex; flex-direction: column;">
+          <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;"><ki-icon name="notebook" style="width: 14px; height: 14px; color: var(--vv-moss);"></ki-icon>Cuaderno</p>
+          <h1 style="margin: 4px 0 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500;">Decisiones</h1>
+          <p style="margin: 6px 0 0; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Lo que decidiste y la versión que sustituyó. Vivarium busca en toda la obra las frases que retiraste.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px;" role="group" aria-label="Filtrar las decisiones por estado">
+          <button type="button" class="vv-chip" aria-pressed="true">Todas · 5</button>
+          <button type="button" class="vv-chip">Por llevar al texto · 1</button>
+          <button type="button" class="vv-chip">Decididas · 3</button>
+          <button type="button" class="vv-chip">Retiradas · 1</button>
+        </div>
+        </header>
+        <div>
+          <article class="vv-nrow" data-standing="pending">
+            <div class="vv-nrow-top"><h3>En 7 (II), Iris ya no le reprocha a Nora que solo venga cuando le conviene</h3><ki-badge size="xs" tone="info">Por llevar al texto</ki-badge></div>
+            <p>Lo anterior sigue en 5 (II), párrafo 12. La decisión dice que ese reproche se guarda para el capítulo 10.</p>
+            <span class="vv-nmeta">13 dic · afecta a 5 (II) · <a href="#">Ir a la frase</a> · <a href="#">Ya no aplica</a></span>
+          </article>
+          <article class="vv-nrow" data-standing="decided">
+            <div class="vv-nrow-top"><h3>Nora todavía no le dice a Iris que le gusta</h3><span class="vv-meta">Decidida</span></div>
+            <p>Se mantiene hasta 9 (II). La IA lo tiene en cuenta al proponer.</p>
+            <span class="vv-nmeta">11 dic · afecta a 5 (III), 6 (I) y 6 (II)</span>
+          </article>
+          <article class="vv-nrow" data-standing="decided">
+            <div class="vv-nrow-top"><h3>En 6 (II), publicada, Iris se queda dormida hablando con Nora</h3><span class="vv-meta">Decidida</span></div>
+            <p>Sustituye a la llamada que cortaba Iris. Ninguna frase retirada queda en la obra.</p>
+            <span class="vv-nmeta">12 dic · afecta a 6 (II)</span>
+          </article>
+          <article class="vv-nrow" data-standing="decided">
+            <div class="vv-nrow-top"><h3>La conversación de Theo y Nora en el escalón de la cocina se queda en 7 (II)</h3><span class="vv-meta">Decidida</span></div>
+            <p>Antes iba en 10 (I). Su confesión sobre Grace pasa al coche.</p>
+            <span class="vv-nmeta">12 dic · afecta a 7 (II) y 10 (I)</span>
+          </article>
+          <article class="vv-nrow" data-standing="retired">
+            <div class="vv-nrow-top"><h3>Los interludios pasan a ser partes numeradas</h3><span class="vv-meta">Retirada</span></div>
+            <p>El de Tercer Adviento era 12 (IV) y lo contaba Nora.</p>
+            <span class="vv-nmeta">10 dic · afecta a la Escaleta</span>
+          </article>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

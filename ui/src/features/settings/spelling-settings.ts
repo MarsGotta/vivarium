@@ -23,7 +23,7 @@ export class SpellingSettingsPane {
     }
   }
 
-  protected readonly rules: readonly NormKind[] = ['dash', 'quotes', 'dots', 'space'];
+  protected readonly rules: readonly NormKind[] = ['dash', 'quotes', 'opening', 'dots', 'space'];
 
   protected ruleOn(rule: NormKind): boolean {
     return !this.spelling.settings.value()?.normDisabled.includes(rule);

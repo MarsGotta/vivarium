@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { seedDate } from '../support/appearance.mjs';
 import {
-  GUIDE, NOW_GUIDE, VERSIONS_BODY, deliveryRows, removeAll, spaceInsideRepository, unversionedSpace,
+  GUIDE, NOW_GUIDE, VERSIONS_BODY, deliveryLine, removeAll, spaceInsideRepository, unversionedSpace,
   versionsCard, waitForVersionsCard, writeGuide,
 } from '../support/library-entry.mjs';
 import { authorSession, click, existingSpace, welcome } from '../support/new-tree.mjs';
@@ -86,40 +86,39 @@ test('library-4 · a repository that cannot be made says so and changes nothing'
   assert.equal(snapshotDiff(before, snapshot(space)), '');
 });
 
-test('library-5 · «Próximas entregas» lists every planned day earliest first, a past one like the rest', async (t) => {
+// 13 December decision, PropBiblioteca: no list of deliveries in the library; the card of the tree says its next one.
+test('library-5 · the card of the tree says its next planned day, and a day that has passed looks like any other', async (t) => {
   const space = makeSpace();
   t.after(() => removeSpace(space));
   addDraftPart(space);
   seedDate(space, '2031-12-12');
-  seedDate(space, '2020-12-05', PART_3);
+  seedDate(space, '2025-12-05', PART_3);
   const app = await launchApp(space);
   t.after(() => app.close());
   await waitForLibrary(app.browser);
-  const rows = await eventually(() => deliveryRows(app.browser), (now) => now.length === 2, { message: 'two deliveries' });
-  assert.deepEqual(rows.map((row) => [row.what, row.date]), [
-    ['Tidewater · Capítulo 5 · Parte (III)', 'sáb 5 dic'],
-    ['Tidewater · Capítulo 5 · Parte (II)', 'vie 12 dic'],
-  ]);
-  assert.equal(rows[0].color, rows[1].color, 'a day that has passed does not change color');
-  assert.equal(rows[0].dateColor, rows[1].dateColor);
+  const passed = await eventually(() => deliveryLine(app.browser), Boolean, { message: 'the card\'s next delivery' });
+  assert.equal(passed.text, 'Próxima entrega prevista: vie 5 dic', 'the earlier of the two planned days, in short');
+  // The same part planned for a day to come: the line reads and looks the same.
+  writeFileSync(path.join(space, PART_3), readFileSync(path.join(space, PART_3), 'utf8').replace('x-vivarium-planned: "2025-12-05"', 'x-vivarium-planned: "2031-12-05"'));
+  const coming = await eventually(() => deliveryLine(app.browser), (line) => line !== null && line.text === 'Próxima entrega prevista: vie 5 dic', { message: 'the day to come' });
+  assert.equal(coming.look, passed.look, 'a day that has passed has the same color and type as one to come');
   const words = await page(app.browser, 'shownText', 'library');
-  assert.doesNotMatch(words, /retraso|cuenta atrás|vencid|días para/i);
-  await page(app.browser, 'click', 'Tidewater · Capítulo 5 · Parte (II)', 'library');
-  const editor = await eventually(() => page(app.browser, 'editor'), (now) => now.exists && now.title === 'Parte (II)', { timeout: 20_000, message: 'the part open' });
-  assert.ok(editor.exists);
+  assert.doesNotMatch(words, /Próximas entregas|retraso|cuenta atrás|vencid|días para/i);
+  assert.equal(await app.browser.execute(() => document.querySelector('vv-library .upcoming')), null, 'no list of deliveries');
 });
 
-test('library-6 · a space with no planned day lists no deliveries', async (t) => {
+test('library-6 · a tree with no planned day has no delivery line on its card', async (t) => {
   const space = makeSpace();
   t.after(() => removeSpace(space));
   const app = await launchApp(space);
   t.after(() => app.close());
   await waitForLibrary(app.browser);
-  assert.equal(await app.browser.execute(() => document.querySelector('vv-library .upcoming')), null);
-  assert.deepEqual(await page(app.browser, 'find', 'Próximas entregas', 'library'), []);
+  await eventually(() => app.browser.execute(() => Boolean(document.querySelector('vv-library vv-tree-card .featured'))), Boolean, { message: 'the card of the tree' });
+  assert.equal(await deliveryLine(app.browser), null);
+  assert.doesNotMatch(await page(app.browser, 'shownText', 'library'), /Próxima entrega prevista|Próximas entregas/);
 });
 
-test('library-7 · the header button and the «Lo tuyo» row open the practice guide on its screen', async (t) => {
+test('library-7 · the header button opens the practice guide on its screen, and holds what is being practised', async (t) => {
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-opener-')));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const space = makeSpace({ root: home });
@@ -131,12 +130,16 @@ test('library-7 · the header button and the «Lo tuyo» row open the practice g
   const app = await launchApp(space, { env });
   t.after(() => app.close());
   await waitForLibrary(app.browser);
-  await eventually(() => page(app.browser, 'find', 'Ahora: subtexto en el diálogo', 'library'), (hits) => hits.length > 0, { message: 'the Ahora line' });
+  const button = () => app.browser.execute(() => {
+    const found = [...document.querySelectorAll('vv-library header ki-button')].find((item) => item.textContent.includes('Guía de práctica'));
+    return found ? found.getAttribute('title') : null;
+  });
+  assert.equal(await eventually(button, (title) => title !== null, { message: 'the guide button' }), 'Ahora: subtexto en el diálogo');
   assert.equal((await page(app.browser, 'find', 'Guía de práctica', 'titleBar')).length, 1);
-  assert.equal((await page(app.browser, 'find', 'Guía de práctica', 'library')).length, 2, 'the button and the row');
+  assert.equal(await app.browser.execute(() => [...document.querySelectorAll('vv-library ki-list-item')].filter((item) => item.textContent.includes('Guía de práctica')).length), 0, 'the guide is no longer a row of the library');
   const before = snapshot(space);
   await page(app.browser, 'click', 'Guía de práctica', 'titleBar');
-  await eventually(() => app.browser.execute(() => document.querySelector('vv-practice textarea')?.value ?? ''), (text) => text.includes('subtexto en el diálogo'), { message: 'the guide on its own screen' });
+  await eventually(() => app.browser.execute(() => document.querySelector('vv-practice .ProseMirror')?.textContent ?? ''), (text) => text.includes('subtexto en el diálogo'), { message: 'the guide on its own screen' });
   assert.deepEqual(snapshot(space), before, 'opening the guide writes nothing');
 });
 

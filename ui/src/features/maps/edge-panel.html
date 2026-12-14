@@ -1,59 +1,35 @@
-<aside class="vv-pop edge" [attr.aria-label]="copy.label" [attr.aria-busy]="busy()">
+<aside class="edge" [attr.aria-label]="copy.label" [attr.aria-busy]="busy()">
   <div class="head">
     <p class="vv-eyebrow">{{ kindLabel() }}</p>
-    <ki-icon-button variant="quaternary" size="sm" [label]="copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+    <span class="tools">
+      @if (relationOrigin(); as origin) {
+        <ki-icon-button id="map-edge-more" variant="quaternary" size="xs" [label]="copy.more"><ki-icon name="ellipsis" /></ki-icon-button>
+        <ki-menu anchor="map-edge-more" [label]="copy.more" (ki-select)="chooseAction($event, origin)">
+          <ki-menu-item value="archive">{{ copy.archive }}</ki-menu-item>
+          <ki-menu-item value="delete">{{ copy.delete }}…</ki-menu-item>
+        </ki-menu>
+      }
+      <ki-icon-button class="close" variant="quaternary" size="xs" [label]="copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+    </span>
   </div>
-  <span class="root-title">{{ title() }}</span>
-  @if (data(); as info) {
-    @if (scenes()) { <span class="vv-meta">{{ scenes() }}</span> }
+  <div class="ends">
+    @for (end of endMarks(); track $index) {
+      <span class="vv-ini" [class.thing]="end.thing" [attr.aria-hidden]="true">{{ end.ini }}</span>
+    }
+    <span class="root-title">{{ title() }}</span>
+  </div>
+  @if (data()) {
     @if (archived(); as gone) {
       <div class="block" role="status">
-        <span>{{ copy.archiveHelp }}</span>
+        <span class="origin">{{ copy.archiveHelp }}</span>
         <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="restore()">{{ gone.name }}: {{ copy.restore }}</ki-button>
       </div>
     }
     @for (origin of origins(); track $index) {
-      <div class="block">
-        <span class="origin">{{ sentence(origin) }}</span>
-        @if (origin.kind === 'relationship' || origin.kind === 'labelled') {
-          <ki-input [label]="copy.labelField" size="sm" [value]="labelValue(origin)" [disabled]="busy()"
-            (input)="typed($event)" (keydown.enter)="saveLabel(origin)" />
-          <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="saveLabel(origin)">{{ copy.saveLabel }}</ki-button>
-          <ki-details class="end" [summary]="copy.changeEnd">
-            <ki-select [label]="copy.end" size="sm" [value]="replaced() ?? ends()[0].id" [disabled]="busy()" (change)="chooseEnd($event)">
-              @for (root of endsOf(); track root.id) {
-                <ki-option [value]="root.id">{{ root.name }}</ki-option>
-              }
-            </ki-select>
-            <ki-select [label]="copy.endTo" size="sm" [value]="replacement()" [disabled]="busy()" (change)="chooseNew($event)">
-              <ki-option value="">{{ copy.pick }}</ki-option>
-              @for (root of options(origin); track root.id) {
-                <ki-option [value]="root.id">{{ root.name }}</ki-option>
-              }
-            </ki-select>
-            <ki-button variant="secondary" size="sm" [disabled]="busy() || !replacement()" (click)="saveEnd(origin)">{{ copy.saveEnd }}</ki-button>
-          </ki-details>
-        }
-        <div class="actions">
-          @if (origin.kind === 'suggestion') {
-            <ki-button variant="primary" size="sm" [disabled]="busy()" (click)="suggest(origin)">{{ copy.accept }}</ki-button>
-            <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="dismiss(origin)">{{ copy.dismiss }}</ki-button>
-            <span class="vv-meta">{{ copy.dismissHelp }}</span>
-          } @else {
-            <ki-button variant="secondary" size="sm" [disabled]="busy()" (click)="openRoot.emit(origin.rootId)">{{ openLabel(origin) }}</ki-button>
-            @if (origin.kind === 'labelled') {
-              <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="remove(origin)">{{ copy.remove }}</ki-button>
-            } @else if (origin.kind === 'relationship') {
-              <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="archive(origin)">{{ copy.archive }}</ki-button>
-              <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="askDelete(origin)">{{ copy.delete }}</ki-button>
-              <span class="vv-meta">{{ copy.archiveHelp }}</span>
-            } @else if (origin.kind === 'text') {
-              <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="hide(origin)">{{ copy.hide }}</ki-button>
-              <span class="vv-meta">{{ copy.hideHelp }}</span>
-            }
-          }
-        </div>
-      </div>
+      <vv-map-edge-origin [origin]="origin" [sentence]="sentence(origin)" [labelText]="labelValue(origin)" [fields]="rows(origin)"
+        [openLabel]="openLabel(origin)" [busy]="busy()" [ends]="ends()" [options]="options(origin)"
+        (typed)="label.set($event)" (saveLabel)="saveLabel(origin)" (open)="openRoot.emit(origin.rootId)" (remove)="remove(origin)"
+        (hide)="hide(origin)" (suggest)="suggest(origin)" (dismiss)="dismiss(origin)" (endChanged)="saveEnd(origin, $event)" />
     }
     @if (failed()) {
       <span class="vv-meta" role="status">{{ copy.saveFailed }}</span>

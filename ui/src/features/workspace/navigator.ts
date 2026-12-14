@@ -1,36 +1,48 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, output, signal, untracked, viewChild } from '@angular/core';
+import { KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchMove, BranchNode } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import type { ViewName } from '../../rules/history';
 import { branchHelp, levelsHeading, statusWord } from '../../rules/phrases';
 import { type BranchMenuItem, type RowAction, ancestorsOf, branchMenu, indentOf, neighbour, rowKey } from '../../rules/tree';
 import { ChatStore } from '../../state/chat.store';
 import { BranchDialogs } from '../../state/branch-dialogs';
 import { CommentsStore } from '../../state/comments.store';
+import { MetricsStore } from '../../state/metrics.store';
 import { ReviewStore } from '../../state/review.store';
 import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
-import { RootNavigator } from '../roots';
+import { WorkspaceViews } from '../../state/workspace-views';
+import { FitLabel } from '../../shared/fit-label';
 import { ArchivedBranches } from './archived-branches';
 import { BranchMenu } from './branch-menu';
 import { NavigatorAdd } from './navigator-add';
-import { NavigatorDocuments } from './navigator-documents';
 import { NavigatorFooter } from './navigator-footer';
+import { NavigatorModes } from './navigator-modes';
+import { NavigatorOutline } from './navigator-outline';
+import { NavigatorNotebook } from './navigator-notebook';
+import { type LateralMode, modeOfPlace } from './navigator-places';
+import { NavigatorRoots } from './navigator-roots';
 import { SceneList, SceneToggle } from './navigator-scenes';
+import { resetLateralScroll, watchLateralScroll } from './navigator-scroll';
 
 /** ⌥↑ and ⌥↓ move the branch that has the focus. */
 function isAltArrow(event: KeyboardEvent): boolean {
   return event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
 }
 
-/** The navigator: the work's branches nested by level, and the «+» that adds one. */
+/**
+ * The lateral, as PropLateral draws it: a fixed control with the three modes of the work (Ramas to write, Raíces for its
+ * world, Cuaderno for its memory), what each mode holds beneath it, and the menu of the author space at its foot. It never
+ * goes away: the views open in the centre beside it.
+ */
 @Component({
   selector: 'vv-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, KiTab, KiTabPanel, KiTabs, KiTooltip, ArchivedBranches, BranchMenu, NavigatorAdd, NavigatorDocuments, NavigatorFooter, RootNavigator, SceneList, SceneToggle],
+  imports: [FitLabel, KiIcon, KiIconButton, KiTooltip, ArchivedBranches, BranchMenu, NavigatorAdd, NavigatorFooter, NavigatorModes, NavigatorNotebook, NavigatorOutline, NavigatorRoots, SceneList, SceneToggle],
   templateUrl: './navigator.html',
-  styleUrl: './navigator.css',
+  styleUrls: ['./navigator.css', './navigator-mode.css'],
   host: {
     '(document:keydown.escape)': 'cancel()',
     '(document:pointerdown)': 'closeOutside($event)',
@@ -40,7 +52,13 @@ export class Navigator {
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly store = inject(WorkStore);
   protected readonly copy = es.navigator;
-  protected readonly rootsTab = es.roots.tab;
+  private readonly views = inject(WorkspaceViews);
+  private readonly metrics = inject(MetricsStore);
+  /** A view of the work the lateral asks the workspace to open in the centre. */
+  readonly view = output<ViewName>();
+  /** A place the lateral opened, so that any view standing in the centre gives way to it. */
+  readonly opened = output<void>();
+  protected readonly mode = signal<LateralMode>('ramas');
   protected readonly chat = inject(ChatStore);
   private readonly comments = inject(CommentsStore);
   private readonly engine = inject(Engine);
@@ -50,8 +68,7 @@ export class Navigator {
   private readonly dialogs = inject(BranchDialogs);
   protected readonly menuCopy = es.branchMenu;
   /** The row whose menu is open, and where the menu stands. */
-  private readonly tabs = viewChild<ElementRef<HTMLElement & { value: string }>>('tabs');
-  private readonly rootNavigator = viewChild(RootNavigator);
+  private readonly roots = viewChild(NavigatorRoots);
   protected readonly menu = signal<{ node: BranchNode; trigger: HTMLElement; left: number; top: number } | null>(null);
   protected readonly menuItems = computed<BranchMenuItem[]>(() => {
     const open = this.menu();
@@ -66,13 +83,28 @@ export class Navigator {
   protected readonly heading = computed(() => levelsHeading(this.types()));
   protected readonly help = computed(() => branchHelp(this.types()));
 
+  /** Whether the kit has root types to offer: only then there is a root to add. */
+  private readonly canAddRoot = computed(() => (this.store.roots.catalogue.hasValue() ? this.store.roots.catalogue.value()?.types?.length ?? 0 : 0) > 0);
+  /** The mode of the place the author is in. */
+  private readonly placeMode = computed<LateralMode>(() => modeOfPlace(this.store, this.views, this.metrics));
+
   constructor() {
-    // «Nueva raíz…» of the macOS menu shows the roots tab and opens its menu of new roots.
+    effect(() => {
+      const mode = this.placeMode();
+      untracked(() => this.mode.set(mode));
+    });
+    // The headings that stay on top draw their shadow, and a line marks where the list scrolls under the modes (S38).
+    const host = this.root.nativeElement;
+    inject(DestroyRef).onDestroy(watchLateralScroll(host));
+    effect(() => {
+      this.mode();
+      untracked(() => resetLateralScroll(host));
+    });
+    // «Nueva raíz…» of the macOS menu shows the roots mode and opens its menu of new roots.
     const release = this.shell.register('newRoot', () => {
-      const tabs = this.tabs()?.nativeElement;
-      if (tabs) tabs.value = 'raices';
-      setTimeout(() => this.rootNavigator()?.openAddMenu(), 80);
-    }, () => !this.store.editorBusy() && this.rootNavigator()?.canAdd() === true);
+      this.mode.set('raices');
+      setTimeout(() => this.roots()?.openAddMenu(), 80);
+    }, () => !this.store.editorBusy() && this.canAddRoot());
     inject(DestroyRef).onDestroy(release);
   }
 
@@ -80,16 +112,24 @@ export class Navigator {
     return indentOf(node);
   }
 
+  /** Only the parts say where they stand: the levels above them hold other branches and say nothing. */
   protected word(node: BranchNode): string | null {
-    return statusWord(node);
+    return node.container ? null : statusWord(node);
+  }
+
+  /** Whether the row's menu, or the question one of its entries asked, is open: the row stays marked meanwhile (MenusEscribir). */
+  protected asked(node: BranchNode): boolean {
+    const dialog = this.dialogs.open();
+    return this.menu()?.node.id === node.id || (dialog !== null && dialog.kind !== 'named' && dialog.node.id === node.id);
   }
 
   protected isOpen(node: BranchNode): boolean {
     return this.store.expanded().has(node.id);
   }
 
+  /** Whether the row is what the centre shows: no root, page of the Cuaderno, view or page of the author stands over it. */
   protected isCurrent(node: BranchNode): boolean {
-    return this.store.current()?.id === node.id;
+    return this.store.current()?.id === node.id && !this.store.roots.active() && !this.views.centreTaken();
   }
 
   protected toggleLabel(node: BranchNode): string {
@@ -97,7 +137,7 @@ export class Navigator {
   }
 
   protected open(node: BranchNode): void {
-    void this.store.activate(node);
+    void this.store.activate(node).then(() => this.opened.emit());
   }
 
   protected toggle(node: BranchNode): void {
@@ -181,9 +221,10 @@ export class Navigator {
     return first ? fill(this.copy.rowAdd, { noun: first.noun, label: node.label }) : fill(this.copy.rowAddGeneric, { label: node.label });
   }
 
-  /** The type the row says it has, as the tooltip of its title: «Tipo: capítulo», or that it has none. */
-  protected typeOf(node: BranchNode): string {
-    return node.typed ? fill(this.copy.typeOf, { type: node.level.noun }) : this.copy.noType;
+  /** The tooltip of a row's title: its whole name, which the row may cut, and its type: «Víspera · El padre Franklin · Tipo: víspera». */
+  protected rowTitle(node: BranchNode): string {
+    const type = node.typed ? fill(this.copy.typeOf, { type: node.level.noun }) : this.copy.noType;
+    return fill(this.copy.rowTitle, { label: node.label, type });
   }
 
   protected rowMenu(event: Event, node: BranchNode): void {

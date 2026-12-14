@@ -17,7 +17,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding: 0 12px 0 18px;
+  padding: 0 14px 0 18px;
 }
 
 .bar-title {
@@ -39,16 +39,19 @@
   background: var(--vv-paper);
   display: flex;
   justify-content: center;
-  padding: 56px 24px 64px;
+  padding: 0;
 }
 
 .body::-webkit-scrollbar {
   display: none;
 }
 
+/* The drawing's column: 1040 points of content between its 40-point margins (PropBiblioteca). */
 .column {
   width: 100%;
-  max-width: 1040px;
+  max-width: 1120px;
+  padding: 44px 40px 40px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 32px;
@@ -77,78 +80,18 @@
 h1 {
   margin: 0;
   font-family: var(--vv-font-prose);
-  font-size: 36px;
-  line-height: 44px;
+  font-size: 34px;
+  line-height: 42px;
   font-weight: 500;
   letter-spacing: -0.015em;
 }
 
-.trees {
-  margin: 0 0 -16px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--vv-ink-2);
-}
-
-/* The works take two columns and the card that starts a tree the third: it is level with the first work and stays at the top
-   of its column while the works scroll. */
-.layout {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
-}
-
-.grid {
-  grid-column: span 2;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-vv-tree-card.wide { grid-column: span 2; }
-
 .library-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
-.trees { display: flex; align-items: center; gap: 4px; }
-.trees h2 { margin: 0; font: inherit; }
-.start-together {
-  grid-column: 3; grid-row: 1; position: sticky; top: 0;
-  border: 1px dashed var(--vv-line-2); border-radius: 12px; padding: 24px;
-  display: flex; flex-direction: column; gap: 12px; justify-content: center;
-}
-.start-together strong { font-size: 15px; font-weight: 600; }
-.start-together span, .empty-start div { font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
-.start-together ki-icon, .empty-start ki-icon { width: 22px; height: 22px; color: var(--vv-moss); }
-.empty-start ki-icon.plain { color: var(--vv-ink-2); }
-.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 40px 24px 8px; }
-.empty h2 { margin: 0; display: inline-flex; align-items: center; gap: 6px; font: 500 28px/36px var(--vv-font-prose); }
-.empty p { margin: 0; max-width: 460px; font-size: 15px; line-height: 24px; color: var(--vv-ink-2); }
-.display-path { font-family: var(--vv-font-mono); font-size: 13px; overflow-wrap: anywhere; }
-.empty-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 760px; width: 100%; align-self: center; }
-.empty-start { display: block; position: relative; }
-.empty-start h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 24px; }
-.empty-start div { display: flex; flex-direction: column; gap: 10px; }
 .saved-draft span { display: block; }
 .saved-draft { display: block; max-width: 380px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
 .saved-draft h2 { margin: 0; font: 500 20px/28px var(--vv-font-prose); color: var(--vv-ink-2); }
-.work-open {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
 
-.work-open::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.work-open:focus-visible {
-  outline: 2px solid var(--vv-moss);
-  outline-offset: 4px;
+/* A part of the page with nothing to say takes no room, so «Seguir escribiendo» stands where the drawing puts it. */
+.column > :empty {
+  display: none;
 }

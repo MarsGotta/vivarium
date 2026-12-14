@@ -270,7 +270,8 @@ export function compareResume(app, drawn, { what, layout }) {
   if (one("the title's badge", app.badge, drawn.badge)) {
     d.equal('the badge: copy', app.badge.text, drawn.badge.text);
     geometry('the badge', app.badge, drawn.badge, ['top', 'height']);
-    d.near('the badge: distance from the title', app.badge.gapFromTitle, drawn.badge.gapFromTitle, 1);
+    // The badge opens the line under the title (PropEscribir), so what is compared is how far below the title it sits.
+    d.near('the badge: distance below the title', app.badge.box.top - app.title.box.bottom, drawn.badge.box.top - drawn.title.box.bottom, 1);
   }
   // Where the drawing shows its own prose of part 2, the editor shows part 2's prose in the same place and style.
   if (one("the prose's first paragraph", app.firstBlock, drawn.firstBlock)) {

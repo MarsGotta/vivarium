@@ -2,31 +2,43 @@
   display: contents;
 }
 
-/* Nothing to read yet: the panel says what puts comments here, as the Preparar panel does for its own empty state. */
+/* Nothing to read yet, as the panel says «Escribes sin IA»: a tile, a title and a sentence, left-aligned, with no red. */
 .nothing {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--vv-s8) var(--vv-s4);
-  --ki-empty-state-gap: var(--vv-s3);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  /* The list around it already keeps 4 above and 12 at the side: together, the 28 and 24 of «Escribes sin IA». */
+  padding: 24px 12px;
 }
 
-.nothing::part(heading) {
+.tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--vv-sunk);
+}
+
+.tile ki-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-ink-2);
+}
+
+h2 {
   margin: 0;
-  font: 600 15px/normal var(--vv-font-ui);
+  font-size: 14px;
+  font-weight: 600;
   color: var(--vv-ink);
 }
 
-.glyph {
-  width: var(--vv-s6);
-  height: var(--vv-s6);
-  color: var(--vv-ink-3);
-}
-
-.body {
-  display: block;
-  font-size: var(--vv-text-ui);
-  line-height: var(--vv-s5);
+p {
+  margin: 0;
+  max-width: 300px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--vv-ink-2);
-  max-width: 260px;
 }

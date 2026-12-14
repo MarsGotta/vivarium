@@ -2,7 +2,7 @@
 // two threads and two chapters that tell them out of order. Part ids are the files of the parts.
 import { launchApp } from './app.mjs';
 import { makeSpace, removeSpace } from './space.mjs';
-import { eventually, openWork, page } from './ui.mjs';
+import { eventually, openWork, openView } from './ui.mjs';
 
 export const EPISODE = 'tidewater/branches/ep3-harvest-festival';
 export const PARTS = [
@@ -36,7 +36,7 @@ export async function inTimeline(run, options) {
 }
 
 export async function openTimeline(browser) {
-  await page(browser, 'click', 'Cronología', 'titleBar');
+  await openView(browser, 'Cronología');
   await eventually(() => eventNames(browser), (names) => names.length > 0, { message: 'the timeline events' });
 }
 
@@ -143,5 +143,6 @@ export async function chooseChapter(browser, chapter) {
     row?.shadowRoot.querySelector('[part~=item]').click();
     return Boolean(row);
   }, chapter), Boolean, { message: `the picker row ${chapter}` });
-  await eventually(() => page(browser, 'shownText', 'titleBar'), (title) => title.includes(chapter), { message: `the ${chapter} timeline` });
+  // The chapter shown is read where PropCronologia shows it, in the bar's chip (the trail stays «Raíces / Cronología»).
+  await eventually(() => browser.execute(() => document.querySelector('vv-timeline vv-map-picker button')?.textContent.trim() ?? ''), (shown) => shown.includes(chapter), { message: `the ${chapter} timeline` });
 }

@@ -2,7 +2,8 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementR
 import { KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { MapEdge, MapFact } from '../../engine/bindings';
-import { edgeKey, type MapLayout, type PlacedEdge, type PlacedNode } from './layout';
+import { initials } from '../../rules/connections';
+import { edgeKey, factText, isRelation, type MapLayout, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
 
 /** How far a pointer travels from a node before the press is a drag that draws a line, not a click that opens the root. */
 const DRAG_DISTANCE = 6;
@@ -30,6 +31,7 @@ interface Dragging {
   },
 })
 export class MapGraph {
+  protected readonly ini = initials;
   readonly drawing = input.required<MapLayout>();
   readonly selected = input<PlacedNode>();
   readonly general = input.required<boolean>();
@@ -42,6 +44,8 @@ export class MapGraph {
   readonly linkFrom = output<string>();
   readonly knows = output<string>();
   readonly edgeChosen = output<PlacedEdge>();
+  /** A ring's «N más» was pressed: the panel lists what it holds. */
+  readonly moreChosen = output<MoreChip['ring']>();
   /** A press on one node was dragged onto another: the author wants a line between them. */
   readonly linked = output<{ readonly from: string; readonly to: string }>();
   protected readonly menuCopy = es.maps.nodeMenu;
@@ -89,25 +93,49 @@ export class MapGraph {
     else if (value === 'knows') this.knows.emit(root);
   }
 
+  /** The relation of the root pointed at, when no line is chosen: drawn in moss so its pair reads at a glance. */
   protected readonly accent = computed(() => {
     const id = this.selected()?.node.root.id;
+    if (this.chosenEdge() || this.selected()?.centre) return undefined;
     return this.drawing().edges.find(({ edge }) => edge.kind === 'relationship' && (edge.from === id || edge.to === id))?.id;
   });
 
+  /** How a line looks, of the three the legend names: a relation, a suggestion of the scenes, or a link to a place or a secret. */
+  protected look(edge: MapEdge): string {
+    if (edge.kind === 'suggested') return 'look-suggested';
+    return isRelation(edge) && edge.kind !== 'labelled' ? 'look-relation' : 'look-link';
+  }
+
+  /** The line's classes, its kind first (what the checks read): «relationship look-relation chosen». */
+  protected lineClass(placed: PlacedEdge): string {
+    const marks = [placed.edge.kind, this.look(placed.edge)];
+    if (placed.id === this.accent()) marks.push('accent');
+    if (this.key(placed) === this.chosenEdge()) marks.push('chosen');
+    return marks.join(' ');
+  }
+
   protected edgeLabel(edge: MapEdge): string | null {
     if (edge.kind === 'suggested') return fill(edge.count === 1 ? es.maps.scenesOne : es.maps.scenesMany, { count: String(edge.count ?? 0) });
-    return edge.label ?? (this.general() && edge.kind === 'draft' ? es.maps.draftEdge : null);
+    return edge.label ?? (edge.kind === 'draft' && !edge.relationshipId ? es.maps.draftEdge : null);
+  }
+
+  protected moreLabel(chip: MoreChip): string {
+    return fill(es.maps.moreChip, { count: String(chip.roots.length) });
+  }
+
+  protected moreName(chip: MoreChip): string {
+    return `${this.moreLabel(chip)}: ${chip.roots.map((root) => root.name).join(', ')}`;
+  }
+
+  protected factsTitle(facts: readonly MapFact[]): string {
+    return facts.map((fact) => factText(fact)).join('\n');
   }
 
   protected edgeName(placed: PlacedEdge): string {
     return fill(es.maps.edge.title, { first: placed.from.node.root.name, second: placed.to.node.root.name });
   }
 
-  protected factText(fact: MapFact): string {
-    return fill(es.maps[fact.state], { root: fact.name });
-  }
-
-  protected hasDraft(facts: MapFact[]): boolean {
+  protected hasDraft(facts: readonly MapFact[]): boolean {
     return facts.some((fact) => fact.state === 'draft');
   }
 

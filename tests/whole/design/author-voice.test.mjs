@@ -37,7 +37,6 @@ function measures(selector, author) {
     author: inner(author, 0, header),
     separator: inner('/', 0, header),
     crumb: inner('Tu voz', 0, header),
-    switch: header.querySelector('ki-switch'),
     title,
     intro: title.nextElementSibling,
     ...Object.fromEntries(sections.map((section, i) => [`section ${i}`, section])),

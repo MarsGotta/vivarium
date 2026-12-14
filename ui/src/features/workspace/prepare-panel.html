@@ -15,29 +15,33 @@
     @if (context()?.plan; as plan) {
       <section class="plan-section">
         <h2 class="vv-eyebrow">{{ context()?.plan_label }}</h2>
-        <ki-markdown class="plan" [srcText]="plan" [streaming]="false" />
+        @if (wholePlan()) {
+          <ki-markdown class="plan" [srcText]="plan" [streaming]="false" />
+        } @else {
+          <p class="excerpt">{{ excerpt() }}</p>
+        }
+        <button type="button" class="link" [attr.aria-expanded]="wholePlan()" (click)="wholePlan.set(!wholePlan())">{{ wholePlan() ? copy.shortPlan : copy.wholePlan }}</button>
       </section>
     }
-    @if (cast().length || mentions().length) {
+    @if (cast().length) {
       <section class="cast-section">
-        @if (cast().length) {
-          <h2 class="vv-eyebrow">{{ copy.cast }}</h2>
+        <h2 class="vv-eyebrow">{{ copy.castTitle }}</h2>
+        @if (castDetail()) {
           @for (root of cast(); track root.name) {
-            <p><strong>{{ root.name }}</strong>{{ root.detail ? ' · ' + root.detail : '' }}</p>
+            <p class="who"><strong>{{ root.name }}</strong>{{ root.detail ? ' · ' + root.detail : '' }}</p>
           }
+        } @else {
+          <p>{{ names() }}</p>
         }
-        @if (mentions().length) {
-          <h2 class="vv-eyebrow">{{ copy.mentions }}</h2>
-          @for (root of mentions(); track root.name) {
-            <p><strong>{{ root.name }}</strong>{{ root.detail ? ' · ' + root.detail : '' }}</p>
-          }
+        @if (detailed()) {
+          <button type="button" class="link" [attr.aria-expanded]="castDetail()" (click)="castDetail.set(!castDetail())">{{ castDetail() ? copy.shortPlan : copy.castMore }}</button>
         }
       </section>
     }
-    @if (context()?.practice; as practice) {
+    @if (practice(); as line) {
       <section class="practice-section">
         <h2 class="vv-eyebrow">{{ copy.practice }}</h2>
-        <ki-markdown class="practice" [srcText]="practice" [streaming]="false" />
+        <ki-markdown class="practice" [srcText]="context()?.practice_now ?? line" [streaming]="false" />
       </section>
     }
   </div>

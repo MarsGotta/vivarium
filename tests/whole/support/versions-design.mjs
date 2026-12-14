@@ -200,9 +200,8 @@ export function compareVersions(app, drawn, { what }) {
     const appTab = app.tabs.find((tab) => tab.text === drawnTab.text);
     if (boxOf(name, appTab, drawnTab)) type(name, appTab, drawnTab, ['size', 'weight', 'color']);
   }
-  if (boxOf('the tab strip', app.strip, drawn.strip, ['left', 'top', 'width', 'height'])) {
-    // nothing else
-  }
+  // The versions take the panel: neither the app nor the drawing has a tab strip over them.
+  d.equal('the tab strip over the versions (app, drawing)', [Boolean(app.strip), Boolean(drawn.strip)].join(), 'false,false');
   if (boxOf('the heading of the list', app.head, drawn.head)) type('the heading of the list', app.head, drawn.head, ['padding', 'gap']);
   if (boxOf('the title "Versiones de esta rama"', app.title, drawn.title, ['left', 'top', 'width', 'height'])) {
     d.equal('the title: copy', app.title.text, drawn.title.text);

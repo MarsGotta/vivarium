@@ -9,7 +9,7 @@ import { sizeViewport } from '../support/design-page.mjs';
 import { BRANCH } from '../support/claude-review.mjs';
 import { press } from '../support/canon.mjs';
 import { PART_2 } from '../support/paths.mjs';
-import { openRoot } from '../support/roots.mjs';
+import { openRoot, showAllScenes } from '../support/roots.mjs';
 import { inRootActions } from '../support/root-actions.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
@@ -72,7 +72,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await eventually(() => browser.execute((selector) => document.querySelectorAll(selector).length, `${RELATION} .card`), (count) => count === 1, { message: 'the card', timeout: 30_000 });
       shown.card = await browser.execute(measure, `${RELATION} .card`);
       // The same check in Comprobar, for the part in the editor: no «where» line, because the part is the place.
-      await browser.execute(() => [...document.querySelectorAll('vv-root-together .together-scene ki-button')].at(-1).click());
+      await showAllScenes(browser);
+  await browser.execute(() => [...document.querySelectorAll('vv-root-together .together-scene ki-button')].at(-1).click());
       await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes('se miraron'), { message: 'the part in the editor' });
       await page(browser, 'click', 'Comprobar', 'titleBar');
       await eventually(() => browser.execute((selector) => Boolean(document.querySelector(`${selector} .line`)), PANEL), Boolean, { message: 'the check in the panel' });

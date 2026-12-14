@@ -49,8 +49,14 @@ impl MentionNames {
         Self(entries)
     }
 
-    /// All whole names at each position, including overlapping names and shared aliases.
+    /// All whole names, with shared aliases: where a name stands inside a longer name of the paragraph («Anderson» inside
+    /// «Catherine Anderson», «Butler» inside «Casa de los Butler»), the longer one wins and the shorter does not count.
     pub fn appearances<'a>(&'a self, paragraph: &'a str) -> Vec<Appearance<'a>> {
+        outermost(self.every_appearance(paragraph))
+    }
+
+    /// Every whole name at each position, overlapping ones included.
+    fn every_appearance<'a>(&'a self, paragraph: &'a str) -> Vec<Appearance<'a>> {
         let (folded, edges) = projection(paragraph);
         let mut sentences = paragraph.split_sentence_bound_indices().peekable();
         let mut result = Vec::new();
@@ -88,6 +94,22 @@ impl MentionNames {
         }
         result
     }
+}
+
+/// The appearances no longer appearance holds: a name inside another, longer one is part of it. Two roots that share the
+/// very same words both keep them.
+fn outermost(found: Vec<Appearance<'_>>) -> Vec<Appearance<'_>> {
+    let spans: Vec<Range<usize>> = found.iter().map(|hit| hit.range.clone()).collect();
+    found
+        .into_iter()
+        .filter(|hit| {
+            !spans.iter().any(|span| {
+                span.start <= hit.range.start
+                    && hit.range.end <= span.end
+                    && span.len() > hit.range.len()
+            })
+        })
+        .collect()
 }
 
 fn match_end(
@@ -188,7 +210,7 @@ fn capitalised(word: &str) -> bool {
 }
 
 /// Whether the text before a word closes a sentence, or opens the paragraph or a line of dialogue.
-fn starts_sentence(before: &str) -> bool {
+pub(crate) fn starts_sentence(before: &str) -> bool {
     match before
         .trim_end_matches(|ch: char| ch.is_whitespace() || "—–-«»\"“”¿¡([".contains(ch))
         .chars()
@@ -203,9 +225,14 @@ fn abbreviated(key: &str, names: &[(&str, &str)]) -> Option<(String, String)> {
     if key.chars().count() < ABBREVIATION_LETTERS {
         return None;
     }
+    // Only a capitalised word of a name is a name a word can shorten: «Ris» in «Iris», never «Ada» in «cada».
     names.iter().find_map(|(root, name)| {
         name.unicode_words()
-            .find(|word| fold(word).len() > key.len() && fold(word).contains(key))
+            .find(|word| {
+                word.chars().next().is_some_and(char::is_uppercase)
+                    && fold(word).len() > key.len()
+                    && fold(word).contains(key)
+            })
             .map(|word| ((*root).to_owned(), word.to_owned()))
     })
 }
@@ -223,6 +250,25 @@ pub fn fold(text: &str) -> String {
     CaseMapper::new().fold_string(&canonical).nfc().collect()
 }
 
+/// Whether an alias (in its folded form) is a whole word, or a run of whole words, of a root's name:
+/// «Anderson» in «Catherine Anderson», never in «Andersons» nor «Casa de los Anderson-Pérez».
+#[must_use]
+pub fn alias_in_name(alias: &str, name: &str) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        fold(text)
+            .split(|ch: char| !ch.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    let wanted = words(alias);
+    let name = words(name);
+    !wanted.is_empty()
+        && name
+            .windows(wanted.len())
+            .any(|run| run == wanted.as_slice())
+}
+
 fn projection(text: &str) -> (String, BTreeMap<usize, usize>) {
     let mut folded = String::new();
     let mut edges = BTreeMap::new();
@@ -236,6 +282,17 @@ fn projection(text: &str) -> (String, BTreeMap<usize, usize>) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn an_alias_is_in_a_name_only_as_whole_words() {
+        assert!(super::alias_in_name("anderson", "Catherine Anderson"));
+        assert!(super::alias_in_name("anderson", "Lisbeth  Anderson"));
+        assert!(super::alias_in_name("la casa", "La Casa del faro"));
+        assert!(!super::alias_in_name("anderson", "Los Andersons"));
+        assert!(!super::alias_in_name("ander", "Catherine Anderson"));
+        assert!(!super::alias_in_name("", "Catherine Anderson"));
+        assert!(super::alias_in_name("zoë", "Zoe Ëlling Zoë"));
+    }
     use super::*;
 
     #[test]
@@ -262,7 +319,7 @@ mod tests {
         );
     }
     #[test]
-    fn overlapping_names_keep_distinct_roots_and_use_full_unicode_folding() {
+    fn a_name_inside_a_longer_one_counts_for_the_longer_and_folding_is_full_unicode() {
         let names = MentionNames::new([
             ("river", "Río"),
             ("place", "Río Grande"),
@@ -280,11 +337,50 @@ mod tests {
             hits,
             [
                 ("place", "RÍO Grande"),
-                ("river", "RÍO"),
-                ("shared", "RÍO"),
                 ("sigma", "ος"),
                 ("street", "STRASSE")
-            ]
+            ],
+            "«Río» inside «Río Grande» is part of the longer name"
+        );
+        let hits: Vec<_> = names
+            .appearances("El Río bajaba.")
+            .into_iter()
+            .map(|hit| hit.root)
+            .collect();
+        assert_eq!(
+            hits,
+            ["river", "shared"],
+            "the same words keep every root that shares them"
+        );
+    }
+
+    #[test]
+    fn a_name_inside_a_longer_name_of_another_root_does_not_count() {
+        let names = MentionNames::new([
+            ("house", "Casa de los Vance"),
+            ("house", "Vance"),
+            ("nora", "Nora Vance"),
+            ("nora", "Nora"),
+            ("iris", "Iris Calloway"),
+            ("iris", "Calloway"),
+        ]);
+        let roots = |text: &str| -> Vec<(String, String)> {
+            names
+                .appearances(text)
+                .into_iter()
+                .map(|hit| (hit.root.to_owned(), text[hit.range].to_owned()))
+                .collect()
+        };
+        let pair = |root: &str, words: &str| (root.to_owned(), words.to_owned());
+        assert_eq!(roots("Nora Vance llegó."), [pair("nora", "Nora Vance")]);
+        assert_eq!(
+            roots("Entró en la casa de los Vance."),
+            [pair("house", "casa de los Vance")]
+        );
+        assert_eq!(
+            roots("Iris Calloway miró a los dos Vance."),
+            [pair("iris", "Iris Calloway"), pair("house", "Vance")],
+            "a short name alone still counts; inside its own root's longer name it counts once"
         );
     }
 }
@@ -312,6 +408,12 @@ mod unknown_name_tests {
                 root: Some(("iris".to_owned(), "Iris".to_owned())),
             }]
         );
+    }
+
+    #[test]
+    fn a_word_inside_a_lowercase_word_of_a_name_is_no_abbreviation() {
+        let names = [("devocion", "La devoción de cada día")];
+        assert!(unknown_names(&document("Le digo a Ada que venga."), &names, &[], &[]).is_empty());
     }
 
     #[test]

@@ -49,9 +49,8 @@ fn the_notebook_has_a_section_for_every_kind_the_work_keeps() -> Test {
         .iter()
         .map(|section| section.kind.as_str())
         .collect();
-    assert_eq!(kinds, ["decision", "revision", "knowledge"]);
-    let knowledge = &notebook.sections[2];
-    assert_eq!(knowledge.label.as_deref(), Some("Quién sabe qué"));
+    // Who knows what lives in the roots' own view; the notebook keeps what the author decided and revised.
+    assert_eq!(kinds, ["decision", "revision"]);
     assert!(
         notebook.sections[0].label.is_none(),
         "the interface names the first two"
@@ -340,7 +339,7 @@ fn a_retired_entry_is_no_longer_watched() -> Test {
 }
 
 #[test]
-fn the_knowledge_section_shows_the_roots_that_declare_who_knows_what_where_they_live() -> Test {
+fn the_knowledge_view_is_computed_from_the_roots_that_declare_who_knows_what() -> Test {
     let run = opened()?;
     write(
         &run,
@@ -354,13 +353,29 @@ fn the_knowledge_section_shows_the_roots_that_declare_who_knows_what_where_they_
             "---\ntype: Secret\ntitle: Las cartas\nx-vivarium-known-by:\n  - who: ../characters/nora.md\n    since: ../../{PART_1}\n---\n"
         ),
     )?;
+    write(
+        &run,
+        "notebook/knowledge/vieja.md",
+        &entry("Knowledge", "Vieja nota", "2026-12-01", &[]),
+    )?;
     let notebook = run.engine.notebook(WORK)?;
-    let ledger = &notebook.sections[2].ledger;
+    assert!(
+        notebook
+            .sections
+            .iter()
+            .all(|section| section.kind != "knowledge")
+    );
+    let view = run.engine.knowledge_view(WORK)?;
+    let ledger = &view.rows;
     assert_eq!(ledger.len(), 1);
     assert_eq!(ledger[0].id, "roots/secrets/cartas.md");
     assert_eq!(ledger[0].knows[0].name, "Nora");
     assert!(ledger[0].knows[0].since.is_some());
-    assert!(notebook.sections[0].ledger.is_empty());
+    assert_eq!(
+        view.notes.len(),
+        1,
+        "the old note shows until the author removes it"
+    );
     let catalogue = run.engine.list_roots(WORK)?;
     assert!(
         catalogue
@@ -417,6 +432,47 @@ fn read_notebook_answers_by_kind_and_refuses_one_the_work_does_not_have() -> Tes
             .as_array()
             .is_some_and(|plot| !plot.is_empty()),
         "{decisions}"
+    );
+    Ok(())
+}
+
+#[test]
+fn known_from_the_start_names_no_part_and_the_interface_says_it() -> Test {
+    let run = opened()?;
+    write(
+        &run,
+        "roots/characters/nora.md",
+        "---\ntype: Character\ntitle: Nora\n---\n",
+    )?;
+    write(
+        &run,
+        "roots/secrets/trato.md",
+        "---\ntype: Secret\ntitle: El trato\nx-vivarium-known-by:\n  - who: ../characters/nora.md\n    since: always\n---\n",
+    )?;
+    let view = run.engine.knowledge_view(WORK)?;
+    let trato = view.rows.iter().find(|row| row.name == "El trato");
+    assert_eq!(
+        trato.map(|row| (row.knows[0].name.clone(), row.knows[0].since.clone())),
+        Some(("Nora".to_owned(), None)),
+        "«always» is the file's word for the start: it is never shown as a part"
+    );
+    Ok(())
+}
+
+#[test]
+fn every_secret_is_in_the_knowledge_view_even_with_nobody_recorded() -> Test {
+    let run = opened()?;
+    write(
+        &run,
+        "roots/secrets/barca.md",
+        "---\ntype: Secret\ntitle: La barca\n---\n",
+    )?;
+    let view = run.engine.knowledge_view(WORK)?;
+    let barca = view.rows.iter().find(|row| row.name == "La barca");
+    assert_eq!(
+        barca.map(|row| (row.knows.len(), row.unaware.len())),
+        Some((0, 0)),
+        "a secret with nobody recorded is listed, so the author sees it is not noted"
     );
     Ok(())
 }

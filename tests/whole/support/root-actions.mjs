@@ -5,7 +5,7 @@ import path from 'node:path';
 import { launchApp } from './app.mjs';
 import { fakeClaude } from './claude-review.mjs';
 import { openerEnv } from './opener.mjs';
-import { ROOTS, openRoot } from './roots.mjs';
+import { ROOTS, openRoot, unfoldRootTypes } from './roots.mjs';
 import { git, makeSpace, removeSpace } from './space.mjs';
 import { eventually, openWork, page } from './ui.mjs';
 
@@ -35,11 +35,14 @@ export async function inRootActions(run, { appearance, claude = {}, prepare = ()
     await openWork(browser);
     await page(browser, 'click', 'Raíces', 'navigator');
     await eventually(() => page(browser, 'find', 'Theo', 'navigator'), (hits) => hits.length > 0, { message: 'the roots in the navigator' });
+    // The lateral opens with the people and their ties only (S37): the checks here reach roots of every type.
+    await unfoldRootTypes(browser);
     return await run({ browser, space, fake, env, restart: async () => {
       await app.close();
       app = await launchApp(space, { appearance, env });
       await openWork(app.browser);
       await page(app.browser, 'click', 'Raíces', 'navigator');
+      await unfoldRootTypes(app.browser);
       return app.browser;
     } });
   } finally {
@@ -85,7 +88,7 @@ export async function chooseFromNodeMenu(browser, name, value) {
   await browser.execute((name) => [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === name)
     .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), name);
   await eventually(() => browser.execute((value) => {
-    const menu = document.querySelector('vv-map ki-menu');
+    const menu = document.querySelector('vv-map-graph ki-menu');
     if (!menu?.open) return false;
     menu.querySelector(`ki-menu-item[value="${value}"]`)?.shadowRoot?.querySelector('[part~=item]')?.click();
     return true;

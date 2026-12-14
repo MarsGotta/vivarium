@@ -48,6 +48,7 @@ mod retired_list;
 mod rich;
 mod rich_write;
 mod root_header;
+mod root_table;
 mod scene_ledger;
 mod scene_time;
 mod scenes;
@@ -55,6 +56,7 @@ mod setups;
 mod story_time;
 mod style;
 mod voice;
+mod when_day;
 
 pub use branch::{
     BranchInfo, POINT_OF_VIEW, Status, new_branch_file, next_order, order_cmp, point_of_view,
@@ -100,7 +102,8 @@ pub use legacy::{
 };
 pub use markdown_context::{markdown_links, markdown_prose};
 pub use mentions::{
-    Appearance, MentionNames, UnknownName, fold as normalize_name, same_name, unknown_names,
+    Appearance, MentionNames, UnknownName, alias_in_name, fold as normalize_name, same_name,
+    unknown_names,
 };
 pub use norm::{Piece, Slip, SlipKind, check};
 pub use notebook::{with_list, with_text as with_entry_text};
@@ -109,7 +112,9 @@ pub use offsets::TextOffsets;
 pub use outline::{OutlineLink, OutlineNode, outline_links, plan_excerpt, word_count};
 pub use outputs::{OutputBlock, html_output, pdf_output};
 pub use planned::{PLANNED, is_iso_date, with_planned};
-pub use practice::{add_practice_entry, new_practice_log, practice_now};
+pub use practice::{
+    PracticeNext, add_practice_entry, new_practice_log, practice_next, practice_now,
+};
 pub use preferences::{
     Learning, Preference, accept_proposal as accept_preference, add_preference, from_learnings,
     new_preferences_file, next_id, preferences, proposal_from, proposals_file, remove_preference,
@@ -130,6 +135,7 @@ pub use rich::{
     Quiet, QuoteStyle, RowSource, Table, TableStyle, Text as RichText,
 };
 pub use root_header::{HeaderFault, RootHeader, quote};
+pub use root_table::{SheetPair, TakenSheet, leading_pairs, take_sheet};
 pub use scene_ledger::{
     AliasRule, DialogueRules, FactRule, Ledger, LedgerIssue, Line, Since, Spot, dialogue,
 };
@@ -151,6 +157,7 @@ pub use voice::{
     declared, gaps, log_entries, log_line, new_file, new_index, new_log, occurrences, passages,
     traits, with_declared, with_traits,
 };
+pub use when_day::{day_number, days_in, story_days, when_line};
 
 mod proposal;
 pub use proposal::replace_body_quote;

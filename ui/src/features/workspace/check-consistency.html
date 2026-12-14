@@ -1,0 +1,20 @@
+  <h3 id="vv-sec-step-2" class="vv-sec-h"><span>{{ consistencyCopy.stepNumber }}</span><span>{{ consistencyCopy.heading }}</span>@if (consistency.provider(); as provider) {<span class="vv-meta push">{{ provider }}</span>}</h3>
+  @if (consistencyIdle() && !aiConnected()) {
+    <p class="vv-sec-text">{{ consistencyCopy.needsAi }}</p>
+  } @else if (consistencyIdle()) {
+    <p class="vv-sec-text">{{ consistencyCopy.body }}</p>
+    <div class="vv-sec-actions"><ki-button variant="secondary" size="sm" (click)="connectOrCheck()">{{ consistencyCopy.start }}</ki-button></div>
+  } @else if (consistency.result(); as run) {
+    @if (consistency.busy() && run.provider) {
+      <ki-progress indeterminate [label]="consistencyCopy.reading" />
+    }
+    <vv-same-model-notice />
+    @if (consistencyNotice(); as notice) {
+      <span class="vv-meta" role="status">{{ notice }}</span>
+    } @else if (run.stage === 'done' && !run.commentsByLens[0] && !findings().length) {
+      <span class="vv-meta" role="status">{{ consistencyCopy.clear }}</span>
+    }
+    @for (finding of findings(); track finding.id) {
+      <vv-consistency-finding [item]="finding" />
+    }
+  }

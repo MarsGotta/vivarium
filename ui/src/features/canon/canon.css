@@ -1,6 +1,8 @@
 :host {
   display: flex;
-  flex: 1 1 0;
+  /* A view takes the room of the writing, as the other views of Raíces do: the lateral keeps its width beside it. */
+  flex: 999 1 var(--vv-editor-basis, 560px);
+  min-width: 0;
   min-height: 0;
 }
 
@@ -9,27 +11,63 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  border-top: 1px solid var(--vv-line);
   background: var(--vv-paper);
 }
 
+/* The episodes on the left, about 200 px, on the window's tone (PropCanon). */
 .documents {
-  flex: 0 0 280px;
+  flex: 0 0 220px;
   min-width: 0;
   min-height: 0;
   box-sizing: border-box;
   border-right: 1px solid var(--vv-line);
+  background: var(--vv-window);
   overflow-x: hidden;
   overflow-y: auto;
 }
 
+/* The transcript takes the rest of the centre and wraps its words inside it. */
 .reading {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  padding: var(--vv-s6) var(--vv-s8) 0;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: var(--vv-s4);
+  min-width: 0;
+  max-width: var(--vv-canon-measure);
+  margin-bottom: 18px;
+}
+
+.names {
+  min-width: 0;
+}
+
+.names p {
+  margin: 0;
+}
+
+h1 {
+  margin: var(--vv-s1) 0 0;
+  overflow-wrap: anywhere;
+  font-family: var(--vv-font-prose);
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 500;
+}
+
+.head ki-button {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .message {

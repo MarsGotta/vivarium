@@ -2,64 +2,45 @@
   display: block;
 }
 
+/* «Oficio de esta parte» as PropComprobar draws it: the heading, the rhythm across the whole panel in 28 points, and one
+   line with the dialogue and what repeats. */
 .craft {
-  background: var(--vv-raised);
-  border: 1px solid var(--vv-line);
-  border-radius: 10px;
-  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .craft-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.craft-title {
+  margin: 0;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .craft-more {
-  text-decoration: none;
-}
-
-.craft-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
   font-size: 12px;
-  line-height: 16px;
-}
-
-.craft-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  text-decoration: none;
 }
 
 .rhythm {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 20px;
+  height: 28px;
 }
 
 .bar {
-  width: 4px;
+  flex: 1;
   border-radius: 1px;
-  background: var(--vv-moss-2);
+  background: var(--vv-moss-3);
 }
 
-.track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--vv-sunk-2);
-}
-
-.fill {
-  display: block;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--vv-moss-2);
+.line {
+  margin: 8px 0 0;
 }

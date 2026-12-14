@@ -1,7 +1,8 @@
 import { Injectable, computed, inject, resource, signal } from '@angular/core';
-import type { NotebookEdit, NotebookEntry } from '../engine/bindings';
+import type { NotebookEdit, NotebookEntry, RetiredPlace } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
+import { type DecisionFilter, type Standing, needsSearch, placesTelling, standingOf } from '../rules/notebook';
 import { RootStore } from './root.store';
 import { WorkStore } from './work.store';
 
@@ -31,6 +32,49 @@ export class NotebookStore {
     loader: ({ params }) => this.engine.notebook(params.work),
   });
   readonly sections = computed(() => (this.data.hasValue() ? this.data.value().sections : []));
+  /** The section the page is about, when it is about one; the others are left for their own pages. */
+  readonly section = this.roots.notebookSection;
+  readonly shown = computed(() => {
+    const only = this.section();
+    return only ? this.sections().filter((section) => section.kind === only) : this.sections();
+  });
+  /** What the decisions are narrowed to. */
+  readonly filter = signal<DecisionFilter>('all');
+
+  /**
+   * Every text of the work the team reads that still tells a retired phrase (branches and the notes beside them,
+   * documents, roots and the notebook's entries), found by the engine in one search, the one Salud used, and read
+   * again whenever the entries change. When the search fails, every entry is taken as held in the text.
+   */
+  readonly places = resource({
+    params: () => {
+      const work = this.work.work()?.id;
+      const watched = this.sections().flatMap((section) => section.entries).filter(needsSearch);
+      const key = watched.map((entry) => `${entry.id}@${entry.revision}`).join(',');
+      return work && watched.length ? { work, key } : undefined;
+    },
+    loader: async ({ params }) => {
+      try {
+        return await this.engine.retiredEverywhere(params.work);
+      } catch {
+        return [] as RetiredPlace[];
+      }
+    },
+  });
+  private readonly found = computed(() => (this.places.hasValue() ? this.places.value() : []));
+  /** The entries by their id, so that each finds its own phrases. */
+  private readonly byId = computed(() => new Map(this.sections().flatMap((section) => section.entries).map((entry) => [entry.id, entry])));
+
+  /** The places that still tell the old version of an entry, with only its own phrases; none until the search has answered. */
+  placesOf(id: string): readonly RetiredPlace[] {
+    const entry = this.byId().get(id);
+    return entry && needsSearch(entry) ? placesTelling(this.found(), entry) : [];
+  }
+
+  /** Where a decision stands, from its state and what the search found. */
+  standing(entry: NotebookEntry): Standing {
+    return standingOf(entry, this.placesOf(entry.id));
+  }
 
   /** Reads the notebook again. */
   reload(): void {

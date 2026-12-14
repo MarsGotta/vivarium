@@ -14,7 +14,7 @@ import { inOutline, openEscaleta, OUTLINE, outlineSpace } from '../support/outli
 import { NOW, WHERE, at, branchesChangedAt, commitAt, launchAt, prepareSpace, whereWeAreFile } from '../support/resume.mjs';
 import { openSection, skillRows } from '../support/settings.mjs';
 import { git, makeSpace, removeSpace } from '../support/space.mjs';
-import { eventually, expandAll, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, openWork, page, waitForLibrary, openView } from '../support/ui.mjs';
 
 const LONG = [
   'Esto se lee lo primero al volver después de unos días sin escribir. Última actualización: 9 de diciembre de 2026.',
@@ -84,7 +84,7 @@ for (const [width, height] of [[1440, 900], [1100, 720]]) {
   });
 }
 
-test('final-ui-3 · the trail shows the open node\'s own label, with the whole way in its tooltip, and nothing is cut at 1440', () => within(makeSpace(), async (browser) => {
+test('final-ui-3 · the trail shows the whole way to the open node, each level with its text as its tooltip, and nothing is cut at 1440', () => within(makeSpace(), async (browser) => {
   await openWork(browser);
   await expandAll(browser);
   await openBranch(browser, 'Parte (II)');
@@ -93,7 +93,8 @@ test('final-ui-3 · the trail shows the open node\'s own label, with the whole w
   })));
   const place = trail.at(-1);
   assert.equal(place.text, 'Parte (II)');
-  assert.match(place.title, / · .*Parte \(II\)$/, `the tooltip keeps the whole way: ${place.title}`);
+  assert.deepEqual(trail.map((level) => level.text), ['Tidewater', 'Episodio 3', 'Capítulo 5', 'Parte (II)'], 'the whole way, from the work to the part');
+  assert.ok(trail.every((level) => level.title === level.text), 'each level keeps its text as its tooltip');
   assert.deepEqual(trail.filter((level) => level.cut), [], 'no level is cut');
 }));
 
@@ -105,12 +106,12 @@ test('final-ui-4 · a document whose first block is its own title is not given a
     await openEscaleta(browser);
     const shown = () => browser.execute(() => ({
       titles: [...document.querySelectorAll('main.pane h1')].filter((title) => title.getClientRects().length).map((title) => title.textContent.trim()),
-      chips: document.querySelector('main.pane .heading .vv-meta')?.textContent.trim() ?? null,
+      chips: document.querySelector('main.pane .heading .meta > *')?.textContent.trim() ?? null,
       prose: document.querySelector('main.pane .vv-prose h1')?.textContent.trim() ?? null,
     }));
     const escaleta = await eventually(shown, (view) => view.prose === 'Escaleta', { message: 'the Escaleta' });
     assert.deepEqual(escaleta.titles, ['Escaleta'], 'the title is shown once');
-    assert.match(escaleta.chips ?? '', /min de lectura/, 'the chips row keeps the reading time');
+    assert.match(escaleta.chips ?? '', /^Actualizada el /, 'the line under the title of a document says when it was written, with no reading time');
     });
     assert.equal(readFileSync(path.join(space, OUTLINE), 'utf8'), before, 'the file is as it was');
   } finally {
@@ -130,14 +131,15 @@ test('final-ui-5 · the map opens whole with no card, and its panels cover no no
       app = await launchApp(space);
       await sizeViewport(app.browser, width, height);
       await openWork(app.browser);
-      await page(app.browser, 'click', 'Mapa', 'titleBar');
+      await openView(app.browser, 'Mapa');
+      await eventually(() => page(app.browser, 'click', 'Todo', 'editor').then(() => true, () => false), Boolean, { message: 'the whole map' });
       const read = () => app.browser.execute(() => {
         const rect = (element) => element.getBoundingClientRect();
         const map = document.querySelector('vv-map .map');
         const nodes = [...document.querySelectorAll('vv-map .vv-node button')];
         if (nodes.length < 41 || !map) return null;
         const frame = rect(map);
-        const panels = [...document.querySelectorAll('vv-map .controls, vv-map .legend, vv-map .zoom')].map(rect);
+        const panels = [...document.querySelectorAll('vv-map .legend, vv-map .zoom')].map(rect);
         const overlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
         return {
           outside: nodes.filter((node) => { const box = rect(node); return box.left < frame.left - 1 || box.right > frame.right + 1 || box.top < frame.top - 1 || box.bottom > frame.bottom + 1; }).length,

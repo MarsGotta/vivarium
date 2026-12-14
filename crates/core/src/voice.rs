@@ -40,7 +40,7 @@ pub struct Gap {
 /// One line of the voice's dated log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogEntry {
-    /// The day, as `YYYY-MM-DD`.
+    /// The day, as `YYYY-MM-DD`; in a log written by hand, the words the author gave it.
     pub date: String,
     /// What kind of change it was.
     pub kind: String,
@@ -398,22 +398,45 @@ pub fn append_log(source: &str, entry: &LogEntry) -> String {
     out
 }
 
-/// The entries of the log, oldest first.
+/// The entries of the log, oldest first. Vivarium writes `- 2026-12-09 · current · …`; a log the author wrote by hand,
+/// `- **15 a 17 nov 2026.** …`, gives its bold words as the day and the rest as a note.
 #[must_use]
 pub fn log_entries(source: &str) -> Vec<LogEntry> {
     split(source)
         .body
         .lines()
         .filter_map(|line| line.strip_prefix("- "))
-        .filter_map(|line| {
-            let mut parts = line.splitn(3, " · ");
-            Some(LogEntry {
-                date: parts.next()?.to_owned(),
-                kind: parts.next()?.to_owned(),
-                text: parts.next()?.to_owned(),
-            })
-        })
+        .filter_map(|line| hand_entry(line).or_else(|| dotted_entry(line)))
         .collect()
+}
+
+fn dotted_entry(line: &str) -> Option<LogEntry> {
+    let mut parts = line.splitn(3, " · ");
+    Some(LogEntry {
+        date: parts.next()?.to_owned(),
+        kind: parts.next()?.to_owned(),
+        text: parts.next()?.to_owned(),
+    })
+}
+
+/// A line of a log written by hand: its bold opening words say when (up to their first comma), and the rest what happened.
+fn hand_entry(line: &str) -> Option<LogEntry> {
+    let (lead, rest) = line.strip_prefix("**")?.split_once("**")?;
+    let lead = lead.trim().trim_end_matches(['.', ':']).trim();
+    let (date, title) = lead.split_once(", ").unwrap_or((lead, ""));
+    if date.is_empty() {
+        return None;
+    }
+    let mut title: String = title.to_owned();
+    if let Some(first) = title.chars().next() {
+        title.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
+        title.push_str(". ");
+    }
+    Some(LogEntry {
+        date: date.to_owned(),
+        kind: "note".to_owned(),
+        text: format!("{title}{}", rest.trim()),
+    })
 }
 
 #[cfg(test)]
@@ -495,6 +518,26 @@ mod tests {
         assert!(written.contains("~~, como hacía su padre,~~"));
         assert_eq!(gaps(&written), std::slice::from_ref(&gap));
         assert_eq!(add_gap(&written, &gap), written);
+    }
+
+    #[test]
+    fn a_log_written_by_hand_reads_its_bold_words_as_the_day() {
+        let log = "---\ntype: Voice\n---\n\n# Registro\nUna línea por hito.\n\n- **15 a 17 nov 2026.** Primeros capítulos.\n- **1 dic, sus textos propios.** Su frase es larga.\n- 2026-12-09 · current · Diálogo con raya\n";
+        let entries = log_entries(log);
+        assert_eq!(entries.len(), 3);
+        assert_eq!(
+            (
+                entries[0].date.as_str(),
+                entries[0].kind.as_str(),
+                entries[0].text.as_str()
+            ),
+            ("15 a 17 nov 2026", "note", "Primeros capítulos.")
+        );
+        assert_eq!(
+            (entries[1].date.as_str(), entries[1].text.as_str()),
+            ("1 dic", "Sus textos propios. Su frase es larga.")
+        );
+        assert_eq!(entries[2].kind, "current");
     }
 
     #[test]

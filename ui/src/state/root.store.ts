@@ -79,6 +79,8 @@ export class RootStore {
   /** The Cuaderno stands where a root does while the author reads it, with the entry they asked for. */
   readonly notebookOpen = signal(false);
   readonly notebookEntry = signal<string | null>(null);
+  /** The section the Cuaderno shows by itself (`decision`, `revision`); none shows every section of the kit. */
+  readonly notebookSection = signal<string | null>(null);
   readonly active = computed(() => this.draft() !== null || this.view() !== null || this.notebookOpen());
   readonly type = computed(() => {
     const view = this.view();
@@ -128,12 +130,14 @@ export class RootStore {
     this.loaded.set(null);
     this.notebookOpen.set(false);
     this.notebookEntry.set(null);
+    this.notebookSection.set(null);
   }
 
-  /** Shows the Cuaderno in place of the editor, with one entry opened when the author came from it. */
-  openNotebook(entry: string | null = null): void {
+  /** Shows the Cuaderno in place of the editor, with one entry opened when the author came from it and one section of it. */
+  openNotebook(entry: string | null = null, section: string | null = null): void {
     this.leave();
     this.notebookEntry.set(entry);
+    this.notebookSection.set(section);
     this.notebookOpen.set(true);
   }
 
@@ -386,7 +390,24 @@ export class RootStore {
   }
 
   fieldText(value: RootValue): string {
+    if (value.own !== null) return this.ownText(value, value.own);
     return this.fields().get(value.field.key) ?? value.values[0] ?? '';
+  }
+
+  /** One of the author's own fields, as she is changing it: the value of her row of the list. */
+  private ownText(value: RootValue, row: number): string {
+    const pending = this.records().find((record) => sameRow(record, { key: value.field.key, row }));
+    return pending?.values[1] ?? value.values[0] ?? '';
+  }
+
+  /** A change to one of the author's own fields: only the value of her row, never its name. */
+  changeOwn(value: RootValue, text: string): void {
+    const rootId = this.view()?.summary.id;
+    const row = value.own;
+    if (!rootId || row === null || !value.editable) return;
+    const next = text === (value.values[0] ?? '') ? null : text;
+    this.setRecord({ rootId, key: value.field.key, row }, { key: value.field.key, row, values: [null, next] });
+    this.edited();
   }
 
   changeField(key: string, value: string): void {

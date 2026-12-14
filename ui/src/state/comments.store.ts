@@ -66,6 +66,10 @@ export class CommentsStore {
   readonly hasResolved = computed(() => this.filtered().some(({ comment }) => comment.status !== 'open'));
   readonly detached = computed(() => this.filtered().filter(({ comment, ranges }) =>
     !this.resolved() && comment.author !== 'vivarium' && comment.status === 'open' && ranges.length === 0));
+  /** No comment of any kind yet, apart from any filter: the panel then only says what puts one there. */
+  readonly nothing = computed(
+    () => !this.visible().length && !this.detached().length && !this.resolved() && !this.hasResolved() && !this.labels().length,
+  );
 
   constructor() {
     effect(() => {

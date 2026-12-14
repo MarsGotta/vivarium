@@ -37,8 +37,18 @@ export function versionDay(then: number, now: number): string {
 export function versionWhen(version: VersionInfo, now: number): string {
   const day = versionDay(version.at, now);
   const time = clockOf(version.at).time;
-  return daysBefore(version.at, now) === 0 || version.automatic ? `${day}, ${time}` : `${day} · ${es.versions.named}`;
+  if (!named(version)) return `${day}, ${time}`;
+  // A named version says so whatever its day (lienzo Versiones); today it keeps its time too.
+  return daysBefore(version.at, now) === 0 ? `${day}, ${time} · ${es.versions.named}` : `${day} · ${es.versions.named}`;
 }
+
+/** A version that carries a name: one the author or an editorial step named, not an automatic one nor an accepted proposal. */
+function named(version: VersionInfo): boolean {
+  return !version.automatic && !version.subject.startsWith(ACCEPTED_PREFIX);
+}
+
+/** What the engine puts before the version an accepted proposal makes: it is dated like an automatic one. */
+const ACCEPTED_PREFIX = 'Propuesta aceptada · ';
 
 /** What the list says under "Ahora": "Hoy, 15:10", from when the branch's file last changed. */
 export function nowWhen(modifiedAt: number, now: number): string {
@@ -54,7 +64,8 @@ function versionLabel(version: VersionInfo): string {
   const subject = version.subject;
   if (subject.startsWith(NAMED_PREFIX) && subject.length > NAMED_PREFIX.length) return subject.slice(NAMED_PREFIX.length);
   const editorial = ['Antes de la migración', 'Cambio hecho fuera de Vivarium', 'Tu texto sin guardar'].includes(subject)
-    || /^(Ciclo cerrado: |Propuesta aceptada · )/.test(subject);
+    || /^(Ciclo cerrado: |Propuesta aceptada · |Antes de traer )/.test(subject)
+    || / (traído a Vivarium|vuelve a como estaba)$/.test(subject);
   const gitDetails = /\b(?:git|commit|merge branch|[a-f0-9]{40,64})\b|refs\//i.test(subject);
   return editorial && !gitDetails ? subject : capitalize(es.versions.named);
 }
@@ -65,10 +76,17 @@ export function versionName(version: VersionInfo, now: number): string {
   return `${versionLabel(version)} · ${when.charAt(0).toLocaleLowerCase('es')}${when.slice(1)}`;
 }
 
-/** The rows of the list, as the canvas draws it: "Ahora" with when the branch's file last changed, then each version that changed it, newest first. */
+/**
+ * The rows of the list, as the canvas draws it: "Ahora", the text as it is, always first, then each version that changed it,
+ * newest first. "Ahora" says when the file last changed only while that is newer than every version: a text older than a
+ * version below it (a version made of the text as it was, such as a bring-in) is just "Ahora", so no row looks older than
+ * the one under it.
+ */
 export function versionRows(versions: readonly VersionInfo[], modifiedAt: number, now: number): VersionRow[] {
+  // The engine lists the versions as the history made them, newest first; their days only say when each was written.
+  const newest = Math.max(0, ...versions.map((version) => version.at));
   return [
-    { id: NOW, primary: es.versions.now, secondary: nowWhen(modifiedAt, now) },
+    { id: NOW, primary: es.versions.now, secondary: modifiedAt >= newest ? nowWhen(modifiedAt, now) : '' },
     ...versions.map((version) => ({ id: version.id, primary: versionLabel(version), secondary: versionWhen(version, now) })),
   ];
 }

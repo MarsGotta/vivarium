@@ -291,6 +291,9 @@ impl Engine {
             &store::Directory::open(&space)?,
             Path::new(&config.practice_guide),
         );
+        let practice_now = practice
+            .as_deref()
+            .and_then(|guide| vivarium_core::practice_now(guide, &config.practice_now));
         let mentions = Mentions::read_at(directory.clone(), self.root_names(&work)?)?
             .mentioned_in(branch_id, &document);
         let (locations, moves_unread) = moved_parts(&directory);
@@ -308,6 +311,7 @@ impl Engine {
             plan_label,
             roots,
             practice,
+            practice_now,
             moves_unread,
         };
         Ok((!is_blank(&preparation)).then_some(preparation))
@@ -344,9 +348,12 @@ fn moved_parts(work: &store::Directory) -> (tree::Locations, bool) {
     )
 }
 
+/// The open branch while it is still being written: an approved, scheduled or published part is
+/// finished, and the card that prepares a part is not shown on it.
 fn unfinished(nodes: &[tree::Node], branch_id: &str) -> Option<usize> {
+    use crate::payload::NodeStatus::{Approved, Published, Scheduled};
     nodes.iter().position(|node| {
-        node.id == branch_id && node.shown != Some(crate::payload::NodeStatus::Published)
+        node.id == branch_id && !matches!(node.shown, Some(Approved | Scheduled | Published))
     })
 }
 

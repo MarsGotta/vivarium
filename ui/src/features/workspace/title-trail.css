@@ -1,0 +1,80 @@
+:host {
+  display: contents;
+}
+
+/* The way to the place, as BarraTitulo draws it: the work in bold, then each level in the ink of the second order. */
+.trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  /* Some air always stays between where the author is and the actions. */
+  margin-right: 16px;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--vv-ink-2);
+  white-space: nowrap;
+}
+
+/* No level is cut: when the bar is short, the middle ones fold whole into «…» (S8). Only when all of them are folded may
+   the work's name give way, as a last resort. Each level keeps its full text in its tooltip. */
+.level {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.squeezed .work {
+  flex: 0 1 auto;
+  min-width: 3em;
+}
+
+button.level {
+  color: var(--vv-ink-2);
+  cursor: pointer;
+}
+
+button.level:hover {
+  color: var(--vv-ink);
+}
+
+.work {
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+button.work {
+  color: var(--vv-ink);
+}
+
+.crumb {
+  color: var(--vv-ink-2);
+}
+
+button.level:focus-visible,
+.fold:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.fold {
+  flex: none;
+  color: var(--vv-ink-3);
+  cursor: default;
+}
+
+.separator {
+  flex: none;
+  font-size: 13px;
+  color: var(--vv-ink-3);
+}

@@ -65,8 +65,8 @@ export async function press(browser, label) {
   await eventually(
     () => browser.execute((text) => {
       const buttons = [...document.querySelectorAll('ki-button')].filter((b) => b.textContent.replace(/\s+/g, ' ').trim() === text && b.getClientRects().length);
-      // The empty library offers the same entry as a card whose title is a native button.
-      const card = [...document.querySelectorAll('button.work-open')].find((n) => n.textContent.trim() === text && n.getClientRects().length);
+      // The empty library offers the same entry as a card whose title is a native button, and the grid of trees as its dashed card.
+      const card = [...document.querySelectorAll('button.work-open, button.bring-in')].find((n) => n.textContent.trim() === text && n.getClientRects().length);
       const inner = buttons[0]?.shadowRoot?.querySelector('button') ?? card;
       if (!inner || inner.disabled) return false;
       inner.click();

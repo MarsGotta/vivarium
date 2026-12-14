@@ -27,10 +27,9 @@ for (const theme of ['Light', 'Dark']) {
     try {
       const dark = theme === 'Dark' ? 'Oscuro' : '';
       const { page: main } = await renderer.render(`${dark}Main`);
-      // The owner moved Prepare to the right panel (2026-12-12, @assumed): its text keeps the card body's type and colours, and
-      // the card above the text is a slim one-line bar.
-      const context = await main.evaluate(measure, 'main ki-card [slot="header"] + div');
-      const grip = await main.evaluate(measure, '.vv-grip ki-icon');
+      // The card above the text is folded to one line (PropEscribir draws it); unfolded, its text keeps the type of the old card's body.
+      // The drawing of the lateral has no handle in its rows, so the grip keeps the size the tree rows always drew: 12 by 14.
+      const grip = { width: 12, height: 14 };
       const { page: states } = await renderer.render(`${dark}EstadosNavegador`);
       const target = await states.evaluate(measure, '.vv-drop-line');
       const { page: focus } = await renderer.render(`${dark}Foco`);
@@ -46,7 +45,8 @@ for (const theme of ['Light', 'Dark']) {
       await browser.execute(() => document.querySelector('.prepare-bar').click());
       await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-prepare-panel .prepare-body'))), Boolean);
       const body = await browser.execute(measure, '.prepare-body');
-      assert.deepEqual([body.color, body.size, body.lineHeight], [context.color, context.size, context.lineHeight]);
+      const ink2 = await browser.execute(() => { const probe = document.createElement('span'); probe.style.color = 'var(--vv-ink-2)'; document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; });
+      assert.deepEqual([body.color, body.size, body.lineHeight], [ink2, '13px', '20px']);
       const handle = await browser.execute(measure, '[draggable="true"] ki-icon');
       assert.deepEqual([handle.width, handle.height], [grip.width, grip.height]);
       await browser.execute(() => {

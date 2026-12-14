@@ -12,12 +12,10 @@
       </div>
     </ng-template>
     <ng-container *ngTemplateOutlet="row; context: { icon: 'terminal', name: connections.claude, via: copy.claudeVia, row: claude() }" />
-    @if (codex(); as codexRow) {
-      <ng-container *ngTemplateOutlet="row; context: { icon: 'code', name: codexCopy.name, via: copy.codexVia, row: codexRow }" />
-    }
-    @if (dictationRow(); as dictation) {
-      <ng-container *ngTemplateOutlet="row; context: { icon: 'audio-lines', name: dictationCopy.name, via: null, row: dictation }" />
-    }
+    <ng-container *ngTemplateOutlet="row; context: { icon: 'code', name: codexCopy.name, via: copy.codexVia, row: codex() }" />
+    @let dictation = dictationRow();
+    <ng-container *ngTemplateOutlet="row; context: { icon: 'mic', name: dictationCopy.name, via: dictation.size, row: dictation }" />
   </div>
   <span class="vv-meta">{{ copy.credentials }}</span>
+  <div><ki-button variant="quaternary" size="xs" (click)="openScreen()">{{ copy.connectionsScreen }}</ki-button></div>
 </div>

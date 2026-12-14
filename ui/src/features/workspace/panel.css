@@ -2,9 +2,11 @@
   display: contents;
 }
 
-/* The panel, as SinIA and Versiones draw it: 340 wide to start with, a line on its left, the window's colour. */
+/* The panel, as PropEscribir draws it: 340 wide, a line on its left, the window's colour. The author may drag it wider. */
 .panel {
-  flex: 1 1 var(--vv-panel-width, 340px);
+  grid-area: panel;
+  box-sizing: border-box;
+  width: var(--vv-panel-width, 340px);
   min-width: 0;
   overflow: hidden;
   border-left: 1px solid var(--vv-line);
@@ -13,15 +15,15 @@
   flex-direction: column;
 }
 
-/* The check panel is drawn a little wider than the chat (Comprobar.dc.html). */
-.panel.check-open {
-  flex: 1 1 var(--vv-panel-width, 360px);
+/* The count the Comentarios tab draws (PropEscribir): beside its name, not pushed to the edge. */
+.count {
+  margin-left: 6px;
 }
 
 .tabs {
   display: block;
   flex: none;
-  padding: 0 12px;
+  padding: 0 16px;
 }
 
 /* SinIA draws the empty panel as a column centred in the panel: a bare 24 glyph, a 15 title, a 13 line and the button. */
@@ -68,6 +70,13 @@
   font-weight: 600;
 }
 
+.head-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /* The list takes what it needs and no more, and scrolls when it is longer than the panel. */
 .list-wrap {
   flex: 0 1 auto;
@@ -90,4 +99,54 @@
   padding: 4px 8px;
 }
 
-.panel.chat-open { flex-basis: var(--vv-panel-width, var(--vv-chat-width)); }
+/* «Escribes sin IA», as PropEstados draws it: a state like any other, neutral, with no red. */
+.without-ai {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px 24px;
+}
+
+.tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--vv-sunk);
+}
+
+.tile ki-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-ink-2);
+}
+
+.without-ai h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.without-ai p {
+  margin: 0;
+  max-width: 300px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+.buttons {
+  display: flex;
+  gap: 6px;
+}
+
+/* The detail the map chose: it scrolls inside the panel, with the room the board gives it (PropMapa). */
+.map-detail {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+}

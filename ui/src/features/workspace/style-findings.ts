@@ -11,7 +11,15 @@ interface Line {
   readonly note: string | null;
 }
 
-/** «Tus topes»: where the checked part goes past the author's caps, leaves its dialect or repeats itself, with quote and place. */
+/** How many findings the block shows: it stays short, so the check's next steps keep their place in the panel. */
+const SHOWN = 3;
+/** Past this many parts, a phrase the work repeats says how many, not which. */
+const LISTED_PARTS = 3;
+
+/**
+ * «Tus topes»: where the checked part goes past the author's caps, leaves its dialect or repeats itself, with quote and place.
+ * A short block: the first findings, each in a line or two, and how many more there are.
+ */
 @Component({
   selector: 'vv-style-findings',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,7 +39,13 @@ export class StyleFindings {
     });
   }
 
-  protected readonly lines = computed<Line[]>(() => {
+  protected readonly shown = computed(() => this.lines().slice(0, SHOWN));
+  protected readonly more = computed(() => {
+    const rest = this.lines().length - SHOWN;
+    return rest > 0 ? fill(this.copy.more, { n: String(rest) }) : null;
+  });
+
+  private readonly lines = computed<Line[]>(() => {
     const report = this.style.report();
     if (!report) return [];
     return [
@@ -59,7 +73,9 @@ export class StyleFindings {
   private resource(resource: ResourceCard): Line {
     if (resource.kind === 'phrase') {
       const parts = resource.parts.map((part) => part.label).join(', ');
-      return { text: fill(this.copy.phrase, { phrase: resource.name, n: String(resource.parts.length), parts }), place: null, quote: null, note: null };
+      const many = resource.parts.length > LISTED_PARTS;
+      const text = fill(many ? this.copy.phraseMany : this.copy.phrase, { phrase: resource.name, n: String(resource.parts.length), parts });
+      return { text, place: null, quote: null, note: null };
     }
     const who = resource.holders.map((holder) => fill(this.copy.holder, { name: holder.name, part: holder.label })).join(', ');
     return { text: fill(this.copy.trait, { name: resource.name, who }), place: null, quote: resource.holders[0]?.quote ?? null, note: null };

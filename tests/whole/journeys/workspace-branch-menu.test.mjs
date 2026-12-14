@@ -107,7 +107,8 @@ test('branch-archive-1 and branch-archive-2 · archiving keeps the file and leav
   await openBranchMenu(browser, PART_2_ID);
   await chooseFromBranchMenu(browser, 'archive');
   const asked = await eventually(() => branchDialog(browser), (dialog) => dialog?.kind === 'archive', { message: 'the question before archiving' });
-  assert.match(asked.text, /¿Archivar la Parte \(II\)\?/);
+  // Corrected for R72 of the design review: the part is named in the sentence, as the question to delete it names it.
+  assert.match(asked.text, /¿Archivar la parte \(II\)\?/);
   assert.deepEqual(snapshot(space), snapshot(space), 'nothing is written by asking');
   await page(browser, 'click', 'Archivar', 'dialog');
   await eventually(() => frontMatterFields(splitBranch(bytes(space, PART_2)).frontMatter).status, (status) => status === 'deprecated', { message: 'the part archived in its file' });

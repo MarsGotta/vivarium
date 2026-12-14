@@ -12,6 +12,7 @@ use serde::Serialize;
 use ts_rs::TS;
 use vivarium_core::{Kit, RootHeader, Status, StoryClock, normalize_name, split};
 
+use super::timeline_days;
 use super::{MapGroup, Mentions, Scope};
 use crate::{
     EngineError, RootSummary, TypeInfo,
@@ -55,6 +56,19 @@ pub struct TimelineEvent {
     pub order: Option<i64>,
     /// The parts that tell it, as positions in the timeline's parts, in the order they are told.
     pub told_in: Vec<usize>,
+    /// The day it happens (`YYYY-MM-DD`) when its own words say one, or else the day the episode that tells it begins.
+    pub day: Option<String>,
+}
+
+/// A stretch of the story an episode's «Cuándo.» line dates.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelineEpisode {
+    pub label: String,
+    /// The first day it says, `YYYY-MM-DD`.
+    pub from: String,
+    /// The last day it says, when it says two.
+    pub to: Option<String>,
 }
 
 /// A part of the work in the order it is told.
@@ -64,6 +78,8 @@ pub struct TimelinePart {
     pub id: String,
     pub label: String,
     pub trail: String,
+    /// The episode, in the timeline's episodes, whose «Cuándo.» dates it.
+    pub episode: Option<usize>,
     /// The label of the chapter (or whatever level the maps group by) the part sits in.
     pub group_label: Option<String>,
     /// The part is not published.
@@ -94,6 +110,9 @@ pub struct TimelineThread {
     pub waiting: bool,
     /// The label of the part where it was planted.
     pub planted_in: Option<String>,
+    /// For an open thread, how many chapters (or whatever the maps group by) the telling has gone on since it was
+    /// last named; none while it is named in the last one.
+    pub away: Option<usize>,
 }
 
 /// The story's events, parts and threads, for the work or for one chapter of it.
@@ -104,6 +123,8 @@ pub struct Timeline {
     pub events: Vec<TimelineEvent>,
     /// The parts, in the order they are told.
     pub parts: Vec<TimelinePart>,
+    /// The stretches of the story the episodes' «Cuándo.» lines date, in the order they are told.
+    pub episodes: Vec<TimelineEpisode>,
     pub threads: Vec<TimelineThread>,
     /// The scenes of the parts shown, in the order they are told, each under its part.
     pub scenes: Vec<crate::story_scenes::TimelineScene>,
@@ -120,6 +141,7 @@ impl Timeline {
         Self {
             events: Vec::new(),
             parts: Vec::new(),
+            episodes: Vec::new(),
             threads: Vec::new(),
             scenes: Vec::new(),
             groups: Vec::new(),
@@ -131,13 +153,14 @@ impl Timeline {
     }
 }
 
-pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 6] {
+pub(crate) fn declarations(config: &ts_rs::Config) -> [String; 7] {
     [
         Placement::decl(config),
         ThreadState::decl(config),
         TimelineEvent::decl(config),
         TimelinePart::decl(config),
         TimelineThread::decl(config),
+        TimelineEpisode::decl(config),
         Timeline::decl(config),
     ]
 }
@@ -163,7 +186,16 @@ pub(crate) fn read_timeline(
     let branches = scan_package(&directory, Some(kit));
     let scope = Scope::new(&branches, Some(kit), group_id, current)?;
     let sources = root_sources(&directory);
-    let roots = story_roots(&sources, &config);
+    let tracked: Vec<String> = crate::kit::kit_data(&kit.id)
+        .map(|data| {
+            data.root_types
+                .iter()
+                .filter(|kind| kind.tracks_return)
+                .map(|kind| kind.id.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    let roots = story_roots(&sources, &config, &tracked);
     let (told, mentioned) = told_in(&directory, cache.as_ref(), &sources, &roots, &scope)?;
     if !directory.is_current() {
         return Err(EngineError::NotFound(work.display().to_string()));
@@ -178,6 +210,12 @@ pub(crate) fn read_timeline(
     );
     let shown: Vec<&str> = timeline.parts.iter().map(|part| part.id.as_str()).collect();
     timeline.scenes = crate::story_scenes::study(&directory, kit).timeline_scenes(&shown);
+    timeline_days::date(
+        &mut timeline,
+        &directory,
+        scope.branches,
+        &kit.bring_in.retired.months,
+    );
     timeline.groups = scope.options(&mentioned);
     timeline.group_id = group_id.map(str::to_owned);
     timeline.suggested_group = scope.suggested();
@@ -240,7 +278,13 @@ enum Kind {
     Thread,
 }
 
-fn story_roots(sources: &[crate::roots::RootSource], config: &StoryConfig) -> Vec<StoryRoot> {
+/// The story's events and threads: roots of the event type, and of the thread type or of any type the kit says tracks
+/// its return (an object planted in one scene and paid off in another), so that what the story plants has its bar.
+fn story_roots(
+    sources: &[crate::roots::RootSource],
+    config: &StoryConfig,
+    tracked: &[String],
+) -> Vec<StoryRoot> {
     sources
         .iter()
         .filter_map(|source| {
@@ -251,7 +295,7 @@ fn story_roots(sources: &[crate::roots::RootSource], config: &StoryConfig) -> Ve
             }
             let kind = if summary.type_id == config.event_type {
                 Kind::Event
-            } else if summary.type_id == config.thread_type {
+            } else if summary.type_id == config.thread_type || tracked.contains(&summary.type_id) {
                 Kind::Thread
             } else {
                 return None;
@@ -382,6 +426,7 @@ fn compose(
     Timeline {
         events,
         parts: shown.iter().map(|&at| shown_part(&parts[at])).collect(),
+        episodes: Vec::new(),
         threads,
         scenes: Vec::new(),
         groups: Vec::new(),
@@ -415,6 +460,7 @@ fn shown_part(part: &Part) -> TimelinePart {
         id: part.id.clone(),
         label: part.label.clone(),
         trail: part.trail.clone(),
+        episode: None,
         group_label: part.group_label.clone(),
         draft: part.draft,
     }
@@ -437,6 +483,7 @@ fn event(clock: &StoryClock, root: StoryRoot, told_in: Vec<usize>) -> TimelineEv
         placement,
         order,
         told_in,
+        day: None,
     }
 }
 
@@ -477,8 +524,16 @@ fn thread(
         opened: root.opened,
         closes: root.closes,
         waiting,
+        away: open.then(|| away(parts, everywhere)).flatten(),
         root: root.summary,
     })
+}
+
+/// How many stretches (chapters) of the telling come after the last one that names the thread.
+fn away(parts: &[Part], everywhere: &[usize]) -> Option<usize> {
+    let last = parts.iter().filter_map(|part| part.group).max()?;
+    let named = everywhere.iter().filter_map(|&at| parts[at].group).max()?;
+    (last > named).then(|| last - named)
 }
 
 /// An open thread that the work names in one stretch (one chapter, or whatever the maps group by) and

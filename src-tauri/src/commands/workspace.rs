@@ -48,6 +48,7 @@ area! {
     practice_guide,
     open_space_document,
     save_space_document,
+    save_space_document_edits,
     create_space_document,
     set_branch_planned,
     branch_point_of_view,
@@ -456,6 +457,21 @@ async fn save_space_document(
 ) -> Reply<SpaceDocumentView> {
     blocking(&engine, move |engine| {
         engine.save_space_document(document, &text, &base)
+    })
+    .await
+}
+
+/// Saves what the editor holds for the open document of the space, over the blocks it was read as.
+#[tauri::command]
+async fn save_space_document_edits(
+    engine: State<'_, Engine>,
+    document: SpaceDocument,
+    edits: Vec<BlockEdit>,
+    base: String,
+    keep_mine: bool,
+) -> Reply<SaveReceipt> {
+    blocking(&engine, move |engine| {
+        engine.save_space_document_edits(document, edits, &base, keep_mine)
     })
     .await
 }

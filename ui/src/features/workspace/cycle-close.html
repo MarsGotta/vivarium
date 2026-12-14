@@ -1,5 +1,5 @@
-<vv-title-bar [work]="work()" [crumb]="crumb()" [closingCycle]="true" [busy]="loading() || saving()"
-  (returnToEditor)="closed.emit()" (back)="closed.emit()" (mapToggled)="openMap.emit()" (toggleMetrics)="openMetrics.emit()" (closed)="!saving() && backToLibrary.emit()" />
+<vv-title-bar [work]="work()" [trail]="[crumb()]" [closingCycle]="true" [busy]="loading() || saving()"
+  (returnToEditor)="closed.emit()" (back)="closed.emit()" (workOpened)="closed.emit()" />
 <main>
   <div class="content">
     <div class="intro">

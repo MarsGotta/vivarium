@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, output, signal } from '@angular/core';
 import { KiIcon, KiIconButton, KiInput, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { ChatStore } from '../../state/chat.store';
@@ -100,9 +100,12 @@ export class RootNavigator {
     });
   }
 
+  /** A root of the list was opened, so that a view standing in the centre gives way to it. */
+  readonly opened = output<void>();
+
   protected open(id: string): void {
     this.closeMenu();
-    void this.work.openMentionRoot(id);
+    void this.work.openMentionRoot(id).then(() => this.opened.emit());
   }
 
   protected async alias(id: string): Promise<void> {

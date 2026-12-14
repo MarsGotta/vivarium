@@ -1,9 +1,26 @@
 :host { display: contents; }
 
 .scroll {
-  flex: 1;
-  overflow: auto;
+  flex: none;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
+
+/* A telling wider than the centre scrolls inside it: its bar always shows, and two arrows move it a screen at a time. */
+.scroll::-webkit-scrollbar { height: 8px; }
+.scroll::-webkit-scrollbar-track { background: var(--vv-sunk); border-radius: 4px; }
+.scroll::-webkit-scrollbar-thumb { background: var(--vv-ink-4); border-radius: 4px; }
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-bottom: var(--vv-s1);
+}
+
+.pager .vv-meta { margin-right: var(--vv-s2); }
+.pager[hidden] { display: none; }
 
 .scroll:focus-visible {
   outline: 2px solid var(--vv-moss);
@@ -46,6 +63,15 @@ svg .thread.open circle { fill: var(--vv-moss); }
 }
 
 .caption .vv-meta { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* The lanes' captions stay at the left edge of what shows while the telling scrolls under them. */
+.caption,
+.caption-none {
+  z-index: 1;
+  padding-right: var(--vv-s2);
+  background: var(--vv-paper);
+  transform: translateX(var(--scrolled, 0));
+}
 .caption.story { top: 20px; }
 .caption.telling { top: 196px; }
 .caption.threads { top: 340px; }
@@ -55,6 +81,7 @@ svg .thread.open circle { fill: var(--vv-moss); }
   left: var(--vv-s5);
   margin: 0;
 }
+
 
 .story-empty-row {
   position: absolute;

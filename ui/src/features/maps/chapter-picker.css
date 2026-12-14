@@ -1,29 +1,30 @@
+:host {
+  display: contents;
+}
+
 .trigger {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  width: 100%;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: var(--vv-sunk-2);
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--vv-raised);
+  box-shadow: inset 0 0 0 1px var(--vv-line-2);
   color: var(--vv-ink);
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
   cursor: pointer;
 }
 
 .trigger.open {
-  background: var(--vv-raised);
-  border-color: var(--vv-moss);
+  box-shadow: inset 0 0 0 1px var(--vv-moss);
 }
 
 ki-icon {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 
 ki-menu {

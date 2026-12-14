@@ -68,20 +68,24 @@ Feature: Marking a part as published without losing anything
     @brief:mark-published-safely @id:publish-11 @assumed
     Scenario: A published part offers no second marking and keeps its first day; nothing is written
       # Assumed from the owner's real-novel test of 2026-12-12: a published part never offers «Marcar como publicada…».
+      # Decided on 13 December (PropBarra `publicada`, PropEstados «Parte publicada»): a published part's bar holds only what is
+      # left to do with it, «Copiar para publicar» beside «Revisar», with no «Comprobar»; its state is a «Publicada» badge with
+      # the day it came out, short, before the reading time.
       Given part 2 was marked published on 9 December 2026 and today is 12 December 2026
-      When the author opens part 2 and presses «Comprobar»
-      Then neither the check panel nor the title bar offers «Marcar como publicada»
-      And the header says «Publicada el» with 9 December 2026
+      When the author opens part 2
+      Then the title bar offers «Copiar para publicar», and neither the title bar nor its «⋯» menu offers «Marcar como publicada» or a change of state
+      And the header shows the «Publicada» badge and «mié 9 dic» before the reading time
       And "part-2.md" is byte for byte as it was and still reads "x-vivarium-published: 2026-12-09"
       And the navigator still shows part 2 marked "publicada"
 
     @brief:mark-published-safely @id:publish-16 @assumed
     Scenario: A stable part with no day stays published and shows «Publicada» without a day
       # Assumed from the owner's real-novel test of 2026-12-12: a published part never offers «Marcar como publicada…».
+      # Decided on 13 December (PropBarra `publicada`): the bar of a published part has no «Comprobar» and no marking.
       Given today is 9 December 2026 and the front matter of "part-2.md" reads "status: stable" with no "x-vivarium-published" line
-      When the author opens part 2 and presses «Comprobar»
-      Then the check panel and the title bar do not offer «Marcar como publicada»
-      And the header says «Publicada» with no day
+      When the author opens part 2
+      Then the title bar offers «Copiar para publicar», and neither the title bar nor its «⋯» menu offers «Marcar como publicada» or a change of state
+      And the header shows the «Publicada» badge with no day
       And "part-2.md" still has no "x-vivarium-published" line, and every file of the space is byte for byte as it was
       And the navigator shows part 2 marked "publicada"
 

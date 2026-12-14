@@ -23,7 +23,7 @@ test('malformed-1 · a root without a type takes the one the author picks and ke
   }), Boolean, { message: 'the menu of types' });
   await eventually(() => text(space, MOTHER), (source) => source.includes('type: "Character"'), { message: 'the type in the header' });
   assert.equal(text(space, MOTHER), MOTHER_SOURCE.replace('x-vivarium-alias: []\n', 'x-vivarium-alias: []\ntype: "Character"\n'));
-  await eventually(() => page(browser, 'shownText', 'editor'), (shown) => shown.includes('Raíz · Personaje') && !shown.includes('No sabemos'), { message: 'the card of a Character' });
+  await eventually(() => page(browser, 'shownText', 'editor'), (shown) => shown.includes('Personaje') && !shown.includes('No sabemos'), { message: 'the card of a Character' });
 }));
 
 test('malformed-2 · «Abrir el archivo» asks the Mac to open the file and writes nothing', () => inRootActions(async ({ browser, space, env }) => {

@@ -53,7 +53,9 @@
   --vv-moss-rgb: 62, 106, 79;
   --vv-paper-rgb: 253, 253, 251;
   --vv-scrim-rgb: 30, 32, 28;  /* velo bajo un diálogo */
+  --vv-warn: #A86A14;        /* aviso que pide atención (salud): solo el punto, nunca un fondo */
   --vv-dim: #EAE9E3;         /* fondo atenuado detrás de una hoja o diálogo */
+  --vv-veil: rgba(var(--vv-scrim-rgb), 0.22); /* velo traslúcido detrás de un diálogo: se sigue viendo la ventana */
   --vv-light-off: #DCDBD5;   /* semáforo de ventana inactiva */
 
   /* Tipo */
@@ -126,6 +128,7 @@
   --ki-outline-secondary-button-bottom: rgba(30, 32, 28, 0.18);
   --ki-outline-primary-base-em-alpha: rgba(62, 106, 79, 0.22);
   --ki-focus-ring-color: #3E6A4F;
+  --ki-surface-danger-high-em: #9B3D33; /* borrar: el rojo de Vivarium, no el de Kimen */
 
   --ki-card-radius: 12px;
 }
@@ -510,6 +513,7 @@
   --vv-moss-rgb: 136, 184, 151;
   --vv-paper-rgb: 22, 23, 20;
   --vv-scrim-rgb: 0, 0, 0;
+  --vv-warn: #D9A441;
   --vv-dim: #10110E;
   --vv-light-off: #3A3B36;
   --vv-shadow-pop: 0 0 0 1px rgba(232, 231, 224, 0.12), 0 12px 32px -6px rgba(0, 0, 0, 0.55);
@@ -560,6 +564,7 @@
   --ki-outline-secondary-button-bottom: rgba(232, 231, 224, 0.08);
   --ki-outline-primary-base-em-alpha: rgba(136, 184, 151, 0.28);
   --ki-focus-ring-color: #88B897;
+  --ki-surface-danger-high-em: #E58C80;
 
   /* Avisos (ki-alert, insignias de estado): el filo de color baja a la mitad para no gritar sobre fondo oscuro */
   --ki-outline-info-low-em: color-mix(in srgb, var(--ki-color-info-700) 50%, transparent);
@@ -570,3 +575,135 @@
 
 /* El fondo del propio elemento oscurecido sigue a la ventana */
 .vv-dark { background-color: var(--vv-window); color: var(--vv-ink); }
+
+/* ═════════ Propuesta de diciembre: piezas nuevas del marco ═════════
+   Lateral con tres modos (Ramas · Raíces · Cuaderno), control segmentado,
+   cabeceras de grupo fijas, fichas y conexiones de raíces. */
+
+/* Control segmentado (macOS): la opción elegida se eleva, nunca se rellena de tinta */
+.vv-seg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--vv-sunk); }
+.vv-seg > a, .vv-seg > button { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 12px; font-weight: 500; color: var(--vv-ink-2); text-decoration: none; white-space: nowrap; cursor: default; }
+.vv-seg > [aria-current="page"], .vv-seg > [aria-pressed="true"] { background: var(--vv-raised); color: var(--vv-ink); box-shadow: 0 0 0 0.5px rgba(var(--vv-ink-rgb), 0.14), 0 1px 2px rgba(var(--vv-shadow-rgb), 0.10); }
+.vv-seg ki-icon { width: 14px; height: 14px; }
+
+/* Cabecera de grupo del lateral: se queda fija al desplazar */
+.vv-side-h { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 8px 8px 2px; background: var(--vv-window); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vv-ink-3); }
+.vv-count { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--vv-ink-3); font-variant-numeric: tabular-nums; }
+.vv-row ki-icon { width: 16px; height: 16px; color: var(--vv-ink-2); flex: none; }
+.vv-row[aria-current="page"] ki-icon { color: var(--vv-moss); }
+
+/* Fichas */
+.vv-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 9px; border: 0; border-radius: 999px; background: var(--vv-sunk); font: inherit; font-size: 12px; color: var(--vv-ink-2); white-space: nowrap; }
+.vv-chip[aria-pressed="true"] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-weight: 500; }
+.vv-chip ki-icon { width: 13px; height: 13px; }
+.vv-card { background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: var(--vv-r-lg); }
+.vv-ini { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.vv-ini[data-size="lg"] { width: 44px; height: 44px; font-size: 15px; }
+.vv-fields { display: grid; grid-template-columns: 150px minmax(0, 1fr); margin: 0; font-size: 13px; line-height: 20px; }
+.vv-fields dt { padding: 8px 0; border-top: 1px solid var(--vv-line); color: var(--vv-ink-3); }
+.vv-fields dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--vv-line); color: var(--vv-ink); }
+.vv-tab-line { display: flex; gap: 20px; border-bottom: 1px solid var(--vv-line); }
+.vv-tab-line > a { display: inline-flex; align-items: center; min-height: 36px; font-size: 13px; font-weight: 500; color: var(--vv-ink-3); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.vv-tab-line > a[aria-current="page"] { color: var(--vv-ink); border-bottom-color: var(--vv-ink); }
+/* Biblioteca (PropBiblioteca): the card of a tree, large for the one in progress, and its quiet footer. */
+.vv-work { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 14px; background: var(--vv-raised); border: 1px solid var(--vv-line); text-decoration: none; color: var(--vv-ink); }
+.vv-work:hover { border-color: var(--vv-line-2); }
+.vv-work h2 { margin: 0; font-family: var(--vv-font-prose); font-size: 22px; line-height: 28px; font-weight: 500; }
+.vv-work-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--vv-ink-3); margin-top: auto; }
+
+/* Secciones de un panel (PropComprobar): bloques de 14 y 16 con su línea debajo, y filas de 30 con su cifra a la derecha. */
+.vv-sec { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--vv-line); }
+.vv-sec-h { display: flex; align-items: center; gap: 4px; margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+.vv-line-row { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13px; }
+.vv-line-n { margin-left: auto; font-size: 12px; color: var(--vv-ink-3); font-variant-numeric: tabular-nums; }
+.vv-sec-actions { display: flex; gap: 6px; }
+.vv-sec-text { margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
+.vv-bars { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
+.vv-bars > span { flex: 1; background: var(--vv-moss-3); border-radius: 1px; }
+/* Página de un documento de la obra (PropDocumento): lo que va sobre el título y bajo él. */
+.vv-doc-eyebrow { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--vv-ink-3); }
+.vv-doc-eyebrow > ki-icon { width: 14px; height: 14px; color: var(--vv-moss); }
+/* Headings, lists, quotes, tables and code, drawn as formatted text: the Markdown is never shown. */
+.vv-prose h1,
+.vv-prose h2,
+.vv-prose h3,
+.vv-prose h4,
+.vv-prose h5,
+.vv-prose h6 {
+  margin: 1.2em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--vv-ink);
+}
+
+.vv-prose h1 { font-size: 1.6em; }
+.vv-prose h2 { font-size: 1.35em; }
+.vv-prose h3 { font-size: 1.15em; }
+.vv-prose h4,
+.vv-prose h5,
+.vv-prose h6 { font-size: 1em; }
+
+/* fix pass: settings */
+/* Ajustes (.vv-settings): a switch that is on is moss, never an ink-filled track, and one that is off keeps its thumb apart
+   from its track in dark too. */
+.vv-settings {
+  /* Ajustes reads at 13 points, its small pieces too: a list row's second line, the help under a switch, the labels and
+     values of its fields and selects, its small buttons. */
+  --ki-typography-size-caption-2: var(--vv-text-ui);
+  --ki-typography-line-height-caption-2: 18px;
+  --ki-list-item-secondary-font-size: var(--vv-text-ui);
+  --ki-list-item-secondary-line-height: 18px;
+  --ki-select-sm-font-size: var(--vv-text-ui);
+  --ki-select-sm-label-font-size: var(--vv-text-ui);
+  --ki-input-sm-font-size: var(--vv-text-ui);
+  --ki-input-sm-label-font-size: var(--vv-text-ui);
+  --ki-button-xs-font-size: var(--vv-text-ui);
+  --ki-switch-checked-rest-track: var(--vv-moss);
+  --ki-switch-checked-hover-track: var(--vv-moss-ink);
+  --ki-switch-checked-active-track: var(--vv-moss-ink);
+}
+.vv-dark .vv-settings {
+  --ki-switch-unchecked-rest-track: var(--vv-sunk);
+  --ki-switch-unchecked-rest-thumb: var(--vv-ink-3);
+  --ki-switch-unchecked-hover-track: var(--vv-sunk-2);
+  --ki-switch-unchecked-hover-thumb: var(--vv-ink-2);
+  --ki-switch-unchecked-active-thumb: var(--vv-ink-2);
+}
+/* Ajustes: a select holds its value on one line from the left, and a label longer than its column ends in an ellipsis
+   (its whole text is the tooltip), never broken at a hyphen. */
+.vv-settings ki-select::part(trigger) { text-align: start; }
+.vv-settings ki-select::part(value) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+.vv-settings ki-select::part(label) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Ajustes: a line of help or of description never ends with one word alone. */
+.vv-settings .vv-meta, .vv-settings ki-switch::part(help) { text-wrap: pretty; }
+/* fix pass: write */
+/* Headings in the text: Literata's display cut at 500, as PropDocumento draws «Temporada 2: lo que has decidido» (22 over 30),
+   clearly below the 32-point title of a document's template. */
+.vv-prose h1,
+.vv-prose h2 {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.vv-prose h1 { font-size: 1.35em; line-height: 1.3; }
+.vv-prose h2 { font-size: 1.22em; line-height: 30px; }
+.vv-prose h3 { font-size: 1.05em; }
+.vv-prose > :first-child { margin-top: 0; }
+/* fix pass: notebook */
+/* Entregas (PropEntregas): one fill per state of a part, told apart in both appearances. Published is moss, approved is
+   sunk, scheduled (approved with its day) is a moss wash with a moss line; in dark the fills step apart in lightness. */
+:root {
+  --vv-cal-published: var(--vv-moss-tint);
+  --vv-cal-approved: var(--vv-sunk);
+  --vv-cal-scheduled: var(--vv-moss-wash);
+  --vv-cal-scheduled-line: var(--vv-moss-line);
+}
+.vv-dark {
+  --vv-cal-published: #2F4A38;
+  --vv-cal-approved: #3A3C35;
+  --vv-cal-scheduled: var(--vv-moss-wash);
+  --vv-cal-scheduled-line: var(--vv-moss-line);
+}
+/* fix pass: shell */
+/* «Eliminar» in the dark: the red of deleting under a white label at 5.4:1 (Diseño, «Todo el texto cumple 4,5:1»). */
+.vv-dark { --ki-surface-danger-high-em: #B4473B; }

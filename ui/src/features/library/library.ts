@@ -1,13 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
-import { KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
+import { KiAlert, KiButton, KiCard, KiIcon, KiStatus } from '@kimen/angular';
 import { StoppedList } from '../bring-in';
-import { es } from '../../copy/es';
+import { es, fill } from '../../copy/es';
 import type { TreeDraft } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { TreeCard } from './tree-card';
-import { UpcomingDeliveries } from './upcoming';
+import { LibraryEmpty } from './empty';
+import { LibraryTrees } from './trees';
 import { VersionsCard } from './versions-card';
-import { Yours } from './yours';
 import { ConnectionsStore } from '../../state/connections.store';
 import { MigrationStore } from '../../state/migration.store';
 import { PracticeStore } from '../../state/practice.store';
@@ -20,7 +19,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-library',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiTooltip, StoppedList, GuideButton, TreeCard, UpcomingDeliveries, VersionsCard, Yours],
+  imports: [KiAlert, KiButton, KiCard, KiIcon, KiStatus, StoppedList, GuideButton, LibraryEmpty, LibraryTrees, VersionsCard],
   templateUrl: './library.html',
   styleUrl: './library.css',
   host: { '(window:focus)': 'refresh(); practice.refreshGuide()' },
@@ -32,10 +31,8 @@ export class Library {
   private readonly destroy = inject(DestroyRef);
   protected readonly voice = inject(VoiceStore);
   protected readonly copy = es.library;
-  protected readonly help = es.treeHelp;
   protected readonly connections = inject(ConnectionsStore);
   protected readonly migration = inject(MigrationStore);
-  protected readonly connectionsCopy = es.connections;
   readonly newTree = output<string>();
   protected readonly locationError = signal<string | null>(null);
   protected readonly drafts = signal<TreeDraft[]>([]);
@@ -46,7 +43,6 @@ export class Library {
   protected readonly works = computed(() => this.library()?.works ?? []);
   protected readonly outside = computed(() => this.works().filter((work) => work.changedOutside));
   protected readonly practice = inject(PracticeStore);
-  protected readonly offline = computed(() => !!this.connections.connection() && !this.connections.available());
 
 
   constructor() {
@@ -56,9 +52,18 @@ export class Library {
     this.refresh();
     void this.loadDraft();
     void this.practice.refreshGuide();
+    // Ajustes › Conexiones asks for the Connections screen from its own window.
+    const stop = this.engine.onOpenConnections(() => this.connections.open());
+    this.destroy.onDestroy(() => void stop.then((off) => off()));
     const timer = setInterval(() => this.refresh(), 1500);
     this.destroy.onDestroy(() => clearInterval(timer));
   }
+
+  /** «Voz actual y voz ideal · una propuesta del último cierre»: what the voice button holds when there is something to decide. */
+  protected readonly voiceNote = computed(() => {
+    const count = this.voice.pending().length;
+    return count === 1 ? this.copy.voicePending.one : fill(this.copy.voicePending.many, { n: String(count) });
+  });
 
   protected refresh(): void {
     void this.space.load();

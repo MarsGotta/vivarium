@@ -1,21 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiEmptyState, KiIcon } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { CommentsStore } from '../../state/comments.store';
 
-/** What the comments panel says when there is nothing in it yet: what puts a comment there. */
+/**
+ * What the comments panel says when there is nothing in it yet, in the panel's own pattern («Escribes sin IA»): a tile with
+ * its icon, a title and what puts a comment there, left-aligned and said once.
+ */
 @Component({
   selector: 'vv-comments-nothing',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiEmptyState, KiIcon],
+  imports: [KiIcon],
   templateUrl: './comments-nothing.html',
   styleUrl: './comments-nothing.css',
 })
 export class CommentsNothing {
   private readonly store = inject(CommentsStore);
   protected readonly copy = es.comments;
-  /** No comment of any kind yet, apart from any filter. */
-  protected readonly nothing = computed(
-    () => !this.store.visible().length && !this.store.detached().length && !this.store.resolved() && !this.store.hasResolved() && !this.store.labels().length,
-  );
+  protected readonly nothing = this.store.nothing;
 }

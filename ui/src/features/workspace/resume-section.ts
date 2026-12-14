@@ -2,8 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { piecesOf } from '../../rules/links';
-import { paragraphsOf } from '../../rules/paragraphs';
+import { Markdown } from '../../shared/markdown';
 import { followWords, lastWrittenWords, whereWeAreWhen } from '../../rules/phrases';
 import { WorkStore } from '../../state/work.store';
 
@@ -15,7 +14,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-resume-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, NgTemplateOutlet],
+  imports: [KiButton, KiIcon, KiIconButton, Markdown, NgTemplateOutlet],
   templateUrl: './resume-section.html',
   styleUrl: './resume-section.css',
 })
@@ -32,7 +31,7 @@ export class ResumeSection {
   constructor() {
     afterRenderEffect(() => {
       const body = this.body()?.nativeElement;
-      this.paragraphs();
+      this.resume();
       this.expanded();
       if (body && !this.expanded()) this.long.set(body.scrollHeight > body.clientHeight + 1);
     });
@@ -42,10 +41,6 @@ export class ResumeSection {
     const current = this.resume();
     return current?.whereWeAre ? whereWeAreWhen(current.whereWeAre, current.now) : '';
   });
-  private readonly known = computed(() => new Set((this.store.work()?.nodes ?? []).filter((node) => !node.container).map((node) => node.id)));
-  protected readonly paragraphs = computed(() =>
-    paragraphsOf(this.resume()?.whereWeAre?.text ?? '').map((paragraph) => piecesOf(paragraph, this.known())),
-  );
   protected readonly offer = computed(() => {
     const follow = this.resume()?.follow;
     return follow ? followWords(follow) : '';
@@ -57,11 +52,6 @@ export class ResumeSection {
 
   protected hide(): void {
     this.store.hideWhereWeAre();
-  }
-
-  /** A link of the text that names a branch of the work opens it, through the store like any row of the navigator. */
-  protected open(id: string): void {
-    void this.store.openBranch(id);
   }
 
   protected follow(): void {

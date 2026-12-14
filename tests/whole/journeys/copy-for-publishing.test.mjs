@@ -18,7 +18,8 @@ const COPY = 'Copiar el texto para publicar';
 const SUCCESS = 'Parte (II) copiada · unos 2 min de lectura';
 const UNRECORDED = 'Parte (II) copiada, pero no se ha podido anotar en el registro';
 const OUTSIDE = 'No se ha copiado: la parte ha cambiado fuera de Vivarium';
-const CLEAN = 'Sin avisos de norma';
+// T28 of the third design review: the clean row reads «Norma» with «en orden» at its right.
+const CLEAN = 'Norma en orden';
 const ONE = '1 aviso de norma: 1 puntos suspensivos';
 const DATE = '2026-12-09';
 const REVIEW = '{"kind":"review","date":"2026-12-08","decision":"accepted"}\n';
@@ -178,7 +179,7 @@ test('copy-2 · the shortcut saves the latest typing and copies each slip as wri
 
 test('copy-3 · a clean check appends its date, branch and zero warnings without a consistency pass', async () => {
   await session({ chapter: 6, usesClipboard: false }, async ({ browser, space }) => {
-    assert.match(await statusBar(browser), /Sin IA conectada/);
+    assert.match(await statusBar(browser), /Sin IA/);
     await check(browser, CLEAN);
     checkEntry(entries(bytes(space, LOG).toString(), 1)[0], 0);
   });

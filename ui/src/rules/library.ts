@@ -1,57 +1,10 @@
 // Plain TypeScript, no framework: what the library lists of its works.
 import { agree, es, fill } from '../copy/es';
-import type { PlannedDelivery, TreeTurn, WorkSummary } from '../engine/bindings';
-import { isIsoDate } from './planned';
-
-/** One planned delivery of a branch, with the tree it belongs to. */
-export interface Upcoming {
-  readonly workId: string;
-  readonly workTitle: string;
-  readonly branchId: string;
-  readonly label: string;
-  readonly date: string;
-  /** The state the part is in, worded for the row when it is more than a draft. */
-  readonly state: string | null;
-}
-
-/**
- * Every planned delivery across the trees, earliest first. A day that has passed stays where its
- * date puts it and is listed exactly as the others: nothing here knows what day it is.
- */
-export function upcomingDeliveries(works: readonly WorkSummary[]): Upcoming[] {
-  return works
-    .filter((work) => !work.missing)
-    .flatMap((work) => work.deliveries.map((delivery) => ({
-      workId: work.id,
-      workTitle: work.title,
-      branchId: delivery.branchId,
-      label: delivery.label,
-      date: delivery.date,
-      state: deliveryState(delivery),
-    })))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.workTitle.localeCompare(b.workTitle, 'es') || a.branchId.localeCompare(b.branchId));
-}
-
-function deliveryState(delivery: PlannedDelivery): string | null {
-  if (delivery.status === 'approved') return agree(es.state.approved, delivery.gender);
-  if (delivery.status === 'scheduled') return agree(es.state.scheduled, delivery.gender);
-  return null;
-}
+import type { Followed, TreeTurn, WorkSummary } from '../engine/bindings';
 
 /** The name of the folder a path ends in: «lia-montero» for `/Users/lia/Documentos/lia-montero`. */
 export function folderName(path: string): string {
   return path.split('/').filter(Boolean).pop() ?? path;
-}
-
-/** "vie 12 dic": a planned day as the list of deliveries writes it, whatever the computer's time zone. */
-export function deliveryDay(date: string): string {
-  if (!isIsoDate(date)) return es.planned.none;
-  const day = new Date(`${date}T00:00:00Z`);
-  return fill(es.library.upcomingDay, {
-    weekday: es.when.shortWeekdays[day.getUTCDay()] ?? '',
-    day: String(day.getUTCDate()),
-    month: es.versions.shortMonths[day.getUTCMonth()] ?? '',
-  });
 }
 
 /**
@@ -66,4 +19,54 @@ export function turnActivity(turn: Pick<TreeTurn, 'changed' | 'rootsProposed'>):
     parts.push(fill(turn.rootsProposed === 1 ? copy.roots.one : copy.roots.many, { count: String(turn.rootsProposed) }));
   }
   return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/**
+ * The tree in progress: the one the author was last in, in this session or, across launches, the last one she opened in
+ * Vivarium; only when she never opened any, the one whose parts were written last. A tree whose folder is lost is never it.
+ */
+export function treeInProgress(works: readonly WorkSummary[], lastOpened: string | null): WorkSummary | null {
+  const followed = works.filter((work) => !work.missing && work.followed);
+  const opened = followed.find((work) => work.id === lastOpened);
+  if (opened) return opened;
+  const latest = (key: (work: WorkSummary) => number): WorkSummary | null =>
+    followed.reduce<WorkSummary | null>((best, work) => (key(work) > (best ? key(best) : -1) ? work : best), null);
+  const visited = latest((work) => work.openedAt ?? -1);
+  return visited?.openedAt != null ? visited : latest((work) => work.followed?.at ?? 0);
+}
+
+/** About two lines of «Dónde estamos» on the large card; a longer one ends at a word with «…». */
+const STATE_MAX = 190;
+
+/** What the large card quotes of «Dónde estamos»: at most about two lines, cut at a word and never inside brackets or quotes. */
+export function cardState(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat.length <= STATE_MAX) return flat;
+  let cut = flat.lastIndexOf(' ', STATE_MAX);
+  if (cut <= 0) cut = STATE_MAX;
+  const open = Math.max(flat.lastIndexOf('(', cut), flat.lastIndexOf('«', cut));
+  if (open > 0 && open > Math.max(flat.lastIndexOf(')', cut), flat.lastIndexOf('»', cut))) cut = open;
+  return `${flat.slice(0, cut).replace(/[\s,;:.]+$/, '')}…`;
+}
+
+/** «Sigues en 8 · Anya (III)», or «Sigues en «Una incómoda verdad»» for a branch known by its own title. */
+export function followingLine(followed: Followed): string {
+  const copy = es.library;
+  return followed.title && !followed.numbered
+    ? fill(copy.followingTitled, { title: followed.title })
+    : fill(copy.following, { where: followed.short });
+}
+
+/**
+ * The way back in: «Seguir en la parte (III)» for a branch its type numbers, «Seguir en «Una incómoda verdad»» for
+ * one known by its title. Its title keeps the author's capitals, always between guillemets.
+ */
+export function resumeLabel(followed: Followed | null): string {
+  const copy = es.library;
+  if (!followed) return copy.resumeBare;
+  if (followed.numbered) {
+    const where = followed.title ? `${followed.numbered} «${followed.title}»` : followed.numbered;
+    return fill(agree(copy.resumeAt, followed.gender), { where });
+  }
+  return followed.title ? fill(copy.resumeTitled, { title: followed.title }) : fill(copy.resumeIn, { where: followed.short });
 }

@@ -4,12 +4,13 @@ import { es, fill } from '../../copy/es';
 import type { VoiceKindView } from '../../engine/bindings';
 import { VoiceStore } from '../../state/voice.store';
 import { VoiceEdit } from './voice-edit';
+import { MarkdownLine } from '../../shared/markdown-line';
 
 /** The ideal voice of one kind of writing: what the author declares and the passages marked "this is it". */
 @Component({
   selector: 'vv-voice-ideal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, MarkdownLine],
   templateUrl: './voice-ideal.html',
   styleUrl: './voice-column.css',
 })

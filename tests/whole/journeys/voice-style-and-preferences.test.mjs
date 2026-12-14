@@ -20,9 +20,12 @@ const write = (browser, selector, nth, value) => browser.execute((selector, nth,
   field.dispatchEvent(new Event('input', { bubbles: true }));
 }, selector, nth, value);
 
+/** Opens one of the author's pages about her rules from the foot of Tu voz, where they live since S16 of the second design review. */
 async function open(browser, row, ready) {
   await waitForLibrary(browser);
-  await page(browser, 'click', row, 'library');
+  await page(browser, 'click', 'Tu voz', 'library');
+  await eventually(() => page(browser, 'shownWords', null), (words) => words.includes('Voz actual'), { message: 'Tu voz' });
+  await page(browser, 'click', row, null);
   await eventually(() => page(browser, 'shownWords', null), (words) => words.includes(ready), { message: `the page ${row}` });
 }
 
@@ -36,7 +39,9 @@ test('style-1 and style-2 · the caps are written in voice/caps.md, and Comproba
   await write(browser, 'vv-caps textarea', 1, '- Dialecto: neutro');
   await page(browser, 'click', 'Guardar', null, 1);
   await eventually(() => read(space, CAPS), (file) => file.includes('- Dialecto: neutro'), { message: 'the work section' });
-  await page(browser, 'click', 'Volver a la biblioteca', null);
+  await page(browser, 'click', 'Volver a Tu voz', null);
+  await eventually(() => page(browser, 'shownWords', null), (words) => words.includes('Voz actual'), { message: 'back on Tu voz' });
+  await browser.execute(() => document.querySelector('vv-voice').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
   await openPart(browser, 'gasóleo');
   await pressComprobar(browser);
   await waitForResult(browser);

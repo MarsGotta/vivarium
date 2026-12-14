@@ -1,6 +1,12 @@
 <div class="footer" role="group" [attr.aria-label]="label">
-  <p class="vv-eyebrow">{{ author() }}</p>
-  <button type="button" class="vv-row vv-row-link" (click)="openVoice()"><ki-icon name="feather" aria-hidden="true" />{{ copy.voice }}</button>
-  <ki-tooltip class="guide-tip" [label]="hint" placement="top"><button type="button" class="vv-row vv-row-link" (click)="openGuide()"><ki-icon name="notebook-pen" aria-hidden="true" />{{ guide }}</button></ki-tooltip>
-  <button type="button" class="vv-row vv-row-link" (click)="openSettings()"><ki-icon name="settings" aria-hidden="true" />{{ copy.settings }}</button>
+  <button type="button" id="space-menu" class="vv-row space" aria-haspopup="menu" [attr.title]="copy.spaceTip">
+    <span class="vv-ini" aria-hidden="true">{{ initials() }}</span>{{ author() }}<ki-icon class="more" name="chevrons-up-down" aria-hidden="true" />
+  </button>
+  <ki-menu #menu anchor="space-menu" placement="top-start" [label]="label" (ki-select)="selected($event)">
+    <ki-menu-item value="library"><ki-icon slot="start" name="library" />{{ copy.libraryItem }}</ki-menu-item>
+    <ki-menu-item value="voice"><ki-icon slot="start" name="feather" />{{ voiceName }}</ki-menu-item>
+    <ki-menu-item value="guide" [attr.title]="hint"><ki-icon slot="start" name="notebook-pen" />{{ guide }}</ki-menu-item>
+    <ki-divider />
+    <ki-menu-item value="settings"><ki-icon slot="start" name="settings" />{{ settingsName }}</ki-menu-item>
+  </ki-menu>
 </div>

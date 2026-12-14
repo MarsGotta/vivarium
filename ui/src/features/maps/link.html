@@ -1,4 +1,4 @@
-<div class="vv-pop link" role="dialog" [attr.aria-label]="title()" (keydown.escape)="cancelled.emit()">
+<div class="link" role="dialog" [attr.aria-label]="title()" (keydown.escape)="cancelled.emit()">
   <span class="vv-eyebrow">{{ title() }}</span>
   @if (!to()) {
     <ki-select [label]="copy.to" size="sm" [value]="target()?.id ?? ''" [disabled]="busy()" (change)="pick($event)">

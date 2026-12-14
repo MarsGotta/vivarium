@@ -3,66 +3,76 @@
   min-width: 0;
 }
 
+/* The episodes of the canon (PropCanon): a heading per season, one row each with how much says who speaks. */
 .list {
   box-sizing: border-box;
   min-width: 0;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: var(--vv-s3);
-  padding: var(--vv-s5);
+  gap: 1px;
+  padding: var(--vv-s4) 10px;
+}
+
+.list > .vv-eyebrow {
+  margin: 0;
+  padding: 0 var(--vv-s2) 6px;
 }
 
 ul {
   display: flex;
   flex-direction: column;
-  gap: var(--vv-s1);
-  margin: 0;
+  gap: 1px;
+  margin: 0 0 var(--vv-s3);
   padding: 0;
   list-style: none;
 }
 
-.list p,
-.import .vv-meta {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .document {
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
   width: 100%;
-  padding: var(--vv-s2) var(--vv-s3);
   border: 0;
-  border-radius: var(--vv-r-md);
   background: transparent;
-  color: var(--vv-ink);
   font: inherit;
+  font-size: var(--vv-text-ui);
   text-align: left;
   cursor: pointer;
 }
 
+/* The open episode is marked as the navigator marks its selected row: a button's own reset must not undo it. */
 .document:hover { background: var(--vv-sunk); }
-/* The selected document is marked the way the navigator marks its selected row. */
 .document[aria-current='page'] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-weight: 600; }
 .document:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: -2px; }
 
 .title {
-  overflow-wrap: anywhere;
-  font-family: var(--vv-font-prose);
-  font-size: var(--vv-text-ui);
-  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.proposed { color: var(--vv-moss); }
+.proposed {
+  display: block;
+  padding: 0 var(--vv-s2);
+  color: var(--vv-moss-ink);
+}
 
 .import {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--vv-s2);
+  margin-top: auto;
+}
+
+.import p {
+  margin: 0 var(--vv-s2);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.import ki-button {
+  white-space: nowrap;
 }
 
 .file {

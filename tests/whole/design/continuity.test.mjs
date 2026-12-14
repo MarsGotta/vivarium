@@ -1,4 +1,6 @@
-// The groups of Salud and the export row of Ajustes › Voz match the artboards of EstadosContinuidad, in light and dark.
+// A file's links that lead nowhere are an item of Salud drawn as Ajustes draws its items, and the export row of Ajustes › Voz
+// matches EstadosContinuidad, in light and dark. The phrases a decision retired are not in Salud: they live in Cuaderno › Decisiones
+// (owner's design of 13 December).
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,12 +13,12 @@ import { sizeViewport } from '../support/design-page.mjs';
 import { decisionSpace } from '../support/plot-decisions.mjs';
 import { openSection } from '../support/settings.mjs';
 import { removeSpace } from '../support/space.mjs';
-import { eventually, openWork, page, waitForLibrary } from '../support/ui.mjs';
+import { eventually, openWork, page, waitForLibrary, chooseFromSpaceMenu } from '../support/ui.mjs';
 import { makeVoiceSpace } from '../support/voice.mjs';
 
 /**
- * How the part of a screen called `which` is drawn, read the same way in the app and on the artboard: the first
- * group of Salud (its heading, hint, list, document line and one finding), or the export line of the Voz panel.
+ * How the part of a screen called `which` is drawn, read the same way in the app and on the artboard: an item of Salud
+ * (its status, its heading, its line and its button), or the export line of the Voz panel.
  */
 function measure({ which, selector }) {
   const look = (element) => {
@@ -28,24 +30,24 @@ function measure({ which, selector }) {
       variant: element.getAttribute('variant'), size: element.getAttribute('size'), tone: element.getAttribute('tone'),
     };
   };
-  const scope = document.querySelector(selector);
   if (which === 'line') {
+    const scope = document.querySelector(selector);
     return { line: look(scope), label: look(scope.firstElementChild), hint: look(scope.querySelector('.vv-meta')), button: look(scope.querySelector('ki-button')) };
   }
-  const list = scope.querySelector('ki-list');
-  const items = list.querySelectorAll('ki-list-item');
+  // An item of Salud: the row whose heading starts with `selector`, in the list of «Salud del proyecto».
+  const item = [...document.querySelectorAll('ki-list-item')].find((row) => row.textContent.trim().startsWith(selector));
   return {
-    heading: look(scope.querySelector('h3')), hint: look(scope.querySelector('.vv-meta')), list: look(list),
-    name: look(items[0].querySelector('strong')), open: look(items[0].querySelector('ki-button')),
-    status: look(items[1].querySelector('ki-status')), count: items.length >= 2,
+    item: look(item), status: look(item.querySelector('ki-status')), line: look(item.querySelector('[slot="secondary"]')),
+    button: look(item.querySelector('ki-button')), text: item.querySelector('[slot="secondary"]').textContent.trim().endsWith('.'),
   };
 }
 
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
-  test(`continuity-3 · Salud and Ajustes › Voz match the ${appearance} artboard of continuity`, async (t) => {
+  test(`continuity-3 · a file's links that lead nowhere are an item of Salud drawn as Ajustes in ${appearance}`, async (t) => {
     const space = decisionSpace();
-    mkdirSync(path.join(space, 'escritura'), { recursive: true });
-    writeFileSync(path.join(space, 'escritura/guia.md'), '# Guía\n\nUn [archivo perdido](falta.md).\n');
+    mkdirSync(path.join(space, 'tidewater/branches/ep3-harvest-festival'), { recursive: true });
+    writeFileSync(path.join(space, 'tidewater/branches/ep3-harvest-festival/notes.md'),
+      '---\ntype: Reference\ntitle: Notas de la cala\n---\n\nVer [nada](nada.md) y [otro](otro.md).\n');
     const claude = fakeClaude({ state: 'connected' });
     const renderer = await artboardRenderer();
     const app = await launchApp(space, { appearance, env: claude.env });
@@ -57,18 +59,20 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     });
     const { browser } = app;
     await sizeViewport(browser, 1440, 900);
-    const board = (await renderer.render(`${prefix}EstadosContinuidad`, { height: 1180 })).page;
+    const board = (await renderer.render(`${prefix}Ajustes`)).page;
     await openWork(browser);
-    await page(browser, 'click', 'Ajustes', 'navigator');
+    await chooseFromSpaceMenu(browser, 'Ajustes');
     await eventually(() => browser.getWindowHandles(), (handles) => handles.includes('settings'));
     await browser.switchToWindow('settings');
     await eventually(() => page(browser, 'find', 'Modelos y salud'), (hits) => hits.length > 0);
     await page(browser, 'click', 'Modelos y salud');
-    await eventually(() => browser.execute(() => document.querySelectorAll('vv-health-groups ki-list').length), (count) => count > 0, { message: 'the groups' });
-    const drawn = await board.evaluate(measure, { which: 'group', selector: '.st-cell:nth-child(1) .st-frame' });
-    const actual = await browser.execute(measure, { which: 'group', selector: 'vv-health-groups' });
-    assert.deepEqual(actual, drawn, 'the first group of Salud');
-    assert.deepEqual(await browser.execute(measure, { which: 'group', selector: 'vv-health-groups:last-of-type' }), await board.evaluate(measure, { which: 'group', selector: '.st-cell:nth-child(2) .st-frame' }), 'a group of the links');
+    const heading = 'Enlaces que no llevan a ningún sitio';
+    await eventually(() => browser.execute((text) => [...document.querySelectorAll('vv-health-settings ki-list-item')].some((row) => row.textContent.includes(text)), heading),
+      Boolean, { message: 'the item of the notes' });
+    const shown = await browser.execute(() => document.querySelector('vv-health-settings').innerText);
+    assert.match(shown, /«Notas de la cala» tiene 2 enlaces que no llevan a ningún sitio\./);
+    assert.ok(!/notes\.md|\.md\b|siguen contando/.test(shown), 'no file name, no retired phrases in Salud');
+    assert.deepEqual(await browser.execute(measure, { which: 'item', selector: heading }), await board.evaluate(measure, { which: 'item', selector: heading }), 'the item of Salud');
   });
 
   test(`continuity-4 · the export line of Voz matches the ${appearance} artboard`, async (t) => {
@@ -85,7 +89,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     const board = (await renderer.render(`${prefix}EstadosContinuidad`, { height: 1180 })).page;
     await waitForLibrary(browser);
     await openSection(browser, 'Voz', 'Exportar tu voz como skill');
-    const drawn = await board.evaluate(measure, { which: 'line', selector: '.st-cell:nth-child(3) .st-line' });
+    const drawn = await board.evaluate(measure, { which: 'line', selector: '.st-cell:nth-child(1) .st-line' });
     const actual = await browser.execute(measure, { which: 'line', selector: 'vv-voice-settings .line' });
     assert.deepEqual(actual, drawn, 'the export line');
   });

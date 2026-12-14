@@ -40,7 +40,7 @@ async function openPart2(browser) {
 
 /**
  * Opens part 2 and shows the versions of the branch in the panel, as versions-3 says the author sees them. The
- * panel opens on the chat, which needs an AI (writing-18), so the author chooses the tab "Versiones" first.
+ * panel opens on the chat, which needs an AI (writing-18), so the author chooses «Ver versiones de esta rama» in the menu of the cycle first.
  */
 async function openVersions(browser) {
   await openPart2(browser);
@@ -210,8 +210,8 @@ test('versions-3 · the Versions tab lists the versions that changed part 2, new
       timeout: 8000,
       message: 'the panel listing "Ahora" and the four versions of part 2',
     });
-    // Writing-18 and comments-8 supply the other two tabs in the canvas order.
-    assert.deepEqual(panel.tabs, ['Chat', 'Comentarios', 'Versiones', 'Preparar']);
+    // The versions take the panel for a while: its tabs (Chat and Comentarios) are not drawn over them.
+    assert.deepEqual(panel.tabs, []);
     assert.equal(panel.title, 'Versiones de esta rama');
     assert.equal(panel.hint, HINT);
     assert.deepEqual(panel.rows.map((row) => row.primary), ['Ahora', ...DRAWN_NAMES], 'the rows are not "Ahora" and the versions of part 2, newest first');
@@ -420,9 +420,10 @@ test('versions-6 · a space with no repository at its root keeps no versions: sa
     assert.ok(text(space, PART_2).includes(BOATS), 'the text was not saved as it is today');
     assert.equal(existsSync(path.join(space, '.git')), false, 'a repository was created in a space that keeps no versions');
     // Comments-8 still applies in a space without git; versions-6 removes only the Versions tab.
-    assert.deepEqual((await readPanel(browser)).tabs, ['Chat', 'Comentarios', 'Preparar']);
+    assert.deepEqual((await readPanel(browser)).tabs, ['Chat', 'Comentarios']);
+    await page(browser, 'click', 'Más acciones del ciclo', 'titleBar');
     const words = await page(browser, 'shownWords', null);
-    assert.ok(!showsPhrase(words, 'Versiones'), 'the Versions tab is shown in a space that keeps no versions');
+    assert.ok(!showsPhrase(words, 'Ver versiones de esta rama'), 'the menu offers the versions in a space that keeps none');
     await assertNothingOfGit(browser);
   } finally {
     await app.close();

@@ -8,12 +8,11 @@ import { ConnectionsStore } from '../state/connections.store';
 import { Engine } from '../engine/engine.service';
 import { MigrationStore } from '../state/migration.store';
 import { Library } from '../features/library';
-import { AuthorPage } from './author-page';
 import { PracticeStore } from '../state/practice.store';
 import { RulesStore } from '../state/rules.store';
 import { VoiceStore } from '../state/voice.store';
 import { NotASpace } from '../features/not-a-space';
-import { Workspace } from '../features/workspace';
+import { AuthorPage, Workspace } from '../features/workspace';
 import { SpaceStore } from '../state/space.store';
 import { WorkStore } from '../state/work.store';
 
@@ -40,7 +39,8 @@ export class App {
   private readonly rules = inject(RulesStore);
 
   protected readonly screen = computed<Screen>(() => {
-    if (this.work.work()) return this.authorPageOpen() ? 'voice' : 'workspace';
+    // With a work open the author's own pages stand in the centre of its workspace: the lateral and the bar stay.
+    if (this.work.work()) return 'workspace';
     const status = this.space.status();
     if (status === null) return 'loading';
     if (status.kind === 'notASpace') return 'notASpace';

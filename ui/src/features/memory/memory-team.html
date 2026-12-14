@@ -1,12 +1,4 @@
-<section [attr.aria-label]="copy.entry">
-  <div class="piece">
-    <div class="about">
-      <span class="name">{{ copy.entry }}</span>
-      <span class="vv-meta">{{ entry() }}</span>
-    </div>
-    <ki-button id="memory-tray-open" variant="quaternary" size="xs" [attr.aria-label]="copy.openLabel" (click)="memory.view.set({ kind: 'tray' })">{{ copy.open }}</ki-button>
-  </div>
-</section>
+<vv-memory-tray-entry />
 <section [attr.aria-label]="team.name">
   <div class="piece">
     <div class="about">

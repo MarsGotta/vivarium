@@ -10,27 +10,27 @@ import { publish, ready, withClose } from '../support/cycle-close.mjs';
 import { openPart2 } from '../support/design-page.mjs';
 import { at, chooseWork, prepareSpace, removeBranches } from '../support/resume.mjs';
 import { removeSpace } from '../support/space.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, page, openView } from '../support/ui.mjs';
 
-const BAR = ['Mapa', 'Métricas', 'Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada', 'Más acciones del ciclo'];
+const BAR = ['Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada', 'Más acciones del ciclo'];
 
 const has = (words, text) => words.some((word) => word.includes(text));
 
-test('workspace-3 · the title bar keeps the work views and the cycle actions on the map and the metrics, and does not fill the open one', async () => {
+test('workspace-3 · the title bar carries the cycle actions of the open part and none of the views, which are in the lateral', async () => {
   const opened = await openPart2('Light');
   try {
     const { browser } = opened;
+    const words = await page(browser, 'shownWords', 'titleBar');
+    for (const label of BAR) assert.ok(has(words, label), `the title bar of a part shows "${label}"`);
     for (const view of ['Mapa', 'Métricas']) {
-      await page(browser, 'click', view, 'titleBar');
-      await eventually(() => page(browser, 'shownWords', 'titleBar'), (words) => has(words, view === 'Mapa' ? 'Mapa general' : 'Métricas'), { message: `the ${view} view open` });
-      const words = await page(browser, 'shownWords', 'titleBar');
-      for (const label of BAR) assert.ok(has(words, label), `the title bar on ${view} shows "${label}"`);
-      // Corrected for the owner report of 2026-12-12 (@assumed, workspace-trail-1): the open view is marked in the bar with
-      // aria-current and the toggle's selected state; the button itself stays a quiet ki-button.
-      const marked = await browser.execute((name) => [...document.querySelectorAll('header nav ki-button')]
-        .filter((button) => button.getAttribute('aria-current') === 'page').map((button) => button.textContent.trim()), view);
-      assert.deepEqual(marked, [view], `${view} is the one marked button in the bar`);
-      await page(browser, 'click', view, 'titleBar');
+      await openView(browser, view);
+      await eventually(() => page(browser, 'shownWords', 'titleBar'), (found) => has(found, view === 'Mapa' ? 'Mapa' : 'Métricas'), { message: `the ${view} view open` });
+      const shown = await page(browser, 'shownWords', 'titleBar');
+      for (const label of ['Revisar', 'Borrador', 'Comprobar', 'Marcar como publicada']) assert.ok(!has(shown, label), `the title bar on ${view} does not show "${label}": they are the actions of a part`);
+      const buttons = await browser.execute(() => [...document.querySelectorAll('header ki-button, header button')].map((button) => button.textContent.trim()));
+      for (const destination of ['Mapa', 'Cronología', 'Canon', 'Calendario', 'Métricas']) assert.ok(!buttons.includes(destination), `the title bar has no button «${destination}»`);
+      // The lateral stays, and marks the one that is open.
+      assert.equal((await page(browser, 'find', 'Ramas', 'navigator')).length, 1, `the lateral is on screen in ${view}`);
     }
   } finally {
     await opened.close();
@@ -42,10 +42,9 @@ test('workspace-9 · the editor opens with its header row, the reading time, bol
   try {
     const { browser } = opened;
     const words = (await page(browser, 'shownWords', 'editor')) ?? [];
-    assert.ok(has(words, 'Rama · Episodio 3 · Capítulo 5'), `the row above the title says where the branch sits: ${words.slice(0, 8).join(' | ')}`);
-    assert.ok((await page(browser, 'find', 'Qué es una rama', 'editor')).length > 0, 'the row has the "?" that says what a branch is');
+    assert.ok(has(await page(browser, 'shownWords', 'titleBar'), 'Capítulo 5'), 'the trail of the bar says where the branch sits');
     assert.ok(words.some((word) => /^\d+ min de lectura$/.test(word)), 'the header shows the reading time');
-    assert.equal(await browser.execute(() => getComputedStyle(document.querySelector('main h1')).letterSpacing), '-0.3px', 'the title is tracked as Main draws it');
+    assert.equal(await browser.execute(() => getComputedStyle(document.querySelector('main h1')).letterSpacing), '-0.32px', 'the title is tracked as Main draws it');
 
     assert.equal(await page(browser, 'selectWord', 2, 'quedo'), true);
     await eventually(() => page(browser, 'find', 'Negrita', null), (found) => found.length > 0, { message: 'the selection bar with bold' });
@@ -77,14 +76,12 @@ test('workspace-4 · a tree with no branch says so, and its first branch is one 
   }
 });
 
-test('workspace-3 · the close screen keeps the whole title bar, with "Marcar como publicada" unavailable for a part already published', async () => {
+test('workspace-3 · the close screen keeps the cycle actions of the title bar, with "Marcar como publicada" unavailable for a part already published', async () => {
   await withClose({ appearance: 'light' }, async ({ browser }) => {
     await publish(browser);
     await ready(browser);
     const words = await page(browser, 'shownWords', 'titleBar');
     for (const label of BAR) assert.ok(has(words, label), `the title bar of the close shows "${label}"`);
     assert.equal(await page(browser, 'isDisabled', 'Marcar como publicada', 'titleBar'), true);
-    await page(browser, 'click', 'Mapa', 'titleBar');
-    await eventually(() => page(browser, 'shownWords', 'titleBar'), (found) => has(found, 'Mapa general'), { message: 'the map opened from the close' });
   });
 });

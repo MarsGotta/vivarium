@@ -12,8 +12,8 @@ import { fakeClaude, PROPOSAL, QUOTE, RATIONALE, startReview, waitForText } from
 import { openDialogFromTitleBar, pressConfirm } from '../support/publish.mjs';
 import { closeWords, withClose } from '../support/cycle-close.mjs';
 import { PART_2 } from '../support/paths.mjs';
-import { LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
-import { decisions, fieldsOf } from '../support/publication.mjs';
+import { LEAVES, clickComments, makeReviewSpace, openComments } from '../support/review-comments.mjs';
+import { decisions, fieldsOf, pressState } from '../support/publication.mjs';
 import { installCodex, openSection, savedSettings } from '../support/settings.mjs';
 import { bytes, removeSpace, text } from '../support/space.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
@@ -109,7 +109,7 @@ test('second-3, second-4 · pressing «Aprobar…» runs the reading by default,
   withApp({ review: 'second' }, async ({ browser, space, claude }) => {
     const original = bytes(space, PART_2);
     await openPart(browser);
-    await page(browser, 'click', 'Aprobar…', 'editor');
+    await pressState(browser, 'Aprobar…');
     await dialog(browser, 'Segunda lectura hecha con Claude: 1 comentario.');
     assert.match(claude.read('second-reading'), /^This is an independent second reading[^]*Start with read_task_context with task "review"/);
     assert.equal(comments(space).length, 1);
@@ -128,7 +128,7 @@ test('second-1 · the other model reads what an AI wrote by itself, and the pane
     await requestDraft(browser);
     await page(browser, 'click', 'Aceptar', 'editor');
     await eventually(() => readings(space).length, (count) => count === 1, { message: 'the history of the reading', timeout: 30_000 });
-    await page(browser, 'click', 'Comentarios', 'panel');
+    await clickComments(browser);
     await waitForText(browser, 'Segunda lectura · Codex · 1 comentario', 'panel');
     assert.match(codex.prompt(), /^This is an independent second reading[^]*Start with read_task_context with task "review"/);
     const { pack } = JSON.parse(claude.read('codex-story-review'));
@@ -136,7 +136,7 @@ test('second-1 · the other model reads what an AI wrote by itself, and the pane
     assert.equal(comments(space).length, 1);
     const [reading] = readings(space);
     assert.deepEqual([reading.outcome, reading.reader, reading.writer, reading.sameModel, reading.trigger], ['ran', 'codex', 'claude', false, 'draftAccepted']);
-    await page(browser, 'click', 'Aprobar…', 'editor');
+    await pressState(browser, 'Aprobar…');
     await dialog(browser, 'Segunda lectura hecha con Codex: 1 comentario.');
   }));
 
@@ -146,18 +146,18 @@ test('second-2 · with no other model connected, the same one reads in a new run
     await requestDraft(browser);
     await page(browser, 'click', 'Aceptar', 'editor');
     await eventually(() => readings(space).length, (count) => count === 1, { message: 'the history of the reading', timeout: 30_000 });
-    await page(browser, 'click', 'Comentarios', 'panel');
+    await clickComments(browser);
     await waitForText(browser, 'Segunda lectura · Claude · 1 comentario', 'panel');
     const [reading] = readings(space);
     assert.deepEqual([reading.reader, reading.writer, reading.sameModel], ['claude', 'claude', true]);
-    await page(browser, 'click', 'Aprobar…', 'editor');
+    await pressState(browser, 'Aprobar…');
     await dialog(browser, 'Con Claude otra vez, en una lectura nueva que no comparte nada con la escritura.');
   }));
 
 test('second-5, second-8 · with the setting off the app only offers the reading, approving records why, and the switch is in Ajustes', () =>
   withApp({ review: 'second', settings: { secondReading: false } }, async ({ browser, space, claude }) => {
     await openPart(browser);
-    await page(browser, 'click', 'Aprobar…', 'editor');
+    await pressState(browser, 'Aprobar…');
     await dialog(browser, 'Hacer segunda lectura');
     assert.equal(claude.saw('second-reading'), false, 'nothing ran by itself');
     await page(browser, 'click', 'Aprobar', 'dialog');
@@ -178,7 +178,7 @@ const comments_exist = (space) => {
 test('second-5 · the author can ask for the reading when the setting is off', () =>
   withApp({ review: 'second', settings: { secondReading: false } }, async ({ browser, space }) => {
     await openPart(browser);
-    await page(browser, 'click', 'Aprobar…', 'editor');
+    await pressState(browser, 'Aprobar…');
     await page(browser, 'click', 'Hacer segunda lectura', 'dialog');
     await dialog(browser, 'Segunda lectura hecha con Claude: 1 comentario.');
     assert.equal(comments(space).length, 1);
@@ -200,7 +200,7 @@ test('second-8 · the setting is a switch in «Modelos y salud» and is kept in 
 test('second-6 · with no model connected the popover says so, and approving goes on and records why', () =>
   withApp({ state: 'missing' }, async ({ browser, space }) => {
     await openPart(browser);
-    await page(browser, 'click', 'Aprobar…', 'editor');
+    await pressState(browser, 'Aprobar…');
     await dialog(browser, 'No hay ningún modelo conectado para la segunda lectura.');
     await page(browser, 'click', 'Aprobar', 'dialog');
     await eventually(() => fieldsOf(space).status, (status) => status === 'approved', { message: 'the part is approved' });
@@ -211,7 +211,7 @@ test('second-6 · with no model connected the popover says so, and approving goe
 test('second-7 · the author can go on without waiting: the reading stops, the part is approved and the history says so', () =>
   withApp({ review: 'hold' }, async ({ browser, space, claude }) => {
     await openPart(browser);
-    await page(browser, 'click', 'Aprobar…', 'editor');
+    await pressState(browser, 'Aprobar…');
     await dialog(browser, 'Segunda lectura con Claude en curso…');
     await page(browser, 'click', 'Aprobar sin esperar', 'dialog');
     await eventually(() => fieldsOf(space).status, (status) => status === 'approved', { message: 'the part is approved', timeout: 30_000 });

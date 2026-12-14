@@ -82,7 +82,7 @@ pub use engine::{
     WorkForm, Zeed, ZeedField,
 };
 pub use engine::{
-    LedgerKnows, LedgerRow, Notebook, NotebookSection, OutlineReference, OutlineRow,
+    KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection, OutlineReference, OutlineRow,
     OutlineSection, OutlineStructure,
 };
 pub use error::EngineError;
@@ -92,13 +92,15 @@ pub use functions::{
 };
 pub use index::live_findings;
 pub use index::{
-    ConnectionProblem, CraftRow, FlatStretch, HealthFinding, IndexedCraft, KnowledgeFact, MapEdge,
-    MapEdgeKind, MapFact, MapGroup, MapKnowledge, MapNode, MapView, MentionDraft, MentionMark,
-    MentionParagraph, MentionRow, MetricType, MetricsDraft, Presence, RepeatedWord, RootKnowledge,
-    RootMentions, RootMetrics, RootPair, WorkMetrics,
+    ConnectionProblem, CraftRow, FlatStretch, GroupSpan, HealthFinding, IndexedCraft,
+    KnowledgeFact, MapEdge, MapEdgeKind, MapFact, MapGroup, MapKnowledge, MapNode, MapView,
+    MentionDraft, MentionMark, MentionParagraph, MentionRow, MetricType, MetricsDraft, Presence,
+    RepeatedWord, RootKnowledge, RootMentions, RootMetrics, RootPair, WorkMetrics,
 };
 pub use index::{EdgeEnd, EdgeOrigin, EdgeOriginKind, MapEdgeDetail};
-pub use index::{Placement, ThreadState, Timeline, TimelineEvent, TimelinePart, TimelineThread};
+pub use index::{
+    Placement, ThreadState, Timeline, TimelineEpisode, TimelineEvent, TimelinePart, TimelineThread,
+};
 pub use index::{
     RelationScenes, TogetherMember, TogetherPart, TogetherReason, TogetherScene, TogetherWhy,
 };
@@ -125,15 +127,15 @@ pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
     BranchNode, BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal,
     CloseStatus, CodexStatus, CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose,
-    DiscussionRequest, ErrorCode, Follow, GapFrequency, GapSince, Gender, MapStyle, MovedBranch,
-    NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport, NormSlip, OutsideChange,
-    PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome, PublishReceipt,
-    Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage, RichAlign, RichBlock,
-    RichItem, RichList, RootCatalogue, RootContext, RootEdits, RootField, RootFieldEdit, RootGroup,
-    RootSummary, RootType, RootValue, RootView, Run, SameModelReason, SaveReceipt, SpaceStatus,
-    TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap,
-    VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceSkillReceipt, VoiceToward, VoiceView,
-    WhereWeAre, WorkSummary, WorkType, WorkTypes, WorkView,
+    DiscussionRequest, ErrorCode, Follow, Followed, GapFrequency, GapSince, Gender, MapStyle,
+    MovedBranch, NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport, NormSlip,
+    OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome,
+    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage, RichAlign,
+    RichBlock, RichItem, RichList, RootCatalogue, RootContext, RootEdits, RootField, RootFieldEdit,
+    RootGroup, RootSummary, RootType, RootValue, RootView, Run, SameModelReason, SaveReceipt,
+    SpaceStatus, TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText,
+    VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceSkillReceipt,
+    VoiceToward, VoiceView, WhereWeAre, WorkSummary, WorkType, WorkTypes, WorkView,
 };
 pub use presence::{PresenceChoice, PresencePreview, PresenceProposal, PresenceScope};
 pub use publication::{Calendar, CalendarEntry, PublicationChange, StateReceipt, UnlockReceipt};

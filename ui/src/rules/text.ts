@@ -8,12 +8,12 @@ const FONTS: Readonly<Record<Font, string>> = {
 };
 
 /**
- * The width of the column, as CSS: the medium one follows the editor pane, between 720 and 880 points (720 so that the header of a part, which needs about 650, stays on one line) and about seven tenths of
- * the pane in between; on a small window it fills the pane, which keeps its own side margins.
+ * The width of the column, as CSS: the medium one is the measure PropEscribir draws, 640 points, for every tab of the panel; on a
+ * small window it fills the pane, which keeps its own side margins.
  */
 const MEASURES: Readonly<Record<Width, string>> = {
   narrow: 'clamp(520px, 55%, 640px)',
-  medium: 'clamp(720px, 70%, 880px)',
+  medium: 'min(100%, 640px)',
   wide: 'clamp(680px, 85%, 1040px)',
 };
 

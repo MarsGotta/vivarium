@@ -4,11 +4,12 @@
   @if (skills.loaded()) {
     @for (skill of skills.skills(); track skill.name) {
       <div class="skill">
+        @let about = description(skill);
         <div class="about">
-          <span class="name">{{ skill.name }}</span>
-          <span class="vv-meta">{{ (skill.kind === 'guide' ? copy.guide + ' · ' : '') + (plain(skill.description) || copy.noDescription) }}</span>
+          <span class="name" [title]="skill.name">{{ skill.name }}</span>
+          <span class="vv-meta" [title]="about">{{ about }}</span>
         </div>
-        <ki-select size="sm" [label]="label(skill.name)" [value]="skill.mode" (change)="choose(skill.name, $event)">
+        <ki-select size="sm" [label]="label(skill.name)" [title]="label(skill.name)" [value]="skill.mode" (change)="choose(skill.name, $event)">
           @for (mode of modes; track mode) {
             <ki-option [value]="mode">{{ copy.modes[mode] }}</ki-option>
           }

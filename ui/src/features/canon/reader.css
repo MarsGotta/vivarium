@@ -6,46 +6,27 @@
   min-height: 0;
 }
 
-/* The header stays in place; only the lines scroll. */
+/* Only the lines scroll: the header and the search above them keep their place. */
 .reader {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: var(--vv-s5) var(--vv-s5) 0;
+  margin-top: 14px;
 }
 
 .lines {
   position: relative;
   flex: 1 1 0;
+  min-width: 0;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   padding-bottom: var(--vv-s5);
 }
 
-.reader > .note,
-.reader > .head {
-  flex: none;
-}
-
-.head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--vv-s4);
-  max-width: var(--vv-canon-measure);
-  margin-bottom: var(--vv-s4);
-}
-
-h2 {
-  margin: 0;
-  font-family: var(--vv-font-prose);
-  font-size: 22px;
-  line-height: 30px;
-  font-weight: 500;
-}
+.reader > .note { flex: none; }
 
 p { margin: 0; }
 .rest { pointer-events: none; }
@@ -54,7 +35,7 @@ p { margin: 0; }
 .rows {
   display: flex;
   flex-direction: column;
-  gap: var(--vv-s2);
+  min-width: 0;
   max-width: var(--vv-canon-measure);
   margin: 0;
   padding: 0;
@@ -62,7 +43,7 @@ p { margin: 0; }
 }
 
 .scene h3 {
-  margin: var(--vv-s5) 0 var(--vv-s1);
+  margin: var(--vv-s5) 0 var(--vv-s2);
   font-family: var(--vv-font-prose);
   font-size: 18px;
   line-height: 26px;
@@ -71,45 +52,88 @@ p { margin: 0; }
 
 .scene.episode h3 { font-size: 20px; }
 
+/* One line of the transcript (PropCanon): who speaks, what is said, and the line's number at the right. */
 .row {
   /* Lines far from the window are not laid out or painted until they come near. */
   content-visibility: auto;
-  contain-intrinsic-block-size: auto var(--vv-s8);
-  padding: var(--vv-s1) var(--vv-s2);
-  border-radius: var(--vv-r-md);
+  contain-intrinsic-block-size: auto 36px;
+  border-top: 1px solid var(--vv-line);
 }
 
 .row.focus { background: var(--vv-selected); }
 
 .line {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr) auto;
+  grid-template-columns: 120px minmax(0, 1fr) 56px;
   align-items: baseline;
-  gap: var(--vv-s3);
+  gap: var(--vv-s4);
+  padding: 7px 0;
 }
 
 .who {
-  font-size: var(--vv-text-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--vv-text-sm);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--vv-ink-3);
-}
-
-.who.unknown { font-weight: 400; }
-
-.said {
-  font-family: var(--vv-font-prose);
-  font-size: 16px;
-  line-height: 24px;
   color: var(--vv-ink);
 }
 
-.tools {
-  display: flex;
-  align-items: center;
-  gap: var(--vv-s2);
+.who.unknown {
+  height: 22px;
+  padding: 0 var(--vv-s2);
+  border: 1px dashed var(--vv-line-2);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: var(--vv-text-xs);
+  font-weight: 400;
+  color: var(--vv-ink-3);
+  cursor: pointer;
 }
+
+.who.unknown:hover { color: var(--vv-ink-2); border-color: var(--vv-ink-4); }
+
+.said {
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--vv-ink);
+}
+
+.said.stage {
+  font-style: italic;
+  color: var(--vv-ink-3);
+}
+
+/* The number of the line at the right; the way to change who speaks shows when the line is pointed at. */
+.tools {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.anchor {
+  font-size: var(--vv-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--vv-ink-3);
+}
+
+.tools ki-button {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.row:hover .tools ki-button,
+.row:focus-within .tools ki-button { opacity: 1; }
+.row:hover .anchor,
+.row:focus-within .anchor { visibility: hidden; }
 
 .proposal,
 .editor {
@@ -117,5 +141,20 @@ p { margin: 0; }
   flex-wrap: wrap;
   align-items: center;
   gap: var(--vv-s2);
-  margin: var(--vv-s1) 0 var(--vv-s1) 156px;
+  margin: 0 0 var(--vv-s2) 136px;
+}
+
+.who[data-ini]::before {
+  content: attr(data-ini);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--vv-moss-tint);
+  color: var(--vv-moss-ink);
+  font-size: 9px;
+  font-weight: 600;
 }

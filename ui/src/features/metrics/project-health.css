@@ -26,39 +26,70 @@
   outline-offset: 2px;
 }
 
+/* The dot that says something asks to be put right: only the dot is coloured, never a background. */
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vv-warn);
+}
+
+.health {
+  color: var(--vv-ink);
+}
+
+/* Opens upward from the status bar, 12 above it and 16 from the left, as PropEstados draws it. */
 .checks {
-  inset: auto auto calc(var(--vv-s8) + var(--vv-s2)) var(--vv-s4);
+  inset: auto auto 40px 16px;
   margin: 0;
   border: none;
-  padding: var(--vv-s2);
+  padding: 12px;
   width: min(380px, calc(100vw - var(--vv-s8)));
-  max-height: calc(100vh - var(--vv-s12));
+  /* A compact card: it never reaches the lateral's mode control nor the page's title; a long list scrolls inside it. */
+  max-height: min(360px, 45vh);
   overflow: auto;
-  box-sizing: border-box;
+  /* The drawing's width is the text's: 380 with the padding outside it. */
+  box-sizing: content-box;
   color: var(--vv-ink);
+}
+
+.checks .vv-eyebrow {
+  margin: 0 0 8px;
 }
 
 .check {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  margin: 0;
-  padding: var(--vv-s2);
-  font-size: var(--vv-text-ui);
-  line-height: 18px;
+  padding: 8px 0;
+  border-top: 1px solid var(--vv-line);
+  font-size: 13px;
 }
 
-.check ki-status {
-  flex: none;
+.check .dot {
+  margin-top: 6px;
 }
 
 .finding {
   flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
+  line-height: 19px;
   overflow-wrap: anywhere;
 }
 
-.in-order {
-  color: var(--vv-ink-2);
+.outside {
+  margin: 6px 0 0;
+}
+
+/* fix pass: write — the roots an alias may stay with, under the sentence, after «Elegir». */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+/* A file of the group of links, unfolded under it. */
+.check.member {
+  padding-left: 16px;
 }

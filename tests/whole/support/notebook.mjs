@@ -15,11 +15,11 @@ export const notebookSpace = () => makeSpace({ additions: [['notebook/tidewater'
 export const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)).filter(([name]) => !name.includes('.vivarium/')));
 
 /** Runs `run` with the space open in the app. */
-export async function inNotebook(run) {
+export async function inNotebook(run, options) {
   const space = notebookSpace();
   let app;
   try {
-    app = await launchApp(space);
+    app = await launchApp(space, options);
     await openWork(app.browser);
     return await run({ browser: app.browser, space });
   } finally {
@@ -34,10 +34,17 @@ export async function inNotebook(run) {
 /** Everything the main region says, also below the fold of its scroll. */
 export const mainText = (browser) => browser.execute(() => document.querySelector('main')?.innerText ?? '');
 
-/** Opens the Cuaderno from the navigator and waits for its sections. */
-export async function openNotebook(browser) {
+/** The title of the page in the main region. */
+export const pageTitle = (browser) => browser.execute(() => document.querySelector('main h1')?.textContent.trim() ?? '');
+
+/** Opens a page of the Cuaderno from the lateral, as the author does («Decisiones» or «Revisiones»), and waits for it. */
+export async function openNotebook(browser, section = 'Decisiones') {
   await page(browser, 'click', 'Cuaderno', 'navigator');
-  return eventually(() => mainText(browser), (shown) => shown.includes('Revisiones'), { message: 'the Cuaderno' });
+  await page(browser, 'click', section, 'navigator');
+  await eventually(() => pageTitle(browser), (title) => title === section, { message: `the page ${section}` });
+  // The page is read once the notebook has loaded: its section is drawn, with its intro.
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('main vv-notebook-section'))), Boolean, { message: `the entries of ${section}` });
+  return mainText(browser);
 }
 
 /** Opens one entry by its title. */
@@ -56,14 +63,9 @@ export function choose(browser, label, value) {
   }, label, value);
 }
 
-/** Presses «Nueva entrada» in the section of a kind, wherever it is on the page. */
-export function startEntry(browser, kind) {
-  return browser.execute((kind) => {
-    const button = document.querySelector(`vv-notebook-section section[data-kind="${kind}"] ki-button`);
-    if (!button) throw new Error(`No section ${kind}`);
-    button.scrollIntoView({ block: 'center' });
-    (button.shadowRoot?.querySelector('button') ?? button).click();
-  }, kind);
+/** Presses «Nueva entrada» in the bar of the page that is open. */
+export function startEntry(browser) {
+  return page(browser, 'click', 'Nueva entrada', 'titleBar');
 }
 
 /** Presses a button once the page has enabled it, as the author does after typing. */

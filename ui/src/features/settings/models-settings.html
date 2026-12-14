@@ -6,29 +6,38 @@
       <span class="vv-meta">{{ copy.perTaskHint }}</span>
     </div>
     @if (models.loaded()) {
-      <div class="grid">
-        @for (task of tasks; track task) {
-          <ki-select size="sm" [label]="copy.tasks[task]" [value]="models.modelOf(task) ?? ''" (change)="choose(task, $event)">
-            @for (option of models.optionsFor(task); track option) {
-              <ki-option [value]="option">{{ name(option) }}</ki-option>
+      @for (route of models.routes(); track route.duty) {
+        <div class="task">
+          <div class="about">
+            <span class="name">{{ tasks.duties[route.duty] }}</span>
+            <span class="vv-meta">{{ tasks.dutyHints[route.duty] }}</span>
+          </div>
+          <ki-select size="sm" [label]="modelLabel(route.duty)" [title]="modelLabel(route.duty)" [value]="modelOf(route)"
+            (change)="chooseModel(route, $event)">
+            <ki-option [value]="byDefault">{{ defaultModel(route) }}</ki-option>
+            @for (option of options(route); track option) {
+              <ki-option [value]="option">{{ modelName(option) }}</ki-option>
             }
           </ki-select>
-        }
-      </div>
+          <ki-select size="sm" [label]="effortLabel(route.duty)" [title]="effortLabel(route.duty)" [value]="effortOf(route)"
+            (change)="chooseEffort(route, $event)">
+            <ki-option [value]="byDefault">{{ defaultEffort(route) }}</ki-option>
+            @for (option of efforts; track option) {
+              <ki-option [value]="option">{{ tasks.efforts[option] }}</ki-option>
+            }
+          </ki-select>
+        </div>
+      }
       @if (models.failed()) {
-        <p class="vv-meta" role="status">{{ copy.modelFailed }}</p>
+        <p class="vv-meta" role="status">{{ tasks.failed }}</p>
       }
     } @else {
-      <p class="vv-meta" role="status">{{ models.unavailable() ? copy.modelsUnavailable : copy.modelsLoading }}</p>
+      <p class="vv-meta" role="status">{{ models.unavailable() ? tasks.unavailable : tasks.loading }}</p>
     }
     <ki-switch class="polish" [checked]="reading.enabled()" [helpText]="readingCopy.settingHint"
       (change)="toggleReading($event)">{{ readingCopy.setting }}</ki-switch>
     @if (reading.settingFailed()) {
       <p class="vv-meta" role="status">{{ readingCopy.settingFailed }}</p>
-    }
-    @if (voice.view(); as view) {
-      <ki-switch class="polish" [checked]="view.polish" [disabled]="voice.busy() || view.blocked"
-        [helpText]="copy.polishHint" (change)="togglePolish($event)">{{ voiceCopy.polish }}</ki-switch>
     }
   </section>
   <vv-health-settings (connect)="connect.emit()" />

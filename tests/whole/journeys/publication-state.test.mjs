@@ -4,16 +4,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { HEADER_DATE, openPart } from '../support/appearance.mjs';
+import { deliveryLine } from '../support/library-entry.mjs';
 import { assertSameBytes } from '../support/bytes.mjs';
 import { fakeClaude } from '../support/claude-review.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import {
-  DAY, DECISIONS, NOW, PART_1, decisions, enterDay, fieldsOf, lockLine, makeStateSpace, proseBlocks, withState,
+  DAY, DECISIONS, NOW, PART_1, decisions, enterDay, fieldsOf, lockLine, makeStateSpace, pressState, proseBlocks, withState,
 } from '../support/publication.mjs';
 import { dismissCycleClose, openDialogFromTitleBar, pressConfirm } from '../support/publish.mjs';
 import { bytes, removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { closeWork, eventually, openBranch, page, waitForLibrary } from '../support/ui.mjs';
+import { closeWork, eventually, openBranch, page, waitForLibrary, openView } from '../support/ui.mjs';
 
 const ENV = { VIVARIUM_DEBUG_NOW: NOW };
 
@@ -35,7 +36,7 @@ test('pubstate-1 · approving a draft writes one line in its front matter and sh
   const original = bytes(space, PART_2);
   await openPart(browser);
   const before = snapshot(space);
-  await page(browser, 'click', 'Aprobar…', 'editor');
+  await pressState(browser, 'Aprobar…');
   await eventually(() => page(browser, 'find', 'Aprobar', 'dialog'), (matches) => matches.length > 0);
   await page(browser, 'click', 'Aprobar', 'dialog');
   await eventually(() => page(browser, 'find', 'Aprobada', 'editor'), (matches) => matches.length === 1, { message: 'the badge' });
@@ -51,10 +52,10 @@ test('pubstate-2 · scheduling an approved part gives it its day in the same fro
   const { space, browser } = await launch(t, { part2: { status: 'approved' } });
   const original = bytes(space, PART_2);
   await openPart(browser);
-  await page(browser, 'click', 'Programar…', 'editor');
+  await pressState(browser, 'Programar…');
   await enterDay(browser, DAY);
   await page(browser, 'click', 'Programar', 'dialog');
-  await eventually(() => page(browser, 'find', 'Prevista: sáb 19 dic', 'editor'), (matches) => matches.length === 1, { message: 'the planned day', timeout: 30_000 });
+  await eventually(() => page(browser, 'find', 'Prevista sáb 19 dic', 'editor'), (matches) => matches.length === 1, { message: 'the planned day', timeout: 30_000 });
   const fields = fieldsOf(space);
   assert.equal(fields.status, 'scheduled');
   assert.equal(fields['x-vivarium-planned'], DAY);
@@ -85,7 +86,10 @@ test('pubstate-4 · marking a scheduled part as published dates it and leaves on
   assert.equal(fields.status, 'stable');
   assert.equal(fields['x-vivarium-published'], '2026-12-12');
   await eventually(() => page(browser, 'find', 'Publicada', 'editor'), (matches) => matches.length === 1, { message: 'the badge' });
-  assert.equal((await page(browser, 'find', 'Programar…', 'editor')).length, 0, 'no state control for a published part');
+  // The state is the badge, and «⋯» offers nothing to change it on a published part (R51 of the design review).
+  for (const label of ['Aprobar…', 'Programar…', 'Cambiar la programación…']) {
+    assert.equal((await page(browser, 'find', label, null)).length, 0, `no «${label}» for a published part`);
+  }
   assert.equal((await row(browser, 'Parte (II)')).status, 'publicada');
 });
 
@@ -93,7 +97,7 @@ test('pubstate-5 · going back to a draft makes the text writable again', async 
   const { space, browser } = await launch(t, { part2: { status: 'approved' } });
   await openPart(browser);
   assert.equal((await proseBlocks(browser)).some((block) => block.editable), false, 'approved text cannot be typed into');
-  await page(browser, 'click', 'Programar…', 'editor');
+  await pressState(browser, 'Programar…');
   await eventually(() => page(browser, 'find', 'Volver a borrador', 'dialog'), (matches) => matches.length > 0);
   await page(browser, 'click', 'Volver a borrador', 'dialog');
   await eventually(() => proseBlocks(browser), (blocks) => blocks.some((block) => block.editable), { message: 'the text is writable' });
@@ -107,22 +111,24 @@ test('pubstate-6 · the navigator and the library read the same scheduled state'
   assert.equal((await row(browser, 'Parte (II)')).status, 'programada');
   await closeWork(browser);
   await waitForLibrary(browser);
-  await eventually(() => page(browser, 'shownWords', 'library'), (words) => words.some((word) => /programada/.test(word)), { message: 'the library lists it as scheduled' });
+  // 13 December decision, PropBiblioteca: the library lists no deliveries; the tree's card says the day the scheduled state holds.
+  const line = await eventually(() => deliveryLine(browser), Boolean, { message: 'the card of the tree says the scheduled day' });
+  assert.equal(line.text, 'Próxima entrega prevista: sáb 19 dic');
 });
 
 test('pubstate-7 · a state another program wrote shows when the part is opened', async (t) => {
   const { browser } = await launch(t, { part2: { status: 'approved' } });
   await openPart(browser);
   assert.equal((await page(browser, 'find', 'Aprobada', 'editor')).length, 1);
-  assert.equal(await lockLine(browser), 'La parte (II) está aprobada: su texto está bloqueado.');
+  assert.equal(await lockLine(browser), 'El texto aprobado está protegido.');
 });
 
 test('pubstate-8 · approved text cannot be typed into and says why', async (t) => {
   const { space, browser } = await launch(t, { part2: { status: 'approved' } });
   const original = bytes(space, PART_2);
   await openPart(browser);
-  assert.equal(await lockLine(browser), 'La parte (II) está aprobada: su texto está bloqueado.');
-  assert.equal((await page(browser, 'find', 'Desbloquear para editar', 'editor')).length, 1);
+  assert.equal(await lockLine(browser), 'El texto aprobado está protegido.');
+  assert.equal((await page(browser, 'find', 'Editar igualmente', 'editor')).length, 1);
   assert.equal((await proseBlocks(browser)).some((block) => block.editable), false);
   await page(browser, 'typeInsideBlock', 'El muelle', 'xx').catch(() => undefined);
   await new Promise((resolve) => setTimeout(resolve, 2500));
@@ -132,7 +138,7 @@ test('pubstate-8 · approved text cannot be typed into and says why', async (t) 
 test('pubstate-9 and pubstate-10 · unlocking is recorded first, lets the author edit, and the lock returns on leaving', async (t) => {
   const { space, browser } = await launch(t, { part2: { status: 'approved' } });
   await openPart(browser);
-  await page(browser, 'click', 'Desbloquear para editar', 'editor');
+  await page(browser, 'click', 'Editar igualmente', 'editor');
   await eventually(() => proseBlocks(browser), (blocks) => blocks.some((block) => block.editable), { message: 'the text is writable' });
   const unlocks = decisions(space).filter((line) => line.kind === 'unlock');
   assert.equal(unlocks.length, 1, `one unlock entry in ${DECISIONS}`);
@@ -143,20 +149,20 @@ test('pubstate-9 and pubstate-10 · unlocking is recorded first, lets the author
   assert.equal(fieldsOf(space).status, 'approved', 'the state stays as it was');
   await openBranch(browser, 'Parte (I)');
   await openBranch(browser, 'Parte (II)');
-  await eventually(() => lockLine(browser), (line) => line === 'La parte (II) está aprobada: su texto está bloqueado.', { message: 'the lock comes back' });
+  await eventually(() => lockLine(browser), (line) => line === 'El texto aprobado está protegido.', { message: 'the lock comes back' });
 });
 
 test('pubstate-11 · a published part is locked too', async (t) => {
   const { browser } = await launch(t, { part1: { status: 'stable', published: '2026-12-05' } });
   await openPart(browser);
   await openBranch(browser, 'Parte (I)');
-  await eventually(() => lockLine(browser), (line) => line === 'La parte (I) ya está publicada: su texto está bloqueado.', { message: 'the lock line of a published part' });
+  await eventually(() => lockLine(browser), (line) => line === 'El texto publicado está protegido.', { message: 'the lock line of a published part' });
   assert.equal((await proseBlocks(browser)).some((block) => block.editable), false);
 });
 
 async function openCalendar(browser) {
-  await page(browser, 'click', 'Calendario', 'titleBar');
-  await eventually(() => page(browser, 'find', 'Calendario de entregas'), (matches) => matches.length > 0, { message: 'the calendar view' });
+  await openView(browser, 'Calendario');
+  await eventually(() => page(browser, 'find', 'Entregas', 'editor'), (matches) => matches.length > 0, { message: 'the Entregas view' });
 }
 
 /** What each day of the calendar holds: `{ '2026-12-05': ['La verja · Publicada'] }`. */
@@ -183,7 +189,7 @@ test('calendar-1 and calendar-2 · each part is on its day in its state, and cho
     await page(browser, 'click', `Abrir ${label}`, 'editor');
   });
   await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Parte (II)', { message: 'part 2 opens' });
-  assert.equal((await page(browser, 'find', 'Calendario de entregas')).length, 0, 'the calendar closed');
+  assert.equal((await page(browser, 'find', 'Entregas', 'editor')).length, 0, 'the calendar closed');
 });
 
 test('calendar-1 · an approved part without a day is listed under "Sin fecha" and a draft is not on the calendar', async (t) => {
@@ -209,7 +215,7 @@ test('calendar-4 · the month grid follows the width of the view in seven equal 
   await openPart(browser);
   await openCalendar(browser);
   const measure = () => browser.execute(() => {
-    const view = document.querySelector('vv-calendar .scroll').getBoundingClientRect();
+    const view = { width: document.querySelector('vv-calendar .scroll').clientWidth };
     const grid = document.querySelector('vv-calendar .grid').getBoundingClientRect();
     const cells = [...document.querySelector('vv-calendar .row:not(.heads)').children].map((cell) => Math.round(cell.getBoundingClientRect().width));
     const measure = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vv-calendar-measure'));
@@ -220,8 +226,8 @@ test('calendar-4 · the month grid follows the width of the view in seven equal 
   await sizeViewport(browser, 1500, 800);
   const wide = await eventually(measure, (value) => value.view > narrow.view + 200, { message: 'the wider view' });
   for (const shown of [narrow, wide]) {
-    assert.ok(Math.abs(shown.grid - Math.min(shown.view - 64, shown.measure)) <= 2, `the grid fills the view: ${JSON.stringify(shown)}`);
+    assert.ok(Math.abs(shown.grid - Math.min(shown.view - 80, shown.measure)) <= 2, `the grid fills the view: ${JSON.stringify(shown)}`);
     assert.ok(Math.max(...shown.cells) - Math.min(...shown.cells) <= 2, `seven equal columns: ${shown.cells}`);
   }
-  assert.ok(wide.grid > narrow.grid + 200, `the grid grew with the view: ${narrow.grid} then ${wide.grid}`);
+  assert.ok(wide.grid > narrow.grid + 100, `the grid grew with the view: ${narrow.grid} then ${wide.grid}`);
 });

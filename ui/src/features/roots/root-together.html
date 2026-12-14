@@ -2,34 +2,34 @@
 @if (data(); as together) {
   @if (together.parts.length) {
     <section class="root-together">
-      <div class="together-heading">
-        <h2>{{ copy.title }}</h2>
-        <span class="vv-meta">{{ summary() }}</span>
-      </div>
-      <div class="together-list">
-        @for (part of together.parts; track part.branchId) {
-          <div class="together-part">
-            <span class="vv-meta">{{ part.location }}</span>
-            <span class="together-scenes">
-              @for (scene of part.scenes; track scene.number) {
-                <span class="together-item">
-                  <span class="together-scene">
-                    <ki-button variant="secondary" size="xs" [attr.aria-label]="sceneName(part, scene)" (click)="open(scene)">{{ sceneLabel(scene) }}</ki-button>
-                    <span class="vv-meta together-why">{{ whys(scene) }}</span>
-                  </span>
-                  <span class="together-said">
-                    @if (scene.setAside) { <span class="vv-meta">{{ aside(scene) }}</span> }
-                    <vv-together-said [scene]="scene" [members]="together.members" [anchor]="saidId(part, scene)" (chosen)="said(part, scene, $event)" />
-                  </span>
-                </span>
+      <h2 class="together-heading">{{ copy.strip }}<span class="vv-meta">{{ summary() }}</span></h2>
+      <div class="pr-tl" role="img" [attr.aria-label]="copy.stripLabel" [style.grid-template-columns]="columns()">
+        @for (episode of episodes(); track episode.id) {
+          <div class="pr-ep">
+            <b>{{ episode.label }}</b>
+            <div class="pr-dots">
+              @for (dot of episode.dots; track dot.chapter.id) {
+                <i [attr.data-v]="level(dot.state)" [attr.title]="dot.chapter.label"></i>
               }
-            </span>
+            </div>
           </div>
         }
       </div>
-      @if (failed()) {
-        <span class="vv-meta" role="status">{{ copy.said.failed }}</span>
+      <h2 class="latest-heading">{{ copy.latest }}</h2>
+      <div class="latest">
+        <vv-together-latest [rows]="latest()" [members]="together.members" (opened)="open($event)" />
+      </div>
+      <p class="all-links">
+        <button type="button" class="all-link" [attr.aria-expanded]="all()" (click)="all.set(!all())">{{ allLabel() }}</button>
+        @if (!all() && canonLink(); as words) {
+          <span class="vv-meta" aria-hidden="true"> · </span>
+          <button type="button" class="all-link" (click)="openCanon()">{{ words }}</button>
+        }
+      </p>
+      @if (all()) {
+        <vv-together-list [data]="together" (opened)="open($event)" (said)="said($event.part, $event.scene, $event.choice)" />
       }
+      <span class="vv-meta" role="status">{{ failedText() }}</span>
       @if (scope(); as presence) {
         <vv-presence-check [scope]="presence" (accepted)="reload()" />
       }
@@ -51,7 +51,7 @@
 } @else {
   <section class="root-together together-empty" [attr.aria-busy]="loading()">
     <h2>{{ copy.title }}</h2>
-    <span class="vv-meta" role="status">{{ loading() ? copy.loading : copy.unavailable }}</span>
+    <span class="vv-meta" role="status">{{ pendingText() }}</span>
   </section>
 }
 }

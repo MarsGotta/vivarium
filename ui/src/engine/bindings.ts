@@ -149,7 +149,37 @@ outline: string | null,
  * Where the author last wrote: the labels of that branch and the ones around it, such as
  * «Episodio 3 · Capítulo 5 · Parte (II)».
  */
-following: string | null, }
+following: string | null,
+/**
+ * The same branch as the library names it and goes back to it.
+ */
+followed: Followed | null,
+/**
+ * When the author was last in the work in Vivarium, in seconds since 1970: none when she never opened it here.
+ */
+openedAt: number | null, }
+
+export interface Followed {
+/**
+ * The branch on one short line: «8 · Anya (III)», «Una incómoda verdad».
+ */
+short: string,
+/**
+ * The title the author gave it, when it has one.
+ */
+title: string | null,
+/**
+ * The label its type gives its number, in lower case, when its type numbers it: «parte (III)».
+ */
+numbered: string | null,
+/**
+ * The gender of its type's noun, which the article before `numbered` agrees with.
+ */
+gender: Gender,
+/**
+ * When she last wrote there, in seconds since 1970; 0 when nothing says.
+ */
+at: number, }
 
 export type SpaceStatus = { "kind": "none" } | { "kind": "notASpace",
 /**
@@ -194,6 +224,11 @@ level: TypeInfo,
  * Its label, such as «Parte (II)».
  */
 label: string,
+/**
+ * How a line names it in short, «8 · Anya (III)», «Víspera · Katie»: a numbered branch with no title of its own
+ * goes with the label of the branch it sits in.
+ */
+short: string,
 /**
  * What the row says about it.
  */
@@ -880,6 +915,10 @@ roots: PreparationRoot[],
  */
 practice: string | null,
 /**
+ * What the author practises now: the first paragraph under the guide's heading for it.
+ */
+practice_now: string | null,
+/**
  * Whether the record of where parts moved could not be read.
  */
 moves_unread: boolean, }
@@ -924,7 +963,7 @@ branchId: string,
  */
 modifiedAt: number, }
 
-export type NormKind = "dash" | "quotes" | "dots" | "space";
+export type NormKind = "dash" | "quotes" | "opening" | "dots" | "space";
 
 export interface NormPiece {
 /**
@@ -1084,7 +1123,11 @@ logExists: boolean,
 /**
  * Whether the kit has the text a new document starts with, so that one can be created.
  */
-canCreate: boolean, }
+canCreate: boolean,
+/**
+ * The blocks the editor shows, as `open_space_document` reads them; empty from any other call.
+ */
+blocks: Block[], }
 
 export interface PracticeGuide {
 /**
@@ -1476,6 +1519,10 @@ plural: string,
  */
 icon: string,
 /**
+ * The icon the head of one of its roots shows in place of initials, when it is not a person (a secret's key).
+ */
+avatar: string | null,
+/**
  * The folder under the work's roots directory.
  */
 folder: string,
@@ -1526,7 +1573,17 @@ records: RootCell[][],
 /**
  * Whether this value can be changed independently.
  */
-editable: boolean, }
+editable: boolean,
+/**
+ * Whether the values come from the data sheet the root's text opens with, not from its header: shown,
+ * never rewritten.
+ */
+fromText: boolean,
+/**
+ * For one of the author's own fields (a row of her data sheet no field of the kit answers to), where it
+ * stands in her list; none for a field of the kit.
+ */
+own: number | null, }
 
 export interface RootView {
 /**
@@ -1568,7 +1625,17 @@ verifiedAt: string | null,
 /**
  * How the root goes to the editorial team in a chat turn.
  */
-context: RootContext, }
+context: RootContext,
+/**
+ * Whether the text opens with a data sheet (a table or list) whose keys are fields of the card: the card shows
+ * those values, so the page may leave the sheet folded away. The text itself is never touched.
+ */
+sheet: boolean,
+/**
+ * The originals the root replaces, where the author kept them before they were brought in: its sources in
+ * the work's archive, relative to the archive («biblia/04-nora.md»).
+ */
+replaces: string[], }
 
 export type RootContext = "always" | "detected" | "never";
 
@@ -1756,7 +1823,7 @@ gaps: VoiceGap[], }
 
 export interface VoiceLog {
 /**
- * The day, as `YYYY-MM-DD`.
+ * The day, as `YYYY-MM-DD`; in a log written by hand, the words the author gave it.
  */
 date: string,
 /**
@@ -1861,6 +1928,10 @@ branchId: string,
  * Its compact location in the tree.
  */
 location: string,
+/**
+ * How a line names it in short, as the page's other lists do: «8 · Anya (III)», «Víspera · Katie».
+ */
+short: string,
 /**
  * The scenes, in reading order.
  */
@@ -2102,7 +2173,15 @@ writer: Model | null, sameModel: boolean,
  */
 record: SecondReadingRecord | null, }
 
-export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "repeatedAlias", alias: string,
+export type HealthFinding = { "kind": "missingFile", path: string, } | { "kind": "malformedRoot", path: string, } | { "kind": "brokenLink", rootId: string, rootName: string, target: string, editable: boolean, } | { "kind": "aliasInName", alias: string,
+/**
+ * The root that declares the alias, by its name and its id.
+ */
+root: string, rootId: string,
+/**
+ * The names of the other roots it is part of.
+ */
+names: string[], } | { "kind": "repeatedAlias", alias: string,
 /**
  * The roots' names, in the order of their ids.
  */
@@ -2110,7 +2189,28 @@ roots: string[],
 /**
  * The roots' ids (their paths in the work), one for each name.
  */
-rootIds: string[], } | { "kind": "connectionDown", service: Model, problem: ConnectionProblem, } | { "kind": "dictationModelPartial", received: number, total: number, } | { "kind": "ignoredType", id: string, } | { "kind": "indexStale", branches: number, };
+rootIds: string[], } | { "kind": "connectionDown", service: Model, problem: ConnectionProblem, } | { "kind": "dictationModelPartial", received: number, total: number, } | { "kind": "ignoredType", id: string, } | { "kind": "indexStale", branches: number, } | { "kind": "linksNowhere",
+/**
+ * What kind of place the file is: it says how the screen opens it.
+ */
+place: PlaceKind,
+/**
+ * The file's id in its work.
+ */
+id: string,
+/**
+ * What the file is called for the author.
+ */
+title: string,
+/**
+ * How many of its links lead nowhere.
+ */
+links: number,
+/**
+ * Whether the main window can show the file: a branch of the tree, one of its documents, a root or
+ * a note of the notebook. A file it cannot show (an episode's notes) is shown in the Finder.
+ */
+opens: boolean, };
 
 export type ConnectionProblem = "outdated" | "expired" | "error";
 
@@ -2136,7 +2236,33 @@ export interface RootPair { firstId: string, firstName: string, secondId: string
 
 export interface MetricType { id: string, singular: string, plural: string, }
 
-export interface WorkMetrics { roots: RootMetrics[], parts: CraftRow[], groups: string[], groupLabel: string, partLabel: string, types: MetricType[], pairs: RootPair[],
+export interface GroupSpan {
+/**
+ * What the type of the groups calls one of them: «Capítulo», for a span of one group.
+ */
+label: string,
+/**
+ * The number of the first group, as it is written: «1».
+ */
+first: string,
+/**
+ * The number of the last group: «14».
+ */
+last: string,
+/**
+ * What the first group sits in, as a location names it: «Ep. 1»; none when it sits in nothing numbered.
+ */
+within: string | null,
+/**
+ * The number of what the last group sits in, when that is another one: «3».
+ */
+withinLast: string | null, }
+
+export interface WorkMetrics { roots: RootMetrics[], parts: CraftRow[], groups: string[], groupLabel: string,
+/**
+ * The first and the last of the groups, by number, and what they sit in.
+ */
+groupSpan: GroupSpan | null, partLabel: string, types: MetricType[], pairs: RootPair[],
 /**
  * The words and phrases the author tracks, as chosen in the space.
  */
@@ -2354,13 +2480,23 @@ knows: LedgerKnows[],
  */
 unaware: string[], }
 
+export interface KnowledgeView {
+/**
+ * The roots that declare who knows what or who does not, by name.
+ */
+rows: LedgerRow[],
+/**
+ * Old notebook entries about it, shown read-only until the author removes them.
+ */
+notes: NotebookEntry[], }
+
 export interface LedgerKnows {
 /**
  * The name of the one who knows.
  */
 name: string,
 /**
- * Where it comes to be known, when the root says.
+ * Where it comes to be known, when the root names a part; none when it is known from the start.
  */
 since: string | null, }
 
@@ -2520,6 +2656,10 @@ kind: PlaceKind,
  */
 name: string,
 /**
+ * What the file is called, for the author: its title, its first heading, or its name in words.
+ */
+title: string,
+/**
  * Its broken links, in the order of the text.
  */
 problems: BrokenLink[], }
@@ -2551,6 +2691,10 @@ kind: PlaceKind,
  * The name the author knows it by; for a branch, where it sits.
  */
 name: string,
+/**
+ * The same on one short line: «8 · Anya (I)» for a part, its name for anything else.
+ */
+short: string,
 /**
  * Whether it is published text: it changes only when the author accepts a change.
  */
@@ -3330,6 +3474,10 @@ branchId: string,
  */
 label: string,
 /**
+ * The same place on one short line, as a day of the month shows it: «5 · Elise (II)», «Víspera · Katie».
+ */
+short: string,
+/**
  * Its state: approved, scheduled or published.
  */
 status: BranchStatus,
@@ -3480,9 +3628,17 @@ order: number | null,
 /**
  * The parts that tell it, as positions in the timeline's parts, in the order they are told.
  */
-toldIn: number[], }
+toldIn: number[],
+/**
+ * The day it happens (`YYYY-MM-DD`) when its own words say one, or else the day the episode that tells it begins.
+ */
+day: string | null, }
 
 export interface TimelinePart { id: string, label: string, trail: string,
+/**
+ * The episode, in the timeline's episodes, whose «Cuándo.» dates it.
+ */
+episode: number | null,
 /**
  * The label of the chapter (or whatever level the maps group by) the part sits in.
  */
@@ -3528,7 +3684,22 @@ waiting: boolean,
 /**
  * The label of the part where it was planted.
  */
-plantedIn: string | null, }
+plantedIn: string | null,
+/**
+ * For an open thread, how many chapters (or whatever the maps group by) the telling has gone on since it was
+ * last named; none while it is named in the last one.
+ */
+away: number | null, }
+
+export interface TimelineEpisode { label: string,
+/**
+ * The first day it says, `YYYY-MM-DD`.
+ */
+from: string,
+/**
+ * The last day it says, when it says two.
+ */
+to: string | null, }
 
 export interface Timeline {
 /**
@@ -3538,7 +3709,11 @@ events: TimelineEvent[],
 /**
  * The parts, in the order they are told.
  */
-parts: TimelinePart[], threads: TimelineThread[],
+parts: TimelinePart[],
+/**
+ * The stretches of the story the episodes' «Cuándo.» lines date, in the order they are told.
+ */
+episodes: TimelineEpisode[], threads: TimelineThread[],
 /**
  * The scenes of the parts shown, in the order they are told, each under its part.
  */
@@ -4315,7 +4490,7 @@ export type AgentDocument = "identity" | "author" | "work";
 
 export interface AgentDocumentView { document: AgentDocument, origin: Origin, text: string, hash: string | null, }
 
-export type Duty = "chat" | "review" | "scene" | "presence" | "close" | "light";
+export type Duty = "chat" | "draft" | "review" | "scene" | "close" | "migration" | "presence" | "light";
 
 export type Effort = "low" | "medium" | "high";
 
@@ -4337,11 +4512,25 @@ chosen: ModelRoute,
 /**
  * What holds for a key the file does not set.
  */
-default: ModelRoute, }
+default: ModelRoute,
+/**
+ * Who runs the duty when the file names no model for it, with the connections of now.
+ */
+byDefault: Model,
+/**
+ * Who the author can choose to run it now: Claude, and Codex where it can do the duty and is
+ * connected.
+ */
+offers: Model[],
+/**
+ * Whether the file asks for Codex where Codex cannot run the duty now: the runs go to Claude, and
+ * Settings shows Claude, until Codex is back.
+ */
+away: boolean, }
 
 export type Appearance = "light" | "dark" | "system";
 
-export type Task = "chat" | "draft" | "review" | "consistency" | "close" | "migration" | "presence";
+export type Task = "chat" | "draft" | "review" | "consistency" | "close" | "migration" | "presence" | "light";
 
 export type Model = "claude" | "codex";
 

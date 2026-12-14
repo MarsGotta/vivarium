@@ -252,6 +252,11 @@ impl Root {
         })
     }
 
+    /// The words the author put on the relationship's line, when she put any: the name of its file is not a label.
+    pub(super) fn own_label(&self) -> Option<String> {
+        (self.label != self.summary.name).then(|| self.label.clone())
+    }
+
     /// The two roots this root is between, when it is a relationship.
     pub(super) fn relation(&self) -> Option<crate::index::Relation> {
         crate::index::Relation::new(&self.summary.id, &self.members)
@@ -521,7 +526,7 @@ fn relationships(root: &Root, scope: &Scope<'_>, visible: &BTreeSet<&str>) -> Ve
     for (index, from) in members.iter().enumerate() {
         for to in &members[index + 1..] {
             let mut edge = MapEdge::between(from, to, kind);
-            edge.label = Some(root.label.clone());
+            edge.label = root.own_label();
             edge.type_id = Some(root.summary.type_id.clone());
             edge.relationship_id = Some(root.summary.id.clone());
             edges.push(edge);

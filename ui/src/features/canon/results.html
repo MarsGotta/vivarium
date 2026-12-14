@@ -2,7 +2,7 @@
   @if (failed()) {
     <p class="vv-meta">{{ copy.searchFailed }}</p>
   } @else if (search(); as found) {
-    <p class="vv-meta total">{{ total() }}</p>
+    @if (found.hits.length < found.total) { <p class="vv-meta total">{{ total() }}</p> }
     @if (!found.hits.length) {
       <p class="vv-meta">{{ copy.noResults }}</p>
     }
@@ -10,7 +10,7 @@
       @for (hit of found.hits; track hit.document + hit.line.id) {
         <li class="hit">
           <p class="where vv-meta">{{ where(hit) }}</p>
-          <p class="line"><span class="who">{{ who(hit) }}</span> <span class="said">{{ hit.line.text }}</span></p>
+          <p class="line"><span class="who" [attr.data-ini]="ini(hit.line.speaker)">{{ who(hit) }}</span> <span class="said">{{ hit.line.text }}</span></p>
           <ki-button variant="quaternary" size="xs" (click)="open.emit({ document: hit.document, line: hit.line.id })">{{ copy.openDocument }}</ki-button>
         </li>
       }

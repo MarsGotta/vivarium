@@ -7,14 +7,13 @@ use tauri::{AppHandle, State};
 use vivarium_engine::{ApiError, ErrorCode};
 use vivarium_engine::{
     Appearance, ClaudeStatus, CodexStatus, DictationModel, DictationSettings, Engine, EngineError,
-    LayoutSettings, Model, ModelSettings, SkillInfo, SkillMode, SpaceStatus, Task, TextSettings,
-    VoicePart, VoiceView,
+    LayoutSettings, ModelSettings, SkillInfo, SkillMode, SpaceStatus, TextSettings, VoicePart,
+    VoiceView,
 };
 
 area! {
     appearance,
     models,
-    choose_model,
     text_settings,
     layout_settings,
     skills,
@@ -41,6 +40,8 @@ area! {
     export_voice_skill,
     rebuild_index,
     resolve_alias,
+    drop_alias,
+    keep_alias,
     recover_file,
 }
 
@@ -55,16 +56,6 @@ async fn appearance(engine: State<'_, Engine>, next: Option<Appearance>) -> Repl
 async fn models(engine: State<'_, Engine>) -> Reply<ModelSettings> {
     let (claude, codex) = connections(&engine).await;
     blocking(&engine, move |engine| engine.models(claude, codex)).await
-}
-
-/// Keeps the model the author chose for a task.
-#[tauri::command]
-async fn choose_model(engine: State<'_, Engine>, task: Task, model: Model) -> Reply<()> {
-    let (_, codex) = connections(&engine).await;
-    blocking(&engine, move |engine| {
-        engine.choose_model(task, model, codex)
-    })
-    .await
 }
 
 /// How the text looks, or what it is changed to.
@@ -239,6 +230,18 @@ async fn resolve_alias(
         engine.resolve_alias(&work_id, &alias, &keep)
     })
     .await
+}
+
+/// Takes an alias that is part of other roots' names out of the roots that declare it.
+#[tauri::command]
+async fn drop_alias(engine: State<'_, Engine>, work_id: String, alias: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.drop_alias(&work_id, &alias)).await
+}
+
+/// Keeps an alias that is part of other roots' names where it is, and Salud says nothing more of it.
+#[tauri::command]
+async fn keep_alias(engine: State<'_, Engine>, work_id: String, alias: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.keep_alias(&work_id, &alias)).await
 }
 
 /// Brings a missing document of the work back from the versions.

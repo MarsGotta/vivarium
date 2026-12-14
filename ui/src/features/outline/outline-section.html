@@ -16,7 +16,7 @@
       }
     </div>
     @if (section().plan && isOpen()) {
-      <p class="plan">{{ section().plan }}</p>
+      <p class="plan">{{ section().plan | markdownLine }}</p>
     }
   }
   @if (isOpen() && section().rows.length) {

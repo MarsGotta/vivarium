@@ -6,6 +6,7 @@
   container: bar / inline-size;
   flex: none;
   width: 100%;
+  height: 52px;
   min-height: 52px;
   box-sizing: border-box;
   display: flex;
@@ -17,72 +18,16 @@
   color: var(--vv-ink);
 }
 
-/* Where the drawing puts the control that shows or hides the navigator, which the cycle's close does not have. */
+/* The window's three buttons are the system's, inset as PropBarra draws them: 18 from the edge, 14 before the lateral's toggle. */
+.bar > .vv-controls-slot {
+  margin-right: 14px;
+}
+
+/* Where the drawing puts the control that shows or hides the lateral, which the cycle's close does not have. */
 .slot {
   flex: none;
   width: 32px;
   height: 32px;
-}
-
-.trail {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-left: 8px;
-  min-width: 0;
-  flex: 0 1 auto;
-  overflow: hidden;
-}
-
-/* The levels give way in this order when the bar is short: the space first, then the work, the place last. Each keeps its full
-   text in its tooltip, and none is cut while there is room. */
-.level {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-button.level {
-  color: var(--vv-ink-2);
-  cursor: pointer;
-}
-
-button.level:hover {
-  color: var(--vv-ink);
-}
-
-.space {
-  flex: 0 4 auto;
-}
-
-.work {
-  flex: 0 0 auto;
-  font-weight: 600;
-  color: var(--vv-ink);
-}
-
-.crumb {
-  flex: 0 2 auto;
-  color: var(--vv-ink-2);
-}
-
-button.level:focus-visible {
-  outline: 2px solid var(--vv-moss);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.separator {
-  flex: none;
-  font-size: 13px;
-  color: var(--vv-ink-3);
 }
 
 .grow {
@@ -90,45 +35,29 @@ button.level:focus-visible {
   align-self: stretch;
 }
 
-.divider {
-  width: 1px;
-  height: var(--vv-s5);
-  background: var(--vv-line-2);
-  margin: 0 var(--vv-s2);
+.root-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
 }
 
-nav {
-  display: flex;
-  flex: none;
-  gap: 2px;
+/* An action that waits for an AI looks unavailable by its ink, the third ink, as the part's «Revisar» and «Borrador» do (E05). */
+.root-actions ki-button {
+  --ki-button-quaternary-neutral-disabled-fg: var(--vv-ink-3);
+}
+
+/* The panel's toggle, pressed while the panel is shown: a quiet chip, never a filled button. */
+.panel-chip {
+  width: 32px;
+  min-height: 28px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 6px;
+  cursor: pointer;
 }
 
 .panel-toggle {
   margin-left: 0;
-}
-
-/* The views the drawing has no room for (the timeline, the canon, the calendar) give their words up while the bar is short,
-   so that the trail keeps the space, the work and the place. The one that is open keeps its word, and each says it in its
-   tooltip and, for a screen reader, in its text. */
-@container bar (max-width: 1700px) {
-  .extra:not(.on) .word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* In the narrowest windows the map and the metrics give theirs up too, so that the trail is not left with a few letters. */
-@container bar (max-width: 1300px) {
-  .view:not(.on) .word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }

@@ -38,3 +38,65 @@ export function isAsked(query: CanonSearchQuery): boolean {
 export function emptyQuery(): CanonSearchQuery {
   return { speaker: '', addressee: '', words: '', scene: '', document: null };
 }
+
+/** How a canon document is named on screen: the group it belongs to, its row in the list and its heading. */
+export interface CanonName {
+  readonly group: string;
+  readonly row: string;
+  readonly heading: string;
+}
+
+/** The words a series' code turns into: «Temporada {season}», «Episodio {episode}». */
+export interface CanonWords {
+  readonly season: string;
+  readonly episode: string;
+  readonly documents: string;
+}
+
+const SERIES_CODE = /^\s*[ts](\d{1,2})\s*[ex](\d{1,3})\s*$/iu;
+
+/**
+ * A transcript named by its series code («t1e01», «S01E02») is read as its season and episode; any other title is shown as
+ * it is, under the list's own heading.
+ */
+export function canonName(title: string, words: CanonWords): CanonName {
+  const code = SERIES_CODE.exec(title);
+  if (!code) return { group: words.documents, row: title, heading: title };
+  const season = words.season.replace('{number}', String(Number(code[1])));
+  const episode = words.episode.replace('{number}', String(Number(code[2])));
+  return { group: season, row: episode, heading: `${season} · ${episode}` };
+}
+
+/** The documents under their headings, in the order they come: one heading per season, and one for the rest. */
+export function canonGroups<T extends { readonly title: string }>(documents: readonly T[], words: CanonWords): { readonly label: string; readonly items: { readonly document: T; readonly name: CanonName }[] }[] {
+  const groups: { label: string; items: { document: T; name: CanonName }[] }[] = [];
+  for (const document of documents) {
+    const name = canonName(document.title, words);
+    const group = groups.find((item) => item.label === name.group);
+    if (group) group.items.push({ document, name });
+    else groups.push({ label: name.group, items: [{ document, name }] });
+  }
+  return groups;
+}
+
+/** A count with its thousands marked, as Spanish writes them even under ten thousand: «1.373». */
+export function countText(count: number): string {
+  return String(count).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** How much of a document says who speaks, as a share of its lines («0 %» while none does); a dash for an empty one. */
+export function shareText(attributed: number, lines: number): string {
+  return lines ? `${Math.round((attributed / lines) * 100)} %` : '—';
+}
+
+/** A transcript's cue at the start of a line nobody attributed: «-[Father] The body of Christ.» says Father, then the words. */
+export function cueOf(text: string): { readonly cue: string | null; readonly said: string } {
+  const cue = /^\s*-?\s*\[([^\]]{1,30})\]\s+(\S.*)$/u.exec(text);
+  if (cue) return { cue: cue[1].trim(), said: cue[2] };
+  return { cue: null, said: text.replace(/^\s*-(?=\S)/u, '') };
+}
+
+/** The line a transcript site puts on top of every page («… · Original transcript»): not something anyone says. */
+export function isSiteHeader(text: string): boolean {
+  return /·\s*original transcript\s*$/iu.test(text.trim());
+}

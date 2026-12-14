@@ -75,7 +75,7 @@ test('relations-4 · a pair that already has a relationship opens it and writes 
 test('relations-5 · a root with no relation and no link, alone on the map, offers «Añadir una relación»', () => inRootActions(async ({ browser }) => {
   await page(browser, 'click', 'Theo', 'navigator');
   await eventually(() => page(browser, 'editor'), (value) => value.title === 'Theo');
-  await page(browser, 'click', 'Abrir en el mapa', 'editor');
+  await page(browser, 'click', 'Ver en el mapa', 'titleBar');
   await chooseFromNodeMenu(browser, 'Theo', 'only');
   await eventually(() => page(browser, 'find', 'Añadir una relación', null), (hits) => hits.length > 0, { message: 'the offer' });
   const words = await page(browser, 'shownText', null);

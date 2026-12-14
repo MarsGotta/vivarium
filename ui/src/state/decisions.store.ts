@@ -32,6 +32,6 @@ export class RetiredStore {
 
   /** «Ver la decisión»: its entry in the Cuaderno, with where its old version is still told. */
   open(finding: RetiredFinding): void {
-    void this.work.openNotebook(finding.decisionId);
+    void this.work.openNotebook(finding.decisionId, 'decision');
   }
 }

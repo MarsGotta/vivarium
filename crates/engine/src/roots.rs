@@ -10,7 +10,7 @@ pub use actions::{
     RootProposals,
 };
 pub(crate) mod undo;
-pub(crate) use concepts::{folder_slug, proposed_root, root_slug};
+pub(crate) use concepts::{OWN_FIELDS, folder_slug, proposed_root, root_slug};
 
 pub(crate) use concepts::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, OpenRoot, RootSource, add_link, agent_root,

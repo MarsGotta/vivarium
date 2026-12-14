@@ -19,6 +19,10 @@
   font-size: var(--vv-text-ui);
 }
 
+.review-head[hidden] {
+  display: none;
+}
+
 .review-head strong {
   font-weight: 600;
 }

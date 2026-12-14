@@ -8,6 +8,13 @@ import { PART_2 } from '../support/paths.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
+/** «Nueva escena», which R50 of the design review moved from an icon of the writing's header into the bar's «⋯». */
+async function newScene(browser) {
+  await page(browser, 'click', 'Más acciones del ciclo', 'titleBar');
+  await eventually(() => page(browser, 'find', 'Nueva escena', null), (hits) => hits.length > 0, { message: 'the entry «Nueva escena» of the «⋯»' });
+  await page(browser, 'click', 'Nueva escena', null);
+}
+
 const ONE = 'El muelle olía a sal y a gasóleo frío de la noche.';
 const TWO = 'Cuando la campana dio las diez, Iris se volvió por fin.';
 const TWO_SCENES = [['space-additions/part-2-two-scenes.md', PART_2]];
@@ -27,7 +34,7 @@ async function start(t, additions = []) {
 test('scene-undo-1 · Cmd+Z takes back a scene the button started, Cmd+Shift+Z puts it back, and the file follows', async (t) => {
   const { space, browser } = await start(t);
   await page(browser, 'caret', 0, 'end');
-  await page(browser, 'click', 'Nueva escena');
+  await newScene(browser);
   await eventually(() => text(space, PART_2), (source) => source.includes('* * *'), { timeout: 12_000, message: 'a break in the file' });
   await sleep(500);
   await browser.keys(['Meta', 'z']);
@@ -41,12 +48,12 @@ test('scene-undo-1 · Cmd+Z takes back a scene the button started, Cmd+Shift+Z p
 test('scene-undo-2 · the scene button does nothing when a break already follows the paragraph, and shows no notice', async (t) => {
   const { space, browser } = await start(t);
   await page(browser, 'caret', 0, 'end');
-  await page(browser, 'click', 'Nueva escena');
+  await newScene(browser);
   await eventually(() => markers(space), (count) => count === 2, { timeout: 12_000 });
   await sleep(500);
   const before = text(space, PART_2);
   await page(browser, 'caret', 0, 'end');
-  await page(browser, 'click', 'Nueva escena');
+  await newScene(browser);
   await sleep(1500);
   assert.equal(text(space, PART_2), before, 'a second break was not written');
   assert.equal(await page(browser, 'find', 'Pon el cursor en un párrafo para empezar una escena.').then((hits) => hits.length), 0, 'no notice is shown');

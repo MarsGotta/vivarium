@@ -3,12 +3,14 @@
 use super::{Reply, blocking};
 use tauri::State;
 use vivarium_engine::{
-    CloseDecision, CloseProposal, DecisionReport, Engine, Notebook, NotebookEdit, NotebookEntry,
-    OutlineReference, OutlineStructure, PlotDecision, RetiredFinding, RetiredPlace, ReviewStage,
+    CloseDecision, CloseProposal, DecisionReport, Engine, KnowledgeView, Notebook, NotebookEdit,
+    NotebookEntry, OutlineReference, OutlineStructure, PlotDecision, RetiredFinding, RetiredPlace,
+    ReviewStage,
 };
 
 area! {
     notebook,
+    knowledge_view,
     outline_structure,
     outline_references,
     create_notebook_entry,
@@ -26,6 +28,12 @@ area! {
 #[tauri::command]
 async fn notebook(engine: State<'_, Engine>, work_id: String) -> Reply<Notebook> {
     blocking(&engine, move |engine| engine.notebook(&work_id)).await
+}
+
+/// Who knows what, computed from the roots that declare it.
+#[tauri::command]
+async fn knowledge_view(engine: State<'_, Engine>, work_id: String) -> Reply<KnowledgeView> {
+    blocking(&engine, move |engine| engine.knowledge_view(&work_id)).await
 }
 
 /// The work in reading order, section by section, for the outline's view.

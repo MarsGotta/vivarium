@@ -5,7 +5,14 @@ use std::collections::BTreeMap;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::{BlockKind, Document, blocks::fixed_is_prose, inline::publishing_runs, mentions::fold};
+use std::collections::BTreeSet;
+
+use crate::{
+    BlockKind, Document,
+    blocks::fixed_is_prose,
+    inline::publishing_runs,
+    mentions::{fold, starts_sentence},
+};
 
 /// Measurements of one branch's saved prose.
 pub struct Craft {
@@ -76,6 +83,10 @@ struct Tally<'a> {
     words: usize,
     spoken: usize,
     frequency: BTreeMap<String, usize>,
+    /// The words written in lower case somewhere, and those written capitalised in the middle of a
+    /// sentence: a word only ever written the second way is a name, and a name is not a repetition.
+    lower: BTreeSet<String>,
+    capitalised: BTreeSet<String>,
     rhythm: Vec<Vec<usize>>,
 }
 
@@ -93,6 +104,8 @@ impl<'a> Tally<'a> {
             words: 0,
             spoken: 0,
             frequency: BTreeMap::new(),
+            lower: BTreeSet::new(),
+            capitalised: BTreeSet::new(),
             rhythm: Vec::new(),
         }
     }
@@ -110,11 +123,20 @@ impl<'a> Tally<'a> {
             .unicode_words()
             .filter(|word| word.chars().any(char::is_alphabetic))
             .collect();
-        for word in &spoken_words {
-            let key = fold(word);
-            if content_word(&key) {
-                *self.frequency.entry(key).or_insert(0) += 1;
+        for (at, word) in prose.unicode_word_indices() {
+            if !word.chars().any(char::is_alphabetic) {
+                continue;
             }
+            let key = fold(word);
+            if !content_word(&key) {
+                continue;
+            }
+            if word.chars().next().is_some_and(char::is_lowercase) {
+                self.lower.insert(key.clone());
+            } else if !starts_sentence(&prose[..at]) {
+                self.capitalised.insert(key.clone());
+            }
+            *self.frequency.entry(key).or_insert(0) += 1;
         }
         self.count_tracked(&spoken_words);
         if !lengths.is_empty() {
@@ -142,7 +164,9 @@ impl<'a> Tally<'a> {
         let mut repeats: Vec<_> = self
             .frequency
             .into_iter()
-            .filter(|(_, count)| *count > 1)
+            .filter(|(word, count)| {
+                *count > 1 && (self.lower.contains(word) || !self.capitalised.contains(word))
+            })
             .collect();
         repeats.sort_by(|(a, ac), (b, bc)| bc.cmp(ac).then_with(|| a.cmp(b)));
         repeats.truncate(3);
@@ -239,54 +263,65 @@ fn dialogue_words(prose: &str) -> usize {
     words
 }
 
+/// Function words, and the verbs of a dialogue tag and the auxiliaries a narration leans on: they repeat in any prose
+/// and say nothing of how it is written.
+const STOPWORDS: [&str; 51] = [
+    "ante",
+    "bajo",
+    "cada",
+    "como",
+    "con",
+    "contra",
+    "cual",
+    "cuando",
+    "del",
+    "desde",
+    "dijo",
+    "donde",
+    "dos",
+    "ella",
+    "ellas",
+    "ellos",
+    "entre",
+    "era",
+    "esa",
+    "ese",
+    "eso",
+    "esta",
+    "estaba",
+    "estaban",
+    "este",
+    "esto",
+    "fue",
+    "había",
+    "habían",
+    "hacia",
+    "hasta",
+    "las",
+    "les",
+    "los",
+    "más",
+    "nos",
+    "para",
+    "pero",
+    "por",
+    "porque",
+    "preguntó",
+    "que",
+    "quien",
+    "respondió",
+    "sin",
+    "sobre",
+    "son",
+    "sus",
+    "tras",
+    "una",
+    "uno",
+];
+
+/// Whether a word says something of its own: not a short one, a function word or the verb of a dialogue tag.
 fn content_word(word: &str) -> bool {
-    word.chars().count() > 2
-        && !matches!(
-            word,
-            "ante"
-                | "bajo"
-                | "cada"
-                | "como"
-                | "con"
-                | "contra"
-                | "cual"
-                | "cuando"
-                | "del"
-                | "desde"
-                | "donde"
-                | "ella"
-                | "ellas"
-                | "ellos"
-                | "entre"
-                | "era"
-                | "esa"
-                | "ese"
-                | "eso"
-                | "esta"
-                | "este"
-                | "esto"
-                | "fue"
-                | "hacia"
-                | "hasta"
-                | "las"
-                | "les"
-                | "los"
-                | "más"
-                | "nos"
-                | "para"
-                | "pero"
-                | "por"
-                | "porque"
-                | "que"
-                | "quien"
-                | "sin"
-                | "sobre"
-                | "son"
-                | "sus"
-                | "tras"
-                | "una"
-                | "uno"
-        )
+    word.chars().count() > 2 && !STOPWORDS.contains(&word)
 }
 
 #[cfg(test)]
@@ -360,6 +395,13 @@ mod tests {
             let prose = ["—**Sí.**", "—No, no", "puedo."].join(ending);
             assert_eq!(Document::parse(prose).craft().dialogue, 100);
         }
+    }
+
+    #[test]
+    fn a_name_and_the_verb_of_a_dialogue_tag_are_not_repetitions() {
+        let body = "Vio a Elise en la puerta. —Ven —dijo Elise—. Todavía no.\n\n—Todavía no —dijo—. Elise calló, y todavía esperó a Elise.";
+        let craft = Document::parse(format!("---\ntype: Branch\n---\n\n{body}")).craft();
+        assert_eq!(craft.repeats, vec![("todavía".to_owned(), 3)]);
     }
 
     #[test]

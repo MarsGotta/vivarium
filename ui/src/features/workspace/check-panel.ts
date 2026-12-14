@@ -1,50 +1,36 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
-import { KiBadge, KiButton, KiIcon, KiIconButton, KiProgress } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { KiBadge, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { fixLabel, normLine } from '../../rules/norm';
 import { ConsistencyStore } from '../../state/consistency.store';
 import { CopyeditStore } from '../../state/copyedit.store';
-import { ConsistencyFinding } from './consistency-finding';
+import { CheckConsistency } from './check-consistency';
+import { CheckSinIa } from './check-sin-ia';
 import { CopyeditPhase } from './copyedit-phase';
-import { SameModelNotice } from './same-model-notice';
 import { CraftCard } from './craft-card';
-import { RetiredCards } from './retired-cards';
-import { StoryWarningCards } from './story-warning-cards';
-import { UnknownNameCards } from './unknown-name-cards';
-import { StoryWarnings } from '../story';
 import { PresenceCheck } from '../presence';
 import type { PresenceScope } from '../../engine/bindings';
 import { NormStore } from '../../state/norm.store';
-import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
 
 @Component({
   selector: 'vv-check-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiIcon, KiIconButton, KiProgress, ConsistencyFinding, CopyeditPhase, CraftCard, PresenceCheck, SameModelNotice, RetiredCards, StoryWarningCards, StoryWarnings, UnknownNameCards],
+  imports: [KiBadge, KiIcon, KiIconButton, CheckConsistency, CheckSinIa, CopyeditPhase, CraftCard, PresenceCheck],
   templateUrl: './check-panel.html',
   styleUrl: './check-panel.css',
 })
 export class CheckPanel {
   protected readonly copy = es.norm;
-  protected readonly consistencyCopy = es.consistency;
   protected readonly consistency = inject(ConsistencyStore);
   protected readonly norm = inject(NormStore);
   protected readonly copyedit = inject(CopyeditStore);
   private readonly store = inject(WorkStore);
-  private readonly spelling = inject(SpellingStore);
-
-  readonly publish = output<void>();
 
   protected readonly count = this.norm.count;
-  protected readonly line = computed(() => (this.norm.stale() ? es.norm.stale : normLine(this.norm.slips())));
-  protected readonly fixText = computed(() => fixLabel(this.count()));
-
+  protected readonly consistencyCopy = es.consistency;
   protected readonly countLine = computed(() => fill(this.copy.count, { n: String(this.count() + this.copyedit.count()) }));
   protected readonly publishable = computed(() => this.store.current()?.publishable === true);
 
-  /** Marking as published is offered only on a part that is not published yet. */
-  protected readonly markable = computed(() => this.publishable() && this.store.current()?.status !== 'published');
 
   protected readonly findings = computed(() => {
     const found = this.consistency.found();
@@ -58,14 +44,9 @@ export class CheckPanel {
         return !seen.has(key) && !!seen.add(key);
       });
   });
-  protected readonly voiceCount = computed(() => fill(this.copy.voiceCount, {
-    n: String((this.store.commentCards() ?? []).filter(({ comment, ranges }) => comment.label === 'voz' && comment.status === 'open' && ranges.length).length),
-  }));
-  protected readonly spellingLine = computed(() => {
-    const pending = this.spelling.pending();
-    if (pending === 0) return null;
-    return pending === 1 ? this.copy.spellingOne : fill(this.copy.spellingMany, { n: String(pending) });
-  });
+  private readonly voiceOpen = computed(() =>
+    (this.store.commentCards() ?? []).filter(({ comment, ranges }) => comment.label === 'voz' && comment.status === 'open' && ranges.length).length);
+  protected readonly voiceCount = computed(() => fill(this.copy.voiceCount, { n: String(this.voiceOpen()) }));
   protected readonly craft = this.norm.craft;
   /** The part in the editor: the AI check of who is present in its scenes, on demand. */
   protected readonly presenceScope = computed<PresenceScope | null>(() => {
@@ -73,36 +54,31 @@ export class CheckPanel {
     return id ? { kind: 'part', branch: id } : null;
   });
   protected readonly continuityCount = computed(() => fill(this.consistencyCopy.count, { n: String(this.findings().length) }));
-  /** The badges at the panel's foot: continuity (when found), norm and voice; none while the check is stale. */
+  /**
+   * What is still open at the panel's foot, by label: continuity, norm and voice, each only when something of it is open (no
+   * «Norma 0»); none while the check is stale. The foot otherwise only says that nothing blocks: the bar has the one ink action.
+   */
   protected readonly summary = computed(() => {
     if (this.norm.stale()) return [];
-    const continuity = this.findings().length ? [{ text: this.continuityCount(), tone: 'info' as const }] : [];
-    return [...continuity, { text: this.countLine(), tone: 'neutral' as const }, { text: this.voiceCount(), tone: 'neutral' as const }];
+    const open = [
+      { n: this.findings().length, text: this.continuityCount(), tone: 'info' as const },
+      { n: this.count() + this.copyedit.count(), text: this.countLine(), tone: 'neutral' as const },
+      { n: this.voiceOpen(), text: this.voiceCount(), tone: 'neutral' as const },
+    ];
+    return open.filter((badge) => badge.n > 0).map(({ text, tone }) => ({ text, tone }));
   });
+  /**
+   * The second phase shows on a part that can be published, when the kit has a consistency pass and the check is fresh. A pass
+   * that stopped because a file changed outside Vivarium during it still says so: that change is what made the check stale.
+   */
+  protected readonly consistencyShown = computed(() =>
+    this.publishable() && (!this.norm.stale() || this.integrityStopped()) && (this.store.work()?.reviewLenses ?? []).some((lens) => lens.consistency));
+  private readonly integrityStopped = computed(() => this.consistency.result()?.stage === 'integrityError');
   /** The third phase is on offer once the part can be published and the check is fresh. */
   protected readonly copyeditShown = computed(() => this.publishable() && !this.norm.stale());
-  protected readonly consistencyNotice = computed(() => {
-    const run = this.consistency.result();
-    if (run?.stage === 'integrityError') return this.consistencyCopy.integrity;
-    if (run?.stage === 'cancelled') return this.consistencyCopy.cancelled;
-    if (run?.stage === 'done' || this.consistency.busy() || !run || run.stage === 'missing') return null;
-    return this.consistencyCopy.failed;
-  });
-
-  /** "Ir a la falta": brings the first marked misspelling into view. */
-  protected goToSpelling(): void {
-    document.querySelector('main .vv-spell')?.scrollIntoView({ block: 'center' });
-  }
-
-  protected fix(): void {
-    void this.norm.fix();
-  }
 
   protected close(): void {
     this.norm.close();
   }
 
-  protected markPublished(): void {
-    this.publish.emit();
-  }
 }

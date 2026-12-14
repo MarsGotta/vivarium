@@ -9,7 +9,7 @@ import { artboardRenderer } from '../support/artboard.mjs';
 import { checkContrast } from '../support/contrast.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { checked, storyApp, storySpace } from '../support/scene-story.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, page, openView } from '../support/ui.mjs';
 
 function measureCard(selector) {
   const card = document.querySelector(selector);
@@ -63,7 +63,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     const space = storySpace(t);
     const { browser } = await storyApp(t, space, { appearance });
     await sizeViewport(browser, 1440, 900);
-    await page(browser, 'click', 'Cronología', 'titleBar');
+    await openView(browser, 'Cronología');
     await eventually(() => browser.execute(() => document.querySelectorAll('vv-timeline .vv-scene-chip').length), (count) => count >= 4, { message: 'the chips' });
     await sleep(300);
     const chip = await browser.execute(() => {

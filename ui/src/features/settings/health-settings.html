@@ -3,42 +3,28 @@
     <h2>{{ health_.title }}</h2>
     <span class="vv-meta">{{ copy.healthHint }}</span>
   </div>
-  @if (rowsNow(); as rows) {
-    <ki-list class="list" [label]="health_.title">
-      @for (check of rows; track check.key) {
-        <ki-list-item>
-          <ki-status slot="start" [tone]="check.tone" aria-hidden="true" />
-          {{ check.title }}
+  @let rows = rowsNow();
+  <ki-list class="list" [label]="health_.title">
+    @for (check of rows; track check.key) {
+      <ki-list-item [class.member]="check.member">
+        <ki-status slot="start" [tone]="check.tone" aria-hidden="true" />
+        {{ check.title }}
+        @if (check.detail) {
           <span slot="secondary">{{ check.detail }}</span>
-          @if (check.choices && rowAsks(check)) {
-            <span slot="end" class="choices">
-              @for (choice of check.choices; track $index) {
-                <ki-button variant="secondary" size="sm" (click)="act(choice)">{{ choice.label }}</ki-button>
-              }
-            </span>
-          } @else if (check.action; as action) {
-            <ki-button slot="end" variant="secondary" size="sm" (click)="act(action)">{{ action.label }}</ki-button>
-          }
-        </ki-list-item>
-      }
-    </ki-list>
-    @if (notice(); as message) {
-      <p class="vv-meta" role="status">{{ message }}</p>
-    }
-    @if (retired().length > 0) {
-      <vv-health-groups [title]="health_.retiredTitle" [hint]="health_.retiredHint" [groups]="retired()" (opened)="open($event)" />
-    }
-    @if (links().length > 0) {
-      <vv-health-groups [title]="health_.linksTitle" [hint]="health_.linksHint" [groups]="links()" (opened)="open($event)" />
-    }
-  } @else if (failed()) {
-    <ki-list class="list" [label]="health_.title">
-      <ki-list-item>
-        <ki-status slot="start" tone="warning" aria-hidden="true" />
-        {{ health_.failedDetails }}
+        }
+        @if (check.choices && rowAsks(check)) {
+          <span slot="end" class="choices">
+            @for (choice of check.choices; track $index) {
+              <ki-button variant="secondary" size="sm" (click)="act(choice)">{{ choice.label }}</ki-button>
+            }
+          </span>
+        } @else if (check.action; as action) {
+          <ki-button slot="end" variant="secondary" size="sm" (click)="act(action)">{{ label(check) }}</ki-button>
+        }
       </ki-list-item>
-    </ki-list>
-  } @else {
-    <p class="list vv-meta" role="status">{{ copy.healthChecking }}</p>
+    }
+  </ki-list>
+  @if (notice(); as message) {
+    <p class="vv-meta" role="status">{{ message }}</p>
   }
 </section>

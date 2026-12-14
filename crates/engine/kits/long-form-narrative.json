@@ -47,7 +47,7 @@
     "practiceNow": "Ahora",
     "practiceLog": "practice/practice-log.md",
     "practiceLogTitle": "Bitácora de práctica",
-    "practiceSeed": "# Guía de práctica\n\n## Ahora\n\n<!-- Escribe aquí, en una frase, lo que practicas ahora como escritor. Por ejemplo: «subtexto en el diálogo». Vivarium la muestra en tu biblioteca y al preparar una parte, y al cerrarla propone qué apuntar en tu bitácora de práctica. -->\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».\n",
+    "practiceSeed": "# Guía de práctica\n\n## Ahora\n\n<!-- Escribe aquí, en una frase, lo que practicas ahora al escribir. Por ejemplo: «subtexto en el diálogo». Vivarium la muestra en tu biblioteca y al preparar una parte, y al cerrarla propone qué apuntar en tu bitácora de práctica. -->\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».\n",
     "relationshipMembers": "x-vivarium-between",
     "relationshipLabel": "x-vivarium-label",
     "knowledge": "x-vivarium-known-by",
@@ -195,7 +195,8 @@
         "folder": "knowledge",
         "label": "Quién sabe qué",
         "hint": "Qué sabe, qué ignora o qué cree cada personaje, y desde cuándo",
-        "ledger": true
+        "ledger": true,
+        "inRoots": true
       }
     ]
   },
@@ -211,19 +212,34 @@
       "proseHint": "Escribe lo que importa de este personaje…",
       "fields": [
         {
+          "key": "x-vivarium-age",
+          "label": "Edad y curso",
+          "hint": "Qué edad tiene y dónde está en su vida",
+          "words": ["edad", "curso", "edad y curso", "edad / curso"]
+        },
+        {
           "key": "x-vivarium-role",
           "label": "Papel",
-          "hint": "Qué papel tiene en la historia"
+          "hint": "Qué papel tiene en la historia",
+          "words": ["rol", "función"]
         },
         {
           "key": "x-vivarium-appearance",
           "label": "Aspecto",
-          "hint": "Cómo se reconoce"
+          "hint": "Cómo se reconoce",
+          "words": ["físico", "apariencia", "descripción física"]
         },
         {
           "key": "x-vivarium-desire",
           "label": "Qué quiere",
-          "hint": "Lo que persigue y lo que evita"
+          "hint": "Lo que persigue y lo que evita",
+          "words": ["deseo", "objetivo", "motivación", "quiere"]
+        },
+        {
+          "key": "x-vivarium-hides",
+          "label": "Qué esconde",
+          "hint": "Lo que calla, y a quién",
+          "words": ["esconde", "oculta", "lo que esconde", "lo que oculta"]
         },
         {
           "key": "x-vivarium-alias-used-by",
@@ -234,6 +250,37 @@
           "references": ["root", "branch"],
           "columns": ["who", "since", "alias"],
           "columnLabels": ["Quién", "Desde dónde", "Apodo"]
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
+      "id": "Relationship",
+      "relation": true,
+      "label": "Relación",
+      "plural": "Relaciones",
+      "icon": "link-2",
+      "folder": "relationships",
+      "proseHint": "Escribe lo que importa de esta relación…",
+      "fields": [
+        {
+          "key": "x-vivarium-between",
+          "label": "Entre",
+          "hint": "Las raíces que forman la relación",
+          "structured": true,
+          "editable": true,
+          "references": ["root"]
+        },
+        {
+          "key": "x-vivarium-label",
+          "label": "Etiqueta",
+          "hint": "Cómo se tratan"
         },
         {
           "key": "sources",
@@ -320,42 +367,12 @@
       ]
     },
     {
-      "id": "Relationship",
-      "relation": true,
-      "label": "Relación",
-      "plural": "Relaciones",
-      "icon": "link-2",
-      "folder": "relationships",
-      "proseHint": "Escribe lo que importa de esta relación…",
-      "fields": [
-        {
-          "key": "x-vivarium-between",
-          "label": "Entre",
-          "hint": "Las raíces que forman la relación",
-          "structured": true,
-          "editable": true,
-          "references": ["root"]
-        },
-        {
-          "key": "x-vivarium-label",
-          "label": "Etiqueta",
-          "hint": "Cómo se tratan"
-        },
-        {
-          "key": "sources",
-          "label": "Fuente",
-          "hint": "De dónde sale este dato",
-          "structured": true,
-          "columns": ["resource"]
-        }
-      ]
-    },
-    {
       "id": "Secret",
       "mapStyle": "shaded",
       "label": "Secreto",
       "plural": "Secretos",
-      "icon": "lock",
+      "icon": "key-round",
+      "avatar": "key-round",
       "folder": "secrets",
       "proseHint": "Escribe lo que importa de este secreto…",
       "fields": [
@@ -377,34 +394,6 @@
           "structured": true,
           "editable": true,
           "references": ["root"]
-        },
-        {
-          "key": "sources",
-          "label": "Fuente",
-          "hint": "De dónde sale este dato",
-          "structured": true,
-          "columns": ["resource"]
-        }
-      ]
-    },
-    {
-      "id": "Event",
-      "mapHidden": true,
-      "label": "Evento",
-      "plural": "Eventos",
-      "icon": "calendar",
-      "folder": "events",
-      "proseHint": "Escribe lo que importa de este evento…",
-      "fields": [
-        {
-          "key": "x-vivarium-when",
-          "label": "Cuándo",
-          "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»"
-        },
-        {
-          "key": "x-vivarium-where",
-          "label": "Dónde",
-          "hint": "Dónde ocurre"
         },
         {
           "key": "sources",
@@ -483,6 +472,34 @@
       ]
     },
     {
+      "id": "Event",
+      "mapHidden": true,
+      "label": "Evento",
+      "plural": "Eventos",
+      "icon": "calendar",
+      "folder": "events",
+      "proseHint": "Escribe lo que importa de este evento…",
+      "fields": [
+        {
+          "key": "x-vivarium-when",
+          "label": "Cuándo",
+          "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»"
+        },
+        {
+          "key": "x-vivarium-where",
+          "label": "Dónde",
+          "hint": "Dónde ocurre"
+        },
+        {
+          "key": "sources",
+          "label": "Fuente",
+          "hint": "De dónde sale este dato",
+          "structured": true,
+          "columns": ["resource"]
+        }
+      ]
+    },
+    {
       "notebook": true,
       "id": "Decision",
       "mapHidden": true,
@@ -545,6 +562,8 @@
     "proposalWords": ["propuesta", "por confirmar", "previsto", "pendiente de confirmar"],
     "proposalState": "propuesta",
     "knowledgeSections": ["Quién sabe qué"],
+    "knownColumns": ["Lo saben", "Quién lo sabe", "Saben", "Sabe"],
+    "unknownColumns": ["No lo saben", "Quién no lo sabe", "No saben", "Ignoran", "No sabe"],
     "decidedSections": ["Reglas ya decididas", "Reglas decididas"],
     "guideWords": ["guia", "guía", "readme", "estado"],
     "bibleHints": [
@@ -569,6 +588,8 @@
     "learningsWords": ["aprendizaje", "learnings", "preferencias", "correcciones", "lecciones"],
     "sceneKinds": ["intimidad", "pelea", "víspera", "conversación", "descripción", "cierre"],
     "practiceNowSections": ["Qué practicar", "Dónde estás"],
+    "practiceNextColumns": ["Qué sigue", "Siguiente", "Next"],
+    "practiceNoted": "Anotado el {date}",
     "retired": {
       "files": [".continuidad/retirado.yml", ".continuidad/retirado.yaml", "retirado.yml", "retirado.yaml"],
       "phraseKeys": ["frase", "frases", "retirado", "retirada", "texto", "patron", "patrón", "phrase", "phrases", "text", "pattern"],

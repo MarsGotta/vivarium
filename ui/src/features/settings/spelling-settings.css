@@ -41,8 +41,22 @@ h2 {
   font-size: var(--vv-text-ui);
 }
 
+/* The field takes the panel's whole width, as the board draws it. */
+form {
+  display: flex;
+  flex-direction: column;
+}
+
+/* «Reglas de norma» and its line read as one heading, with the rules below. */
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+}
+
 h3 {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: var(--vv-text-ui);
   font-weight: 600;
 }

@@ -1,63 +1,33 @@
 <div class="check-head">
   <ki-icon name="spell-check" class="head-glyph" aria-hidden="true" />
-  <span class="head-title">{{ copy.heading }}</span>
+  <h2 class="head-title">{{ copy.heading }}</h2>
   <ki-icon-button variant="quaternary" size="xs" [label]="copy.close" class="head-close" (click)="close()">
     <ki-icon name="x" />
   </ki-icon-button>
 </div>
 <div class="check-body">
-  <section class="vv-phase">
-    <div class="vv-phase-h"><span class="vv-phase-n"><ki-icon name="check" class="phase-glyph" aria-hidden="true" /></span>{{ copy.step }}<span class="vv-meta phase-done">{{ copy.done }}</span></div>
-    <vv-unknown-name-cards />
-    <vv-retired-cards />
-    @if (spellingLine(); as spellingText) {
-      <div class="norm-row">
-        <span>{{ spellingText }}</span>
-        <ki-button variant="ghost" size="xs" (click)="goToSpelling()">{{ copy.goToSpelling }}</ki-button>
-      </div>
-    }
-    <div class="norm-row">
-      <span>{{ line() }}</span>
-      @if (count() > 0) {
-        <ki-button variant="ghost" size="xs" (click)="fix()">{{ fixText() }}</ki-button>
-      }
-    </div>
-    <vv-craft-card [craft]="craft()" />
-    <vv-story-warning-cards />
-    <vv-story-warnings />
-  </section>
-  @if (consistency.result(); as run) {
-    @if (run.provider || consistencyNotice()) {
-      <section class="vv-phase">
-        <div class="vv-phase-h"><span class="vv-phase-n continuity-step">2</span>{{ consistencyCopy.heading }}<span class="vv-meta phase-done">{{ consistency.provider() }}</span></div>
-        @if (consistency.busy() && run.provider) {
-          <ki-progress indeterminate [label]="consistencyCopy.reading" />
-        }
-        <vv-same-model-notice />
-        @if (consistencyNotice(); as notice) {
-          <span class="vv-meta" role="status">{{ notice }}</span>
-        } @else if (run.stage === 'done' && !run.commentsByLens[0] && !findings().length) {
-          <span class="vv-meta" role="status">{{ consistencyCopy.clear }}</span>
-        }
-        @for (finding of findings(); track finding.id) {
-          <vv-consistency-finding [item]="finding" />
-        }
-      </section>
-    }
+  <vv-check-sin-ia />
+  @if (craft()) {
+    <section class="vv-sec" aria-label="{{ copy.craft }}">
+      <vv-craft-card [craft]="craft()" />
+    </section>
   }
+  @if (consistencyShown()) {
+    <vv-check-consistency [findings]="findings()" />
+  }
+
   @if (copyeditShown()) {
     <vv-copyedit-phase />
   }
   <vv-presence-check framed [scope]="presenceScope()" />
 </div>
-@if (publishable()) {
-  <div class="check-end">
+<div class="check-end">
+  @if (publishable() && summary().length) {
     <div class="end-summary">
       @for (badge of summary(); track badge.text) {
         <ki-badge size="sm" [tone]="badge.tone">{{ badge.text }}</ki-badge>
       }
     </div>
-    <span class="vv-meta" [hidden]="!markable()">{{ copy.nothingBlocks }}</span>
-    <ki-button variant="primary" size="sm" [hidden]="!markable()" (click)="markPublished()">{{ copy.markInPanel }}</ki-button>
-  </div>
-}
+  }
+  <span class="vv-meta">{{ copy.nothingBlocks }}</span>
+</div>

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { mentionSpace, openMentionBranch } from '../support/mentions.mjs';
 import { removeSpace } from '../support/space.mjs';
-import { eventually, openWork, page, waitForLibrary } from '../support/ui.mjs';
+import { eventually, openWork, page, waitForLibrary, openView } from '../support/ui.mjs';
 
 const backButtons = (browser) => browser.execute(() => [...document.querySelectorAll('ki-icon-button[label="Atrás"]')].filter((button) => button.getClientRects().length).length);
 const crumb = (browser) => browser.execute(() => document.querySelector('header .trail .crumb')?.textContent.trim() ?? null);
@@ -30,9 +30,9 @@ test('polish-5 · «Atrás» walks back through the views and the parts, ⌘[ do
     assert.deepEqual(place, { before: true, tip: 'Atrás (⌘[)' });
     assert.equal((await page(browser, 'editor')).title, 'Parte (II)');
 
-    await page(browser, 'click', 'Mapa', 'titleBar');
+    await openView(browser, 'Mapa');
     await eventually(() => crumb(browser), (text) => text?.startsWith('Mapa'), { message: 'the map' });
-    await page(browser, 'click', 'Métricas', 'titleBar');
+    await openView(browser, 'Métricas');
     await eventually(() => crumb(browser), (text) => text?.startsWith('Métricas'), { message: 'the metrics' });
     await page(browser, 'click', 'Atrás', 'titleBar');
     await eventually(() => crumb(browser), (text) => text?.startsWith('Mapa'), { message: 'back to the map' });

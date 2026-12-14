@@ -20,6 +20,13 @@ interface Notice {
   readonly copied: boolean;
 }
 
+/** An entry of the «⋯» of a part, or the line between its two groups. */
+interface MoreItem {
+  readonly value: string;
+  readonly label: string;
+  readonly shortcut: string | undefined;
+}
+
 const NOTICE_MS = 5000;
 
 /** The title-bar cycle actions and the notice shown after copying a branch for publication. */
@@ -39,7 +46,7 @@ export class CycleActions {
   protected readonly store = inject(WorkStore);
   private readonly comments = inject(CommentsStore);
   private readonly listen = inject(ListenStore);
-  private readonly norm = inject(NormStore);
+  protected readonly norm = inject(NormStore);
   protected readonly drafts = inject(DraftStore);
   protected readonly draftsCopy = es.drafts;
   protected readonly consistency = inject(ConsistencyStore);
@@ -54,6 +61,8 @@ export class CycleActions {
 
   readonly cycleClose = output<void>();
   readonly closingCycle = input(false);
+  /** Whether the actions of a part belong to what is open: a view, a root or the notebook has none. */
+  readonly active = input(true);
   readonly busy = input(false);
   readonly returnToEditor = output<void>();
   protected readonly closeCopy = es.cycleClose;
@@ -72,14 +81,53 @@ export class CycleActions {
     const view = this.branch();
     return view !== null && view.status !== 'published';
   });
+  /** Whether the open branch is one of the work's documents (Semilla, Tono, Escaleta, Dónde estamos): they have no actions of a part. */
+  private readonly isDocument = computed(() => {
+    const id = this.store.current()?.id;
+    return id !== undefined && (this.store.work()?.documents ?? []).some((document) => document.id === id);
+  });
+  /** Whether the group of actions is drawn: a branch is open and it is not a document of the work. */
+  protected readonly shown = computed(() => this.active() && this.store.current() !== null && !this.isDocument());
+  /** Whether the open part is published: it offers to copy it for publishing and nothing else of the cycle. */
+  protected readonly published = computed(() => !this.closingCycle() && this.branch() !== null && this.store.current()?.status === 'published');
   /** The group's name, as BarraTitulo.dc.html draws it, with the open branch's own level. */
   protected readonly groupLabel = computed(() => {
     const view = this.store.current();
     return view ? this.groupName(view) : null;
   });
-  /** The work's outline, when its file exists. */
-  protected readonly outline = computed(() => this.store.work()?.documents.find((document) => document.kind === 'outline') ?? null);
+  /** «Nueva escena», which the editor of the open part offers: it is an action of the text, so it lives in the «⋯». */
+  protected readonly canScene = computed(() => this.shell.can('scene'));
+  protected readonly scenesCopy = es.scenes;
+  /**
+   * The «⋯» of a part (MenusEscribir, «Más acciones del ciclo»): actions only, never a destination (R74 of the design
+   * review), starting with what changes the part's state. A published part leaves out the copy, which its bar
+   * already offers.
+   */
+  protected readonly moreItems = computed<readonly MoreItem[]>(() => {
+    const items: MoreItem[] = [];
+    const add = (value: string, label: string, shortcut?: string): void => void items.push({ value, label, shortcut });
+    const state = this.stateLabel();
+    if (state) add('state', state);
+    if (!this.closingCycle()) add('close', this.closeCopy.action);
+    if (this.canName()) add('named', this.copy.named, this.copy.namedShortcut);
+    if (!this.published()) add('copy', this.copy.copy, this.copy.shortcut);
+    const versions = this.store.keepsVersions();
+    if (versions || this.canScene()) add('divider', '');
+    if (versions) add('versions', this.copy.versions);
+    if (this.canScene()) add('scene', this.scenesCopy.newScene);
+    return items;
+  });
   protected readonly notice = signal<Notice | null>(null);
+  /** With no AI connected, «Revisar» and «Borrador» wait for one and say how to connect it (E05), as the row's menu does. */
+  protected readonly noAi = computed(() => (this.review.connections.connected() ? null : es.branchMenu.needsAi));
+
+  /** What «⋯» offers for the part's state, in full words: «Aprobar…» a draft, «Programar…» an approved part, «Cambiar la programación…». */
+  protected readonly stateLabel = computed(() => {
+    if (!this.shell.can('state')) return null;
+    const status = this.store.current()?.status;
+    const control = es.control;
+    return status === 'approved' ? control.schedule : status === 'scheduled' ? control.scheduled : status === 'draft' ? control.approve : null;
+  });
 
   /** Whether a named version can be saved of the open branch: it has a place for versions and it is not a version being read. */
   protected readonly canName = computed(() => this.branch() !== null && this.store.keepsVersions() && !this.store.reading());
@@ -149,14 +197,12 @@ export class CycleActions {
   /** What the "…" menu chose. */
   protected selected(event: Event): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
-    if (value === 'close') this.openClose();
+    if (value === 'state') this.shell.run('state');
+    else if (value === 'close') this.openClose();
     else if (value === 'named') this.openNamed();
     else if (value === 'copy') void this.choose();
     else if (value === 'versions') this.comments.tab.set('versiones');
-    else if (value === 'outline') {
-      const document = this.outline();
-      if (document) void this.store.openBranch(document.id);
-    }
+    else if (value === 'scene') this.shell.run('scene');
   }
 
   protected closeMenu(): void {

@@ -13,9 +13,10 @@ const rows = (browser) => browser.execute(() => [...document.querySelectorAll('.
 const role = 'textarea[aria-label="Papel"]';
 
 test('roots-1 · roots are grouped in kit order and search matches names and aliases', () => inRoots(async (browser) => {
-  const groups = await browser.execute(() => [...document.querySelectorAll('.root-group .vv-eyebrow')].map((group) => group.textContent.trim()));
-  assert.deepEqual(groups, ['Personajes', 'Lugares', 'Objetos', 'Relaciones', 'Secretos']);
-  assert.deepEqual(await rows(browser), ['Iris Calloway', 'Nora Vance', 'El puerto', 'La nota', 'unreadable', 'Nora e Iris', 'Las cartas']);
+  const groups = await browser.execute(() => [...document.querySelectorAll('.root-group .group-name')].map((group) => group.textContent.trim()));
+  // Corrected for R58 of the design review: the kit lists its root types in the order PropLateral draws them.
+  assert.deepEqual(groups, ['Personajes', 'Relaciones', 'Lugares', 'Objetos', 'Secretos']);
+  assert.deepEqual(await rows(browser), ['Iris Calloway', 'Nora Vance', 'Nora e Iris', 'El puerto', 'La nota', 'unreadable', 'Las cartas']);
   const search = 'ki-input[label="Buscar raíces"]';
   await editInput(browser, search, 'pap');
   await eventually(() => rows(browser), (names) => names.join() === 'La nota', { message: 'a match by alias' });
@@ -24,13 +25,23 @@ test('roots-1 · roots are grouped in kit order and search matches names and ali
 }));
 
 test('roots-2 · a root opens with its kit fields above its free text', () => inRoots(async (browser) => {
-  await openRoot(browser, 'Nora e Iris');
-  const card = await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('Guardan el mismo recuerdo.'), {
+  await openRoot(browser, 'Nora Vance');
+  const card = await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('Miró el agua.'), {
     message: 'the root prose below its card',
   });
-  for (const value of ['Relación', 'Nora e Iris', 'Ellas dos', 'Firme', 'Entre', 'Nora Vance · Iris Calloway', 'Etiqueta', 'Guardan el mismo recuerdo.']) assert.ok(card.includes(value), value);
-  assert.ok(card.indexOf('Etiqueta') < card.indexOf('Guardan el mismo recuerdo.'));
-  assert.equal(await browser.execute(() => document.querySelector('textarea[aria-label="Etiqueta"]').value), 'La marea entre ellas');
+  for (const value of ['Personaje', 'Nora Vance', 'Nora', 'Firme', 'Papel', 'Miró el agua.']) assert.ok(card.includes(value), value);
+  assert.ok(card.indexOf('Papel') < card.indexOf('Miró el agua.'));
+  assert.equal(await browser.execute(() => document.querySelector('textarea[aria-label="Papel"]').value), 'Vigila el puerto');
+  // A relationship (PropRelacion, fix pass R24 and R70) draws its fields as the page itself: its two people joined by a line with
+  // its label, its other names under them and its text below, with no card.
+  await openRoot(browser, 'Nora e Iris');
+  // The two people are drawn once the engine has read who the relationship joins.
+  const relation = await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('Guardan el mismo recuerdo.') && value.includes('La marea entre ellas'), {
+    message: 'the relation prose below its people',
+  });
+  for (const value of ['Relación', 'Firme', 'Nora', 'Iris', 'La marea entre ellas', 'Ellas dos', 'Guardan el mismo recuerdo.']) assert.ok(relation.includes(value), value);
+  assert.ok(relation.indexOf('La marea entre ellas') < relation.indexOf('Guardan el mismo recuerdo.'));
+  assert.equal(await browser.execute(() => document.querySelector('vv-root-pane dl.vv-fields')), null, 'no card on a relationship');
 }));
 
 test('roots-3 · the two-second store save preserves every byte outside the edit', () => inRoots(async (browser, space) => {
@@ -112,33 +123,37 @@ test('roots-3 · switching between rows with the same value saves only the edite
   assert.equal(text(space, file), before.replace('always # first', `"${since}" # first`));
 }));
 
+// A relationship's members are no longer a row of a card (PropRelacion, fix pass R70), so the structured list edited first is the
+// secret's «Quién no»; the scenario is the same: a pause saves it, opening another root and closing the work flush it.
 test('roots-3 · structured edits save after a pause and flush on navigation and close', () => inRoots(async (browser, space) => {
-  const relationship = `${ROOTS}/relationships/nora-iris.md`;
   const secret = `${ROOTS}/secrets/letters.md`;
   const search = 'ki-input[label="Buscar raíces"]';
-  await editInput(browser, search, 'ellas dos');
-  await openRoot(browser, 'Nora e Iris');
-  const before = text(space, relationship);
-  const place = '/roots/places/harbour.md';
-  const member = '.record-form input[name="0"]';
-  await page(browser, 'click', 'Editar Nora Vance', 'editor');
-  const started = Date.now();
-  await editInput(browser, member, place);
-  assert.equal(text(space, relationship), before, 'typing does not write immediately');
-  const saved = before.replace('../characters/nora-vance.md', `"${place}"`);
-  await eventually(() => text(space, relationship), (source) => source === saved, { message: 'the structured cell saves while the editor is open' });
-  assert.ok(Date.now() - started >= 1700);
-
-  await editInput(browser, member, '/roots/characters/nora-vance.md');
   await editInput(browser, search, 'cartas');
   await openRoot(browser, 'Las cartas');
-  assert.equal(text(space, relationship), saved.replace(place, '/roots/characters/nora-vance.md'));
+  const before = text(space, secret);
+  const place = '/roots/places/harbour.md';
+  const member = '.record-form input[name="0"]';
+  await page(browser, 'click', 'Editar Iris Calloway', 'editor');
+  const started = Date.now();
+  await editInput(browser, member, place);
+  assert.equal(text(space, secret), before, 'typing does not write immediately');
+  const saved = before.replace('[../characters/iris-calloway.md]', `["${place}"]`);
+  await eventually(() => text(space, secret), (source) => source === saved, { message: 'the structured cell saves while the editor is open' });
+  assert.ok(Date.now() - started >= 1700);
 
-  const letters = text(space, secret);
+  const back = '../characters/iris-calloway.md';
+  await editInput(browser, member, back);
+  await editInput(browser, search, 'nora');
+  await openRoot(browser, 'Nora Vance');
+  const flushed = saved.replace(place, back);
+  assert.equal(text(space, secret), flushed, 'opening another root flushes the change');
+
+  await editInput(browser, search, 'cartas');
+  await openRoot(browser, 'Las cartas');
   await page(browser, 'click', 'Editar Nora Vance', 'editor');
   await editInput(browser, '.record-form input[name="1"]', 'always');
   await closeWork(browser);
-  assert.equal(text(space, secret), letters.replace(/    since: .*/, '    since: "always"'));
+  assert.equal(text(space, secret), flushed.replace(/    since: .*/, '    since: "always"'));
 }));
 
 test('roots-4 · a named Place opens as an OKF draft created by the author', () => inRoots(async (browser, space) => {
@@ -195,12 +210,17 @@ test('roots-6 · a marked malformed root opens read-only without any write', () 
 test('roots-7 · the navigator, card and new-root step show the available actions', () => inRoots(async (browser) => {
   await openRoot(browser, 'Nora Vance');
   const card = await page(browser, 'shownText', 'editor');
-  assert.match(card, /Añadir alias/);
+  // Fix pass R69: the head offers «+ Alias» once; its accessible name still says what it does.
+  assert.match(card, /\bAlias\b/);
+  assert.ok((await page(browser, 'find', 'Añadir alias', 'editor')).length > 0);
   // mentions-5 now provides the Mentions section. roots-7 still hides the pending root features.
   // Owner decision of 2026-12-11: a drawn part is shown whenever the app already has what it needs. The map and the chat exist,
   // so the root card offers both; Enlaces and Historial appear when the map draws a line or the file has versions.
-  assert.match(card, /Abrir en el mapa/);
-  assert.match(card, /Preguntar a la IA/);
+  // Shell round: the bar of a root carries both actions, and the card no longer repeats them.
+  assert.doesNotMatch(card, /Abrir en el mapa|Preguntar a la IA/);
+  const bar = await page(browser, 'shownText', 'titleBar');
+  assert.match(bar, /Ver en el mapa/);
+  assert.match(bar, /Preguntar a la IA/);
   await choosePlace(browser);
   const step = await page(browser, 'shownText', 'editor');
   assert.match(step, /plantilla de Narrativa larga/);
@@ -219,11 +239,11 @@ test('roots-7 · the root card opens its place on the map and asks the AI with t
     await openWork(browser);
     await page(browser, 'click', 'Raíces', 'navigator');
     await openRoot(browser, 'Nora Vance');
-    await browser.execute(() => [...document.querySelectorAll('vv-root-pane ki-button')].find((button) => button.textContent.includes('Preguntar a la IA')).click());
+    await page(browser, 'click', 'Preguntar a la IA', 'titleBar');
     const composer = await eventually(() => browser.execute(() => document.querySelector('vv-chat-composer ki-prompt-input')?.value ?? null),
       (value) => value?.startsWith('Sobre «Nora Vance»'), { message: 'the composer to name the root' });
     assert.equal(composer, 'Sobre «Nora Vance»: ');
-    await browser.execute(() => [...document.querySelectorAll('vv-root-pane ki-button')].find((button) => button.textContent.includes('Abrir en el mapa')).click());
+    await page(browser, 'click', 'Ver en el mapa', 'titleBar');
     await eventually(() => browser.execute(() => document.querySelector('vv-map .vv-node button.selected')?.textContent.trim() ?? null),
       (name) => name === 'Nora Vance', { message: 'the map to open with Nora Vance selected' });
   } finally {
@@ -238,9 +258,9 @@ test('roots-7 · the root card opens its place on the map and asks the AI with t
 
 test('roots-7 · the root card lists the lines the map draws to it and its context menu offers the map and the AI', () => inRoots(async (browser) => {
   await openRoot(browser, 'Nora Vance');
-  const aside = await eventually(() => browser.execute(() => document.querySelector('vv-root-aside')?.innerText ?? ''),
-    (text) => text.includes('Enlaces'), { message: 'the links of the root' });
-  assert.match(aside, /Sale de|Llega a/);
+  const aside = await eventually(() => browser.execute(() => document.querySelector('vv-root-connections')?.innerText ?? ''),
+    (text) => /Enlaces|Relaciones/i.test(text), { message: 'the connections of the root' });
+  assert.match(aside, /Nora e Iris|Las cartas|Iris/);
   await browser.execute(() => [...document.querySelectorAll('.root-row')].find((item) => item.textContent.trim() === 'Nora Vance')
     .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
   const menu = await eventually(() => browser.execute(() => document.querySelector('.root-context')?.innerText ?? ''),

@@ -17,18 +17,20 @@ import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, docTexts, knownIdsOf, toDocJs
 import { joinDictation } from '../rules/dictation';
 import { tidyRanges } from '../rules/quote';
 import { newBlockId } from '../rules/ids';
-import { DRAFT_SLOT, DraftSlot, draftWidget } from './draft-slot';
+import { DRAFT_SLOT, DraftSlot, afterBlockWidget, draftWidget } from './draft-slot';
+import { type CanonRunOptions, CanonRuns } from './canon-runs';
 import { CHAT_SELECTION, ChatSelection } from './chat-selection';
 import { blockwise } from './blockwise';
 import { ENGINE_BLOCKS, FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 import { BlockKeys } from './block-keys';
 import { richExtensions } from './rich-nodes';
 import { VerseMode } from './verse';
-import { SlashMenu } from './slash-menu';
+import { NoteMarks } from './note-marks';
+import { SlashMenu, type SlashOptions } from './slash-menu';
 import { TableTools } from './table-tools';
 import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
 import { OUTLINE_KEY, OutlineMarks, type BlockLink, outlineDecorations, textBlocks, type TextBlock } from './outline-marks';
-import { MENTION_KEY, MentionMarks, type MentionGroup, mentionDecoration, mentionDecorations, mentionParagraphs } from './mention-marks';
+import { MENTION_KEY, MentionMarks, type MentionGroup, mentionBlocks, mentionDecoration, mentionDecorations, mentionParagraphs } from './mention-marks';
 import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-marks';
 import { closeHistory, undoDepth } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
@@ -57,6 +59,13 @@ export interface ProseEditorOptions {
   newScene?: () => void;
   /** Whether the part shown holds scenes: its scene break is a rule, so the «/» menu does not offer a second one. */
   hasScenes?: () => boolean;
+  /**
+   * What the «/» menu offers beyond the blocks: whether the text is a part's prose (PropEstados: text, quote, scene, comment and
+   * a draft) rather than a document (every block), what comments a line, and the draft asked for here with whether it can be.
+   */
+  slash?: { prose: () => boolean; comment?: () => void; draft?: { run: () => void; can: () => boolean } };
+  /** A document that keeps dated notes: a paragraph all in italics is drawn as a note, in the third ink. */
+  notes?: boolean;
   /** Undoes or redoes a scene the editor's history knows nothing of; whether there was one. */
   sceneHistory?: (redo: boolean, depth: number) => boolean;
   spelling?: {
@@ -64,11 +73,29 @@ export interface ProseEditorOptions {
     edited: (loaded?: boolean) => void;
   };
   mentionsChanged?: () => void;
+  /** A root's page: how a run of links to the canon's scenes is said in one line, and what the line opens. */
+  canonRuns?: CanonRunOptions;
   listen?: {
     reset: () => void;
     edited: () => void;
     jump: (position: number, fixedOffset?: number) => void;
     viewport: () => { scroller: HTMLElement; player: Element | null };
+  };
+}
+
+/** The «/» menu's options from what the screen that holds the editor says of its text. */
+function slashOptions(options: ProseEditorOptions): Partial<SlashOptions> {
+  const { slash } = options;
+  return {
+    scene: options.newScene ?? (() => undefined),
+    context: () => ({
+      scenes: options.hasScenes?.() ?? false,
+      prose: slash?.prose() ?? false,
+      comment: Boolean(slash?.comment),
+      draft: slash?.draft ? slash.draft.can() : null,
+    }),
+    comment: slash?.comment ?? (() => undefined),
+    draft: slash?.draft?.run ?? (() => undefined),
   };
 }
 
@@ -129,7 +156,7 @@ export class ProseEditor {
       UndoRedo,
       VerseMode,
       BlockKeys.configure({ removeBreak: options.removeScene ?? (() => undefined), sceneHistory: options.sceneHistory ?? (() => false) }),
-      SlashMenu.configure({ scene: options.newScene ?? (() => undefined), scenes: options.hasScenes ?? (() => false) }),
+      SlashMenu.configure(slashOptions(options)),
       TableTools,
       UniqueBlockIds,
       KeepFixedBlocks,
@@ -137,10 +164,12 @@ export class ProseEditor {
       UnknownNameMarks,
       ...(spelling ? [SpellingMarks.configure({ open: spelling.open })] : []),
       ...(options.mentionsChanged ? [MentionMarks] : []),
+      ...(options.notes ? [NoteMarks] : []),
       OutlineMarks,
       ...(listen ? [ListenMarks.configure({ jump: listen.jump })] : []),
       ChatSelection,
       DraftSlot,
+      ...(options.canonRuns ? [CanonRuns.configure({ run: options.canonRuns })] : []),
       CommentMarks.configure({ select: options.onComment }),
       Placeholder.configure({ placeholder: options.placeholder }),
     ];
@@ -159,6 +188,11 @@ export class ProseEditor {
 
   mentionParagraphs(): MentionParagraph[] {
     return mentionParagraphs(this.editor.state.doc);
+  }
+
+  /** The paragraphs and the lists, whose names the text marks. */
+  mentionBlocks(): MentionParagraph[] {
+    return mentionBlocks(this.editor.state.doc);
   }
 
   mentionDraft(branchId: string, revision: string): MentionDraft {
@@ -356,6 +390,12 @@ export class ProseEditor {
   showDraft(element: HTMLElement | null, cursor: DraftCursor | null, stale = false): void {
     const { state, view } = this.editor;
     view.dispatch(state.tr.setMeta(DRAFT_SLOT, draftWidget(state.doc, element, cursor, stale)));
+  }
+
+  /** Puts a section of the page right after a block of the text (a relationship's scenes after its drawing); it is never saved. */
+  showAfter(element: HTMLElement, blockId: string | null): void {
+    const { state, view } = this.editor;
+    view.dispatch(state.tr.setMeta(DRAFT_SLOT, afterBlockWidget(state.doc, element, blockId)));
   }
 
   /** The blocks as the engine saves them. */

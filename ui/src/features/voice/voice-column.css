@@ -135,3 +135,42 @@ h2 {
   line-height: var(--vv-s5);
   color: var(--vv-ink-2);
 }
+
+/* fix pass: write — the bold opening words of a trait keep their bold; a line of the log written by hand reads in three lines at most. */
+.trait strong {
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+/* The day stays on one line, as short as it is written («13 dic»): 64 points, more only for a longer day the author wrote. */
+.log-row {
+  grid-template-columns: minmax(64px, max-content) minmax(0, 1fr);
+}
+
+.log-row > :first-child {
+  white-space: nowrap;
+}
+
+/* A long entry is its first sentence, whole, as a quiet button that opens the rest where it is (T25). */
+.log-more {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.log-more[aria-expanded="false"]::after {
+  /* A no-break space, so the mark never sits alone on a line. */
+  content: '\00a0…';
+  color: var(--vv-moss);
+}
+
+.log-more:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

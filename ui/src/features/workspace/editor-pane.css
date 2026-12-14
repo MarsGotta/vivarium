@@ -21,9 +21,9 @@
 .column {
   max-width: var(--vv-text-measure, 640px);
   margin: 0 auto;
-  /* The row above is 48 tall, so the title starts 56 below the top, as writing-19 says (SinIA draws 56; Main, 52). */
+  /* The title starts 36 below the top, as PropEscribir draws it. */
   /* The text ends here: at most a quarter of the window of air below the last line, never an empty screen. */
-  padding: 8px 0 min(96px, 25vh);
+  padding: 36px 0 min(96px, 25vh);
 }
 
 .top {
@@ -36,25 +36,32 @@
 
 .heading {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+  flex-direction: column;
+  gap: 8px;
   margin-bottom: 28px;
+}
+
+/* The title, with the two actions of the page at its far side. */
+.title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title-row vv-editable-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.title-row .actions {
+  flex: none;
+  padding-top: 4px;
 }
 
 /* The document's own first heading is its title: the row keeps its chips and sits close above it. */
 .heading.bare {
   margin-bottom: 8px;
-}
-
-/* In a column too narrow for the whole row, what follows the title moves under it as a unit: no word of a
-   control or of the reading time breaks in two, and the title keeps its own line when it is long. */
-.heading > * {
-  white-space: nowrap;
-}
-
-.heading [popover] {
-  white-space: normal;
 }
 
 /* While the resume is on screen the editor sits as Retomar draws it: 28 points of air above, a column 40

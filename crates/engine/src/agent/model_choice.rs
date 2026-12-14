@@ -9,9 +9,10 @@ use serde_json::{Map, Value};
 
 use super::layers::{FOLDER, Layers};
 use super::memory::AgentLayer;
-use super::models::{Duty, DutyRoute, Effort, Routing, duty_routes};
+use super::models::{Duty, DutyRoute, Effort, RawModels, Routing, duty_routes, word};
 use super::settings::{self, Settings};
 use crate::error::EngineError;
+use crate::settings::Model;
 use crate::store::{self, Directory, Store};
 
 /// The settings one layer holds, or nothing when it has none or it is not used.
@@ -31,12 +32,16 @@ pub(crate) fn routing(layers: &Layers) -> Routing {
         })
 }
 
-/// What Settings shows: the space's own choices over the defaults, task by task.
-pub(crate) fn space_routes(layers: &Layers) -> Vec<DutyRoute> {
-    let space = layer_settings(layers, AgentLayer::Space)
+/// The `models` block of the space's own file: nothing when it has none or it is not used.
+pub(crate) fn space_models(layers: &Layers) -> RawModels {
+    layer_settings(layers, AgentLayer::Space)
         .map(|settings| settings.models().clone())
-        .unwrap_or_default();
-    duty_routes(&space)
+        .unwrap_or_default()
+}
+
+/// What Settings shows: the space's own choices over the defaults, task by task, with who may run each.
+pub(crate) fn space_routes(layers: &Layers, codex_connected: bool) -> Vec<DutyRoute> {
+    duty_routes(&space_models(layers), codex_connected)
 }
 
 fn invalid(why: &str) -> EngineError {
@@ -61,6 +66,15 @@ fn held_data(held: Option<&[u8]>) -> Result<Map<String, Value>, EngineError> {
     }
 }
 
+/// The `models` block of the file's data, made when it has none.
+fn models_of(data: &mut Map<String, Value>) -> Result<&mut Map<String, Value>, EngineError> {
+    data.entry("version").or_insert(Value::from(1));
+    data.entry("models")
+        .or_insert_with(|| Value::Object(Map::new()))
+        .as_object_mut()
+        .ok_or_else(|| invalid("the models of the settings are not valid"))
+}
+
 /// The route of one duty in the file's data with the model and the effort the author picked. A choice of
 /// nothing takes the key away, so the default speaks; the fallback she wrote by hand stays.
 fn set_route(
@@ -68,12 +82,7 @@ fn set_route(
     duty: Duty,
     (model, effort): (Option<&str>, Option<Effort>),
 ) -> Result<(), EngineError> {
-    data.entry("version").or_insert(Value::from(1));
-    let models = data
-        .entry("models")
-        .or_insert_with(|| Value::Object(Map::new()))
-        .as_object_mut()
-        .ok_or_else(|| invalid("the models of the settings are not valid"))?;
+    let models = models_of(data)?;
     let mut route = match models.remove(duty.key()) {
         Some(Value::Object(route)) => route,
         Some(Value::String(name)) => Map::from_iter([("model".to_owned(), Value::String(name))]),
@@ -99,16 +108,26 @@ fn set_route(
     Ok(())
 }
 
-/// The text the settings file will hold once the author's choice for a duty is in it. It is checked as
-/// settings again before it goes anywhere.
-fn rendered(
-    held: Option<&[u8]>,
-    duty: Duty,
-    choice: (Option<&str>, Option<Effort>),
-) -> Result<String, EngineError> {
-    let mut data = held_data(held)?;
-    set_route(&mut data, duty, choice)?;
-    let mut text = serde_json::to_string_pretty(&data).map_err(io::Error::other)?;
+/// The route of one duty with a model named where it names none: a route that already names one keeps it,
+/// and its effort and fallback stay.
+fn name_model(data: &mut Map<String, Value>, duty: Duty, name: &str) -> Result<(), EngineError> {
+    let models = models_of(data)?;
+    match models.get_mut(duty.key()) {
+        None => {
+            let route = Map::from_iter([("model".to_owned(), Value::from(name))]);
+            models.insert(duty.key().to_owned(), Value::Object(route));
+        }
+        Some(Value::Object(route)) => {
+            route.entry("model").or_insert(Value::from(name));
+        }
+        Some(_) => {}
+    }
+    Ok(())
+}
+
+/// The text the file will hold with its data: checked as settings again before it goes anywhere.
+fn written(data: &Map<String, Value>) -> Result<String, EngineError> {
+    let mut text = serde_json::to_string_pretty(data).map_err(io::Error::other)?;
     text.push('\n');
     settings::read(&text).map_err(|_| invalid("that model is not valid"))?;
     Ok(text)
@@ -135,12 +154,11 @@ fn keep(
     }
 }
 
-/// Keeps the author's choice of model and effort for a duty in the space's `settings.json`.
-pub(crate) fn choose(
+/// Changes the space's `settings.json` through the store: its data as it is now, changed by `change`.
+fn change_space_file(
     store: &mut Store,
     layers: &Layers,
-    duty: Duty,
-    choice: (Option<&str>, Option<Effort>),
+    change: impl FnOnce(&mut Map<String, Value>) -> Result<(), EngineError>,
 ) -> Result<(), EngineError> {
     let directory = layers
         .directory(AgentLayer::Space)
@@ -151,8 +169,37 @@ pub(crate) fn choose(
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
     };
-    let text = rendered(held.as_deref(), duty, choice)?;
+    let mut data = held_data(held.as_deref())?;
+    change(&mut data)?;
+    let text = written(&data)?;
     keep(store, (directory, &relative), held, &text)
+}
+
+/// Keeps the author's choice of model and effort for a duty in the space's `settings.json`.
+pub(crate) fn choose(
+    store: &mut Store,
+    layers: &Layers,
+    duty: Duty,
+    choice: (Option<&str>, Option<Effort>),
+) -> Result<(), EngineError> {
+    change_space_file(store, layers, |data| set_route(data, duty, choice))
+}
+
+/// Puts into the space's `settings.json` who ran each task before it kept the models, where it names no
+/// model for that task yet.
+pub(crate) fn adopt(
+    store: &mut Store,
+    layers: &Layers,
+    before: &[(Duty, Model)],
+) -> Result<(), EngineError> {
+    if before.is_empty() {
+        return Ok(());
+    }
+    change_space_file(store, layers, |data| {
+        before
+            .iter()
+            .try_for_each(|(duty, model)| name_model(data, *duty, word(*model)))
+    })
 }
 
 #[cfg(test)]
@@ -230,7 +277,7 @@ mod tests {
         )?;
         let saved = std::fs::read_to_string(space.path().join(FOLDER).join("settings.json"))?;
         assert!(saved.contains(r#""close""#) && saved.contains(r#""version": 1"#));
-        let rows = space_routes(&layers);
+        let rows = space_routes(&layers, false);
         let close = rows.iter().find(|row| row.duty == Duty::Close);
         assert_eq!(
             close.map(|row| row.chosen.model.as_deref()),

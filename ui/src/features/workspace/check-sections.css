@@ -1,0 +1,32 @@
+/* The pieces the sections of the check share: a number's gap, the glyph of a row and the buttons under a row. */
+.push {
+  margin-left: auto;
+}
+
+.row-glyph {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--vv-ink-3);
+}
+
+.vv-sec-actions.indent {
+  margin: 0 0 2px 22px;
+}
+
+.nowrap {
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.nowrap + .vv-line-n {
+  margin-left: 0;
+}
+
+/* What the check finds in the text comes as cards inside the first section: while there is none, they take no room. */
+vv-unknown-name-cards,
+vv-retired-cards,
+vv-story-warning-cards,
+vv-story-warnings {
+  display: contents;
+}

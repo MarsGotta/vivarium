@@ -105,16 +105,16 @@ for (const [appearance, prefix] of MODES) {
   test(`copyedit-1 · the Corrección phase matches Comprobar in ${appearance}`, async () => {
     const board = await drawn(prefix, 'Comprobar');
     try {
-      const measure = `(section) => { const head = section.querySelector('.vv-phase-h'); const step = head.querySelector('.vv-phase-n'); const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]); return { words: section.textContent.replace(/\\s+/g, ' ').trim(), head: pick(head, ['color', 'fontSize', 'fontWeight']), step: [...pick(step, ['width', 'height', 'borderTopWidth', 'borderTopColor', 'backgroundColor', 'borderRadius'])], padding: pick(section, ['paddingTop', 'paddingLeft', 'rowGap']) }; }`;
-      const expected = await board.evaluate(`(${measure})([...document.querySelectorAll('.vv-phase')].find((section) => section.textContent.includes('Corrección')))`);
+      const measure = `(section) => { const head = section.querySelector('.vv-sec-h'); const step = head.querySelector('span'); const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]); return { words: section.textContent.replace(/\\s+/g, ' ').trim(), head: pick(head, ['color', 'fontSize', 'fontWeight']), step: pick(step, ['color', 'fontSize', 'fontWeight']), padding: pick(section, ['paddingTop', 'paddingLeft', 'rowGap']) }; }`;
+      const expected = await board.evaluate(`(${measure})([...document.querySelectorAll('.vv-sec')].find((section) => section.textContent.includes('Corrección')))`);
       await withConsistency({ appearance }, async (browser) => {
         await sizeViewport(browser, 1440, 900);
         await openPart2(browser);
         await pressComprobar(browser);
         await waitForCheck(browser, 'Puntuación fina y estilo');
         const shown = await browser.execute(`return (${measure})(document.querySelector('vv-copyedit-phase'))`);
-        // The app adds the button that starts the pass; the drawing only waits.
-        const bare = (text) => text.replace('Corregir ahora', '').replace(/\s+/g, '');
+        // The app says «después» while the pass waits (scenario copyedit-1); the drawing has the button only.
+        const bare = (text) => text.replace('Pasar la corrección', '').replace('después', '').replace(/\s+/g, '');
         assert.equal(bare(shown.words), bare(expected.words));
         assert.deepEqual({ ...shown, words: '' }, { ...expected, words: '' });
       });

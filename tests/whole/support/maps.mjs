@@ -2,7 +2,7 @@ import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchApp } from './app.mjs';
 import { git, makeSpace, removeSpace } from './space.mjs';
-import { eventually, openWork, page } from './ui.mjs';
+import { eventually, openWork, page, openView } from './ui.mjs';
 
 const episode = 'tidewater/branches/ep3-harvest-festival';
 
@@ -57,9 +57,46 @@ export function write(space, relative, header, body = '') {
   writeFileSync(file, `---\n${header}\n---\n\n${body}\n`);
 }
 
+/** Opens the map and draws everything («Todo»): the views that look around one root or one chapter have their own helpers. */
 export async function openMap(browser) {
-  await page(browser, 'click', 'Mapa', 'titleBar');
+  await openAroundMap(browser);
+  await page(browser, 'click', 'Todo', 'editor');
+  await eventually(() => browser.execute(() => document.querySelector('vv-map-controls .vv-seg [aria-pressed="true"]')?.textContent.trim()), (pressed) => pressed === 'Todo', { message: 'the whole map' });
   await eventually(() => nodes(browser), (names) => names.includes('Nora Vance'), { message: 'the general map nodes' });
+}
+
+/** Opens the map as it opens by itself: around a root. */
+export async function openAroundMap(browser) {
+  await openView(browser, 'Mapa');
+  await eventually(() => nodes(browser), (names) => names.includes('Nora Vance'), { message: 'the nodes around a root' });
+}
+
+/** The map of the chapter the author is in («Un capítulo»). */
+export async function openChapterMap(browser) {
+  await page(browser, 'click', 'Un capítulo', 'editor');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map-picker'))), Boolean, { message: 'the chapter picker' });
+}
+
+/** Presses the chip of a type of root; one the toolbar keeps in «N más» is chosen in that menu. */
+export async function toggleType(browser, name) {
+  const pressed = await browser.execute((name) => {
+    const chip = [...document.querySelectorAll('vv-map-controls .chips button.vv-chip')].find((item) => item.textContent.trim() === name);
+    chip?.click();
+    return Boolean(chip);
+  }, name);
+  if (pressed) return;
+  await browser.execute(() => document.querySelector('#map-more-types').click());
+  await eventually(() => browser.execute((name) => {
+    const menu = document.querySelector('vv-map-controls ki-menu');
+    const item = [...(menu?.querySelectorAll('ki-menu-item') ?? [])].find((row) => row.textContent.trim() === name);
+    item?.shadowRoot.querySelector('[part~=item]').click();
+    return Boolean(item);
+  }, name), Boolean, { message: `the type ${name} in the menu of more types` });
+}
+
+/** The chapter the map draws, as its chip in the toolbar says it: «Episodio 3 · Capítulo 2». */
+export function chosenChapter(browser) {
+  return browser.execute(() => document.querySelector('vv-map vv-map-picker button')?.textContent.trim() ?? '');
 }
 
 export function nodes(browser) {
@@ -77,6 +114,7 @@ export async function selectChapter(browser, chapter, parent = null) {
     row?.shadowRoot.querySelector('[part~=item]').click();
     return Boolean(row);
   }, chapter, parent), Boolean, { message: `the picker row ${chapter}` });
-  await eventually(() => page(browser, 'shownText', 'titleBar'), (title) => title.includes(chapter), { message: `the ${chapter} map` });
+  // The chapter drawn is read where PropMapa shows it, in the toolbar's chapter chip (the trail stays «Raíces / Mapa»).
+  await eventually(() => chosenChapter(browser), (shown) => shown.includes(chapter), { message: `the ${chapter} map` });
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map .graph'))), Boolean, { message: 'the chapter graph to render' });
 }

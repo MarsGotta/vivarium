@@ -42,12 +42,26 @@
   gap: 6px;
 }
 
+/* The space's folder on one line, «~» for the home folder: when it does not fit, the folders in the middle give way to an
+   ellipsis and the space's own folder stays whole. The whole path is its tooltip. */
 .path {
+  display: flex;
   min-width: 0;
-  overflow-wrap: anywhere;
+  max-width: 360px;
+  white-space: nowrap;
   font-family: var(--vv-font-mono);
   font-size: var(--vv-text-sm);
   color: var(--vv-ink-2);
+}
+
+.path-head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.path-tail {
+  flex: none;
 }
 
 .seg {
@@ -73,6 +87,12 @@
   color: var(--vv-ink);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(var(--vv-shadow-rgb), 0.12);
+}
+
+/* In dark the chosen segment is a lighter pill raised on its track, with a hairline of light, never only bold text. */
+:host-context(.vv-dark) .seg button[aria-pressed='true'] {
+  background: var(--vv-sunk-2);
+  box-shadow: 0 0 0 0.5px rgba(var(--vv-ink-rgb), 0.14), 0 1px 2px rgba(var(--vv-shadow-rgb), 0.4);
 }
 
 .line ki-button {

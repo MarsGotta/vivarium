@@ -1,5 +1,5 @@
-/* The check panel as Comprobar.dc.html draws it. Colors, sizes and type come from the tokens; the
-   phase pieces are the ones the canvas puts in its helmet. */
+/* The check panel as PropComprobar draws it: a header with its close button, then sections of 14 and 16 points, each with its own
+   line above. Colors, sizes and type come from the tokens. */
 :host {
   display: contents;
 }
@@ -8,17 +8,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 14px 12px 12px 16px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid var(--vv-line);
 }
 
 .head-glyph {
   width: 16px;
   height: 16px;
-  color: var(--vv-ink-2);
+  color: var(--vv-moss);
 }
 
 .head-title {
-  font-size: 14px;
+  margin: 0;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -30,58 +32,16 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  scrollbar-width: none;
 }
 
-.vv-phase {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
-  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
-}
-
-.vv-phase-h {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.vv-phase-n {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--vv-moss-tint);
-  color: var(--vv-moss-ink);
-}
-
-.phase-glyph {
-  width: 12px;
-  height: 12px;
-}
-
-.phase-done {
-  margin-left: auto;
-  font-weight: 500;
-}
-
-.norm-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-  padding: 0 2px;
+.check-body::-webkit-scrollbar {
+  display: none;
 }
 
 .check-end {
-  border-top: 1px solid var(--vv-line);
-  padding: 14px 16px;
+  margin-top: auto;
+  padding: 12px 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -91,21 +51,4 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-
-.continuity-step {
-  background: var(--vv-inverse);
-  color: var(--vv-inverse-ink);
-}
-
-/* The third phase while it waits, as Comprobar.dc.html draws it: quieter, with an outlined step. */
-.vv-phase-h.waiting {
-  color: var(--vv-ink-3);
-}
-
-.pending-step {
-  box-sizing: border-box;
-  background: transparent;
-  color: inherit;
-  border: 1px solid rgba(var(--vv-ink-rgb), 0.2);
 }

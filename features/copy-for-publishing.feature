@@ -51,7 +51,7 @@ Feature: Copying a part for publishing, and keeping a record of checks and copie
       Given today is 9 December 2026 and no AI is connected
       And part 2 of chapter 6 is open
       When the author presses "Comprobar"
-      Then the check panel says "Sin avisos de norma"
+      Then the check panel's norm row says «Norma» with «en orden» (PropComprobar, T28 of the third design review)
       And the decision log gains one entry dated 2026-12-09 that names part (II) of chapter 6, 0 norm warnings and no consistency pass
 
     @brief:copy-for-publishing @id:copy-6

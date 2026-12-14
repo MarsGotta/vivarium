@@ -1,20 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
 import { es, fill } from '../../copy/es';
 import type { MapGroup, Timeline, TimelineEvent, TimelineThread } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { timelineLayout } from '../../rules/timeline';
+import { dayLayout, rangeText } from '../../rules/timeline-days';
+import { TimelineCards } from './cards';
 import { TimelineBar } from './bar';
 import { TimelineCanvas } from './canvas';
+import { TimelineDays } from './days';
 import { TimelineDetail } from './detail';
 import { TimelineEmpty } from './empty';
-import { TimelineLegend } from './legend';
 import type { Arrangement, DrawnTimeline, Selection } from './selection';
 
 /** Cronología: the story's events in the order they happen, the parts in the order they are told, and the threads the story opens. */
 @Component({
   selector: 'vv-timeline',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TimelineBar, TimelineCanvas, TimelineDetail, TimelineEmpty, TimelineLegend],
+  imports: [TimelineBar, TimelineCanvas, TimelineCards, TimelineDays, TimelineDetail, TimelineEmpty],
   templateUrl: './timeline.html',
   styleUrl: './timeline.css',
 })
@@ -30,6 +32,14 @@ export class WorkTimeline {
   private readonly lastGroup = signal<string | null>(null);
   private readonly revision = signal(0);
   private readonly listening = this.listenForChanges();
+  /** How wide the drawing's window is: the rows narrow to it. */
+  private readonly width = signal(0);
+  private readonly watching = (() => {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const watch = new ResizeObserver(() => this.width.set(Math.round(host.clientWidth)));
+    watch.observe(host);
+    inject(DestroyRef).onDestroy(() => watch.disconnect());
+  })();
 
   protected readonly copy = es.timeline;
   protected readonly timeline = resource({
@@ -43,6 +53,8 @@ export class WorkTimeline {
     source: () => this.timeline.hasValue() ? this.timeline.value() : null,
     computation: (next, previous) => next ?? previous?.value ?? null,
   });
+  /** The days of the story, or the parts in the order they are told. */
+  protected readonly mode = signal<'story' | 'telling'>('story');
   protected readonly selection = signal<Selection | null>(null);
   protected readonly announcement = signal('');
   protected readonly failed = signal(false);
@@ -54,7 +66,7 @@ export class WorkTimeline {
   });
   protected readonly drawing = computed<DrawnTimeline | null>(() => {
     const view = this.view();
-    return view && view.groupId === this.group() && !this.timeline.error() ? { view, ...timelineLayout(view) } : null;
+    return view && view.groupId === this.group() && !this.timeline.error() ? { view, ...timelineLayout(view, this.width()) } : null;
   });
   protected readonly empty = computed(() => {
     const view = this.drawing()?.view;
@@ -65,6 +77,24 @@ export class WorkTimeline {
     return this.general() ? 'nothing' : 'scope';
   });
   protected readonly label = computed(() => this.copy.workTimeline);
+  /** Where the author left off, the part the library says «Sigues en»: the marker's part when no part is open. */
+  private readonly resume = resource({
+    params: () => ({ work: this.workId() }),
+    loader: ({ params }) => this.engine.resume(params.work),
+  });
+  /** The part the chronology marks: the open one, else the one the author follows. */
+  protected readonly focus = computed(() => {
+    const parts = this.view()?.parts ?? [];
+    const open = this.current();
+    if (open && parts.some((part) => part.id === open)) return open;
+    const followed = this.resume.hasValue() ? this.resume.value().follow?.branchId ?? null : null;
+    return followed && parts.some((part) => part.id === followed) ? followed : null;
+  });
+  /** What the story's days span, said the same in both orders so that they never disagree about dates. */
+  protected readonly meta = computed(() => {
+    const view = this.view();
+    return view ? rangeText(dayLayout(view, this.copy.days), this.copy.days) : '';
+  });
 
   private async listenForChanges(): Promise<void> {
     const destroy = inject(DestroyRef);

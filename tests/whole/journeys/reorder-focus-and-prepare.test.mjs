@@ -166,22 +166,26 @@ test('order-6 · show local plan, practice, and root context on an unfinished br
 
   await withWork(space, async (browser) => {
     await openMentionBranch(browser);
-    // Preparar is a tab of the right panel; the slim bar above the text opens it, and opens the panel itself when it is shut.
+    // Preparar is only the card above the text: folded to one line, it unfolds in place when the author presses it.
     // The plan and the practice guide are formatted text inside a Kimen element's shadow tree, which innerText leaves out.
     const card = () => browser.execute(() => {
       const card = document.querySelector('vv-prepare-panel');
       return card ? [card.innerText, ...[...card.querySelectorAll('ki-markdown')].map((node) => node.shadowRoot?.textContent ?? '')].join('\n') : undefined;
     });
     const bar = () => browser.execute(() => document.querySelector('vv-prepare-bar')?.innerText);
-    const openBar = () => browser.execute(() => document.querySelector('vv-prepare-bar .prepare-bar').click());
-    await eventually(bar, (value) => value?.includes('Plan, quién sale y qué practicar'), { message: 'the slim bar' });
+    // R13 of the design review: unfolded, the card is three short blocks, and what is known of each person is a click away.
+    const openBar = async () => {
+      await browser.execute(() => document.querySelector('vv-prepare-bar .prepare-bar').click());
+      await eventually(() => browser.execute(() => {
+        const more = [...document.querySelectorAll('vv-prepare-panel .cast-section button.link')].find((button) => button.textContent.includes('Ver lo que sabe cada uno'));
+        more?.click();
+        return Boolean(more);
+      }), Boolean, { message: 'the details of who comes out' });
+    };
+    await eventually(bar, (value) => value?.includes('Preparar') && value?.includes('El pueblo prepara') && value?.includes('Salen'), { message: 'the card, folded to one line with the plan, the cast and the practice' });
     assert.equal(await card(), null, 'nothing of Preparar is open until the author asks');
-    // Shut the panel, then press the bar: the panel opens on Preparar.
-    await page(browser, 'click', 'Mostrar u ocultar el panel', 'titleBar');
-    const panelHidden = () => browser.execute(() => document.querySelector('vv-panel').hidden);
-    await eventually(panelHidden, (value) => value === true, { message: 'the panel shut' });
     await openBar();
-    await eventually(panelHidden, (value) => value === false, { message: 'the panel opened by the bar' });
+    assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('aside[aria-label="Panel"] [role="tab"]')].map((tab) => tab.textContent.trim())), ['Chat', 'Comentarios'], 'the panel has no Preparar tab');
     const noraKnows = (value) => value?.split('\n').some((line) => line.includes('Nora Vance') && line.includes('sabe de Las cartas'));
     const prepared = await eventually(card, noraKnows);
     for (const copy of ['Plan del episodio', 'El pueblo prepara', 'Quién sale', 'Nora Vance', 'Iris Calloway', 'sabe de Las cartas', 'no sabe de Las cartas', 'Practicar', 'Subtexto en el diálogo.']) {
@@ -193,13 +197,16 @@ test('order-6 · show local plan, practice, and root context on an unfinished br
       return plan.bottom <= cast.top + 1 && cast.bottom <= practice.top + 1 && plan.left === cast.left && cast.left === practice.left;
     });
     assert.equal(stacked, true, 'plan, cast and practice are stacked');
-    // The tab follows the open part: a published part keeps no bar, and Preparar then has nothing to say.
+    // The card follows the open part: a published part keeps no card, and Preparar then has nothing to say.
     await openMentionBranch(browser, 'Parte (I)');
     await eventually(bar, (value) => value == null);
-    await eventually(card, (value) => value?.includes('El plan sale de la rama del episodio'));
     await openMentionBranch(browser);
+    await eventually(bar, (value) => value?.includes('Preparar'));
+    await openBar();
     await drag(browser, PART_2, `${CHAPTER_6}/branch.md`);
     await waitForParts(browser, 'Capítulo 6', ['Parte (III)', 'Parte (IV)']);
+    await eventually(bar, (value) => value?.includes('Preparar'));
+    await openBar();
     await eventually(card, noraKnows);
     assert.equal(bytes(space, facts).toString(), original, 'the dated reference still works without rewriting the root');
   });
@@ -226,6 +233,12 @@ test('order-8 · the episode plan is read as formatted text, never as HTML', asy
   await withWork(space, async (browser) => {
     await openMentionBranch(browser);
     await eventually(() => browser.execute(() => { const bar = document.querySelector('vv-prepare-bar .prepare-bar'); bar?.click(); return Boolean(bar); }), Boolean);
+    // R13 of the design review: the card shows the plan in a sentence or two; the whole plan, formatted, is a click away.
+    await eventually(() => browser.execute(() => {
+      const whole = [...document.querySelectorAll('vv-prepare-panel .plan-section button.link')].find((button) => button.textContent.includes('Ver el plan entero'));
+      whole?.click();
+      return Boolean(whole);
+    }), Boolean, { message: 'the whole plan offered' });
     const shown = await eventually(() => browser.execute(() => {
       const root = document.querySelector('vv-prepare-panel ki-markdown');
       const shadow = root?.shadowRoot ?? root;
@@ -268,7 +281,8 @@ test('order-8 · the practice guide is read as formatted text with the same rend
       } : null;
     }), (value) => value?.text.includes('Subtexto'), { message: 'the formatted practice guide' });
     assert.ok(!shown.text.includes('#') && !shown.text.includes('**'), shown.text);
-    assert.deepEqual(shown.headings, ['Guía de práctica', 'Ahora']);
+    // R13 of the design review: «Practicar» is the guide's line under «Ahora», not the whole guide with its headings.
+    assert.deepEqual(shown.headings, []);
     assert.deepEqual(shown.strong, ['diálogo']);
   });
 });

@@ -26,8 +26,10 @@ test('delete-1 · deleting a part asks first, removes its file, renumbers the tr
   await openBranchMenu(browser, PART_2_ID);
   await chooseFromBranchMenu(browser, 'delete');
   const asked = await eventually(() => branchDialog(browser), (dialog) => dialog?.kind === 'delete', { message: 'the question before deleting' });
-  assert.match(asked.text, /¿Eliminar la Parte \(II\)\?/);
-  assert.match(asked.text, /copia en el historial de versiones/);
+  // Corrected for R72 of the design review (PropEstados «Eliminar»): the part is named in the sentence, «la parte (II)», and
+  // the copy stays in Versiones.
+  assert.match(asked.text, /¿Eliminar la parte \(II\)\?/);
+  assert.match(asked.text, /Queda una copia en Versiones/);
   assert.doesNotMatch(asked.text, /piezas/, 'a part holds nothing else');
   assert.deepEqual(snapshot(space), before, 'asking writes nothing');
   await page(browser, 'click', 'Eliminar', 'dialog');
@@ -45,7 +47,8 @@ test('delete-2 · deleting a chapter says how many pieces go with it and removes
   await openBranchMenu(browser, CH6_ID);
   await chooseFromBranchMenu(browser, 'delete');
   const asked = await eventually(() => branchDialog(browser), (dialog) => dialog?.kind === 'delete', { message: 'the question before deleting' });
-  assert.match(asked.text, /¿Eliminar el Capítulo \d+\?/);
+  // Corrected for S7 of the second review: a branch that is not the one open is named with the branch that holds it.
+  assert.match(asked.text, /¿Eliminar Episodio 3 › Capítulo \d+\?/);
   assert.match(asked.text, /Se borra con las 2 piezas que contiene\./);
   await page(browser, 'click', 'Eliminar', 'dialog');
   await eventually(() => !existsSync(path.join(space, CH6)), Boolean, { message: 'the folder gone from the disk' });

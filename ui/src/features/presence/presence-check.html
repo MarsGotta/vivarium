@@ -4,9 +4,13 @@
       @switch (phase()) {
         @case ('idle') {
           <div class="line">
-            <ki-button variant="ghost" size="xs" (click)="ask()">
-              <ki-icon slot="start" name="sparkles" />{{ label() }}
-            </ki-button>
+            @if (waitsForAi()) {
+              <span class="vv-meta" [attr.title]="copy.offline">{{ waiting() }}</span>
+            } @else {
+              <ki-button variant="ghost" size="xs" (click)="ask()">
+                <ki-icon slot="start" name="sparkles" />{{ label() }}
+              </ki-button>
+            }
           </div>
         }
         @case ('asking') {

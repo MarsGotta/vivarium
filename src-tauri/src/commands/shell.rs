@@ -11,6 +11,7 @@ area! {
     open_system_settings,
     set_focus_chrome,
     open_settings,
+    open_work_id,
     #[cfg(debug_assertions)]
     debug_appearance,
     #[cfg(debug_assertions)]
@@ -26,6 +27,12 @@ fn set_focus_chrome<R: tauri::Runtime>(
         code: ErrorCode::Io,
         detail: Some(detail.to_string()),
     })
+}
+
+/// The work open in the main window, if one is, for the sections of Settings that are about one work.
+#[tauri::command]
+async fn open_work_id(engine: State<'_, Engine>) -> Reply<Option<String>> {
+    blocking(&engine, |engine| Ok(engine.open_work_id())).await
 }
 
 /// Opens the Settings window beside the main one, or brings it to the front when it is open.

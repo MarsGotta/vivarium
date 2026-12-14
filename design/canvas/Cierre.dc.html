@@ -21,7 +21,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 </style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
-  <dc-import name="BarraTitulo" crumb="Cierre de ciclo · Capítulo 5 · Parte (II)" hint-size="100%,52px"></dc-import>
+  <dc-import name="BarraTitulo" crumb="Cierre de ciclo · Capítulo 5 · Parte (II)" acciones="parte" inspector="{{ false }}" hint-size="100%,52px"></dc-import>
 
   <main style="flex: 1 1 auto; height: 736px; overflow: hidden; border-top: 1px solid var(--vv-line); background: var(--vv-paper); padding: 40px 32px 0; box-sizing: border-box;">
     <div style="max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px;">
@@ -123,7 +123,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
     </div>
   </div>
 
-  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" faltas="1 falta" hint-size="100%,28px"></dc-import>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>

@@ -101,33 +101,55 @@ impl Engine {
         agent::delete_memory(&mut state.store, &layers, layer, slug)
     }
 
-    /// The models each task asks for in the author space, with what holds where it sets nothing.
+    /// The models each task asks for in the author space, with what holds where it sets nothing and who
+    /// may run each while Codex is or is not connected. The choices the space kept before move first, once.
     ///
     /// # Errors
     /// If no author space is open.
-    pub fn agent_models(&self) -> Result<Vec<DutyRoute>, EngineError> {
-        let layers = Layers::space_only(lock(&self.state).root()?)?;
-        Ok(agent::space_routes(&layers))
+    pub fn agent_models(&self, codex_connected: bool) -> Result<Vec<DutyRoute>, EngineError> {
+        let root = self.adopted_root()?;
+        let layers = Layers::space_only(&root)?;
+        Ok(agent::space_routes(&layers, codex_connected))
     }
 
     /// Keeps the model and the effort the author chose for a kind of task in the space's own settings,
-    /// through the store. Choosing nothing for one takes it back to the default.
+    /// through the store. Choosing nothing for one takes it back to the default. Codex is only for the
+    /// tasks it can do, and only while it is connected.
     ///
     /// # Errors
-    /// If the settings file is not valid or is newer than this Vivarium, or a name is not a model's.
+    /// If the settings file is not valid or is newer than this Vivarium, a name is not a model's, or
+    /// Codex cannot do the task now.
     pub fn choose_agent_model(
         &self,
         duty: Duty,
         model: Option<String>,
         effort: Option<Effort>,
+        codex_connected: bool,
     ) -> Result<Vec<DutyRoute>, EngineError> {
-        let layers = Layers::space_only(lock(&self.state).root()?)?;
+        let root = self.adopted_root()?;
+        let layers = Layers::space_only(&root)?;
+        // A Codex already kept stays while it is away: the author may still change the effort.
+        let kept = agent::space_models(&layers).named(duty) == model;
+        let codex = model.as_deref().map(agent::model_provider) == Some(Model::Codex);
+        if codex && !kept && !(duty.task().runs_on_codex() && codex_connected) {
+            return Err(EngineError::Invalid(
+                "Codex cannot do this task now".to_owned(),
+            ));
+        }
         {
             let mut state = lock(&self.state);
             let _files = store::review::lock_at(layers.lock_directory())?;
             agent::choose_model(&mut state.store, &layers, duty, (model.as_deref(), effort))?;
         }
-        Ok(agent::space_routes(&layers))
+        Ok(agent::space_routes(&layers, codex_connected))
+    }
+
+    /// The open space's folder, once the model choices it kept before have moved to its agent settings.
+    fn adopted_root(&self) -> Result<std::path::PathBuf, EngineError> {
+        let mut state = lock(&self.state);
+        let root = state.root()?.to_path_buf();
+        super::settings::adopt_old_models(&root, &mut state.store);
+        Ok(root)
     }
 
     /// The Claude Code or Codex that does a run in `work`, with the models its layers ask for.

@@ -1,6 +1,16 @@
 :host {
   display: flex;
+  flex-direction: column;
   flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.map-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -11,7 +21,6 @@
   position: relative;
   flex: 1;
   overflow: hidden;
-  border-top: 1px solid var(--vv-line);
   background: var(--vv-paper) radial-gradient(rgba(var(--vv-ink-rgb), 0.10) 1px, transparent 1px) 0 0 / var(--vv-s6) var(--vv-s6);
   touch-action: none;
 }
@@ -31,12 +40,22 @@
   pointer-events: none;
 }
 
-.zoom {
-  position: absolute;
+/* The band under the drawing: the legend at the left and the zoom at the right, on one baseline. */
+.foot {
   display: flex;
-  right: var(--vv-s5);
-  bottom: var(--vv-s5);
+  flex: none;
+  align-items: center;
+  gap: var(--vv-s4);
+  min-width: 0;
+  padding: var(--vv-s2) var(--vv-s5) var(--vv-s2) var(--vv-s4);
+  background: var(--vv-paper);
+}
+
+.zoom {
+  display: flex;
+  flex: none;
   gap: 2px;
+  margin-left: auto;
   padding: var(--vv-s1);
   border-radius: 10px;
 }
@@ -57,4 +76,65 @@
   --ki-empty-state-description-fg: var(--vv-ink-2);
   --ki-empty-state-max-width: 340px;
   --ki-empty-state-padding: 0;
+}
+
+/* The panel's content: what is chosen at the top, what «Alrededor de» draws at its foot (PropMapa). */
+.panel-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 100%;
+}
+
+/* Plain words at the panel's foot, never a box (fix pass T16). */
+.around-note {
+  margin: auto 0 0;
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.more .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.more .head p,
+.more > p {
+  margin: 0;
+}
+
+.more .title {
+  font-family: var(--vv-font-prose);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 500;
+}
+
+.more ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more .vv-row {
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.more .vv-row:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: -2px;
 }

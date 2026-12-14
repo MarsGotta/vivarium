@@ -1,7 +1,7 @@
 @if (store.cards() === null) {
   <p class="review-empty vv-meta" role="status">{{ copy.unavailable }}</p>
 } @else {
-  <div class="review-head">
+  <div class="review-head" [hidden]="store.nothing()">
     <div class="review-summary">
       <strong>{{ openLine() }}</strong>
       <span class="vv-meta" [hidden]="!review.description()">{{ review.description() }}</span>

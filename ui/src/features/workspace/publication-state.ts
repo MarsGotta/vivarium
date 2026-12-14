@@ -1,21 +1,23 @@
-import { ChangeDetectionStrategy, Component, type ElementRef, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
-import { KiButton, KiIcon } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, DestroyRef, type ElementRef, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { KiButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { Model, SecondReadingRecord } from '../../engine/bindings';
 import { isIsoDate, longDate } from '../../rules/planned';
 import { lowerFirst } from '../../rules/phrases';
 import { SecondReadingStore } from '../../state/second-reading.store';
+import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
 
 /**
- * The state of the open part in its header: a draft is approved, an approved part is given a day, a
+ * What changes the state of the open part: a draft is approved, an approved part is given a day, a
  * scheduled part keeps it or goes back. Published is reached only by marking it published. The state
- * lives in the part's own front matter; this control only asks the engine to change it.
+ * is the badge of the part's header; this popover opens from «⋯» («Aprobar…», «Programar…») and hangs
+ * from that badge. The state lives in the part's own front matter; this only asks the engine to change it.
  */
 @Component({
   selector: 'vv-publication-state',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon],
+  imports: [KiButton],
   templateUrl: './publication-state.html',
   styleUrl: './publication-state.css',
   host: { '(document:keydown.escape)': 'close()' },
@@ -35,10 +37,6 @@ export class PublicationState {
     const status = this.status();
     return status === 'draft' || status === 'approved' || status === 'scheduled';
   });
-  protected readonly label = computed(() => {
-    const status = this.status();
-    return status === 'approved' ? this.copy.schedule : status === 'scheduled' ? this.copy.scheduled : this.copy.approve;
-  });
   protected readonly dialog = computed(() => {
     const level = this.store.current()?.level;
     return level ? fill(this.copy.dialog, { article: lowerFirst(agree(es.outside.article, level.gender)), noun: level.noun }) : '';
@@ -57,6 +55,8 @@ export class PublicationState {
 
   constructor() {
     afterRenderEffect({ write: () => this.popover()?.nativeElement.showPopover() });
+    const released = inject(ShellActions).register('state', () => this.toggle(), () => this.available());
+    inject(DestroyRef).onDestroy(released);
   }
 
   /** What the second reading says in the popover of a draft: that it runs, that it ran, or why it did not. */
@@ -68,7 +68,7 @@ export class PublicationState {
     if (record?.outcome === 'ran') return this.ranLine(record);
     if (record?.reason) return { text: this.readingCopy.skipped[record.reason], hint: '' };
     if (this.reading.failed()) return { text: this.readingCopy.failed, hint: '' };
-    return state.reader ? { text: this.readingCopy.heading, hint: this.readingCopy.offerHint } : { text: this.readingCopy.noModel, hint: '' };
+    return state.reader ? { text: this.readingCopy.heading, hint: this.readingCopy.offerHint } : { text: this.readingCopy.noModel, hint: this.readingCopy.explained };
   });
   /** The author can ask for the reading when it is not running and the text has none yet. */
   protected readonly canOffer = computed(() => {

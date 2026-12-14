@@ -1,64 +1,140 @@
+// Plain TypeScript, no framework: Salud as the author reads it, the same in the status bar's popover and in Ajustes › Modelos y
+// salud. One item per problem, each said in plain words that end with a period: no paths, no file names, no internal words.
 import { es, fill } from '../copy/es';
 import type { HealthFinding } from '../engine/bindings';
 
 const copy = es.health;
 
-/** What a project health check found, in a line. */
-export function describeFinding(finding: HealthFinding): string {
-  switch (finding.kind) {
-    case 'missingFile':
-    case 'malformedRoot':
-      return fill(copy[finding.kind], { path: finding.path });
-    case 'brokenLink':
-      return fill(copy.brokenLink, { name: finding.rootName });
-    case 'repeatedAlias':
-      return fill(copy.repeatedAlias, { alias: finding.alias, roots: finding.roots.join(', ') });
-    case 'ignoredType':
-      return fill(copy.ignoredType, { id: finding.id });
-    case 'connectionDown':
-    case 'dictationModelPartial':
-    case 'indexStale':
-      return rowOfFinding(finding).title;
-  }
+/** «Catherine Anderson y Lisbeth Anderson»: names in a list; past four, the first three and how many more. */
+function nameList(names: readonly string[]): string {
+  if (names.length > 4) return `${names.slice(0, 3).join(', ')} y ${names.length - 3} más`;
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
 }
 
-/** How to put right what a project health check found. */
-export function fixOfFinding(finding: HealthFinding): string {
+/** «Anya Butler y de Casa de los Butler»: the roots an alias is in, each with its «de» after the first. */
+function rootList(roots: readonly string[]): string {
+  if (roots.length < 2) return roots.join('');
+  return `${roots.slice(0, -1).join(', de ')} y de ${roots.at(-1)}`;
+}
+
+/** A file's name said in words, for a root whose header cannot be read: «anya-butler.md» → «anya butler». */
+function nameInWords(path: string): string {
+  const file = path.split('/').filter(Boolean).at(-1) ?? path;
+  return file.replace(/\.md$/i, '').replace(/[-_]+/g, ' ').trim();
+}
+
+/** The document a missing file of the work is, in words: «la Escaleta», never «outline.md». */
+function documentName(path: string): string {
+  return (copy.documents as Readonly<Record<string, string>>)[path] ?? copy.documents.other;
+}
+
+/** What a file with links that lead nowhere is called: a document of the work by its name in Vivarium, anything else by the
+ *  title the engine read from it. */
+function placeTitle(finding: Finding<'linksNowhere'>): string {
+  const documents = copy.documentTitles as Readonly<Record<string, string>>;
+  return (finding.place === 'document' ? documents[finding.id] : undefined) ?? finding.title;
+}
+
+/** «"X" enlaza a un archivo que ya no existe.», or to how many when they are several. */
+function brokenLinks(name: string, links: number): string {
+  return fill(links > 1 ? copy.plain.brokenLinks : copy.plain.brokenLink, { name, count: String(links) });
+}
+
+type Finding<K extends HealthFinding['kind']> = Extract<HealthFinding, { kind: K }>;
+
+/** How each kind of finding is said: `work` is the tree it is about, `links` how many files a root's broken links point to. */
+const SAY: { readonly [K in HealthFinding['kind']]: (finding: Finding<K>, work: string, links: number) => string } = {
+  missingFile: (finding) => fill(copy.plain.missingFile, { document: documentName(finding.path) }),
+  malformedRoot: (finding) => fill(copy.plain.malformedRoot, { name: nameInWords(finding.path) }),
+  brokenLink: (finding, _work, links) => brokenLinks(finding.rootName, links),
+  repeatedAlias: (finding) => fill(copy.plain.repeatedAlias, { alias: finding.alias, roots: rootList(finding.roots) }),
+  aliasInName: (finding) => fill(copy.plain.aliasInName, { alias: finding.alias, root: finding.root, names: nameList(finding.names) }),
+  ignoredType: (finding) => fill(copy.plain.ignoredType, { id: finding.id }),
+  linksNowhere: (finding) =>
+    fill(finding.links > 1 ? copy.plain.linksNowhere : copy.plain.linkNowhere, { title: placeTitle(finding), count: String(finding.links) }),
+  indexStale: (_finding, work) => fill(copy.plain.indexStale, { work }),
+  connectionDown: (finding) => `${connectionTitle(finding)}.`,
+  dictationModelPartial: () => `${copy.rows.dictationPartial}.`,
+};
+
+/** What a health check found, in the words of Salud. `links` is how many files a root's broken links point to; `work` is
+ *  the tree the finding is about. */
+export function plainFinding(finding: HealthFinding, work: string, links = 1): string {
+  const say = SAY[finding.kind] as (finding: HealthFinding, work: string, links: number) => string;
+  return say(finding, work, links);
+}
+
+function connectionTitle(finding: Finding<'connectionDown'>): string {
+  const names = copy.rows.connectionDown[finding.service] as Readonly<Record<string, string>>;
+  return names[finding.problem] ?? copy.rows.connections;
+}
+
+/** The heading of an item in Ajustes, where the space's trees are listed together: what it is, and in which tree. */
+export function itemTitle(finding: HealthFinding, work: string | null): string {
+  const titles = copy.titles;
+  const where = (title: string): string => (work === null ? fill(titles.inSpace, { title }) : fill(titles.inWork, { title, work }));
   switch (finding.kind) {
-    case 'brokenLink': {
-      const fix = finding.editable ? copy.fixes.brokenLink : copy.fixInFile;
-      return fill(fix, { target: finding.target, path: finding.rootId });
-    }
     case 'connectionDown':
+      return connectionTitle(finding);
     case 'dictationModelPartial':
+      return copy.rows.dictationPartial;
     case 'indexStale':
-      return rowOfFinding(finding).detail;
+      return fill(titles.indexStale, { work: work ?? '' });
     default:
-      return copy.fixes[finding.kind];
+      return where(titles[finding.kind]);
   }
 }
 
-/** A finding as a row of the Settings list draws it: what it is, and what is the matter. */
-export function rowOfFinding(finding: HealthFinding): { title: string; detail: string } {
-  const rows = copy.rows;
-  switch (finding.kind) {
-    case 'missingFile':
-      return { title: rows.missingFile, detail: fill(rows.missingFileDetail, { path: finding.path }) };
-    case 'malformedRoot':
-      return { title: rows.malformedRoot, detail: fill(rows.malformedRootDetail, { path: finding.path }) };
-    case 'brokenLink':
-      return { title: rows.brokenLink, detail: fill(rows.brokenLinkDetail, { name: finding.rootName, target: finding.target }) };
-    case 'repeatedAlias':
-      return { title: rows.repeatedAlias, detail: fill(rows.repeatedAliasDetail, { alias: finding.alias, roots: finding.roots.join(' y ') }) };
-    case 'ignoredType':
-      return { title: rows.ignoredType, detail: fill(rows.ignoredTypeDetail, { id: finding.id }) };
-    case 'connectionDown': {
-      const names = rows.connectionDown[finding.service] as Readonly<Record<string, string>>;
-      return { title: names[finding.problem] ?? rows.connections, detail: rows.connectionDownDetail };
-    }
-    case 'dictationModelPartial':
-      return { title: rows.dictationPartial, detail: rows.dictationPartialDetail };
-    case 'indexStale':
-      return { title: rows.indexStale, detail: rows.indexStaleDetail };
+/** One item of Salud: its heading for Ajustes, what it says, and the finding its button acts on. A group (the files of a tree
+ *  whose links lead nowhere) holds its items, which unfold under it. */
+export interface HealthItem {
+  readonly key: string;
+  readonly title: string;
+  readonly text: string;
+  readonly finding: HealthFinding;
+  readonly members?: readonly HealthItem[];
+}
+
+/** Where a finding belongs: every broken link of one root is one problem, the rest is one each. */
+function itemKey(finding: HealthFinding): string {
+  return finding.kind === 'brokenLink' ? `brokenLink:${finding.rootId}` : JSON.stringify(finding);
+}
+
+/**
+ * The items of Salud for one tree (or for the space, when `work` is null), one per distinct problem: the same warning found
+ * twice is said once, and a root whose links lead to several missing files is one item that says how many. The popover and
+ * Ajustes are both made from this, so they say the same.
+ */
+export function healthItems(findings: readonly HealthFinding[], work: string | null): HealthItem[] {
+  const items = new Map<string, { finding: HealthFinding; targets: Set<string> }>();
+  for (const finding of findings) {
+    const key = itemKey(finding);
+    const item = items.get(key) ?? { finding, targets: new Set<string>() };
+    if (finding.kind === 'brokenLink') item.targets.add(finding.target);
+    items.set(key, item);
   }
+  const all: HealthItem[] = [...items].map(([key, { finding, targets }]) => ({
+    key,
+    title: itemTitle(finding, work),
+    text: plainFinding(finding, work ?? '', targets.size),
+    finding,
+  }));
+  return grouped(all, work);
+}
+
+/** The files of a tree whose links lead nowhere, as one item when they are several: «9 textos tienen enlaces…», which unfolds
+ *  into the list. */
+function grouped(items: readonly HealthItem[], work: string | null): HealthItem[] {
+  const links = items.filter((item) => item.finding.kind === 'linksNowhere');
+  const [first] = links;
+  if (links.length < 2 || !first) return [...items];
+  const group: HealthItem = {
+    key: `links:${work ?? ''}`,
+    title: work === null ? fill(copy.titles.inSpace, { title: copy.titles.linksGroup }) : fill(copy.titles.inWork, { title: copy.titles.linksGroup, work }),
+    text: fill(copy.plain.linksGroup, { count: String(links.length) }),
+    finding: first.finding,
+    members: links,
+  };
+  const at = items.indexOf(first);
+  return [...items.slice(0, at), group, ...items.slice(at).filter((item) => item.finding.kind !== 'linksNowhere')];
 }

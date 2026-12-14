@@ -5,11 +5,11 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { Differences, sizeViewport } from '../support/design-page.mjs';
-import { inMaps, openMap, selectChapter, write } from '../support/maps.mjs';
+import { inMaps, openChapterMap, openMap, selectChapter, write } from '../support/maps.mjs';
 import { choosePlace, editInput, openRoot } from '../support/roots.mjs';
 import { chooseFromRootMenu, inRootActions } from '../support/root-actions.mjs';
 import { seedProposals } from '../support/root-proposals.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, page, openView } from '../support/ui.mjs';
 
 // Each measure runs on the drawing and on the app, so what the app must have is read from the drawing.
 function relationDialog() {
@@ -80,7 +80,8 @@ function alone() {
 }
 
 function trigger() {
-  const open = document.querySelector('vv-map-picker button') ?? [...document.querySelectorAll('.st-trigger')].find((item) => item.textContent.includes('Episodio 3 · Capítulo 5'));
+  // The chip names the chapter as its menu row does; the episode is the menu's heading and the chip's title (REVISION2 S53).
+  const open = document.querySelector('vv-map-picker button') ?? [...document.querySelectorAll('.st-trigger')].find((item) => item.title === 'Episodio 3 · Capítulo 5');
   const css = getComputedStyle(open);
   return [open.textContent.trim(), css.height, css.paddingLeft, css.borderRadius, css.backgroundColor, css.borderTopColor, css.fontSize, css.fontWeight, css.display];
 }
@@ -171,7 +172,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await sizeViewport(browser, 1440, 900);
         const differences = new Differences(`Chapter picker in ${appearance}`);
         await openMap(browser);
-        await browser.execute(() => [...document.querySelectorAll('vv-map ki-button')].find((button) => button.textContent.trim().startsWith('Capítulo')).click());
+        await openChapterMap(browser);
         await selectChapter(browser, 'Capítulo 5', 'Episodio 3');
         await browser.execute(() => document.querySelector('vv-map-picker button').click());
         await eventually(() => browser.execute(() => document.querySelector('vv-map-picker ki-menu')?.open && document.querySelector('vv-map-picker button').classList.contains('open')), Boolean, { message: 'the open picker' });
@@ -182,14 +183,14 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await inMaps(async (browser) => {
         await sizeViewport(browser, 1440, 900);
         const differences = new Differences(`Root alone on the map in ${appearance}`);
-        await page(browser, 'click', 'Mapa', 'titleBar');
+        await openView(browser, 'Mapa');
         await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map .vv-node button'))), Boolean);
         await browser.execute(() => {
           const node = [...document.querySelectorAll('vv-map .vv-node button')].find((item) => item.textContent.trim() === 'La campana');
           node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
         });
         await eventually(() => browser.execute(() => {
-          const menu = document.querySelector('vv-map ki-menu');
+          const menu = document.querySelector('vv-map-graph ki-menu');
           if (!menu?.open) return false;
           menu.querySelector('ki-menu-item[value="only"]').shadowRoot.querySelector('[part~=item]').click();
           return true;

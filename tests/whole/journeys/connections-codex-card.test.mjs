@@ -11,6 +11,7 @@ import { openerEnv, openerRequests } from '../support/opener.mjs';
 import { installCodex } from '../support/settings.mjs';
 import { makeSpace, removeSpace, snapshot } from '../support/space.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { openConnectionsScreen } from '../support/settings.mjs';
 
 async function withConnections(run) {
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-codex-card-')));
@@ -21,7 +22,7 @@ async function withConnections(run) {
   try {
     app = await launchApp(space, { env });
     await waitForLibrary(app.browser);
-    await page(app.browser, 'click', 'Conexiones');
+    await openConnectionsScreen(app.browser);
     await run({ browser: app.browser, space, fake, env });
   } finally {
     await app?.close();

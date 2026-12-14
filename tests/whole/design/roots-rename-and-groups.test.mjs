@@ -23,8 +23,13 @@ function renamedAppearance() {
 
 function rootTools() {
   const add = document.querySelector('ki-icon-button[label="Añadir raíz o grupo"]');
-  const grip = getComputedStyle(document.querySelector('ki-tab-panel[value="raices"] .vv-grip ki-icon'));
-  return [add.getAttribute('label'), add.parentElement.label ?? add.parentElement.getAttribute('label'), grip.width, grip.height];
+  return [add.getAttribute('label')];
+}
+
+/** The handle of a root's row keeps the size the rows of the tree always drew; the drawing of the lateral shows none. */
+function rootGrip() {
+  const css = getComputedStyle(document.querySelector('.root-row .vv-grip ki-icon'));
+  return [css.width, css.height];
 }
 
 function groupNameAppearance() {
@@ -59,6 +64,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await sizeViewport(browser, 1440, 900);
         const differences = new Differences(`Roots in ${appearance}`);
         compare(differences, 'navigator controls', await browser.execute(rootTools), drawnTools);
+        compare(differences, 'the handle of a root', await browser.execute(rootGrip), ['12px', '14px']);
         await openRename(browser);
         compare(differences, 'dialog styling', await browser.execute(dialogAppearance), drawnDialog);
         await editInput(browser, 'ki-input[label="Nuevo nombre"]', 'Clara Whitfield');

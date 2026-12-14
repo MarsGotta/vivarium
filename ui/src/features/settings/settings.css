@@ -4,6 +4,9 @@
 }
 
 .settings {
+  /* Ajustes reads at 13 points: its small text is the interface's size, as the boards of Ajustes draw it. */
+  --vv-text-sm: 13px;
+  --vv-text-xs: 13px;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -61,9 +64,12 @@ nav ki-icon {
   color: var(--vv-ink-2);
 }
 
+/* The section scrolls inside the window: its height is the row's, never its content's, so a long section (Modelos y salud,
+   Skills) can be read to its end. */
 main {
   flex: 999 1 560px;
   min-width: 0;
+  max-height: 100%;
   overflow-y: auto;
   background: var(--vv-paper);
   border-left: 1px solid var(--vv-line);

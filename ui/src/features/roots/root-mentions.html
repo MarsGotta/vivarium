@@ -7,9 +7,9 @@
             <span class="vv-meta mention-summary">{{ summary() }}</span>
           </div>
           <div class="mention-list">
-            @for (row of mentions.rows; track $index) {
+            @for (row of rows(); track $index) {
               <a href="#" (click)="open($event, row)">
-                <span class="vv-meta">{{ row.location }}</span>
+                <span class="vv-meta">{{ where(row) }}</span>
                 <span class="mention-sentence">@if (row.excerpt; as excerpt) {<span>{{ excerpt[0] }}</span><span class="vv-leaf">{{ excerpt[1] }}</span><span>{{ excerpt[2] }}</span>} @else { {{ row.sentence }} }</span>
               </a>
             }

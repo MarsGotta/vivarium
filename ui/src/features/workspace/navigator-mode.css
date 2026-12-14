@@ -1,0 +1,69 @@
+:host {
+  display: contents;
+}
+
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  scrollbar-width: none;
+  /* The list rests on whole rows, never on one half hidden under the headings that stay on top. */
+  scroll-snap-type: y mandatory;
+}
+
+/* The first row rests at the very top; the others under the heading of their group, which stays there. */
+.scroll > .vv-row:first-child,
+.vv-row-link[data-document='outline'] {
+  scroll-snap-align: start;
+}
+
+.scroll > .vv-row:not(:first-child),
+.groups > .vv-row {
+  scroll-snap-align: start;
+  scroll-margin-top: 38px;
+}
+
+/* In Raíces the search stays above the headings, so they stand under it. */
+.groups > .vv-side-h {
+  top: 32px;
+}
+
+.groups > .vv-row {
+  scroll-margin-top: 70px;
+}
+
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.vv-row-link {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vv-row-link[aria-current="page"] {
+  background: var(--vv-moss-tint);
+  color: var(--vv-moss-ink);
+  font-weight: 600;
+}
+
+/* What a row says beside its name stays while the pointer is over it: these rows have no «+» to swap it for. */
+.vv-row-link:hover .vv-row-meta {
+  display: inline;
+}

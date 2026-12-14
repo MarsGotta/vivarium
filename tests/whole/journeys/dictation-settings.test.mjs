@@ -61,10 +61,12 @@ async function chooseLanguage(browser, name) {
   }, name), Boolean, { message: `${name} offered` });
 }
 
-test('dictation-settings-1 · without the model the Dictado section has no language row', async (t) => {
+test('dictation-settings-1 · without the model the Dictado section says the language, with nothing to choose', async (t) => {
   const { browser } = await launch(t, { ready: false });
   await openDictationSettings(browser);
-  assert.ok(!(await panel(browser)).includes('Idioma'));
+  await eventually(() => panel(browser), (text) => text.includes('Idioma'), { message: 'the language row' });
+  assert.ok((await panel(browser)).includes('Español'));
+  assert.equal(await browser.execute(() => document.querySelectorAll('vv-dictation-settings ki-select').length), 0);
 });
 
 test('dictation-settings-1 · with the model the language starts in Spanish and the choice is kept in the space settings', async (t) => {

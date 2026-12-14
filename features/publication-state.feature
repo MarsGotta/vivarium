@@ -47,10 +47,11 @@ Feature: One publication state for every part, a calendar derived from it, and t
   @assumed
   Rule: Every place that shows a state reads it from that front matter and from nowhere else (owner decision of 2026-12-12)
 
+    # 13 December decision, PropBiblioteca: the library lists no deliveries; the card of the tree says its next one.
     @brief:publication-state @id:pubstate-6
     Scenario: The navigator, the library, the metrics and the AI read the same state
       Given part 2 is scheduled for 2026-12-19
-      Then the navigator marks it "programada", the library's "Próximas entregas" lists it with its day and "programada"
+      Then the navigator marks it "programada", and the card of "Tidewater" in the library says "Próxima entrega prevista: sáb 19 dic", the day that state holds
       And the metrics' "Entregas previstas" lists it with its day and "programada", read from the same node as the navigator
       And the AI's story state names its status "scheduled", its day, and lists it on its calendar
 

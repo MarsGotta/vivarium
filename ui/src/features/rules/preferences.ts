@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, computed, inject, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { PreferenceCard, PreferenceEdit } from '../../engine/bindings';
@@ -16,9 +16,11 @@ const BLANK: PreferenceEdit = { rule: '', scene: '', before: '', after: '' };
   imports: [KiButton, ProposalCard, RuleCard],
   templateUrl: './preferences.html',
   styleUrl: './rules.css',
-  host: { class: 'vv-window', '(keydown.escape)': 'rules.hide()' },
+  host: { '[class.vv-window]': '!framed()', '[class.framed]': 'framed()', '(keydown.escape)': 'rules.hide()' },
 })
 export class PreferencesScreen {
+  /** Whether it stands in the centre of the workspace, with the lateral and the bar of the work. */
+  readonly framed = input(false);
   protected readonly rules = inject(RulesStore);
   private readonly space = inject(SpaceStore);
   protected readonly copy = es.preferences;
