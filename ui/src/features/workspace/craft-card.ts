@@ -3,7 +3,6 @@ import { es, fill } from '../../copy/es';
 import type { IndexedCraft } from '../../engine/bindings';
 import { repeated } from '../../rules/metrics';
 import { MetricsStore } from '../../state/metrics.store';
-import { StyleFindings } from './style-findings';
 
 const MAX_BARS = 24;
 
@@ -11,8 +10,7 @@ const MAX_BARS = 24;
 @Component({
   selector: 'vv-craft-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StyleFindings],
-  templateUrl: './craft-card.html',
+    templateUrl: './craft-card.html',
   styleUrl: './craft-card.css',
 })
 export class CraftCard {

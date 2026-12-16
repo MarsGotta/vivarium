@@ -157,6 +157,9 @@ impl Engine {
             kept.sort();
             file.save(&mut state.store, &kept)?;
         }
+        // A kept alias counts mentions again.
+        drop(state);
+        self.refresh_mentions(&work, work_id);
         Ok(())
     }
 

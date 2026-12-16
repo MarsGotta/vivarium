@@ -268,9 +268,11 @@ fn the_practice_guide_is_created_from_the_kit_read_for_its_line_and_saved_over_i
     let (engine, root) = space("practice", ["draft", "draft", "draft"])?;
     assert!(!engine.practice_guide()?.exists);
     let made = engine.create_space_document(PracticeGuide)?;
-    assert!(
-        made.can_create && made.now.is_none(),
-        "the seed has a comment, not a line yet"
+    assert!(made.can_create, "the guide can be created");
+    assert_eq!(
+        made.now.as_deref(),
+        Some("Subtexto en el diálogo."),
+        "the seed holds a line to keep or replace, not a comment"
     );
     let text = "# Guía de práctica\n\n## Ahora\n\nSubtexto en el diálogo.\n";
     let saved = engine.save_space_document(PracticeGuide, text, &made.revision)?;

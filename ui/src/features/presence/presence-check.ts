@@ -4,6 +4,7 @@ import { es, fill } from '../../copy/es';
 import type { PresencePreview, PresenceProposal, PresenceScope, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { ConnectionsStore } from '../../state/connections.store';
+import { PresenceCard } from './presence-card';
 import { WorkStore } from '../../state/work.store';
 
 type Phase = 'idle' | 'asking' | 'running';
@@ -16,7 +17,7 @@ type Phase = 'idle' | 'asking' | 'running';
 @Component({
   selector: 'vv-presence-check',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon],
+  imports: [KiButton, KiIcon, PresenceCard],
   host: { '[class.framed]': 'framed() && shown()' },
   templateUrl: './presence-check.html',
   styleUrl: './presence-check.css',
@@ -39,14 +40,18 @@ export class PresenceCheck {
   private asked = 0;
 
   protected readonly label = computed(() => (this.scope()?.kind === 'relation' ? this.copy.checkRelation : this.copy.checkPart));
-  private readonly connected = inject(ConnectionsStore).anyConnected;
+  protected readonly connected = inject(ConnectionsStore).anyConnected;
+  /** Without an AI the button looks unavailable, as every AI action does (E05), and says how to connect one; pressing it still tells why. */
+  protected readonly needsAi = es.branchMenu.needsAi;
+  protected readonly aiTag = es.branchMenu.noAi;
+  protected readonly idleTag = computed(() => (this.connected() ? '' : this.aiTag));
+  protected readonly variant = computed(() => (this.connected() ? 'ghost' : 'quaternary'));
+  protected readonly hoverLine = computed(() => (this.connected() ? null : this.needsAi));
   /**
    * In the check panel, with no AI connected, the step waits: its button is off and says how to connect one, as the panel's
    * other AI steps do (S32). On a relation the author still presses it and is told the same in a calm line (presence-6).
    */
   protected readonly waitsForAi = computed(() => this.framed() && !this.connected());
-  /** «Comprobar quién está · Necesita Claude o Codex conectados.»: the step, quiet, saying what it waits for. */
-  protected readonly waiting = computed(() => fill(this.copy.waiting, { label: this.label() }));
   /** A part with no characters in its work has nobody to look for. */
   protected readonly offered = computed(() => this.scope()?.kind === 'relation' || (this.preview()?.characters ?? 0) > 0);
   protected readonly shown = computed(() => this.scope() !== null && (this.offered() || this.proposals().length > 0));
@@ -90,7 +95,9 @@ export class PresenceCheck {
     return fill(this.copy.proposal, { name: proposal.name, number: String(proposal.scene + 1), quote: proposal.evidence });
   }
 
+  /** On a relation page the card says which part and scene; in Comprobar the part is the place, so nothing. */
   protected where(proposal: PresenceProposal): string {
+    if (!this.relation()) return '';
     return fill(this.copy.partLabel, { part: proposal.part, number: String(proposal.scene + 1) });
   }
 

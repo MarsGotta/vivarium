@@ -30,25 +30,39 @@ const together = (browser) => browser.execute(() => {
   return section && {
     text: section.textContent.replace(/\s+/g, ' ').trim(),
     scenes: [...section.querySelectorAll('.together-scene ki-button')].map((button) => button.textContent.trim()),
+    // The scenes of the latest rows lead to the same detail.
+    latest: [...section.querySelectorAll('vv-together-latest .pr-scene')].length,
   };
 });
 
-/** Opens the menu of corrections of the last scene and presses the entry with these words. */
+/** Opens the detail of the last scene of the full list (polish 5: the correction lives in the scene's own detail) and presses the button with these words. */
 async function choose(browser, words) {
   await showAllScenes(browser);
-  await browser.execute(() => [...document.querySelectorAll('vv-root-together vv-together-said ki-icon-button')].at(-1).click());
+  await browser.execute(() => {
+    const toggle = [...document.querySelectorAll('vv-together-list .scene-detail-toggle')].at(-1);
+    if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+  });
   await eventually(() => browser.execute((words) => {
-    const menu = [...document.querySelectorAll('vv-root-together vv-together-said ki-menu')].find((found) => found.open);
-    const item = menu && [...menu.querySelectorAll('ki-menu-item')].find((found) => found.textContent.trim() === words);
-    item?.shadowRoot?.querySelector('[part~=item]')?.click();
-    return Boolean(item);
-  }, words), Boolean, { message: `the menu entry «${words}»` });
+    const button = [...document.querySelectorAll('vv-together-list vv-scene-detail ki-button')].find((found) => found.getAttribute('aria-label') === words);
+    button?.click();
+    return Boolean(button);
+  }, words), Boolean, { message: `the button «${words}» of the scene's detail` });
 }
 
 test('map-edit-6 · correcting one scene for one character is written in its marker, the counts follow and it can be taken back', () => inRootActions(async ({ browser, space }) => {
   await openRoot(browser, 'Nora e Iris');
   const both = await eventually(() => together(browser), (section) => section?.scenes.length === 2, { message: 'the two scenes' });
   assert.match(both.text, /2 escenas en 1 capítulo/);
+  assert.equal(both.latest, 2, 'the latest scenes list both');
+  // The detail opens from a row of the latest scenes too, and says what names the scene, where it is and who is in it.
+  await browser.execute(() => document.querySelector('vv-together-latest .scene-detail-toggle').click());
+  const detail = await eventually(() => browser.execute(() => document.querySelector('vv-together-latest vv-scene-detail')?.textContent.replace(/\s+/g, ' ').trim() ?? ''), Boolean, { message: 'the detail of the first latest row' });
+  assert.match(detail, /Nora Vance/);
+  assert.match(detail, /Iris Calloway/);
+  assert.match(detail, /No está/);
+  assert.match(detail, /se nombra/);
+  assert.equal(await browser.execute(() => [...document.querySelectorAll('vv-together-latest vv-scene-detail ki-button')].some((button) => button.getAttribute('aria-label') === 'Iris Calloway: no está en esta escena')), true, 'the button says whom it is about to assistive technology');
+  assert.match(detail, /Abrir la escena/);
   await choose(browser, 'Iris Calloway: no está en esta escena');
   const one = await eventually(() => together(browser), (section) => section?.text.includes('1 escena en 1 capítulo'), { message: 'the count to follow' });
   assert.match(one.text, /no cuenta: Iris Calloway no está/);

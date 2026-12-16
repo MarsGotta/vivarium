@@ -49,3 +49,23 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.quote-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quote-link:hover {
+  text-decoration: underline;
+}
+
+.go {
+  color: var(--vv-moss);
+  text-decoration: underline;
+  font-size: 12px;
+}

@@ -65,6 +65,8 @@ h1 {
 }
 
 .head ki-button {
+  /* With no AI it looks unavailable by its ink alone, the third ink, as the bar's AI actions do (E05). */
+  --ki-button-secondary-neutral-disabled-fg: var(--vv-ink-3);
   flex: none;
   margin-left: auto;
   white-space: nowrap;
@@ -87,4 +89,15 @@ h1 {
   --ki-empty-state-description-fg: var(--vv-ink-2);
   --ki-empty-state-max-width: 340px;
   --ki-empty-state-padding: 0;
+}
+
+/* With no AI the tag stands before the action and carries the push to the right edge. */
+.head .vv-ai-tag {
+  margin-left: auto;
+  /* The head holds its bottom edge: the tag sits at the middle of the 28 px action beside it. */
+  margin-bottom: 7px;
+}
+
+.head .vv-ai-tag + ki-button {
+  margin-left: 4px;
 }

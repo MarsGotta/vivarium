@@ -124,6 +124,13 @@
   border-top: 1px solid var(--vv-line);
 }
 
+.scene-end {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--vv-s2);
+}
+
 .all-link {
   border: 0;
   background: transparent;

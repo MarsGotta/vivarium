@@ -77,8 +77,8 @@ impl GroupSpan {
     }
 }
 
-/// Two roots of one type that are named in the same branch files, and how many files they share. The last
-/// pair of the list may share none: two of the most named roots that never meet.
+/// Two roots that a relationship joins, and in how many scenes they are together (the unit the relationship's own
+/// page counts in). The last pair of the list may share none: two of the most named roots that never meet.
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RootPair {
@@ -96,6 +96,9 @@ pub struct MetricType {
     id: String,
     singular: String,
     plural: String,
+    /// Whether the roots of this type are relationships: the metrics list people and things, and count the
+    /// relationships in scenes instead.
+    relation: bool,
 }
 
 /// A root's name and alias appearances in branch order.
@@ -110,6 +113,10 @@ pub struct RootMetrics {
     pub(crate) presence: Vec<Presence>,
     pub(crate) latest: Option<String>,
     pub(crate) planted_at: Option<String>,
+    /// The first part that names it, by its full name; what `planted_at` says.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub(crate) earliest: Option<String>,
 }
 
 /// The strongest appearance in one grouping branch.
@@ -223,7 +230,7 @@ impl Mentions {
         let mut roots = metric_roots(&catalogue, groups.labels.len());
         let positions = positions_of(&roots);
         let mut parts = Vec::new();
-        let mut together = BTreeMap::<(usize, usize), usize>::new();
+        let mut together = Together::new(&pairs, &positions);
         for (index, node) in nodes.iter().enumerate() {
             let trail = lineage(&nodes, index);
             let query = BranchMetrics {
@@ -281,8 +288,8 @@ fn level_text(level: Option<&NodeType>, word: fn(&NodeType) -> &String) -> Strin
 
 fn metric_types(catalogue: RootCatalogue) -> Vec<MetricType> {
     let mut types = catalogue.types;
-    // The relationships come after every other type: the table lists what the text names first (Metricas.dc.html), and
-    // a relationship still has its row where its two are together (relations-10).
+    // The relationships come after every other type, and the page leaves them out (relations-10): the AI's lists
+    // still count their scenes.
     types.sort_by_key(|kind| kind.relation);
     types
         .into_iter()
@@ -290,6 +297,7 @@ fn metric_types(catalogue: RootCatalogue) -> Vec<MetricType> {
             id: kind.id,
             singular: kind.label,
             plural: kind.plural,
+            relation: kind.relation,
         })
         .collect()
 }
@@ -322,13 +330,14 @@ impl BranchMetrics<'_> {
             draft.filter(|(branch, base, _)| branch == id && base == &revision)
         {
             let edges = self.mentions.document_edges(id, draft);
-            let scenes = super::together::together_edges(
+            let scenes = super::together::together_edges_marked(
                 self.mentions,
                 self.pairs,
                 self.index,
                 &edges,
                 draft.source(),
                 || draft,
+                true,
             );
             let craft = self
                 .publishable
@@ -340,13 +349,14 @@ impl BranchMetrics<'_> {
         let edges = self
             .mentions
             .cached_edges(self.cache, id, &revision, document);
-        let scenes = super::together::together_edges(
+        let scenes = super::together::together_edges_marked(
             self.mentions,
             self.pairs,
             self.index,
             &edges,
             &source,
             document,
+            true,
         );
         let craft = self.publishable.then(|| {
             let craft = indexed_craft(self.cache, id, &revision, self.tracked, document);
@@ -364,7 +374,8 @@ fn indexed_craft<'a>(
     document: impl FnOnce() -> &'a Document,
 ) -> IndexedCraft {
     let fingerprint = format!(
-        "3:{revision}:{}",
+        "{}:{revision}:{}",
+        vivarium_core::craft_rules(),
         crate::store::hash(tracked.join("\n").as_bytes())
     );
     cache
@@ -449,7 +460,11 @@ impl RootTally {
             && appearances.next().is_none()
             && group + 1 < groups.labels.len()
         {
-            self.row.planted_at = Some(groups.labels[group].clone());
+            self.row.planted_at = self
+                .row
+                .earliest
+                .clone()
+                .or_else(|| Some(groups.labels[group].clone()));
         }
         self.row
     }
@@ -458,6 +473,7 @@ impl RootTally {
         self.row.count += 1;
         self.row.latest = Some(location.to_owned());
         if let Some(group) = group {
+            self.row.earliest.get_or_insert_with(|| location.to_owned());
             self.row.presence[group] = self.row.presence[group].max(status);
         }
     }
@@ -480,6 +496,7 @@ fn metric_roots(catalogue: &RootCatalogue, groups: usize) -> Vec<RootTally> {
                     presence: vec![Presence::Absent; groups],
                     latest: None,
                     planted_at: None,
+                    earliest: None,
                 },
                 tracks_return: kind.is_some_and(|kind| kind.tracks_return),
             }
@@ -487,10 +504,47 @@ fn metric_roots(catalogue: &RootCatalogue, groups: usize) -> Vec<RootTally> {
         .collect()
 }
 
-/// The most shared pairs, with at least two files in common, most first.
-fn most_together(roots: &[RootTally], together: BTreeMap<(usize, usize), usize>) -> Vec<RootPair> {
+/// What the work says about two roots meeting.
+#[derive(Default)]
+struct Together {
+    /// In how many branch files two roots of one type are named in the same one: what tells two that never meet.
+    files: BTreeMap<(usize, usize), usize>,
+    /// In how many scenes a relationship between two roots happens, the count its own page gives.
+    scenes: BTreeMap<(usize, usize), usize>,
+    /// The two members of each relationship, by its id.
+    members: BTreeMap<String, (usize, usize)>,
+}
+
+impl Together {
+    fn new(pairs: &super::Pairs, positions: &BTreeMap<String, usize>) -> Self {
+        let members = pairs
+            .relations()
+            .iter()
+            .filter_map(|relation| {
+                let at = |member: &String| positions.get(member).copied();
+                let (first, second) = (
+                    at(relation.members.first()?)?,
+                    at(relation.members.get(1)?)?,
+                );
+                Some((relation.id.clone(), (first.min(second), first.max(second))))
+            })
+            .collect();
+        Self {
+            members,
+            ..Self::default()
+        }
+    }
+
+    fn meet(&self, key: &(usize, usize)) -> bool {
+        self.files.contains_key(key) || self.scenes.contains_key(key)
+    }
+}
+
+/// The most shared pairs, with at least two scenes in common, most first.
+fn most_together(roots: &[RootTally], together: Together) -> Vec<RootPair> {
     let apart = apart(roots, &together);
     let mut pairs = together
+        .scenes
         .into_iter()
         .filter(|&(_, count)| count >= 2)
         .map(|((first, second), count)| RootPair {
@@ -517,7 +571,7 @@ const APART_AMONG: usize = 4;
 
 /// Two of the most named roots of the most named type that are never named in the same branch, as a pair that
 /// shares none: «Iris y Theo nunca coinciden». None when they all meet somewhere.
-fn apart(roots: &[RootTally], together: &BTreeMap<(usize, usize), usize>) -> Option<RootPair> {
+fn apart(roots: &[RootTally], together: &Together) -> Option<RootPair> {
     let mut named: Vec<usize> = (0..roots.len())
         .filter(|&at| roots[at].row.count > 0)
         .collect();
@@ -531,7 +585,7 @@ fn apart(roots: &[RootTally], together: &BTreeMap<(usize, usize), usize>) -> Opt
     let (first, second) = top.iter().enumerate().find_map(|(at, &first)| {
         top[at + 1..]
             .iter()
-            .find(|&&second| !together.contains_key(&(first.min(second), first.max(second))))
+            .find(|&&second| !together.meet(&(first.min(second), first.max(second))))
             .map(|&second| (first, second))
     })?;
     Some(RootPair {
@@ -551,25 +605,26 @@ fn tally(
     (edges, scenes): (Vec<super::Edge>, &[super::Edge]),
     trail: &[&Node],
     groups: &Groups,
-    together: &mut BTreeMap<(usize, usize), usize>,
+    together: &mut Together,
 ) {
-    update_roots(roots, positions, edges, trail, groups, together);
-    record_together(roots, positions, scenes, trail, groups);
+    update_roots(roots, positions, edges, trail, groups, &mut together.files);
+    record_together(roots, positions, scenes, trail, groups, together);
 }
 
-/// Counts each scene where a relationship happens as one place it appears. These do not make the two
-/// roots «together» in the pairs: only the names the author wrote do.
+/// Counts each scene where a relationship happens as one place it appears, and as one scene its two members
+/// share.
 fn record_together(
     roots: &mut [RootTally],
     positions: &BTreeMap<String, usize>,
     scenes: &[super::Edge],
     trail: &[&Node],
     groups: &Groups,
+    together: &mut Together,
 ) {
     if scenes.is_empty() {
         return;
     }
-    let location = super::location(trail);
+    let location = short_name(trail);
     let group = groups.containing(trail);
     let status = if trail
         .last()
@@ -579,10 +634,30 @@ fn record_together(
     } else {
         Presence::Draft
     };
+    let plan = trail.last().is_some_and(|node| node.level.holds_plan);
     for edge in scenes {
-        if let Some(&index) = positions.get(&edge.root) {
+        // A scene where the relationship is written is a scene its pair shares, though its name already counts there.
+        let written = edge.former_name.as_deref() == Some(super::together::WRITTEN);
+        if !written && let Some(&index) = positions.get(&edge.root) {
             roots[index].record(&location, group, status);
         }
+        // An episode's plan names its people but holds no scene: the pair's scenes are counted as its own page counts them.
+        if !plan && let Some(&pair) = together.members.get(&edge.root) {
+            *together.scenes.entry(pair).or_default() += 1;
+        }
+    }
+}
+
+/// How the part is named everywhere («18 · Anya (III)»): its label, with the label of what it sits in when its own is bare.
+fn short_name(trail: &[&Node]) -> String {
+    let Some((node, above)) = trail.split_last() else {
+        return String::new();
+    };
+    match (node.number, &node.title, above.last()) {
+        (Some(_), None, Some(parent)) if node.level.compact_label.as_deref() == Some("") => {
+            format!("{} {}", parent.label, node.compact_label())
+        }
+        _ => node.label.clone(),
     }
 }
 
@@ -597,7 +672,7 @@ fn update_roots(
     if edges.is_empty() {
         return;
     }
-    let location = super::location(trail);
+    let location = short_name(trail);
     let group = groups.containing(trail);
     let status = if trail
         .last()
@@ -640,18 +715,36 @@ mod tests {
                 presence: Vec::new(),
                 latest: None,
                 planted_at: None,
+                earliest: None,
             },
             tracks_return: false,
         };
         let roots = [root("Nora", 40), root("Iris", 30), root("Theo", 10)];
-        let together = BTreeMap::from([((0, 1), 11), ((0, 2), 3)]);
+        let together = Together {
+            scenes: BTreeMap::from([((0, 1), 11), ((0, 2), 3)]),
+            ..Together::default()
+        };
         let pairs = most_together(&roots, together);
         let last = pairs.last().ok_or("no pair");
         assert!(
             matches!(last, Ok(pair) if pair.count == 0 && pair.first_name == "Iris" && pair.second_name == "Theo")
         );
-        let all = BTreeMap::from([((0, 1), 11), ((0, 2), 3), ((1, 2), 2)]);
+        let all = Together {
+            scenes: BTreeMap::from([((0, 1), 11), ((0, 2), 3), ((1, 2), 2)]),
+            ..Together::default()
+        };
         assert!(most_together(&roots, all).iter().all(|pair| pair.count > 0));
+        let named = Together {
+            files: BTreeMap::from([((1, 2), 4)]),
+            scenes: BTreeMap::from([((0, 1), 11), ((0, 2), 3)]),
+            ..Together::default()
+        };
+        assert!(
+            most_together(&roots, named)
+                .iter()
+                .all(|pair| pair.count > 0),
+            "two named in one branch have met, whether or not a relationship counts scenes"
+        );
     }
 
     #[test]
@@ -707,6 +800,7 @@ mod tests {
                     presence: vec![Presence::Absent; groups.labels.len()],
                     latest: None,
                     planted_at: None,
+                    earliest: None,
                 },
                 tracks_return: true,
             };
@@ -725,7 +819,7 @@ mod tests {
     }
 
     #[test]
-    fn roots_named_together_in_two_files_or_more_are_paired_most_shared_first() {
+    fn roots_together_in_two_scenes_or_more_are_paired_most_shared_first() {
         let tally = |id: &str, name: &str| RootTally {
             row: RootMetrics {
                 id: id.to_owned(),
@@ -736,11 +830,15 @@ mod tests {
                 presence: Vec::new(),
                 latest: None,
                 planted_at: None,
+                earliest: None,
             },
             tracks_return: false,
         };
         let roots = [tally("a", "Nora"), tally("b", "Iris"), tally("c", "Theo")];
-        let together = BTreeMap::from([((0, 1), 3), ((0, 2), 1), ((1, 2), 2)]);
+        let together = Together {
+            scenes: BTreeMap::from([((0, 1), 3), ((0, 2), 1), ((1, 2), 2)]),
+            ..Together::default()
+        };
         let pairs = most_together(&roots, together);
         let names = pairs
             .iter()

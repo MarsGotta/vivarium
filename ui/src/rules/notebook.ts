@@ -54,12 +54,13 @@ export function placeName(place: Pick<RetiredPlace, 'id' | 'kind' | 'name' | 'sh
 
 /**
  * Whether the main window can show a place: a branch of the tree, one of the work's documents, a root or an entry of
- * the notebook. A file it cannot show, such as an episode's notes, is shown in the Finder instead.
+ * the notebook. A file of another kind is shown in the Finder instead.
  */
 export function opensInWindow(place: Pick<RetiredPlace, 'id' | 'kind'>, work: WorkPlaces): boolean {
   if (place.kind === 'root' || place.kind === 'entry') return true;
   if (place.kind === 'document') return work.documents.some((document) => document.id === place.id);
-  return place.kind === 'branch' && work.nodes.some((node) => node.id === place.id);
+  // A part, or the notes beside it: the engine opens any Markdown file of `branches/` by its id.
+  return place.kind === 'branch';
 }
 
 /** A note kept beside the branches, by the branch whose folder holds it: «las notas de 6 · Tercer Adviento». */

@@ -584,6 +584,17 @@ pub(crate) fn valid_id(id: &str) -> bool {
         && parts.all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains('\\'))
 }
 
+/// Whether an identifier names a Markdown file beside the branches, such as an episode's notes: inside `branches/`, never in
+/// an archive. It is a document to read and edit, and no part of the tree.
+pub(crate) fn is_notes(id: &str) -> bool {
+    valid_id(id) && !id.split('/').any(|part| part == "archive")
+}
+
+/// Whether a file that is no part of the tree opens in the editor: one of the work's root documents, or notes.
+pub(crate) fn opens_apart_from_the_tree(id: &str) -> bool {
+    document_kind(id).is_some() || is_notes(id)
+}
+
 /// The documents a work keeps at its root, in the order the navigator lists them.
 const DOCUMENTS: [(&str, DocumentKind); 4] = [
     ("zeed.md", DocumentKind::Zeed),

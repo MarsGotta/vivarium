@@ -11,8 +11,12 @@ import { FitLabel } from '../../shared/fit-label';
 import { RootGroupName } from './root-group-name';
 import { RootFolder } from './root-folder';
 
-/** The roots each type lists before the rest fold into «N más». */
-const SHOWN = 4;
+/**
+ * The roots each open type lists before the rest fold into «N más»: with the board's 29 px pitch, two for each of the two types
+ * that start open leave every type, down to the last, in sight on a 900 px window; a «1 más» would take the room of the root
+ * it hides, so that root shows instead.
+ */
+const SHOWN = 2;
 
 /** Whether the list rests in the middle of another type or of the views: one of their headings stays on top. */
 function restsInOther(list: HTMLElement, group: HTMLElement): boolean {
@@ -112,9 +116,25 @@ export class RootTree {
 
   /** The roots a type lists: the first few, then «N más»; the one that is open always shows, and a search shows all. */
   protected shown(group: RootTypeRows): readonly RootSummary[] {
-    if (this.everything() || this.unfolded().has(group.id) || group.roots.length <= SHOWN) return group.roots;
+    if (this.everything() || this.unfolded().has(group.id) || group.roots.length <= SHOWN + 1) return group.roots;
     const opened = this.openedRootId();
     return group.roots.filter((root, at) => at < SHOWN || root.id === opened);
+  }
+
+  /** The type a row's «+» adds a group to: the one it lists, none for a row that gathers several. */
+  protected addType(group: RootTypeRows): string | null {
+    return group.members.length === 1 ? group.members[0]?.id ?? null : null;
+  }
+
+  /** The type of the row whose group the author is naming right now, if it is this row's. */
+  protected draftType(group: RootTypeRows): string | null {
+    const draft = this.groupDraft();
+    return draft !== null && group.members.some((kind) => kind.id === draft) ? draft : null;
+  }
+
+  /** The type of a root or of a group of the row, which a row that gathers several types lists each with its own icon. */
+  protected kindFor(group: RootTypeRows, typeId: string): RootType | undefined {
+    return group.members.find((kind) => kind.id === typeId);
   }
 
   protected hiddenCount(group: RootTypeRows): number {
@@ -190,9 +210,9 @@ export class RootTree {
   private moveByKey(event: KeyboardEvent, root: RootSummary): void {
     event.preventDefault();
     if (root.malformed) return;
-    const type = this.groups().find((group) => group.id === root.typeId);
+    const type = this.groups().find((group) => group.members.some((kind) => kind.id === root.typeId));
     const rows = root.groupId === null ? type?.roots : type?.groups.find((group) => group.id === root.groupId)?.roots;
-    const siblings = (rows ?? []).filter((row) => !row.malformed);
+    const siblings = (rows ?? []).filter((row) => !row.malformed && row.typeId === root.typeId);
     const index = siblings.findIndex((row) => row.id === root.id);
     const before = event.key === 'ArrowUp';
     const neighbor = siblings[index + (before ? -1 : 1)];

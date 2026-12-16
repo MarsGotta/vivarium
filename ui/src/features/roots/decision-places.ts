@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { KiBadge } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RetiredPlace } from '../../engine/bindings';
+import { markdownLine } from '../../rules/markdown';
 
 /** The places of the work that still tell what a decision replaced: where, the sentence and its paragraph. */
 @Component({
@@ -13,13 +14,13 @@ import type { RetiredPlace } from '../../engine/bindings';
       @for (place of places(); track place.id) {
         <li class="place">
           <div class="place-head">
-            <button type="button" class="place-name" (click)="opened.emit(place)">{{ label(place) }}</button>
+            <button type="button" class="place-name" (click)="opened.emit({ place, block: null })">{{ label(place) }}</button>
             @if (place.published) {
               <ki-badge size="xs" tone="neutral">{{ copy.published }}</ki-badge>
             }
           </div>
           @for (hit of place.hits; track hit.block + hit.quote) {
-            <p class="quote">«{{ hit.quote }}»<span class="vv-meta"> · {{ paragraph(hit.block) }}</span></p>
+            <p class="quote"><button type="button" class="quote-link" (click)="opened.emit({ place, block: hit.block })">«{{ words(hit.quote) }}»</button><span class="vv-meta"> · {{ paragraph(hit.block) }} · </span><button type="button" class="quote-link go" (click)="opened.emit({ place, block: hit.block })">{{ copy.goTo }}</button></p>
           }
         </li>
       }
@@ -29,11 +30,22 @@ import type { RetiredPlace } from '../../engine/bindings';
 })
 export class DecisionPlaces {
   readonly places = input.required<readonly RetiredPlace[]>();
-  readonly opened = output<RetiredPlace>();
+  /** How the page that shows the list names a place, when it has a better name than the engine's. */
+  readonly named = input<((place: RetiredPlace) => string) | null>(null);
+  /** A place to open, and the paragraph to go to in it when a sentence was chosen (the first hit otherwise). */
+  readonly opened = output<{ place: RetiredPlace; block: number | null }>();
   protected readonly copy = es.decisions.view;
 
   protected label(place: RetiredPlace): string {
+    const own = this.named()?.(place);
+    if (own) return own;
     return place.kind === 'document' ? (this.copy.document as Record<string, string>)[place.id] ?? place.name : place.name;
+  }
+
+  /** A sentence as plain words: no blockquote marker, emphasis or link target, as the file wrote it. */
+  protected words(quote: string): string {
+    // A sentence is cut where it ends, even inside a link's address: what is left of a link keeps its words only.
+    return markdownLine(quote.replace(/\[([^\]]*)\](?:\([^)]*\)?)?/g, '$1'));
   }
 
   protected paragraph(block: number): string {

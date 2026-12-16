@@ -10,7 +10,8 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* clip, not hidden: a hidden box can still be scrolled by a script or by focus, and the title bar would leave. */
+  overflow: clip;
 }
 
 /* The window's header, as Ajustes.dc.html draws it: 52 points, the controls at the left, the title centred. */
@@ -37,6 +38,7 @@
   display: flex;
   flex-wrap: wrap;
   border-top: 1px solid var(--vv-line);
+  overflow: clip;
 }
 
 nav {

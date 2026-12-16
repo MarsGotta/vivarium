@@ -10,7 +10,7 @@ main {
   overflow: auto;
   border-top: 1px solid var(--vv-line);
   background: var(--vv-paper);
-  padding: var(--vv-s8) var(--vv-s10) 0;
+  padding: var(--vv-s8) var(--vv-s10);
 }
 
 .content {

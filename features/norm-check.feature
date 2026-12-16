@@ -12,7 +12,7 @@ Feature: Checking a part against the Spanish norm
     Scenario: The check finds the three norm slips
       Given no AI is connected
       When the author presses "Comprobar" with part 2 open
-      Then the check panel says "3 avisos de norma: 2 rayas, 1 comillas"
+      Then the check panel says "Norma: 2 guiones en vez de raya, 1 comillas rectas"
       And each slip is marked in the text
       And every file of the author space, the decision log included, is byte for byte as it was before the check
 
@@ -20,20 +20,20 @@ Feature: Checking a part against the Spanish norm
     Scenario: The norm check works without any AI
       Given no AI is connected
       When the author presses "Comprobar" with part 2 open
-      Then the check panel says "3 avisos de norma: 2 rayas, 1 comillas"
+      Then the check panel says "Norma: 2 guiones en vez de raya, 1 comillas rectas"
       And no agent process was started
 
     @brief:norm-check @id:norm-10
     Scenario: The norm result does not depend on an AI
       Given Claude Code is installed on the Mac and signed in, and it answers nothing
       When the author presses "Comprobar" with part 2 open
-      Then the check panel says "3 avisos de norma: 2 rayas, 1 comillas", the same count and marks as with no AI connected
+      Then the check panel says "Norma: 2 guiones en vez de raya, 1 comillas rectas", the same count and marks as with no AI connected
 
     @brief:norm-check @id:norm-3
     Scenario: The check finds "--" and "- " dialogue, three dots and a doubled space, and leaves a list and the rest of the Markdown alone
       Given a part whose front matter holds the line "title: \"La marea\"" and whose prose holds the dialogue lines "--No lo sé..." and "- ¿Vienes?", each its own paragraph between blank lines, a list made of the line "- sal" followed, with no blank line between, by the line "- velas", the sentence "La campana  sonó." with two spaces between "campana" and "sonó", the words "*nunca*" and "**Vance**", a line "---" between two scenes, and a line that ends in two spaces before a line break
       When the author presses "Comprobar" with that part open
-      Then the check panel says "4 avisos de norma: 2 rayas, 1 puntos suspensivos, 1 espacio doble"
+      Then the check panel says "Norma: 2 guiones en vez de raya, 1 puntos suspensivos, 1 espacio doble"
       And those four slips are marked in the text and nothing else is, neither "- sal" nor "- velas"
 
   @property
@@ -74,13 +74,26 @@ Feature: Checking a part against the Spanish norm
       And the check panel's norm row says «Norma» with «en orden» (PropComprobar, T28 of the third design review)
 
   @assumed
+  Rule: "Uno a uno" goes through the marked slips one at a time, and "Arreglar esta" fixes only the one the author is on (the backlog row docs-one-by-one; PropComprobar draws «Arreglar los 3» and «Uno a uno»)
+
+    @brief:norm-check @id:norm-14
+    Scenario: One slip at a time, and only that one is fixed
+      Given the check of part 2 found its three norm slips
+      When the author presses "Uno a uno" in the check panel
+      Then the panel says "Aviso 1 de 3" and the first slip is marked apart from the others and in view
+      When the author presses "Siguiente" and then "Arreglar esta"
+      Then only the second slip of the check, in the order of the text, the straight quotes of "el Faro", becomes «el Faro» in "part-2.md" and every other byte is as it was
+      And the panel says "Norma: 2 guiones en vez de raya" and "Aviso 2 de 2", with the next slip marked
+      And pressing "Listo" brings back "Arreglar los 2" and "Uno a uno"
+
+  @assumed
   Rule: Comprobar writes nothing of its own: it first saves any typing not yet saved, as a pause would, and then checks the part as saved
 
     @brief:norm-check @id:norm-11
     Scenario: Typing not yet saved is saved, then checked
       Given part 2 is open and the author typed the words "Y luego..." at the end of its last paragraph less than 2 seconds ago, so they are not saved yet
       When the author presses "Comprobar" before those 2 seconds are up
-      Then the check panel says "4 avisos de norma: 2 rayas, 1 comillas, 1 puntos suspensivos" and the three dots of "Y luego..." are marked
+      Then the check panel says "Norma: 2 guiones en vez de raya, 1 comillas rectas, 1 puntos suspensivos" and the three dots of "Y luego..." are marked
       And by the time the panel says so, "part-2.md" holds the words "Y luego..."
 
   @assumed
@@ -115,5 +128,5 @@ Feature: Checking a part against the Spanish norm
     Scenario: The check panel looks as drawn, in light and dark
       Given no AI is connected and the window is 1440 by 900 points
       When the author presses "Comprobar" with part 2 open
-      Then the check panel and the title bar's "Comprobar" match "design/canvas/Comprobar.dc.html" in light and "design/canvas/OscuroComprobar.dc.html" in dark in layout, spacing, sizes, type, colors, icons and copy, with the panel's heading "Comprobar antes de publicar", its first step "Sin IA" marked "hecho", and in it "3 avisos de norma: 2 rayas, 1 comillas" with "Arreglar los 3"
+      Then the check panel and the title bar's "Comprobar" match "design/canvas/Comprobar.dc.html" in light and "design/canvas/OscuroComprobar.dc.html" in dark in layout, spacing, sizes, type, colors, icons and copy, with the panel's heading "Comprobar antes de publicar", its first step "Sin IA" marked "hecho", and in it "Norma: 2 guiones en vez de raya, 1 comillas rectas" with "Arreglar los 3"
       And the check panel shows none of the spelling line, the names that look like roots, the "Oficio de esta parte" card, the "Consistencia" and "Corrección" steps, or, at its end, the counts, "Nada bloquea: tú decides cuándo está lista." and "Marcar como publicada…", because later changes bring them

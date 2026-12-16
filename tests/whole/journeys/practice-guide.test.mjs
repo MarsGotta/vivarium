@@ -48,10 +48,10 @@ test('practice-guide-2 and practice-guide-3 · with no guide the screen offers t
   const seed = readFileSync(path.join(space, GUIDE), 'utf8');
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-practice .ProseMirror'))), Boolean, { message: 'the document to edit, in the editor and not in a text box' });
   assert.equal(await browser.execute(() => document.querySelector('vv-practice textarea')), null, 'no Markdown box');
-  await writeInGuide(browser, ' Subtexto en el diálogo.');
-  const saved = await eventually(() => readFileSync(path.join(space, GUIDE), 'utf8'), (now) => now.includes('Subtexto en el diálogo.'), { timeout: 8000, message: 'the pause saving what was written' });
+  await writeInGuide(browser, ' Una frase mía.');
+  const saved = await eventually(() => readFileSync(path.join(space, GUIDE), 'utf8'), (now) => now.includes('Una frase mía.'), { timeout: 8000, message: 'the pause saving what was written' });
   assert.ok(saved.startsWith('# Guía de práctica\n\n## Ahora\n') && saved.length > seed.length, 'the headings and the rest of the file are as they were');
-  assert.equal(saved.replace(' Subtexto en el diálogo.', ''), seed, 'nothing else changed: the author\'s bytes are kept');
+  assert.equal(saved.replace(' Una frase mía.', ''), seed, 'nothing else changed: the author\'s bytes are kept');
 }));
 
 test('practice-guide-4 · going back returns to the same work, branch and text', () => withPart2(async ({ browser, space }) => {

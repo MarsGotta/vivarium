@@ -21,21 +21,15 @@
         <ki-button slot="action" variant="secondary" size="sm" type="submit" [disabled]="spelling.busy()">{{ copy.add }}</ki-button>
       </ki-input>
     </form>
-    <div class="preference">
-      <label for="spell-while-typing">{{ copy.toggle }}</label>
-      <ki-switch id="spell-while-typing" [attr.aria-label]="copy.toggle" [checked]="spelling.settings.value().enabled"
-        [disabled]="spelling.busy()" (change)="toggle($event)" />
-    </div>
+    <ki-switch id="spell-while-typing" [attr.aria-label]="copy.toggle" [checked]="spelling.settings.value().enabled"
+      [disabled]="spelling.busy()" (change)="toggle($event)">{{ copy.toggle }}</ki-switch>
     <div class="head">
       <h3>{{ copy.normHeading }}</h3>
       <span class="intro">{{ copy.normIntro }}</span>
     </div>
     @for (rule of rules; track rule) {
-      <div class="preference">
-        <label [attr.for]="'norm-' + rule">{{ copy.normRule[rule] }}</label>
-        <ki-switch [id]="'norm-' + rule" [attr.aria-label]="copy.normRule[rule]" [checked]="ruleOn(rule)"
-          [disabled]="spelling.busy()" (change)="switchRule(rule, $event)" />
-      </div>
+      <ki-switch [id]="'norm-' + rule" [attr.aria-label]="copy.normRule[rule]" [checked]="ruleOn(rule)"
+        [disabled]="spelling.busy()" (change)="switchRule(rule, $event)">{{ copy.normRule[rule] }}</ki-switch>
     }
     @if (spelling.failed()) {
       <p class="vv-meta" role="status">{{ copy.failed }}</p>

@@ -47,8 +47,13 @@ impl RootNames {
             .into_iter()
             .filter(|root| !root.malformed && !root.deprecated)
             .flat_map(|root| {
+                let uncounted = root.uncounted_aliases;
                 std::iter::once(root.name)
-                    .chain(root.aliases)
+                    .chain(
+                        root.aliases
+                            .into_iter()
+                            .filter(move |alias| !uncounted.contains(alias)),
+                    )
                     .map(move |name| (root.id.clone(), name))
             })
             .collect();
@@ -66,6 +71,14 @@ impl RootNames {
 
     pub(crate) fn entries(&self) -> &[(String, String)] {
         &self.entries
+    }
+
+    /// The name of a root: the first one it answers to, which is its own.
+    pub(crate) fn name_of(&self, root: &str) -> Option<&str> {
+        self.entries
+            .iter()
+            .find(|(id, _)| id == root)
+            .map(|(_, name)| name.as_str())
     }
 
     pub(crate) fn former(&self) -> &FormerNames {

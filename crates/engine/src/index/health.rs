@@ -160,7 +160,7 @@ fn missing_documents(work: &Directory) -> Vec<&'static str> {
 pub(crate) const KEPT_ALIASES: &str = ".vivarium/kept-aliases.json";
 
 /// The aliases (folded) the author chose to keep in their root: Salud says nothing more of them.
-fn kept_aliases(work: &Directory) -> Vec<String> {
+pub(crate) fn kept_aliases(work: &Directory) -> Vec<String> {
     work.read(Path::new(KEPT_ALIASES))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())

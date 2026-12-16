@@ -49,7 +49,7 @@ test('fill-3 · without an AI connected the button is disabled and says it needs
   await choosePlace(browser);
   await editInput(browser, NAME, 'Casa de Iris');
   assert.equal(await page(browser, 'isDisabled', 'Pedir a la IA que la rellene', 'editor'), true);
-  assert.equal(await browser.execute(() => [...document.querySelectorAll('vv-root-fill ki-button')][0].getAttribute('title')), 'Necesita una IA conectada');
+  assert.equal(await browser.execute(() => [...document.querySelectorAll('vv-root-fill ki-button')][0].getAttribute('title')), 'Conecta Claude o Codex en Ajustes › Conexiones');
   assert.ok(!existsSync(path.join(space, HOUSE)));
 }, { claude: { state: 'signedOut' } }));
 

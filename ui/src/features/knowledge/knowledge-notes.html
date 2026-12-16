@@ -1,0 +1,39 @@
+<section class="notes">
+  <h2>{{ copy.notesTitle }}</h2>
+  <p class="vv-meta">{{ copy.notesHelp }}</p>
+  @if (filtered()) {
+    <vv-knowledge-filters [people]="people()" [untils]="untils()" [person]="person()" [until]="until()"
+      (chosenPerson)="person.set($event)" (chosenUntil)="until.set($event)" />
+  }
+  <ul class="note-list" [attr.aria-label]="copy.notesTitle">
+    @for (note of shown(); track note.id) {
+      <li>
+        <span class="note-text">
+          <span class="note-title">{{ note.title }}</span>
+          @if (line(note); as said) {
+            <span class="vv-meta">{{ said }}</span>
+          }
+        </span>
+        <span class="note-actions">
+          @if (note.phrases.length) {
+            <ki-button variant="quaternary" size="xs" (click)="openNote(note)">{{ copy.retiredPhrases }}</ki-button>
+          }
+          @if (!note.legacy) {
+            <ki-button variant="quaternary" size="xs" [attr.aria-label]="removeLabel(note)" (click)="ask(note)">{{ copy.noteRemove }}</ki-button>
+          }
+        </span>
+      </li>
+    }
+  </ul>
+</section>
+@if (removing(); as note) {
+  <!-- The question cannot be put off: Escape closes it without taking anything out. -->
+  <ki-dialog open [heading]="removeTitle(note)" (ki-close)="cancel()">
+    <span class="vv-meta">{{ copy.noteRemoveBody }}</span>
+    @if (failed()) {
+      <span class="vv-meta" role="status">{{ copy.noteRemoveFailed }}</span>
+    }
+    <ki-button slot="footer" variant="quaternary" size="sm" [disabled]="busy()" (click)="cancel()">{{ copy.noteRemoveCancel }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" [disabled]="busy()" (click)="remove()">{{ copy.noteRemoveConfirm }}</ki-button>
+  </ki-dialog>
+}

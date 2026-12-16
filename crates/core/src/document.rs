@@ -376,13 +376,26 @@ impl Document {
         }
     }
 
+    /// What goes between two blocks: the bytes that were between them when both are the file's own and
+    /// were neighbours. A new paragraph takes the separator of the place it is put in when that separator
+    /// holds a blank line, so that unusual blank lines around it stay as the author left them; a single
+    /// line break (a heading right above its text, a line right above a list) would glue the new
+    /// paragraph to its neighbour, so it gets one blank line instead.
     fn gap(&self, previous: Option<usize>, origin: Option<usize>, eol: &str) -> String {
+        let fresh = || format!("{eol}{eol}");
+        let between = |after: usize| {
+            let (first, next) = (self.blocks.get(after)?, self.blocks.get(after + 1)?);
+            let gap = &self.source[first.span.end..next.span.start];
+            gap.trim().is_empty().then(|| gap.to_owned())
+        };
+        let sets_apart = |gap: String| (gap.matches('\n').count() >= 2).then_some(gap);
         match (previous, origin) {
-            (Some(a), Some(b)) if b == a + 1 => {
-                self.source[self.blocks[a].span.end..self.blocks[b].span.start].to_owned()
-            }
-            _ => format!("{eol}{eol}"),
+            (Some(a), Some(b)) if b == a + 1 => between(a),
+            (Some(a), None) => between(a).and_then(sets_apart),
+            (None, Some(b)) => b.checked_sub(1).and_then(between).and_then(sets_apart),
+            _ => None,
         }
+        .unwrap_or_else(fresh)
     }
 
     fn origin(&self, edit: &Edit, used: &HashSet<usize>) -> Result<Option<usize>, EditError> {
@@ -726,6 +739,84 @@ mod tests {
                 vec!["b0".to_owned(), "nuevo".to_owned(), "b1".to_owned()],
                 Some((BlockKind::Paragraph, "—¿Vienes?".to_owned())),
             ))
+        );
+    }
+
+    #[test]
+    fn a_paragraph_put_between_two_keeps_the_blank_lines_the_file_had_around_it() {
+        let doc = Document::parse("Uno.\n\n\n\nDos.\n".to_owned());
+        let edits = vec![
+            doc.unchanged_edit(&doc.blocks()[0]),
+            Edit::Paragraph {
+                id: "nuevo".to_owned(),
+                runs: vec![Run::plain("Nuevo.")],
+            },
+            doc.unchanged_edit(&doc.blocks()[1]),
+        ];
+        assert_eq!(
+            doc.compose(&edits).map(|made| made.source().to_owned()),
+            Ok("Uno.\n\n\n\nNuevo.\n\n\n\nDos.\n".to_owned())
+        );
+    }
+
+    /// The text a new paragraph called «Nuevo.» makes when it is put right after block `after` of `source`.
+    fn with_new_after(source: &str, after: usize) -> String {
+        let doc = Document::parse(source.to_owned());
+        let mut edits: Vec<Edit> = doc
+            .blocks()
+            .iter()
+            .map(|block| doc.unchanged_edit(block))
+            .collect();
+        edits.insert(
+            after + 1,
+            Edit::Paragraph {
+                id: "nuevo".to_owned(),
+                runs: vec![Run::plain("Nuevo.")],
+            },
+        );
+        doc.compose(&edits)
+            .map(|made| made.source().to_owned())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_new_paragraph_is_never_glued_to_a_neighbour_one_line_break_away() {
+        for (source, after, written) in [
+            (
+                "# Título\nPrimer párrafo.\n",
+                0,
+                "# Título\n\nNuevo.\n\nPrimer párrafo.\n",
+            ),
+            (
+                "Ella dijo:\n- uno\n- dos\n",
+                0,
+                "Ella dijo:\n\nNuevo.\n\n- uno\n- dos\n",
+            ),
+        ] {
+            let made = with_new_after(source, after);
+            assert_eq!(made, written, "{source:?}");
+            assert_eq!(
+                Document::parse(made).blocks().len(),
+                Document::parse(source.to_owned()).blocks().len() + 1,
+                "the new paragraph stays a block of its own"
+            );
+        }
+    }
+
+    #[test]
+    fn a_paragraph_added_at_the_end_is_set_off_by_one_blank_line() {
+        let doc = Document::parse("Uno.\n\n\n\nDos.".to_owned());
+        let edits = vec![
+            doc.unchanged_edit(&doc.blocks()[0]),
+            doc.unchanged_edit(&doc.blocks()[1]),
+            Edit::Paragraph {
+                id: "nuevo".to_owned(),
+                runs: vec![Run::plain("Nuevo.")],
+            },
+        ];
+        assert_eq!(
+            doc.compose(&edits).map(|made| made.source().to_owned()),
+            Ok("Uno.\n\n\n\nDos.\n\nNuevo.".to_owned())
         );
     }
 }

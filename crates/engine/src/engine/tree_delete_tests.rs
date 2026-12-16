@@ -241,3 +241,182 @@ fn only_a_root_of_the_work_is_deleted() -> Test {
     assert!(root.join("work/index.md").exists());
     Ok(())
 }
+
+#[test]
+fn a_deleted_part_and_root_are_listed_and_come_back_to_their_paths() -> Test {
+    let (engine, root) = space("bring-back", true, "draft")?;
+    let part = "branches/ep1/ch-1/part-1.md";
+    engine.delete_branch("work", part)?;
+    let base = crate::store::hash(NORA_TEXT.as_bytes());
+    engine.delete_root("work", NORA, &base)?;
+
+    let listed = engine.deleted_files("work")?;
+    let ids: Vec<_> = listed.iter().map(|file| file.id.as_str()).collect();
+    assert_eq!(ids, [NORA, part]);
+    assert_eq!(listed[0].name, "Nora");
+    assert_eq!(listed[0].kind, crate::payload::DeletedKind::Root);
+    assert_eq!(listed[1].kind, crate::payload::DeletedKind::Branch);
+    // A part is named with the chapter it sat in.
+    assert!(
+        listed[1].name.starts_with("Capítulo 1 › "),
+        "{}",
+        listed[1].name
+    );
+
+    engine.restore_deleted("work", part)?;
+    engine.restore_deleted("work", NORA)?;
+    assert_eq!(
+        fs::read_to_string(root.join("work").join(part))?,
+        file("part", 1, "draft", "Uno.")
+    );
+    assert_eq!(fs::read_to_string(root.join("work").join(NORA))?, NORA_TEXT);
+    assert!(engine.deleted_files("work")?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_deleted_file_is_not_brought_back_over_something_that_took_its_path() -> Test {
+    let (engine, root) = space("taken", true, "draft")?;
+    let part = "branches/ep1/ch-1/part-1.md";
+    engine.delete_branch("work", part)?;
+    fs::write(root.join("work").join(part), "Something new.\n")?;
+
+    assert!(matches!(
+        engine.restore_deleted("work", part),
+        Err(crate::error::EngineError::FolderTaken)
+    ));
+    assert_eq!(
+        fs::read_to_string(root.join("work").join(part))?,
+        "Something new.\n"
+    );
+    // A file that was never deleted, a path that leaves the work and a hidden one are not on the list.
+    for id in [
+        "branches/ep1/ch-1/part-2.md",
+        "../vivarium.yml",
+        "/etc/hosts",
+        ".vivarium/x.md",
+        "",
+    ] {
+        assert!(engine.restore_deleted("work", id).is_err(), "{id}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_moved_part_is_not_listed_as_deleted() -> Test {
+    let (engine, root) = space("moved", true, "draft")?;
+    fs::rename(
+        root.join("work/branches/ep1/part-3.md"),
+        root.join("work/branches/ep1/ch-1/part-3.md"),
+    )?;
+    git(&root, &["add", "-A"])?;
+    git(&root, &["commit", "-q", "-m", "Moved"])?;
+    assert!(engine.deleted_files("work")?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_file_a_later_version_brought_back_is_no_longer_listed_as_deleted() -> Test {
+    let (engine, root) = space("later-version", true, "draft")?;
+    let part = "branches/ep1/ch-1/part-1.md";
+    engine.delete_branch("work", part)?;
+    engine.restore_deleted("work", part)?;
+    git(&root, &["add", "-A"])?;
+    git(&root, &["commit", "-q", "-m", "Brought back"])?;
+
+    assert!(engine.deleted_files("work")?.is_empty());
+    assert!(engine.restore_deleted("work", part).is_err());
+    Ok(())
+}
+
+const OLD_NOTE: &str = "notebook/knowledge/vieja.md";
+const OLD_NOTE_TEXT: &str = "---\ntype: Knowledge\ntitle: Vieja\nx-vivarium-date: \"2026-12-01\"\nx-vivarium-who: Nora\nx-vivarium-until: episodio 6\n---\n\nNora no sabe nada.\n";
+
+/// A space with the old note written and committed, and the note's id.
+fn space_with_note(name: &str) -> Result<(Engine, PathBuf), Box<dyn Error>> {
+    let (engine, root) = space(name, true, "draft")?;
+    let target = root.join("work").join(OLD_NOTE);
+    fs::create_dir_all(target.parent().ok_or("no folder")?)?;
+    fs::write(&target, OLD_NOTE_TEXT)?;
+    git(&root, &["add", "-A"])?;
+    git(&root, &["commit", "-q", "-m", "A note"])?;
+    Ok((engine, root))
+}
+
+#[test]
+fn an_old_note_says_who_and_until_when_from_its_file() -> Test {
+    let (engine, _root) = space_with_note("note-fields")?;
+    let view = engine.knowledge_view("work")?;
+    let note = view.notes.first().ok_or("the old note is listed")?;
+    assert_eq!(note.who.as_deref(), Some("Nora"));
+    assert_eq!(note.until.as_deref(), Some("episodio 6"));
+    Ok(())
+}
+
+#[test]
+fn an_old_note_is_taken_out_through_the_store_and_the_history_keeps_it() -> Test {
+    let (engine, root) = space_with_note("note")?;
+    let target = root.join("work").join(OLD_NOTE);
+    let revision = engine.knowledge_view("work")?.notes[0].revision.clone();
+    assert!(
+        engine
+            .delete_notebook_entry("work", OLD_NOTE, "stale")
+            .is_err()
+    );
+    assert!(target.exists(), "a note that changed is not deleted");
+    engine.delete_notebook_entry("work", OLD_NOTE, &revision)?;
+    assert!(!target.exists());
+    let deleted = git(
+        &root,
+        &["log", "--diff-filter=D", "--name-only", "--format=", "-1"],
+    )?;
+    assert!(deleted.contains(&format!("work/{OLD_NOTE}")), "{deleted}");
+    assert!(
+        git(&root, &["show", &format!("HEAD~1:work/{OLD_NOTE}")])?.contains("Nora no sabe nada")
+    );
+    assert!(engine.knowledge_view("work")?.notes.is_empty());
+    Ok(())
+}
+
+#[test]
+fn only_a_note_of_the_notebook_is_taken_out_that_way() -> Test {
+    let (engine, root) = space("note-outside", true, "draft")?;
+    let base = crate::store::hash(NORA_TEXT.as_bytes());
+    for id in [
+        NORA,
+        "index.md",
+        "notebook/../index.md",
+        "/etc/hosts",
+        "notebook/knowledge",
+        "notebook/other/x.md",
+    ] {
+        assert!(
+            engine.delete_notebook_entry("work", id, &base).is_err(),
+            "{id}"
+        );
+    }
+    assert!(root.join("work/index.md").exists() && root.join("work").join(NORA).exists());
+    Ok(())
+}
+
+#[test]
+fn a_note_whose_who_and_until_are_only_in_its_text_still_gives_them() -> Test {
+    let (engine, root) = space("note-text", true, "draft")?;
+    let target = root.join("work").join(OLD_NOTE);
+    fs::create_dir_all(target.parent().ok_or("no folder")?)?;
+    fs::write(
+        &target,
+        "---\ntype: Knowledge\ntitle: Vieja\n---\n\nLo que sea.\n\n**Quién.** Anya. **Hasta.** episodio 6.\n",
+    )?;
+    let view = engine.knowledge_view("work")?;
+    let note = view.notes.first().ok_or("the old note is listed")?;
+    assert_eq!(
+        (note.who.as_deref(), note.until.as_deref()),
+        (Some("Anya"), Some("episodio 6"))
+    );
+    assert!(
+        fs::read_to_string(&target)?.ends_with("episodio 6.\n"),
+        "her file is read, not rewritten"
+    );
+    Ok(())
+}

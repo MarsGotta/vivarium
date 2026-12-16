@@ -45,6 +45,36 @@ textarea {
   resize: none;
 }
 
+/* The label of the state is the row's own; the field says it only to screen readers. */
+ki-select::part(label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.note {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--vv-moss);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .part {
   display: flex;
   align-items: center;

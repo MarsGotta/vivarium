@@ -1,4 +1,4 @@
-<main #pane class="pane" [class.focused]="focusedMode()" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()">
+<main #pane class="pane" [class.document]="documentKind() !== null" [class.focused]="focusedMode()" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()">
   @if (reading(); as version) {
     <vv-version-reader [version]="version" [label]="view()?.label ?? ''" [note]="readingNote()" [busy]="editorBusy()" (back)="back()" (restore)="recover()" />
   }
@@ -20,7 +20,7 @@
               <vv-document-eyebrow [kind]="kind" />
             }
             <div class="title-row">
-              <vv-editable-title [hidden]="titleInText()" [text]="current.label" [value]="ownTitle()" [editable]="canRename()" [save]="renameTitle" />
+              <vv-editable-title [hidden]="titleInText()" [text]="current.label" [value]="ownTitle()" [editable]="canRename()" [clearable]="true" [save]="renameTitle" />
               @if (actionsShown()) {
                 <vv-editor-actions class="actions" [canListen]="canStart()" [busy]="editorBusy()"
                   (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />

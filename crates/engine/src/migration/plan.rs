@@ -321,7 +321,7 @@ fn file_item(found: &Found, kind: BibleKind, kit: &Kit) -> BibleItem {
         know: found.labels.know.clone(),
         not_know: found.labels.not_know.clone(),
         aliases: found.labels.aliases.clone(),
-        bonds: found.labels.bonds.clone(),
+        bonds: found.labels.bonds_with(&kit.bring_in.link_labels),
         row: None,
         said: if found.labels.kind.is_some() {
             Said::Label
@@ -822,7 +822,7 @@ pub(crate) fn graph_notes(scan: &Scan, record: &Record, kit: &Kit) -> Vec<GraphN
                 bucket,
                 kind,
                 aliases,
-                bonds: found.labels.bonds.clone(),
+                bonds: found.labels.bonds_with(&kit.bring_in.link_labels),
                 links: links_of(text, &found.rel),
                 arc: root == "Arc"
                     || found

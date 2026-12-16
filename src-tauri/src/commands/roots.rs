@@ -25,6 +25,7 @@ area! {
     mention_preview,
     root_mentions,
     relation_scenes,
+    root_relations,
     dismiss_mention,
     create_relation,
     deprecate_root,
@@ -226,6 +227,18 @@ pub(crate) async fn root_mentions(
 ) -> Reply<vivarium_engine::RootMentions> {
     blocking(&engine, move |engine| {
         engine.root_mentions(&work_id, &root_id, draft)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn root_relations(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+) -> Reply<Vec<vivarium_engine::RootRelation>> {
+    blocking(&engine, move |engine| {
+        engine.root_relations(&work_id, &root_id)
     })
     .await
 }

@@ -8,11 +8,15 @@ import { PART_2 } from '../support/paths.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
-/** «Nueva escena», which R50 of the design review moved from an icon of the writing's header into the bar's «⋯». */
+/**
+ * A scene started where the author starts it since 16 December (MenusEscribir): the «/» menu's «Cambio de escena», in a new
+ * line under the paragraph where the cursor is (the «⋯» of the bar no longer offers it).
+ */
 async function newScene(browser) {
-  await page(browser, 'click', 'Más acciones del ciclo', 'titleBar');
-  await eventually(() => page(browser, 'find', 'Nueva escena', null), (hits) => hits.length > 0, { message: 'the entry «Nueva escena» of the «⋯»' });
-  await page(browser, 'click', 'Nueva escena', null);
+  await browser.keys('Enter');
+  await page(browser, 'insert', '/');
+  await eventually(() => page(browser, 'find', 'Cambio de escena', null), (hits) => hits.length > 0, { message: 'the entry «Cambio de escena» of the «/» menu' });
+  await page(browser, 'click', 'Cambio de escena', null);
 }
 
 const ONE = 'El muelle olía a sal y a gasóleo frío de la noche.';

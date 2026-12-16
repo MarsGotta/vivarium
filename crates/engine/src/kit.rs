@@ -158,6 +158,15 @@ pub(crate) struct NotebookConfig {
     /// The key of where an entry came from, when it was brought in from somewhere.
     #[serde(default = "default_origin")]
     pub(crate) origin: String,
+    /// The key of who an entry about what somebody knows is about.
+    #[serde(default = "default_who")]
+    pub(crate) who: String,
+    /// The key of until when what such an entry says holds.
+    #[serde(default = "default_until")]
+    pub(crate) until: String,
+    /// The labels a brought-in entry says them with in its text, as «Quién» and «Hasta» (read when the keys are missing).
+    #[serde(default)]
+    pub(crate) told: ToldLabels,
     /// The kinds the kit adds.
     pub(crate) kinds: Vec<NotebookKindFile>,
 }
@@ -187,12 +196,39 @@ fn default_origin() -> String {
     "x-vivarium-origin".to_owned()
 }
 
+fn default_who() -> String {
+    "x-vivarium-who".to_owned()
+}
+
+fn default_until() -> String {
+    "x-vivarium-until".to_owned()
+}
+
+/// The words a brought-in entry names who and until when with, in bold at the start of a line of its text.
+#[derive(Clone, Deserialize)]
+pub(crate) struct ToldLabels {
+    pub(crate) who: String,
+    pub(crate) until: String,
+}
+
+impl Default for ToldLabels {
+    fn default() -> Self {
+        Self {
+            who: "Quién".to_owned(),
+            until: "Hasta".to_owned(),
+        }
+    }
+}
+
 impl Default for NotebookConfig {
     fn default() -> Self {
         Self {
             date: "x-vivarium-date".to_owned(),
             about: "x-vivarium-about".to_owned(),
             origin: default_origin(),
+            who: default_who(),
+            until: default_until(),
+            told: ToldLabels::default(),
             kinds: Vec::new(),
         }
     }
@@ -381,6 +417,7 @@ struct BringInFile {
     practice_noted: String,
     root_folders: Vec<FolderFile>,
     retired: RetiredFile,
+    link_labels: Vec<LinkLabelFile>,
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -398,6 +435,39 @@ struct RetiredFile {
     kind_hints: Vec<KindFile>,
     default_kind: String,
     months: Vec<String>,
+}
+
+#[derive(Clone, Deserialize)]
+struct LinkLabelFile {
+    keys: Vec<String>,
+    label: String,
+}
+
+impl From<HintFile> for BibleHint {
+    fn from(hint: HintFile) -> Self {
+        Self {
+            words: hint.words,
+            kind: hint.kind,
+        }
+    }
+}
+
+impl From<GraphFile> for GraphType {
+    fn from(graph: GraphFile) -> Self {
+        Self {
+            words: graph.words,
+            root: graph.root,
+        }
+    }
+}
+
+impl From<LinkLabelFile> for vivarium_core::LinkLabel {
+    fn from(link: LinkLabelFile) -> Self {
+        Self {
+            keys: link.keys,
+            label: link.label,
+        }
+    }
 }
 
 #[derive(Clone, Deserialize)]
@@ -472,22 +542,8 @@ impl From<BringInFile> for BringIn {
             decided_sections: file.decided_sections,
             guide_words: file.guide_words,
             note_labels: file.note_labels,
-            bible_hints: file
-                .bible_hints
-                .into_iter()
-                .map(|hint| BibleHint {
-                    words: hint.words,
-                    kind: hint.kind,
-                })
-                .collect(),
-            graph_types: file
-                .graph_types
-                .into_iter()
-                .map(|graph| GraphType {
-                    words: graph.words,
-                    root: graph.root,
-                })
-                .collect(),
+            bible_hints: file.bible_hints.into_iter().map(Into::into).collect(),
+            graph_types: file.graph_types.into_iter().map(Into::into).collect(),
             voice_words: file.voice_words,
             practice_guide_words: file.practice_guide_words,
             learnings_words: file.learnings_words,
@@ -501,6 +557,7 @@ impl From<BringInFile> for BringIn {
                 .map(|folder| (folder.kind, folder.folder))
                 .collect(),
             retired: file.retired.into(),
+            link_labels: file.link_labels.into_iter().map(Into::into).collect(),
             ..BringIn::default()
         }
     }

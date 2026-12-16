@@ -26,7 +26,7 @@ test('branch-menu-1 · the menu of a draft part offers what can be done to it, a
   assert.deepEqual(items.filter((item) => item.separated).map((item) => item.label), ['Pedir borrador', 'Mostrar en el Finder']);
   const unavailable = items.filter((item) => item.blocked);
   assert.deepEqual(labels(unavailable), ['Pedir borrador', 'Revisar'], 'with no AI connected only the two that need one are unavailable');
-  assert.ok(unavailable.every((item) => /IA conectada/.test(item.reason)), 'each says it needs a connected AI');
+  assert.ok(unavailable.every((item) => /Conecta Claude o Codex/.test(item.reason)), 'each says how to connect an AI');
   assert.deepEqual(snapshot(space), before, 'opening a menu writes nothing');
 }));
 
@@ -39,10 +39,14 @@ test('branch-menu-2 · «Mostrar en el Finder» asks the Mac to show the file of
   assert.deepEqual(snapshot(space), before);
 }));
 
-test('branch-menu-3 · a published part has no draft and no mark, and cannot be archived', () => withWork(async ({ browser, space }) => {
+test('branch-menu-3 · a published part cannot be drafted into (the entry is there, greyed), has no mark, and cannot be archived', () => withWork(async ({ browser, space }) => {
   const before = snapshot(space);
   const items = await openBranchMenu(browser, PART_1_ID);
-  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Tipo…', 'Revisar', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…', 'Eliminar…']);
+  assert.deepEqual(labels(items), ['Abrir', 'Nueva parte después', 'Renombrar…', 'Tipo…', 'Pedir borrador', 'Revisar', 'Preparar HTML y PDF…', 'Mostrar en el Finder', 'Archivar…', 'Eliminar…']);
+  // MenusEscribir draws «Pedir borrador» on every part: on published text it is greyed and says why (fourth review, U29).
+  const draft = items.find((item) => item.label === 'Pedir borrador');
+  assert.equal(draft.blocked, true);
+  assert.match(draft.reason, /protegido/);
   const [archive, remove] = items.slice(-2);
   assert.equal(archive.blocked, true);
   assert.match(archive.reason, /publicado no se archiva/);

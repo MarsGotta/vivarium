@@ -110,27 +110,6 @@ dd {
   }
 }
 
-.notes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-}
-
-.note-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 0;
-  border-top: 1px solid var(--vv-line);
-  font-size: var(--vv-text-ui);
-}
-
-.note-title {
-  color: var(--vv-ink-2);
-}
-
 .empty {
   --ki-empty-state-heading-font-family: var(--vv-font-prose);
   --ki-empty-state-heading-size: 22px;

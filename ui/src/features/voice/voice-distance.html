@@ -17,7 +17,7 @@
         @let line = entryOf(entry);
         @if (line.rest) {
           <!-- A long entry shows its first sentence, never cut; the whole entry opens where it is (T25). -->
-          <div class="log-row"><span class="vv-meta">{{ day(entry.date) }}</span><button type="button" class="log-more" [attr.aria-expanded]="opened().has($index)" (click)="toggle($index)">{{ opened().has($index) ? line.whole : line.first }}</button></div>
+          <div class="log-row"><span class="vv-meta">{{ day(entry.date) }}</span><button type="button" class="log-more" [attr.aria-expanded]="opened().has($index)" (click)="toggle($index)">{{ opened().has($index) ? line.whole : line.first }}<span class="log-label"> {{ opened().has($index) ? copy.logLess : copy.logMore }}</span></button></div>
         } @else {
           <div class="log-row"><span class="vv-meta">{{ day(entry.date) }}</span><span>{{ line.whole }}</span></div>
         }

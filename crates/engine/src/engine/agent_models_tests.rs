@@ -124,6 +124,35 @@ fn the_authors_choice_is_kept_in_the_spaces_file_and_read_back() -> Test {
 }
 
 #[test]
+fn a_choice_in_settings_keeps_the_order_of_the_keys_of_her_file() -> Test {
+    let run = opened()?;
+    put(
+        run.space.path(),
+        FILE,
+        r#"{"version":1,"models":{"scene":"opus","review":"sonnet","chat":{"model":"opus","effort":"high"}}}"#,
+    )?;
+    run.engine
+        .choose_agent_model(Duty::Review, Some("haiku".to_owned()), None, false)?;
+    run.engine.choose_agent_model(
+        Duty::Close,
+        Some("sonnet".to_owned()),
+        Some(Effort::Low),
+        false,
+    )?;
+    let kept = fs::read_to_string(run.space.path().join(FILE))?;
+    let at = |needle: &str| kept.find(needle).unwrap_or(usize::MAX);
+    assert!(at("\"version\"") < at("\"models\""), "{kept}");
+    assert!(at("\"scene\"") < at("\"review\""), "{kept}");
+    assert!(at("\"review\"") < at("\"chat\""), "{kept}");
+    assert!(
+        at("\"chat\"") < at("\"close\""),
+        "a new task goes last: {kept}"
+    );
+    assert!(kept.contains(r#""model": "haiku""#), "{kept}");
+    Ok(())
+}
+
+#[test]
 fn who_runs_each_task_is_the_one_the_author_set_in_the_same_file() -> Test {
     use crate::settings::Task;
     let run = opened()?;

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados · detalle de una escena, quitar una nota y enlace de un campo</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px 28px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:20px}
+.pr-scene{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:34px;font-size:13px;border-top:1px solid var(--vv-line)}
+.scene-end{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px}
+.scene-detail{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px;padding:12px 14px;border:1px solid var(--vv-line);border-radius:12px;background:var(--vv-raised);font-size:13px;line-height:20px}
+.scene-detail p{margin:0}
+.detail-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.detail-who{display:grid;grid-template-columns:120px minmax(0,1fr) auto;align-items:center;gap:12px}
+.detail-says{display:inline-flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.notes li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--vv-line);font-size:13px}
+.notes .note-text{display:flex;flex-direction:column;min-width:0}
+.notes .note-actions{display:inline-flex;align-items:center;gap:4px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1180px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · raíces y Quién sabe qué</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Detalle de una escena, quitar una nota y el enlace de un campo</h1>
+  </div>
+
+  <div class="st-cell">
+    <p class="vv-eyebrow">Raíz de relación · el detalle de una escena, abierto desde «Últimas escenas juntas»</p>
+    <div class="st-frame" id="st-scene" style="max-width: 820px;">
+      <div class="pr-scene"><span class="vv-meta">8 · Nora (III)</span><span><button type="button" style="border: 0; background: transparent; padding: 0; font: inherit; color: var(--vv-ink);">El coche delante de casa</button> · <span class="vv-meta">narra Nora, se hablan</span></span><span class="scene-end"><ki-badge size="xs">Borrador</ki-badge><ki-icon-button variant="quaternary" size="xs" label="Quién está en la escena"><ki-icon name="chevron-up"></ki-icon></ki-icon-button></span></div>
+      <div class="scene-detail" role="group" aria-label="El coche delante de casa">
+        <p class="detail-head"><span style="font-weight: 600;">El coche delante de casa</span><span class="vv-meta">8 · Nora (III) · Esc. 2 · narra Nora · se hablan</span></p>
+        <div class="detail-who"><span style="color: var(--vv-ink-2);">Nora Vance</span><span class="vv-meta">se nombra · narra</span><span class="detail-says"><ki-button variant="quaternary" size="xs" aria-label="Nora Vance: no está en esta escena">No está</ki-button></span></div>
+        <div class="detail-who"><span style="color: var(--vv-ink-2);">Iris Calloway</span><span class="vv-meta">se nombra · habla</span><span class="detail-says"><ki-button variant="quaternary" size="xs" aria-label="Iris Calloway: no está en esta escena">No está</ki-button></span></div>
+        <p><a class="detail-link" href="#" style="font-size: 12px; text-decoration: none; color: var(--vv-moss);">Abrir la escena</a></p>
+      </div>
+      <div class="pr-scene"><span class="vv-meta">8 · Nora (I)</span><span>El desayuno · <span class="vv-meta">narra Nora, Iris solo se nombra</span></span><span class="scene-end"><span class="vv-meta">publicada</span><ki-icon-button variant="quaternary" size="xs" label="Quién está en la escena"><ki-icon name="chevron-down"></ki-icon></ki-icon-button></span></div>
+      <div class="pr-scene"><span class="vv-meta">7 · Iris (II)</span><span>La escalera · <span class="vv-meta">narra Iris, se hablan</span></span><span class="scene-end"><span class="vv-meta">publicada</span><ki-icon-button variant="quaternary" size="xs" label="Quién está en la escena"><ki-icon name="chevron-down"></ki-icon></ki-icon-button></span></div>
+    </div>
+    <p>El detalle se abre bajo su fila con el chevrón del final; la corrección de quién está vive aquí, escena a escena. La escritura sigue en el marcador de la escena.</p>
+  </div>
+
+  <div class="st-grid">
+    <div class="st-cell">
+      <p class="vv-eyebrow">Quién sabe qué · las notas de antes</p>
+      <div class="st-frame" id="st-notes" style="gap: 8px;">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Notas de antes</h2>
+        <p class="vv-meta" style="margin: 0;">Estas notas se guardaban en el Cuaderno. Se quedan aquí, sin cambios, hasta que las quites.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px;"><ki-select size="sm" label="Filtrar por quién" value="" style="flex: 0 1 240px;"><ki-option value="">Todos</ki-option><ki-option value="Iris">Iris</ki-option><ki-option value="Nora">Nora</ki-option></ki-select><ki-select size="sm" label="Filtrar por hasta cuándo" value="" style="flex: 0 1 240px;"><ki-option value="">Todos</ki-option><ki-option value="episodio 6">episodio 6</ki-option><ki-option value="el final">el final</ki-option></ki-select></div>
+        <ul class="notes" style="list-style: none; margin: 0; padding: 0;" aria-label="Notas de antes">
+          <li><span class="note-text"><span style="color: var(--vv-ink-2);">Iris no sabe de las cartas</span><span class="vv-meta">Quién: Iris · hasta episodio 6</span></span><span class="note-actions"><ki-button variant="quaternary" size="xs">Frases retiradas</ki-button><ki-button variant="quaternary" size="xs">Quitar</ki-button></span></li>
+          <li><span class="note-text"><span style="color: var(--vv-ink-2);">Nora ya lo sabe</span><span class="vv-meta">Quién: Nora · hasta episodio 6</span></span><span class="note-actions"><ki-button variant="quaternary" size="xs">Quitar</ki-button></span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="st-cell">
+      <p class="vv-eyebrow">Quitar una nota · la pregunta</p>
+      <div class="st-frame" style="background: var(--vv-window); height: 280px; align-items: center; justify-content: center;">
+        <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(var(--vv-scrim-rgb), 0.22);"></div>
+        <div id="st-quitar" role="dialog" aria-labelledby="st-quitar-title" class="vv-pop" style="position: relative; width: 352px; padding: 20px 22px; border-radius: 18px; text-align: center; display: flex; flex-direction: column; gap: 12px;">
+          <h3 id="st-quitar-title" style="margin: 0; font-family: var(--vv-font-prose); font-size: 20px; line-height: 26px; font-weight: 500;">¿Quitar «Nora ya lo sabe»?</h3>
+          <p style="margin: 0; color: var(--vv-ink-2);">Su archivo sale de tu carpeta. Antes se guarda una copia en el historial de versiones, por si la necesitas.</p>
+          <div style="display: flex; justify-content: center; gap: 6px;"><ki-button variant="quaternary" size="sm">Cancelar</ki-button><ki-button variant="primary" size="sm">Quitar</ki-button></div>
+        </div>
+      </div>
+      <p>La nota sale como sale una raíz: se guarda una copia en el historial y el archivo se va de la carpeta.</p>
+    </div>
+  </div>
+
+  <div class="st-cell">
+    <p class="vv-eyebrow">Una raíz · el enlace de un campo, cambiado en la ficha</p>
+    <div class="st-frame" id="st-link" style="max-width: 820px; gap: 10px;">
+      <div style="display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: 24px; padding: 11px 0; border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);"><span style="color: var(--vv-ink-3);">Familia</span><span>Rica. Madre: Melanie Butler. En el baile presentan a su padre, <a href="#" style="color: var(--vv-moss);">Ron Butler</a><ki-icon-button variant="quaternary" size="xs" label="Cambiar a qué raíz enlaza «Ron Butler»"><ki-icon name="pen-line"></ki-icon></ki-icon-button></span></div>
+      <ki-select size="sm" label="Raíz a la que enlaza" value="ron" style="max-width: 280px;"><ki-option value="ron">Ron Butler</ki-option><ki-option value="melanie">Melanie Butler</ki-option><ki-option value="anya">Anya Butler</ki-option></ki-select>
+    </div>
+    <p>El enlace se guarda como enlace de Markdown a la raíz que eliges, con su nombre; el resto de la frase queda como la escribiste.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

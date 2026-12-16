@@ -183,6 +183,19 @@ pub fn field(front: &str, key: &str) -> Option<String> {
     None
 }
 
+/// The value of the top-level scalar `key`, read with YAML's full syntax when it is not on its own
+/// line: a folded or literal block (`status: >-` with the word below), a value on the next line or one
+/// behind an anchor or a tag. A plain line is read as [`field`] reads it.
+#[must_use]
+pub(crate) fn scalar_field(front: &str, key: &str) -> Option<String> {
+    let line = field(front, key)?;
+    let complex = line.is_empty() || line.starts_with(['|', '>', '&', '!']);
+    if !complex {
+        return Some(line);
+    }
+    yaml_text(front, key).map(|text| text.trim().to_owned())
+}
+
 /// The decoded top-level key and the original text after its colon.
 pub(crate) fn key_value(line: &str) -> Option<(String, &str)> {
     if line.starts_with([' ', '\t', '#', '-']) {

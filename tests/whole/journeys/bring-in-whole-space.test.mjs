@@ -104,7 +104,7 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     await eventually(() => confirmDisabled(browser), (disabled) => disabled === true, { message: 'the plan waiting for a kit' });
     await choose(browser, 'Clase de escrito de Apunte suelto', 'Texto breve');
     await eventually(() => confirmDisabled(browser), (disabled) => disabled === false, { message: 'the plan ready' });
-    await commit(browser, 'Nombre del espacio', 'Rio Barrera');
+    await commit(browser, 'Nombre del espacio', 'Rio Lento');
     await commit(browser, 'Nombre de Poemas', 'Poemas del mar');
     await eventually(() => planned(browser), (rows) => rows.some((row) => row.name === 'Poemas del mar'), { message: 'the new name of the poems' });
     // real-20: confirming names the space and makes a work of each folder of texts; the novel goes on.
@@ -119,7 +119,7 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     }, Boolean, { message: 'the last folder of texts converted', timeout: 30_000 });
     await eventually(() => snapshot(space), (now) => ['poemas', 'cuentos', 'prosa-poetica', 'una-carta', 'apunte-suelto'].every((id) => now[`${id}/archive/index.md`]),
       { message: 'every work of texts converted', timeout: 30_000 });
-    assert.match(read(space, 'vivarium.yml'), /\nname: "Rio Barrera"\n/);
+    assert.match(read(space, 'vivarium.yml'), /\nname: "Rio Lento"\n/);
     assert.match(read(space, 'poemas', 'index.md'), /title: "Poemas del mar"[\s\S]*x-vivarium-kit: poetry/);
     assert.match(read(space, 'cuentos', 'index.md'), /title: "Cuentos del puerto"[\s\S]*x-vivarium-kit: short-prose/);
     assert.match(read(space, 'poemas', 'branches', 'marea.md'), /x-vivarium-level: poema[\s\S]*La sal en los dedos,\nel nombre en la espuma\.\n$/);
@@ -137,7 +137,7 @@ test('real-17, real-18, real-19, real-20 · the plan lists every work with its k
     assert.ok(!Object.keys(after).some((name) => name.startsWith('noria/roots/')));
     // The library names the space as the author named it, and lists the new works.
     await press(browser, 'Atrás');
-    await waitForText(browser, 'Rio Barrera', 'library');
+    await waitForText(browser, 'Rio Lento', 'library');
     await waitForText(browser, 'Poemas del mar', 'library');
   } finally {
     await app.close();

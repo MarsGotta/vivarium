@@ -1,5 +1,5 @@
 ---
-source: /Users/marsgotta/Projects/kimen/packages/angular (package.json, README.md, tsconfig.lib.json, vitest.config.ts; files last modified 2026-08-20) and /Users/marsgotta/Projects/kimen/packages/elements/docs/frameworks.mdx (2026-08-20)
+source: a local checkout of Kimen, packages/angular (package.json, README.md, tsconfig.lib.json, vitest.config.ts; files last modified 2026-08-20) and a local checkout of Kimen, packages/elements/docs/frameworks.mdx (2026-08-20)
 date: 2026-12-08
 ---
 

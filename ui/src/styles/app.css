@@ -4,7 +4,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  overflow: hidden;
+  overflow: clip;
   background: var(--vv-window);
 }
 
@@ -14,6 +14,13 @@ body {
 body,
 vv-root {
   overflow: clip;
+}
+
+/* The page itself has no height of its own: the body is fixed to the window, so the viewport (whose overflow is never `clip`)
+   has nothing to scroll, whatever a script or the focus asks to bring into view. */
+body {
+  position: fixed;
+  inset: 0;
 }
 
 a {

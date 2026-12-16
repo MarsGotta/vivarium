@@ -147,6 +147,25 @@ const commandClick = (browser, nth) => browser.execute((nth) => {
   link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }));
 }, nth);
 
+const WHO_TABLE = '\n| Parte | Quién sale |\n| --- | --- |\n| 5 (II) | Nora e Iris |\n| 6 | Nora y alguien más |\n';
+const IRIS = '---\ntype: Character\ntitle: Iris Calloway\nx-vivarium-alias:\n  - Iris\n---\n\nIris espera en el muelle.\n';
+
+test('docs-11 · the names a table row lists («Nora e Iris») are links to those characters, drawn only in the cells and never written, and ⌘-click opens the root', async () => {
+  const original = readFileSync(FIXTURE_OUTLINE, 'utf8');
+  const space = outlineSpace({ extra: { 'outline.md': original + WHO_TABLE, 'roots/characters/iris-calloway.md': IRIS } });
+  await outlineOf(space, async ({ browser }) => {
+    await openEscaleta(browser);
+    const people = await eventually(() => readLinks(browser), (found) => found.filter((link) => link.kind === 'root').length >= 2, { message: 'docs-11: the people of the table' });
+    const roots = people.filter((link) => link.kind === 'root');
+    assert.deepEqual(roots.map((link) => [link.text, link.target]), [['Nora', 'roots/characters/nora.md'], ['Iris', 'roots/characters/iris-calloway.md']], 'docs-11: Nora e Iris; a cell that holds anything else («Nora y alguien más») links nothing');
+    assert.ok(people.filter((link) => link.kind === 'branch').length >= 5, 'docs-11: the branches are still linked');
+    assert.equal(await text(space, OUTLINE), original + WHO_TABLE, 'docs-11: drawing the people wrote the outline');
+    const at = (await readLinks(browser)).findIndex((link) => link.target === 'roots/characters/iris-calloway.md');
+    await commandClick(browser, at);
+    await eventually(() => browser.execute(() => document.querySelector('vv-root-head, vv-root-pane') && (document.querySelector('main h1')?.textContent.trim() ?? '')), (title) => title === 'Iris Calloway', { message: 'docs-11: the link opens the root' });
+  });
+});
+
 test('docs-15 · a plain click on a link places the caret and keeps editing in place, the pointer over it says «⌘ clic para abrir…», and the caret inside it offers «Abrir»', async () => {
   const space = outlineSpace();
   await outlineOf(space, async ({ browser }) => {

@@ -9,7 +9,8 @@ section {
 
 h2 {
   margin: 0;
-  font-size: var(--vv-text-lg);
+  font-size: var(--vv-text-section);
+  line-height: 28px;
   font-weight: 600;
 }
 

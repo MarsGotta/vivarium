@@ -19,11 +19,13 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-cell{display:flex;flex-direction:column;gap:10px}
 .st-frame{background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px 28px;height:360px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:20px}
 .st-frame{--vv-text-sm:13px;--vv-text-xs:13px}
-.st-h{margin:0;font-size:17px;font-weight:600}
+.st-h{margin:0;font-size:22px;line-height:28px;font-weight:600}
 .st-line{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
 .st-type{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(var(--vv-ink-rgb), 0.09)}
 .st-about{display:flex;flex:1 1 240px;flex-direction:column}
-.st-skill{display:grid;grid-template-columns:minmax(0,1fr) 220px;align-items:center;gap:16px}
+.st-skill{display:grid;grid-template-columns:minmax(0,1fr) 220px auto;align-items:center;gap:16px}
+.st-skill.st-off{grid-template-columns:minmax(0,1fr) auto}
+.st-hidden{border-top:1px solid rgba(var(--vv-ink-rgb), 0.09);padding-top:10px;display:flex;flex-direction:column;gap:14px}
 .st-task{display:grid;grid-template-columns:minmax(0,1fr) 190px 150px;align-items:center;gap:16px}
 .st-task .st-about{gap:2px;min-width:0}
 .st-skill .st-about{gap:2px;min-width:0}
@@ -90,13 +92,13 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <span style="background: var(--vv-sunk); border-radius: 6px; padding: 0 4px 0 8px; line-height: 26px; display: inline-flex; align-items: center; gap: 2px;">porfa<ki-icon-button variant="quaternary" size="xs" label="Quitar porfa"><ki-icon name="x"></ki-icon></ki-icon-button></span>
       </div>
       <ki-input label="Añadir una palabra" size="sm" placeholder="Palabra"><ki-button slot="action" variant="secondary" size="sm">Añadir</ki-button></ki-input>
-      <div class="st-pref"><label>Revisar ortografía al escribir</label><ki-switch aria-label="Revisar ortografía al escribir" checked></ki-switch></div>
+      <ki-switch aria-label="Revisar ortografía al escribir" checked>Revisar ortografía al escribir</ki-switch>
       <div class="st-head"><span style="font-weight: 600;">Reglas de norma</span><span style="color: var(--vv-ink-2);">Fijas y sin IA: Comprobar las usa para avisar y para arreglar. Desactiva las que no quieras.</span></div>
-      <div class="st-pref"><label>Raya de diálogo</label><ki-switch aria-label="Raya de diálogo" checked></ki-switch></div>
-      <div class="st-pref"><label>Comillas angulares</label><ki-switch aria-label="Comillas angulares" checked></ki-switch></div>
-      <div class="st-pref"><label>Signos de apertura</label><ki-switch aria-label="Signos de apertura" checked></ki-switch></div>
-      <div class="st-pref"><label>Puntos suspensivos</label><ki-switch aria-label="Puntos suspensivos" checked></ki-switch></div>
-      <div class="st-pref"><label>Espacios dobles</label><ki-switch aria-label="Espacios dobles" checked></ki-switch></div>
+      <ki-switch aria-label="Raya de diálogo" checked>Raya de diálogo</ki-switch>
+      <ki-switch aria-label="Comillas angulares" checked>Comillas angulares</ki-switch>
+      <ki-switch aria-label="Signos de apertura" checked>Signos de apertura</ki-switch>
+      <ki-switch aria-label="Puntos suspensivos" checked>Puntos suspensivos</ki-switch>
+      <ki-switch aria-label="Espacios dobles" checked>Espacios dobles</ki-switch>
     </div></div>
 
     <div class="st-cell"><p class="vv-eyebrow">Ortografía · diccionario vacío</p><div class="st-frame" style="height: auto; min-height: 0;">
@@ -133,20 +135,27 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <span style="color: var(--vv-ink-2);">Tus skills son métodos de trabajo guardados en la carpeta skills/ de tu espacio. Aquí eliges cómo las usa el chat. Vivarium nunca escribe en esas carpetas.</span>
       <div class="st-skill">
         <div class="st-about"><span class="st-name">oficio-narrativo</span><span class="vv-meta">Úsala al escribir, reescribir o revisar ficción en español, también si piden «échale un ojo».</span></div>
-        <ki-select size="sm" label="Modo de oficio-narrativo" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
+        <ki-select size="sm" label="Modo de oficio-narrativo" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select><ki-button variant="quaternary" size="xs">Ocultar</ki-button>
       </div>
       <div class="st-skill">
         <div class="st-about"><span class="st-name">revision-de-estilo</span><span class="vv-meta">Úsala siempre que haya que revisar o medir el estilo de un texto breve.</span></div>
-        <ki-select size="sm" label="Modo de revision-de-estilo" value="always"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
+        <ki-select size="sm" label="Modo de revision-de-estilo" value="always"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select><ki-button variant="quaternary" size="xs">Ocultar</ki-button>
       </div>
       <div class="st-skill">
         <div class="st-about"><span class="st-name">escritura/guia-narrativa</span><span class="vv-meta">Guía · Cómo cierro una escena.</span></div>
-        <ki-select size="sm" label="Modo de escritura/guia-narrativa" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
+        <ki-select size="sm" label="Modo de escritura/guia-narrativa" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select><ki-button variant="quaternary" size="xs">Ocultar</ki-button>
       </div>
       <div class="st-skill">
         <div class="st-about"><span class="st-name">origen</span><span class="vv-meta">Guía · De dónde sale cada archivo.</span></div>
-        <ki-select size="sm" label="Modo de origen" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select>
+        <ki-select size="sm" label="Modo de origen" value="whenNeeded"><ki-option value="always">Siempre</ki-option><ki-option value="whenNeeded">Cuando haga falta</ki-option><ki-option value="never">Nunca</ki-option></ki-select><ki-button variant="quaternary" size="xs">Ocultar</ki-button>
       </div>
+      <ki-details summary="Ocultas (2)" open>
+        <div class="st-hidden">
+          <span class="vv-meta">Ninguna ejecución las ve ni las lee: ni el chat, ni la revisión, ni los borradores.</span>
+          <div class="st-skill st-off"><div class="st-about"><span class="st-name">metricas-redes-2026</span><span class="vv-meta">Planifica las redes sociales de la autora.</span></div><ki-button variant="quaternary" size="xs">Mostrar</ki-button></div>
+          <div class="st-skill st-off"><div class="st-about"><span class="st-name">piezas-marca-2026</span><span class="vv-meta">Planifica las redes sociales de la autora.</span></div><ki-button variant="quaternary" size="xs">Mostrar</ki-button></div>
+        </div>
+      </ki-details>
       <span class="vv-meta">Tus guías son los archivos sueltos de escritura/ y origen.md. Vivarium nunca escribe en ellos ni los mueve.</span>
     </div></div>
 

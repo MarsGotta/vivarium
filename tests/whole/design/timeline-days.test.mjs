@@ -28,7 +28,7 @@ function measure(names) {
 }
 
 const BOARD = ['.pt-lane', '.pt-ep', '.pt-part', '.pt-hilo[data-open]', '.pt-tick', '.pt-lab', 'h1', '.vv-card'];
-const APP = ['vv-timeline-days .lane', 'vv-timeline-days .ep', 'vv-timeline-days .part', 'vv-timeline-days .hilo.open', 'vv-timeline-days .tick', 'vv-timeline-days .lab', 'vv-timeline-days h1', 'vv-timeline-days .vv-card'];
+const APP = ['vv-timeline-days .lane', 'vv-timeline-days .ep:not(.undated)', 'vv-timeline-days .part', 'vv-timeline-days .hilo.open', 'vv-timeline-days .tick', 'vv-timeline-days .lab', 'vv-timeline-days h1', 'vv-timeline-days .vv-card'];
 
 for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
   test(`timeline-9 · the day axis of Cronología matches its artboard in ${appearance}`, async () => {
@@ -40,7 +40,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         writeFileSync(episode, `${readFileSync(episode, 'utf8')}\n**Cuándo.** Primera semana de Adviento, desde el domingo 28 de noviembre de 2004 hasta el 6 de enero de 2005.\n`);
         await sizeViewport(browser, 1440, 900);
         await openView(browser, 'Cronología', { days: true });
-        await eventually(() => browser.execute(() => document.querySelectorAll('vv-timeline-days .ep').length), (count) => count > 0, { message: 'the dated episode on the axis' });
+        await eventually(() => browser.execute(() => document.querySelectorAll('vv-timeline-days .ep:not(.undated)').length), (count) => count > 0, { message: 'the dated episode on the axis' });
         const app = await browser.execute(measure, APP);
         const differences = new Differences(`Cronología in ${appearance}`);
         for (const [name, expected] of Object.entries(drawn)) {

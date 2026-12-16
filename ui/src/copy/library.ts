@@ -62,6 +62,9 @@ export const libraryCopy = {
     followingTitled: 'Sigues en «{title}»',
     voiceNote: 'Voz actual y voz ideal',
     voicePending: { one: 'una propuesta del último cierre', many: '{n} propuestas del último cierre' },
+    /** The line under the title when the last close left proposals for the voice, and the way to them. */
+    voiceCue: { one: 'Tu voz tiene una propuesta del último cierre.', many: 'Tu voz tiene {n} propuestas del último cierre.' },
+    voiceCueOpen: { one: 'Verla', many: 'Verlas' },
     yours: 'Lo tuyo, en todos tus árboles',
     empty: 'Aún no hay árboles',
     emptyStart: 'Empieza una nueva o trae la que ya estás escribiendo. Todo se guarda en',

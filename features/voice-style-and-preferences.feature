@@ -11,13 +11,14 @@ Feature: The author's caps, the work's dialect and the rules they teach the app
 
     @id:style-1 @assumed
     Scenario: Writing the caps for every work and for one
-      When the author opens «Topes y dialecto» in the library, writes "- Prohibido: gasóleo" under «Todas mis obras» and "- Dialecto: neutro" under Tidewater, and presses «Guardar» in each
-      Then "voice/caps.md" holds both sections as written, every other byte of the space is as it was, and the work's section wins over the shared one
+      When the author opens «Topes y dialecto» in the library, adds a «Prohibido» row with "gasóleo" under «Todas mis obras» and chooses the dialect «Neutro» under Tidewater, with nothing to press to save (review 4, U10)
+      Then "voice/caps.md" holds both sections as written ("- Prohibido: gasóleo" and "- Dialecto: neutro"), every other byte of the space is as it was, and the work's section wins over the shared one
 
     @id:style-3 @assumed
-    Scenario: A line that is not a cap is refused
-      When the author saves "- Frase larga: 3"
-      Then the screen says «No se ha guardado. No entiendo la línea «- Frase larga: 3».» and the file is as it was
+    Scenario: What she did not change is kept as it is
+      Given the file holds a note, a comment, and caps written with another bullet and spacing
+      When the author changes the value of one row
+      Then the file holds every other line, the comment and the note byte for byte, and the changed row (review 4, U10: there is no line to type, so nothing is refused)
 
   Rule: Comprobar says, without a model, where the part goes past a cap or leaves the work's dialect, with the quote and the paragraph, and blocks nothing
 

@@ -1,0 +1,48 @@
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+}
+
+.vv-meta {
+  margin: 0;
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.note-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--vv-line);
+  font-size: var(--vv-text-ui);
+}
+
+.note-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.note-title {
+  color: var(--vv-ink-2);
+}
+
+.note-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

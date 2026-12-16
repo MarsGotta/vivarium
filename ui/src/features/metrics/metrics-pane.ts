@@ -22,16 +22,22 @@ export class MetricsPane {
   protected readonly active = computed(() => this.work.current()?.id);
   protected readonly type = signal('');
   protected readonly report = computed(() => this.store.metrics.hasValue() ? this.store.metrics.value() : null);
+  /** The kinds the page lists: people and things, never the relationships (their scenes are counted on their own pages and in «Quién coincide con quién»). */
+  protected readonly types = computed(() => this.report()?.types.filter((kind) => !kind.relation) ?? []);
+  /** Whether the work has any root the page lists, named or not. */
+  private readonly listed = computed(() => this.report()?.roots.some((root) => this.types().some((kind) => kind.id === root.typeId)) ?? false);
   /**
    * The roots the text names, of the type chosen, in the order the kit gives its types (people first) and the most named
    * first within each: one it never names has no strip to show (Metricas.dc.html).
    */
+  protected readonly hasRoots = this.listed;
   protected readonly rows = computed(() => {
     const report = this.report();
     if (!report) return [];
-    const order = (typeId: string): number => report.types.findIndex((kind) => kind.id === typeId);
+    const listed = this.types();
+    const order = (typeId: string): number => listed.findIndex((kind) => kind.id === typeId);
     return report.roots
-      .filter((row) => row.count > 0 && (!this.type() || row.typeId === this.type()))
+      .filter((row) => row.count > 0 && order(row.typeId) >= 0 && (!this.type() || row.typeId === this.type()))
       .sort((a, b) => order(a.typeId) - order(b.typeId) || b.count - a.count || a.name.localeCompare(b.name, 'es'));
   });
   private readonly part = computed(() => this.work.work()?.types.find((kind) => kind.publishable && kind.numbering !== 'none') ?? this.work.work()?.types.find((kind) => kind.publishable));

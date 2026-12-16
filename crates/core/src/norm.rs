@@ -331,7 +331,7 @@ fn opening_slip(
     if !closes || opened(chars, i) {
         return None;
     }
-    let word = first_word(chars, clause_start(chars, i), i)?;
+    let word = first_word(chars, after_opener(chars, clause_start(chars, i), i), i)?;
     let end = chars.get(i + run).map_or(source.len(), |(next, _)| *next);
     let opening = if first == '?' { "¿" } else { "¡" };
     Some(RawSlip {
@@ -369,6 +369,50 @@ fn clause_start(chars: &[(usize, char)], i: usize) -> usize {
         .rev()
         .find(|&k| ends_sentence(chars, k) || opens_clause(chars, k))
         .map_or(0, |k| k + 1)
+}
+
+/// Words that open a sentence with a short phrase before a comma, as in «Si quieres, ¿vienes?».
+const OPENERS: &[&str] = &[
+    "si", "cuando", "mientras", "aunque", "como", "pues", "bueno", "entonces", "oye", "mira",
+    "vale", "bien", "ahora", "luego", "ayer", "hoy", "mañana", "además", "claro", "dime",
+    "perdona",
+];
+
+/// The longest phrase before the comma that still reads as an opener.
+const OPENER_WORDS: usize = 6;
+
+/// Where the question starts when its clause opens with a short phrase and a comma, as in «Si
+/// quieres, ¿vienes?» or «Nora, ¿vienes?»: after that comma. The phrase is one word (a name, an
+/// adverb) or starts with one of the [`OPENERS`], and no other comma comes before it. Anywhere else
+/// the question is taken to start with its clause, and the author moves the mark.
+fn after_opener(chars: &[(usize, char)], start: usize, end: usize) -> usize {
+    let Some(comma) = (start..end).rev().find(|&k| chars[k].1 == ',') else {
+        return start;
+    };
+    let spaced = chars
+        .get(comma + 1)
+        .is_some_and(|(_, ch)| ch.is_whitespace());
+    let before: String = chars[start..comma].iter().map(|(_, ch)| *ch).collect();
+    let words: Vec<&str> = before
+        .split_whitespace()
+        .map(|word| word.trim_matches(|ch: char| BEFORE_WORD.contains(&ch)))
+        .filter(|word| !word.is_empty())
+        .collect();
+    let opens = words.len() == 1
+        || words.first().is_some_and(|word| {
+            OPENERS.contains(&word.to_lowercase().as_str()) && words.len() <= OPENER_WORDS
+        });
+    if spaced
+        && opens
+        && !before.contains(',')
+        && words
+            .iter()
+            .all(|word| word.chars().all(char::is_alphanumeric))
+    {
+        comma + 1
+    } else {
+        start
+    }
 }
 
 /// Whether `chars[k]` opens a clause inside a sentence: a colon or semicolon before a space, «, “, (,
@@ -730,6 +774,25 @@ mod tests {
         assert_eq!(fixed(&source, &slips), want);
         // The mark is the closing sign, in the shown text's UTF-16 units: «—Vienes» is seven.
         assert_eq!(slips[0].mark, 7..8);
+    }
+
+    #[test]
+    fn a_question_that_starts_after_a_short_opener_and_a_comma_is_opened_there() {
+        let source = format!(
+            "{FRONT}Si quieres, vienes?\n\n—Nora, vienes? —preguntó.\n\nCuando llegues a casa, me llamas?\n\nEl mar estaba quieto, lo has visto?\n\nRojo, azul, vienes?\n\nDime, Pedro, cuándo vienes?\n"
+        );
+        let doc = Document::parse(source.clone());
+        let slips = check(&doc);
+        assert_eq!(slips.len(), 6);
+        let want = source
+            .replace("Si quieres, vienes", "Si quieres, ¿vienes")
+            .replace("—Nora, vienes", "—Nora, ¿vienes")
+            .replace("a casa, me", "a casa, ¿me")
+            // Not a short opener: the question is taken to start with its clause, and she moves the mark.
+            .replace("El mar", "¿El mar")
+            .replace("Rojo,", "¿Rojo,")
+            .replace("Dime,", "¿Dime,");
+        assert_eq!(fixed(&source, &slips), want);
     }
 
     #[test]

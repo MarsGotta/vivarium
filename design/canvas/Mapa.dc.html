@@ -54,33 +54,33 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
     <div style="position: absolute; left: 50%; top: 0; width: 1440px; height: 816px; margin-left: -720px;">
       <svg aria-hidden="true" width="1440" height="816" viewBox="0 0 1440 816" style="position: absolute; inset: 0;">
         <g fill="none" stroke-linecap="round">
-          <line x1="720" y1="168" x2="520" y2="120" style="stroke: var(--vv-moss); stroke-width: 1.5;"/>
-          <line x1="520" y1="120" x2="920" y2="120" style="stroke: var(--vv-ink-4); stroke-width: 1.5;"/>
+          <path d="M 635.8 120.0 Q 649.2 120.0 662.7 120.0" style="stroke: var(--vv-moss); stroke-width: 1.5;"/>
+          <path d="M 777.6 120.0 Q 790.2 120.0 802.8 120.0" style="stroke: var(--vv-ink-4); stroke-width: 1.5;"/>
         </g>
       </svg>
-      <span class="vv-edge-label" style="left: 620px; top: 144px;">la marea entre ellas</span>
-      <span class="vv-edge-label" style="left: 720px; top: 120px;">allies</span>
+      <span class="vv-edge-label" style="left: 649px; top: 120px;">la marea entre ellas</span>
+      <span class="vv-edge-label" style="left: 790px; top: 120px;">allies</span>
 
-      <div class="vv-node" style="left: 720px; top: 168px;">
+      <div class="vv-node" style="left: 598px; top: 120px;">
         <button type="button" data-ini="I">Iris</button>
       </div>
-      <div class="vv-node" style="left: 520px; top: 120px;">
+      <div class="vv-node" style="left: 720px; top: 120px;">
         <button type="button" data-ini="NV" aria-pressed="true">Nora Vance</button>
       </div>
-      <div class="vv-node" style="left: 920px; top: 120px;">
+      <div class="vv-node" style="left: 840px; top: 120px;">
         <button type="button" data-ini="T">Theo</button>
       </div>
-      <div class="vv-node" style="left: 720px; top: 308px;">
+      <div class="vv-node" style="left: 597px; top: 190px;">
         <button type="button" style="border-style: dashed;"><ki-icon name="map-pin" aria-hidden="true"></ki-icon>Casa de Nora</button>
       </div>
-      <div class="vv-node" style="left: 720px; top: 400px;">
+      <div class="vv-node" style="left: 841px; top: 190px;">
         <button type="button" style="border-style: dashed;"><ki-icon name="bookmark" aria-hidden="true"></ki-icon>La campana</button>
       </div>
-      <div class="vv-node" style="left: 610px; top: 492px;">
-        <button type="button" style="background: var(--vv-panel);"><ki-icon name="lock" aria-hidden="true"></ki-icon>Las cartas</button>
+      <div class="vv-node" style="left: 821px; top: 282px;">
+        <button type="button" style="background: var(--vv-panel);"><ki-icon name="key-round" aria-hidden="true"></ki-icon>Las cartas</button>
       </div>
-      <div class="vv-node" style="left: 830px; top: 492px;">
-        <button type="button" style="background: var(--vv-panel);"><ki-icon name="lock" aria-hidden="true"></ki-icon>El trato</button>
+      <div class="vv-node" style="left: 617px; top: 282px;">
+        <button type="button" style="background: var(--vv-panel);"><ki-icon name="key-round" aria-hidden="true"></ki-icon>El trato</button>
       </div>
     </div>
 
@@ -106,6 +106,13 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
         <dt>Conexiones</dt><dd>2 relaciones · 1 secreto</dd>
         <dt>Menciones</dt><dd>6 en 3 capítulos</dd>
       </dl>
+      <section aria-label="Líneas">
+        <p class="vv-eyebrow" style="margin: 0 0 4px;">Líneas</p>
+        <ul style="display: flex; flex-direction: column; margin: 0 -8px; padding: 0; list-style: none;">
+          <li><button type="button" class="vv-row" aria-label="Línea con Theo: allies" style="width: 100%; justify-content: space-between; border: 0; background: none; font: inherit; font-size: var(--vv-text-ui); text-align: left;"><span>Theo</span><span class="vv-meta">allies</span></button></li>
+          <li><button type="button" class="vv-row" aria-label="Línea con Iris: la marea entre ellas" style="width: 100%; justify-content: space-between; border: 0; background: none; font: inherit; font-size: var(--vv-text-ui); text-align: left;"><span>Iris</span><span class="vv-meta">la marea entre ellas</span></button></li>
+        </ul>
+      </section>
       <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px;">
         <ki-button variant="secondary" size="sm" href="Raiz.dc.html">Abrir la raíz</ki-button>
         <ki-button variant="quaternary" size="sm">Nueva relación…</ki-button>

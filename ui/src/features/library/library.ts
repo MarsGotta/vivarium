@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
-import { KiAlert, KiButton, KiCard, KiIcon, KiStatus } from '@kimen/angular';
+import { KiAlert, KiButton, KiCard, KiIcon } from '@kimen/angular';
 import { StoppedList } from '../bring-in';
 import { es, fill } from '../../copy/es';
 import type { TreeDraft } from '../../engine/bindings';
@@ -19,7 +19,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-library',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiAlert, KiButton, KiCard, KiIcon, KiStatus, StoppedList, GuideButton, LibraryEmpty, LibraryTrees, VersionsCard],
+  imports: [KiAlert, KiButton, KiCard, KiIcon, StoppedList, GuideButton, LibraryEmpty, LibraryTrees, VersionsCard],
   templateUrl: './library.html',
   styleUrl: './library.css',
   host: { '(window:focus)': 'refresh(); practice.refreshGuide()' },
@@ -64,6 +64,13 @@ export class Library {
     const count = this.voice.pending().length;
     return count === 1 ? this.copy.voicePending.one : fill(this.copy.voicePending.many, { n: String(count) });
   });
+
+  /** The same in words under the title, with the way to them: «Tu voz tiene una propuesta del último cierre.» */
+  protected readonly voiceCue = computed(() => {
+    const count = this.voice.pending().length;
+    return count === 1 ? this.copy.voiceCue.one : fill(this.copy.voiceCue.many, { n: String(count) });
+  });
+  protected readonly voiceCueOpen = computed(() => (this.voice.pending().length === 1 ? this.copy.voiceCueOpen.one : this.copy.voiceCueOpen.many));
 
   protected refresh(): void {
     void this.space.load();

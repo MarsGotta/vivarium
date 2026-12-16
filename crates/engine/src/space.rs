@@ -86,7 +86,7 @@ pub(crate) fn folder_name(path: &Path) -> String {
     )
 }
 
-/// The name the author gave the space in `vivarium.yml` (`name: Rio Barrera`), when she gave one.
+/// The name the author gave the space in `vivarium.yml` (`name: Rio Lento`), when she gave one.
 pub(crate) fn display_name(root: &Path) -> Option<String> {
     let source = fs::read_to_string(root.join("vivarium.yml")).ok()?;
     name_in(&source)
@@ -470,15 +470,12 @@ mod tests {
     #[test]
     fn the_name_of_a_space_is_read_and_written_in_its_marker() {
         assert_eq!(
-            super::name_in("vivarium: 1\nname: \"Rio Barrera\"\n").as_deref(),
-            Some("Rio Barrera")
+            super::name_in("vivarium: 1\nname: \"Rio Lento\"\n").as_deref(),
+            Some("Rio Lento")
         );
         assert_eq!(super::name_in("vivarium: 1\n"), None);
         assert_eq!(super::name_in(""), None);
-        assert_eq!(
-            super::with_name("", "Rio Barrera"),
-            "name: \"Rio Barrera\"\n"
-        );
+        assert_eq!(super::with_name("", "Rio Lento"), "name: \"Rio Lento\"\n");
         assert_eq!(
             super::with_name("vivarium: 1\nkind: author-space\n", "Rio \"B\""),
             "vivarium: 1\nkind: author-space\nname: \"Rio \\\"B\\\"\"\n"

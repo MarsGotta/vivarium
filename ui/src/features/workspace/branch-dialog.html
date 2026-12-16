@@ -3,7 +3,7 @@
   @if (dialog().kind === 'archive') {
     <span class="body">{{ archive.body }}</span>
   } @else if (dialog().kind === 'delete') {
-    <span class="body">{{ remove.body }}</span>
+    <span class="body">{{ deleteBody() }}</span>
     @if (holds(); as held) {
       <span class="body" data-holds>{{ held }}</span>
     }

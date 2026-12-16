@@ -1,6 +1,6 @@
 @if (shown().length) {
   <div class="findings">
-    <span class="vv-meta heading">{{ copy.heading }}</span>
+    <h3 class="vv-sec-h heading">{{ heading() }}</h3>
     @for (line of shown(); track $index) {
       <div class="finding">
         <span>{{ line.text }}@if (line.place) { <span class="vv-meta"> · {{ line.place }}</span> }</span>
@@ -10,6 +10,9 @@
     }
     @if (more(); as rest) {
       <span class="vv-meta">{{ rest }}</span>
+    }
+    @if (repeatsOnly()) {
+      <span class="vv-meta">{{ copy.repeatsNote }} <button type="button" class="link" (click)="openCaps()">{{ copy.openCaps }}</button></span>
     }
   </div>
 }

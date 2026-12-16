@@ -4,7 +4,10 @@ import type { MapView, RootCatalogue, RootGroup, RootSummary, RootType } from '.
 export interface RootTypeRows {
   readonly id: string;
   readonly label: string;
+  /** The type the row lists; none for the row that gathers several types under one heading, and for the unknown ones. */
   readonly kind: RootType | null;
+  /** The types the row lists, each keeping its own icon on its roots. */
+  readonly members: readonly RootType[];
   readonly icon: string;
   readonly roots: RootSummary[];
   readonly groups: (RootGroup & { readonly roots: RootSummary[] })[];
@@ -46,6 +49,7 @@ export function rootGroups(catalogue: RootCatalogue | undefined, query: string, 
     return {
       id: type.id,
       kind: type,
+      members: [type],
       label: type.plural,
       icon: type.icon,
       roots: roots.filter((root) => root.groupId === null || !groupIds.has(root.groupId)),
@@ -54,8 +58,29 @@ export function rootGroups(catalogue: RootCatalogue | undefined, query: string, 
     };
   });
   const unknown = matching.filter((root) => !types.has(root.typeId));
-  if (unknown.length) rows.push({ id: '', kind: null, label: other, icon: 'file-text', roots: unknown, groups: [] });
-  return rows.filter((group) => group.roots.length || group.groups.length || group.id === includeType);
+  if (unknown.length) rows.push({ id: '', kind: null, members: [], label: other, icon: 'file-text', roots: unknown, groups: [] });
+  return gathered(rows).filter((group) => group.roots.length || group.groups.length || group.members.some((type) => type.id === includeType));
+}
+
+/**
+ * The types whose kit names the same navigator heading stand under it as one row, in the kit's order, each root keeping its
+ * own type's icon («Hilos y arcos»); the other types stand alone.
+ */
+function gathered(rows: readonly RootTypeRows[]): RootTypeRows[] {
+  const out: RootTypeRows[] = [];
+  const at = new Map<string, number>();
+  for (const row of rows) {
+    const name = row.kind?.navigatorGroup?.trim();
+    const index = name ? at.get(name) : undefined;
+    const first = index === undefined ? undefined : out[index];
+    if (name && index !== undefined && first) {
+      out[index] = { ...first, members: [...first.members, ...row.members], roots: [...first.roots, ...row.roots], groups: [...first.groups, ...row.groups] };
+    } else if (name) {
+      at.set(name, out.length);
+      out.push({ ...row, id: `navigator:${name}`, kind: null, label: name });
+    } else out.push(row);
+  }
+  return out;
 }
 
 /**
@@ -97,6 +122,8 @@ export function rootHistory(versions: readonly { readonly at: number }[]): { rea
 export interface ValuePiece {
   readonly text: string;
   readonly rootId: string | null;
+  /** Which Markdown link of the value it is, from 0; none for plain words. */
+  readonly link: number | null;
 }
 
 const VALUE_LINK = /\[([^\]\n]*)\]\(\s*<?([^)\s>]*)>?\s*\)/g;
@@ -136,12 +163,32 @@ export function valuePieces(value: string, fromId: string, known: ReadonlySet<st
   let from = 0;
   for (const match of value.matchAll(VALUE_LINK)) {
     const at = match.index;
-    if (at > from) pieces.push({ text: value.slice(from, at), rootId: null });
-    pieces.push({ text: match[1] ?? '', rootId: linkedRoot(fromId, match[2] ?? '', known) });
+    if (at > from) pieces.push({ text: value.slice(from, at), rootId: null, link: null });
+    pieces.push({ text: match[1] ?? '', rootId: linkedRoot(fromId, match[2] ?? '', known), link: pieces.filter((piece) => piece.link !== null).length });
     from = at + match[0].length;
   }
-  if (from < value.length) pieces.push({ text: value.slice(from), rootId: null });
+  if (from < value.length) pieces.push({ text: value.slice(from), rootId: null, link: null });
   return pieces;
+}
+
+/** The path a root's file writes to reach another root's file: `../places/house.md` from a character to a place. */
+export function relativeLink(fromId: string, toId: string): string {
+  const from = fromId.split('/').slice(0, -1);
+  const to = toId.split('/');
+  let shared = 0;
+  while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared += 1;
+  const up = from.length - shared;
+  return [...Array<string>(up).fill('..'), ...to.slice(shared)].join('/') || toId;
+}
+
+/** A value with its `n`th Markdown link naming another root, in the file's own way of linking; the rest of the value is as it was. */
+export function withLinkTo(value: string, n: number, name: string, path: string): string {
+  let at = 0;
+  return value.replace(VALUE_LINK, (match) => {
+    const here = at;
+    at += 1;
+    return here === n ? `[${name}](${path})` : match;
+  });
 }
 
 /** The words that say what a root replaced: a numbered file of a folder, a note further down, and «de la» / «del» before a folder. */

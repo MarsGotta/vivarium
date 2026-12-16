@@ -1,9 +1,12 @@
 //! A permanent harness for bringing a real folder in, driven by environment variables. It is `#[ignore]`d:
 //! it copies a source folder into a target folder and brings the copy in with the decisions it is given.
-//! It never runs on the author's own folder: the target may not be the source, nor the author's folder, nor
+//! It never runs on the author's own folder: the target may not be the source, nor a protected folder, nor
 //! anything under either.
 //!
 //! - `VIVARIUM_BRING_SOURCE`: the folder to copy (its bytes and modification times are kept).
+//! - `VIVARIUM_BRING_PROTECTED`: folders no run may write in, separated by `:`. The folders listed one per
+//!   line in `~/.config/vivarium/harness-protected` are protected too. Both live outside the repository, so
+//!   no author's folder is ever named in it.
 //! - `VIVARIUM_BRING_TARGET`: where the copy goes; it must not exist yet or be empty.
 //! - `VIVARIUM_BRING_DECISIONS`: optional path of a JSON file with the decisions (see [`Decisions`]).
 //! - `VIVARIUM_BRING_NOW`: optional fixed clock (RFC 3339); the real clock when absent.
@@ -23,11 +26,28 @@ use crate::migration::{BibleKind, FileDecision, GroupDecision, MigrationStage};
 
 type Test = Result<(), Box<dyn Error>>;
 
-/// The folders no harness may write in, whatever it is told.
-const PROTECTED: [&str; 2] = [
-    "/Users/marsgotta/Projects/rio-barrera",
-    "/Users/marsgotta/Vivarium-mirame",
-];
+/// The folders no harness may write in, whatever it is told: those of `VIVARIUM_BRING_PROTECTED` and of the
+/// file `~/.config/vivarium/harness-protected`.
+fn protected_folders() -> Vec<PathBuf> {
+    let listed = std::env::var("VIVARIUM_BRING_PROTECTED").unwrap_or_default();
+    let file = std::env::var_os("HOME")
+        .map(|home| PathBuf::from(home).join(".config/vivarium/harness-protected"))
+        .and_then(|path| fs::read_to_string(path).ok())
+        .unwrap_or_default();
+    protected_in(&listed, &file)
+}
+
+/// The folders named in a `:`-separated list and in a file with one per line; blank lines and lines that
+/// start with `#` are skipped.
+fn protected_in(listed: &str, file: &str) -> Vec<PathBuf> {
+    listed
+        .split(':')
+        .chain(file.lines())
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(PathBuf::from)
+        .collect()
+}
 
 /// What the author decides in the plan of the space and in the proposal of each folder in her own format, as
 /// a JSON file. Everything is optional: what is not said is what the plan offers by itself.
@@ -80,7 +100,7 @@ fn resolved(path: &Path) -> PathBuf {
 }
 
 /// Refuses a target the harness may not write in.
-fn check_target(source: &Path, target: &Path) -> Result<(), String> {
+fn check_target(source: &Path, target: &Path, protected: &[PathBuf]) -> Result<(), String> {
     let (source, target) = (resolved(source), resolved(target));
     if target == source || target.starts_with(&source) || source.starts_with(&target) {
         return Err(format!(
@@ -88,8 +108,8 @@ fn check_target(source: &Path, target: &Path) -> Result<(), String> {
             target.display()
         ));
     }
-    for protected in PROTECTED {
-        let protected = resolved(Path::new(protected));
+    for protected in protected {
+        let protected = resolved(protected);
         if target == protected || target.starts_with(&protected) {
             return Err(format!("{} is protected", target.display()));
         }
@@ -116,7 +136,7 @@ fn kind_named(word: &str) -> Option<BibleKind> {
 fn asked() -> Result<(PathBuf, PathBuf, Decisions), Box<dyn Error>> {
     let source = PathBuf::from(std::env::var("VIVARIUM_BRING_SOURCE")?);
     let target = PathBuf::from(std::env::var("VIVARIUM_BRING_TARGET")?);
-    check_target(&source, &target)?;
+    check_target(&source, &target, &protected_folders())?;
     if target.exists() && fs::read_dir(&target)?.next().is_some() {
         return Err("the target is not empty".into());
     }
@@ -401,41 +421,60 @@ fn novel(engine: &Engine, space: &Path, folder: &str, decisions: &Decisions) -> 
 
 #[cfg(test)]
 mod guard {
-    use super::check_target;
-    use std::path::Path;
+    use super::{check_target, protected_in};
+    use std::path::{Path, PathBuf};
+
+    const MANUSCRIPT: &str = "/private/tmp/vivarium-guard/author/manuscript";
+    const SPACE: &str = "/private/tmp/vivarium-guard/author/space";
+
+    fn protected() -> Vec<PathBuf> {
+        protected_in(MANUSCRIPT, &format!("# the author's own\n\n{SPACE}\n"))
+    }
 
     #[test]
-    fn the_harness_refuses_the_authors_folders_and_the_source() {
-        let source = Path::new("/private/tmp/claude-501/s/harness-source");
+    fn the_protected_folders_come_from_the_list_and_the_file() {
+        assert_eq!(
+            protected(),
+            [PathBuf::from(MANUSCRIPT), PathBuf::from(SPACE)]
+        );
+        assert!(protected_in("", "").is_empty());
+        assert_eq!(protected_in("/a::/b", "").len(), 2);
+    }
+
+    #[test]
+    fn the_harness_refuses_the_protected_folders_and_the_source() {
+        let source = Path::new("/private/tmp/vivarium-guard/work/harness-source");
         for target in [
-            "/Users/marsgotta/Projects/rio-barrera",
-            "/Users/marsgotta/Projects/rio-barrera/nuevo",
-            "/Users/marsgotta/Projects/rio-barrera/../rio-barrera/x",
-            "/Users/marsgotta/Vivarium-mirame",
-            "/Users/marsgotta/Vivarium-mirame/fanfic",
-            "/private/tmp/claude-501/s/harness-source",
-            "/private/tmp/claude-501/s/harness-source/inside",
-            "/private/tmp/claude-501/s",
+            MANUSCRIPT.to_owned(),
+            format!("{MANUSCRIPT}/nuevo"),
+            format!("{MANUSCRIPT}/../manuscript/x"),
+            SPACE.to_owned(),
+            format!("{SPACE}/fanfic"),
+            "/private/tmp/vivarium-guard/work/harness-source".to_owned(),
+            "/private/tmp/vivarium-guard/work/harness-source/inside".to_owned(),
+            "/private/tmp/vivarium-guard/work".to_owned(),
         ] {
             assert!(
-                check_target(source, Path::new(target)).is_err(),
+                check_target(source, Path::new(&target), &protected()).is_err(),
                 "{target} was accepted"
             );
         }
         assert!(
             check_target(
                 source,
-                Path::new("/private/tmp/claude-501/s/harness-target")
+                Path::new("/private/tmp/vivarium-guard/work/harness-target"),
+                &protected()
             )
             .is_ok()
         );
     }
 
     #[test]
-    fn a_source_that_is_the_authors_folder_is_copied_never_written() {
+    fn a_source_that_is_a_protected_folder_is_copied_never_written() {
         // The source is only read: the protected folders are refused as targets whoever the source is.
-        let source = Path::new("/Users/marsgotta/Projects/rio-barrera");
-        assert!(check_target(source, Path::new("/private/tmp/claude-501/s/copy")).is_ok());
-        assert!(check_target(source, Path::new("/Users/marsgotta/Projects/rio-barrera")).is_err());
+        let source = Path::new(MANUSCRIPT);
+        let copy = Path::new("/private/tmp/vivarium-guard/work/copy");
+        assert!(check_target(source, copy, &protected()).is_ok());
+        assert!(check_target(source, Path::new(MANUSCRIPT), &protected()).is_err());
     }
 }

@@ -23,7 +23,7 @@ test('metrics-1 · an object with no later mention is listed until it returns', 
   assert.match(roots.find((row) => row.includes('La brújula')), /La brújula\s+1\s+Ep\. 3 · Cap\. 4/);
   const planted = () => browser.execute(() => [...document.querySelectorAll('main section')]
     .find((section) => section.textContent.includes('Plantados que no han vuelto'))?.innerText);
-  assert.match(await planted(), /La brújula · desde Ep\. 3 · Cap\. 4\s+Objeto con 1 mención/);
+  assert.match(await planted(), /La brújula · desde Capítulo 4\s+Objeto con 1 mención/);
   // Owner decision of 2026-12-11: the drawn cards are shown when the index already has what they need.
   const cards = await browser.execute(() => [...document.querySelectorAll('vv-metric-cards h2')].map((heading) => heading.textContent.trim()));
   assert.deepEqual(cards, ['Llevan tiempo sin aparecer', 'Plantados que no han vuelto', 'Quién coincide con quién']);

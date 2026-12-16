@@ -3,7 +3,8 @@ import { es } from '../copy/es';
 
 /**
  * The title of a branch or a root, shown as the page's heading and changed where it stands: a click or Enter turns it into
- * a field, Enter or leaving it saves, Esc takes the change back, and an empty title is refused without a word of blame.
+ * a field, Enter or leaving it saves, Esc takes the change back, and an empty title is refused without a word of blame, unless
+ * the title can be cleared: then Enter gives the branch its type's own name back.
  * What saving does is the caller's: it is the same call as the tree's «Renombrar».
  */
 @Component({
@@ -19,7 +20,9 @@ export class EditableTitle {
   readonly value = input<string | null>(null);
   /** Whether it can be changed now: not while the editor saves, nor in a state that only shows the page. */
   readonly editable = input(true);
-  /** Saves a new title. Resolves false when it could not be saved. */
+  /** Whether an empty title is allowed: the branch then takes the name its type gives it, as «Renombrar» with an empty field does. */
+  readonly clearable = input(false);
+  /** Saves a new title (empty when it was cleared). Resolves false when it could not be saved. */
   readonly save = input.required<(title: string) => Promise<boolean>>();
   protected readonly copy = es.editableTitle;
   private readonly injector = inject(Injector);
@@ -53,7 +56,7 @@ export class EditableTitle {
     if (this.saving() || !this.editing()) return;
     const title = this.draft().trim();
     if (title === this.start().trim()) return this.finish(restoreFocus);
-    if (title === '') {
+    if (title === '' && !this.clearable()) {
       this.problem.set(this.copy.empty);
       return;
     }

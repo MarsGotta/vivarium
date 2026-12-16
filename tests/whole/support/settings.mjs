@@ -102,7 +102,7 @@ export function installCodex(claude, state = 'connected', proposals = [], extra 
 
 /** The skills of the «Skills» section, each with its mode as the list shows it. */
 export function skillRows(browser) {
-  return browser.execute(() => [...document.querySelectorAll('vv-skills-settings .skill')].map((row) => ({
+  return browser.execute(() => [...document.querySelectorAll('vv-skills-settings section > .skill')].map((row) => ({
     name: row.querySelector('.name').textContent.trim(),
     description: row.querySelector('.about .vv-meta').textContent.trim(),
     label: (row.querySelector('ki-select').label ?? row.querySelector('ki-select').getAttribute('label')),
@@ -111,15 +111,34 @@ export function skillRows(browser) {
   })));
 }
 
+/** The names of the skills in the folded group «Ocultas (N)», and the group's title; null when there is no group. */
+export function hiddenSkills(browser) {
+  return browser.execute(() => {
+    const group = document.querySelector('vv-skills-settings .hidden-group');
+    if (!group) return null;
+    return { title: group.getAttribute('summary') ?? group.summary, names: [...group.querySelectorAll('.skill .name')].map((name) => name.textContent.trim()) };
+  });
+}
+
+/** Presses «Ocultar» or «Mostrar» on a skill's row, wherever it is. */
+export async function toggleSkill(browser, skill, word) {
+  await eventually(() => browser.execute((name, text) => {
+    const row = [...document.querySelectorAll('vv-skills-settings .skill')].find((found) => found.querySelector('.name').textContent.trim() === name);
+    const button = row && [...row.querySelectorAll('ki-button')].find((found) => found.textContent.trim() === text);
+    button?.click();
+    return Boolean(button);
+  }, skill, word), Boolean, { message: `${word} pressed for ${skill}` });
+}
+
 /** Opens a skill's list and chooses a mode in it, as the author does. */
 export async function chooseSkillMode(browser, skill, mode) {
   await browser.execute((name) => {
-    const found = [...document.querySelectorAll('vv-skills-settings .skill')]
+    const found = [...document.querySelectorAll('vv-skills-settings section > .skill')]
       .find((row) => row.querySelector('.name').textContent.trim() === name).querySelector('ki-select');
     found.shadowRoot.querySelector('[role="combobox"]').click();
   }, skill);
   await eventually(() => browser.execute((name, text) => {
-    const found = [...document.querySelectorAll('vv-skills-settings .skill')]
+    const found = [...document.querySelectorAll('vv-skills-settings section > .skill')]
       .find((row) => row.querySelector('.name').textContent.trim() === name).querySelector('ki-select');
     const option = [...found.shadowRoot.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim() === text);
     option?.click();

@@ -1,0 +1,34 @@
+<section>
+  <h2>{{ title() }}</h2>
+  @if (hint(); as note) { <span class="vv-meta">{{ note }}</span> }
+  <div class="dialect">
+    <ki-select class="field" size="sm" [label]="copy.dialectLabel" [value]="dialect()" (change)="chooseDialect($event)">
+      @for (word of dialects; track word) {
+        <ki-option [value]="word">{{ dialectLabel(word) }}</ki-option>
+      }
+    </ki-select>
+  </div>
+  <div class="rows" role="group" [attr.aria-label]="heading()">
+    @for (row of rows(); track row.id) {
+      <div class="cap-row">
+        <ki-select class="field kind" size="sm" [label]="copy.kindLabel" [value]="row.kind" (change)="chooseKind(row, $event)">
+          @for (option of kinds; track option) {
+            <ki-option [value]="option">{{ kindLabel(option) }}</ki-option>
+          }
+        </ki-select>
+        <ki-input class="field value" size="sm" [label]="labels(row.kind)[0]" [value]="row.a" (input)="type(row, 'a', $event)" (change)="commit()" (keydown.enter)="commit()" />
+        @if (labels(row.kind)[1]; as second) {
+          <ki-input class="field value" size="sm" [label]="second" [value]="row.b" (input)="type(row, 'b', $event)" (change)="commit()" (keydown.enter)="commit()" />
+        }
+        <ki-icon-button variant="quaternary" size="xs" [label]="copy.removeRow" (click)="drop(row)"><ki-icon name="x" /></ki-icon-button>
+        @if (incomplete(row)) { <span class="vv-meta note">{{ copy.incomplete }}</span> }
+      </div>
+    } @empty {
+      <span class="vv-meta">{{ copy.none }}</span>
+    }
+  </div>
+  <div class="actions">
+    <ki-button variant="quaternary" size="xs" (click)="addRow()">{{ copy.addRow }}</ki-button>
+    @if (saved()) { <span class="vv-meta" role="status">{{ copy.saved }}</span> }
+  </div>
+</section>

@@ -1169,6 +1169,26 @@ archivedOn: string | null,
  */
 container: boolean, }
 
+export interface DeletedFile {
+/**
+ * Where the file was, from the work's folder: the identifier it had.
+ */
+id: string,
+/**
+ * Whether it was a branch or a root.
+ */
+kind: DeletedKind,
+/**
+ * What it was called: its title, the name the author gave it, or its file's name.
+ */
+name: string,
+/**
+ * When it was deleted, in seconds since 1970.
+ */
+at: number, }
+
+export type DeletedKind = "branch" | "root";
+
 export interface TreeEdit {
 /**
  * The branches in tree order.
@@ -1349,6 +1369,20 @@ roots: RootSummary[],
  */
 groups: RootGroup[], }
 
+export interface RootRelation {
+/**
+ * The relationship's root.
+ */
+relationId: string,
+/**
+ * The other member of the pair.
+ */
+otherId: string,
+/**
+ * The words it is drawn with, when its file gives some.
+ */
+label: string | null, }
+
 export interface RootCell {
 /**
  * The original decoded value, if present.
@@ -1485,6 +1519,11 @@ aliases: string[],
  */
 formerNames: string[],
 /**
+ * Aliases that are a whole word of a person's name (a house called by its family's surname) and that
+ * the author has not kept in Salud: they count no mentions until she decides.
+ */
+uncountedAliases: string[],
+/**
  * The work-relative group folder, when this root is grouped.
  */
 groupId: string | null,
@@ -1522,6 +1561,11 @@ icon: string,
  * The icon the head of one of its roots shows in place of initials, when it is not a person (a secret's key).
  */
 avatar: string | null,
+/**
+ * The heading the navigator gathers this type under with the other types that name the same one («Hilos y arcos»); each
+ * keeps its own icon. Without it the type stands under its plural.
+ */
+navigatorGroup: string | null,
 /**
  * The folder under the work's roots directory.
  */
@@ -1957,7 +2001,15 @@ talk: boolean,
 /**
  * The author said a member is not in the scene, so the scene does not count.
  */
-setAside: boolean, }
+setAside: boolean,
+/**
+ * What names the scene: its heading, or its first words.
+ */
+title: string | null,
+/**
+ * Who tells the part, by name, when its own file or its chapter's says one.
+ */
+narrator: string | null, }
 
 export interface MentionDraft {
 /**
@@ -2234,7 +2286,12 @@ export interface RootMetrics { id: string, typeId: string, name: string, icon: s
 
 export interface RootPair { firstId: string, firstName: string, secondId: string, secondName: string, count: number, }
 
-export interface MetricType { id: string, singular: string, plural: string, }
+export interface MetricType { id: string, singular: string, plural: string,
+/**
+ * Whether the roots of this type are relationships: the metrics list people and things, and count the
+ * relationships in scenes instead.
+ */
+relation: boolean, }
 
 export interface GroupSpan {
 /**
@@ -2415,6 +2472,14 @@ retired: boolean,
  * Where it was brought in from, when it was: a file of the author's, as its path says.
  */
 origin: string | null,
+/**
+ * Who the entry is about, when it says what somebody knows.
+ */
+who: string | null,
+/**
+ * Until when what it says holds, as the author wrote it.
+ */
+until: string | null,
 /**
  * Its text.
  */
@@ -2619,6 +2684,20 @@ end: number,
  * The branch it names.
  */
 branchId: string, }
+
+export interface OutlinePerson {
+/**
+ * Where the stretch starts.
+ */
+start: number,
+/**
+ * Where it ends.
+ */
+end: number,
+/**
+ * The root it names.
+ */
+rootId: string, }
 
 export type PlaceKind = "branch" | "root" | "document" | "entry" | "file";
 
@@ -4584,7 +4663,11 @@ kind: SkillKind,
 /**
  * The `description` of the skill's front matter, which says when to use it.
  */
-description: string, source: SkillSource, mode: SkillMode, }
+description: string, source: SkillSource, mode: SkillMode,
+/**
+ * Whether the author keeps it out of Vivarium's reach: no run is offered it or may read it.
+ */
+hidden: boolean, }
 
 export interface DictationSettings {
 /**

@@ -21,7 +21,7 @@ impl Directory {
     pub(crate) fn open(path: &Path) -> io::Result<Self> {
         Ok(Self {
             path: path.to_owned(),
-            file: Arc::new(directory(CWD, path)?),
+            file: Arc::new(open_directory(CWD, path)?),
         })
     }
 
@@ -30,7 +30,7 @@ impl Directory {
     }
 
     pub(crate) fn reopen(&self) -> io::Result<File> {
-        directory(self.file.as_fd(), Path::new("."))
+        open_directory(self.file.as_fd(), Path::new("."))
     }
 
     pub(crate) fn is_current(&self) -> bool {
@@ -52,7 +52,7 @@ impl Directory {
                 return Err(invalid_path());
             };
             let name = Path::new(name);
-            parent = match directory(parent.as_fd(), name) {
+            parent = match open_directory(parent.as_fd(), name) {
                 Err(error) if create && error.kind() == io::ErrorKind::NotFound => {
                     make_directory(&parent, name)?
                 }
@@ -112,12 +112,12 @@ fn invalid_path() -> io::Error {
 
 fn make_directory(parent: &File, name: &Path) -> io::Result<File> {
     match mkdirat(parent, name, Mode::from_bits_truncate(0o777)) {
-        Ok(()) | Err(Errno::EXIST) => directory(parent.as_fd(), name),
+        Ok(()) | Err(Errno::EXIST) => open_directory(parent.as_fd(), name),
         Err(error) => Err(error.into()),
     }
 }
 
-fn directory(parent: BorrowedFd<'_>, name: &Path) -> io::Result<File> {
+pub(super) fn open_directory(parent: BorrowedFd<'_>, name: &Path) -> io::Result<File> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
     openat(parent, name, flags, Mode::empty())
         .map(File::from)

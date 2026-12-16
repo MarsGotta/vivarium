@@ -5,6 +5,8 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::{OutputBlock, Run};
 
+use super::html::is_safe;
+
 /// A phone-shaped page, 4.5 by 8 inches, in points.
 const PAGE_WIDTH: f64 = 324.0;
 const PAGE_HEIGHT: f64 = 576.0;
@@ -28,6 +30,8 @@ struct Piece {
     width: f64,
     strike: bool,
     underline: bool,
+    /// Where a click on it goes, when it is the text of a link that goes where a reader expects.
+    link: Option<String>,
 }
 
 /// Times-Roman widths in thousandths of an em, for the characters a Spanish text holds; any other is 500.
@@ -105,6 +109,11 @@ fn piece(text: String, run: &Run, face: usize) -> Piece {
         face,
         strike: run.strike,
         underline: run.link.is_some(),
+        link: run
+            .link
+            .as_deref()
+            .filter(|url| is_safe(url))
+            .map(str::to_owned),
     }
 }
 
@@ -275,6 +284,7 @@ fn rule_line() -> Line {
         width,
         strike: false,
         underline: false,
+        link: None,
     });
     line
 }
@@ -297,6 +307,7 @@ fn code_lines(text: &str, indent: f64) -> Vec<Line> {
                 face: CODE_FACE,
                 strike: false,
                 underline: false,
+                link: None,
             });
             lines.push(line);
         }
@@ -415,32 +426,92 @@ fn decoration(x: f64, y: f64, width: f64) -> String {
     format!("0.5 w {x:.2} {y:.2} m {:.2} {y:.2} l S\n", x + width)
 }
 
-/// The drawing operators of one page.
-fn page_content(page: &[(f64, Line)]) -> String {
-    let mut content = String::new();
+/// Where a click goes: a box on the page and the address it opens.
+struct Anchor {
+    rect: [f64; 4],
+    url: String,
+}
+
+/// A page as it is drawn: its operators and the links on it.
+struct Drawn {
+    content: String,
+    anchors: Vec<Anchor>,
+}
+
+/// Adds the box of a linked piece to the anchors, joined to the one before it when the same link goes on across it.
+fn anchor(anchors: &mut Vec<Anchor>, (x, y): (f64, f64), piece: &Piece) {
+    let Some(url) = &piece.link else {
+        return;
+    };
+    let (bottom, top) = (y - 3.0, y + SIZE);
+    if let Some(last) = anchors.last_mut()
+        && last.url == *url
+        && (last.rect[2] - x).abs() < 0.001
+        && (last.rect[1] - bottom).abs() < 0.001
+    {
+        last.rect[2] = x + piece.width;
+        return;
+    }
+    anchors.push(Anchor {
+        rect: [x, bottom, x + piece.width, top],
+        url: url.clone(),
+    });
+}
+
+/// The drawing operators of one page, and where its links are.
+fn page_content(page: &[(f64, Line)]) -> Drawn {
+    let mut drawn = Drawn {
+        content: String::new(),
+        anchors: Vec::new(),
+    };
     for (y, line) in page {
         let mut x = line.x;
         for piece in &line.pieces {
             if piece.text != " " {
-                content.push_str(&format!(
+                drawn.content.push_str(&format!(
                     "BT /F{} {SIZE} Tf {x:.2} {y:.2} Td {} Tj ET\n",
                     piece.face,
                     pdf_string(&piece.text)
                 ));
             }
             if piece.strike {
-                content.push_str(&decoration(x, y + SIZE * 0.3, piece.width));
+                drawn
+                    .content
+                    .push_str(&decoration(x, y + SIZE * 0.3, piece.width));
             }
             if piece.underline {
-                content.push_str(&decoration(x, y - 1.5, piece.width));
+                drawn.content.push_str(&decoration(x, y - 1.5, piece.width));
             }
+            anchor(&mut drawn.anchors, (x, *y), piece);
             x += piece.width;
         }
     }
-    content
+    drawn
 }
 
-/// The objects of the file: the catalog, the page tree, the five faces, then each page and its content.
+/// A PDF string of an address: plain ASCII as it is, every other byte and the characters a reader could trip on as `%XX`.
+fn uri_string(url: &str) -> String {
+    let mut out = String::from("(");
+    for byte in url.trim().bytes() {
+        match byte {
+            b'(' | b')' | b'\\' | 0..=0x20 | 0x7f..=0xff => out.push_str(&format!("%{byte:02X}")),
+            _ => out.push(char::from(byte)),
+        }
+    }
+    out.push(')');
+    out
+}
+
+/// The annotation that makes a box a link.
+fn link_object(anchor: &Anchor) -> String {
+    let [left, bottom, right, top] = anchor.rect;
+    format!(
+        "<< /Type /Annot /Subtype /Link /Rect [{left:.2} {bottom:.2} {right:.2} {top:.2}] /Border [0 0 0] /A << /S /URI /URI {} >> >>",
+        uri_string(&anchor.url)
+    )
+}
+
+/// The objects of the file: the catalog, the page tree, the five faces, each page and its content, then the links.
 fn pdf_objects(pages: &[Vec<(f64, Line)>]) -> Vec<String> {
     let first_page = 3 + FACES.len();
     let kids = (0..pages.len())
@@ -460,17 +531,36 @@ fn pdf_objects(pages: &[Vec<(f64, Line)>]) -> Vec<String> {
         .map(|face| format!("/F{face} {} 0 R", 3 + face))
         .collect::<Vec<_>>()
         .join(" ");
-    for (at, page) in pages.iter().enumerate() {
+    let drawn: Vec<Drawn> = pages.iter().map(|page| page_content(page)).collect();
+    // The links come after the last page: object numbers are counted from 1.
+    let mut next_link = first_page + 2 * pages.len();
+    let mut links = Vec::new();
+    for (at, page) in drawn.iter().enumerate() {
+        let ids = page
+            .anchors
+            .iter()
+            .map(|anchor| {
+                links.push(link_object(anchor));
+                next_link += 1;
+                format!("{} 0 R", next_link - 1)
+            })
+            .collect::<Vec<_>>();
+        let annots = if ids.is_empty() {
+            String::new()
+        } else {
+            format!(" /Annots [{}]", ids.join(" "))
+        };
         objects.push(format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] /Resources << /Font << {fonts} >> >> /Contents {} 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] /Resources << /Font << {fonts} >> >> /Contents {} 0 R{annots} >>",
             first_page + 1 + 2 * at
         ));
-        let content = page_content(page);
+        let content = &page.content;
         objects.push(format!(
             "<< /Length {} >>\nstream\n{content}endstream",
             content.len()
         ));
     }
+    objects.extend(links);
     objects
 }
 

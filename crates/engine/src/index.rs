@@ -17,7 +17,7 @@ mod together;
 
 pub(crate) use health::HealthIndex;
 pub use health::{ConnectionProblem, HealthFinding, live_findings};
-pub(crate) use health::{KEPT_ALIASES, WORK_FILES};
+pub(crate) use health::{KEPT_ALIASES, WORK_FILES, kept_aliases};
 pub use metrics::{
     CraftRow, FlatStretch, GroupSpan, IndexedCraft, MetricType, MetricsDraft, Presence,
     RepeatedWord, RootMetrics, RootPair, WorkMetrics,
@@ -850,6 +850,7 @@ mod tests {
                 malformed: false,
                 deprecated: false,
                 former_names: vec![],
+                uncounted_aliases: Vec::new(),
                 group_id: None,
                 order: None,
             }],
@@ -888,6 +889,7 @@ mod tests {
             malformed: false,
             deprecated: false,
             former_names: vec![],
+            uncounted_aliases: Vec::new(),
             group_id: None,
             order: None,
         }

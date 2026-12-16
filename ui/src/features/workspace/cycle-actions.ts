@@ -13,6 +13,7 @@ import { ConsistencyStore } from '../../state/consistency.store';
 import { ReviewStore } from '../../state/review.store';
 import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
+import { documentOf } from './navigator-places';
 import { Toast } from './toast';
 
 interface Notice {
@@ -95,9 +96,8 @@ export class CycleActions {
     const view = this.store.current();
     return view ? this.groupName(view) : null;
   });
-  /** «Nueva escena», which the editor of the open part offers: it is an action of the text, so it lives in the «⋯». */
-  protected readonly canScene = computed(() => this.shell.can('scene'));
-  protected readonly scenesCopy = es.scenes;
+  /** The work's Escaleta, which the «⋯» opens (MenusEscribir: «Ver la Escaleta»), when the work has one. */
+  private readonly outline = computed(() => documentOf(this.store, 'outline'));
   /**
    * The «⋯» of a part (MenusEscribir, «Más acciones del ciclo»): actions only, never a destination (R74 of the design
    * review), starting with what changes the part's state. A published part leaves out the copy, which its bar
@@ -112,9 +112,10 @@ export class CycleActions {
     if (this.canName()) add('named', this.copy.named, this.copy.namedShortcut);
     if (!this.published()) add('copy', this.copy.copy, this.copy.shortcut);
     const versions = this.store.keepsVersions();
-    if (versions || this.canScene()) add('divider', '');
+    const outline = this.outline() !== null;
+    if (versions || outline) add('divider', '');
     if (versions) add('versions', this.copy.versions);
-    if (this.canScene()) add('scene', this.scenesCopy.newScene);
+    if (outline) add('outline', this.copy.outline);
     return items;
   });
   protected readonly notice = signal<Notice | null>(null);
@@ -202,7 +203,12 @@ export class CycleActions {
     else if (value === 'named') this.openNamed();
     else if (value === 'copy') void this.choose();
     else if (value === 'versions') this.comments.tab.set('versiones');
-    else if (value === 'scene') this.shell.run('scene');
+    else if (value === 'outline') this.openOutline();
+  }
+
+  private openOutline(): void {
+    const outline = this.outline();
+    if (outline) void this.store.openBranch(outline.id);
   }
 
   protected closeMenu(): void {

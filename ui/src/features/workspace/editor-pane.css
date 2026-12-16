@@ -26,6 +26,12 @@
   padding: 36px 0 min(96px, 25vh);
 }
 
+/* A document of the work (Semilla, Tono, Escaleta, Dónde estamos) takes the column PropDocumento draws, 680 points at the medium width:
+   40 more than a part's text, which keeps its own measure. */
+.document:not(.vv-resuming, .listening) .column {
+  max-width: calc(var(--vv-text-measure, 640px) + 40px);
+}
+
 .top {
   display: flex;
 }
@@ -114,8 +120,7 @@
 }
 
 .listening {
-  /* The player is drawn over a column of the canvas's width. */
-  --vv-text-measure: 640px;
+  /* The text takes the author's measure, as every other state does: at the medium width it is the 640 points the canvas draws. */
   padding: 0;
   overflow: hidden;
 }

@@ -34,9 +34,10 @@ export async function inRootActions(run, { appearance, claude = {}, prepare = ()
     const { browser } = app;
     await openWork(browser);
     await page(browser, 'click', 'Raíces', 'navigator');
-    await eventually(() => page(browser, 'find', 'Theo', 'navigator'), (hits) => hits.length > 0, { message: 'the roots in the navigator' });
-    // The lateral opens with the people and their ties only (S37): the checks here reach roots of every type.
+    // The lateral opens with the people and their ties only, two roots in each type (S37): the checks here reach roots of every type.
+    await eventually(() => browser.execute(() => document.querySelectorAll('nav .group-toggle').length), (types) => types > 0, { message: 'the roots in the navigator' });
     await unfoldRootTypes(browser);
+    await eventually(() => page(browser, 'find', 'Theo', 'navigator'), (hits) => hits.length > 0, { message: 'the roots in the navigator' });
     return await run({ browser, space, fake, env, restart: async () => {
       await app.close();
       app = await launchApp(space, { appearance, env });

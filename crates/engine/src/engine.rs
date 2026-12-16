@@ -4,6 +4,7 @@ mod chat;
 mod continuity;
 mod cycle;
 mod decisions;
+mod deleted;
 mod discussion;
 mod drafts;
 mod finder;
@@ -41,7 +42,7 @@ mod notebook;
 mod space_plan_tests;
 pub use notebook::{KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection};
 mod outline;
-pub use outline::{OutlineReference, OutlineRow, OutlineSection, OutlineStructure};
+pub use outline::{OutlinePerson, OutlineReference, OutlineRow, OutlineSection, OutlineStructure};
 mod outside;
 mod preferences;
 mod presence;
@@ -348,9 +349,13 @@ impl Open {
         work: &Path,
         base: &str,
         placements: Option<Vec<CommentPlacement>>,
-        disabled: &[NormKind],
+        (disabled, only): (&[NormKind], Option<usize>),
     ) -> Result<String, EngineError> {
-        let slips = enabled_slips(&self.document, disabled);
+        let mut slips = enabled_slips(&self.document, disabled);
+        if let Some(only) = only {
+            // One slip, as the check listed it: the others stay as the author wrote them.
+            slips = slips.into_iter().nth(only).into_iter().collect();
+        }
         let source = splice_slips(self.document.source(), &slips);
         // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
         // or undo would name the wrong one.
@@ -1878,7 +1883,8 @@ impl Engine {
     }
 
     /// Fixes every norm slip of the open branch in one change, splicing only the slips' bytes, and
-    /// only over the bytes the check read. Nothing is written when the file holds anything else.
+    /// only over the bytes the check read. With `only`, the position of one slip in the check's list,
+    /// it fixes that slip alone. Nothing is written when the file holds anything else.
     ///
     /// # Errors
     /// When the branch is not the open one, or the file changed since the check (nothing is written).
@@ -1888,6 +1894,7 @@ impl Engine {
         branch_id: &str,
         base: &str,
         placements: Option<Vec<CommentPlacement>>,
+        only: Option<usize>,
     ) -> Result<SaveReceipt, EngineError> {
         let disabled = self.norm_disabled()?;
         let mut state = lock(&self.state);
@@ -1907,7 +1914,7 @@ impl Engine {
             return Err(EngineError::ExternalEditConflict);
         }
         open.read_revision(base)?;
-        let revision = open.apply_norm_fix(store, &work, base, placements, &disabled)?;
+        let revision = open.apply_norm_fix(store, &work, base, placements, (&disabled, only))?;
         *reported = None;
         Ok(SaveReceipt {
             revision,
@@ -2014,9 +2021,8 @@ impl Engine {
     ) -> Result<(BranchView, Open), EngineError> {
         let kit = self.work_kit(work);
         let nodes = tree::scan(work, &kit);
-        let document_kind = tree::document_kind(branch_id);
         let index = nodes.iter().position(|node| node.id == branch_id);
-        if index.is_none() && document_kind.is_none() {
+        if index.is_none() && !tree::opens_apart_from_the_tree(branch_id) {
             return Err(EngineError::NotFound(branch_id.to_owned()));
         }
         let path = tree::resolve(work, branch_id)
@@ -2039,7 +2045,7 @@ impl Engine {
         let unlocked = previous.is_some_and(|open| open.path == path && open.unlocked);
         let mut view = match index {
             Some(index) => branch_view(&nodes, index, &document, revision, stamp, publishable),
-            None => document_view(branch_id, &document, revision, stamp),
+            None => other_view(&nodes, branch_id, &document, revision, stamp),
         };
         view.locked &= !unlocked;
         let open = Open {
@@ -2483,6 +2489,46 @@ fn document_view(id: &str, document: &Document, revision: String, stamp: Stamp) 
         comments: None,
         scenes: Vec::new(),
     }
+}
+
+/// What the editor shows of a file that is no part of the tree: one of the work's root documents, or the notes beside
+/// its branches.
+fn other_view(
+    nodes: &[Node],
+    id: &str,
+    document: &Document,
+    revision: String,
+    stamp: Stamp,
+) -> BranchView {
+    if tree::document_kind(id).is_some() {
+        document_view(id, document, revision, stamp)
+    } else {
+        notes_view(nodes, id, document, revision, stamp)
+    }
+}
+
+/// The notes kept beside the branches of an episode, as the editor shows them: a document named after the branch whose
+/// folder holds them, never by its path.
+fn notes_view(
+    nodes: &[Node],
+    id: &str,
+    document: &Document,
+    revision: String,
+    stamp: Stamp,
+) -> BranchView {
+    let folder = id.rsplit_once('/').map_or("", |(folder, _)| folder);
+    let holder = nodes
+        .iter()
+        .find(|node| node.id == format!("{folder}/branch.md"));
+    let label = holder.map_or_else(
+        || "Notas".to_owned(),
+        |node| format!("Notas de {}", node.label),
+    );
+    let mut view = document_view(id, document, revision, stamp);
+    view.trail = vec![label.clone()];
+    view.reference = label.clone();
+    view.label = label;
+    view
 }
 
 fn branch_view(

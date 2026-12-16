@@ -310,6 +310,7 @@ fn summary_of(root: &Followed) -> crate::RootSummary {
         name: root.name.clone(),
         aliases: root.aliases.clone(),
         former_names: Vec::new(),
+        uncounted_aliases: Vec::new(),
         group_id: None,
         order: None,
         malformed: false,

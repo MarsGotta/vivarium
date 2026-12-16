@@ -60,6 +60,14 @@ Feature: The Cuaderno, the work's working memory apart from its roots
       Then the file keeps its other lines and holds both phrases
 
   @assumed
+  Rule: The date of an entry is edited as a date in a Kimen date field that says the day in short Spanish, and the file keeps the day as «2026-12-13» (the backlog row docs-date-fields-iso)
+
+    @id:notebook-date-1
+    Scenario: Choosing another day
+      When the author opens «Nora ya no cuenta barcas», sees its date as «vie 11 dic», chooses the 13th of December 2026 in the date field and saves
+      Then the field says «dom 13 dic» and the file holds «x-vivarium-decided-on: "2026-12-13"» with its other lines as they were
+
+  @assumed
   Rule: Bringing in a list of retired phrases makes one entry for each reason: the kind the list says («tipo: decisión», «saber» or «revisión», also in English) wins; otherwise the words of the reason tell a revision («rehecha», «retocad…», «se publicó», «densidad», «al rehacer») or what someone knows («no sabe», «sabe que», «no ve», «se entera», «hasta que»), and everything else is a decision; the phrases stay with their entry, and the entries go to `notebook/<kind>/`
 
     @id:notebook-6

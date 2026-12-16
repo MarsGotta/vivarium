@@ -229,7 +229,9 @@ test('agent-layer-5 · Ajustes shows the space\'s own layer: its pieces, its ide
     const headings = await app.browser.execute(() => [...document.querySelectorAll('vv-memory-panel .vv-eyebrow')].map((item) => item.textContent.trim()));
     assert.deepEqual(headings, ['Lo que recibe el equipo', 'Recuerdos'], 'with no work open there is no «último mensaje»');
     // REVISION2 S65: «Por revisar» comes first now, as MemoriaEquipo draws it; the identity is the first piece of what the team receives.
-    assert.ok(await app.browser.execute(() => Boolean(document.querySelector('vv-memory-tray-entry #memory-tray-open'))), '«Por revisar» in Ajustes');
+    assert.ok(await app.browser.execute(() => Boolean(document.querySelector('vv-memory-tray-entry section'))), '«Por revisar» in Ajustes');
+    // REVISION4 U33: with nothing to review, Ajustes offers no «Abrir» (MemoriaEquipo); the main window keeps the way in.
+    assert.equal(await app.browser.execute(() => document.querySelector('vv-memory-tray-entry #memory-tray-open')), null, 'no «Abrir» for an empty tray');
     await app.browser.execute(() => [...document.querySelectorAll('vv-memory-pieces .piece')]
       .find((row) => row.querySelector('.name').textContent.trim() === 'Identidad del equipo').querySelector('ki-button').click());
     await eventually(() => app.browser.execute(() => Boolean(document.querySelector('vv-memory-document ki-textarea'))), Boolean, { message: 'the editor' });

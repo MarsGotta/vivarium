@@ -27,6 +27,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .pr-dots i[data-v="2"]{background:var(--vv-moss)}
 .pr-dots i[data-v="1"]{background:transparent;box-shadow:inset 0 0 0 1.5px var(--vv-moss)}
 .pr-scene{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:34px;font-size:13px;border-top:1px solid var(--vv-line)}
+.scene-end{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px}
 </style>
 </helmet>
 <div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
@@ -72,9 +73,9 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 
         <h2 style="margin: 28px 0 4px; font-size: 13px; font-weight: 600;">Últimas escenas juntas</h2>
         <div>
-          <div class="pr-scene"><span class="vv-meta">8 · Nora (III)</span><span>El coche delante de casa · <span class="vv-meta">narra Nora, las dos hablan</span></span><span class="vv-meta">borrador</span></div>
-          <div class="pr-scene"><span class="vv-meta">8 · Nora (I)</span><span>El desayuno · <span class="vv-meta">narra Nora, Iris solo se nombra</span></span><span class="vv-meta">publicada</span></div>
-          <div class="pr-scene"><span class="vv-meta">7 · Iris (II)</span><span>La escalera · <span class="vv-meta">narra Iris, las dos hablan</span></span><span class="vv-meta">publicada</span></div>
+          <div class="pr-scene"><span class="vv-meta">8 · Nora (III)</span><span>El coche delante de casa · <span class="vv-meta">narra Nora, las dos hablan</span></span><span class="scene-end"><span class="vv-meta">borrador</span><ki-icon-button variant="quaternary" size="xs" label="Quién está en la escena"><ki-icon name="chevron-down"></ki-icon></ki-icon-button></span></div>
+          <div class="pr-scene"><span class="vv-meta">8 · Nora (I)</span><span>El desayuno · <span class="vv-meta">narra Nora, Iris solo se nombra</span></span><span class="scene-end"><span class="vv-meta">publicada</span><ki-icon-button variant="quaternary" size="xs" label="Quién está en la escena"><ki-icon name="chevron-down"></ki-icon></ki-icon-button></span></div>
+          <div class="pr-scene"><span class="vv-meta">7 · Iris (II)</span><span>La escalera · <span class="vv-meta">narra Iris, las dos hablan</span></span><span class="scene-end"><span class="vv-meta">publicada</span><ki-icon-button variant="quaternary" size="xs" label="Quién está en la escena"><ki-icon name="chevron-down"></ki-icon></ki-icon-button></span></div>
         </div>
         <a href="#" class="vv-meta" style="display: inline-block; margin-top: 10px; color: var(--vv-moss); text-decoration: none;">Ver las 38 escenas · y las de la temporada 1 en Canon</a>
       </div>

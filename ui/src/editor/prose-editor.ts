@@ -31,7 +31,7 @@ import { TableTools } from './table-tools';
 import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
 import { OUTLINE_KEY, OutlineMarks, type BlockLink, outlineDecorations, textBlocks, type TextBlock } from './outline-marks';
 import { MENTION_KEY, MentionMarks, type MentionGroup, mentionBlocks, mentionDecoration, mentionDecorations, mentionParagraphs } from './mention-marks';
-import { NORM_KEY, NormMarks, fixTransaction, normDecorations } from './norm-marks';
+import { NORM_KEY, NormMarks, fixTransaction, normChange, normDecorations } from './norm-marks';
 import { closeHistory, undoDepth } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
 
@@ -215,8 +215,12 @@ export class ProseEditor {
         if (block instanceof HTMLElement) block.scrollIntoView({ block: 'nearest' });
         return;
       }
-      if (node.type.name !== PARAGRAPH || row.end > node.content.size) return;
-      this.editor.commands.setTextSelection(textPosition(pos, row.start));
+      if (node.type.name !== PARAGRAPH) return;
+      const [start, end, whole] = mentionRange(row, node.textContent);
+      if (end > node.content.size) return;
+      this.editor.commands.setTextSelection(whole
+        ? { from: textPosition(pos, start), to: textPosition(pos, end) }
+        : textPosition(pos, start));
       this.editor.view.focus();
       this.editor.view.dispatch(this.editor.state.tr.scrollIntoView());
     });
@@ -598,15 +602,21 @@ export class ProseEditor {
     (mark === 'bold' ? chain.toggleBold() : chain.toggleItalic()).run();
   }
 
-  /** Draws a check's slips as wavy underlines. A decoration, not an edit: nothing is saved or undone. */
-  markNorm(slips: readonly NormSlip[]): void {
-    const set = normDecorations(this.editor.state.doc, slips);
+  /** Draws a check's slips as wavy underlines, the one `current` names (by position in the list) apart and in view. A decoration, not an edit: nothing is saved or undone. */
+  markNorm(slips: readonly NormSlip[], current: number | null = null): void {
+    const set = normDecorations(this.editor.state.doc, slips, current);
     this.editor.view.dispatch(this.editor.state.tr.setMeta(NORM_KEY, set));
+    if (current !== null) this.element.querySelector('.vv-norm-current')?.scrollIntoView({ block: 'center' });
   }
 
   /** Takes the underlines away. */
   clearNorm(): void {
     this.editor.view.dispatch(this.editor.state.tr.setMeta(NORM_KEY, DecorationSet.empty));
+  }
+
+  /** The slip as it reads and as its fix would make it read. */
+  normChange(slip: NormSlip): { before: string; after: string } | null {
+    return normChange(this.editor.state.doc, slip);
   }
 
   normCommentPlacements(slips: readonly NormSlip[]): CommentPlacement[] {
@@ -695,4 +705,11 @@ function commentTransaction(state: EditorState, next: ProseNode, replaced: reado
   const from = Math.min(start, diffStart);
   const to = Math.max(end, diffEnd.a, from - delta);
   return state.tr.replace(from, to, next.slice(from, to + delta));
+}
+
+/** Where a mention row points in its paragraph: its own range, or, for a row that only names a sentence (a retired
+ *  phrase's place), that sentence where the paragraph tells it. The last item says the range is to be selected whole. */
+function mentionRange(row: MentionRow, text: string): [number, number, boolean] {
+  const told = row.start === 0 && row.end === 0 && row.sentence ? text.indexOf(row.sentence) : -1;
+  return told >= 0 ? [told, told + row.sentence.length, true] : [row.start, row.end, false];
 }

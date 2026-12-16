@@ -32,6 +32,7 @@ export const workspaceCopy = {
     copyShort: 'Copiar para publicar',
     shortcut: '⇧⌘C',
     versions: 'Ver versiones de esta rama',
+    outline: 'Ver la Escaleta',
     // The «⋯» of what is not a part (a document, a root, a view, the Cuaderno): its file, or the work's folder.
     placeMore: 'Más acciones',
     reveal: 'Mostrar en el Finder',
@@ -163,8 +164,9 @@ export const workspaceCopy = {
     reveal: 'Mostrar en el Finder',
     archive: 'Archivar…',
     delete: 'Eliminar…',
-    needsAi: 'Necesita una IA conectada · Ajustes › Conexiones',
+    needsAi: 'Conecta Claude o Codex en Ajustes › Conexiones',
     noAi: 'Sin IA',
+    draftProtected: 'Su texto está protegido',
     blockedPublished: 'Lo publicado no se archiva',
     blockedPublishedDelete: 'Lo publicado no se elimina',
     blockedInside: 'Dentro hay algo publicado',
@@ -200,13 +202,17 @@ export const workspaceCopy = {
     // A branch that is not the one open in the editor is named with its place, so the author sees which one goes (S7).
     titleElsewhere: '¿Eliminar {place}?',
     // Says what goes: its file, or its whole folder with what it holds; the copy stays in Versiones (PropEstados).
-    body: 'Sale del árbol y de tu carpeta. Queda una copia en Versiones.',
+    body: {
+      masculine: 'Sale del árbol y de tu carpeta. Queda en Borrados, al pie del árbol, por si quieres recuperarlo.',
+      feminine: 'Sale del árbol y de tu carpeta. Queda en Borrados, al pie del árbol, por si quieres recuperarla.',
+    } satisfies ByGender,
     holds: { one: 'Se borra con la pieza que contiene.', many: 'Se borra con las {count} piezas que contiene.' },
     confirm: 'Eliminar',
     cancel: 'Cancelar',
     failed: 'No se ha podido eliminar y no se ha tocado nada. Vuelve a intentarlo.',
     deleted: { masculine: 'eliminado', feminine: 'eliminada' } satisfies ByGender,
-    toast: '{Label} {deleted}. La copia queda en el historial.',
+    toast: '{Label} {deleted}',
+    recover: 'Recuperar',
   },
   branchArchive: {
     title: '¿Archivar {article} {label}?',
@@ -223,6 +229,16 @@ export const workspaceCopy = {
     restore: 'Desarchivar',
     restoreOne: 'Desarchivar {label}',
     restoreFailed: 'No se ha podido desarchivar. Vuelve a intentarlo.',
+  },
+  // The foot of the tree: what the author deleted, which Versiones still holds, as «Archivadas» holds what she put away.
+  branchDeleted: {
+    section: 'Borrados',
+    list: 'Borrados que se pueden recuperar',
+    restore: 'Recuperar',
+    restoreOne: 'Recuperar {label}',
+    kind: { branch: 'Rama', root: 'Raíz' },
+    taken: 'No se ha recuperado: ya hay otro archivo en su sitio. No se ha tocado nada.',
+    failed: 'No se ha podido recuperar. Vuelve a intentarlo.',
   },
   // The page of a document of the work, as PropDocumento draws it: where it belongs, what it is and who reads it.
   documentPage: {

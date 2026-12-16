@@ -171,7 +171,7 @@
       "x": 0,
       "y": 1320,
       "w": 1440,
-      "h": 1120,
+      "h": 1360,
       "title": "Estados · biblioteca y nuevo árbol",
       "page": "biblioteca"
     },
@@ -606,7 +606,7 @@
       "x": 7600,
       "y": 3560,
       "w": 1440,
-      "h": 1120,
+      "h": 1360,
       "title": "Estados · biblioteca y nuevo árbol · oscuro",
       "page": "oscuro"
     },
@@ -1311,6 +1311,92 @@
       "title": "3d · Traer un árbol, nada por traer · oscuro",
       "page": "oscuro",
       "expand": "fill"
+    },
+    "EstadosBorrados.dc.html": {
+      "x": 0,
+      "y": 6000,
+      "w": 1440,
+      "h": 1100,
+      "title": "Estados · navegador: borrados",
+      "page": "escribir"
+    },
+    "OscuroEstadosBorrados.dc.html": {
+      "x": 0,
+      "y": 18700,
+      "w": 1440,
+      "h": 1100,
+      "title": "Estados · navegador: borrados · oscuro",
+      "page": "oscuro"
+    },
+    "EstadosEscena.dc.html": {
+      "x": 9120,
+      "y": 1320,
+      "w": 1440,
+      "h": 1180,
+      "title": "Estados · detalle de una escena, quitar una nota y enlace de un campo",
+      "page": "raices"
+    },
+    "OscuroEstadosEscena.dc.html": {
+      "x": 16720,
+      "y": 10360,
+      "w": 1440,
+      "h": 1180,
+      "title": "Estados · detalle de una escena, quitar una nota y enlace de un campo · oscuro",
+      "page": "oscuro"
+    },
+    "Preferencias.dc.html": {
+      "x": 13680,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "7 · Preferencias, en el centro de la obra",
+      "page": "autora",
+      "expand": "fill"
+    },
+    "Topes.dc.html": {
+      "x": 15200,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "7 · Topes y dialecto, en el centro de la obra",
+      "page": "autora",
+      "expand": "fill"
+    },
+    "OscuroPreferencias.dc.html": {
+      "x": 13680,
+      "y": 12480,
+      "w": 1440,
+      "h": 900,
+      "title": "7 · Preferencias, en el centro de la obra · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroTopes.dc.html": {
+      "x": 15200,
+      "y": 12480,
+      "w": 1440,
+      "h": 900,
+      "title": "7 · Topes y dialecto, en el centro de la obra · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "ComprobarUnoAUno.dc.html": {
+      "x": 1520,
+      "y": 1080,
+      "w": 1440,
+      "h": 900,
+      "title": "2b · Comprobar, «Uno a uno»",
+      "page": "revisar",
+      "expand": "fill"
+    },
+    "OscuroComprobarUnoAUno.dc.html": {
+      "x": 1520,
+      "y": 8820,
+      "w": 1440,
+      "h": 900,
+      "title": "2b · Comprobar, «Uno a uno» · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
     }
   },
   "order": [
@@ -1357,6 +1443,7 @@
     "Metricas.dc.html",
     "MenusRaices.dc.html",
     "EstadosRaiz.dc.html",
+    "EstadosEscena.dc.html",
     "EstadosMapaLineas.dc.html",
     "Voz.dc.html",
     "Ajustes.dc.html",
@@ -1425,6 +1512,7 @@
     "OscuroMetricasOficio.dc.html",
     "OscuroMenusRaices.dc.html",
     "OscuroEstadosRaiz.dc.html",
+    "OscuroEstadosEscena.dc.html",
     "OscuroEstadosMapaLineas.dc.html",
     "OscuroVoz.dc.html",
     "OscuroAjustes.dc.html",
@@ -1459,7 +1547,15 @@
     "Documento.dc.html",
     "GuiaPractica.dc.html",
     "OscuroDocumento.dc.html",
-    "OscuroGuiaPractica.dc.html"
+    "OscuroGuiaPractica.dc.html",
+    "Preferencias.dc.html",
+    "Topes.dc.html",
+    "OscuroPreferencias.dc.html",
+    "OscuroTopes.dc.html",
+    "ComprobarUnoAUno.dc.html",
+    "OscuroComprobarUnoAUno.dc.html",
+    "EstadosBorrados.dc.html",
+    "OscuroEstadosBorrados.dc.html"
   ],
   "notes": {
     "t-fund-0": {

@@ -29,15 +29,27 @@ async function open(browser, row, ready) {
   await eventually(() => page(browser, 'shownWords', null), (words) => words.includes(ready), { message: `the page ${row}` });
 }
 
+/** Sets the value of a Kimen input of a row: what typing then leaving the field does. */
+const typeRow = (browser, scope, row, field, value) => browser.execute((scope, row, field, value) => {
+  const input = document.querySelectorAll('vv-caps-scope')[scope].querySelectorAll('.cap-row')[row].querySelectorAll('ki-input')[field];
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}, scope, row, field, value);
+
 test('style-1 and style-2 · the caps are written in voice/caps.md, and Comprobar names what the part does against them with quote and place', async (t) => {
   const space = languageSpace(t, PART, { extra: [VOICE_INDEX] });
   const { browser } = await languageApp(t, space);
   await open(browser, 'Topes y dialecto', 'Todas mis obras');
-  await write(browser, 'vv-caps textarea', 0, '- Prohibido: gasóleo');
-  await page(browser, 'click', 'Guardar', null, 0);
+  await page(browser, 'click', 'Añadir un tope', null, 0);
+  await eventually(() => browser.execute(() => document.querySelectorAll('vv-caps-scope')[0].querySelectorAll('.cap-row').length), (n) => n === 1, { message: 'the new row' });
+  await typeRow(browser, 0, 0, 0, 'gasóleo');
   await eventually(() => read(space, CAPS), (file) => file.includes('## Todas mis obras\n- Prohibido: gasóleo'), { message: 'the caps file' });
-  await write(browser, 'vv-caps textarea', 1, '- Dialecto: neutro');
-  await page(browser, 'click', 'Guardar', null, 1);
+  await browser.execute(() => {
+    const select = document.querySelectorAll('vv-caps-scope')[1].querySelector('.dialect ki-select');
+    select.value = 'neutro';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   await eventually(() => read(space, CAPS), (file) => file.includes('- Dialecto: neutro'), { message: 'the work section' });
   await page(browser, 'click', 'Volver a Tu voz', null);
   await eventually(() => page(browser, 'shownWords', null), (words) => words.includes('Voz actual'), { message: 'back on Tu voz' });
@@ -52,15 +64,16 @@ test('style-1 and style-2 · the caps are written in voice/caps.md, and Comproba
   assert.match(card, /Sería «tienes»\./);
 });
 
-test('style-3 · a line that is not a cap is refused with its words and the file stays as it was', async (t) => {
-  const space = languageSpace(t, PART, { extra: [VOICE_INDEX] });
+const KEPT = '---\ntype: Style\n---\n\n# Topes\n\nMi nota.\n\n## Todas mis obras\n<!-- una nota mía -->\n- Frase media: 18\n* prohibido :  Gasóleo, brea\n\n## Tidewater\n- Dialecto: rioplatense\n';
+
+test('style-3 · a comment, a line written another way and every row she did not change are kept as they were', async (t) => {
+  const space = languageSpace(t, PART, { extra: [VOICE_INDEX, [CAPS, KEPT]] });
   const { browser } = await languageApp(t, space);
   await open(browser, 'Topes y dialecto', 'Todas mis obras');
-  await write(browser, 'vv-caps textarea', 0, '- Frase larga: 3');
-  await page(browser, 'click', 'Guardar', null, 0);
-  const said = await eventually(() => page(browser, 'shownWords', null), (words) => words.includes('No se ha guardado. No entiendo la línea «- Frase larga: 3».') || words.some((w) => w.startsWith('No se ha guardado')), { message: 'the refusal' });
-  assert.ok(said.some((w) => w.includes('Frase larga')));
-  assert.throws(() => read(space, CAPS), /ENOENT/);
+  assert.equal(await browser.execute(() => document.querySelectorAll('vv-caps-scope')[0].querySelectorAll('.cap-row').length), 2, 'two rows: the two caps it reads, and the comment is no row');
+  await typeRow(browser, 0, 0, 0, '20');
+  const saved = await eventually(() => read(space, CAPS), (file) => file.includes('- Frase media: 20'), { message: 'the row saved' });
+  assert.equal(saved, KEPT.replace('- Frase media: 18', '- Frase media: 20'), 'only the changed line changed; the comment, the other row (as «* prohibido :  Gasóleo, brea») and the work section are byte for byte');
 });
 
 const PROPOSAL = '---\ntype: Preferences\n---\n\n# Preferencias\n\n## Diálogo críptico que no se entiende\n- Id: p1\n- Estado: propuesta\n- Escena:\n- Antes: «Eso lo sabes»\n- Después: «Ya sabes lo que pasó con Marc»\n- Desde: 2026-12-09\n- Veces: 1\n- Origen: Cierre de la parte 2\n';

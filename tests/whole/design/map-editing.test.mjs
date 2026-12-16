@@ -57,8 +57,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
           const hit = [...document.querySelectorAll('vv-map svg [data-from]')].find((edge) => edge.getAttribute('class').startsWith('relationship'));
           document.querySelector(`vv-map [data-hit="${hit.id}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true }));
         });
-        // PropMapa «Detalle de la línea»: «Abrir la relación» and «Cambiar un extremo»; archiving and deleting wait in «⋯».
-        await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-edge aside ki-button')].filter((button) => !button.closest('ki-details')).length), (count) => count === 2, { message: 'the panel of the line, with what it comes from' });
+        // PropMapa «Detalle de la línea»: «Abrir la relación» and «Cambiar un extremo», and at its foot the two quiet buttons that archive and delete the relation (no «⋯» in the header, T30).
+        await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-edge aside ki-button')].filter((button) => !button.closest('ki-details')).length), (count) => count === 4, { message: 'the panel of the line, with what it comes from' });
         compare(await browser.execute(measure, 'vv-map-edge aside'), drawnLine, 'The panel of a line');
         await browser.execute(() => document.querySelector('vv-map-edge ki-icon-button.close').click());
         await browser.execute(() => {

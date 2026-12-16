@@ -31,13 +31,13 @@ export class CopyeditPhase {
       case 'waiting': return copy.body;
       case 'running': return copy.reading;
       case 'done': return count === 0 ? copy.clear : count === 1 ? copy.count.one : fill(copy.count.many, { n: String(count) });
-      case 'noAi': return copy.noAi;
+      case 'noAi': return copy.body;
       case 'limit': return copy.limit;
       case 'error': return copy.failed;
     }
   });
   /** Whether the author can start it: not while it runs or after it finished. */
-  protected readonly offered = computed(() => ['waiting', 'error', 'limit'].includes(this.phase()));
+  protected readonly offered = computed(() => ['waiting', 'noAi', 'error', 'limit'].includes(this.phase()));
 
   protected start(): void {
     const work = this.store.work();

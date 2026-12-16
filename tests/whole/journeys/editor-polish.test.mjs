@@ -16,11 +16,15 @@ import { chooseRow, chooseVersionsTab, commitFile, launchVersions, moment, space
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openBranch, openWork, page } from '../support/ui.mjs';
 
-/** «Nueva escena», which R50 of the design review moved from an icon of the writing's header into the bar's «⋯». */
+/**
+ * A scene started where the author starts it since 16 December (MenusEscribir): the «/» menu's «Cambio de escena», in a new
+ * line under the paragraph where the cursor is (the «⋯» of the bar no longer offers it).
+ */
 async function newScene(browser) {
-  await page(browser, 'click', 'Más acciones del ciclo', 'titleBar');
-  await eventually(() => page(browser, 'find', 'Nueva escena', null), (hits) => hits.length > 0, { message: 'the entry «Nueva escena» of the «⋯»' });
-  await page(browser, 'click', 'Nueva escena', null);
+  await browser.keys('Enter');
+  await page(browser, 'insert', '/');
+  await eventually(() => page(browser, 'find', 'Cambio de escena', null), (hits) => hits.length > 0, { message: 'the entry «Cambio de escena» of the «/» menu' });
+  await page(browser, 'click', 'Cambio de escena', null);
 }
 
 const EVERY_KIND = [['space-additions/part-2-every-kind.md', PART_2]];
@@ -129,15 +133,22 @@ test('polish-4 · starting a scene is one step of the history: Cmd+Z takes the s
   await browser.keys(['Meta', 'z']);
   await eventually(() => text(space, PART_2), (source) => !source.includes('* * *') && source.includes(' Antes.'), { timeout: 12_000, message: 'the scene is gone and the typing stays' });
   await sleep(800);
+  // The scene is one step: Cmd+Shift+Z puts it back at once, and Cmd+Z takes it away again.
+  await browser.keys(['Meta', 'Shift', 'z']);
+  await eventually(() => text(space, PART_2), (source) => source.includes('* * *') && source.includes(' Antes.'), { timeout: 12_000, message: 'redo puts the scene back' });
+  await sleep(800);
+  await browser.keys(['Meta', 'z']);
+  await eventually(() => text(space, PART_2), (source) => !source.includes('* * *') && source.includes(' Antes.'), { timeout: 12_000, message: 'the scene is gone again' });
+  await sleep(800);
+  // The line the scene was started from (the «/» menu's new line) is a step of its own; the typing before it is the next.
+  await browser.keys(['Meta', 'z']);
+  await sleep(800);
   await browser.keys(['Meta', 'z']);
   const undone = await eventually(() => text(space, PART_2), (source) => !source.includes(' Antes.'), { timeout: 12_000, message: 'the typing before the scene is undone' });
   assert.equal(undone.replace(/<!-- scene: \w+ -->\n\n/, ''), original, 'the part is back to the bytes it had, but for the marker of its first scene');
   await sleep(800);
   await browser.keys(['Meta', 'Shift', 'z']);
   await eventually(() => text(space, PART_2), (source) => source.includes(' Antes.') && !source.includes('* * *'), { timeout: 12_000, message: 'redo puts the typing back first' });
-  await sleep(800);
-  await browser.keys(['Meta', 'Shift', 'z']);
-  await eventually(() => text(space, PART_2), (source) => source.includes('* * *') && source.includes(' Antes.'), { timeout: 12_000, message: 'redo puts the scene back' });
 });
 
 test('polish-7 · a version with headings, lists, quotes, tables and code is read formatted, not as Markdown source', async (t) => {

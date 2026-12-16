@@ -3,7 +3,7 @@ import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootMentions } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { chapterStrip, initials, knownBy, mentionTally, placesLine, type Presence, relationLabel, relationsOf } from '../../rules/connections';
+import { chapterStrip, initials, knownBy, mentionTally, placesLine, type Presence, relationLabel } from '../../rules/connections';
 import { replacedLine } from '../../rules/roots';
 import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
@@ -30,12 +30,13 @@ export class RootConnections {
   protected readonly copy = es.roots.connections;
   protected readonly initials = initials;
 
-  private readonly map = resource({
+  /** The relationships the root belongs to, read from their files: the rail never waits for the map. */
+  private readonly related = resource({
     params: () => {
       const work = this.work.work()?.id;
       return work ? { work, root: this.rootId() } : undefined;
     },
-    loader: ({ params }) => this.engine.workMap(params.work, null, null),
+    loader: ({ params }) => this.engine.rootRelations(params.work, params.root),
   });
   private readonly knowledge = resource({
     params: () => (this.person() && this.work.work()?.id ? { work: this.work.work()?.id ?? '', root: this.rootId() } : undefined),
@@ -43,12 +44,12 @@ export class RootConnections {
   });
   /** Whether the root is somebody who is in the scenes: it is the one that knows things. */
   protected readonly person = computed(() => this.roots.type()?.relationMember === true);
-  private readonly view = computed(() => (this.map.hasValue() ? this.map.value() : null));
   private readonly names = computed(() => new Map((this.roots.catalogue.hasValue() ? this.roots.catalogue.value().roots : []).map((root) => [root.id, root.name] as const)));
-  private readonly relations = computed(() => {
-    const view = this.view();
-    return view ? relationsOf(view, this.rootId()) : [];
-  });
+  private readonly relations = computed(() => (this.related.hasValue() ? this.related.value() : []).map((item) => ({
+    relationId: item.relationId,
+    other: { id: item.otherId, name: this.names().get(item.otherId) ?? item.otherId },
+    label: item.label,
+  })));
   /** Whether the author asked to see every relation, past the first three. */
   protected readonly everyRelation = signal(false);
   private readonly shownLines = computed(() => (this.everyRelation() ? this.relations() : this.relations().slice(0, 3)));
@@ -57,11 +58,15 @@ export class RootConnections {
     params: () => {
       const work = this.work.work()?.id;
       const ids = this.shownLines().map((line) => line.relationId);
-      return work && ids.length ? { work, ids } : undefined;
+      const plans = (this.work.work()?.nodes ?? []).filter((node) => node.level.holdsPlan).map((node) => node.id);
+      return work && ids.length ? { work, ids, plans } : undefined;
     },
     loader: async ({ params }) => new Map(await Promise.all(params.ids.map(async (id) => {
       const found = await this.engine.relationScenes(params.work, id).catch(() => null);
-      return [id, found?.scenes ?? null] as const;
+      // Scenes only, as the relation's own link counts them: an episode's plan names its people but holds no scene.
+      const plans = new Set(params.plans);
+      const count = found ? found.parts.filter((part) => !plans.has(part.branchId)).reduce((all, part) => all + part.scenes.filter((scene) => !scene.setAside).length, 0) : null;
+      return [id, count] as const;
     }))),
   });
   protected readonly shownRelations = computed(() => {
@@ -89,8 +94,8 @@ export class RootConnections {
   private note(label: string | null, scenes: number | null): string | null {
     const together = es.together;
     const count = scenes ? fill(scenes === 1 ? together.sceneOne : together.sceneMany, { count: String(scenes) }) : null;
-    if (label && count) return fill(this.copy.withScenes, { label, scenes: count });
-    return label ?? count;
+    const words = label ?? this.copy.noLabel;
+    return count ? fill(this.copy.withScenes, { label: words, scenes: count }) : words;
   }
 
   /** How dark a cell of the strip is: 2 when what it holds is published, 1 for drafts only, 0 for nothing. */

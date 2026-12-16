@@ -27,7 +27,8 @@ export function chaptersOf(nodes: readonly BranchNode[]): BranchNode[] {
 function stateOf(nodes: readonly BranchNode[], hit: ReadonlySet<string>, chapter: BranchNode): Presence {
   const parts = nodes.filter((node) => node.parentId === chapter.id && !node.container && hit.has(node.id));
   if (!parts.length) return 'none';
-  return parts.every((part) => part.status === 'published') ? 'published' : 'draft';
+  // Published as soon as one of the parts that hold it is, the rule Métricas has: one count of published chapters on every screen.
+  return parts.some((part) => part.status === 'published') ? 'published' : 'draft';
 }
 
 /** One cell per chapter, in reading order: where the given branches are, and whether all of them are published. */
@@ -92,6 +93,7 @@ export function placesOf(nodes: readonly BranchNode[], branchIds: readonly strin
 export function mentionTally(nodes: readonly BranchNode[], branchIds: readonly string[], plan: PlanWords): MentionTally {
   const found = appearances(chapterStrip(nodes, new Set(branchIds)));
   const hit = new Set(branchIds);
+  // The last part that names it, by its full name as everywhere («18 · Anya (III)»).
   const last = nodes.filter((node) => hit.has(node.id)).at(-1);
   return { count: branchIds.length, chapters: found.chapters, places: placesOf(nodes, [...hit], plan), last: last?.short ?? found.last };
 }

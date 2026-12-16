@@ -30,3 +30,19 @@ vv-story-warning-cards,
 vv-story-warnings {
   display: contents;
 }
+
+/* «Uno a uno»: the slip the author is on says where it stands, and its buttons keep to the panel's width. */
+.steps {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.step-line {
+  flex-basis: 100%;
+}
+
+.step-change {
+  flex-basis: 100%;
+  font-size: 13px;
+  line-height: 20px;
+}

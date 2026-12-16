@@ -19,6 +19,54 @@ use crate::store::{Moment, Outcome};
 use crate::{ChatDecision, store, tree};
 
 impl Engine {
+    /// The relationships a root is a member of, from the files of the relationships alone (no map is built): each with the
+    /// other member and the label it is drawn with.
+    ///
+    /// # Errors
+    /// If the work is not there.
+    pub fn root_relations(
+        &self,
+        work_id: &str,
+        root_id: &str,
+    ) -> Result<Vec<crate::payload::RootRelation>, EngineError> {
+        let work = self.work(work_id)?;
+        let directory = store::Directory::open(&work)?;
+        let Some(config) = crate::kit::preparation(self.kit_for(&work)) else {
+            return Ok(Vec::new());
+        };
+        let mut found: Vec<_> =
+            roots::relation_pairs(&directory, self.root_types_for(&work), &config)
+                .into_iter()
+                .filter_map(|(id, members)| {
+                    let relation = crate::index::Relation::new(&id, &members)?;
+                    let other = relation.members.iter().find(|member| *member != root_id)?;
+                    relation
+                        .members
+                        .iter()
+                        .any(|member| member == root_id)
+                        .then(|| {
+                            let label = directory
+                                .read(Path::new(&id))
+                                .ok()
+                                .and_then(|bytes| String::from_utf8(bytes).ok())
+                                .and_then(|text| {
+                                    RootHeader::read(vivarium_core::split(&text).front)?
+                                        .text(&config.relationship_label)
+                                        .map(|label| label.trim().to_owned())
+                                })
+                                .filter(|label| !label.is_empty());
+                            crate::payload::RootRelation {
+                                relation_id: id.clone(),
+                                other_id: other.clone(),
+                                label,
+                            }
+                        })
+                })
+                .collect();
+        found.sort_by(|a, b| a.other_id.cmp(&b.other_id));
+        Ok(found)
+    }
+
     /// Makes the relationship between two roots with a label, or opens the one the pair has.
     ///
     /// # Errors

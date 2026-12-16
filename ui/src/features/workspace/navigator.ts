@@ -16,6 +16,7 @@ import { WorkStore } from '../../state/work.store';
 import { WorkspaceViews } from '../../state/workspace-views';
 import { FitLabel } from '../../shared/fit-label';
 import { ArchivedBranches } from './archived-branches';
+import { DeletedFiles } from './deleted-files';
 import { BranchMenu } from './branch-menu';
 import { NavigatorAdd } from './navigator-add';
 import { NavigatorFooter } from './navigator-footer';
@@ -40,7 +41,7 @@ function isAltArrow(event: KeyboardEvent): boolean {
 @Component({
   selector: 'vv-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FitLabel, KiIcon, KiIconButton, KiTooltip, ArchivedBranches, BranchMenu, NavigatorAdd, NavigatorFooter, NavigatorModes, NavigatorNotebook, NavigatorOutline, NavigatorRoots, SceneList, SceneToggle],
+  imports: [FitLabel, KiIcon, KiIconButton, KiTooltip, ArchivedBranches, BranchMenu, DeletedFiles, NavigatorAdd, NavigatorFooter, NavigatorModes, NavigatorNotebook, NavigatorOutline, NavigatorRoots, SceneList, SceneToggle],
   templateUrl: './navigator.html',
   styleUrls: ['./navigator.css', './navigator-mode.css'],
   host: {

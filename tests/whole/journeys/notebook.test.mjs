@@ -1,12 +1,10 @@
-// gdd:notebook-1 notebook-2 notebook-3 notebook-4 notebook-5 (the pages of Decisiones and Revisiones, the filter by state, «Por llevar al texto» and «Nueva entrada» in the bar: the design round of 13 December)
+// gdd:notebook-1 notebook-2 notebook-3 notebook-4 notebook-5 notebook-date-1 (the pages of Decisiones and Revisiones, the filter by state, «Por llevar al texto» and «Nueva entrada» in the bar: the design round of 13 December)
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { waitForResult, pressComprobar } from '../support/norm.mjs';
 import { authorFiles, choose, pressWhenReady, startEntry, DECISION, inNotebook, LEGACY, mainText, openEntry, openNotebook, pageTitle, WORK } from '../support/notebook.mjs';
-import { openerEnv, openerRequests } from '../support/opener.mjs';
 import { editInput, unfoldRootTypes } from '../support/roots.mjs';
 import { snapshotDiff, text } from '../support/space.mjs';
 import { eventually, openBranch, page, openView } from '../support/ui.mjs';
@@ -29,8 +27,13 @@ test('notebook-1 · the Cuaderno mode of the lateral opens the pages of decision
   const chips = await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry [data-phrase]')].map((chip) => chip.textContent.trim()));
   assert.deepEqual(chips, ['contaba las barcas amarradas']);
   const values = await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry input, vv-notebook-entry textarea')].map((field) => field.value));
-  assert.ok(values.includes('2026-12-11') && values.includes('Nora mira el mar.') && values.includes('Nora contaba las barcas.'));
-  await eventually(() => mainText(browser), (words) => words.includes('Dónde sigue contándose lo anterior') && /Parte \(II\)/.test(words), { message: 'where the phrase is still told' });
+  assert.ok(values.includes('Nora mira el mar.') && values.includes('Nora contaba las barcas.'));
+  // The date is said in short Spanish on a button, with its weekday, and edited in a Kimen date field that keeps `2026-12-11`, the format of the file.
+  assert.equal(await browser.execute(() => document.querySelector('vv-notebook-entry .date-button')?.textContent.trim()), 'vie 11 dic', 'the date says «vie 11 dic», with no line of its own under it');
+  await browser.execute(() => document.querySelector('vv-notebook-entry .date-button').click());
+  const date = await eventually(() => browser.execute(() => document.querySelector('vv-notebook-entry ki-date-picker')?.value ?? null), Boolean, { message: 'the date field' });
+  assert.equal(date, '2026-12-11');
+  await eventually(() => mainText(browser), (words) => words.includes('Dónde sigue contándose lo anterior') && /5 \(II\)/.test(words), { message: 'where the phrase is still told' });
   assert.equal(snapshotDiff(before, authorFiles(space)), '');
 }));
 
@@ -96,6 +99,27 @@ test('notebook-5 · editing a decision saves it in its own file and keeps what t
   assert.equal(readFileSync(path.join(space, DECISION), 'utf8'), source);
 }));
 
+test('notebook-date-1 · the date of an entry is said «dom 13 dic» and chosen in a date field, and the file keeps 2026-12-13', () => inNotebook(async ({ browser, space }) => {
+  await openNotebook(browser);
+  await openEntry(browser, 'Nora ya no cuenta barcas');
+  const said = () => browser.execute(() => document.querySelector('vv-notebook-entry .date-button')?.textContent.trim() ?? null);
+  assert.equal(await said(), 'vie 11 dic');
+  await browser.execute(() => document.querySelector('vv-notebook-entry .date-button').click());
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-notebook-entry ki-date-picker'))), Boolean, { message: 'the calendar field' });
+  // The day the author picks in the calendar arrives as the field's own event, with the day in the form the file keeps.
+  await browser.execute(() => {
+    const field = document.querySelector('vv-notebook-entry ki-date-picker');
+    field.value = '2026-12-13';
+    field.dispatchEvent(new CustomEvent('ki-change', { detail: { value: '2026-12-13' }, bubbles: true, composed: true }));
+  });
+  await eventually(said, (words) => words === 'dom 13 dic', { message: 'the button saying the new day' });
+  await pressWhenReady(browser, 'Guardar');
+  const source = await eventually(() => text(space, DECISION), (saved) => saved.includes('2026-12-13'), { message: 'the day saved' });
+  assert.match(source, /x-vivarium-decided-on: "2026-12-13"/);
+  assert.ok(!source.includes('2026-12-11') && !source.includes('dic 2026'), 'the file keeps the ISO day and nothing said in words');
+  assert.match(source, /x-vivarium-state: decidida/);
+}));
+
 test('notebook-6 · a closed entry shows a whole short title, no source path, no repeated title and no placeholder for a missing day', () => inNotebook(async ({ browser, space }) => {
   const reason = 'Los interludios pasan a ser partes numeradas: ahora es 12 (IV), contada por Anya (Rio, 13 de diciembre de 2026).';
   const folder = path.join(space, WORK, 'notebook', 'decisions');
@@ -106,7 +130,7 @@ test('notebook-6 · a closed entry shows a whole short title, no source path, no
   writeFileSync(path.join(folder, 'old-cut.md'), entry(old, 'x-vivarium-decided-on: "2026-12-13"\n', `${reason}\n\nTraída de la lista de frases retiradas «fanfic/.continuidad/retirado.yml».`));
   // What the bring-in writes now: a short title, the origin as a field and no day because the list had none.
   writeFileSync(path.join(folder, 'new-whole.md'), entry('Elise ya no pide cambiar de pareja', 'x-vivarium-origin: "fanfic/.continuidad/retirado.yml"\n', ''));
-  const cards = async () => browser.execute(() => Object.fromEntries([...document.querySelectorAll('vv-notebook-entry')].map((card) => [card.querySelector('.entry-title')?.textContent?.trim(), card.innerText.replace(/\s+/g, ' ').trim()])));
+  const cards = async () => browser.execute(() => Object.fromEntries([...document.querySelectorAll('vv-notebook-entry')].map((card) => [card.querySelector('.entry-title')?.value ?? card.querySelector('.entry-title')?.textContent?.trim(), card.innerText.replace(/\s+/g, ' ').trim()])));
   await openNotebook(browser);
   const shown = await eventually(cards, (found) => Object.keys(found).some((title) => title.startsWith('Los interludios')) && 'Elise ya no pide cambiar de pareja' in found, { message: 'the two entries' });
   // The design reviews of December (R42, S9; PropCuaderno): a title an older bring-in cut is the first clause of the text,
@@ -173,32 +197,39 @@ test('notebook-8 · «Ir a la frase» opens the part that still tells the old ve
   assert.equal(row, 'Retirada');
 }));
 
-// A phrase can be still told in a file the window cannot open, such as an episode's notes: the button that would do nothing
-// there is «Mostrar en el Finder» instead, as in Salud (the engine finds the file in the tree; no path is built in the window).
-test('notebook-8 · a phrase still told only in an episode\'s notes offers «Mostrar en el Finder», which asks the Mac to show that file', async () => {
-  const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-opener-')));
-  const env = openerEnv(home);
+// A phrase can be still told in the notes beside an episode's branches: «Ir a la frase» opens them as a document, at that
+// paragraph, named after the episode and never by their path (backlog notebook-notes-in-window).
+test('notebook-8 · a phrase still told only in an episode\'s notes offers «Ir a la frase», which opens the notes at that paragraph', async () => {
   const NOTES = `${WORK}/branches/ep3-harvest-festival/notes.md`;
-  try {
-    await inNotebook(async ({ browser, space }) => {
-      writeFileSync(path.join(space, NOTES), 'Notas del episodio.\n\nIris guardaba la marea de los martes en un cuaderno.\n');
-      writeFileSync(path.join(space, WORK, 'notebook/decisions/la-marea.md'), '---\ntype: Decision\ntitle: La marea ya no se apunta\nx-vivarium-decided-on: "2026-12-12"\nx-vivarium-retired-phrases:\n  - la marea de los martes\nx-vivarium-state: decidida\n---\n\nIris ya no apunta las mareas.\n');
-      const before = authorFiles(space);
-      await openNotebook(browser);
-      const row = () => browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.textContent.includes('La marea ya no se apunta'))?.innerText.replace(/\s+/g, ' ').trim() ?? '');
-      const shown = await eventually(row, (text) => text.includes('Mostrar en el Finder'), { message: 'the pending decision told in the notes' });
-      assert.match(shown, /Por llevar al texto/);
-      assert.match(shown, /las notas de/, `the notes are named by their episode: ${shown}`);
-      assert.ok(!shown.includes('Ir a la frase'), `no button that would do nothing: ${shown}`);
-      await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.textContent.includes('La marea ya no se apunta'))
-        .querySelector('.entry-meta .link').click());
-      const requests = await eventually(() => openerRequests(env), (list) => list.length > 0, { message: 'the request to the Mac' });
-      assert.deepEqual(requests, [{ kind: 'reveal', target: realpathSync(path.join(space, NOTES)) }]);
-      assert.equal(snapshotDiff(before, authorFiles(space)), '', 'showing the file writes nothing');
-    }, { env });
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
+  await inNotebook(async ({ browser, space }) => {
+    writeFileSync(path.join(space, NOTES), 'Notas del episodio.\n\n> **Cambiado en el repaso:** Iris guardaba [la marea de los martes](https://example.com/mareas) en un cuaderno.\n');
+    writeFileSync(path.join(space, WORK, 'notebook/decisions/la-marea.md'), '---\ntype: Decision\ntitle: La marea ya no se apunta\nx-vivarium-decided-on: "2026-12-12"\nx-vivarium-retired-phrases:\n  - la marea de los martes\nx-vivarium-state: decidida\n---\n\nIris ya no apunta las mareas.\n');
+    const before = authorFiles(space);
+    await openNotebook(browser);
+    const row = () => browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.textContent.includes('La marea ya no se apunta'))?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+    const shown = await eventually(row, (text) => text.includes('Ir a la frase'), { message: 'the pending decision told in the notes' });
+    assert.match(shown, /Por llevar al texto/);
+    assert.match(shown, /las notas de/, `the notes are named by their episode: ${shown}`);
+    assert.ok(!shown.includes('Mostrar en el Finder'), shown);
+    // Opened, the entry keeps its title and its own section lists the same place, from the same search (verification review V5).
+    await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.textContent.includes('La marea ya no se apunta')).querySelector('.entry-open').click());
+    const section = await eventually(() => browser.execute(() => {
+      const card = [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.querySelector('.entry-title')?.value === 'La marea ya no se apunta');
+      return card?.querySelector('vv-root-decision')?.innerText.replace(/\s+/g, ' ').trim() ?? '';
+    }), (text) => text.includes('la marea de los martes'), { message: 'the section of the open entry lists the notes' });
+    assert.match(section, /las notas de/, section);
+    assert.ok(!/[>*\]]|\]\(|https?:/.test(section.replace(/Ir a la frase/g, '')), `the quote is plain words, no Markdown: ${section}`);
+    assert.match(section, /«Cambiado en el repaso: Iris guardaba la marea de los martes»/, section);
+    assert.match(section, /Ir a la frase/, section);
+    assert.ok(!section.includes('ya no se cuenta en ningún sitio'), section);
+    await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.querySelector('.entry-title')?.value === 'La marea ya no se apunta').querySelector('.entry-head ki-icon-button').click());
+    await eventually(() => browser.execute(() => Boolean([...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.querySelector('.entry-meta .link')))), Boolean, { message: 'the entry closed again' });
+    await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.textContent.includes('La marea ya no se apunta'))
+      .querySelector('.entry-meta .link').click());
+    const words = await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes('la marea de los martes'), { message: 'the notes open at that paragraph' });
+    assert.ok(!words.includes('branches/'), `no path on the screen: ${words}`);
+    assert.equal(snapshotDiff(before, authorFiles(space)), '', 'opening the notes writes nothing');
+  });
 });
 
 test('notebook-9 · the page of the revisions has its own lateral row, its own bar with «Nueva entrada» and none of the decisions', () => inNotebook(async ({ browser }) => {

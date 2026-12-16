@@ -8,7 +8,7 @@
 <div class="map" tabindex="0"
   (keydown)="keyboardPan($event)" (pointerdown)="startPan($event)" (pointermove)="movePan($event)"
   (lostpointercapture)="stopPan()">
-  @if (layout(); as drawing) {
+  @if (drawn(); as drawing) {
     <div class="graph" [style.transform]="transform()">
       <vv-map-graph [drawing]="drawing" [general]="general()" [selected]="selected()" [chosenEdge]="edgeKeyOf(chosenEdge())"
         (selectedRoot)="select($event)" (openRoot)="openRoot.emit($event)" (showOnly)="showOnly($event)"
@@ -74,8 +74,8 @@
         </ul>
       </aside>
     } @else if (selected(); as root) {
-      <vv-map-detail [root]="root" [knows]="knows(root)" [connections]="connections(root)" [mentions]="mentions(root)" [canRelate]="canRelate()"
-        (open)="openRoot.emit($event)" (relate)="relate($event)" (closed)="selection.set(null)" />
+      <vv-map-detail [root]="root" [knows]="knows(root)" [connections]="connections(root)" [mentions]="mentions(root)" [canRelate]="canRelate()" [lines]="linesOf(root)"
+        (lineChosen)="chooseEdgeById($event)" (open)="openRoot.emit($event)" (relate)="relate($event)" (closed)="selection.set(null)" />
     }
     @if (aroundSummary(); as text) {
       <p class="vv-meta around-note">{{ text }}</p>

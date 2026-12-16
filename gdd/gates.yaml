@@ -9,8 +9,9 @@ levels:
   claude:
     # Roles load only the GDD plugin: no user, project or local settings, hooks, plugins, MCP servers or
     # automatic memory (gdd-prepare levels.md, "Choose what each launch loads"; product owner, 2026-12-09).
-    launch: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --setting-sources= --strict-mcp-config --plugin-dir '/Users/marsgotta/Projects/gdd-publicado' --settings '{\"autoMemoryEnabled\":false}' --permission-mode auto"
-    read_only: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --setting-sources= --strict-mcp-config --plugin-dir '/Users/marsgotta/Projects/gdd-publicado' --settings '{\"autoMemoryEnabled\":false}' --permission-mode plan --allowedTools Read Grep Glob Skill --disallowedTools Write Edit NotebookEdit Bash --"
+    # GDD_PLUGIN_DIR names the GDD plugin's folder on the machine that runs the roles; no local path lives here.
+    launch: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --setting-sources= --strict-mcp-config --plugin-dir \"$GDD_PLUGIN_DIR\" --settings '{\"autoMemoryEnabled\":false}' --permission-mode auto"
+    read_only: "claude -p --model <model> --effort xhigh --output-format stream-json --verbose --setting-sources= --strict-mcp-config --plugin-dir \"$GDD_PLUGIN_DIR\" --settings '{\"autoMemoryEnabled\":false}' --permission-mode plan --allowedTools Read Grep Glob Skill --disallowedTools Write Edit NotebookEdit Bash --"
     light: "claude-haiku-5-5"
     standard: "claude-sonnet-5-5"
     deep: "claude-opus-5-5"

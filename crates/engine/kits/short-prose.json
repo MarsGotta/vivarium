@@ -99,7 +99,7 @@
   "practiceLog": "practice/practice-log.md",
   "practiceLogTitle": "Bitácora de práctica",
   "practiceGuide": "practice/narrative-guide.md",
-  "practiceSeed": "# Guía de práctica\n\n## Ahora\n\n<!-- Escribe aquí, en una frase, lo que practicas ahora al escribir. Por ejemplo: «subtexto en el diálogo». Vivarium la muestra en tu biblioteca y al preparar una parte, y al cerrarla propone qué apuntar en tu bitácora de práctica. -->\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».\n",
+  "practiceSeed": "# Guía de práctica\n\n## Ahora\n\nSubtexto en el diálogo.\n\nEs un punto de partida: cámbialo por lo que practicas tú ahora al escribir, en una frase. Vivarium la muestra en tu biblioteca y al preparar una parte, y al cerrarla propone qué apuntar en tu bitácora de práctica.\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».\n",
   "relationshipMembers": "x-vivarium-between",
   "relationshipLabel": "x-vivarium-label"
  },

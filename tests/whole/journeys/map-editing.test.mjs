@@ -222,18 +222,13 @@ test('map-edit-8 · a relationship is deleted from the panel of its line, with t
   const relation = 'tidewater/roots/relationships/tide.md';
   const found = await lines(browser, 'Nora Vance', 'Iris');
   await pressLine(browser, found.find((line) => line.kind === 'relationship').id);
-  // Archiving and deleting wait in the panel's «⋯» (PropMapa draws neither as a button).
-  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map-edge #map-edge-more'))), Boolean, { message: 'the panel of the relationship' });
-  await browser.execute(() => document.querySelector('vv-map-edge #map-edge-more').click());
-  await eventually(() => browser.execute(() => {
-    const menu = document.querySelector('vv-map-edge ki-menu');
-    const item = menu?.open && [...menu.querySelectorAll('ki-menu-item')].find((row) => row.textContent.trim() === 'Eliminar relación…');
-    item?.shadowRoot.querySelector('[part~=item]').click();
-    return Boolean(item);
-  }), Boolean, { message: 'the delete in «⋯»' });
+  // Archiving and deleting are two quiet buttons at the foot of the panel: PropMapa draws no «⋯» in its header (fix pass T30).
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map-edge .relation-actions'))), Boolean, { message: 'the panel of the relationship' });
+  assert.equal(await browser.execute(() => document.querySelector('vv-map-edge #map-edge-more')), null, 'no «⋯» in the header of the line panel');
+  await page(browser, 'click', 'Eliminar relación…', 'panel');
   const asked = await eventually(() => browser.execute(() => document.querySelector('dialog[open]')?.textContent.replace(/\s+/g, ' ').trim() ?? ''), Boolean, { message: 'the question before deleting' });
   assert.match(asked, /¿Eliminar «La marea»\?/);
-  assert.match(asked, /copia en el historial de versiones/);
+  assert.match(asked, /Queda en Borrados, al pie del árbol, por si quieres recuperarla/);
   assert.ok(existsSync(path.join(space, relation)), 'asking writes nothing');
   await page(browser, 'click', 'Eliminar', 'dialog');
   await eventually(() => !existsSync(path.join(space, relation)), Boolean, { message: 'the file gone from the disk' });

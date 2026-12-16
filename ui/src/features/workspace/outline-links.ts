@@ -8,6 +8,7 @@ const RECALCULATE_AFTER = 250;
 /** A link of the text as the hint over it needs it: what it names and where it sits in the pane. */
 export interface LinkHint {
   readonly id: string;
+  readonly kind: 'branch' | 'root';
   readonly label: string;
   readonly top: number;
   readonly left: number;
@@ -60,22 +61,25 @@ export class OutlineLinks {
     if (!id) return false;
     if (!event.metaKey) return false;
     event.preventDefault();
-    this.follow(id);
+    this.follow(id, kindOf(target));
     return true;
   }
 
   /** Opens the branch of the link the caret is in (⌘↵). */
   openAtCaret(editor: ProseEditor): boolean {
-    const id = editor.outlineLinkAtCaret()?.dataset['outlineTarget'];
+    const link = editor.outlineLinkAtCaret();
+    const id = link?.dataset['outlineTarget'];
     if (!id) return false;
-    this.follow(id);
+    this.follow(id, kindOf(link));
     return true;
   }
 
-  follow(id: string): void {
+  /** Opens what a link names: the branch, or the root of the person a table cell lists. */
+  follow(id: string, kind: 'branch' | 'root' = 'branch'): void {
     this.hovered.set(null);
     this.caretIn.set(null);
-    void this.store.openBranch(id);
+    if (kind === 'root') void this.store.openMentionRoot(id);
+    else void this.store.openBranch(id);
   }
 
   over(event: Event, pane: HTMLElement): void {
@@ -97,18 +101,24 @@ export class OutlineLinks {
     const blocks = editor.outlineTexts();
     const key = blocks.map((block) => block.text).join('\n');
     const nodes = this.store.work()?.nodes ?? [];
-    const signature = `${key}\n${nodes.map((node) => node.id + node.label).join('|')}`;
+    const roots = this.store.roots.catalogue.hasValue() ? this.store.roots.catalogue.value().roots : [];
+    const signature = `${key}\n${nodes.map((node) => node.id + node.label).join('|')}\n${roots.map((root) => root.id + root.name + root.aliases.join()).join('|')}`;
     if (signature === this.shown) return;
     try {
-      const found = await this.engine.outlineReferences(work, blocks.map((block) => block.text));
+      const texts = blocks.map((block) => block.text);
+      // The names of people are read in the cells of tables only: a list such as «Maddie y Leo» stands in a row.
+      const [found, people] = await Promise.all([
+        this.engine.outlineReferences(work, texts),
+        this.engine.outlinePeople(work, blocks.map((block) => (block.cell ? block.text : ''))),
+      ]);
       if (request !== this.request) return;
       const labels = new Map(nodes.map((node) => [node.id, node.label]));
-      editor.showOutlineLinks(blocks, found.map((list) => list.map((link) => ({
-        start: link.start,
-        end: link.end,
-        branchId: link.branchId,
-        label: labels.get(link.branchId) ?? '',
-      }))));
+      const names = new Map(roots.map((root) => [root.id, root.name]));
+      editor.showOutlineLinks(blocks, found.map((list, at) => [
+        ...list.map((link) => ({ start: link.start, end: link.end, kind: 'branch' as const, targetId: link.branchId, label: labels.get(link.branchId) ?? '' })),
+        ...(people[at] ?? []).filter((person) => !list.some((link) => person.start < link.end && link.start < person.end))
+          .map((person) => ({ start: person.start, end: person.end, kind: 'root' as const, targetId: person.rootId, label: names.get(person.rootId) ?? '' })),
+      ]));
       this.shown = signature;
     } catch {
       // The next edit asks again.
@@ -116,11 +126,16 @@ export class OutlineLinks {
   }
 }
 
+function kindOf(link: HTMLElement | null): 'branch' | 'root' {
+  return link?.dataset['outlineKind'] === 'root' ? 'root' : 'branch';
+}
+
 function hint(link: HTMLElement, pane: HTMLElement): LinkHint {
   const box = link.getBoundingClientRect();
   const area = pane.getBoundingClientRect();
   return {
     id: link.dataset['outlineTarget'] ?? '',
+    kind: kindOf(link),
     label: link.dataset['outlineLabel'] ?? '',
     top: box.top - area.top + pane.scrollTop,
     left: box.left - area.left,

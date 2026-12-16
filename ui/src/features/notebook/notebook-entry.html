@@ -1,18 +1,25 @@
 @let item = entry();
+@if (open()) {
+  <div class="entry-head" [attr.data-entry]="item.id">
+    <input class="entry-title entry-title-field" [attr.aria-label]="copy.title" [value]="title()" (input)="title.set(read($event))" spellcheck="false" autocorrect="off" autocapitalize="off" />
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.closeEntry" aria-expanded="true" (click)="toggle()"><ki-icon name="chevron-up" /></ki-icon-button>
+  </div>
+} @else {
 <button type="button" class="entry-open" [attr.aria-expanded]="open()" [attr.data-entry]="item.id" (click)="toggle()">
-  <span class="entry-line">
-    <span class="entry-title">{{ titleLine() }}</span>
-    @if (stateLabel(); as label) {
-      <vv-notebook-standing [label]="label" [standing]="standing()" [retired]="item.retired" />
+    <span class="entry-line">
+      <span class="entry-title">{{ titleLine() }}</span>
+      @if (stateLabel(); as label) {
+        <vv-notebook-standing [label]="label" [standing]="standing()" [retired]="item.retired" />
+      }
+    </span>
+    @if (pendingLine(); as line) {
+      <span class="entry-gist" data-pending-line>{{ line }}</span>
     }
-  </span>
-  @if (pendingLine(); as line) {
-    <span class="entry-gist" data-pending-line>{{ line }}</span>
-  }
-  @if (gist(); as line) {
-    <span class="entry-gist">{{ line }}</span>
-  }
-</button>
+    @if (gist(); as line) {
+      <span class="entry-gist">{{ line }}</span>
+    }
+  </button>
+}
 @if (summary() || links()) {
   <div class="vv-meta entry-meta">{{ metaLead() }}@if (links()) {<button type="button" class="link" [attr.aria-label]="goToLabel()" (click)="goToSentence()">{{ goToText() }}</button><span aria-hidden="true"> · </span><button type="button" class="link" [attr.aria-label]="noLongerLabel()" [disabled]="store.busy()" (click)="retire()">{{ standingCopy.noLonger }}</button>}</div>
 }
@@ -21,12 +28,10 @@
     <vv-notebook-notices [legacy]="item.legacy" (discarded)="discard()" />
     <p class="vv-meta" [hidden]="!item.origin">{{ copy.origin }}</p>
     <dl class="fields">
-      <dt>{{ copy.title }}</dt>
-      <dd><input [attr.aria-label]="copy.title" [value]="title()" (input)="title.set(read($event))" spellcheck="false" autocorrect="off" autocapitalize="off" /></dd>
       <dt>{{ copy.date }}</dt>
-      <dd><input [attr.aria-label]="copy.date" [placeholder]="copy.dateHint" [value]="date()" (input)="date.set(read($event))" spellcheck="false" autocorrect="off" autocapitalize="off" /></dd>
+      <dd><vv-notebook-date-field [(date)]="date" /></dd>
       @if (decision()) {
-        <vv-notebook-decision-fields [(state)]="state" [(now)]="now" [(replaces)]="replaces" [(decidedBy)]="decidedBy" />
+        <vv-notebook-decision-fields [(state)]="state" [(now)]="now" [(replaces)]="replaces" [(decidedBy)]="decidedBy" [pending]="pending()" [goText]="goToText()" (goTo)="goToSentence()" />
       } @else {
         <vv-notebook-part-field [(about)]="about" [parts]="parts()" [saved]="item.about" (opened)="openPart()" />
       }
@@ -35,17 +40,9 @@
       <dt>{{ copy.phrases }}</dt>
       <dd><vv-notebook-phrases [phrases]="phrases()" (changed)="phrases.set($event)" /></dd>
     </dl>
-    <div class="actions">
-      @if (dirty()) {
-        <ki-button variant="primary" size="sm" [disabled]="store.busy()" (click)="save()">{{ copy.save }}</ki-button>
-        <ki-button variant="quaternary" size="sm" [disabled]="store.busy()" (click)="discard()">{{ copy.discard }}</ki-button>
-      }
-      @if (showSaved()) {
-        <span class="vv-meta" role="status">{{ copy.saved }}</span>
-      }
-    </div>
+    <vv-notebook-entry-actions [dirty]="dirty()" [busy]="store.busy()" [saved]="showSaved()" (save)="save()" (discard)="discard()" />
     @if (watched()) {
-      <vv-root-decision [rootId]="item.id" [revision]="item.revision" />
+      <vv-root-decision [rootId]="item.id" [revision]="item.revision" [found]="found()" [named]="placeNamed" (changed)="store.searchAgain()" />
     }
   </div>
 }

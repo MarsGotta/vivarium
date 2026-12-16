@@ -78,12 +78,23 @@ test('decisions-4 · the decision lists every place that still tells the old ver
   await openDecision(browser);
   assert.match(await decisionText(browser), /Hay 4 lugares que siguen contando lo anterior\./);
   const places = await listedPlaces(browser);
-  assert.deepEqual(places.map((place) => place.name), ['Episodio 3 › Capítulo 5 › Parte (I)', 'Episodio 3 › Capítulo 5 › Parte (II)', 'Escaleta', 'Iris']);
+  assert.deepEqual(places.map((place) => place.name), ['5 (I)', '5 (II)', 'Escaleta', 'Iris']);
   assert.deepEqual(places.map((place) => place.published), [true, false, false, false]);
   assert.match(places[1].quotes[0], /«Iris esperaba con Nora, sin decir nada\.» · Párrafo 5/);
   assert.match(places[2].quotes[0], /«Las dos esperaban juntas\.»/);
   assert.ok(places.every((place) => place.name !== 'Nora espera sola'));
   assert.equal(snapshotDiff(before, authorFiles(space)), '');
+}));
+
+test('decisions-4 · a place of the decision opens at the paragraph that tells the retired phrase, with that sentence marked', () => inDecisions(async ({ browser, space }) => {
+  const before = authorFiles(space);
+  await openDecision(browser);
+  await browser.execute(() => [...document.querySelectorAll('vv-root-decision .place')]
+    .find((place) => place.querySelector('.place-name').textContent.includes('5 (II)')).querySelector('.quote-link').click());
+  await eventually(() => page(browser, 'shownText', 'editor'), (shown) => shown.includes('El muelle olía a sal'), { message: 'part 2 open' });
+  const marked = await eventually(() => browser.execute(() => window.getSelection()?.toString() ?? ''), (text) => text.length > 0, { message: 'the sentence marked' });
+  assert.equal(marked, FIRST, 'the retired sentence is selected, where it is told');
+  assert.equal(snapshotDiff(before, authorFiles(space)), '', 'opening writes nothing');
 }));
 
 test('decisions-5, decisions-6, decisions-7 · the changes are proposed apart and decided one by one', () => inDecisions(async ({ browser, space, claude }) => {

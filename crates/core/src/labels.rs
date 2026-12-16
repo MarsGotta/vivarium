@@ -7,6 +7,7 @@ use saphyr::{LoadableYamlNode, Yaml};
 
 use crate::bring_in::{Section, Span};
 use crate::frontmatter::{split, yaml_between_fences};
+use crate::kit::LinkLabel;
 
 /// What a file says about itself in its `vivarium:` block.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -29,6 +30,9 @@ pub struct Labels {
     pub space: Option<String>,
     /// The links the file declares to other roots (`vinculos`), each one «Name: label».
     pub bonds: Vec<String>,
+    /// Every other label of the block with the names it lists, by the label's words in lower case: what a
+    /// kit may read as links (a place's visitors, an object's owner).
+    pub named: Vec<(String, Vec<String>)>,
 }
 
 impl Labels {
@@ -36,6 +40,23 @@ impl Labels {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         *self == Labels::default()
+    }
+
+    /// The links the file declares, each one «Name: label»: those of `vinculos` and, for each label the kit
+    /// knows as a link, each name it lists with the words of that link.
+    #[must_use]
+    pub fn bonds_with(&self, known: &[LinkLabel]) -> Vec<String> {
+        let mut bonds = self.bonds.clone();
+        for (key, names) in &self.named {
+            let Some(link) = known
+                .iter()
+                .find(|link| link.keys.iter().any(|word| word.to_lowercase() == *key))
+            else {
+                continue;
+            };
+            bonds.extend(names.iter().map(|name| format!("{name}: {}", link.label)));
+        }
+        bonds
     }
 
     /// Whether the author asked for the file to be left out.
@@ -110,7 +131,33 @@ pub fn read_labels(text: &str) -> Labels {
             .map(|kind| kind.to_lowercase()),
         space: get("espacio").and_then(one),
         bonds: get("vinculos").map(links_list).unwrap_or_default(),
+        named: others(block),
     }
+}
+
+/// The labels of the block that no field of `Labels` reads, each with the names it lists.
+fn others(block: &Yaml<'_>) -> Vec<(String, Vec<String>)> {
+    const OWN: [&str; 9] = [
+        "tipo",
+        "entre",
+        "lo_saben",
+        "no_lo_saben",
+        "alias",
+        "obra",
+        "tipo_de_obra",
+        "espacio",
+        "vinculos",
+    ];
+    let Yaml::Mapping(map) = block else {
+        return Vec::new();
+    };
+    map.iter()
+        .filter_map(|(key, value)| {
+            let key = key.as_str()?.trim().to_lowercase();
+            (!OWN.contains(&key.as_str())).then(|| (key, many(value)))
+        })
+        .filter(|(_, names)| !names.is_empty())
+        .collect()
 }
 
 /// What the author says a section is, in a comment right under its heading.
@@ -342,6 +389,30 @@ mod tests {
     }
 
     #[test]
+    fn the_labels_a_kit_knows_as_links_make_one_link_for_each_name() {
+        let text = "---\nvivarium:\n  Visitantes: [Anya, Elise]\n  dueño: Leo\n  otra: nada\n  vinculos: [\"Grace: vive aquí\"]\n---\n";
+        let known = [
+            LinkLabel {
+                keys: vec!["visitantes".to_owned()],
+                label: "visita".to_owned(),
+            },
+            LinkLabel {
+                keys: vec!["dueño".to_owned()],
+                label: "dueño o dueña".to_owned(),
+            },
+        ];
+        assert_eq!(
+            read_labels(text).bonds_with(&known),
+            [
+                "Grace: vive aquí",
+                "Anya: visita",
+                "Elise: visita",
+                "Leo: dueño o dueña"
+            ]
+        );
+    }
+
+    #[test]
     fn a_secret_says_who_knows_it_and_who_does_not() {
         let text = "---\nvivarium:\n  tipo: secreto\n  lo_saben:\n    - Anya\n    - Elise\n  no_lo_saben: Lisbeth, Grace\n---\n";
         let labels = read_labels(text);
@@ -361,8 +432,8 @@ mod tests {
 
     #[test]
     fn the_space_can_say_its_own_name() {
-        let labels = read_labels("---\nvivarium: { espacio: \"Rio Barrera\" }\n---\n");
-        assert_eq!(labels.space.as_deref(), Some("Rio Barrera"));
+        let labels = read_labels("---\nvivarium: { espacio: \"Rio Lento\" }\n---\n");
+        assert_eq!(labels.space.as_deref(), Some("Rio Lento"));
     }
 
     #[test]

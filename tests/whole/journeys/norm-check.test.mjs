@@ -1,5 +1,5 @@
 // gdd:norm-1, norm-2, norm-3, norm-4 (@property), norm-5, norm-6, norm-7 (@property), norm-8, norm-10,
-// norm-11, norm-12, norm-13 — "Comprobar" finds the norm slips of a part without any AI and "Arreglar" fixes
+// norm-11, norm-12, norm-13, norm-14 — "Comprobar" finds the norm slips of a part without any AI and "Arreglar" fixes
 // them in one change the author can undo, only on the text the check read.
 // (norm-9, the look of the check panel, is judged by tests/whole/design/norm-check-panel.test.mjs.)
 //
@@ -79,7 +79,7 @@ const FIXED_N3 = Buffer.from(
   ]),
   'utf8',
 );
-const LINE_N3 = '4 avisos de norma: 2 rayas, 1 puntos suspensivos, 1 espacio doble';
+const LINE_N3 = 'Norma: 2 guiones en vez de raya, 1 puntos suspensivos, 1 espacio doble';
 const MARKS_N3 = [
   { block: 'No lo sé', ctx: '--No', required: [[0, 2]], allowed: [0, 4] },
   { block: 'No lo sé', ctx: 'sé...', required: [[2, 5]], allowed: [0, 5] },
@@ -87,7 +87,7 @@ const MARKS_N3 = [
   { block: 'campana', ctx: 'campana  sonó', required: [[7, 9]], allowed: [0, 13] },
 ];
 
-const LINE_11 = '4 avisos de norma: 2 rayas, 1 comillas, 1 puntos suspensivos';
+const LINE_11 = 'Norma: 2 guiones en vez de raya, 1 comillas rectas, 1 puntos suspensivos';
 const TYPED_11 = ' Y luego...';
 const EXPECTED_11 = Buffer.from(replaceOnce(TEXT_2, 'a decir.\n', `a decir.${TYPED_11}\n`), 'utf8');
 const MARK_11 = { block: 'Nora tardó en contestar', ctx: 'Y luego...', required: [[7, 10]], allowed: [2, 10] };
@@ -154,7 +154,7 @@ const noFix = async (browser, message) => assert.equal(await offersFix(browser),
 
 // ── norm-1, norm-2, norm-10: the three slips of part 2, with no AI and with a silent one ───────────
 
-test('norm-1 · "Comprobar" on part 2 says "3 avisos de norma: 2 rayas, 1 comillas", marks the three slips and leaves every file of the space as it was, the decision log aside', async () => {
+test('norm-1 · "Comprobar" on part 2 says "Norma: 2 guiones en vez de raya, 1 comillas rectas", marks the three slips and leaves every file of the space as it was, the decision log aside', async () => {
   await session({}, async ({ space, browser }) => {
     const { before, commits } = await opened(browser, space);
     const status = await page(browser, 'shownText', 'statusBar');
@@ -190,7 +190,7 @@ test('norm-2 · with no AI connected the same check works and no agent process i
   });
 });
 
-test('norm-10 · with a signed-in Claude Code that answers nothing the panel still says "3 avisos de norma: 2 rayas, 1 comillas", with the same marks', async () => {
+test('norm-10 · with a signed-in Claude Code that answers nothing the panel still says "Norma: 2 guiones en vez de raya, 1 comillas rectas", with the same marks', async () => {
   await session({ agents: { signedIn: true } }, async ({ browser, fakes, watcher }) => {
     await openPart2(browser);
     await sleep(500);
@@ -277,6 +277,35 @@ test('norm-4 · variation: three seeded parts built from the rule\'s own cases (
       assert.equal(line, COPY.clean, `${label} follows the norm, yet the panel says ${JSON.stringify(words)}`);
       assertNoMarks(await blocksOf(browser), `${label} follows the norm, yet it is marked`);
     }
+  });
+});
+
+// ── norm-14: «Uno a uno» ────────────────────────────────────────────────────────────────────────────
+
+const currentMark = (browser) => browser.execute(() => [...document.querySelectorAll('main .vv-norm-current')].map((mark) => mark.textContent));
+
+test('norm-14 · "Uno a uno" marks one slip at a time and "Arreglar esta" fixes only that one', async () => {
+  await session({}, async ({ space, browser }) => {
+    await opened(browser, space);
+    await check(browser, COPY.three);
+    await pressInPanel(browser, 'Uno a uno');
+    await waitForLine(browser, 'Aviso 1 de 3', { message: 'the first of the three slips' });
+    assert.deepEqual(await currentMark(browser), ['-'], 'the first slip, the "-" of the first dialogue line, is marked apart from the others');
+    const offersAll = async () => (await panelControls(browser)).some((control) => /^Arreglar los/.test(control.text));
+    assert.equal(await offersAll(), false, 'while the author goes one by one the panel does not offer to fix them all');
+    await pressInPanel(browser, 'Siguiente');
+    await waitForLine(browser, 'Aviso 2 de 3', { message: 'the second slip' });
+    assert.deepEqual(await currentMark(browser), ['"el Faro"'], 'the second slip, in the order of the text: the straight quotes of "el Faro"');
+    await pressInPanel(browser, 'Arreglar esta');
+    const only = Buffer.from(fixAll(TEXT_2, [['"el Faro"', '«el Faro»']]), 'utf8');
+    await waitForBytes(space, PART_2, only, 'part-2.md after fixing only the second slip: the other two stay as they were');
+    await waitForLine(browser, 'Aviso 2 de 2', { message: 'the next slip, still one by one' });
+    assert.ok((await panelWords(browser)).includes('Norma: 2 guiones en vez de raya'), 'the panel counts the two slips left');
+    assert.equal((await currentMark(browser)).length, 1, 'the next slip is marked');
+    await pressInPanel(browser, 'Listo');
+    await eventually(offersAll, Boolean, { message: 'the fix of the rest offered again' });
+    assert.ok((await panelControls(browser)).some((control) => control.text === 'Arreglar los 2'), 'after «Listo» the panel offers to fix the two left at once again');
+    assert.deepEqual(await currentMark(browser), [], 'no slip is marked apart');
   });
 });
 
@@ -407,7 +436,7 @@ test('norm-7 · variation: seeded parts with a "-" or "--" with and without spac
       await sleep(500);
       await pressComprobar(browser);
       const { line, words } = await waitForResult(browser);
-      assert.ok(line && line.startsWith(`${variant.count} avisos de norma:`), `${label} holds ${variant.count} slips; the panel says ${JSON.stringify(words)}`);
+      assert.ok(line && line.startsWith('Norma: '), `${label} holds ${variant.count} slips; the panel says ${JSON.stringify(words)}`);
       await pressInPanel(browser, `Arreglar los ${variant.count}`);
       await waitForBytes(space, rel, variant.after, `${label} after the fix`);
       await waitForLine(browser, COPY.clean);
@@ -488,7 +517,7 @@ test('norm-13 · opening part 1 closes the check of part 2, marks nothing in par
 
 // ── norm-11: typing not yet saved is saved, then checked ────────────────────────────────────────────
 
-test('norm-11 · pressing "Comprobar" less than 2 seconds after typing "Y luego..." saves it first, then says "4 avisos de norma: 2 rayas, 1 comillas, 1 puntos suspensivos" and marks the dots', async () => {
+test('norm-11 · pressing "Comprobar" less than 2 seconds after typing "Y luego..." saves it first, then says "Norma: 2 guiones en vez de raya, 1 comillas rectas, 1 puntos suspensivos" and marks the dots', async () => {
   await session({}, async ({ space, browser }) => {
     const { before } = await opened(browser, space);
     const lastKey = await typeAtEnd(browser, -1, TYPED_11, { gap: 30 });

@@ -32,11 +32,19 @@ const GUIDES_FOLDER: &str = "escritura";
 const GUIDE_FILES: [&str; 1] = ["origen.md"];
 /// The key of the space's settings that holds the mode of each skill.
 const SETTING: &str = "skills";
+/// The key of the space's settings that holds what the author chose to hide or show: `true` hides a
+/// skill, `false` shows one that is hidden by default. A skill without an entry follows the default.
+const HIDDEN_SETTING: &str = "hiddenSkills";
+/// The words of a name that hide a skill by default: the author's social-media and brand work is outside
+/// Vivarium.
+const OUTSIDE: [&str; 2] = ["redes", "marca"];
 /// The most one answer carries, in bytes; the rest is asked for with an offset.
 pub(crate) const RESPONSE_LIMIT: usize = 60_000;
 /// The largest file that is read at all.
 const FILE_LIMIT: u64 = 2 * 1024 * 1024;
 const DESCRIPTION_LIMIT: usize = 100;
+/// The most of a guide's summary the index carries.
+const GUIDE_LINE_LIMIT: usize = 60;
 
 /// How a skill reaches the chat.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize, TS)]
@@ -82,6 +90,8 @@ pub struct SkillInfo {
     pub description: String,
     pub source: SkillSource,
     pub mode: SkillMode,
+    /// Whether the author keeps it out of Vivarium's reach: no run is offered it or may read it.
+    pub hidden: bool,
 }
 
 /// Why a skill or one of its files was not served.
@@ -114,6 +124,7 @@ pub(crate) struct Skills {
     work: Option<Directory>,
     space: Directory,
     modes: BTreeMap<String, SkillMode>,
+    hidden: BTreeMap<String, bool>,
 }
 
 impl Skills {
@@ -136,6 +147,7 @@ impl Skills {
             work: None,
             space: Directory::open(root).map_err(|_| SkillError::Settings)?,
             modes: modes(root)?,
+            hidden: hidden_choices(root)?,
         })
     }
 
@@ -146,49 +158,98 @@ impl Skills {
             .chain([(SkillSource::Space, &self.space, SPACE_FOLDER)])
     }
 
-    /// The folder that holds the skill `name`, the work's before the space's.
-    fn find(&self, name: &str) -> Option<(SkillSource, &Directory, PathBuf, String)> {
-        if !valid_name(name) {
-            return None;
-        }
-        self.folders().find_map(|(source, directory, folder)| {
-            let base = Path::new(folder).join(name);
-            let manifest = read_text(directory, &base.join(MANIFEST)).ok()?;
-            Some((source, directory, base, manifest))
-        })
+    /// The directory a source's skills live in, and the folder inside it.
+    fn folder_of(&self, source: SkillSource) -> Option<(&Directory, &'static str)> {
+        self.folders()
+            .find(|(found, _, _)| *found == source)
+            .map(|(_, directory, folder)| (directory, folder))
     }
 
-    /// Every skill there is, with its mode, by name. The ones set to «Nunca» are in it.
-    pub(crate) fn all(&self) -> Vec<SkillInfo> {
-        let mut names: Vec<String> = self
-            .folders()
-            .flat_map(|(_, directory, folder)| {
-                directory
-                    .entries(Path::new(folder))
-                    .unwrap_or_default()
-                    .into_iter()
-                    .filter(|(_, is_folder)| *is_folder)
-                    .filter_map(|(name, _)| name.into_string().ok())
-            })
-            .filter(|name| valid_name(name))
+    /// Every folder that holds its own `SKILL.md`, with the source it is in and its manifest. The work's
+    /// come before the space's, and a name that only differs in letter case from one before it is left
+    /// out: the disk may take both for the same folder, so the first source speaks for it.
+    fn listed(&self) -> Vec<(String, SkillSource, String)> {
+        let mut seen: Vec<String> = Vec::new();
+        let mut found = Vec::new();
+        for (source, directory, folder) in self.folders() {
+            let mut names: Vec<String> = directory
+                .entries(Path::new(folder))
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|(_, is_folder)| *is_folder)
+                .filter_map(|(name, _)| name.into_string().ok())
+                .filter(|name| valid_name(name))
+                .collect();
+            names.sort();
+            for name in names {
+                let Ok(manifest) =
+                    read_text(directory, &Path::new(folder).join(&name).join(MANIFEST))
+                else {
+                    continue;
+                };
+                if !seen.contains(&name.to_lowercase()) {
+                    seen.push(name.to_lowercase());
+                    found.push((name, source, manifest));
+                }
+            }
+        }
+        found.sort_by(|left, right| left.0.cmp(&right.0));
+        found
+    }
+
+    /// The mode of a skill: «Nunca» when any choice for a name that is the same in other letters says so.
+    fn mode_of(&self, name: &str) -> SkillMode {
+        let lower = name.to_lowercase();
+        let chosen: Vec<SkillMode> = self
+            .modes
+            .iter()
+            .filter(|(key, _)| key.to_lowercase() == lower)
+            .map(|(_, mode)| *mode)
             .collect();
-        names.sort();
-        names.dedup();
-        let mut all: Vec<SkillInfo> = names
+        if chosen.contains(&SkillMode::Never) {
+            return SkillMode::Never;
+        }
+        self.modes
+            .get(name)
+            .copied()
+            .or_else(|| chosen.first().copied())
+            .unwrap_or_default()
+    }
+
+    /// Whether the skill `name` is hidden: any choice for a name that is the same in other letters hides
+    /// it, else what the author chose for it, else the default of its name.
+    fn is_hidden(&self, name: &str) -> bool {
+        let lower = name.to_lowercase();
+        let same: Vec<bool> = self
+            .hidden
+            .iter()
+            .filter(|(key, _)| key.to_lowercase() == lower)
+            .map(|(_, hidden)| *hidden)
+            .collect();
+        if same.contains(&true) {
+            return true;
+        }
+        same.first()
+            .map_or_else(|| hidden_by_default(name), |_| false)
+    }
+
+    /// Every skill there is, with its mode, by name. The ones set to «Nunca» and the hidden ones are in it.
+    pub(crate) fn all(&self) -> Vec<SkillInfo> {
+        let mut all: Vec<SkillInfo> = self
+            .listed()
             .into_iter()
-            .filter_map(|name| {
-                let (source, _, _, manifest) = self.find(&name)?;
+            .map(|(name, source, manifest)| {
                 let description = yaml_text(split(&manifest).front, "description")
                     .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
                     .unwrap_or_default();
-                let mode = self.modes.get(&name).copied().unwrap_or_default();
-                Some(SkillInfo {
-                    name,
+                SkillInfo {
                     kind: SkillKind::Skill,
                     description,
                     source,
-                    mode,
-                })
+                    mode: self.mode_of(&name),
+                    hidden: self.is_hidden(&name),
+                    name,
+                }
             })
             .collect();
         all.extend(self.guides());
@@ -227,7 +288,8 @@ impl Skills {
                     kind: SkillKind::Guide,
                     description: summary(&text),
                     source: SkillSource::Space,
-                    mode: self.modes.get(&name).copied().unwrap_or_default(),
+                    mode: self.mode_of(&name),
+                    hidden: self.is_hidden(&name),
                     name,
                 })
             })
@@ -245,15 +307,15 @@ impl Skills {
             })
     }
 
-    /// The skills a run is offered: all but the ones the author turned off.
+    /// The skills a run is offered: all but the ones the author turned off or hid.
     pub(crate) fn offered(&self) -> Vec<SkillInfo> {
         let mut skills = self.all();
-        skills.retain(|skill| skill.mode != SkillMode::Never);
+        skills.retain(|skill| skill.mode != SkillMode::Never && !skill.hidden);
         skills
     }
 
     /// The `SKILL.md` of a skill, or with `path` one text file below its folder, from byte `offset`.
-    /// A skill the author turned off is refused as if it were not there.
+    /// A skill the author turned off or hid is refused as if it were not there.
     pub(crate) fn read(
         &self,
         name: &str,
@@ -261,25 +323,44 @@ impl Skills {
         offset: usize,
     ) -> Result<Page, SkillError> {
         let no_skill = || SkillError::NoSkill(name.to_owned());
-        if self.modes.get(name) == Some(&SkillMode::Never) {
-            return Err(no_skill());
+        // Only a name exactly as it was listed, of a skill that is on offer: the disk may ignore case, so a
+        // name in other letters must never reach a skill that is hidden or turned off.
+        let offered = self.offered();
+        let skill = offered
+            .iter()
+            .find(|skill| skill.name == name)
+            .ok_or_else(no_skill)?;
+        if skill.kind == SkillKind::Guide {
+            return self.read_guide(name, path, offset);
         }
-        if let Some(guide) = self.guide_path(name).filter(|_| self.find(name).is_none()) {
-            if path.is_some() {
-                return Err(SkillError::BadPath);
-            }
-            return Ok(Page {
-                text: page(&read_text(&self.space, &guide)?, offset),
-                skill: name.to_owned(),
-            });
-        }
-        let (_, directory, base, manifest) = self.find(name).ok_or_else(no_skill)?;
+        // The skill is opened in the source it was listed from, never in another one.
+        let (directory, folder) = self.folder_of(skill.source).ok_or_else(no_skill)?;
+        let base = Path::new(folder).join(name);
         let text = match path {
-            None => manifest,
+            None => read_text(directory, &base.join(MANIFEST))?,
             Some(path) => read_text(directory, &base.join(inside(path)?))?,
         };
         Ok(Page {
             text: page(&text, offset),
+            skill: name.to_owned(),
+        })
+    }
+
+    /// A guide of the craft, whole from `offset`: a single file, so it takes no path.
+    fn read_guide(
+        &self,
+        name: &str,
+        path: Option<&str>,
+        offset: usize,
+    ) -> Result<Page, SkillError> {
+        if path.is_some() {
+            return Err(SkillError::BadPath);
+        }
+        let guide = self
+            .guide_path(name)
+            .ok_or_else(|| SkillError::NoSkill(name.to_owned()))?;
+        Ok(Page {
+            text: page(&read_text(&self.space, &guide)?, offset),
             skill: name.to_owned(),
         })
     }
@@ -329,7 +410,7 @@ fn render(skills: &[SkillInfo], limit: usize) -> (String, usize) {
     }
     let mut left = skills.len();
     for skill in skills {
-        let line = format!("\n- {}: {}", skill.name, clip(&skill.description));
+        let line = format!("\n- {}: {}", skill.name, line_of(skill));
         if text.chars().count() + line.chars().count() > limit {
             break;
         }
@@ -425,18 +506,67 @@ fn summary(text: &str) -> String {
         .body
         .lines()
         .map(str::trim)
-        .find(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with("---"))
+        .find(|line| is_prose_line(line))
         .unwrap_or_default()
         .to_owned()
 }
 
-fn clip(description: &str) -> String {
+/// Whether a line of a guide says what it is about: not a heading, a rule, a table row or a byline such as
+/// «14 de noviembre de 2026 · Mars», which is a date and an owner and no summary.
+fn is_prose_line(line: &str) -> bool {
+    let byline = line.contains(" · ") && line.chars().count() <= 60;
+    !line.is_empty() && !byline && !line.starts_with(['#', '|', '>']) && !line.starts_with("---")
+}
+
+/// What the index says of one skill: its description, and of a guide (which is read whole on demand) only its first
+/// sentence, short, so a space with many guides keeps its list inside the cap.
+fn line_of(skill: &SkillInfo) -> String {
+    if skill.kind == SkillKind::Skill {
+        return clip(&skill.description, DESCRIPTION_LIMIT);
+    }
+    let first = skill
+        .description
+        .split_once(". ")
+        .map_or(skill.description.as_str(), |(sentence, _)| sentence);
+    clip(first, GUIDE_LINE_LIMIT)
+}
+
+fn clip(description: &str, limit: usize) -> String {
     let mut chars = description.chars();
-    let mut kept: String = chars.by_ref().take(DESCRIPTION_LIMIT).collect();
+    let mut kept: String = chars.by_ref().take(limit).collect();
     if chars.next().is_some() {
         kept.push('…');
     }
     kept
+}
+
+/// Whether a name hides its skill unless the author says otherwise: one of its words, split at hyphens
+/// and the like, is «redes» or «marca».
+fn hidden_by_default(name: &str) -> bool {
+    name.split(['-', '_', '/', '.', ' ']).any(|word| {
+        OUTSIDE
+            .iter()
+            .any(|outside| word.eq_ignore_ascii_case(outside))
+    })
+}
+
+/// What the author chose to hide or show, by skill name.
+fn hidden_choices(root: &Path) -> Result<BTreeMap<String, bool>, SkillError> {
+    let (_lock, file) = store::review::space_settings(root).map_err(|_| SkillError::Settings)?;
+    let data = file
+        .decode::<Map<String, Value>>()
+        .map_err(|_| SkillError::Settings)?
+        .unwrap_or_default();
+    Ok(data
+        .get(HIDDEN_SETTING)
+        .and_then(Value::as_object)
+        .map(|chosen| {
+            chosen
+                .iter()
+                .filter_map(|(name, hidden)| Some((name.clone(), hidden.as_bool()?)))
+                .collect()
+        })
+        .unwrap_or_default())
 }
 
 /// The mode the author chose for each skill; a skill without an entry is «Cuando haga falta».
@@ -486,6 +616,43 @@ pub(crate) fn choose_mode(
     if chosen != before {
         if !chosen.is_empty() {
             data.insert(SETTING.to_owned(), Value::Object(chosen));
+        }
+        file.save(store, &data)?;
+    }
+    Ok(())
+}
+
+/// Keeps whether the author hides a skill, in the space's settings. What the default already says is
+/// not written, and an entry that says it is taken out.
+pub(crate) fn choose_hidden(
+    root: &Path,
+    store: &mut Store,
+    name: &str,
+    hidden: bool,
+) -> Result<(), EngineError> {
+    let known = Skills::in_space(root)
+        .map_err(|error| EngineError::Invalid(error.to_string()))?
+        .all()
+        .iter()
+        .any(|skill| skill.name == name);
+    if !known {
+        return Err(EngineError::NotFound(format!("the skill {name}")));
+    }
+    let (_lock, mut file) = store::review::space_settings(root)?;
+    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
+    let before = match data.remove(HIDDEN_SETTING) {
+        Some(Value::Object(chosen)) => chosen,
+        _ => Map::new(),
+    };
+    let mut chosen = before.clone();
+    if hidden == hidden_by_default(name) {
+        chosen.remove(name);
+    } else {
+        chosen.insert(name.to_owned(), Value::Bool(hidden));
+    }
+    if chosen != before {
+        if !chosen.is_empty() {
+            data.insert(HIDDEN_SETTING.to_owned(), Value::Object(chosen));
         }
         file.save(store, &data)?;
     }

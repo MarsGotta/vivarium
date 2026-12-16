@@ -12,5 +12,6 @@
       <span role="status">{{ copy.fill.failed }}</span>
     }
     <ki-button variant="quaternary" size="sm" [disabled]="!canFill()" [attr.title]="canFill() ? null : copy.fill.needsAi" (click)="roots.askFill()">{{ copy.fill.ask }}</ki-button>
+    @if (!connections.available()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
   }
 </div>

@@ -47,7 +47,7 @@
     "practiceNow": "Ahora",
     "practiceLog": "practice/practice-log.md",
     "practiceLogTitle": "Bitácora de práctica",
-    "practiceSeed": "# Guía de práctica\n\n## Ahora\n\n<!-- Escribe aquí, en una frase, lo que practicas ahora al escribir. Por ejemplo: «subtexto en el diálogo». Vivarium la muestra en tu biblioteca y al preparar una parte, y al cerrarla propone qué apuntar en tu bitácora de práctica. -->\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».\n",
+    "practiceSeed": "# Guía de práctica\n\n## Ahora\n\nSubtexto en el diálogo.\n\nEs un punto de partida: cámbialo por lo que practicas tú ahora al escribir, en una frase. Vivarium la muestra en tu biblioteca y al preparar una parte, y al cerrarla propone qué apuntar en tu bitácora de práctica.\n\n## Cómo lo reconoces\n\nQué cambia en el texto cuando sale bien. Por ejemplo: «los personajes dicen una cosa y quieren otra».\n",
     "relationshipMembers": "x-vivarium-between",
     "relationshipLabel": "x-vivarium-label",
     "knowledge": "x-vivarium-known-by",
@@ -411,6 +411,7 @@
       "label": "Hilo",
       "plural": "Hilos",
       "icon": "spool",
+      "navigatorGroup": "Hilos y arcos",
       "folder": "threads",
       "proseHint": "Escribe lo que importa de este hilo…",
       "fields": [
@@ -449,6 +450,7 @@
       "label": "Arco",
       "plural": "Arcos",
       "icon": "route",
+      "navigatorGroup": "Hilos y arcos",
       "folder": "arcs",
       "proseHint": "Escribe lo que importa de este arco…",
       "fields": [
@@ -611,6 +613,10 @@
       "defaultKind": "decision",
       "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
     },
+    "linkLabels": [
+      { "keys": ["visitantes", "visitan", "visitas"], "label": "visita" },
+      { "keys": ["dueño", "dueña", "propietario", "propietaria", "de quien es"], "label": "dueño o dueña" }
+    ],
     "rootFolders": [
       { "type": "Character", "folder": "characters" },
       { "type": "Place", "folder": "places" },

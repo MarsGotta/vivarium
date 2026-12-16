@@ -38,6 +38,19 @@ test('maps-1 · the general map connects the declared members and labels the lin
   assert.match(await scale(), /scale\(1\)/);
 }));
 
+test('maps-1 · the card of a root lists its lines, and each one opens the panel of the line from the keyboard', () => inMaps(async (browser) => {
+  await openMap(browser);
+  // Reaching a node with the keyboard points at it: its card takes the panel.
+  await browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Nora Vance').focus());
+  const listed = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-detail .lines button')].map((line) => [line.querySelector('.with').textContent.trim(), line.querySelector('.kind').textContent.trim(), line.getAttribute('aria-label')])), (lines) => lines.length >= 2, { message: 'the lines in the card' });
+  const found = Object.fromEntries(listed.map(([name, kind]) => [name, kind]));
+  assert.equal(found.Theo, 'allies');
+  assert.equal(found.Iris, 'la marea entre ellas');
+  assert.ok(listed.every(([, , name]) => /^Línea con /.test(name)), 'each line has a name a screen reader can say');
+  await browser.execute(() => [...document.querySelectorAll('vv-map-detail .lines button')].find((line) => line.querySelector('.with').textContent.trim() === 'Theo').click());
+  await eventually(() => browser.execute(() => document.querySelector('vv-map-edge .root-title')?.textContent.trim() ?? ''), (title) => title.length > 0, { message: 'the panel of that line' });
+}));
+
 test('maps-2 · a chapter contains only the roots mentioned there and their relationships', () => inMaps(async (browser) => {
   await openMap(browser);
   await openChapterMap(browser);

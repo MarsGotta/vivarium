@@ -7,7 +7,8 @@ use std::path::Path;
 use serde::Serialize;
 use ts_rs::TS;
 use vivarium_core::{
-    Kit, NumberingMode, OutlineNode, Status, outline_links, plan_excerpt, split, word_count,
+    Kit, NumberingMode, OutlineNode, Status, outline_links, person_links, plan_excerpt, split,
+    word_count,
 };
 
 use super::Engine;
@@ -99,7 +100,71 @@ pub struct OutlineReference {
     pub branch_id: String,
 }
 
+/// The stretch of a cell of the outline's table that names a known person, in UTF-16 code units of the cell.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OutlinePerson {
+    /// Where the stretch starts.
+    pub start: u32,
+    /// Where it ends.
+    pub end: u32,
+    /// The root it names.
+    pub root_id: String,
+}
+
 impl Engine {
+    /// The names of the people a table cell of the outline lists, such as «Maddie y Leo»: each stands for a
+    /// character of the work by its name or an alias, and is only drawn as a link, never written.
+    ///
+    /// # Errors
+    /// When the work is not there.
+    pub fn outline_people(
+        &self,
+        work_id: &str,
+        texts: &[String],
+    ) -> Result<Vec<Vec<OutlinePerson>>, EngineError> {
+        let work = self.work(work_id)?;
+        let Ok(catalogue) = roots::catalogue(&work, self.root_types_for(&work)) else {
+            return Ok(vec![Vec::new(); texts.len()]);
+        };
+        let kinds: Vec<&str> = catalogue
+            .types
+            .iter()
+            .filter(|kind| kind.relation_member)
+            .map(|kind| kind.id.as_str())
+            .collect();
+        let people: Vec<_> = catalogue
+            .roots
+            .iter()
+            .filter(|root| {
+                !root.malformed && !root.deprecated && kinds.contains(&root.type_id.as_str())
+            })
+            .collect();
+        let names: Vec<Vec<String>> = people
+            .iter()
+            .map(|root| {
+                std::iter::once(root.name.clone())
+                    .chain(root.aliases.clone())
+                    .collect()
+            })
+            .collect();
+        Ok(texts
+            .iter()
+            .map(|text| {
+                person_links(text, &names)
+                    .into_iter()
+                    .filter_map(|link| {
+                        Some(OutlinePerson {
+                            start: u32::try_from(link.start).ok()?,
+                            end: u32::try_from(link.end).ok()?,
+                            root_id: people.get(link.person)?.id.clone(),
+                        })
+                    })
+                    .collect()
+            })
+            .collect())
+    }
+
     /// The work in reading order, section by section: each branch that holds a plan, and each other
     /// branch at the top, with the rows below it down to what is published.
     ///

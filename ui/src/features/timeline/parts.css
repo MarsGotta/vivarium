@@ -20,11 +20,11 @@ button {
 }
 
 /* Filled when published, a plain outline when still a draft, drawn as the parts of «En la historia» are (PropCronologia, T14). */
-button:not(.draft) { background: var(--vv-moss-tint); border-color: var(--vv-moss); color: var(--vv-moss-ink); }
+button:not(.draft) { background: var(--vv-moss); border-color: var(--vv-moss); color: var(--vv-paper); }
 button:hover { border-color: var(--vv-moss-ink); }
 button.draft { border: 1.5px solid var(--vv-moss); background: var(--vv-paper); color: var(--vv-ink); }
 /* The part in progress, ringed as «En la historia» rings it. */
-button.now { box-shadow: 0 0 0 3px var(--vv-moss-tint); font-weight: 600; }
+button.now { outline: 2px solid var(--vv-ink); outline-offset: 2px; font-weight: 600; }
 
 button:focus-visible {
   outline: 2px solid var(--vv-moss);
@@ -34,4 +34,12 @@ button:focus-visible {
 .chapter-label {
   position: absolute;
   white-space: nowrap;
+}
+
+/* The short axis (PropCronologia): a part is a pill 14 px wide with no words, named in its title and for a screen reader. */
+button.compact {
+  width: 14px;
+  height: 20px;
+  padding: 0;
+  border-radius: 3px;
 }

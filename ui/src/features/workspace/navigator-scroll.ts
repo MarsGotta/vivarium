@@ -36,6 +36,22 @@ function settle(list: HTMLElement): void {
   const sliver = rows.find((box) => box.top < foot && box.bottom > foot && foot - box.top < SLIVER);
   if (under) list.scrollTop -= Math.ceil(line - under.top);
   else if (sliver) list.scrollTop -= Math.ceil(foot - sliver.top);
+  else if (stuck.length === 0) clearTopEdge(list, rows);
+}
+
+/**
+ * A row cut by the list's own top edge, above the headings that are not stuck yet, is no row either (U12): it goes out of sight
+ * when most of it is already hidden and there is room to scroll on, and comes out whole otherwise.
+ */
+function clearTopEdge(list: HTMLElement, rows: readonly DOMRect[]): void {
+  const top = list.getBoundingClientRect().top;
+  const cut = rows.find((box) => box.top < top - 0.5 && box.bottom > top + 0.5);
+  if (!cut) return;
+  const hidden = top - cut.top;
+  const room = list.scrollHeight - list.clientHeight - list.scrollTop;
+  const visible = cut.bottom - top;
+  if (visible <= cut.height / 2 && visible <= room) list.scrollTop += Math.ceil(visible);
+  else list.scrollTop -= Math.ceil(hidden);
 }
 
 /** Follows the scrolling lists inside `host`, once a frame, and settles them when they rest; returns how to stop. */

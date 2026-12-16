@@ -37,6 +37,18 @@ interface Piece {
 export interface TextBlock {
   readonly text: string;
   readonly pieces: readonly Piece[];
+  /** Whether it sits in a cell of a table: the names of people are read only there. */
+  readonly cell: boolean;
+}
+
+/** Whether the position is inside a table cell. */
+function inCell(doc: ProseNode, pos: number): boolean {
+  const $pos = doc.resolve(pos);
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    const name = $pos.node(depth).type.name;
+    if (name === 'tableCell' || name === 'tableHeader') return true;
+  }
+  return false;
 }
 
 /** The text of every block that holds any, in UTF-16 units; the words of an existing link are masked, so they are never linked twice. */
@@ -52,17 +64,19 @@ export function textBlocks(doc: ProseNode): TextBlock[] {
       pieces.push({ at: text.length, pos: pos + 1 + offset, length: child.text.length });
       text += linked ? MASK.repeat(child.text.length) : child.text;
     });
-    if (text.trim()) blocks.push({ text, pieces });
+    if (text.trim()) blocks.push({ text, pieces, cell: inCell(doc, pos) });
     return false;
   });
   return blocks;
 }
 
-/** A stretch of a block's text that names a branch. */
+/** A stretch of a block's text that names a branch, or a person (a root) when it is in a table cell. */
 export interface BlockLink {
   readonly start: number;
   readonly end: number;
-  readonly branchId: string;
+  readonly kind: 'branch' | 'root';
+  /** The id of the branch or of the root it names. */
+  readonly targetId: string;
   readonly label: string;
 }
 
@@ -86,7 +100,8 @@ function outlineDecoration(from: number, to: number, link: BlockLink): Decoratio
     nodeName: 'a',
     href: '#',
     class: 'vv-outline-link',
-    'data-outline-target': link.branchId,
+    'data-outline-target': link.targetId,
+    'data-outline-kind': link.kind,
     'data-outline-label': link.label,
   });
 }

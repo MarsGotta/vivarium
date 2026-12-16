@@ -2,10 +2,11 @@
   display: contents;
 }
 
+/* The types stand on the board's 29 px pitch, a folded one as an open one: no gap between a type and the next (PropLateral). */
 .root-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 1px;
 }
 
 .root-row-name {

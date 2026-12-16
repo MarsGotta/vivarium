@@ -60,7 +60,7 @@ Feature: Copying a part for publishing, and keeping a record of checks and copie
       And the author pressed "Comprobar" on part 2 of chapter 6 and the decision log gained its entry with 0 norm warnings
       And the author then added the sentence "Y entonces..." at the end of its last paragraph, after one space
       When the author presses "Comprobar"
-      Then the check panel says "1 aviso de norma: 1 puntos suspensivos" and marks the "..."
+      Then the check panel says "Norma: 1 puntos suspensivos" and marks the "..."
       And the entry with 0 norm warnings is unchanged, byte for byte
       And the last line of the decision log is a new entry dated 2026-12-09 that names part (II) of chapter 6, 1 norm warning and no consistency pass
 

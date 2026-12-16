@@ -9,10 +9,10 @@
         <a href="#raices" [attr.aria-current]="store.view() === 'roots' ? 'page' : null" (click)="choose($event, 'roots')">{{ copy.roots }}</a>
         <a href="#oficio" [attr.aria-current]="store.view() === 'craft' ? 'page' : null" (click)="choose($event, 'craft')">{{ copy.craft }}</a>
       </nav>
-      @if (store.view() === 'roots' && report()?.types?.length) {
+      @if (store.view() === 'roots' && types().length) {
         <ki-select #filter [label]="copy.filter" [value]="type()" size="sm" (change)="type.set(filter.value)">
           <ki-option value="">{{ copy.all }}</ki-option>
-          @for (kind of report()?.types; track kind.id) {
+          @for (kind of types(); track kind.id) {
             <ki-option [value]="kind.id">{{ kind.plural }}</ki-option>
           }
         </ki-select>
@@ -20,7 +20,7 @@
     </div>
 
     @if (report(); as data) {
-      @if (store.view() === 'roots' && !data.roots.length) {
+      @if (store.view() === 'roots' && !hasRoots()) {
         <ki-empty-state class="nothing" icon-name="chart-column" [heading]="copy.nothingTitle" role="status">{{ copy.nothingDetail }}</ki-empty-state>
       } @else if (store.view() === 'roots') {
         <vv-metric-cards view="roots" [report]="data" [rows]="rows()" />

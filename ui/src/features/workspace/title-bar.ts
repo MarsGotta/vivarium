@@ -54,5 +54,6 @@ export class TitleBar {
   /** Without an AI, «Preguntar a la IA» waits for one and says how to connect it (E05), as «Revisar» and «Borrador» do. */
   protected readonly connections = inject(ConnectionsStore);
   protected readonly noAi = es.branchMenu.needsAi;
+  protected readonly aiTag = es.branchMenu.noAi;
   protected readonly notebookCopy = es.notebook;
 }

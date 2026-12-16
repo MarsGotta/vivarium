@@ -20,14 +20,13 @@ function label(kind: NormKind, count: number): string {
   }
 }
 
-/** "3 avisos de norma: 2 rayas, 1 comillas", or "Norma" when there are none (its row then says «en orden» at its right). */
+/** "Norma: 2 guiones en vez de raya, 1 comillas rectas" as PropComprobar words it, or "Norma" when there are none (its row then says «en orden» at its right). */
 export function normLine(slips: readonly NormSlip[]): string {
   if (slips.length === 0) return es.norm.clean;
   const parts = ORDER.map((kind) => ({ kind, count: slips.filter((slip) => slip.kind === kind).length }))
     .filter((part) => part.count > 0)
     .map((part) => `${part.count} ${label(part.kind, part.count)}`);
-  const noun = slips.length === 1 ? es.norm.aviso : es.norm.avisos;
-  return `${slips.length} ${noun} ${es.norm.deNorma}: ${parts.join(', ')}`;
+  return `${es.norm.clean}: ${parts.join(', ')}`;
 }
 
 /** The fix button: "Arreglar los 3". */

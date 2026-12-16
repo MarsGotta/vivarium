@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiBadge, KiButton, KiIcon } from '@kimen/angular';
+import { KiBadge, KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { fixLabel, normLine } from '../../rules/norm';
 import { NormStore } from '../../state/norm.store';
@@ -14,7 +14,7 @@ import { UnknownNameCards } from './unknown-name-cards';
 @Component({
   selector: 'vv-check-sin-ia',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiIcon, RetiredCards, StoryWarningCards, StoryWarnings, UnknownNameCards],
+  imports: [KiBadge, KiButton, KiIcon, KiIconButton, RetiredCards, StoryWarningCards, StoryWarnings, UnknownNameCards],
   templateUrl: './check-sin-ia.html',
   styleUrl: './check-sections.css',
   host: { class: 'vv-sec' },
@@ -39,12 +39,31 @@ export class CheckSinIa {
     document.querySelector('main .vv-spell')?.scrollIntoView({ block: 'center' });
   }
 
-  /** «Uno a uno»: the author goes through the marked slips in the text, one by one, and fixes each by hand. */
+  /** The slip «Uno a uno» is on, said as «Aviso 2 de 3»; nothing while the author is not going through them. */
+  protected readonly stepLine = computed(() => {
+    const step = this.norm.step();
+    return step === null ? null : fill(this.copy.stepLine, { n: String(step + 1), total: String(this.count()) });
+  });
+
+  /** «Raya de diálogo: «-Esta» → «—Esta»»: what the slip the author is on is, and what «Arreglar esta» makes of it. */
+  protected readonly changeLine = computed(() => {
+    const change = this.norm.change();
+    if (change?.kind === 'dots') return this.copy.dotsChange;
+    return change ? fill(this.copy.changeLine, { rule: this.copy.rules[change.kind], before: change.before, after: change.after }) : null;
+  });
+
+  /** «Uno a uno»: the marked slips are visited one at a time, each brought into view and marked, and fixed alone when the author says so. */
   protected oneByOne(): void {
-    this.goToSpelling();
+    this.norm.oneByOne();
   }
 
   protected fix(): void {
     void this.norm.fix();
+  }
+
+  /** «Arreglar esta»: only the slip the author is on. */
+  protected fixThis(): void {
+    const step = this.norm.step();
+    if (step !== null) void this.norm.fix(step);
   }
 }

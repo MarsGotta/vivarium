@@ -140,12 +140,6 @@ textarea {
   resize: none;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* On the page of a section the row is the drawing's: twelve points above and below, flush with the text, and on leaf when it waits. */
 :host-context(.page) .entry-open {
   padding: 12px 0;
@@ -171,4 +165,33 @@ textarea {
 
 :host-context(.page) .entry-title {
   font-size: 14px;
+}
+
+/* An open entry: its title is the field, in the heading's own type, with the way to close it beside it. */
+.entry-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+:host-context(.page) .entry-head {
+  padding: 12px 0 6px;
+}
+
+.entry-title-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  color: inherit;
+  caret-color: var(--vv-moss);
+}
+
+.entry-title-field:focus-visible {
+  outline: 1px solid var(--vv-moss);
+  outline-offset: 3px;
+  border-radius: var(--vv-r-sm);
 }

@@ -1,0 +1,82 @@
+:host {
+  display: contents;
+}
+
+/* A group of its own at the foot of the list, set apart from the episodes by its eyebrow, like the lateral's other groups. */
+.deleted {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 12px;
+  padding-bottom: 16px;
+  /* The list rests on whole rows; this group rests on its end, so its last row, the detail and «Recuperar» scroll fully in view. */
+  scroll-snap-align: end;
+}
+
+.deleted-head {
+  position: static;
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.deleted-head .grow {
+  flex: 1 1 auto;
+}
+
+.deleted-count {
+  font-weight: 400;
+  color: var(--vv-ink-3);
+}
+
+.deleted-row {
+  /* A long name wraps and the detail sits under it: the row grows with them instead of spilling over the next. */
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  padding-inline-start: 30px;
+}
+
+.deleted-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--vv-ink-2);
+}
+
+.deleted-restore {
+  flex: none;
+  padding: 1px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--vv-moss-ink);
+  font: inherit;
+  font-size: var(--vv-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deleted-restore:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  border-radius: var(--vv-r-sm);
+}
+
+.deleted-restore:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.vv-row-sub {
+  display: block;
+  font-size: var(--vv-text-xs);
+  color: var(--vv-ink-3);
+  font-weight: 400;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-ink-3);
+}

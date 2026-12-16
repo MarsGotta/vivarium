@@ -67,6 +67,7 @@
   --vv-text-ui: 13px;
   --vv-text-md: 15px;
   --vv-text-lg: 17px;
+  --vv-text-section: 22px;
   --vv-text-xl: 22px;
   --vv-text-2xl: 30px;
   --vv-prose-size: 18px;
@@ -740,3 +741,16 @@
 .relation-page .root-prose .ProseMirror > :not(table, .tableWrapper, vv-root-together, .vv-canon-run) { max-width: 640px; }
 .root-prose .ProseMirror > :last-child { margin-bottom: 0; }
 .relation-page .root-prose .ProseMirror > p:first-child { max-width: 680px; text-wrap: pretty; }
+
+/* polish 5b: roots */
+/* The summary keeps the 680 px measure and never ends on one word alone (U25, V13). */
+.relation-page .root-prose .ProseMirror > p:first-child { text-wrap: pretty; }
+
+/* polish 5: write */
+/* The slip «Uno a uno» is on: an outline as well as the stronger leaf, so that a one-character slip is found at once (V11). */
+.vv-norm-current { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; padding: 1px 2px; }
+
+/* polish 5c: shell */
+/* The tag an AI action carries while no AI is connected, as the menus' «Sin IA» does: the words say it, not only the grey (E05). */
+.vv-ai-tag { margin-left: 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.02em; color: var(--vv-ink-3); }
+.vv-ai-tag:empty { display: none; }

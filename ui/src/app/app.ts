@@ -56,7 +56,11 @@ export class App {
 
   constructor() {
     // Another folder became the author space: whatever was open belongs to the one it left.
-    void inject(Engine).onSpaceChanged(() => void this.work.closeWork()).catch(() => undefined);
+    const engine = inject(Engine);
+    void engine.onSpaceChanged(() => void this.work.closeWork()).catch(() => undefined);
+    // A finding of Salud, in the Settings window, asks this window to open a place or a root: its work first, when it is not open.
+    void engine.onOpenPlaceRequest(({ workId, kind, id }) => void this.work.openRequested(workId, { place: { kind, id } })).catch(() => undefined);
+    void engine.onOpenRootRequest(({ workId, rootId }) => void this.work.openRequested(workId, { rootId })).catch(() => undefined);
     void this.space.load().then(() => {
       if (this.space.status()?.kind === 'none') this.connections.welcome();
     });

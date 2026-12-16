@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
 import { later, pending, publish, waitForExit, withClose } from '../support/cycle-close.mjs';
-import { CURRENT, openVoice, VOICE_FILES, writeVoice } from '../support/voice.mjs';
+import { CURRENT, VOICE_FILES, writeVoice } from '../support/voice.mjs';
 import { text } from '../support/space.mjs';
 import { closeWork, eventually, page } from '../support/ui.mjs';
 
@@ -22,7 +22,10 @@ test('voicepending-1 · the voice proposals a close left are decided on Tu voz, 
   await later(browser);
   await waitForExit(browser);
   await closeWork(browser);
-  await openVoice(browser);
+  // The library says it in words under its title, with the way to Tu voz (library-voice-pending-cue).
+  await waitForText(browser, 'Tu voz tiene una propuesta del último cierre.');
+  await page(browser, 'click', 'Verla', null);
+  await waitForText(browser, 'Voz actual');
   const [first, ...rest] = await eventually(() => alerts(browser), (found) => found.length > 0, { message: 'an alert for the proposal' });
   assert.equal(rest.length, 0);
   assert.equal(first.heading, '1 propuesta del último cierre');

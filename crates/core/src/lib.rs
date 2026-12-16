@@ -34,6 +34,7 @@ mod numbering;
 mod numerals;
 mod offsets;
 mod outline;
+mod outline_people;
 mod outputs;
 mod planned;
 mod practice;
@@ -51,6 +52,7 @@ mod root_header;
 mod root_table;
 mod scene_ledger;
 mod scene_time;
+mod scene_title;
 mod scenes;
 mod setups;
 mod story_time;
@@ -77,7 +79,7 @@ pub use comments::{CommentProse, CommentSpan, Quote};
 pub use continuity::{
     Destination, TextLink, destination, heading_anchors, names_a_heading, text_links,
 };
-pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun};
+pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun, craft_rules};
 pub use document::{Block, BlockKind, Document, Edit};
 pub use draft::insert_draft;
 pub use error::EditError;
@@ -89,8 +91,8 @@ pub use functions::{
 };
 pub use inline::{Run, parse_runs};
 pub use kit::{
-    BibleHint, BringIn, Gender, GraphType, KindWords, Kit, LegacyMark, NodeType, Numbering,
-    NumberingMode, Numerals, RetiredWords, valid_type_id,
+    BibleHint, BringIn, Gender, GraphType, KindWords, Kit, LegacyMark, LinkLabel, NodeType,
+    Numbering, NumberingMode, Numerals, RetiredWords, valid_type_id,
 };
 pub use knowledge::{Knowledge, knowledge_at};
 pub use labels::{
@@ -110,6 +112,7 @@ pub use notebook::{with_list, with_text as with_entry_text};
 pub use numbering::{NumberingInput, numbers};
 pub use offsets::TextOffsets;
 pub use outline::{OutlineLink, OutlineNode, outline_links, plan_excerpt, word_count};
+pub use outline_people::{PersonLink, person_links};
 pub use outputs::{OutputBlock, html_output, pdf_output};
 pub use planned::{PLANNED, is_iso_date, with_planned};
 pub use practice::{
@@ -143,6 +146,7 @@ pub use scene_time::{
     EpisodeSpan, Moment, Scale, TimeIssue, TimeRules, TimedScene, check_time, moments,
     opening_sentence, read_moment, says,
 };
+pub use scene_title::scene_title;
 pub use scenes::mark_breaks;
 pub use scenes::{Said, Scene, SceneError, SceneMeta, marker_comment};
 pub use setups::{SetupFinding, SetupGap, SetupSpot, Standing, setup_findings};

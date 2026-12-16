@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { HealthFinding, PlaceKind } from '../../engine/bindings';
@@ -27,7 +27,6 @@ export class ProjectHealth {
   private readonly connections = inject(ConnectionsStore);
   private readonly dictation = inject(DictationStore);
   private readonly engine = inject(Engine);
-  private readonly destroyRef = inject(DestroyRef);
   protected readonly copy = es.health;
   protected readonly open = signal(false);
   // The work's files first, then what the connections and the dictation model say.
@@ -47,16 +46,6 @@ export class ProjectHealth {
   protected readonly busy = signal(false);
   /** The bar names no count: health shows only when something asks to be put right, and says so in one phrase. */
   protected readonly label = this.copy.review;
-
-  constructor() {
-    // A fix asked for in the Settings window opens the root here, in the window that has the work.
-    void this.engine.onOpenRootRequest(({ workId, rootId }) => {
-      if (workId === this.work.work()?.id) this.openRoot.emit(rootId);
-    }).then((stop) => this.destroyRef.onDestroy(stop));
-    void this.engine.onOpenPlaceRequest(({ workId, kind, id }) => {
-      if (workId === this.work.work()?.id) this.openPlace.emit({ kind, id });
-    }).then((stop) => this.destroyRef.onDestroy(stop));
-  }
 
   /** The button an item has, when it can be put right from here; a group's unfolds it. */
   protected actionOf(item: HealthItem): string | null {

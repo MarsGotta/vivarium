@@ -163,10 +163,10 @@ h2 {
   cursor: pointer;
 }
 
-.log-more[aria-expanded="false"]::after {
-  /* A no-break space, so the mark never sits alone on a line. */
-  content: '\00a0…';
-  color: var(--vv-moss);
+/* What the entry does when pressed is said in words, quietly, right after it (U20). */
+.log-label {
+  color: var(--vv-moss-ink);
+  white-space: nowrap;
 }
 
 .log-more:focus-visible {

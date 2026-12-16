@@ -32,7 +32,7 @@ for (const [kind, codex, failure, agent, notice] of [
       await openPart2(browser);
       const before = snapshot(fake.space);
       await pressComprobar(browser);
-      await waitForCheck(browser, 'avisos de norma');
+      await waitForCheck(browser, 'Norma: ');
       if (failure === 'hold') {
         await waitForCheck(browser, 'Leyendo contra lo publicado');
         assert.equal(fake.saw('claude-run'), false);

@@ -7,27 +7,27 @@
             <span class="group-name">{{ group.label }}</span>
             <span class="vv-count">{{ total(group) }}</span>
           </button>
-          <button type="button" class="vv-row-add" [hidden]="!group.id" [attr.aria-label]="label(copy.addToType, group.label)" (click)="groupCreated.emit(group.id)">
+          <button type="button" class="vv-row-add" [hidden]="!addType(group)" [attr.aria-label]="label(copy.addToType, group.label)" (click)="groupCreated.emit(addType(group) ?? '')">
             <ki-icon name="plus" />
           </button>
         </div>
         @if (!collapsed(group.id)) {
-          @if (group.kind; as kind) {
-            @if (groupDraft() === kind.id) {
-              <vv-root-group-name [type]="kind.id" (closed)="draftClosed.emit()" />
-            }
-            @for (folder of group.groups; track folder.id) {
+          @if (draftType(group); as type) {
+            <vv-root-group-name [type]="type" (closed)="draftClosed.emit()" />
+          }
+          @for (folder of group.groups; track folder.id) {
+            @if (kindFor(group, folder.typeId); as kind) {
               <vv-root-folder [folder]="folder" [target]="target() === folder.id"
                 (dragover)="hover($event, folder)" (dragleave)="target.set(null)" (drop)="drop($event, folder)"
                 (add)="template.emit({ kind, groupId: folder.id })">
                 @for (root of folder.roots; track root.id) {
-                  <ng-container *ngTemplateOutlet="rootRow; context: { $implicit: root, icon: group.icon }" />
+                  <ng-container *ngTemplateOutlet="rootRow; context: { $implicit: root, icon: kind.icon }" />
                 }
               </vv-root-folder>
             }
           }
           @for (root of shown(group); track root.id) {
-            <ng-container *ngTemplateOutlet="rootRow; context: { $implicit: root, icon: group.icon }" />
+            <ng-container *ngTemplateOutlet="rootRow; context: { $implicit: root, icon: kindFor(group, root.typeId)?.icon ?? group.icon }" />
           }
           <button type="button" class="vv-row root-more" [hidden]="!hiddenCount(group)" (click)="unfold(group.id)">{{ moreLabel(group) }}</button>
         }

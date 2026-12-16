@@ -203,12 +203,12 @@ fn a_folder_that_no_label_and_no_word_names_is_asked_for_its_kit() -> Test {
 #[test]
 fn the_name_of_the_space_and_of_a_work_are_the_authors_to_change() -> Test {
     let (_dir, _space, engine) = started()?;
-    engine.set_space_name("  Rio   Barrera ")?;
+    engine.set_space_name("  Rio   Lento ")?;
     engine.set_work_title("obras/poemas", "Mareas")?;
     let plan = engine.space_plan()?;
     assert_eq!(
         (plan.name.value.as_str(), plan.name.source),
-        ("Rio Barrera", NameSource::Chosen)
+        ("Rio Lento", NameSource::Chosen)
     );
     assert_eq!(work(&plan.works, "obras/poemas")?.title, "Mareas");
     assert!(engine.set_space_name("una\u{7}línea").is_err());
@@ -459,10 +459,7 @@ fn the_default_name_of_a_space_is_its_folder_read_as_words_and_never_its_agents_
     assert_eq!(plan.name.source, NameSource::Folder);
     assert_eq!(plan.name.value, crate::migration::readable_name(folder));
     assert_ne!(plan.name.value, "Noria", "AGENTS.md was read for a name");
-    assert_eq!(
-        crate::migration::readable_name("rio-barrera"),
-        "Rio Barrera"
-    );
+    assert_eq!(crate::migration::readable_name("rio-grande"), "Rio Grande");
     assert_eq!(
         crate::migration::readable_name("mi_espacio-de  trabajo"),
         "Mi Espacio De Trabajo"

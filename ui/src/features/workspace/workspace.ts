@@ -111,6 +111,15 @@ export class Workspace {
   private readonly canonRequested = effect(() => {
     if (this.store.canonRequest() !== null && !untracked(this.canonOpen)) void this.toggleCanon();
   });
+  /** A place or a root the Settings window asked for opens here, in its work. */
+  private readonly requestedOpen = effect(() => {
+    const request = this.store.openRequest();
+    if (!request || !this.store.work()) return;
+    untracked(() => {
+      this.store.openRequest.set(null);
+      void ('place' in request ? this.openPlace(request.place) : this.openViewRoot(request.rootId));
+    });
+  });
   /** Whatever opens a branch, a root or the notebook in the centre takes the place of a view that stood there. */
   private readonly placeKey = computed(() => [this.store.current()?.id, this.store.roots.view()?.summary.id, this.store.roots.notebookOpen(), this.store.roots.draft() !== null].join('|'));
   private readonly placeOpened = effect(() => {
@@ -148,7 +157,7 @@ export class Workspace {
   })();
   /** The way to the place the author is in, as the title bar draws it after the work: the section, then the element. */
   protected readonly trail = computed<readonly string[]>(() => {
-    if (this.authorPage()) return [this.authorPageName()];
+    if (this.authorPage()) return this.authorTrail();
     // The views are named as the lateral names them (PropMapa, PropCronologia: «Raíces / Mapa»), and a chapter they are
     // narrowed to follows: «Mapa · Capítulo 5». Never «general». Canon adds the episode open in it (PropCanon).
     if (this.mapOpen()) return [es.roots.tab, this.scoped(es.maps.title, this.mapScope())];
@@ -212,6 +221,11 @@ export class Workspace {
   private readonly rules = inject(RulesStore);
   /** One of the author's own pages (voice, practice guide, preferences) stands in the centre: the lateral and the bar stay. */
   protected readonly authorPage = computed(() => this.voice.open() || this.practice.open() || this.rules.open());
+  /** Preferencias and Topes belong to Tu voz, and the bar says so. */
+  private authorTrail(): readonly string[] {
+    return this.rules.open() && !this.practice.open() ? [es.voice.title, this.authorPageName()] : [this.authorPageName()];
+  }
+
   /** The name of that page, for the bar. */
   private readonly authorPageName = computed(() => {
     if (this.practice.open()) return this.practice.document() === 'practiceLog' ? es.practice.log : es.practice.guide;

@@ -17,7 +17,7 @@
       </div>
       <h2 class="latest-heading">{{ copy.latest }}</h2>
       <div class="latest">
-        <vv-together-latest [rows]="latest()" [members]="together.members" (opened)="open($event)" />
+        <vv-together-latest [rows]="latest()" [members]="together.members" (opened)="open($event)" (said)="said($event.part, $event.scene, $event.choice)" />
       </div>
       <p class="all-links">
         <button type="button" class="all-link" [attr.aria-expanded]="all()" (click)="all.set(!all())">{{ allLabel() }}</button>
