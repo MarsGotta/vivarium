@@ -13,13 +13,13 @@ import { MapGraph } from './graph';
 import { MapEdgePanel, type SuggestionEnds } from './edge-panel';
 import { MapKnowledge } from './knowledge';
 import { MapLink, type NewLink } from './link';
-import { aroundRoots, edgeKey, isRelation, mapLayout, type MapMode, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
+import { OPEN_SCALE, aroundRoots, edgeKey, focusEdges, isRelation, linesOf, mapLayout, type MapLayout, type MapMode, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
 
 const ORIGIN = { x: 0, y: 0, scale: 1 };
 /** How far the map may be zoomed out: a whole space's roots fit in the window before the nodes are unreadable. */
 const MIN_SCALE = 0.2;
-/** The least a map is shrunk to when it opens: its 12 px names stay readable, and what does not fit is reached by panning. */
-const LEGIBLE = 0.9;
+/** The least «Todo» and «Un capítulo» are shrunk to when they open: names stay about 11 px, and the rest is reached by panning. */
+const FIT_MIN = OPEN_SCALE;
 /** The air kept between the nodes and the edges of the map, and around the panels that float over it. */
 const MARGIN = 24;
 /** The legend and the zoom have their own band under the map, so the room below the drawing is only its margin. */
@@ -159,6 +159,13 @@ export class WorkMap {
     const centre = this.mode() === 'around' ? this.centreId() : null;
     return mapLayout(view, this.filters(), { mode: this.mode(), suggestions: this.suggestions(), centre, room: this.room() });
   });
+  /** What the graph draws: the layout, and the links of the root pointed at that the view leaves out, while its card is open. */
+  protected readonly drawn = computed(() => {
+    const [layout, view, root] = [this.layout(), this.view(), this.selected()];
+    if (!layout || !view || !root || this.mode() === 'around') return layout;
+    const lines = linesOf(view, this.filters(), this.suggestions(), root.node.root.id);
+    return { ...layout, edges: [...layout.edges, ...focusEdges(layout, lines)] };
+  });
   protected readonly chosenEdge = computed(() => this.layout()?.edges.find((placed) => edgeKey(placed.edge) === this.edgeKeyChosen()));
   protected readonly roots = computed(() => (this.view()?.nodes ?? []).map(({ root }) => root));
   protected readonly centre = computed(() => this.roots().find((root) => root.id === this.centreId()) ?? null);
@@ -180,7 +187,7 @@ export class WorkMap {
   });
   /** The kinds of line the drawing holds, so that the legend names only what is drawn. */
   protected readonly looks = computed(() => {
-    const edges = this.layout()?.edges ?? [];
+    const edges = this.drawn()?.edges ?? [];
     return {
       relation: edges.some(({ edge }) => isRelation(edge) && edge.kind !== 'labelled'),
       suggested: edges.some(({ edge }) => edge.kind === 'suggested'),
@@ -321,6 +328,26 @@ export class WorkMap {
     this.linking.set(null);
     this.moreRing.set(null);
     this.edgeKeyChosen.set(edgeKey(placed.edge));
+  }
+
+  /** The lines that start or end at a root, as its card lists them: the same list in every view, each with its label. */
+  protected linesOf(root: PlacedNode): { id: string; with: string; kind: string; name: string }[] {
+    const [view, layout] = [this.view(), this.layout()];
+    if (!view || !layout) return [];
+    const id = root.node.root.id;
+    const nodes = new Map(layout.nodes.map((node) => [node.node.root.id, node]));
+    return linesOf(view, this.filters(), this.suggestions(), id).flatMap((edge) => {
+      const other = nodes.get(edge.from === id ? edge.to : edge.from);
+      if (!other) return [];
+      const kind = edge.label ?? (edge.kind === 'suggested' ? this.copy.lineKinds.suggested : isRelation(edge) ? this.copy.lineNoLabel : this.copy.lineKinds.link);
+      return [{ id: edgeKey(edge), with: other.node.root.name, kind, name: fill(this.copy.lineWith, { name: other.node.root.name, kind }) }];
+    });
+  }
+
+  /** A line chosen from the card of one of its ends, by its key: drawn or not in the view that is open. */
+  protected chooseEdgeById(key: string): void {
+    const placed = placedEdge(this.layout(), this.view(), key);
+    if (placed) this.chooseEdge(placed);
   }
 
   protected closeEdge(): void {
@@ -467,8 +494,8 @@ export class WorkMap {
     const frame = map.getBoundingClientRect();
     const panels = [...root.querySelectorAll('.legend, .zoom')].map((panel) => panel.getBoundingClientRect());
     const room = roomOf(frame, panels);
-    const whole = boundsOf(nodes);
-    const crowded = this.mode() !== 'around' && Math.min(room.width / whole.width, room.height / whole.height) < LEGIBLE;
+    const whole = withLines(boundsOf(nodes), [...(graph.querySelectorAll<SVGPathElement>('svg path[data-from]'))]);
+    const crowded = this.mode() !== 'around' && Math.min(room.width / whole.width, room.height / whole.height) < FIT_MIN;
     this.camera.set(cameraFor(whole, frame, room, { half: { width: graph.offsetWidth / 2, height: graph.offsetHeight / 2 }, crowded }));
   }
 
@@ -502,6 +529,16 @@ export class WorkMap {
   }
 }
 
+/** The line with this key as the panel takes it: the one drawn, or one the view does not draw, between the roots it does. */
+function placedEdge(layout: MapLayout | null, view: MapView | null, key: string): PlacedEdge | undefined {
+  const drawn = layout?.edges.find((placed) => edgeKey(placed.edge) === key);
+  if (drawn) return drawn;
+  const edge = view?.edges.find((item) => edgeKey(item) === key);
+  const find = (id: string | undefined): PlacedNode | undefined => layout?.nodes.find((node) => node.node.root.id === id);
+  const [from, to] = [find(edge?.from), find(edge?.to)];
+  return edge && from && to ? { edge, from, to, x: 0, y: 0, id: key, d: '' } : undefined;
+}
+
 /** The work's first character in the lateral's order (by its own order, then by name): where a map opens by itself. */
 function firstCharacter(view: MapView): string | null {
   const people = new Set(view.types.filter((kind) => kind.relationMember).map((kind) => kind.id));
@@ -527,13 +564,21 @@ type Room = ReturnType<typeof roomOf>;
 function cameraFor(box: Bounds, frame: DOMRect, room: Room, how: { half: { width: number; height: number }; crowded: boolean }): { x: number; y: number; scale: number } {
   const { half, crowded } = how;
   const fits = Math.min(room.width / box.width, room.height / box.height);
-  const scale = fits >= 1 ? 1 : Math.max(crowded ? LEGIBLE : MIN_SCALE, fits);
+  const scale = fits >= 1 ? 1 : Math.max(crowded ? FIT_MIN : MIN_SCALE, fits);
   const [centreX, centreY] = [(box.left + box.right) / 2 - half.width, (box.top + box.bottom) / 2 - half.height];
   const x = room.left + room.width / 2 - frame.width / 2 - scale * centreX;
   const y = crowded
     ? room.top - frame.height / 2 - scale * (box.top - half.height)
     : room.top + room.height / 2 - frame.height / 2 - scale * centreY;
   return { x, y, scale };
+}
+
+/** The box the nodes take widened to the lines that bend past them, so that none leaves the view. */
+function withLines(box: Bounds, lines: readonly SVGPathElement[]): Bounds {
+  const found = lines.map((line) => line.getBBox());
+  const [left, right] = [Math.min(box.left, ...found.map((b) => b.x)), Math.max(box.right, ...found.map((b) => b.x + b.width))];
+  const [top, bottom] = [Math.min(box.top, ...found.map((b) => b.y)), Math.max(box.bottom, ...found.map((b) => b.y + b.height))];
+  return { left, right, top, bottom, width: Math.max(1, right - left), height: Math.max(1, bottom - top) };
 }
 
 /** The box the nodes take, in the graph's own coordinates. */

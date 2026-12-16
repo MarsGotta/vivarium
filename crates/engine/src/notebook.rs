@@ -120,6 +120,10 @@ pub struct NotebookEntry {
     pub retired: bool,
     /// Where it was brought in from, when it was: a file of the author's, as its path says.
     pub origin: Option<String>,
+    /// Who the entry is about, when it says what somebody knows.
+    pub who: Option<String>,
+    /// Until when what it says holds, as the author wrote it.
+    pub until: Option<String>,
     /// Its text.
     pub text: String,
     /// Whether it is a root kept in the decision folder of `roots/`, where it stays.
@@ -202,9 +206,27 @@ pub(crate) fn entry_of(
         state: text_of(&header, &config.state),
         retired: config.retired_states.contains(&state),
         origin: text_of(&header, &keys.notebook.origin),
+        who: text_of(&header, &keys.notebook.who)
+            .or_else(|| told(parts.body, &keys.notebook.told.who)),
+        until: text_of(&header, &keys.notebook.until)
+            .or_else(|| told(parts.body, &keys.notebook.told.until)),
         text: parts.body.trim().to_owned(),
         legacy,
     })
+}
+
+/// What a line of the text says under a bold label, as the bring-in wrote it: «**Quién.** Anya. **Hasta.** el episodio 6.»
+/// gives «Anya» for `Quién`. The file is only read: nothing is written back.
+fn told(body: &str, label: &str) -> Option<String> {
+    let open = format!("**{label}.**");
+    let rest = &body[body.find(&open)? + open.len()..];
+    let end = [rest.find("**"), rest.find("\n\n")]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(rest.len());
+    let said = rest[..end].trim().trim_end_matches('.').trim();
+    (!said.is_empty()).then(|| said.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 fn read_text(work: &Directory, id: &Path) -> Option<String> {
@@ -437,6 +459,44 @@ pub(crate) fn save(
     }
     entry_of(keys, &kind, id, &next, legacy)
         .ok_or_else(|| EngineError::Invalid("the entry cannot be read".to_owned()))
+}
+
+/// The bytes of a note of the notebook as they are saved, when they are the ones the author saw (`base`).
+/// Only a file of the notebook itself goes: a decision kept as a root is deleted as a root.
+pub(crate) fn removal(
+    work: &Directory,
+    keys: &DecisionsConfig,
+    id: &str,
+    base: &str,
+) -> Result<Vec<u8>, EngineError> {
+    kind_of_path(keys, id).ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
+    let bytes = work
+        .read(Path::new(id))
+        .map_err(|_| EngineError::NotFound(id.to_owned()))?;
+    if store::hash(&bytes) != base {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    Ok(bytes)
+}
+
+/// Takes a note out of the notebook: its file goes, over the bytes the author saw, through the store.
+pub(crate) fn delete(
+    store: &mut Store,
+    work: &Directory,
+    keys: &DecisionsConfig,
+    id: &str,
+    base: &str,
+) -> Result<(), EngineError> {
+    let bytes = removal(work, keys, id, base)?;
+    let change = store::Change {
+        path: PathBuf::from(id),
+        before: Some(bytes),
+        after: None,
+        permissions: None,
+    };
+    store
+        .reorder(work, &[change])
+        .map_err(crate::engine::refused)
 }
 
 fn is_legacy(work: &Directory, keys: &DecisionsConfig, id: &str) -> bool {

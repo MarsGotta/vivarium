@@ -529,6 +529,8 @@ impl Work {
                 .join(".vivarium")
                 .join(store::review::MENTION_DISMISSALS),
         );
+        // The aliases the author kept in Salud decide which aliases count.
+        paths.push(self.directory.path().join(crate::index::KEPT_ALIASES));
         paths.sort_unstable();
         Ok(paths
             .into_iter()

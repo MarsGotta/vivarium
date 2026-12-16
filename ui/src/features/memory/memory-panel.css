@@ -39,5 +39,6 @@
 }
 
 :host(.in-settings) .title {
-  font-size: var(--vv-text-lg);
+  font-size: var(--vv-text-section);
+  line-height: 28px;
 }

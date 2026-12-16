@@ -4,7 +4,7 @@
 //
 // Where the check's result is read: the shown text of the right-hand panel (every shown <aside>: the
 // design draws the check panel as an <aside> too) and the underlines drawn in the editor's text. The
-// brief decides how a slip is marked: the canvas's wavy underline (.vv-spell), on the screen only.
+// brief decides how a slip is marked: a leaf highlight (.vv-norm, PropComprobar), on the screen only.
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,7 +26,7 @@ export const COPY = {
   // T28 of the third design review: the row is labelled «Norma», with «en orden» at its right.
   clean: 'Norma',
   stale: 'La parte ha cambiado desde la comprobación. Vuelve a comprobarla.',
-  three: '3 avisos de norma: 2 rayas, 1 comillas',
+  three: 'Norma: 2 guiones en vez de raya, 1 comillas rectas',
   fix3: 'Arreglar los 3',
   step: 'Sin IA',
   done: 'Hecho',
@@ -166,7 +166,8 @@ export function normHelpers() {
         for (const el of [block, ...block.querySelectorAll('*')]) {
           if (el.hasAttribute('data-spelling')) continue;
           const cs = getComputedStyle(el);
-          if (!/underline/.test(cs.textDecorationLine)) continue;
+          // A norm slip is a leaf highlight (PropComprobar), with no underline of the spelling's.
+          if (!el.classList.contains('vv-norm')) continue;
           const inside = document.createRange();
           inside.selectNodeContents(el);
           const text = inside.toString();
@@ -175,7 +176,7 @@ export function normHelpers() {
           before.setStart(block, 0);
           before.setEnd(inside.startContainer, inside.startOffset);
           const start = before.toString().length;
-          marks.push({ start, end: start + text.length, text: text.replace(/ /g, ' '), wavy: cs.textDecorationStyle === 'wavy' });
+          marks.push({ start, end: start + text.length, text: text.replace(/ /g, ' '), leaf: cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && !/underline/.test(cs.textDecorationLine) });
         }
         out.push({ text: whole.toString().replace(/ /g, ' '), marks });
       }
@@ -270,7 +271,7 @@ export const panelWords = async (browser) => (await norm(browser, 'panelWords'))
 export const panelControls = async (browser) => (await norm(browser, 'panelControls')) ?? [];
 
 /** The panel's result line: the count of norm warnings, the clean line, or the stale line. */
-export const resultLineOf = (words) => words.find((w) => /^\d+ avisos? de norma\b|^Norma$|^La parte ha cambiado desde la comprobación/.test(w)) ?? null;
+export const resultLineOf = (words) => words.find((w) => /^Norma: |^Norma$|^La parte ha cambiado desde la comprobación/.test(w)) ?? null;
 
 /** Waits until the panel shows a result line (any) and returns it with the panel's words. */
 export async function waitForResult(browser, { timeout = 15_000, interval = 100 } = {}) {
@@ -337,7 +338,7 @@ export function assertMarks(blocks, expected, what) {
   blocks.forEach((block, index) => {
     const slips = holding.get(index) ?? [];
     for (const mark of block.marks) {
-      if (!mark.wavy) problems.push(`the mark ${JSON.stringify(mark.text)} is an underline that is not the canvas's wavy one`);
+      if (!mark.leaf) problems.push(`the mark ${JSON.stringify(mark.text)} is not a leaf highlight without an underline`);
       const inside = slips.some((s) => mark.start >= s.absAllowed[0] && mark.end <= s.absAllowed[1]);
       if (!inside) {
         problems.push(

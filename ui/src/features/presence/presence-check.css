@@ -38,3 +38,9 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* An AI action with no AI looks unavailable by its ink alone, the third ink, as the bar's «Revisar» does (E05). */
+ki-button.unavailable {
+  --ki-button-quaternary-neutral-rest-fg: var(--vv-ink-3);
+  --ki-button-quaternary-neutral-hover-fg: var(--vv-ink-3);
+}

@@ -14,7 +14,8 @@ import { RootStore } from '../../state/root.store';
 })
 export class RootFill {
   protected readonly roots = inject(RootStore);
-  private readonly connections = inject(ConnectionsStore);
+  protected readonly connections = inject(ConnectionsStore);
+  protected readonly aiTag = es.branchMenu.noAi;
   protected readonly copy = es.roots;
   protected readonly step = computed(() => this.roots.fillState().step);
   protected readonly canFill = computed(() => this.connections.available() && this.roots.name().trim().length > 0 && !this.roots.busy());

@@ -8,9 +8,9 @@ use crate::{
 use tauri::{AppHandle, State};
 use vivarium_engine::{
     AddOption, AddedBranch, BlockEdit, BranchMove, BranchView, CommentAction, CommentCard,
-    CommentEditState, CommentReceipt, Engine, MovedBranch, NamedOutcome, PlannedReceipt,
-    PracticeGuide, Preparation, Resume, SaveReceipt, SpaceDocument, SpaceDocumentView, TreeEdit,
-    TypeInfo, VersionList, VersionText, WorkTypes, WorkView,
+    CommentEditState, CommentReceipt, DeletedFile, Engine, MovedBranch, NamedOutcome,
+    PlannedReceipt, PracticeGuide, Preparation, Resume, SaveReceipt, SpaceDocument,
+    SpaceDocumentView, TreeEdit, TypeInfo, VersionList, VersionText, WorkTypes, WorkView,
 };
 
 area! {
@@ -35,6 +35,8 @@ area! {
     archive_branch,
     delete_branch,
     restore_branch,
+    deleted_files,
+    restore_deleted,
     branch_preparation,
     confirm_close,
     branch_versions,
@@ -303,6 +305,22 @@ async fn restore_branch(
         engine.restore_branch(&work_id, &branch_id)
     })
     .await
+}
+
+/// The branches and roots the author deleted, which the version history can give back. Nothing is written.
+#[tauri::command]
+async fn deleted_files(engine: State<'_, Engine>, work_id: String) -> Reply<Vec<DeletedFile>> {
+    blocking(&engine, move |engine| engine.deleted_files(&work_id)).await
+}
+
+/// Brings a deleted branch or root back to its old path, as a new file.
+#[tauri::command]
+async fn restore_deleted(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+) -> Reply<TreeEdit> {
+    blocking(&engine, move |engine| engine.restore_deleted(&work_id, &id)).await
 }
 
 #[tauri::command]

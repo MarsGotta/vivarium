@@ -116,8 +116,10 @@ function publishableItems(
   // Approved text is locked: nothing is drafted into it, though it can still be reviewed and published.
   const locked = node.status === 'approved' || node.status === 'scheduled';
   const items: BranchMenuItem[] = [];
-  if (!published && !locked) items.push(item('draft', copy.draft, { blocked: needsAi, hint, separated: true }));
-  if (ai.lenses) items.push(item('review', copy.review, { blocked: needsAi, hint, separated: published || locked }));
+  // MenusEscribir draws «Pedir borrador» on every part: on protected text it is there, greyed, saying why.
+  if (published || locked) items.push(item('draft', copy.draft, { blocked: copy.draftProtected, hint, separated: true }));
+  else items.push(item('draft', copy.draft, { blocked: needsAi, hint, separated: true }));
+  if (ai.lenses) items.push(item('review', copy.review, { blocked: needsAi, hint }));
   if (!published) items.push(item('publish', fill(copy.publish, { published: agree(es.status.published, node.level.gender) })));
   items.push(item('outputs', copy.outputs, { separated: published && !ai.lenses }));
   return items;

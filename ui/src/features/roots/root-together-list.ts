@@ -1,15 +1,15 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { KiButton } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { RelationScenes, TogetherPart, TogetherScene } from '../../engine/bindings';
 import { asideOf, saidIdOf, sceneLabelOf, sceneNameOf, whysOf } from '../../rules/together';
-import { type SaidChoice, TogetherSaid } from './root-said';
+import { type SaidChoice, SceneDetail } from './root-scene-detail';
 
-/** Every scene where the two are together, part by part, each with its menu to say who is in it: the detail of the page. */
+/** Every scene where the two are together, part by part, each with its detail to say who is in it: the full list behind the page. */
 @Component({
   selector: 'vv-together-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, TogetherSaid],
+  imports: [KiButton, KiIcon, KiIconButton, SceneDetail],
   template: `
     <div class="together-list">
       @for (part of data().parts; track part.branchId) {
@@ -24,9 +24,14 @@ import { type SaidChoice, TogetherSaid } from './root-said';
                 </span>
                 <span class="together-said">
                   @if (scene.setAside) { <span class="vv-meta">{{ aside(scene) }}</span> }
-                  <vv-together-said [scene]="scene" [members]="data().members" [anchor]="anchor(part, scene)" (chosen)="said.emit({ part, scene, choice: $event })" />
+                  <ki-icon-button [id]="anchor(part, scene)" variant="quaternary" size="xs" class="scene-detail-toggle" [label]="copy.detail" [attr.aria-expanded]="shown() === anchor(part, scene)" (click)="toggle(anchor(part, scene))">
+                    <ki-icon [name]="shown() === anchor(part, scene) ? 'chevron-up' : 'chevron-down'" />
+                  </ki-icon-button>
                 </span>
               </span>
+              @if (shown() === anchor(part, scene)) {
+                <vv-scene-detail [part]="part" [scene]="scene" [members]="data().members" (chosen)="said.emit({ part, scene, choice: $event })" (opened)="opened.emit(scene)" />
+              }
             }
           </span>
         </div>
@@ -39,22 +44,28 @@ export class TogetherList {
   readonly data = input.required<RelationScenes>();
   readonly opened = output<TogetherScene>();
   readonly said = output<{ part: TogetherPart; scene: TogetherScene; choice: SaidChoice }>();
-  private readonly words = es.together;
+  protected readonly copy = es.together;
+  /** The scene whose detail is open. */
+  protected readonly shown = signal<string | null>(null);
+
+  protected toggle(key: string): void {
+    this.shown.update((now) => (now === key ? null : key));
+  }
 
   protected label(scene: TogetherScene): string {
-    return sceneLabelOf(scene, this.words);
+    return sceneLabelOf(scene, this.copy);
   }
 
   protected name(part: TogetherPart, scene: TogetherScene): string {
-    return sceneNameOf(part, scene, this.words);
+    return sceneNameOf(part, scene, this.copy);
   }
 
   protected why(scene: TogetherScene): string {
-    return whysOf(this.data().members, scene, this.words);
+    return whysOf(this.data().members, scene, this.copy);
   }
 
   protected aside(scene: TogetherScene): string {
-    return asideOf(this.data().members, scene, this.words);
+    return asideOf(this.data().members, scene, this.copy);
   }
 
   protected anchor(part: TogetherPart, scene: TogetherScene): string {

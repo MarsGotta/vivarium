@@ -30,20 +30,7 @@
       </ul>
     }
     @if (notes().length) {
-      <section class="notes">
-        <h2>{{ copy.notesTitle }}</h2>
-        <p class="vv-meta">{{ copy.notesHelp }}</p>
-        <ul class="note-list" [attr.aria-label]="copy.notesTitle">
-          @for (note of notes(); track note.id) {
-            <li>
-              <span class="note-title">{{ note.title }}</span>
-              @if (note.phrases.length) {
-                <ki-button variant="quaternary" size="xs" (click)="openNote(note)">{{ copy.retiredPhrases }}</ki-button>
-              }
-            </li>
-          }
-        </ul>
-      </section>
+      <vv-knowledge-notes [workId]="workId()" [notes]="notes()" (removed)="view.reload()" />
     }
   </div>
 </main>

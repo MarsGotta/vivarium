@@ -120,3 +120,68 @@ pub(crate) fn last_saved(root: &Path, file: &Path) -> Option<Saved> {
         bytes,
     })
 }
+
+/// A file a version removed from the space, and the version that removed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Removed {
+    /// The file's path from the space's root.
+    pub(crate) path: String,
+    /// The version that removed it.
+    pub(crate) version: String,
+    /// When that version was made, in seconds since 1970.
+    pub(crate) committed: u32,
+}
+
+/// The files under `folder` that a version removed and the newest version does not hold, newest
+/// removal first and each path once. A move is not a removal, and a file that a later version brought
+/// back is not listed. None when the space is no git repository or git refused.
+pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
+    let held = Git::new(root).read(&["ls-tree", "-r", "--name-only", "-z", "HEAD"], &[folder])?;
+    let held = String::from_utf8_lossy(&held);
+    let held: std::collections::HashSet<&str> = held.split('\0').collect();
+    let listing = Git::new(root).read(
+        &[
+            "log",
+            "--no-show-signature",
+            "--diff-filter=D",
+            "-M",
+            "--name-only",
+            "-z",
+            "--format=%x01%H%x00%ct",
+        ],
+        &[folder],
+    )?;
+    let listing = String::from_utf8_lossy(&listing);
+    let mut found: Vec<Removed> = Vec::new();
+    for record in listing.split('\u{1}').skip(1) {
+        let mut fields = record.splitn(3, '\0');
+        let (Some(version), Some(committed), Some(files)) =
+            (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        let Ok(committed) = committed.parse::<u32>() else {
+            continue;
+        };
+        for path in files
+            .split('\0')
+            .map(str::trim)
+            .filter(|file| !file.is_empty())
+        {
+            if !held.contains(path) && found.iter().all(|seen| seen.path != path) {
+                found.push(Removed {
+                    path: path.to_owned(),
+                    version: version.to_owned(),
+                    committed,
+                });
+            }
+        }
+    }
+    Some(found)
+}
+
+/// The file as the version before its removal saved it.
+pub(crate) fn before_removal(root: &Path, removed: &Removed) -> Option<Vec<u8>> {
+    let blob = format!("{}^:./{}", removed.version, removed.path);
+    Git::new(root).read(&["cat-file", "blob", blob.as_str()], &[])
+}

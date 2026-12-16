@@ -7,7 +7,7 @@ use super::{Engine, lock};
 use crate::error::EngineError;
 use crate::notebook::{self, NotebookEdit, NotebookEntry};
 use crate::roots;
-use crate::store::{self, Directory};
+use crate::store::{self, Directory, Moment, Outcome};
 use crate::tree;
 
 /// The word a list of who knows a thing gives for «from the start»: it names no part, so it is left out and
@@ -177,6 +177,65 @@ impl Engine {
         let work = Directory::open(&path)?;
         let _files = store::review::lock_at(&work)?;
         notebook::create(&mut state.store, &work, &config, kind, title, day, about)
+    }
+
+    /// Takes an old note out of the notebook: its file goes and a copy stays in the versions, the way a
+    /// root's does. What it was saved as is put in a version first, and the removal is a version of its own.
+    ///
+    /// # Errors
+    /// If the note changed since the author saw it, is not a file of the notebook, the space keeps no
+    /// versions, or the store cannot complete it. Nothing is removed then.
+    pub fn delete_notebook_entry(
+        &self,
+        work_id: &str,
+        id: &str,
+        base: &str,
+    ) -> Result<(), EngineError> {
+        self.keep_note_copy(work_id, id, base)?;
+        let mut state = lock(&self.state);
+        let path = state.work(work_id)?;
+        let config = self.notebook_config(&path)?;
+        let work = Directory::open(&path)?;
+        let files = store::review::lock_at(&work)?;
+        notebook::delete(&mut state.store, &work, &config, id, base)?;
+        drop(files);
+        drop(state);
+        self.version(Moment::Now);
+        Ok(())
+    }
+
+    fn notebook_config(
+        &self,
+        work: &std::path::Path,
+    ) -> Result<crate::kit::DecisionsConfig, EngineError> {
+        crate::kit::decisions(self.kit_for(work))
+            .ok_or_else(|| EngineError::Invalid("this kit has no notebook".to_owned()))
+    }
+
+    /// Puts the note, as it is saved, in a version before it is removed.
+    fn keep_note_copy(&self, work_id: &str, id: &str, base: &str) -> Result<(), EngineError> {
+        {
+            let mut state = lock(&self.state);
+            let path = state.work(work_id)?;
+            let config = self.notebook_config(&path)?;
+            let work = Directory::open(&path)?;
+            let _files = store::review::lock_at(&work)?;
+            let bytes = notebook::removal(&work, &config, id, base)?;
+            if !store::keeps(state.root()?) {
+                return Err(EngineError::Invalid(
+                    "this space keeps no versions, so nothing is deleted".to_owned(),
+                ));
+            }
+            state
+                .store
+                .keep_copies(&work, &[(std::path::PathBuf::from(id), bytes)]);
+        }
+        match self.version(Moment::Now) {
+            Outcome::Failed => Err(EngineError::SaveFailed(
+                "a copy could not be put in the history".to_owned(),
+            )),
+            _ => Ok(()),
+        }
     }
 
     /// Saves the author's changes to an entry, when its file is still the one they saw.

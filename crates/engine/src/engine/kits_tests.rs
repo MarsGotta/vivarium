@@ -178,6 +178,22 @@ fn the_texto_breve_has_texts_with_scenes_and_optional_sections() -> Test {
 }
 
 #[test]
+fn the_novel_gathers_threads_and_arcs_under_one_heading_of_the_navigator_and_the_others_stand_alone()
+-> Test {
+    let data = crate::kit::kit_data("long-form-narrative").ok_or("no long-form kit")?;
+    let heading = |id: &str| {
+        data.root_types
+            .iter()
+            .find(|kind| kind.id == id)
+            .and_then(|kind| kind.navigator_group.as_deref())
+    };
+    assert_eq!(heading("Thread"), Some("Hilos y arcos"));
+    assert_eq!(heading("Arc"), Some("Hilos y arcos"));
+    assert_eq!(heading("Character"), None);
+    Ok(())
+}
+
+#[test]
 fn the_texto_breve_keeps_the_roots_and_the_lenses_of_a_short_text() -> Test {
     let data = crate::kit::kit_data("short-prose").ok_or("no short-prose kit")?;
     assert_eq!(
@@ -595,4 +611,50 @@ fn the_agents_read_a_short_text_work_without_a_panic_or_an_empty_answer() -> Tes
     engine.open_work(&id)?;
     let file = engine.add_branch(&id, None, Some("texto"))?.id;
     assert_agents_read_calmly(&engine, &id, &file)
+}
+
+const SLIP_HEAD: &str =
+    "---\ntype: Branch\nx-vivarium-level: texto\nstatus: draft\ntitle: Nada\n---\n\n";
+const SLIP_BODY: &str = "Nora dijo \"vamos\" y se fue.\n\nLuego pensó \"nunca\" otra vez.\n";
+
+/// A short text with two slips of the norm, open, and its path.
+fn two_slips() -> Result<(tempfile::TempDir, Engine, String, String), Box<dyn Error>> {
+    let (dir, engine, id) = created("short-prose", "single", "Nada", &[("Character", "Nora")])?;
+    engine.open_work(&id)?;
+    let file = engine.add_branch(&id, None, Some("texto"))?.id;
+    fs::write(
+        dir.path().join(&id).join(&file),
+        format!("{SLIP_HEAD}{SLIP_BODY}"),
+    )?;
+    engine.open_work(&id)?;
+    engine.open_branch(&id, &file)?;
+    Ok((dir, engine, id, file))
+}
+
+#[test]
+fn fixing_one_norm_slip_leaves_the_others_as_the_author_wrote_them() -> Test {
+    let (dir, engine, id, file) = two_slips()?;
+    let report = engine.check_norm(&id, &file, "2026-12-12")?;
+    assert_eq!(report.slips.len(), 2, "{:?}", report.slips);
+    engine.fix_norm(&id, &file, &report.revision, None, Some(1))?;
+    let written = fs::read_to_string(dir.path().join(&id).join(&file))?;
+    let expected = SLIP_BODY.replace("\"nunca\"", "«nunca»");
+    assert_eq!(written, format!("{SLIP_HEAD}{expected}"));
+    Ok(())
+}
+
+#[test]
+fn the_slip_left_is_still_fixed_by_the_fix_of_them_all() -> Test {
+    let (dir, engine, id, file) = two_slips()?;
+    let first = engine.check_norm(&id, &file, "2026-12-12")?;
+    engine.fix_norm(&id, &file, &first.revision, None, Some(1))?;
+    let again = engine.check_norm(&id, &file, "2026-12-12")?;
+    assert_eq!(again.slips.len(), 1);
+    engine.fix_norm(&id, &file, &again.revision, None, None)?;
+    let written = fs::read_to_string(dir.path().join(&id).join(&file))?;
+    let all = SLIP_BODY
+        .replace("\"nunca\"", "«nunca»")
+        .replace("\"vamos\"", "«vamos»");
+    assert_eq!(written, format!("{SLIP_HEAD}{all}"));
+    Ok(())
 }

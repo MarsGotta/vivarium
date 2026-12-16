@@ -14,6 +14,11 @@ const EVENT_STEP = 156;
 const PART_STEP = 116;
 /** The least room a part and an event get when the window is narrower than the whole telling: their words are cut, never the row. */
 const PART_MIN = 72;
+/**
+ * What a part takes when the telling is too long to give each its words (PropCronologia's short axis): a pill 14 px wide and its air,
+ * named in its title, so that 60 parts and more fit the centre without scrolling sideways.
+ */
+const PART_COMPACT = 17;
 const EVENT_MIN = 96;
 const NARROWEST = 720;
 
@@ -73,6 +78,8 @@ export interface TimelineLayout {
   /** The room each part and each event has on its axis. */
   readonly partStep: number;
   readonly eventStep: number;
+  /** The parts are short pills with no words (named in their titles): the telling is too long to name each. */
+  readonly compact: boolean;
   readonly lanes: SceneLane[];
   /** The scenes of the parts, in lanes under them; none when no part has scenes worth drawing. */
   readonly scenes: PlacedScene[];
@@ -102,33 +109,36 @@ function fitted(count: number, step: number, floor: number, room: number): numbe
 }
 
 /** The room each axis gets, and the width of the drawing inside its margins. */
-function axes(view: Timeline, available: number): { partStep: number; eventStep: number; inner: number } {
+function axes(view: Timeline, available: number): { partStep: number; eventStep: number; inner: number; compact: boolean } {
   const room = available > 0 ? Math.max(1, available - 2 * PAD) : Number.POSITIVE_INFINITY;
-  const partStep = fitted(view.parts.length, PART_STEP, PART_MIN, room);
+  const compact = view.parts.length * PART_MIN > room;
+  const partStep = fitted(view.parts.length, PART_STEP, compact ? PART_COMPACT : PART_MIN, room);
   const eventStep = fitted(view.events.length, EVENT_STEP, EVENT_MIN, room);
   const inner = Math.max(Math.min(NARROWEST, room), view.events.length * eventStep, view.parts.length * partStep);
-  return { partStep, eventStep, inner };
+  return { partStep, eventStep, inner, compact };
+}
+
+/** The line that runs down from each event to every part that tells it. */
+function linksOf(view: Timeline, events: readonly PlacedEvent[], partsX: readonly number[]): Link[] {
+  const middle = (EVENT_Y + 28 + PART_Y - 22) / 2;
+  return events.flatMap(({ event, x }) =>
+    event.toldIn.map((at) => ({
+      id: `${event.root.id}>${view.parts[at].id}`,
+      event: event.root.id,
+      part: view.parts[at].id,
+      path: `M ${x} ${EVENT_Y + 28} C ${x} ${middle}, ${partsX[at]} ${middle}, ${partsX[at]} ${PART_Y - 22}`,
+    })),
+  );
 }
 
 /** `available` is the width of the drawing's window: the rows narrow to fit it before they would run past its right edge. */
 export function timelineLayout(view: Timeline, available = 0): TimelineLayout {
-  const { partStep, eventStep, inner } = axes(view, available);
+  const { partStep, eventStep, inner, compact } = axes(view, available);
   const width = inner + 2 * PAD;
   const eventsX = spread(view.events.length, PAD, inner);
   const partsX = spread(view.parts.length, PAD, inner);
   const [events, parts] = [view.events.map((event, index) => ({ event, x: eventsX[index] })), view.parts.map((part, index) => ({ part, x: partsX[index] }))];
-  const links = events.flatMap(({ event, x }) =>
-    event.toldIn.map((at) => {
-      const to = partsX[at];
-      const middle = (EVENT_Y + 28 + PART_Y - 22) / 2;
-      return {
-        id: `${event.root.id}>${view.parts[at].id}`,
-        event: event.root.id,
-        part: view.parts[at].id,
-        path: `M ${x} ${EVENT_Y + 28} C ${x} ${middle}, ${to} ${middle}, ${to} ${PART_Y - 22}`,
-      };
-    }),
-  );
+  const links = linksOf(view, events, partsX);
   const lanes = sceneLanes(view, partsX);
   const rows = lanes.reduce((most, lane) => Math.max(most, lane.row + 1), 0);
   const threadsY = rows > 0 ? SCENES_Y + rows * SCENE_STEP + 72 : THREADS_Y;
@@ -143,6 +153,7 @@ export function timelineLayout(view: Timeline, available = 0): TimelineLayout {
   return {
     partStep,
     eventStep,
+    compact,
     width,
     // The last thread's bar and a little air, and no empty band above the scrollbar (fix pass T6).
     height: threadsY + Math.max(placed.length - 1, 0) * THREAD_STEP + 48,

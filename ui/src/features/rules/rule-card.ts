@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { PreferenceCard } from '../../engine/bindings';
+import { shortDayYear } from '../../rules/dates';
 import { RulesStore } from '../../state/rules.store';
 
 /** One of the author's rules: what it says, its before and after, and where it comes from. */
@@ -37,10 +38,10 @@ export class RuleCard {
   protected readonly copy = es.preferences;
   protected readonly common = es.rules;
 
-  /** «Desde el 2026-12-09 · 2 correcciones · Cierre de la parte 2». */
+  /** «Desde el 9 dic 2026 · 2 correcciones · Cierre de la parte 2»: the day in short Spanish, the file keeps `2026-12-09`. */
   protected readonly since = computed(() => {
     const { item } = { item: this.item() };
     const times = item.times === 1 ? this.copy.oneTime : fill(this.copy.times, { n: String(item.times) });
-    return [item.since ? fill(this.copy.since, { date: item.since }) : '', times, item.origin].filter(Boolean).join(' · ');
+    return [item.since ? fill(this.copy.since, { date: shortDayYear(item.since) }) : '', times, item.origin].filter(Boolean).join(' · ');
   });
 }

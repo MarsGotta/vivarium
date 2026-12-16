@@ -15,6 +15,20 @@ function measureSystem() {
   return { paper: style.backgroundColor };
 }
 
+function measureSearch() {
+  const input = document.querySelector('vv-canon-finder ki-input').shadowRoot.querySelector('input');
+  const count = document.querySelector('vv-canon-finder .count');
+  const rect = (element) => element.getBoundingClientRect();
+  const rule = document.querySelector('vv-canon-reader .row');
+  return {
+    placeholder: input.placeholder, ink: getComputedStyle(input, '::placeholder').color, count: getComputedStyle(count).color,
+    fieldEnd: Math.round(rect(document.querySelector('vv-canon-finder ki-input')).right), ruleEnd: Math.round(rect(rule).right),
+  };
+}
+
+const channels = (color) => color.match(/[\d.]+/g).slice(0, 3).map(Number);
+const luminance = (color) => channels(color).reduce((sum, value, at) => sum + value * [0.2126, 0.7152, 0.0722][at], 0);
+
 function measureType() {
   const own = (element) => getComputedStyle(element);
   const said = own(document.querySelector('vv-canon-reader .said'));
@@ -47,6 +61,11 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         assert.equal(type.saidFont, type.whoFont, 'what is said and who says it share the interface face');
         assert.equal(type.saidSize, '14px');
         assert.equal(type.whoTransform, 'none', 'who speaks is no longer in capitals');
+        // T30 (polish 5): the field asks in one «…», in an ink quieter than the count beside it, and the rules end where it ends.
+        const search = await browser.execute(measureSearch);
+        assert.equal(search.placeholder, 'Qué dice…', 'one ellipsis character, never three dots');
+        assert.ok(Math.abs(luminance(search.ink) - luminance(app.paper)) < Math.abs(luminance(search.count) - luminance(app.paper)), `the placeholder (${search.ink}) is quieter than the count (${search.count}), so it never reads as typed text`);
+        assert.equal(search.ruleEnd, search.fieldEnd, 'the rules of the lines end where the field ends');
         await checkContrast(browser, 'Canon', ['La noche de las luces', 'Documentos', 'Te dejé la llave en el muelle.', 'Episodio 1', 'Importar transcripción']);
       }, { appearance });
     } finally {

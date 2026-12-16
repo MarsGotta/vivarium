@@ -30,4 +30,14 @@ export class SkillsStore {
     }
     this.refresh();
   }
+
+  async hide(name: string, hidden: boolean): Promise<void> {
+    this.refusal.set(false);
+    try {
+      await this.engine.setSkillHidden(name, hidden);
+    } catch {
+      this.refusal.set(true);
+    }
+    this.refresh();
+  }
 }

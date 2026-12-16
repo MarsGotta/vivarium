@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, resource, signal } from '@angular/core';
-import { KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angular';
+import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { EdgeOrigin, MapEdge, MapEdgeKind, RelationScenes, RootSummary, RootType } from '../../engine/bindings';
 import { initials, sceneTally } from '../../rules/connections';
@@ -30,12 +30,12 @@ const MATCHES: Record<MapEdgeKind, (origin: EdgeOrigin, edge: MapEdge) => boolea
 /**
  * What the author sees when she presses a line of the map (PropMapa «Detalle de la línea»): its two ends, its label on the
  * map, the scenes the two share, the last one and its state, the way to the relation and to change an end; archiving and
- * deleting wait in «⋯».
+ * deleting are two quiet buttons at its foot (PropMapa draws no «⋯» in the header: fix pass T30).
  */
 @Component({
   selector: 'vv-map-edge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem, MapEdgeOrigin],
+  imports: [KiButton, KiIcon, KiIconButton, MapEdgeOrigin],
   templateUrl: './edge-panel.html',
   styleUrl: './edge-panel.css',
 })
@@ -73,7 +73,7 @@ export class MapEdgePanel {
     },
     loader: ({ params }) => this.engine.relationScenes(params.work, params.root),
   });
-  /** The reason the line is drawn when it is a relationship: its file, its label, and the archive and delete in «⋯». */
+  /** The reason the line is drawn when it is a relationship: its file, its label, and the archive and delete at its foot. */
   protected readonly relationOrigin = computed(() => this.origins().find((origin) => origin.kind === 'relationship'));
   /** The two ends as the board marks them, by their initials, joined in moss; what is not a person is drawn quieter. */
   protected readonly endMarks = computed(() => {
@@ -162,13 +162,6 @@ export class MapEdgePanel {
     const chapter = nodes.find((item) => item.id === node?.parentId);
     const location = node ? partName({ label: node.label, groupLabel: chapter?.label ?? null }) : last.location;
     return fill(this.copy.lastValue, { location, state: node?.status === 'published' ? this.copy.published : this.copy.draft });
-  }
-
-  /** «⋯»: archive the relationship, or ask before deleting it. */
-  protected chooseAction(event: Event, origin: EdgeOrigin): void {
-    const value = (event as CustomEvent<{ value: string }>).detail.value;
-    if (value === 'archive') void this.archive(origin);
-    else if (value === 'delete') this.askDelete(origin);
   }
 
   protected labelValue(origin: EdgeOrigin): string {

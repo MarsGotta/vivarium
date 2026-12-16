@@ -68,8 +68,9 @@ const SKIPPED: [&str; 3] = ["archive", "node_modules", "target"];
 /// social-media and brand files keep their own folders, and Vivarium does not touch them.
 const OUTSIDE: [&str; 2] = ["redes", "marca"];
 
-/// The folder of the space the versions made for reading are kept in, which is not looked at.
-const VERSIONS: [&str; 2] = ["output", "versiones"];
+/// The folder at the top of the space where the app puts what it exports (the versions made for
+/// reading, what is made to paste in Wattpad): it is not looked at.
+const OUTPUT: &str = "output";
 
 /// Everything the check learns about the space while it runs: which names are in each folder, and
 /// the headings of each file it was asked about.
@@ -176,17 +177,12 @@ fn collect(space: &Directory, folder: &Path, files: &mut Vec<PathBuf>) {
                 files.push(path);
             }
         } else if !SKIPPED.contains(&text)
-            && !is_versions(&path)
+            && !(folder.as_os_str().is_empty() && text == OUTPUT)
             && !(folder.as_os_str().is_empty() && OUTSIDE.contains(&text))
         {
             collect(space, &path, files);
         }
     }
-}
-
-fn is_versions(path: &Path) -> bool {
-    let parts: Vec<_> = path.iter().collect();
-    parts.len() == 2 && parts[0] == VERSIONS[0] && parts[1] == VERSIONS[1]
 }
 
 fn check_file(known: &mut Space<'_>, root: &Path, file: &Path) -> Option<LinkFile> {

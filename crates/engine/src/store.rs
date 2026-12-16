@@ -31,7 +31,7 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::os::fd::{AsFd, BorrowedFd};
-use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -39,7 +39,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Instant, UNIX_EPOCH};
 
 use rustix::fs::{
-    AtFlags, CWD, Mode, OFlags, RenameFlags, linkat, openat, renameat_with, statat, unlinkat,
+    AtFlags, CWD, FileType, Mode, OFlags, RenameFlags, linkat, openat, renameat_with, statat,
+    unlinkat,
 };
 use rustix::io::Errno;
 use sha2::{Digest, Sha256};
@@ -47,7 +48,8 @@ use sha2::{Digest, Sha256};
 pub(crate) use decisions::{Action, Decision, DraftAuthorship};
 pub(crate) use directory::Directory;
 pub(crate) use history::{
-    Authorship, BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, authorship, last_saved,
+    Authorship, BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, Removed, authorship, before_removal,
+    last_saved, removed_under,
 };
 pub(crate) use integrity::ReviewIntegrity;
 pub(crate) use reorder::{Change, recover as recover_branch_move};
@@ -235,6 +237,11 @@ impl Store {
         let aside = move_aside(CWD, path)?;
         match directory::read_file(CWD, &aside) {
             Ok(held) if hash(&held) == base => {
+                after_aside_read(&aside);
+                // A program that kept the file open may have appended since it was read.
+                if still_holds(CWD, &aside, base).is_err() {
+                    return put_back(CWD, path, &aside).and(Err(WriteError::Changed));
+                }
                 unlinkat(CWD, &aside, AtFlags::empty()).map_err(failed)?;
                 self.pending.remove(path);
                 Ok(())
@@ -355,6 +362,10 @@ fn discard_written(dir: BorrowedFd<'_>, path: &Path, base: &str) -> Result<(), W
     still_holds(dir, path, base)?;
     let aside = move_aside(dir, path)?;
     if still_holds(dir, &aside, base).is_ok() {
+        after_aside_read(&aside);
+        if still_holds(dir, &aside, base).is_err() {
+            return put_back(dir, path, &aside).and(Err(WriteError::Changed));
+        }
         unlinkat(dir, &aside, AtFlags::empty()).map_err(failed)
     } else {
         put_back(dir, path, &aside)
@@ -549,6 +560,27 @@ fn can_exchange(dir: BorrowedFd<'_>, path: &Path) -> Result<(), WriteError> {
     swapped.map_err(refused)
 }
 
+#[cfg(test)]
+type AsideHook = Box<dyn FnMut(&Path)>;
+
+#[cfg(test)]
+thread_local! {
+    /// Lets a test act in the moment between reading what was moved aside and acting on it.
+    static ASIDE_READ_HOOK: std::cell::RefCell<Option<AsideHook>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn after_aside_read(aside: &Path) {
+    ASIDE_READ_HOOK.with(|hook| {
+        if let Some(hook) = hook.borrow_mut().as_mut() {
+            hook(aside);
+        }
+    });
+}
+
+#[cfg(not(test))]
+fn after_aside_read(_aside: &Path) {}
+
 const ASIDE_MARKER: &str = ".vivarium-old-";
 
 /// A name beside `path` for the file the save moves aside, one that nothing is using.
@@ -565,49 +597,79 @@ fn aside_name(path: &Path) -> PathBuf {
 struct Backup {
     /// The name the file goes back to.
     target: String,
-    path: PathBuf,
+    /// The name it is under now, in the folder that was being read.
+    name: OsString,
     /// Content modification time, with the backup name breaking ties.
     order: (i64, i64, OsString),
 }
 
 impl Backup {
-    fn of(item: &fs::DirEntry) -> Option<Backup> {
-        let name = item.file_name();
-        let target = name.to_str().and_then(aside_target)?.to_owned();
-        let meta = item.metadata().ok()?;
+    /// Whether an entry of a folder is a backup this module made: an ordinary file, with one name,
+    /// under exactly the name [`aside_name`] gives, never a link and never a folder.
+    fn of(name: &std::ffi::OsStr, stat: &rustix::fs::Stat) -> Option<Backup> {
+        if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile || stat.st_nlink != 1 {
+            return None;
+        }
+        let target = aside_target(name.to_str()?)?.to_owned();
         Some(Backup {
             target,
-            path: item.path(),
-            order: (meta.mtime(), meta.mtime_nsec(), name),
+            name: name.to_owned(),
+            order: (stat.st_mtime, stat.st_mtime_nsec, name.to_owned()),
         })
     }
 }
+
+/// How deep the recovery goes below the work: no real work is nearer this than a loop is.
+const RECOVERY_DEPTH: usize = 64;
 
 /// Restores files left by interrupted saves before the work is scanned: of each name, the backup
 /// with the newest content goes back to that name when nothing is there, and the older ones stay
 /// where they are. Nothing is ever put over a file that is there.
 ///
-/// Only ordinary files under the work are recovered. Of the hidden directories, only the review
-/// and close sidecar folders and known standalone metadata are scanned. Symbolic links and
-/// unreadable folders are skipped.
+/// Only ordinary files under the work are recovered, and only those under the names a save gives
+/// its backups. Every folder is opened from the one above it without following a link, and every move
+/// is made inside the folder that was opened, so a folder that is swapped for a link while the
+/// recovery runs is not entered. Of the hidden directories, only the review and close sidecar
+/// folders and known standalone metadata are scanned. Symbolic links and unreadable folders are
+/// skipped.
 pub(crate) fn restore_interrupted_saves(dir: &Path) {
-    restore_folder(dir);
-    let metadata = dir.join(".vivarium");
-    if is_real_directory(&metadata) {
-        restore_newest_first(standalone_backups(&metadata));
-        for folder in [
-            "leaves",
-            "comment-anchors",
-            "comment-decisions",
-            "conversations",
-            "close",
-        ] {
-            let path = metadata.join(folder);
-            if is_real_directory(&path) {
-                restore_folder(&path);
-            }
+    let Ok(work) = directory::open_directory(CWD, dir) else {
+        return;
+    };
+    restore_folder(&work, 0);
+    let Ok(metadata) = directory::open_directory(work.as_fd(), Path::new(".vivarium")) else {
+        return;
+    };
+    restore_newest_first(&metadata, standalone_backups(&metadata));
+    for folder in [
+        "leaves",
+        "comment-anchors",
+        "comment-decisions",
+        "conversations",
+        "close",
+    ] {
+        if let Ok(folder) = directory::open_directory(metadata.as_fd(), Path::new(folder)) {
+            restore_folder(&folder, 0);
         }
     }
+}
+
+/// The entries of an opened folder with what they are, not following links.
+fn folder_entries(folder: &File) -> Vec<(OsString, rustix::fs::Stat)> {
+    let Ok(entries) = rustix::fs::Dir::read_from(folder) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter_map(|item| {
+            let name = OsString::from(std::ffi::OsStr::from_bytes(item.file_name().to_bytes()));
+            if name == "." || name == ".." {
+                return None;
+            }
+            let stat = statat(folder, Path::new(&name), AtFlags::SYMLINK_NOFOLLOW).ok()?;
+            Some((name, stat))
+        })
+        .collect()
 }
 
 fn restore_space_settings(root: &Directory) {
@@ -615,68 +677,78 @@ fn restore_space_settings(root: &Directory) {
     let (Ok(parent), Some(target)) = (root.parent_of(path, false), path.file_name()) else {
         return;
     };
-    let Ok(entries) = rustix::fs::Dir::read_from(&parent) else {
-        return;
-    };
-    let newest = entries
-        .filter_map(Result::ok)
-        .filter_map(|item| {
-            let name = Path::new(std::ffi::OsStr::from_bytes(item.file_name().to_bytes()));
-            let saved = aside_target(name.to_str()?)?;
-            if Path::new(saved) != Path::new(target) {
-                return None;
-            }
-            let stamp = statat(&parent, name, AtFlags::SYMLINK_NOFOLLOW).ok()?;
-            (rustix::fs::FileType::from_raw_mode(stamp.st_mode)
-                == rustix::fs::FileType::RegularFile)
-                .then(|| (stamp.st_mtime, stamp.st_mtime_nsec, name.to_path_buf()))
-        })
+    let newest = folder_entries(&parent)
+        .iter()
+        .filter_map(|(name, stat)| Backup::of(name, stat))
+        .filter(|backup| Path::new(&backup.target) == Path::new(target))
+        .map(|backup| backup.order)
         .max();
     if let Some((_, _, newest)) = newest {
-        let _ = move_if_absent(parent.as_fd(), &newest, Path::new(target));
+        let _ = move_if_absent(parent.as_fd(), Path::new(&newest), Path::new(target));
     }
 }
 
-fn standalone_backups(dir: &Path) -> Vec<Backup> {
-    fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .filter(|item| item.file_type().is_ok_and(|kind| kind.is_file()))
-        .filter_map(|item| Backup::of(&item))
+fn standalone_backups(folder: &File) -> Vec<Backup> {
+    folder_entries(folder)
+        .iter()
+        .filter_map(|(name, stat)| Backup::of(name, stat))
         .filter(|backup| backup.target == review::MENTION_DISMISSALS)
         .collect()
 }
 
-fn is_real_directory(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
-}
-
-fn restore_folder(dir: &Path) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
+fn restore_folder(folder: &File, depth: usize) {
     let mut backups = Vec::new();
-    for item in entries.filter_map(Result::ok) {
-        let Ok(kind) = item.file_type() else {
-            continue;
-        };
-        if kind.is_dir() {
-            if !item.file_name().as_encoded_bytes().starts_with(b".") {
-                restore_folder(&item.path());
+    for (name, stat) in folder_entries(folder) {
+        if FileType::from_raw_mode(stat.st_mode) == FileType::Directory {
+            let hidden = name.as_encoded_bytes().starts_with(b".");
+            if let (true, Ok(inner)) = (
+                depth < RECOVERY_DEPTH && !hidden,
+                directory::open_directory(folder.as_fd(), Path::new(&name)),
+            ) {
+                restore_folder(&inner, depth + 1);
             }
-        } else if kind.is_file() {
-            backups.extend(Backup::of(&item));
+        } else {
+            drop_second_name(folder, &name, &stat);
+            backups.extend(Backup::of(&name, &stat));
         }
     }
-    restore_newest_first(backups);
+    restore_newest_first(folder, backups);
 }
 
-fn restore_newest_first(mut backups: Vec<Backup>) {
+/// A new file is made by moving its scratch copy to its name; an older version of the store linked
+/// it instead, and a crash between the link and the removal of the scratch name left the file with
+/// two names, which the store will not read. When the scratch name and the file's own name are the
+/// same file, the scratch name goes.
+fn drop_second_name(folder: &File, name: &std::ffi::OsStr, stat: &rustix::fs::Stat) {
+    let Some(target) = name.to_str().and_then(scratch_target) else {
+        return;
+    };
+    if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile || stat.st_nlink != 2 {
+        return;
+    }
+    let same = statat(folder, Path::new(target), AtFlags::SYMLINK_NOFOLLOW)
+        .is_ok_and(|other| (other.st_dev, other.st_ino) == (stat.st_dev, stat.st_ino));
+    if same {
+        let _ = unlinkat(folder, Path::new(name), AtFlags::empty());
+    }
+}
+
+/// The name a scratch copy was made for: `.<name>.vivarium-tmp-<process>-<count>`.
+fn scratch_target(name: &str) -> Option<&str> {
+    let (target, suffix) = name.strip_prefix('.')?.rsplit_once(".vivarium-tmp-")?;
+    let (process, count) = suffix.split_once('-')?;
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    (!target.is_empty() && digits(process) && digits(count)).then_some(target)
+}
+
+fn restore_newest_first(folder: &File, mut backups: Vec<Backup>) {
     backups.sort_unstable_by(|a, b| b.order.cmp(&a.order));
     for backup in backups {
-        let target = backup.path.with_file_name(&backup.target);
-        match move_if_absent(CWD, &backup.path, &target) {
+        match move_if_absent(
+            folder.as_fd(),
+            Path::new(&backup.name),
+            Path::new(&backup.target),
+        ) {
             // The volume decides which spellings refer to the same target.
             Ok(()) | Err(Errno::EXIST) => {}
             // Leave the remaining backups in this folder in place if a newer one could not move.
@@ -685,9 +757,13 @@ fn restore_newest_first(mut backups: Vec<Backup>) {
     }
 }
 
+/// The name a backup goes back to: `.<name>.vivarium-old-<process>-<count>`, with both numbers
+/// plain digits, exactly as [`aside_name`] makes it. Anything else is not the store's.
 fn aside_target(name: &str) -> Option<&str> {
     let (target, suffix) = name.strip_prefix('.')?.rsplit_once(ASIDE_MARKER)?;
-    (!matches!(target, "" | "." | "..") && !suffix.is_empty()).then_some(target)
+    let (process, count) = suffix.split_once('-')?;
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    (!matches!(target, "" | "." | "..") && digits(process) && digits(count)).then_some(target)
 }
 
 /// Replaces the bytes of an existing file atomically, but only if it holds the bytes with hash
@@ -715,7 +791,7 @@ fn write_stamped(
         let stamp = Stamp::of_metadata(&directory::open_file(dir, &temp)?.metadata()?);
         can_exchange(dir, path)?;
         still_holds(dir, path, base)?;
-        replace_aside(dir, path, &temp, base)?;
+        replace_aside(dir, path, &temp, base, &hash(bytes))?;
         Ok(stamp)
     })();
     let _ = unlinkat(dir, &temp, AtFlags::empty());
@@ -728,10 +804,14 @@ fn replace_aside(
     path: &Path,
     temp: &Path,
     base: &str,
+    written: &str,
 ) -> Result<(), WriteError> {
     let aside = move_aside(dir, path)?;
     match directory::read_file(dir, &aside) {
-        Ok(held) if hash(&held) == base => install(dir, path, temp, &aside),
+        Ok(held) if hash(&held) == base => {
+            after_aside_read(&aside);
+            install(dir, path, temp, &aside, (base, written))
+        }
         Ok(_) => put_back(dir, path, &aside).and(Err(WriteError::Changed)),
         Err(error) => put_back(dir, path, &aside).and(Err(WriteError::Io(error))),
     }
@@ -754,20 +834,51 @@ fn move_aside(dir: BorrowedFd<'_>, path: &Path) -> Result<PathBuf, WriteError> {
 }
 
 /// Puts the scratch copy in the place of the file that was moved aside, if nothing is there.
-fn install(dir: BorrowedFd<'_>, path: &Path, temp: &Path, aside: &Path) -> Result<(), WriteError> {
+///
+/// `hashes` are the hash of the bytes that were moved aside and of the ones put in place.
+fn install(
+    dir: BorrowedFd<'_>,
+    path: &Path,
+    temp: &Path,
+    aside: &Path,
+    hashes: (&str, &str),
+) -> Result<(), WriteError> {
     match move_if_absent(dir, temp, path) {
-        Ok(()) => {
-            let _ = unlinkat(dir, aside, AtFlags::empty());
-            Ok(())
-        }
-        // A program made the file again while it was away: its file stays, and what was moved aside,
-        // which holds the base, is not wanted any more.
+        Ok(()) => settle(dir, path, aside, hashes),
+        // A program made the file again while it was away: its file stays, and what was moved aside goes
+        // only if it still holds the base. If yet another program appended to it meanwhile, it is kept
+        // under its hidden name, so those bytes are not lost.
         Err(Errno::EXIST) => {
-            let _ = unlinkat(dir, aside, AtFlags::empty());
+            if still_holds(dir, aside, hashes.0).is_ok() {
+                let _ = unlinkat(dir, aside, AtFlags::empty());
+            }
             Err(WriteError::Changed)
         }
         Err(error) => put_back(dir, path, aside).and(Err(failed(error))),
     }
+}
+
+/// Removes what was moved aside once the new text is in place, but only if it still holds the bytes
+/// that were read from it: a program that kept the file open for writing may have appended to it
+/// since. Then the swap is undone, so the file with the appended bytes is at its path again for
+/// the author to decide, and the save is reported as changed. The new text is dropped, not the other
+/// program's bytes.
+fn settle(
+    dir: BorrowedFd<'_>,
+    path: &Path,
+    aside: &Path,
+    (base, written): (&str, &str),
+) -> Result<(), WriteError> {
+    if still_holds(dir, aside, base).is_ok() {
+        let _ = unlinkat(dir, aside, AtFlags::empty());
+        return Ok(());
+    }
+    exchange(dir, path, aside).map_err(failed)?;
+    // What is at the aside name now is what the save put in place, unless a third program replaced it.
+    if still_holds(dir, aside, written).is_ok() {
+        let _ = unlinkat(dir, aside, AtFlags::empty());
+    }
+    Err(WriteError::Changed)
 }
 
 /// Puts what was moved aside back at `path`. If a file is there by now, it stays and what was moved
@@ -780,11 +891,25 @@ fn put_back(dir: BorrowedFd<'_>, path: &Path, aside: &Path) -> Result<(), WriteE
 }
 
 /// Creates a file that does not exist yet, atomically; fails with `AlreadyExists` when anything is there.
+///
+/// The scratch copy is written and flushed, then moved to the name in one step that never replaces:
+/// at no instant does the file have two names, so a crash cannot leave it unreadable (the store
+/// reads only files with one name). A file system that cannot move without replacing links the
+/// copy instead, and a copy left under its scratch name by a crash is cleaned up when the work opens.
 fn create_new(dir: BorrowedFd<'_>, path: &Path, bytes: &[u8]) -> io::Result<()> {
     let temp = fill(dir, path, bytes, false)?;
-    let result = linkat(dir, &temp, dir, path, AtFlags::empty()).map_err(io::Error::from);
-    let _ = unlinkat(dir, &temp, AtFlags::empty());
-    result
+    let result = match move_if_absent(dir, &temp, path) {
+        Err(error) if cannot_exchange(error) => {
+            let linked = linkat(dir, &temp, dir, path, AtFlags::empty());
+            let _ = unlinkat(dir, &temp, AtFlags::empty());
+            linked
+        }
+        moved => moved,
+    };
+    if result.is_err() {
+        let _ = unlinkat(dir, &temp, AtFlags::empty());
+    }
+    result.map_err(io::Error::from)
 }
 
 #[cfg(debug_assertions)]
@@ -1067,6 +1192,161 @@ mod tests {
         fs::set_permissions(&reference, fs::Permissions::from_mode(0o755))?;
         assert_eq!(fs::read_to_string(&target)?, "La marea subía.");
         assert_eq!(fs::read_to_string(reference.join("notes.md"))?, "Notas");
+        Ok(())
+    }
+
+    /// Makes the test's own file handle append to what was moved aside, at the moment the store acts.
+    fn append_when_moved_aside(handle: File, extra: &'static [u8]) {
+        let mut handle = Some(handle);
+        ASIDE_READ_HOOK.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move |_aside| {
+                if let Some(mut file) = handle.take() {
+                    // A failed append shows as the file not holding the extra bytes, which the test checks.
+                    let _ = file.write_all(extra);
+                }
+            }));
+        });
+    }
+
+    fn open_for_append(path: &Path) -> io::Result<File> {
+        fs::OpenOptions::new().append(true).open(path)
+    }
+
+    fn leftovers(dir: &Path) -> io::Result<Vec<String>> {
+        let mut names = Vec::new();
+        for item in fs::read_dir(dir)? {
+            names.push(item?.file_name().to_string_lossy().into_owned());
+        }
+        names.sort();
+        Ok(names)
+    }
+
+    #[test]
+    fn a_save_does_not_lose_bytes_a_program_appends_to_the_file_it_kept_open() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("part-1.md");
+        fs::write(&path, "Base text.\n")?;
+        append_when_moved_aside(open_for_append(&path)?, b"Appended later.\n");
+
+        let result = write_stamped(CWD, &path, b"The author's text.\n", &hash(b"Base text.\n"));
+
+        assert!(matches!(result, Err(WriteError::Changed)));
+        assert_eq!(fs::read_to_string(&path)?, "Base text.\nAppended later.\n");
+        assert_eq!(leftovers(dir.path())?, ["part-1.md"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_save_without_a_writer_still_replaces_the_file_and_leaves_nothing_behind() -> io::Result<()>
+    {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("part-1.md");
+        fs::write(&path, "Base text.\n")?;
+        ASIDE_READ_HOOK.with(|hook| *hook.borrow_mut() = None);
+
+        write_stamped(CWD, &path, b"The author's text.\n", &hash(b"Base text.\n"))
+            .map_err(|_| io::Error::other("save refused"))?;
+
+        assert_eq!(fs::read_to_string(&path)?, "The author's text.\n");
+        assert_eq!(leftovers(dir.path())?, ["part-1.md"]);
+        Ok(())
+    }
+
+    #[test]
+    fn removing_a_file_does_not_lose_bytes_a_program_appends_while_it_is_aside() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("part-1.md");
+        fs::write(&path, "Base text.\n")?;
+        append_when_moved_aside(open_for_append(&path)?, b"Appended later.\n");
+
+        let result = Store::default().remove(&path, &hash(b"Base text.\n"));
+
+        assert!(matches!(result, Err(WriteError::Changed)));
+        assert_eq!(fs::read_to_string(&path)?, "Base text.\nAppended later.\n");
+        assert_eq!(leftovers(dir.path())?, ["part-1.md"]);
+        Ok(())
+    }
+
+    #[test]
+    fn recovery_leaves_files_that_only_look_like_backups() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        for name in [
+            ".notes.vivarium-old-copy",
+            ".notes.vivarium-old-",
+            ".notes.vivarium-old-12",
+            ".notes.vivarium-old-1-x",
+            "..vivarium-old-1-2",
+        ] {
+            fs::write(work.path().join(name), "Not made by a save")?;
+        }
+        let shared = work.path().join("shared.md");
+        fs::write(&shared, "Another name for the same bytes")?;
+        fs::hard_link(&shared, work.path().join(".part-2.md.vivarium-old-1-2"))?;
+
+        restore_interrupted_saves(work.path());
+
+        assert!(!work.path().join("notes").exists());
+        assert!(!work.path().join("part-2.md").exists());
+        assert!(work.path().join(".notes.vivarium-old-copy").exists());
+        assert!(work.path().join(".part-2.md.vivarium-old-1-2").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn recovery_does_not_enter_a_hidden_folder_that_is_a_link() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let outside = tempfile::tempdir()?;
+        let sidecars = outside.path().join("leaves-elsewhere");
+        fs::create_dir(&sidecars)?;
+        let backup = sidecars.join(".part-2.md.json.vivarium-old-123-0");
+        fs::write(&backup, "Other work")?;
+        fs::create_dir(work.path().join(".vivarium"))?;
+        symlink(&sidecars, work.path().join(".vivarium/leaves"))?;
+        symlink(outside.path(), work.path().join("linked"))?;
+
+        restore_interrupted_saves(work.path());
+
+        assert!(backup.exists());
+        assert!(!sidecars.join("part-2.md.json").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn recovery_does_not_follow_a_work_folder_swapped_for_a_link() -> io::Result<()> {
+        let outside = tempfile::tempdir()?;
+        let backup = outside.path().join(".part-2.md.vivarium-old-123-0");
+        fs::write(&backup, "Other work")?;
+        let parent = tempfile::tempdir()?;
+        let work = parent.path().join("work");
+        symlink(outside.path(), &work)?;
+
+        restore_interrupted_saves(&work);
+
+        assert!(backup.exists());
+        assert!(!outside.path().join("part-2.md").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_new_file_never_has_two_names_and_a_crash_leftover_is_cleaned_up() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let directory = Directory::open(work.path())?;
+        let path = Path::new("close/part.md.json");
+        Store::default().create_inside(&directory, path, b"{\"id\":\"close-1\"}", true)?;
+        assert_eq!(leftovers(&work.path().join("close"))?, ["part.md.json"]);
+        assert_eq!(directory.read(path)?, b"{\"id\":\"close-1\"}");
+
+        // What an older store left when it stopped between linking and removing the scratch name.
+        let file = work.path().join("close/part.md.json");
+        fs::hard_link(
+            &file,
+            work.path().join("close/.part.md.json.vivarium-tmp-12-3"),
+        )?;
+        assert!(directory.read(path).is_err());
+
+        restore_interrupted_saves(work.path());
+        assert_eq!(directory.read(path)?, b"{\"id\":\"close-1\"}");
+        assert_eq!(leftovers(&work.path().join("close"))?, ["part.md.json"]);
         Ok(())
     }
 }

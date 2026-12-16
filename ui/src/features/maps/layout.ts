@@ -1,5 +1,6 @@
 import { es, fill } from '../../copy/es';
 import type { MapEdge, MapFact, MapNode, MapView, RootSummary, RootType } from '../../engine/bindings';
+import { arrange, type Body, bounds, type Tie } from './force';
 import { type Box, route } from './routes';
 
 /** What the map draws: the root and what is around it, one chapter, or everything. */
@@ -27,10 +28,12 @@ const GAP = 10;
  * zigzag (every other column a little lower), so that a relation between two of them never runs through the one between.
  */
 const CELLS = {
-  all: { person: { columns: 4, width: 200, height: 100, zig: 48 }, other: { columns: 4, width: 220, height: 52, zig: 0 } },
+  all: { person: { columns: 4, width: 200, height: 100, zig: 48 }, other: { columns: 2, width: 204, height: 52, zig: 0 } },
   chapter: { person: { columns: 3, width: 240, height: 150, zig: 48 }, other: { columns: 3, width: 240, height: 96, zig: 0 } },
 } as const;
 const BLOCK_GAP = 40;
+/** The least scale the map opens at, so that a 12 px name stays about 11 px: its roots are laid out no wider than the room holds at it. */
+export const OPEN_SCALE = 0.85;
 const FIRST_ROW = 120;
 
 export interface PlacedNode {
@@ -197,15 +200,28 @@ interface Cell {
 /** The room a map has at its usual size, in the graph's pixels, when the window has not said yet. */
 const DEFAULT_ROOM = { width: 800, height: 640 };
 /** People with no relation between them, packed as a list of names. */
-const PACKED = { gap: 24, height: 52 };
+const PACKED = { gap: 12, height: 52 };
 
 function cellOf(group: readonly Item[], chapter: boolean, related: ReadonlySet<string>): Cell {
   const cells = chapter ? CELLS.chapter : CELLS.all;
   const person = Boolean(group[0].type?.relationMember);
-  if (!person) return cells.other;
-  if (chapter || group.some((item) => related.has(item.node.root.id))) return cells.person;
+  // In «Un capítulo» a chip may carry a note under it; one with none takes no more room than in «Todo».
+  const noted = chapter && group.some((item) => item.node.facts.length > 0);
+  if (!person) return chapter && !noted ? { ...cells.other, height: CELLS.all.other.height } : cells.other;
+  if (group.some((item) => related.has(item.node.root.id))) return cells.person;
+  if (chapter) return noted ? { ...cells.person, height: 112, zig: 0 } : { ...cells.person, height: CELLS.all.other.height, zig: 0 };
   const widest = Math.max(...group.map((item) => chipWidth(item.node.root.name, true)));
-  return { columns: cells.person.columns, width: Math.round(widest + PACKED.gap), height: PACKED.height, zig: 0 };
+  return { columns: 2, width: Math.round(widest + PACKED.gap), height: PACKED.height, zig: 0 };
+}
+
+/** A block of one type's roots: its cell, how many to a row and the room it takes. */
+interface Block {
+  readonly group: readonly Item[];
+  readonly cell: Cell;
+  readonly cluster: number;
+  readonly perRow: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 function blockHeight(count: number, cell: Cell, columns: number): number {
@@ -227,7 +243,7 @@ function firstColumns(groups: readonly { items: readonly Item[]; cell: Cell }[],
 }
 
 /** «Todo» and «Un capítulo»: one block per type in the kit's order, one under another, people first. */
-function blockLayout(items: readonly Item[], types: readonly RootType[], how: { chapter: boolean; related: ReadonlySet<string>; room?: { width: number; height: number } }): PlacedNode[] {
+function blockLayout(items: readonly Item[], types: readonly RootType[], how: { chapter: boolean; related: ReadonlySet<string>; room?: { width: number; height: number }; top?: number }): PlacedNode[] {
   const order = [...types].sort((a, b) => Number(b.relationMember) - Number(a.relationMember));
   const known = new Set(types.map((kind) => kind.id));
   const groups = [...order.map((kind) => items.filter((item) => item.node.root.typeId === kind.id)), items.filter((item) => !known.has(item.node.root.typeId))]
@@ -235,19 +251,87 @@ function blockLayout(items: readonly Item[], types: readonly RootType[], how: { 
     .map((group) => ({ items: group, cell: cellOf(group, how.chapter, how.related) }));
   if (!groups.length) return [];
   const widest = firstColumns(groups, how.room ?? DEFAULT_ROOM);
-  const nodes: PlacedNode[] = [];
-  let top = FIRST_ROW;
-  groups.forEach(({ items: group, cell }, cluster) => {
-    const person = Boolean(group[0].type?.relationMember);
+  const sized = groups.map(({ items: group, cell }, cluster) => {
     const perRow = cluster === 0 ? widest : cell.columns;
-    group.forEach((item, at) => {
-      const [column, row] = [at % perRow, Math.floor(at / perRow)];
-      const inRow = Math.min(perRow, group.length - row * perRow);
-      nodes.push({ ...item, cluster, person, centre: false, x: Math.round(MIDDLE.x + (column - (inRow - 1) / 2) * cell.width), y: top + row * cell.height + (column % 2) * cell.zig });
-    });
-    top += blockHeight(group.length, cell, perRow) + BLOCK_GAP;
+    return { group, cell, cluster, perRow, width: Math.min(perRow, group.length) * cell.width, height: blockHeight(group.length, cell, perRow) };
   });
+  // The blocks lie side by side, in rows as wide as the room allows, so that the map is wide, not a long column.
+  const limit = Math.max((how.room ?? DEFAULT_ROOM).width, ...sized.map((block) => block.width));
+  let [top, left, tall] = [how.top ?? FIRST_ROW, 0, 0];
+  const rows: { blocks: Block[]; width: number; top: number }[] = [];
+  for (const block of sized) {
+    if (rows.length && left + block.width <= limit) rows[rows.length - 1].blocks.push(block);
+    else {
+      top += tall && rows.length ? tall + BLOCK_GAP : 0;
+      [left, tall] = [0, 0];
+      rows.push({ blocks: [block], width: 0, top });
+    }
+    left += block.width + BLOCK_GAP;
+    tall = Math.max(tall, block.height);
+    rows[rows.length - 1].width = left - BLOCK_GAP;
+  }
+  return rows.flatMap((row) => placeRow(row));
+}
+
+/** One row of blocks, centred on the middle: each block's roots in its cells. */
+function placeRow(row: { blocks: readonly Block[]; width: number; top: number }): PlacedNode[] {
+  const nodes: PlacedNode[] = [];
+  let at = MIDDLE.x - row.width / 2;
+  for (const { group, cell, cluster, perRow, width } of row.blocks) {
+    const person = Boolean(group[0].type?.relationMember);
+    group.forEach((item, index) => {
+      const [column, line] = [index % perRow, Math.floor(index / perRow)];
+      const inRow = Math.min(perRow, group.length - line * perRow);
+      nodes.push({ ...item, cluster, person, centre: false, x: Math.round(at + width / 2 + (column - (inRow - 1) / 2) * cell.width), y: row.top + line * cell.height + (column % 2) * cell.zig });
+    });
+    at += width + BLOCK_GAP;
+  }
   return nodes;
+}
+
+/** What a root takes on the map before it is placed: its chip and, in «Un capítulo», the note that hangs under it. */
+function bodyOf(item: Item, withNote: boolean): Body {
+  const name = item.node.root.name;
+  const person = Boolean(item.type?.relationMember);
+  const chip = person ? { w: chipWidth(name, true), h: 30 } : { w: Math.min(FAR_WIDTH, chipWidth(name, false)), h: twoLines(name, FAR_CHARS).join(' ').length > FAR_CHARS ? 42 : 26 };
+  const lines = withNote ? captionOf(item.node.facts) : [];
+  const note = lines.length ? { w: Math.min(CAPTION_WIDTH, 16 + Math.max(...lines.map((line) => line.length)) * 6.6), h: lines.length * 16 + 8 } : { w: 0, h: 0 };
+  return { id: item.node.root.id, chip, note, w: Math.max(chip.w, note.w), h: chip.h + (note.h ? 4 + note.h : 0), x: 0, y: 0 };
+}
+
+/** The ties between the roots drawn: every line the kit has between two of them, drawn in this view or not (the ones not drawn still pull). */
+function tiesAmong(view: MapView, shown: { ids: ReadonlySet<string>; enabled: (typeId: string) => boolean }, drawn: ReadonlySet<string>): Tie[] {
+  const pairs = new Map<string, Tie>();
+  for (const edge of view.edges) {
+    if (!shown.ids.has(edge.from) || !shown.ids.has(edge.to) || edge.from === edge.to || (edge.typeId && !shown.enabled(edge.typeId))) continue;
+    const [a, b] = edge.from < edge.to ? [edge.from, edge.to] : [edge.to, edge.from];
+    const key = `${a}|${b}`;
+    const lined = drawn.has(key);
+    if (edge.kind !== 'suggested' || lined) pairs.set(key, { a, b, drawn: lined });
+  }
+  return [...pairs.values()];
+}
+
+/**
+ * «Todo» and «Un capítulo»: the roots with a tie to another are placed by their ties (a place or an object stands near the
+ * characters it is joined to, and the lines cross as little as can be), the rest in blocks of their type under them.
+ */
+function tiedLayout(items: readonly Item[], view: MapView, how: { chapter: boolean; ties: readonly Tie[]; related: ReadonlySet<string>; room?: { width: number; height: number }; withNote: boolean }): PlacedNode[] {
+  const tied = new Set(how.ties.flatMap((tie) => [tie.a, tie.b]));
+  const joined = items.filter((item) => tied.has(item.node.root.id));
+  const bodies = joined.map((item) => bodyOf(item, how.withNote));
+  const left = new Set(arrange(bodies, how.ties, how.room ?? DEFAULT_ROOM, how.chapter));
+  const placed = bodies.filter((body) => !left.has(body.id));
+  const box = bounds(placed);
+  const [shiftX, shiftY] = [MIDDLE.x, FIRST_ROW - 15 - box.top];
+  const nodes: PlacedNode[] = joined.flatMap((item, at) => {
+    const body = bodies[at];
+    const person = Boolean(item.type?.relationMember);
+    return left.has(body.id) ? [] : [{ ...item, person, centre: false, cluster: person ? 0 : 1, x: Math.round(body.x + shiftX), y: Math.round(body.y + shiftY - body.h / 2 + body.chip.h / 2) }];
+  });
+  const alone = items.filter((item) => !tied.has(item.node.root.id) || left.has(item.node.root.id));
+  const top = placed.length ? box.bottom + shiftY + BLOCK_GAP + 15 : FIRST_ROW;
+  return [...nodes, ...blockLayout(alone, view.types, { chapter: how.chapter, related: how.related, room: how.room, top })];
 }
 
 /** The roots each view draws: in «Alrededor de», the root and those its lines reach; elsewhere, every root of the enabled types. */
@@ -258,7 +342,9 @@ function shownItems(view: MapView, filters: ReadonlyMap<string, boolean>): { ite
     node: { ...node, facts: node.facts.filter((fact) => enabled(fact.typeId)) },
     type: types.get(node.root.typeId),
   }));
-  items.sort((a, b) => STYLE_ORDER[a.type?.mapStyle ?? 'plain'] - STYLE_ORDER[b.type?.mapStyle ?? 'plain']);
+  // By style, then by name, so that the same roots give the same map whatever order the engine lists them in.
+  const names = new Intl.Collator('es', { sensitivity: 'base' });
+  items.sort((a, b) => STYLE_ORDER[a.type?.mapStyle ?? 'plain'] - STYLE_ORDER[b.type?.mapStyle ?? 'plain'] || names.compare(a.node.root.name, b.node.root.name) || (a.node.root.id < b.node.root.id ? -1 : 1));
   return { items, enabled };
 }
 
@@ -282,7 +368,9 @@ export function mapLayout(view: MapView, filters: ReadonlyMap<string, boolean>, 
     placed = aroundLayout(items.filter((item) => item.node.root.id === centre || reached.has(item.node.root.id)), lines, middle);
   } else {
     const related = new Set(lines.filter(isRelation).flatMap((edge) => [edge.from, edge.to]));
-    placed = { nodes: blockLayout(items, view.types, { chapter: mode === 'chapter', related, room }), more: [] };
+    const drawn = new Set(lines.filter((edge) => edge.kind !== 'link').map((edge) => (edge.from < edge.to ? `${edge.from}|${edge.to}` : `${edge.to}|${edge.from}`)));
+    const ties = tiesAmong(view, { ids, enabled }, drawn);
+    placed = { nodes: tiedLayout(items, view, { chapter: mode === 'chapter', ties, related, room, withNote: mode === 'chapter' && view.groupId !== null }), more: [] };
   }
   const captions = mode === 'chapter' && view.groupId !== null;
   placed.nodes = placed.nodes.map((node) => ({
@@ -295,17 +383,16 @@ export function mapLayout(view: MapView, filters: ReadonlyMap<string, boolean>, 
     const [from, to] = [byId.get(edge.from), byId.get(edge.to)];
     return from && to ? [{ edge, from, to, id: `map-edge-${index}` }] : [];
   });
-  return { nodes: placed.nodes, edges: routeEdges(edges), more: placed.more };
+  return { nodes: placed.nodes, edges: routeEdges(edges, placed.nodes), more: placed.more };
 }
 
 /** Each line's route, bent around every chip and note but its own two chips; two words on one pair do not overlap. */
-function routeEdges(edges: Omit<PlacedEdge, 'x' | 'y' | 'd'>[]): PlacedEdge[] {
-  const nodes = [...new Map(edges.flatMap(({ from, to }) => [[from.node.root.id, from], [to.node.root.id, to]] as const)).values()];
+function routeEdges(edges: Omit<PlacedEdge, 'x' | 'y' | 'd'>[], nodes: readonly PlacedNode[]): PlacedEdge[] {
   const labels = new Map<string, number>();
   return edges.map((placed) => {
     const { edge, from, to } = placed;
     const others = nodes.flatMap((node) => boxesOf(node, node === from || node === to));
-    const way = route(from, to, others);
+    const way = route(from, to, others, { from: { x: from.x, y: from.y, ...chipSize(from) }, to: { x: to.x, y: to.y, ...chipSize(to) } });
     const pair = JSON.stringify([edge.from, edge.to]);
     const offset = labels.get(pair) ?? 0;
     if (edge.label || edge.kind === 'suggested') labels.set(pair, offset + 1);
@@ -322,13 +409,12 @@ function chipSize(node: PlacedNode): { w: number; h: number } {
 }
 
 /**
- * The boxes a line must keep clear of a node: its chip and its note. The two ends of the line are left out: the line runs
- * under them, so it reaches the end's edge, its note included, and stops there.
+ * The boxes a line must keep clear of a node: its chip and its note. At the two ends of a line only the note counts: the
+ * line starts at the chip's edge and goes around the note that hangs under it, never from under it (fix pass T12).
  */
 function boxesOf(node: PlacedNode, end: boolean): Box[] {
-  if (end) return [];
   const chip = chipSize(node);
-  const boxes: Box[] = [{ x: node.x, y: node.y, ...chip }];
+  const boxes: Box[] = end ? [] : [{ x: node.x, y: node.y, ...chip }];
   const caption = node.caption ?? [];
   if (caption.length) {
     const width = Math.min(CAPTION_WIDTH, 16 + Math.max(...caption.map((line) => line.length)) * 6.6);
@@ -416,6 +502,27 @@ export function aroundRoots(view: MapView, filters: ReadonlyMap<string, boolean>
     if (other && other.id !== id && shown.has(id)) found.set(other.id, other);
   }
   return [...found.values()];
+}
+
+/** The lines «Alrededor de» draws at a root, whichever view is open: the one list its card gives. */
+export function linesOf(view: MapView, filters: ReadonlyMap<string, boolean>, suggestions: boolean, id: string): MapEdge[] {
+  const { items, enabled } = shownItems(view, filters);
+  const shown = new Set(items.map((item) => item.node.root.id));
+  return view.edges.filter((edge) => drawnEdge(edge, 'around', suggestions, id) && shown.has(edge.from) && shown.has(edge.to) && (!edge.typeId || enabled(edge.typeId)));
+}
+
+/**
+ * The lines of the root the author points at that the view does not draw («Todo» and «Un capítulo» draw relations only): its
+ * links to places, objects and secrets, as «Alrededor de» draws them, laid over the map while its card is open.
+ */
+export function focusEdges(layout: MapLayout, lines: readonly MapEdge[]): PlacedEdge[] {
+  const drawn = new Set(layout.edges.map(({ edge }) => edgeKey(edge)));
+  const nodes = new Map(layout.nodes.map((node) => [node.node.root.id, node]));
+  const fresh = lines.filter((edge) => !drawn.has(edgeKey(edge))).flatMap((edge, index) => {
+    const [from, to] = [nodes.get(edge.from), nodes.get(edge.to)];
+    return from && to ? [{ edge, from, to, id: `map-focus-${index}` }] : [];
+  });
+  return routeEdges(fresh, layout.nodes);
 }
 
 /** The map with only one root and the roots a line joins it to. */

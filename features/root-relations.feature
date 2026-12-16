@@ -55,10 +55,11 @@ Feature: Relate two roots
       And it offers to open each of the two roots
 
     @id:relations-10
-    Scenario: Where a relation appears in the metrics, the map and the AI's lists counts its scenes
+    Scenario: Where a relation appears, the map, its own page and the AI's lists count its scenes, and the metrics leave relations out
       Given "Nora e Iris" is written nowhere in the text but the two are together in a scene
-      When the author reads the metrics, or the AI lists the roots
+      When the author opens the relation or the metrics, or the AI lists the roots
       Then "Nora e Iris" appears in the chapter where they are together
+      And the metrics list people and things, not relations, and count the pair in scenes, the unit of the relation's page
 
   @assumed
   Rule: The point of view of a chapter or a part is a character, kept in its own front matter; a part with none of its own takes its chapter's; the one who tells it is present in every scene of it, owner decision of 2026-12-12

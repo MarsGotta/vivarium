@@ -542,6 +542,34 @@ fn the_links_a_root_declares_go_to_the_roots_they_name_and_what_nothing_answers_
     Ok(())
 }
 
+const LENA_WITH_LABELS: &str = "---\nvivarium:\n  Visitantes: [Saúl Roca, Nadie Conocido]\n  dueña: Marta\n---\n\n# Lena Vidal\n\nPatrona de la barca.\n";
+
+#[test]
+fn a_label_of_the_old_folder_that_lists_people_becomes_their_labelled_links() -> Test {
+    let (_dir, space) = prepared(&[("noria/biblia/01-lena-vidal.md", LENA_WITH_LABELS)])?;
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-11T10:00:00+01:00".to_owned())?;
+    engine.open_space(&space);
+    accepted(&engine, &space)?;
+    assert_eq!(engine.apply_migration(FOLDER)?, None);
+    wait_until_done(&engine, FOLDER)?;
+    let files = files(&space)?;
+    let lena = text(&files, "noria/roots/characters/lena-vidal.md")?;
+    assert!(
+        says(
+            &lena,
+            &[
+                "to: \"/roots/characters/saul-roca.md\"\n    label: \"visita\"",
+                "to: \"/roots/characters/marta-beltran.md\"\n    label: \"dueño o dueña\"",
+            ]
+        ),
+        "{lena}"
+    );
+    let report = engine.migration(FOLDER)?.report.ok_or("a report")?;
+    assert_eq!(report.unresolved_links, ["Lena Vidal: Nadie Conocido"]);
+    Ok(())
+}
+
 /// The path a relative link of a file names, inside the space, or none when it names no file.
 fn link_target(file: &str, target: &str) -> Option<String> {
     let path = target.split(['#', '?']).next().unwrap_or_default();

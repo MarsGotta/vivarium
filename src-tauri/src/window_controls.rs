@@ -297,7 +297,10 @@ mod tests {
             canvas.contains("padding: 0 12px 0 18px"),
             "the bar is drawn 18 in"
         );
-        assert!(canvas.contains("margin-right: 16px"));
+        assert!(
+            canvas.contains("margin-right: 14px"),
+            "the lights are drawn 14 before the bar's first control"
+        );
         for (index, expected) in [24.0, 44.0, 64.0].into_iter().enumerate() {
             assert_eq!(drawn_centre(index), (expected, 26.0));
         }

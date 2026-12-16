@@ -319,6 +319,23 @@ const STOPWORDS: [&str; 51] = [
     "uno",
 ];
 
+/// Which way of counting the rest of a craft is in force (what a name, a dialogue tag or a quoted line adds to the
+/// repetitions). Raise it when `Document::craft_with` counts differently, so that a craft kept in a cache is measured again.
+const MEASURE: u32 = 4;
+
+/// A token for the rules that measure a craft: the stop words and the way of counting. A craft kept in the index carries
+/// it, so that a part whose text has not changed is still measured again when the rules did.
+#[must_use]
+pub fn craft_rules() -> String {
+    let words = STOPWORDS.iter().flat_map(|word| word.bytes().chain([0]));
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in MEASURE.to_le_bytes().into_iter().chain(words) {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
 /// Whether a word says something of its own: not a short one, a function word or the verb of a dialogue tag.
 fn content_word(word: &str) -> bool {
     word.chars().count() > 2 && !STOPWORDS.contains(&word)
@@ -326,7 +343,7 @@ fn content_word(word: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::FlatRun;
+    use super::{FlatRun, craft_rules};
     use crate::Document;
 
     fn document(body: &str) -> Document {
@@ -412,5 +429,17 @@ mod tests {
         assert_eq!(craft.dialogue, 33);
         assert_eq!(craft.repeats, vec![("corre".to_owned(), 2)]);
         assert_eq!(craft.rhythm, vec![vec![2, 1], vec![3]]);
+    }
+
+    #[test]
+    fn the_rules_token_is_stable_and_follows_the_stop_words() {
+        assert_eq!(craft_rules(), craft_rules());
+        assert_eq!(craft_rules().len(), 16);
+        // The token of the rules in force at this writing: when the stop words or `MEASURE` change on purpose, this changes with them.
+        assert_eq!(
+            craft_rules(),
+            "2f869ed4bae67c8c",
+            "the rules that measure a craft changed: update the token here and the crafts in every index are measured again"
+        );
     }
 }

@@ -18,6 +18,7 @@ area! {
     layout_settings,
     skills,
     set_skill_mode,
+    set_skill_hidden,
     space_folder,
     change_space,
     keeps_versions,
@@ -86,6 +87,15 @@ async fn skills(engine: State<'_, Engine>) -> Reply<Vec<SkillInfo>> {
 #[tauri::command]
 async fn set_skill_mode(engine: State<'_, Engine>, name: String, mode: SkillMode) -> Reply<()> {
     blocking(&engine, move |engine| engine.set_skill_mode(&name, mode)).await
+}
+
+/// Keeps whether the author hides one skill.
+#[tauri::command]
+async fn set_skill_hidden(engine: State<'_, Engine>, name: String, hidden: bool) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.set_skill_hidden(&name, hidden)
+    })
+    .await
 }
 
 /// The folder of the author space.

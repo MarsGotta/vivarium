@@ -2,6 +2,7 @@
 //! reads, and links that lead nowhere. Both only read.
 
 use std::fs;
+use std::path::Path;
 
 use super::decisions_tests::{DECISION, decision, snapshot, told, write};
 use super::tool_server_tests::{Test, WORK};
@@ -65,6 +66,98 @@ fn a_retired_phrase_is_found_in_every_text_the_team_reads_but_not_in_the_archive
 }
 
 #[test]
+fn one_search_serves_every_watched_decision_and_leaves_out_the_retired_ones() -> Test {
+    let run = told()?;
+    write(
+        &run,
+        "roots/decisions/faro.md",
+        &decision(&["El faro se apaga"], "decidida"),
+    )?;
+    write(
+        &run,
+        "roots/decisions/viejo.md",
+        &decision(&["hasta que salía el ferry"], "retirada"),
+    )?;
+    let before = snapshot(&run)?;
+    let places = run.engine.retired_everywhere(WORK)?;
+    let outline: Vec<_> = places
+        .iter()
+        .filter(|place| place.id == "outline.md")
+        .collect();
+    assert_eq!(
+        outline.len(),
+        1,
+        "a text is one place, however many decisions tell it: {places:?}"
+    );
+    let phrases: Vec<_> = outline[0]
+        .hits
+        .iter()
+        .map(|hit| hit.phrase.as_str())
+        .collect();
+    assert!(
+        phrases.contains(&"esperaban juntas") && phrases.contains(&"El faro se apaga"),
+        "the phrases of both watched decisions, found in one pass: {phrases:?}"
+    );
+    assert!(
+        places
+            .iter()
+            .flat_map(|place| &place.hits)
+            .all(|hit| hit.phrase != "hasta que salía el ferry"),
+        "a retired decision is not looked for"
+    );
+    assert!(
+        places
+            .iter()
+            .all(|place| place.id != "roots/decisions/faro.md" && place.id != DECISION),
+        "the decisions themselves are not places"
+    );
+    assert_eq!(snapshot(&run)?, before, "the search changes no file");
+    Ok(())
+}
+
+#[test]
+fn the_notes_beside_the_branches_open_as_a_document_named_after_their_episode() -> Test {
+    let run = told()?;
+    texts_that_tell_the_old_version(&run)?;
+    write(
+        &run,
+        "branches/archive/viejo.md",
+        "---\ntype: Reference\n---\n\nUna nota archivada.\n",
+    )?;
+    let before = snapshot(&run)?;
+    let notes = "branches/ep3-harvest-festival/notes.md";
+    let view = run.engine.open_branch(WORK, notes)?;
+    assert!(
+        view.label.starts_with("Notas") && !view.label.contains('/'),
+        "named after the episode, never by its path: {}",
+        view.label
+    );
+    assert!(view.status.is_none() && !view.locked && !view.blocks.is_empty());
+    assert!(
+        run.engine
+            .open_branch(WORK, "branches/archive/viejo.md")
+            .is_err(),
+        "an archive is not opened"
+    );
+    assert_eq!(snapshot(&run)?, before, "looking changes no file");
+    Ok(())
+}
+
+#[test]
+fn an_identifier_that_is_not_a_markdown_file_of_the_branches_is_not_opened_as_notes() -> Test {
+    let run = told()?;
+    for refused in [
+        "branches/../where-we-are.md",
+        "branches/ep3-harvest-festival/nada.md",
+        "branches/.oculta.md",
+        "/etc/hosts",
+    ] {
+        assert!(run.engine.open_branch(WORK, refused).is_err(), "{refused}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_retired_decision_has_no_phrases_to_look_for_everywhere() -> Test {
     let run = told()?;
     write(
@@ -92,7 +185,7 @@ fn space_with_links(run: &super::tool_server_tests::Run) -> Test {
     let root = run.space.path();
     fs::create_dir_all(root.join("escritura"))?;
     fs::create_dir_all(root.join("archive"))?;
-    fs::create_dir_all(root.join("output/versiones"))?;
+    exports(root)?;
     fs::write(
         root.join("escritura/oficio.md"),
         "# El oficio\n\n## Más allá del río\n\nTexto.\n",
@@ -105,7 +198,15 @@ a [aquí](#Guía) y a [allá](#sin-titulo).\n",
     )?;
     fs::write(root.join("archive/viejo.md"), "[roto](nada.md)\n")?;
     folders_outside_vivarium(root)?;
-    fs::write(root.join("output/versiones/v1.md"), "[roto](nada.md)\n")?;
+    Ok(())
+}
+
+/// What the app exports under `output/`, with links that lead nowhere: it is not the author's own file.
+fn exports(root: &Path) -> Test {
+    for file in ["output/versiones/v1.md", "output/wattpad/parte.md"] {
+        fs::create_dir_all(root.join(file).parent().unwrap_or(root))?;
+        fs::write(root.join(file), "[roto](nada.md)\n")?;
+    }
     Ok(())
 }
 
@@ -327,7 +428,7 @@ fn a_tree_that_keeps_no_documents_is_not_told_it_misses_them_and_one_that_keeps_
 }
 
 #[test]
-fn a_file_of_a_tree_that_is_not_one_of_its_branches_is_shown_in_the_finder_not_opened() -> Test {
+fn a_file_of_a_tree_that_is_not_one_of_its_branches_is_named_for_the_finder_by_salud() -> Test {
     let run = told()?;
     write(
         &run,
@@ -356,11 +457,12 @@ fn a_file_of_a_tree_that_is_not_one_of_its_branches_is_shown_in_the_finder_not_o
         opens.contains(&("branches/ep3-harvest-festival/notes.md".to_owned(), false)),
         "{opens:?}"
     );
+    // Salud keeps naming such a file for the Finder; the Cuaderno's «Ir a la frase» opens it as a document.
     assert!(
         run.engine
             .open_branch(WORK, "branches/ep3-harvest-festival/notes.md")
-            .is_err(),
-        "the editor cannot show it"
+            .is_ok(),
+        "the editor shows it as a document"
     );
     Ok(())
 }
@@ -413,6 +515,32 @@ fn an_alias_that_is_part_of_other_names_is_said_and_kept_where_it_is() -> Test {
     assert_eq!(alias_in_name(&run)?, None, "kept, it is said no more");
     let house = fs::read_to_string(run.space.path().join(WORK).join("roots/places/casa.md"))?;
     assert!(house.contains("- Anderson\n"), "keeping touches no root");
+    Ok(())
+}
+
+#[test]
+fn an_alias_that_is_part_of_other_names_counts_no_mentions_until_the_author_keeps_it() -> Test {
+    let run = anderson()?;
+    write(
+        &run,
+        super::tool_server_tests::PART_1.trim_start_matches("tidewater/"),
+        "---\ntype: Branch\nx-vivarium-level: part\nstatus: draft\nx-vivarium-order: 1\n---\n\nLa señora Anderson sigue ingresada.\n",
+    )?;
+    let house = "roots/places/casa.md";
+    let counted =
+        |run: &super::tool_server_tests::Run| -> Result<usize, Box<dyn std::error::Error>> {
+            Ok(run.engine.root_mentions(WORK, house, None)?.rows.len())
+        };
+    assert_eq!(counted(&run)?, 0, "a family name is not the house");
+    let catalogue = run.engine.list_roots(WORK)?;
+    let root = catalogue
+        .roots
+        .iter()
+        .find(|root| root.id == house)
+        .ok_or("the house")?;
+    assert_eq!(root.uncounted_aliases, ["Anderson"], "the page can say why");
+    run.engine.keep_alias(WORK, "Anderson")?;
+    assert_eq!(counted(&run)?, 1, "kept, it counts as it did");
     Ok(())
 }
 

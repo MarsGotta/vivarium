@@ -48,17 +48,19 @@ function measureSettings() {
 }
 
 function measureSwitch() {
+  // Ajustes puts the switch left of its label in every section (REVISION4 U34): the row is the switch with its label.
   const control = document.querySelector('ki-switch');
-  const label = control.previousElementSibling;
-  const controlBox = control.getBoundingClientRect();
-  const row = control.parentElement.getBoundingClientRect();
-  const css = getComputedStyle(control.parentElement);
+  const box = control.getBoundingClientRect();
+  const parent = control.parentElement;
+  const css = getComputedStyle(parent);
+  // From the content edge of the section, so the board's framed cell and the window's own column compare alike.
+  const content = parent.getBoundingClientRect().left + parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth);
   return {
-    label: label.textContent.trim(),
+    label: control.textContent.trim(),
     name: control.getAttribute('aria-label') ?? control.getAttribute('label'),
-    edge: controlBox.right - row.right,
-    left: label.getBoundingClientRect().left - row.left,
-    width: controlBox.width, height: controlBox.height, gap: css.gap, alignment: css.alignItems,
+    left: box.left - content,
+    height: box.height,
+    gap: css.gap,
   };
 }
 
@@ -91,7 +93,6 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     // The status bar is drawn in the writing screen (Main): the faltas of the open part show there, and only there.
     const barDrawing = (await renderer.render(`${prefix}Main`)).page;
     const settingsDrawing = (await renderer.render(`${prefix}AjustesSecciones`)).page;
-    const switchDrawing = (await renderer.render('OscuroTokens')).page;
     const menuDrawing = (await renderer.render(`${prefix}MenusEscribir`)).page;
     const space = spellingSpace(t, 'Una tristesa.\n');
     writeDictionary(space, ['Calloway', 'Ris', 'porfa']);
@@ -114,6 +115,6 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     await closeWork(browser);
     await openSpellingSettings(browser);
     assert.deepEqual(await browser.execute(measureSettings), await settingsDrawing.evaluate(measureSettings));
-    assert.deepEqual(await browser.execute(measureSwitch), await switchDrawing.evaluate(measureSwitch));
+    assert.deepEqual(await browser.execute(measureSwitch), await settingsDrawing.evaluate(measureSwitch));
   });
 }

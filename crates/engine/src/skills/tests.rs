@@ -67,6 +67,153 @@ impl Fixture {
 }
 
 #[test]
+fn a_name_in_other_letters_never_reaches_a_skill_the_disk_would_open() -> Test {
+    let fixture = fixture()?;
+    fixture.mode("voz", SkillMode::Never)?;
+    choose_hidden(fixture.space.path(), &mut Store::default(), "oficio", true)?;
+    put(
+        fixture.space.path(),
+        "skills/metricas-redes/SKILL.md",
+        &skill("Social media."),
+    )?;
+    let skills = fixture.skills()?;
+    for name in ["Voz", "VOZ", "Oficio", "OFICIO", "Metricas-Redes"] {
+        let refused = skills.read(name, None, 0);
+        assert_eq!(refused, Err(SkillError::NoSkill(name.to_owned())), "{name}");
+    }
+    choose_hidden(fixture.space.path(), &mut Store::default(), "oficio", false)?;
+    fixture.mode("voz", SkillMode::WhenNeeded)?;
+    let skills = fixture.skills()?;
+    assert!(skills.read("oficio", None, 0).is_ok());
+    assert!(skills.read("voz", None, 0).is_ok());
+    assert_eq!(
+        skills.read("Oficio", None, 0),
+        Err(SkillError::NoSkill("Oficio".to_owned())),
+        "a visible skill read with the wrong case is refused too"
+    );
+    Ok(())
+}
+
+/// Two skills whose names differ only in letter case, one in the space and one in the work.
+fn same_name_in_two_cases(fixture: &Fixture) -> Test {
+    let root = fixture.space.path();
+    put(
+        root,
+        "skills/bocetos-privado/SKILL.md",
+        &skill("The space's."),
+    )?;
+    put(
+        root,
+        "tidewater/.vivarium/agent/skills/Bocetos-Privado/SKILL.md",
+        &skill("The work's."),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn skills_that_differ_only_in_case_are_one_listed_from_the_first_source() -> Test {
+    let fixture = fixture()?;
+    same_name_in_two_cases(&fixture)?;
+    let skills = fixture.skills()?;
+    let named: Vec<SkillInfo> = skills
+        .all()
+        .into_iter()
+        .filter(|skill| skill.name.eq_ignore_ascii_case("bocetos-privado"))
+        .collect();
+    assert_eq!(named.len(), 1);
+    assert_eq!(named[0].name, "Bocetos-Privado");
+    assert_eq!(named[0].source, SkillSource::Work);
+    Ok(())
+}
+
+#[test]
+fn a_choice_for_a_name_in_other_letters_counts_and_the_listed_source_is_the_one_read() -> Test {
+    let fixture = fixture()?;
+    same_name_in_two_cases(&fixture)?;
+    fixture.mode("bocetos-privado", SkillMode::Never)?;
+    let skills = fixture.skills()?;
+    assert_eq!(
+        skills.read("Bocetos-Privado", None, 0),
+        Err(SkillError::NoSkill("Bocetos-Privado".into()))
+    );
+    assert_eq!(
+        skills.read("bocetos-privado", None, 0),
+        Err(SkillError::NoSkill("bocetos-privado".into()))
+    );
+    assert!(
+        skills
+            .offered()
+            .iter()
+            .all(|skill| !skill.name.eq_ignore_ascii_case("bocetos-privado"))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_hidden_choice_in_other_letters_hides_and_an_explicit_show_reads_the_listed_source() -> Test {
+    let fixture = fixture()?;
+    same_name_in_two_cases(&fixture)?;
+    choose_hidden(
+        fixture.space.path(),
+        &mut Store::default(),
+        "bocetos-privado",
+        true,
+    )?;
+    let skills = fixture.skills()?;
+    assert!(
+        skills.read("Bocetos-Privado", None, 0).is_err(),
+        "hidden in other letters"
+    );
+    choose_hidden(
+        fixture.space.path(),
+        &mut Store::default(),
+        "bocetos-privado",
+        false,
+    )?;
+    let skills = fixture.skills()?;
+    let page = skills.read("Bocetos-Privado", None, 0)?;
+    assert!(page.text.contains("Read the scene twice."), "{}", page.text);
+    Ok(())
+}
+
+#[test]
+fn a_skill_is_read_from_the_source_it_was_listed_from_and_a_folder_without_a_manifest_is_not_listed()
+-> Test {
+    let fixture = fixture()?;
+    let root = fixture.space.path();
+    put(
+        root,
+        "tidewater/.vivarium/agent/skills/oficio/SKILL.md",
+        "---\ndescription: \"The work's own.\"\n---\n\nWork method.\n",
+    )?;
+    put(
+        root,
+        "tidewater/.vivarium/agent/skills/vacia/notes.md",
+        "no manifest\n",
+    )?;
+    put(root, "skills/sola/notes.md", "no manifest either\n")?;
+    let skills = fixture.skills()?;
+    assert!(
+        skills
+            .read("oficio", None, 0)?
+            .text
+            .contains("Work method.")
+    );
+    assert!(
+        skills
+            .read("oficio", Some("references/rules.md"), 0)
+            .is_err(),
+        "the work's folder has no such file; the space's is never tried"
+    );
+    let names: Vec<String> = skills.all().into_iter().map(|skill| skill.name).collect();
+    assert!(
+        !names.iter().any(|name| name == "vacia" || name == "sola"),
+        "{names:?}"
+    );
+    Ok(())
+}
+
+#[test]
 fn a_skill_is_read_whole_and_so_are_its_text_files() -> Test {
     let fixture = fixture()?;
     let skills = fixture.skills()?;
@@ -736,6 +883,57 @@ fn bringing_a_folder_in_does_not_move_a_guide() -> Test {
     assert_eq!(
         fs::read(fixture.space.path().join("escritura/guia-narrativa.md"))?,
         before
+    );
+    Ok(())
+}
+
+#[test]
+fn a_guide_is_summed_up_by_its_first_sentence_not_by_its_byline() -> Test {
+    let text = "# El oficio\n\n14 de noviembre de 2026 · Mars\n\n## Cómo usar\n\nEste compendio reúne los criterios de revisión.\n";
+    assert_eq!(
+        summary(text),
+        "Este compendio reúne los criterios de revisión."
+    );
+    Ok(())
+}
+
+/// A space of the size of the author's: five skills and five guides with long summaries.
+#[test]
+fn a_space_with_many_guides_keeps_its_index_inside_the_cap() -> Test {
+    let fixture = fixture()?;
+    let root = fixture.space.path();
+    let long = "Informe para revisar los borradores de la obra, pedido tras leer un episodio y encontrarlo denso. No guarda decisiones: los criterios se apuntan en el registro.";
+    for name in [
+        "bocetos-del-espacio",
+        "continuidad-del-espacio",
+        "correccion-estilo-espanol",
+    ] {
+        put(root, &format!("skills/{name}/SKILL.md"), &skill(long))?;
+    }
+    for name in [
+        "compendio-el-oficio-de-escribir",
+        "escenas-prueba-ciega",
+        "explicar-recordar-y-secundarios",
+        "recursos-de-revision",
+    ] {
+        put(
+            root,
+            &format!("escritura/{name}.md"),
+            &format!("# T\n\n{long}\n"),
+        )?;
+    }
+    put(root, "origen.md", &format!("# O\n\n{long}\n"))?;
+    let index = fixture.skills()?.index(1500);
+    assert!(!index.cut, "nothing is left out");
+    assert!(
+        index.full.chars().count() <= 1500,
+        "{}",
+        index.full.chars().count()
+    );
+    assert!(
+        index
+            .full
+            .contains("escritura/recursos-de-revision: Informe para revisar")
     );
     Ok(())
 }

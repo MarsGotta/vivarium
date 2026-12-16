@@ -20,7 +20,7 @@ const UNRECORDED = 'Parte (II) copiada, pero no se ha podido anotar en el regist
 const OUTSIDE = 'No se ha copiado: la parte ha cambiado fuera de Vivarium';
 // T28 of the third design review: the clean row reads «Norma» with «en orden» at its right.
 const CLEAN = 'Norma en orden';
-const ONE = '1 aviso de norma: 1 puntos suspensivos';
+const ONE = 'Norma: 1 puntos suspensivos';
 const DATE = '2026-12-09';
 const REVIEW = '{"kind":"review","date":"2026-12-08","decision":"accepted"}\n';
 const EARLIER = REVIEW + '{"kind":"review","date":"2026-12-08","decision":"rejected"}\n';
@@ -150,7 +150,7 @@ test('copy-1 · the fixed part is copied in both formats with its reading time',
     const original = bytes(space, PART_2);
     const fixed = Buffer.from(original.toString().replace('\n-Esta', '\n—Esta')
       .replace('\n- ¿Piensas', '\n—¿Piensas').replace('"el Faro"', '«el Faro»'));
-    await check(browser, '3 avisos de norma');
+    await check(browser, 'Norma: 2 guiones');
     await page(browser, 'click', 'Arreglar los 3', null);
     // The panel's clean line comes once the editor holds the fixed text and the part is checked again.
     // Corrected citing copy-1: the paragraph with the quotes lies below what the editor shows of this
@@ -231,8 +231,8 @@ test('copy-6 · a new slip is marked and its check appends a new count', async (
     await typeAtEnd(browser, -1, ' Y entonces...', { gap: 0 });
     await check(browser, ONE);
     const marked = await browser.execute(() => [...document.querySelectorAll('main [contenteditable] *')]
-      .some((element) => element.textContent.includes('...') && getComputedStyle(element).textDecorationStyle === 'wavy'));
-    assert.ok(marked, 'the editor marks the three dots with the drawn underline');
+      .some((element) => element.textContent.includes('...') && element.classList.contains('vv-norm')));
+    assert.ok(marked, 'the editor marks the three dots as a leaf highlight');
     const after = bytes(space, LOG);
     assertSameBytes(after.subarray(0, before.length), before, 'the clean entry is byte-identical');
     checkEntry(entries(after.toString(), 2)[1], 1);

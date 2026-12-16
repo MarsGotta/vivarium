@@ -122,19 +122,28 @@ export function healthItems(findings: readonly HealthFinding[], work: string | n
   return grouped(all, work);
 }
 
-/** The files of a tree whose links lead nowhere, as one item when they are several: «9 textos tienen enlaces…», which unfolds
- *  into the list. */
+/** The kinds whose items are one group when they are several: the key of their titles and their line. */
+const GROUPS: readonly { readonly kind: HealthFinding['kind']; readonly title: 'linksGroup' | 'repeatedAliasGroup' | 'aliasInNameGroup'; readonly text: 'linksGroup' | 'repeatedAliasGroup' | 'aliasInNameGroup' }[] = [
+  { kind: 'linksNowhere', title: 'linksGroup', text: 'linksGroup' },
+  { kind: 'repeatedAlias', title: 'repeatedAliasGroup', text: 'repeatedAliasGroup' },
+  { kind: 'aliasInName', title: 'aliasInNameGroup', text: 'aliasInNameGroup' },
+];
+
+/** The items of one kind as one when they are several («9 textos tienen enlaces…», «3 alias están en más de una raíz.»), which
+ *  unfolds into the list. */
 function grouped(items: readonly HealthItem[], work: string | null): HealthItem[] {
-  const links = items.filter((item) => item.finding.kind === 'linksNowhere');
-  const [first] = links;
-  if (links.length < 2 || !first) return [...items];
-  const group: HealthItem = {
-    key: `links:${work ?? ''}`,
-    title: work === null ? fill(copy.titles.inSpace, { title: copy.titles.linksGroup }) : fill(copy.titles.inWork, { title: copy.titles.linksGroup, work }),
-    text: fill(copy.plain.linksGroup, { count: String(links.length) }),
-    finding: first.finding,
-    members: links,
-  };
-  const at = items.indexOf(first);
-  return [...items.slice(0, at), group, ...items.slice(at).filter((item) => item.finding.kind !== 'linksNowhere')];
+  return GROUPS.reduce((rest, { kind, title, text }) => {
+    const members = rest.filter((item) => item.finding.kind === kind);
+    const [first] = members;
+    if (members.length < 2 || !first) return rest;
+    const group: HealthItem = {
+      key: `${kind}:${work ?? ''}`,
+      title: work === null ? fill(copy.titles.inSpace, { title: copy.titles[title] }) : fill(copy.titles.inWork, { title: copy.titles[title], work }),
+      text: fill(copy.plain[text], { count: String(members.length) }),
+      finding: first.finding,
+      members,
+    };
+    const at = rest.indexOf(first);
+    return [...rest.slice(0, at), group, ...rest.slice(at).filter((item) => item.finding.kind !== kind)];
+  }, [...items]);
 }

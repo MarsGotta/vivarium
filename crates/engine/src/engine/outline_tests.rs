@@ -320,6 +320,55 @@ fn references_in_the_outline_name_the_branches_and_a_wrong_number_names_none() -
 }
 
 #[test]
+fn the_people_a_table_cell_lists_are_the_known_characters_by_name_or_alias() -> Test {
+    let (engine, root) = space("people", &serial())?;
+    fs::write(
+        root.join("work/index.md"),
+        "---\nokf_version: \"0.3\"\ntitle: Obra\nx-vivarium-kit: long-form-narrative\n---\n",
+    )?;
+    for (path, text) in [
+        (
+            "roots/characters/anya-butler.md",
+            "---\ntype: Character\ntitle: Anya Butler\nx-vivarium-alias:\n  - Maddie\n---\n",
+        ),
+        (
+            "roots/characters/leo-anderson.md",
+            "---\ntype: Character\ntitle: Leo Anderson\n---\n",
+        ),
+        (
+            "roots/places/casa.md",
+            "---\ntype: Place\ntitle: Casa\n---\n",
+        ),
+    ] {
+        let target = root.join("work").join(path);
+        fs::create_dir_all(target.parent().ok_or("no folder")?)?;
+        fs::write(target, text)?;
+    }
+    let found = engine.outline_people(
+        "work",
+        &[
+            "Maddie y Leo".to_owned(),
+            "Casa".to_owned(),
+            "Nadie".to_owned(),
+        ],
+    )?;
+    let first: Vec<(&str, u32, u32)> = found[0]
+        .iter()
+        .map(|link| (link.root_id.as_str(), link.start, link.end))
+        .collect();
+    assert_eq!(
+        first,
+        [
+            ("roots/characters/anya-butler.md", 0, 6),
+            ("roots/characters/leo-anderson.md", 9, 12)
+        ]
+    );
+    assert!(found[1].is_empty(), "a place is not a person");
+    assert!(found[2].is_empty());
+    Ok(())
+}
+
+#[test]
 fn reading_the_structure_and_the_references_changes_no_file() -> Test {
     let (engine, root) = space("reads", &serial())?;
     let before = tree_bytes(&root)?;

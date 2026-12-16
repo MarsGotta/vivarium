@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton, KiList, KiListItem } from '@kimen/angular';
 import type { KiListChangeDetail, KiListCustomEvent } from '@kimen/elements/components';
 import { es, fill } from '../../copy/es';
@@ -118,5 +118,4 @@ export class Panel {
     }
   }
 
-  readonly publish = output<void>();
 }

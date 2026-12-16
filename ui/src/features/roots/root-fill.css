@@ -15,3 +15,8 @@
   font-family: var(--vv-font-mono);
   overflow-wrap: anywhere;
 }
+
+/* With no AI the action looks unavailable by its ink alone, the third ink, as the bar's AI actions do (E05). */
+ki-button {
+  --ki-button-quaternary-neutral-disabled-fg: var(--vv-ink-3);
+}

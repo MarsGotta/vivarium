@@ -105,7 +105,7 @@ export class RootDialogs {
     try {
       await this.work.enterRoots(() => this.roots.remove(dialog.root));
       this.roots.dialog.set(null);
-      this.notices.say(fill(this.removal.done, { name: dialog.root.name }));
+      this.notices.say(fill(this.removal.done, { name: dialog.root.name }), this.removal.recover, () => void this.work.recoverDeleted(dialog.root.id));
     } catch {
       this.failed.set('failed');
     } finally {

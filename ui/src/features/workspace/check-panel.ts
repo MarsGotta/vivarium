@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiBadge, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
+import { ConnectionsStore } from '../../state/connections.store';
 import { ConsistencyStore } from '../../state/consistency.store';
 import { CopyeditStore } from '../../state/copyedit.store';
 import { CheckConsistency } from './check-consistency';
 import { CheckSinIa } from './check-sin-ia';
 import { CopyeditPhase } from './copyedit-phase';
 import { CraftCard } from './craft-card';
+import { StyleFindings } from './style-findings';
 import { PresenceCheck } from '../presence';
 import type { PresenceScope } from '../../engine/bindings';
 import { NormStore } from '../../state/norm.store';
@@ -15,7 +17,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-check-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiIcon, KiIconButton, CheckConsistency, CheckSinIa, CopyeditPhase, CraftCard, PresenceCheck],
+  imports: [KiBadge, KiIcon, KiIconButton, CheckConsistency, CheckSinIa, CopyeditPhase, CraftCard, PresenceCheck, StyleFindings],
   templateUrl: './check-panel.html',
   styleUrl: './check-panel.css',
 })
@@ -25,6 +27,7 @@ export class CheckPanel {
   protected readonly norm = inject(NormStore);
   protected readonly copyedit = inject(CopyeditStore);
   private readonly store = inject(WorkStore);
+  protected readonly aiConnected = inject(ConnectionsStore).anyConnected;
 
   protected readonly count = this.norm.count;
   protected readonly consistencyCopy = es.consistency;

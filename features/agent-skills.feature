@@ -6,7 +6,7 @@ Feature: The chat uses the author's skills, as the author chooses
 
   Background:
     Given the prepared author space "fixtures/tidewater-space" with the work "Tidewater" as write-next-part describes it
-    And the space holds the skills "oficio-narrativo", "voz-rio-barrera" and "bocetos-privado" under "skills/"
+    And the space holds the skills "oficio-narrativo", "voz-de-la-autora" and "bocetos-privado" under "skills/"
 
   @assumed
   Rule: "read_skill" serves a skill's SKILL.md, or one .md or .txt file inside its folder, and nothing else; "list_skills" says what there is
@@ -56,9 +56,9 @@ Feature: The chat uses the author's skills, as the author chooses
 
     @brief:agent-skills @id:agent-skills-7
     Scenario: «Siempre» asks for the skill at the start of every turn
-      Given the author set "voz-rio-barrera" to «Siempre»
+      Given the author set "voz-de-la-autora" to «Siempre»
       When a chat turn runs
-      Then the prompt tells the model to read "voz-rio-barrera" with "read_skill" at the start of the turn
+      Then the prompt tells the model to read "voz-de-la-autora" with "read_skill" at the start of the turn
       And the skill is still in the index
 
     @brief:agent-skills @id:agent-skills-8
@@ -75,6 +75,20 @@ Feature: The chat uses the author's skills, as the author chooses
       Then ".vivarium/space.json" holds both modes under "skills" and no file inside "skills/" changes
       When the author chooses «Cuando haga falta» again
       Then the entry is removed
+
+  @assumed
+  Rule: The author can hide a skill, and the skills about social networks and brand are hidden until she shows them: no run is offered a hidden skill or may read it (the author's decision of 16 December 2026)
+
+    @brief:agent-skills @id:agent-skills-12
+    Scenario: A skill with «redes» or «marca» in its name is hidden by default, «Ocultar» and «Mostrar» change it, and no run reaches a hidden skill
+      Given the space also holds the skills "metricas-redes-2026", "piezas-marca-2026" and "planificar-redes-2026" under "skills/"
+      When the author opens Settings, on «Skills»
+      Then they are not among the listed skills but in a folded group «Ocultas (3)» at the foot, each with «Mostrar», and every listed skill has «Ocultar»
+      When the author shows "piezas-marca-2026" and hides "oficio-narrativo"
+      Then ".vivarium/space.json" holds both choices under "hiddenSkills" (an explicit show wins over the default), and showing "oficio-narrativo" again removes its entry
+      And no file inside "skills/" changes
+      When a chat turn runs
+      Then the prompt and "list_skills" do not mention a hidden skill, and "read_skill" refuses it, with or without a path, whatever its mode
 
   @assumed
   Rule: Every launch turns the agents' own memory off

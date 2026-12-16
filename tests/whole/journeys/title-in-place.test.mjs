@@ -1,6 +1,7 @@
 // The title of a part and of a root is changed where it stands (polish after the author's test): a click or Enter turns it
 // into a field, Enter or leaving it saves, Esc takes it back, and an empty title is refused calmly. It is the tree's own
-// «Renombrar»: the same file line, and the tree, the trail and the tabs follow at once.
+// «Renombrar»: the same file line, and the tree, the trail and the tabs follow at once. A root's empty name is refused; a part's
+// empty title, with Enter, gives it its type's own name back (polish 5).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mentionSpace, openMentionApp } from '../support/mentions.mjs';
@@ -39,7 +40,7 @@ const trailEnd = (browser) => browser.execute(() => [...document.querySelectorAl
 
 const nameOf = (space) => frontMatterFields(splitBranch(bytes(space, PART_2)).frontMatter)['x-vivarium-name'];
 
-test('polish-3 · a part is renamed from its header: Enter saves, Esc and an empty title change nothing, leaving the field saves, and the tree and the trail follow', async () => {
+test('polish-3 · a part is renamed from its header: Enter saves, Esc and leaving it empty change nothing, leaving the field saves, Enter on an empty title gives back the type\'s own name, and the tree and the trail follow', async () => {
   const space = mentionSpace();
   const app = await openMentionApp(space);
   try {
@@ -67,13 +68,9 @@ test('polish-3 · a part is renamed from its header: Enter saves, Esc and an emp
     await open(browser);
     await eventually(() => titleOf(browser), (title) => title.editing);
     await typeTitle(browser, '   ');
-    await press(browser, 'Enter');
-    const refused = await eventually(() => titleOf(browser), (title) => title.message !== null);
-    assert.equal(refused.editing, true, 'an empty title is refused and the field stays');
-    assert.match(refused.message, /no puede quedarse vacío/);
-    assert.equal(nameOf(space), 'El último ferry', 'nothing is written');
     await leave(browser);
     assert.ok((await eventually(() => titleOf(browser), (title) => !title.editing)).text.endsWith('El último ferry'), 'leaving it empty puts the title back');
+    assert.equal(nameOf(space), 'El último ferry', 'and writes nothing');
 
     await open(browser);
     await eventually(() => titleOf(browser), (title) => title.editing);
@@ -82,6 +79,16 @@ test('polish-3 · a part is renamed from its header: Enter saves, Esc and an emp
     await leave(browser);
     await eventually(() => nameOf(space), (name) => name === 'La última barca', { message: 'leaving the field saves the title' });
     await eventually(() => rowLabels(browser), (labels) => labels.some((label) => label.includes('La última barca')), { message: 'the tree follows' });
+
+    // Polish 5 (title-in-place-clear): emptying the title and pressing Enter gives the part its type's own name back, as «Renombrar» with an empty field does.
+    await open(browser);
+    await eventually(() => titleOf(browser), (title) => title.editing);
+    await typeTitle(browser, '   ');
+    await press(browser, 'Enter');
+    await eventually(() => titleOf(browser), (title) => !title.editing && title.text === 'Parte (II)', { message: 'the type\'s own name back in the header' });
+    await eventually(() => nameOf(space), (name) => name === undefined, { message: 'the part keeps no name of its own' });
+    assert.equal(splitBranch(bytes(space, PART_2)).body, prose, 'the prose keeps its bytes');
+    assert.ok((await rowLabels(browser)).some((label) => label === 'Parte (II)'), 'the tree says it again');
   } finally {
     await app.close();
     removeSpace(space);

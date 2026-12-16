@@ -27,7 +27,18 @@ export class RootMentions {
   readonly renamed = input(false);
   readonly addAlias = output<void>();
 
-  protected readonly empty = computed(() => fill(this.copy.empty, { name: this.name() }));
+  /** The alias of this root that waits for a decision in Salud, when there is one: it is why nothing is found by name. */
+  protected readonly onHold = computed(() => {
+    const found = (this.work.roots.catalogue.hasValue() ? this.work.roots.catalogue.value().roots : []).find((root) => root.id === this.rootId());
+    const alias = found?.uncountedAliases[0];
+    return alias ? fill(this.copy.onHold, { alias }) : null;
+  });
+  protected readonly empty = computed(() => this.onHold() ?? fill(this.copy.empty, { name: this.name() }));
+
+  /** Opens the status bar's Salud, where the alias is decided. */
+  protected openHealth(): void {
+    (document.getElementById('project-health-details') as (HTMLElement & { showPopover?: () => void }) | null)?.showPopover?.();
+  }
   /** One row for each sentence: a sentence that names the root twice is shown once (fix pass S47). */
   protected readonly rows = computed(() => {
     const seen = new Set<string>();

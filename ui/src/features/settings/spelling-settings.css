@@ -9,7 +9,8 @@ section {
 
 h2 {
   margin: 0;
-  font-size: var(--vv-text-lg);
+  font-size: var(--vv-text-section);
+  line-height: 28px;
   font-weight: 600;
 }
 
@@ -31,14 +32,6 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-}
-
-.preference {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: var(--vv-text-ui);
 }
 
 /* The field takes the panel's whole width, as the board draws it. */

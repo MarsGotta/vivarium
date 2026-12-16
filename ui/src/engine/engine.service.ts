@@ -18,6 +18,9 @@ export class Engine {
   readonly knowledgeView = client.knowledgeView;
   readonly outlineStructure = client.outlineStructure;
   readonly outlineReferences = client.outlineReferences;
+  readonly outlinePeople = client.outlinePeople;
+  readonly rootRelations = client.rootRelations;
+  readonly deleteNotebookEntry = client.deleteNotebookEntry;
   readonly createNotebookEntry = client.createNotebookEntry;
   readonly saveNotebookEntry = client.saveNotebookEntry;
   readonly plotDecisions = client.plotDecisions;
@@ -171,6 +174,8 @@ export class Engine {
   readonly saveWorkType = client.saveWorkType;
   readonly removeWorkType = client.removeWorkType;
   readonly restoreBranch = client.restoreBranch;
+  readonly deletedFiles = client.deletedFiles;
+  readonly restoreDeleted = client.restoreDeleted;
   readonly saveNamedVersion = client.saveNamedVersion;
   readonly keepUnsavedText = client.keepUnsavedText;
   readonly setMenuState = client.setMenuState;
@@ -263,6 +268,7 @@ export class Engine {
   readonly chooseAgentModel = client.chooseAgentModel;
   readonly skills = client.skills;
   readonly setSkillMode = client.setSkillMode;
+  readonly setSkillHidden = client.setSkillHidden;
   readonly spaceFolder = client.spaceFolder;
   readonly keepsVersions = client.keepsVersions;
   readonly revealInFinder = client.revealInFinder;

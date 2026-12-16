@@ -93,6 +93,15 @@ h2 {
   color: var(--vv-ink-3);
 }
 
+.ep.undated {
+  /* No day is said, so no day is drawn: the band is only an outline, placed by order (PropCronologia's uncertain dates). */
+  background-color: transparent;
+  border: 1.5px dashed var(--vv-ink-4);
+  border-radius: 6px;
+  color: var(--vv-ink-3);
+  line-height: 25px;
+}
+
 .part, .event {
   position: absolute;
   top: 12px;

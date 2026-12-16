@@ -1,6 +1,8 @@
   <h3 id="vv-sec-step-2" class="vv-sec-h"><span>{{ consistencyCopy.stepNumber }}</span><span>{{ consistencyCopy.heading }}</span>@if (consistency.provider(); as provider) {<span class="vv-meta push">{{ provider }}</span>}</h3>
   @if (consistencyIdle() && !aiConnected()) {
-    <p class="vv-sec-text">{{ consistencyCopy.needsAi }}</p>
+    <p class="vv-sec-text">{{ consistencyCopy.body }}</p>
+    <div class="vv-sec-actions"><ki-button variant="secondary" size="sm" disabled>{{ consistencyCopy.start }}</ki-button></div>
+    <p class="vv-meta" role="status">{{ consistencyCopy.needsAi }}</p>
   } @else if (consistencyIdle()) {
     <p class="vv-sec-text">{{ consistencyCopy.body }}</p>
     <div class="vv-sec-actions"><ki-button variant="secondary" size="sm" (click)="connectOrCheck()">{{ consistencyCopy.start }}</ki-button></div>

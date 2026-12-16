@@ -338,4 +338,27 @@ mod tests {
         assert!(text.contains("\\225"), "the bullet of a list is drawn");
         assert!(!text.contains("Nota") && !text.contains("(T\u{ed}tulo)"));
     }
+
+    #[test]
+    fn a_link_in_the_pdf_is_clickable_across_its_words_and_never_runs_a_script() {
+        let source = "---\ntype: Branch\n---\n\nVer [la página de Iris](https://example.com/a?x=1&y=2) y [esto](javascript:alert\\(1\\)) o [escribir](mailto:iris@example.com).\n";
+        let pdf = pdf_output(&Document::parse(source.to_owned()).output_blocks());
+        let text = String::from_utf8_lossy(&pdf);
+        assert_eq!(
+            text.matches("/Subtype /Link").count(),
+            2,
+            "one box for the three words of a link, none for the script: {text}"
+        );
+        assert!(
+            text.contains("/URI (https://example.com/a?x=1&y=2)"),
+            "{text}"
+        );
+        assert!(text.contains("/URI (mailto:iris@example.com)"), "{text}");
+        assert!(!text.contains("javascript"), "{text}");
+        assert!(text.contains("/Annots ["), "the page lists its links");
+        assert_eq!(
+            pdf,
+            pdf_output(&Document::parse(source.to_owned()).output_blocks())
+        );
+    }
 }

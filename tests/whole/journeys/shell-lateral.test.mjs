@@ -3,6 +3,8 @@
 // is open, the panel has Chat and Comentarios and gives itself to the versions for a while, the author goes back and forward,
 // and with no AI the shell is calm. Each test opens the prepared work and does what the author does.
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sizeViewport } from '../support/design-page.mjs';
@@ -188,6 +190,41 @@ async function runFolds(browser) {
   const kept = await eventually(types, (found) => found.length >= 5, { message: 'the types again' });
   assert.ok(kept.some(([name, open]) => name === 'Lugares' && open === 'true'), `the type the author opened stays open: ${JSON.stringify(kept)}`);
 }
+
+test('shell-lateral-9 · S37: the types of Raíces stand on the board\'s 29 px pitch, «Hilos y arcos» gathers the threads and the arcs with each row its own icon, and every type is in sight on a 900 px window', async () => {
+  const space = makeSpace({ additions: [['roots', ROOTS]] });
+  mkdirSync(path.join(space, 'tidewater/roots/threads'), { recursive: true });
+  mkdirSync(path.join(space, 'tidewater/roots/arcs'), { recursive: true });
+  writeFileSync(path.join(space, 'tidewater/roots/threads/carta.md'), '---\ntype: Thread\ntitle: La carta\n---\n\nLa carta que Nora guarda.\n');
+  writeFileSync(path.join(space, 'tidewater/roots/arcs/regreso.md'), '---\ntype: Arc\ntitle: El regreso\n---\n\nNora vuelve al puerto.\n');
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await sizeViewport(browser, 1440, 900);
+    await openWork(browser);
+    await page(browser, 'click', 'Raíces', 'navigator');
+    const types = () => browser.execute(() => {
+      const frame = document.querySelector('nav[aria-label="Navegador del árbol"] .scroll').getBoundingClientRect();
+      return [...document.querySelectorAll('nav .group-toggle')].map((toggle) => {
+        const box = toggle.getBoundingClientRect();
+        return { name: toggle.querySelector('.group-name').textContent.trim(), open: toggle.getAttribute('aria-expanded') === 'true', top: box.top, inSight: box.top >= frame.top && box.bottom <= frame.bottom };
+      });
+    });
+    const found = await eventually(types, (list) => list.some(({ name }) => name === 'Hilos y arcos'), { message: 'the gathered type «Hilos y arcos»' });
+    assert.ok(!found.some(({ name }) => name === 'Hilos' || name === 'Arcos'), `threads and arcs share one heading: ${JSON.stringify(found.map(({ name }) => name))}`);
+    found.slice(0, -1).forEach((type, at) => {
+      if (!type.open) assert.equal(found[at + 1].top - type.top, 29, `«${type.name}» and the next type stand 29 px apart`);
+    });
+    assert.ok(found.every(({ inSight }) => inSight), `every type is in sight: ${JSON.stringify(found.filter(({ inSight }) => !inSight).map(({ name }) => name))}`);
+    await browser.execute(() => [...document.querySelectorAll('nav .group-toggle')].find((toggle) => toggle.textContent.includes('Hilos y arcos')).click());
+    const rows = await eventually(() => browser.execute(() => [...document.querySelectorAll('nav [role="group"][aria-label="Hilos y arcos"] .root-row')]
+      .map((row) => [row.textContent.trim(), [...row.querySelectorAll('ki-icon')].find((icon) => !icon.closest('.vv-grip'))?.name])), (list) => list.length === 2, { message: 'the thread and the arc under one heading' });
+    assert.deepEqual(rows.map(([, icon]) => icon).sort(), ['route', 'spool'], `each row keeps its own type's icon: ${JSON.stringify(rows)}`);
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
 
 test('shell-lateral-8 · S8: in a narrow window the bar folds the middle levels whole into «…» and still names the work and the open part', () => inPart(async (browser) => {
   await sizeViewport(browser, 960, 800);

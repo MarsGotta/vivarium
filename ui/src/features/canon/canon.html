@@ -15,6 +15,7 @@
             <p class="vv-meta">{{ header() }}</p>
             <h1>{{ heading() }}</h1>
           </div>
+          @if (noAi() !== null) {<span class="vv-ai-tag">{{ aiTag }}</span>}
           <ki-button variant="secondary" size="sm" [attr.title]="noAi()" [disabled]="attributing() || noAi() !== null" (click)="attribute()">
             <ki-icon slot="start" name="sparkles" />{{ attributing() ? copy.attributing : copy.attribute }}
           </ki-button>

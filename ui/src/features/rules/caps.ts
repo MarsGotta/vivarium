@@ -1,14 +1,14 @@
-import { ChangeDetectionStrategy, Component, input, computed, inject, signal } from '@angular/core';
-import { KiButton } from '@kimen/angular';
+import { ChangeDetectionStrategy, Component, input, computed, inject } from '@angular/core';
 import { es, fill } from '../../copy/es';
+import { CapsScope } from './caps-scope';
 import { RulesStore } from '../../state/rules.store';
 import { SpaceStore } from '../../state/space.store';
 
-/** «Topes y dialecto»: the author's caps, shared and per work, as the lines of the Markdown file they live in. */
+/** «Topes y dialecto»: the author's caps, shared and per work, as rows she edits and a dialect she chooses; the file keeps its lines. */
 @Component({
   selector: 'vv-caps',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [CapsScope],
   templateUrl: './caps.html',
   styleUrl: './rules.css',
   host: { '[class.vv-window]': '!framed()', '[class.framed]': 'framed()', '(keydown.escape)': 'rules.hide()' },
@@ -24,39 +24,8 @@ export class CapsScreen {
     const status = this.space.status();
     return status?.kind === 'space' ? status.folder : '';
   });
-  /** What the author typed in each scope and the file does not hold yet; `''` is the shared scope. */
-  protected readonly drafts = signal<Readonly<Record<string, string>>>({});
-  protected readonly saved = signal<string | null>(null);
-
-  protected text(scope: string, held: string): string {
-    return this.drafts()[scope] ?? held;
-  }
-
-  protected type(scope: string, event: Event): void {
-    if (event.target instanceof HTMLTextAreaElement) {
-      const value = event.target.value;
-      this.drafts.update((all) => ({ ...all, [scope]: value }));
-      this.saved.set(null);
-    }
-  }
-
-  protected label(scope: string): string {
-    return fill(this.copy.field, { scope });
-  }
-
-  protected dialect(name: string | null): string {
-    return name ? fill(this.copy.dialect, { dialect: name }) : this.copy.noDialect;
-  }
-
   protected refusal(): string | null {
     const detail = this.rules.refusal();
     return detail === null ? null : fill(this.copy.invalid, { detail });
-  }
-
-  protected async save(scope: string, workId: string | null, held: string): Promise<void> {
-    if (await this.rules.saveCaps(workId, this.text(scope, held))) {
-      this.drafts.update((all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== scope)));
-      this.saved.set(scope);
-    }
   }
 }

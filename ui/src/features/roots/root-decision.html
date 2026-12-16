@@ -3,7 +3,10 @@
     <div class="head">
       <h2>{{ copy.heading }}</h2>
       @if (canPropose()) {
-        <ki-button variant="secondary" size="sm" (click)="propose()">{{ copy.propose }}</ki-button>
+        <span class="propose">
+        <ki-button variant="secondary" size="sm" [disabled]="!connections.available()" [attr.title]="connections.available() ? null : needsAi" (click)="propose()">{{ copy.propose }}</ki-button>
+        @if (!connections.available()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
+        </span>
       }
     </div>
     <p class="summary" role="status">{{ summary() }}</p>
@@ -11,7 +14,7 @@
       <p class="vv-meta">{{ copy.help }}</p>
     }
     @if (places().length) {
-      <vv-decision-places [places]="places()" (opened)="open($event)" />
+      <vv-decision-places [places]="places()" [named]="named()" (opened)="open($event)" />
     }
     @if (status(); as text) {
       <p class="vv-meta" role="status">{{ text }}</p>

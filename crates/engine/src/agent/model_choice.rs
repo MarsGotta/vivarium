@@ -126,8 +126,9 @@ fn name_model(data: &mut Map<String, Value>, duty: Duty, name: &str) -> Result<(
 }
 
 /// The text the file will hold with its data: checked as settings again before it goes anywhere.
-fn written(data: &Map<String, Value>) -> Result<String, EngineError> {
-    let mut text = serde_json::to_string_pretty(data).map_err(io::Error::other)?;
+fn written(data: &Map<String, Value>, held: Option<&[u8]>) -> Result<String, EngineError> {
+    let held = held.and_then(|bytes| std::str::from_utf8(bytes).ok());
+    let mut text = super::key_order::pretty(data, held).map_err(io::Error::other)?;
     text.push('\n');
     settings::read(&text).map_err(|_| invalid("that model is not valid"))?;
     Ok(text)
@@ -171,7 +172,7 @@ fn change_space_file(
     };
     let mut data = held_data(held.as_deref())?;
     change(&mut data)?;
-    let text = written(&data)?;
+    let text = written(&data, held.as_deref())?;
     keep(store, (directory, &relative), held, &text)
 }
 

@@ -29,11 +29,18 @@ export async function inRoots(run, options) {
   }
 }
 
-/** Opens every type of roots the lateral shows folded: it opens with the people and their ties only (PropLateral, S37). */
+/**
+ * Opens every type of roots the lateral shows folded, and every «N más» it keeps: it opens with the people and their ties only,
+ * and two roots in each open type (PropLateral, S37).
+ */
 export async function unfoldRootTypes(browser) {
   await browser.execute(() => document.querySelectorAll('nav .group-toggle[aria-expanded="false"]').forEach((toggle) => toggle.click()));
   await eventually(() => browser.execute(() => document.querySelectorAll('nav .group-toggle[aria-expanded="false"]').length), (folded) => folded === 0, {
     message: 'every type of roots open',
+  });
+  await browser.execute(() => document.querySelectorAll('nav .root-more:not([hidden])').forEach((more) => more.click()));
+  await eventually(() => browser.execute(() => document.querySelectorAll('nav .root-more:not([hidden])').length), (kept) => kept === 0, {
+    message: 'every root of every type listed',
   });
 }
 

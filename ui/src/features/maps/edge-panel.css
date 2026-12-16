@@ -2,7 +2,7 @@
   display: flex;
 }
 
-/* «Detalle de la línea» (PropMapa): the eyebrow with ⋯ and close, the two ends joined in moss, the label, the fields, the actions. */
+/* «Detalle de la línea» (PropMapa): the eyebrow with close, the two ends joined in moss, the label, the fields, the actions. */
 .edge {
   display: flex;
   flex-direction: column;
@@ -17,10 +17,10 @@
   justify-content: space-between;
 }
 
-.tools {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
+.relation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
 }
 
 .ends {

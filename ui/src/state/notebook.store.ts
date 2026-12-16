@@ -65,6 +65,14 @@ export class NotebookStore {
   /** The entries by their id, so that each finds its own phrases. */
   private readonly byId = computed(() => new Map(this.sections().flatMap((section) => section.entries).map((entry) => [entry.id, entry])));
 
+  /** Whether the search of the whole work has answered. */
+  readonly searched = computed(() => this.places.hasValue());
+
+  /** Searches the work again, after a change that may have mended a place. */
+  searchAgain(): void {
+    this.places.reload();
+  }
+
   /** The places that still tell the old version of an entry, with only its own phrases; none until the search has answered. */
   placesOf(id: string): readonly RetiredPlace[] {
     const entry = this.byId().get(id);

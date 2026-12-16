@@ -1,22 +1,38 @@
 <section>
   <h2>{{ copy.heading }}</h2>
   <span class="intro">{{ copy.intro }}</span>
-  @if (skills.loaded()) {
-    @for (skill of skills.skills(); track skill.name) {
-      <div class="skill">
-        @let about = description(skill);
-        <div class="about">
-          <span class="name" [title]="skill.name">{{ skill.name }}</span>
-          <span class="vv-meta" [title]="about">{{ about }}</span>
-        </div>
+  <ng-template #row let-skill let-hidden="hidden">
+    <div class="skill" [class.is-hidden]="hidden">
+      @let about = description(skill);
+      <div class="about">
+        <span class="name" [title]="skill.name">{{ skill.name }}</span>
+        <span class="vv-meta">{{ about }}</span>
+      </div>
+      @if (!hidden) {
         <ki-select size="sm" [label]="label(skill.name)" [title]="label(skill.name)" [value]="skill.mode" (change)="choose(skill.name, $event)">
           @for (mode of modes; track mode) {
             <ki-option [value]="mode">{{ copy.modes[mode] }}</ki-option>
           }
         </ki-select>
-      </div>
+      }
+      <ki-button class="toggle" variant="quaternary" size="xs" [attr.aria-label]="toggleLabel(skill.name, hidden)" (click)="hide(skill.name, !hidden)">
+        {{ hidden ? copy.show : copy.hide }}
+      </ki-button>
+    </div>
+  </ng-template>
+  @if (skills.loaded()) {
+    @for (skill of visible(); track skill.name) {
+      <ng-container *ngTemplateOutlet="row; context: { $implicit: skill, hidden: false }" />
     } @empty {
       <p class="vv-meta" role="status">{{ copy.empty }}</p>
+    }
+    @if (hiddenSkills().length > 0) {
+      <ki-details class="hidden-group" [summary]="hiddenTitle()">
+        <p class="vv-meta">{{ copy.hiddenHint }}</p>
+        @for (skill of hiddenSkills(); track skill.name) {
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: skill, hidden: true }" />
+        }
+      </ki-details>
     }
     @if (skills.failed()) {
       <p class="vv-meta" role="status">{{ copy.failed }}</p>

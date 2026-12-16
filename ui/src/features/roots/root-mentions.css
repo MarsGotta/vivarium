@@ -93,3 +93,16 @@ h2 {
 .root-mention-grid.plain {
   padding-top: 0;
 }
+
+.hold-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--vv-moss);
+  cursor: pointer;
+}
+
+.hold-link:hover {
+  color: var(--vv-moss-ink);
+}

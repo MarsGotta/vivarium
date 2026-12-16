@@ -23,6 +23,11 @@ export class TimelineParts {
     return partShort(part);
   }
 
+  /** A chapter's label, or only its number when the parts are short pills and the label would not fit under them. */
+  protected chapterText(label: string): string {
+    return this.layout().compact ? /^\s*(\d+)/u.exec(label)?.[1] ?? label : label;
+  }
+
   protected label(part: TimelinePart): string {
     const label = fill(es.timeline.openPart, { part: part.trail });
     return part.draft ? `${label} · ${es.timeline.draftPart}` : label;

@@ -133,7 +133,7 @@ fn write_runs(runs: &[Run], html: &mut String) {
 }
 
 /// Whether a link goes where a reader expects: the web or a mail address, never a script.
-fn is_safe(url: &str) -> bool {
+pub(super) fn is_safe(url: &str) -> bool {
     let url = url.trim().to_ascii_lowercase();
     ["http://", "https://", "mailto:"]
         .iter()

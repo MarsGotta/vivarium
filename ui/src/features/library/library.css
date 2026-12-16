@@ -86,6 +86,10 @@ h1 {
   letter-spacing: -0.015em;
 }
 
+.voice-dot { display: inline-block; width: 8px; height: 8px; margin-inline-start: 4px; border-radius: 50%; background: var(--vv-moss); }
+.link { border: 0; background: transparent; padding: 0; font: inherit; color: var(--vv-moss); text-decoration: underline; cursor: pointer; }
+.link:hover { color: var(--vv-moss-ink); }
+.voice-cue { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .library-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .saved-draft span { display: block; }
 .saved-draft { display: block; max-width: 380px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }

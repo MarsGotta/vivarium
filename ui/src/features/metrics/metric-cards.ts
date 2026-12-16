@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { es, fill } from '../../copy/es';
 import type { RootMetrics, WorkMetrics } from '../../engine/bindings';
+import { chaptersOf } from '../../rules/connections';
 import { dormantRoots, pairName, sentenceCount } from '../../rules/metrics';
 import { statusWord } from '../../rules/phrases';
 import { plannedDay } from '../../rules/planned';
@@ -71,7 +72,12 @@ export class MetricCards {
 
   /** «Última vez: Ep. 2 · Cap. 4»: the last group it was named in, the same unit «16 capítulos» counts in, so an eve after it does not count. */
   protected lastSeen(root: RootMetrics, missed: number): string {
-    const where = this.report().groups[root.presence.length - 1 - missed] ?? root.latest ?? this.copy.emptyValue;
+    const at = root.presence.length - 1 - missed;
+    // The chapter is named as every other screen names a part («18 · Anya»); the engine's own label stays the fallback.
+    const chapters = chaptersOf(this.work.work()?.nodes ?? []);
+    const named = chapters.length === this.report().groups.length ? chapters[at]?.short : undefined;
+    // Still named in the latest text it is named in: the part's full name, as every other screen says it.
+    const where = root.latest ?? named ?? this.report().groups[at] ?? root.latest ?? this.copy.emptyValue;
     return fill(this.copy.lastSeen, { where });
   }
 

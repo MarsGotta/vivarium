@@ -1,9 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { ProseEditor } from '../../editor/prose-editor';
+import type { SpellingTarget } from '../../editor/spelling-marks';
+import { SpellingMenu } from '../../shared/spelling-menu';
 import { PracticeStore } from '../../state/practice.store';
 import { SpaceStore } from '../../state/space.store';
+import { SpellingStore } from '../../state/spelling.store';
+import { WorkStore } from '../../state/work.store';
 
 /**
  * The practice guide and its log, as documents of the author space: written in the editor of every document, with real
@@ -13,7 +17,7 @@ import { SpaceStore } from '../../state/space.store';
 @Component({
   selector: 'vv-practice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, SpellingMenu],
   templateUrl: './practice.html',
   styleUrl: './practice.css',
   host: { '[class.vv-window]': '!framed()', '[class.framed]': 'framed()', '(keydown.escape)': 'practice.hide()' },
@@ -23,8 +27,13 @@ export class PracticeScreen {
   readonly framed = input(false);
   protected readonly practice = inject(PracticeStore);
   private readonly space = inject(SpaceStore);
+  private readonly spelling = inject(SpellingStore);
+  private readonly work = inject(WorkStore);
   protected readonly copy = es.practice;
   private readonly host = viewChild<ElementRef<HTMLElement>>('host');
+  private readonly menu = viewChild(SpellingMenu);
+  /** Raised each time the text changes, so that the spelling is read again after a pause. */
+  private readonly revision = signal(0);
   private prose: ProseEditor | null = null;
   private shownIn: HTMLElement | null = null;
   private detach: (() => void) | null = null;
@@ -43,6 +52,21 @@ export class PracticeScreen {
       this.practice.loadSerial();
       untracked(() => this.show(element));
     });
+    // The same spelling check as in every document of the work, with the work's own root names and ignored words.
+    effect((onCleanup) => {
+      this.revision();
+      const work = this.work.work();
+      if (!this.prose || !work || !this.practice.view()?.exists) return;
+      onCleanup(this.spelling.refresh(this.prose, work.id, 0));
+    });
+  }
+
+  protected focusProse(): void {
+    this.prose?.focusCaret();
+  }
+
+  protected replaceSpelled(target: SpellingTarget, text: string): void {
+    this.prose?.replaceSpelled(target, text);
   }
 
   private show(element: HTMLElement | null): void {
@@ -61,6 +85,15 @@ export class PracticeScreen {
         onEdit: () => this.practice.edited(),
         onSelection: () => undefined,
         onComment: () => undefined,
+        spelling: {
+          open: (target) => void this.menu()?.open(target),
+          edited: (loaded) => {
+            if (loaded) this.spelling.reset();
+            else this.spelling.invalidate();
+            this.menu()?.dismiss();
+            this.revision.update((value) => value + 1);
+          },
+        },
       });
       this.prose = prose;
       this.shownIn = element;
@@ -72,6 +105,7 @@ export class PracticeScreen {
   private stop(): void {
     this.detach?.();
     this.detach = null;
+    this.spelling.reset();
     this.prose?.destroy();
     this.prose = null;
     this.shownIn = null;

@@ -74,9 +74,10 @@ async fn fix_norm(
     branch_id: String,
     base: String,
     placements: Option<Vec<CommentPlacement>>,
+    only: Option<usize>,
 ) -> Reply<SaveReceipt> {
     blocking(&engine, move |engine| {
-        engine.fix_norm(&work_id, &branch_id, &base, placements)
+        engine.fix_norm(&work_id, &branch_id, &base, placements, only)
     })
     .await
 }

@@ -34,6 +34,7 @@ import { ListenStore } from '../../state/listen.store';
 import { NormStore } from '../../state/norm.store';
 import { ShellActions } from '../../state/shell-actions';
 import { SceneStore } from '../../state/scenes.store';
+import { PracticeStore } from '../../state/practice.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { type Reading, WorkStore } from '../../state/work.store';
 import { CommentBox } from './comment-box';
@@ -58,7 +59,7 @@ import { ScenePopover } from './scene-popover';
 import { EditableTitle } from '../../shared/editable-title';
 import { ResumeSection } from './resume-section';
 import type { SpellingTarget } from '../../editor/spelling-marks';
-import { SpellingMenu } from './spelling-menu';
+import { SpellingMenu } from '../../shared/spelling-menu';
 import { Toast } from './toast';
 import { VersionReader } from './version-reader';
 
@@ -101,6 +102,7 @@ export class EditorPane {
   private readonly comments = inject(CommentsStore);
   private readonly norm = inject(NormStore);
   private readonly spelling = inject(SpellingStore);
+  private readonly practice = inject(PracticeStore);
   private readonly spellingMenu = viewChild(SpellingMenu);
   protected readonly drafts = inject(DraftStore);
   protected readonly scenes = inject(SceneStore);
@@ -203,7 +205,8 @@ export class EditorPane {
   /** The tree's own «Renombrar»: the same store call, so the tree, the trail and the tabs follow at once. */
   protected readonly renameTitle = (title: string): Promise<boolean> => {
     const id = this.row()?.id;
-    return id ? this.store.renameBranch(id, title) : Promise.resolve(false);
+    // An empty title gives the branch its type's own name back, as the tree's «Renombrar» with an empty field does.
+    return id ? this.store.renameBranch(id, title === '' ? null : title) : Promise.resolve(false);
   };
   protected readonly listenError = computed(() => this.focusedMode() ? null : this.listen.error());
   protected readonly listenErrorText = computed(() => {
@@ -643,7 +646,8 @@ export class EditorPane {
       this.proseRevision();
       const rules = this.mentions.rulesRevision();
       const work = this.store.work();
-      if (!this.editorReady() || !this.prose || !work || !this.view() || this.reading()) return;
+      // The practice guide reads its own spelling while it stands over the writing: one check at a time.
+      if (this.practice.open() || !this.editorReady() || !this.prose || !work || !this.view() || this.reading()) return;
       onCleanup(this.spelling.refresh(this.prose, work.id, rules));
     });
   }

@@ -1762,6 +1762,9 @@ impl Planner<'_> {
         // The reason is the body unless the title already says all of it.
         let reason = reason.filter(|why| vivarium_core::without_attribution(why) != title);
         lines.push(format!("{}: {}", config.notebook.origin, quote(from)));
+        // Who and until when are fields too, so that Quién sabe qué can filter on them; the text keeps saying them.
+        lines.extend(who.map(|who| format!("{}: {}", config.notebook.who, quote(who))));
+        lines.extend(until.map(|until| format!("{}: {}", config.notebook.until, quote(until))));
         let body = [reason.map(str::to_owned), said]
             .into_iter()
             .flatten()

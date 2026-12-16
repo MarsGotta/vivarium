@@ -1,0 +1,20 @@
+@if (store.deleted().length > 0) {
+  <div class="deleted" role="group" [attr.aria-label]="copy.list">
+    <button type="button" class="vv-side-h deleted-head" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+      <span>{{ copy.section }}</span><span class="deleted-count">{{ store.deleted().length }}</span>
+      <span class="grow"></span>
+      <ki-icon class="chevron" [name]="open() ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
+    </button>
+    @if (open()) {
+      @for (file of store.deleted(); track file.id) {
+        <div class="vv-row deleted-row" [attr.data-deleted]="file.id">
+          <span class="deleted-label">{{ shown(file) }}<span class="vv-row-sub">{{ detail(file) }}</span></span>
+          <button type="button" class="deleted-restore" [attr.aria-label]="recoverLabel(file)" [disabled]="store.editorBusy()" (click)="recover(file)">{{ copy.restore }}</button>
+        </div>
+      }
+      @if (problem(); as why) {
+        <p class="vv-meta" role="status">{{ why === 'taken' ? copy.taken : copy.failed }}</p>
+      }
+    }
+  </div>
+}

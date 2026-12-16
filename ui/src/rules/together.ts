@@ -1,6 +1,6 @@
 // Plain TypeScript, no framework: how a relationship's page tells where the two people are together.
 import { fill } from '../copy/es';
-import type { TogetherMember, TogetherPart, TogetherScene, TogetherWhy } from '../engine/bindings';
+import type { TogetherMember, TogetherPart, TogetherReason, TogetherScene, TogetherWhy } from '../engine/bindings';
 
 /** The words the page uses for the reasons a scene counts. */
 export interface TogetherWords {
@@ -21,12 +21,14 @@ export function sceneNameOf(part: TogetherPart, scene: TogetherScene, words: Tog
   return fill(words.open, { location: part.location, number: String(scene.number) });
 }
 
+/** Why one member counts in a scene, in a few words: «nombre, habla», or that she said they are not there. */
+export function whyOf(reason: TogetherReason, words: TogetherWords): string {
+  return reason.said === false ? words.why.excluded : reason.why.map((item) => words.why[item]).join(', ');
+}
+
 /** Why each member counts in a scene, quietly: «Nora Vance: nombre, habla · Iris: presente · hablan». */
 export function whysOf(members: readonly TogetherMember[], scene: TogetherScene, words: TogetherWords): string {
-  const parts = scene.reasons.map((reason) => {
-    const name = nameOf(members, reason.member);
-    return reason.said === false ? `${name}: ${words.why.excluded}` : `${name}: ${reason.why.map((item) => words.why[item]).join(', ')}`;
-  });
+  const parts = scene.reasons.map((reason) => `${nameOf(members, reason.member)}: ${whyOf(reason, words)}`);
   if (scene.talk) parts.push(words.talk);
   return parts.join(' · ');
 }

@@ -109,9 +109,9 @@ test('project-health-live-4 · an index row made from text that has changed is r
   const part = splitBranch(Buffer.from(text(space, PART_2)));
   writeFileSync(path.join(space, PART_2), `${part.frontMatter}\n—Corre, corre, corre.\n\nLa marea subió.\n`);
   await openHealth(browser);
-  await eventually(() => health(browser), (shown) => shown.includes('Vivarium tiene que volver a leer «Tidewater»; tu texto no cambia.'), { message: 'the stale index', timeout: 20_000 });
+  await eventually(() => health(browser), (shown) => shown.includes('Vivarium tiene que volver a leer «Tidewater» para poner al día las menciones y el mapa; tu texto no cambia.'), { message: 'the stale index', timeout: 20_000 });
   const before = snapshot(space);
-  await press(browser, 'Reconstruir');
+  await press(browser, 'Volver a leer');
   await eventually(() => health(browser), (shown) => !shown.includes('volver a leer'), { message: 'the row to leave', timeout: 20_000 });
   const changed = snapshotDiff(before, snapshot(space)).split('\n').filter(Boolean);
   assert.ok(changed.every((line) => line.includes('.vivarium')), changed.join('\n'));

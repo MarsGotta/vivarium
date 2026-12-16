@@ -14,6 +14,8 @@ import type {
   Notebook,
   NotebookEdit,
   NotebookEntry,
+  OutlinePerson,
+  RootRelation,
   OutlineReference,
   OutlineStructure,
   PlotDecision,
@@ -72,6 +74,7 @@ import type {
   WorkTypes,
   Preparation,
   CopyReceipt,
+  DeletedFile,
   ClaudeStatus,
   CloseDecision,
   CloseProposal,
@@ -228,6 +231,12 @@ export const client = {
   outlineStructure: (workId: string) => call<OutlineStructure>('outline_structure', { workId }),
   outlineReferences: (workId: string, texts: string[]) =>
     call<OutlineReference[][]>('outline_references', { workId, texts }),
+  /** The people a table cell of the Escaleta lists, as stretches to draw as links. */
+  outlinePeople: (workId: string, texts: string[]) =>
+    call<OutlinePerson[][]>('outline_people', { workId, texts }),
+  /** Takes an old note out of the notebook: its file goes, a copy stays in the versions. */
+  deleteNotebookEntry: (workId: string, id: string, base: string) =>
+    call<void>('delete_notebook_entry', { workId, id, base }),
   createNotebookEntry: (workId: string, kind: string, title: string, about: string | null) =>
     call<NotebookEntry>('create_notebook_entry', { workId, kind, title, about }),
   saveNotebookEntry: (workId: string, id: string, base: string, edit: NotebookEdit) =>
@@ -347,6 +356,8 @@ export const client = {
   // The app's clock, in seconds since 1970: the system's, or the one a debug build was told to read.
   clockNow: () => call<number>('clock_now'),
   closeWork: () => call<void>('close_work'),
+  /** The relationships a root belongs to, from their own files: no map is built. */
+  rootRelations: (workId: string, rootId: string) => call<RootRelation[]>('root_relations', { workId, rootId }),
   workMap: (workId: string, group: string | null, current: string | null) => call<MapView>('work_map', { workId, group, current }),
   // What one line of the map is made of, and how many scenes its two ends share.
   mapEdge: (workId: string, first: string, second: string) => call<MapEdgeDetail>('map_edge', { workId, first, second }),
@@ -446,8 +457,9 @@ export const client = {
     call<CopyReceipt>('copy_for_publishing', { workId, branchId, revision }),
   // The norm check reads the branch as saved; the fix splices only the slips over the bytes it read.
   checkNorm: (workId: string, branchId: string) => call<NormReport>('check_norm', { workId, branchId }),
-  fixNorm: (workId: string, branchId: string, base: string, placements: CommentPlacement[]) =>
-    call<SaveReceipt>('fix_norm', { workId, branchId, base, placements }),
+  // With `only`, the position of one slip in the check's list, the fix is that slip alone.
+  fixNorm: (workId: string, branchId: string, base: string, fix: { placements: CommentPlacement[]; only: number | null }) =>
+    call<SaveReceipt>('fix_norm', { workId, branchId, base, placements: fix.placements, only: fix.only }),
   addOptions: (workId: string, aroundId: string | null) => call<AddOption[]>('add_options', { workId, aroundId }),
   // Without a parent the branch goes at the top of the work.
   setFocusChrome: (focused: boolean) => call<void>('set_focus_chrome', { focused }),
@@ -468,6 +480,10 @@ export const client = {
   saveWorkType: (workId: string, info: TypeInfo) => call<WorkTypes>('save_work_type', { workId, info }),
   removeWorkType: (workId: string, typeId: string) => call<WorkTypes>('remove_work_type', { workId, typeId }),
   restoreBranch: (workId: string, branchId: string) => call<TreeEdit>('restore_branch', { workId, branchId }),
+  /** The branches and roots the author deleted, which the version history can give back. */
+  deletedFiles: (workId: string) => call<DeletedFile[]>('deleted_files', { workId }),
+  /** Brings a deleted branch or root back to its old path, as a new file; refused when something is there now. */
+  restoreDeleted: (workId: string, id: string) => call<TreeEdit>('restore_deleted', { workId, id }),
   /** Records the branch as it is saved as a version with the author's name. */
   saveNamedVersion: (workId: string, branchId: string, name: string) =>
     call<NamedOutcome>('save_named_version', { workId, branchId, name }),
@@ -622,6 +638,7 @@ export const client = {
   /** The skills in the author space, each with the mode the author gave it. */
   skills: () => call<SkillInfo[]>('skills'),
   setSkillMode: (name: string, mode: SkillMode) => call<void>('set_skill_mode', { name, mode }),
+  setSkillHidden: (name: string, hidden: boolean) => call<void>('set_skill_hidden', { name, hidden }),
   spaceFolder: () => call<string>('space_folder'),
   keepsVersions: () => call<boolean>('keeps_versions'),
   /** Shows what the target names in the Finder. The engine resolves the path: the UI names the target and never builds one. */

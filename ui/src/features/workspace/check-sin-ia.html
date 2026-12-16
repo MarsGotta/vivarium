@@ -19,10 +19,23 @@
     }
   </div>
   @if (count() > 0) {
-    <div class="vv-sec-actions indent">
-      <ki-button variant="secondary" size="sm" (click)="fix()">{{ fixText() }}</ki-button>
-      <ki-button variant="quaternary" size="sm" (click)="oneByOne()">{{ copy.oneByOne }}</ki-button>
-    </div>
+    @if (stepLine(); as line) {
+      <div class="vv-sec-actions indent steps" role="group" [attr.aria-label]="copy.oneByOne">
+        <span class="vv-meta step-line" role="status">{{ line }}</span>
+        @if (changeLine(); as change) {
+          <span class="step-change">{{ change }}</span>
+        }
+        <ki-button variant="secondary" size="sm" (click)="fixThis()">{{ copy.fixThis }}</ki-button>
+        <ki-icon-button variant="quaternary" size="sm" [label]="copy.previous" (click)="norm.previous()"><ki-icon name="chevron-left" /></ki-icon-button>
+        <ki-icon-button variant="quaternary" size="sm" [label]="copy.next" (click)="norm.next()"><ki-icon name="chevron-right" /></ki-icon-button>
+        <ki-button variant="quaternary" size="sm" (click)="norm.endSteps()">{{ copy.stepsDone }}</ki-button>
+      </div>
+    } @else {
+      <div class="vv-sec-actions indent">
+        <ki-button variant="secondary" size="sm" (click)="fix()">{{ fixText() }}</ki-button>
+        <ki-button variant="quaternary" size="sm" (click)="oneByOne()">{{ copy.oneByOne }}</ki-button>
+      </div>
+    }
   }
   <div class="vv-line-row">
     <ki-icon name="user" class="row-glyph" aria-hidden="true" />

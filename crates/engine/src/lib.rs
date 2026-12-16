@@ -82,8 +82,8 @@ pub use engine::{
     WorkForm, Zeed, ZeedField,
 };
 pub use engine::{
-    KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection, OutlineReference, OutlineRow,
-    OutlineSection, OutlineStructure,
+    KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection, OutlinePerson,
+    OutlineReference, OutlineRow, OutlineSection, OutlineStructure,
 };
 pub use error::EngineError;
 pub use functions::{
@@ -127,15 +127,16 @@ pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
     BranchNode, BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal,
     CloseStatus, CodexStatus, CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose,
-    DiscussionRequest, ErrorCode, Follow, Followed, GapFrequency, GapSince, Gender, MapStyle,
-    MovedBranch, NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport, NormSlip,
-    OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome,
-    PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection, ReviewStage, RichAlign,
-    RichBlock, RichItem, RichList, RootCatalogue, RootContext, RootEdits, RootField, RootFieldEdit,
-    RootGroup, RootSummary, RootType, RootValue, RootView, Run, SameModelReason, SaveReceipt,
-    SpaceStatus, TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText,
-    VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceSkillReceipt,
-    VoiceToward, VoiceView, WhereWeAre, WorkSummary, WorkType, WorkTypes, WorkView,
+    DeletedFile, DeletedKind, DiscussionRequest, ErrorCode, Follow, Followed, GapFrequency,
+    GapSince, Gender, MapStyle, MovedBranch, NamedOutcome, NodeStatus, NormKind, NormPiece,
+    NormReport, NormSlip, OutsideChange, PlannedReceipt, Preparation, PreparationRoot, PublishInfo,
+    PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress, ReviewSelection,
+    ReviewStage, RichAlign, RichBlock, RichItem, RichList, RootCatalogue, RootContext, RootEdits,
+    RootField, RootFieldEdit, RootGroup, RootRelation, RootSummary, RootType, RootValue, RootView,
+    Run, SameModelReason, SaveReceipt, SpaceStatus, TreeEdit, TypeInfo, TypeOrigin, VersionInfo,
+    VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage,
+    VoicePending, VoiceSkillReceipt, VoiceToward, VoiceView, WhereWeAre, WorkSummary, WorkType,
+    WorkTypes, WorkView,
 };
 pub use presence::{PresenceChoice, PresencePreview, PresenceProposal, PresenceScope};
 pub use publication::{Calendar, CalendarEntry, PublicationChange, StateReceipt, UnlockReceipt};

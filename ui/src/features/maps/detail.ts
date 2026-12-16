@@ -20,6 +20,16 @@ import type { PlacedNode } from './layout';
         @if (connections()) { <dt>{{ copy.joinedLabel }}</dt><dd>{{ connections() }}</dd> }
         <dt>{{ copy.mentionsLabel }}</dt><dd>{{ mentions() }}</dd>
       </dl>
+      @if (lines().length) {
+        <section class="lines" [attr.aria-label]="copy.linesLabel">
+          <p class="vv-eyebrow">{{ copy.linesLabel }}</p>
+          <ul>
+            @for (line of lines(); track line.id) {
+              <li><button type="button" class="vv-row" [attr.aria-label]="line.name" [attr.data-line]="line.id" (click)="lineChosen.emit(line.id)"><span class="with">{{ line.with }}</span><span class="vv-meta kind">{{ line.kind }}</span></button></li>
+            }
+          </ul>
+        </section>
+      }
       <div class="actions">
         <ki-button variant="secondary" size="sm" (click)="open.emit(root().node.root.id)">{{ copy.openRoot }}</ki-button>
         @if (canRelate()) {
@@ -53,6 +63,32 @@ import type { PlacedNode } from './layout';
       margin: 0;
     }
 
+    .lines p { margin: 0 0 4px; }
+
+    .lines ul {
+      display: flex;
+      flex-direction: column;
+      margin: 0 -8px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lines .vv-row {
+      width: 100%;
+      justify-content: space-between;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: var(--vv-text-ui);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .lines .vv-row:hover { background: var(--vv-sunk); }
+    .lines .vv-row:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: -2px; }
+    .lines .with { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lines .kind { flex: none; }
+
     .actions {
       display: flex;
       flex-direction: column;
@@ -69,6 +105,9 @@ export class MapDetail {
   readonly mentions = input('');
   /** Whether the kit has relationships, so that the panel can offer to make one from this root. */
   readonly canRelate = input(false);
+  /** The lines that start or end at it: who with, and what kind, each one reachable by keyboard and screen reader. */
+  readonly lines = input<readonly { readonly id: string; readonly with: string; readonly kind: string; readonly name: string }[]>([]);
+  readonly lineChosen = output<string>();
   readonly open = output<string>();
   readonly relate = output<string>();
   readonly closed = output<void>();

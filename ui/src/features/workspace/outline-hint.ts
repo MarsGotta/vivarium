@@ -23,7 +23,7 @@ const SHOW_AFTER = 60;
     @if (links.caretIn(); as inside) {
       <div class="open" [style.top.px]="inside.top + inside.height + 2" [style.left.px]="inside.left">
         <ki-icon-button variant="quaternary" size="xs" aria-keyshortcuts="Meta+Enter" [label]="openLabel(inside)"
-          (pointerdown)="keep($event)" (click)="links.follow(inside.id)">
+          (pointerdown)="keep($event)" (click)="links.follow(inside.id, inside.kind)">
           <ki-icon name="arrow-right" />
         </ki-icon-button>
       </div>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
+import { afterEveryRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
 import { es, fill } from '../../copy/es';
 import type { MapGroup, Timeline, TimelineEvent, TimelineThread } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
@@ -36,8 +36,23 @@ export class WorkTimeline {
   private readonly width = signal(0);
   private readonly watching = (() => {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const watch = new ResizeObserver(() => this.width.set(Math.round(host.clientWidth)));
+    // The window of the drawing is the telling's page inside its padding: what a selection's panel leaves of the host, less the page's margins.
+    const inside = (): number => {
+      const page = host.querySelector<HTMLElement>('.telling');
+      if (!page) return host.clientWidth;
+      const style = getComputedStyle(page);
+      return page.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    };
+    const watch = new ResizeObserver(() => this.width.set(Math.round(inside())));
     watch.observe(host);
+    let page: Element | null = null;
+    afterEveryRender(() => {
+      const found = host.querySelector('.telling');
+      if (found && found !== page) {
+        page = found;
+        watch.observe(found);
+      }
+    });
     inject(DestroyRef).onDestroy(() => watch.disconnect());
   })();
 

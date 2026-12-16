@@ -1,0 +1,61 @@
+:host {
+  display: block;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--vv-text-md);
+  font-weight: 600;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+}
+
+.cap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vv-s2);
+}
+
+.kind {
+  flex: 0 0 190px;
+}
+
+.value {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.dialect .field {
+  width: 220px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+}
+
+.note {
+  flex-basis: 100%;
+}
+
+/* The row says what each field is by its place and its value: the label stays for the reader of the screen and leaves the sight. */
+.cap-row ::part(label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

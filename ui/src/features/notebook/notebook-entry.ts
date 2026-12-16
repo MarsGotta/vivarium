@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { KiButton } from '@kimen/angular';
+import { KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { NotebookEdit, NotebookEntry, RetiredPlace } from '../../engine/bindings';
-import { type WorkPlaces, opensInWindow, pendingWhere } from '../../rules/notebook';
+import { type WorkPlaces, needsSearch, opensInWindow, placeName, pendingWhere } from '../../rules/notebook';
 import { shortDay } from '../../rules/planned';
 import { Engine } from '../../engine/engine.service';
 import { NotebookStore } from '../../state/notebook.store';
 import { WorkStore } from '../../state/work.store';
 import { RootDecision } from '../roots';
+import { NotebookDateField } from './notebook-date-field';
+import { NotebookEntryActions } from './notebook-entry-actions';
 import { NotebookDecisionFields } from './notebook-decision-fields';
 import { NotebookNotices } from './notebook-notices';
 import { NotebookPartField } from './notebook-part-field';
@@ -22,7 +24,7 @@ import { type PartChoice, gistOf, isDecision, isWatched, partsOf, titleOf } from
 @Component({
   selector: 'vv-notebook-entry',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, NotebookStanding, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
+  imports: [KiIcon, KiIconButton, NotebookDateField, NotebookEntryActions, NotebookStanding, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
   templateUrl: './notebook-entry.html',
   styleUrl: './notebook-entry.css',
 })
@@ -92,6 +94,9 @@ export class NotebookEntryCard {
   protected readonly goToLabel = computed(() => fill(this.firstOpens() ? this.standingCopy.goToLabel : this.standingCopy.revealLabel, { title: this.entry().title }));
   protected readonly noLongerLabel = computed(() => fill(this.standingCopy.noLongerLabel, { title: this.entry().title }));
   protected readonly titleLine = computed(() => titleOf(this.entry()));
+  /** The places the work's one search found for this entry, for the section under its form; none until the search has answered. */
+  protected readonly found = computed(() => (!needsSearch(this.entry()) || this.store.searched() ? this.store.placesOf(this.entry().id) : null));
+  protected readonly placeNamed = (place: RetiredPlace): string => placeName(place, this.workPlaces());
   protected readonly gist = computed(() => (this.open() ? null : gistOf(this.entry())));
 
   /** The author's changes against the entry as the engine holds it, and only those. */
@@ -101,7 +106,7 @@ export class NotebookEntryCard {
     const phrases = this.phrases();
     const same = phrases.length === entry.phrases.length && phrases.every((phrase, at) => phrase === entry.phrases[at]);
     return {
-      title: changed(this.title(), entry.title),
+      title: changed(this.title(), titleOf(entry)),
       date: changed(this.date(), entry.date),
       about: changed(this.about(), entry.about),
       decidedBy: changed(this.decidedBy(), entry.decidedBy),
@@ -121,7 +126,8 @@ export class NotebookEntryCard {
   }
 
   private reset(entry: NotebookEntry): void {
-    this.title.set(entry.title);
+    // The heading is the title the list shows, whole; it only becomes the file's title when the author changes it.
+    this.title.set(titleOf(entry));
     this.date.set(entry.date ?? '');
     this.now.set(entry.decision ?? '');
     this.replaces.set(entry.replaces ?? '');
@@ -153,19 +159,8 @@ export class NotebookEntryCard {
     if (!this.firstOpens()) return this.reveal(place);
     if (place.kind === 'root') return void this.work.openMentionRoot(place.id);
     if (place.kind === 'entry') return void this.work.openNotebook(place.id);
-    await this.work.openBranch(place.id);
-    this.pointAt(place);
-  }
-
-  /** The editor goes to the paragraph where the old version is still told, as a mention row does. */
-  private pointAt(place: RetiredPlace): void {
-    const loaded = this.work.loaded();
-    const paragraph = place.hits[0]?.block;
-    if (paragraph === undefined || loaded?.view.id !== place.id || this.work.roots.active()) return;
-    this.work.mentionDestination.set({
-      loaded,
-      row: { branchId: place.id, revision: loaded.revision, location: '', sentence: '', formerName: null, excerpt: null, paragraph, start: 0, end: 0 },
-    });
+    const hit = place.hits[0];
+    await (hit === undefined ? this.work.openBranch(place.id) : this.work.openBranchAt(place.id, hit.block, hit.quote));
   }
 
   /** A file the window cannot show is shown in the Finder: the engine finds it in the tree, no path is built here. */

@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use crate::frontmatter::{field, yaml_text};
+use crate::frontmatter::{field, scalar_field, yaml_text};
 use crate::kit::{Kit, NodeType};
 use crate::planned::{PLANNED, is_iso_date};
 
@@ -223,7 +223,7 @@ pub fn read_branch_header(front: &str) -> Option<BranchInfo> {
         }
     });
     let status = status_of(front, planned.is_some());
-    let archived = field(front, "status").as_deref() == Some(DEPRECATED);
+    let archived = scalar_field(front, "status").as_deref() == Some(DEPRECATED);
     Some(BranchInfo {
         level,
         title: yaml_text(front, "title")
@@ -250,7 +250,7 @@ pub fn read_branch_header(front: &str) -> Option<BranchInfo> {
 /// The publication state the `status` line records. A scheduled part without a day is only approved:
 /// the state never says more than the file.
 fn status_of(front: &str, has_day: bool) -> Option<Status> {
-    match field(front, "status")?.as_str() {
+    match scalar_field(front, "status")?.as_str() {
         "draft" => Some(Status::Draft),
         "approved" => Some(Status::Approved),
         "scheduled" if has_day => Some(Status::Scheduled),

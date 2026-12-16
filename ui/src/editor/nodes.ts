@@ -168,9 +168,9 @@ function isScene(node: ProseNode): boolean {
 /** Inline ranges carried by the read-only block's node decorations. */
 function markedRanges(decorations: readonly Decoration[]): (FixedListenMark & { commentId?: string })[] {
   return decorations.flatMap((deco) => {
-    const { marks, listen, comment } = deco.spec as Partial<FixedMarks & { listen: FixedListenMark[]; comment: FixedCommentMark }>;
+    const { marks, current, listen, comment } = deco.spec as Partial<FixedMarks & { listen: FixedListenMark[]; comment: FixedCommentMark }>;
     return [
-      ...(marks ?? []).map(([from, to]) => ({ from, to, className: 'vv-spell' })),
+      ...(marks ?? []).map(([from, to]) => ({ from, to, className: current?.[0] === from && current[1] === to ? 'vv-norm vv-leaf vv-leaf-on vv-norm-current' : 'vv-norm vv-leaf' })),
       ...(listen ?? []),
       ...(comment ? [comment] : []),
     ];

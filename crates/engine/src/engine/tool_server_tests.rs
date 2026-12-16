@@ -931,7 +931,8 @@ async fn a_review_reads_the_authors_skills_and_nothing_outside_them() -> Test {
             "kind": "skill",
             "description": "Úsala al escribir o revisar ficción.",
             "source": "space",
-            "mode": "whenNeeded"
+            "mode": "whenNeeded",
+            "hidden": false
         }])
     );
     let skill = call(&client, "read_skill", json!({ "name": "oficio" })).await?;
@@ -1081,22 +1082,96 @@ fn the_modes_of_a_skill_are_only_for_the_skills_of_the_space() -> Test {
     Ok(())
 }
 
-#[test]
-fn settings_leave_out_the_skills_of_redes_and_marca() -> Test {
-    let run = opened()?;
-    put_skills(run.space.path())?;
-    for outside in ["redes-calendario", "marca", "Redes"] {
-        let folder = run.space.path().join("skills").join(outside);
+fn put_outside_skills(space: &Path) -> Test {
+    for outside in [
+        "redes-calendario",
+        "piezas-marca-2026",
+        "Redes",
+        "adredes",
+        "marcador",
+    ] {
+        let folder = space.join("skills").join(outside);
         fs::create_dir_all(&folder)?;
         fs::write(folder.join("SKILL.md"), "---\ndescription: fuera\n---\n")?;
     }
-    let names: Vec<String> = run
+    Ok(())
+}
+
+fn hidden_names(run: &Run) -> Result<Vec<String>, Box<dyn Error>> {
+    Ok(run
         .engine
         .skills()?
         .into_iter()
+        .filter(|skill| skill.hidden)
         .map(|skill| skill.name)
-        .collect();
-    assert_eq!(names, ["oficio"]);
+        .collect())
+}
+
+#[test]
+fn a_skill_with_redes_or_marca_as_one_of_its_words_is_hidden_by_default() -> Test {
+    let run = opened()?;
+    put_skills(run.space.path())?;
+    put_outside_skills(run.space.path())?;
+    assert_eq!(
+        hidden_names(&run)?,
+        ["Redes", "piezas-marca-2026", "redes-calendario"],
+        "any word counts, a word inside another does not"
+    );
+    Ok(())
+}
+
+#[test]
+fn an_explicit_choice_wins_over_the_default_and_only_what_differs_is_kept() -> Test {
+    let run = opened()?;
+    put_skills(run.space.path())?;
+    put_outside_skills(run.space.path())?;
+    run.engine.set_skill_hidden("redes-calendario", false)?;
+    run.engine.set_skill_hidden("oficio", true)?;
+    assert_eq!(
+        hidden_names(&run)?,
+        ["Redes", "oficio", "piezas-marca-2026"]
+    );
+    run.engine.set_skill_hidden("oficio", false)?;
+    assert!(run.engine.set_skill_hidden("nada", true).is_err());
+    let kept: Value =
+        serde_json::from_slice(&fs::read(run.space.path().join(".vivarium/space.json"))?)?;
+    assert_eq!(kept["hiddenSkills"], json!({ "redes-calendario": false }));
+    Ok(())
+}
+
+async fn offered_names(client: &Client) -> Result<Vec<String>, Box<dyn Error>> {
+    let all = listed_skills(client).await?;
+    let names = all.as_array().into_iter().flatten();
+    Ok(names
+        .filter_map(|skill| skill["name"].as_str().map(str::to_owned))
+        .collect())
+}
+
+#[tokio::test]
+async fn a_hidden_skill_is_not_listed_whatever_its_mode() -> Test {
+    let run = opened()?;
+    put_skills(run.space.path())?;
+    put_outside_skills(run.space.path())?;
+    run.engine
+        .set_skill_mode("redes-calendario", crate::SkillMode::Always)?;
+    run.engine.set_skill_hidden("oficio", true)?;
+    let (client, _server) = reviewing_client(&run).await?;
+    assert_eq!(offered_names(&client).await?, ["adredes", "marcador"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_hidden_skill_is_refused_by_name_and_with_a_path_until_it_is_shown() -> Test {
+    let run = opened()?;
+    put_skills(run.space.path())?;
+    put_outside_skills(run.space.path())?;
+    run.engine.set_skill_hidden("oficio", true)?;
+    let (client, _server) = reviewing_client(&run).await?;
+    for hidden in ["redes-calendario", "oficio"] {
+        assert_eq!(refused_names(&client, hidden).await?, [true, true]);
+    }
+    run.engine.set_skill_hidden("oficio", false)?;
+    assert_eq!(refused_names(&client, "oficio").await?, [false, false]);
     Ok(())
 }
 

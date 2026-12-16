@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, ArchivedBranch, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, ArchivedBranch, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { es } from '../copy/es';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
@@ -122,6 +122,8 @@ export class WorkStore {
   readonly mapRequest = signal<{ readonly root: string; readonly only: boolean } | null>(null);
   /** Counts the author's edits, so a check can notice the text changed after it read. */
   readonly editSerial = signal(0);
+  /** A place or a root the Settings window asked for, once its work is open: the workspace opens it and clears this. */
+  readonly openRequest = signal<{ place: { kind: PlaceKind; id: string } } | { rootId: string } | null>(null);
   readonly mentionDestination = signal<{ loaded: Loaded; row: MentionRow } | null>(null);
   readonly commentCards = signal<CommentCard[] | null>(null);
   readonly activeComment = signal<string | null>(null);
@@ -145,13 +147,19 @@ export class WorkStore {
   readonly keepsVersions = computed(() => this.work()?.keepsVersions === true);
   /** The branches the author archived, newest first: the «Archivadas» row at the foot of the tree lists them. */
   readonly archived = computed<readonly ArchivedBranch[]>(() => this.work()?.archived ?? []);
+  private readonly deletedFiles = signal<readonly DeletedFile[]>([]);
+  /** The branches and roots the author deleted, newest first: the «Borrados» row at the foot of the tree lists them. */
+  readonly deleted = this.deletedFiles.asReadonly();
   /** The row of the list that is chosen: "Ahora", or the version being read. */
   readonly selectedVersion = computed(() => this.reading()?.id ?? NOW);
 
   constructor() {
     this.engine.onBranchChangedOutside((change) => void this.onOutside(change)).catch(() => undefined);
     this.engine.onCloseRequested(() => void this.closeApp()).catch(() => undefined);
-    this.engine.onVersionsChanged(() => void this.loadVersions()).catch(() => undefined);
+    this.engine.onVersionsChanged(() => {
+      void this.loadVersions();
+      void this.refreshDeleted();
+    }).catch(() => undefined);
     this.engine.onCommentCreated(({ workId, branchId }) => this.commentsChanged(workId, branchId)).catch(() => undefined);
     this.followCommentUpdates();
   }
@@ -225,6 +233,7 @@ export class WorkStore {
       this.panelShown.set(true);
     }
     this.work.set(work);
+    void this.refreshDeleted();
     this.lastOpened.set(work.id);
     this.roots.setWork(work.id, work.kitName ?? '');
     const place = placeToResume(work.nodes);
@@ -281,6 +290,26 @@ export class WorkStore {
     } finally {
       this.bridge.editor?.reveal();
     }
+  }
+
+  /** Opens what the Settings window asked for in `workId`: that work first when another is open or none is, then the place. */
+  async openRequested(workId: string, request: { place: { kind: PlaceKind; id: string } } | { rootId: string }): Promise<void> {
+    if (this.work()?.id !== workId) {
+      if (this.work()) await this.closeWork();
+      await this.openWork(workId);
+    }
+    if (this.work()?.id === workId) this.openRequest.set(request);
+  }
+
+  /** Opens a part and takes the editor to the paragraph at `block`, with `sentence` selected when the paragraph tells it. */
+  async openBranchAt(id: string, block: number, sentence = ''): Promise<void> {
+    await this.openBranch(id);
+    const loaded = this.loaded();
+    if (loaded?.view.id !== id || this.roots.active()) return;
+    this.mentionDestination.set({
+      loaded,
+      row: { branchId: id, revision: loaded.revision, location: '', sentence, formerName: null, excerpt: null, paragraph: block, start: 0, end: 0 },
+    });
   }
 
   metricsDraft(): MetricsDraft | null {
@@ -438,6 +467,33 @@ export class WorkStore {
   /** Deletes a branch that is not published, with what it holds. The version history keeps a copy. */
   deleteBranch(id: string): Promise<boolean> {
     return this.editTree((workId) => this.engine.deleteBranch(workId, id));
+  }
+
+  /** Reads what the version history can give back of the work: nothing when the space keeps no versions. */
+  async refreshDeleted(): Promise<void> {
+    const work = this.work();
+    const list = work ? await this.engine.deletedFiles(work.id).catch(() => []) : [];
+    if (this.work()?.id === work?.id) this.deletedFiles.set(list);
+  }
+
+  /**
+   * Brings a deleted branch or root back to the path it had. «taken» when something is there now: nothing
+   * was written then. A root comes back to the roots' list too.
+   */
+  async recoverDeleted(id: string): Promise<'done' | 'taken' | 'failed'> {
+    let refused = false;
+    const done = await this.editTree(async (workId) => {
+      try {
+        return await this.engine.restoreDeleted(workId, id);
+      } catch (error) {
+        refused = error instanceof EngineError && error.code === 'folderTaken';
+        throw error;
+      }
+    });
+    if (done) this.roots.catalogue.reload();
+    await this.refreshDeleted();
+    if (done) return 'done';
+    return refused ? 'taken' : 'failed';
   }
 
   /** Brings an archived branch back, last among its siblings. */

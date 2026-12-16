@@ -30,9 +30,10 @@ export async function inRenameSpace(run, appearance = 'light', prepare = () => {
     app = await launchApp(space, { appearance, env: { ...fake.env, VIVARIUM_DEBUG_VERSION_PAUSE_MS: '1500' } });
     await openWork(app.browser);
     await page(app.browser, 'click', 'Raíces', 'navigator');
-    await eventually(() => page(app.browser, 'find', 'Theo', 'navigator'), (hits) => hits.length > 0);
-    // The lateral opens with the people and their ties only (S37): the checks here reach roots of every type.
+    await eventually(() => app.browser.execute(() => document.querySelectorAll('nav .group-toggle').length), (types) => types > 0);
+    // The lateral opens with the people and their ties only, two roots in each type (S37): the checks here reach every root.
     await unfoldRootTypes(app.browser);
+    await eventually(() => page(app.browser, 'find', 'Theo', 'navigator'), (hits) => hits.length > 0);
     return app.browser;
   };
   try {
@@ -99,6 +100,7 @@ export async function createGroup(browser, name) {
 }
 
 export async function dragRoot(browser, name, group, { drop = true } = {}) {
+  await unfoldRootTypes(browser);
   await browser.execute((name, group, drop) => {
     const row = [...document.querySelectorAll('.root-row')].find((item) => item.textContent.trim() === name);
     const target = [...document.querySelectorAll('vv-root-folder')].find((item) => item.getAttribute('aria-label') === group);

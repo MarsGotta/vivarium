@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, resource, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CloseDecision, ReviewStage, RetiredPlace } from '../../engine/bindings';
@@ -6,6 +6,7 @@ import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
 import { DecisionChanges } from './decision-changes';
 import { DecisionPlaces } from './decision-places';
+import { ConnectionsStore } from '../../state/connections.store';
 import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -25,10 +26,19 @@ export class RootDecision {
   readonly rootId = input.required<string>();
   /** The revision of the entry shown, when it is not a root's card: the Cuaderno asks for it. */
   readonly revision = input<string | null>(null);
+  /** The places the Cuaderno's own search found, with the names it gives them; the section lists these when it is given them. */
+  readonly found = input<readonly RetiredPlace[] | null>(null);
+  /** Something was proposed or decided: a page with a search of its own has to ask again. */
+  readonly changed = output<void>();
+  readonly named = input<((place: RetiredPlace) => string) | null>(null);
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
   private readonly roots = inject(RootStore);
   protected readonly copy = es.decisions.view;
+  protected readonly connections = inject(ConnectionsStore);
+  /** Proposing the changes asks Claude or Codex: with none connected the button is off and says so. */
+  protected readonly aiTag = es.branchMenu.noAi;
+  protected readonly needsAi = es.roots.fill.needsAi;
   private readonly tick = signal(0);
   protected readonly running = signal(false);
   protected readonly stage = signal<ReviewStage | null>(null);
@@ -59,7 +69,7 @@ export class RootDecision {
   });
 
   protected readonly decision = computed(() => (this.report.hasValue() ? this.report.value()?.decision ?? null : null));
-  protected readonly places = computed(() => (this.report.hasValue() ? this.report.value()?.places ?? [] : []));
+  protected readonly places = computed(() => this.found() ?? (this.report.hasValue() ? this.report.value()?.places ?? [] : []));
   protected readonly listed = computed(() => (this.proposals.hasValue() ? this.proposals.value() : []));
   protected readonly summary = computed(() => {
     const decision = this.decision();
@@ -90,9 +100,13 @@ export class RootDecision {
     }
   });
 
-  protected open(place: RetiredPlace): void {
+  /** A place opens at the paragraph that tells the retired phrase: the one chosen, or the first. */
+  protected open({ place, block }: { place: RetiredPlace; block: number | null }): void {
+    const hit = place.hits.find((found) => block === null || found.block === block) ?? place.hits[0];
+    const at = block ?? hit?.block;
     if (place.kind === 'root') void this.work.openMentionRoot(place.id);
-    else void this.work.openBranch(place.id);
+    else if (at === undefined) void this.work.openBranch(place.id);
+    else void this.work.openBranchAt(place.id, at, hit?.quote ?? '');
   }
 
   protected async propose(): Promise<void> {
@@ -108,6 +122,7 @@ export class RootDecision {
     } finally {
       this.running.set(false);
       this.tick.update((value) => value + 1);
+      this.changed.emit();
     }
   }
 
@@ -123,6 +138,7 @@ export class RootDecision {
     } finally {
       this.saving.set(false);
       this.tick.update((value) => value + 1);
+      this.changed.emit();
     }
   }
 }

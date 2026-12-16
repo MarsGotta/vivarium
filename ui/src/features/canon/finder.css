@@ -19,6 +19,11 @@
   --ki-input-rest-border: var(--vv-line-2);
   --ki-input-outlined-border: var(--vv-line-2);
   --ki-input-hover-border: var(--vv-ink-4);
+  /* What the field asks for is lighter than the count beside it, so that it never reads as typed text (PropCanon). */
+  --ki-input-rest-placeholder-fg: var(--vv-ink-4);
+  --ki-input-outlined-placeholder-fg: var(--vv-ink-4);
+  --ki-input-hover-placeholder-fg: var(--vv-ink-4);
+  --ki-input-focus-placeholder-fg: var(--vv-ink-4);
 }
 
 /* A filter not set yet: offered quietly, with a light edge. */

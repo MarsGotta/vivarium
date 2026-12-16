@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, output, signal, viewChild } from '@angular/core';
-import { es, fill } from '../../copy/es';
-import type { SpellingTarget } from '../../editor/spelling-marks';
-import type { RootType } from '../../engine/bindings';
-import { SpellingStore } from '../../state/spelling.store';
-import { WorkStore } from '../../state/work.store';
+import { es, fill } from '../copy/es';
+import type { SpellingTarget } from '../editor/spelling-marks';
+import type { RootType } from '../engine/bindings';
+import { SpellingStore } from '../state/spelling.store';
+import { WorkStore } from '../state/work.store';
 
 /** The padding of the menu, one row, and the divider, as the canvas draws them. */
 const PADDING = 10;

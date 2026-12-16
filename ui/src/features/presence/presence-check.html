@@ -5,11 +5,16 @@
         @case ('idle') {
           <div class="line">
             @if (waitsForAi()) {
-              <span class="vv-meta" [attr.title]="copy.offline">{{ waiting() }}</span>
-            } @else {
-              <ki-button variant="ghost" size="xs" (click)="ask()">
+              <span class="vv-meta">{{ copy.about }}</span>
+              <ki-button variant="ghost" size="xs" disabled [attr.title]="copy.offline">
                 <ki-icon slot="start" name="sparkles" />{{ label() }}
               </ki-button>
+              <span class="vv-ai-tag">{{ aiTag }}</span>
+            } @else {
+              <ki-button [variant]="variant()" size="xs" [class.unavailable]="!connected()" [attr.title]="hoverLine()" (click)="ask()">
+                <ki-icon slot="start" name="sparkles" />{{ label() }}
+              </ki-button>
+              @if (idleTag()) {<span class="vv-ai-tag">{{ idleTag() }}</span>}
             }
           </div>
         }
@@ -34,16 +39,7 @@
       <span class="vv-meta" role="status">{{ note() }}</span>
     }
     @for (proposal of proposals(); track proposal.branchId + proposal.sceneHash + proposal.root) {
-      <div class="card" role="group" [attr.aria-label]="copy.card">
-        @if (relation()) {
-          <span class="vv-meta">{{ where(proposal) }}</span>
-        }
-        <span>{{ text(proposal) }}</span>
-        <div class="actions">
-          <ki-button variant="secondary" size="xs" (click)="accept(proposal)">{{ copy.accept }}</ki-button>
-          <ki-button variant="quaternary" size="xs" (click)="dismiss(proposal)">{{ copy.dismiss }}</ki-button>
-        </div>
-      </div>
+      <vv-presence-card [where]="where(proposal)" [text]="text(proposal)" (accept)="accept(proposal)" (dismiss)="dismiss(proposal)" />
     }
   </div>
 }

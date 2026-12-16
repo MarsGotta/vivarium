@@ -19,7 +19,7 @@ use serde::Serialize;
 use ts_rs::TS;
 use vivarium_core::{
     DialogueRules, Document, Evidence, Kit, MentionNames, Scene, Together, Why, dialogue,
-    scenes_together,
+    scene_title, scenes_together,
 };
 
 use crate::payload::RootType;
@@ -66,6 +66,10 @@ pub struct TogetherScene {
     pub talk: bool,
     /// The author said a member is not in the scene, so the scene does not count.
     pub set_aside: bool,
+    /// What names the scene: its heading, or its first words.
+    pub title: Option<String>,
+    /// Who tells the part, by name, when its own file or its chapter's says one.
+    pub narrator: Option<String>,
 }
 
 /// Why a member is taken to be present in a scene.
@@ -200,6 +204,11 @@ pub(crate) struct Pairs {
 }
 
 impl Pairs {
+    /// The relationships whose scenes are looked for.
+    pub(crate) fn relations(&self) -> &[Relation] {
+        &self.relations
+    }
+
     pub(crate) fn new(
         relations: Vec<Relation>,
         mentions: &Mentions,
@@ -251,6 +260,8 @@ struct Hit {
     said: Vec<Option<bool>>,
     /// The pair would be here, but the author said a member is not: the scene does not count.
     set_aside: bool,
+    /// What names the scene: its heading, or its first words.
+    title: Option<String>,
 }
 
 /// What is read from a part once, whatever relationship is asked about: its scenes, its paragraphs and the
@@ -430,12 +441,14 @@ fn hits(
                 Some(opening(first, &relation.members[0]))
             })?;
             let said = said_about(mentions, relation, &scenes[together.scene]);
+            let title = scene_title(reading.document.scene_text(&scenes[together.scene]));
             Some(Hit {
                 scene: together.scene,
                 together,
                 edge,
                 said,
                 set_aside,
+                title,
             })
         })
         .collect()
@@ -488,6 +501,24 @@ pub(super) fn together_edges<'a>(
     source: &str,
     document: impl Fn() -> &'a Document,
 ) -> Vec<Edge> {
+    together_edges_marked(mentions, pairs, index, edges, source, document, false)
+}
+
+/// The marker a scene where the relationship's own name is written carries when it is kept (`keep_written`): the scene is one
+/// the pair shares, though the name already counts as its appearance.
+pub(super) const WRITTEN: &str = "\u{0}written";
+
+/// Like [`together_edges`], and with `keep_written` the scenes where the relationship is named too, marked with [`WRITTEN`], so
+/// that the scenes a pair shares are counted as the relationship's own page counts them.
+pub(super) fn together_edges_marked<'a>(
+    mentions: &Mentions,
+    pairs: &Pairs,
+    index: usize,
+    edges: &[Edge],
+    source: &str,
+    document: impl Fn() -> &'a Document,
+    keep_written: bool,
+) -> Vec<Edge> {
     let listing = lists_who_is_there(source);
     let reading = std::cell::OnceCell::new();
     pairs
@@ -507,10 +538,13 @@ pub(super) fn together_edges<'a>(
             };
             hits(mentions, pairs, index, relation, edges, reading, false)
                 .into_iter()
-                .filter(|hit| !written(hit.scene))
-                .map(|hit| Edge {
-                    root: relation.id.clone(),
-                    ..hit.edge
+                .filter_map(|hit| {
+                    let named = written(hit.scene);
+                    (keep_written || !named).then(|| Edge {
+                        root: relation.id.clone(),
+                        former_name: named.then(|| WRITTEN.to_owned()),
+                        ..hit.edge
+                    })
                 })
                 .collect::<Vec<_>>()
         })
@@ -537,8 +571,16 @@ pub(super) fn together_in(
 }
 
 /// A scene of the report, with the place to open it at.
-fn together_scene(node: &Node, revision: &str, place: &str, hit: Hit) -> TogetherScene {
+fn together_scene(
+    node: &Node,
+    revision: &str,
+    place: &str,
+    narrator: Option<String>,
+    hit: Hit,
+) -> TogetherScene {
     TogetherScene {
+        title: hit.title,
+        narrator,
         number: u32::try_from(hit.scene + 1).unwrap_or(u32::MAX),
         row: row(node, revision, place, hit.edge),
         reasons: hit
@@ -639,9 +681,14 @@ impl Mentions {
                     report.ungrouped = true;
                 }
             }
+            let narrator = pairs
+                .narrators
+                .of(index)
+                .and_then(|(root, _)| self.names.name_of(root))
+                .map(str::to_owned);
             let scenes: Vec<_> = found
                 .into_iter()
-                .map(|hit| together_scene(node, &revision, &place, hit))
+                .map(|hit| together_scene(node, &revision, &place, narrator.clone(), hit))
                 .collect();
             report.scenes += counted;
             report.parts.push(TogetherPart {

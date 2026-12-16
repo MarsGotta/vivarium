@@ -21,7 +21,7 @@
       <div class="root-mention-grid plain">
         <section class="root-mentions mention-empty">
           <h2>{{ copy.title }}</h2>
-          <p>{{ empty() }}</p>
+          <p>{{ empty() }}@if (onHold()) { · <button type="button" class="hold-link" (click)="openHealth()">{{ copy.openHealth }}</button>}</p>
           @if (aliasEditable()) {
             <div><ki-button variant="secondary" size="sm" (click)="addAlias.emit()"><ki-icon slot="start" name="plus" />{{ add }}</ki-button></div>
           }

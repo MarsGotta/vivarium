@@ -62,6 +62,11 @@
   grid-column: 3;
 }
 
+/* «en 51 escenas» moves to the next line whole when the names of the pair leave no room for it. */
+.count {
+  white-space: nowrap;
+}
+
 /* Character function and setups: a full row of cards under the three, drawn only when there is something to say. */
 .story {
   grid-column: 1 / -1;

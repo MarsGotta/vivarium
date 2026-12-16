@@ -4,8 +4,8 @@ use super::{Reply, blocking};
 use tauri::State;
 use vivarium_engine::{
     CloseDecision, CloseProposal, DecisionReport, Engine, KnowledgeView, Notebook, NotebookEdit,
-    NotebookEntry, OutlineReference, OutlineStructure, PlotDecision, RetiredFinding, RetiredPlace,
-    ReviewStage,
+    NotebookEntry, OutlinePerson, OutlineReference, OutlineStructure, PlotDecision, RetiredFinding,
+    RetiredPlace, ReviewStage,
 };
 
 area! {
@@ -13,7 +13,9 @@ area! {
     knowledge_view,
     outline_structure,
     outline_references,
+    outline_people,
     create_notebook_entry,
+    delete_notebook_entry,
     save_notebook_entry,
     plot_decisions,
     decision_report,
@@ -51,6 +53,33 @@ async fn outline_references(
 ) -> Reply<Vec<Vec<OutlineReference>>> {
     blocking(&engine, move |engine| {
         engine.outline_references(&work_id, &texts)
+    })
+    .await
+}
+
+/// The names of the people a table cell of the outline lists, for the links it shows.
+#[tauri::command]
+async fn outline_people(
+    engine: State<'_, Engine>,
+    work_id: String,
+    texts: Vec<String>,
+) -> Reply<Vec<Vec<OutlinePerson>>> {
+    blocking(&engine, move |engine| {
+        engine.outline_people(&work_id, &texts)
+    })
+    .await
+}
+
+/// Takes an old note of the notebook out; a copy stays in the versions.
+#[tauri::command]
+async fn delete_notebook_entry(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    base: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.delete_notebook_entry(&work_id, &id, &base)
     })
     .await
 }

@@ -615,6 +615,8 @@ fn index_updates(git: &Git, index: &Path, changes: &[Change], named: bool) -> Op
         let path = change.path.as_slice();
         let own = staged.get(path);
         let entry = own.map(|(entry, _)| entry);
+        // An automatic version leaves what the author staged alone. A named one (a close, a snapshot)
+        // makes the index agree with what it recorded: the sealed scenario close-8 asks for it.
         if entry == change.entry.as_ref() || (!named && entry != change.before.as_ref()) {
             continue;
         }
@@ -642,6 +644,9 @@ fn directory_conflict<T>(staged: &BTreeMap<Vec<u8>, T>, path: &[u8]) -> bool {
         .next()
         .is_some_and(|(entry, _)| entry.starts_with(&prefix))
 }
+
+/// How many times the index is put in place before the failure is reported.
+const INSTALL_TRIES: usize = 3;
 
 struct IndexLock {
     path: PathBuf,
@@ -706,8 +711,19 @@ impl IndexLock {
         file.sync_all()
     }
 
+    /// Puts the filled index in place. The version is in its branch by now, so a refusal is tried
+    /// again before it is reported: an index left holding the old bytes would show the version as a
+    /// change waiting to be undone.
     fn install(&mut self) -> io::Result<()> {
-        fs::rename(&self.path, &self.index)?;
+        let mut outcome = fs::rename(&self.path, &self.index);
+        for _ in 1..INSTALL_TRIES {
+            if outcome.is_ok() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            outcome = fs::rename(&self.path, &self.index);
+        }
+        outcome?;
         self.file = None;
         Ok(())
     }
@@ -1225,6 +1241,49 @@ mod tests {
         assert_eq!(
             ask_in(&space.0, &["show", "HEAD:work/part.md"])?,
             "Lo que el editor guardó.\n"
+        );
+        Ok(())
+    }
+
+    /// A space with a work holding `work/part.md` in a first version, and the close journal of that part.
+    fn space_with_a_close(name: &str) -> Result<Space, Box<dyn std::error::Error>> {
+        let space = Space::new(name)?;
+        space.write("work/part.md", "Old.\n")?;
+        space.write(
+            "work/.vivarium/close/part.md.json",
+            r#"{"id":"close-1","proposals":[]}"#,
+        )?;
+        space.with_repository()
+    }
+
+    fn close_part(space: &Space) -> Result<bool, Box<dyn std::error::Error>> {
+        let work = crate::store::Directory::open(&space.file("work"))?;
+        super::record_close(
+            &space.0,
+            &work,
+            "Close",
+            "part.md",
+            "close-1",
+            "2026-12-16T10:00:00+01:00",
+            &[Path::new("part.md")],
+        )
+        .ok_or_else(|| "the close was not recorded".into())
+    }
+
+    #[test]
+    fn finishing_a_close_updates_the_index_of_a_part_nothing_staged() -> Tested {
+        let space = space_with_a_close("close-unstaged")?;
+        space.write("work/part.md", "What the close saved.\n")?;
+
+        assert!(close_part(&space)?);
+
+        assert_eq!(
+            ask_in(&space.0, &["show", ":work/part.md"])?,
+            "What the close saved.\n"
+        );
+        assert_eq!(
+            ask_in(&space.0, &["status", "--porcelain", "work/part.md"])?,
+            ""
         );
         Ok(())
     }

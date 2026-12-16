@@ -25,6 +25,7 @@
     <div class="root-actions" role="toolbar" [attr.aria-label]="copy.rootActions">
       <ki-button variant="quaternary" size="sm" (click)="showOnMap.emit()"><ki-icon slot="start" name="waypoints" />{{ copy.onMap }}</ki-button>
       <ki-button variant="quaternary" size="sm" [disabled]="!connections.connected()" [attr.title]="connections.connected() ? null : noAi" (click)="askAi.emit()"><ki-icon slot="start" name="sparkles" />{{ copy.askAi }}</ki-button>
+      @if (!connections.connected()) {<span class="vv-ai-tag">{{ aiTag }}</span>}
     </div>
   }
   @if (notebookActions()) {

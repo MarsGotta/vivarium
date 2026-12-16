@@ -51,3 +51,9 @@ h2 {
 .member {
   padding-left: 16px;
 }
+
+/* A button's label stays on one line; the text beside it wraps. */
+ki-button {
+  white-space: nowrap;
+  flex: none;
+}

@@ -31,7 +31,8 @@ import { es } from '../../copy/es';
     }
 
     ki-toaster {
-      --ki-toaster-offset: 48px;
+      /* Above the status bar (28 px) with room to spare, never astride its edge. */
+      --ki-toaster-inset-block: 44px;
     }
 
     ki-toast {
@@ -44,10 +45,20 @@ import { es } from '../../copy/es';
       --ki-toast-radius: 10px;
       --ki-toast-padding: 10px 14px;
       --ki-toast-gap: 10px;
+      /* The tone icon in the toast's own ink: the default tone colour vanished on the dark pill. */
+      --ki-toast-neutral-icon: var(--vv-inverse-ink);
+      --ki-toast-info-icon: var(--vv-inverse-ink);
+      --ki-toast-success-icon: var(--vv-inverse-ink);
+      --ki-toast-warning-icon: var(--vv-inverse-ink);
+      --ki-toast-danger-icon: var(--vv-inverse-ink);
       --ki-toast-shadow: none;
       --ki-toast-width: max-content;
       font-family: var(--vv-font-ui);
       font-size: 13px;
+    }
+
+    ki-toast::part(toast) {
+      align-items: center;
     }
 
     ki-toast ki-button {

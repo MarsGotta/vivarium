@@ -573,6 +573,7 @@ mod tests {
                 name: "El mapa".to_owned(),
                 aliases: Vec::new(),
                 former_names: Vec::new(),
+                uncounted_aliases: Vec::new(),
                 group_id: None,
                 order: None,
                 malformed: false,

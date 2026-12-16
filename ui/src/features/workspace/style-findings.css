@@ -28,3 +28,24 @@
   line-height: 18px;
   color: var(--vv-ink-2);
 }
+
+/* Its own step of the panel, apart from «Oficio de esta parte», and nothing at all while the part is within every cap (U14). */
+:host(.vv-sec) .findings {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+:host(:empty) {
+  display: none;
+}
+
+.link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--vv-moss-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}

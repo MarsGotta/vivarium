@@ -36,6 +36,7 @@ export class WorkCanon {
   protected readonly attributeMessage = signal('');
   private readonly connections = inject(ConnectionsStore);
   /** Without an AI, «Atribuir con la IA» is dimmed and says how to connect one, as the bar's AI actions do (fix pass T8). */
+  protected readonly aiTag = es.branchMenu.noAi;
   protected readonly noAi = computed(() => (this.connections.anyConnected() ? null : es.branchMenu.needsAi));
   /** The root whose lines the author asked for: the search then answers with the lines it speaks or is spoken to in. */
   private readonly rootAsked = signal<string | null>(null);

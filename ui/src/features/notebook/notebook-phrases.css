@@ -47,3 +47,8 @@ input:focus-visible {
   outline-offset: 3px;
   border-radius: var(--vv-r-sm);
 }
+
+ki-button {
+  flex: none;
+  white-space: nowrap;
+}

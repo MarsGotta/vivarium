@@ -94,6 +94,14 @@ test('continuity-1 · Salud says a file whose links lead nowhere by its title, o
   await openItem(app.browser, '«Escaleta»');
   await app.browser.switchToWindow(main);
   await eventually(() => page(app.browser, 'shownText', 'editor'), (shown) => shown?.includes('El faro se apaga'), { message: 'the Escaleta opened' });
+  // With the library on screen, no work is open: the button opens the work first, then the place (polish 5, continuity-open-other-work).
+  await app.browser.switchToWindow(main);
+  await chooseFromSpaceMenu(app.browser, 'Biblioteca');
+  await waitForLibrary(app.browser);
+  await app.browser.switchToWindow('settings');
+  await openItem(app.browser, '«Escaleta»');
+  await app.browser.switchToWindow(main);
+  await eventually(() => page(app.browser, 'shownText', 'editor'), (shown) => shown?.includes('El faro se apaga'), { message: 'the work opened and the Escaleta with it' });
   // The guide has no screen of its own: it opens in the program the Mac assigns.
   await app.browser.switchToWindow('settings');
   await openItem(app.browser, '«Guía»');

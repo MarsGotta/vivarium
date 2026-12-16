@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, effect, inject, resource, signal, viewChild } from '@angular/core';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { initials } from '../../rules/connections';
@@ -20,6 +20,14 @@ import { WorkStore } from '../../state/work.store';
           <span class="rule" aria-hidden="true"></span>
           @if (label(); as text) {
             <span class="label">{{ text }}</span>
+            <span class="rule" aria-hidden="true"></span>
+          } @else if (adding()) {
+            <input #typed class="label-field" [attr.aria-label]="copy.labelWords" [placeholder]="copy.labelWords"
+              (keydown.enter)="save(typed.value)" (keydown.escape)="adding.set(false)" (blur)="save(typed.value)"
+              spellcheck="false" autocorrect="off" autocapitalize="off" />
+            <span class="rule" aria-hidden="true"></span>
+          } @else if (editable()) {
+            <button type="button" class="add-label" (click)="adding.set(true)">{{ copy.addLabel }}</button>
             <span class="rule" aria-hidden="true"></span>
           }
         </div>
@@ -51,7 +59,26 @@ export class RootRelationHead {
     const [first, second] = this.report.hasValue() ? this.report.value().members : [];
     return first && second ? ([first, second] as const) : null;
   });
-  protected readonly label = computed(() => this.roots.view()?.fields.find((row) => row.field.key === 'x-vivarium-label')?.values[0] ?? '');
+  private readonly labelRow = computed(() => this.roots.view()?.fields.find((row) => row.field.key === 'x-vivarium-label'));
+  protected readonly label = computed(() => {
+    const row = this.labelRow();
+    return row ? this.roots.fieldText(row).trim() : '';
+  });
+  /** A line with no words offers to add them: it sets the label the map draws. */
+  protected readonly editable = computed(() => Boolean(this.labelRow()?.editable) && !this.roots.busy());
+  protected readonly adding = signal(false);
+  private readonly typed = viewChild<ElementRef<HTMLInputElement>>('typed');
+
+  constructor() {
+    effect(() => this.typed()?.nativeElement.focus());
+  }
+
+  protected save(words: string): void {
+    if (!this.adding()) return;
+    this.adding.set(false);
+    const text = words.trim();
+    if (text) this.roots.changeField('x-vivarium-label', text);
+  }
 
   /** The first name, as the drawing says «Nora» for Nora Vance. */
   protected short(name: string): string {

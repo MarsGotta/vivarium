@@ -84,6 +84,45 @@ fn together_1_a_scene_counts_when_both_members_are_named_in_it_by_name_or_alias(
 }
 
 #[test]
+fn together_names_a_scene_by_its_heading_or_its_first_words_and_says_who_narrates() -> Test {
+    let (space, engine) = tidewater(
+        "Nora Vance abrió la puerta e Iris Calloway entró. Hacía frío.\n",
+        "Solo Iris Calloway miró el mar.\n\n* * *\n\n## La radio\n\nNora Vance volvió con la radio y Iris Calloway la miró.\n",
+    )?;
+    let chapter = space
+        .path()
+        .join(WORK)
+        .join(PART_2)
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default()
+        .join("branch.md");
+    let source = fs::read_to_string(&chapter)?;
+    fs::write(
+        &chapter,
+        source.replacen(
+            "\n---\n",
+            "\nx-vivarium-point-of-view: \"/roots/characters/nora-vance.md\"\n---\n",
+            1,
+        ),
+    )?;
+    let report = engine.relation_scenes(WORK, RELATION)?;
+    let first = &report.parts[0].scenes[0];
+    assert_eq!(
+        first.title.as_deref(),
+        Some("Nora Vance abrió la puerta e Iris Calloway entró")
+    );
+    let second = &report.parts[1].scenes[1];
+    assert_eq!(
+        second.title.as_deref(),
+        Some("La radio"),
+        "a heading names its scene"
+    );
+    assert_eq!(second.narrator.as_deref(), Some("Nora Vance"));
+    Ok(())
+}
+
+#[test]
 fn together_2_a_part_without_scene_breaks_is_one_scene_and_a_missing_member_is_nothing() -> Test {
     let (_space, engine) = tidewater(
         "Nora Vance abrió la puerta.\n\nIris Calloway entró.\n",

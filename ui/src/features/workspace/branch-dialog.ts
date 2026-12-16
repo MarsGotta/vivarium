@@ -52,6 +52,10 @@ export class BranchDialog {
     if (count === 0) return null;
     return fill(count === 1 ? this.remove.holds.one : this.remove.holds.many, { count: String(count) });
   });
+  protected readonly deleteBody = computed(() => {
+    const dialog = this.dialog();
+    return dialog.kind === 'delete' ? agree(this.remove.body, dialog.node.level.gender) : '';
+  });
   protected readonly initial = computed(() => {
     const dialog = this.dialog();
     if (dialog.kind === 'rename') return dialog.node.title ?? '';
@@ -73,13 +77,14 @@ export class BranchDialog {
   });
 
   /**
-   * «¿Eliminar la parte (IV)?» for the branch open in the editor, as PropEstados draws it; any other branch is named with
-   * the branch that holds it, «¿Eliminar 8 · Anya › Parte (IV)?», so the author sees which one goes (S7).
+   * Deleting names the branch with the one that holds it, «¿Eliminar 8 · Anya › Parte (IV)?», from every entry point (V10 of
+   * the verification review); archiving the branch open in the editor says «¿Archivar la parte (IV)?», as PropEstados draws it.
    */
   private removalTitle(kind: 'archive' | 'delete', node: BranchNode): string {
     const copy = kind === 'archive' ? this.archive : this.remove;
     const parent = this.store.work()?.nodes.find((other) => other.id === node.parentId);
-    if (node.id === this.open()?.id || !parent) {
+    // Deleting names the branch in full from every entry point; archiving keeps the short form for the open one.
+    if (!parent || (kind === 'archive' && node.id === this.open()?.id)) {
       const label = node.name ?? labelInSentence(node.label, node.level.noun);
       return fill(copy.title, { article: agree(es.resume.article, node.level.gender), label });
     }
@@ -157,13 +162,14 @@ export class BranchDialog {
   }
 
   private async deleteNode(node: BranchNode): Promise<void> {
-    if (!await this.store.deleteBranch(node.id)) {
-      this.problem.set(this.remove.failed);
-      return;
-    }
+    // The question closes and the notice shows at once; deleting takes a few moments (two versions and the reload). «Recuperar»
+    // waits for it, and a refusal says so in the notice's place.
+    const deleting = this.store.deleteBranch(node.id);
     this.dialogs.close();
     const label = node.name ?? node.label;
-    this.dialogs.say(fill(this.remove.toast, { Label: label, deleted: agree(this.remove.deleted, node.level.gender) }));
+    const text = fill(this.remove.toast, { Label: label, deleted: agree(this.remove.deleted, node.level.gender) });
+    this.dialogs.say(text, this.remove.recover, () => void deleting.then((done) => (done ? this.store.recoverDeleted(node.id) : undefined)));
+    if (!(await deleting)) this.dialogs.say(this.remove.failed);
   }
 
   private async saveVersion(): Promise<void> {

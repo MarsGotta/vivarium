@@ -18,16 +18,17 @@ use crate::payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,
     BranchNode, BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal,
     CloseStatus, CodexStatus, CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose,
-    DiscussionRequest, DocumentKind, ErrorCode, Follow, GapFrequency, GapSince, Gender,
-    MovedBranch, NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport, NormSlip,
-    NumberingMode, NumeralStyle, OutsideChange, PlannedReceipt, Preparation, PreparationRoot,
-    PublishInfo, PublishOutcome, PublishReceipt, Resume, ReviewLens, ReviewProgress,
-    ReviewSelection, ReviewStage, RichAlign, RichBlock, RichItem, RichList, RootCatalogue,
-    RootCell, RootContext, RootEdits, RootField, RootFieldEdit, RootGroup, RootRecordEdit,
-    RootReference, RootSummary, RootType, RootValue, RootView, Run, SaveReceipt, SpaceStatus,
-    TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap,
-    VoiceKindView, VoiceLog, VoicePassage, VoicePending, VoiceSkillReceipt, VoiceToward, VoiceView,
-    WhereWeAre, WorkDocument, WorkSummary, WorkType, WorkTypes, WorkView,
+    DeletedFile, DeletedKind, DiscussionRequest, DocumentKind, ErrorCode, Follow, GapFrequency,
+    GapSince, Gender, MovedBranch, NamedOutcome, NodeStatus, NormKind, NormPiece, NormReport,
+    NormSlip, NumberingMode, NumeralStyle, OutsideChange, PlannedReceipt, Preparation,
+    PreparationRoot, PublishInfo, PublishOutcome, PublishReceipt, Resume, ReviewLens,
+    ReviewProgress, ReviewSelection, ReviewStage, RichAlign, RichBlock, RichItem, RichList,
+    RootCatalogue, RootCell, RootContext, RootEdits, RootField, RootFieldEdit, RootGroup,
+    RootRecordEdit, RootReference, RootRelation, RootSummary, RootType, RootValue, RootView, Run,
+    SaveReceipt, SpaceStatus, TreeEdit, TypeInfo, TypeOrigin, VersionInfo, VersionList,
+    VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoicePending,
+    VoiceSkillReceipt, VoiceToward, VoiceView, WhereWeAre, WorkDocument, WorkSummary, WorkType,
+    WorkTypes, WorkView,
 };
 use crate::settings::{
     DictationSettings, Font, LayoutSettings, Model, ModelSettings, Task, TaskModel, TextSettings,
@@ -98,7 +99,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
 }
 
 /// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
-fn language_declarations(cfg: &Config) -> [String; 24] {
+fn language_declarations(cfg: &Config) -> [String; 25] {
     [
         crate::UnknownNameCard::decl(cfg),
         crate::PlotDecision::decl(cfg),
@@ -113,6 +114,7 @@ fn language_declarations(cfg: &Config) -> [String; 24] {
         crate::OutlineSection::decl(cfg),
         crate::OutlineRow::decl(cfg),
         crate::OutlineReference::decl(cfg),
+        crate::OutlinePerson::decl(cfg),
         crate::PlaceKind::decl(cfg),
         crate::LinkProblemKind::decl(cfg),
         crate::BrokenLink::decl(cfg),
@@ -185,13 +187,15 @@ fn branch_declarations(cfg: &Config) -> [String; 30] {
 }
 
 /// The shapes of the workspace shell: archived branches, edits to the tree, named versions.
-fn shell_declarations(cfg: &Config) -> [String; 6] {
+fn shell_declarations(cfg: &Config) -> [String; 8] {
     use crate::engine::{PracticeGuide, SpaceDocument, SpaceDocumentView};
     [
         SpaceDocument::decl(cfg),
         SpaceDocumentView::decl(cfg),
         PracticeGuide::decl(cfg),
         ArchivedBranch::decl(cfg),
+        DeletedFile::decl(cfg),
+        DeletedKind::decl(cfg),
         TreeEdit::decl(cfg),
         NamedOutcome::decl(cfg),
     ]
@@ -291,6 +295,7 @@ fn comment_declarations(cfg: &Config) -> [String; 13] {
 fn root_declarations(cfg: &Config) -> Vec<String> {
     vec![
         RootCatalogue::decl(cfg),
+        RootRelation::decl(cfg),
         RootCell::decl(cfg),
         RootEdits::decl(cfg),
         RootField::decl(cfg),

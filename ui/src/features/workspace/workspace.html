@@ -44,7 +44,7 @@
     <!-- The panel stands beside the editor, the resume included (owner decision 2026-12-11), and beside the map, which puts the detail of what is chosen there (PropModelo). The other places open without it until the author opens it. -->
     @if (panelAllowed()) {
       <vv-column-handle column="panel" [hidden]="!panelOpen()" />
-      <vv-panel [hidden]="!panelOpen()" (publish)="openPublish()" />
+      <vv-panel [hidden]="!panelOpen()" />
     }
   </div>
   <vv-status-bar [hidden]="focused()" (openRoot)="openViewRoot($event)" (openPlace)="openPlace($event)" />

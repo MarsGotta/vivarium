@@ -127,6 +127,10 @@ h1 {
   max-width: var(--vv-text-measure, 640px);
 }
 
+:host(.framed) .prose-host {
+  max-width: none;
+}
+
 :host(.framed) {
   flex: 999 1 560px;
   min-width: 0;
@@ -190,7 +194,7 @@ h1 {
 }
 
 :host(.framed) .content {
-  max-width: var(--vv-text-measure, 640px);
+  max-width: calc(var(--vv-text-measure, 640px) + 40px);
   padding-top: 36px;
   gap: 8px;
 }

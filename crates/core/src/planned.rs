@@ -151,8 +151,22 @@ fn splice_entry(
         let start = line.content_end - rest.len() + marker;
         return splice_block(yaml, line.start, start, end.max(line.end), date);
     }
-    let start = offset(yaml, &all, value.span.start)?;
+    let start = after_properties(yaml, offset(yaml, &all, value.span.start)?, end);
     Some(splice_inline(yaml, line.start, start, end, date))
+}
+
+/// Where the scalar itself starts: past an anchor (`&day`) or a tag (`!!str`) the scanner counts as
+/// part of the node. Anchors stay in the file, since an alias elsewhere may point to them.
+fn after_properties(yaml: &str, mut start: usize, end: usize) -> usize {
+    while yaml[start..end].starts_with(['&', '!']) {
+        let Some(gap) = yaml[start..end].find([' ', '\t']) else {
+            break;
+        };
+        let next = start + gap;
+        start =
+            next + (yaml[next..end].len() - yaml[next..end].trim_start_matches([' ', '\t']).len());
+    }
+    start
 }
 
 fn block_indicator(rest: &str) -> Option<usize> {

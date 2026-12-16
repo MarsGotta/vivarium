@@ -105,6 +105,7 @@ export const readLinks = (browser) => browser.execute(() => [...document.querySe
   target: link.getAttribute('data-outline-target'),
   label: link.getAttribute('data-outline-label'),
   title: link.getAttribute('title'),
+  kind: link.getAttribute('data-outline-kind'),
 })));
 
 /** Runs `run` with the app on the space, whatever the outcome. */

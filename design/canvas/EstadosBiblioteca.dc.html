@@ -20,7 +20,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-sheet{background:var(--vv-raised);border-radius:14px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.08),0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);padding:20px;display:flex;flex-direction:column;gap:12px}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1120px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 1360px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Estados · P2 y P3</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Biblioteca y nuevo árbol</h1>
@@ -93,9 +93,19 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
       <div style="display: flex; gap: 6px;"><ki-button variant="primary" size="sm">Crear el árbol</ki-button><ki-button variant="quaternary" size="sm">Conectar una IA</ki-button></div>
     </div>
   </div>
+  <div class="st-cell" style="max-width: 640px;">
+    <p class="vv-eyebrow">Tu voz con propuestas del último cierre</p>
+    <div class="st-frame">
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <p class="vv-eyebrow">Espacio de autoría</p>
+        <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 34px; line-height: 42px; font-weight: 500; letter-spacing: -0.015em;">Rio Lento</h1>
+        <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 4px;">Tu voz tiene una propuesta del último cierre.<ki-button variant="quaternary" size="xs">Verla</ki-button></p>
+      </div>
+    </div>
+  </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1360}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

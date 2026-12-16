@@ -12,6 +12,8 @@ import { BLOCK_ID, FIXED } from '../rules/blocks';
 /** The mark ranges a read-only block's underlines cover, carried on its node decoration. */
 export interface FixedMarks {
   marks: [number, number][];
+  /** The range of the slip «Uno a uno» is on, which draws apart from the others. */
+  current?: [number, number];
 }
 
 /** The plugin key the editor uses to replace the underline set wholesale. */
@@ -59,28 +61,36 @@ function blocksById(doc: ProseNode): Map<string, Located> {
 /** The wavy underlines for a check's slips: only the slip's own stretch, in prose and in a read-only
  * block alike. A read-only block cannot carry an inline decoration, so its ranges ride on a node
  * decoration its view draws as underlined spans. */
-export function normDecorations(doc: ProseNode, slips: readonly NormSlip[]): DecorationSet {
+export function normDecorations(doc: ProseNode, slips: readonly NormSlip[], current: number | null = null): DecorationSet {
   const blocks = blocksById(doc);
   const decos: Decoration[] = [];
-  const fixed = new Map<string, [number, number][]>();
-  for (const slip of slips) {
+  const fixed = new Map<string, FixedMarks>();
+  for (const [at, slip] of slips.entries()) {
     const block = blocks.get(slip.blockId);
     if (!block) continue;
-    if (block.node.type.name === FIXED) {
-      const ranges = fixed.get(slip.blockId) ?? [];
-      ranges.push([slip.markStart, slip.markEnd]);
-      fixed.set(slip.blockId, ranges);
-    } else {
-      const from = textPosition(block.pos, slip.markStart);
-      const to = textPosition(block.pos, slip.markEnd);
-      if (to > from) decos.push(Decoration.inline(from, to, { class: 'vv-spell' }));
-    }
+    if (block.node.type.name === FIXED) addFixedMark(fixed, slip, at === current);
+    else decos.push(...inlineMark(block.pos, slip, at === current));
   }
   for (const [id, marks] of fixed) {
     const block = blocks.get(id);
-    if (block) decos.push(Decoration.node(block.pos, block.pos + block.node.nodeSize, {}, { marks } satisfies FixedMarks));
+    if (block) decos.push(Decoration.node(block.pos, block.pos + block.node.nodeSize, {}, marks));
   }
   return DecorationSet.create(doc, decos);
+}
+
+/** The range of a slip in a read-only block joins the ranges its node decoration carries. */
+function addFixedMark(fixed: Map<string, FixedMarks>, slip: NormSlip, current: boolean): void {
+  const ranges = fixed.get(slip.blockId) ?? { marks: [] };
+  ranges.marks.push([slip.markStart, slip.markEnd]);
+  if (current) ranges.current = [slip.markStart, slip.markEnd];
+  fixed.set(slip.blockId, ranges);
+}
+
+/** The underline of a slip in prose; the one «Uno a uno» is on draws apart. */
+function inlineMark(pos: number, slip: NormSlip, current: boolean): Decoration[] {
+  const from = textPosition(pos, slip.markStart);
+  const to = textPosition(pos, slip.markEnd);
+  return to > from ? [Decoration.inline(from, to, { class: current ? 'vv-norm vv-leaf vv-leaf-on vv-norm-current' : 'vv-norm vv-leaf' })] : [];
 }
 
 /** One replacement to make in a paragraph, in ProseMirror positions. */
@@ -147,4 +157,19 @@ function applyPieces(text: string, pieces: readonly NormPiece[]): string {
     out = out.slice(0, piece.start) + piece.replacement + out.slice(piece.end);
   }
   return out;
+}
+
+/** What a slip is and what its fix makes of it, in the words around it: «-Esta» and «—Esta». Nothing is changed. */
+export function normChange(doc: ProseNode, slip: NormSlip): { before: string; after: string } | null {
+  const block = blocksById(doc).get(slip.blockId);
+  if (!block) return null;
+  const text = block.node.type.name === FIXED ? String(block.node.attrs['text'] ?? '') : block.node.textContent;
+  const starts = [slip.markStart, ...slip.pieces.map((piece) => piece.start)];
+  const ends = [slip.markEnd, ...slip.pieces.map((piece) => piece.end)];
+  const from = Math.min(...starts);
+  let to = Math.max(...ends);
+  // A mark that is only a sign takes the word it opens, so that the change reads as words.
+  while (to < text.length && !/\s/.test(text.charAt(to))) to += 1;
+  const after = applyPieces(text.slice(from, to), slip.pieces.map((piece) => ({ ...piece, start: piece.start - from, end: piece.end - from })));
+  return { before: text.slice(from, to), after };
 }

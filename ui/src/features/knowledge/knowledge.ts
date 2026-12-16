@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
 import { KiButton, KiEmptyState } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { LedgerRow, NotebookEntry } from '../../engine/bindings';
+import type { LedgerRow } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { knowersLine } from '../../rules/connections';
 import { WorkStore } from '../../state/work.store';
+import { KnowledgeNotes } from './knowledge-notes';
 
 /**
  * Raíces › Quién sabe qué: who knows each secret and who does not, computed from the Secret roots. There is no second copy:
@@ -13,7 +14,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-who-knows',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState],
+  imports: [KiButton, KiEmptyState, KnowledgeNotes],
   templateUrl: './knowledge.html',
   styleUrl: './knowledge.css',
 })
@@ -28,9 +29,6 @@ export class WorkKnowledge {
   });
   protected readonly rows = computed(() => (this.view.hasValue() ? this.view.value().rows : []));
   protected readonly notes = computed(() => (this.view.hasValue() ? this.view.value().notes : []));
-  /** The notes that retired phrases: the decisions the view links to. */
-  protected readonly retired = computed(() => this.notes().filter((note) => note.phrases.length > 0));
-
   /** Who knows it, compactly («Anya, Grace y Leo, desde siempre»), or that nobody is noted yet: every secret has its row. */
   protected knows(row: LedgerRow): string {
     if (!row.knows.length) return this.copy.unnoted;
@@ -48,10 +46,6 @@ export class WorkKnowledge {
 
   protected open(row: LedgerRow): void {
     void this.work.openMentionRoot(row.id);
-  }
-
-  protected openNote(note: NotebookEntry): void {
-    void this.work.openNotebook(note.id);
   }
 
   protected openLabel(row: LedgerRow): string {

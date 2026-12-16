@@ -29,7 +29,8 @@ test('shell-6 · the guide explains itself on its screen, in its empty state, in
     await eventually(() => existsSync(path.join(space, GUIDE)), Boolean, { message: 'the guide created' });
     const seed = readFileSync(path.join(space, GUIDE), 'utf8');
     assert.match(seed, /^# Guía de práctica\n\n## Ahora\n/);
-    assert.ok(seed.includes('subtexto en el diálogo') && seed.includes('bitácora de práctica'), 'the starting text gives the example and says what the close does with it');
+    assert.ok(seed.includes('\n## Ahora\n\nSubtexto en el diálogo.\n') && seed.includes('bitácora de práctica'), 'the starting text holds a line she can keep or replace and says what the close does with it');
+    assert.ok(!seed.includes('<!--'), 'the starting text holds no HTML comment, which the editor would show as plain text');
   } finally {
     await app.close();
   }

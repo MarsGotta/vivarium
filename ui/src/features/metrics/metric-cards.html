@@ -25,7 +25,7 @@
     <section class="card pairs">
       <h2 class="vv-eyebrow">{{ copy.together }}</h2>
       @for (pair of pairs(); track pair.firstId + pair.secondId) {
-        <span><strong>{{ pairName(pair) }}</strong> · {{ together(pair.count) }}</span>
+        <span><strong>{{ pairName(pair) }}</strong> · <span class="count">{{ together(pair.count) }}</span></span>
       } @empty {
         <span class="vv-meta">{{ copy.noTogether }}</span>
       }

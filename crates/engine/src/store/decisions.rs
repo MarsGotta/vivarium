@@ -213,15 +213,65 @@ pub(super) fn lock_file(file: &File) -> io::Result<()> {
     }
 }
 
+/// How many times a record is written before the append is reported as failed.
+const APPEND_TRIES: usize = 2;
+
+/// Adds one line to the end of the log. A write that stops short, fails to reach the disk or leaves
+/// the file a different length than it should be is undone, cutting the log back to what it was, and
+/// tried once more; when it fails again the error is returned and the log is as it was, so a later
+/// attempt records the line once.
 fn append_line(file: &mut File, bytes: &mut Vec<u8>, mut line: Vec<u8>) -> io::Result<()> {
     if bytes.last().is_some_and(|last| *last != b'\n') {
         line.insert(0, b'\n');
     }
     line.push(b'\n');
-    file.write_all(&line)?;
+    let start = file.metadata()?.len();
+    let mut outcome = Ok(());
+    for _ in 0..APPEND_TRIES {
+        outcome = write_record(file, &line, start);
+        if outcome.is_ok() {
+            bytes.extend(line);
+            return Ok(());
+        }
+        // The partial line is this process's own, under the log's lock: it is the only thing cut.
+        file.set_len(start)?;
+        file.sync_data()?;
+    }
+    outcome
+}
+
+/// Writes the line, flushes it and checks that the file now ends where the line does.
+fn write_record(file: &mut File, line: &[u8], start: u64) -> io::Result<()> {
+    put(file, line)?;
     file.sync_data()?;
-    bytes.extend(line);
-    Ok(())
+    let length = file.metadata()?.len();
+    if length == start + line.len() as u64 {
+        Ok(())
+    } else {
+        Err(io::Error::other(
+            "the decision log is not the length its entry makes it",
+        ))
+    }
+}
+
+#[cfg(not(test))]
+fn put(file: &mut File, line: &[u8]) -> io::Result<()> {
+    file.write_all(line)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many of the next writes stop halfway and fail.
+    static SHORT_WRITES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn put(file: &mut File, line: &[u8]) -> io::Result<()> {
+    if SHORT_WRITES.with(|left| left.replace(left.get().saturating_sub(1))) > 0 {
+        file.write_all(&line[..line.len() / 2])?;
+        return Err(io::Error::other("the disk is full"));
+    }
+    file.write_all(line)
 }
 
 #[derive(Deserialize)]
@@ -346,6 +396,49 @@ mod tests {
             counts,
             (0..CHECKS).map(serde_json::Value::from).collect::<Vec<_>>()
         );
+        Ok(())
+    }
+
+    fn decision() -> Decision<'static> {
+        Decision {
+            date: "2026-12-09",
+            branch: "branches/part-2.md",
+            action: Action::Copy,
+        }
+    }
+
+    #[test]
+    fn a_write_that_stops_short_is_cut_and_tried_again() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        append(work.path(), &decision(), None)?;
+        let log = work.path().join(LOG);
+        let before = fs::read(&log)?;
+        SHORT_WRITES.with(|left| left.set(1));
+
+        append(work.path(), &decision(), None)?;
+
+        let after = fs::read_to_string(&log)?;
+        assert!(after.as_bytes().starts_with(&before));
+        assert_eq!(after.lines().count(), 2);
+        for line in after.lines() {
+            serde_json::from_str::<serde_json::Value>(line)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn an_append_that_keeps_failing_is_reported_and_leaves_the_log_as_it_was() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        append(work.path(), &decision(), None)?;
+        let log = work.path().join(LOG);
+        let before = fs::read(&log)?;
+        SHORT_WRITES.with(|left| left.set(APPEND_TRIES));
+
+        assert!(append(work.path(), &decision(), None).is_err());
+        assert_eq!(fs::read(&log)?, before);
+
+        append(work.path(), &decision(), None)?;
+        assert_eq!(fs::read_to_string(&log)?.lines().count(), 2);
         Ok(())
     }
 }

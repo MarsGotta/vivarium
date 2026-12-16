@@ -4,7 +4,9 @@
 //! Every other byte of the file, the front matter's comments and its key spellings included, keeps
 //! its value.
 
-use crate::frontmatter::{eol_of, field, holds, is_closing, key_value, push_value, split};
+use crate::frontmatter::{
+    eol_of, holds, is_closing, key_value, push_value, scalar, scalar_field, split,
+};
 use crate::lines::lines;
 
 /// The key that says a branch is published.
@@ -19,6 +21,10 @@ const STABLE: &str = "stable";
 /// A key that is already there keeps its place, its spelling and any comment after its value; a key
 /// that is not there is added just before the closing `---`.
 ///
+/// A key whose value is not a plain scalar on its own line (a block scalar, a value on the lines
+/// below it, an anchor or a tag) is replaced as YAML, whole, so that no line of its old value is left
+/// behind and an anchor that something else points to stays.
+///
 /// `None` when the file has no front matter to mark: a file without one is not a branch file, and
 /// nothing is invented for it.
 #[must_use]
@@ -26,6 +32,12 @@ pub fn mark_published(source: &str, date: &str) -> Option<String> {
     let parts = split(source);
     if parts.front.is_empty() {
         return None;
+    }
+    if [STATUS, PUBLISHED]
+        .iter()
+        .any(|key| !is_plain_line(parts.front, key))
+    {
+        return mark_as_yaml(source, date);
     }
     let front = parts.front;
     let eol = eol_of(front);
@@ -54,7 +66,33 @@ pub fn mark_published(source: &str, date: &str) -> Option<String> {
 /// Whether the front matter of `source` already says the branch is published.
 #[must_use]
 pub fn is_published(source: &str) -> bool {
-    field(split(source).front, STATUS).is_some_and(|value| value == STABLE || value == "published")
+    scalar_field(split(source).front, STATUS)
+        .is_some_and(|value| value == STABLE || value == "published")
+}
+
+/// Whether `key` is absent or holds a plain or quoted scalar that ends on its own line.
+fn is_plain_line(front: &str, key: &str) -> bool {
+    let mut lines = front.lines().skip(1).peekable();
+    while let Some(line) = lines.next() {
+        let Some((name, rest)) = key_value(line) else {
+            continue;
+        };
+        if name != key {
+            continue;
+        }
+        let (_, source) = scalar(rest);
+        let continues = lines
+            .peek()
+            .is_some_and(|next| next.starts_with([' ', '\t']) || next.starts_with("- "));
+        return !source.starts_with(['|', '>', '&', '!', '*']) && !continues;
+    }
+    true
+}
+
+/// Marks the two keys through the YAML itself, for a front matter the line edit cannot read.
+fn mark_as_yaml(source: &str, date: &str) -> Option<String> {
+    let status = crate::planned::with_token(source, STATUS, Some(STABLE))?;
+    crate::planned::with_token(&status, PUBLISHED, Some(date))
 }
 
 fn value_of<'a>(key: &str, date: &'a str) -> Option<&'a str> {
@@ -191,5 +229,37 @@ mod tests {
         assert!(!is_published(PART));
         let marked = marked(PART, "2026-12-09");
         assert!(is_published(&marked));
+    }
+
+    #[test]
+    fn a_block_scalar_under_status_is_read_and_replaced_whole() {
+        let source = "---\nstatus: >-\n  stable\nx-vivarium-order: 2\n---\nProse\n";
+        assert!(is_published(source));
+        let draft = "---\nstatus: >-\n  draft\nx-vivarium-order: 2\n---\nProse\n";
+        assert!(!is_published(draft));
+        let marked = marked(draft, "2026-12-09");
+        assert!(!marked.contains("  draft"), "{marked:?}");
+        assert!(is_published(&marked), "{marked:?}");
+        assert!(marked.contains("x-vivarium-order: 2"));
+        assert!(marked.ends_with("---\nProse\n"));
+    }
+
+    #[test]
+    fn a_status_on_the_line_below_its_key_is_replaced_whole() {
+        let source = "---\nstatus:\n  draft\n---\nProse\n";
+        let marked = marked(source, "2026-12-09");
+        assert!(!marked.contains("draft"), "{marked:?}");
+        assert!(is_published(&marked));
+    }
+
+    #[test]
+    fn an_anchor_on_the_publication_day_stays_so_its_aliases_still_resolve() {
+        let source = "---\nstatus: draft\nx-vivarium-published: &day 2026-01-01\nrevised: *day\n---\nProse\n";
+        let marked = marked(source, "2026-12-09");
+        assert!(marked.contains("&day"), "{marked:?}");
+        assert!(marked.contains("*day"), "{marked:?}");
+        assert!(is_published(&marked));
+        let front = split(&marked).front;
+        assert!(crate::yaml_text(front, "revised").is_some(), "{marked:?}");
     }
 }

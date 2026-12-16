@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { es, fill } from '../../copy/es';
 import type { DialectCard, ResourceCard, StyleCard } from '../../engine/bindings';
 import { NormStore } from '../../state/norm.store';
+import { RulesStore } from '../../state/rules.store';
 import { StyleStore } from '../../state/style.store';
 
 interface Line {
@@ -29,6 +30,7 @@ const LISTED_PARTS = 3;
 export class StyleFindings {
   private readonly style = inject(StyleStore);
   private readonly norm = inject(NormStore);
+  private readonly rules = inject(RulesStore);
   protected readonly copy = es.style;
 
   constructor() {
@@ -37,6 +39,21 @@ export class StyleFindings {
       const craft = this.norm.craft();
       untracked(() => (craft ? void this.style.load() : this.style.clear()));
     });
+  }
+
+  /** Whether anything shown comes from her caps or her dialect; when nothing does, the block only says what the work repeats. */
+  private readonly fromCaps = computed(() => {
+    const report = this.style.report();
+    return Boolean(report && (report.cards.length > 0 || report.dialectSlips.length > 0));
+  });
+  protected readonly repeatsOnly = computed(() => !this.fromCaps());
+  protected readonly heading = computed(() => {
+    const resources = (this.style.report()?.resources.length ?? 0) > 0;
+    return !this.fromCaps() ? this.copy.headingRepeats : resources ? this.copy.headingMixed : this.copy.heading;
+  });
+
+  protected openCaps(): void {
+    void this.rules.show('caps');
   }
 
   protected readonly shown = computed(() => this.lines().slice(0, SHOWN));

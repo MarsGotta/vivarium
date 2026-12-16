@@ -8,7 +8,7 @@ import { launchApp } from '../support/app.mjs';
 import { editInput, openRootView } from '../support/roots.mjs';
 import { makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
 import {
-  chooseChapter, detail, DISPUTA, dragEvent, eventNames, EVENTS, inTimeline, openTimeline, partIds, partXs, PARTS, pick,
+  chooseChapter, detail, DISPUTA, dragEvent, EPISODE, eventNames, EVENTS, inTimeline, openTimeline, partIds, partXs, PARTS, pick,
   pressInCard, pressOnEvent, threads, toldIn,
 } from '../support/timeline.mjs';
 import { eventually, openWork, page, openView } from '../support/ui.mjs';
@@ -89,6 +89,35 @@ test('timeline-2 · each event links to its root and to the parts that mention i
   await eventually(() => detail(browser), Boolean, { message: 'the event card again' });
   await pressInCard(browser, 'Abrir raíz');
   await openRootView(browser, 'La tormenta');
+}));
+
+test('timeline-2 · an episode whose «Cuándo» says no day gets a dashed band, placed by order after its dated neighbour', () => inTimeline(async (browser, space) => {
+  // Chapter 4 says its day; chapter 5 says none, so its parts are placed by order and the axis marks them as undated.
+  const dated = path.join(space, EPISODE, 'ch-04-faro/branch.md');
+  writeFileSync(dated, `${text(space, `${EPISODE}/ch-04-faro/branch.md`)}\n**Cuándo.** El domingo 28 de noviembre de 2004.\n`);
+  await openView(browser, 'Cronología', { days: true });
+  const bands = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-timeline-days .ep')].map((band) => ({ title: band.getAttribute('title'), left: parseFloat(band.style.left), undated: band.classList.contains('undated') }))), (found) => found.length === 2, { message: 'a dated and an undated band' });
+  const [first, second] = bands;
+  assert.equal(first.undated, false);
+  assert.equal(second.undated, true);
+  assert.match(second.title, /^Capítulo 5 · sin fecha, colocado por orden$/);
+  assert.ok(second.left > first.left, 'the undated band comes after the dated one, by order');
+}));
+
+test('timeline-2 · a telling too long to name each part draws them as short pills that fit the centre without sideways scrolling', () => inTimeline(async (browser, space) => {
+  for (let order = 4; order <= 24; order += 1) {
+    writeFileSync(path.join(space, EPISODE, `ch-05-iris/part-${order}.md`), `---\ntype: Branch\nx-vivarium-level: part\nstatus: draft\nx-vivarium-order: ${order}\n---\n\nUna parte más.\n`);
+  }
+  await openTimeline(browser);
+  const drawn = await eventually(() => browser.execute(() => {
+    const scroll = document.querySelector('vv-timeline-canvas .scroll');
+    return { parts: document.querySelectorAll('vv-timeline .vv-part button').length, compact: document.querySelectorAll('vv-timeline .vv-part button.compact').length, over: scroll.scrollWidth - scroll.clientWidth, pager: !document.querySelector('vv-timeline-canvas .pager').hidden };
+  }), (found) => found.parts === 26, { message: 'every part drawn' });
+  assert.equal(drawn.compact, 26, 'the parts are short pills');
+  assert.ok(drawn.over <= 1, `nothing scrolls sideways (${drawn.over} px over)`);
+  assert.equal(drawn.pager, false, 'no arrows to page sideways');
+  const named = await browser.execute(() => [...document.querySelectorAll('vv-timeline .vv-part button')].every((button) => button.getAttribute('aria-label') && button.getAttribute('title')));
+  assert.ok(named, 'each short pill keeps its name for the title and the screen reader');
 }));
 
 test('timeline-4 · an event the words do not place is arranged by keyboard or by dragging, and only its own file gains one line', () => inTimeline(async (browser, space) => {

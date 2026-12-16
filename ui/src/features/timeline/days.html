@@ -10,7 +10,7 @@
       </div>
       <div class="lane"><span class="lab">{{ copy.days.episodes }}</span>
         @for (band of layout().episodes; track $index) {
-          <span class="ep" [class.later]="band.draft" [style.left.%]="band.left" [style.width.%]="band.width" [attr.title]="band.label">{{ bandText(band.label, band.width) }}</span>
+          <span class="ep" [class.later]="band.draft" [class.undated]="band.undated" [style.left.%]="band.left" [style.width.%]="band.width" [attr.title]="band.undated ? band.label + ' · ' + copy.days.undated : band.label">{{ bandText(band.label, band.width) }}</span>
         }
       </div>
       <div class="lane"><span class="lab">{{ copy.days.parts }}</span>

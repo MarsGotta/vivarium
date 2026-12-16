@@ -39,15 +39,16 @@
   color: var(--vv-ink);
 }
 
-/* Opens upward from the status bar, 12 above it and 16 from the left, as PropEstados draws it. */
+/* Opens upward from the status bar, 12 above it and at the lateral's own left edge, as PropEstados draws it, so no row of the
+   lateral shows beside it. */
 .checks {
-  inset: auto auto 40px 16px;
+  inset: auto auto 40px 10px;
   margin: 0;
   border: none;
   padding: 12px;
   width: min(380px, calc(100vw - var(--vv-s8)));
-  /* A compact card: it never reaches the lateral's mode control nor the page's title; a long list scrolls inside it. */
-  max-height: min(360px, 45vh);
+  /* The card is as tall as its rows, up to the window less its title bar and the bar below; only a list longer than that scrolls. */
+  max-height: calc(100vh - 140px);
   overflow: auto;
   /* The drawing's width is the text's: 380 with the padding outside it. */
   box-sizing: content-box;
@@ -92,4 +93,10 @@
 /* A file of the group of links, unfolded under it. */
 .check.member {
   padding-left: 16px;
+}
+
+/* A button's label stays on one line; the text beside it wraps. */
+ki-button {
+  white-space: nowrap;
+  flex: none;
 }

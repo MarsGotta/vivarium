@@ -39,7 +39,7 @@ test('norm-rules-2 · a rule that is off finds nothing and fixes nothing, and tu
   const { browser } = await languageApp(t, space);
   await openPart(browser, 'Me quedo');
   await pressComprobar(browser);
-  assert.equal((await waitForResult(browser)).line, '1 aviso de norma: 1 raya');
+  assert.equal((await waitForResult(browser)).line, 'Norma: 1 guion en vez de raya');
   await pressInPanel(browser, 'Arreglar los 1');
   await eventually(() => bytes(space, PART_2).toString(), (text) => text !== before);
   assert.equal(bytes(space, PART_2).toString(), before.replace('\n-Me quedo.', '\n—Me quedo.'), 'only the dash was fixed; the straight quotes keep their bytes');
@@ -51,7 +51,7 @@ test('norm-rules-3 · with every rule on, the quote slip is counted too', async 
   const { browser } = await languageApp(t, space);
   await openPart(browser, 'Me quedo');
   await pressComprobar(browser);
-  assert.equal((await waitForResult(browser)).line, '2 avisos de norma: 1 raya, 1 comillas');
+  assert.equal((await waitForResult(browser)).line, 'Norma: 1 guion en vez de raya, 1 comillas rectas');
 });
 
 test('norm-rules-1 and norm-rules-2 · a question with no opening mark is counted and fixed, and its switch turns it off', async (t) => {
@@ -60,7 +60,7 @@ test('norm-rules-1 and norm-rules-2 · a question with no opening mark is counte
   const { browser } = await languageApp(t, space);
   await openPart(browser, 'Me quedo');
   await pressComprobar(browser);
-  assert.equal((await waitForResult(browser)).line, '1 aviso de norma: 1 signo de apertura');
+  assert.equal((await waitForResult(browser)).line, 'Norma: 1 signo de apertura');
   await pressInPanel(browser, 'Arreglar los 1');
   await eventually(() => bytes(space, PART_2).toString(), (text) => text !== before);
   assert.equal(bytes(space, PART_2).toString(), before.replace('\nVienes conmigo?', '\n¿Vienes conmigo?'));

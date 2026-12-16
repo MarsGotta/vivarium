@@ -41,6 +41,8 @@ export function textContrast() {
       const blackOrWhite = getComputedStyle(document.documentElement).colorScheme === 'dark' ? 0 : 255;
       const base = [blackOrWhite, blackOrWhite, blackOrWhite, 1];
       const foreground = color(css.webkitTextFillColor || css.color);
+      // Text drawn fully transparent is not seen: a lateral label keeps its whole words that way for the screen reader and shows the cut ones from data-shown.
+      if (foreground[3] === 0) return;
       const ink = luminance(over(surface(foreground, layers), base));
       const paper = luminance(over(surface([0, 0, 0, 0], layers), base));
       reports.push({ text, ratio: (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05),

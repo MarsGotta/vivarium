@@ -179,3 +179,19 @@ section {
   line-height: var(--vv-s5);
   color: var(--vv-ink-2);
 }
+
+/* polish 5b: the two pages about her rules stand in the document column of the work, as Semilla and the guide do (U18). */
+:host(.framed) main {
+  padding: 0 32px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vv-ink-4) transparent;
+}
+
+:host(.framed) .content {
+  max-width: calc(var(--vv-text-measure, 640px) + 40px);
+  padding-top: 36px;
+}
+
+:host(.framed) .intro {
+  max-width: none;
+}

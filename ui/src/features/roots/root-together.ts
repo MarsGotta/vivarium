@@ -6,7 +6,7 @@ import { Engine } from '../../engine/engine.service';
 import { chaptersOf, episodeDots, type Presence, sceneTally, spokenList } from '../../rules/connections';
 import { RootStore } from '../../state/root.store';
 import { PresenceCheck } from '../presence';
-import { type SaidChoice } from './root-said';
+import { type SaidChoice } from './root-scene-detail';
 import { TogetherList } from './root-together-list';
 import { type LatestScene, TogetherLatest } from './root-together-latest';
 import { WorkStore } from '../../state/work.store';
@@ -53,7 +53,17 @@ export class RootTogether {
     },
     loader: ({ params }) => this.engine.relationScenes(params.work, params.root),
   });
-  protected readonly data = computed(() => (this.report.hasValue() ? this.report.value() : null));
+  /**
+   * What the engine found, without the plans: an episode's plan names its people but holds no scene, so it is neither listed nor
+   * counted as one (U22). Every count on the page is then of scenes.
+   */
+  protected readonly data = computed(() => {
+    if (!this.report.hasValue()) return null;
+    const found = this.report.value();
+    const plans = new Set(this.nodes().filter((node) => node.level.holdsPlan).map((node) => node.id));
+    const parts = found.parts.filter((part) => !plans.has(part.branchId));
+    return { ...found, parts, scenes: parts.reduce((all, part) => all + part.scenes.filter((scene) => !scene.setAside).length, 0) };
+  });
   protected readonly loading = computed(() => this.report.isLoading());
   protected readonly failed = signal(false);
   /** The complete list of scenes, each with its menu: the detail the strip and the latest three lead to. */

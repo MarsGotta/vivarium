@@ -408,8 +408,10 @@ async function readSkills(call, prompt) {
   writeFileSync(file('skill-reference'), reference.content[0].text);
   const refused = [
     { name: 'bocetos-privado' },
+    { name: 'metricas-redes-2026' },
+    { name: 'piezas-marca-2026', path: 'references/reglas.md' },
     { name: 'oficio-narrativo', path: 'scripts/mantener.rb' },
-    { name: 'oficio-narrativo', path: '../voz-rio-barrera/SKILL.md' },
+    { name: 'oficio-narrativo', path: '../voz-de-la-autora/SKILL.md' },
     { name: 'oficio-narrativo', path: '/etc/hosts' },
   ];
   const results = [];

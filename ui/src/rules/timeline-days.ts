@@ -28,7 +28,7 @@ export const pillDay = (days: number): string => `${WEEKDAY.format(at(days))} ${
 /** How long an episode with only a first day is drawn. */
 const WEEK = 7;
 
-export interface Band { readonly label: string; readonly left: number; readonly width: number; readonly draft: boolean }
+export interface Band { readonly label: string; readonly left: number; readonly width: number; readonly draft: boolean; readonly undated?: boolean }
 export interface Dot { readonly id: string; readonly label: string; readonly left: number; readonly draft: boolean; readonly room?: number }
 export interface Span { readonly id: string; readonly text: string; readonly left: number; readonly width: number; readonly open: boolean; readonly closed: boolean }
 export interface Tick { readonly left: number; readonly label: string }
@@ -81,26 +81,60 @@ function threadSpan(thread: TimelineThread, parts: readonly TimelinePart[], left
   return [{ id: thread.root.id, text: threadText(thread, parts, words), left: from, width: Math.max(4, to - from), open: thread.openEnded, closed: ended }];
 }
 
-/** The parts without a day, each placed by its order between the dated parts told before and after it. */
-function byOrder(all: readonly TimelinePart[], dated: ReadonlyMap<string, number>): Dot[] {
-  const placed: Dot[] = [];
-  let run: TimelinePart[] = [];
-  let before = 0;
-  const flush = (after: number): void => {
-    run.forEach((part, index) => placed.push({ id: part.id, label: part.label, left: before + ((after - before) * (index + 1)) / (run.length + 1), draft: part.draft }));
-    run = [];
-  };
-  for (const part of all) {
-    const left = dated.get(part.id);
-    if (left === undefined) {
-      run.push(part);
-      continue;
+/** A run of told parts with no day, and the day of the end of the dated episode told just before it (none at the start of the telling). */
+interface Run {
+  readonly parts: readonly TimelinePart[];
+  readonly after: number | null;
+}
+
+/** The runs of parts with no day, each with the end of the dated episode told before it: where the axis makes room for it. */
+function runsOf(view: Timeline, ends: readonly number[]): Run[] {
+  const runs: { parts: TimelinePart[]; after: number | null }[] = [];
+  let after: number | null = null;
+  let open = false;
+  for (const part of view.parts) {
+    if (part.episode === null) {
+      if (open) runs[runs.length - 1].parts.push(part);
+      else runs.push({ parts: [part], after });
+      open = true;
+    } else {
+      after = ends[part.episode];
+      open = false;
     }
-    flush(left);
-    before = left;
   }
-  flush(100);
-  return placed;
+  return runs;
+}
+
+/** Where a stretch of the axis the undated parts of a run take lies, in %. */
+interface Slot {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The dots of the parts with no day, each in the stretch the axis keeps for its run, in the order they are told, and the
+ * bands of the episodes whose «Cuándo.» says no day (fix pass, map-undated-episode-band): each run of those parts that sit in the
+ * same chapter is one band, marked as undated, so that the axis says where the order puts them and that no day is claimed.
+ */
+function undated(runs: readonly Run[], slots: ReadonlyMap<Run, Slot>): { dots: Dot[]; bands: Band[] } {
+  const dots: Dot[] = [];
+  const bands: Band[] = [];
+  for (const run of runs) {
+    const slot = slots.get(run) ?? { from: 0, to: 100 };
+    const step = (slot.to - slot.from) / run.parts.length;
+    const mine = run.parts.map((part, at) => ({ part, left: slot.from + step * (at + 0.5) }));
+    dots.push(...mine.map(({ part, left }) => ({ id: part.id, label: part.label, left, draft: part.draft })));
+    for (let at = 0; at < mine.length; at += 1) {
+      const label = mine[at].part.groupLabel;
+      if (!label) continue;
+      let last = at;
+      while (mine[last + 1]?.part.groupLabel === label) last += 1;
+      const group = mine.slice(at, last + 1);
+      bands.push({ label, left: group[0].left - step / 2, width: Math.max(1.5, step * group.length), draft: group.every(({ part }) => part.draft), undated: true });
+      at = last;
+    }
+  }
+  return { dots, bands };
 }
 
 /** How much of the axis each part has before it would touch its neighbours, in %: crowded days draw narrower parts. */
@@ -151,13 +185,21 @@ function partDays(view: Timeline, ends: readonly number[]): { part: TimelinePart
   });
 }
 
+/** The axis: where a day stands, in %, as the end of what comes before it or the start of what follows it, and the stretch of each run. */
+interface Axis {
+  readonly day: (day: number, side?: 'start' | 'end') => number;
+  readonly slot: (run: Run) => Slot;
+}
+
 /**
  * Where a day stands on the axis, in %. The days keep their order, and each stretch between two episode edges gets its
  * share of the days or, when its parts need more, room for each of them (PART_ROOM pixels): a crowded week widens, an empty
- * one narrows, so that no part is ever thinner than its pill.
+ * one narrows, so that no part is ever thinner than its pill. The parts with no day (`runs`) get a stretch of their own, a
+ * pill's room each, where the dated episode told before them ends: the axis says where the order puts them, not a day.
  */
-function axisOf(view: Timeline, bounds: { first: number; last: number; ends: readonly number[] }, days: readonly number[], width: number): (day: number) => number {
+function axisOf(view: Timeline, bounds: { first: number; last: number; ends: readonly number[] }, days: readonly number[], how: { width: number; runs: readonly Run[] }): Axis {
   const { first, last, ends } = bounds;
+  const { width, runs } = how;
   const span = Math.max(1, last - first);
   const edges = [...new Set([first, last, ...view.episodes.map((episode) => dayNumber(episode.from)), ...ends])].sort((a, b) => a - b);
   const lengths = edges.slice(0, -1).map((from, at) => {
@@ -165,13 +207,35 @@ function axisOf(view: Timeline, bounds: { first: number; last: number; ends: rea
     const count = days.filter((day) => day >= from && (day < to || (at === edges.length - 2 && day <= to))).length;
     return Math.max((to - from) / span, width > 0 ? (count * PART_ROOM) / width : 0);
   });
-  const total = lengths.reduce((sum, length) => sum + length, 0) || 1;
-  const starts = lengths.map((_, at) => lengths.slice(0, at).reduce((sum, length) => sum + length, 0));
-  return (day: number): number => {
-    const at = Math.max(0, Math.min(lengths.length - 1, edges.findIndex((edge, index) => day >= edge && day <= (edges[index + 1] ?? edge)) ));
-    const [from, to] = [edges[at], edges[at + 1] ?? edges[at]];
-    const into = to > from ? (day - from) / (to - from) : 0;
-    return ((starts[at] + into * lengths[at]) / total) * 100;
+  // The room of a run: a pill each, or a share of the axis while the axis is not measured yet.
+  const room = (run: Run): number => (width > 0 ? (run.parts.length * PART_ROOM) / width : run.parts.length * 0.015);
+  const total = lengths.reduce((sum, length) => sum + length, 0) + runs.reduce((sum, run) => sum + room(run), 0) || 1;
+  const [starts, slots] = [[] as number[], new Map<Run, Slot>()];
+  let used = 0;
+  const lay = (run: Run): void => {
+    slots.set(run, { from: (used / total) * 100, to: ((used + room(run)) / total) * 100 });
+    used += room(run);
+  };
+  runs.filter((run) => run.after === null).forEach(lay);
+  edges.forEach((edge, index) => {
+    // The runs told right after the episode that ends on this edge go before the stretch that starts on it.
+    runs.filter((run) => run.after === edge).forEach(lay);
+    if (index < lengths.length) {
+      starts.push(used);
+      used += lengths[index];
+    }
+  });
+  return {
+    slot: (run) => slots.get(run) ?? { from: 0, to: 100 },
+    day: (day, side = 'end') => {
+      if (!lengths.length) return 50;
+      let found = Math.min(lengths.length - 1, Math.max(0, edges.findIndex((edge, index) => day >= edge && day <= (edges[index + 1] ?? edge))));
+      // On the edge between two stretches, the start of a band is where the second begins and its end where the first ends.
+      if (side === 'start' && day === edges[found + 1] && found + 1 < lengths.length) found += 1;
+      const [from, to] = [edges[found], edges[found + 1] ?? edges[found]];
+      const into = to > from ? (day - from) / (to - from) : 0;
+      return ((starts[found] + into * lengths[found]) / total) * 100;
+    },
   };
 }
 
@@ -195,14 +259,18 @@ export function dayLayout(view: Timeline, words: { planted: string; closes: stri
   if (!view.episodes.length && !view.events.some((event) => event.day)) return empty;
   const { first, last, ends } = range(view);
   const placedDays = partDays(view, ends);
-  const pct = axisOf(view, { first, last, ends }, placedDays.map(({ day }) => day), width);
-  const episodes = view.episodes.map((episode, index) => {
-    const from = dayNumber(episode.from);
-    return { label: episode.label, left: pct(from), width: Math.max(1.5, pct(ends[index]) - pct(from)), draft: view.parts.filter((part) => part.episode === index).every((part) => part.draft) };
+  const runs = runsOf(view, ends);
+  const axis = axisOf(view, { first, last, ends }, placedDays.map(({ day }) => day), { width, runs });
+  const pct = axis.day;
+  const episodes: Band[] = view.episodes.map((episode, index) => {
+    const [from, to] = [pct(dayNumber(episode.from), 'start'), pct(ends[index], 'end')];
+    return { label: episode.label, left: from, width: Math.max(1.5, to - from), draft: view.parts.filter((part) => part.episode === index).every((part) => part.draft) };
   });
-  const parts: Dot[] = placedDays.map(({ part, day }) => ({ id: part.id, label: part.label, left: pct(day), draft: part.draft }));
-  parts.push(...byOrder(view.parts, new Map(parts.map((dot) => [dot.id, dot.left]))));
+  const loose = undated(runs, new Map(runs.map((run) => [run, axis.slot(run)])));
+  const parts: Dot[] = [...placedDays.map(({ part, day }) => ({ id: part.id, label: part.label, left: pct(day), draft: part.draft })), ...loose.dots];
   roomed(parts);
+  episodes.push(...loose.bands);
+  episodes.sort((a, b) => a.left - b.left);
   const left = new Map(parts.map((dot) => [dot.id, dot.left]));
   const threads = view.threads.flatMap((thread) => threadSpan(thread, view.parts, left, words));
   const events = view.events.flatMap((event) => (event.day ? [{ id: event.root.id, root: event.root.id, label: event.root.name, left: pct(dayNumber(event.day)), draft: false }] : []));

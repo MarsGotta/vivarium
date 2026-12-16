@@ -22,6 +22,7 @@ export const decisionsCopy = {
       retired: 'Esta decisión está retirada: Vivarium ya no la vigila.',
       published: 'Publicado',
       paragraph: 'Párrafo {n}',
+      goTo: 'Ir a la frase',
       propose: 'Proponer los cambios',
       running: 'Claude está preparando una propuesta para cada sitio…',
       unavailable: 'Claude Code no está disponible. Puedes cambiar cada sitio tú misma y Vivarium dejará de avisar.',

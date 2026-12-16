@@ -330,6 +330,31 @@ pub struct ArchivedBranch {
     pub container: bool,
 }
 
+/// What a deleted file was: a branch of the tree or a root.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum DeletedKind {
+    /// A branch, with its text.
+    Branch,
+    /// A root: a character, a place, an object, a secret or another thing the work keeps.
+    Root,
+}
+
+/// A branch or a root the author deleted: its last text stays in the version history, and the app can
+/// bring it back to the place it had.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DeletedFile {
+    /// Where the file was, from the work's folder: the identifier it had.
+    pub id: String,
+    /// Whether it was a branch or a root.
+    pub kind: DeletedKind,
+    /// What it was called: its title, the name the author gave it, or its file's name.
+    pub name: String,
+    /// When it was deleted, in seconds since 1970.
+    pub at: u32,
+}
+
 /// The tree after the author named, archived or took back a branch.
 #[derive(Debug, Serialize, TS)]
 pub struct TreeEdit {
@@ -1135,6 +1160,10 @@ pub struct RootType {
     /// The icon the head of one of its roots shows in place of initials, when it is not a person (a secret's key).
     #[serde(default)]
     pub avatar: Option<String>,
+    /// The heading the navigator gathers this type under with the other types that name the same one («Hilos y arcos»); each
+    /// keeps its own icon. Without it the type stands under its plural.
+    #[serde(default)]
+    pub navigator_group: Option<String>,
     /// The folder under the work's roots directory.
     pub folder: String,
     /// The fields drawn by the template.
@@ -1225,6 +1254,10 @@ pub struct RootSummary {
     pub aliases: Vec<String>,
     /// Names kept when the title changed.
     pub former_names: Vec<String>,
+    /// Aliases that are a whole word of a person's name (a house called by its family's surname) and that
+    /// the author has not kept in Salud: they count no mentions until she decides.
+    #[serde(default)]
+    pub uncounted_aliases: Vec<String>,
     /// The work-relative group folder, when this root is grouped.
     pub group_id: Option<String>,
     /// The position among siblings, if explicitly ordered.
@@ -1257,6 +1290,18 @@ pub struct RootCatalogue {
     pub roots: Vec<RootSummary>,
     /// Groups, including empty ones, read from the type folders.
     pub groups: Vec<RootGroup>,
+}
+
+/// A relationship a root is a member of, as its own file says: for the column of connections, with no map to build.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootRelation {
+    /// The relationship's root.
+    pub relation_id: String,
+    /// The other member of the pair.
+    pub other_id: String,
+    /// The words it is drawn with, when its file gives some.
+    pub label: Option<String>,
 }
 
 /// One root metadata value, separate from the prose.

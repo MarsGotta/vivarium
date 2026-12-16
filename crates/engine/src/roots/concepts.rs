@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
-use vivarium_core::{Document, RootHeader, field, quote, split};
+use vivarium_core::{Document, RootHeader, alias_in_name, field, normalize_name, quote, split};
 
 use super::RootFault;
 use crate::engine::{blocks_of, edit, refused};
@@ -531,6 +531,7 @@ fn summary(
         name: displayed_name(id, header).to_owned(),
         aliases: header.map_or_else(Vec::new, RootHeader::aliases),
         former_names: header.map_or_else(Vec::new, RootHeader::former_names),
+        uncounted_aliases: Vec::new(),
         group_id: groups::membership(path),
         order: header.and_then(RootHeader::order),
         malformed: header.is_none(),
@@ -775,11 +776,67 @@ pub(crate) fn catalogue(work: &Path, types: &[RootType]) -> Result<RootCatalogue
         })
         .collect();
     roots.sort_by_cached_key(|root| (root.name.to_lowercase(), root.id.clone()));
+    flag_uncounted_aliases(work, types, &mut roots);
     Ok(RootCatalogue {
         groups: groups::catalogue(work, &named)?,
         types: named,
         roots,
     })
+}
+
+/// Whether a root is a person, as its kit says (the type's scene role is «present»); none when no type says.
+fn is_person(types: &[RootType], root: &RootSummary) -> Option<bool> {
+    types
+        .iter()
+        .find(|kind| kind.id == root.type_id)
+        .map(|kind| kind.scene_role.as_deref() == Some("present"))
+}
+
+/// How many roots declare each alias, by its folded words.
+fn alias_declarations(roots: &[RootSummary]) -> std::collections::BTreeMap<String, usize> {
+    let mut declared = std::collections::BTreeMap::new();
+    for root in roots.iter().filter(|root| !root.malformed) {
+        for key in root
+            .aliases
+            .iter()
+            .map(|alias| normalize_name(alias.trim()))
+        {
+            *declared.entry(key).or_default() += 1;
+        }
+    }
+    declared
+}
+
+/// Marks, on each root that is not a person, the aliases only it declares that are a whole word of a person's name and
+/// that the author has not kept in Salud: «Anderson» for a house, when it is the surname of three people. They count no
+/// mentions until she keeps them, and the page says so.
+fn flag_uncounted_aliases(work: &Path, types: &[RootType], roots: &mut [RootSummary]) {
+    let kept = store::Directory::open(work)
+        .map(|directory| crate::index::kept_aliases(&directory))
+        .unwrap_or_default();
+    let people: Vec<String> = roots
+        .iter()
+        .filter(|root| !root.malformed && !root.deprecated && is_person(types, root) == Some(true))
+        .map(|root| root.name.clone())
+        .collect();
+    let declared = alias_declarations(roots);
+    let ambiguous = |alias: &String| {
+        let key = normalize_name(alias.trim());
+        !key.is_empty()
+            && declared.get(&key) == Some(&1)
+            && !kept.contains(&key)
+            && people.iter().any(|name| alias_in_name(&key, name))
+    };
+    for root in roots.iter_mut() {
+        if !root.malformed && !root.deprecated && is_person(types, root) == Some(false) {
+            root.uncounted_aliases = root
+                .aliases
+                .iter()
+                .filter(|a| ambiguous(a))
+                .cloned()
+                .collect();
+        }
+    }
 }
 
 pub(crate) fn root_files(work: &Path) -> Result<Vec<PathBuf>, EngineError> {

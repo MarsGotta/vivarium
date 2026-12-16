@@ -298,6 +298,8 @@ pub struct BringIn {
     pub practice_seed: String,
     /// How the author's list of retired phrases is found and read.
     pub retired: RetiredWords,
+    /// The labels of the old folder that name who is tied to a root, and the link each one makes.
+    pub link_labels: Vec<LinkLabel>,
 }
 
 /// Where an author may keep a list of the phrases they retired, and the words that name each part of
@@ -328,6 +330,16 @@ pub struct RetiredWords {
     pub default_kind: String,
     /// The twelve month names, in order, for the day a reason says it was written.
     pub months: Vec<String>,
+}
+
+/// A label of the author's own files that lists the roots tied to this one («visitantes», «dueño»), and
+/// the words the link to each of them carries on the map.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LinkLabel {
+    /// The words the label may be written with.
+    pub keys: Vec<String>,
+    /// What the link to each name says.
+    pub label: String,
 }
 
 /// Words that name one kind of notebook entry. A word ending in `*` is a stem: it matches any word that

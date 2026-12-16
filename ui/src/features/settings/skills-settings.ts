@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { KiOption, KiSelect } from '@kimen/angular';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { KiButton, KiDetails, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { SkillInfo, SkillMode } from '../../engine/bindings';
 import { shortSpanishDays } from '../../rules/dates';
@@ -12,7 +13,7 @@ const MODES: readonly SkillMode[] = ['always', 'whenNeeded', 'never'];
 @Component({
   selector: 'vv-skills-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiOption, KiSelect],
+  imports: [KiButton, KiDetails, KiOption, KiSelect, NgTemplateOutlet],
   templateUrl: './skills-settings.html',
   styleUrl: './skills-settings.css',
 })
@@ -20,6 +21,9 @@ export class SkillsSettings {
   protected readonly skills = inject(SkillsStore);
   protected readonly copy = es.skills;
   protected readonly modes = MODES;
+  protected readonly visible = computed(() => this.skills.skills().filter((skill) => !skill.hidden));
+  protected readonly hiddenSkills = computed(() => this.skills.skills().filter((skill) => skill.hidden));
+  protected readonly hiddenTitle = computed(() => fill(this.copy.hiddenGroup, { count: String(this.hiddenSkills().length) }));
   private readonly year = new Date().getFullYear();
 
   constructor() {
@@ -34,6 +38,14 @@ export class SkillsSettings {
 
   protected label(name: string): string {
     return fill(this.copy.mode, { name });
+  }
+
+  protected toggleLabel(name: string, hidden: boolean): string {
+    return fill(hidden ? this.copy.showLabel : this.copy.hideLabel, { name });
+  }
+
+  protected hide(name: string, hidden: boolean): void {
+    void this.skills.hide(name, hidden);
   }
 
   protected choose(name: string, event: Event): void {
