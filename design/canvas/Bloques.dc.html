@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Bloques</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+.bk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
+.bk-cell{display:flex;flex-direction:column;gap:10px}
+.bk-frame{position:relative;background:var(--vv-paper);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:28px 32px 28px 96px;height:400px;box-sizing:border-box;overflow:hidden}
+.bk-prose{position:relative}
+.bk-prose p{margin:0 0 1em}
+.vv-handle{position:absolute;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:2px;width:52px;height:24px;left:-60px}
+.vv-handle button{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--vv-ink-3);cursor:pointer}
+.vv-handle .vv-handle-grip{cursor:grab}
+.vv-handle button[data-hover]{background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.vv-handle .vv-handle-lock{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;color:var(--vv-ink-3)}
+.vv-block-drop{position:absolute;z-index:3;height:2px;border-radius:1px;background:var(--vv-moss);left:0;right:0}
+.vv-block-selected{border-radius:4px;outline:2px solid var(--vv-moss-line);outline-offset:3px;background:var(--vv-moss-wash)}
+.vv-block-lifted{opacity:.45}
+.vv-block-acting{border-radius:4px;background:var(--vv-moss-wash)}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1580px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Escribir · bloques</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Bloques</h1>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Cada bloque tiene un tirador a su izquierda: «+» para insertar y «⋮⋮» para arrastrarlo o abrir sus acciones. Solo aparece al pasar el puntero o con el teclado, nunca mientras escribes.</p>
+  </div>
+
+  <div class="bk-grid">
+    <div class="bk-cell">
+      <p class="vv-eyebrow">Al pasar el puntero</p>
+      <div class="bk-frame"><div class="bk-prose vv-prose">
+        <p>El muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón.</p>
+        <div style="position: relative;">
+          <div class="vv-handle" style="top: 3px;"><button type="button" class="vv-handle-add" aria-label="Insertar un bloque debajo"><ki-icon name="plus" size="sm"></ki-icon></button><button type="button" class="vv-handle-grip" aria-label="Arrastra para mover el bloque. Púlsalo para ver sus acciones."><ki-icon name="grip-vertical" size="sm"></ki-icon></button></div>
+          <p>—No hace falta que te quedes —dijo Nora, y contó las barcas amarradas como quien cuenta deudas pendientes.</p>
+        </div>
+        <p>Durante un rato solo se oyó el agua contra los pilotes.</p>
+      </div></div>
+    </div>
+    <div class="bk-cell">
+      <p class="vv-eyebrow">Con el puntero sobre el tirador</p>
+      <div class="bk-frame"><div class="bk-prose vv-prose">
+        <p>El muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón.</p>
+        <div style="position: relative;">
+          <div class="vv-handle" style="top: 3px;"><button type="button" class="vv-handle-add" aria-label="Insertar un bloque debajo"><ki-icon name="plus" size="sm"></ki-icon></button><button type="button" class="vv-handle-grip" data-hover aria-label="Arrastra para mover el bloque. Púlsalo para ver sus acciones."><ki-icon name="grip-vertical" size="sm"></ki-icon></button></div>
+          <p>—No hace falta que te quedes —dijo Nora, y contó las barcas amarradas como quien cuenta deudas pendientes.</p>
+        </div>
+        <p>Durante un rato solo se oyó el agua contra los pilotes.</p>
+      </div></div>
+    </div>
+    <div class="bk-cell">
+      <p class="vv-eyebrow">Las acciones del tirador</p>
+      <div class="bk-frame"><div class="bk-prose vv-prose">
+        <div style="position: relative;">
+          <div class="vv-handle" style="top: 3px;"><button type="button" class="vv-handle-add" aria-label="Insertar un bloque debajo"><ki-icon name="plus" size="sm"></ki-icon></button><button type="button" id="bloques-grip" class="vv-handle-grip" data-hover aria-haspopup="menu" aria-label="Arrastra para mover el bloque. Púlsalo para ver sus acciones."><ki-icon name="grip-vertical" size="sm"></ki-icon></button></div>
+          <p class="vv-block-acting">—No hace falta que te quedes —dijo Nora.</p>
+        </div>
+        <ki-menu open anchor="bloques-grip" label="Acciones del bloque" placement="bottom-start">
+          <ki-menu-item value="up" shortcut="⌘⇧↑"><ki-icon slot="start" name="arrow-up" size="sm"></ki-icon>Mover arriba</ki-menu-item>
+          <ki-menu-item value="down" shortcut="⌘⇧↓"><ki-icon slot="start" name="arrow-down" size="sm"></ki-icon>Mover abajo</ki-menu-item>
+          <ki-menu-item value="duplicate" shortcut="⌘D"><ki-icon slot="start" name="copy" size="sm"></ki-icon>Duplicar</ki-menu-item>
+          <ki-menu-item value="remove" tone="danger" shortcut="⌫"><ki-icon slot="start" name="trash-2" size="sm"></ki-icon>Eliminar</ki-menu-item>
+          <ki-divider></ki-divider>
+          <ki-menu-group label="Convertir en">
+            <ki-menu-item value="text"><ki-icon slot="start" name="type" size="sm"></ki-icon>Texto</ki-menu-item>
+            <ki-menu-item value="h1"><ki-icon slot="start" name="heading-1" size="sm"></ki-icon>Título</ki-menu-item>
+            <ki-menu-item value="bullet"><ki-icon slot="start" name="list" size="sm"></ki-icon>Lista</ki-menu-item>
+            <ki-menu-item value="quote"><ki-icon slot="start" name="quote" size="sm"></ki-icon>Cita</ki-menu-item>
+          </ki-menu-group>
+        </ki-menu>
+      </div></div>
+    </div>
+    <div class="bk-cell">
+      <p class="vv-eyebrow">Texto protegido: ni tirador ni «+»</p>
+      <div class="bk-frame"><div class="bk-prose vv-prose">
+        <p>El muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón.</p>
+        <div style="position: relative;">
+          <div class="vv-handle" style="top: 3px;"><span class="vv-handle-lock" title="El texto está protegido: desbloquéalo para mover o cambiar bloques."><ki-icon name="lock" size="sm"></ki-icon></span></div>
+          <p>—No hace falta que te quedes —dijo Nora, y contó las barcas amarradas como quien cuenta deudas pendientes.</p>
+        </div>
+        <p>Durante un rato solo se oyó el agua contra los pilotes.</p>
+      </div></div>
+    </div>
+    <div class="bk-cell">
+      <p class="vv-eyebrow">Arrastrando: la línea musgo marca dónde cae</p>
+      <div class="bk-frame"><div class="bk-prose vv-prose">
+        <p>El muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón.</p>
+        <p class="vv-block-lifted">—No hace falta que te quedes —dijo Nora, y contó las barcas amarradas como quien cuenta deudas pendientes.</p>
+        <p>Durante un rato solo se oyó el agua contra los pilotes.</p>
+        <div style="position: relative; height: 0;"><div class="vv-block-drop" style="top: -10px;"></div></div>
+        <p>En el bar del puerto alguien silbaba una canción con una tristeza que no era suya.</p>
+      </div></div>
+    </div>
+    <div class="bk-cell">
+      <p class="vv-eyebrow">Bloques seleccionados (Esc, y Mayús con las flechas)</p>
+      <div class="bk-frame"><div class="bk-prose vv-prose">
+        <p>El muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón.</p>
+        <div style="position: relative;">
+          <div class="vv-handle" style="top: 3px;"><button type="button" class="vv-handle-add" aria-label="Insertar un bloque debajo"><ki-icon name="plus" size="sm"></ki-icon></button><button type="button" class="vv-handle-grip" aria-label="Arrastra para mover el bloque. Púlsalo para ver sus acciones."><ki-icon name="grip-vertical" size="sm"></ki-icon></button></div>
+          <p class="vv-block-selected">—No hace falta que te quedes —dijo Nora, y contó las barcas amarradas.</p>
+        </div>
+        <p class="vv-block-selected">Durante un rato solo se oyó el agua contra los pilotes.</p>
+        <p>En el bar del puerto alguien silbaba una canción con una tristeza que no era suya.</p>
+      </div></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1580}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

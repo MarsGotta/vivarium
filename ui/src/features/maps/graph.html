@@ -32,9 +32,11 @@
       (contextmenu)="openMenu($event, root.node.root.id)"
       (pointerdown)="startDrag($event, root)"
       (focus)="selectedRoot.emit(root.node.root.id)" (pointerenter)="selectedRoot.emit(root.node.root.id)" (click)="open(root.node.root.id)">
-      @if (!root.person) {
-        <ki-icon [name]="root.type?.icon ?? 'file-text'" aria-hidden="true" />
-      }<span class="name">{{ root.display ?? root.node.root.name }}</span>
+      <vv-media-image class="node-picture" bare [owner]="root.node.root.id" [path]="root.node.root.picture" aria-hidden="true">
+        @if (!root.person) {
+          <ki-icon [name]="root.type?.icon ?? 'file-text'" aria-hidden="true" />
+        }
+      </vv-media-image><span class="name">{{ root.display ?? root.node.root.name }}</span>
     </button>
     @if (known.length) {
       <span class="vv-knows" [class.draft]="hasDraft(root.node.facts)" [attr.title]="factsTitle(root.node.facts)">

@@ -8,3 +8,11 @@ import { Settings } from './features/settings';
 const root = new URLSearchParams(window.location.search).has('settings') ? Settings : App;
 
 void bootstrapApplication(root, appConfig).catch((error: unknown) => console.error(error));
+
+// Files dragged from Finder reach the text as the page's own drop events (the window does not take them for the app). One dropped
+// anywhere else must not make the window leave the app to show it, so the page refuses it.
+for (const type of ['dragover', 'drop']) {
+  window.addEventListener(type, (event) => {
+    if ((event as DragEvent).dataTransfer?.types.includes('Files')) event.preventDefault();
+  });
+}

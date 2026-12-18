@@ -315,6 +315,7 @@ fn summary_of(root: &Followed) -> crate::RootSummary {
         order: None,
         malformed: false,
         deprecated: false,
+        picture: None,
     }
 }
 

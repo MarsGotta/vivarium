@@ -65,6 +65,7 @@ export const languageCopy = {
     spelling: 'Ortografía',
     names: 'Nombres y alias',
     inOrder: 'en orden',
+    unrecorded: 'La comprobación se ve aquí, pero no se ha podido anotar en el registro',
     oneByOne: 'Uno a uno',
     stepLine: 'Aviso {n} de {total}',
     changeLine: '{rule}: {before} → {after}',

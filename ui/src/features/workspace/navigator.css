@@ -67,7 +67,6 @@
 /* The list rests on whole rows: each settles right under the heading and the level that stay on top, so no row is ever
    half hidden under them. */
 .tree .vv-row {
-  scroll-snap-align: start;
   scroll-margin-top: 66px;
 }
 

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use vivarium_core::{Document, practice_now, split};
 
-use super::{Engine, State, blocks_of, edit, lock, reading_minutes};
+use super::{Engine, State, document_blocks_of, edit, lock, reading_minutes};
 use crate::error::EngineError;
 use crate::kit::{PreparationConfig, preparation};
 use crate::payload::{Block, BlockEdit, SaveReceipt};
@@ -32,6 +32,8 @@ pub enum SpaceDocument {
 pub struct SpaceDocumentView {
     /// Which document it is.
     pub document: SpaceDocument,
+    /// Where its file is, relative to the space: what a picture copied in beside it is placed by.
+    pub path: String,
     /// Whether its file exists.
     pub exists: bool,
     /// What follows its front matter: the text the author edits. Empty when the file is not there.
@@ -107,7 +109,7 @@ impl Engine {
                     || Arc::new(Document::parse(source)),
                     |open| open.parsed.clone(),
                 );
-            opened.blocks = blocks_of(&parsed);
+            opened.blocks = document_blocks_of(&parsed);
             OpenSpaceDocument {
                 document,
                 parsed,
@@ -285,6 +287,7 @@ fn view(
     let log_exists = read(space, &path(config, SpaceDocument::PracticeLog))?.is_some();
     Ok(SpaceDocumentView {
         document,
+        path: path(config, document).to_string_lossy().into_owned(),
         exists: source.is_some(),
         text: source
             .as_deref()

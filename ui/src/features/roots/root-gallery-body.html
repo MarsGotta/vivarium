@@ -1,0 +1,24 @@
+@switch (item().kind) {
+  @case ('image') {
+    <button type="button" class="tile-open" [attr.aria-label]="label()" (click)="opened.emit($event)" (keydown)="keyed.emit($event)">
+      <vv-media-image class="thumb" [owner]="rootId()" [path]="item().file" [alt]="item().caption">
+        <span class="missing" role="img" [attr.aria-label]="copy.missing"><ki-icon name="image" /></span>
+      </vv-media-image>
+    </button>
+  }
+  @case ('video') {
+    <button type="button" class="tile-open" [attr.aria-label]="label()" (click)="playFilm()" (keydown)="keyed.emit($event)">
+      <span class="thumb poster">
+        @if (address(); as src) {
+          <video #film [src]="src + '#t=0.1'" preload="metadata" playsinline draggable="false" (ended)="playing.set(false)" (pause)="playing.set(false)"></video>
+        }
+        @if (!playing()) {
+          <span class="mark"><ki-icon name="play" /></span>
+        }
+      </span>
+    </button>
+  }
+  @default {
+    <div class="audio-host" #audio></div>
+  }
+}

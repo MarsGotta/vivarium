@@ -365,3 +365,105 @@ nav[aria-label='Navegador del árbol'] [data-stuck]:not(ki-input) {
 .vv-row-link[aria-current='page'] ki-icon {
   color: var(--vv-moss);
 }
+
+/* round 6: blocks — the handle of a block, its «+», the drop line and the blocks selected whole (Bloques). */
+.vv-blocks-host {
+  position: relative;
+}
+
+.vv-handle {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  width: 52px;
+  height: 24px;
+}
+
+.vv-handle[hidden],
+.vv-block-drop[hidden] {
+  display: none;
+}
+
+.vv-block-typing .vv-handle {
+  display: none;
+}
+
+.vv-handle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vv-ink-3);
+  cursor: pointer;
+}
+
+.vv-handle .vv-handle-grip {
+  cursor: grab;
+}
+
+.vv-block-dragging .vv-handle .vv-handle-grip {
+  cursor: grabbing;
+}
+
+.vv-handle button:hover,
+.vv-handle button:focus-visible,
+.vv-handle button[data-open] {
+  background: var(--vv-moss-tint);
+  color: var(--vv-moss-ink);
+  outline: none;
+}
+
+.vv-handle .vv-handle-lock {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--vv-ink-3);
+}
+
+.vv-handle[data-mode='locked'] button {
+  display: none;
+}
+
+.vv-handle[data-mode='locked'] .vv-handle-lock {
+  display: inline-flex;
+}
+
+.vv-block-drop {
+  position: absolute;
+  z-index: 3;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--vv-moss);
+  pointer-events: none;
+}
+
+.vv-prose .vv-block-selected {
+  border-radius: 4px;
+  outline: 2px solid var(--vv-moss-line);
+  outline-offset: 3px;
+  background: var(--vv-moss-wash);
+}
+
+.vv-prose .vv-block-lifted {
+  opacity: 0.45;
+}
+
+.vv-block-dragging,
+.vv-block-dragging .vv-prose {
+  user-select: none;
+}
+
+.vv-prose .vv-block-acting {
+  border-radius: 4px;
+  background: var(--vv-moss-wash);
+}

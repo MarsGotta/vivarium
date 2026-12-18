@@ -1,17 +1,20 @@
-<vv-memory-tray-entry />
+<vv-memory-tray-entry [quietWhenEmpty]="remote()" />
 <section [attr.aria-label]="team.name">
   <div class="piece">
     <div class="about">
       <span class="name">{{ team.name }}</span>
-      @if (tray.preparation() === 'running') { <span class="vv-meta">{{ team.running }}</span> }
+      @if (running()) { <span class="vv-meta">{{ remote() ? team.asking : team.running }}</span> }
     </div>
-    @if (tray.preparation() === 'running') {
+    @if (running()) {
       <ki-progress indeterminate shape="circular" size="sm" [label]="team.runningLabel" />
     } @else {
       <ki-button id="memory-prepare" variant="secondary" size="xs" (click)="prepare()">{{ team.action }}</ki-button>
     }
   </div>
-  @if (tray.preparation() === 'done') {
+  @if (answer(); as said) {
+    <p class="vv-meta" role="status">{{ team[said] }}</p>
+  }
+  @if (!remote() && tray.preparation() === 'done') {
     <p class="vv-meta" role="status">{{ waiting() ? team.done : team.doneNone }}</p>
   }
   <p class="vv-meta">{{ team.about }}</p>

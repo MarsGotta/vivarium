@@ -36,7 +36,9 @@
         <vv-notebook-part-field [(about)]="about" [parts]="parts()" [saved]="item.about" (opened)="openPart()" />
       }
       <dt>{{ textLabel() }}</dt>
-      <dd><textarea rows="3" [attr.aria-label]="textLabel()" [value]="text()" (input)="text.set(read($event))" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea></dd>
+      <dd><textarea rows="3" [attr.aria-label]="textLabel()" [value]="text()" (input)="text.set(read($event))" (paste)="pasted($event)" (dragover)="dragged($event)" (drop)="dropped($event)" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+        <vv-notebook-media [workId]="workId()" [entryId]="item.id" [media]="media()" (described)="describe($event.index, $event.text)" (removed)="removeMedia($event)" />
+        <p class="vv-meta entry-media-add"><ki-button variant="ghost" size="sm" (click)="choose()"><ki-icon slot="icon-start" name="image" aria-hidden="true" />{{ mediaCopy.addToEntry }}</ki-button> {{ mediaCopy.entryHint }}</p></dd>
       <dt>{{ copy.phrases }}</dt>
       <dd><vv-notebook-phrases [phrases]="phrases()" (changed)="phrases.set($event)" /></dd>
     </dl>

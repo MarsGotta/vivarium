@@ -24,6 +24,7 @@ export class RootDialogs {
   protected readonly obsolete = es.roots.obsoleteDialog;
   protected readonly removal = es.roots.deleteDialog;
   protected readonly cancel = es.roots.cancelRecord;
+  protected readonly media = es.rootMedia;
   protected readonly first = signal<string | null | undefined>(undefined);
   protected readonly second = signal<string | null>(null);
   protected readonly label = signal('');

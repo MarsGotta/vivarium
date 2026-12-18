@@ -1,0 +1,48 @@
+@if (shown()) {
+  <section class="gallery" [class.over]="over()" [attr.aria-label]="label()"
+    (dragover)="hover($event)" (dragleave)="leave($event)" (drop)="drop($event)">
+    <header class="gallery-head">
+      <h3>{{ copy.gallery }}</h3>
+      <ki-button class="gallery-add" variant="quaternary" size="xs" [attr.title]="copy.addTip" (click)="picker.click()">
+        <ki-icon slot="start" name="plus" />{{ copy.add }}
+      </ki-button>
+    </header>
+    @if (items().length) {
+      <ul class="tiles">
+        @for (item of items(); track item.file; let at = $index) {
+          <ng-container *ngTemplateOutlet="tile; context: { $implicit: item, at: at }" />
+        }
+      </ul>
+    } @else {
+      <p class="vv-meta empty">{{ over() ? copy.dropFiles : copy.empty }}</p>
+    }
+    <input #picker type="file" multiple class="pick" tabindex="-1" aria-hidden="true"
+      accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,audio/mp4,audio/mpeg,audio/wav,audio/aac,audio/ogg,video/mp4,video/quicktime,video/webm,.m4a,.m4v,.mov"
+      (change)="picked($event)" />
+  </section>
+}
+@let doomed = removing();
+@if (doomed !== null && items()[doomed]; as item) {
+  <ki-dialog open [heading]="removeTitle(item)" (ki-close)="removing.set(null)">
+    <p class="detail">{{ copy.removeDetail }}</p>
+    <ki-button slot="footer" variant="quaternary" size="sm" autofocus (click)="removing.set(null)">{{ copy.cancel }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" (click)="confirmRemove(doomed)">{{ copy.removeConfirm }}</ki-button>
+  </ki-dialog>
+}
+
+<ng-template #tile let-item let-at="at">
+  <li class="tile" [class.dragging]="from() === at" [class.drop-before]="target()?.at === at && !target()?.after"
+    [class.drop-after]="target()?.at === at && target()?.after" [attr.data-kind]="item.kind" [attr.data-file]="item.file"
+    [class.wide]="item.kind === 'audio'"
+    [attr.draggable]="typingAt() === at ? 'false' : 'true'" (dragstart)="start($event, at)" (dragend)="end()" (dragover)="overTile($event, at)" (drop)="dropOn($event, at)">
+    <vv-gallery-body [rootId]="rootId()" [item]="item" (opened)="view(at, $event)" (keyed)="key($event, at)" />
+    <input #words class="caption" type="text" [attr.aria-label]="captionLabel(item)" [placeholder]="copy.captionHint" [value]="item.caption"
+      spellcheck="false" (focus)="typingAt.set(at)" (input)="typing($event, at)" (keydown.enter)="words.blur()" (blur)="typingAt.set(null); commit(at)" />
+    <div class="tile-actions">
+      @if (item.kind === 'image') {
+        <ki-icon-button variant="quaternary" size="xs" [label]="copy.useAsPicture" [attr.title]="copy.useAsPicture" (click)="usePicture(item.file)"><ki-icon name="image" /></ki-icon-button>
+      }
+      <ki-icon-button variant="quaternary" size="xs" [label]="copy.remove" [attr.title]="copy.remove" (click)="removing.set(at)"><ki-icon name="x" /></ki-icon-button>
+    </div>
+  </li>
+</ng-template>

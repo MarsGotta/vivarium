@@ -700,19 +700,62 @@ fn restore_folder(folder: &File, depth: usize) {
     let mut backups = Vec::new();
     for (name, stat) in folder_entries(folder) {
         if FileType::from_raw_mode(stat.st_mode) == FileType::Directory {
-            let hidden = name.as_encoded_bytes().starts_with(b".");
-            if let (true, Ok(inner)) = (
-                depth < RECOVERY_DEPTH && !hidden,
-                directory::open_directory(folder.as_fd(), Path::new(&name)),
-            ) {
-                restore_folder(&inner, depth + 1);
-            }
+            restore_subfolder(folder, &name, depth);
         } else {
             drop_second_name(folder, &name, &stat);
             backups.extend(Backup::of(&name, &stat));
         }
     }
     restore_newest_first(folder, backups);
+}
+
+/// Goes into a folder below the one being recovered. A hidden folder (`.archive`, any folder of
+/// `.vivarium`) is not searched for backups, but a file an older store left with two names there is
+/// still cleaned up. Nothing is entered below the depth limit, and `.git` is never entered.
+fn restore_subfolder(folder: &File, name: &std::ffi::OsStr, depth: usize) {
+    let Ok(inner) = directory::open_directory(folder.as_fd(), Path::new(name)) else {
+        return;
+    };
+    if depth >= RECOVERY_DEPTH {
+        return;
+    }
+    if !name.as_encoded_bytes().starts_with(b".") {
+        restore_folder(&inner, depth + 1);
+    } else if name != ".git" {
+        drop_second_names_below(&inner, depth + 1);
+    }
+}
+
+/// The same cleanup for the space's own files: the ones in the space folder itself and everything
+/// in its `.vivarium` folder. The works below it are recovered one by one when they are opened.
+pub(crate) fn drop_space_second_names(space: &Path) {
+    let Ok(folder) = directory::open_directory(CWD, space) else {
+        return;
+    };
+    for (name, stat) in folder_entries(&folder) {
+        if FileType::from_raw_mode(stat.st_mode) != FileType::Directory {
+            drop_second_name(&folder, &name, &stat);
+        } else if name == ".vivarium"
+            && let Ok(inner) = directory::open_directory(folder.as_fd(), Path::new(&name))
+        {
+            drop_second_names_below(&inner, 1);
+        }
+    }
+}
+
+/// Removes, in a folder and the folders below it, the scratch name of a file that has two names.
+fn drop_second_names_below(folder: &File, depth: usize) {
+    for (name, stat) in folder_entries(folder) {
+        if FileType::from_raw_mode(stat.st_mode) == FileType::Directory {
+            if depth < RECOVERY_DEPTH
+                && let Ok(inner) = directory::open_directory(folder.as_fd(), Path::new(&name))
+            {
+                drop_second_names_below(&inner, depth + 1);
+            }
+        } else {
+            drop_second_name(folder, &name, &stat);
+        }
+    }
 }
 
 /// A new file is made by moving its scratch copy to its name; an older version of the store linked
@@ -1347,6 +1390,57 @@ mod tests {
         restore_interrupted_saves(work.path());
         assert_eq!(directory.read(path)?, b"{\"id\":\"close-1\"}");
         assert_eq!(leftovers(&work.path().join("close"))?, ["part.md.json"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_second_name_is_dropped_in_hidden_folders_too() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        for folder in [".archive/old", ".vivarium/agent/journal", ".vivarium/other"] {
+            fs::create_dir_all(work.path().join(folder))?;
+            let file = work.path().join(folder).join("note.md");
+            fs::write(&file, "Kept")?;
+            fs::hard_link(
+                &file,
+                work.path().join(folder).join(".note.md.vivarium-tmp-12-3"),
+            )?;
+        }
+
+        restore_interrupted_saves(work.path());
+
+        for folder in [".archive/old", ".vivarium/agent/journal", ".vivarium/other"] {
+            assert_eq!(
+                leftovers(&work.path().join(folder))?,
+                ["note.md"],
+                "{folder}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_second_name_is_dropped_at_the_space_level_too() -> io::Result<()> {
+        let space = tempfile::tempdir()?;
+        fs::create_dir_all(space.path().join(".vivarium"))?;
+        for folder in ["", ".vivarium"] {
+            let file = space.path().join(folder).join("settings.json");
+            fs::write(&file, "{}")?;
+            fs::hard_link(
+                &file,
+                space
+                    .path()
+                    .join(folder)
+                    .join(".settings.json.vivarium-tmp-9-1"),
+            )?;
+        }
+
+        drop_space_second_names(space.path());
+
+        assert_eq!(leftovers(space.path())?, [".vivarium", "settings.json"]);
+        assert_eq!(
+            leftovers(&space.path().join(".vivarium"))?,
+            ["settings.json"]
+        );
         Ok(())
     }
 }

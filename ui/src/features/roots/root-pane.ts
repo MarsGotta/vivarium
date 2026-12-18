@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, type ComponentRef, ElementRef, View
 import { KiAlert, KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { Block, MentionRow } from '../../engine/bindings';
+import { dragsFiles, filesOf } from '../../rules/root-media';
 import { replacedLine } from '../../rules/roots';
 import { Engine } from '../../engine/engine.service';
 import { CommentsStore } from '../../state/comments.store';
 import { WorkStore } from '../../state/work.store';
-import { ProseEditor } from '../../editor/prose-editor';
+import { ProseEditor, type ProseEditorOptions } from '../../editor/prose-editor';
 import { RootStore } from '../../state/root.store';
+import { RootCover } from './root-cover';
 import { RootDecision } from './root-decision';
 import { RootHead } from './root-head';
 import { RootConnections } from './root-connections';
@@ -19,6 +21,8 @@ import { RootTogether } from './root-together';
 import { ChatStore } from '../../state/chat.store';
 import { FunctionStrip } from '../story';
 import { RootFill } from './root-fill';
+import { RootGallery } from './root-gallery';
+import { RootMediaNotice } from './root-media-notice';
 import { RootMalformed } from './root-malformed';
 import { RootProposals } from './root-proposals';
 import { RootProseHint } from './root-prose-hint';
@@ -27,7 +31,7 @@ import { RootRetired } from './root-retired';
 @Component({
   selector: 'vv-root-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FunctionStrip, RootHead, RootConnections, KiAlert, KiButton, RootAside, RootDecision, RootFieldProposals, RootFields, RootFill, RootMalformed, RootMentions, RootProposals, RootProseHint, RootRetired],
+  imports: [FunctionStrip, RootCover, RootHead, RootConnections, KiAlert, KiButton, RootAside, RootDecision, RootFieldProposals, RootFields, RootFill, RootGallery, RootMalformed, RootMediaNotice, RootMentions, RootProposals, RootProseHint, RootRetired],
   templateUrl: './root-pane.html',
   styleUrl: './root-pane.css',
 })
@@ -68,6 +72,8 @@ export class RootPane {
     this.rootId();
     untracked(() => this.showSheet.set(false));
   });
+  /** Files dropped anywhere on the page go to the gallery; the picture, the cover and the gallery take their own. */
+  protected readonly dropping = signal(false);
   protected readonly renamed = computed(() => Boolean(this.roots.view()?.summary.formerNames.length));
   protected readonly copy = es.roots;
   /** The connections column stands beside a saved root that is not a relationship: that one has its own two-person page. */
@@ -86,6 +92,7 @@ export class RootPane {
   private readonly togetherOutlet = viewChild('togetherOutlet', { read: ViewContainerRef });
 
   constructor() {
+    effect((cleanup) => cleanup(this.clearDropFrame()));
     effect((cleanup) => {
       const element = this.prose()?.nativeElement;
       const blocks = this.roots.loaded();
@@ -98,6 +105,7 @@ export class RootPane {
         // A root's free text takes no comments yet: comments are anchored to branches.
         onSelection: () => undefined,
         onComment: () => undefined,
+        media: this.mediaOptions(),
         canonRuns: {
           line: (lead, count) => fill(this.copy.canonRun, { lead, scenes: fill(count === 1 ? es.together.sceneOne : es.together.sceneMany, { count: String(count) }) }),
           tip: this.copy.canonRunTip,
@@ -120,6 +128,24 @@ export class RootPane {
     });
   }
 
+  /** What the text needs to hold pictures, sounds and films: the work, the root's file and how a file is copied in beside it. */
+  private mediaOptions(): NonNullable<ProseEditorOptions['media']> {
+    const workId = (): string | null => untracked(() => this.work.work()?.id ?? null);
+    // Read when a block is drawn, which happens inside the effect that holds the editor: not a dependency of it.
+    const owner = (): string | null => untracked(() => this.roots.view()?.summary.id ?? null);
+    return {
+      workId,
+      owner,
+      allowed: () => true,
+      add: (name, bytes) => {
+        const document = owner();
+        const work = workId();
+        if (!document || !work) return Promise.reject(new Error('no root is open'));
+        return this.engine.importMedia(work, document, name, bytes);
+      },
+    };
+  }
+
   /**
    * A relationship's page (PropRelacion): its scenes together stand right after its drawing, the first table of its text, and the
    * rest of the text follows. They sit in the editor's page without being part of the text.
@@ -137,6 +163,42 @@ export class RootPane {
   private openCanon(): void {
     const summary = this.roots.view()?.summary;
     if (summary) this.work.showInCanon(summary.id, summary.name);
+  }
+
+  /** The frame of the drop zone goes away however a drag ends. The picture, the cover and the gallery stop a drop they take, so the
+   * page cannot count on seeing it: the window does. Returns what removes the listeners. */
+  private clearDropFrame(): () => void {
+    const clear = (): void => this.dropping.set(false);
+    const leave = (event: DragEvent): void => {
+      if (!event.relatedTarget) clear();
+    };
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') clear();
+    };
+    window.addEventListener('drop', clear, true);
+    window.addEventListener('dragend', clear, true);
+    window.addEventListener('dragleave', leave, true);
+    window.addEventListener('keydown', escape, true);
+    return () => {
+      window.removeEventListener('drop', clear, true);
+      window.removeEventListener('dragend', clear, true);
+      window.removeEventListener('dragleave', leave, true);
+      window.removeEventListener('keydown', escape, true);
+    };
+  }
+
+  protected hover(event: DragEvent): void {
+    if (this.roots.draft() || !dragsFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    this.dropping.set(true);
+  }
+
+  protected drop(event: DragEvent): void {
+    this.dropping.set(false);
+    const files = filesOf(event.dataTransfer);
+    if (this.roots.draft() || !files.length) return;
+    event.preventDefault();
+    void this.roots.addToGallery(files);
   }
 
   protected openComments(row: MentionRow): void {

@@ -1,7 +1,7 @@
 <div class="root-top" [class.relation-top]="relation() && !renamed()">
       <header class="root-header">
         @if (avatar(); as mark) {
-          <span class="vv-ini" data-size="lg" aria-hidden="true">@if (mark.icon) {<ki-icon class="avatar-icon" [name]="mark.icon" />} @else {<span>{{ mark.initials }}</span>}</span>
+          <vv-root-picture [rootId]="roots.view()?.summary?.id ?? ''" [name]="roots.view()?.summary?.name ?? ''" [initials]="mark.initials" [icon]="mark.icon" />
         }
         <div class="root-title">
         <div class="root-type">

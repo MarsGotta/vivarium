@@ -88,7 +88,7 @@ test('editor-blocks-3 · editing a table cell changes only that cell, and reopen
 
 test('editor-blocks-4 · in a document of the work the «/» menu offers every block, and «/tab» inserts a 3×3 table with a header row', async (t) => {
   // 13 December (PropEstados «El menú «/» junto al cursor», S6): a document keeps every block and adds «Comentario»; a part's
-  // prose has its own short menu (editor-blocks-5).
+  // prose has its own short menu (editor-blocks-5). Round 6 (media-9) adds «Imagen o archivo» to a document's menu.
   const space = spaceWith(['zeed.md']);
   t.after(() => removeSpace(space));
   const original = text(space, ZEED_FILE);
@@ -105,7 +105,7 @@ test('editor-blocks-4 · in a document of the work the «/» menu offers every b
   await browser.keys('Enter');
   await typeKeys(browser, '/');
   const all = await eventually(() => browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => o.textContent)), (items) => items.length > 0);
-  assert.deepEqual(all, ['Texto', 'Título 1', 'Título 2', 'Título 3', 'Lista', 'Lista numerada', 'Lista de tareas', 'Cita', 'Tabla', 'Bloque de código', 'Separador', 'Comentario']);
+  assert.deepEqual(all, ['Texto', 'Título 1', 'Título 2', 'Título 3', 'Lista', 'Lista numerada', 'Lista de tareas', 'Cita', 'Tabla', 'Bloque de código', 'Separador', 'Imagen o archivo', 'Comentario']);
   await typeKeys(browser, 'tab');
   const filtered = await browser.execute(() => [...document.querySelectorAll('.slash-menu [role="option"]')].map((o) => o.textContent));
   assert.deepEqual(filtered, ['Tabla']);

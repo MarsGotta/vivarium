@@ -10,8 +10,11 @@ import {
   AGENT, WORK_AGENT, clickIn, conversationId, lines, openMemory, openTrayFromChat, pressInCard, put, read, setContext, trayCards,
   typeInCard, waitForCards, withTeam,
 } from '../support/agent-memory.mjs';
+import { launchApp } from '../support/app.mjs';
 import { inRootActions } from '../support/root-actions.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { goToSection, openSection } from '../support/settings.mjs';
+import { makeSpace, removeSpace, snapshot } from '../support/space.mjs';
+import { chooseFromSpaceMenu, eventually, page, waitForLibrary } from '../support/ui.mjs';
 
 const MEMORY = `${WORK_AGENT}/memory/cierre-con-gesto.md`;
 
@@ -162,4 +165,48 @@ test('agent-memory-10 · she sets a root to «siempre» from its menu: it is wri
     assert.match(read(space, 'tidewater/roots/characters/theo.md'), /Theo cerró el cuaderno\.\n$/, 'her prose is as it was');
     await openRootMenu(browser, 'Theo');
     assert.deepEqual((await eventually(() => contextItems(browser), (items) => items.length === 3, { message: 'the menu again' })).map(([, checked]) => checked), ['true', 'false', 'false']);
+  }));
+
+const prepareRow = (browser) => browser.execute(() => document.querySelector('vv-memory-team')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+
+// backlog prepare-team-in-settings: Ajustes is another window with no work; the work that is open prepares the team, or the row says
+// calmly that one has to be open first.
+test('agent-memory-5 · «Preparar el equipo» in Ajustes, with no work open, says calmly that a work must be open first and starts nothing', async () => {
+  const space = makeSpace();
+  let app;
+  try {
+    app = await launchApp(space);
+    await waitForLibrary(app.browser);
+    await openSection(app.browser, 'Memoria del equipo', 'Lo que recibe el equipo');
+    const before = snapshot(space);
+    await clickIn(app.browser, 'vv-memory-team ki-button', 'Preparar el equipo');
+    const said = await eventually(() => prepareRow(app.browser), (text) => text.includes('Abre antes una obra'), { message: 'the calm line' });
+    assert.match(said, /Abre antes una obra y una de sus partes: el equipo se prepara allí, en su chat\./);
+    assert.ok(!/Preparando|Avisando/.test(said), 'nothing keeps running');
+    assert.equal(await app.browser.execute(() => Boolean(document.querySelector('vv-memory-team ki-progress'))), false);
+    assert.deepEqual(snapshot(space), before, 'nothing was written');
+  } finally {
+    await app?.close();
+    removeSpace(space);
+  }
+});
+
+test('agent-memory-6 · «Preparar el equipo» in Ajustes, with a work open, prepares the team in the main window and leaves its proposals in «Por revisar»', () =>
+  withTeam({ review: 'chat-prepare', seed: (space) => put(space, 'AGENTS.md', '# Cómo trabajo\n\nPregunta antes de corregir.\n') }, async (browser, space, claude) => {
+    await chooseFromSpaceMenu(browser, 'Ajustes');
+    await eventually(() => browser.getWindowHandles(), (handles) => handles.includes('settings'), { message: 'the Settings window' });
+    await browser.switchToWindow('settings');
+    await eventually(() => browser.execute(() => document.querySelectorAll('nav button').length), (count) => count > 0, { message: 'the sections of Ajustes' });
+    await goToSection(browser, 'Memoria del equipo', 'Lo que recibe el equipo');
+    await clickIn(browser, 'vv-memory-team ki-button', 'Preparar el equipo');
+    const said = await eventually(() => prepareRow(browser), (text) => text.includes('se está preparando'), { message: 'the line that says it started' });
+    assert.match(said, /El equipo se está preparando en la ventana de tu obra\. Lo que proponga te espera en «Por revisar»\./);
+    await eventually(() => claude.saw('author-notes'), Boolean, { message: 'the team read her notes, in the open work' });
+    assert.match(claude.read('chat-message'), /read_author_notes/);
+    assert.equal(existsSync(path.join(space, `${AGENT}/identity.md`)), false, 'proposing writes nothing');
+    await browser.switchToWindow('main');
+    await openMemory(browser);
+    await eventually(() => browser.execute(() => document.querySelector('#memory-tray-open')?.textContent ?? ''), (text) => text.includes('Abrir'), { message: 'the proposals wait in the tray' });
+    await browser.execute(() => document.querySelector('#memory-tray-open').click());
+    assert.equal((await waitForCards(browser, 2)).length, 2);
   }));

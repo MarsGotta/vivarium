@@ -3,6 +3,7 @@
 mod actions;
 mod concepts;
 mod fill;
+mod media;
 pub(crate) mod proposals;
 pub(crate) use actions::declarations;
 pub use actions::{
@@ -20,6 +21,8 @@ pub(crate) use concepts::{
     removal, remove_link, reorder, review_graph, root_files, root_sources, stamp_verified,
 };
 pub(crate) use fill::{clean as clean_fill, passages, prompt as fill_prompt};
+pub use media::{RootMedia, RootMediaEdit, RootMediaItem, RootMediaKind};
+pub(crate) use media::{apply as apply_media, follow_move, for_the_model};
 
 use std::fs;
 use std::path::Path;

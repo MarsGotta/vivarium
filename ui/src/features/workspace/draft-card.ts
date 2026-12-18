@@ -56,6 +56,7 @@ export class DraftCard {
       element: this.host().nativeElement,
       label: this.copy.label,
       placeholder: '',
+      blocks: false,
       onEdit: () => this.edited(),
       onSelection: () => undefined,
       onComment: () => undefined,

@@ -31,7 +31,6 @@
 /* The list rests on whole rows, right under the headings that stay on top: no row is ever half hidden under them. */
 .root-row,
 .root-more {
-  scroll-snap-align: start;
   scroll-margin-top: 98px;
 }
 
@@ -57,6 +56,23 @@
   height: 16px;
   color: var(--vv-ink-2);
   flex: none;
+}
+
+/* A root with a picture shows it as a small round thumbnail where its type's icon would be; its type is still the heading it stands under. */
+.root-row .row-picture.pictured {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.12);
+  background: var(--vv-moss-tint);
+}
+
+.root-row[aria-current="page"] .row-picture.pictured {
+  box-shadow: 0 0 0 1.5px var(--vv-moss);
 }
 
 .root-row:focus-visible {

@@ -1,11 +1,13 @@
-<main class="root-paper" [class.new-root]="roots.draft()" [class.renamed-root]="renamed()" [class.relation-page]="relation()" [attr.aria-label]="copy.tab">
+<main class="root-paper" [class.dropping]="dropping()" (dragover)="hover($event)" (dragleave)="dropping.set(false)" (drop)="drop($event)" [class.new-root]="roots.draft()" [class.renamed-root]="renamed()" [class.relation-page]="relation()" [attr.aria-label]="copy.tab">
   <div class="root-card">
     @if (roots.view()?.summary?.malformed) {
       <h1 class="malformed">{{ roots.view()?.summary?.name }}</h1>
       <vv-root-malformed />
       <div class="root-original">{{ roots.view()?.unreadable }}</div>
     } @else {
+      <vv-root-cover />
       <vv-root-head />
+      <vv-root-media-notice />
 
       @if (roots.issue() === 'create') {
         <ki-alert tone="danger" [heading]="copy.createFailed"></ki-alert>
@@ -33,6 +35,7 @@
           } @else {
             <vv-root-fields />
           }
+          <vv-root-gallery />
 
           @if (roots.draft(); as draft) {
             <vv-root-prose-hint [hint]="draft.proseHint" />

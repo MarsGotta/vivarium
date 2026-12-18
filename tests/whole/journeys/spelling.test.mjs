@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { holdSaveOf } from '../support/hold-rename.mjs';
@@ -10,7 +10,7 @@ import { PART_2 } from '../support/paths.mjs';
 import { editInput } from '../support/roots.mjs';
 import { bytes, git, snapshot, snapshotDiff } from '../support/space.mjs';
 import { BODY, FIRST, MATCHING, SETTINGS, WORD, openSpellingPart, openSpellingSettings, spellingApp, spellingSpace, waitForMarks, writeDictionary } from '../support/spelling.mjs';
-import { closeWork, eventually, page } from '../support/ui.mjs';
+import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
 
 test('spelling-1 · root matching keeps accents and word boundaries and accepts decomposed aliases', async (t) => {
   const space = spellingSpace(t, `${MATCHING}\n\n${WORD}.\n`);
@@ -187,4 +187,19 @@ test('spelling-5 · the macOS Spanish checker uses no network and writes no auth
   const cacheAdditions = new Set([`added ${INDEX}`, `added ${path.posix.dirname(INDEX)}/`]);
   const changes = snapshotDiff(before, snapshot(space)).split('\n').filter((change) => !cacheAdditions.has(change));
   assert.equal(changes.join('\n'), '');
+});
+
+// backlog docs-guide-spelling-no-work: the guide is a document of the author space, so it is spelt with no work open too.
+test('spelling-3 · the practice guide opened from the library, with no work open, underlines what is misspelt as any document does', async (t) => {
+  const space = spellingSpace(t);
+  mkdirSync(path.join(space, 'practice'), { recursive: true });
+  writeFileSync(path.join(space, 'practice/narrative-guide.md'), `# Sí\n\nUna ${WORD}.\n`);
+  git(space, 'add', '-A');
+  git(space, 'commit', '-qm', 'A guide with a misspelt word');
+  const { browser } = await spellingApp(t, space);
+  await waitForLibrary(browser);
+  await page(browser, 'click', 'Guía de práctica', 'titleBar');
+  await eventually(() => browser.execute(() => document.querySelector('vv-practice .ProseMirror')?.textContent ?? ''), (text) => text.includes(WORD), { message: 'the guide' });
+  assert.equal(await browser.execute(() => Boolean(document.querySelector('vv-workspace, vv-title-trail'))), false, 'no work is open');
+  await waitForMarks(browser, [WORD]);
 });

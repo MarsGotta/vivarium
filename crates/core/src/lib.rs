@@ -27,6 +27,7 @@ mod labels;
 mod legacy;
 mod lines;
 mod markdown_context;
+mod media;
 mod mentions;
 mod norm;
 mod notebook;
@@ -103,6 +104,11 @@ pub use legacy::{
     index_file, numbered, read_part, relative, root_file, slug, work_title,
 };
 pub use markdown_context::{markdown_links, markdown_prose};
+pub use media::{
+    MAX_MEDIA_BYTES, MediaKind, MediaLine, Refusal as MediaRefusal, assets_folder, check_import,
+    is_showable, media_kind, media_line, media_stand_in, mime_type, numbered_name,
+    parse_media_line, safe_name, with_media_stand_ins,
+};
 pub use mentions::{
     Appearance, MentionNames, UnknownName, alias_in_name, fold as normalize_name, same_name,
     unknown_names,
@@ -137,7 +143,7 @@ pub use rich::{
     Align, CodeStyle, HeadStyle, Item, ItemStyle, List, ListKind, ListStyle, Node as RichNode,
     Quiet, QuoteStyle, RowSource, Table, TableStyle, Text as RichText,
 };
-pub use root_header::{HeaderFault, RootHeader, quote};
+pub use root_header::{HeaderFault, RootHeader, RootMediaEntry, quote};
 pub use root_table::{SheetPair, TakenSheet, leading_pairs, take_sheet};
 pub use scene_ledger::{
     AliasRule, DialogueRules, FactRule, Ledger, LedgerIssue, Line, Since, Spot, dialogue,

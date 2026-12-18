@@ -28,6 +28,7 @@
     </div>
   } @else if (dialog().kind === 'delete') {
     <span class="vv-meta">{{ removal.detail }}</span>
+    <span class="vv-meta">{{ media.deleteFolder }}</span>
     @if (failed()) {
       <span class="vv-meta" role="status">{{ removal.failed }}</span>
     }

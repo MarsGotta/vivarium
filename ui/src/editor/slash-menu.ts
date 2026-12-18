@@ -7,8 +7,9 @@ import type { EditorView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
 import { BLOCK_ID, FIXED, PARAGRAPH } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
+import { pickMedia } from './media-files';
 
-export type SlashAction = 'text' | 'h1' | 'h2' | 'h3' | 'bullet' | 'ordered' | 'task' | 'quote' | 'table' | 'code' | 'rule' | 'scene' | 'comment' | 'draft';
+export type SlashAction = 'text' | 'h1' | 'h2' | 'h3' | 'bullet' | 'ordered' | 'task' | 'quote' | 'table' | 'code' | 'rule' | 'scene' | 'media' | 'comment' | 'draft';
 
 export interface SlashItem {
   action: SlashAction;
@@ -28,6 +29,8 @@ export interface SlashContext {
   comment: boolean;
   /** Whether a draft can be asked for here: null where the text takes none, false while no AI is connected. */
   draft: boolean | null;
+  /** Whether a picture, sound or film can be put in the text: a document of the work or a root, never a part of the novel. */
+  media: boolean;
 }
 
 const copy = es.formatting;
@@ -46,6 +49,7 @@ export const SLASH_ITEMS: readonly SlashItem[] = [
   { action: 'code', label: copy.codeBlock, icon: 'code' },
   { action: 'rule', label: copy.separator, icon: 'separator-horizontal' },
   { action: 'scene', label: copy.sceneChange, icon: 'ellipsis' },
+  { action: 'media', label: es.media.slashItem, icon: 'image' },
   { action: 'comment', label: copy.comment, icon: 'message-square' },
   { action: 'draft', label: copy.draftHere, icon: 'pen-line' },
 ];
@@ -57,6 +61,7 @@ const PROSE: ReadonlySet<SlashAction> = new Set(['text', 'quote', 'rule', 'scene
 function offered(item: SlashItem, context: SlashContext): boolean {
   if (item.action === 'rule' || item.action === 'scene') return context.scenes ? item.action === 'scene' : item.action === 'rule';
   if (item.action === 'comment') return context.comment;
+  if (item.action === 'media') return context.media;
   if (item.action === 'draft') return context.prose && context.draft !== null;
   return !context.prose || PROSE.has(item.action);
 }
@@ -67,7 +72,7 @@ export function folded(text: string): string {
 }
 
 /** A context with every block of a document, no comment and no draft: what a text that says nothing more offers. */
-export const DOCUMENT: SlashContext = { scenes: false, prose: false, comment: false, draft: null };
+export const DOCUMENT: SlashContext = { scenes: false, prose: false, comment: false, draft: null, media: false };
 
 /**
  * The items whose label holds what the author typed after the slash. Where the kit's scene break is a thematic
@@ -138,12 +143,23 @@ const RUN: Record<SlashAction, (editor: Editor, hooks: SlashHooks) => void> = {
   table: (editor) => void editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
   rule: (editor) => insertRule(editor),
   scene: (_editor, hooks) => hooks.scene(),
+  media: (editor) => pickMedia(editor),
   comment: (editor, hooks) => {
     selectLine(editor);
     hooks.comment();
   },
   draft: (_editor, hooks) => hooks.draft(),
 };
+
+/** The kinds a block can be turned into from its handle's menu. */
+export type ConvertAction = 'text' | 'h1' | 'bullet' | 'quote';
+
+const NO_HOOKS: SlashHooks = { scene: () => undefined, comment: () => undefined, draft: () => undefined };
+
+/** Turns the block the cursor is in into one of those kinds, as the «/» menu does. */
+export function convertTo(editor: Editor, action: ConvertAction): void {
+  RUN[action](editor, NO_HOOKS);
+}
 
 /** The words a comment from the menu is about: the line the slash was on, or the line before it when that one is empty. */
 function selectLine(editor: Editor): void {

@@ -110,6 +110,8 @@ pub struct MapNode {
     pub facts: Vec<MapFact>,
     pub mentions: usize,
     pub groups: usize,
+    /// The parts that name it, in reading order, so that a card can say where it is named as the root's own page does.
+    pub branches: Vec<String>,
 }
 
 /// One visible line between two roots.
@@ -321,6 +323,8 @@ struct Appearances {
     owners: BTreeSet<usize>,
     counts: BTreeMap<String, usize>,
     groups: BTreeMap<String, BTreeSet<usize>>,
+    /// The indexes of the parts each root is named in, inside the scope.
+    named_in: BTreeMap<String, BTreeSet<usize>>,
     first: BTreeMap<String, (usize, usize, u32)>,
     /// For each place, object or other root and each character, in how many scenes of the work the
     /// root is named where the character is present.
@@ -353,6 +357,16 @@ impl<'a> People<'a> {
 }
 
 impl Appearances {
+    /// The ids of the parts a root is named in, in reading order.
+    fn branches_of(&self, id: &str, scope: &Scope<'_>) -> Vec<String> {
+        self.named_in.get(id).map_or_else(Vec::new, |parts| {
+            parts
+                .iter()
+                .map(|index| scope.branches[*index].id.clone())
+                .collect()
+        })
+    }
+
     /// Counts the scenes of a part where a root other than a character is named and a character is there.
     fn add_coincidences(
         &mut self,
@@ -377,6 +391,10 @@ impl Appearances {
     fn add_appearances(&mut self, scope: &Scope<'_>, index: usize, edges: Vec<Edge>) {
         for edge in edges {
             *self.counts.entry(edge.root.clone()).or_default() += 1;
+            self.named_in
+                .entry(edge.root.clone())
+                .or_default()
+                .insert(index);
             if let Some(owner) = scope.owners[index] {
                 self.groups
                     .entry(edge.root.clone())

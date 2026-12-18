@@ -240,7 +240,7 @@ export class EditorPane {
   protected readonly copy = es.versions;
   protected readonly badge = computed(() => {
     const view = this.view();
-    return view ? badgeWord(view.status, view.level) : null;
+    return view && !this.store.isNote() ? badgeWord(view.status, view.level) : null;
   });
   /** The day a published part came out, said short («dom 13 dic»), or '' when it has none; null while it is not published. */
   protected readonly publishedDay = computed(() => {
@@ -450,6 +450,8 @@ export class EditorPane {
       },
       ...this.sceneHooks(),
       slash: this.slashHooks(),
+      media: this.mediaOptions(),
+      blocks: { lockedWhy: () => (this.store.locked() ? es.blocks.protectedLine : null) },
       onComment: (id) => {
         if (this.focusedMode() || this.listening()) return;
         this.norm.close();
@@ -523,6 +525,26 @@ export class EditorPane {
       prose: () => this.documentKind() === null,
       comment: () => this.comment(),
       draft: { run: () => this.drafts.openRequest(), can: () => this.chat.connection.connected() && this.drafts.canRequest() },
+    };
+  }
+
+  /**
+   * What the text needs for pictures, sounds and films: a document of the work or a note takes them, a part of the novel does
+   * not (it says why when a file is dropped on it), and a file is copied in beside the document that is open.
+   */
+  private mediaOptions(): NonNullable<ProseEditorOptions['media']> {
+    // Read when a block is drawn, which can happen inside an effect that loads the editor: never a dependency of it.
+    const owner = (): string | null => untracked(() => this.view()?.id ?? null);
+    return {
+      workId: () => untracked(() => this.store.work()?.id ?? null),
+      owner,
+      allowed: () => untracked(() => this.view()?.level.id === 'document'),
+      add: (name, bytes) => {
+        const document = owner();
+        const work = this.store.work()?.id;
+        if (!document || !work) return Promise.reject(new Error('no document is open'));
+        return this.engine.importMedia(work, document, name, bytes);
+      },
     };
   }
 

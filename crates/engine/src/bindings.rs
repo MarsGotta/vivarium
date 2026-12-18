@@ -81,6 +81,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
         WorkView::decl(cfg),
         Run::decl(cfg),
         Block::decl(cfg),
+        crate::payload::MediaBlockKind::decl(cfg),
     ]
     .into_iter()
     .chain(comment_declarations(cfg))
@@ -99,13 +100,14 @@ fn declarations(cfg: &Config) -> Vec<String> {
 }
 
 /// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
-fn language_declarations(cfg: &Config) -> [String; 25] {
+fn language_declarations(cfg: &Config) -> [String; 26] {
     [
         crate::UnknownNameCard::decl(cfg),
         crate::PlotDecision::decl(cfg),
         crate::Notebook::decl(cfg),
         crate::NotebookSection::decl(cfg),
         crate::NotebookEntry::decl(cfg),
+        crate::notebook::EntryMedia::decl(cfg),
         crate::NotebookEdit::decl(cfg),
         crate::LedgerRow::decl(cfg),
         crate::KnowledgeView::decl(cfg),
@@ -309,6 +311,10 @@ fn root_declarations(cfg: &Config) -> Vec<String> {
         RootValue::decl(cfg),
         RootView::decl(cfg),
         RootContext::decl(cfg),
+        crate::RootMedia::decl(cfg),
+        crate::RootMediaItem::decl(cfg),
+        crate::RootMediaKind::decl(cfg),
+        crate::RootMediaEdit::decl(cfg),
     ]
 }
 

@@ -244,7 +244,8 @@ export const KeepFixedBlocks = Extension.create({
           const after = fixedBlocks(transaction.doc);
           const kept = after.filter((block) => before.some((old) => old.id === block.id));
           const added = after.filter((block) => !before.some((old) => old.id === block.id));
-          return kept.length === before.length && kept.every((block, at) => block.id === before[at]?.id) && added.every((block) => block.rule);
+          // Every block stays, and the author's own move (a drag, a menu entry, a key) may put them in another order.
+          return kept.length === before.length && added.every((block) => block.rule);
         },
       }),
     ];

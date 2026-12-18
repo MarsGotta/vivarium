@@ -829,7 +829,7 @@ fn read_root(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
                     vivarium_core::field(split(&source).front, "title").unwrap_or(asked.root);
                 chat.reading([name]);
             }
-            answer(source)
+            answer(roots::for_the_model(&source))
         }
         None => refused("that root cannot be read in this work"),
     }
@@ -1049,8 +1049,12 @@ pub(super) fn parse<T: for<'de> Deserialize<'de>>(
 }
 
 /// What a tool answers with when it worked.
+///
+/// A picture, sound or film on its own line reads as a word between brackets («[imagen: Nora en la
+/// ventana]»): media are never sent to a model, only what the author wrote beside them.
 pub(super) fn answer(text: impl Into<String>) -> CallToolResult {
-    CallToolResult::success(vec![ContentBlock::text(text.into())])
+    let text = vivarium_core::with_media_stand_ins(&text.into());
+    CallToolResult::success(vec![ContentBlock::text(text)])
 }
 
 /// What a tool answers with when it did not: a message the agent can read, and no error of the
@@ -1062,6 +1066,25 @@ pub(super) fn refused(why: impl Into<String>) -> CallToolResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tool_reads_media_as_the_words_beside_them() {
+        let result =
+            answer("Nora.\n\n![Nora en la ventana](a.assets/p.jpg)\n\n[Su voz](a.assets/v.m4a)\n");
+        let text: String = result
+            .content
+            .iter()
+            .filter_map(|block| match block {
+                ContentBlock::Text(text) => Some(text.text.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            text,
+            "Nora.\n\n[imagen: Nora en la ventana]\n\n[audio: Su voz]\n"
+        );
+        assert!(!text.contains("assets"));
+    }
 
     #[test]
     fn the_allowlist_is_four_reads_and_one_comment() {

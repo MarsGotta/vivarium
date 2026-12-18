@@ -324,6 +324,9 @@ export const workspaceCopy = {
     back: 'Volver a ahora',
     restore: 'Recuperar esta versión',
     note: 'Recuperar no borra nada: crea una versión nueva con este texto.',
+    // A file that was deleted has no versions to open here: the line says where it went.
+    deleted: 'Lo que borraste no sale en esta lista.',
+    deletedGo: 'Ver Borrados',
     // The states the canvas does not draw. Proposed with the versions change; the person may rewrite them.
     unreadableList: 'No se pudieron leer las versiones.',
     unreadable: 'No se pudo leer esta versión.',

@@ -6,6 +6,12 @@ import type { Block } from '../../engine/bindings';
 function blockElement(block: Block): HTMLElement {
   if (block.kind === 'paragraph') return richElement({ type: 'paragraph', runs: block.runs });
   if (block.kind === 'rich') return richElement(block.node);
+  if (block.kind === 'media') {
+    const media = document.createElement('div');
+    media.className = 'vv-fixed';
+    media.textContent = block.text || block.path;
+    return media;
+  }
   if (block.rule) {
     const rule = document.createElement('hr');
     rule.className = 'vv-fixed vv-rule';

@@ -126,8 +126,128 @@ pub struct NotebookEntry {
     pub until: Option<String>,
     /// Its text.
     pub text: String,
+    /// The pictures, sounds and films its text holds on lines of their own, in order.
+    pub media: Vec<EntryMedia>,
     /// Whether it is a root kept in the decision folder of `roots/`, where it stays.
     pub legacy: bool,
+}
+
+/// A picture, sound or film on its own line of an entry's file. The text box shows the prose only; the media are a list of their own, and
+/// each one remembers after how many blocks of the text it stands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct EntryMedia {
+    /// What the file is.
+    pub file_kind: crate::payload::MediaBlockKind,
+    /// The alt text of a picture, the caption of a sound or film.
+    pub text: String,
+    /// The path as the line writes it, relative to the entry's file.
+    pub path: String,
+    /// How many blocks of the text come before it.
+    pub after: u32,
+}
+
+/// An entry's body taken apart: the blocks of its text, and the media lines with the number of blocks before each and their own bytes.
+struct Body {
+    prose: Vec<String>,
+    media: Vec<(usize, vivarium_core::MediaLine, String)>,
+}
+
+fn take_apart(body: &str) -> Body {
+    let document = vivarium_core::Document::parse(body.to_owned());
+    let mut taken = Body {
+        prose: Vec::new(),
+        media: Vec::new(),
+    };
+    for block in document.blocks() {
+        let text = document.text_of(block).to_owned();
+        match document.media_of(block) {
+            Some(line) => taken.media.push((taken.prose.len(), line, text)),
+            None => taken.prose.push(text),
+        }
+    }
+    taken
+}
+
+fn kind_of(kind: vivarium_core::MediaKind) -> crate::payload::MediaBlockKind {
+    match kind {
+        vivarium_core::MediaKind::Image => crate::payload::MediaBlockKind::Image,
+        vivarium_core::MediaKind::Audio => crate::payload::MediaBlockKind::Audio,
+        vivarium_core::MediaKind::Video => crate::payload::MediaBlockKind::Video,
+    }
+}
+
+fn core_kind(kind: crate::payload::MediaBlockKind) -> vivarium_core::MediaKind {
+    match kind {
+        crate::payload::MediaBlockKind::Image => vivarium_core::MediaKind::Image,
+        crate::payload::MediaBlockKind::Audio => vivarium_core::MediaKind::Audio,
+        crate::payload::MediaBlockKind::Video => vivarium_core::MediaKind::Video,
+    }
+}
+
+/// The media of an entry's body, as the interface lists them.
+fn media_in(body: &str) -> Vec<EntryMedia> {
+    take_apart(body)
+        .media
+        .into_iter()
+        .map(|(after, line, _)| EntryMedia {
+            file_kind: kind_of(line.kind),
+            text: line.text,
+            path: line.path,
+            after: u32::try_from(after).unwrap_or(u32::MAX),
+        })
+        .collect()
+}
+
+/// The body the entry has once the author's text and media are put together: each media line stands after as many blocks of the text as it
+/// says, a line that is as it was keeps its bytes, and a body that says what it said is left as it is.
+fn body_with(body: &str, text: Option<&str>, media: Option<&[EntryMedia]>) -> Option<String> {
+    let before = take_apart(body);
+    let prose: Vec<String> = match text {
+        Some(text) => {
+            let document = vivarium_core::Document::parse(text.to_owned());
+            document
+                .blocks()
+                .iter()
+                .map(|block| document.text_of(block).to_owned())
+                .collect()
+        }
+        None => before.prose.clone(),
+    };
+    let wanted: Vec<EntryMedia> = media.map_or_else(|| media_in(body), <[EntryMedia]>::to_vec);
+    if prose == before.prose && wanted == media_in(body) {
+        return None;
+    }
+    let mut spare = before.media;
+    let mut lines: Vec<(usize, String)> = Vec::new();
+    for item in &wanted {
+        let kind = core_kind(item.file_kind);
+        let at = spare.iter().position(|(_, line, _)| {
+            line.kind == kind && line.text == item.text && line.path == item.path
+        });
+        let raw = match at {
+            Some(at) => spare.remove(at).2,
+            None => vivarium_core::media_line(kind, &item.text, &item.path),
+        };
+        lines.push((item.after as usize, raw));
+    }
+    let mut blocks: Vec<String> = Vec::new();
+    for (index, block) in prose.iter().enumerate() {
+        blocks.extend(
+            lines
+                .iter()
+                .filter(|(after, _)| *after == index)
+                .map(|(_, raw)| raw.clone()),
+        );
+        blocks.push(block.clone());
+    }
+    blocks.extend(
+        lines
+            .iter()
+            .filter(|(after, _)| *after >= prose.len())
+            .map(|(_, raw)| raw.clone()),
+    );
+    Some(blocks.join("\n\n"))
 }
 
 /// What the author changes in an entry. A field left out stays as it is; an empty one is taken away.
@@ -152,6 +272,8 @@ pub struct NotebookEdit {
     pub phrases: Option<Vec<String>>,
     /// The text.
     pub text: Option<String>,
+    /// The pictures, sounds and films, all of them, in order.
+    pub media: Option<Vec<EntryMedia>>,
 }
 
 fn text_of(header: &RootHeader<'_>, key: &str) -> Option<String> {
@@ -210,7 +332,8 @@ pub(crate) fn entry_of(
             .or_else(|| told(parts.body, &keys.notebook.told.who)),
         until: text_of(&header, &keys.notebook.until)
             .or_else(|| told(parts.body, &keys.notebook.told.until)),
-        text: parts.body.trim().to_owned(),
+        text: take_apart(parts.body).prose.join("\n\n"),
+        media: media_in(parts.body),
         legacy,
     })
 }
@@ -423,10 +546,13 @@ pub(crate) fn edited(
         front = with_list(&front, &words.retired_phrases, &phrases).ok_or_else(unreadable)?;
     }
     let source = format!("{}{front}{}", parts.bom, parts.body);
-    Ok(match &edit.text {
-        Some(text) => with_entry_text(&source, text),
-        None => source,
-    })
+    let body = split(&source).body.to_owned();
+    Ok(
+        match body_with(&body, edit.text.as_deref(), edit.media.as_deref()) {
+            Some(body) => with_entry_text(&source, &body),
+            None => source,
+        },
+    )
 }
 
 /// Saves the author's changes to an entry, when the file is still the one they saw.
@@ -505,4 +631,68 @@ fn is_legacy(work: &Directory, keys: &DecisionsConfig, id: &str) -> bool {
             && RootHeader::read(split(&root.source).front)
                 .is_some_and(|header| header.text("type") == Some(keys.decision_type.as_str()))
     })
+}
+
+#[cfg(test)]
+mod media_tests {
+    use super::*;
+    use crate::payload::MediaBlockKind;
+
+    const BODY: &str = "Uno.\n\n![Faro](e.assets/f.jpg)\n\nDos.\n\n\n\nTres.\n";
+
+    fn image(text: &str, path: &str, after: u32) -> EntryMedia {
+        EntryMedia {
+            file_kind: MediaBlockKind::Image,
+            text: text.to_owned(),
+            path: path.to_owned(),
+            after,
+        }
+    }
+
+    #[test]
+    fn the_text_holds_the_prose_only_and_the_media_know_where_they_stand() {
+        let taken = take_apart(BODY);
+        assert_eq!(taken.prose, ["Uno.", "Dos.", "Tres."]);
+        assert_eq!(media_in(BODY), [image("Faro", "e.assets/f.jpg", 1)]);
+    }
+
+    #[test]
+    fn what_says_what_it_said_is_left_as_it_is() {
+        let text = "Uno.\n\nDos.\n\nTres.";
+        assert_eq!(body_with(BODY, Some(text), Some(&media_in(BODY))), None);
+        assert_eq!(body_with(BODY, None, None), None);
+    }
+
+    #[test]
+    fn a_new_description_changes_only_its_line_and_keeps_its_place() {
+        let media = [image("Faro de noche", "e.assets/f.jpg", 1)];
+        assert_eq!(
+            body_with(BODY, None, Some(&media)).as_deref(),
+            Some("Uno.\n\n![Faro de noche](e.assets/f.jpg)\n\nDos.\n\nTres.")
+        );
+    }
+
+    #[test]
+    fn a_media_line_added_or_taken_away_leaves_the_prose_as_it_was() {
+        let added = [
+            image("Faro", "e.assets/f.jpg", 1),
+            image("", "e.assets/g.png", 3),
+        ];
+        assert_eq!(
+            body_with(BODY, None, Some(&added)).as_deref(),
+            Some("Uno.\n\n![Faro](e.assets/f.jpg)\n\nDos.\n\nTres.\n\n![](e.assets/g.png)")
+        );
+        assert_eq!(
+            body_with(BODY, None, Some(&[])).as_deref(),
+            Some("Uno.\n\nDos.\n\nTres.")
+        );
+    }
+
+    #[test]
+    fn new_text_keeps_the_media_between_the_same_blocks() {
+        assert_eq!(
+            body_with(BODY, Some("Uno.\n\nDos cambiada.\n\nTres."), None).as_deref(),
+            Some("Uno.\n\n![Faro](e.assets/f.jpg)\n\nDos cambiada.\n\nTres.")
+        );
+    }
 }

@@ -4,8 +4,8 @@ use std::path::{Component, Path, PathBuf};
 use serde::Serialize;
 use vivarium_core::{Document, RootHeader, alias_in_name, field, normalize_name, quote, split};
 
-use super::RootFault;
-use crate::engine::{blocks_of, edit, refused};
+use super::{RootFault, RootMedia};
+use crate::engine::{document_blocks_of, edit, refused};
 use crate::error::EngineError;
 use crate::payload::{
     RootCatalogue, RootCell, RootContext, RootEdits, RootField, RootFieldEdit, RootRecordEdit,
@@ -110,7 +110,7 @@ impl OpenRoot {
             fields,
             revision: self.revision.clone(),
             blocks: if unreadable.is_none() {
-                blocks_of(&self.document)
+                document_blocks_of(&self.document)
             } else {
                 Vec::new()
             },
@@ -124,6 +124,7 @@ impl OpenRoot {
                 RootContext::of(header.context())
             }),
             replaces,
+            media: header.as_ref().map_or_else(Default::default, RootMedia::of),
         }
     }
 
@@ -536,6 +537,7 @@ fn summary(
         order: header.and_then(RootHeader::order),
         malformed: header.is_none(),
         deprecated: header.is_some_and(|header| header.status() == "deprecated"),
+        picture: header.and_then(|header| header.picture().map(str::to_owned)),
     }
 }
 

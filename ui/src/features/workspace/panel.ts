@@ -25,7 +25,7 @@ import { CommentPanel } from './comment-panel';
   styleUrl: './panel.css',
 })
 export class Panel {
-  private readonly store = inject(WorkStore);
+  protected readonly store = inject(WorkStore);
   private readonly comments = inject(CommentsStore);
   protected readonly drafts = inject(DraftStore);
   protected readonly chat = inject(ChatStore);
@@ -106,6 +106,11 @@ export class Panel {
     if (this.store.editorBusy()) return;
     this.store.backToNow();
     this.comments.tab.set('chat');
+  }
+
+  /** «Ver Borrados»: opens the group at the foot of the tree, which scrolls itself into view. */
+  protected showDeleted(): void {
+    this.store.deletedOpen.set(true);
   }
 
   protected chosen(event: KiListCustomEvent<KiListChangeDetail>): void {

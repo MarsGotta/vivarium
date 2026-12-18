@@ -6,7 +6,7 @@
     (suggestionsToggled)="suggestions.set(!suggestions())" />
 }
 <div class="map" tabindex="0"
-  (keydown)="keyboardPan($event)" (pointerdown)="startPan($event)" (pointermove)="movePan($event)"
+  (keydown)="keyboardPan($event)" (wheel)="wheelPan($event)" (pointerdown)="startPan($event)" (pointermove)="movePan($event)"
   (lostpointercapture)="stopPan()">
   @if (drawn(); as drawing) {
     <div class="graph" [style.transform]="transform()">
@@ -38,7 +38,7 @@
 <!-- The legend and the zoom have their own band under the drawing (PropMapa): no node is ever drawn under them. -->
 <div class="foot">
   @if (layout(); as drawing) {
-    @if (drawing.nodes.length) { <vv-map-legend [hint]="chapterHint()" [looks]="looks()" /> }
+    @if (drawing.nodes.length) { <vv-map-legend [hint]="chapterHint()" /> }
   }
   <div class="vv-pop zoom" role="toolbar" [attr.aria-label]="copy.zoom">
     <ki-icon-button variant="quaternary" size="sm" [label]="copy.zoomOut" (click)="zoom(0.8)"><ki-icon name="zoom-out" /></ki-icon-button>

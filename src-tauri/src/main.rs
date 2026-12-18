@@ -9,6 +9,7 @@ mod commands;
 mod debug_window;
 mod dictation;
 mod finder;
+mod media;
 mod menu;
 mod settings_window;
 mod shell;
@@ -37,7 +38,7 @@ fn main() {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (events, inbox) = mpsc::channel();
     let engine = Engine::start(events, clock::iso_now)?;
-    let builder = tauri::Builder::default()
+    let builder = media::register(tauri::Builder::default())
         .manage(engine)
         .manage(shell::Closing::default());
     // The WebDriver server the whole checks drive the debug build with: neither the crate nor this

@@ -972,7 +972,7 @@
       "x": 6080,
       "y": 0,
       "w": 1440,
-      "h": 1900,
+      "h": 2500,
       "title": "4 · Memoria del equipo",
       "page": "autora"
     },
@@ -980,7 +980,7 @@
       "x": 6080,
       "y": 12480,
       "w": 1440,
-      "h": 1900,
+      "h": 2500,
       "title": "4 · Memoria del equipo · oscuro",
       "page": "oscuro"
     },
@@ -1276,6 +1276,15 @@
       "page": "escribir",
       "expand": "fill"
     },
+    "NotasEpisodio.dc.html": {
+      "x": 4560,
+      "y": 5800,
+      "w": 1440,
+      "h": 900,
+      "title": "5 · Notas de un episodio abiertas desde el cuaderno",
+      "page": "escribir",
+      "expand": "fill"
+    },
     "OscuroDocumento.dc.html": {
       "x": 1520,
       "y": 17600,
@@ -1291,6 +1300,15 @@
       "w": 1440,
       "h": 900,
       "title": "5 · La guía de práctica en el editor · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroNotasEpisodio.dc.html": {
+      "x": 4560,
+      "y": 17600,
+      "w": 1440,
+      "h": 900,
+      "title": "5 · Notas de un episodio abiertas desde el cuaderno · oscuro",
       "page": "oscuro",
       "expand": "fill"
     },
@@ -1397,6 +1415,88 @@
       "title": "2b · Comprobar, «Uno a uno» · oscuro",
       "page": "oscuro",
       "expand": "fill"
+    },
+    "EstadosAvisosPequenos.dc.html": {
+      "x": 0,
+      "y": 3700,
+      "w": 1440,
+      "h": 760,
+      "title": "Estados · avisos pequeños",
+      "page": "revisar"
+    },
+    "OscuroEstadosAvisosPequenos.dc.html": {
+      "x": 0,
+      "y": 19900,
+      "w": 1440,
+      "h": 760,
+      "title": "Estados · avisos pequeños · oscuro",
+      "page": "oscuro"
+    },
+    "Bloques.dc.html": {
+      "x": 6080,
+      "y": 2520,
+      "w": 1440,
+      "h": 1580,
+      "title": "Bloques · tirador, arrastre y acciones",
+      "page": "escribir"
+    },
+    "OscuroBloques.dc.html": {
+      "x": 12160,
+      "y": 7900,
+      "w": 1440,
+      "h": 1580,
+      "title": "Bloques · tirador, arrastre y acciones · oscuro",
+      "page": "oscuro"
+    },
+    "RaizImagenes.dc.html": {
+      "x": 0,
+      "y": 3480,
+      "w": 1440,
+      "h": 900,
+      "title": "1 · Una raíz con imagen, portada y galería",
+      "page": "raices",
+      "expand": "fill"
+    },
+    "EstadosImagenesRaiz.dc.html": {
+      "x": 0,
+      "y": 4480,
+      "w": 1440,
+      "h": 560,
+      "title": "Estados · la imagen de una raíz en el lateral, el mapa y la ficha de una mención",
+      "page": "raices"
+    },
+    "OscuroRaizImagenes.dc.html": {
+      "x": 0,
+      "y": 19900,
+      "w": 1440,
+      "h": 900,
+      "title": "1 · Una raíz con imagen, portada y galería · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "OscuroEstadosImagenesRaiz.dc.html": {
+      "x": 0,
+      "y": 21000,
+      "w": 1440,
+      "h": 560,
+      "title": "Estados · la imagen de una raíz · oscuro",
+      "page": "oscuro"
+    },
+    "EstadosMedia.dc.html": {
+      "x": 0,
+      "y": 7200,
+      "w": 1440,
+      "h": 1180,
+      "title": "Estados · imágenes, audio y vídeo",
+      "page": "escribir"
+    },
+    "OscuroEstadosMedia.dc.html": {
+      "x": 0,
+      "y": 21660,
+      "w": 1440,
+      "h": 1180,
+      "title": "Estados · imágenes, audio y vídeo · oscuro",
+      "page": "oscuro"
     }
   },
   "order": [
@@ -1546,8 +1646,10 @@
     "OscuroCanon.dc.html",
     "Documento.dc.html",
     "GuiaPractica.dc.html",
+    "NotasEpisodio.dc.html",
     "OscuroDocumento.dc.html",
     "OscuroGuiaPractica.dc.html",
+    "OscuroNotasEpisodio.dc.html",
     "Preferencias.dc.html",
     "Topes.dc.html",
     "OscuroPreferencias.dc.html",
@@ -1555,7 +1657,17 @@
     "ComprobarUnoAUno.dc.html",
     "OscuroComprobarUnoAUno.dc.html",
     "EstadosBorrados.dc.html",
-    "OscuroEstadosBorrados.dc.html"
+    "OscuroEstadosBorrados.dc.html",
+    "EstadosAvisosPequenos.dc.html",
+    "OscuroEstadosAvisosPequenos.dc.html",
+    "Bloques.dc.html",
+    "OscuroBloques.dc.html",
+    "RaizImagenes.dc.html",
+    "EstadosImagenesRaiz.dc.html",
+    "OscuroRaizImagenes.dc.html",
+    "OscuroEstadosImagenesRaiz.dc.html",
+    "EstadosMedia.dc.html",
+    "OscuroEstadosMedia.dc.html"
   ],
   "notes": {
     "t-fund-0": {

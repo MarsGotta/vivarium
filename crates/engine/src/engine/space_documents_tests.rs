@@ -66,6 +66,7 @@ fn the_guide_opens_as_blocks_and_saves_only_what_changed() -> Test {
                 id: Some(id.clone()),
                 node: node.clone(),
             },
+            other => other.clone().unchanged_edit(),
         })
         .collect();
     engine.save_space_document_edits(

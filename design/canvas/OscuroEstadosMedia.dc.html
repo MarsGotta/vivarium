@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados · imágenes, audio y vídeo (oscuro)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 24px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-dim);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.st-page{background:var(--vv-window);border-radius:10px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.09);padding:24px 32px;box-sizing:border-box}
+.st-note{font-size:12px;line-height:18px;color:var(--vv-ink-2);max-width:520px}
+.vv-prose p{margin:0 0 1em}
+.vv-media{display:block;max-width:640px;margin:18px 0;padding:0;border-radius:var(--vv-r-lg)}
+.vv-media-stage{display:block}
+.vv-media-picture{display:flex;justify-content:center}
+.vv-media-open{display:block;max-width:100%;margin:0;padding:0;border:0;border-radius:var(--vv-r-md);background:transparent;cursor:zoom-in}
+.vv-media-open img{display:block;max-width:100%;max-height:520px;border-radius:var(--vv-r-md)}
+.vv-media-caption{display:block;box-sizing:border-box;width:100%;margin:6px 0 0;padding:2px 6px;border:0;border-radius:var(--vv-r-sm);background:transparent;color:var(--vv-ink-3);font:13px/20px var(--vv-font-ui);text-align:center;outline:none}
+.vv-media-film{display:block;width:auto;max-width:100%;max-height:420px;margin:0 auto;border-radius:var(--vv-r-md)}
+.vv-media-missing{display:flex;align-items:center;gap:8px;padding:14px 16px;border:1px dashed var(--vv-line-2);border-radius:var(--vv-r-lg);background:var(--vv-panel);color:var(--vv-ink-3);font:13px/20px var(--vv-font-ui)}
+.vv-media-drop{height:2px;margin:-1px 0;border-radius:1px;background:var(--vv-moss);pointer-events:none}
+.vv-media-note{position:static;box-sizing:border-box;max-width:min(600px, calc(100vw - 48px));margin:0;padding:10px 16px;border-radius:12px;background:var(--vv-inverse);color:var(--vv-inverse-ink);font:13px/20px var(--vv-font-ui);text-wrap:balance;box-shadow:var(--vv-shadow-pop)}
+.entry-media{display:block}
+.entry-media .vv-media{margin:12px 0}
+.entry-media-add{margin:8px 0 0;display:flex;align-items:center;gap:8px}
+.vv-audio{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;height:44px;padding:0 16px 0 6px;border-radius:var(--vv-r-lg);background:var(--vv-panel)}
+.vv-audio-play{display:grid;place-items:center;flex:none;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--vv-moss-ink)}
+.vv-audio-track{appearance:none;flex:1 1 auto;min-width:0;height:4px;margin:0;border-radius:2px;background:linear-gradient(to right,var(--vv-moss) 0%,var(--vv-ink-4) 0%)}
+.vv-audio-time{flex:none;color:var(--vv-ink-2);font:12px/16px var(--vv-font-ui);font-variant-numeric:tabular-nums}
+.entry-media .vv-media{position:relative}
+.entry-media .vv-media-caption::placeholder{color:var(--vv-ink-3)}
+.vv-media-remove{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:50%;background:var(--vv-raised);box-shadow:var(--vv-shadow-pop);color:var(--vv-ink-2)}
+.entry-media-add ki-button::part(button){color:var(--vv-moss-ink)}
+.st-viewer{background:var(--vv-raised);border-radius:16px;box-shadow:var(--vv-shadow-pop);padding:0;overflow:hidden;max-width:560px}
+.st-viewer h2{margin:0;padding:18px 20px;text-align:center;font-family:var(--vv-font-prose);font-size:18px;line-height:24px;font-weight:500;border-bottom:1px solid var(--vv-line)}
+.st-viewer .body{position:relative;padding:0}
+.st-viewer .arrow{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--vv-raised);box-shadow:var(--vv-shadow-pop);color:var(--vv-ink-2)}
+.vv-media-viewer-image{display:block;width:100%;height:auto;max-height:calc(100vh - 200px);object-fit:contain}
+.st-viewer .foot{padding:6px 12px;border-top:1px solid var(--vv-line);display:flex;justify-content:flex-end;color:var(--vv-ink-2);font-size:13px;font-weight:500}
+</style>
+</helmet>
+<div class="vv-dark" data-ki-theme="vivarium" data-ki-color-scheme="dark" style="min-height: 1180px; background: var(--vv-window);">
+<div class="vv-window" style="width: 1440px; min-height: 1180px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · escribir</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Imágenes, audio y vídeo en los documentos y en las raíces</h1>
+    <p style="margin: 0; max-width: 820px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Una imagen, un audio o un vídeo ocupa su propia línea del texto, en una raíz o en un documento de la obra, nunca en las partes. La imagen se ve entera con su descripción debajo, que es el texto alternativo del archivo y se edita ahí mismo; la descripción solo se insinúa cuando el puntero o el teclado están en el bloque. El audio y el vídeo usan el reproductor del sistema. Un clic en la imagen la abre en un visor tranquilo, y Esc lo cierra. Los archivos se copian a la carpeta de al lado, <code>nombre.assets</code>, y nunca se mueven.</p>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Imagen con su descripción</p><div class="st-frame"><div class="st-page"><div class="vv-prose" id="b-image">
+      <p>Anya empieza la continuación sin nada de lo que la sostenía: ni Elise, ni Steven, ni el secreto.</p>
+      <figure class="vv-media" data-kind="image"><div class="vv-media-stage"><div class="vv-media-picture"><button type="button" class="vv-media-open" aria-label="Ver la imagen: Nora en la ventana"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iNDAwIiB2aWV3Qm94PSIwIDAgNjQwIDQwMCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmQ0YTYzIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNWY3ODg2Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0MCIgaGVpZ2h0PSI0MDAiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSI0NDYiIGN5PSI5NiIgcj0iNDIiIGZpbGw9IiNlZmUwYWEiLz48cG9seWdvbiBwb2ludHM9IjAsMjgwIDE2MCwxOTAgMzAwLDI2NSA0NDAsMTc1IDY0MCwyOTAgNjQwLDQwMCAwLDQwMCIgZmlsbD0iIzJjM2UzNCIvPjxyZWN0IHk9IjMyMCIgd2lkdGg9IjY0MCIgaGVpZ2h0PSI4MCIgZmlsbD0iIzFmMmMyNiIvPjwvc3ZnPg==" alt="Nora en la ventana"></button></div></div><figcaption><input class="vv-media-caption" type="text" value="Nora en la ventana, la noche antes" aria-label="Descripción"></figcaption></figure>
+      <p>A solas quiere que Elise se quede.</p>
+    </div></div><span class="st-note">La imagen se ajusta al ancho del texto, con las esquinas suaves. Debajo, su descripción; sin ella, el campo queda en blanco hasta que el puntero o el teclado llegan al bloque.</span></div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Audio y vídeo</p><div class="st-frame"><div class="st-page"><div class="vv-prose" id="b-media">
+      <figure class="vv-media" data-kind="audio"><div class="vv-media-stage"><div class="vv-audio" role="group" aria-label="voz.m4a"><button type="button" class="vv-audio-play" aria-label="Reproducir"><ki-icon name="play" aria-hidden="true"></ki-icon></button><input class="vv-audio-track" type="range" min="0" max="1000" value="0" aria-label="Posición del audio"><span class="vv-audio-time">0:00 / 0:03</span></div></div><figcaption><input class="vv-media-caption" type="text" value="Cómo suena cuando miente" aria-label="Descripción"></figcaption></figure>
+      <figure class="vv-media" data-kind="video"><div class="vv-media-stage"><video class="vv-media-film" controls></video></div><figcaption><input class="vv-media-caption" type="text" value="" aria-label="Descripción"></figcaption></figure>
+    </div></div><span class="st-note">El audio es una fila tranquila: reproducir, una pista fina de musgo en la que se hace clic para saltar, y los tiempos en la segunda tinta. El vídeo usa el reproductor del sistema, con la forma de su propio cuadro. Todo cabe en la columna del texto (640 px) y nada empieza solo.</span></div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">El archivo no está</p><div class="st-frame"><div class="st-page"><div class="vv-prose" id="b-missing">
+      <figure class="vv-media" data-kind="image"><div class="vv-media-stage"><div class="vv-media-missing"><ki-icon name="image-off" aria-hidden="true"></ki-icon><span>ventana-de-nora.jpg</span></div></div><figcaption><input class="vv-media-caption" type="text" value="Nora en la ventana" aria-label="Descripción"></figcaption></figure>
+    </div></div><span class="st-note">Si el archivo se movió o se borró, el bloque guarda su sitio y dice el nombre del archivo, sin avisos de error. La línea del texto no cambia.</span></div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Visor</p><div class="st-frame">
+      <div class="st-viewer" id="b-viewer"><h2>ventana-de-nora-1.jpg</h2><div class="body"><img class="vv-media-viewer-image" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iNDAwIiB2aWV3Qm94PSIwIDAgNjQwIDQwMCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmQ0YTYzIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNWY3ODg2Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0MCIgaGVpZ2h0PSI0MDAiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSI0NDYiIGN5PSI5NiIgcj0iNDIiIGZpbGw9IiNlZmUwYWEiLz48cG9seWdvbiBwb2ludHM9IjAsMjgwIDE2MCwxOTAgMzAwLDI2NSA0NDAsMTc1IDY0MCwyOTAgNjQwLDQwMCAwLDQwMCIgZmlsbD0iIzJjM2UzNCIvPjxyZWN0IHk9IjMyMCIgd2lkdGg9IjY0MCIgaGVpZ2h0PSI4MCIgZmlsbD0iIzFmMmMyNiIvPjwvc3ZnPg==" alt="ventana-de-nora-1.jpg"><span class="arrow" style="left:12px"><ki-icon name="chevron-left" aria-hidden="true"></ki-icon></span><span class="arrow" style="right:12px"><ki-icon name="chevron-right" aria-hidden="true"></ki-icon></span></div><div class="foot">Cerrar el visor</div></div>
+    <span class="st-note">Un diálogo de Kimen con la imagen a todo su ancho, sin franjas grises alrededor, y flechas a los lados cuando hay varias. Esc, «Cerrar el visor» (una acción callada, sin relleno) o un clic fuera lo cierran, y el foco vuelve a la imagen.</span></div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Al soltar archivos del Finder</p><div class="st-frame"><div class="st-page"><div class="vv-prose" id="b-drop">
+      <p>Anya puede estar desesperada por que la crean.</p>
+      <div class="vv-media-drop" aria-hidden="true"></div>
+      <p>A solas quiere que Elise se quede.</p>
+    </div></div><span class="st-note">Una línea de musgo muestra entre qué bloques caerá lo que sueltes. Varios archivos a la vez son un bloque cada uno.</span></div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Si no se puede añadir</p><div class="st-frame">
+      <p class="vv-media-note" id="b-note" role="status">Los archivos de más de 50 MB hacen pesadas las versiones de tu carpeta.</p>
+      <p class="vv-media-note" role="status">Las partes del texto son solo prosa. Puedes añadir imágenes y archivos en tus documentos y en las raíces.</p>
+    <span class="st-note">Una línea tranquila al pie de la ventana, que se va sola. Dice por qué, y nada se añade. Los HEIC piden exportarse como JPEG.</span></div></div>
+    <div class="st-cell"><p class="vv-eyebrow">En una entrada del Cuaderno</p><div class="st-frame"><div class="st-page" id="b-entry" style="background:var(--vv-leaf);--vv-ink-3:var(--vv-ink-2)">
+      <p class="vv-meta">Texto</p>
+      <p style="margin:0 0 8px;font-size:13px;line-height:20px;">En 11 (I), Anya y Elise ya no se cruzan en los casilleros sin hablarse.</p>
+      <div class="entry-media"><figure class="vv-media" data-kind="image" style="margin:12px 0"><div class="vv-media-stage"><div class="vv-media-picture"><button type="button" class="vv-media-open" aria-label="Ver la imagen: Faro de noche"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iNDAwIiB2aWV3Qm94PSIwIDAgNjQwIDQwMCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmQ0YTYzIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNWY3ODg2Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0MCIgaGVpZ2h0PSI0MDAiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSI0NDYiIGN5PSI5NiIgcj0iNDIiIGZpbGw9IiNlZmUwYWEiLz48cG9seWdvbiBwb2ludHM9IjAsMjgwIDE2MCwxOTAgMzAwLDI2NSA0NDAsMTc1IDY0MCwyOTAgNjQwLDQwMCAwLDQwMCIgZmlsbD0iIzJjM2UzNCIvPjxyZWN0IHk9IjMyMCIgd2lkdGg9IjY0MCIgaGVpZ2h0PSI4MCIgZmlsbD0iIzFmMmMyNiIvPjwvc3ZnPg==" alt="Faro de noche"></button></div></div><figcaption><input class="vv-media-caption" type="text" value="Faro de noche" aria-label="Descripción"></figcaption><button type="button" class="vv-media-remove" aria-label="Quitar faro.jpg de la entrada" title="Quitar"><ki-icon name="x" aria-hidden="true"></ki-icon></button></figure></div>
+      <p class="vv-meta entry-media-add"><ki-button variant="ghost" size="sm" style=""><ki-icon slot="icon-start" name="image" aria-hidden="true"></ki-icon>Añadir imagen o archivo</ki-button> Se guardan con la entrada.</p>
+    </div><span class="st-note">El cuadro de texto de una entrada tiene solo la prosa: nada de Markdown a la vista. Sus imágenes, audios y vídeos están debajo, desde que se añaden, cada uno con su descripción y un «Quitar»; al guardar, la entrada escribe sus líneas en su sitio entre los párrafos.</span></div></div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

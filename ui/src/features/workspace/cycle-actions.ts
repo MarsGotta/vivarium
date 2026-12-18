@@ -87,8 +87,8 @@ export class CycleActions {
     const id = this.store.current()?.id;
     return id !== undefined && (this.store.work()?.documents ?? []).some((document) => document.id === id);
   });
-  /** Whether the group of actions is drawn: a branch is open and it is not a document of the work. */
-  protected readonly shown = computed(() => this.active() && this.store.current() !== null && !this.isDocument());
+  /** Whether the group of actions is drawn: a branch is open and it is not a document of the work or an episode's notes. */
+  protected readonly shown = computed(() => this.active() && this.store.current() !== null && !this.isDocument() && !this.store.isNote());
   /** Whether the open part is published: it offers to copy it for publishing and nothing else of the cycle. */
   protected readonly published = computed(() => !this.closingCycle() && this.branch() !== null && this.store.current()?.status === 'published');
   /** The group's name, as BarraTitulo.dc.html draws it, with the open branch's own level. */

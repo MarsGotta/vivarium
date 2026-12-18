@@ -3,6 +3,7 @@ import { KiButton, KiEmptyState, KiIcon, KiIconButton } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { MapView, RootSummary, RootType } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { placesLine, placesOf } from '../../rules/connections';
 import { MapPanel } from '../../state/map-panel';
 import { WorkStore } from '../../state/work.store';
 import { MapControls } from './controls';
@@ -184,15 +185,6 @@ export class WorkMap {
     const layout = this.layout();
     const roots = [...(layout?.nodes ?? []).map(({ node }) => node.root), ...(layout?.more ?? []).flatMap((chip) => chip.roots)];
     return new Set(roots.map((root) => root.typeId));
-  });
-  /** The kinds of line the drawing holds, so that the legend names only what is drawn. */
-  protected readonly looks = computed(() => {
-    const edges = this.drawn()?.edges ?? [];
-    return {
-      relation: edges.some(({ edge }) => isRelation(edge) && edge.kind !== 'labelled'),
-      suggested: edges.some(({ edge }) => edge.kind === 'suggested'),
-      link: edges.some(({ edge }) => edge.kind !== 'suggested' && (!isRelation(edge) || edge.kind === 'labelled')),
-    };
   });
   /** What «Un capítulo» draws, said over the legend. */
   protected readonly chapterHint = computed(() => {
@@ -458,18 +450,17 @@ export class WorkMap {
     return facts.length === 1 ? facts[0].name : fill(this.copy.knowsShort, { first: facts[0].name, count: String(facts.length - 1) });
   }
 
-  /** How often a root is named: «1183 en 18 capítulos». */
+  /** How often a root is named and where, as its own page says it: «1183 en 17 capítulos y 3 vísperas». */
   protected mentions(root: PlacedNode): string {
-    const { mentions, groups } = root.node;
-    const level = this.view()?.groupLevel;
-    const group = groups === 1 ? level?.noun : level?.plural;
-    return groups && group
-      ? fill(this.copy.mentionsShortInGroups, { mentions: String(mentions), groups: String(groups), group })
+    const { mentions, branches } = root.node;
+    const places = placesLine(placesOf(this.work.work()?.nodes ?? [], branches, es.roots.connections.plan), es.roots.connections.and);
+    return places
+      ? fill(this.copy.mentionsShortInGroups, { mentions: String(mentions), places })
       : fill(this.copy.mentionsShort, { mentions: String(mentions) });
   }
 
   protected zoom(factor: number): void {
-    this.camera.update((camera) => ({ ...camera, scale: Math.max(MIN_SCALE, Math.min(3, camera.scale * factor)) }));
+    this.camera.update((camera) => this.kept({ ...camera, scale: Math.max(MIN_SCALE, Math.min(3, camera.scale * factor)) }));
   }
 
   protected center(): void {
@@ -496,7 +487,29 @@ export class WorkMap {
     const room = roomOf(frame, panels);
     const whole = withLines(boundsOf(nodes), [...(graph.querySelectorAll<SVGPathElement>('svg path[data-from]'))]);
     const crowded = this.mode() !== 'around' && Math.min(room.width / whole.width, room.height / whole.height) < FIT_MIN;
-    this.camera.set(cameraFor(whole, frame, room, { half: { width: graph.offsetWidth / 2, height: graph.offsetHeight / 2 }, crowded }));
+    const half = { width: graph.offsetWidth / 2, height: graph.offsetHeight / 2 };
+    this.extent = { box: whole, room, frame: { width: frame.width, height: frame.height }, half };
+    // A crowded map opens on its roots (the lines that bend far out are reached by moving it), so that none is cut at the sides.
+    this.camera.set(cameraFor(crowded ? boundsOf(nodes) : whole, frame, room, { half, crowded }));
+  }
+
+  /** What the camera was last fitted to, so that moving it never takes the drawing out of reach. */
+  private extent: { box: Bounds; room: Room; frame: { width: number; height: number }; half: { width: number; height: number } } | null = null;
+
+  /**
+   * The camera kept where the drawing can be seen: a drawing larger than the room (a crowded chapter) can be moved until its last
+   * row stands whole above the band under the map and its first below the top; a smaller one stays inside the room.
+   */
+  private kept(camera: { x: number; y: number; scale: number }): { x: number; y: number; scale: number } {
+    const { extent } = this;
+    if (!extent) return camera;
+    const { box, room, frame, half } = extent;
+    const scale = camera.scale;
+    return {
+      ...camera,
+      x: keptAlong({ start: box.left - half.width, end: box.right - half.width }, { start: room.left, size: room.width }, { centre: frame.width / 2, offset: camera.x, scale }),
+      y: keptAlong({ start: box.top - half.height, end: box.bottom - half.height }, { start: room.top, size: room.height }, { centre: frame.height / 2, offset: camera.y, scale }),
+    };
   }
 
   protected startPan(event: PointerEvent): void {
@@ -524,9 +537,27 @@ export class WorkMap {
     this.pan(delta[0], delta[1]);
   }
 
-  private pan(dx: number, dy: number): void {
-    this.camera.update((camera) => ({ ...camera, x: camera.x + dx, y: camera.y + dy }));
+  /** Two fingers on the trackpad, or the wheel, move the drawing as dragging it does. */
+  protected wheelPan(event: WheelEvent): void {
+    if (event.ctrlKey) return;
+    event.preventDefault();
+    this.pan(-event.deltaX, -event.deltaY);
   }
+
+  private pan(dx: number, dy: number): void {
+    this.camera.update((camera) => this.kept({ ...camera, x: camera.x + dx, y: camera.y + dy }));
+  }
+}
+
+/**
+ * Where the camera may stand along one axis: a drawing longer than the room is moved until its far edge stands on the room's end and
+ * its near edge on the room's start; a shorter one stays inside the room.
+ */
+function keptAlong(drawing: { start: number; end: number }, room: { start: number; size: number }, camera: { centre: number; offset: number; scale: number }): number {
+  const [near, far] = [camera.centre + camera.offset + camera.scale * drawing.start, camera.centre + camera.offset + camera.scale * drawing.end];
+  // The offsets that put the near edge on the room's start and the far edge on its end.
+  const [atStart, atEnd] = [camera.offset + (room.start - near), camera.offset + (room.start + room.size - far)];
+  return far - near > room.size ? Math.min(atStart, Math.max(atEnd, camera.offset)) : Math.min(atEnd, Math.max(atStart, camera.offset));
 }
 
 /** The line with this key as the panel takes it: the one drawn, or one the view does not draw, between the roots it does. */
@@ -564,7 +595,8 @@ type Room = ReturnType<typeof roomOf>;
 function cameraFor(box: Bounds, frame: DOMRect, room: Room, how: { half: { width: number; height: number }; crowded: boolean }): { x: number; y: number; scale: number } {
   const { half, crowded } = how;
   const fits = Math.min(room.width / box.width, room.height / box.height);
-  const scale = fits >= 1 ? 1 : Math.max(crowded ? FIT_MIN : MIN_SCALE, fits);
+  // A crowded map opens as wide as the room holds it (never smaller than legible), and is reached downward by moving it.
+  const scale = fits >= 1 ? 1 : crowded ? Math.max(FIT_MIN, Math.min(1, room.width / box.width)) : Math.max(MIN_SCALE, fits);
   const [centreX, centreY] = [(box.left + box.right) / 2 - half.width, (box.top + box.bottom) / 2 - half.height];
   const x = room.left + room.width / 2 - frame.width / 2 - scale * centreX;
   const y = crowded

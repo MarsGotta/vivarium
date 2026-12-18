@@ -1,16 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { KiIcon, KiIconButton } from '@kimen/angular';
+import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { NotebookEdit, NotebookEntry, RetiredPlace } from '../../engine/bindings';
+import type { EntryMedia, NotebookEdit, NotebookEntry, RetiredPlace } from '../../engine/bindings';
 import { type WorkPlaces, needsSearch, opensInWindow, placeName, pendingWhere } from '../../rules/notebook';
 import { shortDay } from '../../rules/planned';
 import { Engine } from '../../engine/engine.service';
+import { chooseFiles, nameOf, refusalLine, sayQuietly } from '../../editor/media-files';
+import { kindOfName } from '../../engine/media';
 import { NotebookStore } from '../../state/notebook.store';
 import { WorkStore } from '../../state/work.store';
 import { RootDecision } from '../roots';
 import { NotebookDateField } from './notebook-date-field';
 import { NotebookEntryActions } from './notebook-entry-actions';
 import { NotebookDecisionFields } from './notebook-decision-fields';
+import { NotebookMedia } from './notebook-media';
 import { NotebookNotices } from './notebook-notices';
 import { NotebookPartField } from './notebook-part-field';
 import { NotebookPhrases } from './notebook-phrases';
@@ -24,7 +27,7 @@ import { type PartChoice, gistOf, isDecision, isWatched, partsOf, titleOf } from
 @Component({
   selector: 'vv-notebook-entry',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiIconButton, NotebookDateField, NotebookEntryActions, NotebookStanding, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
+  imports: [KiButton, KiIcon, KiIconButton, NotebookDateField, NotebookMedia, NotebookEntryActions, NotebookStanding, NotebookDecisionFields, NotebookNotices, NotebookPartField, NotebookPhrases, RootDecision],
   templateUrl: './notebook-entry.html',
   styleUrl: './notebook-entry.css',
 })
@@ -36,6 +39,8 @@ export class NotebookEntryCard {
   private readonly engine = inject(Engine);
   protected readonly copy = es.notebook.entry;
   protected readonly standingCopy = es.notebook.standing;
+  protected readonly mediaCopy = es.media;
+  protected readonly workId = computed(() => this.work.work()?.id ?? null);
 
   protected readonly open = computed(() => this.store.selected() === this.entry().id);
   protected readonly decision = computed(() => isDecision(this.entry()));
@@ -48,6 +53,8 @@ export class NotebookEntryCard {
   protected readonly decidedBy = signal('');
   protected readonly state = signal('');
   protected readonly text = signal('');
+  /** The entry's pictures, sounds and films: not part of the text box, which holds the prose only. */
+  protected readonly media = signal<readonly EntryMedia[]>([]);
   protected readonly about = signal('');
   protected readonly phrases = signal<readonly string[]>([]);
   private readonly saved = signal(false);
@@ -115,6 +122,7 @@ export class NotebookEntryCard {
       state: changed(this.state(), entry.state),
       phrases: same ? null : [...phrases],
       text: changed(this.text(), entry.text),
+      media: sameMedia(this.media(), entry.media) ? null : [...this.media()],
     };
   });
   protected readonly dirty = computed(() => Object.values(this.edit()).some((value) => value !== null));
@@ -134,6 +142,7 @@ export class NotebookEntryCard {
     this.decidedBy.set(entry.decidedBy ?? '');
     this.state.set(entry.state ?? '');
     this.text.set(entry.text);
+    this.media.set(entry.media);
     this.about.set(entry.about ?? '');
     this.phrases.set(entry.phrases);
   }
@@ -173,7 +182,7 @@ export class NotebookEntryCard {
 
   /** «Ya no aplica»: the decision is retired, so the work is no longer searched for what it replaced. */
   protected async retire(): Promise<void> {
-    const none = { title: null, date: null, about: null, decidedBy: null, decision: null, replaces: null, phrases: null, text: null };
+    const none = { title: null, date: null, about: null, decidedBy: null, decision: null, replaces: null, phrases: null, text: null, media: null };
     await this.store.save(this.entry(), { ...none, state: 'retirada' });
   }
 
@@ -182,7 +191,64 @@ export class NotebookEntryCard {
     if (about) void this.work.openBranch(about);
   }
 
+  /** The picker of «Añadir imagen o archivo». */
+  protected choose(): void {
+    chooseFiles((files) => void this.addFiles(files));
+  }
+
+  protected pasted(event: ClipboardEvent): void {
+    const files = [...(event.clipboardData?.files ?? [])];
+    if (files.length === 0) return;
+    event.preventDefault();
+    void this.addFiles(files);
+  }
+
+  protected dragged(event: DragEvent): void {
+    if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+  }
+
+  protected dropped(event: DragEvent): void {
+    const files = [...(event.dataTransfer?.files ?? [])];
+    if (files.length === 0) return;
+    event.preventDefault();
+    void this.addFiles(files);
+  }
+
+  /** Copies each file in beside the entry and puts it under the text at once, after the blocks of the text so far; the file's line is written when the entry is saved. */
+  private async addFiles(files: readonly File[]): Promise<void> {
+    const work = this.workId();
+    if (!work) return;
+    const added: EntryMedia[] = [];
+    for (const file of files) {
+      try {
+        const path = await this.engine.importMedia(work, this.entry().id, nameOf(file), new Uint8Array(await file.arrayBuffer()));
+        added.push({ fileKind: kindOfName(path) ?? 'image', text: '', path, after: blocksOf(this.text()) });
+      } catch (error) {
+        sayQuietly(refusalLine(error));
+      }
+    }
+    if (added.length > 0) this.media.update((now) => [...now, ...added]);
+  }
+
+  protected describe(index: number, text: string): void {
+    this.media.update((now) => now.map((item, at) => (at === index ? { ...item, text } : item)));
+  }
+
+  protected removeMedia(index: number): void {
+    this.media.update((now) => now.filter((_, at) => at !== index));
+  }
+
   protected read(event: Event): string {
     return (event.currentTarget as HTMLInputElement).value;
   }
+}
+
+/** How many blocks a text holds: its paragraphs, parted by blank lines. */
+function blocksOf(text: string): number {
+  return text.trim() === '' ? 0 : text.trim().split(/\n\s*\n/).length;
+}
+
+/** Whether two lists name the same files with the same descriptions in the same places. */
+function sameMedia(now: readonly EntryMedia[], was: readonly EntryMedia[]): boolean {
+  return now.length === was.length && now.every((item, at) => JSON.stringify(item) === JSON.stringify(was[at]));
 }

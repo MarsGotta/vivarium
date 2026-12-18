@@ -144,7 +144,8 @@ pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
             "log",
             "--no-show-signature",
             "--diff-filter=D",
-            "-M",
+            // A part moved and rewritten a good deal in one version is still a move.
+            "-M30%",
             "--name-only",
             "-z",
             "--format=%x01%H%x00%ct",

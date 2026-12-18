@@ -1,0 +1,456 @@
+//! The picture, the cover and the gallery of a root, driven through the engine over the Tidewater fixture.
+
+use std::error::Error;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+
+use super::Engine;
+use crate::{EngineError, RootMediaEdit, RootMediaKind, RootView};
+
+type Test = Result<(), Box<dyn Error>>;
+
+const WORK: &str = "tidewater";
+const NORA: &str = "roots/characters/nora-vance.md";
+const THEO: &str = "roots/characters/theo.md";
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\nfake picture";
+
+fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures")
+}
+
+fn copy(from: &Path, to: &Path) -> Test {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+fn tidewater() -> Result<(tempfile::TempDir, Engine, PathBuf), Box<dyn Error>> {
+    let space = tempfile::tempdir()?;
+    copy(&fixtures().join("tidewater-space"), space.path())?;
+    let work = space.path().join(WORK);
+    copy(&fixtures().join("roots"), &work.join("roots"))?;
+    fs::write(
+        work.join(THEO),
+        "---\ntype: Character\ntitle: Theo\nstatus: draft\n---\n\nTheo cerró el cuaderno.\n",
+    )?;
+    let (events, _inbox) = mpsc::channel();
+    let engine = Engine::start(events, || "2026-12-17T10:00:00Z".to_owned())?;
+    engine.open_space(space.path());
+    engine.open_work(WORK)?;
+    engine.serve_work(WORK);
+    Ok((space, engine, work))
+}
+
+/// Puts the space under git, as an author's space is, so that a deleted root can be kept in a version.
+fn keep_versions(space: &Path) -> Test {
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["add", "-A"],
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "First",
+        ],
+    ] {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(space)
+            .output()?;
+        assert!(out.status.success(), "git {args:?}");
+    }
+    Ok(())
+}
+
+fn edit(engine: &Engine, root: &str, edit: &RootMediaEdit) -> Result<RootView, EngineError> {
+    let view = engine.open_root(WORK, root)?;
+    engine.edit_root_media(WORK, root, &view.revision, edit)
+}
+
+fn bring(engine: &Engine, root: &str, name: &str) -> Result<String, EngineError> {
+    engine.import_media(Some(WORK), root, name, PNG)
+}
+
+/// The text of a root after its front matter.
+fn body(source: &str) -> &str {
+    source.rsplit("\n---\n").next().unwrap_or_default()
+}
+
+#[test]
+fn a_picture_is_set_through_the_header_and_every_other_byte_stays() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let before = fs::read_to_string(work.join(NORA))?;
+    let file = bring(&engine, NORA, "Retrato.PNG")?;
+    let view = edit(
+        &engine,
+        NORA,
+        &RootMediaEdit::SetPicture { file: file.clone() },
+    )?;
+    assert_eq!(file, "nora-vance.assets/retrato.png");
+    assert_eq!(view.summary.picture.as_deref(), Some(file.as_str()));
+    let after = fs::read_to_string(work.join(NORA))?;
+    assert_ne!(after, before);
+    assert!(after.contains("x-vivarium-alias: [Nora] # as printed"));
+    assert!(after.contains("unknown: {a: 'yes', b: [1, 2]}"));
+    assert!(after.contains("x-other-tool: \"kept exactly\""));
+    assert_eq!(
+        body(&after),
+        body(&before),
+        "the author's text is untouched"
+    );
+    assert_eq!(
+        after.replace(&format!("x-vivarium-picture: \"{file}\"\n"), ""),
+        before
+    );
+    assert!(
+        work.join("roots/characters/nora-vance.assets/retrato.png")
+            .is_file()
+    );
+    Ok(())
+}
+
+#[test]
+fn what_the_picture_shows_goes_and_a_new_picture_forgets_it() -> Test {
+    let (_space, engine, _work) = tidewater()?;
+    let first = bring(&engine, NORA, "a.png")?;
+    let second = bring(&engine, NORA, "b.png")?;
+    edit(&engine, NORA, &RootMediaEdit::SetPicture { file: first })?;
+    let view = edit(
+        &engine,
+        NORA,
+        &RootMediaEdit::SetPictureAlt {
+            alt: "Nora en la ventana".into(),
+        },
+    )?;
+    assert_eq!(
+        view.media.picture_alt.as_deref(),
+        Some("Nora en la ventana")
+    );
+    let view = edit(
+        &engine,
+        NORA,
+        &RootMediaEdit::SetPicture {
+            file: second.clone(),
+        },
+    )?;
+    assert_eq!(view.summary.picture.as_deref(), Some(second.as_str()));
+    assert_eq!(view.media.picture_alt, None);
+    Ok(())
+}
+
+#[test]
+fn taking_the_picture_away_leaves_the_file_in_the_folder() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let before = fs::read_to_string(work.join(NORA))?;
+    let file = bring(&engine, NORA, "a.png")?;
+    edit(&engine, NORA, &RootMediaEdit::SetPicture { file })?;
+    let view = edit(&engine, NORA, &RootMediaEdit::ClearPicture)?;
+    assert_eq!(view.summary.picture, None);
+    assert_eq!(fs::read_to_string(work.join(NORA))?, before);
+    assert!(
+        work.join("roots/characters/nora-vance.assets/a.png")
+            .is_file()
+    );
+    Ok(())
+}
+
+#[test]
+fn a_cover_is_a_picture_and_comes_and_goes_alone() -> Test {
+    let (_space, engine, _work) = tidewater()?;
+    let file = bring(&engine, NORA, "wide.jpg")?;
+    let view = edit(
+        &engine,
+        NORA,
+        &RootMediaEdit::SetCover { file: file.clone() },
+    )?;
+    assert_eq!(view.media.cover.as_deref(), Some(file.as_str()));
+    assert_eq!(view.summary.picture, None);
+    let view = edit(&engine, NORA, &RootMediaEdit::ClearCover)?;
+    assert_eq!(view.media.cover, None);
+    let sound = bring(&engine, NORA, "voice.m4a")?;
+    let refused = edit(&engine, NORA, &RootMediaEdit::SetCover { file: sound });
+    assert!(
+        matches!(refused, Err(EngineError::Invalid(_))),
+        "{refused:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn only_a_file_of_the_roots_own_folder_can_be_pointed_at() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let theirs = bring(&engine, THEO, "theo.png")?;
+    let wrong = [
+        format!(
+            "../theo.assets/{}",
+            theirs.rsplit('/').next().unwrap_or_default()
+        ),
+        "theo.assets/theo.png".to_owned(),
+        "nora-vance.assets/../../../nora-vance.md".to_owned(),
+        "/etc/passwd.png".to_owned(),
+        "nora-vance.assets/.hidden.png".to_owned(),
+        "nora-vance.assets/missing.png".to_owned(),
+        "nora-vance.md".to_owned(),
+    ];
+    for file in wrong {
+        let before = fs::read_to_string(work.join(NORA))?;
+        let refused = edit(
+            &engine,
+            NORA,
+            &RootMediaEdit::SetPicture { file: file.clone() },
+        );
+        assert!(refused.is_err(), "{file} must be refused");
+        assert_eq!(fs::read_to_string(work.join(NORA))?, before);
+    }
+    Ok(())
+}
+
+#[test]
+fn the_gallery_keeps_its_order_captions_and_files() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    for (name, caption) in [
+        ("casa.png", "La casa"),
+        ("voz.m4a", ""),
+        ("paseo.mp4", "El paseo"),
+    ] {
+        let file = bring(&engine, NORA, name)?;
+        edit(
+            &engine,
+            NORA,
+            &RootMediaEdit::AddMedia {
+                file,
+                caption: caption.into(),
+            },
+        )?;
+    }
+    let view = edit(
+        &engine,
+        NORA,
+        &RootMediaEdit::CaptionMedia {
+            row: 1,
+            caption: "Cómo suena".into(),
+        },
+    )?;
+    let kinds: Vec<_> = view.media.items.iter().map(|item| item.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            RootMediaKind::Image,
+            RootMediaKind::Audio,
+            RootMediaKind::Video
+        ]
+    );
+    let view = edit(&engine, NORA, &RootMediaEdit::MoveMedia { from: 2, to: 0 })?;
+    let captions: Vec<_> = view
+        .media
+        .items
+        .iter()
+        .map(|item| item.caption.as_str())
+        .collect();
+    assert_eq!(captions, ["El paseo", "La casa", "Cómo suena"]);
+    let view = edit(&engine, NORA, &RootMediaEdit::RemoveMedia { row: 0 })?;
+    assert_eq!(view.media.items.len(), 2);
+    assert!(
+        work.join("roots/characters/nora-vance.assets/paseo.mp4")
+            .is_file(),
+        "the file stays"
+    );
+    assert!(edit(&engine, NORA, &RootMediaEdit::RemoveMedia { row: 7 }).is_err());
+    Ok(())
+}
+
+#[test]
+fn an_emptied_gallery_leaves_no_trace_in_the_header() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let before = fs::read_to_string(work.join(NORA))?;
+    let file = bring(&engine, NORA, "casa.png")?;
+    edit(
+        &engine,
+        NORA,
+        &RootMediaEdit::AddMedia {
+            file,
+            caption: String::new(),
+        },
+    )?;
+    let view = edit(&engine, NORA, &RootMediaEdit::RemoveMedia { row: 0 })?;
+    assert!(view.media.items.is_empty());
+    assert_eq!(fs::read_to_string(work.join(NORA))?, before);
+    Ok(())
+}
+
+#[test]
+fn a_stale_revision_is_refused_and_nothing_is_written() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let file = bring(&engine, NORA, "a.png")?;
+    let view = engine.open_root(WORK, NORA)?;
+    fs::write(
+        work.join(NORA),
+        format!(
+            "{}\nChanged outside.\n",
+            fs::read_to_string(work.join(NORA))?
+        ),
+    )?;
+    let refused = engine.edit_root_media(
+        WORK,
+        NORA,
+        &view.revision,
+        &RootMediaEdit::SetPicture { file },
+    );
+    assert!(
+        matches!(refused, Err(EngineError::ExternalEditConflict)),
+        "{refused:?}"
+    );
+    assert!(!fs::read_to_string(work.join(NORA))?.contains("x-vivarium-picture"));
+    Ok(())
+}
+
+#[test]
+fn renaming_a_root_keeps_its_media_where_they_are() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let file = bring(&engine, NORA, "a.png")?;
+    edit(
+        &engine,
+        NORA,
+        &RootMediaEdit::SetPicture { file: file.clone() },
+    )?;
+    let view = engine.open_root(WORK, NORA)?;
+    let renamed = engine.rename_root(WORK, NORA, &view.revision, "Nora Vance-Ortiz")?;
+    assert_eq!(renamed.summary.picture.as_deref(), Some(file.as_str()));
+    assert!(
+        work.join("roots/characters/nora-vance.assets/a.png")
+            .is_file()
+    );
+    let catalogue = engine.list_roots(WORK)?;
+    assert!(
+        catalogue
+            .groups
+            .iter()
+            .all(|group| !group.id.ends_with(".assets"))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_media_folder_is_not_a_group_of_roots() -> Test {
+    let (_space, engine, _work) = tidewater()?;
+    bring(&engine, NORA, "a.png")?;
+    let catalogue = engine.list_roots(WORK)?;
+    assert!(
+        catalogue
+            .groups
+            .iter()
+            .all(|group| !group.name.contains("assets"))
+    );
+    assert!(
+        catalogue
+            .roots
+            .iter()
+            .all(|root| !root.id.contains(".assets"))
+    );
+    Ok(())
+}
+
+/// Whether the picture of a root, followed from where the root now is, is a file.
+fn reaches(work: &Path, view: &RootView) -> Result<bool, Box<dyn Error>> {
+    let picture = view.summary.picture.as_deref().ok_or("the picture")?;
+    let folder = Path::new(&view.summary.id).parent().ok_or("the folder")?;
+    Ok(work.join(folder).join(picture).is_file())
+}
+
+/// A group of characters the author made, by its id.
+fn group_of_characters(engine: &Engine) -> Result<String, Box<dyn Error>> {
+    engine.create_root_group(WORK, "Character", "Tripulación")?;
+    let catalogue = engine.list_roots(WORK)?;
+    let group = catalogue
+        .groups
+        .iter()
+        .find(|group| group.name == "Tripulación");
+    Ok(group.ok_or("the group")?.id.clone())
+}
+
+#[test]
+fn a_root_that_moves_to_a_group_still_reaches_its_picture() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let file = bring(&engine, NORA, "a.png")?;
+    edit(&engine, NORA, &RootMediaEdit::SetPicture { file })?;
+    let group = group_of_characters(&engine)?;
+    let view = engine.open_root(WORK, NORA)?;
+    let moved = engine.move_root_to_group(WORK, "Character", NORA, &group, &view.revision)?;
+    assert!(reaches(&work, &moved)?);
+    Ok(())
+}
+
+#[test]
+fn deleting_a_root_leaves_its_media_folder_in_place() -> Test {
+    let (space, engine, work) = tidewater()?;
+    keep_versions(space.path())?;
+    let file = bring(&engine, THEO, "a.png")?;
+    edit(&engine, THEO, &RootMediaEdit::SetPicture { file })?;
+    let view = engine.open_root(WORK, THEO)?;
+    engine.delete_root(WORK, THEO, &view.revision)?;
+    assert!(!work.join(THEO).exists());
+    assert!(work.join("roots/characters/theo.assets/a.png").is_file());
+    Ok(())
+}
+
+#[test]
+fn the_files_of_a_branch_cannot_be_given_a_picture() -> Test {
+    let (_space, engine, _work) = tidewater()?;
+    let refused = engine.edit_root_media(
+        WORK,
+        "branches/ep3-harvest-festival/branch.md",
+        "x",
+        &RootMediaEdit::ClearPicture,
+    );
+    assert!(refused.is_err());
+    Ok(())
+}
+
+/// roots-media-10: what a root says to the team (the file `read_root` returns, as the model reads it) holds its pictures as words
+/// where its text begins, and no path to a file.
+#[test]
+fn the_team_reads_a_roots_pictures_as_words() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let file = bring(&engine, NORA, "a.png")?;
+    edit(&engine, NORA, &RootMediaEdit::SetPicture { file })?;
+    edit(
+        &engine,
+        NORA,
+        &RootMediaEdit::SetPictureAlt {
+            alt: "Nora en la ventana".into(),
+        },
+    )?;
+    let voice = bring(&engine, NORA, "voz.m4a")?;
+    edit(
+        &engine,
+        NORA,
+        &RootMediaEdit::AddMedia {
+            file: voice,
+            caption: "Cómo suena cuando miente".into(),
+        },
+    )?;
+    let directory = crate::store::Directory::open(&work)?;
+    let source = crate::roots::agent_root(&directory, NORA).ok_or("the root cannot be read")?;
+    let said = crate::roots::for_the_model(&source);
+    assert!(said.contains("[imagen: Nora en la ventana]\n[audio: Cómo suena cuando miente]"));
+    assert!(
+        !said.contains("nora-vance.assets"),
+        "no path to a file goes to the team"
+    );
+    assert!(said.contains("x-vivarium-alias: [Nora] # as printed"));
+    assert!(said.ends_with("Miró el agua.\n"));
+    Ok(())
+}

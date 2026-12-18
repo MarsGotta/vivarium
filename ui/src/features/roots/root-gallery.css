@@ -1,0 +1,160 @@
+:host {
+  display: block;
+}
+
+.gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+  border-radius: 12px;
+}
+
+.gallery.over {
+  outline: 2px dashed var(--vv-moss);
+  outline-offset: 6px;
+}
+
+.gallery-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vv-ink-3);
+}
+
+.empty {
+  margin: 0;
+}
+
+.tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 14px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  border-radius: 12px;
+}
+
+/* A sound is a row of its own after the pictures and films, so that the tiles fill their rows and nothing is left empty. */
+.tile.wide {
+  grid-column: 1 / -1;
+  order: 1;
+}
+
+.tile.dragging {
+  opacity: 0.45;
+}
+
+.tile.drop-before::before, .tile.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--vv-moss);
+}
+
+.tile.drop-before::before {
+  left: -8px;
+}
+
+.tile.drop-after::after {
+  right: -8px;
+}
+
+.tile-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  border-radius: 8px;
+  background: var(--vv-raised);
+  box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.1);
+  transition: opacity 120ms ease;
+}
+
+.tile:hover .tile-actions, .tile:focus-within .tile-actions {
+  opacity: 1;
+}
+
+/* The caption reads as plain words under its tile; the field shows itself when the tile is pointed at or the caption is being written. */
+.caption {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vv-ink-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  caret-color: var(--vv-moss);
+}
+
+.caption::placeholder {
+  color: transparent;
+}
+
+.tile:hover .caption::placeholder, .caption:focus::placeholder {
+  color: var(--vv-ink-3);
+}
+
+.tile:hover .caption, .caption:focus {
+  background: var(--vv-sunk);
+}
+
+.caption:focus-visible {
+  outline: 1px solid var(--vv-moss);
+}
+
+.pick {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+ki-dialog {
+  --ki-dialog-min-width: 440px;
+  --ki-dialog-max-width: 440px;
+  --ki-dialog-radius: 18px;
+  --ki-dialog-bg: var(--vv-raised);
+  --ki-dialog-bg-image: none;
+  --ki-dialog-border: none;
+  --ki-dialog-shadow: 0 24px 64px -16px rgba(var(--vv-shadow-rgb), 0.4);
+  --ki-dialog-backdrop-bg: var(--vv-veil);
+  --ki-dialog-backdrop-filter: none;
+  --ki-dialog-divider-width: 0;
+  --ki-dialog-heading-font-family: var(--vv-font-prose);
+  --ki-dialog-heading-font-size: 20px;
+  --ki-dialog-heading-line-height: 28px;
+  --ki-dialog-heading-font-weight: 500;
+}
+
+.detail {
+  margin: 0;
+}
+

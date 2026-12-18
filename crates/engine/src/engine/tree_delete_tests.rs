@@ -315,6 +315,56 @@ fn a_moved_part_is_not_listed_as_deleted() -> Test {
     Ok(())
 }
 
+/// Ten lines of prose, `kept` of them the same in every version of a part.
+fn long_body(kept: usize, tag: &str) -> String {
+    (0..10)
+        .map(|line| {
+            if line < kept {
+                format!("Una frase de la parte que se queda tal cual, la {line}, con su tono.")
+            } else {
+                format!("Otra frase {tag} que se reescribe del todo, la {line}, sin parecido.")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn a_part_moved_and_heavily_edited_in_one_version_is_not_listed_as_deleted() -> Test {
+    let (engine, root) = space("moved-edited", true, "draft")?;
+    let old = root.join("work/branches/ep1/part-3.md");
+    fs::write(&old, file("part", 3, "draft", &long_body(10, "uno")))?;
+    git(&root, &["add", "-A"])?;
+    git(&root, &["commit", "-q", "-m", "Long part"])?;
+    fs::remove_file(&old)?;
+    fs::write(
+        root.join("work/branches/ep1/ch-1/part-3.md"),
+        file("part", 3, "draft", &long_body(4, "dos")),
+    )?;
+    git(&root, &["add", "-A"])?;
+    git(&root, &["commit", "-q", "-m", "Moved and rewritten"])?;
+    assert!(engine.deleted_files("work")?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_part_deleted_in_a_version_that_adds_an_unrelated_one_is_still_listed() -> Test {
+    let (engine, root) = space("deleted-beside-new", true, "draft")?;
+    let old = root.join("work/branches/ep1/part-3.md");
+    fs::write(&old, file("part", 3, "draft", &long_body(10, "uno")))?;
+    git(&root, &["add", "-A"])?;
+    git(&root, &["commit", "-q", "-m", "Long part"])?;
+    fs::remove_file(&old)?;
+    fs::write(
+        root.join("work/branches/ep1/ch-1/part-9.md"),
+        file("part", 9, "draft", &long_body(0, "nueva")),
+    )?;
+    git(&root, &["add", "-A"])?;
+    git(&root, &["commit", "-q", "-m", "One out, one in"])?;
+    assert_eq!(engine.deleted_files("work")?.len(), 1);
+    Ok(())
+}
+
 #[test]
 fn a_file_a_later_version_brought_back_is_no_longer_listed_as_deleted() -> Test {
     let (engine, root) = space("later-version", true, "draft")?;

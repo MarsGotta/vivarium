@@ -4,6 +4,7 @@ import { client } from './client';
 /** The engine as the screens use it: one injectable over the typed client. */
 @Injectable({ providedIn: 'root' })
 export class Engine {
+  readonly importMedia = client.importMedia;
   readonly draftState = client.draftState;
   readonly draftDirection = client.draftDirection;
   readonly draftAction = client.draftAction;
@@ -226,6 +227,11 @@ export class Engine {
   readonly onAppearanceChanged = client.onAppearanceChanged;
   readonly openConnectionsScreen = client.openConnectionsScreen;
   readonly onOpenConnections = client.onOpenConnections;
+  readonly askToPrepareTeam = client.askToPrepareTeam;
+  readonly onPrepareTeamRequest = client.onPrepareTeamRequest;
+  readonly answerPrepareTeam = client.answerPrepareTeam;
+  readonly onPrepareTeamAnswer = client.onPrepareTeamAnswer;
+  readonly showMainWindow = client.showMainWindow;
   readonly setBranchPlanned = client.setBranchPlanned;
   readonly branchPointOfView = client.branchPointOfView;
   readonly setBranchPointOfView = client.setBranchPointOfView;
@@ -260,6 +266,7 @@ export class Engine {
   readonly onTrayChanged = client.onTrayChanged;
   readonly onTrayOffered = client.onTrayOffered;
   readonly setRootContext = client.setRootContext;
+  readonly editRootMedia = client.editRootMedia;
   readonly agentDocument = client.agentDocument;
   readonly saveAgentDocument = client.saveAgentDocument;
   readonly agentMemory = client.agentMemory;

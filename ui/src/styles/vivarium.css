@@ -754,3 +754,57 @@
 /* The tag an AI action carries while no AI is connected, as the menus' «Sin IA» does: the words say it, not only the grey (E05). */
 .vv-ai-tag { margin-left: 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.02em; color: var(--vv-ink-3); }
 .vv-ai-tag:empty { display: none; }
+
+/* round 6: media */
+/* A picture, a sound or a film on its own line: the file, then the line that says what it is. The description is quiet until the pointer or the keyboard is on the block. */
+.vv-media { display: block; margin: 18px 0; padding: 0; border-radius: var(--vv-r-lg); }
+.vv-media-stage { display: block; }
+.vv-media-picture { display: flex; justify-content: center; }
+.vv-media-open { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--vv-r-md); background: transparent; cursor: zoom-in; }
+.vv-media-open:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 3px; }
+.vv-media-open img { display: block; max-width: 100%; max-height: 520px; border-radius: var(--vv-r-md); }
+.vv-media-caption { display: block; box-sizing: border-box; width: 100%; margin: 6px 0 0; padding: 2px 6px; border: 0; border-radius: var(--vv-r-sm); background: transparent; color: var(--vv-ink-3); font: 13px/20px var(--vv-font-ui); text-align: center; outline: none; }
+.vv-media-caption::placeholder { color: transparent; }
+.vv-media:hover .vv-media-caption::placeholder, .vv-media-caption:focus::placeholder { color: var(--vv-ink-3); }
+.vv-media-caption:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; }
+.vv-media.ProseMirror-selectednode { outline: 2px solid var(--vv-moss); outline-offset: 4px; }
+.vv-media-missing { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border: 1px dashed var(--vv-line-2); border-radius: var(--vv-r-lg); background: var(--vv-panel); color: var(--vv-ink-3); font: 13px/20px var(--vv-font-ui); }
+/* Where a drop from Finder will land: a moss line between two blocks. */
+.vv-media-drop { height: 2px; margin: -1px 0; border-radius: 1px; background: var(--vv-moss); pointer-events: none; }
+/* Why a file was not added: one quiet line at the foot of the window, which goes by itself. */
+.vv-media-note { position: fixed; z-index: 60; left: 50%; bottom: 56px; transform: translateX(-50%); box-sizing: border-box; max-width: min(600px, calc(100vw - 48px)); margin: 0; padding: 10px 16px; border-radius: 12px; background: var(--vv-inverse); color: var(--vv-inverse-ink); font: 13px/20px var(--vv-font-ui); text-wrap: balance; box-shadow: var(--vv-shadow-pop); }
+/* An entry of the Cuaderno: its pictures, sounds and films stand under its text, with their description as a quiet line. */
+.entry-media { display: block; }
+.entry-media:empty { display: none; }
+.entry-media .vv-media { margin: 12px 0; }
+
+/* round 6b: media */
+/* Every media block is as wide as the text column and no wider; a film takes the shape of its own frame, not a panel's. */
+.vv-media { max-width: 640px; }
+.vv-media-film { display: block; width: auto; max-width: 100%; max-height: 420px; margin: 0 auto; border-radius: var(--vv-r-md); }
+/* The quiet row of a sound: play, a thin moss track that is clicked to seek, and the times in the second ink, on the panel. */
+.vv-audio { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 16px 0 6px; border-radius: var(--vv-r-lg); background: var(--vv-panel); }
+.vv-audio audio { display: none; }
+.vv-audio-play { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--vv-moss-ink); cursor: pointer; }
+.vv-audio-play:hover { background: var(--vv-moss-tint); }
+.vv-audio-play:focus-visible, .vv-audio-track:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 2px; }
+.vv-audio-track { appearance: none; flex: 1 1 auto; min-width: 0; height: 4px; margin: 0; border-radius: 2px; background: linear-gradient(to right, var(--vv-moss) var(--vv-audio-fill, 0%), var(--vv-ink-4) var(--vv-audio-fill, 0%)); cursor: pointer; }
+.vv-audio-track::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--vv-moss); }
+.vv-audio-time { flex: none; color: var(--vv-ink-2); font: 12px/16px var(--vv-font-ui); font-variant-numeric: tabular-nums; }
+/* The viewer: the picture as wide as the dialog, arrows beside it when there are several, a quiet close, a footer of ordinary height. */
+.vv-media-viewer { --ki-dialog-body-padding-inline: 0; --ki-dialog-body-padding-block-start: 0; --ki-dialog-body-padding-block-end: 0; --ki-dialog-footer-padding-block-start: 6px; --ki-dialog-footer-padding-block-end: 6px; --ki-dialog-max-width: min(960px, calc(100vw - 64px)); }
+.vv-viewer-stage { position: relative; display: block; }
+.vv-media-viewer-image { display: block; width: 100%; height: auto; max-height: calc(100vh - 200px); object-fit: contain; }
+.vv-viewer-previous, .vv-viewer-next { position: absolute; top: 50%; transform: translateY(-50%); }
+.vv-viewer-previous { left: 12px; }
+.vv-viewer-next { right: 12px; }
+.vv-viewer-close { color: var(--vv-ink-2); }
+/* The line under an entry's text that adds a picture, a sound or a film: moss on the leaf wash reads at 4.5:1 only in its darker ink. */
+.vv-dark vv-notebook-entry .entry-media-add ki-button::part(button) { color: var(--vv-moss-ink); }
+/* «Quitar» belongs to its item: a small button at the corner of the picture or the sound it takes away. */
+.entry-media .vv-media { position: relative; }
+.vv-media-remove { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); color: var(--vv-ink-2); cursor: pointer; }
+.vv-media-remove:hover { background: var(--vv-moss-tint); }
+.vv-media-remove:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; }
+/* Every item of an entry shows its description field, even while it is empty, as the entry has no pointer to find it by. */
+.entry-media .vv-media-caption::placeholder { color: var(--vv-ink-3); }

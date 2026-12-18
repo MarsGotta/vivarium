@@ -27,7 +27,7 @@ export class MetricsPane {
   /** Whether the work has any root the page lists, named or not. */
   private readonly listed = computed(() => this.report()?.roots.some((root) => this.types().some((kind) => kind.id === root.typeId)) ?? false);
   /**
-   * The roots the text names, of the type chosen, in the order the kit gives its types (people first) and the most named
+   * The roots the text names, of the type chosen, in the order the engine lists the types (people first, then each type's rank in its kit, as Metricas.dc.html draws it) and the most named
    * first within each: one it never names has no strip to show (Metricas.dc.html).
    */
   protected readonly hasRoots = this.listed;

@@ -231,7 +231,7 @@ impl DraftWriter {
             .into_iter()
             .filter_map(|block| match block {
                 Block::Paragraph { runs, .. } => Some(runs),
-                Block::Rich { .. } | Block::Fixed { .. } => None,
+                Block::Rich { .. } | Block::Media { .. } | Block::Fixed { .. } => None,
             })
             .collect::<Vec<_>>();
         Ok(Entry {

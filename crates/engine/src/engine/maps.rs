@@ -217,6 +217,28 @@ mod tests {
         assert_eq!(map.nodes.len(), 1);
         assert_eq!(map.nodes[0].root.name, "Fuse");
         assert_eq!(map.nodes[0].mentions, 1);
+        // The card says where the root is named as its own page does, so the node carries the parts that name it.
+        assert_eq!(map.nodes[0].branches, vec!["branches/setup/safety.md"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_text_outside_every_work_is_spelt_with_the_space_words_and_no_root_names()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        fs::write(space.path().join("vivarium.yml"), "")?;
+        write_manual(&space.path().join("manual"))?;
+        let (events, _inbox) = mpsc::channel();
+        let engine = Engine::start(events, String::new)?;
+        engine.open_space(space.path());
+        let outside = engine.spelling_context(None)?;
+        assert!(outside.enabled());
+        let inside = engine.spelling_context(Some("manual"))?;
+        // The work's roots («Fuse», «Relay») are accepted words in it and not outside it.
+        assert_ne!(
+            outside.checked(Vec::new()).context,
+            inside.checked(Vec::new()).context
+        );
         Ok(())
     }
 

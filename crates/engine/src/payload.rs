@@ -28,6 +28,14 @@ pub enum ErrorCode {
     Invalid,
     /// A file could not be read or created.
     Io,
+    /// A HEIC picture: the author can export it as JPEG.
+    MediaHeic,
+    /// A file that is not a picture, sound or film Vivarium shows.
+    MediaUnsupported,
+    /// A file over 50 MB.
+    MediaTooBig,
+    /// Branches hold prose only: no media there.
+    MediaInBranch,
 }
 
 /// What a failed command returns.
@@ -654,6 +662,17 @@ pub enum Block {
         /// The block.
         node: RichBlock,
     },
+    /// A picture, sound or film on its own line, in a document that is not a branch.
+    Media {
+        /// The block's identifier.
+        id: String,
+        /// What the file is.
+        file_kind: MediaBlockKind,
+        /// The alt text of a picture, the caption of a sound or film.
+        text: String,
+        /// The path as the line writes it, relative to the document.
+        path: String,
+    },
     /// A block the editor cannot model: read-only and kept as it was.
     Fixed {
         /// The block's identifier.
@@ -665,12 +684,27 @@ pub enum Block {
     },
 }
 
+/// What a media file is, which decides how its block is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum MediaBlockKind {
+    /// Shown as a picture.
+    Image,
+    /// Shown with an audio player.
+    Audio,
+    /// Shown with a video player.
+    Video,
+}
+
 impl Block {
     /// The block's identifier.
     #[must_use]
     pub fn id(&self) -> &str {
         match self {
-            Block::Paragraph { id, .. } | Block::Rich { id, .. } | Block::Fixed { id, .. } => id,
+            Block::Paragraph { id, .. }
+            | Block::Rich { id, .. }
+            | Block::Media { id, .. }
+            | Block::Fixed { id, .. } => id,
         }
     }
 
@@ -680,6 +714,17 @@ impl Block {
         match self {
             Block::Paragraph { id, runs } => BlockEdit::Paragraph { id: Some(id), runs },
             Block::Rich { id, node } => BlockEdit::Rich { id: Some(id), node },
+            Block::Media {
+                id,
+                file_kind,
+                text,
+                path,
+            } => BlockEdit::Media {
+                id,
+                file_kind,
+                text,
+                path,
+            },
             Block::Fixed { id, text, .. } => BlockEdit::Fixed { id, text },
         }
     }
@@ -784,6 +829,17 @@ pub enum BlockEdit {
         id: Option<String>,
         /// The block as the editor holds it.
         node: RichBlock,
+    },
+    /// A picture, sound or film on its own line.
+    Media {
+        /// The block's identifier.
+        id: String,
+        /// What the file is.
+        file_kind: MediaBlockKind,
+        /// The alt text of a picture, the caption of a sound or film.
+        text: String,
+        /// The path as the line writes it.
+        path: String,
     },
     /// A block the editor cannot model, with the text the editor holds for it.
     Fixed {
@@ -930,6 +986,9 @@ pub struct NormReport {
     /// The craft of the same bytes: rhythm, dialogue and what repeats. Computed from the text alone,
     /// so no index is written.
     pub craft: crate::IndexedCraft,
+    /// Whether the check was written to the work's decision log. The check shows either way; when
+    /// it was not, the panel says so.
+    pub recorded: bool,
 }
 
 /// What the publish dialog tells the author before they confirm.
@@ -1176,6 +1235,10 @@ pub struct RootType {
     /// Whether a type starts hidden in the general map's filters.
     #[serde(default)]
     pub map_hidden: bool,
+    /// Where the roots of this type stand in the list of metrics, after those of the types that are relationship members (people):
+    /// the lower first. A type without it stands after those that have one, in the kit's order.
+    #[serde(default)]
+    pub metrics_rank: Option<u32>,
     /// Whether roots of this type can be what a relationship is between.
     #[serde(default)]
     pub relation_member: bool,
@@ -1267,6 +1330,10 @@ pub struct RootSummary {
     /// The author marked the root obsolete: it stays on disk, out of mentions, the map and the metrics.
     #[serde(default)]
     pub deprecated: bool,
+    /// The root's picture, relative to the root file, when it has one: what the lists and the map show in
+    /// place of its type's icon.
+    #[serde(default)]
+    pub picture: Option<String>,
 }
 
 /// A named subfolder of a root type.
@@ -1366,6 +1433,8 @@ pub struct RootView {
     /// The originals the root replaces, where the author kept them before they were brought in: its sources in
     /// the work's archive, relative to the archive («biblia/04-nora.md»).
     pub replaces: Vec<String>,
+    /// Its cover, the words of its picture and its gallery.
+    pub media: crate::roots::RootMedia,
 }
 
 /// How a root goes to the editorial team: in every turn, only when the open part names it (the

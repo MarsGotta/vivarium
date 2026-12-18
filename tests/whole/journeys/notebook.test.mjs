@@ -217,7 +217,7 @@ test('notebook-8 · a phrase still told only in an episode\'s notes offers «Ir 
       const card = [...document.querySelectorAll('vv-notebook-entry')].find((entry) => entry.querySelector('.entry-title')?.value === 'La marea ya no se apunta');
       return card?.querySelector('vv-root-decision')?.innerText.replace(/\s+/g, ' ').trim() ?? '';
     }), (text) => text.includes('la marea de los martes'), { message: 'the section of the open entry lists the notes' });
-    assert.match(section, /las notas de/, section);
+    assert.match(section, /Las notas de/, section);
     assert.ok(!/[>*\]]|\]\(|https?:/.test(section.replace(/Ir a la frase/g, '')), `the quote is plain words, no Markdown: ${section}`);
     assert.match(section, /«Cambiado en el repaso: Iris guardaba la marea de los martes»/, section);
     assert.match(section, /Ir a la frase/, section);
@@ -228,6 +228,9 @@ test('notebook-8 · a phrase still told only in an episode\'s notes offers «Ir 
       .querySelector('.entry-meta .link').click());
     const words = await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes('la marea de los martes'), { message: 'the notes open at that paragraph' });
     assert.ok(!words.includes('branches/'), `no path on the screen: ${words}`);
+    // The notes are not a part: none of the state, check, point of view or publication that belong to a part is drawn (backlog notes-open-as-document-chrome).
+    const chrome = await browser.execute(() => [document.querySelector('vv-title-bar')?.innerText ?? '', document.querySelector('vv-part-meta')?.innerText ?? ''].join(' | '));
+    assert.ok(!/Borrador|Comprobar|Revisar|Punto de vista|Marcar como publicada|Programada|Aprobada/.test(chrome), `the notes carry no chrome of a part: ${chrome}`);
     assert.equal(snapshotDiff(before, authorFiles(space)), '', 'opening the notes writes nothing');
   });
 });

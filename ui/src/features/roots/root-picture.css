@@ -1,0 +1,153 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+.pic {
+  position: relative;
+  display: inline-flex;
+  border-radius: 50%;
+}
+
+.pic-button {
+  position: relative;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* The picture takes the size of Notion's page icon; with none, the initials keep their own size. */
+.pic-image {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--vv-moss-tint);
+  box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.08);
+}
+
+.pic-image .vv-ini {
+  width: 100%;
+  height: 100%;
+  font-size: 28px;
+}
+
+.pic-cue {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 50%;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vv-paper);
+}
+
+.pic:not(.with-picture) .pic-cue {
+  align-items: center;
+  background: rgba(var(--vv-ink-rgb), 0.45);
+}
+
+.with-picture .pic-cue span {
+  width: 100%;
+  padding: 6px 0 8px;
+  text-align: center;
+  background: linear-gradient(transparent, rgba(var(--vv-ink-rgb), 0.62));
+}
+
+.pic-cue ki-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.pic:hover .pic-cue, .pic:focus-within .pic-cue, .pic.over .pic-cue {
+  opacity: 1;
+}
+
+.pic.over .pic-button {
+  outline: 2px dashed var(--vv-moss);
+  outline-offset: 3px;
+}
+
+/* «Quitar imagen» shows itself with the picture's «Cambiar imagen» when the picture is pointed at. */
+.pic-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--vv-raised);
+  color: var(--vv-ink-2);
+  box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.14);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.pic-remove ki-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.pic:hover .pic-remove, .pic:focus-within .pic-remove {
+  opacity: 1;
+}
+
+.pic-button:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 3px;
+}
+
+.avatar-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.pick {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+ki-dialog {
+  --ki-dialog-min-width: 440px;
+  --ki-dialog-max-width: 440px;
+  --ki-dialog-radius: 18px;
+  --ki-dialog-bg: var(--vv-raised);
+  --ki-dialog-bg-image: none;
+  --ki-dialog-border: none;
+  --ki-dialog-shadow: 0 24px 64px -16px rgba(var(--vv-shadow-rgb), 0.4);
+  --ki-dialog-backdrop-bg: var(--vv-veil);
+  --ki-dialog-backdrop-filter: none;
+  --ki-dialog-divider-width: 0;
+  --ki-dialog-heading-font-family: var(--vv-font-prose);
+  --ki-dialog-heading-font-size: 20px;
+  --ki-dialog-heading-line-height: 28px;
+  --ki-dialog-heading-font-weight: 500;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.content p {
+  margin: 0;
+}

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { KiBadge } from '@kimen/angular';
+import { MediaImage } from '../../shared/media-image';
 import { es, fill } from '../../copy/es';
 import { ChatStore } from '../../state/chat.store';
 import { WorkStore } from '../../state/work.store';
@@ -8,7 +9,7 @@ import { MentionController } from './mention-controller';
 @Component({
   selector: 'vv-mention-overlay',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge],
+  imports: [KiBadge, MediaImage],
   templateUrl: './mention-overlay.html',
   styleUrl: './mention-overlay.css',
 })
@@ -20,7 +21,12 @@ export class MentionOverlay {
   protected readonly previewLabel = computed(() => fill(this.copy.preview, { name: this.preview()?.name ?? '' }));
   protected readonly preview = computed(() => this.mentions.candidates()[0]?.root);
   protected readonly latest = computed(() => this.mentions.report()?.rows[0]);
-  protected readonly latestLabel = computed(() => fill(this.copy.latest, { location: this.latest()?.location ?? '' }));
+  /** The part named as everywhere else («18 · Anya (III)»), by its short name in the tree. */
+  private readonly where = computed(() => {
+    const row = this.latest();
+    return row ? (this.work.work()?.nodes.find((node) => node.id === row.branchId)?.short ?? row.location) : '';
+  });
+  protected readonly latestLabel = computed(() => fill(this.copy.latest, { location: this.where() }));
   protected readonly badge = computed(() => {
     const status = this.preview()?.status;
     if (status === 'stable') return es.roots.firm;

@@ -53,5 +53,9 @@ objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["A
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSOpenPanel", "NSSavePanel", "NSWindow", "NSPasteboard", "NSPasteboardItem", "NSSpellChecker", "block2", "std"] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSData", "NSDictionary", "NSOrthography", "NSString", "NSURL", "NSTextCheckingResult", "std"] }
 
+# The media scheme's tests make a space to answer from.
+[dev-dependencies]
+tempfile = "3"
+
 [features]
 e2e-webdriver = ["dep:tauri-plugin-wdio-webdriver", "vivarium-engine/e2e-webdriver"]

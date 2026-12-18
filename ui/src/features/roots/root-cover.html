@@ -1,0 +1,10 @@
+@if (cover(); as path) {
+  <figure class="cover" [class.over]="over()" (dragover)="hover($event)" (dragleave)="over.set(false)" (drop)="drop($event)">
+    <vv-media-image class="cover-image" [owner]="rootId()" [path]="path" [alt]="label()" />
+    <figcaption class="cover-actions">
+      <ki-button variant="secondary" size="xs" (click)="picker.click()">{{ copy.changeCover }}</ki-button>
+      <ki-button variant="secondary" size="xs" (click)="remove()">{{ copy.removeCover }}</ki-button>
+    </figcaption>
+    <input #picker type="file" class="pick" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml" (change)="picked($event)" />
+  </figure>
+}

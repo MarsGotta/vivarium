@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, inject, signal } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { DeletedFile } from '../../engine/bindings';
@@ -16,8 +16,20 @@ import { WorkStore } from '../../state/work.store';
 export class DeletedFiles {
   protected readonly store = inject(WorkStore);
   protected readonly copy = es.branchDeleted;
-  protected readonly open = signal(false);
+  protected readonly open = this.store.deletedOpen;
   protected readonly problem = signal<'taken' | 'failed' | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private wasOpen = false;
+
+  constructor() {
+    // Whatever opens the group (its own heading, «Ver Borrados»), the lateral scrolls until the heading and its rows stand whole above the foot.
+    afterRenderEffect(() => {
+      const open = this.open();
+      this.store.deleted();
+      if (open && !this.wasOpen) this.host.nativeElement.querySelector('.deleted')?.scrollIntoView({ block: 'nearest' });
+      this.wasOpen = open;
+    });
+  }
 
   protected recover(file: DeletedFile): void {
     this.problem.set(null);
@@ -25,10 +37,6 @@ export class DeletedFiles {
   }
 
   /** The name wraps at «›», never inside «Parte (IV)». */
-  protected shown(file: DeletedFile): string {
-    return file.name.split(' › ').map((place) => place.replace(/ /g, '\u00a0')).join(' › ');
-  }
-
   protected recoverLabel(file: DeletedFile): string {
     return fill(this.copy.restoreOne, { label: file.name });
   }

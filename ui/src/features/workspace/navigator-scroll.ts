@@ -23,6 +23,20 @@ function mark(nav: HTMLElement, list: HTMLElement): void {
 const ROWS = '.vv-row:not([data-stuck]), .root-row, .root-more, .vv-group-h:not([data-stuck]), .vv-side-h:not([data-stuck])';
 
 /**
+ * A row half under the headings comes out whole by moving the list up, unless that would push the row that stands whole at the foot
+ * (the one just scrolled to) out of sight: then the list moves the other way, as far as it can, and the half row goes under the headings.
+ */
+function comeOutOfHeadings(list: HTMLElement, at: { line: number; foot: number; under: DOMRect; rows: readonly DOMRect[] }): void {
+  const up = Math.ceil(at.line - at.under.top);
+  const room = list.scrollHeight - list.clientHeight - list.scrollTop;
+  const down = Math.ceil(at.under.bottom - at.line);
+  const footRow = at.rows.some((box) => box.top < at.foot && box.bottom <= at.foot + 0.5 && box.bottom + up > at.foot + 0.5);
+  // At the very end of the list neither way fits both rows: the one at the foot, the one asked for, stays whole.
+  if (footRow) list.scrollTop += Math.min(down, room);
+  else list.scrollTop -= up;
+}
+
+/**
  * Once the list rests, a row left half under the headings that stay on top comes out whole (PropEstados: «Ninguna fila se
  * corta bajo otra»), wherever the scrolling stopped, even at the very end of the list, where no row lines up by itself.
  */
@@ -34,7 +48,7 @@ function settle(list: HTMLElement): void {
   const under = rows.find((box) => box.top < line - 0.5 && box.bottom > line + 0.5);
   // A sliver of a row at the foot reads as a stray line (T10): the list rests a few points up so it goes out of sight.
   const sliver = rows.find((box) => box.top < foot && box.bottom > foot && foot - box.top < SLIVER);
-  if (under) list.scrollTop -= Math.ceil(line - under.top);
+  if (under) comeOutOfHeadings(list, { line, foot, under, rows });
   else if (sliver) list.scrollTop -= Math.ceil(foot - sliver.top);
   else if (stuck.length === 0) clearTopEdge(list, rows);
 }

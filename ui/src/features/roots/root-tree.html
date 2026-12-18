@@ -50,7 +50,7 @@
         <ki-icon name="grip-vertical" />
       </span>
     }
-    <ki-icon [name]="icon" aria-hidden="true" />
+    <vv-media-image class="row-picture" bare [owner]="root.id" [path]="root.picture" aria-hidden="true"><ki-icon [name]="icon" aria-hidden="true" /></vv-media-image>
     <vv-fit-label class="root-row-name" [class.obsolete]="root.deprecated" [text]="root.name" />
     @if (root.malformed) {
       <ki-icon class="root-mark" name="triangle-alert" aria-hidden="true" />

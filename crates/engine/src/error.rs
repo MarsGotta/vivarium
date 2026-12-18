@@ -32,6 +32,18 @@ pub enum EngineError {
     /// A file could not be read or created.
     #[error("input/output error: {0}")]
     Io(String),
+    /// A picture in HEIC, which the author can export as JPEG.
+    #[error("HEIC pictures are not shown")]
+    MediaHeic,
+    /// A file in a format that is not shown.
+    #[error("the file is not a picture, sound or film that is shown")]
+    MediaUnsupported,
+    /// A file over 50 MB.
+    #[error("the file is over 50 MB")]
+    MediaTooBig,
+    /// Branches hold prose only.
+    #[error("branches hold prose only")]
+    MediaInBranch,
 }
 
 impl EngineError {
@@ -48,8 +60,24 @@ impl EngineError {
             EngineError::SaveFailed(why) => (ErrorCode::SaveFailed, Some(why.clone())),
             EngineError::Invalid(why) => (ErrorCode::Invalid, Some(why.clone())),
             EngineError::Io(why) => (ErrorCode::Io, Some(why.clone())),
+            EngineError::MediaHeic
+            | EngineError::MediaUnsupported
+            | EngineError::MediaTooBig
+            | EngineError::MediaInBranch => (self.media_code(), None),
         };
         ApiError { code, detail }
+    }
+}
+
+impl EngineError {
+    /// The code of a refusal of a media file.
+    fn media_code(&self) -> ErrorCode {
+        match self {
+            EngineError::MediaHeic => ErrorCode::MediaHeic,
+            EngineError::MediaTooBig => ErrorCode::MediaTooBig,
+            EngineError::MediaInBranch => ErrorCode::MediaInBranch,
+            _ => ErrorCode::MediaUnsupported,
+        }
     }
 }
 

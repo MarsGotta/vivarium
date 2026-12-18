@@ -38,6 +38,7 @@ area! {
     codex_setup,
     show_root_in_main,
     show_place_in_main,
+    show_main_window,
     export_voice_skill,
     rebuild_index,
     resolve_alias,
@@ -311,6 +312,20 @@ fn show_place_in_main(
         serde_json::json!({ "workId": work_id, "kind": kind, "id": id }),
     )
     .map_err(io)
+}
+
+/// Brings the main window to the front: the Settings window asked it to do something the author wants to see there.
+#[tauri::command]
+fn show_main_window(app: tauri::AppHandle) -> Reply<()> {
+    use tauri::Manager;
+
+    match app.get_webview_window("main") {
+        Some(window) => window.set_focus().map_err(|error| ApiError {
+            code: ErrorCode::Io,
+            detail: Some(error.to_string()),
+        }),
+        None => Ok(()),
+    }
 }
 
 /// Asks the author where to save her voice as a skill and writes it there. `None` when she closed

@@ -1,9 +1,12 @@
 import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import type { ProseEditor } from '../editor/prose-editor';
-import type { Block, NewRelation, RootContext, RootProposals, RootEdits, RootFill, RootRecordEdit, RootSummary, RootType, RootValue, RootView } from '../engine/bindings';
+import { es } from '../copy/es';
+import { mediaCopy, mediaRefusal } from '../copy/media';
+import type { Block, NewRelation, RootContext, RootMediaEdit, RootProposals, RootEdits, RootFill, RootRecordEdit, RootSummary, RootType, RootValue, RootView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
+import { kindOfName } from '../rules/root-media';
 import { reorderSiblings } from '../rules/roots';
 
 export interface RootRecordTarget {
@@ -101,6 +104,8 @@ export class RootStore {
   readonly kitName = signal('');
   readonly issue = signal<'open' | 'create' | 'conflict' | 'save' | 'move' | null>(null);
   readonly unsaved = signal(false);
+  /** Why a picture or a file was not added, in one calm line; none while all goes well. */
+  readonly mediaNotice = signal<string | null>(null);
   readonly displayedAliases = computed(() => [...new Set([...(this.view()?.summary.aliases ?? []), ...this.aliases()])]);
 
   setWork(id: string | null, kit = ''): void {
@@ -131,6 +136,7 @@ export class RootStore {
     this.notebookOpen.set(false);
     this.notebookEntry.set(null);
     this.notebookSection.set(null);
+    this.mediaNotice.set(null);
   }
 
   /** Shows the Cuaderno in place of the editor, with one entry opened when the author came from it and one section of it. */
@@ -281,6 +287,67 @@ export class RootStore {
     } catch {
       this.issue.set('save');
       return false;
+    }
+  }
+
+  /** Copies a file in beside the open root and returns its link, or says why it was not added. */
+  private async copyIn(file: File): Promise<string | null> {
+    const workId = this.workId();
+    const view = this.view();
+    if (!workId || !view) return null;
+    try {
+      return await this.engine.importMedia(workId, view.summary.id, file.name, new Uint8Array(await file.arrayBuffer()));
+    } catch (error) {
+      this.mediaNotice.set((error instanceof EngineError && mediaRefusal(error.code)) || mediaCopy.media.failed);
+      return null;
+    }
+  }
+
+  /** The open root, once what she wrote is saved, when it is the one a change was begun on (or any, when none is named). */
+  private async settledRoot(rootId?: string): Promise<RootView | null> {
+    if (!this.view() || this.busy() || !(await this.flush())) return null;
+    const view = this.view();
+    // The author may have gone to another root while a file was being copied in: the change is for the root it was begun on.
+    return view && (rootId === undefined || view.summary.id === rootId) ? view : null;
+  }
+
+  /** Changes the open root's picture, cover or gallery, over the text the author sees (what she wrote is saved first). */
+  async editMedia(edit: RootMediaEdit, rootId?: string): Promise<boolean> {
+    const workId = this.workId();
+    const view = workId ? await this.settledRoot(rootId) : null;
+    if (!workId || !view) return false;
+    try {
+      const saved = await this.engine.editRootMedia(workId, view.summary.id, view.revision, edit);
+      this.view.set(saved);
+      this.updateCatalogue(saved.summary);
+      this.mediaNotice.set(null);
+      return true;
+    } catch (error) {
+      const conflict = error instanceof EngineError && error.code === 'externalEditConflict';
+      this.mediaNotice.set(conflict ? es.rootMedia.conflict : es.rootMedia.failed);
+      return false;
+    }
+  }
+
+  /** Takes a file the author dropped or chose as the root's picture (`picture`) or cover (`cover`). */
+  async takeImage(file: File, as: 'picture' | 'cover'): Promise<void> {
+    // A name Vivarium does not know goes to the engine, which says why (HEIC, a format it does not show); a sound or a film is not a picture.
+    const kind = kindOfName(file.name);
+    if (kind !== null && kind !== 'image') {
+      this.mediaNotice.set(es.rootMedia.onlyImages);
+      return;
+    }
+    const rootId = this.view()?.summary.id;
+    const link = await this.copyIn(file);
+    if (link) await this.editMedia(as === 'picture' ? { kind: 'setPicture', file: link } : { kind: 'setCover', file: link }, rootId);
+  }
+
+  /** Adds each file the author dropped or chose to the end of the gallery, in the order they came. */
+  async addToGallery(files: readonly File[]): Promise<void> {
+    const rootId = this.view()?.summary.id;
+    for (const file of files) {
+      const link = await this.copyIn(file);
+      if (!link || !(await this.editMedia({ kind: 'addMedia', file: link, caption: '' }, rootId))) return;
     }
   }
 

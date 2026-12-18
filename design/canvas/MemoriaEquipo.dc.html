@@ -18,7 +18,7 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}
 .st-cell{display:flex;flex-direction:column;gap:10px}
 .st-frame{position:relative;background:var(--vv-window);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:760px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:20px}
-.st-settings{background:var(--vv-paper);padding:24px 28px;height:auto;min-height:420px;gap:14px}
+.st-settings{--vv-text-sm:13px;background:var(--vv-paper);padding:24px 28px;height:auto;min-height:420px;gap:14px}
 .st-h{margin:0;font-size:22px;line-height:28px;font-weight:600}
 .mp{width:340px;max-width:100%;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border:1px solid var(--vv-line);border-radius:8px;background:var(--vv-window);overflow:hidden;font-size:var(--vv-text-ui);line-height:var(--vv-s5)}
 .mp-bar{display:flex;align-items:center;gap:var(--vv-s2);padding:var(--vv-s2) var(--vv-s3)}
@@ -36,11 +36,11 @@ a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
 .mp-settings{max-width:760px}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1900px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 2500px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Fase 1 · capa del equipo</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Memoria del equipo</h1>
-    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Se abre desde el botón del cerebro en la cabecera del chat, y desde Ajustes. Enseña lo que el equipo recibe antes de cada mensaje, con su tamaño frente al límite y de dónde viene, y deja escribir esos textos y borrar recuerdos. Nunca cuenta, mide ni presiona.</p>
+    <p style="margin: 0; font-size: 14px; color: var(--vv-ink-2);">Se abre desde el botón del cerebro en la cabecera del chat, y desde Ajustes. Desde Ajustes, «Preparar el equipo» lo hace la ventana de la obra abierta: si no hay ninguna, lo dice con calma. Enseña lo que el equipo recibe antes de cada mensaje, con su tamaño frente al límite y de dónde viene, y deja escribir esos textos y borrar recuerdos. Nunca cuenta, mide ni presiona.</p>
   </div>
   <div class="st-grid">
     <div class="st-cell"><p class="vv-eyebrow">Desde el chat · lo que recibe el equipo y lo que se envió</p><div class="st-frame">
@@ -90,10 +90,23 @@ Cerrar las escenas con un gesto, no con una idea.</pre>
       <div class="mp"><div class="mp-bar"><ki-button variant="quaternary" size="sm"><ki-icon slot="start" name="arrow-left"></ki-icon>Volver al chat</ki-button><h2 class="mp-title">Memoria del equipo</h2></div><div class="mp-body"><p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p><ki-alert tone="warning">.vivarium/agent/settings.json (Tu espacio) no se puede usar tal como está, así que el equipo sigue con los valores de serie. No se ha tocado el archivo.</ki-alert><div class="mp-sec"><h3 class="vv-eyebrow">Lo que recibe el equipo</h3><div class="mp-piece"><div class="mp-about"><span class="mp-name">Identidad del equipo</span><span class="vv-meta">Vivarium · 738 de 2500 caracteres</span></div><ki-button variant="quaternary" size="xs">Escribir</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre ti</span><span class="vv-meta">Tu espacio · Sin escribir</span></div><ki-button variant="quaternary" size="xs">Escribir</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre esta obra</span><span class="vv-meta">Esta obra · Sin escribir</span></div><ki-button variant="quaternary" size="xs">Escribir</ki-button></div></div><div class="mp-sec"><h3 class="vv-eyebrow">Lo que se envió en el último mensaje</h3><p class="vv-meta" style="margin: 0;">Todavía no has enviado ningún mensaje en esta obra.</p></div><div class="mp-sec"><h3 class="vv-eyebrow">Recuerdos</h3><span class="vv-meta">Acuerdos y preferencias que guardas. Solo tú los borras.</span><p class="vv-meta" style="margin: 0;">Todavía no hay recuerdos guardados.</p></div></div></div>
     </div></div>
 
+        <div class="st-cell"><p class="vv-eyebrow">Ajustes · Preparar el equipo · avisando a la ventana de la obra</p><div class="st-frame st-settings" style="min-height: 0;">
+      <div class="mp-body mp-settings" style="padding: 0; gap: var(--vv-s5); overflow: visible;"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Por revisar</span><span class="vv-meta">No hay nada por revisar.</span></div></div><div class="mp-sec"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Preparar el equipo</span><span class="vv-meta">Avisando a tu obra…</span></div><ki-progress indeterminate shape="circular" size="sm" label="Preparando el equipo"></ki-progress></div><p class="vv-meta" style="margin: 0;">El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabajas contigo.</p></div></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Ajustes · Preparar el equipo · ya empezó en la obra</p><div class="st-frame st-settings" style="min-height: 0;">
+      <div class="mp-body mp-settings" style="padding: 0; gap: var(--vv-s5); overflow: visible;"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Por revisar</span><span class="vv-meta">No hay nada por revisar.</span></div></div><div class="mp-sec"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Preparar el equipo</span></div><ki-button variant="secondary" size="xs">Preparar el equipo</ki-button></div><p class="vv-meta" role="status" style="margin: 0;">El equipo se está preparando en la ventana de tu obra. Lo que proponga te espera en «Por revisar».</p><p class="vv-meta" style="margin: 0;">El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabajas contigo.</p></div></div>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Ajustes · Preparar el equipo · sin obra abierta, dicho con calma</p><div class="st-frame st-settings" style="min-height: 0;">
+      <div class="mp-body mp-settings" style="padding: 0; gap: var(--vv-s5); overflow: visible;"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Por revisar</span><span class="vv-meta">No hay nada por revisar.</span></div></div><div class="mp-sec"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Preparar el equipo</span></div><ki-button variant="secondary" size="xs">Preparar el equipo</ki-button></div><p class="vv-meta" role="status" style="margin: 0;">Abre antes una obra y una de sus partes: el equipo se prepara allí, en su chat.</p><p class="vv-meta" style="margin: 0;">El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabajas contigo.</p></div></div>
+    </div></div>
+
     <div class="st-cell" style="grid-column: 1 / -1;"><p class="vv-eyebrow">Ajustes · Memoria del equipo (sin obra abierta: solo la capa del espacio)</p><div class="st-frame st-settings">
       <h2 class="st-h">Memoria del equipo</h2>
       <div class="mp-body mp-settings" style="padding: 0; gap: var(--vv-s5); overflow: visible;">
         <p style="margin: 0;">Esto es lo que el equipo recibe antes de cada mensaje, en todas tus obras. Son archivos tuyos, en tu carpeta: puedes leerlos y cambiarlos aquí o con cualquier editor.</p>
+        <div class="mp-piece"><div class="mp-about"><span class="mp-name">Por revisar</span><span class="vv-meta">No hay nada por revisar.</span></div></div><div class="mp-sec"><div class="mp-piece"><div class="mp-about"><span class="mp-name">Preparar el equipo</span></div><ki-button variant="secondary" size="xs">Preparar el equipo</ki-button></div><p class="vv-meta" style="margin: 0;">El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabajas contigo.</p></div>
         <div class="mp-sec"><h3 class="vv-eyebrow">Lo que recibe el equipo</h3><div class="mp-piece"><div class="mp-about"><span class="mp-name">Identidad del equipo</span><span class="vv-meta">Tu espacio · 738 de 2500 caracteres</span></div><ki-button variant="quaternary" size="xs">Editar</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Sobre ti</span><span class="vv-meta">Tu espacio · 240 de 2500 caracteres</span></div><ki-button variant="quaternary" size="xs">Editar</ki-button></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Recuerdos de tu espacio</span><span class="vv-meta">Tu espacio · 48 de 2500 caracteres</span></div></div><div class="mp-piece"><div class="mp-about"><span class="mp-name">Tus skills</span><span class="vv-meta">Tu espacio · 612 de 1500 caracteres</span></div></div></div>
         <div class="mp-sec"><h3 class="vv-eyebrow">Recuerdos</h3><span class="vv-meta">Acuerdos y preferencias que guardas. Solo tú los borras.</span><div class="mp-piece"><div class="mp-about"><span class="mp-name">Cierre con gesto</span><span class="vv-meta">Tu espacio · Acuerdo</span></div><ki-button variant="quaternary" size="xs">Abrir</ki-button></div></div>
       </div>
@@ -102,7 +115,7 @@ Cerrar las escenas con un gesto, no con una idea.</pre>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2500}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

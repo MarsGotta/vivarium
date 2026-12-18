@@ -1,0 +1,44 @@
+<div class="pic" [class.with-picture]="picture()" [class.over]="over()" (dragover)="hover($event)" (dragleave)="over.set(false)" (drop)="drop($event)">
+  <button type="button" id="root-picture" class="pic-button" aria-haspopup="menu" [attr.aria-label]="label()"
+    [attr.title]="picture() ? null : copy.placeholderTip">
+    @if (picture(); as path) {
+      <vv-media-image class="pic-image" [owner]="rootId()" [path]="path" [alt]="alt()">
+        <span class="vv-ini" data-size="lg" aria-hidden="true"><span>{{ initials() }}</span></span>
+      </vv-media-image>
+    } @else {
+      <span class="vv-ini" data-size="lg" aria-hidden="true">@if (icon()) {<ki-icon class="avatar-icon" [name]="icon() ?? ''" />} @else {<span>{{ initials() }}</span>}</span>
+    }
+    <span class="pic-cue" aria-hidden="true">@if (picture()) {<span>{{ copy.changePicture }}</span>} @else {<ki-icon name="image-plus" />}</span>
+  </button>
+  @if (picture()) {
+    <button type="button" class="pic-remove" [attr.aria-label]="copy.removePicture" [attr.title]="copy.removePicture" (click)="removePicture()">
+      <ki-icon name="x" />
+    </button>
+  }
+  <ki-menu anchor="root-picture" [label]="copy.pictureMenu" (ki-select)="chose($event)">
+    <ki-menu-item value="picture"><ki-icon slot="start" name="image-plus" />{{ picture() ? copy.changePicture : copy.addPicture }}</ki-menu-item>
+    @if (picture()) {
+      <ki-menu-item value="describe"><ki-icon slot="start" name="pen-line" />{{ copy.describePicture }}</ki-menu-item>
+      <ki-menu-item value="remove"><ki-icon slot="start" name="x" />{{ copy.removePicture }}</ki-menu-item>
+    }
+    <ki-menu-item value="gallery"><ki-icon slot="start" name="plus" />{{ copy.addToGallery }}</ki-menu-item>
+    <ki-divider />
+    <ki-menu-item value="cover"><ki-icon slot="start" name="image" />{{ cover() ? copy.changeCover : copy.addCover }}</ki-menu-item>
+    @if (cover()) {
+      <ki-menu-item value="removeCover"><ki-icon slot="start" name="x" />{{ copy.removeCover }}</ki-menu-item>
+    }
+  </ki-menu>
+  <input #pictureFile data-pick="picture" type="file" class="pick" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml" (change)="picked($event, 'picture')" />
+  <input #galleryFile data-pick="gallery" type="file" multiple class="pick" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,audio/mp4,audio/mpeg,audio/wav,audio/aac,audio/ogg,video/mp4,video/quicktime,video/webm,.m4a,.m4v,.mov" (change)="pickedMany($event)" />
+  <input #coverFile data-pick="cover" type="file" class="pick" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml" (change)="picked($event, 'cover')" />
+</div>
+@if (describing()) {
+  <ki-dialog open [heading]="describeTitle()" (ki-close)="describing.set(false)">
+    <div class="content">
+      <p class="vv-meta">{{ copy.describeHelp }}</p>
+      <ki-input size="sm" [attr.label]="copy.describeLabel" [label]="copy.describeLabel" [value]="words()" (input)="typed($event)" (keydown.enter)="saveWords()" />
+    </div>
+    <ki-button slot="footer" variant="quaternary" size="sm" (click)="describing.set(false)">{{ copy.cancel }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" (click)="saveWords()">{{ copy.describeSave }}</ki-button>
+  </ki-dialog>
+}

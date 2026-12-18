@@ -74,6 +74,7 @@ fn lines(blocks: &[Block]) -> Vec<String> {
         .map(|block| match block {
             Block::Paragraph { runs, .. } => runs.iter().map(|run| run.text.as_str()).collect(),
             Block::Rich { .. } => "<rich>".to_owned(),
+            Block::Media { text, .. } => text.clone(),
             Block::Fixed { text, .. } => text.clone(),
         })
         .collect()

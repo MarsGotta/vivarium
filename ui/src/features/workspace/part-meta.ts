@@ -33,7 +33,7 @@ import { PublicationState } from './publication-state';
     } @else if (reading(); as line) {
       <span class="vv-meta">{{ line }}</span>
     }
-    @if (!document()) {
+    @if (!document() && !note()) {
       <vv-point-of-view [hidden]="chipsHidden() || published() !== null" />
       <vv-planned-date [hidden]="publishHidden()" />
       <vv-publication-state [hidden]="publishHidden()" />
@@ -71,6 +71,8 @@ import { PublicationState } from './publication-state';
 export class PartMeta {
   /** The document of the work that is open, when it is one: it has a line of its own and none of a part's chips. */
   readonly document = input<DocumentKind | null>(null);
+  /** Whether it is an episode's notes: no state, point of view, due day or publication of a part. */
+  readonly note = input(false);
   /** When the open document last changed, in seconds. */
   readonly modified = input(0);
   readonly badge = input<string | null>(null);
