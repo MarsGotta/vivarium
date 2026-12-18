@@ -43,12 +43,13 @@ pub(super) fn make(
         Some(before.clone()),
         before,
     )?;
-    move_metadata(
+    let pictures = move_metadata(
         &work,
         &[(node.id.clone(), to_id.clone())],
         &mut locations,
         &mut changes,
     )?;
     store.reorder(&work, &changes).map_err(refused)?;
+    crate::store::assets::clear_emptied(work_path, &pictures);
     Ok((to_id, work_path.join(folder)))
 }

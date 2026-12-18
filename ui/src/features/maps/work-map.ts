@@ -167,7 +167,13 @@ export class WorkMap {
     const lines = linesOf(view, this.filters(), this.suggestions(), root.node.root.id);
     return { ...layout, edges: [...layout.edges, ...focusEdges(layout, lines)] };
   });
-  protected readonly chosenEdge = computed(() => this.layout()?.edges.find((placed) => edgeKey(placed.edge) === this.edgeKeyChosen()));
+  /** The line chosen when it is not one the view draws (a link of a card in «Todo» or «Un capítulo»): the panel still opens on it. */
+  private readonly chosenElsewhere = signal<PlacedEdge | null>(null);
+  protected readonly chosenEdge = computed(() => {
+    const key = this.edgeKeyChosen();
+    const elsewhere = this.chosenElsewhere();
+    return this.layout()?.edges.find((placed) => edgeKey(placed.edge) === key) ?? (elsewhere && edgeKey(elsewhere.edge) === key ? elsewhere : undefined);
+  });
   protected readonly roots = computed(() => (this.view()?.nodes ?? []).map(({ root }) => root));
   protected readonly centre = computed(() => this.roots().find((root) => root.id === this.centreId()) ?? null);
   /** What «Alrededor de» draws, in a sentence: «Alrededor de Nora: 5 personas, 2 lugares y 1 secreto. «Todo» las dibuja todas.» */
@@ -319,6 +325,7 @@ export class WorkMap {
   protected chooseEdge(placed: PlacedEdge): void {
     this.linking.set(null);
     this.moreRing.set(null);
+    this.chosenElsewhere.set(placed);
     this.edgeKeyChosen.set(edgeKey(placed.edge));
   }
 
@@ -474,24 +481,48 @@ export class WorkMap {
    * is the whole map's, never its first block's alone, so that a map that fits at a legible size opens whole (fix pass T2).
    */
   private fit(): void {
-    const root = this.host.nativeElement;
-    const map = root.querySelector<HTMLElement>('.map');
-    const graph = root.querySelector<HTMLElement>('.graph');
-    const nodes = [...(graph?.querySelectorAll<HTMLElement>('.vv-node') ?? [])];
-    if (!map || !graph || !nodes.length) {
+    const measured = this.measure();
+    if (!measured) {
       this.camera.set(ORIGIN);
       return;
     }
-    const frame = map.getBoundingClientRect();
-    const panels = [...root.querySelectorAll('.legend, .zoom')].map((panel) => panel.getBoundingClientRect());
-    const room = roomOf(frame, panels);
-    const whole = withLines(boundsOf(nodes), [...(graph.querySelectorAll<SVGPathElement>('svg path[data-from]'))]);
-    const crowded = this.mode() !== 'around' && Math.min(room.width / whole.width, room.height / whole.height) < FIT_MIN;
-    const half = { width: graph.offsetWidth / 2, height: graph.offsetHeight / 2 };
+    const { nodes, whole, room, frame, half, crowded } = measured;
     this.extent = { box: whole, room, frame: { width: frame.width, height: frame.height }, half };
     // A crowded map opens on its roots (the lines that bend far out are reached by moving it), so that none is cut at the sides.
     this.camera.set(cameraFor(crowded ? boundsOf(nodes) : whole, frame, room, { half, crowded }));
   }
+
+  /** What the drawing takes now and the room it has, or none when nothing is drawn. */
+  private measure() {
+    const root = this.host.nativeElement;
+    const map = root.querySelector<HTMLElement>('.map');
+    const graph = root.querySelector<HTMLElement>('.graph');
+    const nodes = [...(graph?.querySelectorAll<HTMLElement>('.vv-node') ?? [])];
+    if (!map || !graph || !nodes.length) return null;
+    const frame = map.getBoundingClientRect();
+    const panels = [...root.querySelectorAll('.legend, .zoom')].map((panel) => panel.getBoundingClientRect());
+    const room = roomOf(frame, panels);
+    const whole = withLines(boundsOf(nodes), [...graph.querySelectorAll<SVGPathElement>('svg path[data-from]')]);
+    const crowded = this.mode() !== 'around' && Math.min(room.width / whole.width, room.height / whole.height) < FIT_MIN;
+    const half = { width: graph.offsetWidth / 2, height: graph.offsetHeight / 2 };
+    return { nodes, whole, room, frame, half, crowded };
+  }
+
+  /**
+   * The part the camera may reach follows the drawing, not only the last fit: a type switched on, a root or a line added makes it larger
+   * (or smaller), and the camera stays where it is. A map with nothing drawn keeps none.
+   */
+  private readonly reaching = afterRenderEffect(() => {
+    this.layout();
+    this.drawn();
+    const measured = this.measure();
+    if (!measured) {
+      this.extent = null;
+      return;
+    }
+    const { whole, room, frame, half } = measured;
+    this.extent = { box: whole, room, frame: { width: frame.width, height: frame.height }, half };
+  });
 
   /** What the camera was last fitted to, so that moving it never takes the drawing out of reach. */
   private extent: { box: Bounds; room: Room; frame: { width: number; height: number }; half: { width: number; height: number } } | null = null;

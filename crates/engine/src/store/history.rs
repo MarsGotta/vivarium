@@ -135,6 +135,11 @@ pub(crate) struct Removed {
 /// The files under `folder` that a version removed and the newest version does not hold, newest
 /// removal first and each path once. A move is not a removal, and a file that a later version brought
 /// back is not listed. None when the space is no git repository or git refused.
+///
+/// Git calls a file moved when another one in the same version holds enough of its bytes. That is a
+/// move for the author when the file keeps its name (it went to another folder, whatever was edited
+/// in it) or when half of it or more is there under another name (a rename); a file that only shares
+/// a smaller part of its bytes with another one that has another name was deleted, and is listed.
 pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
     let held = Git::new(root).read(&["ls-tree", "-r", "--name-only", "-z", "HEAD"], &[folder])?;
     let held = String::from_utf8_lossy(&held);
@@ -143,10 +148,8 @@ pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
         &[
             "log",
             "--no-show-signature",
-            "--diff-filter=D",
-            // A part moved and rewritten a good deal in one version is still a move.
             "-M30%",
-            "--name-only",
+            "--name-status",
             "-z",
             "--format=%x01%H%x00%ct",
         ],
@@ -156,7 +159,7 @@ pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
     let mut found: Vec<Removed> = Vec::new();
     for record in listing.split('\u{1}').skip(1) {
         let mut fields = record.splitn(3, '\0');
-        let (Some(version), Some(committed), Some(files)) =
+        let (Some(version), Some(committed), Some(changes)) =
             (fields.next(), fields.next(), fields.next())
         else {
             continue;
@@ -164,11 +167,7 @@ pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
         let Ok(committed) = committed.parse::<u32>() else {
             continue;
         };
-        for path in files
-            .split('\0')
-            .map(str::trim)
-            .filter(|file| !file.is_empty())
-        {
+        for path in removed_paths(changes) {
             if !held.contains(path) && found.iter().all(|seen| seen.path != path) {
                 found.push(Removed {
                     path: path.to_owned(),
@@ -180,6 +179,36 @@ pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
     }
     Some(found)
 }
+
+/// The paths a version's `--name-status -z` listing says went: the deleted ones, and the old path of a
+/// rename that is not a move for the author (see [`removed_under`]).
+fn removed_paths(changes: &str) -> Vec<&str> {
+    let mut tokens = changes.split('\0').map(str::trim_start).peekable();
+    let mut gone = Vec::new();
+    while let Some(status) = tokens.next() {
+        match status.chars().next() {
+            Some('D') => gone.extend(tokens.next().filter(|path| !path.is_empty())),
+            Some('R' | 'C') => {
+                let (Some(old), Some(new)) = (tokens.next(), tokens.next()) else {
+                    break;
+                };
+                let score: u32 = status[1..].parse().unwrap_or(0);
+                let name = |path: &str| path.rsplit('/').next().map(str::to_owned);
+                if status.starts_with('R') && score < RENAME && name(old) != name(new) {
+                    gone.push(old);
+                }
+            }
+            Some(_) => {
+                tokens.next();
+            }
+            None => {}
+        }
+    }
+    gone
+}
+
+/// How much of a file has to be in another one with another name for that to be the same file renamed.
+const RENAME: u32 = 50;
 
 /// The file as the version before its removal saved it.
 pub(crate) fn before_removal(root: &Path, removed: &Removed) -> Option<Vec<u8>> {

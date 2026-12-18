@@ -407,6 +407,26 @@ rule: boolean, };
 
 export type MediaBlockKind = "image" | "audio" | "video";
 
+export interface PartCoverView {
+/**
+ * The picture's path, relative to the part's file.
+ */
+path: string,
+/**
+ * What it shows, when the author said.
+ */
+alt: string | null, }
+
+export interface PartCoverReceipt {
+/**
+ * A token for the bytes now on disk.
+ */
+revision: string,
+/**
+ * The header image the part has now.
+ */
+cover: PartCoverView | null, }
+
 export type CommentAuthor = "ai" | "author" | "vivarium";
 
 export type CommentLabel = "norma" | "oficio" | "voz" | "continuidad" | "gusto";
@@ -733,6 +753,10 @@ publishable: boolean,
  */
 blocks: Block[],
 /**
+ * The header image above its text, when it has one: no part of the prose.
+ */
+cover: PartCoverView | null,
+/**
  * Reading time of the saved prose in minutes.
  */
 readingMinutes: number,
@@ -840,7 +864,19 @@ id: string,
 /**
  * The block's text as the editor holds it.
  */
-text: string, };
+text: string, } | { "kind": "newFixed",
+/**
+ * The copy's identifier.
+ */
+id: string,
+/**
+ * The copy's text.
+ */
+text: string, } | { "kind": "removed",
+/**
+ * The identifier of the block that goes.
+ */
+id: string, };
 
 export interface SaveReceipt {
 /**
@@ -1106,7 +1142,11 @@ readingMinutes: number,
 /**
  * The facts this part establishes that go from draft to firm with it, worded by the kit.
  */
-facts: string[], }
+facts: string[],
+/**
+ * The header image of the part, which is uploaded in Wattpad by hand: it is never in the copied text.
+ */
+cover: PartCoverView | null, }
 
 export type PublishOutcome = "marked" | "alreadyPublished";
 
@@ -1252,7 +1292,7 @@ export interface FolderPreview { path: string, folder: string, keepsVersions: bo
 
 export interface SpaceChoice { folder: string, name: string | null, versions: boolean, }
 
-export type RevealTarget = { "kind": "space" } | { "kind": "work", workId: string, } | { "kind": "branch", workId: string, branchId: string, } | { "kind": "root", workId: string, rootId: string, } | { "kind": "file", path: string, };
+export type RevealTarget = { "kind": "space" } | { "kind": "work", workId: string, } | { "kind": "branch", workId: string, branchId: string, } | { "kind": "root", workId: string, rootId: string, } | { "kind": "partCover", workId: string, branchId: string, } | { "kind": "file", path: string, };
 
 export type SystemPane = "microphone" | "spokenContent";
 
@@ -2090,7 +2130,11 @@ id: string,
 /**
  * Its name.
  */
-name: string, }
+name: string,
+/**
+ * Its picture, relative to the root file, when it has one.
+ */
+picture: string | null, }
 
 export interface TogetherPart {
 /**

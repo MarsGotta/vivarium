@@ -85,6 +85,20 @@ pub enum Edit {
         /// The block's text as the editor holds it.
         text: String,
     },
+    /// A copy of a block the editor cannot model, which the author asked for from the block's menu: it is
+    /// written as it stands, after the neighbour it is put next to.
+    NewFixed {
+        /// The copy's identifier, which no block has yet.
+        id: String,
+        /// The copy's text.
+        text: String,
+    },
+    /// A block the editor cannot model that the author asked to take away from the block's menu: it is
+    /// the only way such a block leaves the file, so an edit that merely leaves one out is still refused.
+    Removed {
+        /// The identifier of the block that goes.
+        id: String,
+    },
 }
 
 impl Edit {
@@ -93,6 +107,8 @@ impl Edit {
             Edit::Paragraph { id, .. }
             | Edit::Rich { id, .. }
             | Edit::Media { id, .. }
+            | Edit::NewFixed { id, .. }
+            | Edit::Removed { id }
             | Edit::Fixed { id, .. } => id,
         }
     }
@@ -330,7 +346,11 @@ impl Document {
         let mut blocks: Vec<Block> = Vec::new();
         let mut used = HashSet::new();
         let mut previous: Option<usize> = None;
-        for edit in edits {
+        self.take_away(edits, &mut used)?;
+        for edit in edits
+            .iter()
+            .filter(|edit| !matches!(edit, Edit::Removed { .. }))
+        {
             let origin = self.origin(edit, &used)?;
             let Some((text, kind)) = self.block_text(edit, origin)? else {
                 continue;
@@ -414,7 +434,27 @@ impl Document {
         .unwrap_or_else(fresh)
     }
 
+    /// Marks as used the blocks the author asked to take away, so that they are neither written nor missed.
+    fn take_away(&self, edits: &[Edit], used: &mut HashSet<usize>) -> Result<(), EditError> {
+        for edit in edits {
+            let Edit::Removed { id } = edit else {
+                continue;
+            };
+            let at = self
+                .blocks
+                .iter()
+                .position(|block| block.id == *id)
+                .filter(|at| !used.contains(at))
+                .ok_or_else(|| EditError::UnknownBlock(id.clone()))?;
+            used.insert(at);
+        }
+        Ok(())
+    }
+
     fn origin(&self, edit: &Edit, used: &HashSet<usize>) -> Result<Option<usize>, EditError> {
+        if matches!(edit, Edit::NewFixed { .. } | Edit::Removed { .. }) {
+            return Ok(None);
+        }
         let found = self
             .blocks
             .iter()
@@ -436,6 +476,8 @@ impl Document {
         let original = origin.map(|at| &self.blocks[at]);
         match edit {
             Edit::Fixed { id, text } => self.fixed_text(id, text, original),
+            Edit::NewFixed { text, .. } => Ok(Some((text.clone(), rekind(text, self.verse)))),
+            Edit::Removed { .. } => Ok(None),
             Edit::Paragraph { id, runs } => self.paragraph_text(id, runs, original),
             Edit::Rich { id, node } => self.rich_text(id, node, original),
             Edit::Media {
@@ -467,9 +509,22 @@ impl Document {
             Some(block) if block.kind != BlockKind::Paragraph => {
                 return Err(EditError::UnknownBlock(id.to_owned()));
             }
-            _ => write(node, None, eol)?,
+            // A copy of a heading, list, quote or table the file already has is written as that one is.
+            _ => match self.twin_of(node) {
+                Some(text) => return Ok(Some((text.to_owned(), BlockKind::Rich))),
+                None => write(node, None, eol)?,
+            },
         };
         Ok(Some((written, BlockKind::Rich)))
+    }
+
+    /// The bytes of a block of the file that reads as `node`, for a copy of it.
+    fn twin_of(&self, node: &Node) -> Option<&str> {
+        self.blocks
+            .iter()
+            .filter(|block| block.kind == BlockKind::Rich)
+            .map(|block| self.text_of(block))
+            .find(|text| rich::parse(text).as_ref() == Some(node))
     }
 
     /// A block the editor cannot model: its own bytes when the text is unchanged, the author's
@@ -485,6 +540,8 @@ impl Document {
                 Ok(Some((self.text_of(block).to_owned(), block.kind)))
             }
             Some(_) => Ok(Some((text.to_owned(), rekind(text, self.verse)))),
+            // A thematic break the author typed (or copied from a scene break) is written as it stands.
+            None if is_thematic_row(text) => Ok(Some((text.to_owned(), rekind(text, self.verse)))),
             None => Err(EditError::UnknownBlock(id.to_owned())),
         }
     }
@@ -537,6 +594,14 @@ impl Document {
                 let source = original
                     .filter(|block| block.kind == BlockKind::Paragraph)
                     .map(|block| self.text_of(block));
+                // A copy of a paragraph the file already has is written as that one is, marks and all.
+                if source.is_none()
+                    && let Some(twin) = self.blocks.iter().find(|block| {
+                        block.kind == BlockKind::Paragraph && self.runs_of(block) == runs
+                    })
+                {
+                    return Ok(Some((self.text_of(twin).to_owned(), BlockKind::Paragraph)));
+                }
                 Ok(self
                     .written_paragraph(source, runs)?
                     .map(|text| (text, BlockKind::Paragraph)))
@@ -1027,5 +1092,214 @@ mod tests {
         let texts: Vec<&str> = doc.blocks().iter().map(|b| doc.text_of(b)).collect();
         assert_eq!(texts, vec!["Dos.", "Uno.", "# Título", "- a\n- b"]);
         assert_eq!(reordered(source, &[0, 1, 2, 3]), source);
+    }
+    fn explicit(
+        source: &str,
+        edits: impl FnOnce(&Document) -> Vec<Edit>,
+    ) -> Result<String, EditError> {
+        let doc = Document::parse(source.to_owned());
+        let edits = edits(&doc);
+        doc.compose(&edits).map(|made| made.source().to_owned())
+    }
+
+    fn unchanged(doc: &Document) -> Vec<Edit> {
+        doc.blocks().iter().map(|b| doc.unchanged_edit(b)).collect()
+    }
+
+    const WITH_NOTE: &str = "Uno.\n\n<!-- nota -->\n\n[^1]: Fue en noviembre.\n\nDos.\n";
+
+    #[test]
+    fn a_read_only_block_goes_only_when_the_author_says_so() {
+        // Left out of the edits it is refused, as ever.
+        assert!(matches!(
+            explicit(WITH_NOTE, |doc| {
+                let mut all = unchanged(doc);
+                all.remove(1);
+                all
+            }),
+            Err(EditError::FixedBlockRemoved(_))
+        ));
+        // Named as removed, it goes and every other block keeps its bytes.
+        assert_eq!(
+            explicit(WITH_NOTE, |doc| {
+                let mut all = unchanged(doc);
+                all[1] = Edit::Removed {
+                    id: doc.blocks()[1].id.clone(),
+                };
+                all[2] = Edit::Removed {
+                    id: doc.blocks()[2].id.clone(),
+                };
+                all
+            }),
+            Ok("Uno.\n\nDos.\n".to_owned())
+        );
+        assert_eq!(
+            explicit(WITH_NOTE, |doc| {
+                let mut all = unchanged(doc);
+                all[3] = Edit::Removed {
+                    id: doc.blocks()[3].id.clone(),
+                };
+                all
+            }),
+            Ok("Uno.\n\n<!-- nota -->\n\n[^1]: Fue en noviembre.\n".to_owned())
+        );
+    }
+
+    #[test]
+    fn removing_the_first_or_the_last_read_only_block_keeps_the_ends_of_the_file() {
+        let source = "<!-- nota -->\n\nUno.\n\n[^1]: Fue en noviembre.\n";
+        let made = explicit(source, |doc| {
+            let mut all = unchanged(doc);
+            all[0] = Edit::Removed {
+                id: doc.blocks()[0].id.clone(),
+            };
+            all
+        });
+        assert_eq!(made, Ok("Uno.\n\n[^1]: Fue en noviembre.\n".to_owned()));
+        let made = explicit(source, |doc| {
+            let mut all = unchanged(doc);
+            all[0] = Edit::Removed {
+                id: doc.blocks()[0].id.clone(),
+            };
+            all[2] = Edit::Removed {
+                id: doc.blocks()[2].id.clone(),
+            };
+            all
+        });
+        assert_eq!(made, Ok("Uno.\n".to_owned()));
+    }
+
+    #[test]
+    fn a_removal_of_a_block_that_is_not_there_is_refused() {
+        assert_eq!(
+            explicit(WITH_NOTE, |doc| {
+                let mut all = unchanged(doc);
+                all.push(Edit::Removed {
+                    id: "nope".to_owned(),
+                });
+                all
+            }),
+            Err(EditError::UnknownBlock("nope".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_copy_of_a_read_only_block_is_written_where_it_is_put_and_nothing_else_changes() {
+        assert_eq!(
+            explicit(WITH_NOTE, |doc| {
+                let mut all = unchanged(doc);
+                all.insert(
+                    2,
+                    Edit::NewFixed {
+                        id: "copia".to_owned(),
+                        text: "<!-- nota -->".to_owned(),
+                    },
+                );
+                all
+            }),
+            Ok(
+                "Uno.\n\n<!-- nota -->\n\n<!-- nota -->\n\n[^1]: Fue en noviembre.\n\nDos.\n"
+                    .to_owned()
+            )
+        );
+        // A fixed block with an id nobody has, sent as a plain edit, is still refused.
+        assert!(matches!(
+            explicit(WITH_NOTE, |doc| {
+                let mut all = unchanged(doc);
+                all.insert(
+                    2,
+                    Edit::Fixed {
+                        id: "copia".to_owned(),
+                        text: "<!-- nota -->".to_owned(),
+                    },
+                );
+                all
+            }),
+            Err(EditError::UnknownBlock(_))
+        ));
+    }
+
+    fn with_list_moved(source: &str, from: usize, to: usize) -> String {
+        let doc = Document::parse(source.to_owned());
+        let mut edits = unchanged(&doc);
+        let at = doc
+            .blocks()
+            .iter()
+            .position(|b| b.kind == BlockKind::Rich)
+            .unwrap_or(0);
+        if let Some(Node::List(mut list)) = doc.rich_of(&doc.blocks()[at]) {
+            let item = list.items.remove(from);
+            list.items.insert(to, item);
+            edits[at] = Edit::Rich {
+                id: doc.blocks()[at].id.clone(),
+                node: Node::List(list),
+            };
+        }
+        doc.compose(&edits)
+            .map(|made| made.source().to_owned())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_list_item_moved_keeps_the_bytes_of_every_item() {
+        let source = "Antes.\n\n*   uno **fuerte**\n*   dos\n*   tres con \\* barra\n\nDespués.\n";
+        assert_eq!(
+            with_list_moved(source, 2, 0),
+            "Antes.\n\n*   tres con \\* barra\n*   uno **fuerte**\n*   dos\n\nDespués.\n"
+        );
+        assert_eq!(
+            with_list_moved(source, 0, 2),
+            "Antes.\n\n*   dos\n*   tres con \\* barra\n*   uno **fuerte**\n\nDespués.\n"
+        );
+    }
+    #[test]
+    fn a_table_row_moved_keeps_the_bytes_of_every_row() {
+        let source = "| Nombre | Edad |\n| ------ | ---- |\n| Iris   | 30   |\n| Theo   | 41   |\n|Nora|52|\n";
+        let doc = Document::parse(source.to_owned());
+        let mut edits = unchanged(&doc);
+        if let Some(Node::Table(mut table)) = doc.rich_of(&doc.blocks()[0]) {
+            let row = table.rows.remove(2);
+            table.rows.insert(0, row);
+            edits[0] = Edit::Rich {
+                id: doc.blocks()[0].id.clone(),
+                node: Node::Table(table),
+            };
+        }
+        assert_eq!(
+            doc.compose(&edits).map(|made| made.source().to_owned()),
+            Ok("| Nombre | Edad |\n| ------ | ---- |\n|Nora|52|\n| Iris   | 30   |\n| Theo   | 41   |\n".to_owned())
+        );
+    }
+    #[test]
+    fn a_copy_of_a_block_is_written_as_the_block_is_and_a_copied_break_as_it_stands() {
+        let source = "Uno con _énfasis_.\n\n*   alfa **fuerte**\n*   beta\n\n* * *\n\nDos.\n";
+        let made = explicit(source, |doc| {
+            let mut all = unchanged(doc);
+            let paragraph = match doc.unchanged_edit(&doc.blocks()[0]) {
+                Edit::Paragraph { runs, .. } => Edit::Paragraph {
+                    id: "p".to_owned(),
+                    runs,
+                },
+                other => other,
+            };
+            let list = match doc.unchanged_edit(&doc.blocks()[1]) {
+                Edit::Rich { node, .. } => Edit::Rich {
+                    id: "l".to_owned(),
+                    node,
+                },
+                other => other,
+            };
+            all.insert(2, list);
+            all.insert(1, paragraph);
+            all.push(Edit::Fixed {
+                id: "r".to_owned(),
+                text: "* * *".to_owned(),
+            });
+            all
+        });
+        assert_eq!(
+            made,
+            Ok("Uno con _énfasis_.\n\nUno con _énfasis_.\n\n*   alfa **fuerte**\n*   beta\n\n*   alfa **fuerte**\n*   beta\n\n* * *\n\nDos.\n\n* * *\n".to_owned())
+        );
     }
 }

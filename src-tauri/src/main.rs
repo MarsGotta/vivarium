@@ -11,6 +11,7 @@ mod dictation;
 mod finder;
 mod media;
 mod menu;
+mod navigation;
 mod settings_window;
 mod shell;
 mod speech;
@@ -39,6 +40,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (events, inbox) = mpsc::channel();
     let engine = Engine::start(events, clock::iso_now)?;
     let builder = media::register(tauri::Builder::default())
+        .plugin(navigation::guard())
         .manage(engine)
         .manage(shell::Closing::default());
     // The WebDriver server the whole checks drive the debug build with: neither the crate nor this

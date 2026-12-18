@@ -183,6 +183,9 @@ const FIXED_KEY = new PluginKey('vivarium-fixed-blocks');
 /** Marks the transaction that puts the engine's blocks in place after it changed the part itself (a scene started or joined). */
 export const ENGINE_BLOCKS = 'vivarium-engine-blocks';
 
+/** Marks the transaction of a read-only block the author copied or took away from its menu: the only way one comes or goes. */
+export const EXPLICIT_FIXED = 'vivarium-explicit-fixed';
+
 /** The fixed blocks of a document, in order: their ids, and whether each is a thematic break. */
 function fixedBlocks(doc: ProseNode): { id: string; rule: boolean }[] {
   const blocks: { id: string; rule: boolean }[] = [];
@@ -239,7 +242,8 @@ export const KeepFixedBlocks = Extension.create({
       new Plugin({
         key: FIXED_KEY,
         filterTransaction: (transaction, state) => {
-          if (!transaction.docChanged || transaction.getMeta(ENGINE_BLOCKS) === true) return true;
+          // Undo and redo replay what the author did, a read-only block taken away or copied from its menu included.
+          if (!transaction.docChanged || transaction.getMeta(ENGINE_BLOCKS) === true || transaction.getMeta(EXPLICIT_FIXED) === true || transaction.getMeta('history$') !== undefined) return true;
           const before = fixedBlocks(state.doc);
           const after = fixedBlocks(transaction.doc);
           const kept = after.filter((block) => before.some((old) => old.id === block.id));

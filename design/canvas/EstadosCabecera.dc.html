@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados · imagen de cabecera de una parte</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 24px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-dim);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:24px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.st-page{background:var(--vv-window);border-radius:10px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.09);padding:24px 32px;box-sizing:border-box}
+.st-note{font-size:12px;line-height:18px;color:var(--vv-ink-2);max-width:520px}
+.st-title{margin:0 0 4px;font-family:var(--vv-font-prose);font-size:32px;line-height:40px;font-weight:500}
+.st-meta{margin:0 0 16px;font-size:13px;line-height:20px;color:var(--vv-ink-2)}
+.vv-part-cover{position:relative;display:block;max-width:640px;margin:0 0 20px;padding:0}
+.vv-part-cover .frame{position:relative;display:flex;justify-content:center;border-radius:var(--vv-r-lg)}
+.vv-part-cover img{display:block;width:auto;max-width:100%;max-height:240px;border-radius:var(--vv-r-lg)}
+.vv-part-cover .acts{position:absolute;top:8px;right:8px;display:flex;gap:4px;padding:3px;border-radius:10px;background:var(--vv-raised);box-shadow:var(--vv-shadow-pop)}
+.vv-part-cover .acts button{margin:0;padding:3px 8px;border:0;border-radius:var(--vv-r-sm);background:transparent;color:var(--vv-ink-2);font:500 12px/18px var(--vv-font-ui)}
+.vv-part-cover figcaption{margin-top:6px}
+.vv-media-caption{display:block;box-sizing:border-box;width:100%;margin:6px 0 0;padding:2px 6px;border:0;border-radius:var(--vv-r-sm);background:transparent;color:var(--vv-ink-3);font:13px/20px var(--vv-font-ui);text-align:center;outline:none}
+.part.cover-over{box-shadow:inset 0 2px 0 var(--vv-moss)}
+.cover-line{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--vv-ink-2);font-size:13px;line-height:20px}
+.cover-line span{flex:1 1 auto}
+.cover-line ki-button{flex:none;white-space:nowrap}
+.st-dialog{background:var(--vv-raised);border-radius:18px;box-shadow:var(--vv-shadow-pop);padding:24px;max-width:480px}
+.st-dialog h2{margin:0 0 12px;font-family:var(--vv-font-prose);font-size:24px;line-height:32px;font-weight:500}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 1100px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · escribir</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">La imagen de cabecera de una parte</h1>
+    <p style="margin: 0; max-width: 820px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Wattpad deja que una parte lleve una imagen arriba. Cada parte puede tener una imagen de cabecera encima de su título, con su descripción; el texto de la parte sigue siendo solo prosa. La imagen sale con su propia forma, a lo ancho de la columna del texto y con una altura que nunca aleja el texto, y «Cambiar imagen», «Describir» y «Quitar» aparecen cuando el puntero o el teclado están en ella. Se pone soltando una imagen encima del título o desde «⋯ › Añadir imagen de cabecera». Vale también en una parte aprobada, programada o publicada, porque no toca el texto.</p>
+  </div>
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">La cabecera, con el puntero encima</p><div class="st-frame"><div class="st-page">
+      <figure class="vv-part-cover" id="b-cover"><div class="frame"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iNDAwIiB2aWV3Qm94PSIwIDAgNjQwIDQwMCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmQ0YTYzIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNWY3ODg2Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0MCIgaGVpZ2h0PSI0MDAiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSI0NDYiIGN5PSI5NiIgcj0iNDIiIGZpbGw9IiNlZmUwYWEiLz48cG9seWdvbiBwb2ludHM9IjAsMjgwIDE2MCwxOTAgMzAwLDI2NSA0NDAsMTc1IDY0MCwyOTAgNjQwLDQwMCAwLDQwMCIgZmlsbD0iIzJjM2UzNCIvPjxyZWN0IHk9IjMyMCIgd2lkdGg9IjY0MCIgaGVpZ2h0PSI4MCIgZmlsbD0iIzFmMmMyNiIvPjwvc3ZnPg==" alt="El faro al amanecer"><div class="acts" role="group" aria-label="Imagen de cabecera"><button type="button">Cambiar imagen</button><button type="button">Describir</button><button type="button">Quitar</button></div></div></figure>
+      <h2 class="st-title">Parte (I)</h2><p class="st-meta">Borrador · 7 min de lectura</p>
+    </div><span class="st-note">Sobre el texto y sobre el título, tan ancha como la columna (640 px) y como mucho 240 px de alto. Las acciones están en la esquina cuando hay puntero o foco.</span></div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Con su descripción</p><div class="st-frame"><div class="st-page">
+      <figure class="vv-part-cover" id="b-described"><div class="frame"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iNDAwIiB2aWV3Qm94PSIwIDAgNjQwIDQwMCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmQ0YTYzIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNWY3ODg2Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0MCIgaGVpZ2h0PSI0MDAiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSI0NDYiIGN5PSI5NiIgcj0iNDIiIGZpbGw9IiNlZmUwYWEiLz48cG9seWdvbiBwb2ludHM9IjAsMjgwIDE2MCwxOTAgMzAwLDI2NSA0NDAsMTc1IDY0MCwyOTAgNjQwLDQwMCAwLDQwMCIgZmlsbD0iIzJjM2UzNCIvPjxyZWN0IHk9IjMyMCIgd2lkdGg9IjY0MCIgaGVpZ2h0PSI4MCIgZmlsbD0iIzFmMmMyNiIvPjwvc3ZnPg==" alt="El faro al amanecer"></div><figcaption><input class="vv-media-caption" type="text" value="El faro al amanecer, desde la ventana de Anya" aria-label="Descripción de la imagen de cabecera"></figcaption></figure>
+      <h2 class="st-title">Parte (I)</h2><p class="st-meta">Publicada · 7 min de lectura</p>
+    </div><span class="st-note">La descripción (el texto alternativo) se ve debajo, como en los documentos. En una parte publicada el texto sigue protegido, pero la imagen se puede cambiar.</span></div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Al soltar una imagen encima</p><div class="st-frame"><div class="st-page part cover-over" id="b-over">
+      <h2 class="st-title">Parte (I)</h2><p class="st-meta">Borrador · 7 min de lectura</p>
+    </div><span class="st-note">Una línea de musgo a lo largo del borde de arriba de la parte. Mientras la imagen está encima no se escribe nada.</span></div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Al publicar</p><div class="st-frame"><div class="st-dialog" id="b-dialog">
+      <h2>Marcar la parte como publicada</h2>
+      <div class="cover-line"><ki-icon name="image" aria-hidden="true"></ki-icon><span>Imagen de cabecera: súbela en Wattpad al principio de la parte</span><ki-button variant="quaternary" size="sm">Mostrar en el Finder</ki-button></div>
+    </div><span class="st-note">La imagen de cabecera no va en el texto que se copia: se sube a mano. El paso de publicar lo dice y enseña el archivo en el Finder. El HTML y el PDF de la parte la llevan arriba.</span></div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

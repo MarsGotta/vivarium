@@ -33,7 +33,6 @@ export class RootHead {
    */
   protected readonly avatar = computed(() => {
     if (this.roots.draft() || this.relation()) return null;
-    if (this.renamed() && !this.roots.view()?.summary.picture) return null;
     return { icon: this.roots.type()?.avatar ?? null, initials: initials(this.roots.view()?.summary.name ?? '') };
   });
   /**

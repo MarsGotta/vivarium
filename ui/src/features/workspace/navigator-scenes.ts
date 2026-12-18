@@ -13,7 +13,7 @@ import { WorkStore } from '../../state/work.store';
   imports: [KiIcon],
   template: `
     @if (offered()) {
-      <button type="button" class="vv-row-scenes" [attr.aria-pressed]="shown()" [attr.aria-label]="label()" (click)="scenes.toggle(row().id)">
+      <button type="button" class="vv-row-scenes" [attr.aria-pressed]="shown()" [attr.aria-label]="label()" [attr.title]="label()" (click)="scenes.toggle(row().id)">
         <ki-icon [name]="shown() ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
       </button>
     }

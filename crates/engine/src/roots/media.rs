@@ -202,7 +202,15 @@ fn unchecked(header: &RootHeader<'_>, edit: &RootMediaEdit) -> Option<String> {
 
 /// The changes to the places of the gallery.
 fn in_gallery(header: &RootHeader<'_>, edit: &RootMediaEdit) -> Option<String> {
-    let place = |row: &u32| usize::try_from(*row).ok();
+    // The page lists only the files it shows; the rows it sends are among those, and the header's own list has the others too.
+    let shown: Vec<usize> = header
+        .media()
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| media_kind(&entry.file).is_some())
+        .map(|(at, _)| at)
+        .collect();
+    let place = |row: &u32| shown.get(usize::try_from(*row).ok()?).copied();
     match edit {
         RootMediaEdit::RemoveMedia { row } => header.without_media(place(row)?),
         RootMediaEdit::CaptionMedia { row, caption } => {
@@ -213,14 +221,9 @@ fn in_gallery(header: &RootHeader<'_>, edit: &RootMediaEdit) -> Option<String> {
     }
 }
 
-/// How a root reads to a model: its file, with its pictures said in words where its text begins. A
-/// model never gets the bytes of a picture, a sound or a film, nor a path to one.
-pub(crate) fn for_the_model(source: &str) -> String {
-    let parts = split(source);
-    let Some(header) = RootHeader::read(parts.front) else {
-        return source.to_owned();
-    };
-    let media = RootMedia::of(&header);
+/// The words said in place of a root's picture and gallery.
+fn notes_of(header: &RootHeader<'_>) -> Vec<String> {
+    let media = RootMedia::of(header);
     let mut notes = Vec::new();
     if let Some(alt) = header.picture().map(|_| header.picture_alt().unwrap_or("")) {
         notes.push(format!("[imagen: {alt}]"));
@@ -233,18 +236,109 @@ pub(crate) fn for_the_model(source: &str) -> String {
         };
         notes.push(format!("[{word}: {}]", item.caption));
     }
-    if notes.is_empty() {
+    notes
+}
+
+/// How a root reads to a model: its file, with its pictures said in words where its text begins. A
+/// model never gets the bytes of a picture, a sound or a film, nor a path to one.
+pub(crate) fn for_the_model(source: &str) -> String {
+    let parts = split(source);
+    if parts.front.is_empty() {
         return source.to_owned();
     }
-    let front = header
-        .without_media_fields()
-        .unwrap_or_else(|| parts.front.to_owned());
+    let Some(header) = RootHeader::read(parts.front) else {
+        // A header that cannot be read cannot be told apart from its media: one that names a file does not go at all.
+        return if parts.front.lines().any(vivarium_core::names_a_media_file) {
+            format!("{}{}", parts.bom, parts.body)
+        } else {
+            source.to_owned()
+        };
+    };
+    let notes = notes_of(&header);
+    // Closed, never open: when the media fields cannot be taken out, the header does not go.
+    let front = header.without_media_fields().unwrap_or_default();
+    let front = front
+        .split_inclusive('\n')
+        .filter(|line| !vivarium_core::names_a_media_file(line))
+        .collect::<String>();
+    if notes.is_empty() && front == parts.front {
+        return source.to_owned();
+    }
+    if notes.is_empty() {
+        return format!("{}{front}{}", parts.bom, parts.body);
+    }
     format!(
         "{}{front}\n\n{}\n{}",
         parts.bom,
         notes.join("\n"),
         parts.body
     )
+}
+
+/// The one rule for text of her files that goes to a model: a root's pictures, sounds and films are
+/// said in words where its text begins and its header loses their paths, and every media line of the
+/// body stands in as a word between brackets. A model never gets a path to a media file nor its bytes.
+/// Text with no header and no media is returned as it is.
+pub(crate) fn words_for_a_model(text: &str) -> String {
+    vivarium_core::with_media_stand_ins(&for_the_model(text))
+}
+
+/// The same rule over the text a tool answers with: JSON is read as JSON, so that a file's text inside
+/// one of its strings (the review graph, a context pack, search results) is given the same words, and
+/// anything else is text. What has nothing to say is returned untouched, byte for byte.
+pub(crate) fn words_in_an_answer(answer: &str) -> String {
+    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(answer) else {
+        return words_for_a_model(answer);
+    };
+    if !matches!(
+        value,
+        serde_json::Value::Object(_) | serde_json::Value::Array(_)
+    ) {
+        return words_for_a_model(answer);
+    }
+    if words_in_value(&mut value) {
+        value.to_string()
+    } else {
+        answer.to_owned()
+    }
+}
+
+/// Gives every string of a JSON value the rule; whether any changed.
+fn words_in_value(value: &mut serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::String(text) => {
+            let said = words_for_a_model(text);
+            let changed = said != *text;
+            if changed {
+                *text = said;
+            }
+            changed
+        }
+        serde_json::Value::Array(items) => items
+            .iter_mut()
+            .fold(false, |changed, item| words_in_value(item) | changed),
+        serde_json::Value::Object(fields) => fields
+            .values_mut()
+            .fold(false, |changed, item| words_in_value(item) | changed),
+        _ => false,
+    }
+}
+
+/// The paths of the media of a root whose folder moves with it, from the folder's name before and after: only that name changes.
+pub(crate) fn carry_paths(source: &str, (old, new): (&str, &str)) -> Option<String> {
+    let renamed = |path: &str| {
+        let rest = path.strip_prefix(&format!("{old}/"))?;
+        (old != new).then(|| format!("{new}/{rest}"))
+    };
+    rewritten(source, &renamed)
+}
+
+/// A root's text with the media paths of its header and the media lines of its body rewritten, every other byte kept.
+fn rewritten(source: &str, rebase: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let parts = split(source);
+    let front = RootHeader::read(parts.front)?.rewrite_media_paths(rebase)?;
+    let body = vivarium_core::with_media_paths_rewritten(parts.body, rebase);
+    Some(format!("{}{front}{body}", parts.bom))
 }
 
 /// The folder names of a path, with `..` and `.` taken out; none when the path climbs out of its start.
@@ -265,14 +359,14 @@ fn clean(path: &Path) -> Option<Vec<String>> {
 
 /// The paths of the media of a root that moves to another folder, so that they still lead to the same
 /// files: the files stay where they are, and each path says how to get there from the new place.
-pub(crate) fn follow_move(front: &str, from: &str, to: &str) -> Option<String> {
-    let header = RootHeader::read(front)?;
+pub(crate) fn follow_move(source: &str, from: &str, to: &str) -> Option<String> {
+    RootHeader::read(split(source).front)?;
     let (from_dir, to_dir) = (Path::new(from).parent()?, Path::new(to).parent()?);
     if from_dir == to_dir {
-        return Some(front.to_owned());
+        return Some(source.to_owned());
     }
     let there = clean(to_dir)?;
-    header.rewrite_media_paths(|path| {
+    let leading = |path: &str| {
         if path.starts_with('/') || path.contains([':', '\\']) {
             return None;
         }
@@ -285,7 +379,8 @@ pub(crate) fn follow_move(front: &str, from: &str, to: &str) -> Option<String> {
         let mut parts = vec![".."; there.len() - common];
         parts.extend(target[common..].iter().map(String::as_str));
         Some(parts.join("/"))
-    })
+    };
+    rewritten(source, &leading)
 }
 
 #[cfg(test)]
@@ -327,6 +422,23 @@ mod tests {
     }
 
     #[test]
+    fn no_path_to_a_file_reaches_a_model_in_any_shape() {
+        let cover_only = "---\ntype: Character\ntitle: Nora\nx-vivarium-cover: nora.assets/banner.jpg\n---\n\nNora.\n";
+        let read = words_in_an_answer(cover_only);
+        assert!(!read.contains("nora.assets"), "leaked: {read}");
+        assert!(read.contains("title: Nora") && read.ends_with("Nora.\n"));
+        let unreadable =
+            "---\ntype: Character\nx-vivarium-picture: nora.assets/p.png\n  bad: [\n---\n\nNora.\n";
+        assert!(!words_in_an_answer(unreadable).contains("nora.assets"));
+        let other_field = "---\ntype: Character\nx-other: nora.assets/p.png\n---\n\nNora.\n";
+        assert!(!words_in_an_answer(other_field).contains("nora.assets"));
+        let inline = "---\ntype: Character\n---\n\n- ![a](n.assets/p.png)\n> ![b](n.assets/q.png)\nMira ![c](n.assets/r.png) aquí.\n";
+        let read = words_in_an_answer(inline);
+        assert!(!read.contains(".assets"), "leaked: {read}");
+        assert!(read.contains("- [imagen: a]") && read.contains("Mira [imagen: c] aquí."));
+    }
+
+    #[test]
     fn a_model_reads_pictures_as_words() {
         let source = "---\ntype: Character\nx-vivarium-picture: n.assets/p.png\nx-vivarium-picture-alt: Nora en la ventana\nx-vivarium-media:\n  - file: n.assets/v.m4a\n    caption: Cómo suena cuando miente\n---\n\nNora.\n";
         let read = for_the_model(source);
@@ -341,5 +453,67 @@ mod tests {
         assert!(read.starts_with("---\ntype: Character\n---\n"));
         let plain = "---\ntype: Character\n---\n\nNora.\n";
         assert_eq!(for_the_model(plain), plain);
+    }
+}
+
+#[cfg(test)]
+mod gallery_rows {
+    use super::*;
+
+    const HEADER: &str = "---\ntype: Character\nx-vivarium-media:\n  - file: n.assets/foto.heic\n    caption: Del móvil\n  - file: n.assets/p.png\n    caption: Retrato\n  - file: n.assets/q.png\n    caption: Otro\n---\n";
+
+    fn apply_to(edit: &RootMediaEdit) -> Option<RootHeader<'static>> {
+        let header = RootHeader::read(HEADER)?;
+        let changed = unchecked(&header, edit)?;
+        RootHeader::read(Box::leak(changed.into_boxed_str()))
+    }
+
+    fn files(header: &RootHeader<'_>) -> Vec<String> {
+        header.media().into_iter().map(|entry| entry.file).collect()
+    }
+
+    /// engine bug review 1: the row the page sends is among the files it shows, not in the header's whole list.
+    #[test]
+    fn a_row_of_the_page_changes_the_entry_the_page_showed() {
+        let removed = apply_to(&RootMediaEdit::RemoveMedia { row: 0 }).map(|h| files(&h));
+        assert_eq!(
+            removed,
+            Some(vec![
+                "n.assets/foto.heic".to_owned(),
+                "n.assets/q.png".to_owned()
+            ])
+        );
+        let captioned = apply_to(&RootMediaEdit::CaptionMedia {
+            row: 0,
+            caption: "Nuevo".into(),
+        })
+        .map(|h| h.media());
+        let heic = captioned
+            .as_ref()
+            .and_then(|m| m.first())
+            .map(|e| e.caption.clone());
+        assert_eq!(
+            heic.as_deref(),
+            Some("Del móvil"),
+            "the hidden entry keeps its words"
+        );
+        assert_eq!(
+            captioned
+                .and_then(|m| m.get(1).map(|e| e.caption.clone()))
+                .as_deref(),
+            Some("Nuevo")
+        );
+        let moved = apply_to(&RootMediaEdit::MoveMedia { from: 0, to: 1 }).map(|h| files(&h));
+        assert_eq!(
+            moved.as_ref().and_then(|f| f.first()).map(String::as_str),
+            Some("n.assets/foto.heic")
+        );
+        assert_eq!(
+            moved.as_ref().map(|f| f[1..].to_vec()),
+            Some(vec![
+                "n.assets/q.png".to_owned(),
+                "n.assets/p.png".to_owned()
+            ])
+        );
     }
 }

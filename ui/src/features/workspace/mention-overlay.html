@@ -37,7 +37,7 @@
           <ki-badge size="xs" [tone]="card.status === 'stable' ? 'success' : 'neutral'">{{ badge() }}</ki-badge>
         </div>
         <div class="mention-head">
-          <vv-media-image class="mention-picture" bare [owner]="card.id" [path]="card.picture" aria-hidden="true" />
+          <vv-media-image class="mention-picture" bare [thumb]="128" [owner]="card.id" [path]="card.picture" aria-hidden="true" />
           <p class="mention-title">{{ card.name }}</p>
         </div>
         @if (card.prose) {

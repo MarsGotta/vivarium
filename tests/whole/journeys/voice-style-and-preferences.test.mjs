@@ -105,3 +105,36 @@ test('prefs-3 · the author writes a rule by hand and removes it', async (t) => 
   await page(browser, 'click', 'Quitar', null);
   await eventually(() => read(space, PREFERENCES), (file) => !file.includes('Nada de reproches'), { message: 'the rule removed' });
 });
+
+// Bug review item 13: one save per committed row, and a save that comes back while she types in another row leaves her words alone.
+test('style-5 · each committed row is saved once, and a save coming back never wipes what she types in another row', async (t) => {
+  const space = languageSpace(t, PART, { extra: [VOICE_INDEX] });
+  const { browser } = await languageApp(t, space);
+  await open(browser, 'Topes y dialecto', 'Todas mis obras');
+  // The calls to the engine go out through `fetch` (its address ends with the command), the one thing a page can watch.
+  await browser.execute(() => {
+    const send = window.fetch;
+    window.__saves = 0;
+    window.fetch = function (input, ...rest) {
+      if (String(input?.url ?? input).endsWith('/edit_style_caps')) window.__saves += 1;
+      return send.call(this, input, ...rest);
+    };
+  });
+  await page(browser, 'click', 'Añadir un tope', null, 0);
+  await typeRow(browser, 0, 0, 0, 'gasóleo');
+  await eventually(() => read(space, CAPS), (file) => file.includes('- Prohibido: gasóleo'), { message: 'the first row saved' });
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  assert.equal(await browser.execute(() => window.__saves), 1, 'one save for one committed row');
+  // A second row is typed (not left yet) while the first is committed again: what she is typing in the second stays.
+  await page(browser, 'click', 'Añadir un tope', null, 0);
+  await eventually(() => browser.execute(() => document.querySelectorAll('vv-caps-scope')[0].querySelectorAll('.cap-row').length), (n) => n === 2, { message: 'the second row' });
+  await browser.execute(() => {
+    const input = document.querySelectorAll('vv-caps-scope')[0].querySelectorAll('.cap-row')[1].querySelectorAll('ki-input')[0];
+    input.value = 'brea';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await typeRow(browser, 0, 0, 0, 'gasoil');
+  await eventually(() => read(space, CAPS), (file) => file.includes('- Prohibido: gasoil'), { message: 'the first row changed' });
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  assert.equal(await browser.execute(() => document.querySelectorAll('vv-caps-scope')[0].querySelectorAll('.cap-row')[1].querySelectorAll('ki-input')[0].value), 'brea', 'her uncommitted words stay');
+});

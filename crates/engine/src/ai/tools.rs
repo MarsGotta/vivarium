@@ -747,15 +747,27 @@ fn branch_source(work: &crate::store::Directory, branch: &str) -> std::io::Resul
     String::from_utf8(bytes).map_err(std::io::Error::other)
 }
 
+/// The text of a part as a model reads it: its header image, when it has one, said in brackets at the top.
+fn with_cover_line(source: &str, text: &str) -> String {
+    match vivarium_core::cover_stand_in(source) {
+        Some(line) => format!("{line}\n\n{text}"),
+        None => text.to_owned(),
+    }
+}
+
 fn branch_passage(server: &Vivarium, branch: &str, source: String) -> CallToolResult {
     let Some(scope) = server.scope.as_ref().filter(|scope| scope.branch == branch) else {
-        return answer(split(&source).body);
+        return answer(with_cover_line(&source, split(&source).body));
     };
     let verse = server
         .work_dir()
         .is_some_and(|work| crate::tree::is_verse(work.path(), branch));
+    let cover = vivarium_core::cover_stand_in(&source);
     match scope.passage(source, verse) {
-        Ok(passage) => answer(passage),
+        Ok(passage) => answer(match cover {
+            Some(line) => format!("{line}\n\n{passage}"),
+            None => passage,
+        }),
         Err(error) => refused(error.to_string()),
     }
 }
@@ -1050,10 +1062,12 @@ pub(super) fn parse<T: for<'de> Deserialize<'de>>(
 
 /// What a tool answers with when it worked.
 ///
-/// A picture, sound or film on its own line reads as a word between brackets («[imagen: Nora en la
-/// ventana]»): media are never sent to a model, only what the author wrote beside them.
+/// Her files' text reaches a model through one rule (`roots::words_in_an_answer`): a picture, sound or
+/// film reads as a word between brackets («[imagen: Nora en la ventana]») wherever it is, in a root's
+/// header or on a line of a body, even inside a JSON string. Media are never sent to a model, only what
+/// the author wrote beside them.
 pub(super) fn answer(text: impl Into<String>) -> CallToolResult {
-    let text = vivarium_core::with_media_stand_ins(&text.into());
+    let text = roots::words_in_an_answer(&text.into());
     CallToolResult::success(vec![ContentBlock::text(text)])
 }
 

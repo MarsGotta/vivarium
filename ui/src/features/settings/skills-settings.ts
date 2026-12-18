@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, afterRenderEffect, computed, inject, Injector } from '@angular/core';
 import { KiButton, KiDetails, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { SkillInfo, SkillMode } from '../../engine/bindings';
@@ -25,9 +25,18 @@ export class SkillsSettings {
   protected readonly hiddenSkills = computed(() => this.skills.skills().filter((skill) => skill.hidden));
   protected readonly hiddenTitle = computed(() => fill(this.copy.hiddenGroup, { count: String(this.hiddenSkills().length) }));
   private readonly year = new Date().getFullYear();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** The skill whose button keeps the keyboard once the list shows where the skill went. */
+  private keep: string | null = null;
 
   constructor() {
     this.skills.refresh();
+    afterRenderEffect(() => {
+      this.skills.skills();
+      if (this.keep !== null && this.focusToggle(this.keep)) this.keep = null;
+    });
   }
 
   /** What a skill is for, in one or two lines: «Guía ·» before a guide's first line, its dates said short. */
@@ -44,8 +53,22 @@ export class SkillsSettings {
     return fill(hidden ? this.copy.showLabel : this.copy.hideLabel, { name });
   }
 
+  /** The row keeps the keyboard where it was: after the skill moves in or out of «Ocultas», its button is the one with focus. */
   protected hide(name: string, hidden: boolean): void {
-    void this.skills.hide(name, hidden);
+    this.keep = name;
+    // A refusal leaves the list as it was: the button is still where it was.
+    void this.skills.hide(name, hidden).then(() => {
+      if (this.skills.failed()) afterNextRender(() => { if (this.focusToggle(name)) this.keep = null; }, { injector: this.injector });
+    });
+  }
+
+  private focusToggle(name: string): boolean {
+    const row = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.skill')].find((found) => found.querySelector('.name')?.textContent?.trim() === name);
+    const button = row?.querySelector<HTMLElement>('ki-button.toggle');
+    // A Kimen button keeps its native button in its shadow, once it has rendered: that is what takes the keyboard.
+    const ready = (button as (HTMLElement & { componentOnReady?: () => Promise<unknown> }) | undefined)?.componentOnReady?.() ?? Promise.resolve();
+    void ready.then(() => (button?.shadowRoot?.querySelector<HTMLElement>('button') ?? button)?.focus());
+    return Boolean(button);
   }
 
   protected choose(name: string, event: Event): void {

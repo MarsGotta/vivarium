@@ -28,9 +28,11 @@ body{margin:0;background:var(--vv-window)}
 .vv-block-selected{border-radius:4px;outline:2px solid var(--vv-moss-line);outline-offset:3px;background:var(--vv-moss-wash)}
 .vv-block-lifted{opacity:.45}
 .vv-block-acting{border-radius:4px;background:var(--vv-moss-wash)}
+.vv-fixed{margin:0 0 1em;color:var(--vv-ink-2);white-space:pre-wrap;padding:.35em .8em;border-radius:6px;background:var(--vv-panel-2);font-size:.9em}
+.vv-fixed.vv-block-acting{background:var(--vv-moss-wash)}
 </style>
 </helmet>
-<div class="vv-window" style="width: 1440px; min-height: 1580px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+<div class="vv-window" style="width: 1440px; min-height: 2020px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
   <div style="display: flex; flex-direction: column; gap: 6px;">
     <p class="vv-eyebrow">Escribir · bloques</p>
     <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Bloques</h1>
@@ -104,7 +106,7 @@ body{margin:0;background:var(--vv-window)}
       </div></div>
     </div>
     <div class="bk-cell">
-      <p class="vv-eyebrow">Bloques seleccionados (Esc, y Mayús con las flechas)</p>
+      <p class="vv-eyebrow">Bloques seleccionados (arrastrando desde el margen, o con Esc y Mayús)</p>
       <div class="bk-frame"><div class="bk-prose vv-prose">
         <p>El muelle olía a sal y a gasóleo frío de la noche. Iris caminaba delante, con las manos hundidas en el chaquetón.</p>
         <div style="position: relative;">
@@ -115,10 +117,37 @@ body{margin:0;background:var(--vv-window)}
         <p>En el bar del puerto alguien silbaba una canción con una tristeza que no era suya.</p>
       </div></div>
     </div>
+    <div class="bk-cell">
+      <p class="vv-eyebrow">Un elemento de una lista tiene su propio tirador</p>
+      <div class="bk-frame"><div class="bk-prose vv-prose">
+        <p>El muelle olía a sal y a gasóleo frío de la noche.</p>
+        <div style="position: relative;">
+          <div class="vv-handle" style="top: 34px;"><button type="button" class="vv-handle-add" aria-label="Insertar un bloque debajo"><ki-icon name="plus" size="sm"></ki-icon></button><button type="button" class="vv-handle-grip" aria-label="Arrastra para mover el bloque. Púlsalo para ver sus acciones."><ki-icon name="grip-vertical" size="sm"></ki-icon></button></div>
+          <ul class="bk-items" style="margin: 0 0 1em; padding-left: 1.4em;">
+            <li>alfa con una frase más larga</li>
+            <li>beta</li>
+            <li>gamma</li>
+          </ul>
+        </div>
+        <p>Durante un rato solo se oyó el agua contra los pilotes.</p>
+      </div></div>
+    </div>
+
+    <div class="bk-cell">
+      <p class="vv-eyebrow">Eliminar y duplicar también valen para lo que el editor no modela</p>
+      <div class="bk-frame"><div class="bk-prose vv-prose">
+        <p>El muelle olía a sal y a gasóleo frío de la noche.</p>
+        <div style="position: relative;">
+          <div class="vv-handle" style="top: 3px;"><button type="button" class="vv-handle-add" aria-label="Insertar un bloque debajo"><ki-icon name="plus" size="sm"></ki-icon></button><button type="button" class="vv-handle-grip" data-hover aria-label="Arrastra para mover el bloque. Púlsalo para ver sus acciones."><ki-icon name="grip-vertical" size="sm"></ki-icon></button></div>
+          <div class="vv-fixed">&lt;!-- nota suelta del archivo --&gt;</div>
+        </div>
+        <p>Durante un rato solo se oyó el agua contra los pilotes.</p>
+      </div></div>
+    </div>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1580}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2020}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

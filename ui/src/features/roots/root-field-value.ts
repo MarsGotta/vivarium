@@ -63,9 +63,14 @@ export class RootFieldValue {
   protected readonly unnoted = computed(() => !this.field().records.length && this.roots.recordTarget()?.key !== this.field().field.key);
   /** The value's pieces when it holds a link: its words show, never its marks. */
   protected readonly pieces = computed(() => {
+    const text = this.words();
+    if (!hasLink(text)) return null;
+    return valuePieces(text, this.roots.view()?.summary.id ?? '', this.known());
+  });
+  /** What the value says now: her pending change when she has made one that is not saved yet, so that a second change builds on the first. */
+  private readonly words = computed(() => {
     const row = this.field();
-    if (!row.values.some(hasLink)) return null;
-    return valuePieces(row.values.join(' · '), this.roots.view()?.summary.id ?? '', this.known());
+    return row.values.length === 1 ? this.roots.fieldText(row) : row.values.join(' · ');
   });
 
   /** Which link of the value she is choosing the root of, when she is. */
@@ -94,7 +99,7 @@ export class RootFieldValue {
     const target = this.choices().find((root) => root.id === (event.currentTarget as HTMLSelectElement).value);
     if (at === null || !from || !target) return;
     this.picking.set(null);
-    this.change(withLinkTo(this.field().values.join(' · '), at, target.name, relativeLink(from, target.id)));
+    this.change(withLinkTo(this.words(), at, target.name, relativeLink(from, target.id)));
   }
 
   protected changeLabel(name: string): string {

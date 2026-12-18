@@ -95,3 +95,13 @@
 .label-field:focus-visible {
   outline: none;
 }
+
+/* A person who has a picture shows it where the initials were: the same round size, 44 px. */
+.face.pictured {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--vv-moss-tint);
+  box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.1);
+}

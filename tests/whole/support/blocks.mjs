@@ -77,3 +77,76 @@ export async function savedPart(space, before) {
   await sleep(700);
   return text(space, PART_2) === now ? now : text(space, PART_2);
 }
+
+export const MORE_PART = [['space-additions/part-2-handles-more.md', PART_2]];
+
+/** Presses the grip of the handle that shows as a mouse does: pointerdown, pointerup and then the click that follows them. */
+export async function openMenu(browser) {
+  await browser.execute(() => {
+    const grip = document.querySelector('.vv-handle-grip');
+    const r = grip.getBoundingClientRect();
+    const at = { bubbles: true, composed: true, cancelable: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: r.left + 5, clientY: r.top + 5 };
+    grip.dispatchEvent(new PointerEvent('pointerdown', at));
+    grip.dispatchEvent(new PointerEvent('pointerup', at));
+    grip.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+  });
+  await sleep(500);
+}
+
+/** Opens the menu of the grip that shows with the keyboard: the grip has the focus and Enter is pressed. */
+export async function openMenuByKey(browser) {
+  await browser.execute(() => document.querySelector('.vv-handle-grip').focus());
+  await browser.keys(['Enter']);
+  await sleep(500);
+}
+
+/** Whether the handle's menu is open. */
+export const menuOpen = (browser) => browser.execute(() => document.querySelector('.vv-blocks-host ki-menu').open === true);
+
+/** The entries of the open menu, with «(off)» after those that cannot be chosen. */
+export const menuLabels = (browser) =>
+  browser.execute(() => [...document.querySelectorAll('.vv-blocks-host ki-menu-item')].map((i) => i.textContent.trim() + (i.disabled ? ' (off)' : '')));
+
+/** Chooses an entry of the open menu. */
+export async function chooseEntry(browser, label) {
+  await browser.execute((label) => {
+    const item = [...document.querySelectorAll('.vv-blocks-host ki-menu-item')].find((i) => i.textContent.trim() === label);
+    item.shadowRoot.querySelector('[part="item"]').click();
+  }, label);
+  await sleep(500);
+}
+
+/** Hovers the item or row `child` of block `index`, so the handle is for it. */
+export async function hoverChild(browser, index, child) {
+  const box = await browser.execute((i, c) => {
+    const block = document.querySelector('.vv-prose').children[i];
+    const r = [...(block.querySelector('table') ? block.querySelectorAll('tr') : block.querySelectorAll(':scope > li'))][c].getBoundingClientRect();
+    return [r.left, r.top];
+  }, index, child);
+  await browser.action('pointer').move({ x: Math.round(box[0] + 60), y: Math.round(box[1] + 6) }).perform();
+  await sleep(250);
+  await browser.action('pointer').move({ x: Math.round(box[0] + 64), y: Math.round(box[1] + 8) }).perform();
+  await sleep(250);
+}
+
+/** The text of each item or row of block `index`. */
+export const childrenOf = (browser, index) =>
+  browser.execute((i) => { const block = document.querySelector('.vv-prose').children[i]; return [...(block.querySelector('table') ? block.querySelectorAll('tr') : block.querySelectorAll(':scope > li'))].map((e) => e.textContent.trim().replace(/\s+/g, ' ')); }, index);
+
+/** Presses in the margin left of block `from`, drags to the height of block `to` and lets go: the blocks in between are selected. */
+export async function marginSelect(browser, from, to) {
+  await browser.execute((from, to) => {
+    const blocks = [...document.querySelector('.vv-prose').children];
+    const text = document.querySelector('.vv-prose').getBoundingClientRect();
+    const a = blocks[from].getBoundingClientRect();
+    const b = blocks[to].getBoundingClientRect();
+    const x = text.left - 40;
+    const down = document.elementFromPoint(x, a.top + 8) ?? document.body;
+    const init = (y) => ({ bubbles: true, composed: true, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1, clientX: x, clientY: y });
+    down.dispatchEvent(new PointerEvent('pointerdown', init(a.top + 8)));
+    window.dispatchEvent(new PointerEvent('pointermove', init((a.top + b.top) / 2)));
+    window.dispatchEvent(new PointerEvent('pointermove', init(b.top + 8)));
+    window.dispatchEvent(new PointerEvent('pointerup', init(b.top + 8)));
+  }, from, to);
+  await sleep(400);
+}

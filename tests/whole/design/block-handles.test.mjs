@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { artboardRenderer } from '../support/artboard.mjs';
-import { dragGripTo, hoverBlock, press, topOf } from '../support/blocks.mjs';
+import { MORE_PART, dragGripTo, hoverBlock, openMenu, hoverChild, press, topOf } from '../support/blocks.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { BLOCKS_PART } from '../support/blocks.mjs';
@@ -102,6 +102,23 @@ function measureMenu() {
   };
 }
 
+/** The handle of an item of a list, and the one of a read-only block the menu acts on: where each sits against the text and its block. */
+function measureItem(inApp) {
+  const prose = document.querySelector(inApp ? '.vv-prose' : '.bk-items').closest('.vv-prose');
+  const handle = inApp ? document.querySelector('.vv-handle') : document.querySelector('.bk-items').parentElement.querySelector('.vv-handle');
+  const item = inApp ? prose.children[2].querySelectorAll(':scope > li')[1] : document.querySelector('.bk-items').querySelectorAll('li')[1];
+  const hb = handle.getBoundingClientRect();
+  const pb = prose.getBoundingClientRect();
+  const ib = item.getBoundingClientRect();
+  const line = parseFloat(getComputedStyle(item).lineHeight);
+  return {
+    box: [hb.width, hb.height],
+    gapToText: Math.round(pb.left - hb.right),
+    centre: Math.round((hb.top + hb.bottom) / 2 - (ib.top + line / 2)) || 0,
+    buttons: [...handle.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')),
+  };
+}
+
 /** The lock a protected part shows where the handle would be. */
 function measureLock() {
   const lock = document.querySelector('.vv-handle-lock');
@@ -147,14 +164,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     assert.deepEqual(await browser.execute(measureSelected), await drawing.evaluate(measureSelected));
     await press(browser, 'Escape');
     await hoverBlock(browser, 1);
-    await browser.execute(() => {
-      const grip = document.querySelector('.vv-handle-grip');
-      const r = grip.getBoundingClientRect();
-      const at = { bubbles: true, composed: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: r.left + 5, clientY: r.top + 5 };
-      grip.dispatchEvent(new PointerEvent('pointerdown', at));
-      window.dispatchEvent(new PointerEvent('pointerup', at));
-    });
-    await sleep(700);
+    await openMenu(browser);
     const menu = await browser.execute(measureMenu);
     const board = await drawing.evaluate(measureMenu);
     assert.deepEqual({ ...menu, surface: undefined }, { ...board, surface: undefined });
@@ -177,5 +187,23 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     await eventually(() => browser.execute(() => document.querySelectorAll('.vv-prose > *').length), (count) => count > 3, { message: 'the part is open' });
     await hoverBlock(browser, 2);
     assert.deepEqual(await browser.execute(measureLock), await drawing.evaluate(measureLock));
+  });
+}
+
+for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
+  test(`block-handles-design · the handle of a list item matches the board in ${appearance}`, async (t) => {
+    const renderer = await artboardRenderer();
+    t.after(() => renderer.close());
+    const drawing = (await renderer.render(`${prefix}Bloques`)).page;
+    const space = makeSpace({ additions: MORE_PART });
+    t.after(() => removeSpace(space));
+    const app = await launchApp(space, { appearance });
+    t.after(() => app.close());
+    const { browser } = app;
+    await sizeViewport(browser, 1440, 900);
+    await openPart(browser);
+    await eventually(() => browser.execute(() => document.querySelectorAll('.vv-prose > *').length), (count) => count > 5, { message: 'the part is open' });
+    await hoverChild(browser, 2, 1);
+    assert.deepEqual(await browser.execute(measureItem, true), await drawing.evaluate(measureItem, false));
   });
 }

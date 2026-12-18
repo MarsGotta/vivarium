@@ -116,13 +116,13 @@ impl Engine {
         let members = relation
             .members
             .iter()
-            .map(|id| TogetherMember {
-                id: id.clone(),
-                name: catalogue
-                    .roots
-                    .iter()
-                    .find(|root| root.id == *id)
-                    .map_or_else(|| id.clone(), |root| root.name.clone()),
+            .map(|id| {
+                let root = catalogue.roots.iter().find(|root| root.id == *id);
+                TogetherMember {
+                    id: id.clone(),
+                    name: root.map_or_else(|| id.clone(), |root| root.name.clone()),
+                    picture: root.and_then(|root| root.picture.clone()),
+                }
             })
             .collect();
         let names = self.root_names(&work)?;

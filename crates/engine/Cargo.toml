@@ -32,6 +32,8 @@ tokio-util = "0.7"
 # The JSON Schema of a tool's arguments, from the type that parses them; the same crate rmcp derives with.
 schemars = "1"
 tempfile = "3"
+# Small pictures for the lists and the map: the files are decoded and scaled once, and the result is kept in the cache.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 
 [features]
 e2e-webdriver = []

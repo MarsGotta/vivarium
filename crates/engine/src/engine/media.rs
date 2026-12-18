@@ -10,7 +10,8 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path};
 
 use vivarium_core::{
-    MediaRefusal, assets_folder, check_import, is_showable, mime_type, numbered_name, safe_name,
+    MAX_MEDIA_BYTES, MediaRefusal, assets_folder, check_import, is_showable, mime_type,
+    numbered_name, safe_name,
 };
 
 use super::{Engine, lock};
@@ -154,7 +155,11 @@ impl Engine {
 
 /// The first and one past the last byte to send, or none when the range is outside the file.
 fn window(range: Option<(u64, Option<u64>)>, total: u64) -> Option<(u64, u64)> {
-    let Some((start, last)) = range else {
+    // A request with no range gets the whole file up to what an import takes; a file put there by hand that is larger
+    // is sent a slice at a time, as a player asks for it.
+    let Some((start, last)) =
+        range.or_else(|| (total > MAX_MEDIA_BYTES as u64).then_some((0, None)))
+    else {
         return Some((0, total));
     };
     if start >= total {
@@ -165,7 +170,7 @@ fn window(range: Option<(u64, Option<u64>)>, total: u64) -> Option<(u64, u64)> {
 }
 
 /// Copies the bytes into the media folder under the first free name, and returns the link's path.
-fn copy_in(
+pub(super) fn copy_in(
     store: &mut store::Store,
     directory: &Directory,
     folder: &str,
@@ -204,10 +209,29 @@ fn link_path(folder: &str, name: &str) -> String {
     format!("{folder}/{name}")
 }
 
-fn refusal(refused: MediaRefusal) -> EngineError {
+pub(super) fn refusal(refused: MediaRefusal) -> EngineError {
     match refused {
         MediaRefusal::Heic => EngineError::MediaHeic,
         MediaRefusal::TooBig => EngineError::MediaTooBig,
         MediaRefusal::Unsupported | MediaRefusal::Nameless => EngineError::MediaUnsupported,
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+
+    #[test]
+    fn a_request_with_no_range_gets_the_whole_file_up_to_what_an_import_takes() {
+        let total = MAX_MEDIA_BYTES as u64;
+        assert_eq!(window(None, total), Some((0, total)));
+        assert_eq!(window(None, 10), Some((0, 10)));
+    }
+
+    #[test]
+    fn a_larger_file_is_sent_a_slice_at_a_time_even_with_no_range() {
+        let total = MAX_MEDIA_BYTES as u64 + 1;
+        assert_eq!(window(None, total), Some((0, SLICE)));
+        assert_eq!(window(Some((SLICE, None)), total), Some((SLICE, 2 * SLICE)));
     }
 }

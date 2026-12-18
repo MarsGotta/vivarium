@@ -78,7 +78,7 @@ export class MapEdgePanel {
   /** The two ends as the board marks them, by their initials, joined in moss; what is not a person is drawn quieter. */
   protected readonly endMarks = computed(() => {
     const { from, to } = this.edge();
-    return [from, to].map((end) => ({ ini: initials(end.node.root.name), thing: !end.person }));
+    return [from, to].map((end) => ({ ini: initials(end.node.root.name), thing: !end.person, icon: end.person ? null : (end.type?.icon ?? null) }));
   });
   protected readonly ends = computed(() => {
     const { from, to } = this.edge();
@@ -124,13 +124,16 @@ export class MapEdgePanel {
   }
 
   protected openLabel(origin: EdgeOrigin): string {
-    return origin.kind === 'relationship' ? this.copy.openRelation : fill(this.copy.openRoot, { root: origin.rootName });
+    return origin.kind === 'relationship' ? this.copy.openRelation : this.copy.open;
   }
 
   /** The line's fields: the scenes the two share (for a relationship, in how many chapters, the last one and its state). */
   protected rows(origin: EdgeOrigin): EdgeField[] {
     const together = origin.kind === 'relationship' && this.together.hasValue() ? this.together.value() : undefined;
     if (together) return this.relationRows(together);
+    // Scenes in common mean something between two people (or for a line the scenes suggest); a link to a place or a secret has none to count.
+    const { from, to } = this.edge();
+    if (!(from.person && to.person) && origin.kind !== 'suggestion') return [];
     const count = this.data()?.scenes;
     return count === null || count === undefined ? [] : [{ label: this.copy.together, value: String(count) }];
   }

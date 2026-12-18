@@ -34,8 +34,8 @@
         }
       </ki-details>
     }
-    @if (skills.failed()) {
-      <p class="vv-meta" role="status">{{ copy.failed }}</p>
+    @if (skills.failed(); as failure) {
+      <p class="vv-meta" role="status">{{ copy.failed[failure] }}</p>
     }
   } @else {
     <p class="vv-meta" role="status">{{ skills.unavailable() ? copy.unavailable : copy.loading }}</p>

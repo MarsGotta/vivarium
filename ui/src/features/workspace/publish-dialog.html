@@ -9,6 +9,14 @@
         <span class="vv-meta">{{ reading() }}</span>
       </div>
 
+      @if (info()?.cover) {
+        <div class="cover-line">
+          <ki-icon name="image" aria-hidden="true" />
+          <span>{{ coverCopy.publishLine }}</span>
+          <ki-button variant="quaternary" size="sm" (click)="showCover()">{{ coverCopy.reveal }}</ki-button>
+        </div>
+      }
+
       <div class="marking-box">
         <span class="marking-label">{{ copy.marking }}</span>
         @if (factsText(); as facts) {

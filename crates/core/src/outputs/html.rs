@@ -6,9 +6,18 @@ use crate::{OutputBlock, Run};
 /// The HTML file of a part: its blocks, ready to paste in Wattpad.
 #[must_use]
 pub fn html_output(blocks: &[OutputBlock]) -> String {
+    html_output_with_cover(blocks, None)
+}
+
+/// The HTML file of a part with its header image at the top, when it has one.
+#[must_use]
+pub fn html_output_with_cover(blocks: &[OutputBlock], cover: Option<&super::CoverImage>) -> String {
     let mut html = String::from(
         "<!DOCTYPE html>\n<html lang=\"es\">\n<head><meta charset=\"utf-8\"></head>\n<body>\n",
     );
+    if let Some(cover) = cover {
+        html.push_str(&super::cover::html_image(cover));
+    }
     for block in blocks {
         write_block(block, &mut html);
     }

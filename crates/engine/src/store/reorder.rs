@@ -305,7 +305,7 @@ fn managed_path(path: &Path) -> bool {
     {
         return true;
     }
-    if crate::roots::is_root_file(path) {
+    if crate::roots::is_root_file(path) || is_picture_of_managed(path) {
         return true;
     }
     ["leaves", "comment-anchors", "comment-decisions"]
@@ -317,6 +317,35 @@ fn managed_path(path: &Path) -> bool {
                 .and_then(|id| id.strip_suffix(".json"))
                 .is_some_and(crate::tree::valid_id)
         })
+}
+
+/// Whether a path is a picture in the folder a managed file keeps its pictures in (`<stem>.assets/`), however deep: they go where the file goes.
+fn is_picture_of_managed(path: &Path) -> bool {
+    let parts: Vec<&str> = path
+        .components()
+        .filter_map(|part| part.as_os_str().to_str())
+        .collect();
+    if parts.len() != path.components().count()
+        || parts
+            .iter()
+            .any(|part| part.is_empty() || part.starts_with('.'))
+    {
+        return false;
+    }
+    let Some(at) = parts.iter().position(|part| part.ends_with(".assets")) else {
+        return false;
+    };
+    if at + 1 >= parts.len() {
+        return false;
+    }
+    let stem = parts[at].trim_end_matches(".assets");
+    let owner: PathBuf = parts[..at]
+        .iter()
+        .collect::<PathBuf>()
+        .join(format!("{stem}.md"));
+    !stem.is_empty()
+        && !matches!(owner.to_str(), Some(id) if id.contains(".."))
+        && managed_path(&owner)
 }
 
 fn scratch(path: &Path, name: &str, marker: &str) -> bool {
@@ -425,5 +454,26 @@ mod tests {
         let data = serde_json::to_vec(&entries).map_err(io::Error::other)?;
         create_new(meta.as_fd(), Path::new(PENDING), &data)?;
         install_all(&files, changes, &meta)
+    }
+
+    #[test]
+    fn only_pictures_in_the_folder_of_a_managed_file_are_managed() {
+        for yes in [
+            "branches/ep1/part-2.assets/c.png",
+            "branches/ep1/ch-1/branch.assets/more/d.png",
+            "roots/characters/nora.assets/p.jpg",
+        ] {
+            assert!(managed_path(Path::new(yes)), "{yes}");
+        }
+        for no in [
+            "notes/x.assets/c.png",
+            "branches/ep1/part-2.assets",
+            "branches/.hidden/part-2.assets/c.png",
+            ".vivarium/branches/x.assets/c.png",
+            "branches/../x.assets/c.png",
+            "branches/ep1/.assets/c.png",
+        ] {
+            assert!(!managed_path(Path::new(no)), "{no}");
+        }
     }
 }

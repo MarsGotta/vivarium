@@ -8,6 +8,8 @@ export const mediaCopy = {
     tooBig: 'Los archivos de más de 50 MB hacen pesadas las versiones de tu carpeta.',
     inBranch: 'Las partes del texto son solo prosa. Puedes añadir imágenes y archivos en tus documentos y en las raíces.',
     failed: 'No se ha podido añadir el archivo. Puedes volver a intentarlo.',
+    coverNotSaved: 'No se ha podido guardar la imagen de cabecera. Puedes volver a intentarlo.',
+    leftBehind: 'Has abierto otro texto antes de que terminara. El archivo quedó en la carpeta del anterior, sin enlazar.',
     // The block of a picture, a sound or a film, and what its caption says.
     slashItem: 'Imagen o archivo',
     captionLabel: 'Descripción',
@@ -35,6 +37,19 @@ export const mediaCopy = {
     entryHint: 'Se guardan con la entrada.',
     // A picture pasted without a name.
     pasted: 'imagen',
+  },
+  // The header image of a part: above the text, never in it.
+  cover: {
+    actions: 'Imagen de cabecera',
+    change: 'Cambiar imagen',
+    describe: 'Describir',
+    remove: 'Quitar',
+    describeLabel: 'Descripción de la imagen de cabecera',
+    placeholder: 'Describe la imagen',
+    menuAdd: 'Añadir imagen de cabecera…',
+    menuChange: 'Cambiar imagen de cabecera…',
+    publishLine: 'Imagen de cabecera: súbela en Wattpad al principio de la parte',
+    reveal: 'Mostrar en el Finder',
   },
 } as const;
 

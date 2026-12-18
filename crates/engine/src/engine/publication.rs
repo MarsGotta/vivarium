@@ -157,7 +157,8 @@ impl Engine {
             });
         };
         let folder = outputs::check_folder(&folder, &work)?;
-        let files = outputs::write(&state.store, &folder, branch_id, source)?;
+        let cover = outputs::cover_of(&store::Directory::open(&work)?, branch_id, &source);
+        let files = outputs::write(&state.store, &folder, branch_id, source, cover.as_ref())?;
         let recorded = state
             .store
             .append_decision(

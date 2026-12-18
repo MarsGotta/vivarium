@@ -9,6 +9,7 @@ use super::{
 use crate::EngineError;
 use crate::engine::refused;
 use crate::payload::{RootGroup, RootType};
+use crate::store::assets::{self, AssetsMove};
 use crate::store::{self, Directory, Store};
 
 const GROUP_INDEX: &str = "index.md";
@@ -130,13 +131,45 @@ pub(crate) fn move_to_group(
     }
     let (to, stub) = vacant_target(work, kind, from, &folder)?;
     let id = to.to_str().ok_or_else(super::unreadable)?;
-    let moved = rebase(work, &source, root_id, id, kind).ok_or_else(|| {
+    let (pictures, carried) = carry_pictures(work, root_id, id)?;
+    let moved = rebase(work, &source, (root_id, id, carried.as_ref()), kind).ok_or_else(|| {
         EngineError::Invalid("the root has metadata that cannot be moved independently".to_owned())
     })?;
     store
         .relocate_root(work, (from, &to), base, moved, stub)
         .map_err(refused)?;
+    move_pictures(store, work, &pictures, carried)?;
     OpenRoot::read(work.path(), id)
+}
+
+/// What carries the root's folder of pictures with it: the checked changes that move it and the folder moved. A place already in use, or
+/// a folder too big to carry, leaves the pictures where they are, and the root's paths then lead back to them.
+fn carry_pictures(
+    work: &Directory,
+    from: &str,
+    to: &str,
+) -> Result<(Vec<store::Change>, Option<AssetsMove>), EngineError> {
+    let mut pictures = Vec::new();
+    match assets::carry(work, (from, to), &mut pictures) {
+        Ok(carried) => Ok((pictures, carried)),
+        Err(EngineError::Invalid(_)) => Ok((Vec::new(), None)),
+        Err(error) => Err(error),
+    }
+}
+
+/// Moves the pictures once the root is in its new place, through the store's checked change, and clears the folder they leave.
+fn move_pictures(
+    store: &mut Store,
+    work: &Directory,
+    pictures: &[store::Change],
+    carried: Option<AssetsMove>,
+) -> Result<(), EngineError> {
+    let Some(folder) = carried else {
+        return Ok(());
+    };
+    store.reorder(work, pictures).map_err(refused)?;
+    assets::clear_emptied(work.path(), &[folder]);
+    Ok(())
 }
 
 fn vacant_target(
@@ -203,7 +236,14 @@ fn movable_source(
     Ok(source)
 }
 
-fn rebase(work: &Directory, source: &str, from: &str, to: &str, kind: &RootType) -> Option<String> {
+/// The root's text for its new place. `carry` says the media folder moves with the file, so that only its name follows; otherwise the
+/// media paths lead back to where the files are.
+fn rebase(
+    work: &Directory,
+    source: &str,
+    (from, to, carried): (&str, &str, Option<&AssetsMove>),
+    kind: &RootType,
+) -> Option<String> {
     let parts = split(source);
     let path = |value: &str| destination(value, from, to, |_| true);
     let resource = |value: &str| {
@@ -227,8 +267,21 @@ fn rebase(work: &Directory, source: &str, from: &str, to: &str, kind: &RootType)
         let rewritten = RootHeader::read(&front)?.rewrite_paths(&field.key, &columns, path)?;
         front = rewritten;
     }
-    let front = crate::roots::follow_move(&front, from, to)?;
-    Some(format!("{}{front}{}", parts.bom, parts.body))
+    media_paths(
+        &format!("{}{front}{}", parts.bom, parts.body),
+        (from, to, carried),
+    )
+}
+
+/// The media paths of a root that moves: with its folder (`carry`) only the folder's name follows; otherwise they lead back to the files.
+fn media_paths(
+    source: &str,
+    (from, to, carried): (&str, &str, Option<&AssetsMove>),
+) -> Option<String> {
+    match carried {
+        Some(folder) => crate::roots::carry_paths(source, folder.names()?),
+        None => crate::roots::follow_move(source, from, to),
+    }
 }
 
 fn destination(

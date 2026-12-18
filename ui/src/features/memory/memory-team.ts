@@ -5,8 +5,9 @@ import { Engine } from '../../engine/engine.service';
 import { ChatStore } from '../../state/chat.store';
 import { TrayStore } from '../../state/tray.store';
 import { MemoryTrayEntry } from './memory-tray-entry';
+import { PrepareAsk, type PrepareState } from './prepare-ask';
 
-/** How long Settings waits for the main window to answer. */
+/** How long the row says it is asking the main window before it stops claiming anything. */
 const ANSWER_MS = 8000;
 
 /** The two things the panel offers beside the pieces, as MemoriaEquipo.dc.html and OfertaPorRevisar.dc.html draw them. */
@@ -25,7 +26,12 @@ export class MemoryTeam {
   /** In Ajustes, which is another window with no work: pressing asks the main window to prepare the team in its open work. */
   readonly remote = input(false);
   /** What the main window said when it was asked, while this window waits for it. */
-  private readonly asked = signal<'asking' | 'started' | 'noWork' | 'blocked' | null>(null);
+  private readonly asked = signal<PrepareState>(null);
+  private readonly exchange = new PrepareAsk(
+    { listen: (handler) => this.engine.onPrepareTeamAnswer(handler), ask: () => this.engine.askToPrepareTeam() },
+    (state) => this.asked.set(state),
+    ANSWER_MS,
+  );
   protected readonly running = computed(() => (this.remote() ? this.asked() === 'asking' : this.tray.preparation() === 'running'));
   /** The line under the row once the main window has answered. */
   protected readonly answer = computed(() => {
@@ -36,6 +42,7 @@ export class MemoryTeam {
   protected readonly waiting = computed(() => this.tray.count() > 0);
 
   constructor() {
+    this.destroy.onDestroy(() => this.exchange.close());
     // The conversation that prepares the team ends: what it proposed is in the tray.
     effect(() => {
       const answering = this.chat.running() || this.chat.busy();
@@ -55,25 +62,8 @@ export class MemoryTeam {
     if (!await this.chat.prepareTeam()) this.tray.preparation.set('idle');
   }
 
-  /** Asks the main window and waits for its answer; a window that never answers leaves the row as it was, with a calm line. */
+  /** Asks the main window and waits for its answer. A window that is slow to answer leaves the row as it was, saying nothing; what it answers later is told as it is. */
   private async askMain(): Promise<void> {
-    this.asked.set('asking');
-    let stop: (() => void) | null = null;
-    const timer = setTimeout(() => this.asked.update((now) => (now === 'asking' ? 'blocked' : now)), ANSWER_MS);
-    const done = () => {
-      clearTimeout(timer);
-      stop?.();
-    };
-    this.destroy.onDestroy(done);
-    try {
-      stop = await this.engine.onPrepareTeamAnswer((answer) => {
-        this.asked.set(answer);
-        done();
-      });
-      await this.engine.askToPrepareTeam();
-    } catch {
-      this.asked.set('blocked');
-      done();
-    }
+    await this.exchange.start();
   }
 }

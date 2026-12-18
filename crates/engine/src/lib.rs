@@ -25,6 +25,9 @@ mod payload;
 mod planned;
 mod point_of_view;
 mod presence;
+/// The most a media file may weigh to be copied in beside a document.
+pub const MAX_MEDIA_BYTES: usize = vivarium_core::MAX_MEDIA_BYTES;
+
 pub use point_of_view::{PointOfView, PointOfViewReceipt, PointOfViewRoot};
 mod publication;
 mod publish;
@@ -83,7 +86,8 @@ pub use engine::{
 };
 pub use engine::{
     KnowledgeView, LedgerKnows, LedgerRow, MediaSlice, Notebook, NotebookSection, OutlinePerson,
-    OutlineReference, OutlineRow, OutlineSection, OutlineStructure,
+    OutlineReference, OutlineRow, OutlineSection, OutlineStructure, PartCoverReceipt,
+    PartCoverView,
 };
 pub use error::EngineError;
 pub use functions::{

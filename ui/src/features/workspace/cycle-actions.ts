@@ -13,6 +13,7 @@ import { ConsistencyStore } from '../../state/consistency.store';
 import { ReviewStore } from '../../state/review.store';
 import { ShellActions } from '../../state/shell-actions';
 import { WorkStore } from '../../state/work.store';
+import { chooseCover } from './cover-actions';
 import { documentOf } from './navigator-places';
 import { Toast } from './toast';
 
@@ -111,12 +112,19 @@ export class CycleActions {
     if (!this.closingCycle()) add('close', this.closeCopy.action);
     if (this.canName()) add('named', this.copy.named, this.copy.namedShortcut);
     if (!this.published()) add('copy', this.copy.copy, this.copy.shortcut);
+    const cover = this.coverLabel();
+    if (cover) add('cover', cover);
     const versions = this.store.keepsVersions();
     const outline = this.outline() !== null;
     if (versions || outline) add('divider', '');
     if (versions) add('versions', this.copy.versions);
     if (outline) add('outline', this.copy.outline);
     return items;
+  });
+  /** What «⋯» offers for the part's header image: to add one or to change it; nothing while a version is read. */
+  private readonly coverLabel = computed(() => {
+    if (!this.branch() || this.store.reading()) return null;
+    return this.store.cover() ? es.cover.menuChange : es.cover.menuAdd;
   });
   protected readonly notice = signal<Notice | null>(null);
   /** With no AI connected, «Revisar» and «Borrador» wait for one and say how to connect it (E05), as the row's menu does. */
@@ -202,6 +210,7 @@ export class CycleActions {
     else if (value === 'close') this.openClose();
     else if (value === 'named') this.openNamed();
     else if (value === 'copy') void this.choose();
+    else if (value === 'cover') chooseCover(this.store);
     else if (value === 'versions') this.comments.tab.set('versiones');
     else if (value === 'outline') this.openOutline();
   }
@@ -233,7 +242,10 @@ export class CycleActions {
     this.notice.set(null);
     const result = await this.store.copyForPublishing(workId, branch.id);
     this.copying = false;
-    this.notice.set({ text: copyNotice(branch, result), copied: typeof result !== 'string' });
+    const copied = typeof result !== 'string';
+    // The header image is no part of the copied text: it is uploaded in Wattpad by hand.
+    const cover = copied && this.store.cover() ? ` ${es.cover.publishLine}.` : '';
+    this.notice.set({ text: `${copyNotice(branch, result)}${cover}`, copied });
     this.noticeTimer = setTimeout(() => this.notice.set(null), NOTICE_MS);
   }
 

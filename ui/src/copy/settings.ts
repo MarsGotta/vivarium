@@ -79,7 +79,11 @@ export const settingsCopy = {
     empty: 'Tu espacio no tiene skills ni guías todavía.',
     loading: 'Cargando las skills…',
     unavailable: 'Las skills no están disponibles ahora mismo.',
-    failed: 'No se ha podido guardar el modo. Puedes volver a intentarlo.',
+    failed: {
+      mode: 'No se ha podido guardar el modo. Puedes volver a intentarlo.',
+      hide: 'No se ha podido ocultar la skill. Puedes volver a intentarlo.',
+      show: 'No se ha podido mostrar la skill. Puedes volver a intentarlo.',
+    },
     hide: 'Ocultar',
     show: 'Mostrar',
     hideLabel: 'Ocultar {name}',

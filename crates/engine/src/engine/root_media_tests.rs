@@ -381,15 +381,88 @@ fn group_of_characters(engine: &Engine) -> Result<String, Box<dyn Error>> {
     Ok(group.ok_or("the group")?.id.clone())
 }
 
+/// A root with a picture, a cover and a sound in its gallery, moved into a new group: the moved root and the group's folder.
+fn moved_with_media(engine: &Engine) -> Result<(RootView, String), Box<dyn Error>> {
+    let file = bring(engine, NORA, "a.png")?;
+    edit(engine, NORA, &RootMediaEdit::SetPicture { file })?;
+    let cover = bring(engine, NORA, "wide.png")?;
+    edit(engine, NORA, &RootMediaEdit::SetCover { file: cover })?;
+    let voice = bring(engine, NORA, "voz.m4a")?;
+    edit(
+        engine,
+        NORA,
+        &RootMediaEdit::AddMedia {
+            file: voice,
+            caption: "Voz".into(),
+        },
+    )?;
+    let group = group_of_characters(engine)?;
+    let view = engine.open_root(WORK, NORA)?;
+    let moved = engine.move_root_to_group(WORK, "Character", NORA, &group, &view.revision)?;
+    Ok((moved, group))
+}
+
+/// roots-media-8: moving a root carries its media folder with it, leaves nothing behind and keeps every path as it was.
 #[test]
-fn a_root_that_moves_to_a_group_still_reaches_its_picture() -> Test {
+fn a_root_that_moves_to_a_group_takes_its_media_folder_with_it() -> Test {
     let (_space, engine, work) = tidewater()?;
-    let file = bring(&engine, NORA, "a.png")?;
-    edit(&engine, NORA, &RootMediaEdit::SetPicture { file })?;
-    let group = group_of_characters(&engine)?;
+    let (moved, group) = moved_with_media(&engine)?;
+    assert!(reaches(&work, &moved)?);
+    assert_eq!(
+        moved.summary.picture.as_deref(),
+        Some("nora-vance.assets/a.png"),
+        "the paths are as they were"
+    );
+    let folder = work.join(&group).join("nora-vance.assets");
+    let mut held: Vec<_> = fs::read_dir(&folder)?
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    held.sort();
+    assert_eq!(held, ["a.png", "voz.m4a", "wide.png"]);
+    assert!(
+        !work.join("roots/characters/nora-vance.assets").exists(),
+        "nothing is left behind"
+    );
+    assert_eq!(moved.media.items.len(), 1);
+    assert!(work.join(&group).join(&moved.media.items[0].file).is_file());
+    assert!(
+        work.join(&group)
+            .join(moved.media.cover.as_deref().ok_or("cover")?)
+            .is_file()
+    );
+    Ok(())
+}
+
+/// A root with a picture and a group of characters whose folder for its media is already taken by another file.
+fn with_taken_folder(engine: &Engine, work: &Path) -> Result<String, Box<dyn Error>> {
+    let file = bring(engine, NORA, "a.png")?;
+    edit(engine, NORA, &RootMediaEdit::SetPicture { file })?;
+    let group = group_of_characters(engine)?;
+    fs::create_dir_all(work.join(&group).join("nora-vance.assets"))?;
+    fs::write(
+        work.join(&group).join("nora-vance.assets/other.png"),
+        b"other",
+    )?;
+    Ok(group)
+}
+
+/// A taken place for the folder is never overwritten: the media then stay where they were and the paths lead back to them.
+#[test]
+fn a_taken_media_folder_is_not_touched_by_a_move() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let group = with_taken_folder(&engine, &work)?;
     let view = engine.open_root(WORK, NORA)?;
     let moved = engine.move_root_to_group(WORK, "Character", NORA, &group, &view.revision)?;
     assert!(reaches(&work, &moved)?);
+    assert!(
+        work.join("roots/characters/nora-vance.assets/a.png")
+            .is_file()
+    );
+    assert_eq!(
+        fs::read(work.join(&group).join("nora-vance.assets/other.png"))?,
+        b"other"
+    );
     Ok(())
 }
 
@@ -452,5 +525,127 @@ fn the_team_reads_a_roots_pictures_as_words() -> Test {
     );
     assert!(said.contains("x-vivarium-alias: [Nora] # as printed"));
     assert!(said.ends_with("Miró el agua.\n"));
+    Ok(())
+}
+
+/// A folder outside the work, with a file in it that must stay as it is.
+fn decoy() -> Result<(tempfile::TempDir, PathBuf), Box<dyn Error>> {
+    let out = tempfile::tempdir()?;
+    let file = out.path().join("secret.png");
+    fs::write(&file, b"outside")?;
+    Ok((out, file))
+}
+
+/// A root with a picture, and a group of characters for it to move to.
+fn with_picture_and_group(engine: &Engine) -> Result<String, Box<dyn Error>> {
+    let file = bring(engine, NORA, "a.png")?;
+    edit(engine, NORA, &RootMediaEdit::SetPicture { file })?;
+    group_of_characters(engine)
+}
+
+fn move_nora(engine: &Engine, group: &str) -> Result<RootView, Box<dyn Error>> {
+    let view = engine.open_root(WORK, NORA)?;
+    Ok(engine.move_root_to_group(WORK, "Character", NORA, group, &view.revision)?)
+}
+
+/// A link where the media folder would go counts as taken: nothing is moved, and nothing outside the work is touched.
+#[test]
+fn a_link_as_the_target_media_folder_is_taken_and_never_followed() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let group = with_picture_and_group(&engine)?;
+    let (out, secret) = decoy()?;
+    std::os::unix::fs::symlink(out.path(), work.join(&group).join("nora-vance.assets"))?;
+    let moved = move_nora(&engine, &group)?;
+    assert!(
+        work.join("roots/characters/nora-vance.assets/a.png")
+            .is_file(),
+        "the files stay where they were"
+    );
+    assert!(reaches(&work, &moved)?, "and the paths lead back to them");
+    assert_eq!(
+        (fs::read_dir(out.path())?.count(), fs::read(&secret)?),
+        (1, b"outside".to_vec())
+    );
+    Ok(())
+}
+
+/// A link inside the source folder is not a file of the root: it is not moved, and what it points to is not touched.
+#[test]
+fn a_link_inside_the_media_folder_is_not_moved_or_followed() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let group = with_picture_and_group(&engine)?;
+    let (_out, secret) = decoy()?;
+    let link = work.join("roots/characters/nora-vance.assets/link.png");
+    std::os::unix::fs::symlink(&secret, &link)?;
+    let moved = move_nora(&engine, &group)?;
+    let target = work.join(&group).join("nora-vance.assets");
+    assert!(target.join("a.png").is_file() && !target.join("link.png").exists());
+    assert!(fs::symlink_metadata(&link)?.file_type().is_symlink());
+    assert_eq!(fs::read(&secret)?, b"outside");
+    assert!(reaches(&work, &moved)?);
+    Ok(())
+}
+
+/// What the root's text says about a picture, as the author wrote it: a media line of its body.
+const BODY_LINE: &str = "![Retrato](nora-vance.assets/a.png)";
+
+/// A root with a picture and a media line in its text, and a group for it to move to.
+fn with_picture_in_the_text(engine: &Engine, work: &Path) -> Result<String, Box<dyn Error>> {
+    let group = with_picture_and_group(engine)?;
+    let text = fs::read_to_string(work.join(NORA))?;
+    fs::write(work.join(NORA), format!("{text}\n{BODY_LINE}\n"))?;
+    Ok(group)
+}
+
+/// Whether the media line of the moved root's text leads to a file.
+fn body_line_reaches(work: &Path, moved: &RootView) -> Result<bool, Box<dyn Error>> {
+    let text = fs::read_to_string(work.join(&moved.summary.id))?;
+    let line = text
+        .lines()
+        .find(|line| line.starts_with("![Retrato]("))
+        .ok_or("the line")?;
+    let path = line.trim_start_matches("![Retrato](").trim_end_matches(')');
+    Ok(work
+        .join(&moved.summary.id)
+        .parent()
+        .ok_or("folder")?
+        .join(path)
+        .is_file())
+}
+
+/// engine bug review 2: a media line of the root's text follows its folder when the stem changes.
+#[test]
+fn a_picture_in_the_text_still_shows_when_the_root_takes_another_stem() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let group = with_picture_in_the_text(&engine, &work)?;
+    fs::write(
+        work.join(&group).join("nora-vance.md"),
+        "---\ntype: Character\ntitle: Other\n---\n\nOther.\n",
+    )?;
+    let moved = move_nora(&engine, &group)?;
+    assert!(
+        moved.summary.id.ends_with("nora-vance-2.md"),
+        "{}",
+        moved.summary.id
+    );
+    assert!(body_line_reaches(&work, &moved)?);
+    assert!(reaches(&work, &moved)?);
+    Ok(())
+}
+
+/// engine bug review 2: and when the folder could not be carried, the line leads back to where the files are.
+#[test]
+fn a_picture_in_the_text_still_shows_when_the_folder_stays() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let group = with_picture_in_the_text(&engine, &work)?;
+    fs::create_dir_all(work.join(&group).join("nora-vance.assets"))?;
+    fs::write(
+        work.join(&group).join("nora-vance.assets/other.png"),
+        b"other",
+    )?;
+    let moved = move_nora(&engine, &group)?;
+    assert!(body_line_reaches(&work, &moved)?);
+    let text = fs::read_to_string(work.join(&moved.summary.id))?;
+    assert!(text.contains("](../nora-vance.assets/a.png)"));
     Ok(())
 }

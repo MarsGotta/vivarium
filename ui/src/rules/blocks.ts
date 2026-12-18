@@ -68,23 +68,40 @@ function isBlank(runs: readonly Run[]): boolean {
  * string. An empty paragraph the engine never sent (the placeholder line of an empty branch, a new
  * line after Enter) says nothing yet and is left out.
  */
-export function toEdits(doc: DocJson, knownIds: ReadonlySet<string>, newId: () => string): BlockEdit[] {
+export function toEdits(doc: DocJson, knownIds: ReadonlySet<string>, newId: () => string, knownFixed: ReadonlySet<string> = new Set()): BlockEdit[] {
   const edits: BlockEdit[] = [];
+  const present = new Set<string>();
   for (const node of doc.content) {
-    const edit = editOf(node, idOf(node, newId), knownIds);
+    const id = idOf(node, newId);
+    present.add(id);
+    const edit = editOf(node, id, knownIds);
     if (edit) edits.push(edit);
   }
+  // A read-only block the engine sent that is no longer in the document was taken away by the author from its menu: the
+  // editor never lets one go any other way.
+  for (const id of knownFixed) if (!present.has(id)) edits.push({ kind: 'removed', id });
   return edits;
+}
+
+/** The ids of the read-only blocks the engine sent. */
+export function knownFixedOf(blocks: readonly Block[]): Set<string> {
+  return new Set(blocks.filter((block) => block.kind === 'fixed').map((block) => block.id));
 }
 
 /** What one top-level node of the editor is saved as, or nothing for an empty line the engine never sent. */
 function editOf(node: NodeJson, id: string, knownIds: ReadonlySet<string>): BlockEdit | null {
   const text = stringAttr(node, 'text');
   if (node.type === MEDIA) return { kind: 'media', id, fileKind: node.attrs?.['fileKind'] as MediaBlockKind, text, path: stringAttr(node, 'path') };
-  if (node.type === FIXED) return { kind: 'fixed', id, text };
+  if (node.type === FIXED) return fixedEdit(node, id, text, knownIds);
   if (node.type === PARAGRAPH) return paragraphEdit(node, id, knownIds);
   const rich = RICH_TYPES.has(node.type) ? richBlockOf(node) : null;
   return rich ? { kind: 'rich', id, node: rich } : null;
+}
+
+/** A read-only block is saved as it is; one the engine never sent is a copy the author asked for (a scene break, which any text may be, is saved as it was). */
+function fixedEdit(node: NodeJson, id: string, text: string, knownIds: ReadonlySet<string>): BlockEdit {
+  const copy = !knownIds.has(id) && node.attrs?.['rule'] !== true;
+  return copy ? { kind: 'newFixed', id, text } : { kind: 'fixed', id, text };
 }
 
 function stringAttr(node: NodeJson, name: string): string {
@@ -128,10 +145,15 @@ export interface Shown {
 
 /** What to show for each block of an engine view or of the editor's own blocks. */
 export function shownBlocks(blocks: readonly (Block | BlockEdit)[]): Shown[] {
-  return blocks.map((block) => {
-    if (block.kind === 'fixed') return { text: block.text, rich: null };
-    if (block.kind === 'media') return { text: block.text, rich: null };
-    if (block.kind === 'rich') return { text: richText(block.node), rich: block.node };
-    return { text: block.runs.map((run) => run.text).join(''), rich: null };
+  return blocks.flatMap((block): Shown[] => {
+    if (block.kind === 'removed') return [];
+    return [shownBlock(block)];
   });
+}
+
+function shownBlock(block: Exclude<Block | BlockEdit, { kind: 'removed' }>): Shown {
+  if (block.kind === 'fixed' || block.kind === 'newFixed') return { text: block.text, rich: null };
+  if (block.kind === 'media') return { text: block.text, rich: null };
+  if (block.kind === 'rich') return { text: richText(block.node), rich: block.node };
+  return { text: block.runs.map((run) => run.text).join(''), rich: null };
 }

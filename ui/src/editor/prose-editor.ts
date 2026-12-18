@@ -13,7 +13,7 @@ import { DocAttrStep } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
 import type { Block, BlockEdit, DraftCursor, CommentCard, CommentEditState, CommentPlacement, CommentRange, MentionDraft, MentionParagraph, MentionRow, NormSlip, SpellingRange } from '../engine/bindings';
 import { textOffset, textPosition } from '../engine/offsets';
-import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, docTexts, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
+import { BLOCK_ID, FIXED, PARAGRAPH, type DocJson, docTexts, knownFixedOf, knownIdsOf, toDocJson, toEdits } from '../rules/blocks';
 import { joinDictation } from '../rules/dictation';
 import { tidyRanges } from '../rules/quote';
 import { newBlockId } from '../rules/ids';
@@ -74,7 +74,7 @@ export interface ProseEditorOptions {
    */
   media?: { workId: () => string | null; owner: () => string | null; allowed: () => boolean; add: (name: string, bytes: Uint8Array) => Promise<string> };
   /** The handle of each block, its «+» and its menu: on by default; `false` for a text that has none; `lockedWhy` says why the text cannot be moved now. */
-  blocks?: false | { lockedWhy?: () => string | null };
+  blocks?: false | { lockedWhy?: () => string | null; escapeBusy?: () => boolean };
   /** A document that keeps dated notes: a paragraph all in italics is drawn as a note, in the third ink. */
   notes?: boolean;
   /** Undoes or redoes a scene the editor's history knows nothing of; whether there was one. */
@@ -115,6 +115,8 @@ export class ProseEditor {
   private readonly editor: Editor;
   private readonly element: HTMLElement;
   private known = new Set<string>();
+  /** The read-only blocks the engine sent: one that is no longer in the text was taken away from its menu. */
+  private knownFixed = new Set<string>();
   private suppressEdit = false;
   /** How many times the author has changed the text itself, by typing or pasting: not undone, redone, loaded or applied for them. */
   private typed = 0;
@@ -173,6 +175,9 @@ export class ProseEditor {
       BlockHandles.configure({
         enabled: options.blocks !== false,
         lockedWhy: () => (options.blocks ? options.blocks.lockedWhy?.() ?? null : null),
+        escapeBusy: () => (options.blocks ? options.blocks.escapeBusy?.() ?? false : false),
+        hasScenes: () => (options.hasScenes?.() ?? false) && options.removeScene !== undefined,
+        removeBreak: (id) => options.removeScene?.(id),
         convertKinds: () => ((options.slash?.prose() ?? false) ? ['text', 'quote'] : ['text', 'h1', 'bullet', 'quote']),
       }),
       TableTools,
@@ -201,7 +206,7 @@ export class ProseEditor {
       const owner = media.owner();
       return owner === null ? null : mediaUrl(media.workId(), owner, path);
     };
-    return [MediaBlock.configure({ url }), MediaFiles.configure({ allowed: media.allowed, add: media.add, say: sayQuietly })];
+    return [MediaBlock.configure({ url }), MediaFiles.configure({ allowed: media.allowed, add: media.add, say: sayQuietly, owner: media.owner })];
   }
 
   /** Opens the file picker of «/» «Imagen o archivo»: what is chosen goes where the caret is. */
@@ -317,12 +322,15 @@ export class ProseEditor {
 
   /** Shows a branch's blocks, as verse when the branch is a poem. Neither an edit nor an undo step: the history starts again. */
   load(blocks: readonly Block[], verse = this.verse): void {
+    // Whatever the handle's menu was for belongs to the text that is going.
+    this.element.dispatchEvent(new CustomEvent('vv-editor-load'));
     this.setVerse(verse);
     this.listen?.reset();
     const doc = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));
     const state = EditorState.create({ schema: this.editor.schema, doc, plugins: this.editor.state.plugins });
     this.editor.view.updateState(state);
     this.known = knownIdsOf(blocks);
+    this.knownFixed = knownFixedOf(blocks);
     this.setMentionBase(blocks);
     this.reveal();
     this.spellingChanges.reset();
@@ -352,6 +360,7 @@ export class ProseEditor {
       }
     }
     this.known = knownIdsOf(blocks);
+    this.knownFixed = knownFixedOf(blocks);
     this.setMentionBase(blocks);
     this.selectionChanged();
   }
@@ -438,12 +447,20 @@ export class ProseEditor {
 
   /** The blocks as the engine saves them. */
   edits(): BlockEdit[] {
-    return toEdits(this.json(), this.known, newBlockId);
+    return toEdits(this.json(), this.known, newBlockId, this.knownFixed);
   }
 
   /** The engine now knows these blocks. */
   acknowledge(edits: readonly BlockEdit[]): void {
-    for (const edit of edits) this.known.add(edit.id ?? '');
+    for (const edit of edits) {
+      if (edit.kind === 'removed') {
+        this.known.delete(edit.id);
+        this.knownFixed.delete(edit.id);
+        continue;
+      }
+      this.known.add(edit.id ?? '');
+      if (edit.kind === 'fixed' || edit.kind === 'newFixed') this.knownFixed.add(edit.id);
+    }
     this.setMentionBase(edits);
   }
 
@@ -590,6 +607,7 @@ export class ProseEditor {
     view.dispatch(closeHistory(this.editor.state.tr));
     this.suppressEdit = false;
     this.known = knownIdsOf(blocks);
+    this.knownFixed = knownFixedOf(blocks);
     this.setMentionBase(blocks);
     view.focus();
   }

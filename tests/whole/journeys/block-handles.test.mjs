@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { openPart } from '../support/appearance.mjs';
-import { BLOCKS_PART, blocksOf, bottomOf, dragGripTo, handleState, hoverBlock, order, press, savedPart, topOf } from '../support/blocks.mjs';
+import { BLOCKS_PART, blocksOf, bottomOf, dragGripTo, handleState, hoverBlock, openMenu, marginSelect, order, press, savedPart, topOf } from '../support/blocks.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openWork, page } from '../support/ui.mjs';
@@ -105,14 +105,7 @@ test('block-handles-4 · the grip\'s menu moves a block down, duplicates it and 
   const { space, browser, original } = await start(t);
   const open = async (index) => {
     await hoverBlock(browser, index);
-    await browser.execute(() => {
-      const grip = document.querySelector('.vv-handle-grip');
-      const r = grip.getBoundingClientRect();
-      const at = { bubbles: true, composed: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: r.left + 5, clientY: r.top + 5 };
-      grip.dispatchEvent(new PointerEvent('pointerdown', at));
-      window.dispatchEvent(new PointerEvent('pointerup', at));
-    });
-    await sleep(500);
+    await openMenu(browser);
   };
   const choose = async (label) => {
     await browser.execute((label) => {
@@ -200,6 +193,7 @@ test('block-handles-7 · in an approved part there is no handle, only a lock tha
   assert.equal(await browser.execute(() => document.querySelector('.vv-handle-lock').title), 'El texto está protegido: desbloquéalo para mover o cambiar bloques.');
   await press(browser, 'ArrowDown', ['meta', 'shift']);
   await press(browser, 'Escape');
+  await marginSelect(browser, 0, 2);
   await sleep(400);
   assert.deepEqual((await order(browser)).slice(0, 3), ['Uno', 'Dos', 'Tres'], 'no block moved');
   assert.ok((await blocksOf(browser)).every((b) => !b.selected), 'and none was selected');
@@ -223,14 +217,7 @@ test('block-handles-8 · in a document the grip\'s menu also turns a block into 
   await page(browser, 'click', 'Tono', 'navigator');
   await eventually(() => order(browser), (blocks) => blocks.length === 3, { message: 'the Tono opens in the editor' });
   await hoverBlock(browser, 1);
-  await browser.execute(() => {
-    const grip = document.querySelector('.vv-handle-grip');
-    const r = grip.getBoundingClientRect();
-    const at = { bubbles: true, composed: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: r.left + 5, clientY: r.top + 5 };
-    grip.dispatchEvent(new PointerEvent('pointerdown', at));
-    window.dispatchEvent(new PointerEvent('pointerup', at));
-  });
-  await sleep(500);
+  await openMenu(browser);
   const labels = await browser.execute(() => [...document.querySelectorAll('.vv-blocks-host ki-menu-item')].map((i) => i.textContent.trim()));
   assert.deepEqual(labels, ['Mover arriba', 'Mover abajo', 'Duplicar', 'Eliminar', 'Texto', 'Título', 'Lista', 'Cita']);
   await browser.execute(() => {

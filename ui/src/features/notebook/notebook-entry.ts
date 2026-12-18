@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { EntryMedia, NotebookEdit, NotebookEntry, RetiredPlace } from '../../engine/bindings';
@@ -19,6 +19,7 @@ import { NotebookPartField } from './notebook-part-field';
 import { NotebookPhrases } from './notebook-phrases';
 import { NotebookStanding } from './notebook-standing';
 import { type PartChoice, gistOf, isDecision, isWatched, partsOf, titleOf } from './notebook-rules';
+import { bytesOf } from '../../engine/media-bytes';
 
 /**
  * One entry of the Cuaderno. Closed it is a row with its title, its day and its state; open it is the form
@@ -37,6 +38,8 @@ export class NotebookEntryCard {
   protected readonly store = inject(NotebookStore);
   private readonly work = inject(WorkStore);
   private readonly engine = inject(Engine);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly copy = es.notebook.entry;
   protected readonly standingCopy = es.notebook.standing;
   protected readonly mediaCopy = es.media;
@@ -147,9 +150,12 @@ export class NotebookEntryCard {
     this.phrases.set(entry.phrases);
   }
 
+  /** Opens or closes the entry; the keyboard stays with it: on its title field once open, on its heading button once closed. */
   protected toggle(): void {
+    const opening = !this.open();
     this.saved.set(false);
     this.store.open(this.entry().id);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(opening ? '.entry-title-field' : '.entry-open')?.focus(), { injector: this.injector });
   }
 
   protected async save(): Promise<void> {
@@ -198,7 +204,8 @@ export class NotebookEntryCard {
 
   protected pasted(event: ClipboardEvent): void {
     const files = [...(event.clipboardData?.files ?? [])];
-    if (files.length === 0) return;
+    // Copied text that carries a picture of itself too pastes as text.
+    if (files.length === 0 || (event.clipboardData?.getData('text/plain') ?? '').trim() !== '') return;
     event.preventDefault();
     void this.addFiles(files);
   }
@@ -221,7 +228,7 @@ export class NotebookEntryCard {
     const added: EntryMedia[] = [];
     for (const file of files) {
       try {
-        const path = await this.engine.importMedia(work, this.entry().id, nameOf(file), new Uint8Array(await file.arrayBuffer()));
+        const path = await this.engine.importMedia(work, this.entry().id, nameOf(file), await bytesOf(file));
         added.push({ fileKind: kindOfName(path) ?? 'image', text: '', path, after: blocksOf(this.text()) });
       } catch (error) {
         sayQuietly(refusalLine(error));

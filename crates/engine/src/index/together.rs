@@ -143,6 +143,8 @@ pub struct TogetherMember {
     pub id: String,
     /// Its name.
     pub name: String,
+    /// Its picture, relative to the root file, when it has one.
+    pub picture: Option<String>,
 }
 
 /// Where a relationship happens, part by part in reading order.

@@ -32,6 +32,7 @@ export class PublishDialog {
   protected readonly closeLine = es.publish.cycleClose;
   protected readonly copyLabel = es.cycle.copy;
   protected readonly outputsLabel = es.outputs.button;
+  protected readonly coverCopy = es.cover;
   protected readonly info = signal<PublishInfo | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly failure = signal<'outside' | 'failed' | null>(null);
@@ -82,6 +83,11 @@ export class PublishDialog {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The header image of the part is uploaded in Wattpad by hand: the Finder shows where its file is. */
+  protected showCover(): void {
+    void this.engine.revealInFinder({ kind: 'partCover', workId: this.workId(), branchId: this.branch().id }).catch(() => undefined);
   }
 
   protected async saveOutputs(): Promise<void> {

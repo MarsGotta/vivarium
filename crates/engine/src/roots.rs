@@ -22,7 +22,10 @@ pub(crate) use concepts::{
 };
 pub(crate) use fill::{clean as clean_fill, passages, prompt as fill_prompt};
 pub use media::{RootMedia, RootMediaEdit, RootMediaItem, RootMediaKind};
-pub(crate) use media::{apply as apply_media, follow_move, for_the_model};
+pub(crate) use media::{
+    apply as apply_media, carry_paths, follow_move, for_the_model, words_for_a_model,
+    words_in_an_answer,
+};
 
 use std::fs;
 use std::path::Path;

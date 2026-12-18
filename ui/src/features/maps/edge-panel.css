@@ -52,6 +52,11 @@
   color: var(--vv-ink-2);
 }
 
+.vv-ini ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
 .root-title {
   margin-left: var(--vv-s1);
   font-family: var(--vv-font-prose);

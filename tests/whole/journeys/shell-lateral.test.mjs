@@ -10,6 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { sizeViewport } from '../support/design-page.mjs';
 import { openPart2 as openPart } from '../support/norm.mjs';
 import { launchApp } from '../support/app.mjs';
+import { storyApp, storySpace } from '../support/scene-story.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
 import { ROOTS } from '../support/roots.mjs';
 import { eventually, openView, openWork, page, typeAtEnd } from '../support/ui.mjs';
@@ -271,5 +272,30 @@ test('shell-lateral-11 · the last rows of Raíces, scrolled into view, end full
   } finally {
     await app.close();
     removeSpace(space);
+  }
+});
+
+// Bug review (lateral rows read twice): the words of a row are drawn from a pseudo-element and the whole label is kept as hidden text;
+// the drawn ones carry an empty alternative text, so a screen reader hears the name once.
+test('shell-lateral-12 · a row of the lateral has one accessible name, not its label twice', () => inPart(async (browser) => {
+  const row = await browser.$('nav[aria-label="Navegador del árbol"] .vv-row-open');
+  const shown = await browser.execute(() => {
+    const open = document.querySelector('nav[aria-label="Navegador del árbol"] .vv-row-open vv-fit-label');
+    return { text: open.textContent.trim(), content: getComputedStyle(open, '::before').content };
+  });
+  assert.match(shown.content, /\/\s*""\s*$/, `the drawn words have an empty alternative text: ${shown.content}`);
+  const name = await row.getComputedLabel();
+  assert.equal(name, shown.text, `one name, not twice: ${name}`);
+}));
+
+// Design review Z5: the chevron at the end of a part's row opens its scenes, and says so in its name and its tooltip.
+test('shell-lateral-13 · the chevron at the end of a part with scenes has a name and a tooltip that say what it opens', async (t) => {
+  const space = storySpace(t);
+  const { browser } = await storyApp(t, space);
+  const found = await eventually(() => browser.execute(() => [...document.querySelectorAll('nav .vv-row-scenes')].map((button) => [button.getAttribute('aria-label'), button.getAttribute('title')])),
+    (list) => list.length > 0, { message: 'a part with scenes' });
+  for (const [label, title] of found) {
+    assert.match(label, /^(Mostrar|Ocultar) las escenas de /);
+    assert.equal(title, label);
   }
 });

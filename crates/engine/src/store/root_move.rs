@@ -19,6 +19,10 @@ struct RootMove {
     to: PathBuf,
     base: String,
     front: String,
+    /// The text after the header, when the move changes it too (the media lines of a root's text follow their folder); a journal from
+    /// before has none, and the text the file holds stays.
+    #[serde(default)]
+    body: Option<String>,
     target: String,
     stub: String,
 }
@@ -38,6 +42,7 @@ impl Store {
             to: to.to_owned(),
             base: base.to_owned(),
             front: split(&moved).front.to_owned(),
+            body: Some(split(&moved).body.to_owned()),
             target: hash(moved.as_bytes()),
             stub,
         };
@@ -155,7 +160,13 @@ impl RootMove {
         }
         let source = std::str::from_utf8(&bytes).map_err(io::Error::other)?;
         let parts = split(source);
-        let moved = format!("{}{}{}", parts.bom, self.front, parts.body).into_bytes();
+        let moved = format!(
+            "{}{}{}",
+            parts.bom,
+            self.front,
+            self.body.as_deref().unwrap_or(parts.body)
+        )
+        .into_bytes();
         if hash(&moved) != self.target {
             return Err(io::Error::other("invalid root move metadata").into());
         }
@@ -194,6 +205,7 @@ mod tests {
             to: TO.into(),
             base: hash(ORIGINAL.as_bytes()),
             front: FRONT.to_owned(),
+            body: None,
             target: hash(format!("{FRONT}\nPaper.").as_bytes()),
             stub: STUB.to_owned(),
         };

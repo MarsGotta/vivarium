@@ -41,11 +41,11 @@ function resolve(start: string[], floor: number, path: string): string[] | null 
  * document's path inside it, and `path` the link as the Markdown writes it, for example
  * `nora-vance.assets/portrait.jpg`.
  */
-export function mediaUrl(workId: string | null, owner: string, path: string): string | null {
+export function mediaUrl(workId: string | null, owner: string, path: string, thumb?: number): string | null {
   if (!path || path.startsWith('/') || path.includes('\\') || SCHEME.test(path)) return null;
   const start = [...(workId ? [workId] : []), ...owner.split('/').slice(0, -1)];
   const parts = resolve(start, workId ? 1 : 0, path);
-  return parts && ADDRESS + parts.map(encodeURIComponent).join('/');
+  return parts && ADDRESS + parts.map(encodeURIComponent).join('/') + (thumb ? `?thumb=${String(thumb)}` : '');
 }
 
 const IMAGES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg'];

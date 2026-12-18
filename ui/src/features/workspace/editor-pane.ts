@@ -50,6 +50,8 @@ import { OutlineHint } from './outline-hint';
 import { OutlineLinks } from './outline-links';
 import { MentionOverlay } from './mention-overlay';
 import { DocumentEyebrow } from './document-meta';
+import { CoverDrop } from './cover-drop';
+import { PartCover } from './part-cover';
 import { EditorActions } from './editor-actions';
 import { PartMeta } from './part-meta';
 import { EditorTop } from './editor-top';
@@ -77,7 +79,7 @@ function finished(status: BranchStatus | null | undefined): boolean {
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController, OutlineLinks],
-  imports: [EditableTitle, DocumentEyebrow, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorActions, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PartMeta, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint],
+  imports: [EditableTitle, DocumentEyebrow, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorActions, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PartMeta, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint, CoverDrop, PartCover],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
@@ -415,6 +417,15 @@ export class EditorPane {
     };
   }
 
+  /** What the blocks' handle asks of this screen: why the text cannot be moved, and whether Esc is used already. */
+  private blockHooks(): NonNullable<ProseEditorOptions['blocks']> {
+    return {
+      lockedWhy: () => (this.store.locked() ? es.blocks.protectedLine : null),
+      // Esc leaves focus mode or closes the mention card: it selects no block then.
+      escapeBusy: () => this.focusedMode() || this.mentions.target() !== null,
+    };
+  }
+
   private start(): void {
     this.prose = new ProseEditor({
       element: this.host().nativeElement,
@@ -451,7 +462,7 @@ export class EditorPane {
       ...this.sceneHooks(),
       slash: this.slashHooks(),
       media: this.mediaOptions(),
-      blocks: { lockedWhy: () => (this.store.locked() ? es.blocks.protectedLine : null) },
+      blocks: this.blockHooks(),
       onComment: (id) => {
         if (this.focusedMode() || this.listening()) return;
         this.norm.close();

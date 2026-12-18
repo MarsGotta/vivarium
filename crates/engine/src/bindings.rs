@@ -82,6 +82,8 @@ fn declarations(cfg: &Config) -> Vec<String> {
         Run::decl(cfg),
         Block::decl(cfg),
         crate::payload::MediaBlockKind::decl(cfg),
+        crate::engine::PartCoverView::decl(cfg),
+        crate::engine::PartCoverReceipt::decl(cfg),
     ]
     .into_iter()
     .chain(comment_declarations(cfg))

@@ -47,6 +47,7 @@ test('maps-1 · the card of a root lists its lines, and each one opens the panel
   assert.equal(found.Theo, 'allies');
   assert.equal(found.Iris, 'la marea entre ellas');
   assert.ok(listed.every(([, , name]) => /^Línea con /.test(name)), 'each line has a name a screen reader can say');
+  assert.ok(await browser.execute(() => [...document.querySelectorAll('vv-map-detail .lines button')].every((line) => line.querySelector('ki-icon.go') && line.tabIndex >= 0)), 'each row is a focusable button with its chevron');
   await browser.execute(() => [...document.querySelectorAll('vv-map-detail .lines button')].find((line) => line.querySelector('.with').textContent.trim() === 'Theo').click());
   await eventually(() => browser.execute(() => document.querySelector('vv-map-edge .root-title')?.textContent.trim() ?? ''), (title) => title.length > 0, { message: 'the panel of that line' });
 }));
@@ -165,3 +166,40 @@ test('maps-8 · in a crowded chapter no line runs through a chip or a note, and 
   }), (found) => found.lowest <= found.frame + 1, { message: 'the last row in view' });
   assert.ok(reach.lowest <= reach.band, `the last row is above the band: ${JSON.stringify(reach)}`);
 }, undefined, crowdChapter));
+
+// backlog map-crowded-width: in a crowded chapter in a narrow window no chip or note reaches past the sides of the map at its legible scale.
+test('maps-9 · in a crowded chapter no chip or note is cut at the sides, in a narrow window', () => inMaps(async (browser) => {
+  const { sizeViewport } = await import('../support/design-page.mjs');
+  await sizeViewport(browser, 1100, 720);
+  await openMap(browser);
+  await openChapterMap(browser);
+  await eventually(() => nodes(browser), (names) => names.includes('Hugo'), { message: 'the whole chapter' });
+  await eventually(() => browser.execute(() => document.querySelectorAll('vv-map svg path[data-from]').length), (count) => count >= 10, { message: 'the lines' });
+  const cut = await browser.execute(() => {
+    const frame = document.querySelector('vv-map .map').getBoundingClientRect();
+    return [...document.querySelectorAll('vv-map .vv-node button, vv-map .vv-knows')]
+      .filter((part) => { const box = part.getBoundingClientRect(); return box.left < frame.left - 1 || box.right > frame.right + 1; })
+      .map((part) => part.textContent.trim().slice(0, 30));
+  });
+  assert.deepEqual(cut, [], 'every chip and note stands inside the sides of the map');
+}, undefined, crowdChapter));
+
+// bug review ui 2: the card of a root in «Todo» lists its links to places and secrets, and pressing one opens the panel of that line.
+test('maps-10 · a link of the card in «Todo» opens its panel though the view draws no line for it', () => inMaps(async (browser) => {
+  await openMap(browser);
+  await browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Nora Vance').focus());
+  const links = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-detail .lines button')].map((line) => line.querySelector('.kind').textContent.trim())), (kinds) => kinds.length >= 2, { message: 'the lines of the card' });
+  assert.ok(links.some((kind) => /enlace/i.test(kind)), `the card lists a link to a place or a secret: ${links.join(', ')}`);
+  await browser.execute(() => [...document.querySelectorAll('vv-map-detail .lines button')].find((line) => /enlace/i.test(line.querySelector('.kind').textContent)).click());
+  await eventually(() => browser.execute(() => document.querySelector('vv-map-edge .root-title')?.textContent.trim() ?? ''), (title) => title.length > 0, { message: 'the panel of the link' });
+  // The panel says what belongs to a link: no scenes in common with a place or a secret, each end marked by its own type, one short button.
+  const panel = await eventually(() => browser.execute(() => {
+    const edge = document.querySelector('vv-map-edge');
+    const open = [...edge.querySelectorAll('ki-button')].find((button) => /^Abrir/.test(button.textContent.trim()));
+    return { text: edge.textContent, marks: [...edge.querySelectorAll('.ends .vv-ini')].map((mark) => Boolean(mark.querySelector('ki-icon'))), open: open?.textContent.trim(), height: open?.getBoundingClientRect().height };
+  }), (found) => found.open !== null, { message: 'the button of the panel' });
+  assert.ok(!panel.text.includes('Escenas juntas'));
+  assert.ok(panel.marks.includes(true), 'the place or secret is drawn by its icon');
+  assert.equal(panel.open, 'Abrir raíz');
+  assert.ok(panel.height < 40, `the button stays on one line (${panel.height})`);
+}));

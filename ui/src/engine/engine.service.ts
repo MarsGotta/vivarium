@@ -5,6 +5,9 @@ import { client } from './client';
 @Injectable({ providedIn: 'root' })
 export class Engine {
   readonly importMedia = client.importMedia;
+  readonly importPartCover = client.importPartCover;
+  readonly setPartCover = client.setPartCover;
+  readonly describePartCover = client.describePartCover;
   readonly draftState = client.draftState;
   readonly draftDirection = client.draftDirection;
   readonly draftAction = client.draftAction;

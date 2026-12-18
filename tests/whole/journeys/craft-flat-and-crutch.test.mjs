@@ -32,8 +32,13 @@ test('craft-flat-1 · eight similar sentences in a row are a flat stretch, named
   assert.equal(flat.text, 'Tramos planos Cap. 5 · Parte (II), párrafos 2 a 2 Ocho frases seguidas de largo parecido. Puede ser a propósito.');
   assert.equal((await page(browser, 'find', 'Un tramo plano en medio')).length, 1, 'the row says where the stretch is');
   await page(browser, 'click', 'Abrir Cap. 5 · Parte (II) en el párrafo 2');
-  await eventually(() => browser.execute(() => getSelection()?.anchorNode?.textContent ?? ''), (text) => text.startsWith('Iris cruzó la puerta.'),
-    { message: 'the caret in the flat paragraph' });
+  // The caret's own text node can be a piece of the paragraph (a mention or a spelling mark splits it once they are drawn), so the
+  // paragraph that holds the caret is what is read.
+  await eventually(() => browser.execute(() => {
+    const node = getSelection()?.anchorNode;
+    const element = node?.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+    return element?.closest('p')?.textContent ?? '';
+  }), (text) => text.startsWith('Iris cruzó la puerta.'), { message: 'the caret in the flat paragraph' });
 });
 
 test('craft-flat-2 · a part without a flat stretch says «Nada destacable.» and no row notes one', async (t) => {

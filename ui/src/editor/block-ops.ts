@@ -8,6 +8,7 @@ import { type EditorState, Selection, TextSelection, type Transaction } from '@t
 import { BLOCK_ID, FIXED, PARAGRAPH } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
 import { isSceneMarker } from '../rules/scenes';
+import { EXPLICIT_FIXED } from './nodes';
 
 /** A run of neighbouring blocks, by position in the document (the first block is 0), both ends included. */
 export interface BlockRange {
@@ -92,24 +93,32 @@ export function moveBlocks(state: EditorState, range: BlockRange, to: number): T
 
 /** A copy of a block with an id of its own. */
 function copyOf(node: ProseNode): ProseNode {
-  return node.type.create({ ...node.attrs, [BLOCK_ID]: newBlockId() }, node.content, node.marks);
+  // A scene break carries its scene's marker on the next line: the copy is the rule alone, never a second scene with the same id.
+  const text = isFixed(node) && node.attrs['rule'] === true ? { text: String(node.attrs['text'] ?? '').split(/\r?\n/)[0] } : {};
+  return node.type.create({ ...node.attrs, ...text, [BLOCK_ID]: newBlockId() }, node.content, node.marks);
 }
 
-/** Whether any block of the range is read-only. */
-export function hasFixed(doc: ProseNode, range: BlockRange): boolean {
-  for (let at = range.from; at <= range.to; at += 1) if (isFixed(doc.child(at))) return true;
+/** Whether any block of the range is a scene break, which is taken away by joining its two scenes. */
+export function hasBreak(doc: ProseNode, range: BlockRange): boolean {
+  for (let at = range.from; at <= range.to; at += 1) if (isBreak(doc.child(at))) return true;
   return false;
 }
 
-/** Puts a copy of the blocks of `range` right after them; null when one of them cannot be copied. */
+/** Whether a block is a thematic break. */
+export function isBreak(node: ProseNode): boolean {
+  return isFixed(node) && node.attrs['rule'] === true;
+}
+
+/** Puts a copy of the blocks of `range` right after them. */
 export function duplicateBlocks(state: EditorState, range: BlockRange): { tr: Transaction; range: BlockRange } | null {
-  if (hasFixed(state.doc, range)) return null;
+  // The marker of the first scene is never copied: two scenes with one id.
+  for (let at = range.from; at <= range.to; at += 1) if (isPinned(state.doc.child(at), at)) return null;
   const blocks = placed(state.doc);
   const last = blocks[range.to];
   if (!last) return null;
   const copies: ProseNode[] = [];
   for (let at = range.from; at <= range.to; at += 1) copies.push(copyOf(state.doc.child(at)));
-  const tr = closeHistory(state.tr).insert(last.pos + last.node.nodeSize, copies);
+  const tr = closeHistory(state.tr).insert(last.pos + last.node.nodeSize, copies).setMeta(EXPLICIT_FIXED, true);
   const count = range.to - range.from + 1;
   return { tr: tr.scrollIntoView(), range: { from: range.to + 1, to: range.to + count } };
 }
@@ -117,12 +126,12 @@ export function duplicateBlocks(state: EditorState, range: BlockRange): { tr: Tr
 /** Takes the blocks of `range` away, leaving an empty paragraph when nothing else is left; null when one of them cannot go. */
 export function removeBlocks(state: EditorState, range: BlockRange): Transaction | null {
   const { doc } = state;
-  if (hasFixed(doc, range)) return null;
+  for (let at = range.from; at <= range.to; at += 1) if (isPinned(doc.child(at), at)) return null;
   const blocks = placed(doc);
   const first = blocks[range.from];
   const last = blocks[range.to];
   if (!first || !last) return null;
-  const tr = closeHistory(state.tr);
+  const tr = closeHistory(state.tr).setMeta(EXPLICIT_FIXED, true);
   const end = last.pos + last.node.nodeSize;
   const paragraph = state.schema.nodes[PARAGRAPH];
   if (range.to - range.from + 1 === doc.childCount && paragraph) {

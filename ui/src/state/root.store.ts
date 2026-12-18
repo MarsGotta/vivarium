@@ -8,6 +8,7 @@ import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
 import { kindOfName } from '../rules/root-media';
 import { reorderSiblings } from '../rules/roots';
+import { bytesOf } from '../engine/media-bytes';
 
 export interface RootRecordTarget {
   readonly rootId: string;
@@ -296,7 +297,7 @@ export class RootStore {
     const view = this.view();
     if (!workId || !view) return null;
     try {
-      return await this.engine.importMedia(workId, view.summary.id, file.name, new Uint8Array(await file.arrayBuffer()));
+      return await this.engine.importMedia(workId, view.summary.id, file.name, await bytesOf(file));
     } catch (error) {
       this.mediaNotice.set((error instanceof EngineError && mediaRefusal(error.code)) || mediaCopy.media.failed);
       return null;
@@ -311,22 +312,54 @@ export class RootStore {
     return view && (rootId === undefined || view.summary.id === rootId) ? view : null;
   }
 
-  /** Changes the open root's picture, cover or gallery, over the text the author sees (what she wrote is saved first). */
-  async editMedia(edit: RootMediaEdit, rootId?: string): Promise<boolean> {
+  /** The writes to the media of a root, one after another: each reads the revision the one before left, so none is refused as an outside edit. */
+  private mediaWrites: Promise<unknown> = Promise.resolve();
+  /** How many media writes are waiting or running: the gallery moves nothing by its places while one is, since its places are about to change. */
+  readonly mediaPending = signal(0);
+
+  /**
+   * Changes the open root's picture, cover or gallery, over the text the author sees (what she wrote is saved first). The writes run in
+   * turn, and the change is for the root it was begun on: if another root is open by the time it runs or answers, it is dropped.
+   * `copied` says a file was already copied in beside the root, which the notice then says stays there.
+   */
+  editMedia(edit: RootMediaEdit, rootId?: string, copied = false): Promise<boolean> {
+    const target = rootId ?? this.view()?.summary.id;
+    this.mediaPending.update((count) => count + 1);
+    const run = this.mediaWrites.then(() => this.writeMedia(edit, target, copied)).finally(() => this.mediaPending.update((count) => count - 1));
+    this.mediaWrites = run.catch(() => false);
+    return run;
+  }
+
+  private async writeMedia(edit: RootMediaEdit, rootId: string | undefined, copied: boolean): Promise<boolean> {
     const workId = this.workId();
     const view = workId ? await this.settledRoot(rootId) : null;
-    if (!workId || !view) return false;
-    try {
-      const saved = await this.engine.editRootMedia(workId, view.summary.id, view.revision, edit);
-      this.view.set(saved);
-      this.updateCatalogue(saved.summary);
-      this.mediaNotice.set(null);
-      return true;
-    } catch (error) {
-      const conflict = error instanceof EngineError && error.code === 'externalEditConflict';
-      this.mediaNotice.set(conflict ? es.rootMedia.conflict : es.rootMedia.failed);
+    if (!workId || !view) {
+      // Never silent while the root is the one that is open: a file that was copied in stays in the folder, and she is told so.
+      if (rootId === undefined || this.view()?.summary.id === rootId) this.mediaNotice.set(copied ? es.rootMedia.failedAfterCopy : es.rootMedia.busy);
       return false;
     }
+    try {
+      const saved = await this.engine.editRootMedia(workId, view.summary.id, view.revision, edit);
+      this.updateCatalogue(saved.summary);
+      return this.showMedia(view.summary.id, saved);
+    } catch (error) {
+      return this.refuseMedia(view.summary.id, error, copied);
+    }
+  }
+
+  /** A late answer never puts a root's view over the one that is open now. */
+  private showMedia(rootId: string, saved: RootView): boolean {
+    if (this.view()?.summary.id !== rootId) return false;
+    this.view.set(saved);
+    this.mediaNotice.set(null);
+    return true;
+  }
+
+  private refuseMedia(rootId: string, error: unknown, copied: boolean): false {
+    if (this.view()?.summary.id !== rootId) return false;
+    const conflict = error instanceof EngineError && error.code === 'externalEditConflict';
+    this.mediaNotice.set(conflict ? es.rootMedia.conflict : copied ? es.rootMedia.failedAfterCopy : es.rootMedia.failed);
+    return false;
   }
 
   /** Takes a file the author dropped or chose as the root's picture (`picture`) or cover (`cover`). */
@@ -339,15 +372,19 @@ export class RootStore {
     }
     const rootId = this.view()?.summary.id;
     const link = await this.copyIn(file);
-    if (link) await this.editMedia(as === 'picture' ? { kind: 'setPicture', file: link } : { kind: 'setCover', file: link }, rootId);
+    if (link) await this.editMedia(as === 'picture' ? { kind: 'setPicture', file: link } : { kind: 'setCover', file: link }, rootId, true);
   }
 
   /** Adds each file the author dropped or chose to the end of the gallery, in the order they came. */
   async addToGallery(files: readonly File[]): Promise<void> {
     const rootId = this.view()?.summary.id;
-    for (const file of files) {
+    for (const [index, file] of files.entries()) {
       const link = await this.copyIn(file);
-      if (!link || !(await this.editMedia({ kind: 'addMedia', file: link, caption: '' }, rootId))) return;
+      if (!link) return;
+      if (!(await this.editMedia({ kind: 'addMedia', file: link, caption: '' }, rootId, true))) {
+        if (index < files.length - 1) this.mediaNotice.update((line) => `${line ?? ''} ${es.rootMedia.restSkipped}`.trim());
+        return;
+      }
     }
   }
 

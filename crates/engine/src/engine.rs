@@ -22,7 +22,15 @@ mod links;
 mod links_tests;
 mod maps;
 mod media;
+mod part_cover;
+#[cfg(test)]
+mod part_cover_tests;
+#[cfg(test)]
+mod tree_assets_tests;
 pub use media::MediaSlice;
+pub use part_cover::{PartCoverReceipt, PartCoverView};
+#[cfg(test)]
+mod media_readers_tests;
 #[cfg(test)]
 mod media_tests;
 mod mentions;
@@ -44,6 +52,7 @@ mod new_tree;
 mod notebook;
 #[cfg(test)]
 mod space_plan_tests;
+mod thumbnail;
 pub use notebook::{KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection};
 mod outline;
 pub use outline::{OutlinePerson, OutlineReference, OutlineRow, OutlineSection, OutlineStructure};
@@ -355,12 +364,17 @@ impl Open {
         work: &Path,
         base: &str,
         placements: Option<Vec<CommentPlacement>>,
-        (disabled, only): (&[NormKind], Option<usize>),
+        (disabled, only): (&[NormKind], Option<&NormSlip>),
     ) -> Result<String, EngineError> {
         let mut slips = enabled_slips(&self.document, disabled);
-        if let Some(only) = only {
-            // One slip, as the check listed it: the others stay as the author wrote them.
-            slips = slips.into_iter().nth(only).into_iter().collect();
+        if let Some(target) = only {
+            // One slip, found by what it is and not by its place in a list that the rules may have changed since the
+            // check: the others stay as the author wrote them, and a slip that is no longer there is not replaced by another.
+            let found = slips
+                .into_iter()
+                .find(|slip| norm_slip(slip) == *target)
+                .ok_or(EngineError::ExternalEditConflict)?;
+            slips = vec![found];
         }
         let source = splice_slips(self.document.source(), &slips);
         // Keep the ids the editor holds: a fresh parse would renumber every block and the next save
@@ -1916,8 +1930,9 @@ impl Engine {
     }
 
     /// Fixes every norm slip of the open branch in one change, splicing only the slips' bytes, and
-    /// only over the bytes the check read. With `only`, the position of one slip in the check's list,
-    /// it fixes that slip alone. Nothing is written when the file holds anything else.
+    /// only over the bytes the check read. With `only`, one slip of the check as it was given, it fixes that
+    /// slip alone, found by its block, kind, marked range and replacements; when it is no longer among the
+    /// slips (a rule was turned off since) nothing is written. Nothing is written when the file holds anything else.
     ///
     /// # Errors
     /// When the branch is not the open one, or the file changed since the check (nothing is written).
@@ -1927,7 +1942,7 @@ impl Engine {
         branch_id: &str,
         base: &str,
         placements: Option<Vec<CommentPlacement>>,
-        only: Option<usize>,
+        only: Option<&NormSlip>,
     ) -> Result<SaveReceipt, EngineError> {
         let disabled = self.norm_disabled()?;
         let mut state = lock(&self.state);
@@ -2319,6 +2334,7 @@ impl Engine {
         let source = fs::read_to_string(&file)?;
         Ok(PublishInfo {
             open_comments: comments::open_comments(&work, &file),
+            cover: vivarium_core::part_cover(&source).map(Into::into),
             reading_minutes: reading_minutes(&Document::parse(source)),
             facts: publish::established_facts(
                 &store::Directory::open(&work)?,
@@ -2527,6 +2543,7 @@ fn document_view(id: &str, document: &Document, revision: String, stamp: Stamp) 
         locked: false,
         publishable: false,
         blocks: document_blocks_of(document),
+        cover: None,
         reading_minutes: reading_minutes(document),
         revision,
         modified_at: stamp.seconds(),
@@ -2603,6 +2620,7 @@ fn branch_view(
         locked,
         publishable,
         blocks: blocks_of(document),
+        cover: vivarium_core::part_cover(document.source()).map(Into::into),
         reading_minutes: reading_minutes(document),
         revision,
         modified_at: stamp.seconds(),
@@ -2708,6 +2726,8 @@ pub(crate) fn edit(edit: BlockEdit) -> Edit {
             path,
         },
         BlockEdit::Fixed { id, text } => Edit::Fixed { id, text },
+        BlockEdit::NewFixed { id, text } => Edit::NewFixed { id, text },
+        BlockEdit::Removed { id } => Edit::Removed { id },
     }
 }
 
@@ -3563,6 +3583,54 @@ mod tests {
             .engine
             .save_branch("work", "tone.md", edits, &again.revision, false, None)?;
         assert_eq!(fs::read_to_string(&file)?, original);
+        Ok(())
+    }
+
+    #[test]
+    fn blocks_2_a_read_only_block_is_copied_or_taken_away_only_when_the_author_asks() -> Tested {
+        let space = Space::open("root-documents-fixed-explicit", false)?;
+        let file = space.root.join("work/tone.md");
+        let original =
+            "---\ntype: Tone\n---\n\nUno.\n\n<!-- nota -->\n\n[^1]: Fue en noviembre.\n\nDos.\n";
+        fs::write(&file, original)?;
+        let shown = space.engine.open_branch("work", "tone.md")?;
+        let ids: Vec<String> = shown.blocks.iter().map(|b| b.id().to_owned()).collect();
+        let all = |blocks: Vec<crate::payload::Block>| -> Vec<BlockEdit> {
+            blocks.into_iter().map(|b| b.unchanged_edit()).collect()
+        };
+        // Leaving the note out of an ordinary save is refused and writes nothing.
+        let mut left_out = all(shown.blocks.clone());
+        left_out.remove(1);
+        assert!(
+            space
+                .engine
+                .save_branch("work", "tone.md", left_out, &shown.revision, false, None)
+                .is_err()
+        );
+        assert_eq!(fs::read_to_string(&file)?, original);
+        // Asked for, the copy and the removal are written and nothing else moves.
+        let mut asked = all(shown.blocks);
+        asked.insert(
+            2,
+            BlockEdit::NewFixed {
+                id: "copia".to_owned(),
+                text: "<!-- nota -->".to_owned(),
+            },
+        );
+        asked[3] = BlockEdit::Removed { id: ids[2].clone() };
+        let receipt =
+            space
+                .engine
+                .save_branch("work", "tone.md", asked, &shown.revision, false, None)?;
+        let saved = fs::read_to_string(&file)?;
+        assert_eq!(
+            saved,
+            "---\ntype: Tone\n---\n\nUno.\n\n<!-- nota -->\n\n<!-- nota -->\n\nDos.\n"
+        );
+        assert_eq!(
+            space.engine.open_branch("work", "tone.md")?.revision,
+            receipt.revision
+        );
         Ok(())
     }
 

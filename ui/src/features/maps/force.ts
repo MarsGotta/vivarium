@@ -46,6 +46,10 @@ const STARTS = 24;
 const NUDGE_ROUNDS = 4;
 const NUDGES: readonly [number, number][] = [[40, 0], [-40, 0], [0, 40], [0, -40], [28, 28], [-28, 28], [28, -28], [-28, -28]];
 const PACK_GAP = 36;
+/** How many times a drawing wider than the room is settled again in a taller one. */
+const WIDTH_TRIES = 3;
+/** How many pixels of line weigh as much as one crossing when two drawings are compared. */
+const LENGTH_WEIGHT = 700;
 
 interface Point {
   readonly x: number;
@@ -277,15 +281,24 @@ function roomFor(bodies: readonly Body[], aspect: number, loose: number): Room {
   return { width: Math.max(280, Math.round(height * aspect)), height: Math.max(160, Math.round(height)) };
 }
 
-/**
- * Settles the bodies of one group of tied roots: tied ones close, none over another, the fewest lines across one another or
- * through a root that is not at their ends. Every body ends at its centre, the whole centred on (0, 0).
- */
-function settle(bodies: readonly Body[], ties: readonly Tie[], aspect: number, loose: number): void {
+function settle(bodies: readonly Body[], ties: readonly Tie[], shape: { aspect: number; loose: number; limit: number }): void {
+  let { aspect } = shape;
+  // A drawing wider than the room is made again in a taller one, so that no root or note reaches past the sides; a few tries, the same every time.
+  for (let attempt = 0; attempt < WIDTH_TRIES; attempt += 1) {
+    settleOnce(bodies, ties, { aspect, loose: shape.loose, limit: shape.limit });
+    const box = bounds(bodies);
+    const width = box.right - box.left;
+    if (width <= shape.limit) return;
+    aspect *= (shape.limit / width) * 0.9;
+  }
+}
+
+/** One go at settling: the best of several starts in a room as wide against tall as `aspect`. */
+function settleOnce(bodies: readonly Body[], ties: readonly Tie[], { aspect, loose, limit }: { aspect: number; loose: number; limit: number }): void {
   const room = roomFor(bodies, aspect, loose);
   const sorted = [...bodies].sort((a, b) => (a.id < b.id ? -1 : 1));
-  let best: { cost: number; at: [number, number][] } | undefined;
-  // Several starts, the same every time: the forces find different places from each, and the one with the fewest crossings stays.
+  let best: { cost: number; length: number; at: [number, number][] } | undefined;
+  // Several starts, the same every time: the forces find different places from each, and the one that costs least stays.
   for (let start = 0; start < STARTS; start += 1) {
     spiral(startOrder(sorted, ties), room, start);
     const k = Math.sqrt((room.width * room.height) / Math.max(1, sorted.length)) * 0.8;
@@ -295,23 +308,36 @@ function settle(bodies: readonly Body[], ties: readonly Tie[], aspect: number, l
     uncrowd(sorted);
     refine(sorted, ties);
     const cost = routed(sorted, ties);
-    if (!best || cost < best.cost) best = { cost, at: sorted.map((body) => [body.x, body.y]) };
+    // A long line counts too (about one crossing for each LENGTH_WEIGHT pixels), so the tied roots end close and a line need not go round.
+    const length = tieLength(sorted, ties);
+    if (!best || cost + length / LENGTH_WEIGHT < best.cost + best.length / LENGTH_WEIGHT) best = { cost, length, at: sorted.map((body) => [body.x, body.y]) };
+    // A drawing no line of which crosses or touches anything is final: the first one found stays, as it always did.
     if (cost === 0) break;
   }
   best?.at.forEach(([x, y], at) => [sorted[at].x, sorted[at].y] = [x, y]);
   recentre(sorted);
-  levelOut(sorted, ties, best?.cost ?? 0);
+  levelOut(sorted, ties, best?.cost ?? 0, limit);
+}
+
+/** The sum of the distances between the chips of the ties drawn. */
+function tieLength(bodies: readonly Body[], ties: readonly Tie[]): number {
+  const byId = new Map(bodies.map((body) => [body.id, body]));
+  return ties.reduce((sum, tie) => {
+    const [a, b] = [byId.get(tie.a), byId.get(tie.b)];
+    return tie.drawn && a && b ? sum + Math.hypot(a.x - b.x, a.y - b.y) : sum;
+  }, 0);
 }
 
 /** Turns the group so that its longest stretch runs across, as the map is wider than tall, when that costs no more lines. */
-function levelOut(bodies: readonly Body[], ties: readonly Tie[], cost: number): void {
+function levelOut(bodies: readonly Body[], ties: readonly Tie[], cost: number, limit: number): void {
   const was = bodies.map((body): [number, number] => [body.x, body.y]);
   const sum = bodies.reduce((total, { x, y }) => ({ xx: total.xx + x * x, xy: total.xy + x * y, yy: total.yy + y * y }), { xx: 0, xy: 0, yy: 0 });
   const turn = -0.5 * Math.atan2(2 * sum.xy, sum.xx - sum.yy);
   if (Math.abs(turn) < 0.05) return;
   for (const body of bodies) [body.x, body.y] = [Math.round(body.x * Math.cos(turn) - body.y * Math.sin(turn)), Math.round(body.x * Math.sin(turn) + body.y * Math.cos(turn))];
   uncrowd(bodies);
-  if (routed(bodies, ties) > cost) bodies.forEach((body, at) => [body.x, body.y] = was[at]);
+  const turned = bounds(bodies);
+  if (routed(bodies, ties) > cost || turned.right - turned.left > limit) bodies.forEach((body, at) => [body.x, body.y] = was[at]);
 }
 
 function recentre(bodies: readonly Body[]): void {
@@ -397,7 +423,7 @@ export function arrange(bodies: readonly Body[], given: readonly Tie[], room: Ro
   const core = bodies.filter((body) => lined.has(body.id));
   const drawn = ties.filter((tie) => tie.drawn);
   const groups = groupsOf(core, drawn);
-  for (const group of groups) settle(group, drawn.filter((tie) => group.some((body) => body.id === tie.a)), room.width / room.height, attach ? 1.8 : 1);
+  for (const group of groups) settle(group, drawn.filter((tie) => group.some((body) => body.id === tie.a)), { aspect: room.width / room.height, loose: attach ? 1.8 : 1, limit: room.width * 0.92 });
   pack(groups, room.width);
   const placed = new Map(core.map((body) => [body.id, body]));
   const lines = segments(drawn, placed);
@@ -410,7 +436,7 @@ export function arrange(bodies: readonly Body[], given: readonly Tie[], room: Ro
     waiting.sort((p, q) => q.joined.length - p.joined.length || (p.body.id < q.body.id ? -1 : 1));
     const { body, joined } = waiting[0];
     const target = { x: joined.reduce((sum, other) => sum + other.x, 0) / joined.length, y: joined.reduce((sum, other) => sum + other.y, 0) / joined.length };
-    const spot = nearest(body, target, { placed, lines, half: Math.max(room.width * 0.54, Math.abs(target.x) + body.w) });
+    const spot = nearest(body, target, { placed, lines, half: room.width * 0.5 });
     [body.x, body.y] = [spot.x, spot.y];
     placed.set(body.id, body);
   }

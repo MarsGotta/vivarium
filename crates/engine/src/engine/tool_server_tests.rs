@@ -1193,3 +1193,38 @@ async fn the_work_serving_the_open_comments_offers_no_skills() -> Test {
     );
     Ok(())
 }
+
+// ── a part's header image ─────────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn a_tool_reads_a_part_with_its_header_image_said_in_brackets_and_never_the_picture() -> Test
+{
+    let run = started()?;
+    let file = run.space.path().join(WORK).join(PART_2);
+    let source = fs::read_to_string(&file)?;
+    fs::write(
+        &file,
+        vivarium_core::with_part_cover_alt(
+            &vivarium_core::with_part_cover(&source, Some("part-2.assets/c.png"))
+                .unwrap_or_default(),
+            "El faro al amanecer",
+        )
+        .unwrap_or_default(),
+    )?;
+    run.open_work()?;
+    let client = run.client().await?;
+    let prose = text(&call(&client, "read_branch", json!({ "branch": PART_2 })).await?);
+    assert!(
+        prose.starts_with("[imagen de cabecera: El faro al amanecer]\n\n"),
+        "{prose}"
+    );
+    assert!(
+        !prose.contains("assets") && !prose.contains("c.png"),
+        "{prose}"
+    );
+    assert!(
+        prose.ends_with(prose_of(&fs::read_to_string(&file)?)),
+        "the prose follows the line"
+    );
+    Ok(())
+}
