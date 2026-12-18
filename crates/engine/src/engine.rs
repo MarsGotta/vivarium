@@ -21,6 +21,10 @@ mod links;
 #[cfg(test)]
 mod links_tests;
 mod maps;
+mod media;
+pub use media::MediaSlice;
+#[cfg(test)]
+mod media_tests;
 mod mentions;
 mod migration;
 #[cfg(test)]
@@ -55,6 +59,8 @@ mod relation_scenes_tests;
 mod root_actions;
 #[cfg(test)]
 mod root_actions_tests;
+#[cfg(test)]
+mod root_media_tests;
 mod scenes;
 mod second_reading;
 mod settings;
@@ -840,6 +846,7 @@ impl Engine {
         store::restore_interrupted_saves(&work);
         let _ = store.recover_root_move(&directory);
         let root = state.root()?.to_path_buf();
+        store::drop_space_second_names(&root);
         let view = self.work_view(work_id, &work, &directory, keeps_versions);
         server.opening = Some((work_id.to_owned(), directory.clone()));
         let mentions = mentions::Work::new(work_id, directory, self.root_types_for(&work));
@@ -1576,6 +1583,7 @@ impl Engine {
     ) -> Result<SaveReceipt, EngineError> {
         let mut state = lock(&self.state);
         let work = state.work(work_id)?;
+        self.refuse_media_in_branch(&work, branch_id, &edits)?;
         let _files = store::review::lock(&work)?;
         let State {
             open,
@@ -1598,6 +1606,27 @@ impl Engine {
             revision,
             reading_minutes: reading_minutes(&open.document),
         })
+    }
+
+    /// A branch keeps prose only: edits that hold a picture, sound or film are refused for a branch of the tree.
+    fn refuse_media_in_branch(
+        &self,
+        work: &Path,
+        branch_id: &str,
+        edits: &[BlockEdit],
+    ) -> Result<(), EngineError> {
+        let media = edits
+            .iter()
+            .any(|edit| matches!(edit, BlockEdit::Media { .. }));
+        let in_tree = || {
+            tree::scan(work, &self.work_kit(work))
+                .iter()
+                .any(|node| node.id == branch_id)
+        };
+        if media && in_tree() {
+            return Err(EngineError::MediaInBranch);
+        }
+        Ok(())
     }
 
     /// Keeps a note or resolves an open review comment on the saved branch.
@@ -1865,20 +1894,24 @@ impl Engine {
             )
         };
         // The check matters more than its record, as a copy does. A decision log that cannot take the
-        // entry leaves the check as it is: the author still sees the slips.
-        if let Ok(_files) = store::review::lock(&work) {
-            drop(state.store.append_decision(
-                &work,
-                &Decision {
-                    date,
-                    branch: branch_id,
-                    action: Action::Check {
-                        norm_warnings: report.slips.len(),
-                        consistency: false,
+        // entry leaves the check as it is: the author still sees the slips, and is told it was not noted.
+        let mut report = report;
+        report.recorded = store::review::lock(&work).is_ok_and(|_files| {
+            state
+                .store
+                .append_decision(
+                    &work,
+                    &Decision {
+                        date,
+                        branch: branch_id,
+                        action: Action::Check {
+                            norm_warnings: report.slips.len(),
+                            consistency: false,
+                        },
                     },
-                },
-            ));
-        }
+                )
+                .is_ok()
+        });
         Ok(report)
     }
 
@@ -2092,11 +2125,21 @@ impl Engine {
         Ok(settings)
     }
 
-    /// Loads the accepted words before invoking the native checker.
-    pub fn spelling_context(&self, work_id: &str) -> Result<SpellingContext, EngineError> {
+    /// Loads the accepted words before invoking the native checker: the space's, with the work's own root names and ignored
+    /// words when a work is given. A text outside every work (the practice guide opened from the library) has the space's words only.
+    pub fn spelling_context(&self, work_id: Option<&str>) -> Result<SpellingContext, EngineError> {
+        let settings = self.spelling_settings(None)?;
+        let Some(work_id) = work_id else {
+            let names = Arc::new(crate::roots::RootNames::from_roots(Vec::new()));
+            return Ok(SpellingContext::new(
+                settings,
+                names,
+                &crate::IgnoredWords::default(),
+            ));
+        };
         let work = self.work(work_id)?;
         Ok(SpellingContext::new(
-            self.spelling_settings(None)?,
+            settings,
             self.root_names(&work)?,
             &language::ignored(&work)?,
         ))
@@ -2414,6 +2457,7 @@ fn saved_norm_report(
         revision,
         slips: slips.iter().map(norm_slip).collect(),
         craft: IndexedCraft::measure(document, tracked),
+        recorded: false,
     })
 }
 
@@ -2482,7 +2526,7 @@ fn document_view(id: &str, document: &Document, revision: String, stamp: Stamp) 
         published_on: None,
         locked: false,
         publishable: false,
-        blocks: blocks_of(document),
+        blocks: document_blocks_of(document),
         reading_minutes: reading_minutes(document),
         revision,
         modified_at: stamp.seconds(),
@@ -2589,6 +2633,40 @@ pub(crate) fn blocks_of(document: &Document) -> Vec<Block> {
         .collect()
 }
 
+/// The blocks of a document that is not a branch: as a branch's, and a picture, sound or film on its own line
+/// is a media block.
+pub(crate) fn document_blocks_of(document: &Document) -> Vec<Block> {
+    document
+        .blocks()
+        .iter()
+        .map(|block| match document.media_of(block) {
+            Some(line) => Block::Media {
+                id: block.id.clone(),
+                file_kind: media_kind(line.kind),
+                text: line.text,
+                path: line.path,
+            },
+            None => block_view(document, block),
+        })
+        .collect()
+}
+
+fn media_kind(kind: vivarium_core::MediaKind) -> crate::payload::MediaBlockKind {
+    match kind {
+        vivarium_core::MediaKind::Image => crate::payload::MediaBlockKind::Image,
+        vivarium_core::MediaKind::Audio => crate::payload::MediaBlockKind::Audio,
+        vivarium_core::MediaKind::Video => crate::payload::MediaBlockKind::Video,
+    }
+}
+
+fn core_media_kind(kind: crate::payload::MediaBlockKind) -> vivarium_core::MediaKind {
+    match kind {
+        crate::payload::MediaBlockKind::Image => vivarium_core::MediaKind::Image,
+        crate::payload::MediaBlockKind::Audio => vivarium_core::MediaKind::Audio,
+        crate::payload::MediaBlockKind::Video => vivarium_core::MediaKind::Video,
+    }
+}
+
 fn block_view(document: &Document, block: &CoreBlock) -> Block {
     match (block.kind, document.rich_of(block)) {
         (BlockKind::Paragraph, _) => Block::Paragraph {
@@ -2617,6 +2695,17 @@ pub(crate) fn edit(edit: BlockEdit) -> Edit {
         BlockEdit::Rich { id, node } => Edit::Rich {
             id: id.unwrap_or_default(),
             node: crate::rich::node(node),
+        },
+        BlockEdit::Media {
+            id,
+            file_kind,
+            text,
+            path,
+        } => Edit::Media {
+            id,
+            kind: core_media_kind(file_kind),
+            text,
+            path,
         },
         BlockEdit::Fixed { id, text } => Edit::Fixed { id, text },
     }
@@ -3369,9 +3458,9 @@ mod tests {
                     crate::payload::Block::Paragraph { runs, .. } => {
                         runs.into_iter().map(|run| run.text).collect()
                     }
-                    crate::payload::Block::Rich { .. } | crate::payload::Block::Fixed { .. } => {
-                        String::new()
-                    }
+                    crate::payload::Block::Rich { .. }
+                    | crate::payload::Block::Media { .. }
+                    | crate::payload::Block::Fixed { .. } => String::new(),
                 })
                 .collect())
         }
@@ -3430,6 +3519,50 @@ mod tests {
             fs::read_to_string(file)?,
             "---\ntype: Tone\n---\n\nFrases cortas. Voz de Nora.\n"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn blocks_1_the_blocks_a_document_saves_in_another_order_keep_every_byte() -> Tested {
+        let space = Space::open("root-documents-reordered", false)?;
+        let file = space.root.join("work/tone.md");
+        let original = "---\ntype: Tone\n---\n\nUno *claro*.\n\n<div class=\"x\">\n  html\n</div>\n\n# Título\n\nDos.\n";
+        fs::write(&file, original)?;
+        let shown = space.engine.open_branch("work", "tone.md")?;
+        assert_eq!(shown.blocks.len(), 4);
+        // The author drags the last paragraph to the top and the read-only block to the end.
+        let mut blocks: Vec<Option<BlockEdit>> = shown
+            .blocks
+            .into_iter()
+            .map(|block| Some(block.unchanged_edit()))
+            .collect();
+        let order = [3, 0, 2, 1];
+        let edits: Vec<BlockEdit> = order.iter().filter_map(|&at| blocks[at].take()).collect();
+        let receipt =
+            space
+                .engine
+                .save_branch("work", "tone.md", edits, &shown.revision, false, None)?;
+        let saved = fs::read_to_string(&file)?;
+        assert_eq!(
+            saved,
+            "---\ntype: Tone\n---\n\nDos.\n\nUno *claro*.\n\n# Título\n\n<div class=\"x\">\n  html\n</div>\n"
+        );
+        // Reopened, the part holds the same blocks in the new order, and a move back restores the file.
+        let again = space.engine.open_branch("work", "tone.md")?;
+        assert_eq!(again.revision, receipt.revision);
+        let mut back: Vec<Option<BlockEdit>> = again
+            .blocks
+            .into_iter()
+            .map(|block| Some(block.unchanged_edit()))
+            .collect();
+        let edits: Vec<BlockEdit> = [1, 3, 2, 0]
+            .iter()
+            .filter_map(|&at| back[at].take())
+            .collect();
+        space
+            .engine
+            .save_branch("work", "tone.md", edits, &again.revision, false, None)?;
+        assert_eq!(fs::read_to_string(&file)?, original);
         Ok(())
     }
 
@@ -3850,10 +3983,23 @@ mod tests {
     }
 
     #[test]
+    fn a_check_whose_log_entry_cannot_be_written_still_shows_and_says_it_was_not_noted() -> Tested {
+        let space = Space::open("check-log-refused", true)?;
+        let log = space.root.join("work/.vivarium/decisions.jsonl");
+        fs::create_dir_all(&log)?;
+
+        let report = space.engine.check_norm("work", PART, "2026-12-09")?;
+
+        assert!(!report.recorded);
+        assert!(!report.revision.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn checking_and_copying_put_the_decision_log_in_the_next_version() -> Tested {
         let space = Space::open("decisions-version", true)?;
         let date = "2026-12-09";
-        space.engine.check_norm("work", PART, date)?;
+        assert!(space.engine.check_norm("work", PART, date)?.recorded);
         let copied =
             space
                 .engine

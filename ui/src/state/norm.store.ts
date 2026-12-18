@@ -12,6 +12,8 @@ interface NormState {
   checkedAt: number;
   slips: NormSlip[];
   craft: IndexedCraft;
+  /** Whether the engine wrote the check to the decision log. */
+  recorded: boolean;
   stale: boolean;
 }
 
@@ -46,6 +48,12 @@ export class NormStore {
     const at = this.position();
     const total = this.count();
     return at === null || total === 0 ? null : Math.min(at, total - 1);
+  });
+
+  /** Whether the check could not be written to the decision log, so the panel says so. A stale result says nothing. */
+  readonly unrecorded = computed(() => {
+    const current = this.state();
+    return current !== null && !current.stale && !current.recorded;
   });
 
   /** The craft of the checked part (rhythm, dialogue, what repeats), computed in the engine without AI. */
@@ -218,7 +226,7 @@ export class NormStore {
       this.markStale();
       return;
     }
-    this.state.set({ loaded, checkedAt, slips: report.slips, craft: report.craft, stale: false });
+    this.state.set({ loaded, checkedAt, slips: report.slips, craft: report.craft, recorded: report.recorded, stale: false });
     this.show();
     return loaded;
   }

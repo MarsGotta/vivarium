@@ -2,7 +2,7 @@ import { computed, inject, Injectable, linkedSignal, resource, signal } from '@a
 import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
 import { es, fill } from '../copy/es';
 import { tidyQuote } from '../rules/quote';
-import { EngineError } from '../engine/client';
+import { EngineError, type PrepareTeamAnswer } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { CommentsStore } from './comments.store';
 import { ConnectionsStore } from './connections.store';
@@ -212,6 +212,15 @@ export class ChatStore {
       };
     });
     return this.issue() === null;
+  }
+
+  /**
+   * Prepares the team when Settings asks, which has no work of its own: in the open part's chat, or an answer that says a work (and a
+   * part of it) must be open first.
+   */
+  async prepareTeamForSettings(): Promise<PrepareTeamAnswer> {
+    if (!this.work.work() || !this.branch()) return 'noWork';
+    return (await this.prepareTeam()) ? 'started' : 'blocked';
   }
 
   async retry(): Promise<void> {

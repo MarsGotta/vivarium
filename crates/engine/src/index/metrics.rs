@@ -290,7 +290,15 @@ fn metric_types(catalogue: RootCatalogue) -> Vec<MetricType> {
     let mut types = catalogue.types;
     // The relationships come after every other type, and the page leaves them out (relations-10): the AI's lists
     // still count their scenes.
-    types.sort_by_key(|kind| kind.relation);
+    // Before them, the people (the types relationships are between), then each type by the rank its kit gives it for the
+    // page (secrets, objects, places), then the rest in the kit's order: the sort keeps the order of equal keys.
+    types.sort_by_key(|kind| {
+        (
+            kind.relation,
+            !kind.relation_member,
+            kind.metrics_rank.unwrap_or(u32::MAX),
+        )
+    });
     types
         .into_iter()
         .map(|kind| MetricType {
@@ -702,6 +710,37 @@ fn update_roots(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_types_of_the_page_list_people_first_then_by_the_rank_their_kit_gives_them()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let kit = crate::kit::default_kit()?;
+        let catalogue = RootCatalogue {
+            types: kit.root_types,
+            roots: Vec::new(),
+            groups: Vec::new(),
+        };
+        let order: Vec<_> = metric_types(catalogue)
+            .into_iter()
+            .map(|kind| kind.id)
+            .collect();
+        let at = |name: &str| order.iter().position(|id| id == name);
+        assert_eq!(at("Character"), Some(0), "people first: {order:?}");
+        assert!(
+            at("Secret") < at("Object") && at("Object") < at("Place"),
+            "secrets, objects, places: {order:?}"
+        );
+        assert!(
+            at("Place") < at("Thread"),
+            "the types with no rank follow, in the kit's order: {order:?}"
+        );
+        assert_eq!(
+            order.last().map(String::as_str),
+            Some("Relationship"),
+            "the relationships come last: {order:?}"
+        );
+        Ok(())
+    }
 
     #[test]
     fn two_of_the_most_named_roots_that_never_meet_are_told_apart() {

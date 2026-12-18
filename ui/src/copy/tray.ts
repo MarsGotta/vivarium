@@ -51,6 +51,10 @@ export const trayCopy = {
     runningLabel: 'Preparando el equipo',
     done: 'El equipo ha dejado propuestas en «Por revisar»: su identidad y cómo trabajas contigo. Nada cambia hasta que las aceptes.',
     doneNone: 'El equipo no ha dejado propuestas. Puedes volver a intentarlo cuando quieras.',
+    asking: 'Avisando a tu obra…',
+    started: 'El equipo se está preparando en la ventana de tu obra. Lo que proponga te espera en «Por revisar».',
+    noWork: 'Abre antes una obra y una de sus partes: el equipo se prepara allí, en su chat.',
+    blocked: 'Ahora no se puede empezar. Mira el chat de tu obra: allí se dice qué falta.',
     question: 'Prepara el equipo con lo que ya he escrito: mi AGENTS.md, mi voz y mi práctica.',
   },
   rootContext: {

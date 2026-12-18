@@ -1,7 +1,7 @@
 // Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.
 // Do not edit by hand: change the Rust type and generate this file again.
 
-export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "staleComment" | "folderTaken" | "locked" | "invalid" | "io";
+export type ErrorCode = "notASpace" | "notFound" | "externalEditConflict" | "saveFailed" | "staleComment" | "folderTaken" | "locked" | "invalid" | "io" | "mediaHeic" | "mediaUnsupported" | "mediaTooBig" | "mediaInBranch";
 
 export interface ApiError {
 /**
@@ -375,7 +375,23 @@ id: string,
 /**
  * The block.
  */
-node: RichBlock, } | { "kind": "fixed",
+node: RichBlock, } | { "kind": "media",
+/**
+ * The block's identifier.
+ */
+id: string,
+/**
+ * What the file is.
+ */
+fileKind: MediaBlockKind,
+/**
+ * The alt text of a picture, the caption of a sound or film.
+ */
+text: string,
+/**
+ * The path as the line writes it, relative to the document.
+ */
+path: string, } | { "kind": "fixed",
 /**
  * The block's identifier.
  */
@@ -388,6 +404,8 @@ text: string,
  * Whether it is a thematic break.
  */
 rule: boolean, };
+
+export type MediaBlockKind = "image" | "audio" | "video";
 
 export type CommentAuthor = "ai" | "author" | "vivarium";
 
@@ -798,7 +816,23 @@ id: string | null,
 /**
  * The block as the editor holds it.
  */
-node: RichBlock, } | { "kind": "fixed",
+node: RichBlock, } | { "kind": "media",
+/**
+ * The block's identifier.
+ */
+id: string,
+/**
+ * What the file is.
+ */
+fileKind: MediaBlockKind,
+/**
+ * The alt text of a picture, the caption of a sound or film.
+ */
+text: string,
+/**
+ * The path as the line writes it.
+ */
+path: string, } | { "kind": "fixed",
 /**
  * The block's identifier.
  */
@@ -1014,7 +1048,12 @@ slips: NormSlip[],
  * The craft of the same bytes: rhythm, dialogue and what repeats. Computed from the text alone,
  * so no index is written.
  */
-craft: IndexedCraft, }
+craft: IndexedCraft,
+/**
+ * Whether the check was written to the work's decision log. The check shows either way; when
+ * it was not, the panel says so.
+ */
+recorded: boolean, }
 
 export interface VersionInfo {
 /**
@@ -1100,6 +1139,10 @@ export interface SpaceDocumentView {
  * Which document it is.
  */
 document: SpaceDocument,
+/**
+ * Where its file is, relative to the space: what a picture copied in beside it is placed by.
+ */
+path: string,
 /**
  * Whether its file exists.
  */
@@ -1538,7 +1581,12 @@ malformed: boolean,
 /**
  * The author marked the root obsolete: it stays on disk, out of mentions, the map and the metrics.
  */
-deprecated: boolean, }
+deprecated: boolean,
+/**
+ * The root's picture, relative to the root file, when it has one: what the lists and the map show in
+ * place of its type's icon.
+ */
+picture: string | null, }
 
 export interface RootType {
 /**
@@ -1586,6 +1634,11 @@ mapStyle: MapStyle,
  * Whether a type starts hidden in the general map's filters.
  */
 mapHidden: boolean,
+/**
+ * Where the roots of this type stand in the list of metrics, after those of the types that are relationship members (people):
+ * the lower first. A type without it stands after those that have one, in the kit's order.
+ */
+metricsRank: number | null,
 /**
  * Whether roots of this type can be what a relationship is between.
  */
@@ -1679,9 +1732,85 @@ sheet: boolean,
  * The originals the root replaces, where the author kept them before they were brought in: its sources in
  * the work's archive, relative to the archive («biblia/04-nora.md»).
  */
-replaces: string[], }
+replaces: string[],
+/**
+ * Its cover, the words of its picture and its gallery.
+ */
+media: RootMedia, }
 
 export type RootContext = "always" | "detected" | "never";
+
+export interface RootMedia {
+/**
+ * What the picture shows, when the author said.
+ */
+pictureAlt: string | null,
+/**
+ * The cover's file, relative to the root file.
+ */
+cover: string | null,
+/**
+ * The gallery, in the author's order.
+ */
+items: RootMediaItem[], }
+
+export interface RootMediaItem {
+/**
+ * The file, relative to the root file, as the header writes it.
+ */
+file: string,
+/**
+ * The words the author gave it, empty when none.
+ */
+caption: string,
+/**
+ * What it is.
+ */
+kind: RootMediaKind, }
+
+export type RootMediaKind = "image" | "audio" | "video";
+
+export type RootMediaEdit = { "kind": "setPicture",
+/**
+ * The file, as the copy returned it.
+ */
+file: string, } | { "kind": "clearPicture" } | { "kind": "setPictureAlt",
+/**
+ * The words.
+ */
+alt: string, } | { "kind": "setCover",
+/**
+ * The file, as the copy returned it.
+ */
+file: string, } | { "kind": "clearCover" } | { "kind": "addMedia",
+/**
+ * The file, as the copy returned it.
+ */
+file: string,
+/**
+ * Its words, empty for none.
+ */
+caption: string, } | { "kind": "removeMedia",
+/**
+ * Its place in the gallery.
+ */
+row: number, } | { "kind": "captionMedia",
+/**
+ * Its place in the gallery.
+ */
+row: number,
+/**
+ * The words.
+ */
+caption: string, } | { "kind": "moveMedia",
+/**
+ * Where it is.
+ */
+from: number,
+/**
+ * Where it goes.
+ */
+to: number, };
 
 export interface VoiceEvidence {
 /**
@@ -2101,6 +2230,14 @@ end: number, }
 
 export interface PreviewRoot {
 /**
+ * The root's id, which its picture's link is relative to.
+ */
+id: string,
+/**
+ * Its picture, relative to the root file, when it has one.
+ */
+picture: string | null,
+/**
  * The root's title.
  */
 name: string,
@@ -2485,9 +2622,31 @@ until: string | null,
  */
 text: string,
 /**
+ * The pictures, sounds and films its text holds on lines of their own, in order.
+ */
+media: EntryMedia[],
+/**
  * Whether it is a root kept in the decision folder of `roots/`, where it stays.
  */
 legacy: boolean, }
+
+export interface EntryMedia {
+/**
+ * What the file is.
+ */
+fileKind: MediaBlockKind,
+/**
+ * The alt text of a picture, the caption of a sound or film.
+ */
+text: string,
+/**
+ * The path as the line writes it, relative to the entry's file.
+ */
+path: string,
+/**
+ * How many blocks of the text come before it.
+ */
+after: number, }
 
 export interface NotebookEdit {
 /**
@@ -2525,7 +2684,11 @@ phrases: string[] | null,
 /**
  * The text.
  */
-text: string | null, }
+text: string | null,
+/**
+ * The pictures, sounds and films, all of them, in order.
+ */
+media: EntryMedia[] | null, }
 
 export interface LedgerRow {
 /**
@@ -3679,7 +3842,11 @@ export type MapKnowledge = "unknown" | "draft" | "known";
 
 export interface MapFact { rootId: string, name: string, typeId: string, state: MapKnowledge, }
 
-export interface MapNode { root: RootSummary, facts: MapFact[], mentions: number, groups: number, }
+export interface MapNode { root: RootSummary, facts: MapFact[], mentions: number, groups: number,
+/**
+ * The parts that name it, in reading order, so that a card can say where it is named as the root's own page does.
+ */
+branches: string[], }
 
 export type MapEdgeKind = "link" | "relationship" | "draft" | "labelled" | "suggested";
 

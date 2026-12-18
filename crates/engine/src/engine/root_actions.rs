@@ -155,6 +155,41 @@ impl Engine {
         })
     }
 
+    /// Changes the picture, the cover or the gallery of a root: only that field of the header changes, and
+    /// only to a file the root already keeps in its own media folder (copy it in first).
+    ///
+    /// # Errors
+    /// If the root changed since the author saw it, the file is not one of this root's media, or its
+    /// header cannot be edited.
+    pub fn edit_root_media(
+        &self,
+        work_id: &str,
+        id: &str,
+        base: &str,
+        edit: &crate::roots::RootMediaEdit,
+    ) -> Result<RootView, EngineError> {
+        let mut state = lock(&self.state);
+        let work = state.work(work_id)?;
+        let _files = store::review::lock(&work)?;
+        let directory = store::Directory::open(&work)?;
+        let mut root = roots::OpenRoot::read(&work, id)?;
+        let owner = root.id().to_owned();
+        let mut refused = None;
+        let view = root.change_front(
+            &mut state.store,
+            self.root_types_for(&work),
+            base,
+            |front| {
+                roots::apply_media(&directory, &owner, front, edit)
+                    .map_err(|error| refused = Some(error))
+                    .ok()
+            },
+        );
+        let view = view.map_err(|error| refused.unwrap_or(error))?;
+        state.open_root = Some(root);
+        Ok(view)
+    }
+
     /// Deletes a root: its file goes, and the version history keeps a copy. What it was saved as is put
     /// in a version first, and the deletion is a version of its own.
     ///

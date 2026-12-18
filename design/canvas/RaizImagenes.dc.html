@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Una raíz con imagen, portada y galería</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}
+.vv-fields{grid-template-columns:200px minmax(0,1fr)}
+/* La imagen de la raíz: redonda, de 88 px, como el icono de página de Notion; la portada, una franja tranquila sobre el título. */
+.ri-cover{position:relative;margin:0 0 4px;height:176px;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb),.08);background:linear-gradient(100deg,#2f4d52,#7e8d73 55%,#c9a577)}
+.ri-picture{position:relative;display:inline-flex;flex:none;width:88px;height:88px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb),.08);background:radial-gradient(circle at 50% 38%,#f0e1d2 0 19%,transparent 20%),radial-gradient(ellipse at 50% 100%,#f0e1d2 0 46%,transparent 47%),linear-gradient(160deg,#4a6a7a,#d79a6f)}
+.ri-gallery{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.ri-gallery-head{display:flex;align-items:center;gap:8px}
+.ri-gallery h3{margin:0;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--vv-ink-3)}
+.ri-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.ri-tile{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ri-tile.wide{grid-column:span 2}
+.ri-thumb{display:block;position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--vv-sunk);box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb),.08)}
+.ri-mark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--vv-paper)}
+.ri-mark ki-icon{width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:50%;background:rgba(var(--vv-ink-rgb),.55)}
+/* El audio: la fila tranquila que dibuja EstadosMedia. */
+.vv-audio{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;height:44px;padding:0 16px 0 6px;border-radius:var(--vv-r-lg);background:var(--vv-panel)}
+.vv-audio-play{display:grid;place-items:center;flex:none;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--vv-moss-ink)}
+.vv-audio-track{appearance:none;flex:1 1 auto;min-width:0;height:4px;margin:0;border-radius:2px;background:linear-gradient(to right,var(--vv-moss) 0%,var(--vv-ink-4) 0%)}
+.vv-audio-time{flex:none;color:var(--vv-ink-2);font:12px/16px var(--vv-font-ui);font-variant-numeric:tabular-nums}
+.ri-caption{box-sizing:border-box;width:100%;padding:3px 6px;font-size:12px;line-height:18px;color:var(--vv-ink-2);min-height:24px}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Raíces / Personajes / Nora Vance" acciones="raiz" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" tab="raices" active="nora" hint-size="100%,820px"></dc-import>
+    </div>
+    <main style="flex: 999 1 560px; min-width: 0; height: 820px; overflow: hidden; background: var(--vv-paper); padding: 24px 32px; box-sizing: border-box;">
+      <div style="max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+        <figure class="ri-cover" data-part="cover" aria-label="Portada de Nora Vance"></figure>
+        <header style="display: flex; align-items: center; gap: 16px; min-width: 0;">
+          <span class="ri-picture" data-part="picture" role="img" aria-label="Imagen de Nora Vance"></span>
+          <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+            <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;">Personaje<ki-badge size="xs" tone="success">Firme</ki-badge></p>
+            <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 32px; line-height: 40px; font-weight: 500; letter-spacing: -0.01em;">Nora Vance</h1>
+          </div>
+          <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end;">
+            <span class="vv-meta">También</span><span class="vv-chip">Nora</span>
+            <button type="button" class="vv-chip" style="background: transparent; color: var(--vv-moss);"><ki-icon name="plus"></ki-icon>Alias</button>
+          </div>
+        </header>
+        <dl class="vv-fields">
+          <dt>Papel</dt><dd>Vigila el puerto</dd>
+          <dt>Quiere</dt><dd>Que nadie abra la última carta</dd>
+        </dl>
+        <section class="ri-gallery" data-part="gallery" aria-label="Galería de Nora Vance">
+          <header class="ri-gallery-head">
+            <h3 data-part="gallery-title">Galería</h3>
+            <ki-button variant="quaternary" size="xs"><ki-icon slot="start" name="plus"></ki-icon>Añadir</ki-button>
+          </header>
+          <ul class="ri-tiles">
+            <li class="ri-tile">
+              <span class="ri-thumb" data-part="thumb" style="background: linear-gradient(135deg,#7b5a46,#e7c9a1);"></span>
+              <span class="ri-caption" data-part="caption">La casa de la abuela</span>
+            </li>
+            <li class="ri-tile wide">
+              <div class="vv-audio" data-part="audio" role="group" aria-label="Cómo suena cuando miente"><button type="button" class="vv-audio-play" data-part="audio-play" aria-label="Reproducir"><ki-icon name="play" aria-hidden="true"></ki-icon></button><input class="vv-audio-track" type="range" min="0" max="1000" value="0" aria-label="Posición del audio"><span class="vv-audio-time" data-part="audio-time">0:00 / 0:03</span></div>
+              <span class="ri-caption"></span>
+            </li>
+            <li class="ri-tile">
+              <span class="ri-thumb" data-part="poster" style="background: linear-gradient(135deg,#1d3a3f,#a9b99c);"><span class="ri-mark"><ki-icon name="play"></ki-icon></span></span>
+              <span class="ri-caption">El paseo de noche</span>
+            </li>
+            <li class="ri-tile">
+              <span class="ri-thumb" style="background: linear-gradient(135deg,#2c5a46,#bfddc3);"></span>
+              <span class="ri-caption"></span>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dc-import name="BarraEstado" ai="Claude · listo" ai-tone="success" hint-size="100%,32px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 // the memory panel's two new rows, the review tray, the calm offer and the root's context menu.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { launchApp } from '../support/app.mjs';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { cardSignature, contextGroup, offerSignature, teamSignature } from '../support/agent-memory-design.mjs';
 import {
@@ -11,7 +12,9 @@ import { sendChat } from '../support/chat.mjs';
 import { waitForText } from '../support/claude-review.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { inRootActions } from '../support/root-actions.mjs';
-import { eventually } from '../support/ui.mjs';
+import { openSection } from '../support/settings.mjs';
+import { makeSpace, removeSpace } from '../support/space.mjs';
+import { eventually, waitForLibrary } from '../support/ui.mjs';
 
 const MODES = [['light', ''], ['dark', 'Oscuro']];
 const CARD = { title: '.tr-title', label: '.tr-label', block: '.tr-block', actions: '.tr-actions' };
@@ -19,6 +22,8 @@ const APP_CARD = { title: '.name', label: '.label', block: '.block', actions: '.
 const card = `(${cardSignature.toString()})`;
 const team = `(${teamSignature.toString()})`;
 const offer = `(${offerSignature.toString()})`;
+/** The line that answers a press: its words and how it is set. */
+const status = `(${(root) => { const line = root.querySelector('[role="status"]'); if (!line) return ['']; const style = getComputedStyle(line); return [line.textContent.replace(/\s+/g, ' ').trim(), style.fontSize, style.color]; }})`;
 const group = `(${contextGroup.toString()})`;
 
 /** The artboard, rendered, and a function that evaluates a script on it. */
@@ -85,6 +90,30 @@ for (const [appearance, prefix] of MODES) {
       });
     } finally {
       await board.close();
+    }
+  });
+
+  // backlog prepare-team-in-settings: Ajustes › Memoria del equipo draws the two rows and, once pressed with no work open, the calm line.
+  test(`agentmemory-5 · Ajustes › Memoria del equipo draws «Por revisar» and «Preparar el equipo» as MemoriaEquipo draws them in ${appearance}`, async () => {
+    const board = await drawn(prefix, 'MemoriaEquipo');
+    const space = makeSpace();
+    let app;
+    try {
+      const cell = (title) => `[...document.querySelectorAll('.st-cell')].find((item) => item.querySelector('.vv-eyebrow').textContent.startsWith(${JSON.stringify(title)})).querySelector('.mp-settings')`;
+      const expected = await board.evaluate(`(${team})(${cell('Ajustes · Memoria del equipo')})`);
+      const calm = await board.evaluate(`(${status})(${cell('Ajustes · Preparar el equipo · sin obra abierta')})`);
+      app = await launchApp(space, { appearance });
+      await waitForLibrary(app.browser);
+      await sizeViewport(app.browser, 1440, 900);
+      await openSection(app.browser, 'Memoria del equipo', 'Lo que recibe el equipo');
+      assert.deepEqual(await app.browser.execute(`return (${team})(document.querySelector('vv-memory-team'))`), expected);
+      await clickIn(app.browser, 'vv-memory-team ki-button', 'Preparar el equipo');
+      await eventually(() => app.browser.execute(`return (${status})(document.querySelector('vv-memory-team'))`), (shown) => shown[0].startsWith('Abre antes una obra'), { message: 'the calm line' });
+      assert.deepEqual(await app.browser.execute(`return (${status})(document.querySelector('vv-memory-team'))`), calm);
+    } finally {
+      await app?.close();
+      await board.close();
+      removeSpace(space);
     }
   });
 

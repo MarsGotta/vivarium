@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { inMaps, nodes, openChapterMap, openMap, selectChapter, toggleType } from '../support/maps.mjs';
+import { inMaps, nodes, openChapterMap, openMap, selectChapter, toggleType, write } from '../support/maps.mjs';
 import { openRootView } from '../support/roots.mjs';
 import { snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
@@ -102,3 +102,66 @@ test('maps-4 and maps-5 · a node opens its root and browsing leaves author byte
   await openRootView(browser, 'Nora Vance');
   assert.equal(snapshotDiff(before, authorFiles()), '');
 }));
+
+test('maps-7 · the legend always names the three kinds of line, and the card of a root says where it is named as its own page does', () => inMaps(async (browser) => {
+  await openMap(browser);
+  const kinds = await browser.execute(() => [...document.querySelectorAll('vv-map-legend .kinds span')].map((item) => item.textContent.trim()));
+  assert.deepEqual(kinds, ['Relación', 'Sugerida por las escenas', 'Enlace a un lugar o secreto'], 'the three kinds, with «Sugerencias» off and none drawn');
+  await browser.execute(() => [...document.querySelectorAll('vv-map .vv-node button')].find((node) => node.textContent.trim() === 'Nora Vance').focus());
+  const named = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-map-detail dt')].find((term) => term.textContent.trim() === 'Menciones')?.nextElementSibling?.textContent.trim() ?? ''),
+    (text) => text.length > 0, { message: 'the mentions in the card' });
+  assert.match(named, /^\d+ en 3 capítulos y 1 víspera$/, 'chapters and eves apart, as the root page says it');
+}, undefined, (space) => write(space, 'tidewater/branches/ep3-harvest-festival/eve-pier.md', 'type: Branch\nx-vivarium-level: eve\nx-vivarium-order: 0\nstatus: draft', 'Nora esperaba en el muelle.')));
+
+/** A chapter whose characters are nearly all related to one another and to one of them (the hub), each with a note of what it knows. */
+function crowdChapter(space) {
+  const names = ['Ana', 'Beto', 'Carla', 'Dani', 'Edu', 'Flor', 'Gus', 'Hugo'];
+  names.forEach((name) => write(space, `tidewater/roots/characters/${name.toLowerCase()}.md`, `type: Character\ntitle: ${name}`));
+  const all = ['nora', 'iris', 'theo', ...names.map((name) => name.toLowerCase())];
+  const pairs = all.slice(1).map((other) => ['nora', other]);
+  all.slice(1).forEach((first, at) => { for (const other of all.slice(at + 2, at + 5)) pairs.push([first, other]); });
+  pairs.forEach(([a, b], at) => write(space, `tidewater/roots/relationships/r${at}.md`, `type: Relationship\ntitle: Relación ${at}\nx-vivarium-between: [../characters/${a}.md, ../characters/${b}.md]\nx-vivarium-label: r${at}`));
+  names.slice(0, 5).forEach((name, at) => write(space, `tidewater/roots/secrets/s${at}.md`, `type: Secret\ntitle: El secreto de ${name}\nx-vivarium-known-by:\n  - {who: ../characters/${name.toLowerCase()}.md, since: always}`));
+  write(space, 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-3.md', 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 3\nstatus: stable', `Nora, Iris, Theo, ${names.join(', ')} estaban en la plaza.`);
+}
+
+// backlog map-hub-curves and the chapter map clipped by the caption: a line never runs through a chip or a note that is not at its ends,
+// and the last row of the drawing can be brought whole above the band with the legend and the zoom.
+test('maps-8 · in a crowded chapter no line runs through a chip or a note, and the last row of the drawing is reached whole above the legend', () => inMaps(async (browser) => {
+  await openMap(browser);
+  await openChapterMap(browser);
+  await eventually(() => nodes(browser), (names) => names.includes('Hugo'), { message: 'the whole chapter' });
+  await eventually(() => browser.execute(() => document.querySelectorAll('vv-map svg path[data-from]').length), (count) => count >= 10, { message: 'the lines' });
+  const through = () => browser.execute(() => {
+    // What a line must keep clear of: the chip of each root and the note that hangs under it (the node's own box also holds the empty corners beside the narrower of them).
+    const boxes = [...document.querySelectorAll('vv-map .vv-node')].flatMap((node) => [node.querySelector('button'), node.querySelector('.vv-knows')].filter(Boolean)
+      .map((part) => ({ name: node.querySelector('button').textContent.trim(), box: part.getBoundingClientRect() })));
+    return [...document.querySelectorAll('vv-map svg path[data-from]')].flatMap((line) => {
+      const matrix = line.getScreenCTM();
+      const length = line.getTotalLength();
+      const crossed = new Set();
+      for (let step = 1; step < 80; step += 1) {
+        const point = line.getPointAtLength((length * step) / 80);
+        const [x, y] = [matrix.a * point.x + matrix.c * point.y + matrix.e, matrix.b * point.x + matrix.d * point.y + matrix.f];
+        for (const { name, box } of boxes) {
+          if (name.startsWith(line.dataset.from) || name.startsWith(line.dataset.to)) continue;
+          if (x > box.left + 2 && x < box.right - 2 && y > box.top + 2 && y < box.bottom - 2) crossed.add(name);
+        }
+      }
+      return crossed.size ? [`${line.dataset.from} > ${line.dataset.to} through ${[...crossed].join(', ')}`] : [];
+    });
+  });
+  assert.deepEqual(await through(), [], 'no line crosses a chip or a note that is not at its ends');
+  // The drawing is taller than the room: it is moved with the wheel until its last row stands above the band under the map.
+  await browser.execute(() => {
+    const map = document.querySelector('vv-map .map');
+    for (let step = 0; step < 40; step += 1) map.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, bubbles: true, cancelable: true }));
+  });
+  const reach = await eventually(() => browser.execute(() => {
+    const frame = document.querySelector('vv-map .map').getBoundingClientRect();
+    const band = document.querySelector('vv-map .foot').getBoundingClientRect();
+    const lowest = Math.max(...[...document.querySelectorAll('vv-map .vv-node')].map((node) => node.getBoundingClientRect().bottom));
+    return { lowest, frame: frame.bottom, band: band.top };
+  }), (found) => found.lowest <= found.frame + 1, { message: 'the last row in view' });
+  assert.ok(reach.lowest <= reach.band, `the last row is above the band: ${JSON.stringify(reach)}`);
+}, undefined, crowdChapter));

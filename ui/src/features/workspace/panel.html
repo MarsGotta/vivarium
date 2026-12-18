@@ -37,6 +37,9 @@
             </ki-list>
           }
         }
+        @if (store.deleted().length > 0) {
+          <p class="vv-meta deleted-line">{{ versions.deleted }}<ki-button variant="ghost" size="xs" (click)="showDeleted()">{{ versions.deletedGo }}</ki-button></p>
+        }
       </div>
     } @else if (showChat() && chat.memoryOpen()) {
       <vv-memory-panel [closable]="true" [work]="workId()" [turn]="chat.turn()?.id ?? null" (closed)="chat.memoryOpen.set(false)" />

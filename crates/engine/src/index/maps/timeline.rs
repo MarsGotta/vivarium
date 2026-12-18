@@ -578,6 +578,7 @@ mod tests {
                 order: None,
                 malformed: false,
                 deprecated: false,
+                picture: None,
             },
             kind: Kind::Thread,
             when: None,

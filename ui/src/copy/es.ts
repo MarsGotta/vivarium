@@ -13,6 +13,7 @@ import { settingsCopy } from './settings';
 import { libraryCopy } from './library';
 import { scenesCopy } from './scenes';
 import { editorCopy } from './editor';
+import { blocksCopy } from './blocks';
 import { styleCopy } from './style';
 import { decisionsCopy } from './decisions';
 import { notebookCopy } from './notebook';
@@ -24,6 +25,8 @@ import { secondReadingCopy } from './second-reading';
 import { presenceCopy } from './presence';
 import { memoryCopy } from './memory';
 import { trayCopy } from './tray';
+import { mediaCopy } from './media';
+import { rootMediaCopy } from './root-media';
 
 export type { ByGender } from './gender';
 
@@ -37,6 +40,7 @@ export const es = {
   ...libraryCopy,
   ...scenesCopy,
   ...editorCopy,
+  ...blocksCopy,
   ...styleCopy,
   ...decisionsCopy,
   ...notebookCopy,
@@ -48,6 +52,8 @@ export const es = {
   ...presenceCopy,
   ...memoryCopy,
   ...trayCopy,
+  ...mediaCopy,
+  ...rootMediaCopy,
 } as const;
 
 /** Replaces each `{name}` of a copy string with its value. */

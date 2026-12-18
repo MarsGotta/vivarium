@@ -7,7 +7,10 @@ use saphyr::{LoadableYamlNode, MarkedYaml, YamlData};
 
 use crate::frontmatter::{field, scalar, yaml_between_fences};
 
+mod media;
 mod records;
+
+pub use media::RootMediaEntry;
 
 const FORMER_NAMES: &str = "x-vivarium-former-names";
 const ALIASES: &str = "x-vivarium-alias";
@@ -90,7 +93,7 @@ impl<'a> RootHeader<'a> {
             if let Some(mapping) = yaml_between_fences(parts.front).and_then(read_mapping) {
                 return mapping.data.as_mapping_get("type").is_some();
             }
-            return field(parts.front, "type").is_some();
+            return field(parts.front, "type").is_some() || indented_type(parts.front);
         }
         let body = parts.body;
         body.lines()
@@ -710,6 +713,21 @@ impl<'a> RootHeader<'a> {
     }
 }
 
+/// Whether an unreadable front matter still names a type, on a line the author indented by mistake.
+fn indented_type(front: &str) -> bool {
+    front
+        .lines()
+        .skip(1)
+        .take_while(|line| !matches!(line.trim_end(), "---" | "..."))
+        .any(|line| {
+            line.starts_with([' ', '\t'])
+                && line
+                    .trim_start()
+                    .strip_prefix("type:")
+                    .is_some_and(|rest| !rest.trim().is_empty())
+        })
+}
+
 fn read_mapping(yaml: &str) -> Option<MarkedYaml<'_>> {
     let mut documents = MarkedYaml::load_from_str(yaml).ok()?;
     (documents.len() == 1).then(|| documents.pop()).flatten()
@@ -851,6 +869,13 @@ mod tests {
             assert!(RootHeader::is_candidate(&source));
             assert!(RootHeader::read(crate::split(&source).front).is_none());
         }
+        // Unreadable YAML with the type indented by mistake is still a malformed root, not nothing.
+        assert!(RootHeader::is_candidate(
+            "---\n  type: Character\ntitle: [Nora\n---\n"
+        ));
+        assert!(!RootHeader::is_candidate(
+            "---\n  note: x\ntitle: [Nora\n---\n"
+        ));
         assert!(!RootHeader::is_candidate("# README\n"));
         assert!(!RootHeader::is_candidate("---\ntitle: README\n---\n"));
     }

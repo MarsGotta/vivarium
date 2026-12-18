@@ -99,8 +99,3 @@ input:focus-visible {
   border-radius: var(--vv-r-sm);
 }
 
-
-.avatar-icon {
-  width: 20px;
-  height: 20px;
-}

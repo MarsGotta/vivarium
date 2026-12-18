@@ -4778,6 +4778,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-wdio-webdriver",
+ "tempfile",
  "ureq 3.6.0",
  "vivarium-engine",
 ]

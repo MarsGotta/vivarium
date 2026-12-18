@@ -8,7 +8,7 @@
     @if (open()) {
       @for (file of store.deleted(); track file.id) {
         <div class="vv-row deleted-row" [attr.data-deleted]="file.id">
-          <span class="deleted-label">{{ shown(file) }}<span class="vv-row-sub">{{ detail(file) }}</span></span>
+          <span class="deleted-label"><span class="deleted-name" [attr.title]="file.name">{{ file.name }}</span><span class="vv-row-sub">{{ detail(file) }}</span></span>
           <button type="button" class="deleted-restore" [attr.aria-label]="recoverLabel(file)" [disabled]="store.editorBusy()" (click)="recover(file)">{{ copy.restore }}</button>
         </div>
       }

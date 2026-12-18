@@ -135,6 +135,15 @@ export class WorkStore {
     const named = kind ? { label: es.documents[kind], trail: [es.documents[kind]] } : {};
     return { ...loaded.view, ...named, status: this.branchStatus(), planned: loaded.planned() };
   });
+  /**
+   * Whether what is open is the notes kept beside an episode's branches: a Markdown file of `branches/` that is neither a part nor
+   * a document of the work. It has no state, point of view or check of a part.
+   */
+  readonly isNote = computed(() => {
+    const id = this.loaded()?.view.id;
+    const work = this.work();
+    return id !== undefined && work !== null && !work.nodes.some((node) => node.id === id) && !work.documents.some((document) => document.id === id);
+  });
   /** Whether the open part's text is locked: approved, scheduled or published, and not unlocked. */
   readonly locked = computed(() => {
     const loaded = this.loaded();
@@ -150,6 +159,8 @@ export class WorkStore {
   private readonly deletedFiles = signal<readonly DeletedFile[]>([]);
   /** The branches and roots the author deleted, newest first: the «Borrados» row at the foot of the tree lists them. */
   readonly deleted = this.deletedFiles.asReadonly();
+  /** Whether the «Borrados» group at the foot of the tree is open: the line in Versiones opens it too. */
+  readonly deletedOpen = signal(false);
   /** The row of the list that is chosen: "Ahora", or the version being read. */
   readonly selectedVersion = computed(() => this.reading()?.id ?? NOW);
 

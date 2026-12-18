@@ -31,6 +31,11 @@ export function textContrast() {
     return mixed;
   }, paint);
 
+  const pageBase = () => {
+    const blackOrWhite = getComputedStyle(document.documentElement).colorScheme === 'dark' ? 0 : 255;
+    return [blackOrWhite, blackOrWhite, blackOrWhite, 1];
+  };
+
   function visit(node, layers = [], css) {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.data.trim();
@@ -38,10 +43,10 @@ export function textContrast() {
       const range = document.createRange();
       range.selectNode(node);
       if (![...range.getClientRects()].some((box) => box.width > 0 && box.height > 0)) return;
-      const blackOrWhite = getComputedStyle(document.documentElement).colorScheme === 'dark' ? 0 : 255;
-      const base = [blackOrWhite, blackOrWhite, blackOrWhite, 1];
+      const base = pageBase();
       const foreground = color(css.webkitTextFillColor || css.color);
-      // Text drawn fully transparent is not seen: a lateral label keeps its whole words that way for the screen reader and shows the cut ones from data-shown.
+      // Text drawn fully transparent is not seen: the words a lateral label keeps whole for the screen reader are measured where they are
+      // drawn, in its pseudo-element (below).
       if (foreground[3] === 0) return;
       const ink = luminance(over(surface(foreground, layers), base));
       const paper = luminance(over(surface([0, 0, 0, 0], layers), base));
@@ -55,6 +60,18 @@ export function textContrast() {
     const next = [...layers, {
       background: color(style.backgroundColor), opacity: Number(style.opacity), name: style.backgroundColor,
     }];
+    // The words a pseudo-element draws from an attribute (the lateral's cut labels, from data-shown) are seen as much as any text.
+    for (const place of ['::before', '::after']) {
+      const drawn = getComputedStyle(node, place);
+      const words = drawn.content.match(/^"(.*)"$/s)?.[1]?.trim();
+      if (!words || drawn.display === 'none' || drawn.visibility !== 'visible' || Number(drawn.opacity) === 0) continue;
+      const foreground = color(drawn.color);
+      if (foreground[3] === 0 || !node.getClientRects().length) continue;
+      const ink = luminance(over(surface(foreground, next), pageBase()));
+      const paper = luminance(over(surface([0, 0, 0, 0], next), pageBase()));
+      reports.push({ text: words, ratio: (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05),
+        foreground: drawn.color, backgrounds: next.filter((layer) => layer.background[3]).map((layer) => layer.name) });
+    }
     const slots = node.localName === 'slot' ? node.assignedNodes({ flatten: true }) : [];
     const children = slots.length ? slots : (node.shadowRoot || node).childNodes;
     for (const child of children) visit(child, next, style);

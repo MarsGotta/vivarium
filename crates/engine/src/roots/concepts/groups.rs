@@ -41,7 +41,8 @@ pub(super) fn catalogue(work: &Path, types: &[RootType]) -> Result<Vec<RootGroup
         };
         groups.extend(entries.into_iter().filter_map(|(name, is_directory)| {
             let path = folder.join(&name);
-            if !is_directory || !path.components().all(visible_component) {
+            if !is_directory || !path.components().all(visible_component) || is_media_folder(&name)
+            {
                 return None;
             }
             let name = group_name(&directory, &path)
@@ -55,6 +56,11 @@ pub(super) fn catalogue(work: &Path, types: &[RootType]) -> Result<Vec<RootGroup
     }
     groups.sort_by_cached_key(|group| (group.name.to_lowercase(), group.id.clone()));
     Ok(groups)
+}
+
+/// A folder that holds the media of the root beside it (`nora-vance.assets`), not a group of roots.
+fn is_media_folder(name: &std::ffi::OsStr) -> bool {
+    name.to_str().is_some_and(|name| name.ends_with(".assets"))
 }
 
 fn group_name(directory: &Directory, group: &Path) -> Option<String> {
@@ -221,6 +227,7 @@ fn rebase(work: &Directory, source: &str, from: &str, to: &str, kind: &RootType)
         let rewritten = RootHeader::read(&front)?.rewrite_paths(&field.key, &columns, path)?;
         front = rewritten;
     }
+    let front = crate::roots::follow_move(&front, from, to)?;
     Some(format!("{}{front}{}", parts.bom, parts.body))
 }
 

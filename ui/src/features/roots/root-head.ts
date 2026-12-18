@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, viewChild } from '@angular/core';
-import { KiBadge, KiButton, KiIcon } from '@kimen/angular';
+import { KiBadge, KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { initials } from '../../rules/connections';
 import { EditableTitle } from '../../shared/editable-title';
@@ -8,13 +8,14 @@ import { WorkStore } from '../../state/work.store';
 import { RootAliases } from './root-aliases';
 import { RootCanon } from './root-canon';
 import { RootContextChip } from './root-context-chip';
+import { RootPicture } from './root-picture';
 import { RootRelationHead } from './root-relation-head';
 
 /** The head of a root's page (PropPersonaje): its initials, what it is, its name and its other names; a relationship shows its two people. */
 @Component({
   selector: 'vv-root-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EditableTitle, KiBadge, KiButton, KiIcon, RootAliases, RootCanon, RootContextChip, RootRelationHead],
+  imports: [EditableTitle, KiBadge, KiButton, RootAliases, RootCanon, RootContextChip, RootPicture, RootRelationHead],
   templateUrl: './root-head.html',
   styleUrl: './root-head.css',
 })
@@ -27,11 +28,12 @@ export class RootHead {
   protected readonly renamed = computed(() => Boolean(this.roots.view()?.summary.formerNames.length));
   protected readonly relation = computed(() => Boolean(this.roots.type()?.relation) && !this.roots.draft() && !this.roots.view()?.summary.malformed);
   /**
-   * The avatar goes with a root that is not new, not renamed and not a relationship (that one has its two people): a person's initials,
-   * or the icon the kind of root asks for (a secret's key).
+   * The avatar goes with a root that is not new and not a relationship (that one has its two people): its picture, a person's initials,
+   * or the icon the kind of root asks for (a secret's key). A renamed root shows it once it has a picture.
    */
   protected readonly avatar = computed(() => {
-    if (this.roots.draft() || this.renamed() || this.relation()) return null;
+    if (this.roots.draft() || this.relation()) return null;
+    if (this.renamed() && !this.roots.view()?.summary.picture) return null;
     return { icon: this.roots.type()?.avatar ?? null, initials: initials(this.roots.view()?.summary.name ?? '') };
   });
   /**

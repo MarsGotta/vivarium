@@ -9,8 +9,6 @@
   gap: 1px;
   margin-top: 12px;
   padding-bottom: 16px;
-  /* The list rests on whole rows; this group rests on its end, so its last row, the detail and «Recuperar» scroll fully in view. */
-  scroll-snap-align: end;
 }
 
 .deleted-head {
@@ -33,7 +31,7 @@
 }
 
 .deleted-row {
-  /* A long name wraps and the detail sits under it: the row grows with them instead of spilling over the next. */
+  /* A long name is cut on one line, with the whole in its tooltip; the detail sits under it. */
   height: auto;
   min-height: 28px;
   padding-block: 4px;
@@ -44,6 +42,13 @@
   flex: 1 1 auto;
   min-width: 0;
   color: var(--vv-ink-2);
+}
+
+.deleted-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .deleted-restore {

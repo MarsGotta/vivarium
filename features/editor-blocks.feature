@@ -28,12 +28,12 @@ Feature: The editor edits every block it can model, with live preview and a slas
       And reopening the part shows the edited cell
 
   @assumed
-  Rule: Typing "/" at the start of a block or after a space opens a menu that filters as the author types; it takes the arrow keys, Enter, Escape and the mouse, and choosing an item removes the typed "/query". Since the design of 13 December (PropEstados «El menú «/» junto al cursor»), what it offers depends on the text: in a part, its prose's own blocks, Texto, Cita and Cambio de escena (Separador where the kit's parts hold no scenes), then Comentario and «Pedir un borrador aquí», which is off while no AI is connected and says how to connect one; in a document of the work (Semilla, Tono, Escaleta, Dónde estamos) and in notes, every block, Texto, Título 1 to 3, Lista, Lista numerada, Lista de tareas, Cita, Tabla, Bloque de código and Separador, then Comentario
+  Rule: Typing "/" at the start of a block or after a space opens a menu that filters as the author types; it takes the arrow keys, Enter, Escape and the mouse, and choosing an item removes the typed "/query". Since the design of 13 December (PropEstados «El menú «/» junto al cursor»), what it offers depends on the text: in a part, its prose's own blocks, Texto, Cita and Cambio de escena (Separador where the kit's parts hold no scenes), then Comentario and «Pedir un borrador aquí», which is off while no AI is connected and says how to connect one; in a document of the work (Semilla, Tono, Escaleta, Dónde estamos) and in notes, every block, Texto, Título 1 to 3, Lista, Lista numerada, Lista de tareas, Cita, Tabla, Bloque de código and Separador, then Imagen o archivo (round 6, media-9: it opens a file picker) and Comentario
 
     @brief:editor-blocks @id:editor-blocks-4
     Scenario: In a document the menu offers every block and inserts a 3×3 table with a header row
       Given the Semilla is open and the cursor is in a new empty line at its end
-      When the author types "/" and sees every block and Comentario, then types "tab" and presses Enter
+      When the author types "/" and sees every block, Imagen o archivo and Comentario, then types "tab" and presses Enter
       Then the menu offered only "Tabla", and the file holds a table of three columns and three rows, the first a header row, written "| --- | --- | --- |" in its alignment row
 
     @brief:editor-blocks @id:editor-blocks-5

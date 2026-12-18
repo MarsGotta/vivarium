@@ -44,6 +44,7 @@ import type {
   SkillMode,
   AgentContext,
   RootContext,
+  RootMediaEdit,
   TrayDecision,
   TrayItem,
   TrayOffer,
@@ -172,7 +173,10 @@ import type {
   WorkView,
 } from './bindings';
 
-const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'staleComment', 'folderTaken', 'locked', 'invalid', 'io'];
+/** What the main window says to Settings when it is asked to prepare the team. */
+export type PrepareTeamAnswer = 'started' | 'noWork' | 'blocked';
+
+const ERROR_CODES: readonly ErrorCode[] = ['notASpace', 'notFound', 'externalEditConflict', 'saveFailed', 'staleComment', 'folderTaken', 'locked', 'invalid', 'io', 'mediaHeic', 'mediaUnsupported', 'mediaTooBig', 'mediaInBranch'];
 
 /** What the engine refused, with the stable code the interface switches on. */
 export class EngineError extends Error {
@@ -203,6 +207,20 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   }
 }
 
+/**
+ * Hands the engine the bytes of a file to copy in beside a document. The bytes travel as the raw body of the
+ * request, and who it is for and what it was called as headers, so a film does not pass through JSON.
+ * Resolves with the file's path relative to the document, as a link in it writes it.
+ */
+async function importMedia(workId: string | null, owner: string, name: string, bytes: Uint8Array): Promise<string> {
+  const headers = { 'x-vivarium-owner': encodeURIComponent(owner), 'x-vivarium-name': encodeURIComponent(name) };
+  try {
+    return await invoke<string>('import_media', bytes, { headers: workId ? { ...headers, 'x-vivarium-work': encodeURIComponent(workId) } : headers });
+  } catch (raw) {
+    throw toEngineError(raw);
+  }
+}
+
 // Keep Stop, Pause and Speak in order even when their IPC replies are asynchronous.
 let speechQueue = Promise.resolve();
 
@@ -213,6 +231,7 @@ function speechControl(control: SpeechControl): Promise<void> {
 }
 
 export const client = {
+  importMedia,
   draftState: (workId: string, branchId: string) => call<DraftState>('draft_state', { workId, branchId }),
   draftDirection: (workId: string, branchId: string) => call<string>('draft_direction', { workId, branchId }),
   draftAction: (workId: string, branchId: string, action: DraftAction) =>
@@ -262,7 +281,7 @@ export const client = {
   removePreference: (id: string) => call<PreferencesView>('remove_preference', { id }),
   decidePreference: (id: string, accept: boolean, scene: string | null) =>
     call<PreferencesView>('decide_preference', { id, accept, scene }),
-  checkSpelling: (workId: string, paragraphs: SpellingParagraph[]) =>
+  checkSpelling: (workId: string | null, paragraphs: SpellingParagraph[]) =>
     call<SpellingCheck>('check_spelling', { workId, paragraphs }),
   claudeStatus: () => call<ClaudeStatus>('claude_status'),
   claudeAuth: (signIn: boolean) => call<ClaudeStatus>('claude_auth', { signIn }),
@@ -430,6 +449,9 @@ export const client = {
     call<RootView>('deprecate_root', { workId, rootId, base, replacement }),
   setRootContext: (workId: string, rootId: string, base: string, context: RootContext) =>
     call<RootView>('set_root_context', { workId, rootId, base, context }),
+  /** Changes the picture, the cover or the gallery of a root: the file is already copied in beside it. */
+  editRootMedia: (workId: string, rootId: string, base: string, edit: RootMediaEdit) =>
+    call<RootView>('edit_root_media', { workId, rootId, base, edit }),
   reactivateRoot: (workId: string, rootId: string, base: string) => call<RootView>('reactivate_root', { workId, rootId, base }),
   setRootType: (workId: string, rootId: string, base: string, typeId: string) =>
     call<RootView>('set_root_type', { workId, rootId, base, typeId }),
@@ -573,6 +595,16 @@ export const client = {
   openConnectionsScreen: () => emit('open-connections'),
   /** Calls `handler` each time Settings asks for the Connections screen. Returns how to stop. */
   onOpenConnections: (handler: () => void): Promise<() => void> => listen('open-connections', () => handler()),
+  /** Asks the main window to prepare the editorial team in its open work: Settings is another window, so it says so with an event. */
+  askToPrepareTeam: () => emit('prepare-team'),
+  /** Calls `handler` each time Settings asks the main window to prepare the team. Returns how to stop. */
+  onPrepareTeamRequest: (handler: () => void): Promise<() => void> => listen('prepare-team', () => handler()),
+  /** What the main window answers to «prepare-team»: it started, no work (or no part) is open, or it cannot start now. */
+  answerPrepareTeam: (answer: PrepareTeamAnswer) => emit('prepare-team-answer', answer),
+  onPrepareTeamAnswer: (handler: (answer: PrepareTeamAnswer) => void): Promise<() => void> =>
+    listen<PrepareTeamAnswer>('prepare-team-answer', (event) => handler(event.payload)),
+  /** Brings the main window to the front. */
+  showMainWindow: () => call<void>('show_main_window'),
   // Who tells the branch, and the front matter's point of view: a character root, or none.
   branchPointOfView: (workId: string, branchId: string) => call<PointOfView>('branch_point_of_view', { workId, branchId }),
   setBranchPointOfView: (workId: string, branchId: string, root: string | null, base: string) =>

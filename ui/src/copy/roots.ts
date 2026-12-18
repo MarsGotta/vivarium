@@ -227,7 +227,7 @@ export const rootsCopy = {
     lineNoLabel: 'sin etiqueta',
     lineKinds: { relation: 'Relación', suggested: 'Sugerida', link: 'Enlace' },
     mentionsShort: '{mentions}',
-    mentionsShortInGroups: '{mentions} en {groups} {group}',
+    mentionsShortInGroups: '{mentions} en {places}',
     moreTitle: 'Alrededor de {name}',
     moreHint: 'Lo que no cabe en el dibujo. Elige uno para dibujar el mapa a su alrededor.',
     moreChip: '{count} más',

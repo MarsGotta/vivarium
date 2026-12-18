@@ -16,7 +16,7 @@ export class SpellingStore {
   private readonly count = signal<number | 'off' | 'unavailable' | null>(null);
   private active: AbortController | null = null;
   private checkedContext: string | null = null;
-  private context: { work: string; settings: SpellingSettings; rules: number } | null = null;
+  private context: { work: string | null; settings: SpellingSettings; rules: number } | null = null;
 
   readonly settings = resource({
     params: () => this.space.status()?.kind === 'space' ? this.space.status() : undefined,
@@ -94,7 +94,7 @@ export class SpellingStore {
     this.count.set(null);
   }
 
-  refresh(editor: ProseEditor, work: string, rules: number): () => void {
+  refresh(editor: ProseEditor, work: string | null, rules: number): () => void {
     const settings = this.settings.hasValue() ? this.settings.value() : null;
     if (!settings?.enabled) {
       if (this.context) editor.showSpelling(true, [], new Map());
@@ -113,7 +113,7 @@ export class SpellingStore {
     };
   }
 
-  private async check(editor: ProseEditor, work: string, signal: AbortSignal): Promise<void> {
+  private async check(editor: ProseEditor, work: string | null, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
     try {
       let context = this.checkedContext;
@@ -136,7 +136,7 @@ export class SpellingStore {
     }
   }
 
-  private async checkBatches(work: string, paragraphs: readonly SpellingParagraph[], context: string | null, signal: AbortSignal) {
+  private async checkBatches(work: string | null, paragraphs: readonly SpellingParagraph[], context: string | null, signal: AbortSignal) {
     const pending = paragraphs.filter(({ text }) => text.trim());
     const ranges = new Map<string, SpellingRange[]>();
     let enabled = true;

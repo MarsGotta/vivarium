@@ -2,8 +2,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  /* The list's very top is a place it can rest on: the search and the first heading whole, nothing scrolled. */
-  scroll-snap-align: start;
 }
 
 /* The search, as PropLateral draws it: a tinted field with no border, 28 high, that matches a name or an alias. It stays on

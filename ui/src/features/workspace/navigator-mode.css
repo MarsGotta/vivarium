@@ -12,19 +12,11 @@
   flex-direction: column;
   gap: 1px;
   scrollbar-width: none;
-  /* The list rests on whole rows, never on one half hidden under the headings that stay on top. */
-  scroll-snap-type: y mandatory;
+  /* No snapping: the list rests where the author or the app scrolls it. A row scrolled into view stands below the headings that
+     stay on top (the rows' scroll-margin) and above the foot, and «Vistas» is never forced over a lone «Canon». */
 }
 
-/* The first row rests at the very top; the others under the heading of their group, which stays there. */
-.scroll > .vv-row:first-child,
-.vv-row-link[data-document='outline'] {
-  scroll-snap-align: start;
-}
-
-.scroll > .vv-row:not(:first-child),
-.groups > .vv-row {
-  scroll-snap-align: start;
+.scroll > .vv-row:not(:first-child) {
   scroll-margin-top: 38px;
 }
 
@@ -33,7 +25,7 @@
   top: 32px;
 }
 
-.groups > .vv-row {
+.groups > .vv-side-h + .vv-row {
   scroll-margin-top: 70px;
 }
 

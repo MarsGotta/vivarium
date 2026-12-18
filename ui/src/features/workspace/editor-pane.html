@@ -26,7 +26,7 @@
                   (listenRequested)="startListen(false)" (focusRequested)="focusRequested.emit()" />
               }
             </div>
-            <vv-part-meta class="meta" [document]="documentKind()" [modified]="current.modifiedAt" [badge]="documentKind() ? null : badge()" [explained]="!documentKind() && badgeExplained()" [reading]="resuming() || documentKind() ? null : readingTime()" [chipsHidden]="chipsHidden()" [publishHidden]="publishHidden()" [published]="documentKind() ? null : publishedDay()" />
+            <vv-part-meta class="meta" [document]="documentKind()" [note]="store.isNote()" [modified]="current.modifiedAt" [badge]="documentKind() ? null : badge()" [explained]="!documentKind() && badgeExplained()" [reading]="resuming() || documentKind() ? null : readingTime()" [chipsHidden]="chipsHidden()" [publishHidden]="publishHidden()" [published]="documentKind() ? null : publishedDay()" />
           </div>
           <vv-lock-notice [hidden]="chipsHidden() || focusedMode()" />
         }

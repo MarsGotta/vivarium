@@ -330,10 +330,14 @@ impl Engine {
                 crate::Block::Paragraph { runs, .. } => {
                     Some(runs.into_iter().map(|run| run.text).collect())
                 }
-                crate::Block::Rich { .. } | crate::Block::Fixed { .. } => None,
+                crate::Block::Rich { .. }
+                | crate::Block::Media { .. }
+                | crate::Block::Fixed { .. } => None,
             })
             .unwrap_or_default();
         Ok(PreviewRoot {
+            id: view.summary.id,
+            picture: view.summary.picture,
             name: view.summary.name,
             type_label,
             status: view.status,
@@ -412,6 +416,10 @@ impl Engine {
 #[derive(serde::Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewRoot {
+    /// The root's id, which its picture's link is relative to.
+    pub id: String,
+    /// Its picture, relative to the root file, when it has one.
+    pub picture: Option<String>,
     /// The root's title.
     pub name: String,
     /// Its type name from the kit.

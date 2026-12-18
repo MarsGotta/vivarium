@@ -275,9 +275,13 @@ impl Vivarium {
                 && arguments.get("branch").and_then(serde_json::Value::as_str)
                     == Some(&scope.branch)
         });
-        // A refused read of another branch, or of a skill that is not there, is told to the agent and
-        // is no failure of the run.
-        let outside_read = (name == "read_branch" && !read_target) || skill_tools::handles(name);
+        // A refused read, other than the read of the branch under review, is told to the agent, which
+        // goes on with what it has: it is no failure of the run (a bad root, another branch, a skill that
+        // is not there). A refused proposal, or a refused read of the branch itself, still is.
+        let outside_read = !read_target
+            && (name.starts_with("read_")
+                || name.starts_with("list_")
+                || skill_tools::handles(name));
         let archive = reads_archive(name, &arguments);
         let result = tools::call(self, name, arguments);
         // tool:after — the engine's own event: the chat's turn counts the call for its journal.

@@ -7,7 +7,8 @@ import { INDEX } from '../support/mentions.mjs';
 import { authorFiles, BROKEN, metricsFixture, openHealth, openMetrics, TARGET, TONE } from '../support/metrics.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { text } from '../support/space.mjs';
-import { eventually, page, typeAtEnd, backToEditor } from '../support/ui.mjs';
+import { inMaps, write } from '../support/maps.mjs';
+import { eventually, openView, page, typeAtEnd, backToEditor } from '../support/ui.mjs';
 
 async function table(browser, label) {
   return eventually(() => browser.execute((label) => {
@@ -77,3 +78,14 @@ test('metrics-3 and metrics-4 · the health dot names each issue in plain words,
   await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Nora e Iris');
   assert.equal(text(space, BROKEN), source);
 });
+
+// backlog metrics-order-by-kit: the page lists people first and then the kinds in the order its kit gives them (Metricas.dc.html):
+// secrets, objects, places. The lateral of Raíces keeps the kit's own order.
+test('metrics-6 · the roots of the page are listed people first, then secrets, objects and places', () => inMaps(async (browser) => {
+  await openView(browser, 'Métricas');
+  const roots = await table(browser, 'Menciones por raíz');
+  const names = roots.slice(1).map((row) => row.split('\n')[0].trim());
+  const at = (name) => names.indexOf(name);
+  assert.ok([at('Nora Vance'), at('Iris'), at('Theo')].every((place) => place >= 0 && place < at('Las cartas')), `people first: ${names.join(' | ')}`);
+  assert.ok(at('Las cartas') < at('La campana') && at('La campana') < at('Casa de Nora'), `secret, object, place: ${names.join(' | ')}`);
+}, undefined, (space) => write(space, 'tidewater/branches/ep3-harvest-festival/ch-05-iris/part-3.md', 'type: Branch\nx-vivarium-level: part\nx-vivarium-order: 3\nstatus: stable', 'Nora volvió a Casa de Nora.')));

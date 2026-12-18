@@ -346,8 +346,10 @@ impl Prepared {
         checkpoint("before");
         advance(git, &self.id, &self.head)?;
         checkpoint("after");
+        // The version is in its branch by now. An index that cannot be put in place is not a failed
+        // version: it is told to nobody as one, and the next version brings the index along.
         if refresh {
-            lock.install().ok()?;
+            let _ = lock.install();
         }
         Some(self.id)
     }
@@ -712,8 +714,8 @@ impl IndexLock {
     }
 
     /// Puts the filled index in place. The version is in its branch by now, so a refusal is tried
-    /// again before it is reported: an index left holding the old bytes would show the version as a
-    /// change waiting to be undone.
+    /// again before it is given up: an index left holding the old bytes would show the version as a
+    /// change waiting to be undone. A refusal that lasts leaves the version recorded all the same.
     fn install(&mut self) -> io::Result<()> {
         let mut outcome = fs::rename(&self.path, &self.index);
         for _ in 1..INSTALL_TRIES {
@@ -1550,6 +1552,35 @@ mod tests {
         assert_git(&space, &["rev-parse", "HEAD"], &parent);
         assert_git(&space, &["rev-parse", &branch], &parent);
         assert_eq!(fs::read(space.file(".git/index"))?, index);
+        Ok(())
+    }
+
+    #[test]
+    fn an_index_that_cannot_be_put_in_place_does_not_fail_a_version_already_in_its_branch() -> Tested
+    {
+        let space = Space::new("install-left")?.with_repository()?;
+        let git = Git::new(&space.0);
+        let prepared = prepare_draft(&space, &git)?;
+        let lock = IndexLock::new(&git).ok_or("could not lock the index")?;
+        let index = space.file(".git/index");
+
+        let id = prepared.publish(
+            &git,
+            lock,
+            |at| {
+                if at == "after" {
+                    // Something takes the index's place after the version moved the branch.
+                    let _ = fs::remove_file(&index);
+                    let _ = fs::create_dir(&index);
+                }
+            },
+            true,
+        );
+
+        let id = id.ok_or("the version is reported as failed")?;
+        fs::remove_dir(&index)?;
+        assert_eq!(space.ask(&["rev-parse", &space.branch()?])?.trim(), id);
+        assert!(!space.file(".git/index.lock").exists());
         Ok(())
     }
 

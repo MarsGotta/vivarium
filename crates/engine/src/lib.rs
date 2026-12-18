@@ -82,7 +82,7 @@ pub use engine::{
     WorkForm, Zeed, ZeedField,
 };
 pub use engine::{
-    KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection, OutlinePerson,
+    KnowledgeView, LedgerKnows, LedgerRow, MediaSlice, Notebook, NotebookSection, OutlinePerson,
     OutlineReference, OutlineRow, OutlineSection, OutlineStructure,
 };
 pub use error::EngineError;
@@ -141,8 +141,8 @@ pub use payload::{
 pub use presence::{PresenceChoice, PresencePreview, PresenceProposal, PresenceScope};
 pub use publication::{Calendar, CalendarEntry, PublicationChange, StateReceipt, UnlockReceipt};
 pub use roots::{
-    ChatRootProposal, CloseRootProposal, FilledField, NewRelation, RootFault, RootFill,
-    RootProposals,
+    ChatRootProposal, CloseRootProposal, FilledField, NewRelation, RootFault, RootFill, RootMedia,
+    RootMediaEdit, RootMediaItem, RootMediaKind, RootProposals,
 };
 pub use scenes::{
     PartScenes, SceneAction, SceneData, SceneField, SceneInfo, SceneKind, SceneList, SceneReceipt,

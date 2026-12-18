@@ -5,7 +5,7 @@ use crate::shell;
 use tauri::State;
 use vivarium_engine::{
     Engine, LinkAt, MapEdgeDetail, MapView, NewRelation, RootCatalogue, RootContext, RootEdits,
-    RootFill, RootKnowledge, RootProposals, RootView, Timeline,
+    RootFill, RootKnowledge, RootMediaEdit, RootProposals, RootView, Timeline,
 };
 
 area! {
@@ -33,6 +33,7 @@ area! {
     reactivate_root,
     set_root_type,
     set_root_context,
+    edit_root_media,
     fill_root,
     root_proposals,
     root_knowledge,
@@ -349,6 +350,20 @@ async fn set_root_context(
 ) -> Reply<RootView> {
     blocking(&engine, move |engine| {
         engine.set_root_context(&work_id, &root_id, &base, context)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn edit_root_media(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+    edit: RootMediaEdit,
+) -> Reply<RootView> {
+    blocking(&engine, move |engine| {
+        engine.edit_root_media(&work_id, &root_id, &base, &edit)
     })
     .await
 }

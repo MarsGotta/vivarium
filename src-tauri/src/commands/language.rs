@@ -122,11 +122,11 @@ async fn spelling_settings(
 async fn check_spelling(
     app: AppHandle,
     engine: State<'_, Engine>,
-    work_id: String,
+    work_id: Option<String>,
     paragraphs: Vec<SpellingParagraph>,
 ) -> Reply<SpellingCheck> {
     blocking(&engine, move |engine| {
-        let context = engine.spelling_context(&work_id)?;
+        let context = engine.spelling_context(work_id.as_deref())?;
         let results = spelling::check(&app, &context, paragraphs)?;
         Ok(context.checked(results))
     })

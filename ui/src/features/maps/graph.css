@@ -94,6 +94,29 @@ svg .hit:focus-visible { stroke: rgba(var(--vv-moss-rgb), 0.25); }
   font-weight: 600;
 }
 
+/* A root with a picture shows it in its node, round, with the ring the node's type draws; with no picture the node is as it was. */
+.vv-node .node-picture.pictured {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--vv-moss-tint);
+  box-shadow: 0 0 0 1.5px var(--node-line);
+}
+
+/* A person's initials give way to the picture while it shows; when it cannot be shown they stay. */
+.vv-node button.person:has(.node-picture.pictured)::before {
+  display: none;
+}
+
+.vv-node button.centre .node-picture.pictured {
+  width: 26px;
+  height: 26px;
+}
+
 .vv-node button.centre {
   height: 38px;
   padding: 0 16px 0 6px;

@@ -296,6 +296,7 @@
       "linkLabels": ["vive aquí", "la visita", "trabaja aquí"],
       "sceneRole": "place",
       "mapStyle": "dashed",
+      "metricsRank": 3,
       "label": "Lugar",
       "plural": "Lugares",
       "icon": "map-pin",
@@ -335,6 +336,7 @@
       "id": "Object",
       "linkLabels": ["es suyo", "lo tiene", "lo busca"],
       "mapStyle": "dashed",
+      "metricsRank": 2,
       "tracksReturn": true,
       "label": "Objeto",
       "plural": "Objetos",
@@ -369,6 +371,7 @@
     {
       "id": "Secret",
       "mapStyle": "shaded",
+      "metricsRank": 1,
       "label": "Secreto",
       "plural": "Secretos",
       "icon": "key-round",

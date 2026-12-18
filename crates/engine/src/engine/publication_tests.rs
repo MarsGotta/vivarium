@@ -277,6 +277,28 @@ fn published_text_is_locked_too_and_marking_a_part_published_dates_it() -> Test 
 }
 
 #[test]
+fn a_level_changed_outside_while_the_dialog_is_open_stops_the_mark() -> Test {
+    let run = started()?;
+    let draft = run.engine.open_branch(WORK, PART_2)?;
+    let approved =
+        run.engine
+            .set_branch_state(WORK, PART_2, &PublicationChange::Approved, &draft.revision)?;
+    // Another program turns the part into a chapter, which is not what a mark is written on.
+    let source = fs::read_to_string(part(&run))?;
+    assert!(source.contains("x-vivarium-level: part"));
+    let changed = source.replace("x-vivarium-level: part", "x-vivarium-level: chapter");
+    fs::write(part(&run), &changed)?;
+
+    let refused =
+        run.engine
+            .publish_branch(WORK, PART_2, None, &approved.revision, "2026-12-12", None);
+
+    assert!(matches!(refused, Err(EngineError::ExternalEditConflict)));
+    assert_eq!(fs::read_to_string(part(&run))?, changed);
+    Ok(())
+}
+
+#[test]
 fn ids_and_folders_that_escape_are_refused() -> Test {
     let run = started()?;
     let view = run.engine.open_branch(WORK, PART_2)?;

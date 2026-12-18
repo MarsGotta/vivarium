@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vivarium · Estados · dos líneas pequeñas</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 24px}
+.st-cell{display:flex;flex-direction:column;gap:10px}
+.st-frame{position:relative;background:var(--vv-dim);border:1px solid rgba(var(--vv-ink-rgb), 0.09);border-radius:12px;padding:20px;height:420px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:16px}
+.st-panel{width:340px;flex:none;background:var(--vv-window);border-radius:10px;box-shadow:0 0 0 1px rgba(var(--vv-ink-rgb), 0.09);box-sizing:border-box;display:flex;flex-direction:column}
+.st-note{font-size:12px;line-height:18px;color:var(--vv-ink-2);max-width:380px}
+.unrecorded{margin:0 0 4px 22px}
+.deleted-line{margin:4px 0 0;padding:4px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px}
+.st-head{flex:none;display:flex;flex-direction:column;gap:2px;padding:12px 16px 4px}
+.st-title{font-size:13px;font-weight:600}
+.st-list{padding:8px}
+</style>
+</helmet>
+<div class="vv-window" style="width: 1440px; min-height: 760px; box-sizing: border-box; padding: 56px 64px; display: flex; flex-direction: column; gap: 36px;">
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <p class="vv-eyebrow">Estados · avisos pequeños</p>
+    <h1 style="margin: 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500;">Dos líneas que dicen una cosa y nada más</h1>
+    <p style="margin: 0; max-width: 820px; font-size: 14px; line-height: 22px; color: var(--vv-ink-2);">Una comprobación que el registro de decisiones no ha podido anotar sigue mostrándose entera y lo dice debajo de su fila, como el aviso de la copia. Y Versiones, que lista las versiones de la rama abierta, dice dónde fue lo que borraste y lleva a «Borrados».</p>
+  </div>
+
+  <div class="st-grid">
+    <div class="st-cell"><p class="vv-eyebrow">Comprobar · el registro no la ha anotado</p><div class="st-frame">
+      <div class="st-panel">
+        <section class="vv-sec" aria-labelledby="m1">
+          <h3 id="m1" class="vv-sec-h"><span>1 ·</span><span>Sin IA</span><ki-badge size="sm" tone="success" style="margin-left: auto;">Hecho</ki-badge></h3>
+          <div class="vv-line-row"><ki-icon name="spell-check" style="width: 14px; height: 14px; flex: none; color: var(--vv-ink-3);"></ki-icon><span>Ortografía</span><span class="vv-line-n">en orden</span></div>
+          <div class="vv-line-row"><ki-icon name="quote" style="width: 14px; height: 14px; flex: none; color: var(--vv-ink-3);"></ki-icon><span>Norma: 2 guiones en vez de raya, 1 comillas rectas</span><span class="vv-line-n">3</span></div>
+          <p class="vv-meta unrecorded" role="status">La comprobación se ve aquí, pero no se ha podido anotar en el registro</p>
+          <div class="vv-sec-actions" style="margin: 0 0 2px 22px;"><ki-button variant="secondary" size="sm">Arreglar los 3</ki-button><ki-button variant="quaternary" size="sm">Uno a uno</ki-button></div>
+        </section>
+      </div>
+      <span class="st-note">Las marcas y los arreglos funcionan igual; solo falta la nota en el registro. Si el registro se puede escribir, la línea no sale.</span>
+    </div></div>
+
+    <div class="st-cell"><p class="vv-eyebrow">Versiones · lo que borraste</p><div class="st-frame">
+      <div class="st-panel">
+        <div class="st-head"><span class="st-title">Versiones de esta rama</span><span class="vv-meta">Automáticas al hacer una pausa larga, al aceptar una propuesta y al cerrar un ciclo.</span></div>
+        <div class="st-list">
+          <span class="vv-row">Ahora</span>
+          <span class="vv-row">Hoy, 15:02<span class="vv-row-meta">Automática</span></span>
+          <span class="vv-row">Ayer, 18:30<span class="vv-row-meta">Automática</span></span>
+          <p class="vv-meta deleted-line">Lo que borraste no sale en esta lista.<ki-button variant="ghost" size="xs">Ver Borrados</ki-button></p>
+        </div>
+      </div>
+      <span class="st-note">Un archivo borrado no tiene versiones que abrir aquí. La línea solo sale si hay algo borrado, y el botón abre «Borrados», al pie del árbol.</span>
+    </div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

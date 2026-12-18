@@ -195,3 +195,6 @@ textarea {
   outline-offset: 3px;
   border-radius: var(--vv-r-sm);
 }
+
+/* round 6: media: the line under an entry's text that adds a picture, a sound or a film. */
+.entry-media-add { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; }

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { ProseEditor } from '../../editor/prose-editor';
+import { Engine } from '../../engine/engine.service';
+import { ProseEditor, type ProseEditorOptions } from '../../editor/prose-editor';
 import type { SpellingTarget } from '../../editor/spelling-marks';
 import { SpellingMenu } from '../../shared/spelling-menu';
 import { PracticeStore } from '../../state/practice.store';
@@ -26,6 +27,7 @@ export class PracticeScreen {
   /** Whether it stands in the centre of the workspace, with the lateral and the bar of the work. */
   readonly framed = input(false);
   protected readonly practice = inject(PracticeStore);
+  private readonly engine = inject(Engine);
   private readonly space = inject(SpaceStore);
   private readonly spelling = inject(SpellingStore);
   private readonly work = inject(WorkStore);
@@ -52,12 +54,13 @@ export class PracticeScreen {
       this.practice.loadSerial();
       untracked(() => this.show(element));
     });
-    // The same spelling check as in every document of the work, with the work's own root names and ignored words.
+    // The same spelling check as in every document of the work, with the work's own root names and ignored words when a work is open.
     effect((onCleanup) => {
       this.revision();
       const work = this.work.work();
-      if (!this.prose || !work || !this.practice.view()?.exists) return;
-      onCleanup(this.spelling.refresh(this.prose, work.id, 0));
+      if (!this.prose || !this.practice.view()?.exists) return;
+      // Opened from the library, with no work open, the guide has the space's words only.
+      onCleanup(this.spelling.refresh(this.prose, work?.id ?? null, 0));
     });
   }
 
@@ -82,6 +85,7 @@ export class PracticeScreen {
         label: this.isLog() ? this.copy.logField : this.copy.field,
         placeholder: '',
         notes: true,
+        media: this.mediaOptions(),
         onEdit: () => this.practice.edited(),
         onSelection: () => undefined,
         onComment: () => undefined,
@@ -100,6 +104,21 @@ export class PracticeScreen {
       this.detach = this.practice.attach({ edits: () => prose.edits(), acknowledge: (edits) => prose.acknowledge(edits) });
     }
     this.prose.load(view.blocks);
+  }
+
+  /** The guide and the log take pictures, sounds and films: they are copied in beside the file, which the space says where it is. */
+  private mediaOptions(): NonNullable<ProseEditorOptions['media']> {
+    // Read when a block is drawn, which can happen inside an effect that loads the editor: never a dependency of it.
+    const owner = (): string | null => untracked(() => this.practice.view()?.path ?? null);
+    return {
+      workId: () => null,
+      owner,
+      allowed: () => true,
+      add: (name, bytes) => {
+        const document = owner();
+        return document ? this.engine.importMedia(null, document, name, bytes) : Promise.reject(new Error('no document is open'));
+      },
+    };
   }
 
   private stop(): void {

@@ -18,6 +18,9 @@
       <span class="vv-line-n">{{ copy.inOrder }}</span>
     }
   </div>
+  @if (norm.unrecorded()) {
+    <p class="vv-meta unrecorded" role="status">{{ copy.unrecorded }}</p>
+  }
   @if (count() > 0) {
     @if (stepLine(); as line) {
       <div class="vv-sec-actions indent steps" role="group" [attr.aria-label]="copy.oneByOne">

@@ -1,0 +1,47 @@
+:host {
+  display: block;
+}
+
+:host(:not(:has(.cover))) {
+  display: none;
+}
+
+.cover {
+  position: relative;
+  margin: 0 0 4px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.08);
+}
+
+.cover-image {
+  height: 176px;
+  background: var(--vv-sunk);
+}
+
+.cover-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.cover:hover .cover-actions, .cover:focus-within .cover-actions, .cover.over .cover-actions {
+  opacity: 1;
+}
+
+.cover.over {
+  outline: 2px dashed var(--vv-moss);
+  outline-offset: 3px;
+}
+
+.pick {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

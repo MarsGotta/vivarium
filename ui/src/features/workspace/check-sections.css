@@ -46,3 +46,8 @@ vv-story-warnings {
   font-size: 13px;
   line-height: 20px;
 }
+
+/* round 6: minors-engine · a check the decision log could not take says so under its row, as the copy's notice does. */
+.unrecorded {
+  margin: 0 0 4px 22px;
+}

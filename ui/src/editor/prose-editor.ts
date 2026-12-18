@@ -23,7 +23,11 @@ import { CHAT_SELECTION, ChatSelection } from './chat-selection';
 import { blockwise } from './blockwise';
 import { ENGINE_BLOCKS, FixedBlock, IdentifiedParagraph, KeepFixedBlocks, UniqueBlockIds } from './nodes';
 import { BlockKeys } from './block-keys';
+import { BlockHandles } from './block-handles';
 import { richExtensions } from './rich-nodes';
+import { MediaBlock } from './media-block';
+import { MediaFiles, pickMedia, sayQuietly } from './media-files';
+import { mediaUrl } from '../engine/media';
 import { VerseMode } from './verse';
 import { NoteMarks } from './note-marks';
 import { SlashMenu, type SlashOptions } from './slash-menu';
@@ -64,6 +68,13 @@ export interface ProseEditorOptions {
    * a draft) rather than a document (every block), what comments a line, and the draft asked for here with whether it can be.
    */
   slash?: { prose: () => boolean; comment?: () => void; draft?: { run: () => void; can: () => boolean } };
+  /**
+   * Pictures, sounds and films: the work the text is in (none for a document of the space), the document it is, whether the text
+   * takes them (a part of the novel does not), and how a file is copied in beside the document.
+   */
+  media?: { workId: () => string | null; owner: () => string | null; allowed: () => boolean; add: (name: string, bytes: Uint8Array) => Promise<string> };
+  /** The handle of each block, its «+» and its menu: on by default; `false` for a text that has none; `lockedWhy` says why the text cannot be moved now. */
+  blocks?: false | { lockedWhy?: () => string | null };
   /** A document that keeps dated notes: a paragraph all in italics is drawn as a note, in the third ink. */
   notes?: boolean;
   /** Undoes or redoes a scene the editor's history knows nothing of; whether there was one. */
@@ -93,6 +104,7 @@ function slashOptions(options: ProseEditorOptions): Partial<SlashOptions> {
       prose: slash?.prose() ?? false,
       comment: Boolean(slash?.comment),
       draft: slash?.draft ? slash.draft.can() : null,
+      media: options.media?.allowed() === true,
     }),
     comment: slash?.comment ?? (() => undefined),
     draft: slash?.draft?.run ?? (() => undefined),
@@ -150,6 +162,7 @@ export class ProseEditor {
       Text,
       IdentifiedParagraph,
       FixedBlock.configure({ open: options.scene ?? null }),
+      ...this.mediaExtensions(options),
       Bold,
       Italic,
       ...richExtensions(),
@@ -157,6 +170,11 @@ export class ProseEditor {
       VerseMode,
       BlockKeys.configure({ removeBreak: options.removeScene ?? (() => undefined), sceneHistory: options.sceneHistory ?? (() => false) }),
       SlashMenu.configure(slashOptions(options)),
+      BlockHandles.configure({
+        enabled: options.blocks !== false,
+        lockedWhy: () => (options.blocks ? options.blocks.lockedWhy?.() ?? null : null),
+        convertKinds: () => ((options.slash?.prose() ?? false) ? ['text', 'quote'] : ['text', 'h1', 'bullet', 'quote']),
+      }),
       TableTools,
       UniqueBlockIds,
       KeepFixedBlocks,
@@ -173,6 +191,22 @@ export class ProseEditor {
       CommentMarks.configure({ select: options.onComment }),
       Placeholder.configure({ placeholder: options.placeholder }),
     ];
+  }
+
+  /** The block of a picture, sound or film, and the files that reach the text: where the text can say what its document is. */
+  private mediaExtensions(options: ProseEditorOptions): AnyExtension[] {
+    const media = options.media;
+    if (!media) return [];
+    const url = (path: string): string | null => {
+      const owner = media.owner();
+      return owner === null ? null : mediaUrl(media.workId(), owner, path);
+    };
+    return [MediaBlock.configure({ url }), MediaFiles.configure({ allowed: media.allowed, add: media.add, say: sayQuietly })];
+  }
+
+  /** Opens the file picker of «/» «Imagen o archivo»: what is chosen goes where the caret is. */
+  chooseMedia(): void {
+    pickMedia(this.editor);
   }
 
   private trackTransaction(transaction: Transaction, mentionsChanged?: () => void): void {

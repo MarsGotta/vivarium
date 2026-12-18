@@ -36,7 +36,10 @@
           <p class="vv-eyebrow">{{ card.typeLabel }}</p>
           <ki-badge size="xs" [tone]="card.status === 'stable' ? 'success' : 'neutral'">{{ badge() }}</ki-badge>
         </div>
-        <p class="mention-title">{{ card.name }}</p>
+        <div class="mention-head">
+          <vv-media-image class="mention-picture" bare [owner]="card.id" [path]="card.picture" aria-hidden="true" />
+          <p class="mention-title">{{ card.name }}</p>
+        </div>
         @if (card.prose) {
           <p class="mention-prose">{{ card.prose }}</p>
         }

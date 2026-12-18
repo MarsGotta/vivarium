@@ -9,7 +9,9 @@ use crate::{BlockKind, Document};
 pub fn markdown_prose(markdown: &str) -> String {
     let mut prose = String::new();
     let mut code = false;
-    for event in Parser::new(markdown) {
+    // A picture, sound or film stands in as a word in brackets: the file is never read as prose.
+    let standing = crate::with_media_stand_ins(markdown);
+    for event in Parser::new(&standing) {
         match event {
             Event::Start(Tag::CodeBlock(_)) => code = true,
             Event::End(TagEnd::CodeBlock) => code = false,
@@ -56,5 +58,21 @@ impl Document {
                     });
                 Some((dest_url.into_string(), editable))
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::markdown_prose;
+
+    #[test]
+    fn prose_reads_a_picture_as_its_alt_text_in_brackets_and_never_its_file() {
+        let prose = markdown_prose(
+            "Nora.\n\n![Nora en la ventana](a.assets/p.jpg)\n\n[Su voz](a.assets/v.m4a)\n",
+        );
+        assert_eq!(
+            prose,
+            "Nora.\n[imagen: Nora en la ventana]\n[audio: Su voz]\n"
+        );
     }
 }

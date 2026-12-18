@@ -423,7 +423,7 @@ impl Declared {
         }
         let suggested = self.suggestions(&visible, &edges, appearances);
         edges.extend(suggested);
-        let nodes = self.map_nodes(&visible, appearances, facts);
+        let nodes = self.map_nodes(&visible, (scope, appearances), facts);
         (nodes, edges.into_iter().collect())
     }
 
@@ -490,7 +490,7 @@ impl Declared {
     fn map_nodes<'a>(
         &'a self,
         visible: &BTreeSet<&str>,
-        appearances: &Appearances,
+        (scope, appearances): (&Scope<'_>, &Appearances),
         mut facts: BTreeMap<&'a str, Vec<MapFact>>,
     ) -> Vec<MapNode> {
         let mut nodes: Vec<_> = self
@@ -504,6 +504,7 @@ impl Declared {
                     facts: facts.remove(id).unwrap_or_default(),
                     mentions: appearances.counts.get(id).copied().unwrap_or_default(),
                     groups: appearances.groups.get(id).map_or(0, BTreeSet::len),
+                    branches: appearances.branches_of(id, scope),
                 }
             })
             .collect();

@@ -241,3 +241,35 @@ test('shell-lateral-8 · S8: in a narrow window the bar folds the middle levels 
   assert.deepEqual(trail.levels.slice(1).filter((level) => level.cut), [], 'no level under the work is cut: they fold whole or stay whole');
   assert.match(trail.fold, /Episodio 3/, 'the folded levels are named in its tooltip');
 }));
+
+// backlog lateral-views-snap and review X1: the list does not snap, so «Vistas» is never forced over a lone «Canon», and a row scrolled into view
+// (even the last) ends where it was put: whole, below the headings and above the foot of the lateral.
+test('shell-lateral-11 · the last rows of Raíces, scrolled into view, end fully visible above the foot of the lateral', async () => {
+  const space = makeSpace({ additions: [['roots', ROOTS]] });
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await sizeViewport(browser, 1440, 520);
+    await openWork(browser);
+    await page(browser, 'click', 'Raíces', 'navigator');
+    await eventually(() => browser.execute(() => document.querySelectorAll('nav .group-toggle').length), (count) => count >= 5, { message: 'the types of roots' });
+    await browser.execute(() => { for (const toggle of document.querySelectorAll('nav .group-toggle[aria-expanded="false"]')) toggle.click(); });
+    await sleep(500);
+    const rows = await browser.execute(() => document.querySelectorAll('nav .root-row').length);
+    assert.ok(rows >= 4, `roots to scroll to: ${rows}`);
+    for (const from of [rows - 1, rows - 2, rows - 3, 1, rows - 1, 3]) {
+      await browser.execute((at) => document.querySelectorAll('nav .root-row')[at].scrollIntoView({ block: 'nearest' }), from);
+      await sleep(500);
+      const seen = await browser.execute((at) => {
+        const scroll = document.querySelector('nav[aria-label="Navegador del árbol"] .scroll').getBoundingClientRect();
+        const box = document.querySelectorAll('nav .root-row')[at].getBoundingClientRect();
+        const list = document.querySelector('nav[aria-label="Navegador del árbol"] .scroll');
+        return { top: box.top - scroll.top, bottom: scroll.bottom - box.bottom, at: list.scrollTop, max: list.scrollHeight - list.clientHeight, row: document.querySelectorAll('nav .root-row')[at].textContent.trim().slice(0, 20) };
+      }, from);
+      assert.ok(seen.top >= -1 && seen.bottom >= -1, `row ${from} is whole inside the list: ${JSON.stringify(seen)}`);
+    }
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});

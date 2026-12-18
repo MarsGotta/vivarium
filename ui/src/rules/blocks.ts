@@ -1,6 +1,6 @@
 // Plain TypeScript, no framework: how the engine's blocks become the editor's document and back.
 // The editor never parses or serializes Markdown: it holds runs of text with bold and italic.
-import type { Block, BlockEdit, RichBlock, Run } from '../engine/bindings';
+import type { Block, BlockEdit, MediaBlockKind, RichBlock, Run } from '../engine/bindings';
 import { type NodeJson, RICH_TYPES, richBlockOf, richJson, richText, runsOf } from './rich';
 
 export type { MarkName, NodeJson } from './rich';
@@ -13,6 +13,8 @@ export interface DocJson extends NodeJson {
 
 export const PARAGRAPH = 'paragraph';
 export const FIXED = 'fixedBlock';
+/** A picture, sound or film on its own line (a document that is not a branch). */
+export const MEDIA = 'mediaBlock';
 export const BLOCK_ID = 'blockId';
 
 /** What keeps the editor from modelling a read-only block: the text of the block says it. */
@@ -31,6 +33,9 @@ export function lockedBecause(text: string): LockedBecause {
 }
 
 function blockNode(block: Block): NodeJson {
+  if (block.kind === 'media') {
+    return { type: MEDIA, attrs: { [BLOCK_ID]: block.id, fileKind: block.fileKind, text: block.text, path: block.path } };
+  }
   if (block.kind === 'fixed') {
     return { type: FIXED, attrs: { [BLOCK_ID]: block.id, text: block.text, rule: block.rule } };
   }
@@ -66,25 +71,36 @@ function isBlank(runs: readonly Run[]): boolean {
 export function toEdits(doc: DocJson, knownIds: ReadonlySet<string>, newId: () => string): BlockEdit[] {
   const edits: BlockEdit[] = [];
   for (const node of doc.content) {
-    const id = idOf(node, newId);
-    if (node.type === FIXED) {
-      edits.push({ kind: 'fixed', id, text: String(node.attrs?.['text'] ?? '') });
-    } else if (node.type === PARAGRAPH) {
-      const runs = runsOf(node);
-      if (isBlank(runs) && !knownIds.has(id)) continue;
-      edits.push({ kind: 'paragraph', id, runs });
-    } else if (RICH_TYPES.has(node.type)) {
-      const rich = richBlockOf(node);
-      if (rich) edits.push({ kind: 'rich', id, node: rich });
-    }
+    const edit = editOf(node, idOf(node, newId), knownIds);
+    if (edit) edits.push(edit);
   }
   return edits;
+}
+
+/** What one top-level node of the editor is saved as, or nothing for an empty line the engine never sent. */
+function editOf(node: NodeJson, id: string, knownIds: ReadonlySet<string>): BlockEdit | null {
+  const text = stringAttr(node, 'text');
+  if (node.type === MEDIA) return { kind: 'media', id, fileKind: node.attrs?.['fileKind'] as MediaBlockKind, text, path: stringAttr(node, 'path') };
+  if (node.type === FIXED) return { kind: 'fixed', id, text };
+  if (node.type === PARAGRAPH) return paragraphEdit(node, id, knownIds);
+  const rich = RICH_TYPES.has(node.type) ? richBlockOf(node) : null;
+  return rich ? { kind: 'rich', id, node: rich } : null;
+}
+
+function stringAttr(node: NodeJson, name: string): string {
+  return String(node.attrs?.[name] ?? '');
+}
+
+function paragraphEdit(node: NodeJson, id: string, knownIds: ReadonlySet<string>): BlockEdit | null {
+  const runs = runsOf(node);
+  return isBlank(runs) && !knownIds.has(id) ? null : { kind: 'paragraph', id, runs };
 }
 
 /** The plain text of each block of the editor's document. */
 export function docTexts(doc: DocJson): string[] {
   return doc.content.map((node) => {
     if (node.type === FIXED) return String(node.attrs?.['text'] ?? '');
+    if (node.type === MEDIA) return '';
     const rich = RICH_TYPES.has(node.type) ? richBlockOf(node) : null;
     return rich ? richText(rich) : runsOf(node).map((run) => run.text).join('');
   });
@@ -114,6 +130,7 @@ export interface Shown {
 export function shownBlocks(blocks: readonly (Block | BlockEdit)[]): Shown[] {
   return blocks.map((block) => {
     if (block.kind === 'fixed') return { text: block.text, rich: null };
+    if (block.kind === 'media') return { text: block.text, rich: null };
     if (block.kind === 'rich') return { text: richText(block.node), rich: block.node };
     return { text: block.runs.map((run) => run.text).join(''), rich: null };
   });

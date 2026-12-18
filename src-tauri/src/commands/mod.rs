@@ -51,6 +51,7 @@ mod canon;
 mod decisions;
 mod language;
 mod library;
+mod media;
 mod publication;
 mod roots;
 mod scenes;
@@ -95,6 +96,7 @@ fn first_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
 
 /// Runs the commands of the last areas.
 fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    let media = media::handler();
     let publication = publication::handler();
     let roots = roots::handler();
     let scenes = scenes::handler();
@@ -104,7 +106,9 @@ fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     let workspace = workspace::handler();
     move |invoke| {
         let name = invoke.message.command();
-        if publication::NAMES.contains(&name) {
+        if media::NAMES.contains(&name) {
+            media(invoke)
+        } else if publication::NAMES.contains(&name) {
             publication(invoke)
         } else if roots::NAMES.contains(&name) {
             roots(invoke)

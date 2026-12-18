@@ -3,6 +3,7 @@ import { KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { MapEdge, MapFact } from '../../engine/bindings';
 import { initials } from '../../rules/connections';
+import { MediaImage } from '../../shared/media-image';
 import { edgeKey, factText, isRelation, type MapLayout, type MoreChip, type PlacedEdge, type PlacedNode } from './layout';
 
 /** How far a pointer travels from a node before the press is a drag that draws a line, not a click that opens the root. */
@@ -21,7 +22,7 @@ interface Dragging {
 @Component({
   selector: 'vv-map-graph',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, KiMenu, KiMenuItem],
+  imports: [KiIcon, KiMenu, KiMenuItem, MediaImage],
   templateUrl: './graph.html',
   styleUrl: './graph.css',
   host: {

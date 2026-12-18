@@ -5,6 +5,7 @@ use crate::blocks::{Kind, classify_in, fixed_is_prose, is_thematic_row, split_bl
 use crate::error::EditError;
 use crate::frontmatter::split;
 use crate::inline::{Place, Run, apply_in, parse_runs_in, plain_map_in, write_new_in};
+use crate::media::{MediaKind, MediaLine, media_line, parse_media_line};
 use crate::rich::{self, Node};
 use crate::rich_write::write;
 
@@ -63,6 +64,18 @@ pub enum Edit {
         /// The block as the editor holds it.
         node: Node,
     },
+    /// A picture, sound or film standing alone on its line, as the editor holds it. New when no block has its `id`.
+    /// When it says what the block's own line says, the line's bytes are kept.
+    Media {
+        /// The block's identifier.
+        id: String,
+        /// What the file is.
+        kind: MediaKind,
+        /// The alt text of a picture or the caption of a sound or film.
+        text: String,
+        /// The path as the line writes it.
+        path: String,
+    },
     /// A block the editor cannot model, with the text the editor holds for it. When that text is
     /// the block's own, its bytes are kept; when the author's undo of a norm fix restores other
     /// bytes, those are written in their place.
@@ -77,7 +90,10 @@ pub enum Edit {
 impl Edit {
     fn id(&self) -> &str {
         match self {
-            Edit::Paragraph { id, .. } | Edit::Rich { id, .. } | Edit::Fixed { id, .. } => id,
+            Edit::Paragraph { id, .. }
+            | Edit::Rich { id, .. }
+            | Edit::Media { id, .. }
+            | Edit::Fixed { id, .. } => id,
         }
     }
 }
@@ -422,6 +438,12 @@ impl Document {
             Edit::Fixed { id, text } => self.fixed_text(id, text, original),
             Edit::Paragraph { id, runs } => self.paragraph_text(id, runs, original),
             Edit::Rich { id, node } => self.rich_text(id, node, original),
+            Edit::Media {
+                id,
+                kind,
+                text,
+                path,
+            } => self.media_text(id, (*kind, text, path), original),
         }
     }
 
@@ -465,6 +487,39 @@ impl Document {
             Some(_) => Ok(Some((text.to_owned(), rekind(text, self.verse)))),
             None => Err(EditError::UnknownBlock(id.to_owned())),
         }
+    }
+
+    /// A picture, sound or film on its own line: the file's own line when the editor holds what it
+    /// holds, and the line written afresh when the alt text or the caption changed.
+    fn media_text(
+        &self,
+        id: &str,
+        (kind, text, path): (MediaKind, &str, &str),
+        original: Option<&Block>,
+    ) -> Result<Option<(String, BlockKind)>, EditError> {
+        let own = match original {
+            Some(block) if block.kind == BlockKind::Paragraph => Some(self.text_of(block)),
+            Some(_) => return Err(EditError::UnknownBlock(id.to_owned())),
+            None => None,
+        };
+        let held = MediaLine {
+            kind,
+            text: text.to_owned(),
+            path: path.to_owned(),
+        };
+        let written = match own {
+            Some(line) if parse_media_line(line).as_ref() == Some(&held) => line.to_owned(),
+            _ => media_line(kind, text, path),
+        };
+        Ok(Some((written, BlockKind::Paragraph)))
+    }
+
+    /// The media a paragraph block is, when its line is only that.
+    #[must_use]
+    pub fn media_of(&self, block: &Block) -> Option<MediaLine> {
+        (block.kind == BlockKind::Paragraph && !self.verse)
+            .then(|| parse_media_line(self.text_of(block)))
+            .flatten()
     }
 
     fn paragraph_text(
@@ -818,5 +873,159 @@ mod tests {
             doc.compose(&edits).map(|made| made.source().to_owned()),
             Ok("Uno.\n\n\n\nDos.\n\nNuevo.".to_owned())
         );
+    }
+
+    const WITH_MEDIA: &str =
+        "Antes.\n\n![Nora en la ventana](a.assets/p.jpg)\n\n[Su voz](a.assets/v.m4a)\n\nDespués.\n";
+
+    fn media(doc: &Document, at: usize, text: &str) -> Edit {
+        let block = &doc.blocks()[at];
+        doc.media_of(block).map_or_else(
+            || edit_of(doc, block),
+            |line| Edit::Media {
+                id: block.id.clone(),
+                kind: line.kind,
+                text: text.to_owned(),
+                path: line.path,
+            },
+        )
+    }
+
+    fn edits_with(doc: &Document, replace: impl Fn(usize) -> Option<Edit>) -> Vec<Edit> {
+        (0..doc.blocks().len())
+            .filter_map(|at| match replace(at) {
+                Some(edit) => Some(edit),
+                None if doc.media_of(&doc.blocks()[at]).is_some() => None,
+                None => Some(edit_of(doc, &doc.blocks()[at])),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn media_lines_are_found_and_kept_byte_for_byte() {
+        let doc = Document::parse(WITH_MEDIA.to_owned());
+        assert_eq!(
+            doc.blocks()
+                .iter()
+                .filter(|b| doc.media_of(b).is_some())
+                .count(),
+            2
+        );
+        let same = edits_with(&doc, |at| match at {
+            1 => Some(media(&doc, 1, "Nora en la ventana")),
+            2 => Some(media(&doc, 2, "Su voz")),
+            _ => None,
+        });
+        assert_eq!(
+            doc.compose(&same).map(|d| d.source().to_owned()),
+            Ok(WITH_MEDIA.to_owned())
+        );
+    }
+
+    #[test]
+    fn a_new_alt_text_changes_only_its_line() {
+        let doc = Document::parse(WITH_MEDIA.to_owned());
+        let edits = edits_with(&doc, |at| match at {
+            1 => Some(media(&doc, 1, "Nora de espaldas")),
+            2 => Some(media(&doc, 2, "Su voz")),
+            _ => None,
+        });
+        assert_eq!(
+            doc.compose(&edits).map(|d| d.source().to_owned()),
+            Ok(WITH_MEDIA.replace("Nora en la ventana", "Nora de espaldas"))
+        );
+    }
+
+    #[test]
+    fn a_media_block_can_be_added_and_taken_away() {
+        let doc = Document::parse(WITH_MEDIA.to_owned());
+        let mut edits = edits_with(&doc, |at| match at {
+            1 => Some(media(&doc, 1, "Nora en la ventana")),
+            _ => None,
+        });
+        edits.insert(
+            1,
+            Edit::Media {
+                id: "nuevo".into(),
+                kind: MediaKind::Video,
+                text: "Rodaje".into(),
+                path: "a.assets/r.mov".into(),
+            },
+        );
+        let composed = doc.compose(&edits).map(|d| d.source().to_owned());
+        assert_eq!(
+            composed,
+            Ok("Antes.\n\n[Rodaje](a.assets/r.mov)\n\n![Nora en la ventana](a.assets/p.jpg)\n\nDespués.\n".to_owned())
+        );
+    }
+
+    /// The text the blocks of `source` make when the editor sends them in `order` (indexes of the file's own blocks).
+    fn reordered(source: &str, order: &[usize]) -> String {
+        let doc = Document::parse(source.to_owned());
+        let edits: Vec<Edit> = order
+            .iter()
+            .map(|&at| doc.unchanged_edit(&doc.blocks()[at]))
+            .collect();
+        doc.compose(&edits)
+            .map(|made| made.source().to_owned())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn moving_a_paragraph_down_changes_no_byte_of_any_block() {
+        assert_eq!(
+            reordered(
+                "---\ntype: Branch\n---\n\nUno.\n\nDos.\n\nTres.\n",
+                &[1, 0, 2]
+            ),
+            "---\ntype: Branch\n---\n\nDos.\n\nUno.\n\nTres.\n"
+        );
+    }
+
+    #[test]
+    fn moving_the_first_block_last_and_the_last_block_first_keeps_the_ends_of_the_file() {
+        let source = "---\ntype: Branch\n---\n\n*Uno* con **fuerza**.\n\nDos.\n\nTres.\n";
+        assert_eq!(
+            reordered(source, &[1, 2, 0]),
+            "---\ntype: Branch\n---\n\nDos.\n\nTres.\n\n*Uno* con **fuerza**.\n"
+        );
+        assert_eq!(
+            reordered(source, &[2, 0, 1]),
+            "---\ntype: Branch\n---\n\nTres.\n\n*Uno* con **fuerza**.\n\nDos.\n"
+        );
+    }
+
+    #[test]
+    fn moving_a_block_the_editor_cannot_model_keeps_its_bytes() {
+        let source = "Uno.\n\n<div class=\"x\">\n  html\n</div>\n\nDos.\n\n* * *\n\nTres.\n";
+        assert_eq!(
+            reordered(source, &[2, 0, 1, 3, 4]),
+            "Dos.\n\nUno.\n\n<div class=\"x\">\n  html\n</div>\n\n* * *\n\nTres.\n"
+        );
+        // The thematic break, which starts a scene, goes up above its paragraph with its own spelling.
+        assert_eq!(
+            reordered(source, &[0, 3, 1, 2, 4]),
+            "Uno.\n\n* * *\n\n<div class=\"x\">\n  html\n</div>\n\nDos.\n\nTres.\n"
+        );
+    }
+
+    #[test]
+    fn the_separators_between_blocks_that_stay_together_are_as_the_author_left_them() {
+        let source = "Uno.\n\n\n\nDos.\n\nTres.\n\n\nCuatro.\n";
+        // «Uno» goes to the end: «Tres» and «Cuatro» are still neighbours and keep their wide gap.
+        assert_eq!(
+            reordered(source, &[1, 2, 3, 0]),
+            "Dos.\n\nTres.\n\n\nCuatro.\n\nUno.\n"
+        );
+    }
+
+    #[test]
+    fn a_move_and_the_unchanged_order_read_back_with_the_same_blocks() {
+        let source = "Uno.\n\n# Título\n\n- a\n- b\n\nDos.\n";
+        let made = reordered(source, &[3, 0, 1, 2]);
+        let doc = Document::parse(made);
+        let texts: Vec<&str> = doc.blocks().iter().map(|b| doc.text_of(b)).collect();
+        assert_eq!(texts, vec!["Dos.", "Uno.", "# Título", "- a\n- b"]);
+        assert_eq!(reordered(source, &[0, 1, 2, 3]), source);
     }
 }

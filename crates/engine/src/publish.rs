@@ -189,10 +189,14 @@ fn write_mark(
         .ok_or_else(|| EngineError::Invalid("the branch has no front matter to mark".to_owned()))?;
     // What the branch is called when it is published is what it stays called: its number is written
     // with the mark, so that nothing counted before it can change it afterwards.
-    let number = crate::tree::scan(work, kit)
-        .iter()
-        .find(|node| node.id == open.branch_id)
-        .and_then(|node| node.number);
+    let nodes = crate::tree::scan(work, kit);
+    let node = nodes.iter().find(|node| node.id == open.branch_id);
+    // The level is read from the file as it is now: a part another program made into something a mark
+    // does not belong on is not marked, and the author is told it changed.
+    if !node.is_some_and(|node| kit.is_publishable(&node.level.id)) {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    let number = node.and_then(|node| node.number);
     let marked = number
         .and_then(|number| vivarium_core::with_number(&marked, Some(number)))
         .unwrap_or(marked);

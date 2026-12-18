@@ -8,6 +8,7 @@ import { RootFolds } from '../../state/root-folds';
 import { WorkStore } from '../../state/work.store';
 import { WorkspaceViews } from '../../state/workspace-views';
 import { FitLabel } from '../../shared/fit-label';
+import { MediaImage } from '../../shared/media-image';
 import { RootGroupName } from './root-group-name';
 import { RootFolder } from './root-folder';
 
@@ -66,7 +67,7 @@ function restingPlace(list: HTMLElement, group: HTMLElement, below: number, line
 @Component({
   selector: 'vv-root-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FitLabel, KiIcon, NgTemplateOutlet, RootGroupName, RootFolder],
+  imports: [FitLabel, KiIcon, MediaImage, NgTemplateOutlet, RootGroupName, RootFolder],
   templateUrl: './root-tree.html',
   styleUrl: './root-tree.css',
 })
