@@ -5,7 +5,7 @@
   </div>
   <div class="ends">
     @for (end of endMarks(); track $index) {
-      <span class="vv-ini" [class.thing]="end.thing" [attr.aria-hidden]="true">{{ end.ini }}</span>
+      <span class="vv-ini" [class.thing]="end.thing" [attr.aria-hidden]="true">@if (end.icon) {<ki-icon [name]="end.icon" />} @else {{{ end.ini }}}</span>
     }
     <span class="root-title">{{ title() }}</span>
   </div>

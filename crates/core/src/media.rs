@@ -321,15 +321,133 @@ pub fn with_media_stand_ins(text: &str) -> String {
                 out.push_str(&media_stand_in(&line));
                 out.push_str(&row[body.len()..]);
             }
+            None => out.push_str(&inline_stand_ins(row)),
+        }
+    }
+    out
+}
+
+/// A document's text with the path of each media line rewritten by `rebase` (which answers the new path, or none to leave the line), every
+/// other byte of it kept: the lines of a file that moves keep leading to the files they showed.
+#[must_use]
+pub fn with_media_paths_rewritten(text: &str, rebase: impl Fn(&str) -> Option<String>) -> String {
+    let mut out = String::with_capacity(text.len());
+    for row in text.split_inclusive('\n') {
+        let body = row.trim_end_matches(['\r', '\n']);
+        let changed = parse_media_line(body)
+            .and_then(|line| Some((body.rfind(&line.path)?, rebase(&line.path)?, line.path)));
+        match changed {
+            Some((at, new, old)) => {
+                out.push_str(&body[..at]);
+                out.push_str(&new);
+                out.push_str(&row[at + old.len()..]);
+            }
             None => out.push_str(row),
         }
     }
     out
 }
 
+/// A line with each link to a picture, sound or film inside it (in a list item, a quote, a sentence) standing in as a word between
+/// brackets: a path to a media file never goes where only the words are wanted.
+fn inline_stand_ins(row: &str) -> String {
+    if !row.contains("](") {
+        return row.to_owned();
+    }
+    let mut out = String::with_capacity(row.len());
+    let mut at = 0;
+    while at < row.len() {
+        let rest = &row[at..];
+        let Some(open) = rest.find('[') else {
+            break;
+        };
+        let start = at + open;
+        let bang = start > at && row.as_bytes()[start - 1] == b'!';
+        match link_at(&row[start..]) {
+            Some((line, length)) => {
+                out.push_str(&row[at..if bang { start - 1 } else { start }]);
+                out.push_str(&media_stand_in(&line));
+                at = start + length;
+            }
+            None => {
+                out.push_str(&row[at..=start]);
+                at = start + 1;
+            }
+        }
+    }
+    out.push_str(&row[at..]);
+    out
+}
+
+/// The media link that begins `rest` (at its `[`), and how many bytes it takes.
+fn link_at(rest: &str) -> Option<(MediaLine, usize)> {
+    let inner = rest.strip_prefix('[')?;
+    let close = closing_bracket(inner)?;
+    let after = &inner[close + 1..];
+    let target_text = after.strip_prefix('(')?;
+    let end = if let Some(angled) = target_text.strip_prefix('<') {
+        angled.find(">)")? + 3
+    } else {
+        target_text.find(')')? + 1
+    };
+    let target = &target_text[..end - 1];
+    let path = link_path(target)?;
+    let kind = media_kind(path)?;
+    let length = 1 + close + 1 + 1 + end;
+    Some((
+        MediaLine {
+            kind,
+            text: unescape(&inner[..close]),
+            path: path.to_owned(),
+        },
+        length,
+    ))
+}
+
+/// A line of a header that names a media file as its value, whatever the field: its path must not reach a model.
+#[must_use]
+pub fn names_a_media_file(line: &str) -> bool {
+    let value = line
+        .trim()
+        .trim_start_matches("- ")
+        .rsplit_once(':')
+        .map_or(line.trim().trim_start_matches("- "), |(_, value)| value)
+        .trim()
+        .trim_matches(['"', '\'']);
+    link_path(value).is_some_and(|path| media_kind(path).is_some())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn media_lines_follow_their_folder_and_nothing_else_changes() {
+        let text = "Texto con a.assets/x.png\r\n![Un retrato](a.assets/x.png)\r\n[Voz](a.assets/v.m4a)\nUna [línea](a.assets/x.png) con más\n";
+        let moved =
+            with_media_paths_rewritten(text, |path| Some(path.replace("a.assets", "b.assets")));
+        assert_eq!(
+            moved,
+            "Texto con a.assets/x.png\r\n![Un retrato](b.assets/x.png)\r\n[Voz](b.assets/v.m4a)\nUna [línea](a.assets/x.png) con más\n"
+        );
+    }
+
+    #[test]
+    fn a_link_to_a_file_inside_a_line_stands_in_as_a_word() {
+        let text = "- ![Faro](e.assets/f.jpg)\n> mira ![](e.assets/g.png) y [pista](a b.m4a) o [sitio](https://x.es/a.png) y [nota](n.md)\n";
+        assert_eq!(
+            with_media_stand_ins(text),
+            "- [imagen: Faro]\n> mira [imagen] y [pista](a b.m4a) o [sitio](https://x.es/a.png) y [nota](n.md)\n"
+        );
+        assert_eq!(
+            with_media_stand_ins("oye [la pista](e.assets/p.m4a), vale\n"),
+            "oye [audio: la pista], vale\n"
+        );
+        assert!(names_a_media_file("x-other: pics/a.png"));
+        assert!(names_a_media_file("  - \"nora.assets/p.JPG\""));
+        assert!(!names_a_media_file("title: Nora"));
+        assert!(!names_a_media_file("x-site: https://a.es/p.png"));
+    }
 
     #[test]
     fn kinds_follow_the_extension_in_any_case() {

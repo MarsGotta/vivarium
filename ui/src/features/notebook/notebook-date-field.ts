@@ -25,7 +25,8 @@ export class NotebookDateField {
   protected readonly copy = es.notebook.entry;
   protected readonly open = signal(false);
   protected readonly words = computed(() => (this.date() ? shortDay(this.date()) : this.copy.dateNone));
-  protected readonly label = computed(() => this.copy.dateChange.replace('{date}', this.words()));
+  /** One name for the button: «Cambiar el día, dom 13 dic», or just «Elegir el día» while there is no day to change. */
+  protected readonly label = computed(() => (this.date() ? this.copy.dateChange.replace('{date}', this.words()) : this.copy.dateChoose));
 
   /** The day the field commits, in the form the file keeps (`2026-12-13`), whatever the field shows. */
   protected choose(event: Event): void {

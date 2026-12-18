@@ -31,7 +31,7 @@ pub(in crate::ai) fn compute(
         if let Some(quote) = &scope.quote {
             lines.push(format!(
                 "- She quoted this passage of the branch: «{}»",
-                clip(&one_line(quote), QUOTE)
+                clip(&one_line(&roots::words_for_a_model(quote)), QUOTE)
             ));
         }
         if let Some(panel) = panel.and_then(panel_name) {
@@ -121,7 +121,7 @@ fn mentioned(server: &Vivarium, scope: &Scope) -> (Vec<String>, Vec<String>) {
         .filter(|source| state_of(&source.source) == "always")
         .filter(live)
         .map(|source| {
-            let body = split(&source.source).body;
+            let body = roots::words_for_a_model(split(&source.source).body);
             let first = body
                 .lines()
                 .map(|line| line.trim().trim_start_matches('#').trim())

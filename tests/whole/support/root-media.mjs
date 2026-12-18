@@ -132,3 +132,31 @@ export function dialogWords(browser) {
     return `${open?.heading ?? open?.getAttribute('heading') ?? ''} ${open?.textContent ?? ''}`.replace(/\s+/g, ' ').trim();
   });
 }
+
+/** Like `inRoots`, with something done to the prepared space before the app opens it. */
+export async function inRootsPrepared(prepare, run) {
+  const { launchApp } = await import('./app.mjs');
+  const { ROOTS, unfoldRootTypes } = await import('./roots.mjs');
+  const { makeSpace, removeSpace, git } = await import('./space.mjs');
+  const { openWork, page } = await import('./ui.mjs');
+  const space = makeSpace({ additions: [['roots', ROOTS]] });
+  prepare(space);
+  git(space, 'add', '-A');
+  git(space, 'commit', '-qm', 'Prepare');
+  let app;
+  try {
+    app = await launchApp(space);
+    const { browser } = app;
+    await openWork(browser);
+    await page(browser, 'click', 'Raíces', 'navigator');
+    await eventually(() => page(browser, 'find', 'Nora Vance', 'navigator'), (hits) => hits.length > 0, { message: 'roots in the navigator' });
+    await unfoldRootTypes(browser);
+    return await run(browser, space);
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      removeSpace(space);
+    }
+  }
+}

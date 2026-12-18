@@ -44,8 +44,20 @@ test('after a deletion the versions of the open branch say where it went, and «
     return [...document.querySelectorAll('.deleted-head, .deleted-row')].map((item) => { const box = item.getBoundingClientRect(); return [box.top - list.top, list.bottom - box.bottom]; });
   }), (boxes) => boxes.length >= 2 && boxes.every(([top, bottom]) => top >= -1 && bottom >= -1), { message: 'the heading and the rows of Borrados whole above the foot' });
   assert.ok(seen.length >= 2);
-  // The name stays on one line, cut with «…» when it is long, and the whole of it is in the tooltip.
-  const name = await browser.execute(() => { const item = document.querySelector('.deleted-row .deleted-name'); const style = getComputedStyle(item); return { wrap: style.whiteSpace, cut: style.textOverflow, title: item.title, text: item.textContent.trim() }; });
+  // The name stays on one line, cut in its middle when it is long so that its last place («› Parte (II)») stays, and the whole is in the tooltip.
+  const name = await browser.execute(() => {
+    const item = document.querySelector('.deleted-row .deleted-name');
+    const head = item.querySelector('.deleted-head-part');
+    const tail = item.querySelector('.deleted-tail-part');
+    const before = tail.getBoundingClientRect().width;
+    const row = item.closest('.deleted-row');
+    row.style.width = '120px';
+    const squeezed = { head: head.scrollWidth > head.clientWidth, tail: tail.getBoundingClientRect().width };
+    row.style.width = '';
+    return { wrap: getComputedStyle(item).whiteSpace, cut: getComputedStyle(head).textOverflow, title: item.title, text: item.textContent.trim(), tail: tail.textContent.trim(), before, squeezed };
+  });
   assert.deepEqual([name.wrap, name.cut], ['nowrap', 'ellipsis']);
   assert.ok(name.title && name.title === name.text, `the whole name in the tooltip: ${JSON.stringify(name)}`);
+  assert.ok(name.tail.startsWith('› ') && name.text.endsWith(name.tail), `the last place is the end that stays: ${JSON.stringify(name)}`);
+  assert.ok(name.squeezed.head && name.squeezed.tail === name.before, `the start gives way and the part stays whole: ${JSON.stringify(name.squeezed)}`);
 }));

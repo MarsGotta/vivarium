@@ -41,6 +41,77 @@ pub fn point_of_view(source: &str) -> Option<String> {
         .filter(|root| !root.trim().is_empty())
 }
 
+/// The key that holds a part's header image: a path relative to the part, in `<part-stem>.assets/`.
+pub(crate) const COVER: &str = "x-vivarium-cover";
+/// The key that holds what the header image shows, in words.
+pub(crate) const COVER_ALT: &str = "x-vivarium-cover-alt";
+
+/// A part's header image: where it is and what it shows. It is no part of the text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartCover {
+    /// The picture's path, relative to the part's file.
+    pub path: String,
+    /// What it shows, when the author said.
+    pub alt: Option<String>,
+}
+
+/// The header image a branch's own front matter names.
+#[must_use]
+pub fn part_cover(source: &str) -> Option<PartCover> {
+    let front = crate::frontmatter::split(source).front;
+    let path = field(front, COVER).filter(|path| !path.trim().is_empty())?;
+    let alt = field(front, COVER_ALT).filter(|alt| !alt.trim().is_empty());
+    Some(PartCover { path, alt })
+}
+
+/// The branch's front matter with its header image kept in the folder it moved to: when the file's folder of pictures was renamed, the path
+/// says the new name and keeps its words. A part with no header image, or one that names another folder, is returned as it is.
+#[must_use]
+pub fn with_part_cover_folder(source: &str, from: &str, to: &str) -> Option<String> {
+    let Some(cover) = part_cover(source) else {
+        return Some(source.to_owned());
+    };
+    let Some(file) = cover
+        .path
+        .strip_prefix(from)
+        .and_then(|rest| rest.strip_prefix('/'))
+    else {
+        return Some(source.to_owned());
+    };
+    let moved = with_part_cover(source, Some(&format!("{to}/{file}")))?;
+    match cover.alt {
+        Some(alt) => with_part_cover_alt(&moved, &alt),
+        None => Some(moved),
+    }
+}
+
+/// What a model reads in the place of a part's header image, at the top of the part: its words in brackets. The picture itself is never sent.
+#[must_use]
+pub fn cover_stand_in(source: &str) -> Option<String> {
+    let cover = part_cover(source)?;
+    Some(match cover.alt {
+        Some(alt) => format!("[imagen de cabecera: {alt}]"),
+        None => "[imagen de cabecera]".to_owned(),
+    })
+}
+
+/// The branch's front matter with its header image set (a new picture forgets what the old one showed),
+/// or without one, and without its words, when `path` is `None`. Every other byte stays.
+#[must_use]
+pub fn with_part_cover(source: &str, path: Option<&str>) -> Option<String> {
+    let bare = crate::planned::with_text(source, COVER_ALT, None)?;
+    crate::planned::with_text(&bare, COVER, path)
+}
+
+/// The branch's front matter with what its header image shows, or without the words when `alt` is empty.
+/// A part with no header image takes none.
+#[must_use]
+pub fn with_part_cover_alt(source: &str, alt: &str) -> Option<String> {
+    part_cover(source)?;
+    let alt = alt.trim();
+    crate::planned::with_text(source, COVER_ALT, Some(alt).filter(|alt| !alt.is_empty()))
+}
+
 /// The branch's front matter with its point of view, or without one when `root` is `None`.
 #[must_use]
 pub fn with_point_of_view(source: &str, root: Option<&str>) -> Option<String> {
@@ -435,5 +506,67 @@ mod type_tests {
             "an id that is no word is refused"
         );
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod cover_tests {
+    use super::*;
+
+    const PART: &str =
+        "---\ntype: Branch\nstatus: stable\nx-keep: \"yes\"  # mine\n---\n\nUna frase.\n";
+
+    #[test]
+    fn a_cover_is_set_read_and_taken_away_and_every_other_byte_stays() {
+        let with = with_part_cover(PART, Some("part-2.assets/cabecera.jpg")).unwrap_or_default();
+        assert_eq!(
+            part_cover(&with),
+            Some(PartCover {
+                path: "part-2.assets/cabecera.jpg".into(),
+                alt: None
+            })
+        );
+        assert!(with.starts_with("---\ntype: Branch\nstatus: stable\nx-keep: \"yes\"  # mine\n"));
+        assert!(with.ends_with("---\n\nUna frase.\n"));
+        assert_eq!(with_part_cover(&with, None).as_deref(), Some(PART));
+    }
+
+    #[test]
+    fn the_picture_follows_its_folder_when_the_folder_is_renamed() {
+        let with = with_part_cover(PART, Some("part-2.assets/a.jpg")).unwrap_or_default();
+        let said = with_part_cover_alt(&with, "El faro").unwrap_or_default();
+        let moved =
+            with_part_cover_folder(&said, "part-2.assets", "branch.assets").unwrap_or_default();
+        assert_eq!(
+            part_cover(&moved).map(|c| (c.path, c.alt)),
+            Some(("branch.assets/a.jpg".into(), Some("El faro".into())))
+        );
+        assert_eq!(
+            with_part_cover_folder(&said, "other.assets", "x.assets").as_deref(),
+            Some(said.as_str())
+        );
+        assert_eq!(
+            with_part_cover_folder(PART, "a.assets", "b.assets").as_deref(),
+            Some(PART)
+        );
+    }
+
+    #[test]
+    fn the_words_go_with_the_picture_and_a_new_picture_forgets_them() {
+        let with = with_part_cover(PART, Some("part-2.assets/a.jpg")).unwrap_or_default();
+        let said = with_part_cover_alt(&with, "El faro al amanecer").unwrap_or_default();
+        assert_eq!(
+            part_cover(&said).and_then(|c| c.alt).as_deref(),
+            Some("El faro al amanecer")
+        );
+        let other = with_part_cover(&said, Some("part-2.assets/b.jpg")).unwrap_or_default();
+        assert_eq!(
+            part_cover(&other).map(|c| (c.path, c.alt)),
+            Some(("part-2.assets/b.jpg".into(), None))
+        );
+        let cleared = with_part_cover_alt(&said, "  ").unwrap_or_default();
+        assert_eq!(part_cover(&cleared).and_then(|c| c.alt), None);
+        assert_eq!(with_part_cover(&said, None).as_deref(), Some(PART));
+        assert_eq!(with_part_cover_alt(PART, "x"), None);
     }
 }

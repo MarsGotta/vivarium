@@ -14,7 +14,8 @@ import { fitLabel } from '../rules/labels';
   template: `<span class="full">{{ text() }}</span>`,
   styles: `
     :host { position: relative; display: block; contain: inline-size; min-width: 0; max-width: 100%; overflow: hidden; white-space: pre; }
-    :host::before { content: attr(data-shown); }
+    /* The cut words are drawn only: their alternative text is empty, so the name a screen reader says is the whole label, once. */
+    :host::before { content: attr(data-shown); content: attr(data-shown) / ''; }
     .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; text-decoration: none; }
   `,
   host: { '[attr.data-shown]': 'display()' },

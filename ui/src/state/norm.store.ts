@@ -155,7 +155,8 @@ export class NormStore {
     const edits = this.work.editSerial();
     const slips = this.toFix(current, only);
     if (slips.length === 0) return;
-    const fix = { placements: editor.normCommentPlacements(slips), only };
+    // One slip goes as the check gave it, so the engine finds that very one again: a position in the list could name another after a rule changed.
+    const fix = { placements: editor.normCommentPlacements(slips), only: only === null ? null : (slips[0] ?? null) };
     const receipt = await this.engine.fixNorm(work.id, branchId, loaded.revision, fix).catch((error: unknown) => this.fixRefused(error));
     if (!receipt) return;
     // The write took time; apply it to the editor only while the editor still holds the very text the

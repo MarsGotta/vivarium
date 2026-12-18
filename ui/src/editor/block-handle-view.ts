@@ -3,9 +3,11 @@
 // grip opens. It draws and listens; every change it asks for is a transaction built by block-ops.
 import type { Editor } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
-import { Selection, type Transaction } from '@tiptap/pm/state';
+import { Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { es } from '../copy/es';
-import { type BlockRange, dropIndex, duplicateBlocks, isPinned, moveBlocks, placed, removeBlocks, slashBelow } from './block-ops';
+import { type BlockRange, hasBreak, isPinned, placed, removeBlocks, slashBelow } from './block-ops';
+import { type Scope, blockScope, itemScope } from './item-ops';
+import { BLOCK_ID } from '../rules/blocks';
 import { BLOCKS_KEY, patchBlocks, selectedRange } from './block-state';
 import { HandleMenu, KINDS } from './block-handle-menu';
 import { type ConvertAction, convertTo } from './slash-menu';
@@ -16,6 +18,12 @@ export interface HandleHooks {
   lockedWhy: () => string | null;
   /** The kinds a block can be turned into from its menu: a part's prose keeps its own (text, quote), a document or a root every one. */
   convertKinds: () => ConvertAction[];
+  /** Whether the screen that holds the editor has something that uses Esc now (focus mode, a popover of its own). */
+  escapeBusy: () => boolean;
+  /** Whether the part holds scenes: a scene break is then taken away by joining its scenes, not by deleting a block. */
+  hasScenes: () => boolean;
+  /** Takes away the scene break with this id by joining its two scenes. */
+  removeBreak: (blockId: string) => void;
 }
 
 /** How far the pointer must go before a press on the grip is a drag and not a click. */
@@ -77,6 +85,10 @@ export class HandleView {
   private readonly menu: HandleMenu;
   private readonly scroller: HTMLElement | null;
   private index: number | null = null;
+  /** The item of the list, or the row of the table, the handle is for; null when it is for the whole block. */
+  private item: number | null = null;
+  /** A drag from the left margin that is selecting blocks. */
+  private marquee: { anchor: number } | null = null;
   private typing = false;
   private last = { x: -1, y: -1 };
   private press: Press | null = null;
@@ -114,16 +126,16 @@ export class HandleView {
     const area = this.scroller ?? this.host;
     on<PointerEvent>(area, 'pointermove', (event) => this.moved(event));
     on(area, 'pointerleave', () => this.left());
+    on<PointerEvent>(area, 'pointerdown', (event) => this.marginPressed(event));
     on<KeyboardEvent>(this.view.dom, 'keydown', (event) => this.keyed(event));
     on<InputEvent>(this.view.dom, 'beforeinput', () => this.writing());
     on<PointerEvent>(this.add, 'pointerdown', (event) => event.preventDefault());
     on(this.add, 'click', () => this.insertBelow());
     on<PointerEvent>(this.grip, 'pointerdown', (event) => this.pressed(event));
-    on<KeyboardEvent>(this.grip, 'keydown', (event) => this.gripKey(event));
-    on(this.grip, 'click', (event) => {
-      // A click from the keyboard opens the menu; a pointer's click was already handled when the press ended.
-      if ((event as MouseEvent).detail === 0) this.openMenu();
-    });
+    // The grip is the menu's anchor: the menu opens by its own click or key, and the blocks it acts on are set just before, by whichever opens it.
+    window.addEventListener('keydown', this.onGripKey, true);
+    this.off.push(() => window.removeEventListener('keydown', this.onGripKey, true));
+    on(this.host, 'vv-editor-load', () => this.closeMenu());
   }
 
   /** Whether the pointer or the keyboard is on the handle or its menu: it stays where it is. */
@@ -134,7 +146,7 @@ export class HandleView {
   private moved(event: PointerEvent): void {
     const far = Math.abs(event.clientX - this.last.x) + Math.abs(event.clientY - this.last.y) > 1;
     this.last = { x: event.clientX, y: event.clientY };
-    if (this.press || this.menu.isOpen()) return;
+    if (this.press || this.marquee || this.menu.isOpen()) return;
     if (this.typing) {
       if (!far) return;
       this.typing = false;
@@ -146,8 +158,47 @@ export class HandleView {
       this.hide();
       return;
     }
-    this.show(this.blockAt(event.clientY));
+    this.show(this.blockAt(event.clientY), event.clientY);
   }
+
+  /** A press in the margin left of the text selects the block beside it; dragging down or up selects every block in between. */
+  private marginPressed(event: PointerEvent): void {
+    if (event.button !== 0 || !this.view.editable || this.press) return;
+    if (event.target instanceof Element && event.target.closest('.vv-handle, ki-menu')) return;
+    if (event.clientX >= this.view.dom.getBoundingClientRect().left - 2) return;
+    const at = this.blockAt(event.clientY);
+    if (at === null) return;
+    event.preventDefault();
+    const anchor = Math.max(at, blockScope(this.view.state.doc).floor);
+    this.marquee = { anchor };
+    this.hide();
+    patchBlocks(this.view, { anchor, head: anchor, selected: true });
+    window.addEventListener('pointermove', this.onMarquee);
+    window.addEventListener('pointerup', this.onMarqueeEnd);
+    this.view.focus();
+  }
+
+  private readonly onMarquee = (event: PointerEvent): void => {
+    if (!this.marquee) return;
+    const { siblings, floor } = blockScope(this.view.state.doc);
+    let head = siblings.length - 1;
+    for (const [index, { pos }] of siblings.entries()) {
+      const element = this.view.nodeDOM(pos);
+      if (element instanceof HTMLElement && event.clientY < element.getBoundingClientRect().bottom) {
+        head = index;
+        break;
+      }
+    }
+    patchBlocks(this.view, { anchor: this.marquee.anchor, head: Math.max(floor, head), selected: true });
+  };
+
+  private readonly onMarqueeEnd = (): void => {
+    window.removeEventListener('pointermove', this.onMarquee);
+    window.removeEventListener('pointerup', this.onMarqueeEnd);
+    this.marquee = null;
+    this.view.focus();
+    this.update();
+  };
 
   private left(): void {
     if (!this.held()) this.hide();
@@ -185,7 +236,7 @@ export class HandleView {
     return nearest <= 24 ? best : null;
   }
 
-  private show(index: number | null): void {
+  private show(index: number | null, y?: number): void {
     if (index === null || index >= this.view.state.doc.childCount) {
       if (!this.held()) this.hide();
       return;
@@ -195,11 +246,38 @@ export class HandleView {
       this.hide();
       return;
     }
+    this.item = this.itemFor(index, y);
     this.index = index;
     this.box.dataset['mode'] = this.view.editable ? 'edit' : 'locked';
     this.lock.title = why ?? '';
     this.box.hidden = false;
     this.place(index);
+  }
+
+  /** Over a list or a table the handle is for the item or the row under the pointer; it keeps its item when the text moves. */
+  private itemFor(index: number, y?: number): number | null {
+    if (y !== undefined) return this.itemAt(index, y);
+    return this.index === index && !selectedRange(this.view.state) ? this.item : null;
+  }
+
+  /** The item or row of block `index` the height reaches, when the block has items and the handle is to move them. */
+  private itemAt(index: number, y: number): number | null {
+    if (!this.view.editable || selectedRange(this.view.state)) return null;
+    const scope = itemScope(this.view.state.doc, index);
+    if (!scope || scope.siblings.length < 2) return null;
+    for (const [at, { pos }] of scope.siblings.entries()) {
+      const element = this.view.nodeDOM(pos);
+      if (!(element instanceof HTMLElement)) continue;
+      const box = element.getBoundingClientRect();
+      if (y >= box.top - 6 && y <= box.bottom + 6) return at;
+    }
+    return null;
+  }
+
+  /** What the handle acts on: the blocks of the text, or the items of the list or rows of the table it is on. */
+  private scope(): Scope {
+    const inside = this.item !== null && this.index !== null ? itemScope(this.view.state.doc, this.index) : null;
+    return inside ?? blockScope(this.view.state.doc);
   }
 
   /** Whether the block has anything to show: the handle in text that can be changed, the lock in text that is protected. */
@@ -210,7 +288,7 @@ export class HandleView {
 
   /** The handle's place: left of the block, level with its first line. */
   private place(index: number): void {
-    const block = placed(this.view.state.doc)[index];
+    const block = this.item === null ? placed(this.view.state.doc)[index] : this.scope().siblings[this.item];
     const element = block ? this.view.nodeDOM(block.pos) : null;
     if (!(element instanceof HTMLElement)) {
       this.hide();
@@ -228,6 +306,7 @@ export class HandleView {
   hide(): void {
     this.box.hidden = true;
     this.index = null;
+    this.item = null;
   }
 
   /** Called with every state of the editor: the handle follows its block when the text moves, and shows for the blocks selected whole. */
@@ -238,7 +317,7 @@ export class HandleView {
       this.show(range.from);
       return;
     }
-    if (this.index !== null && !this.box.hidden && !this.press) this.show(this.index);
+    if (this.index !== null && !this.box.hidden && !this.press && !this.marquee) this.show(this.index);
   }
 
   /** «+»: opens the «/» menu in a new line under the block. */
@@ -253,6 +332,7 @@ export class HandleView {
   /** The blocks a press on the grip acts on: the ones selected whole when the block is among them, else the block alone. */
   private rangeOfPress(): BlockRange | null {
     if (this.index === null) return null;
+    if (this.item !== null) return { from: this.item, to: this.item };
     const range = selectedRange(this.view.state);
     return range && this.index >= range.from && this.index <= range.to ? range : { from: this.index, to: this.index };
   }
@@ -281,7 +361,7 @@ export class HandleView {
       press.dragging = true;
       this.host.classList.add('vv-block-dragging');
       this.box.hidden = true;
-      patchBlocks(this.view, { lifted: press.range });
+      patchBlocks(this.view, { lifted: this.marked(press.range) });
       window.addEventListener('keydown', this.onEscape, true);
     }
     press.to = this.dropAt(event.clientY, press.range);
@@ -296,11 +376,16 @@ export class HandleView {
     this.cancel();
   };
 
-  /** Before which block a block dropped at this height goes (the count: after the last one); null where it cannot go. */
+  /** What the blocks or items of `range` are marked as, to wear a mark. */
+  private marked(range: BlockRange): { from: number; to: number; inside?: number } {
+    return this.item !== null && this.index !== null ? { ...range, inside: this.index } : range;
+  }
+
+  /** Before which sibling a sibling dropped at this height goes (the count: after the last one); null where it cannot go. */
   private dropAt(y: number, range: BlockRange): number | null {
-    const blocks = placed(this.view.state.doc);
-    let to = blocks.length;
-    for (const [index, { pos }] of blocks.entries()) {
+    const scope = this.scope();
+    let to = scope.siblings.length;
+    for (const [index, { pos }] of scope.siblings.entries()) {
       const element = this.view.nodeDOM(pos);
       if (!(element instanceof HTMLElement)) continue;
       const box = element.getBoundingClientRect();
@@ -309,18 +394,18 @@ export class HandleView {
         break;
       }
     }
-    return dropIndex(this.view.state.doc, range, to);
+    return scope.drop(range, to);
   }
 
-  /** The moss line between two blocks, where the dragged block would land. */
+  /** The moss line between two siblings, where the dragged one would land. */
   private drawLine(to: number | null): void {
     if (to === null) {
       this.line.hidden = true;
       return;
     }
-    const blocks = placed(this.view.state.doc);
-    const before = blocks[to - 1];
-    const after = blocks[to];
+    const { siblings } = this.scope();
+    const before = siblings[to - 1];
+    const after = siblings[to];
     const edge = (item: typeof before, side: 'top' | 'bottom'): number | null => {
       const element = item ? this.view.nodeDOM(item.pos) : null;
       return element instanceof HTMLElement ? element.getBoundingClientRect()[side] : null;
@@ -360,19 +445,19 @@ export class HandleView {
     if (!press) return;
     this.end();
     if (!press.dragging) {
-      this.openMenu();
+      this.prepareMenu();
       return;
     }
     if (press.to !== null) this.drop(press.range, press.to);
   }
 
-  /** Puts the blocks where they were dropped and holds them selected, as Notion does. */
+  /** Puts the blocks where they were dropped and holds them selected, as Notion does; items and rows just move. */
   private drop(range: BlockRange, to: number): void {
-    const tr = moveBlocks(this.view.state, range, to);
+    const tr = this.scope().move(this.view.state, range, to);
     if (!tr) return;
     const count = range.to - range.from + 1;
     const from = to > range.to ? to - count : to;
-    tr.setMeta(BLOCKS_KEY, { anchor: from, head: from + count - 1, selected: true, lifted: null });
+    if (this.item === null) tr.setMeta(BLOCKS_KEY, { anchor: from, head: from + count - 1, selected: true, lifted: null });
     this.view.dispatch(tr);
     this.view.focus();
   }
@@ -388,6 +473,8 @@ export class HandleView {
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerup', this.onUp);
     window.removeEventListener('pointercancel', this.onCancel);
+    window.removeEventListener('pointermove', this.onMarquee);
+    window.removeEventListener('pointerup', this.onMarqueeEnd);
     cancelAnimationFrame(this.frame);
     const dragged = this.press?.dragging === true;
     this.press = null;
@@ -396,17 +483,30 @@ export class HandleView {
     if (dragged) patchBlocks(this.view, { lifted: null });
   }
 
-  /** Enter or Space on the grip open the menu; the arrows with Cmd and Shift move the block. */
-  private gripKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') this.view.focus();
+  /** Enter, Space or an arrow on the focused grip: the menu is made for this grip's block before the menu opens itself. */
+  private readonly onGripKey = (event: KeyboardEvent): void => {
+    if (event.target !== this.grip) return;
+    if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) this.prepareMenu();
+    else if (event.key === 'Escape' && !this.menu.isOpen()) this.view.focus();
+  };
+
+  /** Fills the menu for the block the grip stands at, and marks the grip and the block, until the menu closes. */
+  private prepareMenu(): void {
+    const range = this.rangeOfPress();
+    if (!range || !this.view.editable) return;
+    this.menu.fill(this.scope(), range);
+    this.grip.dataset['open'] = '';
+    patchBlocks(this.view, { acting: this.marked(range) });
+    // The menu opens by the click or key that follows; when none does, the marks go.
+    window.setTimeout(() => {
+      if (!this.menu.isOpen()) this.menuClosed();
+    }, 400);
   }
 
-  private openMenu(): void {
-    const range = this.rangeOfPress();
-    if (!range) return;
-    this.menu.open(this.view.state.doc, range);
-    this.grip.dataset['open'] = '';
-    patchBlocks(this.view, { acting: range });
+  /** Shuts the menu and lets go of what it was for, as when the document changes. */
+  private closeMenu(): void {
+    this.menu.close();
+    this.menuClosed();
   }
 
   /** The menu is shut: the grip and the block go back to rest. */
@@ -415,29 +515,46 @@ export class HandleView {
     if (BLOCKS_KEY.getState(this.view.state)?.acting) patchBlocks(this.view, { acting: null });
   }
 
-  /** What the menu chose, done to the blocks it was opened for. */
+  /** What the menu chose, done to the blocks or items it was opened for. */
   private choose(action: string): void {
     const range = this.menu.range;
-    if (!range) return;
+    if (!range || !this.view.editable) return;
     this.menu.range = null;
     this.view.focus();
     const state = this.view.state;
+    const scope = this.scope();
     const changes: Record<string, () => Transaction | null | undefined> = {
-      up: () => moveBlocks(state, range, range.from - 1),
-      down: () => moveBlocks(state, range, range.to + 2),
-      duplicate: () => duplicateBlocks(state, range)?.tr,
-      remove: () => removeBlocks(state, range),
+      up: () => scope.move(state, range, range.from - 1),
+      down: () => scope.move(state, range, range.to + 2),
+      duplicate: () => scope.duplicate(state, range)?.tr,
+      remove: () => this.remove(range, scope),
     };
     const tr = changes[action]?.();
     if (tr) this.view.dispatch(tr);
     else if (action in KINDS) this.convert(range, KINDS[action] as ConvertAction);
   }
 
+  /** Taking blocks away: a scene break goes by the editor's own way of joining scenes, any other block is deleted. */
+  private remove(range: BlockRange, scope: Scope): Transaction | null | undefined {
+    const doc = this.view.state.doc;
+    if (scope.inside) return scope.remove(this.view.state, range);
+    if (hasBreak(doc, range) && this.hooks.hasScenes()) {
+      const node = doc.child(range.from);
+      if (range.from === range.to) this.hooks.removeBreak(String(node.attrs[BLOCK_ID]));
+      return undefined;
+    }
+    return removeBlocks(this.view.state, range);
+  }
+
   /** Turns the block into another kind, as the «/» menu does with the block the caret is in. */
   private convert(range: BlockRange, kind: ConvertAction): void {
     const target = placed(this.view.state.doc)[range.from];
     if (!target) return;
-    this.view.dispatch(this.view.state.tr.setSelection(Selection.near(this.view.state.doc.resolve(target.pos + 1))));
+    // The selection runs over the whole block, so that every item of a list or paragraph of a quote is turned, not only the first.
+    const { doc } = this.view.state;
+    const from = Selection.near(doc.resolve(target.pos + 1));
+    const to = Selection.near(doc.resolve(target.pos + target.node.nodeSize - 1), -1);
+    this.view.dispatch(this.view.state.tr.setSelection(TextSelection.between(from.$from, to.$to)));
     convertTo(this.editor, kind);
   }
 

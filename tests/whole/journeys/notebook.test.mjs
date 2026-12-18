@@ -4,10 +4,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { waitForResult, pressComprobar } from '../support/norm.mjs';
-import { authorFiles, choose, pressWhenReady, startEntry, DECISION, inNotebook, LEGACY, mainText, openEntry, openNotebook, pageTitle, WORK } from '../support/notebook.mjs';
+import { authorFiles, choose, pressWhenReady, startEntry, DECISION, inNotebook, LEGACY, mainText, notebookSpace, openEntry, openNotebook, pageTitle, WORK } from '../support/notebook.mjs';
+import { launchApp } from '../support/app.mjs';
 import { editInput, unfoldRootTypes } from '../support/roots.mjs';
-import { snapshotDiff, text } from '../support/space.mjs';
-import { eventually, openBranch, page, openView } from '../support/ui.mjs';
+import { git, removeSpace, snapshotDiff, text } from '../support/space.mjs';
+import { eventually, openBranch, openWork, page, openView } from '../support/ui.mjs';
 
 test('notebook-1 · the Cuaderno mode of the lateral opens the pages of decisions and revisions, and browsing writes nothing', () => inNotebook(async ({ browser, space }) => {
   const before = authorFiles(space);
@@ -250,4 +251,50 @@ test('notebook-9 · the page of the revisions has its own lateral row, its own b
   await page(browser, 'click', 'Decisiones', 'navigator');
   await eventually(() => pageTitle(browser), (title) => title === 'Decisiones', { message: 'the other page' });
   assert.equal((await page(browser, 'find', 'Nueva entrada', 'titleBar')).length, 1);
+}));
+
+// Bug review item 5: opening or closing an entry keeps the keyboard with it.
+test('notebook-10 · opening an entry puts the keyboard on its title and closing it puts it back on its heading', () => inNotebook(async ({ browser }) => {
+  await openNotebook(browser, 'Decisiones');
+  await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry .entry-open')].find((button) => button.textContent.includes('Nora ya no cuenta barcas')).click());
+  await eventually(() => browser.execute(() => document.activeElement?.classList.contains('entry-title-field') ?? false), Boolean, { message: 'the focus on the title of the open entry' });
+  await browser.execute(() => document.querySelector('vv-notebook-entry .entry-head ki-icon-button').click());
+  await eventually(() => browser.execute(() => document.activeElement?.classList.contains('entry-open') ?? false), Boolean, { message: 'the focus on the heading of the closed entry' });
+}));
+
+// Bug review item 6: a notebook entry in the places of a decision opens as the entry, and a refusal is never swallowed.
+test('notebook-11 · a notebook entry listed under «Dónde sigue contándose lo anterior» opens when pressed', async () => {
+  const space = notebookSpace();
+  const file = path.join(space, 'tidewater/notebook/revisions/ensayo.md');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, '---\ntype: Revision\ntitle: Ensayo del muelle\nx-vivarium-date: "2026-12-09"\n---\n\nNora contaba las barcas amarradas en el muelle.\n');
+  git(space, 'add', '-A');
+  git(space, 'commit', '-q', '-m', 'An entry that still tells the old phrase');
+  let app;
+  try {
+    app = await launchApp(space);
+    const { browser } = app;
+    await openWork(browser);
+    await openNotebook(browser, 'Decisiones');
+    await openEntry(browser, 'Nora ya no cuenta barcas');
+    await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-decision-places .place-name')].map((item) => item.textContent.trim())),
+      (names) => names.some((name) => /Ensayo/i.test(name)), { message: 'the entry among the places', timeout: 20_000 });
+    await browser.execute(() => [...document.querySelectorAll('vv-decision-places .place-name')].find((item) => /Ensayo/i.test(item.textContent)).click());
+    await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-notebook-entry .entry-head')].map((head) => head.getAttribute('data-entry'))),
+      (ids) => ids.some((id) => /ensayo/.test(id ?? '')), { message: 'the entry opened' });
+  } finally {
+    await app?.close();
+    removeSpace(space);
+  }
+});
+
+// Bug review item 14: the date button of an entry with no day has one name, not «Cambiar el día, Elegir el día».
+test('notebook-12 · the date button of an entry with no day is named «Elegir el día»', () => inNotebook(async ({ browser, space }) => {
+  const folder = path.join(space, WORK, 'notebook', 'decisions');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(path.join(folder, 'sin-dia.md'), '---\ntype: Decision\ntitle: "Elise ya no pide cambiar de pareja"\nx-vivarium-state: decidida\n---\n\nSin día.\n');
+  await openNotebook(browser, 'Decisiones');
+  await openEntry(browser, 'Elise ya no pide cambiar de pareja');
+  const name = await eventually(() => browser.execute(() => document.querySelector('vv-notebook-date-field .date-button')?.getAttribute('aria-label') ?? ''), Boolean, { message: 'the date button' });
+  assert.equal(name, 'Elegir el día');
 }));

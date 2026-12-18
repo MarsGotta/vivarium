@@ -106,12 +106,18 @@ export class RootDialogs {
     try {
       await this.work.enterRoots(() => this.roots.remove(dialog.root));
       this.roots.dialog.set(null);
-      this.notices.say(fill(this.removal.done, { name: dialog.root.name }), this.removal.recover, () => void this.work.recoverDeleted(dialog.root.id));
+      this.notices.say(fill(this.removal.done, { name: dialog.root.name }), this.removal.recover, () => void this.recover(dialog.root.id));
     } catch {
       this.failed.set('failed');
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** «Recuperar» in the notice after a deletion: a refusal is said, with the same words «Borrados» uses. */
+  private async recover(id: string): Promise<void> {
+    const outcome = await this.work.recoverDeleted(id);
+    if (outcome !== 'done') this.notices.say(outcome === 'taken' ? es.branchDeleted.taken : es.branchDeleted.failed);
   }
 
   protected async retire(): Promise<void> {

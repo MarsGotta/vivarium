@@ -366,6 +366,26 @@ fn a_part_deleted_in_a_version_that_adds_an_unrelated_one_is_still_listed() -> T
 }
 
 #[test]
+fn a_part_deleted_beside_a_similar_new_part_with_another_name_is_still_listed() -> Test {
+    let (engine, root) = space("deleted-beside-similar", true, "draft")?;
+    let old = root.join("work/branches/ep1/part-3.md");
+    fs::write(&old, file("part", 3, "draft", &long_body(10, "uno")))?;
+    git(&root, &["add", "-A"])?;
+    git(&root, &["commit", "-q", "-m", "Long part"])?;
+    fs::remove_file(&old)?;
+    // The new part keeps 4 of 10 lines, which is enough for git to call it the old one moved, but it is
+    // another file with another name: the old part was deleted.
+    fs::write(
+        root.join("work/branches/ep1/ch-1/part-9.md"),
+        file("part", 9, "draft", &long_body(4, "otra")),
+    )?;
+    git(&root, &["add", "-A"])?;
+    git(&root, &["commit", "-q", "-m", "One out, a similar one in"])?;
+    assert_eq!(engine.deleted_files("work")?.len(), 1);
+    Ok(())
+}
+
+#[test]
 fn a_file_a_later_version_brought_back_is_no_longer_listed_as_deleted() -> Test {
     let (engine, root) = space("later-version", true, "draft")?;
     let part = "branches/ep1/ch-1/part-1.md";

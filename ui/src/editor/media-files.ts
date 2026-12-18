@@ -11,6 +11,7 @@ import type { ErrorCode } from '../engine/bindings';
 import { kindOfName } from '../engine/media';
 import { BLOCK_ID, MEDIA, PARAGRAPH } from '../rules/blocks';
 import { newBlockId } from '../rules/ids';
+import { bytesOf } from '../engine/media-bytes';
 
 export interface MediaFilesOptions {
   /** Whether this text takes media: a part of the novel does not. */
@@ -19,6 +20,8 @@ export interface MediaFilesOptions {
   add: (name: string, bytes: Uint8Array) => Promise<string>;
   /** Says one calm line to the author. */
   say: (line: string) => void;
+  /** The document the text is showing now: a file belongs to the one it was added in, never to the next one opened. */
+  owner: () => string | null;
 }
 
 declare module '@tiptap/core' {
@@ -28,6 +31,25 @@ declare module '@tiptap/core' {
 }
 
 const KEY = new PluginKey<number | null>('vivarium-media-drop');
+
+/** Where the files being copied in will land: kept up to date through everything typed while the copy runs. */
+interface Place {
+  from: number;
+  to: number;
+  /** Whether the place is an empty paragraph the blocks may take. */
+  empty: boolean;
+}
+
+interface PendingMeta {
+  add?: { id: number; place: Place };
+  remove?: number;
+}
+
+const PENDING = new PluginKey<Map<number, Place>>('vivarium-media-pending');
+
+let nextPending = 0;
+
+const PICTURES = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,.heic,.heif';
 
 const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml,.heic,.heif,audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.mp4,.m4v,.mov,.webm';
 
@@ -69,51 +91,87 @@ export function refusalLine(error: unknown): string {
   return (code && mediaRefusal(code)) ?? es.media.failed;
 }
 
-/** Puts the blocks of the copied files at `at`, or in the place of the empty paragraph the caret is in, with a paragraph to go on in. */
-function insertBlocks(view: EditorView, at: { from: number; to: number } | number, blocks: readonly ProseNode[]): void {
+/**
+ * Puts the blocks of the copied files at `place`, mapped through what was typed meanwhile: in the place of the empty paragraph
+ * the caret was in when it is still empty, and otherwise as blocks of their own after it, never inside the typed text. A line
+ * to go on in is added only when the blocks end the text.
+ */
+function insertBlocks(view: EditorView, place: Place, blocks: readonly ProseNode[]): void {
   const { state } = view;
   const paragraph = state.schema.nodes[PARAGRAPH]?.create({ [BLOCK_ID]: newBlockId() });
-  const range = typeof at === 'number' ? { from: at, to: at } : at;
-  const from = Math.min(range.from, state.doc.content.size);
-  const to = Math.min(range.to, state.doc.content.size);
+  const size = state.doc.content.size;
+  const to = Math.min(place.to, size);
+  const from = Math.min(place.from, to);
+  const first = state.doc.resolve(from).nodeAfter;
+  const stillEmpty = place.empty && first?.type.name === PARAGRAPH && first.content.size === 0 && from + first.nodeSize === to;
+  const start = stillEmpty ? from : to;
   const next = state.doc.resolve(to).nodeAfter;
-  // A line to write on is added only when the blocks end the text: nothing is put between them and what follows.
-  const needsParagraph = !next;
-  const nodes = needsParagraph && paragraph ? [...blocks, paragraph] : [...blocks];
-  view.dispatch(state.tr.replaceWith(from, to, nodes).scrollIntoView());
+  const nodes = !next && paragraph ? [...blocks, paragraph] : [...blocks];
+  view.dispatch(state.tr.replaceWith(start, to, nodes).scrollIntoView());
 }
 
-async function bringIn(view: EditorView, files: readonly File[], at: { from: number; to: number } | number, options: MediaFilesOptions): Promise<void> {
-  if (!options.allowed()) {
-    options.say(es.media.inBranch);
-    return;
-  }
+/** The place a pending import has now, and forgets it. */
+function takePlace(view: EditorView, id: number): Place | undefined {
+  const place = PENDING.getState(view.state)?.get(id);
+  if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(PENDING, { remove: id } satisfies PendingMeta));
+  return place;
+}
+
+/** Copies the files in one after the other, each in the document the import began in; the blocks of those that came in. */
+async function copyAll(view: EditorView, files: readonly File[], owner: string | null, options: MediaFilesOptions): Promise<{ blocks: ProseNode[]; left: boolean }> {
   const blocks: ProseNode[] = [];
   for (const file of files) {
-    const name = nameOf(file);
+    if (view.isDestroyed || options.owner() !== owner) return { blocks, left: true };
     try {
-      const path = await options.add(name, new Uint8Array(await file.arrayBuffer()));
+      const path = await options.add(nameOf(file), await bytesOf(file));
       const kind = kindOfName(path) ?? 'image';
       blocks.push(view.state.schema.nodes[MEDIA]!.create({ [BLOCK_ID]: newBlockId(), fileKind: kind, text: '', path }));
     } catch (error) {
       options.say(refusalLine(error));
     }
   }
-  if (blocks.length > 0 && !view.isDestroyed) insertBlocks(view, at, blocks);
+  return { blocks, left: false };
 }
 
-/** The system's file picker: what is chosen is handed on. */
-export function chooseFiles(chosen: (files: File[]) => void): void {
+/** Whether the text is still the document the import began in, and still takes media. */
+function stillHere(view: EditorView, owner: string | null, options: MediaFilesOptions): boolean {
+  return options.owner() === owner && options.allowed() && view.editable;
+}
+
+async function bringIn(view: EditorView, files: readonly File[], at: { from: number; to: number } | number, options: MediaFilesOptions): Promise<void> {
+  if (!options.allowed() || !view.editable) {
+    options.say(es.media.inBranch);
+    return;
+  }
+  // Each import belongs to the document it started in.
+  const owner = options.owner();
+  const range = typeof at === 'number' ? { from: at, to: at, empty: false } : { ...at, empty: true };
+  const id = nextPending++;
+  view.dispatch(view.state.tr.setMeta(PENDING, { add: { id, place: range } } satisfies PendingMeta));
+  const { blocks, left } = await copyAll(view, files, owner, options);
+  if (view.isDestroyed) return;
+  const place = takePlace(view, id);
+  if (blocks.length > 0 && place && stillHere(view, owner, options)) insertBlocks(view, place, blocks);
+  else if (blocks.length > 0 || left) options.say(es.media.leftBehind);
+}
+
+/** The system's file picker: what is chosen is handed on. With `accept` it offers those files only. */
+export function chooseFiles(chosen: (files: File[]) => void, accept = ACCEPT, multiple = true): void {
   const input = document.createElement('input');
   input.type = 'file';
-  input.multiple = true;
-  input.accept = ACCEPT;
+  input.multiple = multiple;
+  input.accept = accept;
   input.setAttribute('aria-label', es.media.picker);
   input.addEventListener('change', () => {
     const files = [...(input.files ?? [])];
     if (files.length > 0) chosen(files);
   });
   input.click();
+}
+
+/** The picker of a part's header image: one picture. */
+export function choosePicture(chosen: (file: File) => void): void {
+  chooseFiles((files) => chosen(files[0] as File), PICTURES, false);
 }
 
 /** The picker the «/» menu opens: the files chosen go where the caret was. */
@@ -128,6 +186,7 @@ function dropEvents(options: MediaFilesOptions): Record<string, (view: EditorVie
       if (!hasFiles(event as DragEvent)) return false;
       const { clientX, clientY } = event as DragEvent;
       event.preventDefault();
+      event.stopPropagation();
       const at = boundaryAt(view, { left: clientX, top: clientY });
       if (KEY.getState(view.state) !== at) view.dispatch(view.state.tr.setMeta(KEY, { at }));
       return true;
@@ -141,7 +200,9 @@ function dropEvents(options: MediaFilesOptions): Record<string, (view: EditorVie
       const { dataTransfer, clientX, clientY } = event as DragEvent;
       const files = filesOf(dataTransfer);
       if (files.length === 0) return false;
+      // Handled here: the page around the text (a root's gallery) must not take the same drop again.
       event.preventDefault();
+      event.stopPropagation();
       const at = boundaryAt(view, { left: clientX, top: clientY });
       view.dispatch(view.state.tr.setMeta(KEY, { at: null }));
       void bringIn(view, files, at, options);
@@ -150,10 +211,31 @@ function dropEvents(options: MediaFilesOptions): Record<string, (view: EditorVie
   };
 }
 
+/** The places of the imports under way, kept true through what is typed meanwhile. */
+function pendingPlugin(): Plugin<Map<number, Place>> {
+  return new Plugin<Map<number, Place>>({
+    key: PENDING,
+    state: {
+      init: () => new Map<number, Place>(),
+      apply: (tr, previous) => {
+        const meta = tr.getMeta(PENDING) as PendingMeta | undefined;
+        if (!tr.docChanged && !meta) return previous;
+        const next = new Map<number, Place>();
+        for (const [id, place] of previous) {
+          if (meta?.remove === id) continue;
+          next.set(id, tr.docChanged ? { ...place, from: tr.mapping.map(place.from, -1), to: tr.mapping.map(place.to, 1) } : place);
+        }
+        if (meta?.add) next.set(meta.add.id, meta.add.place);
+        return next;
+      },
+    },
+  });
+}
+
 export const MediaFiles = Extension.create<MediaFilesOptions>({
   name: 'mediaFiles',
   addOptions() {
-    return { allowed: () => false, add: () => Promise.reject(new Error('no document')), say: () => undefined };
+    return { allowed: () => false, add: () => Promise.reject(new Error('no document')), say: () => undefined, owner: () => null };
   },
   addStorage() {
     return { bring: (): void => undefined };
@@ -168,6 +250,7 @@ export const MediaFiles = Extension.create<MediaFilesOptions>({
   addProseMirrorPlugins() {
     const options = this.options;
     return [
+      pendingPlugin(),
       new Plugin<number | null>({
         key: KEY,
         state: {
@@ -189,7 +272,8 @@ export const MediaFiles = Extension.create<MediaFilesOptions>({
           },
           handlePaste: (view, event) => {
             const files = filesOf(event.clipboardData);
-            if (files.length === 0) return false;
+            // Copied text that carries a picture of itself as well (a sheet, a page) pastes as text: only a bare file is a file.
+            if (files.length === 0 || (event.clipboardData?.getData('text/plain') ?? '').trim() !== '') return false;
             event.preventDefault();
             const block = caretBlock(view);
             void bringIn(view, files, block.empty ? block : block.to, options);

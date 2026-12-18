@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use ts_rs::TS;
-use vivarium_core::{Document, html_output, pdf_output};
+use vivarium_core::{
+    CoverImage, Document, html_output_with_cover, mime_type, part_cover, pdf_output_with_cover,
+};
 
 use crate::error::EngineError;
 use crate::store::{self, Store};
@@ -101,12 +103,16 @@ pub(crate) fn write(
     folder: &Path,
     branch_id: &str,
     source: String,
+    cover: Option<&CoverImage>,
 ) -> Result<Vec<String>, EngineError> {
     let blocks = Document::parse(source).output_blocks();
     let stem = stem(branch_id)?;
     let files = [
-        (format!("{stem}.html"), html_output(&blocks).into_bytes()),
-        (format!("{stem}.pdf"), pdf_output(&blocks)),
+        (
+            format!("{stem}.html"),
+            html_output_with_cover(&blocks, cover).into_bytes(),
+        ),
+        (format!("{stem}.pdf"), pdf_output_with_cover(&blocks, cover)),
     ];
     let mut names = Vec::new();
     for (name, bytes) in files {
@@ -132,4 +138,24 @@ fn left_by_vivarium(held: &[u8]) -> bool {
         b"<!DOCTYPE html>\n<html lang=\"es\">\n<head><meta charset=\"utf-8\"></head>\n<body>\n";
     const PDF: &[u8] = b"%PDF-1.4\n1 0 obj";
     held.starts_with(HTML) || held.starts_with(PDF)
+}
+
+/// The header image of a part as its outputs hold it: the picture beside the part that its front matter names, read through the work's
+/// own directory (never a path the interface wrote), when it is a picture and no larger than a media file may be.
+pub(crate) fn cover_of(
+    work: &crate::store::Directory,
+    branch_id: &str,
+    source: &str,
+) -> Option<CoverImage> {
+    let cover = part_cover(source)?;
+    if vivarium_core::media_kind(&cover.path) != Some(vivarium_core::MediaKind::Image) {
+        return None;
+    }
+    let relative = Path::new(branch_id).parent()?.join(&cover.path);
+    let bytes = work.read(&relative).ok()?;
+    (bytes.len() <= vivarium_core::MAX_MEDIA_BYTES).then(|| CoverImage {
+        bytes,
+        mime: mime_type(&cover.path),
+        alt: cover.alt,
+    })
 }

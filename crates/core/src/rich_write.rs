@@ -102,6 +102,26 @@ fn heading_lines(level: u8, text: &Text, old: Option<&Node>) -> Result<Vec<Strin
 /// For each item of `new`, the item of `old` it stands for: those that did not change, and those that
 /// changed in place.
 fn align<T: PartialEq>(old: &[T], new: &[T]) -> Vec<Option<usize>> {
+    let mut map = align_in_order(old, new);
+    // An item or row the author moved is a deletion and an insertion to a diff, but it is the same item: it
+    // stands for the identical one that was left unmatched, so its bytes are kept.
+    let mut taken: Vec<bool> = vec![false; old.len()];
+    for k in map.iter().flatten() {
+        taken[*k] = true;
+    }
+    for (at, slot) in map.iter_mut().enumerate() {
+        if slot.is_some() {
+            continue;
+        }
+        if let Some(k) = (0..old.len()).find(|&k| !taken[k] && old[k] == new[at]) {
+            taken[k] = true;
+            *slot = Some(k);
+        }
+    }
+    map
+}
+
+fn align_in_order<T: PartialEq>(old: &[T], new: &[T]) -> Vec<Option<usize>> {
     let mut map = vec![None; new.len()];
     let Some(found) = changes(old, new, MAX_DIFFERENCES) else {
         return map;

@@ -1436,7 +1436,7 @@
       "x": 6080,
       "y": 2520,
       "w": 1440,
-      "h": 1580,
+      "h": 2020,
       "title": "Bloques · tirador, arrastre y acciones",
       "page": "escribir"
     },
@@ -1444,7 +1444,7 @@
       "x": 12160,
       "y": 7900,
       "w": 1440,
-      "h": 1580,
+      "h": 2020,
       "title": "Bloques · tirador, arrastre y acciones · oscuro",
       "page": "oscuro"
     },
@@ -1496,6 +1496,40 @@
       "w": 1440,
       "h": 1180,
       "title": "Estados · imágenes, audio y vídeo · oscuro",
+      "page": "oscuro"
+    },
+    "RelacionImagenes.dc.html": {
+      "x": 13680,
+      "y": 1000,
+      "w": 1440,
+      "h": 900,
+      "title": "6 · Raíz de relación con las imágenes de sus dos personas",
+      "page": "raices",
+      "expand": "fill"
+    },
+    "OscuroRelacionImagenes.dc.html": {
+      "x": 24320,
+      "y": 11360,
+      "w": 1440,
+      "h": 900,
+      "title": "6 · Raíz de relación con imágenes · oscuro",
+      "page": "oscuro",
+      "expand": "fill"
+    },
+    "EstadosCabecera.dc.html": {
+      "x": 0,
+      "y": 8480,
+      "w": 1440,
+      "h": 1100,
+      "title": "Estados · imagen de cabecera de una parte",
+      "page": "escribir"
+    },
+    "OscuroEstadosCabecera.dc.html": {
+      "x": 0,
+      "y": 22940,
+      "w": 1440,
+      "h": 1100,
+      "title": "Estados · imagen de cabecera de una parte · oscuro",
       "page": "oscuro"
     }
   },

@@ -62,9 +62,11 @@ mod voice;
 mod when_day;
 
 pub use branch::{
-    BranchInfo, POINT_OF_VIEW, Status, new_branch_file, next_order, order_cmp, point_of_view,
-    read_branch, read_branch_header, recognize, with_archived, with_name, with_number, with_order,
-    with_planned_day, with_point_of_view, with_scheduled, with_state, with_title, with_type,
+    BranchInfo, POINT_OF_VIEW, PartCover, Status, cover_stand_in, new_branch_file, next_order,
+    order_cmp, part_cover, point_of_view, read_branch, read_branch_header, recognize,
+    with_archived, with_name, with_number, with_order, with_part_cover, with_part_cover_alt,
+    with_part_cover_folder, with_planned_day, with_point_of_view, with_scheduled, with_state,
+    with_title, with_type,
 };
 pub use bring_in::{
     Heading, Node, PartState, Section, Span, StatusRow, front_field, parse_heading, section_named,
@@ -106,8 +108,8 @@ pub use legacy::{
 pub use markdown_context::{markdown_links, markdown_prose};
 pub use media::{
     MAX_MEDIA_BYTES, MediaKind, MediaLine, Refusal as MediaRefusal, assets_folder, check_import,
-    is_showable, media_kind, media_line, media_stand_in, mime_type, numbered_name,
-    parse_media_line, safe_name, with_media_stand_ins,
+    is_showable, media_kind, media_line, media_stand_in, mime_type, names_a_media_file,
+    numbered_name, parse_media_line, safe_name, with_media_paths_rewritten, with_media_stand_ins,
 };
 pub use mentions::{
     Appearance, MentionNames, UnknownName, alias_in_name, fold as normalize_name, same_name,
@@ -119,7 +121,9 @@ pub use numbering::{NumberingInput, numbers};
 pub use offsets::TextOffsets;
 pub use outline::{OutlineLink, OutlineNode, outline_links, plan_excerpt, word_count};
 pub use outline_people::{PersonLink, person_links};
-pub use outputs::{OutputBlock, html_output, pdf_output};
+pub use outputs::{
+    CoverImage, OutputBlock, html_output, html_output_with_cover, pdf_output, pdf_output_with_cover,
+};
 pub use planned::{PLANNED, is_iso_date, with_planned};
 pub use practice::{
     PracticeNext, add_practice_entry, new_practice_log, practice_next, practice_now,

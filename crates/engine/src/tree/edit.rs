@@ -152,6 +152,10 @@ fn gather(
     let mut entries = work.entries(folder)?;
     entries.sort();
     for (name, is_folder) in entries {
+        // The pictures a branch keeps beside it stay: what is brought back from «Borrados» finds them again.
+        if is_folder && name.to_string_lossy().ends_with(".assets") {
+            continue;
+        }
         let path = folder.join(name);
         if is_folder {
             gather(work, &path, depth + 1, taken)?;

@@ -2,7 +2,7 @@
   <button type="button" id="root-picture" class="pic-button" aria-haspopup="menu" [attr.aria-label]="label()"
     [attr.title]="picture() ? null : copy.placeholderTip">
     @if (picture(); as path) {
-      <vv-media-image class="pic-image" [owner]="rootId()" [path]="path" [alt]="alt()">
+      <vv-media-image class="pic-image" [thumb]="256" [owner]="rootId()" [path]="path" [alt]="alt()">
         <span class="vv-ini" data-size="lg" aria-hidden="true"><span>{{ initials() }}</span></span>
       </vv-media-image>
     } @else {

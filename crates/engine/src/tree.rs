@@ -160,6 +160,11 @@ struct Entry {
     headless: bool,
 }
 
+/// Whether a name is no branch: a hidden one, one that is not a plain name, or the folder where a file keeps its pictures (`part-2.assets`).
+fn skipped(name: &str, is_dir: bool, held: bool) -> bool {
+    name.starts_with('.') || (held && name.contains('\\')) || (is_dir && name.ends_with(".assets"))
+}
+
 /// Every branch of a work, in tree order.
 pub(crate) fn scan(work: &Path, kit: &Kit) -> Vec<Node> {
     Scan {
@@ -357,7 +362,7 @@ impl Scan<'_> {
         } else {
             name.to_string_lossy().into_owned()
         };
-        if name.starts_with('.') || (self.directory.is_some() && name.contains('\\')) {
+        if skipped(&name, is_dir, self.directory.is_some()) {
             return None;
         }
         let (file, dir) = if is_dir {

@@ -345,3 +345,30 @@ fn together_7_a_scene_that_also_writes_the_relationship_name_is_one_appearance_n
     );
     Ok(())
 }
+
+#[test]
+fn together_8_two_relationships_between_the_same_two_people_count_each_shared_scene_once() -> Test {
+    // A second relationship joins Nora and Iris. Two scenes name them both: the metrics say the pair shares two scenes,
+    // each relationship's own page says two, and the pair is not told as four.
+    let (space, engine) = tidewater(
+        "Nora Vance e Iris Calloway miraban la bahía.\n",
+        "Nora Vance saludó a Iris Calloway.\n",
+    )?;
+    fs::write(
+        space
+            .path()
+            .join(WORK)
+            .join("roots/relationships/nora-iris-rivales.md"),
+        "---\ntype: Relationship\ntitle: Rivales\nx-vivarium-between:\n  - ../characters/nora-vance.md\n  - ../characters/iris-calloway.md\n---\n\nSe disputan el faro.\n",
+    )?;
+    engine.open_work(WORK)?;
+    engine.serve_work(WORK);
+    assert_eq!(engine.relation_scenes(WORK, RELATION)?.scenes, 2);
+    let metrics = serde_json::to_value(engine.work_metrics(WORK, None)?)?;
+    let pair = metrics["pairs"]
+        .as_array()
+        .and_then(|pairs| pairs.first())
+        .ok_or_else(|| format!("the pair of Nora and Iris: {}", metrics["pairs"]))?;
+    assert_eq!(pair["count"], 2, "{pair}");
+    Ok(())
+}

@@ -25,7 +25,7 @@ import type { PlacedNode } from './layout';
           <p class="vv-eyebrow">{{ copy.linesLabel }}</p>
           <ul>
             @for (line of lines(); track line.id) {
-              <li><button type="button" class="vv-row" [attr.aria-label]="line.name" [attr.data-line]="line.id" (click)="lineChosen.emit(line.id)"><span class="with">{{ line.with }}</span><span class="vv-meta kind">{{ line.kind }}</span></button></li>
+              <li><button type="button" class="vv-row" [attr.aria-label]="line.name" [attr.data-line]="line.id" (click)="lineChosen.emit(line.id)"><span class="with">{{ line.with }}</span><span class="vv-meta kind">{{ line.kind }}</span><ki-icon class="go" name="chevron-right" aria-hidden="true" /></button></li>
             }
           </ul>
         </section>
@@ -85,6 +85,9 @@ import type { PlacedNode } from './layout';
     }
 
     .lines .vv-row:hover { background: var(--vv-sunk); }
+    .lines .vv-row:hover .with { color: var(--vv-moss-ink); }
+    .lines .go { flex: none; width: 14px; height: 14px; margin-left: 4px; color: var(--vv-ink-3); }
+    .lines .vv-row:hover .go { color: var(--vv-moss); }
     .lines .vv-row:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: -2px; }
     .lines .with { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lines .kind { flex: none; }

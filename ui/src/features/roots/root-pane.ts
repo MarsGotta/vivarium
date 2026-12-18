@@ -188,7 +188,7 @@ export class RootPane {
   }
 
   protected hover(event: DragEvent): void {
-    if (this.roots.draft() || !dragsFiles(event.dataTransfer)) return;
+    if (event.defaultPrevented || this.roots.draft() || this.roots.view()?.summary.malformed || !dragsFiles(event.dataTransfer)) return;
     event.preventDefault();
     this.dropping.set(true);
   }
@@ -196,7 +196,8 @@ export class RootPane {
   protected drop(event: DragEvent): void {
     this.dropping.set(false);
     const files = filesOf(event.dataTransfer);
-    if (this.roots.draft() || !files.length) return;
+    // A drop the text already took (a picture in it) is not the gallery's too.
+    if (event.defaultPrevented || this.roots.draft() || this.roots.view()?.summary.malformed || !files.length) return;
     event.preventDefault();
     void this.roots.addToGallery(files);
   }

@@ -9,10 +9,32 @@ const root = new URLSearchParams(window.location.search).has('settings') ? Setti
 
 void bootstrapApplication(root, appConfig).catch((error: unknown) => console.error(error));
 
-// Files dragged from Finder reach the text as the page's own drop events (the window does not take them for the app). One dropped
-// anywhere else must not make the window leave the app to show it, so the page refuses it.
-for (const type of ['dragover', 'drop']) {
-  window.addEventListener(type, (event) => {
-    if ((event as DragEvent).dataTransfer?.types.includes('Files')) event.preventDefault();
-  });
-}
+// What the page does not take, it refuses, so that the window never leaves the app to show a dropped link or a followed one.
+// Files dragged from Finder reach the text and the roots as the page's own drop events (the window does not take them for the app), so
+// they are never cancelled early. A drag that is not files, such as a link or a picked-up address, is taken only by editable text,
+// which keeps its own way of dropping; anywhere else the page says «no» to it, and the drop never happens.
+const ALLOWS_ITS_OWN_DROP = '[contenteditable="true"], textarea, input';
+const inEditableText = (event: Event): boolean => event.target instanceof Element && event.target.closest(ALLOWS_ITS_OWN_DROP) !== null;
+const dragsFiles = (event: Event): boolean => (event as DragEvent).dataTransfer?.types.includes('Files') ?? false;
+window.addEventListener('dragover', (event) => {
+  if (dragsFiles(event)) {
+    event.preventDefault();
+  } else if (!event.defaultPrevented && !inEditableText(event)) {
+    event.preventDefault();
+    if ((event as DragEvent).dataTransfer) (event as DragEvent).dataTransfer!.dropEffect = 'none';
+  }
+});
+window.addEventListener('drop', (event) => {
+  if (dragsFiles(event) || !inEditableText(event)) event.preventDefault();
+});
+
+// A link of the author's text, followed in a part that is not editable, goes nowhere: the app has no browser, and the window must
+// not turn into one. Links that stay on the page (`#…`) are the app's own and keep their handlers.
+document.addEventListener(
+  'click',
+  (event) => {
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (link && !(link.getAttribute('href') ?? '').startsWith('#')) event.preventDefault();
+  },
+  true,
+);

@@ -12,6 +12,7 @@
 //! The reads of the space's git history are here too, in [`history`], and its versions in [`versions`]: the
 //! store owns git.
 
+pub(crate) mod assets;
 pub(crate) mod creation;
 mod git;
 mod history;
@@ -342,6 +343,13 @@ impl Store {
     pub(crate) fn finish_pause(&mut self) {
         self.saved_at = Instant::now().checked_sub(versions::pause());
     }
+}
+
+/// Makes a file of a cache, one that can be made again and that no version holds, where nothing is: the folders above it are made by
+/// descending from the directory without following a link, and what is already there is never replaced.
+pub(crate) fn create_cache_file(work: &Directory, relative: &Path, bytes: &[u8]) -> io::Result<()> {
+    let (parent, name) = destination(work, relative, true)?;
+    create_new(parent.as_fd(), name, bytes)
 }
 
 fn destination<'a>(

@@ -643,6 +643,8 @@ fn record_together(
         Presence::Draft
     };
     let plan = trail.last().is_some_and(|node| node.level.holds_plan);
+    // Two relationships between the same two people find the same scene twice: the scene is one the pair shares.
+    let mut shared = std::collections::BTreeSet::new();
     for edge in scenes {
         // A scene where the relationship is written is a scene its pair shares, though its name already counts there.
         let written = edge.former_name.as_deref() == Some(super::together::WRITTEN);
@@ -650,7 +652,10 @@ fn record_together(
             roots[index].record(&location, group, status);
         }
         // An episode's plan names its people but holds no scene: the pair's scenes are counted as its own page counts them.
-        if !plan && let Some(&pair) = together.members.get(&edge.root) {
+        if !plan
+            && let Some(&pair) = together.members.get(&edge.root)
+            && shared.insert((pair, edge.paragraph, edge.start))
+        {
             *together.scenes.entry(pair).or_default() += 1;
         }
     }

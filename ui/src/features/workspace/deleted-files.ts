@@ -37,6 +37,17 @@ export class DeletedFiles {
   }
 
   /** The name wraps at «›», never inside «Parte (IV)». */
+  /** A long name is cut in its middle: the start gives way and «› Parte (IV)», the part that tells parts apart, stays. */
+  protected head(file: DeletedFile): string {
+    const at = file.name.lastIndexOf(' › ');
+    return at < 0 ? file.name : file.name.slice(0, at);
+  }
+
+  protected tail(file: DeletedFile): string {
+    const at = file.name.lastIndexOf(' › ');
+    return at < 0 ? '' : file.name.slice(at);
+  }
+
   protected recoverLabel(file: DeletedFile): string {
     return fill(this.copy.restoreOne, { label: file.name });
   }

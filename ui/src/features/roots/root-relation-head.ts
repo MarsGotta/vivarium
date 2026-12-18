@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, effect, injec
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
 import { initials } from '../../rules/connections';
+import { MediaImage } from '../../shared/media-image';
 import { RootStore } from '../../state/root.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -9,12 +10,13 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-root-relation-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MediaImage],
   template: `
     <h1 class="sr">{{ roots.view()?.summary?.name }}</h1>
     <div class="joined">
       @if (members(); as pair) {
         <a class="person" href="#" (click)="open($event, pair[0].id)">
-          <span class="vv-ini" data-size="lg">{{ initials(pair[0].name) }}</span><span class="name">{{ short(pair[0].name) }}</span>
+          <vv-media-image class="face" bare [thumb]="128" [owner]="pair[0].id" [path]="pair[0].picture"><span class="vv-ini" data-size="lg">{{ initials(pair[0].name) }}</span></vv-media-image><span class="name">{{ short(pair[0].name) }}</span>
         </a>
         <div class="line">
           <span class="rule" aria-hidden="true"></span>
@@ -32,7 +34,7 @@ import { WorkStore } from '../../state/work.store';
           }
         </div>
         <a class="person" href="#" (click)="open($event, pair[1].id)">
-          <span class="name">{{ short(pair[1].name) }}</span><span class="vv-ini" data-size="lg">{{ initials(pair[1].name) }}</span>
+          <span class="name">{{ short(pair[1].name) }}</span><vv-media-image class="face" bare [thumb]="128" [owner]="pair[1].id" [path]="pair[1].picture"><span class="vv-ini" data-size="lg">{{ initials(pair[1].name) }}</span></vv-media-image>
         </a>
       } @else {
         <span class="title">{{ roots.view()?.summary?.name }}</span>

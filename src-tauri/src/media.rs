@@ -31,20 +31,19 @@ pub(crate) fn answer(engine: &Engine, request: &Request<Vec<u8>>) -> Response<Ve
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok())
         .and_then(byte_range);
-    match engine.media_slice(&path, range) {
+    // A small picture is asked for by `?thumb=<size>`; what cannot be scaled is sent as the file it is.
+    let thumbnail =
+        thumb_size(request.uri().query()).and_then(|size| engine.media_thumbnail(&path, size).ok());
+    match thumbnail.map_or_else(|| engine.media_slice(&path, range), Ok) {
         Ok(slice) => {
             let end = slice.start + slice.bytes.len() as u64;
-            let partial = range.is_some() && (slice.start > 0 || end < slice.total);
-            let mut reply = Response::builder()
-                .status(if partial {
-                    StatusCode::PARTIAL_CONTENT
-                } else {
-                    StatusCode::OK
-                })
-                .header(header::CONTENT_TYPE, slice.mime)
-                .header(header::ACCEPT_RANGES, "bytes")
-                .header(header::CACHE_CONTROL, "no-cache")
-                .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*");
+            // Whatever is not the whole file is a partial answer, whether or not a range was asked for.
+            let partial = slice.start > 0 || end < slice.total;
+            let mut reply = headers(Response::builder(), slice.mime).status(if partial {
+                StatusCode::PARTIAL_CONTENT
+            } else {
+                StatusCode::OK
+            });
             if partial {
                 reply = reply.header(
                     header::CONTENT_RANGE,
@@ -57,6 +56,30 @@ pub(crate) fn answer(engine: &Engine, request: &Request<Vec<u8>>) -> Response<Ve
         }
         Err(_) => status(StatusCode::NOT_FOUND),
     }
+}
+
+/// What every answer says about itself. A media file is shown as a picture, a sound or a film and never
+/// as a page: the policy lets a vector drawing show as an image and nothing else, runs no script in it,
+/// gives it no origin to call the app from, and forbids guessing another type. No other site may read it.
+fn headers(reply: tauri::http::response::Builder, mime: &str) -> tauri::http::response::Builder {
+    reply
+        .header(header::CONTENT_TYPE, mime)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CACHE_CONTROL, "no-cache")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+        )
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+}
+
+/// The size a `thumb=<size>` query asks for.
+fn thumb_size(query: Option<&str>) -> Option<u32> {
+    query?
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("thumb="))?
+        .parse()
+        .ok()
 }
 
 fn status(code: StatusCode) -> Response<Vec<u8>> {
@@ -109,6 +132,29 @@ mod tests {
         assert_eq!(decode("%zz"), None);
         assert_eq!(decode("%C3"), None);
         assert_eq!(decode("a%2"), None);
+    }
+
+    #[test]
+    fn every_answer_carries_the_policy_and_opens_the_file_to_no_other_site()
+    -> Result<(), tauri::http::Error> {
+        let reply = headers(Response::builder(), "image/svg+xml").body(Vec::<u8>::new())?;
+        let said =
+            |name: header::HeaderName| reply.headers().get(name).and_then(|v| v.to_str().ok());
+        let policy = said(header::CONTENT_SECURITY_POLICY).unwrap_or_default();
+        assert!(policy.contains("default-src 'none'"), "{policy}");
+        assert!(policy.split("; ").any(|part| part == "sandbox"), "{policy}");
+        assert_eq!(said(header::X_CONTENT_TYPE_OPTIONS), Some("nosniff"));
+        assert_eq!(said(header::CONTENT_TYPE), Some("image/svg+xml"));
+        assert_eq!(said(header::ACCESS_CONTROL_ALLOW_ORIGIN), None);
+        Ok(())
+    }
+
+    #[test]
+    fn a_thumbnail_is_asked_for_by_its_size() {
+        assert_eq!(thumb_size(Some("thumb=128")), Some(128));
+        assert_eq!(thumb_size(Some("a=1&thumb=64")), Some(64));
+        assert_eq!(thumb_size(Some("thumb=big")), None);
+        assert_eq!(thumb_size(None), None);
     }
 
     #[test]
@@ -165,6 +211,34 @@ mod tests {
         assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(part.headers()[header::CONTENT_RANGE], "bytes 10-19/100");
         assert_eq!(part.body().as_slice(), &(10..20u8).collect::<Vec<_>>()[..]);
+        Ok(())
+    }
+
+    /// A 3 by 2 PNG.
+    const PICTURE: [u8; 77] = [
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 3, 0, 0, 0, 2, 8, 6,
+        0, 0, 0, 157, 116, 102, 26, 0, 0, 0, 20, 73, 68, 65, 84, 120, 156, 99, 180, 169, 136, 250,
+        207, 0, 5, 76, 48, 6, 136, 6, 0, 47, 106, 2, 17, 102, 50, 212, 170, 0, 0, 0, 0, 73, 69, 78,
+        68, 174, 66, 96, 130,
+    ];
+
+    #[test]
+    fn a_thumbnail_is_sent_for_a_picture_and_kept_in_the_cache() -> Test {
+        let (dir, engine) = space()?;
+        std::fs::write(dir.path().join("w/a.assets/q.png"), PICTURE)?;
+        let uri = "vivarium-media://localhost/w/a.assets/q.png?thumb=64";
+        let small = get(&engine, uri, None)?;
+        assert_eq!(small.status(), StatusCode::OK);
+        assert_eq!(small.headers()[header::CONTENT_TYPE], "image/png");
+        let cached = std::fs::read_dir(dir.path().join(".vivarium/cache/thumbs"))?.count();
+        assert_eq!(cached, 1);
+        // What cannot be scaled is sent as the file it is.
+        let plain = get(
+            &engine,
+            "vivarium-media://localhost/w/a.assets/p.png?thumb=64",
+            None,
+        )?;
+        assert_eq!(plain.body().len(), 100);
         Ok(())
     }
 

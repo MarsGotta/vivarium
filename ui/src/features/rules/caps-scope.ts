@@ -45,12 +45,16 @@ export class CapsScope {
   protected readonly dialect = computed(() => dialectOf(this.entries()));
   protected readonly saved = signal(false);
   protected readonly heading = computed(() => fill(this.copy.scopeLimits, { scope: this.title() }));
+  /** The text this scope last wrote: what comes back in `held` is hers, and must not take the rows she is typing back from her. */
+  private written: string | null = null;
 
   constructor() {
     // What the file holds now: taken as the rows unless it is already what the rows say (her own save coming back).
     effect(() => {
       const held = this.held();
       untracked(() => {
+        if (held.trim() === this.written) return;
+        this.written = null;
         if (held.trim() !== textOf(this.entries())) this.entries.set(parseEntries(held));
       });
     });
@@ -106,13 +110,15 @@ export class CapsScope {
 
   /** Writes the scope while what the rows say is not what the file holds, one save at a time. */
   private async flush(): Promise<void> {
-    while (textOf(this.entries()) !== this.held().trim()) {
+    // `held` is a signal input that only changes once change detection has run, so what was just written is remembered here.
+    while (textOf(this.entries()) !== (this.written ?? this.held().trim())) {
       const text = textOf(this.entries());
       if (this.rules.busy()) {
         await new Promise((resolve) => setTimeout(resolve, 120));
         continue;
       }
       if (!(await this.rules.saveCaps(this.workId(), text))) return;
+      this.written = text;
       this.saved.set(true);
     }
   }

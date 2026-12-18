@@ -1,8 +1,8 @@
 // The menu a block's handle opens: move it, copy it, take it away and, in a document, turn it into another kind. A Kimen
 // menu anchored to the grip; it only lists what is possible for the blocks it was opened for and reports what was chosen.
-import type { Node as ProseNode } from '@tiptap/pm/model';
 import { es } from '../copy/es';
-import { type BlockRange, hasFixed, isFixed, isPinned } from './block-ops';
+import { type BlockRange, isFixed } from './block-ops';
+import type { Scope } from './item-ops';
 import type { ConvertAction } from './slash-menu';
 
 /** The kinds the menu turns a block into, by the value of their entry. */
@@ -64,7 +64,9 @@ export class HandleMenu {
     });
     // The menu closes by itself on Esc or a click outside: nothing is chosen, and the block stops being marked.
     new MutationObserver(() => {
-      if (!this.isOpen()) this.closed();
+      if (this.isOpen()) return;
+      this.range = null;
+      this.closed();
     }).observe(this.element, { attributes: true, attributeFilter: ['open'] });
   }
 
@@ -72,28 +74,31 @@ export class HandleMenu {
     return (this.element as HTMLElement & { open?: boolean }).open === true;
   }
 
-  /** Lists what the blocks of `range` allow and opens under the grip. */
-  open(doc: ProseNode, range: BlockRange): void {
+  /** Lists what the blocks of `range` allow, for the grip's own press or key to open under it. */
+  fill(scope: Scope, range: BlockRange): void {
     this.range = range;
     const copy = es.blocks;
-    const fixed = hasFixed(doc, range);
-    const pinned = isPinned(doc.child(0), 0);
-    const first = doc.child(range.from);
-    const upDisabled = range.from <= (pinned ? 1 : 0);
+    const first = scope.siblings[range.from]?.node;
+    const all = range.to - range.from + 1 >= scope.siblings.length;
     const entries: Entry[] = [
-      { value: 'up', label: copy.moveUp, icon: 'arrow-up', disabled: upDisabled, shortcut: '⌘⇧↑' },
-      { value: 'down', label: copy.moveDown, icon: 'arrow-down', disabled: range.to >= doc.childCount - 1, shortcut: '⌘⇧↓' },
-      { value: 'duplicate', label: copy.duplicate, icon: 'copy', disabled: fixed, shortcut: '⌘D' },
-      { value: 'remove', label: copy.remove, icon: 'trash-2', disabled: fixed, danger: true, shortcut: '⌫' },
+      { value: 'up', label: copy.moveUp, icon: 'arrow-up', disabled: range.from <= scope.floor, shortcut: '⌘⇧↑' },
+      { value: 'down', label: copy.moveDown, icon: 'arrow-down', disabled: range.to >= scope.siblings.length - 1, shortcut: '⌘⇧↓' },
+      { value: 'duplicate', label: copy.duplicate, icon: 'copy', shortcut: scope.inside ? undefined : '⌘D' },
+      { value: 'remove', label: copy.remove, icon: 'trash-2', disabled: scope.inside && all, danger: true, shortcut: '⌫' },
     ];
     this.element.replaceChildren(...entries.map(item));
     const kinds = this.hooks.convertKinds();
-    if (kinds.length > 0 && range.from === range.to && !isFixed(first) && CONVERTIBLE.has(first.type.name)) {
+    if (kinds.length > 0 && !scope.inside && range.from === range.to && first && !isFixed(first) && CONVERTIBLE.has(first.type.name)) {
       const group = document.createElement('ki-menu-group');
       group.setAttribute('label', copy.turnInto);
       group.append(...kinds.map((kind) => item(KIND_ENTRIES[kind]())));
       this.element.append(document.createElement('ki-divider'), group);
     }
-    (this.element as HTMLElement & { open: boolean }).open = true;
+  }
+
+  /** Shuts the menu and forgets the blocks it was filled for. */
+  close(): void {
+    this.range = null;
+    (this.element as HTMLElement & { open: boolean }).open = false;
   }
 }

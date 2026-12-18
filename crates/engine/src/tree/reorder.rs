@@ -7,6 +7,7 @@ use super::{Locations, Node};
 use crate::engine::refused;
 use crate::error::EngineError;
 use crate::payload::BranchMove;
+use crate::store::assets::{self, AssetsMove};
 use crate::store::{Change, Directory, Store, hash};
 
 pub(crate) fn move_branch(
@@ -59,8 +60,9 @@ fn apply_move(
         .find_map(|(from, to)| (*from == nodes[at].id).then(|| to.clone()))
         .unwrap_or_else(|| nodes[at].id.clone());
     let mut changes = ordered_changes(work, nodes, at, place, &moves, open)?;
-    move_metadata(work, &moves, &mut locations, &mut changes)?;
+    let pictures = move_metadata(work, &moves, &mut locations, &mut changes)?;
     store.reorder(work, &changes).map_err(refused)?;
+    assets::clear_emptied(work.path(), &pictures);
     Ok(to)
 }
 
@@ -587,9 +589,9 @@ pub(super) fn move_metadata(
     moves: &[(String, String)],
     locations: &mut Locations,
     changes: &mut Vec<Change>,
-) -> Result<(), EngineError> {
+) -> Result<Vec<AssetsMove>, EngineError> {
     if moves.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     changes.push(locations.moved_all(moves)?);
     for (from, to) in moves {
@@ -600,7 +602,34 @@ pub(super) fn move_metadata(
     if let Some(change) = crate::index::move_dismissals(work, moves)? {
         changes.push(change);
     }
-    Ok(())
+    carry_pictures(work, moves, changes)
+}
+
+/// The folder of pictures of each moved file goes with it, and a header image's path says the folder's new name when it changed.
+fn carry_pictures(
+    work: &Directory,
+    moves: &[(String, String)],
+    changes: &mut Vec<Change>,
+) -> Result<Vec<AssetsMove>, EngineError> {
+    let mut moved = Vec::new();
+    for (from, to) in moves {
+        let Some(one) = assets::carry(work, (from, to), changes)? else {
+            continue;
+        };
+        if let Some((old, new)) = one.names().filter(|(old, new)| old != new) {
+            let written = changes
+                .iter_mut()
+                .find(|change| change.path == Path::new(to));
+            if let Some(bytes) = written.and_then(|change| change.after.as_mut()) {
+                let source = String::from_utf8_lossy(bytes).into_owned();
+                let kept = vivarium_core::with_part_cover_folder(&source, old, new)
+                    .ok_or_else(invalid_move)?;
+                *bytes = kept.into_bytes();
+            }
+        }
+        moved.push(one);
+    }
+    Ok(moved)
 }
 
 #[cfg(test)]

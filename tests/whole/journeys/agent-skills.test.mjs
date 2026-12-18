@@ -188,3 +188,36 @@ test('agent-skills-9 · Ajustes lists the skills of the space and keeps each mod
     removeSpace(space);
   }
 });
+
+// Bug review item 4: showing a hidden skill keeps the list on screen, the «Ocultas» group open and the keyboard on that skill's button.
+test('agent-skills-13 · «Mostrar» in the open «Ocultas» group keeps the list, the group open and the focus on the skill', async () => {
+  const space = makeChatSpace([['skills', 'skills']]);
+  addSocialSkills(space);
+  let app;
+  try {
+    app = await launchApp(space);
+    await waitForLibrary(app.browser);
+    await openSection(app.browser, 'Skills', 'oficio-narrativo');
+    await eventually(() => hiddenSkills(app.browser), (group) => group?.title === 'Ocultas (3)', { message: 'the hidden group' });
+    await app.browser.execute(() => {
+      const group = document.querySelector('vv-skills-settings .hidden-group');
+      group.open = true;
+      group.setAttribute('open', '');
+      window.__loading = 0;
+      new MutationObserver(() => { if (document.querySelector('vv-skills-settings')?.textContent.includes('Cargando las skills')) window.__loading += 1; })
+        .observe(document.querySelector('vv-skills-settings'), { subtree: true, childList: true, characterData: true });
+    });
+    await toggleSkill(app.browser, 'piezas-marca-2026', 'Mostrar');
+    await eventually(() => hiddenSkills(app.browser), (group) => group?.title === 'Ocultas (2)', { message: 'one fewer hidden' });
+    const after = await eventually(() => app.browser.execute(() => ({
+      open: document.querySelector('vv-skills-settings .hidden-group')?.open ?? null,
+      loading: window.__loading,
+      focused: document.activeElement?.closest('.skill')?.querySelector('.name')?.textContent.trim() ?? document.activeElement?.tagName,
+    })), (state) => state.focused === 'piezas-marca-2026', { message: 'the focus on the skill shown' });
+    assert.equal(after.open, true, 'the group stays open');
+    assert.equal(after.loading, 0, 'the list is never replaced by the loading line');
+  } finally {
+    await app?.close();
+    removeSpace(space);
+  }
+});

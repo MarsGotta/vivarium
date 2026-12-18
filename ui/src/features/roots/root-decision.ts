@@ -4,6 +4,7 @@ import { es, fill } from '../../copy/es';
 import type { CloseDecision, ReviewStage, RetiredPlace } from '../../engine/bindings';
 import { EngineError } from '../../engine/client';
 import { Engine } from '../../engine/engine.service';
+import { opensInWindow } from '../../rules/notebook';
 import { DecisionChanges } from './decision-changes';
 import { DecisionPlaces } from './decision-places';
 import { ConnectionsStore } from '../../state/connections.store';
@@ -100,13 +101,28 @@ export class RootDecision {
     }
   });
 
-  /** A place opens at the paragraph that tells the retired phrase: the one chosen, or the first. */
+  /**
+   * A place opens as what it is: a root on its page, a notebook entry in the notebook, a part at the paragraph that tells the retired
+   * phrase, a file the window cannot show in the Finder. A refusal is said, never swallowed.
+   */
   protected open({ place, block }: { place: RetiredPlace; block: number | null }): void {
+    this.notice.set(null);
+    this.opening(place, block).catch(() => this.notice.set(this.copy.openFailed));
+  }
+
+  private opening(place: RetiredPlace, block: number | null): Promise<void> {
+    if (place.kind === 'root') return this.work.openMentionRoot(place.id);
+    if (place.kind === 'entry') return this.work.openNotebook(place.id);
+    const work = this.work.work();
+    if (work && !opensInWindow(place, { nodes: work.nodes, documents: work.documents })) return this.engine.revealInFinder({ kind: 'work', workId: work.id });
+    return this.openPart(place, block);
+  }
+
+  /** A part opens at the paragraph that tells the retired phrase: the one chosen, or the first. */
+  private openPart(place: RetiredPlace, block: number | null): Promise<void> {
     const hit = place.hits.find((found) => block === null || found.block === block) ?? place.hits[0];
     const at = block ?? hit?.block;
-    if (place.kind === 'root') void this.work.openMentionRoot(place.id);
-    else if (at === undefined) void this.work.openBranch(place.id);
-    else void this.work.openBranchAt(place.id, at, hit?.quote ?? '');
+    return at === undefined ? this.work.openBranch(place.id) : this.work.openBranchAt(place.id, at, hit?.quote ?? '');
   }
 
   protected async propose(): Promise<void> {

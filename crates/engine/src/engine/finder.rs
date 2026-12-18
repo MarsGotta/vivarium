@@ -28,6 +28,9 @@ pub enum RevealTarget {
     /// A root of a work.
     #[serde(rename_all = "camelCase")]
     Root { work_id: String, root_id: String },
+    /// The header image of a part: the file beside the part that its front matter names.
+    #[serde(rename_all = "camelCase")]
+    PartCover { work_id: String, branch_id: String },
     /// A file of the space that is in no work: the voice, a skill, a note of the author's.
     #[serde(rename_all = "camelCase")]
     File { path: String },
@@ -61,6 +64,9 @@ impl Engine {
             RevealTarget::Root { work_id, root_id } => state
                 .work(work_id)
                 .and_then(|work| root_file(&work, root_id)),
+            RevealTarget::PartCover { work_id, branch_id } => state
+                .work(work_id)
+                .and_then(|work| cover_file(&work, branch_id)),
             RevealTarget::File { path } => state.root().and_then(|root| space_file(root, path)),
         }?;
         path.exists()
@@ -87,6 +93,29 @@ fn space_file(root: &Path, id: &str) -> Result<PathBuf, EngineError> {
         .and_then(|space| space.open_regular(relative))
         .map_err(|_| EngineError::NotFound(id.to_owned()))?;
     Ok(root.join(relative))
+}
+
+/// The header image of a part, which must be a plain file beside the part, in the part's own folder of pictures.
+fn cover_file(work: &Path, branch_id: &str) -> Result<PathBuf, EngineError> {
+    let missing = || EngineError::NotFound(branch_id.to_owned());
+    let part = branch_file(work, branch_id)?;
+    let source = fs::read_to_string(&part).map_err(|_| missing())?;
+    let cover = vivarium_core::part_cover(&source).ok_or_else(missing)?;
+    let relative = Path::new(&cover.path);
+    let inside = relative
+        .components()
+        .all(|piece| matches!(piece, Component::Normal(_)));
+    let beside = relative.starts_with(
+        vivarium_core::assets_folder(branch_id)
+            .and_then(|folder| folder.rsplit('/').next().map(str::to_owned))
+            .unwrap_or_default(),
+    );
+    if !inside || !beside {
+        return Err(missing());
+    }
+    let folder = part.parent().ok_or_else(missing)?;
+    let path = fs::canonicalize(folder.join(relative)).map_err(|_| missing())?;
+    path.starts_with(work).then_some(path).ok_or_else(missing)
 }
 
 /// The Markdown file of a root, which must be inside the work's `roots/` folder.

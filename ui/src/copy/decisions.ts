@@ -14,6 +14,7 @@ export const decisionsCopy = {
     /** The propagation view in the decision's own page. */
     view: {
       heading: 'Dónde sigue contándose lo anterior',
+      openFailed: 'No se ha podido abrir ese sitio.',
       help: 'Vivarium busca las frases retiradas en las ramas, las raíces y los documentos de la obra. No cambia ninguna palabra: tú decides cada cambio.',
       one: 'Hay 1 lugar que sigue contando lo anterior.',
       many: 'Hay {count} lugares que siguen contando lo anterior.',

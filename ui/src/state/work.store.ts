@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
-import type { AddOption, ArchivedBranch, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
+import type { AddOption, ArchivedBranch, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, PartCoverView, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
 import { es } from '../copy/es';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
@@ -9,6 +9,7 @@ import { NOW, versionName, versionRows, type VersionRow } from '../rules/version
 import { EditorBridge } from './editor-bridge';
 import { RootStore } from './root.store';
 import { SpaceStore } from './space.store';
+import { bytesOf } from '../engine/media-bytes';
 
 export type SaveState = 'saved' | 'unsaved';
 type ReviewResult = 'done' | 'stale' | 'failed' | 'pending';
@@ -20,6 +21,8 @@ export interface Loaded {
   readingMinutes: WritableSignal<number>;
   /** The planned delivery day of the branch, as the engine last wrote or read it. */
   planned: WritableSignal<string | null>;
+  /** The header image above the part's text: no part of the prose, so it can change on any part. */
+  cover: WritableSignal<PartCoverView | null>;
 }
 
 /** The author's text and the file disagree: another program changed the file. */
@@ -640,6 +643,58 @@ export class WorkStore {
     return saved;
   }
 
+  /** The header image of the open part, when it has one. */
+  readonly cover = computed(() => this.loaded()?.cover() ?? null);
+
+  /**
+   * Puts a picture above the open part's text, or takes it away (`null`): the picture is copied in beside the part and the part's front
+   * matter names it, and nothing else changes: not the text, so a part that is approved, scheduled or published takes it too. Resolves
+   * with the engine's refusal when the file is not a picture it shows, with 'nothing' when nothing was written (the editor was busy,
+   * its save was not settled, or the write failed), and with null when it was done.
+   */
+  async setCover(file: File | null): Promise<EngineError | 'nothing' | null> {
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || !loaded || this.reading()) return 'nothing';
+    let refused: EngineError | null = null;
+    let written = false;
+    let outside = false;
+    await this.withSettledEditor(async () => {
+      try {
+        const path = file ? await this.engine.importPartCover(work.id, loaded.view.id, file.name || 'imagen.png', await bytesOf(file)) : null;
+        const receipt = await this.engine.setPartCover(work.id, loaded.view.id, path, loaded.revision);
+        loaded.revision = receipt.revision;
+        loaded.cover.set(receipt.cover);
+        written = true;
+        void this.loadVersions();
+      } catch (error) {
+        outside = error instanceof EngineError && error.code === 'externalEditConflict';
+        refused = error instanceof EngineError && !outside ? error : null;
+      }
+    }, 'keepTyping');
+    if (outside) await this.refreshAfterWriteConflict(work.id, loaded.view.id);
+    return refused ?? (written ? null : 'nothing');
+  }
+
+  /** Says what the header image shows (empty takes the words away). */
+  async describeCover(alt: string): Promise<boolean> {
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || !loaded || this.reading() || !loaded.cover()) return false;
+    let done = false;
+    await this.withSettledEditor(async () => {
+      try {
+        const receipt = await this.engine.describePartCover(work.id, loaded.view.id, alt, loaded.revision);
+        loaded.revision = receipt.revision;
+        loaded.cover.set(receipt.cover);
+        done = true;
+      } catch {
+        done = false;
+      }
+    }, 'keepTyping');
+    return done;
+  }
+
   /** Sets who tells the open branch (a character root) or clears it. False when nothing was written. */
   async setPointOfView(root: string | null): Promise<boolean> {
     const work = this.work();
@@ -1116,7 +1171,7 @@ export class WorkStore {
     this.putInEditor(view, keepHistory);
     this.setCommentCards(view.comments);
     this.savedEditSerial.set(this.editSerial());
-    this.loaded.set({ view, revision: view.revision, readingMinutes: signal(view.readingMinutes), planned: signal(view.planned) });
+    this.loaded.set({ view, revision: view.revision, readingMinutes: signal(view.readingMinutes), planned: signal(view.planned), cover: signal(view.cover) });
     this.showBranchStatus(view, view.status);
     this.followLock(view);
     const nodes = this.work()?.nodes ?? [];

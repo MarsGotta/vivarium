@@ -757,6 +757,8 @@ pub struct BranchView {
     pub publishable: bool,
     /// Its prose.
     pub blocks: Vec<Block>,
+    /// The header image above its text, when it has one: no part of the prose.
+    pub cover: Option<crate::engine::PartCoverView>,
     /// Reading time of the saved prose in minutes.
     pub reading_minutes: u32,
     /// A token for the bytes read, opaque to the UI.
@@ -847,6 +849,18 @@ pub enum BlockEdit {
         id: String,
         /// The block's text as the editor holds it.
         text: String,
+    },
+    /// A copy of a block the editor cannot model, which the author asked for from the block's menu.
+    NewFixed {
+        /// The copy's identifier.
+        id: String,
+        /// The copy's text.
+        text: String,
+    },
+    /// A block the editor cannot model that the author asked to take away from the block's menu.
+    Removed {
+        /// The identifier of the block that goes.
+        id: String,
     },
 }
 
@@ -948,7 +962,7 @@ pub enum NormKind {
 }
 
 /// One replacement of a norm fix, placed on the block's shown text in UTF-16 code units.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct NormPiece {
     /// Where the replacement starts in the block's shown text.
@@ -959,8 +973,9 @@ pub struct NormPiece {
     pub replacement: String,
 }
 
-/// One norm slip as the panel and the editor read it.
-#[derive(Debug, Clone, Serialize, TS)]
+/// One norm slip as the panel and the editor read it. The panel gives one back to fix it alone, and it is found again by what it is:
+/// its block, its kind, where it is marked and what would replace it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct NormSlip {
     /// The block the slip is in.
@@ -1001,6 +1016,8 @@ pub struct PublishInfo {
     pub reading_minutes: u32,
     /// The facts this part establishes that go from draft to firm with it, worded by the kit.
     pub facts: Vec<String>,
+    /// The header image of the part, which is uploaded in Wattpad by hand: it is never in the copied text.
+    pub cover: Option<crate::engine::PartCoverView>,
 }
 
 /// What confirming the publish dialog did.

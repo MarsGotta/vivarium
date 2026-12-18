@@ -3,9 +3,10 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, Selection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
-import { type BlockRange, currentIndex, duplicateBlocks, isPinned, moveBlocks, placed, rangeAfterMove, removeBlocks } from './block-ops';
-import { BLOCKS_KEY, type BlockState, EMPTY, type Patch, actingRange, liftedRange, patchBlocks, selectedRange } from './block-state';
+import { type BlockRange, currentIndex, duplicateBlocks, hasBreak, isPinned, moveBlocks, placed, rangeAfterMove, removeBlocks } from './block-ops';
+import { BLOCKS_KEY, type BlockState, EMPTY, type Marked, type Patch, actingRange, liftedRange, patchBlocks, selectedRange } from './block-state';
 import { type HandleHooks, HandleView } from './block-handle-view';
+import { currentItem, itemScope } from './item-ops';
 import { slashAt } from './slash-menu';
 
 /** The first block the author can select: the marker of the first scene stays out of reach. */
@@ -19,8 +20,17 @@ function acting(state: EditorState): BlockRange {
   return selectedRange(state) ?? { from: currentIndex(state), to: currentIndex(state) };
 }
 
+/** Moves the list item or table row the caret is in one place up or down within its list or table. */
+function moveItem(view: EditorView, at: { block: number; item: number }, direction: -1 | 1): boolean {
+  const tr = itemScope(view.state.doc, at.block)?.move(view.state, { from: at.item, to: at.item }, direction < 0 ? at.item - 1 : at.item + 2);
+  if (tr) view.dispatch(tr);
+  return true;
+}
+
 /** Moves the blocks one place up or down, and goes on holding them selected when they were. */
 function moveBy(view: EditorView, direction: -1 | 1): boolean {
+  const inItem = selectedRange(view.state) ? null : currentItem(view.state);
+  if (inItem) return moveItem(view, inItem, direction);
   const range = acting(view.state);
   const to = direction < 0 ? range.from - 1 : range.to + 2;
   const tr = moveBlocks(view.state, range, to);
@@ -42,9 +52,15 @@ function duplicate(view: EditorView): boolean {
   return true;
 }
 
+/** Whether a menu, a popover or a dialog is on screen: Esc is theirs to close, and no block is selected by it. */
+function overlayOpen(): boolean {
+  const found = document.querySelectorAll('ki-menu[open], dialog[open], [role="dialog"], [role="menu"], [role="listbox"], [popover]:popover-open');
+  return [...found].some((element) => element.getClientRects().length > 0);
+}
+
 /** Esc: selects the block the caret is in; another Esc lets go. */
-function escape(view: EditorView): boolean {
-  if (slashAt(view.state)) return false;
+function escape(view: EditorView, hooks: HandleHooks): boolean {
+  if (slashAt(view.state) || hooks.escapeBusy() || overlayOpen()) return false;
   if (selectedRange(view.state)) {
     patchBlocks(view, { selected: false });
     return true;
@@ -72,57 +88,77 @@ function leave(view: EditorView, range: BlockRange): boolean {
   return true;
 }
 
+/** Backspace or Delete with blocks selected: a scene break is taken away on its own, by joining its scenes, so a selection that holds one leaves it alone. */
+function removeSelected(view: EditorView, range: BlockRange, hooks: HandleHooks): boolean {
+  const tr = hasBreak(view.state.doc, range) && hooks.hasScenes() ? null : removeBlocks(view.state, range);
+  if (tr) view.dispatch(tr);
+  return true;
+}
+
+/** Typing lets go of the blocks and goes on in the text. */
+function typed(view: EditorView, event: KeyboardEvent): boolean {
+  if (event.key.length === 1 && !event.metaKey && !event.ctrlKey) patchBlocks(view, { selected: false });
+  return false;
+}
+
 /** The keys that mean something while whole blocks are selected. */
-function selectedKeys(view: EditorView, event: KeyboardEvent, range: BlockRange): boolean {
+function selectedKeys(view: EditorView, event: KeyboardEvent, range: BlockRange, hooks: HandleHooks): boolean {
   switch (event.key) {
     case 'ArrowUp': return arrow(view, -1, event.shiftKey);
     case 'ArrowDown': return arrow(view, 1, event.shiftKey);
     case 'Backspace':
-    case 'Delete': {
-      const tr = removeBlocks(view.state, range);
-      if (tr) view.dispatch(tr);
-      return true;
-    }
+    case 'Delete': return removeSelected(view, range, hooks);
     case 'Enter': return leave(view, range);
-    default:
-      // Typing lets go of the blocks and goes on in the text.
-      if (event.key.length === 1 && !event.metaKey && !event.ctrlKey) patchBlocks(view, { selected: false });
-      return false;
+    default: return typed(view, event);
   }
 }
 
 /** Whether the key is the one that moves a block: Cmd+Shift with an up or down arrow. */
 function isMove(event: KeyboardEvent): boolean {
-  return (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+  return event.metaKey && event.shiftKey && !event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
 }
 
 /** Whether the key is Cmd+D, which copies. */
 function isCopy(event: KeyboardEvent): boolean {
-  return (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'd';
+  // Only Cmd+D: Ctrl+D is the Mac's delete of the next character.
+  return event.metaKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'd';
 }
 
-function onKeyDown(view: EditorView, event: KeyboardEvent): boolean {
+function onKeyDown(view: EditorView, event: KeyboardEvent, hooks: HandleHooks): boolean {
   if (!view.editable || event.isComposing) return false;
   if (isMove(event)) return moveBy(view, event.key === 'ArrowUp' ? -1 : 1);
   if (isCopy(event)) return duplicate(view);
-  if (event.key === 'Escape') return escape(view);
+  if (event.key === 'Escape') return escape(view, hooks);
   const range = selectedRange(view.state);
-  return range ? selectedKeys(view, event, range) : false;
+  return range ? selectedKeys(view, event, range, hooks) : false;
 }
 
-/** The marks the blocks wear: the ones selected whole and the ones lifted by a drag. */
+/** Marks the blocks of a level, or the items inside one block, that a mark names. */
+function mark(marks: Decoration[], doc: EditorState['doc'], named: Marked | null, className: string): void {
+  if (!named) return;
+  const apply = (parent: typeof doc, base: number, skip: number): void => {
+    parent.forEach((node, offset, index) => {
+      if (index - skip >= named.from && index - skip <= named.to) marks.push(Decoration.node(base + offset, base + offset + node.nodeSize, { class: className }));
+    });
+  };
+  if (named.inside === undefined) {
+    apply(doc, 0, 0);
+    return;
+  }
+  const block = placed(doc)[named.inside];
+  if (block) apply(block.node, block.pos + 1, block.node.type.name === 'table' ? 1 : 0);
+}
+
+/** The marks the blocks wear: the ones selected whole, the ones the open menu acts on and the ones lifted by a drag. */
 function decorations(state: EditorState): DecorationSet {
-  const range = selectedRange(state);
+  const selected = selectedRange(state);
   const lifted = liftedRange(state);
   const acting = actingRange(state);
-  if (!range && !lifted && !acting) return DecorationSet.empty;
+  if (!selected && !lifted && !acting) return DecorationSet.empty;
   const marks: Decoration[] = [];
-  state.doc.forEach((node, pos, index) => {
-    const end = pos + node.nodeSize;
-    if (range && index >= range.from && index <= range.to) marks.push(Decoration.node(pos, end, { class: 'vv-block-selected' }));
-    if (acting && index >= acting.from && index <= acting.to) marks.push(Decoration.node(pos, end, { class: 'vv-block-acting' }));
-    if (lifted && index >= lifted.from && index <= lifted.to) marks.push(Decoration.node(pos, end, { class: 'vv-block-lifted' }));
-  });
+  mark(marks, state.doc, selected, 'vv-block-selected');
+  mark(marks, state.doc, acting, 'vv-block-acting');
+  mark(marks, state.doc, lifted, 'vv-block-lifted');
   return DecorationSet.create(state.doc, marks);
 }
 
@@ -135,7 +171,7 @@ export const BlockHandles = Extension.create<BlockHandlesOptions>({
   name: 'blockHandles',
   priority: 1100,
   addOptions() {
-    return { enabled: true, lockedWhy: () => null, convertKinds: () => [] };
+    return { enabled: true, lockedWhy: () => null, convertKinds: () => [], hasScenes: () => false, removeBreak: () => undefined, escapeBusy: () => false };
   },
   addProseMirrorPlugins() {
     const { enabled, ...hooks } = this.options;
@@ -152,7 +188,7 @@ export const BlockHandles = Extension.create<BlockHandlesOptions>({
             return tr.docChanged || tr.selectionSet ? EMPTY : previous;
           },
         },
-        props: { handleKeyDown: onKeyDown, decorations },
+        props: { handleKeyDown: (view, event) => onKeyDown(view, event, hooks), decorations },
         view: (view) => new HandleView(view, hooks, editor),
       }),
     ];

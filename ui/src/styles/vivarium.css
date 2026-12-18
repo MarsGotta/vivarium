@@ -804,7 +804,25 @@
 /* «Quitar» belongs to its item: a small button at the corner of the picture or the sound it takes away. */
 .entry-media .vv-media { position: relative; }
 .vv-media-remove { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); color: var(--vv-ink-2); cursor: pointer; }
+/* An audio row has no corner to spare: its × stands on the caption line under the player, so it hides nothing of it. */
+.entry-media .vv-media[data-kind='audio'] .vv-media-remove { top: auto; bottom: 3px; right: 0; width: 24px; height: 24px; }
+.entry-media .vv-media[data-kind='audio'] .vv-media-caption { padding-right: 32px; padding-left: 32px; }
 .vv-media-remove:hover { background: var(--vv-moss-tint); }
 .vv-media-remove:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; }
 /* Every item of an entry shows its description field, even while it is empty, as the entry has no pointer to find it by. */
 .entry-media .vv-media-caption::placeholder { color: var(--vv-ink-3); }
+
+/* round 7: part cover */
+/* A part's header image: above the title, as wide as the text column allows and in its own shape, never so tall that it pushes the text far down. */
+.vv-part-cover-host { display: block; }
+.vv-part-cover { position: relative; display: block; width: fit-content; max-width: 640px; margin: 0 0 20px; padding: 0; }
+.vv-part-cover .frame { position: relative; display: flex; justify-content: center; border-radius: var(--vv-r-lg); }
+.vv-part-cover img { display: block; width: auto; max-width: 100%; max-height: 240px; border-radius: var(--vv-r-lg); }
+.vv-part-cover .acts { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); opacity: 0; transition: opacity 120ms; }
+.vv-part-cover:hover .acts, .vv-part-cover:focus-within .acts { opacity: 1; }
+.vv-part-cover .acts button { margin: 0; padding: 3px 8px; border: 0; border-radius: var(--vv-r-sm); background: transparent; color: var(--vv-ink-2); font: 500 12px/18px var(--vv-font-ui); white-space: nowrap; cursor: pointer; }
+.vv-part-cover .acts button:hover { background: var(--vv-moss-tint); color: var(--vv-moss-ink); }
+.vv-part-cover .acts button:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; }
+.vv-part-cover figcaption { margin-top: 6px; }
+/* Where a picture dropped above the text lands: the moss line along the top of the part. */
+.part.cover-over { box-shadow: inset 0 2px 0 var(--vv-moss); }

@@ -70,6 +70,14 @@ vv-root {
   user-select: none;
 }
 
+/* A block the editor shows as it is (a comment of the file, a footnote definition) sits in a tinted box, as the Bloques board draws it. */
+.vv-prose div.vv-fixed {
+  padding: 0.35em 0.8em;
+  border-radius: 6px;
+  background: var(--vv-panel-2);
+  font-size: 0.9em;
+}
+
 .vv-prose hr.vv-rule {
   height: 0;
   border: 0;

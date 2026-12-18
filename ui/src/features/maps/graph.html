@@ -32,7 +32,7 @@
       (contextmenu)="openMenu($event, root.node.root.id)"
       (pointerdown)="startDrag($event, root)"
       (focus)="selectedRoot.emit(root.node.root.id)" (pointerenter)="selectedRoot.emit(root.node.root.id)" (click)="open(root.node.root.id)">
-      <vv-media-image class="node-picture" bare [owner]="root.node.root.id" [path]="root.node.root.picture" aria-hidden="true">
+      <vv-media-image class="node-picture" bare [thumb]="64" [owner]="root.node.root.id" [path]="root.node.root.picture" aria-hidden="true">
         @if (!root.person) {
           <ki-icon [name]="root.type?.icon ?? 'file-text'" aria-hidden="true" />
         }

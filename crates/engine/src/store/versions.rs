@@ -342,14 +342,16 @@ impl Prepared {
         if Head::read(git)? != self.head || !git.idle() {
             return None;
         }
-        let refresh = refresh_index(git, &self, &mut lock, named)?;
+        let feed = refresh_index(git, &self, &mut lock, named)?;
         checkpoint("before");
         advance(git, &self.id, &self.head)?;
         checkpoint("after");
         // The version is in its branch by now. An index that cannot be put in place is not a failed
-        // version: it is told to nobody as one, and the next version brings the index along.
-        if refresh {
-            let _ = lock.install();
+        // version: git is asked to bring the same entries into the author's own index, which keeps
+        // whatever she staged; and when it cannot either, the next version brings the index along.
+        if !feed.is_empty() && lock.install().is_err() {
+            drop(lock);
+            let _ = update_index(git, &git.dir().join("index"), &feed, false);
         }
         Some(self.id)
     }
@@ -589,20 +591,26 @@ fn null_oid(git: &Git) -> Option<String> {
     Some("0".repeat(digits))
 }
 
-/// Prepares and flushes the updated index before the ref can move.
-fn refresh_index(git: &Git, version: &Prepared, lock: &mut IndexLock, named: bool) -> Option<bool> {
+/// Prepares and flushes the updated index before the ref can move. What it feeds to git to bring the
+/// version's entries into the author's index; nothing when there is nothing to bring.
+fn refresh_index(
+    git: &Git,
+    version: &Prepared,
+    lock: &mut IndexLock,
+    named: bool,
+) -> Option<Vec<u8>> {
     if version.changes.is_empty() {
-        return Some(false);
+        return Some(Vec::new());
     }
     let copy = version.scratch.index();
     lock.copy_index(&copy).ok()?;
     let feed = index_updates(git, &copy, &version.changes, named)?;
     if feed.is_empty() {
-        return Some(false);
+        return Some(feed);
     }
     update_index(git, &copy, &feed, false)?;
     lock.fill(&copy).ok()?;
-    Some(true)
+    Some(feed)
 }
 
 fn index_updates(git: &Git, index: &Path, changes: &[Change], named: bool) -> Option<Vec<u8>> {
@@ -1581,6 +1589,50 @@ mod tests {
         fs::remove_dir(&index)?;
         assert_eq!(space.ask(&["rev-parse", &space.branch()?])?.trim(), id);
         assert!(!space.file(".git/index.lock").exists());
+        Ok(())
+    }
+
+    /// A version recorded while the lock the filled index waits under is taken away, so that the index
+    /// cannot be moved into place; the author had staged a file of her own first.
+    fn recorded_without_its_lock(
+        space: &Space,
+    ) -> Result<Option<String>, Box<dyn std::error::Error>> {
+        let git = Git::new(&space.0);
+        let prepared = prepare_draft(space, &git)?;
+        let lock = IndexLock::new(&git).ok_or("could not lock the index")?;
+        let lock_file = space.file(".git/index.lock");
+        Ok(prepared.publish(
+            &git,
+            lock,
+            |at| {
+                if at == "after" {
+                    let _ = fs::remove_file(&lock_file);
+                }
+            },
+            true,
+        ))
+    }
+
+    #[test]
+    fn an_index_that_cannot_be_put_in_place_is_brought_up_to_the_version_keeping_what_was_staged()
+    -> Tested {
+        let space = Space::new("install-rebuilt")?.with_repository()?;
+        space.write("staged.md", "Staged by the author")?;
+        space.run(&["add", "staged.md"])?;
+
+        let id = recorded_without_its_lock(&space)?;
+
+        assert!(id.is_some(), "the version is reported as failed");
+        // The index agrees with the version, and what the author staged is still staged.
+        assert_eq!(
+            space.ask(&["diff", "--cached", "--name-only"])?.trim(),
+            "staged.md"
+        );
+        assert_eq!(
+            space.ask(&["show", ":staged.md"])?.trim(),
+            "Staged by the author"
+        );
+        assert_eq!(space.ask(&["show", ":part.md"])?.trim(), "Saved bytes.");
         Ok(())
     }
 

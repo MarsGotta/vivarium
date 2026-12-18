@@ -5,9 +5,9 @@ use crate::{clipboard, shell, speech, spelling};
 use tauri::{AppHandle, State};
 use vivarium_engine::{
     BlockEdit, CommentEditState, CommentPlacement, CopyReceipt, Engine, IgnoreEdit, IgnoredWords,
-    ListenSettings, NormReport, PreferenceEdit, PreferencesView, PublishInfo, PublishReceipt,
-    SaveReceipt, SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph,
-    SpellingSettings, StyleCapsView, StyleReport, UnknownNameCard,
+    ListenSettings, NormReport, NormSlip, PreferenceEdit, PreferencesView, PublishInfo,
+    PublishReceipt, SaveReceipt, SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit,
+    SpellingParagraph, SpellingSettings, StyleCapsView, StyleReport, UnknownNameCard,
 };
 
 area! {
@@ -74,10 +74,10 @@ async fn fix_norm(
     branch_id: String,
     base: String,
     placements: Option<Vec<CommentPlacement>>,
-    only: Option<usize>,
+    only: Option<NormSlip>,
 ) -> Reply<SaveReceipt> {
     blocking(&engine, move |engine| {
-        engine.fix_norm(&work_id, &branch_id, &base, placements, only)
+        engine.fix_norm(&work_id, &branch_id, &base, placements, only.as_ref())
     })
     .await
 }

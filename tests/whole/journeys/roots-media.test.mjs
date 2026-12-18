@@ -6,12 +6,13 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { chooseFromRootMenu } from '../support/root-actions.mjs';
 import { NORA, inRoots, openRoot } from '../support/roots.mjs';
-import { captionTile, chooseFiles, dialogWords, dragTile, dropFiles, fileOf, pressWords, tiles } from '../support/root-media.mjs';
+import { captionTile, chooseFiles, dialogWords, dragTile, dropFiles, fileOf, inRootsPrepared, pressWords, tiles } from '../support/root-media.mjs';
+import { readFileSync as readFile, writeFileSync } from 'node:fs';
 import { git, snapshot } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
 // A 3 by 2 PNG: small, and still a picture a window can load.
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAEklEQVR4nGP8z8DwnwEJMGIlABM9Af8wP1iFAAAAAElFTkSuQmCC', 'base64');
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAFElEQVR4nGO0qYj6zwAFTDAGiAYAL2oCEWYy1KoAAAAASUVORK5CYII=', 'base64');
 const picture = (name) => fileOf(name, 'image/png', PNG);
 const sound = (name) => fileOf(name, 'audio/wav', wav());
 const film = (name) => fileOf(name, 'video/mp4', Buffer.from('not really a film'));
@@ -170,7 +171,7 @@ test('roots-media-8 · the delete dialog says the files stay, and deleting a roo
   assert.deepEqual(files(space), ['retrato.png'], 'the folder with the picture stays');
 }));
 
-test('roots-media-9 · the lateral and the map show the picture, and a root without one looks as it did', () => inRoots(async (browser) => {
+test('roots-media-9 · the lateral and the map show the picture, and a root without one looks as it did', () => inRoots(async (browser, space) => {
   await open(browser);
   await dropFiles(browser, 'vv-root-picture .pic', [picture('retrato.png')]);
   await eventually(() => avatar(browser), (shown) => shown.loaded === true, { message: 'the picture' });
@@ -183,6 +184,109 @@ test('roots-media-9 · the lateral and the map show the picture, and a root with
   assert.equal(nora.round, '50%');
   const iris = rows.find((row) => row.name.startsWith('Iris Calloway'));
   assert.deepEqual([iris.picture, iris.icon], [false, true], 'a root without a picture keeps its icon');
+  // The lists and the map ask for a small copy: the engine makes it once and keeps it under .vivarium/cache, never beside her files.
+  const asked = await browser.execute(() => document.querySelector('nav .root-row img')?.getAttribute('src') ?? '');
+  assert.match(asked, /\?thumb=64$/, 'the lateral asks for a thumbnail');
+  const cache = path.join(space, 'tidewater/.vivarium/cache/thumbs');
+  const alreadyThere = existsSync(path.join(space, '.vivarium/cache/thumbs')) ? readdirSync(path.join(space, '.vivarium/cache/thumbs')) : [];
+  assert.ok(alreadyThere.length > 0 && alreadyThere.every((name) => /^[0-9a-f]{64}-(64|256)-v2\.png$/.test(name)), `a thumbnail is kept in the space's cache: ${alreadyThere.join(',')}`);
+  assert.equal(existsSync(cache), false, 'nothing is cached inside the work');
+  assert.deepEqual(files(space), ['retrato.png'], 'nothing is added beside her files');
   await page(browser, 'click', 'Ver en el mapa');
   await eventually(() => browser.execute(() => Boolean(document.querySelector('.vv-node .node-picture.pictured img'))), Boolean, { message: 'the picture inside the node' });
+}));
+
+test('roots-media-11 · a relationship\'s header shows the pictures of the two people it joins, and keeps their initials where one has none', () => inRoots(async (browser) => {
+  await open(browser);
+  await dropFiles(browser, 'vv-root-picture .pic', [picture('nora.png')]);
+  await eventually(() => avatar(browser), (shown) => shown.loaded === true, { message: 'the first picture' });
+  await openRoot(browser, 'Nora e Iris');
+  const faces = await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-root-relation-head a.person')].map((person) => ({
+    name: person.querySelector('.name').textContent.trim(),
+    picture: Boolean(person.querySelector('vv-media-image.pictured img')),
+    initials: person.querySelector('.vv-ini')?.textContent.trim() ?? '',
+    src: person.querySelector('img')?.getAttribute('src') ?? '',
+  }))), (list) => list.length === 2 && list.some((person) => person.picture), { message: 'the people of the relationship' });
+  const nora = faces.find((person) => person.name.startsWith('Nora'));
+  const iris = faces.find((person) => person.name.startsWith('Iris'));
+  assert.equal(nora.picture, true);
+  assert.match(nora.src, /\?thumb=128$/);
+  assert.deepEqual([iris.picture, iris.initials], [false, 'IC'], 'a person with no picture keeps the initials');
+}));
+
+test('roots-media-12 · two quick moves of the gallery give no false conflict, and the gallery keeps its order', () => inRoots(async (browser, space) => {
+  await open(browser);
+  await dropFiles(browser, 'main.root-paper', [picture('uno.png'), picture('dos.png'), picture('tres.png')]);
+  await eventually(() => tiles(browser), (list) => list.length === 3, { message: 'three tiles' });
+  // Alt and an arrow twice in a row, as a held key repeats: the second finds a write in flight and waits for the places to settle.
+  await browser.execute(() => {
+    const open = document.querySelectorAll('vv-root-gallery .tile-open')[0];
+    for (let press = 0; press < 2; press += 1) open.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true, cancelable: true }));
+  });
+  await eventually(() => tiles(browser), (list) => list[1].file.endsWith('uno.png'), { message: 'one move' });
+  assert.equal(await browser.execute(() => document.querySelector('.media-notice')?.textContent ?? ''), '', 'no notice of a change outside');
+  assert.ok(header(space).indexOf('dos.png') < header(space).indexOf('uno.png'));
+}));
+
+test('roots-media-13 · a root opened while a media write runs is not overwritten by the late answer, and nothing of it is written', () => inRoots(async (browser, space) => {
+  await open(browser);
+  const iris = readFile(path.join(space, 'tidewater/roots/characters/iris-calloway.md'), 'utf8');
+  await dropFiles(browser, 'vv-root-picture .pic', [picture('retrato.png')]);
+  await page(browser, 'click', 'Iris Calloway', 'navigator');
+  await eventually(() => page(browser, 'editor'), (value) => value.title === 'Iris Calloway', { message: 'Iris to open' });
+  await new Promise((done) => setTimeout(done, 1500));
+  assert.equal(await browser.execute(() => document.querySelector('vv-root-head h1, vv-root-head vv-editable-title')?.textContent.trim().length > 0), true);
+  assert.equal((await page(browser, 'editor')).title, 'Iris Calloway', 'the page still shows the root that is open');
+  assert.equal(readFile(path.join(space, 'tidewater/roots/characters/iris-calloway.md'), 'utf8'), iris, 'her file was not written');
+}));
+
+test('roots-media-14 · a renamed root with no picture can still get a picture, a cover and gallery files from its page', () => inRootsPrepared((space) => {
+  const file = path.join(space, NORA);
+  writeFileSync(file, readFile(file, 'utf8').replace("title: 'Nora Vance'\n", "title: 'Nora Vance'\nx-vivarium-former-names: [Nora V.]\n"));
+}, async (browser) => {
+  await open(browser);
+  const menu = await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-root-picture #root-picture'))), Boolean, { message: 'the picture of a renamed root' });
+  assert.equal(menu, true);
+  await dropFiles(browser, 'vv-root-picture .pic', [picture('retrato.png')]);
+  await eventually(() => avatar(browser), (shown) => shown.loaded === true, { message: 'the picture' });
+}));
+
+test('roots-links-1 · two link changes in a field within the autosave window both reach the file', () => inRootsPrepared((space) => {
+  const file = path.join(space, NORA);
+  writeFileSync(file, readFile(file, 'utf8').replace("x-vivarium-role: 'Vigila el puerto'", "x-vivarium-role: '[Iris](./iris-calloway.md) y [el puerto](../places/harbour.md)'"));
+}, async (browser, space) => {
+  await open(browser);
+  const choose = async (link, root) => {
+    await eventually(() => browser.execute((link) => {
+      const buttons = document.querySelectorAll('vv-root-field-value .link-change');
+      if (!buttons[link]) return false;
+      buttons[link].click();
+      return true;
+    }, link), Boolean, { message: `the button of link ${link}` });
+    await eventually(() => browser.execute((root) => {
+      const select = document.querySelector('vv-root-field-value ki-select.link-picker');
+      if (!select) return false;
+      select.value = root;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    }, root), Boolean, { message: `the picker of link ${link}` });
+  };
+  await choose(0, 'roots/secrets/letters.md');
+  await choose(1, 'roots/characters/iris-calloway.md');
+  const text = await eventually(() => readFile(path.join(space, NORA), 'utf8'), (source) => source.includes('../secrets/letters.md'), { message: 'the saved field' });
+  assert.match(text, /\[Las cartas\]\(\.\.\/secrets\/letters\.md\) y \[Iris Calloway\]\(iris-calloway\.md\)/, 'both changes are in the file');
+  assert.ok(!text.includes('harbour.md'), 'the second link no longer names the place');
+}));
+
+test('roots-media-15 · «Recuperar» after deleting a root says so when the recovery is refused', () => inRoots(async (browser, space) => {
+  await chooseFromRootMenu(browser, 'Nora Vance', 'Eliminar…');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('dialog[open]'))), Boolean, { message: 'the question' });
+  await page(browser, 'click', 'Eliminar', 'dialog');
+  await eventually(() => !existsSync(path.join(space, NORA)), Boolean, { message: 'the file gone' });
+  // Something else takes the place before she asks to bring it back.
+  writeFileSync(path.join(space, NORA), '---\ntype: Character\ntitle: Otra\n---\n\nOtra.\n');
+  await eventually(() => page(browser, 'find', 'Recuperar'), (hits) => hits.length > 0, { message: 'the notice with «Recuperar»' });
+  await page(browser, 'click', 'Recuperar');
+  const said = await eventually(() => browser.execute(() => document.body.innerText.includes('No se ha recuperado')), Boolean, { message: 'the refusal said' });
+  assert.equal(said, true);
 }));

@@ -14,7 +14,7 @@ import { makeSpace, removeSpace } from '../support/space.mjs';
 import { eventually, openWork, page } from '../support/ui.mjs';
 
 // A 3 by 2 PNG: small, and still a picture a window can load.
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAEklEQVR4nGP8z8DwnwEJMGIlABM9Af8wP1iFAAAAAElFTkSuQmCC', 'base64');
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAFElEQVR4nGO0qYj6zwAFTDAGiAYAL2oCEWYy1KoAAAAASUVORK5CYII=', 'base64');
 const NORA = `${ROOTS}/characters/nora-vance.md`;
 const FOLDER = `${ROOTS}/characters/nora-vance.assets`;
 const HEAD = '---\ntype: Character\ntitle: \'Nora Vance\'\nx-vivarium-picture: nora-vance.assets/retrato.png\nx-vivarium-cover: nora-vance.assets/portada.png\n';
@@ -71,6 +71,19 @@ function measureStates() {
     row: thumb(find('nav .root-row .row-picture.pictured', '[data-part="row-picture"]')),
     node: thumb(find('.vv-node button.centre .node-picture.pictured', '[data-part="node-picture"]')),
     card: thumb(find('.mention-picture', '[data-part="card-picture"]')),
+  };
+}
+
+/** The faces of the two people a relationship joins: a picture where there is one, the initials where there is not. */
+function measureFaces() {
+  const board = !document.querySelector('vv-root-pane');
+  const own = (element) => (element ? getComputedStyle(element) : null);
+  const box = (element) => element?.getBoundingClientRect();
+  const face = document.querySelector(board ? '[data-part="face"]' : 'vv-root-relation-head .face.pictured');
+  const initials = document.querySelector(board ? '[data-part="initials"]' : 'vv-root-relation-head .vv-ini');
+  return {
+    face: [box(face)?.width, box(face)?.height, own(face)?.borderRadius, own(face)?.boxShadow].join('|'),
+    initials: [box(initials)?.width, box(initials)?.height, own(initials)?.borderRadius, own(initials)?.fontSize].join('|'),
   };
 }
 
@@ -135,6 +148,21 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await page(browser, 'click', 'Ver en el mapa');
         await eventually(() => browser.execute(() => Boolean(document.querySelector('.vv-node button.centre .node-picture img'))), Boolean, { message: 'the node with the picture' });
         compare(await browser.execute(measureStates), drawn, 'The picture on the map', ['node']);
+      });
+    } finally {
+      await renderer.close();
+    }
+  });
+
+  test(`roots-media-11 · the faces in the header of a relationship match the drawing in ${appearance}`, async () => {
+    const renderer = await artboardRenderer();
+    try {
+      const board = await renderer.render(`${prefix}RelacionImagenes`);
+      const drawn = await board.page.evaluate(measureFaces);
+      await inNoraPage(appearance, async (browser) => {
+        await openRoot(browser, 'Nora e Iris');
+        await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-root-relation-head .face.pictured img'))), Boolean, { message: 'the face of the first person' });
+        compare(await browser.execute(measureFaces), drawn, 'The faces of a relationship');
       });
     } finally {
       await renderer.close();

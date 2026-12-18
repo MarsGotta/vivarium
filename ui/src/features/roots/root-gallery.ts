@@ -112,7 +112,7 @@ export class RootGallery {
   protected dropOn(event: DragEvent, at: number): void {
     const from = this.from();
     const target = this.target();
-    if (from === null || !target) return;
+    if (from === null || !target || this.roots.mediaPending() > 0) return;
     event.preventDefault();
     event.stopPropagation();
     this.end();
@@ -122,7 +122,7 @@ export class RootGallery {
 
   /** Alt and an arrow move the tile that has the focus one place, for whoever does not drag. */
   protected key(event: KeyboardEvent, at: number): void {
-    if (!event.altKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    if (this.roots.mediaPending() > 0 || !event.altKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     const to = at + (event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1);
     if (to >= 0 && to < this.items().length) void this.roots.editMedia({ kind: 'moveMedia', from: at, to });

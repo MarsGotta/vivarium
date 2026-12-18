@@ -124,6 +124,7 @@ import type {
   RelationScenes,
   RootMentions,
   NormReport,
+  NormSlip,
   OutsideChange,
   PlannedReceipt,
   PointOfView,
@@ -134,6 +135,7 @@ import type {
   StorySetups,
   SceneReceipt,
   PublishInfo,
+  PartCoverReceipt,
   PublishReceipt,
   Resume,
   DiscussionRequest,
@@ -221,6 +223,16 @@ async function importMedia(workId: string | null, owner: string, name: string, b
   }
 }
 
+/** Hands the engine the bytes of a picture for a part's header: copied in beside the part, in its folder of pictures. Resolves with its path relative to the part. */
+async function importPartCover(workId: string, partId: string, name: string, bytes: Uint8Array): Promise<string> {
+  const headers = { 'x-vivarium-work': encodeURIComponent(workId), 'x-vivarium-owner': encodeURIComponent(partId), 'x-vivarium-name': encodeURIComponent(name) };
+  try {
+    return await invoke<string>('import_part_cover', bytes, { headers });
+  } catch (raw) {
+    throw toEngineError(raw);
+  }
+}
+
 // Keep Stop, Pause and Speak in order even when their IPC replies are asynchronous.
 let speechQueue = Promise.resolve();
 
@@ -232,6 +244,9 @@ function speechControl(control: SpeechControl): Promise<void> {
 
 export const client = {
   importMedia,
+  importPartCover,
+  setPartCover: (workId: string, branchId: string, path: string | null, base: string) => call<PartCoverReceipt>('set_part_cover', { workId, branchId, path, base }),
+  describePartCover: (workId: string, branchId: string, alt: string, base: string) => call<PartCoverReceipt>('describe_part_cover', { workId, branchId, alt, base }),
   draftState: (workId: string, branchId: string) => call<DraftState>('draft_state', { workId, branchId }),
   draftDirection: (workId: string, branchId: string) => call<string>('draft_direction', { workId, branchId }),
   draftAction: (workId: string, branchId: string, action: DraftAction) =>
@@ -480,7 +495,7 @@ export const client = {
   // The norm check reads the branch as saved; the fix splices only the slips over the bytes it read.
   checkNorm: (workId: string, branchId: string) => call<NormReport>('check_norm', { workId, branchId }),
   // With `only`, the position of one slip in the check's list, the fix is that slip alone.
-  fixNorm: (workId: string, branchId: string, base: string, fix: { placements: CommentPlacement[]; only: number | null }) =>
+  fixNorm: (workId: string, branchId: string, base: string, fix: { placements: CommentPlacement[]; only: NormSlip | null }) =>
     call<SaveReceipt>('fix_norm', { workId, branchId, base, placements: fix.placements, only: fix.only }),
   addOptions: (workId: string, aroundId: string | null) => call<AddOption[]>('add_options', { workId, aroundId }),
   // Without a parent the branch goes at the top of the work.

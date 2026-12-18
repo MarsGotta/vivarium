@@ -45,10 +45,19 @@
 }
 
 .deleted-name {
-  display: block;
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.deleted-head-part {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.deleted-tail-part {
+  flex: none;
 }
 
 .deleted-restore {
