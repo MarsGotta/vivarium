@@ -437,6 +437,35 @@
    ]
   }
  ],
+ "outline": {
+   "name": "Índice",
+   "help": "Índice (Outline) · La obra de un vistazo, en orden de lectura. En otras especies se llama Escaleta o Temario.",
+   "stations": "seccion",
+   "unit": "texto",
+   "axis": "readingOrder",
+   "axisHint": "en orden de lectura",
+   "lines": "Personajes y lugares",
+   "lineTypes": ["Character", "Place"],
+   "states": ["escrito", "borrador", "por escribir"],
+   "rules": ["cómo leerlo", "cómo se lee"]
+ },
+ "views": {
+  "decided": ["decidido", "decidida", "decididos", "decididas"],
+  "proposed": ["propuesta", "propuesto", "propuestas", "propuestos"],
+  "keptForEnd": ["se guarda para el final", "se guardan para el final"],
+  "joiners": ["es", "son"],
+  "by": ["por"],
+  "on": ["el"],
+  "of": "de",
+  "zeed": {
+   "title": ["título"],
+   "premise": ["premisa", "la obra en una frase"],
+   "question": ["pregunta"],
+   "answered": ["se contesta", "se responde"],
+   "wants": ["quiere", "quieren"],
+   "fears": ["teme", "temen", "le cuesta", "les cuesta", "le da miedo"]
+  }
+ },
  "bringIn": {
   "whereWeAre": [
    "Dónde estamos"

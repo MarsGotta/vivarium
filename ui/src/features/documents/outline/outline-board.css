@@ -1,0 +1,42 @@
+/* The Tablero, as DocEscaletaTablero draws it: its values are the board's (`.dt-*`). It takes the editor's whole pane. */
+vv-outline-board { display: block; }
+vv-outline-board .dt-main { min-height: 100%; background: var(--vv-panel); }
+vv-outline-board .dt-top { display: flex; align-items: center; gap: 10px; padding: 18px 24px 14px; background: var(--vv-paper); border-bottom: 1px solid var(--vv-line); }
+vv-outline-board .dt-title { margin: 0; font-family: var(--vv-font-prose); font-size: 22px; line-height: 28px; font-weight: 500; color: var(--vv-ink); flex: none; }
+vv-outline-board .dt-hint { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* «Vista · Texto» stands at the top right of the pane: the controls keep clear of it. */
+vv-outline-board .dt-controls { margin-left: auto; margin-right: 148px; display: flex; gap: 6px; align-items: center; flex: none; }
+vv-outline-board .dt-colour { width: 200px; }
+vv-outline-board .dt-failed { margin: 10px 24px 0; }
+vv-outline-board .dt-scroll { overflow-x: auto; overflow-y: hidden; }
+vv-outline-board .dt-board { display: flex; gap: 12px; padding: 16px 24px; align-items: flex-start; width: max-content; }
+vv-outline-board .dt-col { width: 252px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+vv-outline-board .dt-colh { display: flex; align-items: baseline; gap: 8px; padding: 0 4px 4px; }
+vv-outline-board .dt-colh b { font-size: 13px; font-weight: 600; color: var(--vv-ink); }
+vv-outline-board .dt-colh span { font-size: 11px; color: var(--vv-ink-3); font-variant-numeric: tabular-nums; }
+vv-outline-board .dt-colh .dt-n { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; background: var(--vv-sunk); color: var(--vv-ink-2); flex: none; align-self: center; }
+vv-outline-board .dt-colh .dt-n[data-st="pub"] { background: var(--vv-moss); color: var(--vv-on-accent); }
+vv-outline-board .dt-colh .dt-n[data-st="bor"] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); }
+vv-outline-board .dt-cap { font-size: 11px; font-weight: 600; color: var(--vv-ink-3); padding: 6px 4px 0; display: flex; align-items: center; gap: 6px; }
+vv-outline-board .dt-card { display: block; padding: 10px 12px; background: var(--vv-raised); border: 1px solid var(--vv-line); border-left: 3px solid var(--vv-hilo-1); border-radius: 8px; text-decoration: none; color: inherit; }
+vv-outline-board .dt-card:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 1px; }
+vv-outline-board .dt-card[data-h="0"] { border-left-color: var(--vv-line-2); }
+vv-outline-board .dt-card[data-h="2"] { border-left-color: var(--vv-hilo-2); }
+vv-outline-board .dt-card[data-h="3"] { border-left-color: var(--vv-hilo-3); }
+vv-outline-board .dt-card[data-h="4"] { border-left-color: var(--vv-hilo-4); }
+vv-outline-board .dt-card h3 { margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; display: flex; align-items: center; gap: 6px; color: var(--vv-ink); }
+vv-outline-board .dt-card h3 .vv-st { margin-left: auto; }
+vv-outline-board .dt-card p { margin: 4px 0 0; font-family: var(--vv-font-prose); font-size: 13px; line-height: 19px; color: var(--vv-ink-2); }
+vv-outline-board .dt-card .dt-who { display: flex; gap: 4px; margin-top: 8px; align-items: center; }
+vv-outline-board .dt-card .vv-ini { width: 20px; height: 20px; font-size: 9px; }
+vv-outline-board .dt-card[data-st="no"] { background: transparent; border-style: dashed; border-left-style: solid; }
+vv-outline-board .dt-card[data-cur] { box-shadow: 0 0 0 3px var(--vv-moss-tint); border-color: var(--vv-moss-line); }
+vv-outline-board .dt-card[data-drag] { transform: rotate(-1.5deg) translate(6px, -4px); box-shadow: var(--vv-shadow-pop); }
+vv-outline-board .dt-drop { height: 36px; border-radius: 8px; border: 1.5px dashed var(--vv-moss-line); background: var(--vv-moss-wash); box-sizing: border-box; }
+vv-outline-board .dt-add { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; font: inherit; font-size: 12px; color: var(--vv-ink-3); background: none; border: 0; cursor: default; text-align: left; }
+vv-outline-board .dt-add:hover { background: var(--vv-sunk); }
+vv-outline-board .dt-add ki-icon { width: 14px; height: 14px; }
+vv-outline-board .vv-pov[data-h="0"] { background: var(--vv-sunk); color: var(--vv-ink-2); }
+.dt-ask .dt-ask-text { margin: 0; font-size: 14px; line-height: 21px; color: var(--vv-ink); }
+.dt-ask .dt-ask-question { margin: 8px 0 0; }
+vv-outline-column, vv-outline-card { display: contents; }

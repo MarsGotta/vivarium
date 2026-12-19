@@ -826,3 +826,30 @@
 .vv-part-cover figcaption { margin-top: 6px; }
 /* Where a picture dropped above the text lands: the moss line along the top of the part. */
 .part.cover-over { box-shadow: inset 0 2px 0 var(--vv-moss); }
+
+/* ── Documentos de la obra (P19): los cuatro tonos de hilo y las piezas compartidas de la vista ─────────
+   Hilos: cuatro tonos para distinguir punto de vista, hilos y bloques en las vistas de la obra.
+   Nunca para estados ni para avisos: el estado va con forma (lleno, medio, vacío). */
+:root {
+  --vv-hilo-1: #3E6A4F; --vv-hilo-1-bg: #E6EEE8;
+  --vv-hilo-2: #8E621A; --vv-hilo-2-bg: #F5EAC9;
+  --vv-hilo-3: #4E6378; --vv-hilo-3-bg: #E3E8EE;
+  --vv-hilo-4: #765670; --vv-hilo-4-bg: #EEE5EC;
+}
+.vv-dark {
+  --vv-hilo-1: #88B897; --vv-hilo-1-bg: #233129;
+  --vv-hilo-2: #D6A851; --vv-hilo-2-bg: #352D1C;
+  --vv-hilo-3: #97ADC3; --vv-hilo-3-bg: #232A31;
+  --vv-hilo-4: #C29DB9; --vv-hilo-4-bg: #33282F;
+}
+.vv-pov { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px 0 5px; border-radius: 999px; font-size: 11px; font-weight: 500; background: var(--vv-hilo-1-bg); color: var(--vv-hilo-1); white-space: nowrap; }
+.vv-pov::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.vv-pov[data-h="2"] { background: var(--vv-hilo-2-bg); color: var(--vv-hilo-2); }
+.vv-pov[data-h="3"] { background: var(--vv-hilo-3-bg); color: var(--vv-hilo-3); }
+.vv-pov[data-h="4"] { background: var(--vv-hilo-4-bg); color: var(--vv-hilo-4); }
+/* Estado por forma: lleno publicado, medio borrador, vacío por escribir */
+.vv-st { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--vv-ink-3); }
+.vv-st[data-st="pub"] { background: var(--vv-ink-3); }
+.vv-st[data-st="bor"] { background: linear-gradient(90deg, var(--vv-ink-3) 50%, transparent 50%); }
+.vv-doc-h2 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--vv-ink); display: flex; align-items: center; gap: 8px; }
+.vv-doc-h2 .vv-meta { font-weight: 400; }

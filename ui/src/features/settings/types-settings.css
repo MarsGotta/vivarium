@@ -67,3 +67,8 @@ h2 {
   justify-content: flex-end;
   gap: 8px;
 }
+
+.outline-name {
+  padding-top: 12px;
+  border-top: 1px solid rgba(var(--vv-ink-rgb), 0.09);
+}

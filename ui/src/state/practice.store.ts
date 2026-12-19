@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import type { BlockEdit, PracticeGuide, SpaceDocument, SpaceDocumentView } from '../engine/bindings';
+import type { BlockEdit, GuideViewAction, PracticeGuide, SpaceDocument, SpaceDocumentView } from '../engine/bindings';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { AUTOSAVE_MS } from '../rules/autosave';
@@ -87,6 +87,40 @@ export class PracticeStore {
     await this.flush();
     if (this.dirty() && !this.failed() && !this.conflict()) await this.flush();
     return !this.dirty() || this.editor === null;
+  }
+
+  /**
+   * Changes the saved document through the engine, with what is typed saved first and the document read again after, so
+   * that the editor shows what the file holds: what accepting a paragraph the AI proposed does. False when what is typed
+   * could not be saved, and then nothing is changed.
+   */
+  async changeSaved(change: () => Promise<void>): Promise<boolean> {
+    if (!await this.settle()) return false;
+    try {
+      await change();
+    } finally {
+      if (this.open()) await this.load(this.document());
+    }
+    return true;
+  }
+
+  /**
+   * «Dar por asentado» or a tick of the list before publishing, from the guide's Vista or from Revisar: one write of the guide
+   * through the engine over `base`, the bytes the view was read from, or over what the open guide saved last. What is typed
+   * is saved first and the guide is read again after. False when nothing was written.
+   */
+  async guideAction(base: string, action: GuideViewAction): Promise<boolean> {
+    let written = false;
+    try {
+      const done = await this.changeSaved(async () => {
+        const revision = this.open() && this.document() === 'practiceGuide' ? (this.view()?.revision ?? base) : base;
+        await this.engine.guideViewAction(revision, action);
+        written = true;
+      });
+      return done && written;
+    } catch {
+      return false;
+    }
   }
 
   async create(): Promise<void> {

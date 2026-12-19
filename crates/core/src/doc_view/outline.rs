@@ -1,0 +1,355 @@
+//! The Escaleta as its views draw it (P19, DocEscaleta and DocEscaletaTablero): the work in one sentence, the outline's
+//! own reading rules, the sections whose heading names a branch of the work, the lines whose bold lead names a branch
+//! («**8 (II).** …», «**Víspera (Marta).** …»), and what the text keeps for the end. The tree says the rest; whatever is
+//! none of these is a note.
+
+use std::collections::BTreeSet;
+
+use super::forms::{self, fold, sentence_end};
+use super::{Shape, ViewBlock, ViewWords};
+use crate::document::Document;
+use crate::inline::Run;
+use crate::mentions::MentionNames;
+use crate::outline::{OutlineNode, outline_links};
+use crate::rich::Node;
+
+/// What the Escaleta's views read in its text.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OutlineText {
+    /// The work in one sentence: the first plain paragraph before any section.
+    pub premise: Option<OutlinePremise>,
+    /// The outline's own reading rules, under their heading.
+    pub rules: Option<OutlineRules>,
+    /// For each block, the branch whose section it stands in: the branch its heading names.
+    pub section_of: Vec<Option<usize>>,
+    /// The lines whose bold lead names a branch, in the order of the text.
+    pub lines: Vec<BranchLine>,
+    /// What the text keeps for the end, sentence by sentence.
+    pub kept: Vec<KeptLine>,
+    /// The blocks that are none of these, by index, in order.
+    pub notes: Vec<usize>,
+}
+
+/// The work in one sentence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutlinePremise {
+    /// The paragraph it comes from.
+    pub index: usize,
+    /// Its first sentence, with its marks.
+    pub runs: Vec<Run>,
+}
+
+/// The outline's reading rules.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutlineRules {
+    /// The heading they stand under.
+    pub heading: usize,
+    /// The heading's words.
+    pub title: String,
+    /// One per list item or paragraph under it.
+    pub items: Vec<OutlineRule>,
+}
+
+/// One reading rule: its lead in bold, when it has one, and what follows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutlineRule {
+    /// The block it is in: a paragraph, or the list that holds it.
+    pub index: usize,
+    /// Its name in bold.
+    pub lead: Option<String>,
+    /// What follows the name.
+    pub body: Vec<Run>,
+}
+
+/// A paragraph or a list item whose bold lead names a branch: the branch's line in the views.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BranchLine {
+    /// The block it is in: a paragraph, or the list that holds it.
+    pub index: usize,
+    /// The branch the lead names, by its place in `nodes`.
+    pub target: usize,
+    /// The lead, as written.
+    pub lead: String,
+    /// The first sentence after the lead.
+    pub body: Vec<Run>,
+    /// The roots the lead names, in order.
+    pub lead_roots: Vec<String>,
+    /// The roots the first sentence names, in order.
+    pub roots: Vec<String>,
+}
+
+/// A sentence that keeps something for the end.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptLine {
+    /// The block it is in.
+    pub index: usize,
+    /// What is kept.
+    pub text: String,
+    /// The roots it names.
+    pub roots: Vec<String>,
+}
+
+/// A paragraph of the text as the outline reads it: a whole paragraph block, or the first paragraph of a list item.
+struct Piece {
+    index: usize,
+    lead: Option<String>,
+    body: Vec<Run>,
+}
+
+/// Reads the Escaleta's text against the work's tree: `nodes` are the branches as the outline's reader knows them, and
+/// `rules` the words the heading of the reading rules opens with («Cómo leerla»).
+#[must_use]
+pub fn outline_text(
+    document: &Document,
+    blocks: &[ViewBlock],
+    words: &ViewWords,
+    names: &MentionNames,
+    nodes: &[OutlineNode],
+    rules: &[String],
+) -> OutlineText {
+    let section_of = sections(blocks, nodes);
+    let mut used = BTreeSet::new();
+    let rules = rules_of(document, blocks, words, rules, &mut used);
+    let premise = premise(blocks).inspect(|premise| {
+        used.insert(premise.index);
+    });
+    let mut lines = Vec::new();
+    let mut kept = Vec::new();
+    for (index, block) in blocks.iter().enumerate() {
+        let pieces = pieces(document, block, words);
+        let mut named = 0;
+        for piece in &pieces {
+            if let Some(line) = line_of(piece, section_of[index], names, nodes) {
+                lines.push(line);
+                named += 1;
+            }
+            kept.extend(kept_of(piece, words, names));
+        }
+        if !pieces.is_empty() && named == pieces.len() {
+            used.insert(index);
+        }
+    }
+    OutlineText {
+        premise,
+        rules,
+        section_of,
+        lines,
+        kept,
+        notes: super::notes_of(blocks, &used),
+    }
+}
+
+/// The branch each block's section stands for: a heading that names a branch opens its section, and the next heading
+/// of the same level or above closes it.
+fn sections(blocks: &[ViewBlock], nodes: &[OutlineNode]) -> Vec<Option<usize>> {
+    let mut current: Option<(u8, usize)> = None;
+    blocks
+        .iter()
+        .map(|block| {
+            if let Shape::Heading(level) = block.shape {
+                if current.is_some_and(|(open, _)| level <= open) {
+                    current = None;
+                }
+                if let Some(target) = named_at_start(&block.text, nodes) {
+                    current = Some((level, target));
+                }
+            }
+            current.map(|(_, target)| target)
+        })
+        .collect()
+}
+
+/// The branch a text names at its very start.
+fn named_at_start(text: &str, nodes: &[OutlineNode]) -> Option<usize> {
+    outline_links(text, nodes)
+        .first()
+        .filter(|link| link.start == 0)
+        .map(|link| link.target)
+}
+
+/// The paragraphs a block holds for the outline: itself, or the first paragraph of each item of a list.
+fn pieces(document: &Document, block: &ViewBlock, words: &ViewWords) -> Vec<Piece> {
+    match block.shape {
+        Shape::Paragraph => vec![Piece {
+            index: block.index,
+            lead: block.lead.clone(),
+            body: block.body.clone(),
+        }],
+        Shape::Other => list_items(document, block.index)
+            .into_iter()
+            .map(|runs| {
+                let (lead, body) = match forms::split_lead(&runs) {
+                    Some((lead, body)) => (forms::read_lead(&lead, words).0, body),
+                    None => (None, runs),
+                };
+                Piece {
+                    index: block.index,
+                    lead,
+                    body,
+                }
+            })
+            .collect(),
+        Shape::Heading(_) => Vec::new(),
+    }
+}
+
+/// The runs of the first paragraph of each item, when the block is a list.
+fn list_items(document: &Document, index: usize) -> Vec<Vec<Run>> {
+    let Some(Node::List(list)) = document
+        .blocks()
+        .get(index)
+        .and_then(|block| document.rich_of(block))
+    else {
+        return Vec::new();
+    };
+    list.items
+        .iter()
+        .filter_map(|item| match item.content.first() {
+            Some(Node::Paragraph(text)) => Some(text.runs.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The work in one sentence: the first paragraph with no lead and no marker that stands before any section.
+fn premise(blocks: &[ViewBlock]) -> Option<OutlinePremise> {
+    for block in blocks {
+        match block.shape {
+            Shape::Heading(level) if level >= 2 => return None,
+            Shape::Paragraph
+                if block.lead.is_none()
+                    && block.mark.is_none()
+                    && !block.text.trim().is_empty() =>
+            {
+                return Some(OutlinePremise {
+                    index: block.index,
+                    runs: first_sentence(&block.body),
+                });
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The reading rules: the items under the heading that opens with one of `rules`.
+fn rules_of(
+    document: &Document,
+    blocks: &[ViewBlock],
+    words: &ViewWords,
+    rules: &[String],
+    used: &mut BTreeSet<usize>,
+) -> Option<OutlineRules> {
+    let folded: Vec<String> = rules.iter().map(|rule| fold(rule)).collect();
+    let (heading, level) = blocks.iter().find_map(|block| match block.shape {
+        Shape::Heading(level)
+            if folded
+                .iter()
+                .any(|rule| !rule.is_empty() && fold(&block.text).starts_with(rule.as_str())) =>
+        {
+            Some((block.index, level))
+        }
+        _ => None,
+    })?;
+    let mut items = Vec::new();
+    used.insert(heading);
+    for block in &blocks[heading + 1..] {
+        if matches!(block.shape, Shape::Heading(next) if next <= level) {
+            break;
+        }
+        let pieces = pieces(document, block, words);
+        if pieces.is_empty() {
+            continue;
+        }
+        used.insert(block.index);
+        items.extend(pieces.into_iter().map(|piece| OutlineRule {
+            index: piece.index,
+            lead: piece.lead,
+            body: piece.body,
+        }));
+    }
+    Some(OutlineRules {
+        heading,
+        title: blocks[heading].text.clone(),
+        items,
+    })
+}
+
+/// The line a piece gives the branch its lead names: by a number («8 (II)», «Capítulo 4»), by a title, or, for a
+/// branch its type does not number («Víspera»), by its type's noun inside the section's branch.
+fn line_of(
+    piece: &Piece,
+    section: Option<usize>,
+    names: &MentionNames,
+    nodes: &[OutlineNode],
+) -> Option<BranchLine> {
+    let lead = piece.lead.as_deref()?;
+    let target = named_at_start(lead, nodes).or_else(|| unnumbered(lead, section?, nodes))?;
+    let body = first_sentence(&piece.body);
+    let text: String = body.iter().map(|run| run.text.as_str()).collect();
+    Some(BranchLine {
+        index: piece.index,
+        target,
+        lead: lead.to_owned(),
+        roots: forms::mentions(&text, names),
+        lead_roots: forms::mentions(lead, names),
+        body,
+    })
+}
+
+/// The one branch inside `section` whose type does not number it and whose noun the lead opens with.
+fn unnumbered(lead: &str, section: usize, nodes: &[OutlineNode]) -> Option<usize> {
+    let first = fold(lead.split(|c: char| !c.is_alphanumeric()).next()?);
+    let found: Vec<usize> = (0..nodes.len())
+        .filter(|&index| {
+            let node = &nodes[index];
+            node.number.is_none()
+                && !node.noun.is_empty()
+                && fold(&node.noun) == first
+                && inside(nodes, index, section)
+        })
+        .collect();
+    match found.as_slice() {
+        [only] => Some(*only),
+        _ => None,
+    }
+}
+
+/// Whether `index` sits inside `ancestor`.
+fn inside(nodes: &[OutlineNode], index: usize, ancestor: usize) -> bool {
+    let mut at = nodes[index].parent;
+    while let Some(parent) = at {
+        if parent == ancestor {
+            return true;
+        }
+        at = nodes[parent].parent;
+    }
+    false
+}
+
+/// What a piece keeps for the end, with the roots it names.
+fn kept_of(piece: &Piece, words: &ViewWords, names: &MentionNames) -> Option<KeptLine> {
+    let body: String = piece.body.iter().map(|run| run.text.as_str()).collect();
+    let text = forms::kept(piece.lead.as_deref(), &body, words)?;
+    Some(KeptLine {
+        index: piece.index,
+        roots: forms::mentions(&text, names),
+        text,
+    })
+}
+
+/// The runs up to the end of their first sentence.
+fn first_sentence(runs: &[Run]) -> Vec<Run> {
+    let text: String = runs.iter().map(|run| run.text.as_str()).collect();
+    let end = sentence_end(&text, 0);
+    let mut kept = forms::cut(runs, &(end..text.len()));
+    if let Some(last) = kept.last_mut() {
+        let trimmed = last.text.trim_end().len();
+        last.text.truncate(trimmed);
+    }
+    kept.retain(|run| !run.text.is_empty());
+    kept
+}
+
+#[cfg(test)]
+mod tests;

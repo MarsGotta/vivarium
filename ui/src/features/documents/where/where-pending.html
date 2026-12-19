@@ -1,0 +1,16 @@
+<section [attr.aria-label]="copy.pending">
+  <div class="dw-todo">
+    @if (view().pending.decisions; as decisions) {
+      <a href="#" class="dw-item" data-pending="decisions" (click)="openDecisions($event)"><ki-icon class="ic" name="flag" aria-hidden="true" /><div><b>{{ copy.decisions }}</b><span>{{ decision(decisions) }}</span></div><span class="vv-count">{{ decisions.count }}</span></a>
+    }
+    @if (view().pending.threads; as threads) {
+      <a href="#" class="dw-item" data-pending="threads" (click)="openThread($event, threads.rootId)"><ki-icon class="ic" name="git-branch" aria-hidden="true" /><div><b>{{ copy.threads }}</b><span>{{ thread(threads) }}</span></div><span class="vv-count">{{ threads.count }}</span></a>
+    }
+    @if (practice(); as practice) {
+      <a href="#" class="dw-item" data-pending="practice" (click)="openPractice($event)"><ki-icon class="ic" name="target" aria-hidden="true" /><div><b>{{ copy.practice }}</b><span>{{ practice }}</span></div></a>
+    }
+  </div>
+  @if (view().note; as note) {
+    <p class="dw-note">«{{ note.text | markdownLine }}» <span class="vv-meta note-when">{{ noteWhen(note) }}</span></p>
+  }
+</section>

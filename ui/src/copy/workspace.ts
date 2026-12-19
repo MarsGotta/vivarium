@@ -242,14 +242,14 @@ export const workspaceCopy = {
   },
   // The page of a document of the work, as PropDocumento draws it: where it belongs, what it is and who reads it.
   documentPage: {
-    eyebrow: { zeed: 'La obra · Semilla', tone: 'La obra · Tono', outline: 'Ramas · Escaleta', whereWeAre: 'Cuaderno · Dónde estamos' },
+    eyebrow: { zeed: 'La obra · Semilla', tone: 'La obra · Tono', outline: 'Ramas · {name}', whereWeAre: 'Cuaderno · Dónde estamos' },
     help: {
       zeed: 'Semilla (Zeed) · La idea de la que nace la obra: premisa, problema central y qué historia se quiere contar.',
       tone: 'Tono · Cómo suena la obra: el registro, el ritmo y lo que nunca dirías.',
-      outline: 'Escaleta · El plan de la obra, rama a rama, en el orden en que se lee.',
+      outline: '{name} · El plan de la obra, rama a rama, en el orden en que se lee.',
       whereWeAre: 'Dónde estamos · Lo primero que lees al volver: dónde lo dejaste y qué sigue.',
     },
-    helpLabel: { zeed: 'Qué es la Semilla', tone: 'Qué es el Tono', outline: 'Qué es la Escaleta', whereWeAre: 'Qué es Dónde estamos' },
+    helpLabel: { zeed: 'Qué es la Semilla', tone: 'Qué es el Tono', outline: 'Qué es «{name}»', whereWeAre: 'Qué es Dónde estamos' },
     updated: 'Actualizada el {date}',
     reader: {
       zeed: 'la lee la IA antes de proponer nada',

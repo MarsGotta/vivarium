@@ -1,0 +1,22 @@
+/* «Preparar para la vista»: one quiet line, and the proposals below it, one card each. */
+:host {
+  display: block;
+}
+
+.prepare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  margin-block: var(--vv-s4);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vv-s1) var(--vv-s2);
+}
+
+.note {
+  margin: 0;
+}

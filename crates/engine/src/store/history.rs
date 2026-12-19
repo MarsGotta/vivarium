@@ -121,6 +121,23 @@ pub(crate) fn last_saved(root: &Path, file: &Path) -> Option<Saved> {
     })
 }
 
+/// When the newest finished cycle close that saved something under `folder` was made (its committer date), in
+/// seconds since 1970. None when the space is no git repository or no close saved anything there.
+pub(crate) fn last_close(root: &Path, folder: &str) -> Option<u32> {
+    let listing = Git::new(root).read(
+        &["log", "--no-show-signature", "--format=%ct%x00%s"],
+        &[folder],
+    )?;
+    String::from_utf8_lossy(&listing).lines().find_map(|line| {
+        let (committed, subject) = line.split_once('\0')?;
+        if subject.starts_with(CLOSE_VERSION) {
+            committed.parse().ok()
+        } else {
+            None
+        }
+    })
+}
+
 /// A file a version removed from the space, and the version that removed it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Removed {

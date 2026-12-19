@@ -113,6 +113,24 @@ pub(crate) enum Action<'a> {
         decision_id: &'a str,
         draft_id: &'a str,
     },
+    /// The author accepted a paragraph the AI proposed for a document: only that block changed.
+    AcceptParagraph {
+        proposal_id: &'a str,
+        block: u32,
+        before: &'a str,
+        proposed: &'a str,
+        proposed_by: CommentAuthor,
+        decided_by: CommentAuthor,
+    },
+    /// The author set aside a paragraph the AI proposed for a document. The document was not touched.
+    RejectParagraph {
+        proposal_id: &'a str,
+        block: u32,
+        before: &'a str,
+        proposed: &'a str,
+        proposed_by: CommentAuthor,
+        decided_by: CommentAuthor,
+    },
     AcceptDraft {
         decision_id: &'a str,
         draft_id: &'a str,

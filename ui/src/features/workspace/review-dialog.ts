@@ -1,13 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import { KiButton, KiCheckbox, KiCheckboxGroup, KiDialog } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { BranchView, ReviewLens } from '../../engine/bindings';
+import { Engine } from '../../engine/engine.service';
 import { ReviewStore } from '../../state/review.store';
+import { GuideChecklist } from '../documents';
 
+/**
+ * Revisar: the lenses of the review, and under them, when the practice guide has one, «Antes de publicar, mírate esto», the
+ * guide's own list (DocGuia: «sale en Revisar»). A tick there is a tick in the guide's text.
+ */
 @Component({
   selector: 'vv-review-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiCheckbox, KiCheckboxGroup, KiDialog],
+  imports: [KiButton, KiCheckbox, KiCheckboxGroup, KiDialog, GuideChecklist],
   templateUrl: './review-dialog.html',
   styleUrl: './review-dialog.css',
 })
@@ -25,6 +31,24 @@ export class ReviewDialog {
     article: agree(this.article, this.branch().level.gender),
     branch: this.branch().reference,
   }));
+
+  protected readonly guideCopy = es.guideView;
+  private readonly engine = inject(Engine);
+  private readonly read = signal(0);
+  /** The practice guide's list before publishing, when the space has a guide that writes one. */
+  protected readonly guide = resource({
+    params: () => ({ read: this.read() }),
+    loader: async () => {
+      const data = await this.engine.guideView();
+      const list = data.view.kind === 'guide' ? data.view.guide.checklist : null;
+      return list ? { list, revision: data.revision } : null;
+    },
+  });
+  protected readonly checklist = computed(() => (this.guide.hasValue() ? this.guide.value() : null));
+
+  protected reread(): void {
+    this.read.update((value) => value + 1);
+  }
 
   protected toggle(id: string): void {
     this.flipped.update((flipped) => flipped.includes(id) ? flipped.filter((item) => item !== id) : [...flipped, id]);

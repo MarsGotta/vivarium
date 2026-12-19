@@ -18,6 +18,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { OutlineStructureView } from '../outline';
+import { DocumentPlace, viewDrawsHead } from '../documents';
+import { OutlineViewsStore } from '../../state/outline-views.store';
+import { type DocumentMode, DocumentViewsStore, modeKey } from '../../state/document-views.store';
 import type { BranchStatus, Preparation } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { es, fill } from '../../copy/es';
@@ -79,7 +82,7 @@ function finished(status: BranchStatus | null | undefined): boolean {
   selector: 'vv-editor-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MentionController, OutlineLinks],
-  imports: [EditableTitle, DocumentEyebrow, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorActions, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PartMeta, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint, CoverDrop, PartCover],
+  imports: [EditableTitle, DocumentEyebrow, CommentBox, DraftLimit, AppliedNotice, DraftNotice, EditorActions, EditorTop, Drafting, EmptyBranch, EmptyTree, SelectionBar, ListenPlayer, MentionOverlay, LockNotice, PartMeta, PrepareBar, ScenePopover, ResumeSection, SpellingMenu, Toast, VersionReader, OutlineStructureView, OutlineHint, CoverDrop, PartCover, DocumentPlace],
   templateUrl: './editor-pane.html',
   styleUrl: './editor-pane.css',
   host: {
@@ -93,9 +96,11 @@ export class EditorPane {
   readonly focusRequested = output();
   private readonly engine = inject(Engine);
   private readonly preparation = signal<{ branchId: string; context: Preparation } | null>(null);
+  /** A document of the work opens without the Preparar card (P5): it is no part to prepare. */
+  private readonly preparable = computed(() => this.documentKind() === null && !this.listening() && !this.resuming());
   protected readonly prepareContext = computed(() => {
     const current = this.preparation();
-    const shown = current?.branchId === this.view()?.id && !this.listening() && !this.resuming() && !finished(this.view()?.status);
+    const shown = current?.branchId === this.view()?.id && this.preparable() && !finished(this.view()?.status);
     return shown ? current?.context ?? null : null;
   });
 
@@ -161,7 +166,7 @@ export class EditorPane {
   private readonly offersDraft = computed(() => {
     this.store.editSerial();
     this.store.loaded();
-    if (!this.editorFree() || this.view()?.status === 'published' || this.store.locked()) return false;
+    if (!this.editorFree() || this.vista() !== null || this.view()?.status === 'published' || this.store.locked()) return false;
     return !this.drafts.active() && this.drafts.canRequest() && !this.prose?.texts().some((text) => text.trim());
   });
   protected readonly emptyBranch = computed(() => {
@@ -192,6 +197,43 @@ export class EditorPane {
     const id = this.view()?.id;
     return this.store.work()?.documents.find((document) => document.id === id)?.kind ?? null;
   });
+  private readonly documentViews = inject(DocumentViewsStore);
+  /** The key the open document's Vista or Texto is kept under, when a document of the work is open. */
+  private readonly documentKey = computed(() => {
+    const work = this.store.work();
+    const id = this.view()?.id;
+    return work && id && this.documentKind() !== null ? modeKey(work.id, id) : null;
+  });
+  /** Vista or Texto for the open document of the work (P19): Vista until the author chooses Texto, kept while the app runs. */
+  protected readonly documentMode = computed(() => {
+    const key = this.documentKey();
+    return key ? this.documentViews.mode(key) : null;
+  });
+  /** The document whose Vista stands in place of the editor, or null while the text is shown. */
+  protected readonly vista = computed(() => (this.documentMode() === 'view' && !this.reading() && !this.listening() ? this.documentKind() : null));
+  private readonly outlineViews = inject(OutlineViewsStore);
+  /** The Escaleta's Tablero takes the whole pane (DocEscaletaTablero); its Recorrido the board's wider column (DocEscaleta). */
+  protected readonly outlineLayout = computed(() => {
+    const work = this.store.work();
+    if (this.vista() !== 'outline' || !work) return null;
+    return this.outlineViews.mode(work.id);
+  });
+  /** Whether the Vista draws its own head, so that the editor's heading steps aside. */
+  protected readonly headAside = computed(() => {
+    const kind = this.vista();
+    return kind !== null && viewDrawsHead(kind);
+  });
+  /** «Vista · Texto» stands at the top right of the document while it is not read aloud or in a version. */
+  protected readonly toggleShown = computed(() => this.documentMode() !== null && !this.reading() && !this.listening() && !this.focusedMode());
+
+  protected chooseMode(mode: DocumentMode): void {
+    const key = this.documentKey();
+    if (!key) return;
+    // What was typed in Texto is saved before the Vista reads the text.
+    if (mode === 'view') void this.store.flushPending();
+    this.documentViews.choose(key, mode);
+  }
+
   /** The caption above the part while it is read aloud, which draws no actions. */
   protected readonly listeningTop = computed(() => this.showTop() && this.listening());
   /** The two actions of the page, at the far side of the title: not while it is read aloud. */
@@ -223,7 +265,7 @@ export class EditorPane {
   protected readonly generatingHere = computed(() => this.drafts.generating() === this.view()?.id);
   protected readonly visibleSelection = computed(() => {
     const point = this.selection();
-    if (!point || this.reading() || this.focusedMode()) return null;
+    if (!point || this.reading() || this.focusedMode() || this.vista() !== null) return null;
     const listen = point.listen && this.canListen();
     const ask = point.comment && this.chat.connection.connected();
     return point.comment || listen ? { ...point, listen, ask } : null;
@@ -364,7 +406,8 @@ export class EditorPane {
   protected readonly outlineOpen = computed(() => {
     const open = this.view()?.id;
     const outline = this.store.work()?.documents.find((document) => document.kind === 'outline');
-    return Boolean(open && outline?.id === open && !this.focusedMode() && !this.reading() && !this.resuming() && !this.listening());
+    // P19: in its Vista the Escaleta draws the work as its Recorrido and its Tablero; «La obra, rama a rama» stays under its Texto.
+    return Boolean(open && outline?.id === open && this.vista() === null && !this.focusedMode() && !this.reading() && !this.resuming() && !this.listening());
   });
 
   private followOutlineLinks(): void {
@@ -722,7 +765,10 @@ export class EditorPane {
   private focusOn(serial: number): void {
     if (serial <= this.focused) return;
     this.focused = serial;
-    afterNextRender(() => this.prose?.focus(), { injector: this.injector });
+    // The text under a document's Vista is not on screen: the caret waits there until the author shows it.
+    afterNextRender(() => {
+      if (this.vista() === null) this.prose?.focus();
+    }, { injector: this.injector });
   }
 }
 

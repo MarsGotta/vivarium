@@ -35,3 +35,10 @@ ki-dialog {
 ki-dialog::part(heading) {
   text-align: start;
 }
+
+/* The guide's list before publishing, under the lenses, quiet: a line above it and the guide's own rows. */
+.before {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--vv-line);
+}

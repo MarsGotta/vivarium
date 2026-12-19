@@ -2,6 +2,7 @@
   "id": "long-form-narrative",
   "name": "Narrativa larga",
   "description": "Novela y ficción por entregas",
+  "whole": "La temporada",
   "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, un personaje o una pregunta me vale.",
   "defaultForm": "serial",
   "introduction": "Un árbol es tu obra entera: sus ramas son los capítulos y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
@@ -552,6 +553,81 @@
       ]
     }
   ],
+  "outline": {
+    "name": "Escaleta",
+    "help": "Escaleta (Outline) · El recorrido de toda la obra de un vistazo. En otras especies se llama Temario o Índice.",
+    "stations": "episode",
+    "groups": "chapter",
+    "eve": "eve",
+    "eveHint": "la cuenta un secundario",
+    "unit": "part",
+    "axis": "storyDate",
+    "axisHint": "por fecha de la historia",
+    "lines": "Tramas y personajes",
+    "lineTypes": ["Thread", "Character"],
+    "states": ["publicado", "borrador", "por escribir"],
+    "rules": ["cómo leerla", "cómo se lee"],
+    "forms": {
+      "novel": {
+        "stations": "chapter",
+        "groups": null,
+        "eve": null,
+        "eveHint": null,
+        "axis": "readingOrder",
+        "axisHint": "en orden de lectura, con fecha si la tiene",
+        "states": ["escrito", "borrador", "por escribir"]
+      }
+    }
+  },
+  "views": {
+    "decided": ["decidido", "decidida", "decididos", "decididas"],
+    "proposed": ["propuesta", "propuesto", "propuestas", "propuestos"],
+    "keptForEnd": ["se guarda para el final", "se guardan para el final"],
+    "joiners": ["es", "son"],
+    "by": ["por"],
+    "on": ["el"],
+    "of": "de",
+    "zeed": {
+      "title": ["título"],
+      "premise": ["premisa", "la obra en una frase"],
+      "question": ["pregunta"],
+      "answered": ["se contesta", "se responde"],
+      "wants": ["quiere", "quieren"],
+      "fears": ["teme", "temen", "le cuesta", "les cuesta", "le da miedo"]
+    },
+    "tone": {
+      "dials": [
+        { "name": "Distancia", "low": "Dentro de la cabeza", "high": "Desde fuera" },
+        { "name": "Lo dicho y lo callado", "low": "Lo dicen", "high": "Lo callan" },
+        { "name": "Ritmo", "low": "Pausado", "high": "Rápido" },
+        { "name": "Humor", "low": "Nada", "high": "Mucho" }
+      ],
+      "example": ["ejemplo", "por ejemplo"],
+      "yes": ["sí", "si"],
+      "never": ["nunca"],
+      "checks": {
+        "dash": ["guion", "guiones", "raya de diálogo"],
+        "quotes": ["comillas rectas", "comillas inglesas"],
+        "opening": ["signo de apertura", "signos de apertura"],
+        "dots": ["tres puntos", "puntos suspensivos"],
+        "space": ["espacio doble", "espacios dobles", "dos espacios"],
+        "meanSentence": ["frases largas", "frases demasiado largas"],
+        "comparison": ["comparaciones", "demasiados «como»"],
+        "chained": ["frases encadenadas", "demasiadas «y»"]
+      }
+    },
+    "guide": {
+      "now": ["ahora", "ahora practicas"],
+      "since": ["desde"],
+      "not": ["así no"],
+      "so": ["así sí"],
+      "settled": ["asentado", "asentada"],
+      "have": ["lo que ya tienes"],
+      "before": ["antes de publicar"],
+      "from": "del",
+      "to": "al"
+    }
+  },
   "bringIn": {
     "whereWeAre": ["Dónde estamos"],
     "statusColumns": ["Estado"],

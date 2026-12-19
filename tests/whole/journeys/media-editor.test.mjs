@@ -14,6 +14,7 @@ import { makeSpace, removeSpace, snapshot, text } from '../support/space.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { spaceWith } from '../support/work-documents.mjs';
 import { eventually, openBranch, openWork, page, type, waitForLibrary } from '../support/ui.mjs';
+import { showText } from '../support/document-views.mjs';
 
 const ASSETS = 'tidewater/roots/characters/nora-vance.assets';
 const PNG = pngBase64();
@@ -183,6 +184,8 @@ test('media-9 · «/» «Imagen o archivo» in a document opens the file picker 
     await openWork(browser);
     await page(browser, 'click', 'Raíces', 'navigator');
     await page(browser, 'click', 'Tono', 'navigator');
+    // P19: the Tono opens in its Vista; this check works in its text, which «Texto» shows.
+    await showText(browser);
     await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.text?.includes('Frases cortas'), { message: 'Tono open' });
     // The window is told, as the system's panel would be, what the author chose.
     await browser.execute(() => {

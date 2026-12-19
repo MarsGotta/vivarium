@@ -4,6 +4,12 @@
       <ki-checkbox [checked]="selected().includes(lens.id)" [controlled]="true" (ki-activate)="toggle(lens.id)">{{ label(lens) }}</ki-checkbox>
     }
   </ki-checkbox-group>
+  @if (checklist(); as before) {
+    <section class="before" [attr.aria-label]="guideCopy.beforeLabel">
+      <h3 class="vv-doc-h2">{{ guideCopy.before }}</h3>
+      <vv-guide-checklist [list]="before.list" [revision]="before.revision" (changed)="reread()" />
+    </section>
+  }
   <ki-button slot="footer" variant="quaternary" size="sm" (click)="store.dialog.set(null)">{{ copy.cancel }}</ki-button>
   <ki-button slot="footer" variant="primary" size="sm" [disabled]="selected().length === 0" (click)="store.confirm(selected())">{{ copy.action }}</ki-button>
 </ki-dialog>

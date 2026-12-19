@@ -12,6 +12,7 @@ import { BLOCKS_PART, blocksOf, bottomOf, dragGripTo, handleState, hoverBlock, o
 import { PART_2 } from '../support/paths.mjs';
 import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openWork, page } from '../support/ui.mjs';
+import { showText } from '../support/document-views.mjs';
 
 const UNO = 'Uno. El muelle olía a sal y a gasóleo frío.';
 const DOS = 'Dos. La luz se rompía sobre el agua.';
@@ -215,6 +216,8 @@ test('block-handles-8 · in a document the grip\'s menu also turns a block into 
   await page(browser, 'click', 'Raíces', 'navigator');
   await sleep(400);
   await page(browser, 'click', 'Tono', 'navigator');
+  // P19: the Tono opens in its Vista; this check works in its text, which «Texto» shows.
+  await showText(browser);
   await eventually(() => order(browser), (blocks) => blocks.length === 3, { message: 'the Tono opens in the editor' });
   await hoverBlock(browser, 1);
   await openMenu(browser);

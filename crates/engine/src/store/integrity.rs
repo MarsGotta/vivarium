@@ -217,12 +217,18 @@ fn change_time(meta: &Metadata) -> (i64, i64) {
     (meta.ctime(), meta.ctime_nsec())
 }
 
+/// The lists of proposals a run's own tool keeps in `.vivarium/`, through the store, while the run goes on.
+const PROPOSAL_LISTS: [&str; 2] = ["presence.json", "paragraph-proposals.json"];
+
 fn can_write(path: &Path) -> bool {
     let Ok(metadata) = path.strip_prefix(".vivarium") else {
         return true;
     };
     metadata == Path::new("decisions.jsonl")
         || metadata == Path::new(review::MENTION_DISMISSALS)
+        || PROPOSAL_LISTS
+            .iter()
+            .any(|list| metadata == Path::new(list))
         || [
             "leaves",
             "comment-anchors",
@@ -302,6 +308,24 @@ mod tests {
         check.check(&stop)?;
         assert!(store.write(&other, b"{}", &hash(b"[]")).is_ok());
         check.check(&stop)
+    }
+
+    #[test]
+    fn prepare_view_3_a_runs_own_proposal_list_may_change_through_the_store_and_only_through_it()
+    -> io::Result<()> {
+        for list in PROPOSAL_LISTS {
+            let work = tempfile::tempdir()?;
+            let mut store = Store::default();
+            let check = store.review_integrity(Directory::open(work.path())?);
+            let stop = CancellationToken::new();
+            check.check(&stop)?;
+            let at = Path::new(".vivarium").join(list);
+            store.create_inside(&Directory::open(work.path())?, &at, b"[]", true)?;
+            check.check(&stop)?;
+            std::fs::write(work.path().join(&at), b"{}")?;
+            assert!(check.check(&stop).is_err(), "{list}");
+        }
+        Ok(())
     }
 
     #[test]

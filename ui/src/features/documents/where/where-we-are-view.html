@@ -1,0 +1,30 @@
+@if (view(); as v) {
+  <div class="dw-wrap">
+    <p class="vv-meta bar"><ki-icon class="pin" name="map-pin" aria-hidden="true" />{{ eyebrow }}<span class="last">{{ lastClose() }}</span></p>
+    <!-- The day heads the view; the document's own title, its page's h1, follows below with the text. -->
+    <h2 class="day">{{ heading() }}</h2>
+    @if (v.todayPart || v.season) {
+      <div class="dw-hero" [class.single]="!v.todayPart || !v.season">
+        <vv-where-next [part]="v.todayPart" />
+        <vv-where-season [view]="v" [heading]="seasonHeading()" [unit]="unit()" />
+      </div>
+    }
+    @if (v.plan; as plan) {
+      <vv-where-calendar [plan]="plan" [today]="v.today" [unit]="unit()" />
+    }
+    @if (halves().any) {
+      <div class="dw-grid" [class.single]="!halves().both">
+        <vv-where-since [view]="v" />
+        <vv-where-pending [view]="v" />
+      </div>
+    }
+    <vv-doc-notes [notes]="v.notes" />
+  </div>
+} @else if (data.error()) {
+  <div class="dw-wrap state" role="status">
+    <p class="vv-meta">{{ copy.failed }}</p>
+    <ki-button variant="secondary" size="sm" (click)="reload()">{{ copy.retry }}</ki-button>
+  </div>
+} @else if (data.isLoading()) {
+  <div class="dw-wrap state"><p class="vv-meta" role="status">{{ copy.loading }}</p></div>
+}

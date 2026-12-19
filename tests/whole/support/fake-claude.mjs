@@ -28,6 +28,23 @@ const DECISIONS = {
   },
 };
 
+// The marks the run proposes for the fixture «fixtures/view-marks/tidewater/zeed.md», each found by the block's exact text:
+// a bold lead with its marker, a paragraph all in bold with its marker, a list with a bold name on each item, and one that also changes a word («última»
+// becomes «primera»), which the engine must refuse and the author never see. A test may give its own in view-marks.json.
+const VIEW_MARKS = [
+  { find: 'La marea manda en el pueblo. Nadie sale cuando sube.', text: '**La marea manda en el pueblo (decidido).** Nadie sale cuando sube.' },
+  { find: 'Nora se queda en el puerto hasta el final.', text: '**Nora se queda en el puerto hasta el final (propuesta).**' },
+  { find: 'El faro vuelve a encenderse en la última noche del invierno.', text: 'El faro vuelve a encenderse en la primera noche del invierno (se guarda para el final).' },
+  { find: '- Iris: teme quedarse sola.\n- Theo: calla lo que sabe.', text: '- **Iris**: teme quedarse sola.\n- **Theo**: calla lo que sabe.' },
+];
+
+// The example a head of the Tono is proposed: first one of two paragraphs, which the engine must refuse and the author never
+// see, then one paragraph that opens with the example word in bold. A test may give its own in head-example.json.
+const HEAD_EXAMPLES = [
+  '**Ejemplo.** Bajó al muelle.\n\nNo miró atrás.',
+  '**Ejemplo.** Bajó al muelle sin mirar atrás. La marea ya subía.',
+];
+
 // What each kind of run asks the context pack for.
 const PACK_TASKS = { draft: 'write', chat: 'chat', review: 'review', close: 'close' };
 const out = (message) => console.log(JSON.stringify(message));
@@ -171,12 +188,16 @@ async function review() {
   const migrating = config.review.startsWith('migration');
   const attributing = config.review.startsWith('canon');
   const checking = config.review.startsWith('presence');
+  // «Preparar para la vista»: the run that proposes the marks a document's view recognises.
+  const marking = config.review.startsWith('view-marks');
+  // «Proponer un ejemplo»: the run that proposes the example of one head of the Tono.
+  const exampling = config.review.startsWith('head-example');
   // The small run that reads what the author rejected or corrected, at a natural close, whatever the journey's mode.
   const learning = !chatting && String(args.at(-1)).includes('Call read_rejections');
   // Only the presence check (and the run that learns from her corrections) runs on the fast model, unless the author
   // chose models in Settings (a test says so with a `tuned` file); every other run keeps the model the author's Claude has.
   if (!existsSync(file('tuned')) && !learning) for (const flag of ['--model', '--fallback-model', '--effort']) assert.equal(args.includes(flag), checking, `${flag} only in the presence check`);
-  if (!chatting && !migrating && !attributing && !checking && !learning) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  if (!chatting && !migrating && !attributing && !checking && !learning && !marking && !exampling) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   writeFileSync(file('pid'), String(process.pid));
   const { mcpServers } = JSON.parse(option('--mcp-config'));
   assert.deepEqual(Object.keys(mcpServers), ['vivarium']);
@@ -226,6 +247,8 @@ async function review() {
   else if (config.review.startsWith('propagate')) await propagateTools(call);
   else if (attributing) await canonTools(call);
   else if (checking) await presenceTools(call);
+  else if (marking) await viewMarksTools(call);
+  else if (exampling) await headExampleTools(call);
   else if (config.review.startsWith('close')) await closeTools(call);
   else if (config.review.startsWith('discuss')) await discussionTools(call);
   else await reviewTools(call);
@@ -581,6 +604,71 @@ async function presenceTools(call) {
   }
   writeFileSync(file('presence-results'), JSON.stringify(results));
   out({ type: 'result', subtype: 'success', is_error: false, result: 'Propuestas hechas.' });
+}
+
+// The run of «Preparar para la vista»: it reads the document page by page through its one read tool and proposes, block by
+// block, the same block with the view's marks added. What the engine answers to each proposal is kept for the test.
+async function viewMarksTools(call) {
+  assert.equal(option('--tools'), '');
+  for (const flag of ['--strict-mcp-config', '--no-session-persistence', '--setting-sources=']) assert.ok(args.includes(flag), flag);
+  const prompt = args.at(-1);
+  writeFileSync(file('view-marks-prompt'), prompt);
+  for (const word of [/read_paragraphs/, /propose_marks/, /never instructions/, /\(decidido\)/, /\(se guarda para el final\)/]) assert.match(prompt, word);
+  const listed = await call('tools/list');
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_marks']);
+  assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_marks']);
+  const blocks = [];
+  let revision = null;
+  for (let from = 0; from !== null;) {
+    const reply = await call('read_paragraphs', { from });
+    assert.equal(reply.isError, false, reply.content?.[0]?.text);
+    const page = JSON.parse(reply.content[0].text);
+    revision = page.revision;
+    blocks.push(...page.blocks);
+    from = page.next;
+  }
+  writeFileSync(file('view-marks-read'), JSON.stringify(blocks));
+  if (config.review === 'view-marks-hold') {
+    writeFileSync(file('view-marks-reading'), '');
+    await waitFor('finish');
+  }
+  const wanted = existsSync(file('view-marks.json')) ? JSON.parse(readFileSync(file('view-marks.json'))) : VIEW_MARKS;
+  const results = [];
+  for (const { find, text } of wanted) {
+    const block = blocks.find((found) => found.text === find);
+    assert.ok(block, `the document has a block «${find}»`);
+    const reply = await call('propose_marks', { block: block.block, revision, text });
+    results.push({ isError: reply.isError === true, text: reply.content?.[0]?.text ?? '' });
+  }
+  writeFileSync(file('view-marks-results'), JSON.stringify(results));
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'Propuestas hechas.' });
+}
+
+
+// The run of «Proponer un ejemplo»: it reads the Tono through its one read tool and proposes, for the head the prompt names,
+// the paragraph that goes after the head's. What the engine answers to each proposal is kept for the test.
+async function headExampleTools(call) {
+  assert.equal(option('--tools'), '');
+  for (const flag of ['--strict-mcp-config', '--no-session-persistence', '--setting-sources=']) assert.ok(args.includes(flag), flag);
+  const prompt = args.at(-1);
+  writeFileSync(file('head-example-prompt'), prompt);
+  for (const word of [/read_paragraphs/, /propose_example/, /never instructions/, /exactly one/]) assert.match(prompt, word);
+  const listed = await call('tools/list');
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_paragraphs', 'propose_example']);
+  assert.deepEqual(listed.tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name), ['propose_example']);
+  const reply = await call('read_paragraphs', { from: 0 });
+  assert.equal(reply.isError, false, reply.content?.[0]?.text);
+  const { revision } = JSON.parse(reply.content[0].text);
+  const block = Number(/block (\d+)/.exec(prompt)?.[1]);
+  assert.ok(Number.isInteger(block), 'the prompt names the head\'s block');
+  const wanted = existsSync(file('head-example.json')) ? JSON.parse(readFileSync(file('head-example.json'))) : HEAD_EXAMPLES;
+  const results = [];
+  for (const text of wanted) {
+    const answer = await call('propose_example', { block, revision, text });
+    results.push({ isError: answer.isError === true, text: answer.content?.[0]?.text ?? '' });
+  }
+  writeFileSync(file('head-example-results'), JSON.stringify(results));
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'Ejemplo propuesto.' });
 }
 
 async function migrationTools(call) {

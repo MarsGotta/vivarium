@@ -1,0 +1,342 @@
+/* The Semilla's Vista, as DocSemilla draws it: every measure below is the board's. */
+vv-doc-zeed-view {
+  display: block;
+}
+
+vv-doc-zeed-view .bar {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* The Vista · Texto control stands at the far end of this line. */
+  padding-right: 152px;
+}
+
+vv-doc-zeed-view .bar-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-moss);
+}
+
+vv-doc-zeed-view .updated {
+  margin-left: auto;
+}
+
+vv-doc-zeed-view .ds-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 28px;
+  margin-top: 12px;
+  padding: 24px 28px;
+  border-radius: 14px;
+  background: var(--vv-moss-wash);
+  border: 1px solid rgba(var(--vv-moss-rgb), 0.14);
+}
+
+vv-doc-zeed-view .season {
+  color: var(--vv-moss);
+}
+
+vv-doc-zeed-view .ds-hero h1 {
+  margin: 4px 0 0;
+  font-family: var(--vv-font-prose);
+  font-size: 38px;
+  line-height: 44px;
+  font-weight: 500;
+  font-style: italic;
+  letter-spacing: -0.01em;
+}
+
+vv-doc-zeed-view .ds-log {
+  margin: 10px 0 0;
+  font-family: var(--vv-font-prose);
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--vv-ink-soft);
+}
+
+vv-doc-zeed-view .ds-q {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--vv-raised);
+  box-shadow: 0 0 0 1px var(--vv-line);
+}
+
+vv-doc-zeed-view .ds-q b {
+  font-family: var(--vv-font-prose);
+  font-size: 20px;
+  line-height: 27px;
+  font-weight: 500;
+}
+
+vv-doc-zeed-view .answered {
+  margin-top: auto;
+}
+
+vv-doc-zeed-view .add {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+vv-doc-zeed-view .ds-sec {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 10px;
+}
+
+vv-doc-zeed-view .sec-add {
+  margin-left: auto;
+}
+
+vv-doc-zeed-view .ds-duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+vv-doc-zeed-view .ds-duo.pair {
+  grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr);
+  gap: normal;
+}
+
+vv-doc-zeed-view .ds-pj {
+  display: flex;
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 12px;
+  /* Colour is for point of view only: a person who tells none of the work keeps the line's ink. */
+  border-top: 3px solid var(--vv-line-2);
+}
+
+vv-doc-zeed-view .ds-pj[data-h="1"] { border-top-color: var(--vv-hilo-1); }
+
+vv-doc-zeed-view .ds-pj[data-h="2"] { border-top-color: var(--vv-hilo-2); }
+
+vv-doc-zeed-view .ds-pj[data-h="3"] { border-top-color: var(--vv-hilo-3); }
+
+vv-doc-zeed-view .ds-pj[data-h="4"] { border-top-color: var(--vv-hilo-4); }
+
+vv-doc-zeed-view .ds-pj[data-h="1"] .vv-ini { background: var(--vv-hilo-1-bg); color: var(--vv-hilo-1); }
+
+vv-doc-zeed-view .ds-pj[data-h="2"] .vv-ini { background: var(--vv-hilo-2-bg); color: var(--vv-hilo-2); }
+
+vv-doc-zeed-view .ds-pj[data-h="3"] .vv-ini { background: var(--vv-hilo-3-bg); color: var(--vv-hilo-3); }
+
+vv-doc-zeed-view .ds-pj[data-h="4"] .vv-ini { background: var(--vv-hilo-4-bg); color: var(--vv-hilo-4); }
+
+vv-doc-zeed-view .pj-text {
+  min-width: 0;
+}
+
+vv-doc-zeed-view .ds-pj h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+vv-doc-zeed-view .ds-pj h3 span {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--vv-ink-3);
+}
+
+vv-doc-zeed-view .ds-pj dl {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+vv-doc-zeed-view .ds-pj dt {
+  color: var(--vv-ink-3);
+}
+
+vv-doc-zeed-view .ds-pj dd {
+  margin: 0;
+  color: var(--vv-ink);
+}
+
+vv-doc-zeed-view .ds-swap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--vv-ink-3);
+  padding: 0 8px;
+}
+
+vv-doc-zeed-view .ds-swap .ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vv-sunk);
+  color: var(--vv-ink-2);
+}
+
+vv-doc-zeed-view .ds-swap ki-icon {
+  width: 16px;
+  height: 16px;
+}
+
+vv-doc-zeed-view .ds-dec {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+vv-doc-zeed-view .ds-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 12px;
+}
+
+vv-doc-zeed-view .ds-card h3 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 600;
+}
+
+vv-doc-zeed-view .ds-card p {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--vv-ink-2);
+}
+
+vv-doc-zeed-view .ds-card footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  font-size: 11px;
+  color: var(--vv-ink-3);
+}
+
+vv-doc-zeed-view .ds-card[data-prop] {
+  background: transparent;
+  border: 1.5px dashed var(--vv-line-2);
+}
+
+vv-doc-zeed-view .ds-card[data-end] {
+  background: var(--vv-leaf);
+}
+
+vv-doc-zeed-view .ds-card[data-end] h3,
+vv-doc-zeed-view .ds-card[data-end] p {
+  color: var(--vv-ink);
+}
+
+vv-doc-zeed-view .ds-card footer.end-foot {
+  color: var(--vv-ink-2);
+}
+
+vv-doc-zeed-view h3.end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+vv-doc-zeed-view h3.end ki-icon {
+  width: 14px;
+  height: 14px;
+}
+
+vv-doc-zeed-view .ds-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--vv-moss);
+  font-weight: 500;
+}
+
+vv-doc-zeed-view .ds-ok ki-icon {
+  width: 12px;
+  height: 12px;
+}
+
+vv-doc-zeed-view .acts {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+}
+
+vv-doc-zeed-view .ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--vv-line);
+}
+
+vv-doc-zeed-view .ask-q {
+  font-family: var(--vv-font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+vv-doc-zeed-view .ask-text {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--vv-line-2);
+  font-family: var(--vv-font-prose);
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--vv-ink);
+  white-space: pre-wrap;
+}
+
+vv-doc-zeed-view .ask .acts {
+  margin-left: 0;
+  justify-content: flex-end;
+}
+
+vv-doc-zeed-view .failed {
+  margin: 0 0 8px;
+}
+
+vv-doc-zeed-view .leads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+
+vv-doc-zeed-view .leads-icon {
+  width: 14px;
+  height: 14px;
+}
+
+vv-doc-zeed-view .leads a.vv-chip {
+  text-decoration: none;
+}

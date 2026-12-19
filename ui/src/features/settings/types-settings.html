@@ -35,6 +35,8 @@
       <vv-type-form [draft]="draft" [others]="others()" [busy]="busy()" [problem]="problem()"
         (edited)="editing.set($event)" (saved)="save()" (cancelled)="cancel()" />
     }
+    <!-- «Nombre de la escaleta» (P19, DocEscaletaEspecies): not drawn on AjustesSecciones, so it follows what the board draws. -->
+    <vv-outline-name-setting class="outline-name" [workId]="work()" />
   } @else {
     <p class="vv-meta" role="status">{{ copy.noWorks }}</p>
   }

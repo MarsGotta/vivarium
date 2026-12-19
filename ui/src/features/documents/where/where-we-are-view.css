@@ -1,0 +1,17 @@
+/* «Dónde estamos» as DocDonde draws it: every value is the board's own (its <style> and its inline styles), on the
+   canvas's tokens. State is drawn by shape (full, ring, dashed, empty), never by colour; colour marks a decision only. */
+:host { display: block; background: var(--vv-paper); color: var(--vv-ink); font-family: var(--vv-font-ui); }
+:host([hidden]) { display: none; }
+
+.dw-wrap { max-width: 1040px; margin: 0 auto; padding: 22px 32px 32px; }
+.dw-wrap.state { display: flex; align-items: center; gap: 12px; padding-bottom: 22px; }
+.dw-wrap.state p { margin: 0; }
+
+.bar { margin: 0; display: flex; align-items: center; gap: 6px; }
+.bar .pin { width: 14px; height: 14px; color: var(--vv-moss); }
+.bar .last { margin-left: auto; }
+.day { margin: 2px 0 0; font-family: var(--vv-font-prose); font-size: 30px; line-height: 38px; font-weight: 500; }
+
+.dw-hero { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; margin-top: 14px; }
+.dw-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.dw-hero.single, .dw-grid.single { grid-template-columns: minmax(0, 1fr); }

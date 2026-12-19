@@ -251,7 +251,7 @@ fn newest_dated(body: &str, months: &[String]) -> Option<String> {
 }
 
 /// The month and day the bold lead of a line names, «**A 9 de diciembre.**» as (12, 9).
-fn lead_day(line: &str, months: &[String]) -> Option<(u32, u32)> {
+pub(crate) fn lead_day(line: &str, months: &[String]) -> Option<(u32, u32)> {
     let lead = line.strip_prefix("**")?.split("**").next()?.to_lowercase();
     let words: Vec<&str> = lead
         .split(|c: char| !c.is_alphanumeric())

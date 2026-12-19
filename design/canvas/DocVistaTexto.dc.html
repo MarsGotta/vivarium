@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Documentos · Del texto a la vista</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.vt{padding:48px 56px;background:var(--vv-window);min-height:1040px;box-sizing:border-box;color:var(--vv-ink)}
+.vt h1{margin:6px 0 0;font-family:var(--vv-font-prose);font-size:34px;line-height:42px;font-weight:500;letter-spacing:-.01em}
+.vt-lead{margin:10px 0 0;max-width:820px;font-size:15px;line-height:24px;color:var(--vv-ink-2)}
+.vt-pair{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);align-items:center;margin-top:22px}
+.vt-arrow{display:flex;justify-content:center;color:var(--vv-ink-4)}
+.vt-arrow ki-icon{width:20px;height:20px}
+.vt-txt{padding:16px 20px;border-radius:12px;background:var(--vv-paper);border:1px solid var(--vv-line);font-family:var(--vv-font-prose);font-size:15px;line-height:25px;color:var(--vv-ink-soft)}
+.vt-txt h3{margin:0 0 4px;font-family:var(--vv-font-prose);font-size:18px;line-height:24px;font-weight:500;color:var(--vv-ink)}
+.vt-txt p{margin:0 0 6px}
+.vt-txt p:last-child{margin:0}
+.vt-k{background:var(--vv-hilo-3-bg);border-radius:3px;padding:1px 3px;box-shadow:inset 0 -1.5px 0 var(--vv-hilo-3)}
+.vt-k[data-h="2"]{background:var(--vv-hilo-2-bg);box-shadow:inset 0 -1.5px 0 var(--vv-hilo-2)}
+.vt-k[data-h="1"]{background:var(--vv-hilo-1-bg);box-shadow:inset 0 -1.5px 0 var(--vv-hilo-1)}
+.vt-cap{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-family:var(--vv-font-ui);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--vv-ink-3)}
+.vt-card{padding:14px 16px;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px}
+.vt-card h3{margin:0;font-size:14px;line-height:19px;font-weight:600}
+.vt-card p{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:14px;line-height:21px;color:var(--vv-ink-2)}
+.vt-card footer{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--vv-ink-3)}
+.vt-ok{display:inline-flex;align-items:center;gap:4px;color:var(--vv-moss);font-weight:500}
+.vt-ok ki-icon{width:12px;height:12px}
+.vt-row{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--vv-line);font-size:13px}
+.vt-row:first-of-type{border-top:0}
+.vt-row .vv-meta{margin-left:auto}
+.vt-rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:30px}
+.vt-rule{padding:14px 16px;border-radius:10px;background:var(--vv-panel);font-size:13px;line-height:20px;color:var(--vv-ink-2)}
+.vt-rule b{display:flex;align-items:center;gap:6px;color:var(--vv-ink);font-weight:600;margin-bottom:4px}
+.vt-rule b ki-icon{width:14px;height:14px;color:var(--vv-moss)}
+.vt-key{display:flex;gap:14px;align-items:center;margin-top:16px;font-size:12px;color:var(--vv-ink-3)}
+</style>
+</helmet>
+<div class="vt">
+  <p class="vv-eyebrow">Documentos de la obra · Cómo funciona</p>
+  <h1>Escribes texto. Vivarium lo dibuja.</h1>
+  <p class="vt-lead">Ningún documento se convierte en formulario. Sigues escribiendo párrafos como hasta ahora; Vivarium reconoce unas pocas formas y las pinta como tarjetas, líneas o calendarios. Arriba a la derecha eliges <b>Vista</b> o <b>Texto</b>, y lo que no reconoce se queda como texto en la vista, debajo de todo, en «Notas».</p>
+  <div class="vt-key"><span>Lo que reconoce:</span><span class="vt-k" data-h="1">un nombre en negrita al empezar</span><span class="vt-k" data-h="2">(decidido) o (propuesta)</span><span class="vt-k">una raíz o una parte</span><span class="vt-k" style="background: var(--vv-hilo-4-bg); box-shadow: inset 0 -1.5px 0 var(--vv-hilo-4);">una fecha</span></div>
+
+  <div class="vt-pair">
+    <div>
+      <div class="vt-cap"><ki-icon name="text" style="width: 14px; height: 14px;"></ki-icon>Semilla · Texto</div>
+      <div class="vt-txt"><p><span class="vt-k" data-h="1"><b>Solo lo que ellas leen</b></span> <span class="vt-k" data-h="2">(decidido)</span>. Lo demás llega en las cartas. El farero solo narra al abrir el episodio.</p></div>
+    </div>
+    <div class="vt-arrow"><ki-icon name="arrow-right"></ki-icon></div>
+    <div>
+      <div class="vt-cap"><ki-icon name="layout-dashboard" style="width: 14px; height: 14px;"></ki-icon>Vista · tarjeta de decisión</div>
+      <article class="vt-card"><h3>Solo lo que ellas leen</h3><p>Lo demás llega en las cartas. El farero solo narra al abrir el episodio.</p><footer><span class="vt-ok"><ki-icon name="check"></ki-icon>Decidido</span>· 3 oct, del historial</footer></article>
+    </div>
+  </div>
+
+  <div class="vt-pair">
+    <div>
+      <div class="vt-cap"><ki-icon name="text" style="width: 14px; height: 14px;"></ki-icon>Escaleta · Texto</div>
+      <div class="vt-txt"><h3>4 · La carta perdida</h3><p>Empieza el <span class="vt-k" style="background: var(--vv-hilo-4-bg); box-shadow: inset 0 -1.5px 0 var(--vv-hilo-4);">11 de octubre</span>. Abre <span class="vt-k">Lucía</span>. En <span class="vt-k">7 (II)</span>, Iris se queda dormida junto a <span class="vt-k">Nora</span>. <span class="vt-k">Bruno</span> vuelve en <span class="vt-k">8 (II)</span>.</p></div>
+    </div>
+    <div class="vt-arrow"><ki-icon name="arrow-right"></ki-icon></div>
+    <div>
+      <div class="vt-cap"><ki-icon name="layout-dashboard" style="width: 14px; height: 14px;"></ki-icon>Vista · parada del recorrido</div>
+      <div class="vt-card">
+        <div class="vt-row"><span class="vv-st" data-st="bor"></span><b style="font-weight: 600;">4 · La carta perdida</b><span class="vv-meta">11 oct</span></div>
+        <div class="vt-row"><span class="vv-pov" data-h="3">Lucía</span><span>abre la víspera</span><span class="vv-meta">del árbol</span></div>
+        <div class="vt-row"><span>Hilo de Bruno</span><span class="vv-meta">vuelve en 8 (II)</span></div>
+        <div class="vt-row"><span>La frase de 7 (II) pasa a su tarjeta</span><span class="vv-meta">tablero</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="vt-pair">
+    <div>
+      <div class="vt-cap"><ki-icon name="text" style="width: 14px; height: 14px;"></ki-icon>Tono · Texto</div>
+      <div class="vt-txt"><p><span class="vt-k" data-h="1"><b>Con Vera</b></span>, lo que importa es lo que no cuenta. Habla poco. Cuando miente, cambia de tema y después pide perdón a medias.</p></div>
+    </div>
+    <div class="vt-arrow"><ki-icon name="arrow-right"></ki-icon></div>
+    <div>
+      <div class="vt-cap"><ki-icon name="layout-dashboard" style="width: 14px; height: 14px;"></ki-icon>Vista · tarjeta de cabeza</div>
+      <article class="vt-card" style="border-top: 3px solid var(--vv-hilo-4);"><h3 style="display: flex; align-items: center; gap: 8px;"><span class="vv-ini" style="width: 24px; height: 24px; font-size: 10px; background: var(--vv-hilo-4-bg); color: var(--vv-hilo-4);">VE</span>Vera</h3><p>Lo que importa es lo que no cuenta. Habla poco. Si miente, cambia de tema y luego cede.</p><footer>El ejemplo lo propone la IA y lo apruebas tú</footer></article>
+    </div>
+  </div>
+
+  <div class="vt-rules">
+    <div class="vt-rule"><b><ki-icon name="pencil"></ki-icon>Se edita donde está</b>Doble clic en una tarjeta abre su párrafo en el sitio. No hay que pasar a Texto para cambiar una frase.</div>
+    <div class="vt-rule"><b><ki-icon name="text"></ki-icon>Texto sin símbolos</b>En Texto se ve un editor normal: títulos, negritas y listas. Nunca almohadillas ni asteriscos, aunque por debajo se guarde en Markdown.</div>
+    <div class="vt-rule"><b><ki-icon name="sparkles"></ki-icon>Ordenar un documento viejo</b>«Preparar para la vista» propone las negritas y marcas que faltan. Ves los cambios en rojo y verde y los aceptas o no.</div>
+    <div class="vt-rule"><b><ki-icon name="sliders-horizontal"></ki-icon>Lo que no cabe, se queda</b>Los diales y los números son vista: si el texto no los tiene, se muestran vacíos con «Añadir», nunca inventados.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import { editInput } from '../support/roots.mjs';
 import { bytes, git, snapshot, snapshotDiff } from '../support/space.mjs';
 import { BODY, FIRST, MATCHING, SETTINGS, WORD, openSpellingPart, openSpellingSettings, spellingApp, spellingSpace, waitForMarks, writeDictionary } from '../support/spelling.mjs';
 import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { showText } from '../support/document-views.mjs';
 
 test('spelling-1 · root matching keeps accents and word boundaries and accepts decomposed aliases', async (t) => {
   const space = spellingSpace(t, `${MATCHING}\n\n${WORD}.\n`);
@@ -199,6 +200,8 @@ test('spelling-3 · the practice guide opened from the library, with no work ope
   const { browser } = await spellingApp(t, space);
   await waitForLibrary(browser);
   await page(browser, 'click', 'Guía de práctica', 'titleBar');
+  // P19: the guide opens in its Vista; this check works in its text, which «Texto» shows.
+  await showText(browser);
   await eventually(() => browser.execute(() => document.querySelector('vv-practice .ProseMirror')?.textContent ?? ''), (text) => text.includes(WORD), { message: 'the guide' });
   assert.equal(await browser.execute(() => Boolean(document.querySelector('vv-workspace, vv-title-trail'))), false, 'no work is open');
   await waitForMarks(browser, [WORD]);

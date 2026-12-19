@@ -11,6 +11,7 @@ mod comments;
 mod continuity;
 mod decisions;
 mod dictation;
+mod document_views;
 mod engine;
 mod error;
 mod functions;
@@ -20,7 +21,9 @@ mod language;
 mod listen;
 mod migration;
 mod notebook;
+mod outline_view;
 mod outputs;
+mod paragraph_proposals;
 mod payload;
 mod planned;
 mod point_of_view;
@@ -28,6 +31,19 @@ mod presence;
 /// The most a media file may weigh to be copied in beside a document.
 pub const MAX_MEDIA_BYTES: usize = vivarium_core::MAX_MEDIA_BYTES;
 
+pub use document_views::{
+    DocumentView, DocumentViewAction, DocumentViewData, DocumentViewReceipt, GenericView, ViewCard,
+    ViewDay, ViewLinks, ViewMark, ViewSaying, ViewSegment, ZeedDecisionState, ZeedDecisionView,
+    ZeedPersonView, ZeedQuestionView, ZeedView,
+};
+pub use document_views::{
+    GuideChecklistView, GuideItemView, GuideQuoteView, GuideSettledView, GuideToDo, GuideView,
+    GuideViewAction, ToneDialView, ToneHeadView, ToneListView, ToneRuleView, ToneView,
+};
+pub use paragraph_proposals::{
+    ParagraphChange, ParagraphProposal, ProposalKind, ViewDocument, ViewMarksOutcome,
+    ViewMarksReading,
+};
 pub use point_of_view::{PointOfView, PointOfViewReceipt, PointOfViewRoot};
 mod publication;
 mod publish;
@@ -75,6 +91,7 @@ pub use dictation::{
     Opened, Transport, delete_model, download_model, model_files, model_status, verify_model,
 };
 pub use engine::UnknownNameCard;
+pub use engine::WhereWeAreView;
 pub use engine::{
     CreatedTree, DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion, Engine,
     EngineEvent, ExampleCard, FolderEntry, FolderEntryKind, FolderPreview, KitChoice,
@@ -126,6 +143,11 @@ pub use migration::{
     PlanRow, PlannedWork, SpaceName, SpacePlan, UnreadableFile, WorkHow,
 };
 pub use notebook::{NotebookEdit, NotebookEntry};
+pub use outline_view::{
+    OutlineBreak, OutlineGroup, OutlineLine, OutlineMark, OutlineMoveCheck, OutlineNaming,
+    OutlineNarrator, OutlineRoot, OutlineRuleView, OutlineRulesView, OutlineSegment, OutlineState,
+    OutlineStation, OutlineUnit, OutlineView,
+};
 pub use outputs::OutputsReceipt;
 pub use payload::{
     AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BranchMove,

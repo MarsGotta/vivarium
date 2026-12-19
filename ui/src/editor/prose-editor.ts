@@ -466,6 +466,43 @@ export class ProseEditor {
     return toEdits(this.json(), this.known, newBlockId, this.knownFixed);
   }
 
+  /**
+   * The block with this id as the engine names blocks, as the editor holds it now: what a paragraph edited in its place in a
+   * document's Vista starts from. Null when the text has no such block.
+   */
+  blockOf(blockId: string): Block | null {
+    const node = this.json().content.find((child) => child.attrs?.[BLOCK_ID] === blockId);
+    if (!node) return null;
+    const known = new Set([blockId]);
+    const [edit] = toEdits({ type: 'doc', content: [node] }, known, newBlockId);
+    return edit ? blockOfEdit(edit) : null;
+  }
+
+  /** Every block as the editor holds it now, as the engine names blocks: what a paragraph edited in place hands back. */
+  heldBlocks(): Block[] {
+    return this.edits().flatMap((edit) => {
+      const block = blockOfEdit(edit);
+      return block ? [block] : [];
+    });
+  }
+
+  /**
+   * Puts `blocks` in place of the block `replace`, or after the block `after` (at the end with null), as one edit of the
+   * author's: the history can undo it, and the document saves it as it saves typing. False when the block is not there.
+   */
+  putBlocks(blocks: readonly Block[], at: { replace: string } | { after: string | null }): boolean {
+    const { state, view } = this.editor;
+    const target = 'replace' in at ? at.replace : at.after;
+    const found = target === null ? null : blockRange(state.doc, target);
+    if (target !== null && !found) return false;
+    const content = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId)).content;
+    const tr = 'replace' in at && found
+      ? state.tr.replaceWith(found.from, found.to, content)
+      : state.tr.insert(found ? found.to : state.doc.content.size, content);
+    view.dispatch(tr);
+    return true;
+  }
+
   /** The engine now knows these blocks. */
   acknowledge(edits: readonly BlockEdit[]): void {
     for (const edit of edits) {
@@ -741,6 +778,32 @@ export class ProseEditor {
 
   private json(): DocJson {
     return this.editor.getJSON() as DocJson;
+  }
+}
+
+/** Where the top-level block with this id stands in the document, or null. */
+function blockRange(doc: ProseNode, blockId: string): { from: number; to: number } | null {
+  let found: { from: number; to: number } | null = null;
+  doc.forEach((node, offset) => {
+    if (!found && node.attrs[BLOCK_ID] === blockId) found = { from: offset, to: offset + node.nodeSize };
+  });
+  return found;
+}
+
+/** The block the engine would send for what the editor saves of one block. */
+function blockOfEdit(edit: BlockEdit): Block | null {
+  switch (edit.kind) {
+    case 'paragraph':
+      return { kind: 'paragraph', id: edit.id ?? newBlockId(), runs: edit.runs };
+    case 'rich':
+      return { kind: 'rich', id: edit.id ?? newBlockId(), node: edit.node };
+    case 'media':
+      return { kind: 'media', id: edit.id, fileKind: edit.fileKind, text: edit.text, path: edit.path };
+    case 'fixed':
+    case 'newFixed':
+      return { kind: 'fixed', id: edit.id, text: edit.text, rule: false };
+    default:
+      return null;
   }
 }
 

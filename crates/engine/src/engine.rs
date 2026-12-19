@@ -6,6 +6,9 @@ mod cycle;
 mod decisions;
 mod deleted;
 mod discussion;
+mod document_views;
+#[cfg(test)]
+mod document_views_tests;
 mod drafts;
 mod finder;
 mod health_fix;
@@ -55,7 +58,13 @@ mod space_plan_tests;
 pub(crate) mod thumbnail;
 pub use notebook::{KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection};
 mod outline;
+mod outline_views;
+#[cfg(test)]
+mod outline_views_tests;
 pub use outline::{OutlinePerson, OutlineReference, OutlineRow, OutlineSection, OutlineStructure};
+mod where_we_are;
+pub use where_we_are::WhereWeAreView;
+pub(crate) use where_we_are::declarations as where_we_are_declarations;
 mod outside;
 mod preferences;
 mod presence;
@@ -80,8 +89,12 @@ mod space_plan;
 mod story_checks;
 mod story_reads;
 mod style;
+// The Tono's and the practice guide's views: what they need beyond their text, and the guide's own changes.
 #[cfg(test)]
 mod style_tests;
+mod tone_guide;
+#[cfg(test)]
+mod tone_guide_tests;
 mod tray;
 mod tree_actions;
 #[cfg(test)]
@@ -90,7 +103,12 @@ mod tree_delete_tests;
 mod tree_edit_tests;
 #[cfg(test)]
 mod types_tests;
+mod view_marks;
+#[cfg(test)]
+mod view_marks_tests;
 mod voice;
+#[cfg(test)]
+mod where_we_are_tests;
 pub use language_tools::UnknownNameCard;
 pub use mentions::PreviewRoot;
 pub use new_tree::{
@@ -754,6 +772,8 @@ struct WorkServer {
     presence: Option<ai::review::AgentRun>,
     /// The small run that reads what the author rejected or corrected and proposes a preference.
     lessons: Option<ai::review::AgentRun>,
+    /// The run that proposes the marks a document's view recognises.
+    view_marks: Option<ai::review::AgentRun>,
     /// The preference runs that wait for the run that is active to end.
     queue: queue::Queue,
     /// The conversation the author deleted last, with its bytes, while she may still take it back.
@@ -918,7 +938,7 @@ impl Engine {
                 .map(|index| branch_node(&nodes, index, &kit))
                 .collect(),
             archived: archived_branches(directory, &kit),
-            documents: tree::documents(work),
+            documents: outline_views::named_documents(work, &kit),
             keeps_versions,
         }
     }

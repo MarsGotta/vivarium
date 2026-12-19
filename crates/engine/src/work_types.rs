@@ -178,8 +178,58 @@ pub(crate) fn remove(
 fn write(store: &mut Store, work: &Directory, own: &[NodeType]) -> Result<(), EngineError> {
     let file = WorkTypesFile {
         types: own.iter().map(type_file).collect(),
+        outline: own_file(work.path()).and_then(|file| file.outline),
     };
-    let mut bytes = serde_json::to_vec_pretty(&file).map_err(std::io::Error::other)?;
+    write_file(store, work, &file)
+}
+
+/// The work's own file of settings, when it reads.
+fn own_file(work: &Path) -> Option<WorkTypesFile> {
+    std::fs::read(work.join(WORK_TYPES))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<WorkTypesFile>(&bytes).ok())
+}
+
+/// The name the author gave the work's outline, when she gave one.
+pub(crate) fn outline_name(work: &Path) -> Option<String> {
+    own_file(work)?
+        .outline
+        .map(|outline| outline.name)
+        .filter(|name| !name.trim().is_empty())
+}
+
+/// Gives the work's outline a name of the author's own, or gives it back the kit's when `name` is empty. The types
+/// the file holds stay as they are.
+pub(crate) fn set_outline_name(
+    store: &mut Store,
+    work: &Directory,
+    name: Option<&str>,
+) -> Result<(), EngineError> {
+    let name = name
+        .map(|name| name.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|name| !name.is_empty());
+    if name
+        .as_ref()
+        .is_some_and(|name| name.chars().count() > NAME_LIMIT)
+    {
+        return Err(EngineError::Invalid(
+            "the name of the outline is too long".to_owned(),
+        ));
+    }
+    let mut file = own_file(work.path()).unwrap_or_default();
+    if file.outline.as_ref().map(|outline| &outline.name) == name.as_ref() {
+        return Ok(());
+    }
+    file.outline = name.map(|name| crate::kit::WorkOutlineFile { name });
+    write_file(store, work, &file)
+}
+
+fn write_file(
+    store: &mut Store,
+    work: &Directory,
+    file: &WorkTypesFile,
+) -> Result<(), EngineError> {
+    let mut bytes = serde_json::to_vec_pretty(file).map_err(std::io::Error::other)?;
     bytes.push(b'\n');
     let path = Path::new(WORK_TYPES);
     match work.read(path) {

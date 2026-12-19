@@ -64,6 +64,8 @@ import '@kimen/elements/icons/mic';
 import '@kimen/elements/icons/book-marked';
 import '@kimen/elements/icons/circle-alert';
 import '@kimen/elements/icons/circle-check';
+// The Tono's list of what the text never does (DocTono).
+import '@kimen/elements/icons/circle-minus';
 import '@kimen/elements/icons/git-branch';
 import '@kimen/elements/icons/locate';
 import '@kimen/elements/icons/waypoints';
@@ -127,3 +129,12 @@ import '@kimen/elements/icons/image-off';
 import '@kimen/elements/icons/image-plus';
 import '@kimen/elements/icons/film';
 import '@kimen/elements/icons/music';
+// The Vista of the work's documents (DocSemilla): where the Semilla leads, and the two who trade places.
+import '@kimen/elements/icons/git-fork';
+import '@kimen/elements/icons/arrow-left-right';
+// «Dónde estamos» as a view: the buffer's hourglass and what the author practises.
+import '@kimen/elements/icons/hourglass';
+import '@kimen/elements/icons/target';
+// The Escaleta's views (DocEscaleta, DocEscaletaTablero): the lines it draws, and hiding what is published.
+import '@kimen/elements/icons/sliders-horizontal';
+import '@kimen/elements/icons/eye-off';

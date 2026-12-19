@@ -382,6 +382,9 @@ pub(super) fn call(server: &Vivarium, name: &str, arguments: JsonObject) -> Call
     if server.migration.is_some() {
         return call_migration(server, name, arguments);
     }
+    if let Some(scope) = &server.view_marks {
+        return super::view_marks::call(scope, name, arguments);
+    }
     if let Some(scope) = server
         .canon
         .as_ref()

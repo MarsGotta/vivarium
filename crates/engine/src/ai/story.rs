@@ -261,7 +261,7 @@ pub(super) fn context_tools() -> Option<Vec<Tool>> {
         ),
         read_tool(
             READ_WORK_DOCUMENT,
-            "Reads the work's own documents: the tone, the Semilla or Zeed, the outline (Escaleta) and the plan around the current part. Takes an optional document: tone, seed, outline or plan.",
+            "Reads the work's own documents: the tone (with the position of each of its dials, from 0 to its scale, when the tone writes one: keep to them in what you propose), the Semilla or Zeed, the outline (Escaleta) and the plan around the current part. Takes an optional document: tone, seed, outline or plan.",
             schema::<WorkDocument>()?,
         ),
         read_tool(
