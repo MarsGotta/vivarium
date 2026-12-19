@@ -179,14 +179,17 @@ async function review() {
     return;
   }
   const call = await connect(url, headers);
-  // What the real CLI lists when it starts: only Vivarium's tools and server, and no plugin. A run that asks for
-  // more (`chat-foreign-tool`, `chat-foreign-server`, `chat-plugin`) is one the engine must stop before any model work.
+  // What the real CLI lists when it starts: only Vivarium's tools and server, and only the plugins built into Claude Code
+  // (2.1.341 lists these five on every launch). A run that asks for more (`chat-foreign-tool`, `chat-foreign-server`,
+  // `chat-plugin`) is one the engine must stop before any model work.
   const tools = ['mcp__vivarium__read_branch', 'mcp__vivarium__read_task_context'];
-  const foreign = { 'chat-foreign-tool': { tools: [...tools, 'Bash'] }, 'chat-plugin': { plugins: [{ name: 'memory', path: '/x' }] } }[config.review] ?? {};
+  const builtIn = ['agents-md', 'telemetry', 'privacy', 'plugin-authoring', 'verbs']
+    .map((name) => ({ name: `cc-plugin-${name}`, path: 'builtin', source: `cc-plugin-${name}@builtin` }));
+  const foreign = { 'chat-foreign-tool': { tools: [...tools, 'Bash'] }, 'chat-plugin': { plugins: [...builtIn, { name: 'memory', path: '/x' }] } }[config.review] ?? {};
   const servers = config.review === 'chat-foreign-server'
     ? [{ name: 'vivarium', status: 'connected' }, { name: 'github', status: 'connected' }]
     : [{ name: 'vivarium', status: 'connected' }];
-  out({ type: 'system', subtype: 'init', model: 'claude-fixture', mcp_servers: servers, tools, plugins: [], ...foreign });
+  out({ type: 'system', subtype: 'init', model: 'claude-fixture', mcp_servers: servers, tools, plugins: builtIn, ...foreign });
   if (Object.keys(foreign).length || config.review === 'chat-foreign-server') {
     writeFileSync(file('refused-init'), '');
     await pause(120000);

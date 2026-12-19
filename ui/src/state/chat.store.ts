@@ -200,10 +200,14 @@ export class ChatStore {
     });
   }
 
+  /** The conversation that prepares the team, once it has started: the row in Memoria reads how its turn ended. */
+  readonly preparing = signal<string | null>(null);
+
   /** Starts the conversation that prepares the team: it reads her notes and proposes who the team is and how she works. */
   async prepareTeam(): Promise<boolean> {
     const branch = this.branch();
     if (!branch || this.disconnected() || this.blocked()) return false;
+    this.preparing.set(null);
     await this.submit(async () => {
       if (!await this.work.flushPending()) throw new Error('Pending editor save');
       return {
@@ -211,7 +215,9 @@ export class ChatStore {
         selection: null, model: this.moved(), panel: 'memoria', prepare: true,
       };
     });
-    return this.issue() === null;
+    if (this.issue() !== null) return false;
+    this.preparing.set(this.selectedId());
+    return true;
   }
 
   /**
