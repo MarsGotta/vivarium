@@ -14,7 +14,7 @@ import { inOutline, openEscaleta, OUTLINE, outlineSpace } from '../support/outli
 import { NOW, WHERE, at, branchesChangedAt, commitAt, launchAt, prepareSpace, whereWeAreFile } from '../support/resume.mjs';
 import { openSection, skillRows } from '../support/settings.mjs';
 import { git, makeSpace, removeSpace } from '../support/space.mjs';
-import { eventually, expandAll, openBranch, openWork, page, waitForLibrary, openView } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, openWork, page, waitForLibrary, openView, pageOnce } from '../support/ui.mjs';
 
 const LONG = [
   'Esto se lee lo primero al volver después de unos días sin escribir. Última actualización: 9 de diciembre de 2026.',
@@ -132,7 +132,7 @@ test('final-ui-5 · the map opens whole with no card, and its panels cover no no
       await sizeViewport(app.browser, width, height);
       await openWork(app.browser);
       await openView(app.browser, 'Mapa');
-      await eventually(() => page(app.browser, 'click', 'Todo', 'editor').then(() => true, () => false), Boolean, { message: 'the whole map' });
+      await eventually(() => pageOnce(app.browser, 'click', 'Todo', 'editor').then(() => true, () => false), Boolean, { message: 'the whole map' });
       const read = () => app.browser.execute(() => {
         const rect = (element) => element.getBoundingClientRect();
         const map = document.querySelector('vv-map .map');

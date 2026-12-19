@@ -10,6 +10,7 @@ mod apply;
 mod assemble;
 mod clean;
 mod closing;
+mod corrections;
 mod documents;
 mod events;
 mod key_order;
@@ -29,12 +30,16 @@ pub use documents::{AgentDocument, AgentDocumentView};
 pub use memory::{AgentLayer, MemoryEntry, MemoryKind, MemoryStatus, MemoryView};
 pub use models::{Duty, DutyRoute, Effort, ModelRoute};
 pub use panel::AgentContext;
-pub use tray::{TrayDecision, TrayItem, TrayKind, TrayOffer, TrayOperation};
+pub use tray::{TrayDecision, TrayExample, TrayItem, TrayKind, TrayOffer, TrayOperation};
 
 pub(crate) use assemble::{Assembly, assemble, caps_of, where_piece};
 #[cfg(test)]
 pub(crate) use closing::Rejection;
 pub(crate) use closing::{Group, audit as audit_memories, rejections};
+pub(crate) use corrections::{
+    Correction, considered as corrections_considered, keep as keep_correction,
+    waiting as waiting_corrections,
+};
 pub(crate) use documents::{delete_memory, read_document, save_document};
 pub(crate) use events::{Events, TurnPiece, resolve as resolve_events};
 pub(crate) use layers::Layers;
@@ -69,6 +74,7 @@ pub(crate) fn declarations(cfg: &ts_rs::Config) -> Vec<String> {
         AgentContext::decl(cfg),
         TrayKind::decl(cfg),
         TrayOperation::decl(cfg),
+        TrayExample::decl(cfg),
         TrayItem::decl(cfg),
         TrayOffer::decl(cfg),
         TrayDecision::decl(cfg),

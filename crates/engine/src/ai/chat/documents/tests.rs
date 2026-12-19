@@ -120,7 +120,7 @@ fn chat_2_a_refused_write_leaves_the_card_rejectable() -> Test {
         &mut reopened,
         &mut file,
         &proposal.id,
-        ChatAction::Reject,
+        ChatAction::Reject { reason: None },
         AT.to_owned(),
     )?;
     assert_eq!(

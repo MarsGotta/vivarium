@@ -4,7 +4,7 @@ use super::{Reply, blocking};
 use tauri::State;
 use vivarium_engine::{
     CanonDocument, CanonDocumentView, CanonImport, CanonSearch, CanonSearchQuery, Engine,
-    ReviewStage,
+    ReviewStage, VersionList,
 };
 
 area! {
@@ -16,6 +16,9 @@ area! {
     confirm_canon_line,
     dismiss_canon_proposal,
     attribute_canon,
+    canon_versions,
+    canon_version_text,
+    restore_canon_version,
 }
 
 #[tauri::command]
@@ -108,6 +111,44 @@ async fn attribute_canon(
 ) -> Reply<ReviewStage> {
     blocking(&engine, move |engine| {
         engine.attribute_canon(&work_id, &document)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn canon_versions(
+    engine: State<'_, Engine>,
+    work_id: String,
+    document: String,
+) -> Reply<VersionList> {
+    blocking(&engine, move |engine| {
+        engine.canon_versions(&work_id, &document)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn canon_version_text(
+    engine: State<'_, Engine>,
+    work_id: String,
+    document: String,
+    version_id: String,
+) -> Reply<String> {
+    blocking(&engine, move |engine| {
+        engine.canon_version_text(&work_id, &document, &version_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn restore_canon_version(
+    engine: State<'_, Engine>,
+    work_id: String,
+    document: String,
+    version_id: String,
+) -> Reply<CanonDocumentView> {
+    blocking(&engine, move |engine| {
+        engine.restore_canon_version(&work_id, &document, &version_id)
     })
     .await
 }

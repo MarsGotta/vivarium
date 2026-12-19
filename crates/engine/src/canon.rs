@@ -3,7 +3,9 @@
 //!
 //! The documents are the author's files and the only truth. What the AI proposes of who speaks stays
 //! in `.vivarium/canon/` until the author confirms it, and then it is written into the line itself,
-//! through the store. Canon stays on the author's computer: the versions Vivarium makes leave it out.
+//! through the store. The `canon/` folder, documents and originals alike, goes into the versions
+//! Vivarium makes like the rest of the work, so a document changed by mistake can be restored; what
+//! the AI proposed is kept out of them.
 
 mod proposals;
 
@@ -361,7 +363,8 @@ pub(crate) fn lines_for(work: &Directory, names: &[String]) -> Result<CanonSearc
     })
 }
 
-/// Writes a canon file through the store and keeps it out of the versions Vivarium makes.
+/// What the AI proposed, written through the store and kept out of the versions Vivarium makes: it is
+/// not the author's until she confirms it, and then it is written into the document itself.
 fn keep_local(
     store: &mut Store,
     work: &Directory,
@@ -424,10 +427,8 @@ pub(crate) fn import(
     let made = import_canon(text, format, stem.replace('-', " ").trim(), Some(&source));
     let id = free_name(work, folder(), &stem, "md");
     let path = folder().join(&id);
-    let first = store.create_inside(work, &original, bytes, true);
-    keep_local(store, work, &original, first)?;
-    let second = store.create_inside(work, &path, made.markdown.as_bytes(), true);
-    keep_local(store, work, &path, second)?;
+    store.create_inside(work, &original, bytes, true)?;
+    store.create_inside(work, &path, made.markdown.as_bytes(), true)?;
     let (document, _) = document(work, &id)?;
     Ok(CanonImport {
         document,
@@ -450,10 +451,41 @@ pub(crate) fn confirm(
         .map_err(|_| EngineError::Invalid(format!("{id} is not text")))?;
     let changed = set_canon_attribution(&text, line, speaker, addressee)
         .map_err(|error| EngineError::Invalid(error.to_string()))?;
-    let written = store.write_inside(work, &path, changed.as_bytes(), &store::hash(&current));
-    keep_local(store, work, &path, written)?;
+    store.write_inside(work, &path, changed.as_bytes(), &store::hash(&current))?;
     proposals::forget(store, work, id, line)?;
     view(work, id)
+}
+
+/// The document's file, when `id` names a document of the work's canon.
+pub(crate) fn file_of(work: &Directory, id: &str) -> Result<PathBuf, EngineError> {
+    let path = relative(id)?;
+    if work.read(&path).is_err() {
+        return Err(EngineError::NotFound(id.to_owned()));
+    }
+    Ok(work.path().join(path))
+}
+
+/// Puts the bytes a version holds of a document back in its file, over the bytes it holds now. What it
+/// holds now is kept in a version first, and the restoring is a version of its own: none is lost.
+pub(crate) fn restore(
+    root: &Path,
+    work: &Directory,
+    id: &str,
+    bytes: Vec<u8>,
+) -> Result<(), EngineError> {
+    let path = relative(id)?;
+    if std::str::from_utf8(&bytes).is_err() {
+        return Err(EngineError::Invalid(
+            "the version of the document is not UTF-8 text".to_owned(),
+        ));
+    }
+    let current = work.read(&path)?;
+    store::recover(
+        root,
+        store::SavedFile::new(&work.path().join(&path), current),
+        bytes,
+    )?;
+    Ok(())
 }
 
 /// The author leaves a proposal aside: the line stays as it is.

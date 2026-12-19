@@ -9,6 +9,9 @@
     }
   </ki-menu-group>
   <ki-divider />
+  @if (chat.current()) {
+    <ki-menu-item value="delete" [disabled]="chat.busy()"><ki-icon slot="start" name="trash-2" />{{ copy.deleteConversation }}</ki-menu-item>
+  }
   <ki-menu-item value="new" [disabled]="chat.busy()"><ki-icon slot="start" name="plus" />{{ copy.newTitle }}</ki-menu-item>
 </ki-menu>
 <ki-icon-button id="chat-memory" class="memory" variant="quaternary" size="sm" [label]="memoryLabel" [attr.title]="memoryLabel" (click)="chat.memoryOpen.set(true)"><ki-icon name="brain" /></ki-icon-button>

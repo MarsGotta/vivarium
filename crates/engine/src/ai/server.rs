@@ -113,6 +113,7 @@ impl Vivarium {
             copyedit: false,
             avoid: Vec::new(),
             second_reading: None,
+            journal: None,
         };
         let scope = Scope::new(target, tokio_util::sync::CancellationToken::new());
         scope.ready();
@@ -136,6 +137,19 @@ impl Vivarium {
     #[cfg(test)]
     pub(crate) fn chatting(self, branch: &str, turn_id: &str) -> Option<Self> {
         self.for_chat(Arc::new(chat::Scope::for_test(branch, turn_id)))
+    }
+
+    /// The server as a chat of a work with these root types sees it, for the tests of what it may propose.
+    #[cfg(test)]
+    pub(crate) fn chatting_with(
+        self,
+        branch: &str,
+        turn_id: &str,
+        types: Arc<[crate::payload::RootType]>,
+    ) -> Option<Self> {
+        let mut scope = chat::Scope::for_test(branch, turn_id);
+        scope.root_types = types;
+        self.for_chat(Arc::new(scope))
     }
 
     /// The server as the chat of «Preparar el equipo» sees it, for the tests of its one extra read.
@@ -225,6 +239,14 @@ impl Vivarium {
         self.chat().map(|chat| chat.held_tray()).unwrap_or_default()
     }
 
+    /// The cards the chat's reply holds so far, for the tests of what the tools propose.
+    #[cfg(test)]
+    pub(crate) fn held_cards(&self) -> Vec<chat::ChatProposal> {
+        self.chat()
+            .map(|chat| chat.staged_documents())
+            .unwrap_or_default()
+    }
+
     /// The tools this server offers: each name with whether it only reads, for the tests of a scope.
     #[cfg(test)]
     pub(crate) fn offered(&self) -> Vec<(String, bool)> {
@@ -282,8 +304,9 @@ impl Vivarium {
             && (name.starts_with("read_")
                 || name.starts_with("list_")
                 || skill_tools::handles(name));
-        let archive = reads_archive(name, &arguments);
+        let asked = reads_archive(name, &arguments);
         let result = tools::call(self, name, arguments);
+        let archive = read_archive(asked, &result);
         // tool:after — the engine's own event: the chat's turn counts the call for its journal.
         if let Some(chat) = self.chat() {
             chat.tool_called(name, archive && result.is_error != Some(true));
@@ -313,6 +336,38 @@ fn reads_archive(name: &str, arguments: &rmcp::model::JsonObject) -> bool {
             .filter_map(serde_json::Value::as_str)
             .filter(|value| value.len() <= 300)
             .any(|value| value.split('/').any(|part| part == "archive"))
+}
+
+/// Whether a call read the archive: it asked for a file of it, or what it returned comes from one.
+fn read_archive(asked: bool, result: &CallToolResult) -> bool {
+    asked || returns_archive(result)
+}
+
+/// The keys under which a read names the file a piece of what it returns comes from.
+const SOURCE_KEYS: [&str; 5] = ["id", "path", "file", "source", "resource"];
+
+/// Whether a read returned text it says comes from a file below an `archive` folder, whatever it was
+/// asked: a search or a bundle can bring an original of the bring-in without being given its path.
+fn returns_archive(result: &CallToolResult) -> bool {
+    fn names_archive(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(fields) => fields.iter().any(|(key, value)| {
+                let source = SOURCE_KEYS.contains(&key.as_str())
+                    && value.as_str().is_some_and(|path| {
+                        path.len() <= 300 && path.split('/').any(|part| part == "archive")
+                    });
+                source || names_archive(value)
+            }),
+            serde_json::Value::Array(items) => items.iter().any(names_archive),
+            _ => false,
+        }
+    }
+    result.is_error != Some(true)
+        && result.content.iter().any(|block| match block {
+            ContentBlock::Text(text) => serde_json::from_str::<serde_json::Value>(&text.text)
+                .is_ok_and(|value| names_archive(&value)),
+            _ => false,
+        })
 }
 
 impl ServerHandler for Vivarium {
@@ -441,5 +496,20 @@ mod tests {
         assert!(!same(b"token", b"toke"));
         assert!(!same(b"token", b"tokeN"));
         assert!(!same(b"", b"token"));
+    }
+
+    #[test]
+    fn a_read_that_returns_an_original_of_the_bring_in_counts_as_reading_the_archive() {
+        let said = |text: &str| CallToolResult::success(vec![ContentBlock::text(text)]);
+        let found = r#"{"hits":[{"id":"archive/biblia/01-nora.md","quote":"Nora"}]}"#;
+        assert!(returns_archive(&said(found)));
+        let nested = r#"{"pieces":{"tone":{"path":"tidewater/archive/tono.md"}}}"#;
+        assert!(returns_archive(&said(nested)));
+        let own = r#"{"hits":[{"id":"roots/characters/nora.md","quote":"archive/ is a word"}]}"#;
+        assert!(!returns_archive(&said(own)));
+        assert!(!returns_archive(&said("archive/biblia.md")));
+        let mut refused = said(found);
+        refused.is_error = Some(true);
+        assert!(!returns_archive(&refused));
     }
 }

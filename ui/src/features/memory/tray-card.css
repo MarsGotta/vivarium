@@ -65,3 +65,7 @@ p {
   gap: var(--vv-s2);
   margin-top: var(--vv-s1);
 }
+
+.lines {
+  display: block;
+}

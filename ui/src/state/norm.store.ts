@@ -147,6 +147,8 @@ export class NormStore {
    * of one slip in the list, that slip alone is fixed and «Uno a uno» goes on from where it was.
    */
   async fix(only: number | null = null): Promise<void> {
+    // Another operation on the part (a save, a restore) is running: the fix is made as soon as it ends, not dropped.
+    if (!this.work.editorFree() && !(await this.work.untilEditorFree())) return;
     const ready = this.fixable();
     if (!ready) return;
     const { current, work, editor } = ready;
@@ -157,18 +159,25 @@ export class NormStore {
     if (slips.length === 0) return;
     // One slip goes as the check gave it, so the engine finds that very one again: a position in the list could name another after a rule changed.
     const fix = { placements: editor.normCommentPlacements(slips), only: only === null ? null : (slips[0] ?? null) };
-    const receipt = await this.engine.fixNorm(work.id, branchId, loaded.revision, fix).catch((error: unknown) => this.fixRefused(error));
-    if (!receipt) return;
-    // The write took time; apply it to the editor only while the editor still holds the very text the
-    // check read. Typing shifts the offsets and another part reuses the block ids, so either would make
-    // the old slips land on the wrong characters. When the text moved on, the result is stale instead.
-    if (this.textMovedOn(current, edits) || this.bridge.editor !== editor) {
-      this.markStale();
-      return;
-    }
-    editor.applyNormFix(slips);
-    this.work.writtenOutsideSave(branchId, receipt.revision, receipt.readingMinutes);
-    await this.checkAgain(work.id, loaded, edits, only);
+    // Autosave waits from the engine's write to the editor's change, so a save cannot cross the fix. Typing is not stopped: a key
+    // typed meanwhile keeps the editor's text, the result goes stale and the next save writes what the author typed.
+    let fixed = false;
+    await this.work.whileEngineWrites(async () => {
+      if (this.textMovedOn(current, edits) || this.bridge.editor !== editor) return;
+      const receipt = await this.engine.fixNorm(work.id, branchId, loaded.revision, fix).catch((error: unknown) => this.fixRefused(error));
+      if (!receipt) return;
+      // The file holds the fix now, so the editor's base moves to it either way: the next save is not an outside edit.
+      this.work.writtenOutsideSave(branchId, receipt.revision, receipt.readingMinutes);
+      // Apply it to the editor only while the editor still holds the very text the check read: another part reuses the
+      // block ids, and the old slips would land on the wrong characters.
+      if (this.textMovedOn(current, edits) || this.bridge.editor !== editor) {
+        this.markStale();
+        return;
+      }
+      editor.applyNormFix(slips);
+      fixed = true;
+    });
+    if (fixed) await this.checkAgain(work.id, loaded, edits, only);
   }
 
   /** What a fix needs: a fresh result for the text the editor holds, a work and the editor; nothing when any is missing. */

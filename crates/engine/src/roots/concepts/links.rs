@@ -47,7 +47,7 @@ fn root_id(directory: &Directory, id: &str) -> Result<String, EngineError> {
 
 /// How a root is written in a link: work-relative, with a leading slash.
 fn written(id: &str) -> String {
-    format!("/{id}")
+    vivarium_core::okf_path(&format!("/{id}"))
 }
 
 /// The words of a label: one line, within the limit. Blank means no label.
@@ -180,6 +180,146 @@ pub(crate) fn change_link(
             .map(Some)
             .ok_or_else(unreadable)
     })
+}
+
+/// The destination that leads from `owner` to `target` the way `broken` was written: from the work's top when it began with a slash, else
+/// relative to the owner's folder, either way percent-encoded as an OKF link.
+fn destination(owner: &str, broken: &str, target: &str) -> Result<String, EngineError> {
+    let text = if broken.starts_with('/') {
+        format!("/{target}")
+    } else {
+        let folder: Vec<_> = Path::new(owner)
+            .parent()
+            .map(|parent| parent.components().collect())
+            .unwrap_or_default();
+        let goal: Vec<_> = Path::new(target).components().collect();
+        let shared = folder
+            .iter()
+            .zip(&goal)
+            .take_while(|(left, right)| left == right)
+            .count();
+        let ups = folder.len() - shared;
+        let rest: Vec<_> = goal[shared..]
+            .iter()
+            .map(|part| part.as_os_str().to_string_lossy().into_owned())
+            .collect();
+        format!("{}{}", "../".repeat(ups), rest.join("/"))
+    };
+    let text = vivarium_core::okf_path(&text);
+    if reference_path(owner, &text).as_deref() == Some(Path::new(target)) {
+        Ok(text)
+    } else {
+        Err(EngineError::Invalid(
+            "the new link cannot be written".to_owned(),
+        ))
+    }
+}
+
+/// The front matter with the cells of the kit's editable file lists that hold `broken` pointed at `path`, and each destination before
+/// and after.
+fn repair_cells(
+    front: &str,
+    types: &[RootType],
+    (broken, path): (&str, &str),
+) -> (String, Vec<(String, String)>) {
+    let mut front = front.to_owned();
+    let mut changes = Vec::new();
+    let kind = RootHeader::read(&front).and_then(|header| {
+        types
+            .iter()
+            .find(|kind| header.text("type") == Some(kind.id.as_str()))
+    });
+    for field in kind
+        .into_iter()
+        .flat_map(|kind| &kind.fields)
+        .filter(|field| field.editable && !field.references.is_empty())
+    {
+        let rows: Vec<Vec<Option<String>>> = RootHeader::read(&front)
+            .map(|header| {
+                header
+                    .records(&field.key, &field.columns)
+                    .into_iter()
+                    .map(|cells| {
+                        cells
+                            .into_iter()
+                            .map(|cell| cell.map(str::to_owned))
+                            .collect()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (row, cells) in rows.into_iter().enumerate() {
+            for (column, value) in cells.into_iter().enumerate() {
+                let Some(value) = value else { continue };
+                let at = value.split(['#', '?']).next().unwrap_or_default();
+                if field.references.get(column).is_none() || at != broken {
+                    continue;
+                }
+                let after = format!("{path}{}", &value[at.len()..]);
+                let mut edit = vec![None; field.columns.len().max(column + 1)];
+                edit[column] = Some(after.clone());
+                let name = field.columns.get(column).map(String::as_str);
+                let next = RootHeader::read(&front)
+                    .filter(|header| header.can_edit_cell(&field.key, row, name))
+                    .and_then(|header| header.with_record(&field.key, row, &field.columns, &edit));
+                if let Some(next) = next {
+                    front = next;
+                    changes.push((value, after));
+                }
+            }
+        }
+    }
+    (front, changes)
+}
+
+/// Points the links of `owner` that lead to the missing file `broken` at the root `new`, in its text and in the cells of its lists that
+/// hold files. Answers each destination as it was written and as it is now (or would be, when `apply` is false and nothing is written).
+///
+/// # Errors
+/// If `new` is not a root of the work or is the owner, the owner has no such editable link, or its file cannot be edited safely.
+pub(crate) fn repair_link(
+    store: &mut Store,
+    work: &Path,
+    types: &[RootType],
+    (owner, broken, new): (&str, &str, &str),
+    apply: bool,
+) -> Result<Vec<(String, String)>, EngineError> {
+    let directory = Directory::open(work)?;
+    let root = OpenRoot::read(work, owner)?;
+    let id = root.id().to_owned();
+    let target = root_id(&directory, new)?;
+    if target == id {
+        return Err(EngineError::Invalid(
+            "a root cannot be linked to itself".to_owned(),
+        ));
+    }
+    let path = destination(&id, broken, &target)?;
+    let mut source = root.source().to_owned();
+    let mut changes = Vec::new();
+    if let Some(done) =
+        vivarium_core::Document::parse(source.clone()).with_link_path_replaced(broken, &path)
+    {
+        source = done.source;
+        changes.extend(done.changes);
+    }
+    let parts = split(&source);
+    let (front, cells) = repair_cells(parts.front, types, (broken, &path));
+    changes.extend(cells);
+    if changes.is_empty() {
+        return Err(not_found(broken));
+    }
+    if apply {
+        let whole = format!("{}{front}{}", parts.bom, split(&source).body);
+        store
+            .write_inside(
+                &directory,
+                Path::new(&id),
+                whole.as_bytes(),
+                root.revision(),
+            )
+            .map_err(crate::engine::refused)?;
+    }
+    Ok(changes)
 }
 
 /// Takes a labelled link out of the root that starts it.

@@ -5,14 +5,17 @@ use std::sync::{Arc, mpsc};
 
 use vivarium_core::CanonLine;
 
-use super::{Engine, lock};
+use super::{Engine, EngineEvent, lock};
 use crate::ai;
 use crate::canon::{self, Proposal};
 use crate::error::EngineError;
 use crate::payload::ReviewStage;
 use crate::settings::Task;
-use crate::store::{self, Directory};
-use crate::{CanonDocument, CanonDocumentView, CanonImport, CanonSearch, CanonSearchQuery};
+use crate::store::{self, Directory, Stamp};
+use crate::{
+    CanonDocument, CanonDocumentView, CanonImport, CanonSearch, CanonSearchQuery, VersionInfo,
+    VersionList,
+};
 
 /// The most lines of a document one run is asked about, so a long transcript is done in turns.
 const MOST_LINES_PER_RUN: usize = 400;
@@ -108,6 +111,82 @@ impl Engine {
         canon::confirm(&mut state.store, &work, document, line, speaker, addressee)
     }
 
+    /// The versions that changed a canon document, newest first, and when its file last changed. Nothing
+    /// is written.
+    ///
+    /// # Errors
+    /// If the work or the document is not there, or the space's repository cannot be read.
+    pub fn canon_versions(
+        &self,
+        work_id: &str,
+        document: &str,
+    ) -> Result<VersionList, EngineError> {
+        let file = canon::file_of(&self.canon_work(work_id)?, document)?;
+        let listed = store::list(&self.root()?, &file).ok_or_else(|| {
+            EngineError::Io("the versions of the document could not be read".to_owned())
+        })?;
+        Ok(VersionList {
+            modified_at: Stamp::of(&file)?.seconds(),
+            versions: listed
+                .into_iter()
+                .map(|version| VersionInfo {
+                    id: version.id,
+                    at: version.at,
+                    subject: version.subject,
+                    automatic: version.automatic,
+                })
+                .collect(),
+        })
+    }
+
+    /// The exact text a version holds of a canon document, as the author reads it before restoring it. Nothing is written.
+    ///
+    /// # Errors
+    /// If the work, the document or the version is not there, or the version is not UTF-8 text.
+    pub fn canon_version_text(
+        &self,
+        work_id: &str,
+        document: &str,
+        version_id: &str,
+    ) -> Result<String, EngineError> {
+        let file = canon::file_of(&self.canon_work(work_id)?, document)?;
+        let bytes = store::bytes_of(&self.root()?, version_id, &file)
+            .ok_or_else(|| EngineError::NotFound(version_id.to_owned()))?;
+        String::from_utf8(bytes).map_err(|_| {
+            EngineError::Invalid("the version of the document is not UTF-8 text".to_owned())
+        })
+    }
+
+    /// Puts a version's exact bytes of a canon document back in its file, as restoring a branch does:
+    /// what was saved and is in no version yet is recorded first, what the file holds now is kept in a
+    /// version, and the restoring is a version of its own. The bytes are written only over the bytes
+    /// the file holds, so a change made outside meanwhile is not written over.
+    ///
+    /// # Errors
+    /// If the work, the document or the version is not there, the file changed outside, or what is in
+    /// no version yet could not be put in one first. Nothing is written then.
+    pub fn restore_canon_version(
+        &self,
+        work_id: &str,
+        document: &str,
+        version_id: &str,
+    ) -> Result<CanonDocumentView, EngineError> {
+        let _one_at_a_time = lock(&self.recording);
+        let work = self.canon_work(work_id)?;
+        let root = self.root()?;
+        let file = canon::file_of(&work, document)?;
+        let bytes = store::bytes_of(&root, version_id, &file)
+            .ok_or_else(|| EngineError::NotFound(version_id.to_owned()))?;
+        self.record_waiting()?;
+        let state = lock(&self.state);
+        let _files = store::review::lock_at(&work)?;
+        let restored = canon::restore(&root, &work, document, bytes);
+        drop(state);
+        let _ = self.events.send(EngineEvent::VersionsChanged);
+        restored?;
+        canon::view(&work, document)
+    }
+
     /// The author leaves what the AI proposed of a line aside.
     ///
     /// # Errors
@@ -148,6 +227,8 @@ impl Engine {
         work_id: &str,
         document: &str,
     ) -> Result<mpsc::Receiver<ReviewStage>, EngineError> {
+        // What she starts comes first: a preference run in progress steps aside and waits for it.
+        server.yield_lessons();
         if self.claude.stopping() || !server.can_start_run(work_id) {
             return Err(EngineError::Invalid(
                 "an editorial run is already active or the work has closed".to_owned(),

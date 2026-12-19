@@ -220,6 +220,8 @@ test('editor-blocks-9 · strike, code and links show as marks and "**text**" typ
   await page(browser, 'caret', 1, 'end');
   await typeKeys(browser, ' **fuerte**');
   const now = await saved(space, original);
-  assert.equal(now, original.replace('un enlace](https://example.com).', 'un enlace](https://example.com) **fuerte**.'));
+  // The caret goes to the real end of the paragraph, after its full stop: the shown-text walk reads in document order
+  // since 7625d3da (shown-text-order); before, «end» landed at the end of the link, inside the sentence.
+  assert.equal(now, original.replace('un enlace](https://example.com).', 'un enlace](https://example.com). **fuerte**'));
   assert.ok((await blocksOf(browser))[1].html.includes('<strong>fuerte</strong>'), 'fuerte is shown bold');
 });

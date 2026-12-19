@@ -74,9 +74,22 @@ test('metrics-3 and metrics-4 · the health dot names each issue in plain words,
   await eventually(() => browser.execute(() => document.querySelector('footer [role=region]')?.innerText),
     (value) => value?.includes('«shell»') && !value.includes('Falta el Tono'), { message: 'health after restoring the file' });
   const source = text(space, BROKEN);
+  // «Arreglar» asks which root the link should lead to, shows the exact text, and writes nothing until «Cambiar el enlace».
   await page(browser, 'click', 'Arreglar', 'statusBar');
-  await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Nora e Iris');
-  assert.equal(text(space, BROKEN), source);
+  await eventually(() => browser.execute((label) => {
+    const select = document.querySelector(`footer vv-link-repair ki-select[label="${label}"]`);
+    const option = [...(select?.querySelectorAll('ki-option') ?? [])].find((item) => item.textContent.trim() === 'Iris Calloway');
+    if (!select || !option) return false;
+    select.value = option.getAttribute('value') ?? option.value;
+    select.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    return true;
+  }, 'Llevar el enlace a'), Boolean, { message: 'the root chosen for the link' });
+  const shown = await eventually(() => browser.execute(() => document.querySelector('footer vv-link-repair .exact')?.innerText),
+    Boolean, { message: 'the exact text' });
+  assert.match(shown, /Cambiará «..\/characters\/missing\.md» por «\.\.\/characters\/iris-calloway\.md»\./);
+  assert.equal(text(space, BROKEN), source, 'showing it writes nothing');
+  await page(browser, 'click', 'Cambiar el enlace', 'statusBar');
+  await eventually(() => text(space, BROKEN), (now) => now.includes('](../characters/iris-calloway.md)') && !now.includes(TARGET), { message: 'the link repaired' });
 });
 
 // backlog metrics-order-by-kit: the page lists people first and then the kinds in the order its kit gives them (Metricas.dc.html):

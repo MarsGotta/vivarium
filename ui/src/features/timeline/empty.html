@@ -1,5 +1,5 @@
 @if (composed()) {
-  <ki-empty-state class="message empty" icon-name="calendar-range" [heading]="copy.emptyTitle" role="status">{{ detail() }}</ki-empty-state>
+  <ki-empty-state class="message empty" icon-name="milestone" [heading]="copy.emptyTitle" role="status">{{ detail() }}</ki-empty-state>
 } @else if (kind() === 'failed') {
   <div class="message" role="status">
     <p>{{ copy.failed }}</p>

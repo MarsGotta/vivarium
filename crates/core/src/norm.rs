@@ -113,8 +113,11 @@ fn raw_slips(source: &str) -> Vec<RawSlip> {
     let all = lines(source);
     let code = code_spans(source);
     // A question may run over a hard-wrapped line, so its opening mark is looked for in the whole
-    // block; each slip is then listed with the line that closes it.
+    // block; each slip is then listed with the line that closes it. A quotation may run over one too:
+    // the straight quotes are paired across the lines of the block and each pair is listed with the
+    // line it opens on.
     let mut openings = opening_slips(source, &code).into_iter().peekable();
+    let mut quotations = quote_slips(source, &code).into_iter().peekable();
     let mut out = Vec::new();
     for (i, line) in all.iter().enumerate() {
         let text = &source[line.start..line.content_end];
@@ -125,12 +128,16 @@ fn raw_slips(source: &str) -> Vec<RawSlip> {
         out.extend(
             line_slips(text, line.start, prev, next)
                 .into_iter()
-                .filter(|slip| in_code(&code, line.start + slip.mark.start)),
+                .filter(|slip| outside_code(&code, slip.mark.start)),
         );
+        while let Some(slip) = quotations.next_if(|slip| slip.mark.start < line.content_end) {
+            out.push(slip);
+        }
         while let Some(slip) = openings.next_if(|slip| slip.mark.start < line.content_end) {
             out.push(slip);
         }
     }
+    out.extend(quotations);
     out.extend(openings);
     out
 }
@@ -144,7 +151,6 @@ fn line_slips(text: &str, offset: usize, prev: Option<&str>, next: Option<&str>)
     }
     out.extend(dot_slips(text, offset));
     out.extend(space_slips(text, offset, dash_end));
-    out.extend(quote_slips(text, offset));
     out
 }
 
@@ -254,12 +260,14 @@ fn space_slips(text: &str, offset: usize, dash_end: usize) -> Vec<RawSlip> {
     out
 }
 
-/// Each pair of straight double quotes becomes «»; an unpaired quote is left alone. A backslash-escaped
-/// quote is not a slip: the bytes `\"` in the source show a plain `"` character, not an opening or closing one.
-fn quote_slips(text: &str, offset: usize) -> Vec<RawSlip> {
-    let quotes: Vec<usize> = text
+/// Each pair of straight double quotes becomes «»; an unpaired quote is left alone. The pairs are made
+/// over the whole block, so a quotation that a hard-wrapped line splits is still one pair. A backslash-escaped
+/// quote is not a slip: the bytes `\"` in the source show a plain `"` character, not an opening or closing one,
+/// and neither is a quote inside an inline code span.
+fn quote_slips(source: &str, code: &[Range<usize>]) -> Vec<RawSlip> {
+    let quotes: Vec<usize> = source
         .char_indices()
-        .filter(|(at, c)| *c == '"' && !is_escaped(text, *at))
+        .filter(|(at, c)| *c == '"' && !is_escaped(source, *at) && outside_code(code, *at))
         .map(|(at, _)| at)
         .collect();
     quotes
@@ -268,10 +276,10 @@ fn quote_slips(text: &str, offset: usize) -> Vec<RawSlip> {
         .iter()
         .map(|&[open, close]| RawSlip {
             kind: SlipKind::Quotes,
-            mark: offset + open..offset + close + 1,
+            mark: open..close + 1,
             pieces: vec![
-                (offset + open..offset + open + 1, "«".to_owned()),
-                (offset + close..offset + close + 1, "»".to_owned()),
+                (open..open + 1, "«".to_owned()),
+                (close..close + 1, "»".to_owned()),
             ],
         })
         .collect()
@@ -304,9 +312,9 @@ fn opening_slips(source: &str, code: &[Range<usize>]) -> Vec<RawSlip> {
             i += 1;
             continue;
         }
-        if let Some(slip) = opening_slip(source, &chars, (i, run))
-            .filter(|slip| in_code(code, slip.mark.start) && in_code(code, slip.pieces[0].0.start))
-        {
+        if let Some(slip) = opening_slip(source, &chars, (i, run)).filter(|slip| {
+            outside_code(code, slip.mark.start) && outside_code(code, slip.pieces[0].0.start)
+        }) {
             out.push(slip);
         }
         i += run;
@@ -491,8 +499,8 @@ fn closing_run_of(bytes: &[u8], from: usize, open: usize) -> usize {
     from
 }
 
-/// Whether `pos` in the source lies inside a code span.
-fn in_code(spans: &[Range<usize>], pos: usize) -> bool {
+/// Whether `pos` in the source lies outside every code span.
+fn outside_code(spans: &[Range<usize>], pos: usize) -> bool {
     !spans.iter().any(|span| span.contains(&pos))
 }
 
@@ -747,6 +755,48 @@ mod tests {
         let slips = check(&doc);
         // Only the real quotes outside the code span, never the ones inside backticks.
         assert_eq!(kinds(&slips), vec![SlipKind::Quotes]);
+    }
+
+    #[test]
+    fn a_quotation_split_by_a_hard_wrapped_line_is_one_pair() {
+        let source = format!("{FRONT}Nora dijo \"el faro está\nlejos\" y calló.\n");
+        let slips = check(&Document::parse(source.clone()));
+        assert_eq!(kinds(&slips), vec![SlipKind::Quotes]);
+        assert_eq!(
+            fixed(&source, &slips),
+            format!("{FRONT}Nora dijo «el faro está\nlejos» y calló.\n")
+        );
+    }
+
+    #[test]
+    fn straight_quotes_pair_across_the_lines_of_one_paragraph_only() {
+        // Three quotes in one paragraph: the third is left alone; the next paragraph pairs by itself.
+        let source =
+            format!("{FRONT}Dijo \"uno\" y luego \"dos\ntres.\n\nOtra \"cuatro\" parte.\n");
+        let slips = check(&Document::parse(source.clone()));
+        assert_eq!(kinds(&slips), vec![SlipKind::Quotes, SlipKind::Quotes]);
+        assert_eq!(
+            fixed(&source, &slips),
+            format!("{FRONT}Dijo «uno» y luego \"dos\ntres.\n\nOtra «cuatro» parte.\n")
+        );
+    }
+
+    #[test]
+    fn a_quote_in_a_code_span_does_not_pair_with_one_outside_it() {
+        let source = format!("{FRONT}Usa `a\"b` y \"el\nFaro\".\n");
+        let slips = check(&Document::parse(source.clone()));
+        assert_eq!(kinds(&slips), vec![SlipKind::Quotes]);
+        assert_eq!(
+            fixed(&source, &slips),
+            format!("{FRONT}Usa `a\"b` y «el\nFaro».\n")
+        );
+    }
+
+    #[test]
+    fn a_dash_in_a_code_span_on_a_later_line_is_not_a_slip() {
+        let source =
+            format!("{FRONT}Primera línea del párrafo, larga y sin más.\nUsa `--quiet` aquí.\n");
+        assert!(check(&Document::parse(source)).is_empty());
     }
 
     #[test]

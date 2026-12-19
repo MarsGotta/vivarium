@@ -64,6 +64,8 @@ export class Engine {
   readonly startChat = client.startChat;
   readonly stopChat = client.stopChat;
   readonly closeChat = client.closeChat;
+  readonly deleteConversation = client.deleteConversation;
+  readonly restoreConversation = client.restoreConversation;
   readonly decideChat = client.decideChat;
   readonly undoProposal = client.undoProposal;
   readonly onChatUpdated = client.onChatUpdated;
@@ -108,6 +110,7 @@ export class Engine {
   readonly addLink = client.addLink;
   readonly changeLink = client.changeLink;
   readonly removeLink = client.removeLink;
+  readonly repairLink = client.repairLink;
   readonly hideTextLink = client.hideTextLink;
   readonly dismissSuggestion = client.dismissSuggestion;
   readonly changeRelationEnd = client.changeRelationEnd;
@@ -116,6 +119,9 @@ export class Engine {
   readonly workTimeline = client.workTimeline;
   readonly canonDocuments = client.canonDocuments;
   readonly canonDocument = client.canonDocument;
+  readonly canonVersions = client.canonVersions;
+  readonly canonVersionText = client.canonVersionText;
+  readonly restoreCanonVersion = client.restoreCanonVersion;
   readonly canonSearch = client.canonSearch;
   readonly rootCanon = client.rootCanon;
   readonly importCanon = client.importCanon;

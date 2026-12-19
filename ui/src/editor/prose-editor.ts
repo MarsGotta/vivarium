@@ -34,7 +34,7 @@ import { SlashMenu, type SlashOptions } from './slash-menu';
 import { TableTools } from './table-tools';
 import { LISTEN_KEY, ListenMarks, type ListenMarksState, type Sentence, hasListenText, sentencesOf } from './listen-marks';
 import { OUTLINE_KEY, OutlineMarks, type BlockLink, outlineDecorations, textBlocks, type TextBlock } from './outline-marks';
-import { MENTION_KEY, MentionMarks, type MentionGroup, mentionBlocks, mentionDecoration, mentionDecorations, mentionParagraphs } from './mention-marks';
+import { MENTION_KEY, MentionMarks, type MentionGroup, mentionBlocks, mentionDecoration, mentionDecorations, mentionParagraphs, replaceMentions, undrawnBlocks } from './mention-marks';
 import { NORM_KEY, NormMarks, fixTransaction, normChange, normDecorations } from './norm-marks';
 import { closeHistory, undoDepth } from '@tiptap/pm/history';
 import { COMMENT_KEY, CommentMarks, mapAnchor, placementsOf, positionOf, rangesOf, readAnchors } from './comment-marks';
@@ -124,6 +124,7 @@ export class ProseEditor {
   private verse = false;
   private readonly selectionChanged: () => void;
   private readonly mentionBase: Map<string, string> | null;
+  private readonly mentionsChanged: (() => void) | undefined;
   private readonly listen: ProseEditorOptions['listen'];
   private readonly spelling: ProseEditorOptions['spelling'];
   private readonly spellingChanges = new SpellingChanges();
@@ -135,6 +136,7 @@ export class ProseEditor {
     this.listen = listen;
     this.spelling = options.spelling;
     this.mentionBase = options.mentionsChanged ? new Map() : null;
+    this.mentionsChanged = options.mentionsChanged;
     this.editor = new Editor({
       element: options.element,
       injectCSS: false,
@@ -270,6 +272,19 @@ export class ProseEditor {
     view.dispatch(state.tr.setMeta(MENTION_KEY, mentionDecorations(state.doc, groups)));
   }
 
+  /** The blocks of `known` whose links the editor no longer shows, however the text came to be as it is now. */
+  undrawnMentions(known: ReadonlySet<string>): Set<string> {
+    const { state } = this.editor;
+    return undrawnBlocks(state.doc, MENTION_KEY.getState(state) ?? DecorationSet.empty, known);
+  }
+
+  /** Draws the links of the blocks that changed and leaves those of every other block as they are. */
+  updateMentions(blocks: ReadonlySet<string>, groups: readonly MentionGroup[]): void {
+    const { state, view } = this.editor;
+    const current = MENTION_KEY.getState(state) ?? DecorationSet.empty;
+    view.dispatch(state.tr.setMeta(MENTION_KEY, replaceMentions(state.doc, current, blocks, groups)));
+  }
+
   /** The text of every block that holds any, for the engine to say which words of it name a branch. */
   outlineTexts(): TextBlock[] {
     return textBlocks(this.editor.state.doc);
@@ -336,6 +351,7 @@ export class ProseEditor {
     this.spellingChanges.reset();
     this.spelling?.edited(true);
     this.selectionChanged();
+    this.mentionsChanged?.();
   }
 
   /**
@@ -590,9 +606,11 @@ export class ProseEditor {
   applyCommentBlocks(blocks: readonly Block[], replaced: readonly CommentRange[], before: string, after: string): void {
     const { state, view } = this.editor;
     const next = ProseNode.fromJSON(this.editor.schema, toDocJson(blocks, newBlockId));
-    if (state.doc.content.eq(next.content)) return;
-    const tr = commentTransaction(state, next, replaced);
-    if (!tr || !tr.doc.content.eq(next.content)) {
+    // An acceptance that only changes the Markdown source (`_luz_` for `*luz*`) leaves the text the editor shows as it is:
+    // it still gets its step, so that undo takes the source back.
+    const sameText = state.doc.content.eq(next.content);
+    const tr = sameText ? null : commentTransaction(state, next, replaced);
+    if (!sameText && (!tr || !tr.doc.content.eq(next.content))) {
       this.load(blocks);
       view.focus();
       return;
@@ -602,7 +620,7 @@ export class ProseEditor {
     // when several undo steps or more typing happen before the next autosave.
     view.dispatch(state.tr.step(new DocAttrStep(CHECKPOINT, before)).setMeta('addToHistory', false));
     const accepted = closeHistory(this.editor.state.tr);
-    for (const step of tr.steps) accepted.step(step);
+    for (const step of tr?.steps ?? []) accepted.step(step);
     view.dispatch(accepted.step(new DocAttrStep(CHECKPOINT, after)));
     view.dispatch(closeHistory(this.editor.state.tr));
     this.suppressEdit = false;

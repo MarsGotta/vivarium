@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use vivarium_core::{Kit, RootHeader, field, replace_body_quote, split};
 
-use super::{ChatAction, ChatDecision, ChatProposal, Conversation};
+use super::{ChatAction, ChatDecision, ChatProposal, ChatProposalKind, Conversation};
 use crate::agent::{Decided, Verdict, decided};
 use crate::comments::CommentAuthor;
 use crate::engine::refused;
@@ -80,6 +80,7 @@ pub(super) fn proposal(
         status: ChatDecision::Open,
         pending: None,
         field: input.field,
+        kind: ChatProposalKind::Document,
     };
     if splice(types, &source, &proposal, &proposal.replacement)? == source
         || proposal.rationale.trim().is_empty()
@@ -114,6 +115,9 @@ fn accepted(
     replacement: &str,
     at: &str,
 ) -> Result<String, EngineError> {
+    if proposal.kind == ChatProposalKind::Decision {
+        return Ok(roots::stamp_verified(replacement, at));
+    }
     let changed = splice(types, source, proposal, replacement)?;
     Ok(if proposal.target.starts_with("roots/") {
         roots::stamp_verified(&changed, at)
@@ -160,6 +164,9 @@ pub struct ChatPending {
     at: String,
     #[serde(default)]
     applied: bool,
+    /// Why she set the card aside, when she said.
+    #[serde(default)]
+    reason: Option<String>,
 }
 
 pub(crate) struct DocumentDecision<'a> {
@@ -181,14 +188,21 @@ fn find<'a>(
         .ok_or_else(|| EngineError::NotFound(id.to_owned()))
 }
 
-fn shown_replacement(
-    proposal: &ChatProposal,
-    action: ChatAction,
-) -> Result<Option<String>, EngineError> {
+/// What she chose: the words to accept, or none and the reason she gave for setting it aside.
+type Choice = (Option<String>, Option<String>);
+
+fn shown_replacement(proposal: &ChatProposal, action: ChatAction) -> Result<Choice, EngineError> {
     match action {
-        ChatAction::Accept { shown, replacement } if *shown == *proposal => Ok(Some(replacement)),
+        ChatAction::Accept { shown, replacement } if *shown == *proposal => {
+            Ok((Some(replacement), None))
+        }
         ChatAction::Accept { .. } => Err(EngineError::ExternalEditConflict),
-        ChatAction::Reject => Ok(None),
+        ChatAction::Reject { reason } => Ok((
+            None,
+            reason
+                .map(|reason| reason.trim().to_owned())
+                .filter(|reason| !reason.is_empty()),
+        )),
     }
 }
 
@@ -235,14 +249,16 @@ impl DocumentDecision<'_> {
         conversation: &mut Conversation,
         file: &mut Sidecar,
         id: &str,
-        chosen: Option<String>,
+        (chosen, reason): Choice,
         now: String,
     ) -> Result<(), EngineError> {
         let proposal = find(conversation, id)?;
         if self.already_applied(proposal) {
             return require_pending_choice(proposal, chosen.as_deref());
         }
-        proposal.pending = Some(self.prepare(proposal, chosen, now)?);
+        let mut pending = self.prepare(proposal, chosen, now)?;
+        pending.reason = reason;
+        proposal.pending = Some(pending);
         file.save(self.store, conversation).map_err(refused)?;
         self.write_pending(conversation, file, id)
     }
@@ -287,6 +303,15 @@ impl DocumentDecision<'_> {
         replacement: Option<String>,
         at: String,
     ) -> Result<ChatPending, EngineError> {
+        if let Some(text) = replacement
+            .as_deref()
+            .filter(|_| proposal.kind == ChatProposalKind::Decision)
+            && super::decision::recorded(self.work, self.kit, &proposal.target, text)
+        {
+            return Err(EngineError::Invalid(
+                "the work already records this decision in its notebook".to_owned(),
+            ));
+        }
         let result = replacement
             .as_deref()
             .map(|text| {
@@ -303,10 +328,19 @@ impl DocumentDecision<'_> {
             result,
             at,
             applied: false,
+            reason: None,
         })
     }
 
     fn read(&self, proposal: &ChatProposal) -> Result<String, EngineError> {
+        if proposal.kind == ChatProposalKind::Decision {
+            // A decision makes a file of its own: it is there only once she accepted it.
+            return match source(self.work, &proposal.target) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+                Ok(_) => Err(EngineError::ExternalEditConflict),
+                Err(error) => Err(error.into()),
+            };
+        }
         label(self.work, self.kit, &proposal.target)
             .ok_or_else(|| EngineError::NotFound(proposal.target.clone()))?;
         if proposal.field.is_some() {
@@ -321,6 +355,9 @@ impl DocumentDecision<'_> {
         replacement: &str,
         result: &str,
     ) -> Result<(), EngineError> {
+        if proposal.kind == ChatProposalKind::Decision {
+            return self.create(proposal, replacement, result);
+        }
         let source = self.read(proposal)?;
         let current = hash(source.as_bytes());
         if current == result {
@@ -357,6 +394,45 @@ impl DocumentDecision<'_> {
         Ok(())
     }
 
+    /// Makes the file of a decision she accepted: never over one that is there, unless it is the same.
+    fn create(
+        &mut self,
+        proposal: &ChatProposal,
+        replacement: &str,
+        result: &str,
+    ) -> Result<(), EngineError> {
+        if source(self.work, &proposal.target).is_ok_and(|text| hash(text.as_bytes()) == result) {
+            return Ok(());
+        }
+        if super::decision::recorded(self.work, self.kit, &proposal.target, replacement) {
+            return Err(EngineError::Invalid(
+                "the work already records this decision in its notebook".to_owned(),
+            ));
+        }
+        let at = proposal
+            .pending
+            .as_ref()
+            .map_or("", |pending| pending.at.as_str());
+        let text = accepted(self.types, "", proposal, replacement, at)?;
+        if hash(text.as_bytes()) != result {
+            return Err(EngineError::ExternalEditConflict);
+        }
+        self.store
+            .create_inside(
+                self.work,
+                Path::new(&proposal.target),
+                text.as_bytes(),
+                true,
+            )
+            .map_err(|error| {
+                if error.kind() == io::ErrorKind::AlreadyExists {
+                    EngineError::ExternalEditConflict
+                } else {
+                    error.into()
+                }
+            })
+    }
+
     /// Writes down what the author decided about a card (proposal:decided).
     fn remember(&mut self, proposal: &ChatProposal) {
         let Some(pending) = proposal.pending.as_ref() else {
@@ -367,6 +443,22 @@ impl DocumentDecision<'_> {
             Some(_) => Decided::Accepted,
             None => Decided::Rejected,
         };
+        // Her own hand on the card is a correction a later run may learn a preference from.
+        crate::agent::keep_correction(
+            self.store,
+            self.work,
+            &crate::agent::Correction {
+                at: &pending.at,
+                id: &proposal.id,
+                kind: "chat",
+                label: &proposal.label,
+                part: None,
+                quote: &proposal.quote,
+                proposed: &proposal.replacement,
+                kept: pending.replacement.as_deref(),
+                reason: pending.reason.as_deref(),
+            },
+        );
         decided(
             self.store,
             self.work,
@@ -405,6 +497,7 @@ impl DocumentDecision<'_> {
                     quote: &proposal.quote,
                     proposed: &proposal.replacement,
                     decided_by: CommentAuthor::Author,
+                    reason: pending.reason.as_deref(),
                 },
                 ChatDecision::Rejected,
             )

@@ -93,6 +93,8 @@ export interface HealthItem {
   readonly text: string;
   readonly finding: HealthFinding;
   readonly members?: readonly HealthItem[];
+  /** The links of a root that lead nowhere and sit where the author can edit them: the ones «Arreglar» can point at another root. */
+  readonly repairable?: readonly string[];
 }
 
 /** Where a finding belongs: every broken link of one root is one problem, the rest is one each. */
@@ -106,18 +108,22 @@ function itemKey(finding: HealthFinding): string {
  * Ajustes are both made from this, so they say the same.
  */
 export function healthItems(findings: readonly HealthFinding[], work: string | null): HealthItem[] {
-  const items = new Map<string, { finding: HealthFinding; targets: Set<string> }>();
+  const items = new Map<string, { finding: HealthFinding; targets: Set<string>; editable: Set<string> }>();
   for (const finding of findings) {
     const key = itemKey(finding);
-    const item = items.get(key) ?? { finding, targets: new Set<string>() };
-    if (finding.kind === 'brokenLink') item.targets.add(finding.target);
+    const item = items.get(key) ?? { finding, targets: new Set<string>(), editable: new Set<string>() };
+    if (finding.kind === 'brokenLink') {
+      item.targets.add(finding.target);
+      if (finding.editable) item.editable.add(finding.target);
+    }
     items.set(key, item);
   }
-  const all: HealthItem[] = [...items].map(([key, { finding, targets }]) => ({
+  const all: HealthItem[] = [...items].map(([key, { finding, targets, editable }]) => ({
     key,
     title: itemTitle(finding, work),
     text: plainFinding(finding, work ?? '', targets.size),
     finding,
+    ...(editable.size ? { repairable: [...editable] } : {}),
   }));
   return grouped(all, work);
 }

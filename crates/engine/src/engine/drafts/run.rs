@@ -51,6 +51,8 @@ impl Engine {
         action: DraftAction,
     ) -> Result<DraftState, EngineError> {
         let mut server = lock(&self.server);
+        // What she starts comes first: a preference run in progress steps aside and waits for it.
+        server.yield_lessons();
         if self.claude.stopping() || server.agent_active() {
             return Err(EngineError::Invalid(
                 "another editorial run is active".to_owned(),
@@ -212,11 +214,24 @@ impl DraftWriter {
         mut stage: ChatStage,
         proposal: Option<DraftProposal>,
     ) -> Box<dyn FnOnce()> {
+        let drafted = proposal.is_some();
         if let Some(proposal) = proposal
             && self.keep(proposal).is_err()
         {
             stage = ChatStage::Error;
         }
+        let ended = if stage == ChatStage::Done {
+            String::new()
+        } else {
+            format!("{stage:?}")
+        };
+        let proposals = drafted.then(|| "one draft".to_owned());
+        super::super::tray::journal_task(
+            &self.state,
+            &self.work,
+            &(self.now)(),
+            ("draft", &self.branch, proposals.as_slice(), &ended),
+        );
         Box::new(move || {
             let _ = self.events.send(EngineEvent::DraftUpdated(DraftUpdate {
                 work_id: self.work_id,

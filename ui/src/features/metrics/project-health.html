@@ -17,6 +17,10 @@
               }
             </span>
           }
+          @if (repairing(row.item); as repair) {
+            <vv-link-repair [workId]="repair.workId" [rootId]="repair.rootId" [target]="repair.target"
+              (repaired)="repaired()" (cancelled)="asking.set(null)" />
+          }
         </span>
         @if (actionOf(row.item); as action) {
           <ki-button variant="secondary" size="xs" [attr.aria-expanded]="expands(row.item) ? isOpen(row.item) : null"

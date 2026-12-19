@@ -34,8 +34,14 @@ struct Activity {
     comments: Vec<u32>,
     read: bool,
     failed: bool,
+    /// How many reads of the branch under review were refused.
+    refused_reads: u32,
     pending: Vec<super::super::tools::ProposeComment>,
 }
+
+/// How many refused reads of the branch under review the model is let to try again after: one more
+/// read, and then the run stops and the author is told the part could not be read.
+const READ_RETRIES: u32 = 1;
 
 impl Scope {
     pub(in crate::ai) fn new(target: super::ReviewTarget, stop: CancellationToken) -> Self {
@@ -57,6 +63,7 @@ impl Scope {
                 comments,
                 read: false,
                 failed: false,
+                refused_reads: 0,
                 pending: Vec::new(),
             }),
             stop,
@@ -141,14 +148,40 @@ impl Scope {
         // findings already held stay.
         let retryable = name == "propose_comment" && self.consistency_revision.is_some();
         // A discussion counts only when its reply is saved, so a refused read along the way is no failure.
-        activity.failed |= failed && !retryable && self.discussion.is_none();
-        activity.read |= read_target && !failed;
+        activity.failed |= failed && !retryable && !read_target && self.discussion.is_none();
+        if read_target {
+            self.read_of_the_branch(&mut activity, failed);
+        }
         if name == "propose_comment"
             && !failed
             && let Some(lens) = activity.lens
         {
             activity.comments[lens] += 1;
         }
+    }
+
+    /// A read of the branch under review. One that is refused is told to the model, which may read it
+    /// once more; a second refusal stops the run, for the author to be told the part could not be read.
+    fn read_of_the_branch(&self, activity: &mut Activity, refused: bool) {
+        if !refused {
+            activity.read = true;
+            return;
+        }
+        if self.discussion.is_some() {
+            return;
+        }
+        activity.refused_reads += 1;
+        if activity.refused_reads > READ_RETRIES {
+            self.stop.cancel();
+        }
+    }
+
+    /// Whether the run never had the part under review to read: it was refused and never read, or
+    /// refused once more than the model may try again.
+    fn unreadable(&self, activity: &Activity) -> bool {
+        self.discussion.is_none()
+            && activity.refused_reads > 0
+            && (!activity.read || activity.refused_reads > READ_RETRIES)
     }
 
     pub(in crate::ai) fn queue(&self, comment: super::super::tools::ProposeComment) -> bool {
@@ -176,8 +209,18 @@ impl Scope {
 
     pub(in crate::ai) fn outcome(&self, stage: ReviewStage, cancelled: bool) -> ReviewStage {
         let activity = lock(&self.activity);
+        if cancelled {
+            return ReviewStage::Cancelled;
+        }
+        if stage != ReviewStage::IntegrityError && self.unreadable(&activity) {
+            return ReviewStage::Unreadable;
+        }
+        self.ended(stage, &activity)
+    }
+
+    /// How a run that was not stopped by the author, and read the part, ended.
+    fn ended(&self, stage: ReviewStage, activity: &Activity) -> ReviewStage {
         match stage {
-            _ if cancelled => ReviewStage::Cancelled,
             ReviewStage::IntegrityError => stage,
             _ if activity.failed => ReviewStage::McpUnavailable,
             ReviewStage::Done
@@ -345,6 +388,7 @@ mod tests {
                 copyedit: false,
                 avoid: Vec::new(),
                 second_reading,
+                journal: None,
             },
             CancellationToken::new(),
         )
@@ -359,11 +403,34 @@ mod tests {
         scope.record_tool("propose_comment", false, true);
         assert_eq!(scope.outcome(ReviewStage::Done, false), ReviewStage::Done);
         assert_eq!(scope.progress().1, [1]);
+        // claude-live-edges: one refused read of the branch is tried again; a second stops the run
+        // and says the part could not be read.
         scope.record_tool("read_branch", true, true);
+        assert_eq!(scope.outcome(ReviewStage::Done, false), ReviewStage::Done);
+        assert!(!scope.stop.is_cancelled());
+        scope.record_tool("read_branch", true, true);
+        assert!(scope.stop.is_cancelled());
+        assert_eq!(
+            scope.outcome(ReviewStage::Cancelled, false),
+            ReviewStage::Unreadable
+        );
+    }
+
+    /// claude-live-edges: a refused read of the branch under review does not end the run: the model
+    /// reads it once more and the review goes on as if the first had been answered.
+    #[test]
+    fn a_refused_read_of_the_branch_read_again_goes_on() {
+        let scope = scope(false);
+        scope.record_tool("read_branch", true, true);
+        assert!(!scope.stop.is_cancelled());
         assert_eq!(
             scope.outcome(ReviewStage::Done, false),
-            ReviewStage::McpUnavailable
+            ReviewStage::Unreadable,
+            "a run that never read the part says so"
         );
+        scope.record_tool("read_branch", true, false);
+        assert!(scope.begin_lens(&scope.lenses[0].lens.id));
+        assert_eq!(scope.outcome(ReviewStage::Done, false), ReviewStage::Done);
     }
 
     #[test]

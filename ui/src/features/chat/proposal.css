@@ -57,3 +57,24 @@ textarea {
 .diff[hidden] {
   display: none;
 }
+
+.entry {
+  margin: 0;
+  padding: var(--vv-s2);
+  max-height: calc(var(--vv-s5) * 12);
+  overflow: auto;
+  background: var(--vv-sunk);
+  border-radius: var(--vv-r-sm);
+  color: var(--vv-ink);
+  font: var(--vv-text-sm)/var(--vv-s5) var(--vv-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.entry[hidden] {
+  display: none;
+}
+
+.reason {
+  display: block;
+}

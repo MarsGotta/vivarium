@@ -10,12 +10,13 @@ import { CanonFinder } from './finder';
 import { CanonList } from './list';
 import { CanonReader, type Confirmation } from './reader';
 import { CanonResults } from './results';
+import { CanonVersions } from './versions';
 
 /** Canon: the work's transcripts and sources, to read and to search by who said what to whom and where. */
 @Component({
   selector: 'vv-canon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiEmptyState, KiIcon, CanonFinder, CanonList, CanonReader, CanonResults],
+  imports: [KiButton, KiEmptyState, KiIcon, CanonFinder, CanonList, CanonReader, CanonResults, CanonVersions],
   templateUrl: './canon.html',
   styleUrl: './canon.css',
 })
@@ -33,6 +34,8 @@ export class WorkCanon {
   protected readonly importFailed = signal(false);
   protected readonly saveFailed = signal(false);
   protected readonly attributing = signal(false);
+  /** Whether the open document's versions are shown in place of its text. */
+  protected readonly versionsOpen = signal(false);
   protected readonly attributeMessage = signal('');
   private readonly connections = inject(ConnectionsStore);
   /** Without an AI, «Atribuir con la IA» is dimmed and says how to connect one, as the bar's AI actions do (fix pass T8). */
@@ -95,6 +98,7 @@ export class WorkCanon {
   private readonly destroyed = inject(DestroyRef);
 
   protected open(id: string): void {
+    this.versionsOpen.set(false);
     this.query.set(null);
     this.focus.set(null);
     this.opened.set(id);
@@ -128,6 +132,12 @@ export class WorkCanon {
     } catch {
       this.importFailed.set(true);
     }
+  }
+
+  /** A version was put back: the document is read again, and the screen returns to its text. */
+  protected restored(): void {
+    this.versionsOpen.set(false);
+    this.revision.update((value) => value + 1);
   }
 
   protected async confirm(change: Confirmation): Promise<void> {

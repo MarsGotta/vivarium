@@ -22,8 +22,10 @@ export function turnActivity(turn: Pick<TreeTurn, 'changed' | 'rootsProposed'>):
 }
 
 /**
- * The tree in progress: the one the author was last in, in this session or, across launches, the last one she opened in
- * Vivarium; only when she never opened any, the one whose parts were written last. A tree whose folder is lost is never it.
+ * The tree in progress: the one the author was last in during this session and, across launches, the one where she wrote last,
+ * by the time of the last saves of its files (an index cache is rewritten by anything that reads a tree, so opening one or a
+ * bring-in indexing another is no writing). Only when no tree says when she wrote, the one she opened last in Vivarium.
+ * A tree whose folder is lost is never it.
  */
 export function treeInProgress(works: readonly WorkSummary[], lastOpened: string | null): WorkSummary | null {
   const followed = works.filter((work) => !work.missing && work.followed);
@@ -31,8 +33,10 @@ export function treeInProgress(works: readonly WorkSummary[], lastOpened: string
   if (opened) return opened;
   const latest = (key: (work: WorkSummary) => number): WorkSummary | null =>
     followed.reduce<WorkSummary | null>((best, work) => (key(work) > (best ? key(best) : -1) ? work : best), null);
+  const wrote = latest((work) => work.followed?.at ?? 0);
+  if ((wrote?.followed?.at ?? 0) > 0) return wrote;
   const visited = latest((work) => work.openedAt ?? -1);
-  return visited?.openedAt != null ? visited : latest((work) => work.followed?.at ?? 0);
+  return visited?.openedAt != null ? visited : wrote;
 }
 
 /** About two lines of «Dónde estamos» on the large card; a longer one ends at a word with «…». */

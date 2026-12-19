@@ -102,7 +102,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
 }
 
 /// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
-fn language_declarations(cfg: &Config) -> [String; 26] {
+fn language_declarations(cfg: &Config) -> [String; 27] {
     [
         crate::UnknownNameCard::decl(cfg),
         crate::PlotDecision::decl(cfg),
@@ -123,6 +123,7 @@ fn language_declarations(cfg: &Config) -> [String; 26] {
         crate::LinkProblemKind::decl(cfg),
         crate::BrokenLink::decl(cfg),
         crate::LinkFile::decl(cfg),
+        crate::LinkRepairText::decl(cfg),
         crate::RetiredHit::decl(cfg),
         crate::RetiredPlace::decl(cfg),
         crate::DecisionReport::decl(cfg),
@@ -356,13 +357,14 @@ fn review_declarations(cfg: &Config) -> [String; 14] {
     ]
 }
 
-fn chat_declarations(cfg: &Config) -> [String; 11] {
+fn chat_declarations(cfg: &Config) -> [String; 12] {
     use crate::ai::chat::*;
     [
         ChatBranch::decl(cfg),
         ChatStage::decl(cfg),
         ChatDecision::decl(cfg),
         ChatPending::decl(cfg),
+        ChatProposalKind::decl(cfg),
         ChatProposal::decl(cfg),
         ChatTurn::decl(cfg),
         Conversation::decl(cfg),

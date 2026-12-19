@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, effe
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { ChatStore } from '../../state/chat.store';
+import { EditorBridge } from '../../state/editor-bridge';
 import { CommentsStore } from '../../state/comments.store';
 import { ReviewStore } from '../../state/review.store';
 
@@ -16,15 +17,20 @@ const EDGE = 16;
   imports: [KiButton],
   templateUrl: './comment-box.html',
   styleUrl: './comment-box.css',
+  host: { '(document:pointerdown)': 'outside($event)' },
 })
 export class CommentBox {
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly store = inject(CommentsStore);
   protected readonly review = inject(ReviewStore);
   protected readonly chat = inject(ChatStore);
+  private readonly bridge = inject(EditorBridge);
+  /** The note is on its way to the AI: the box stays until the answer is asked for, so nothing closes it half way. */
+  protected readonly sending = signal(false);
   protected readonly copy = es.comments;
   protected readonly at = signal<{ top: number; left: number } | null>(null);
   private readonly note = viewChild<ElementRef<HTMLTextAreaElement>>('note');
+  private readonly box = viewChild<ElementRef<HTMLElement>>('box');
 
   constructor() {
     effect(() => {
@@ -36,6 +42,13 @@ export class CommentBox {
       if (this.store.draft()) untracked(() => this.at.set(this.under()));
     });
     afterRenderEffect(() => this.note()?.nativeElement.focus());
+    // When the box closes the author goes on typing in the text, at the fragment the comment was about.
+    let open = false;
+    effect(() => {
+      const now = this.store.draft() !== null;
+      if (open && !now) untracked(() => this.bridge.editor?.focusCaret());
+      open = now;
+    });
   }
 
   /** Under the selection the author made, measured while it is still there. */
@@ -53,9 +66,27 @@ export class CommentBox {
     };
   }
 
+  /** Closes the box and leaves the fragment as it was; nothing is kept. */
+  protected close(): void {
+    if (this.sending()) return;
+    this.store.draft.set(null);
+  }
+
+  /** A press outside the box closes it while nothing is typed in it; typed words keep it open, so they are never lost by a stray click. */
+  protected outside(event: PointerEvent): void {
+    const box = this.box()?.nativeElement;
+    if (this.sending() || !this.store.draft() || !box || event.composedPath().includes(box)) return;
+    if ((this.note()?.nativeElement.value ?? '').trim() === '') this.close();
+  }
+
   protected async send(text: string): Promise<void> {
     if (!this.review.canDiscuss() || this.review.busy() || this.chat.running()) return;
-    const comment = await this.store.keep(text);
-    if (comment) await this.review.discuss(comment, null);
+    this.sending.set(true);
+    try {
+      const comment = await this.store.keep(text);
+      if (comment) await this.review.discuss(comment, null);
+    } finally {
+      this.sending.set(false);
+    }
   }
 }

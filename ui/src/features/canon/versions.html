@@ -1,0 +1,44 @@
+<div class="versions">
+  <div class="head">
+    <div class="head-line">
+      <span class="title">{{ canon.title }}</span>
+      <ki-button variant="quaternary" size="sm" (click)="closed.emit()">{{ canon.close }}</ki-button>
+    </div>
+    <span class="vv-meta">{{ canon.hint }}</span>
+  </div>
+  <div class="columns">
+    <div class="list-wrap">
+      @if (list.error()) {
+        <p class="vv-meta issue">{{ copy.unreadableList }}</p>
+      } @else {
+        <ki-list class="list" [label]="canon.listLabel" selection="single" [value]="chosen()" (ki-change)="choose($event)">
+          @for (row of rows(); track row.id) {
+            <ki-list-item [value]="row.id">{{ row.primary }}<span slot="secondary" [hidden]="!row.secondary">{{ row.secondary }}</span></ki-list-item>
+          }
+        </ki-list>
+      }
+    </div>
+    <div class="reading">
+      @if (reading()) {
+        <div class="version-bar" role="status">
+          <ki-icon class="version-icon" name="history" aria-hidden="true" />
+          <span class="version-text"><strong>{{ name() }}</strong>{{ ' ' }}<span class="version-dim">· {{ copy.readOnly }}</span></span>
+          <div class="grow"></div>
+          <ki-button variant="quaternary" size="sm" [disabled]="busy()" (click)="chosen.set('now')">{{ copy.back }}</ki-button>
+          <ki-button variant="primary" size="sm" [disabled]="!text.hasValue() || busy()" (click)="restore()">{{ copy.restore }}</ki-button>
+        </div>
+        @if (text.hasValue()) {
+          <pre class="exact" [attr.aria-label]="canon.exact">{{ text.value() }}</pre>
+        } @else if (text.error()) {
+          <p class="vv-meta issue">{{ copy.unreadable }}</p>
+        }
+        <p class="vv-meta version-note">{{ copy.note }}</p>
+        @if (failed()) {
+          <p class="vv-meta issue" role="status">{{ copy.notRestored }}</p>
+        }
+      } @else {
+        <p class="vv-meta pick">{{ canon.pick }}</p>
+      }
+    </div>
+  </div>
+</div>

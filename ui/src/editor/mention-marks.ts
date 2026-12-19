@@ -2,9 +2,13 @@ import { Extension } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import type { MentionMark, MentionParagraph } from '../engine/bindings';
+import type { MentionParagraph } from '../engine/bindings';
 import { textPosition } from '../engine/offsets';
 import { BLOCK_ID, PARAGRAPH } from '../rules/blocks';
+import type { MentionGroup } from '../rules/mention-groups';
+
+export type { MentionGroup } from '../rules/mention-groups';
+export { groupMentions } from '../rules/mention-groups';
 
 export const MENTION_KEY = new PluginKey<DecorationSet>('vivarium-mentions');
 
@@ -57,24 +61,35 @@ function listText(node: ProseNode, pos: number): { text: string; runs: Run[] } {
   return { text, runs };
 }
 
+/** The text of a block, kept for as long as the block is the same node: a typing pause reads only the blocks that changed. */
+const TEXTS = new WeakMap<ProseNode, string>();
+
+function textOf(node: ProseNode): string {
+  let text = TEXTS.get(node);
+  if (text === undefined) {
+    text = LISTS.has(node.type.name) ? listText(node, 0).text : node.textContent;
+    TEXTS.set(node, text);
+  }
+  return text;
+}
+
 /** Every block whose names are marked: the paragraphs, and the lists, each as one text. */
 export function mentionBlocks(doc: ProseNode): MentionParagraph[] {
   const blocks: MentionParagraph[] = [];
-  doc.forEach((node, pos, index) => {
+  doc.forEach((node, _pos, index) => {
     const id = node.attrs[BLOCK_ID];
     if (typeof id !== 'string') return;
-    if (node.type.name === PARAGRAPH) blocks.push({ blockId: id, index, text: node.textContent });
-    else if (LISTS.has(node.type.name)) blocks.push({ blockId: id, index, text: listText(node, pos).text });
+    if (node.type.name === PARAGRAPH || LISTS.has(node.type.name)) blocks.push({ blockId: id, index, text: textOf(node) });
   });
   return blocks;
 }
 
-/** Where an offset of a block's text sits in the document: in a paragraph, straight after its start; in a list, in its line. */
-function positionsOf(doc: ProseNode): Map<string, (offset: number) => number> {
+/** Where an offset of a block's text sits in the document: in a paragraph, straight after its start; in a list, in its line. `only` limits it to those blocks. */
+function positionsOf(doc: ProseNode, only?: ReadonlySet<string>): Map<string, (offset: number) => number> {
   const positions = new Map<string, (offset: number) => number>();
   doc.forEach((node, pos) => {
     const id = node.attrs[BLOCK_ID];
-    if (typeof id !== 'string') return;
+    if (typeof id !== 'string' || (only && !only.has(id))) return;
     if (!LISTS.has(node.type.name)) {
       positions.set(id, (offset) => textPosition(pos, offset));
       return;
@@ -106,37 +121,26 @@ function mapMentions(tr: Transaction, old: DecorationSet): DecorationSet {
   return affected.size ? mapped.remove([...affected]) : mapped;
 }
 
-export interface MentionGroup {
-  readonly key: string;
-  readonly blockId: string;
-  readonly start: number;
-  end: number;
-  readonly marks: MentionMark[];
-}
-
-/** Overlapping occurrences share a link. Its menu can act on each matching root. */
-export function groupMentions(marks: readonly MentionMark[]): MentionGroup[] {
-  const sorted = [...marks].sort((a, b) => a.blockId.localeCompare(b.blockId) || a.start - b.start || b.end - a.end);
-  const groups: MentionGroup[] = [];
-  for (const mark of sorted) {
-    const last = groups.at(-1);
-    if (last?.blockId === mark.blockId && mark.start < last.end) {
-      last.end = Math.max(last.end, mark.end);
-      last.marks.push(mark);
-    } else {
-      groups.push({ key: `${mark.blockId}:${mark.start}`, blockId: mark.blockId, start: mark.start, end: mark.end, marks: [mark] });
-    }
-  }
-  return groups;
-}
-
-export function mentionDecorations(doc: ProseNode, groups: readonly MentionGroup[]): DecorationSet {
-  const positions = positionsOf(doc);
-  const decorations = groups.flatMap(({ blockId, start, end, key }) => {
+function decorationsOf(doc: ProseNode, groups: readonly MentionGroup[], only?: ReadonlySet<string>): Decoration[] {
+  const positions = positionsOf(doc, only);
+  return groups.flatMap(({ blockId, start, end, key }) => {
     const at = positions.get(blockId);
     return at === undefined ? [] : [mentionDecoration(at(start), at(end), key)];
   });
-  return DecorationSet.create(doc, decorations);
+}
+
+export function mentionDecorations(doc: ProseNode, groups: readonly MentionGroup[]): DecorationSet {
+  return DecorationSet.create(doc, decorationsOf(doc, groups));
+}
+
+/** The set with the links of `blocks` taken away and `groups` drawn in their place; every other block keeps its links as they were. */
+export function replaceMentions(doc: ProseNode, current: DecorationSet, blocks: ReadonlySet<string>, groups: readonly MentionGroup[]): DecorationSet {
+  const stale: Decoration[] = [];
+  doc.forEach((node, pos) => {
+    const id = node.attrs[BLOCK_ID];
+    if (typeof id === 'string' && blocks.has(id)) stale.push(...current.find(pos, pos + node.nodeSize));
+  });
+  return current.remove(stale).add(doc, decorationsOf(doc, groups, blocks));
 }
 
 export function mentionDecoration(from: number, to: number, key: string, active = false): Decoration {
@@ -147,4 +151,15 @@ export function mentionDecoration(from: number, to: number, key: string, active 
     'data-mention': key,
     'aria-haspopup': 'menu',
   }, { key });
+}
+
+/** Which of `blocks` hold no link at all in `current`: typing drops every link of its paragraph until the next check draws them again. */
+export function undrawnBlocks(doc: ProseNode, current: DecorationSet, blocks: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  if (!blocks.size) return out;
+  doc.forEach((node, pos) => {
+    const id = node.attrs[BLOCK_ID];
+    if (typeof id === 'string' && blocks.has(id) && current.find(pos, pos + node.nodeSize).length === 0) out.add(id);
+  });
+  return out;
 }

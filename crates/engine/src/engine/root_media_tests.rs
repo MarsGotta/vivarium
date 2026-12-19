@@ -434,6 +434,141 @@ fn a_root_that_moves_to_a_group_takes_its_media_folder_with_it() -> Test {
     Ok(())
 }
 
+/// A root with a picture whose move into a new group stops once the root is in its new place, as a crash there would: the group.
+fn stopped_move(engine: &Engine) -> Result<String, Box<dyn Error>> {
+    let file = bring(engine, NORA, "a.png")?;
+    edit(engine, NORA, &RootMediaEdit::SetPicture { file })?;
+    let group = group_of_characters(engine)?;
+    let view = engine.open_root(WORK, NORA)?;
+    crate::store::stop_after_the_root(true);
+    let stopped = engine.move_root_to_group(WORK, "Character", NORA, &group, &view.revision);
+    crate::store::stop_after_the_root(false);
+    assert!(stopped.is_err(), "the move went on past the root");
+    Ok(group)
+}
+
+/// roots-media-move-crash-window: a move that stops once the root is in its new place, and before its pictures follow, is finished
+/// when the work opens again: the pictures go where the root is and nothing stays behind.
+#[test]
+fn a_move_stopped_between_the_root_and_its_pictures_is_finished_when_the_work_opens() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let group = stopped_move(&engine)?;
+    let moved_id = format!("{group}/nora-vance.md");
+    assert!(
+        work.join(&moved_id).is_file(),
+        "the root is in its new place"
+    );
+    let left = work.join("roots/characters/nora-vance.assets/a.png");
+    assert!(left.is_file(), "its picture is still in the old folder");
+
+    engine.open_work(WORK)?;
+
+    let moved = engine.open_root(WORK, &moved_id)?;
+    assert!(reaches(&work, &moved)?, "the picture followed the root");
+    assert_eq!(
+        fs::read(work.join(&group).join("nora-vance.assets/a.png"))?,
+        PNG
+    );
+    assert!(
+        !work.join("roots/characters/nora-vance.assets").exists(),
+        "nothing is left behind"
+    );
+    Ok(())
+}
+
+/// A stopped move whose pictures cannot follow (their place is taken meanwhile) leaves them where they are and the work opens.
+#[test]
+fn a_stopped_move_whose_pictures_cannot_follow_leaves_them_where_they_are() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let group = stopped_move(&engine)?;
+    let taken = work.join(&group).join("nora-vance.assets/other.png");
+    fs::create_dir_all(taken.parent().ok_or("the folder")?)?;
+    fs::write(&taken, b"other")?;
+
+    engine.open_work(WORK)?;
+
+    assert!(
+        work.join("roots/characters/nora-vance.assets/a.png")
+            .is_file()
+    );
+    assert_eq!(fs::read(&taken)?, b"other");
+    assert!(!work.join(".vivarium/tmp/root-move.json").exists());
+    let other = engine.open_root(WORK, THEO)?;
+    let theo = engine.move_root_to_group(WORK, "Character", THEO, &group, &other.revision)?;
+    assert_eq!(
+        theo.summary.id,
+        format!("{group}/theo.md"),
+        "the next move is not held back"
+    );
+    Ok(())
+}
+
+/// Every picture file under the work's roots, by its path in the work.
+fn pictures_of(work: &Path) -> Result<Vec<String>, Box<dyn Error>> {
+    let mut found = Vec::new();
+    let mut folders = vec![work.join("roots")];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "png") {
+                found.push(path.strip_prefix(work)?.to_string_lossy().into_owned());
+            }
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// After a stopped move whose root is then gone, opening the work and moving another root both work, and
+/// every picture is where it was.
+fn a_later_move_goes_through(engine: &Engine, work: &Path, pictures: &[String]) -> Test {
+    engine.open_work(WORK)?;
+    assert!(
+        !work.join(".vivarium/tmp/root-move.json").exists(),
+        "the journal is still there"
+    );
+    engine.create_root_group(WORK, "Character", "Otra tripulación")?;
+    let other = engine.open_root(WORK, THEO)?;
+    let groups = engine.list_roots(WORK)?.groups;
+    let next = groups
+        .iter()
+        .find(|one| one.name == "Otra tripulación")
+        .ok_or("the group")?;
+    let theo = engine.move_root_to_group(WORK, "Character", THEO, &next.id, &other.revision)?;
+    assert_eq!(theo.summary.id, format!("{}/theo.md", next.id));
+    assert_eq!(pictures_of(work)?, pictures, "a picture moved or went");
+    Ok(())
+}
+
+/// A move whose pictures were refused, and whose root the author then deleted at its new place, is settled when the work
+/// opens: the journal goes, the pictures stay where they are, and the next move is not held back.
+#[test]
+fn a_stopped_move_whose_root_was_deleted_is_settled_and_keeps_every_picture() -> Test {
+    let (space, engine, work) = tidewater()?;
+    keep_versions(space.path())?;
+    let group = stopped_move(&engine)?;
+    let pictures = pictures_of(&work)?;
+    let moved = format!("{group}/nora-vance.md");
+    let view = engine.open_root(WORK, &moved)?;
+    engine.delete_root(WORK, &moved, &view.revision)?;
+    assert!(!work.join(&moved).exists());
+
+    a_later_move_goes_through(&engine, &work, &pictures)
+}
+
+/// The same when the author took away, in Finder, the whole group the root was moved into.
+#[test]
+fn a_stopped_move_whose_group_was_taken_away_is_settled_and_keeps_every_picture() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let group = stopped_move(&engine)?;
+    let pictures = pictures_of(&work)?;
+    fs::remove_dir_all(work.join(&group))?;
+
+    a_later_move_goes_through(&engine, &work, &pictures)
+}
+
 /// A root with a picture and a group of characters whose folder for its media is already taken by another file.
 fn with_taken_folder(engine: &Engine, work: &Path) -> Result<String, Box<dyn Error>> {
     let file = bring(engine, NORA, "a.png")?;

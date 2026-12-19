@@ -15,7 +15,7 @@ use crate::inline::publishing_runs;
 use crate::rich::{Item, ListKind, Node};
 use crate::{BlockKind, Document, Run};
 
-pub use cover::CoverImage;
+pub use cover::{CoverImage, held_as_is_by_pdf};
 pub use html::{html_output, html_output_with_cover};
 pub use pdf::{pdf_output, pdf_output_with_cover};
 

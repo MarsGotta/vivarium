@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
-import { sizeViewport } from '../support/design-page.mjs';
+import { settled, sizeViewport } from '../support/design-page.mjs';
 import { git, makeSpace, removeSpace } from '../support/space.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { eventually } from '../support/ui.mjs';
@@ -53,7 +53,7 @@ for (const [appearance, drawing] of [['light', 'VozVarias'], ['dark', 'OscuroVoz
       await openVoice(browser);
       await eventually(() => browser.execute(() => document.querySelectorAll('vv-voice .kind-name').length), (count) => count === 2, { message: 'two kinds of writing' });
       await eventually(() => browser.execute(() => document.fonts.check('500 20px Literata')), Boolean, { message: 'Literata reaching the voice screen' });
-      const shown = await browser.execute(`return (${kinds.toString()})('vv-voice')`);
+      const shown = await settled(browser, () => browser.execute(`return (${kinds.toString()})('vv-voice')`));
       assert.deepEqual(drawn.map((kind) => kind.text), ['Ficción por entregas', 'Poesía'], 'the drawing names the two kinds');
       assert.deepEqual(shown.map((kind) => kind.text), drawn.map((kind) => kind.text));
       assert.deepEqual(shown.map(({ text, ...look }) => look), drawn.map(({ text, ...look }) => look), `the headings of the kinds in ${appearance}`);

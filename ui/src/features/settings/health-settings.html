@@ -12,6 +12,12 @@
         @if (check.detail) {
           <span slot="secondary">{{ check.detail }}</span>
         }
+        @if (check.repair; as repair) {
+          @if (rowAsks(check)) {
+            <vv-link-repair slot="secondary" [workId]="repair.workId" [rootId]="repair.rootId" [target]="repair.target"
+              (repaired)="repaired()" (cancelled)="asking.set(null)" />
+          }
+        }
         @if (check.choices && rowAsks(check)) {
           <span slot="end" class="choices">
             @for (choice of check.choices; track $index) {

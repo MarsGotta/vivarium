@@ -3,7 +3,7 @@
 // edits a fixture in place.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, lstatSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, lstatSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { FIXTURES } from './paths.mjs';
@@ -112,6 +112,11 @@ export function snapshotDiff(before, after) {
 
 export function bytes(dir, rel) {
   return readFileSync(path.join(dir, rel));
+}
+
+/** When the file was last written, in milliseconds on the same clock as `Date.now()`: the save's own moment, whenever a slow reader notices it. */
+export function writtenAt(dir, rel) {
+  return statSync(path.join(dir, rel)).mtimeMs;
 }
 
 export function text(dir, rel) {

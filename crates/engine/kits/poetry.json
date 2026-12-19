@@ -174,12 +174,14 @@
     {
      "key": "x-vivarium-meaning",
      "label": "Qué carga",
-     "hint": "De qué habla cada vez que vuelve"
+     "hint": "De qué habla cada vez que vuelve",
+     "words": ["significado", "sentido", "simbolismo"]
     },
     {
      "key": "x-vivarium-returns",
      "label": "Dónde vuelve",
-     "hint": "Los poemas donde aparece. Enlázalos"
+     "hint": "Los poemas donde aparece. Enlázalos",
+     "words": ["reaparece", "dónde reaparece"]
     },
     {
      "key": "sources",
@@ -204,12 +206,14 @@
     {
      "key": "x-vivarium-sense",
      "label": "Qué se ve o se oye",
-     "hint": "La imagen tal como la ves: color, textura, gesto"
+     "hint": "La imagen tal como la ves: color, textura, gesto",
+     "words": ["lo que se ve", "lo que se oye", "imagen"]
     },
     {
      "key": "x-vivarium-feeling",
      "label": "Qué despierta",
-     "hint": "Lo que siente quien la lee"
+     "hint": "Lo que siente quien la lee",
+     "words": ["emoción", "efecto", "sentimiento"]
     },
     {
      "key": "x-vivarium-poems",
@@ -240,12 +244,14 @@
     {
      "key": "x-vivarium-location",
      "label": "Dónde está",
-     "hint": "Barrio, ciudad, a cuánto de los demás lugares"
+     "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+     "words": ["ubicación", "lugar"]
     },
     {
      "key": "x-vivarium-atmosphere",
      "label": "Cómo se siente estar ahí",
-     "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar"
+     "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+     "words": ["ambiente", "atmósfera", "sensación"]
     },
     {
      "key": "x-vivarium-poems",
@@ -274,12 +280,14 @@
     {
      "key": "x-vivarium-role",
      "label": "Quién es para el poema",
-     "hint": "A quién habla, de quién habla, quién falta"
+     "hint": "A quién habla, de quién habla, quién falta",
+     "words": ["rol", "función", "papel"]
     },
     {
      "key": "x-vivarium-address",
      "label": "Cómo la nombras",
-     "hint": "Tú, ella, un apodo, un silencio"
+     "hint": "Tú, ella, un apodo, un silencio",
+     "words": ["trato", "apelativo", "cómo la llamas"]
     },
     {
      "key": "x-vivarium-poems",

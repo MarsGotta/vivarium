@@ -1,5 +1,6 @@
 //! The review tray «Por revisar»: what the team proposes for the files that guide its later turns (its
-//! identity, how she works with it, the notes of a work, a memory, a skill). A proposal never writes. It
+//! identity, how she works with it, the notes of a work, a memory, a skill, a rule of her preferences). A
+//! proposal never writes. It
 //! waits here, in the layer it is about, until the author accepts it, edits it and accepts it, or rejects
 //! it; only then does the store write. Each proposal is pinned to the exact entry it wanted to change: if
 //! that entry is not what it was, the proposal is stale and is never applied.
@@ -29,6 +30,21 @@ pub enum TrayKind {
     Memory,
     /// A skill's `SKILL.md`.
     Skill,
+    /// A rule for her preferences, learned from her corrections: accepting it writes it to
+    /// `voice/preferences.md` of her space.
+    Preference,
+}
+
+/// The before and after a preference rule comes with, and the kind of scene it is for.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TrayExample {
+    /// What the team suggested and she did not want.
+    pub before: String,
+    /// What she kept or wanted instead.
+    pub after: String,
+    /// The kind of scene it is for; empty for every scene.
+    pub scene: String,
 }
 
 /// What the proposal does to its entry.
@@ -75,6 +91,9 @@ pub(crate) struct Stored {
     /// Whether the author was told, at a natural close, that it waits.
     #[serde(default)]
     pub(crate) offered: bool,
+    /// For a preference rule, its before and after.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) example: Option<TrayExample>,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -102,6 +121,8 @@ pub struct TrayItem {
     /// The entry changed since the proposal was made: it is not applied.
     pub stale: bool,
     pub created: String,
+    /// For a preference rule, its before and after, exactly as they would be written.
+    pub example: Option<TrayExample>,
 }
 
 /// What the author is told once, at a natural close: that some proposals wait.
@@ -184,6 +205,7 @@ fn shown(layers: &Layers, layer: AgentLayer, item: &Stored) -> TrayItem {
         from_archive: item.from_archive,
         stale,
         created: item.created.clone(),
+        example: item.example.clone(),
     }
 }
 
@@ -285,6 +307,15 @@ fn accept(
         return Err(EngineError::ExternalEditConflict);
     }
     let changed = edited.as_deref().is_some_and(|text| text != item.text);
+    if item.kind == TrayKind::Preference {
+        let rule = edited.map_or_else(|| item.text.clone(), |edited| super::clean::plain(&edited));
+        crate::engine::accept_rule(store, directory, item, rule.trim(), now)?;
+        return Ok(if changed {
+            Decided::Edited
+        } else {
+            Decided::Accepted
+        });
+    }
     let text = accepted_text(item, edited, caps)?;
     apply::apply(
         store,
@@ -330,10 +361,10 @@ pub(crate) fn decide(
     save(store, &mut sidecar, &mut file)?;
     let outcome = Outcome {
         at: now,
-        kind: if item.kind == TrayKind::Skill {
-            "skill"
-        } else {
-            "memory"
+        kind: match item.kind {
+            TrayKind::Skill => "skill",
+            TrayKind::Preference => "preference",
+            TrayKind::Memory => "memory",
         },
         label: &item.label,
         outcome: decided,

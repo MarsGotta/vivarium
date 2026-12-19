@@ -595,14 +595,27 @@ impl Review {
         branch: &str,
         revision: &str,
     ) -> Result<(), EngineError> {
-        let Some(pending) = self.pending.decode::<Pending>()? else {
+        let Some(mut pending) = self.pending.decode::<Pending>()? else {
             return Ok(());
         };
+        if !pending.applied && pending.target == revision {
+            // The text holds what the decision wrote: that proof is kept before the text can change
+            // again, so a log that cannot be written now does not lose the decision later.
+            drop(self.mark_applied(store, &mut pending));
+        }
         if pending.applied || pending.target == revision {
             return self.finish(store, work, branch, pending);
         }
         // A different revision supplies no proof that an unconfirmed splice was installed.
         self.cancel(store)
+    }
+
+    /// Whether a decision waits whose proof would be lost if the text changed now: one that the
+    /// journal does not hold as applied yet.
+    pub(crate) fn unsettled(&self) -> bool {
+        self.pending.decode::<Pending>().map_or(true, |pending| {
+            pending.is_some_and(|pending| !pending.applied)
+        })
     }
 
     pub(crate) fn finish(
@@ -656,6 +669,7 @@ impl Review {
                     proposed: comment.proposal.as_deref().unwrap_or_default(),
                 },
             );
+            keep_correction(store, &directory, pending, (branch, &label));
         }
     }
 
@@ -1124,6 +1138,59 @@ impl Review {
     }
 }
 
+/// The words she chose for why a comment's proposal does not fit, as the comment card offers them.
+fn reason_words(reason: CommentReason) -> &'static str {
+    match reason {
+        CommentReason::Error => "Es un error",
+        CommentReason::Estilo => "Es mi estilo",
+    }
+}
+
+/// Writes down her own hand on a comment's proposal: rejected with a reason, or accepted with her words.
+fn keep_correction(
+    store: &mut Store,
+    work: &Directory,
+    pending: &Pending,
+    (part, label): (&str, &str),
+) {
+    let comment = &pending.comment;
+    let (proposed, kept, reason) = match (pending.action(), &pending.proposed) {
+        (
+            Action::RejectComment {
+                reason: Some(reason),
+                ..
+            },
+            _,
+        ) => (
+            comment.proposal.as_deref().unwrap_or_default(),
+            None,
+            Some(reason_words(reason)),
+        ),
+        (
+            Action::AcceptChatProposal {
+                rewritten: true, ..
+            },
+            Some(original),
+        ) => (original.as_str(), comment.proposal.as_deref(), None),
+        _ => return,
+    };
+    crate::agent::keep_correction(
+        store,
+        work,
+        &crate::agent::Correction {
+            at: &pending.date,
+            id: &comment.id,
+            kind: "comment",
+            label,
+            part: Some(part),
+            quote: &comment.quote,
+            proposed,
+            kept,
+            reason,
+        },
+    );
+}
+
 fn continuity_cards(work: &Directory, document: &Document) -> Vec<((usize, u32), CommentCard)> {
     let Ok(catalogue) = roots::catalogue(work.path(), &[]) else {
         return Vec::new();
@@ -1208,7 +1275,7 @@ fn context_at(
 ) -> Option<Context> {
     let range = range?;
     let quote = prose.quote(range.clone())?;
-    let unique = prose.resolve_tracked(&quote).as_ref() == Some(&range);
+    let unique = prose.resolve_tracked(&quote).as_ref() == Some(&range) && !in_a_run(&quote);
     Some(Context {
         prefix: quote.prefix,
         suffix: quote.suffix,
@@ -1216,6 +1283,31 @@ fn context_at(
         range,
         unique,
     })
+}
+
+/// Whether a quote is one word, or that word repeated, with the same word right beside it: in a run of
+/// one word, the quote moved one word along reads the same and so does its context, so after an edit
+/// there is no telling which of them it was on.
+fn in_a_run(quote: &vivarium_core::Quote) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    let inside = words(&quote.quote);
+    let Some(word) = inside.first() else {
+        return false;
+    };
+    let alone = inside.iter().all(|other| other == word);
+    // The quote begins and ends where words do, so the word beside it is a whole word.
+    let starts_clean = !quote.prefix.ends_with(char::is_alphanumeric)
+        || !quote.quote.starts_with(char::is_alphanumeric);
+    let ends_clean = !quote.suffix.starts_with(char::is_alphanumeric)
+        || !quote.quote.ends_with(char::is_alphanumeric);
+    alone
+        && ((starts_clean && words(&quote.prefix).last() == Some(word))
+            || (ends_clean && words(&quote.suffix).first() == Some(word)))
 }
 
 fn quote_matches(prose: &CommentProse<'_>, range: &Range<usize>, comment: &Comment) -> bool {
@@ -1289,6 +1381,57 @@ mod tests {
             }),
         )?;
         assert_eq!(open_comments(work.path(), &path), 2);
+        Ok(())
+    }
+
+    /// tools-edges: a proposal on a word inside a run of the same word, taken away before the editor
+    /// first loads the part, detaches instead of moving to the next of them.
+    #[test]
+    fn a_proposal_inside_a_run_of_one_word_detaches_rather_than_moving_to_the_next()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let work = Directory::open(folder.path())?;
+        let branch = folder.path().join("branches/part-2.md");
+        std::fs::create_dir_all(branch.parent().ok_or("no folder")?)?;
+        let run = vec!["no"; 20].join(" ");
+        let head = "---\ntype: Branch\nx-vivarium-level: part\n---\n\n";
+        std::fs::write(&branch, format!("{head}Empieza aquí. {run}. Termina.\n"))?;
+        let proposal = Proposal {
+            quote: "no",
+            label: Some(CommentLabel::Gusto),
+            root: None,
+            selection: None,
+            checked_revision: None,
+            rationale: "Sobra uno.",
+            proposal: None,
+            at: "2026-12-19T10:00:00Z",
+        };
+        let made = propose_with_id(
+            &mut Store::default(),
+            &work,
+            &branch,
+            &proposal,
+            "c1".to_owned(),
+        )?;
+        assert_eq!(made.quote, "no");
+
+        // The word it was on goes, outside Vivarium, before the editor ever opens the part.
+        let shorter = vec!["no"; 19].join(" ");
+        let source = format!("{head}Empieza aquí. {shorter}. Termina.\n");
+        std::fs::write(&branch, &source)?;
+        let document = Document::parse(source.clone());
+        let review = Review::read_at(&work, &branch, &hash(source.as_bytes()))?;
+
+        let cards = review.cards(&document);
+        let card = cards
+            .iter()
+            .find(|card| card.comment.id == "c1")
+            .ok_or("no card")?;
+        assert!(
+            card.ranges.is_empty(),
+            "the comment moved to another word: {:?}",
+            card.ranges
+        );
         Ok(())
     }
 

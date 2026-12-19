@@ -17,12 +17,15 @@ export class SaveScheduler {
   private dirty = false;
   private paused = false;
   private held = false;
+  private readonly save: () => Promise<SaveResult>;
+  private readonly timers: Timers;
+  private readonly delay: number;
 
-  constructor(
-    private readonly save: () => Promise<SaveResult>,
-    private readonly timers: Timers,
-    private readonly delay: number = AUTOSAVE_MS,
-  ) {}
+  constructor(save: () => Promise<SaveResult>, timers: Timers, delay: number = AUTOSAVE_MS) {
+    this.save = save;
+    this.timers = timers;
+    this.delay = delay;
+  }
 
   /** Whether the author has text the file does not hold yet, or a save is on its way. */
   get unsaved(): boolean {
@@ -67,6 +70,11 @@ export class SaveScheduler {
     this.dirty = false;
     this.paused = false;
     this.disarm();
+  }
+
+  /** Waits for a save already on its way, and for any that follows it at once; it starts none. */
+  async idle(): Promise<void> {
+    while (this.running !== null) await this.running;
   }
 
   /** Saves what is unsaved now, and waits for a save already on its way. */

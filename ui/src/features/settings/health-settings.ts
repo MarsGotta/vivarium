@@ -3,6 +3,7 @@ import { KiButton, KiList, KiListItem, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { ClaudeStatus, CodexStatus, HealthFinding, LinkFile } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { LinkRepair } from '../metrics';
 import { type HealthItem, healthItems } from '../../rules/health';
 import { DictationStore } from '../../state/dictation.store';
 import { HealthStore } from '../../state/health.store';
@@ -20,6 +21,8 @@ interface Check {
   action?: Action;
   /** The roots a repeated alias can stay in: the row asks which, then fixes it. */
   choices?: Action[];
+  /** A broken link the author can point at another root: the row asks which, shows the exact text, then repairs it. */
+  repair?: { workId: string; rootId: string; target: string };
   /** A group's rows, which unfold under it; and whether this row is one of them. */
   members?: Check[];
   member?: boolean;
@@ -40,7 +43,7 @@ interface Trees {
 @Component({
   selector: 'vv-health-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiList, KiListItem, KiStatus],
+  imports: [KiButton, KiList, KiListItem, KiStatus, LinkRepair],
   templateUrl: './health-settings.html',
   styleUrl: './health-settings.css',
 })
@@ -145,7 +148,7 @@ export class HealthSettings {
     if (item.members) return this.groupRow(row, item.members.map((member) => ({ ...this.treeRow(workId, member), member: true })));
     switch (finding.kind) {
       case 'brokenLink':
-        if (finding.editable) row.action = { label: this.health_.repair, run: () => this.engine.showRootInMain(workId, finding.rootId) };
+        this.brokenLinkRow(row, workId, item);
         break;
       case 'repeatedAlias':
         row.action = { label: this.health_.choose, run: () => this.asking.set(row.key) };
@@ -177,6 +180,17 @@ export class HealthSettings {
         break;
     }
     return row;
+  }
+
+  /** A broken link the author can edit asks which root it should lead to; one she cannot opens its root. */
+  private brokenLinkRow(row: Check, workId: string, item: HealthItem): void {
+    if (item.finding.kind !== 'brokenLink') return;
+    const { rootId } = item.finding;
+    const target = item.repairable?.[0];
+    if (target) {
+      row.action = { label: this.health_.repair, run: () => this.asking.update((key) => (key === row.key ? null : row.key)) };
+      row.repair = { workId, rootId, target };
+    } else row.action = { label: this.health_.open, run: () => this.engine.showRootInMain(workId, rootId) };
   }
 
   /** A group of rows: its button unfolds them under it, or folds them again. */
@@ -270,6 +284,12 @@ export class HealthSettings {
 
   protected rowAsks(row: Check): boolean {
     return this.asking() === row.key;
+  }
+
+  /** The link was repaired: the checks are read again, and the row is gone. */
+  protected repaired(): void {
+    this.asking.set(null);
+    this.changed.update((count) => count + 1);
   }
 }
 

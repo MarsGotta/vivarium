@@ -68,15 +68,53 @@ test('listen-1 · macOS resumes the same paused utterance', async (t) => {
   const phases = () => speechTrace(app).filter(({ id }) => id === utterance.id).map(({ phase }) => phase);
   await eventually(() => phases().filter((phase) => phase === 'speaking').length,
     (count) => count >= 4, { interval: 25, message: 'the first utterance speaking' });
+  // What the trace says from the click on, however many word boundaries it gets through before this process looks.
+  const seenBefore = phases().length;
   await page(browser, 'click', 'Pausar', 'editor');
   // macOS sometimes pauses without calling the delegate back: the synthesizer accepting the pause counts too.
-  await eventually(() => phases().slice(-8), (recent) => recent.includes('paused') || recent.includes('pause-accepted'),
+  await eventually(() => phases().slice(seenBefore), (after) => after.includes('paused') || after.includes('pause-accepted'),
     { interval: 25, message: 'macOS pausing the first utterance' });
+  // The player is the one that says it is paused, whichever way macOS answered.
+  await eventually(() => page(browser, 'find', 'Reanudar', 'editor'), (hits) => hits.length > 0, { message: 'the player offering to resume' });
+  const pausedAt = phases().length;
   await page(browser, 'click', 'Reanudar', 'editor');
-  await waitForSpeech(app, ({ id, phase }) => id === utterance.id && (phase === 'resumed' || phase === 'resume-accepted'));
+  await eventually(() => phases().slice(pausedAt), (after) => after.includes('resumed') || after.includes('resume-accepted'),
+    { interval: 25, message: 'macOS resuming the same utterance' });
   await waitForSpeech(app, ({ phase, text }) => phase === 'started' && text === second,
     { timeout: 120_000, message: 'the next utterance after natural playback' });
   assert.deepEqual(speechTrace(app).filter(({ phase }) => phase === 'started').map(({ text }) => text), [first, second]);
+});
+
+test('listen-edges · the system voice speaks the next sentence with the voice and the speed the author chose', async (t) => {
+  const first = 'La marea sube despacio.';
+  const second = 'Iris espera.';
+  const app = await inPart(t, { env: { VIVARIUM_DEBUG_LISTEN: 'muted' } }, { body: `${first} ${second}\n`, first });
+  const { browser, space } = app;
+  await startListening(browser);
+  const opening = await waitForSpeech(app, ({ phase }) => phase === 'started');
+  assert.equal(opening.text, first);
+  await page(browser, 'click', 'Pausar', 'editor');
+  // The voice the author picks: another one when the system has more than one in Spanish, the same otherwise.
+  const other = await browser.execute((current) => {
+    const items = [...document.querySelectorAll('ki-menu[anchor="listen-voice"] ki-menu-item[type="radio"]')];
+    const choice = items.find((item) => item.value !== current) ?? items[0];
+    return choice ? { id: choice.value, name: choice.textContent.trim() } : null;
+  }, opening.voice);
+  assert.ok(other, 'the player lists the voices of the system');
+  await page(browser, 'click', await browser.execute(() => document.querySelector('#listen-voice').textContent.trim()), 'editor');
+  await page(browser, 'click', other.name, 'editor');
+  await eventually(() => page(browser, 'find', other.name, 'editor'), (hits) => hits.length > 0);
+  await eventually(() => browser.execute(() => !document.querySelector('#listen-speed').hasAttribute('disabled')), Boolean);
+  await page(browser, 'click', '1×', 'editor');
+  await page(browser, 'click', '0,9×', 'editor');
+  const saved = await eventually(() => JSON.parse(bytes(space, SETTINGS)), (value) => value.listen?.speed === 0.9 && value.listen?.voice === other.id);
+  assert.deepEqual(saved.listen, { voice: other.id, speed: 0.9 });
+  await page(browser, 'click', 'Frase siguiente', 'editor');
+  await page(browser, 'click', 'Reanudar', 'editor');
+  const next = await waitForSpeech(app, ({ phase, text }) => phase === 'started' && text === second);
+  assert.equal(next.voice, other.id, 'the next sentence is spoken with the voice that was chosen');
+  // The system synthesizer holds the rate in single precision: 0.9 comes back as 0.89999….
+  assert.ok(Math.abs(next.speed - 0.9) < 0.001, `the next sentence is spoken at ${next.speed}, not at the speed that was chosen`);
 });
 
 test('listen-1 · using the shortcut preserves an unfinished personal comment', async (t) => {
@@ -239,6 +277,47 @@ test('listen-3 · the selection action only reads the selected fragment', async 
   await eventually(() => browser.execute((selector) => Boolean(document.querySelector(selector)), PLAYER), (visible) => !visible);
   assert.equal(await highlight(browser), '');
   assert.deepEqual(speechTrace(app).map(({ text }) => text), [selected]);
+});
+
+test('listen-edges · starting on a selection far down the part leaves the selection where it is on screen', async (t) => {
+  const paragraphs = Array.from({ length: 40 }, (_, index) => `Párrafo ${index + 1}. Iris cuenta las barcas del puerto una por una y no se equivoca.`);
+  const target = paragraphs[24];
+  const app = await inPart(t, {}, { body: `${paragraphs.join('\n\n')}\n`, first: paragraphs[0] });
+  const { browser } = app;
+  const top = () => browser.execute((text) => {
+    const block = [...document.querySelectorAll('.vv-prose > p')].find((node) => node.textContent.includes(text));
+    return Math.round(block.getBoundingClientRect().top);
+  }, 'Párrafo 25.');
+  await browser.execute(() => {
+    const block = [...document.querySelectorAll('.vv-prose > p')].find((node) => node.textContent.includes('Párrafo 25.'));
+    const pane = document.querySelector('main.pane');
+    pane.scrollTo({ top: pane.scrollTop + block.getBoundingClientRect().top - pane.getBoundingClientRect().top - 300, behavior: 'instant' });
+  });
+  // Select as the mouse does: the editor is focused without scrolling it, then the words are marked.
+  await browser.execute((text) => {
+    const editor = document.querySelector('.vv-prose[contenteditable]');
+    const block = [...editor.children].find((node) => node.textContent.includes(text));
+    const node = [...block.childNodes].find((child) => child.nodeType === Node.TEXT_NODE && child.data.includes(text));
+    editor.focus({ preventScroll: true });
+    const range = document.createRange();
+    range.setStart(node, node.data.indexOf(text) + 12);
+    range.setEnd(node, node.data.indexOf(text) + 30);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    document.dispatchEvent(new Event('selectionchange'));
+  }, target);
+  await eventually(() => page(browser, 'find', 'Escuchar', 'editor'), (hits) => hits.length > 0);
+  const before = await top();
+  // Pressed as a click that scrolls nothing: the helper that presses buttons centres them first.
+  await browser.execute(() => {
+    const bar = document.querySelector('vv-selection-bar');
+    const button = [...bar.querySelectorAll('ki-button')].find((item) => item.textContent.trim() === 'Escuchar');
+    button.click();
+  });
+  await new Promise((r) => setTimeout(r, 300));
+  const after = await top();
+  await waitForHighlight(browser, target.slice(12, 30));
+  assert.ok(Math.abs(after - before) <= 2, `the selected paragraph moved from ${before} to ${after} when the reading started`);
 });
 
 test('listen-4 · voice and speed survive reopening the space and preserve other settings', async (t) => {

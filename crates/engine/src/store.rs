@@ -54,6 +54,8 @@ pub(crate) use history::{
 };
 pub(crate) use integrity::ReviewIntegrity;
 pub(crate) use reorder::{Change, recover as recover_branch_move};
+#[cfg(test)]
+pub(crate) use root_move::stop_after_the_root;
 pub(crate) use versions::{
     NAMED_PREFIX, Outcome, SavedFile, bytes_of, close_saved, is_snapshot, list, record,
     record_close, record_named, record_snapshot, record_with, recover,
@@ -569,12 +571,18 @@ fn can_exchange(dir: BorrowedFd<'_>, path: &Path) -> Result<(), WriteError> {
 }
 
 #[cfg(test)]
-type AsideHook = Box<dyn FnMut(&Path)>;
+pub(crate) type AsideHook = Box<dyn FnMut(&Path)>;
 
 #[cfg(test)]
 thread_local! {
     /// Lets a test act in the moment between reading what was moved aside and acting on it.
     static ASIDE_READ_HOOK: std::cell::RefCell<Option<AsideHook>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Lets a test act in the moment between reading what a save moved aside and putting the new text in place.
+#[cfg(test)]
+pub(crate) fn on_aside_read(hook: Option<AsideHook>) {
+    ASIDE_READ_HOOK.with(|held| *held.borrow_mut() = hook);
 }
 
 #[cfg(test)]
@@ -837,16 +845,48 @@ fn write_stamped(
     bytes: &[u8],
     base: &str,
 ) -> Result<Stamp, WriteError> {
-    let temp = fill(dir, path, bytes, true)?;
-    let result = (|| {
-        let stamp = Stamp::of_metadata(&directory::open_file(dir, &temp)?.metadata()?);
+    ScratchCopy::new(dir, path, bytes)?.replace(path, base)
+}
+
+/// New bytes for an existing file, flushed to a scratch file beside it on a folder found able to take
+/// them, and not yet in the file's place: what can refuse the write has refused by the time it is made.
+/// The scratch file goes when this does.
+struct ScratchCopy<'a> {
+    dir: BorrowedFd<'a>,
+    temp: PathBuf,
+    stamp: Stamp,
+    written: String,
+}
+
+impl<'a> ScratchCopy<'a> {
+    fn new(dir: BorrowedFd<'a>, path: &Path, bytes: &[u8]) -> Result<Self, WriteError> {
+        // Made before anything can fail, so that the scratch file goes with it.
+        let mut copy = Self {
+            dir,
+            temp: fill(dir, path, bytes, true)?,
+            stamp: Stamp {
+                len: 0,
+                modified: None,
+            },
+            written: hash(bytes),
+        };
+        copy.stamp = Stamp::of_metadata(&directory::open_file(dir, &copy.temp)?.metadata()?);
         can_exchange(dir, path)?;
-        still_holds(dir, path, base)?;
-        replace_aside(dir, path, &temp, base, &hash(bytes))?;
-        Ok(stamp)
-    })();
-    let _ = unlinkat(dir, &temp, AtFlags::empty());
-    result
+        Ok(copy)
+    }
+
+    /// Puts the bytes in the place of the file, only while it holds the bytes whose hash is `base`.
+    fn replace(self, path: &Path, base: &str) -> Result<Stamp, WriteError> {
+        still_holds(self.dir, path, base)?;
+        replace_aside(self.dir, path, &self.temp, base, &self.written)?;
+        Ok(self.stamp)
+    }
+}
+
+impl Drop for ScratchCopy<'_> {
+    fn drop(&mut self) {
+        let _ = unlinkat(self.dir, &self.temp, AtFlags::empty());
+    }
 }
 
 /// The moving aside, the reading of what was moved, and the putting in place or back.
@@ -1035,8 +1075,8 @@ mod tests {
             &work,
             (from, to),
             &hash(b"outside"),
-            original.into(),
-            stub.into(),
+            (original.into(), stub.into()),
+            None,
         );
         assert!(matches!(conflict, Err(WriteError::Changed)));
         assert_eq!(work.read(from)?, original.as_bytes());
@@ -1047,8 +1087,8 @@ mod tests {
                 &work,
                 (from, to),
                 &hash(original.as_bytes()),
-                original.into(),
-                stub.into(),
+                (original.into(), stub.into()),
+                None,
             )
             .map_err(|error| io::Error::other(format!("{error:?}")))?;
         assert_eq!(work.read(from)?, stub.as_bytes());

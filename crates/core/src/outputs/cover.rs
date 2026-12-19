@@ -1,5 +1,6 @@
 //! A part's header image in its outputs: the HTML gets it at the top as a picture held in the file itself, and the PDF gets a first page
-//! with it when its format can be put in a PDF as it is (a JPEG, or an 8-bit grey or colour PNG without interlacing). The text of the part
+//! with it when its format can be put in a PDF as it is (a JPEG, or an 8-bit grey or colour PNG without interlacing), or as a JPEG the
+//! engine made of it (a GIF, a WebP, a PNG with transparency, interlacing or 16 bits). The text of the part
 //! never holds it, and neither does the text that is copied.
 
 /// The header image of a part, with the words the author gave it.
@@ -11,6 +12,8 @@ pub struct CoverImage {
     pub mime: &'static str,
     /// What it shows, when the author said.
     pub alt: Option<String>,
+    /// A JPEG the PDF can hold in place of `bytes`, made by the engine for a format a PDF cannot take as it is (the HTML keeps `bytes`).
+    pub pdf_jpeg: Option<Vec<u8>>,
 }
 
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -228,8 +231,21 @@ fn png(bytes: &[u8]) -> Option<PdfImage> {
     })
 }
 
+/// Whether a PDF can hold these bytes as they are.
+#[must_use]
+pub fn held_as_is_by_pdf(bytes: &[u8], mime: &str) -> bool {
+    match mime {
+        "image/jpeg" => jpeg(bytes).is_some(),
+        "image/png" => png(bytes).is_some(),
+        _ => false,
+    }
+}
+
 /// The picture as a PDF can hold it, when its format allows.
 pub(super) fn pdf_image(cover: &CoverImage) -> Option<PdfImage> {
+    if let Some(made) = &cover.pdf_jpeg {
+        return jpeg(made).filter(|image| image.width > 0 && image.height > 0);
+    }
     match cover.mime {
         "image/jpeg" => jpeg(&cover.bytes),
         "image/png" => png(&cover.bytes),
@@ -301,7 +317,8 @@ mod tests {
             pdf_image(&CoverImage {
                 bytes: b"GIF89a".to_vec(),
                 mime: "image/gif",
-                alt: None
+                alt: None,
+                pdf_jpeg: None
             })
             .is_none()
         );
@@ -320,6 +337,7 @@ mod tests {
             bytes: jpg,
             mime: "image/jpeg",
             alt: Some("El \"faro\" <al amanecer>".to_owned()),
+            pdf_jpeg: None,
         }
     }
 
@@ -358,6 +376,7 @@ mod tests {
             bytes: b"GIF89a".to_vec(),
             mime: "image/gif",
             alt: None,
+            pdf_jpeg: None,
         };
         assert_eq!(crate::pdf_output_with_cover(&part(), Some(&gif)), plain);
     }

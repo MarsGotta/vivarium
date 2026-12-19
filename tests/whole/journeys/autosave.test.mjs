@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { PART_2 } from '../support/paths.mjs';
-import { bytes, makeSpace, removeSpace, splitBranch, text } from '../support/space.mjs';
-import { eventually, openBranch, openWork, page, pressSpaceCrumb, showsPhrase, type, waitForLibrary } from '../support/ui.mjs';
+import { bytes, makeSpace, removeSpace, splitBranch, text, writtenAt } from '../support/space.mjs';
+import { eventually, openBranch, openWork, page, pressSpaceCrumb, showsPhrase, type, waitForLibrary, watchEdits } from '../support/ui.mjs';
 
 const lastParagraph = (source) => splitBranch(Buffer.from(source)).body.trim().split(/\r?\n\r?\n/).pop();
 
@@ -20,21 +20,28 @@ test('writing-4 · a pause of 2 seconds saves what was typed at the end of the l
     const { browser } = app;
     await openWork(browser);
     await openBranch(browser, 'Parte (II)');
+    const edits = await watchEdits(browser);
     await page(browser, 'caret', -1, 'end');
     await sleep(100);
     const words = ' Las gaviotas seguían a las barcas.';
     await type(browser, words.slice(0, 12), { gap: 60 });
-    assert.ok(bytes(space, PART_2).equals(original), 'part-2.md changed while the author was still typing');
-    const lastKey = await type(browser, words.slice(12), { gap: 60 });
+    // Nothing is saved while the author is still typing: unless the page itself saw a pause of 2 seconds between two keys.
+    const midway = bytes(space, PART_2);
+    const { longestGap: gapSoFar } = await edits.read();
+    assert.ok(midway.equals(original) || gapSoFar >= 1900, 'part-2.md changed while the author was still typing');
+    await type(browser, words.slice(12), { gap: 60 });
 
-    await sleep(Math.max(0, lastKey + 1200 - Date.now()));
-    assert.ok(bytes(space, PART_2).equals(original), 'part-2.md changed before the author had paused for 2 seconds');
-
+    // The pause is measured from the last edit the page saw and the moment the file was written, not from when
+    // this process got round to looking: under load a WebDriver round trip can take seconds.
     const saved = await eventually(
       () => text(space, PART_2),
       (source) => lastParagraph(source).endsWith('Las gaviotas seguían a las barcas.'),
-      { timeout: Math.max(0, lastKey + 3500 - Date.now()), message: 'part-2.md ending its last paragraph with "Las gaviotas seguían a las barcas." once the author stopped typing for 2 seconds' },
+      { timeout: 30_000, interval: 100, message: 'part-2.md ending its last paragraph with "Las gaviotas seguían a las barcas." once the author stopped typing' },
     );
+    const { last } = await edits.read();
+    const savedAfter = writtenAt(space, PART_2) - last;
+    assert.ok(savedAfter >= 1900, `part-2.md was written ${Math.round(savedAfter)} ms after the last edit: before the author had paused for 2 seconds`);
+    assert.ok(savedAfter <= 3500, `part-2.md was written ${Math.round(savedAfter)} ms after the last edit: later than 3.5 seconds`);
     assert.equal(
       lastParagraph(saved),
       'Durante un rato solo se oyó el agua contra los pilotes. En el bar del puerto alguien silbaba una canción con una tristeza que no era suya. Las gaviotas seguían a las barcas.',

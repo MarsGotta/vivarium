@@ -68,6 +68,8 @@ impl Engine {
     /// Starts the run that proposes, and gives the receiver of how it ends.
     fn begin_proposal(&self, folder: &str) -> Result<mpsc::Receiver<ReviewStage>, EngineError> {
         let mut server = lock(&self.server);
+        // What she starts comes first: a preference run in progress steps aside and waits for it.
+        server.yield_lessons();
         if self.claude.stopping() || server.agent_active() {
             return Err(EngineError::Invalid(
                 "an editorial run is already active".to_owned(),

@@ -16,16 +16,21 @@ export function entryText(count: number): string {
   return count === 1 ? es.tray.entryOne : fill(es.tray.entryMany, { count: countWord(count) });
 }
 
-/** What kind of entry the proposal is about, for the chip: a document, a memory or a skill. */
-export function chipOf(item: TrayItem): 'identity' | 'author' | 'work' | 'memory' | 'skill' {
+/** What kind of entry the proposal is about, for the chip: a document, a memory, a skill or a rule of her preferences. */
+export function chipOf(item: TrayItem): 'identity' | 'author' | 'work' | 'memory' | 'skill' | 'preference' {
   if (item.target === 'identity' || item.target === 'author' || item.target === 'work') return item.target;
   return item.kind;
 }
 
-/** The entry's name: the document's own, or the title the engine gave the memory or the skill. */
+/** The entry's name: the document's own, a rule's, or the title the engine gave the memory or the skill. */
 export function titleOf(item: TrayItem): string {
   const kind = chipOf(item);
-  return kind === 'identity' || kind === 'author' || kind === 'work' ? es.tray.titles[kind] : item.title;
+  return kind === 'identity' || kind === 'author' || kind === 'work' || kind === 'preference' ? es.tray.titles[kind] : item.title;
+}
+
+/** A change to a memory or a skill that is there, which the tray draws line by line beside its new text. */
+export function drawnLineByLine(item: TrayItem): boolean {
+  return item.operation === 'update' && item.current !== null && (item.kind === 'memory' || item.kind === 'skill');
 }
 
 /** «12 dic» from the day a proposal was made. */
@@ -39,6 +44,7 @@ export function dayOf(created: string): string {
 export function sourceText(item: TrayItem, conversations: readonly Conversation[]): string {
   const [, id, turn] = /\/([^/]+)\.json#(.+)$/.exec(item.source) ?? [];
   const day = dayOf(item.created);
+  if (item.kind === 'preference') return day ? fill(es.tray.sourcePreference, { day }) : es.tray.sourceUnknown;
   if (!id || !day) return es.tray.sourceUnknown;
   const number = conversations.find((one) => one.id === id)?.turns.findIndex((one) => one.id === turn) ?? -1;
   return number < 0 ? fill(es.tray.sourceDay, { day }) : fill(es.tray.source, { day, turn: String(number + 1) });

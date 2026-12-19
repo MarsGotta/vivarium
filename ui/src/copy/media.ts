@@ -50,6 +50,7 @@ export const mediaCopy = {
     menuChange: 'Cambiar imagen de cabecera…',
     publishLine: 'Imagen de cabecera: súbela en Wattpad al principio de la parte',
     reveal: 'Mostrar en el Finder',
+    notInPdf: 'El PDF no la lleva: un SVG o un AVIF no cabe en él. El HTML sí.',
   },
 } as const;
 

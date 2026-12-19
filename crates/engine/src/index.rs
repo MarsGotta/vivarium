@@ -747,10 +747,30 @@ impl<'a> Anchors<'a> {
                 .iter()
                 .filter(|other| other.text == paragraph.text);
             let selected = equal.nth(ordinal);
-            selected.is_some_and(|other| other.block_id == paragraph.block_id)
-                && equal.count() + ordinal + 1 == count
+            let same_place = selected.is_some_and(|other| other.block_id == paragraph.block_id)
+                && equal.count() + ordinal + 1 == count;
+            // Another copy was edited, so this one has fewer twins than when it was dismissed: it is still the
+            // dismissed one when it sits where the dismissal was made.
+            same_place || self.remaining_copy(paragraph, entry, count)
         };
         certain.then_some((entry.start, entry.end))
+    }
+
+    /// Whether the copies of a repeated paragraph that were there at the dismissal have shrunk, and this one is at its index.
+    fn remaining_copy(
+        &self,
+        paragraph: &MentionParagraph,
+        entry: &Dismissal,
+        count: usize,
+    ) -> bool {
+        entry.duplicate.is_some()
+            && entry.index == paragraph.index
+            && self
+                .saved
+                .iter()
+                .filter(|other| other.text == paragraph.text)
+                .count()
+                < count
     }
 
     // After an edit within the same paragraph, keep a dismissal only if its context still
@@ -957,6 +977,40 @@ mod tests {
         assert_eq!(marks(work, &changed_repeat)?.len(), 1);
         Ok(())
     }
+    #[test]
+    fn a_dismissal_in_one_of_two_identical_paragraphs_stays_when_the_other_is_edited()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let work = folder.path();
+        let doc = document(&format!("{PARAGRAPH}\n\nEl viento cambió.\n\n{PARAGRAPH}"));
+        let mut store = Store::default();
+        let [_, second] = marks(work, &doc)?.try_into().map_err(|_| stale())?;
+        dismiss(work, &mut store, &doc, &second)?;
+
+        // The first copy is edited and saved: the dismissed one is still the paragraph at the same place.
+        let edited = document(&format!(
+            "Vi el papel al entrar.\n\nEl viento cambió.\n\n{PARAGRAPH}"
+        ));
+        let shown = marks(work, &edited)?;
+        assert_eq!(
+            shown.len(),
+            1,
+            "only the edited copy shows its mark: {shown:?}"
+        );
+        assert_eq!(shown[0].block_id, paragraphs_of(&edited)[0].block_id);
+        // The copy that was not dismissed is the one that keeps its mark when the dismissed one is edited.
+        let other = document(&format!(
+            "{PARAGRAPH}\n\nEl viento cambió.\n\nVi el papel al entrar."
+        ));
+        let kept = marks(work, &other)?;
+        assert_eq!(
+            kept.len(),
+            2,
+            "the first copy shows its mark again: {kept:?}"
+        );
+        Ok(())
+    }
+
     #[test]
     fn removing_a_paragraph_leaves_its_neighbors_mentions_intact()
     -> Result<(), Box<dyn std::error::Error>> {

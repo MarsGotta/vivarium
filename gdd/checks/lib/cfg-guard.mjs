@@ -13,8 +13,9 @@
 // not(debug_assertions)), or the file has #![cfg(...)] on top, or the file is a module declared
 // (`mod name;`) under such a guard. A runtime `cfg!(debug_assertions)` is not a guard: the code is still
 // compiled into the release build.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const CODE = 0;
 const STRING = 1;
@@ -243,6 +244,6 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = main(process.argv.slice(2));
 }

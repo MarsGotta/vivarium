@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
-import { accept, action, later, pending, publish, ROOT_FILE, waitForExit, withClose } from '../support/cycle-close.mjs';
+import { accept, action, later, pending, publish, reopen, ROOT_FILE, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { decisionLines } from '../support/publish.mjs';
 import { text } from '../support/space.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { DECISIONS, reviewComment, seedComments } from '../support/review-comments.mjs';
 import { bytes, splitBranch } from '../support/space.mjs';
-import { closeWork } from '../support/ui.mjs';
+import { closeWork, openWork } from '../support/ui.mjs';
 import { openVoice, writeVoice } from '../support/voice.mjs';
 import { eventually } from '../support/ui.mjs';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const FACT = 'Se fija en el cordel del abrigo; lo deja estar.';
 const kinds = (space) => decisionLines(space).map(JSON.parse).map(({ kind }) => kind);
@@ -33,6 +34,29 @@ test('undo-1, undo-2, undo-4 · Deshacer restores the root, logs its own entry, 
     await accept(browser, FACT);
     await waitForText(browser, '1 de 2 aceptadas');
     assert.deepEqual(kinds(space).filter((kind) => /Close|undo/.test(kind)), ['acceptClose', 'undoProposal', 'acceptClose']);
+  }));
+
+test('undo-edges · Deshacer reads the part again even while the resume offer shows, so the editor holds what the engine wrote', () =>
+  withClose({ review: 'close' }, async ({ browser, space, restart }) => {
+    await publish(browser);
+    await waitForText(browser, '0 de 2 aceptadas');
+    const resumed = await restart({ resume: true });
+    await openWork(resumed);
+    await eventually(() => resumed.execute(() => Boolean(document.querySelector('.vv-resuming'))), Boolean, { message: 'the resume offer' });
+    // Reading the part again takes the editor off the screen for a moment and puts it back: that is what is watched.
+    await resumed.execute(() => {
+      window.hiddenChanges = 0;
+      new MutationObserver((records) => { window.hiddenChanges += records.length; }).observe(document.querySelector('.vv-prose').parentElement, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    await reopen(resumed);
+    await waitForText(resumed, '0 de 2 aceptadas');
+    await accept(resumed, FACT);
+    await waitForText(resumed, '1 de 2 aceptadas');
+    await action(resumed, 'Deshacer', FACT);
+    await waitForText(resumed, '0 de 2 aceptadas');
+    await sleep(500);
+    assert.ok(await resumed.execute(() => window.hiddenChanges) > 0, 'the part was not read again after Deshacer');
+    assert.ok(space);
   }));
 
 test('undo-3 · a file that changed since is left alone, and the message is calm', () =>

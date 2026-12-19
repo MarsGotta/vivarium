@@ -36,32 +36,36 @@ struct Live {
     tools: Option<Tools>,
 }
 
+/// Answers the conversation's replies until it is closed, the app quits or nobody writes in it for `idle`.
+/// Whether it ended because nobody wrote.
 pub(super) async fn serve(
     mut inbox: UnboundedReceiver<Command>,
     idle: Duration,
     quit: CancellationToken,
     shared: Arc<Shared>,
-) {
+) -> bool {
     let mut live = Live {
         quit,
         shared,
         process: None,
         tools: None,
     };
-    loop {
+    let quiet = loop {
         let command = tokio::select! {
             biased;
-            () = live.quit.cancelled() => None,
-            command = inbox.recv() => command,
-            () = tokio::time::sleep(idle) => None,
+            () = live.quit.cancelled() => Err(false),
+            command = inbox.recv() => command.ok_or(false),
+            () = tokio::time::sleep(idle) => Err(true),
         };
         match command {
-            Some(Command::Turn(job)) => live.turn(&job).await,
-            Some(Command::Close) | None => break,
+            Ok(Command::Turn(job)) => live.turn(&job).await,
+            Ok(Command::Close) => break false,
+            Err(quiet) => break quiet,
         }
-    }
+    };
     *lock(&live.shared.covered) = None;
     live.drop_process().await;
+    quiet
 }
 
 fn emit(job: &Job, output: Owned) {
@@ -125,6 +129,8 @@ impl Live {
         }
         if reuse {
             emit(job, Owned::Connected(process.model.clone()));
+            // The launch listed its tools once; each reply's journal names the foreign ones again.
+            emit(job, Owned::Unknown(process.unknown.clone()));
         }
         let reading = Reading {
             job,
@@ -283,10 +289,8 @@ impl Reading<'_> {
             self.job,
             Owned::new(ChatOutput::Connected(process.model.as_deref())),
         );
-        emit(
-            self.job,
-            Owned::new(ChatOutput::Unknown(stream::unknown_tools(&init))),
-        );
+        process.unknown = stream::unknown_tools(&init);
+        emit(self.job, Owned::Unknown(process.unknown.clone()));
         None
     }
 

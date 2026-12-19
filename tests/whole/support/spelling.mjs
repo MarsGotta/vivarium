@@ -62,7 +62,8 @@ export function markedWords(browser) {
   return browser.execute(() => [...document.querySelectorAll('.vv-prose [data-spelling]')].map((node) => node.textContent));
 }
 
-export function waitForMarks(browser, expected) {
+/** `timeout` is longer where the report comes from macOS's own checker, a separate process that can answer late on a busy machine. */
+export function waitForMarks(browser, expected, { timeout = 10_000 } = {}) {
   return eventually(() => markedWords(browser), (actual) => JSON.stringify(actual) === JSON.stringify(expected),
-    { message: `spelling underlines for ${JSON.stringify(expected)}` });
+    { timeout, message: `spelling underlines for ${JSON.stringify(expected)}` });
 }

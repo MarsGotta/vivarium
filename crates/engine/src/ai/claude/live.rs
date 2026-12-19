@@ -148,10 +148,16 @@ struct Registry {
     retired: Vec<JoinHandle<()>>,
 }
 
+/// What the engine does when a conversation's process ends because nobody wrote in it: the work and the
+/// conversation it was.
+pub(crate) type IdleEnd = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
 pub(in crate::ai) struct Sessions {
     idle: Duration,
     quit: CancellationToken,
     registry: Mutex<Registry>,
+    /// Told when a process ends because its conversation went quiet: that is a natural close too.
+    idle_end: Arc<Mutex<Option<IdleEnd>>>,
 }
 
 impl Default for Sessions {
@@ -191,7 +197,26 @@ impl Sessions {
             idle,
             quit: CancellationToken::new(),
             registry: Mutex::default(),
+            idle_end: Arc::default(),
         }
+    }
+
+    /// What to do when a conversation's process ends because nobody wrote in it.
+    pub(in crate::ai) fn when_idle(&self, then: IdleEnd) {
+        *lock(&self.idle_end) = Some(then);
+    }
+
+    /// The conversations whose process is there, as work and conversation.
+    pub(in crate::ai) fn live(&self) -> Vec<(String, String)> {
+        lock(&self.registry)
+            .open
+            .iter()
+            .filter(|(_, session)| !session.thread.is_finished())
+            .filter_map(|(name, _)| {
+                name.split_once('\n')
+                    .map(|(work, conversation)| (work.to_owned(), conversation.to_owned()))
+            })
+            .collect()
     }
 
     /// Whether a live process is there that has seen everything up to `after`.
@@ -218,7 +243,7 @@ impl Sessions {
         let Command::Turn(job) = command else {
             return false;
         };
-        let Some(session) = self.start(work, job) else {
+        let Some(session) = self.start(key, work, job) else {
             return false;
         };
         if let Some(old) = registry.open.insert(key.to_owned(), session) {
@@ -228,7 +253,7 @@ impl Sessions {
         true
     }
 
-    fn start(&self, work: &str, job: Box<Job>) -> Option<Session> {
+    fn start(&self, key: &str, work: &str, job: Box<Job>) -> Option<Session> {
         let (commands, inbox) = unbounded_channel();
         let shared = Arc::<Shared>::default();
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -236,9 +261,18 @@ impl Sessions {
             .build()
             .ok()?;
         let (idle, quit, observed) = (self.idle, self.quit.clone(), shared.clone());
+        let idle_end = self.idle_end.clone();
+        let conversation = key.split_once('\n').map_or(key, |(_, id)| id).to_owned();
+        let work_id = work.to_owned();
         let thread = std::thread::Builder::new()
             .name("vivarium-chat-live".to_owned())
-            .spawn(move || runtime.block_on(session::serve(inbox, idle, quit, observed)))
+            .spawn(move || {
+                let quiet = runtime.block_on(session::serve(inbox, idle, quit, observed));
+                let then = lock(&idle_end).clone();
+                if let Some(then) = then.filter(|_| quiet) {
+                    then(&work_id, &conversation);
+                }
+            })
             .ok()?;
         commands.send(Command::Turn(job)).ok()?;
         Some(Session {

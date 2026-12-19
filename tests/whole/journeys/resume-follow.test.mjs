@@ -40,7 +40,7 @@ function waitForResumeToEnd(browser, message) {
   );
 }
 
-test('resume-2 · pressing "Seguir en la parte (II)" less than 2 seconds after typing "Ahora." at the start of part 2 keeps it there, puts the cursor at the end of the last paragraph, and 2 seconds later part-2.md holds "Ahora." once', async () => {
+test('resume-2 · typing "Ahora." at the start of part 2 ends the resume view, keeps it there with the cursor after it, and 2 seconds later part-2.md holds "Ahora." once', async () => {
   const space = prepareClosedWork();
   const original = text(space, PART_2);
   assert.ok(original.includes(PROSE_2[0]), 'the prepared part 2 starts as the fixture says');
@@ -63,12 +63,11 @@ test('resume-2 · pressing "Seguir en la parte (II)" less than 2 seconds after t
     );
     const typedAt = await type(browser, 'Ahora.', { gap: 20 });
     assert.ok(!text(space, PART_2).includes('Ahora.'), 'part-2.md already holds "Ahora." before the author paused: the check cannot see unsaved text');
-    await page(browser, 'click', OFFER, null);
-    const pressedAfter = Date.now() - typedAt;
-    assert.ok(pressedAfter < 1500, `the button was pressed ${pressedAfter} ms after the last key; the check needs it well before the 2-second pause`);
-
+    // Corrected for the author's first use: typing in the text ends the resume view by itself, so the offer is no longer there
+    // to press. What resume-2 protects stays: the typed words are kept where they were typed, the cursor stays after them,
+    // and the file holds them once, after the pause that saves.
     const { view, words } = await waitForResumeToEnd(browser, 'resume-2: the screen no longer showing "Dónde estamos" or "Seguir en la parte (II)"');
-    assert.ok(!showsPhrase(words, 'Dónde estamos') && !showsPhrase(words, OFFER), 'resume-2: the resume is still shown after following it');
+    assert.ok(!showsPhrase(words, 'Dónde estamos') && !showsPhrase(words, OFFER), 'resume-2: the resume is still shown after typing');
     assert.equal(view.editor.title, 'Parte (II)', 'resume-2: part 2 is not open in the editor');
     assert.deepEqual(
       view.editor.blocks.map((b) => b.text),
@@ -76,17 +75,26 @@ test('resume-2 · pressing "Seguir en la parte (II)" less than 2 seconds after t
       'resume-2: the editor shows part 2 with "Ahora." where it was typed, at the start of the first paragraph, and the rest of the prose as it was',
     );
     const caret = await resumePage(browser, 'caret');
-    assert.ok(caret.placed && caret.collapsed, `resume-2: the editor has no cursor: ${JSON.stringify(caret)}`);
-    assert.ok(caret.focused, 'resume-2: the editor does not have the focus, so typing would not go to part 2');
-    assert.equal(caret.block, PROSE_2.length - 1, `resume-2: the cursor is in paragraph ${caret.block + 1}, not in the last paragraph: ${JSON.stringify(caret)}`);
-    assert.equal(caret.offset, caret.length, `resume-2: the cursor is at ${caret.offset} of ${caret.length} characters of the last paragraph, not at its end`);
+    assert.ok(caret.placed && caret.collapsed && caret.focused, `resume-2: the editor has no cursor with the focus: ${JSON.stringify(caret)}`);
+    assert.equal(caret.block, 0, 'resume-2: the cursor moved out of the paragraph that was typed in');
+    assert.equal(caret.offset, 'Ahora.'.length, 'resume-2: the cursor is not right after what was typed');
 
     // 2 seconds after the key, with no more typing, the file holds "Ahora." once, at the start of its first paragraph.
     const expected = original.replace(PROSE_2[0], `Ahora.${PROSE_2[0]}`);
-    const saved = await eventually(() => text(space, PART_2), (source) => source.includes('Ahora.'), {
+    // resume-minors: following the thread neither saves the typing at once nor leaves it past the pause. The first poll that
+    // sees "Ahora." in the file says when it was written: after the 2-second pause that follows the last key, not before it.
+    let wroteAt = null;
+    const saved = await eventually(() => {
+      const source = text(space, PART_2);
+      if (wroteAt === null && source.includes('Ahora.')) wroteAt = Date.now();
+      return source;
+    }, (source) => source.includes('Ahora.'), {
       timeout: Math.max(1000, typedAt + 4500 - Date.now()),
+      interval: 50,
       message: 'resume-2: part-2.md holding "Ahora." after the pause that saves',
     });
+    assert.ok(wroteAt - typedAt >= 1700, `resume-2: part-2.md held "Ahora." ${wroteAt - typedAt} ms after the last key, before the 2-second pause ended`);
+    assert.ok(wroteAt - typedAt <= 3500, `resume-2: part-2.md held "Ahora." only ${wroteAt - typedAt} ms after the last key, well after the 2-second pause`);
     assert.equal(saved, expected, 'resume-2: part-2.md holds "Ahora." somewhere else, more than once, or changed other text');
     await sleep(3000);
     assert.equal(text(space, PART_2), expected, 'resume-2: part-2.md changed again with no more typing');
@@ -95,6 +103,28 @@ test('resume-2 · pressing "Seguir en la parte (II)" less than 2 seconds after t
   }
   assert.equal(snapshotDiff(before, snapshot(space)), `changed ${PART_2}`, 'resume-2: the session changed another file of the space, or none');
   removeSpace(space);
+});
+
+test('resume-reload-edges · choosing the part that is already open while the offer shows only ends the offer: the editor is not read again', async () => {
+  const space = prepareClosedWork();
+  const app = await launchAt(space, NOW);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    await waitForOffer(browser, TEXT, { message: 'resume-reload-edges: the screen offering "Seguir en la parte (II)"' });
+    // Reading the part again takes the editor off the screen for a moment and puts it back: that is watched, not the text.
+    await browser.execute(() => {
+      window.hiddenChanges = 0;
+      new MutationObserver((records) => { window.hiddenChanges += records.length; }).observe(document.querySelector('.vv-prose').parentElement, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    await openBranch(browser, 'Parte (II)');
+    await waitForResumeToEnd(browser, 'resume-reload-edges: the offer ending');
+    await sleep(300);
+    assert.equal(await browser.execute(() => window.hiddenChanges), 0, 'resume-reload-edges: choosing the open part read it again');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
 });
 
 test('resume-2 · variation: pressing "Seguir en la parte (II)" with nothing typed puts the cursor at the end of the last paragraph and changes no byte of the space', async () => {

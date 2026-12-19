@@ -181,6 +181,46 @@ pub(crate) fn learn(
     write_pending(store, root, &next, &waiting)
 }
 
+/// The longest rule the review tray writes, in characters.
+const RULE_LIMIT: usize = 300;
+
+/// Writes a rule she accepted in the review tray into her preferences, as a proposal she accepts in
+/// «Preferencias» is written: on its own, or as one more example of the accepted rule it resembles.
+///
+/// # Errors
+/// When the rule says nothing or is too long, or the file cannot be written.
+pub(crate) fn accept_rule(
+    store: &mut Store,
+    space: &Directory,
+    item: &crate::agent::Stored,
+    rule: &str,
+    now: &str,
+) -> Result<(), EngineError> {
+    if rule.is_empty() || rule.contains('\n') || rule.chars().count() > RULE_LIMIT {
+        return Err(EngineError::Invalid(
+            "a rule is one sentence of at most 300 characters".to_owned(),
+        ));
+    }
+    let example = item.example.clone().unwrap_or_default();
+    let learning = Learning {
+        scene: example.scene,
+        before: example.before,
+        after: example.after,
+        reason: rule.to_owned(),
+        date: now.get(..10).unwrap_or(now).to_owned(),
+        origin: item.source.clone(),
+    };
+    let root = space.path();
+    let rules = read_file(root);
+    let proposal = proposal_from(&both(&rules, &read_pending(root)), &learning);
+    let next = accept_preference(
+        &add_preference(&start(rules.clone()), &proposal),
+        &proposal.id,
+        None,
+    );
+    write(store, root, &next, &rules)
+}
+
 impl Engine {
     /// The author's rules and the proposals that wait.
     ///

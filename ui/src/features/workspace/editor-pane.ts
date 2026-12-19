@@ -617,9 +617,21 @@ export class EditorPane {
   }
 
   protected startListen(selectionOnly: boolean): void {
-    if (!this.prose || !this.canListen() || this.store.editorBusy()) return;
+    const prose = this.prose;
+    if (!prose || !this.canListen() || this.store.editorBusy()) return;
+    // The text moves from the pane's scroll to the player's, which starts at the top: a selection is kept where the author sees it.
+    const seen = selectionOnly ? prose.selectionPoint()?.top : undefined;
     this.selection.set(null);
-    void this.listen.begin(this.prose, selectionOnly);
+    void this.listen.begin(prose, selectionOnly).then(() => {
+      if (seen !== undefined) afterNextRender(() => this.keepSelectionInView(prose, seen), { injector: this.injector });
+    });
+  }
+
+  /** Scrolls the player's text so the selection the reading started on is as far down the screen as it was. */
+  private keepSelectionInView(prose: ProseEditor, seen: number): void {
+    const now = prose.selectionPoint()?.top;
+    if (!this.listening() || now === undefined) return;
+    this.scroller().nativeElement.scrollTop += now - seen;
   }
 
   /**
@@ -655,6 +667,11 @@ export class EditorPane {
     if (!this.canStart() || this.pane().nativeElement.closest('[inert]') || this.store.conflict()) return;
     event.preventDefault();
     this.startListen(false);
+  }
+
+  /** A press inside the text ends the resume view, and the click that placed the cursor stays as it was. */
+  protected pressedIn(event: PointerEvent): void {
+    if (event.target instanceof Element && event.target.closest('.vv-prose')) this.store.endResume();
   }
 
   protected positionSelection(): void {

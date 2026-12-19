@@ -31,3 +31,6 @@
 } @else if (failed(); as message) {
   <p class="vv-meta" role="status">{{ message }}</p>
 }
+@if (review.discussionFellBack(item().id)) {
+  <p class="vv-meta" role="status">{{ copy.fellBack }}</p>
+}

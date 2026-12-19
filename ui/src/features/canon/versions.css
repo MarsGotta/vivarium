@@ -1,0 +1,109 @@
+:host {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.versions {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s1);
+  padding: var(--vv-s4) var(--vv-s6) var(--vv-s3);
+}
+
+.head-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vv-s3);
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.columns {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--vv-line);
+}
+
+.list-wrap {
+  flex: 0 0 260px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--vv-s2);
+  border-right: 1px solid var(--vv-line);
+}
+
+.list {
+  display: block;
+}
+
+.reading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.version-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px 12px 32px;
+  background: var(--vv-sunk);
+  border-bottom: 1px solid var(--vv-line);
+}
+
+.version-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--vv-ink-2);
+}
+
+.version-text {
+  font-size: 13px;
+}
+
+.version-dim {
+  color: var(--vv-ink-2);
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+/* The exact text of the version, line by line as the file holds it. */
+.exact {
+  margin: 0;
+  padding: var(--vv-s5) 32px 0;
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.version-note,
+.issue,
+.pick {
+  margin: 0;
+  padding: var(--vv-s3) 32px;
+}

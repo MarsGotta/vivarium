@@ -40,6 +40,7 @@ area! {
     map_edge,
     add_link,
     change_link,
+    repair_link,
     remove_link,
     hide_text_link,
     dismiss_suggestion,
@@ -452,6 +453,22 @@ async fn change_link(
             label: &label,
         };
         engine.change_link(&work_id, &link, new_to.as_deref(), new_label.as_deref())
+    })
+    .await
+}
+
+/// Points the links of a root that lead to a missing file at another root: only says what it would write, or writes it.
+#[tauri::command]
+async fn repair_link(
+    engine: State<'_, Engine>,
+    work_id: String,
+    owner: String,
+    broken: String,
+    new_root: String,
+    apply: bool,
+) -> Reply<Vec<vivarium_engine::LinkRepairText>> {
+    blocking(&engine, move |engine| {
+        engine.repair_link(&work_id, &owner, &broken, &new_root, apply)
     })
     .await
 }

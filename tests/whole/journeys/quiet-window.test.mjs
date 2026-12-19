@@ -13,7 +13,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { appBinary, launchApp } from '../support/app.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { appWindows, dockIconsOf, environmentOf, inspectApp, switcherListsApp, watchScreen, windowsOnADisplay } from '../support/screen.mjs';
-import { makeSpace, removeSpace, splitBranch, text } from '../support/space.mjs';
+import { makeSpace, removeSpace, splitBranch, text, writtenAt } from '../support/space.mjs';
 import { openBranch, openWork, page, type } from '../support/ui.mjs';
 
 const FIRST_SENTENCE = 'El muelle olía a sal y a gasóleo frío de la noche.';
@@ -136,19 +136,17 @@ test('quiet-2 · in the off-screen window the 2-second pause still saves: the pa
     await type(browser, PHRASE, { gap: 60 });
     const lastKey = await browser.execute('return window.__quietLastEdit');
     assert.ok(lastKey > 0, 'the page recorded no moment of the last key');
-    // The pause has only just begun: the file must not hold the typed text yet.
-    assert.equal(text(space, PART_2), original, `part-2.md was saved before the ${PAUSE_MS} ms pause had elapsed`);
 
+    // The file is written some time after the last key. The moment is the file's own (its modification time),
+    // not the moment this process happens to look: under load a WebDriver round trip can take seconds. The
+    // wait is for the change itself, with a limit far past the deadline; the deadline is judged afterwards.
     let changed = false;
-    let savedAfter = null;
-    while (!changed && Date.now() < lastKey + DEADLINE_MS) {
-      if (text(space, PART_2) !== original) {
-        changed = true;
-        savedAfter = Date.now() - lastKey;
-      } else {
-        await sleep(50);
-      }
+    const giveUpAt = Date.now() + 30_000;
+    while (!changed && Date.now() < giveUpAt) {
+      if (text(space, PART_2) !== original) changed = true;
+      else await sleep(50);
     }
+    const savedAfter = changed ? writtenAt(space, PART_2) - lastKey : null;
 
     // Then: the page read "visible" from the first key until the file changed. The listener logged every
     // transition, so a flip to hidden and back between two reads is caught too.

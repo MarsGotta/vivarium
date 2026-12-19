@@ -9,11 +9,12 @@ import { HealthStore } from '../../state/health.store';
 import { MetricsStore } from '../../state/metrics.store';
 import { WorkStore } from '../../state/work.store';
 import { Engine } from '../../engine/engine.service';
+import { LinkRepair } from './link-repair';
 
 @Component({
   selector: 'vv-project-health',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton],
+  imports: [KiButton, LinkRepair],
   templateUrl: './project-health.html',
   styleUrl: './project-health.css',
 })
@@ -57,12 +58,34 @@ export class ProjectHealth {
       dictationModelPartial: copy.download, indexStale: copy.rebuild, linksNowhere: copy.open, missingFile: copy.recover,
     };
     if (finding.kind === 'linksNowhere' && !finding.opens) return copy.reveal;
+    // A broken link the author can edit is repaired here; one she cannot (a table, a heading) only opens its root.
+    if (finding.kind === 'brokenLink' && !item.repairable?.length) return copy.open;
     return labels[finding.kind] ?? null;
   }
 
   /** Whether an item's button opens something under it: a group, or the choices of an alias. */
   protected expands(item: HealthItem): boolean {
-    return Boolean(item.members) || item.finding.kind === 'repeatedAlias' || item.finding.kind === 'aliasInName';
+    return Boolean(item.members) || item.finding.kind === 'repeatedAlias' || item.finding.kind === 'aliasInName' || this.repairs(item);
+  }
+
+  /** Whether the item's «Arreglar» asks which root the link should lead to. */
+  protected repairs(item: HealthItem): boolean {
+    return item.finding.kind === 'brokenLink' && Boolean(item.repairable?.length);
+  }
+
+  /** The workId and the link to repair, when the item's repair is open. */
+  protected repairing(item: HealthItem): { workId: string; rootId: string; target: string } | null {
+    const workId = this.work.work()?.id;
+    const finding = item.finding;
+    const target = item.repairable?.[0];
+    if (!workId || finding.kind !== 'brokenLink' || !target || this.asking() !== item.key) return null;
+    return { workId, rootId: finding.rootId, target };
+  }
+
+  /** The link was repaired: the checks are read again and the row goes. */
+  protected repaired(): void {
+    this.asking.set(null);
+    this.store.health.reload();
   }
 
   protected isOpen(item: HealthItem): boolean {
@@ -100,8 +123,7 @@ export class ProjectHealth {
     const finding = row.finding;
     switch (finding.kind) {
       case 'brokenLink':
-        details.hidePopover();
-        return this.openRoot.emit(finding.rootId);
+        return this.repairOrOpen(row, finding.rootId, details);
       case 'linksNowhere':
         if (!finding.opens) return void this.reveal(finding.place, finding.id);
         details.hidePopover();
@@ -115,6 +137,13 @@ export class ProjectHealth {
       default:
         return void this.fix(finding);
     }
+  }
+
+  /** A broken link the author can edit asks which root it should lead to; one she cannot opens its root. */
+  private repairOrOpen(row: HealthItem, rootId: string, details: HTMLElement): void {
+    if (this.repairs(row)) return this.asking.set(this.asking() === row.key ? null : row.key);
+    details.hidePopover();
+    this.openRoot.emit(rootId);
   }
 
   /** A file the window cannot show is shown in the Finder: the engine finds it in the tree, no path is built here. */

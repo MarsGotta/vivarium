@@ -1,8 +1,9 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { type MentionGroup, groupMentions } from '../../editor/mention-marks';
+import type { MentionGroup } from '../../editor/mention-marks';
 import type { ProseEditor } from '../../editor/prose-editor';
-import type { MentionMark, MentionParagraph, PreviewRoot, RootMentions } from '../../engine/bindings';
+import type { MentionMark, PreviewRoot, RootMentions } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { MentionLedger } from '../../rules/mention-ledger';
 import { type Loaded, WorkStore } from '../../state/work.store';
 
 export interface MentionTarget {
@@ -29,9 +30,10 @@ export class MentionController {
   private readonly destroy = inject(DestroyRef);
   private editor: ProseEditor | null = null;
   private loaded: Loaded | null = null;
-  private readonly checked = new Map<string, MentionParagraph>();
-  private matches: MentionMark[] = [];
-  private groups = new Map<string, MentionGroup>();
+  /** What each block was last checked with: a pause asks the engine only about the blocks that changed. */
+  private readonly ledger = new MentionLedger();
+  /** Whether the editor has no links of this branch yet, so the first answer draws all of them. */
+  private empty = true;
   private work = '';
   private request = 0;
   private refresh: number | undefined;
@@ -52,7 +54,8 @@ export class MentionController {
     this.engine.onMentionRulesChanged((work) => {
       if (work === this.work && this.editor && this.loaded) {
         this.rulesRevision.update((value) => value + 1);
-        this.checked.clear();
+        this.ledger.clear();
+        this.empty = true;
         this.update(this.editor, work, this.loaded);
       }
     }).then((stop) => this.destroy.destroyed ? stop() : this.destroy.onDestroy(stop)).catch(() => undefined);
@@ -70,25 +73,23 @@ export class MentionController {
   }
 
   private reset(): void {
-    this.checked.clear();
-    this.matches = [];
-    this.groups.clear();
+    this.ledger.clear();
+    this.empty = true;
   }
 
   private async calculate(request: number, editor: ProseEditor, work: string, branch: string): Promise<void> {
-    const snapshot = editor.mentionBlocks();
-    const unchanged = new Set(snapshot.filter((item) => sameParagraph(this.checked.get(item.blockId), item)).map((item) => item.blockId));
-    const changed = snapshot.filter((item) => !unchanged.has(item.blockId));
+    const plan = this.ledger.plan(editor.mentionBlocks());
     try {
-      const marks = changed.length ? await this.engine.branchMentions(work, branch, changed) : [];
+      const marks = plan.changed.length ? await this.engine.branchMentions(work, branch, plan.changed) : [];
       if (request !== this.request) return;
       this.close();
-      this.checked.clear();
-      for (const paragraph of snapshot) this.checked.set(paragraph.blockId, paragraph);
-      this.matches = [...this.matches.filter((mark) => unchanged.has(mark.blockId)), ...marks];
-      const groups = groupMentions(this.matches);
-      this.groups = new Map(groups.map((group) => [group.key, group]));
-      editor.showMentions(groups);
+      const update = this.ledger.apply(plan, marks, editor.undrawnMentions(this.ledger.linked()));
+      if (this.empty) {
+        editor.showMentions(this.ledger.all());
+        this.empty = false;
+      } else if (update.blocks.size) {
+        editor.updateMentions(update.blocks, update.groups);
+      }
     } catch {
       // The next edit or rule update can ask again.
     }
@@ -141,6 +142,9 @@ export class MentionController {
 
   private async readReport(target: MentionTarget, rootId: string): Promise<void> {
     try {
+      // An autosave in flight has written the file and not yet told the editor: counting then would take the saved text for the draft.
+      await this.store.savingDone();
+      if (this.target() !== target) return;
       const draft = this.loaded && this.editor?.mentionDraft(this.loaded.view.id, this.loaded.revision);
       const report = await this.engine.rootMentions(this.work, rootId, draft ?? null);
       if (this.target() === target) this.report.set(report);
@@ -172,7 +176,7 @@ export class MentionController {
     if (this.loaded !== loaded || this.target() !== target) return;
     try {
       await this.engine.dismissMention(this.work, loaded.view.id, loaded.revision, mark);
-      this.checked.delete(mark.blockId);
+      this.ledger.forget(mark.blockId);
       if (this.editor && this.loaded === loaded) this.update(this.editor, this.work, loaded);
     } catch {
       if (this.target() === target) this.failed.set(true);
@@ -209,11 +213,8 @@ export class MentionController {
   private at(event: Event): { element: HTMLElement; group: MentionGroup } | null {
     if (!(event.target instanceof Element)) return null;
     const element = event.target.closest<HTMLElement>('[data-mention]');
-    const group = element && this.groups.get(element.dataset['mention'] ?? '');
+    const group = element && this.ledger.group(element.dataset['mention'] ?? '');
     return element && group ? { element, group } : null;
   }
 }
 
-function sameParagraph(previous: MentionParagraph | undefined, current: MentionParagraph): boolean {
-  return previous?.text === current.text && previous.index === current.index;
-}

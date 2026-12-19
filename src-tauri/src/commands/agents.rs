@@ -30,6 +30,8 @@ area! {
     start_chat,
     stop_chat,
     close_chat,
+    delete_conversation,
+    restore_conversation,
     decide_chat,
     undo_proposal,
     draft_state,
@@ -219,6 +221,32 @@ async fn stop_chat(
     blocking(&engine, move |engine| {
         engine.stop_chat(&work_id, &conversation_id);
         Ok(())
+    })
+    .await
+}
+
+/// Deletes a conversation of the work: it stays in the versions, and can be taken back for a while.
+#[tauri::command]
+async fn delete_conversation(
+    engine: State<'_, Engine>,
+    work_id: String,
+    conversation_id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.delete_conversation(&work_id, &conversation_id)
+    })
+    .await
+}
+
+/// Takes back the deletion of the conversation deleted last.
+#[tauri::command]
+async fn restore_conversation(
+    engine: State<'_, Engine>,
+    work_id: String,
+    conversation_id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.restore_conversation(&work_id, &conversation_id)
     })
     .await
 }

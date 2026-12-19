@@ -899,6 +899,40 @@ fn a_refused_skill_read_does_not_void_the_run() -> Test {
     Ok(())
 }
 
+/// claude-live-edges: a read of the part under review that meets the moment a save has moved the file
+/// aside is tried once more, and the model gets the text.
+#[test]
+fn a_read_of_the_reviewed_part_during_a_save_is_tried_once_more() -> Test {
+    let run = opened()?;
+    let whole = lock(&run.engine.server)
+        .vivarium
+        .clone()
+        .ok_or("no serving work")?;
+    let reviewing = whole.reviewing(PART_2).ok_or("no review server")?;
+    let part = run.space.path().join(WORK).join(PART_2);
+    let aside = part.with_file_name(".part-2.md.vivarium-old-1-1");
+    fs::rename(&part, &aside)?;
+    let (back, there) = (aside.clone(), part.clone());
+    crate::ai::on_reading_again(move || {
+        let _ = fs::rename(back, there);
+    });
+    let arguments = json!({ "branch": PART_2 })
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+
+    let (read, _) = reviewing.call_as_agent("read_branch", arguments.clone());
+
+    assert_ne!(read.is_error, Some(true), "{}", text(&read));
+    assert!(text(&read).contains("Cuando la campana dio las diez"));
+    // A part that stays away is refused after the second try, and the model is told.
+    fs::rename(&part, &aside)?;
+    let (refused, _) = reviewing.call_as_agent("read_branch", arguments);
+    assert_eq!(refused.is_error, Some(true));
+    fs::rename(&aside, &part)?;
+    Ok(())
+}
+
 /// What `list_skills` answers, as the agent reads it.
 async fn listed_skills(client: &Client) -> Result<Value, Box<dyn Error>> {
     let answer = call(client, "list_skills", json!({})).await?;

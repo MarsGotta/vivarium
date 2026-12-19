@@ -24,7 +24,7 @@ use std::time::Duration;
 use std::sync::OnceLock;
 
 use super::git::{Git, Identity, Writing, identity};
-use super::{Stamp, WriteError, hash, write_stamped};
+use super::{ScratchCopy, Stamp, WriteError, hash};
 
 /// The name of a version Vivarium records by itself.
 pub(crate) const AUTOMATIC: &str = "Automática";
@@ -248,15 +248,11 @@ pub(crate) fn recover(
     current: SavedFile,
     selected: Vec<u8>,
 ) -> Result<Stamp, WriteError> {
-    if named::branch_has_close(root, &current.path) != Some(false)
-        || named::unversioned_publication(root, &current)
-    {
-        return Err(version_refused());
-    }
+    let path = recoverable(root, &current)?;
     let git = Git::new(root);
-    let path = inside(root, &current.path).ok_or_else(version_refused)?;
     let base = hash(&current.bytes);
-    super::still_holds(rustix::fs::CWD, &current.path, &base)?;
+    // A folder that will not take the bytes refuses before any version says they are back.
+    let copy = ScratchCopy::new(rustix::fs::CWD, &current.path, &selected)?;
     if record(root, std::slice::from_ref(&current), true) == Outcome::Failed {
         return Err(version_refused());
     }
@@ -272,7 +268,20 @@ pub(crate) fn recover(
         super::still_holds(rustix::fs::CWD, &current.path, &base)?;
         return Ok(Stamp::of(&current.path)?);
     }
-    write_stamped(rustix::fs::CWD, &current.path, &restored.bytes, &base)
+    copy.replace(&current.path, &base)
+}
+
+/// The file's path in the space when its bytes may be put back: it is no part of a close under way and
+/// no publication waiting for its version, and it still holds the bytes it is recovered from.
+fn recoverable(root: &Path, current: &SavedFile) -> Result<String, WriteError> {
+    if named::branch_has_close(root, &current.path) != Some(false)
+        || named::unversioned_publication(root, current)
+    {
+        return Err(version_refused());
+    }
+    let path = inside(root, &current.path).ok_or_else(version_refused)?;
+    super::still_holds(rustix::fs::CWD, &current.path, &hash(&current.bytes))?;
+    Ok(path)
 }
 
 fn publish_recovery(git: &Git, path: String, restored: &SavedFile, draft: &[u8]) -> bool {
@@ -1506,6 +1515,75 @@ mod tests {
         Ok(())
     }
 
+    /// The author's commit of everything she changed, under a name of hers.
+    fn commit_all(space: &Space, subject: &str) -> Tested {
+        space.run(&[
+            "-c",
+            "user.name=A",
+            "-c",
+            "user.email=a@example.invalid",
+            "commit",
+            "-q",
+            "-a",
+            "-m",
+            subject,
+        ])
+    }
+
+    /// A repository whose `part.md` changed twice, that lets a clone leave out the bytes of files, and
+    /// the version of the first change.
+    fn origin_of_two_versions() -> Result<(Space, String), Box<dyn std::error::Error>> {
+        let origin = Space::new("partial-origin")?.with_repository()?;
+        origin.write("part.md", "Primera.")?;
+        origin.run(&["add", "part.md"])?;
+        commit_all(&origin, "Uno")?;
+        let first = origin.ask(&["rev-parse", "HEAD"])?.trim().to_owned();
+        origin.write("part.md", "Segunda.")?;
+        commit_all(&origin, "Dos")?;
+        origin.run(&["config", "uploadpack.allowFilter", "true"])?;
+        Ok((origin, first))
+    }
+
+    /// A clone of `origin` that holds the bytes of its newest version only.
+    fn partial_clone(origin: &Space) -> Result<Space, Box<dyn std::error::Error>> {
+        let space = Space::new("partial-clone")?;
+        fs::remove_dir(&space.0)?;
+        let url = format!("file://{}", origin.0.display());
+        let target = space.0.to_string_lossy().into_owned();
+        ask_in(
+            &origin.0,
+            &["clone", "-q", "--filter=blob:none", &url, &target],
+        )?;
+        Ok(space)
+    }
+
+    /// Whether the space lacks an object, asked without letting git fetch it.
+    fn lacks(space: &Space, object: &str) -> bool {
+        Command::new("git")
+            .args(["cat-file", "-e", object])
+            .env("GIT_NO_LAZY_FETCH", "1")
+            .current_dir(&space.0)
+            .status()
+            .is_ok_and(|status| !status.success())
+    }
+
+    /// resume-minors: reading the history of a space that is a partial clone never fetches what the
+    /// clone left out; a version whose bytes are not here is not read.
+    #[test]
+    fn reading_history_in_a_partial_clone_never_fetches() -> Tested {
+        let (origin, first) = origin_of_two_versions()?;
+        let space = partial_clone(&origin)?;
+        let missing = format!("{first}:part.md");
+        assert!(lacks(&space, &missing), "the clone holds the older bytes");
+
+        assert_eq!(bytes_of(&space.0, &first, &space.file("part.md")), None);
+        let listed = list(&space.0, &space.file("part.md")).unwrap_or_default();
+        assert!(!listed.is_empty());
+
+        assert!(lacks(&space, &missing), "reading the history fetched");
+        Ok(())
+    }
+
     fn assert_not_a_repository(space: &Space) {
         assert!(!keeps(&space.0));
         assert_eq!(record(&space.0, &[space.file("part.md")]), Outcome::Nothing);
@@ -1732,6 +1810,57 @@ mod tests {
         Ok(())
     }
 
+    /// versions-git-hardening: the objects folder of `.git` swapped for a link while a version is
+    /// written, and swapped back before the branch moves, leaves the branch where it was: the store
+    /// checks that the repository is its own right before the move, and git refuses a branch at a
+    /// version whose objects are not in it.
+    #[test]
+    fn objects_written_through_a_link_swapped_back_do_not_move_the_branch() -> Tested {
+        let space = Space::new("objects-swap")?.with_repository()?;
+        let git = Git::new(&space.0);
+        let head = space.ask(&["rev-parse", "HEAD"])?;
+        let kept = swap_objects_for_a_link(&space)?;
+        let prepared = prepare_draft(&space, &git)?;
+        let objects = space.file(".git/objects");
+        fs::remove_file(&objects)?;
+        fs::rename(&kept, &objects)?;
+
+        let lock = IndexLock::new(&git).ok_or("could not lock the index")?;
+        assert_eq!(prepared.finish(&git, lock), Outcome::Failed);
+
+        assert_git(&space, &["rev-parse", "HEAD"], &head);
+        space.run(&["fsck", "--no-progress", "--no-dangling"])?;
+        Ok(())
+    }
+
+    /// Puts a link to a copy of the objects folder in its place, and gives where the folder was kept.
+    fn swap_objects_for_a_link(space: &Space) -> Result<PathBuf, Box<dyn std::error::Error>> {
+        let objects = space.file(".git/objects");
+        let kept = space.file("kept-objects");
+        let away = space.file("away-objects");
+        fs::rename(&objects, &kept)?;
+        ask_in(&space.0, &["init", "-q", "--bare", "away"])?;
+        fs::rename(space.file("away/objects"), &away)?;
+        copy_objects(&kept, &away)?;
+        std::os::unix::fs::symlink(&away, &objects)?;
+        Ok(kept)
+    }
+
+    /// Copies every object of one objects folder into another.
+    fn copy_objects(from: &Path, to: &Path) -> Tested {
+        for entry in fs::read_dir(from)? {
+            let entry = entry?;
+            let target = to.join(entry.file_name());
+            if entry.file_type()?.is_dir() {
+                fs::create_dir_all(&target)?;
+                copy_objects(&entry.path(), &target)?;
+            } else {
+                fs::copy(entry.path(), target)?;
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn git_objects_shared_with_another_directory_disable_versions() -> Tested {
         let space = Space::new("shared-objects")?.with_repository()?;
@@ -1870,6 +1999,104 @@ mod tests {
         Ok(())
     }
 
+    /// versions-git-hardening: a squash merge waiting for its commit is the author's operation half
+    /// done, as a merge is: no version is put under it.
+    #[test]
+    fn a_squash_merge_waiting_for_its_commit_defers_recording() -> Tested {
+        let space = Space::new("squash")?.with_repository()?;
+        squash_an_idea(&space)?;
+        assert!(space.file(".git/SQUASH_MSG").exists());
+        let head = space.ask(&["rev-parse", "HEAD"])?;
+        let index = fs::read(space.file(".git/index"))?;
+        space.write("part.md", "Saved bytes.")?;
+
+        assert_eq!(record(&space.0, &[space.file("part.md")]), Outcome::Failed);
+
+        assert_git(&space, &["rev-parse", "HEAD"], &head);
+        assert_eq!(fs::read(space.file(".git/index"))?, index);
+        commit_all(&space, "Squashed")?;
+        recorded(record(&space.0, &[space.file("part.md")]))?;
+        Ok(())
+    }
+
+    /// Commits a change on a branch of its own, and squash-merges it into the branch the space was on,
+    /// leaving the merge to be committed.
+    fn squash_an_idea(space: &Space) -> Tested {
+        let main = space.branch()?;
+        space.run(&["switch", "-q", "-c", "idea"])?;
+        space.write("vivarium.yml", "vivarium: 1\nidea: yes\n")?;
+        commit_all(space, "Idea")?;
+        space.run(&["switch", "-q", &main])?;
+        space.run(&["merge", "--squash", "-q", "idea"])
+    }
+
+    /// versions-git-hardening: in a sparse checkout, a version keeps every file the parent held,
+    /// those the checkout leaves out included, and their flags in the author's index stay as they were.
+    #[test]
+    fn a_sparse_checkout_keeps_the_files_it_leaves_out_and_their_flags() -> Tested {
+        sparse_checkout_keeps_what_it_leaves_out("sparse", &[])
+    }
+
+    /// The same with a sparse index, where the folder left out is one entry of the author's index.
+    #[test]
+    fn a_sparse_index_keeps_the_files_it_leaves_out_and_their_flags() -> Tested {
+        sparse_checkout_keeps_what_it_leaves_out("sparse-index", &["--sparse-index"])
+    }
+
+    fn sparse_checkout_keeps_what_it_leaves_out(name: &str, options: &[&str]) -> Tested {
+        let space = Space::new(name)?;
+        space.write("work/part.md", "Parent text")?;
+        space.write("notes/idea.md", "Left out")?;
+        let space = space.with_repository()?;
+        space.run(
+            &[
+                &["sparse-checkout", "set", "--cone"][..],
+                options,
+                &["work"],
+            ]
+            .concat(),
+        )?;
+        assert!(!space.file("notes/idea.md").exists());
+        let flags = ["ls-files", "-v", "--", "notes/idea.md"];
+        let before = space.ask(&flags)?;
+        space.write("work/part.md", "Saved bytes.")?;
+
+        let id = recorded(record(&space.0, &[space.file("work/part.md")]))?;
+
+        assert_git(
+            &space,
+            &["show", &format!("{id}:notes/idea.md")],
+            "Left out",
+        );
+        assert_git(
+            &space,
+            &["show", &format!("{id}:work/part.md")],
+            "Saved bytes.",
+        );
+        assert_git(&space, &flags, &before);
+        assert_git(&space, &["status", "--porcelain"], "");
+        Ok(())
+    }
+
+    /// versions-git-hardening: the author staging the very bytes that wait for a version leaves them
+    /// staged as the version holds them, and git sees nothing left to commit.
+    #[test]
+    fn the_author_staging_the_bytes_that_wait_leaves_a_clean_index() -> Tested {
+        let space = Space::new("staged-same")?.with_repository()?;
+        space.write("work/part.md", "Lo que el editor guardó.\n")?;
+        space.run(&["add", "work/part.md"])?;
+
+        recorded(record(&space.0, &[space.file("work/part.md")]))?;
+
+        assert_git(&space, &["status", "--porcelain"], "");
+        assert_git(
+            &space,
+            &["show", ":work/part.md"],
+            "Lo que el editor guardó.\n",
+        );
+        Ok(())
+    }
+
     #[test]
     fn recording_and_recovery_follow_detached_head_without_moving_a_branch() -> Tested {
         let space = Space::new("detached")?;
@@ -1906,26 +2133,39 @@ mod tests {
         Ok(())
     }
 
+    /// versions-git-hardening: a folder that will not take the restored bytes refuses the restoring
+    /// before any version says they are back; the draft stays on disk and waits for its version.
     #[test]
-    fn a_failed_manuscript_write_leaves_the_draft_on_disk_and_in_history() -> Tested {
+    fn a_folder_that_refuses_the_restored_bytes_refuses_before_any_version_claims_them() -> Tested {
         let space = Space::new("recover-write-refused")?;
         space.write("work/part.md", "Earlier bytes.")?;
         let space = space.with_repository()?;
+        let head = space.ask(&["rev-parse", "HEAD"])?;
         space.write("work/part.md", "Current draft.")?;
         let file = space.file("work/part.md");
         let draft = SavedFile::new(&file, fs::read(&file)?);
-        let dir = space.file("work");
-        let mode = fs::metadata(&dir)?.permissions();
-        fs::set_permissions(&dir, fs::Permissions::from_mode(0o555))?;
 
-        let result = recover(&space.0, draft, b"Earlier bytes.".to_vec());
+        let result = read_only(&space.file("work"), || {
+            recover(&space.0, draft, b"Earlier bytes.".to_vec())
+        })?;
 
-        fs::set_permissions(dir, mode)?;
         assert!(result.is_err());
         assert_eq!(fs::read(file)?, b"Current draft.");
-        assert_git(&space, &["show", "HEAD^:work/part.md"], "Current draft.");
+        assert_git(&space, &["rev-parse", "HEAD"], &head);
         assert_git(&space, &["show", "HEAD:work/part.md"], "Earlier bytes.");
         Ok(())
+    }
+
+    /// What `act` gives while the folder cannot be written in.
+    fn read_only<T>(
+        folder: &Path,
+        act: impl FnOnce() -> T,
+    ) -> Result<T, Box<dyn std::error::Error>> {
+        let mode = fs::metadata(folder)?.permissions();
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o555))?;
+        let result = act();
+        fs::set_permissions(folder, mode)?;
+        Ok(result)
     }
 
     #[test]

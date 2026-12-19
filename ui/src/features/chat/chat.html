@@ -3,10 +3,16 @@
     <ki-icon slot="start" name="plus" />{{ copy.newShort }}
   </ki-button>
   @for (row of chat.rows(); track row.id) {
-    <a class="vv-row" [href]="'#' + row.id" [attr.aria-current]="row.id === chat.selectedId() ? 'page' : null" (click)="choose($event, row.id)">
-      <span class="row-title">{{ row.title }}</span>
-      <span class="row-date">{{ when(row.updatedAt) }}</span>
-    </a>
+    <div class="item">
+      <a class="vv-row" [href]="'#' + row.id" [attr.aria-current]="row.id === chat.selectedId() ? 'page' : null" (click)="choose($event, row.id)">
+        <span class="row-title">{{ row.title }}</span>
+        <span class="row-date">{{ when(row.updatedAt) }}</span>
+      </a>
+      <ki-icon-button class="more" [attr.id]="'chat-row-' + row.id" variant="quaternary" size="xs" [label]="rowLabel(row.title)"><ki-icon name="ellipsis" /></ki-icon-button>
+      <ki-menu [anchor]="'chat-row-' + row.id" placement="bottom-end" [label]="rowLabel(row.title)" (ki-select)="rowAction($event, row.id)">
+        <ki-menu-item value="delete" [disabled]="chat.busy()"><ki-icon slot="start" name="trash-2" />{{ copy.deleteConversation }}</ki-menu-item>
+      </ki-menu>
+    </div>
   }
 </nav>
 

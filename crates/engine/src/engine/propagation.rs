@@ -64,6 +64,8 @@ impl Engine {
         work_id: &str,
         decision_id: &str,
     ) -> Result<Option<mpsc::Receiver<ReviewStage>>, EngineError> {
+        // What she starts comes first: a preference run in progress steps aside and waits for it.
+        server.yield_lessons();
         let (vivarium, work, report, config) = self.ready(server, work_id, decision_id)?;
         if report.places.is_empty() {
             return Ok(None);

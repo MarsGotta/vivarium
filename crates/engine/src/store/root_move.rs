@@ -6,9 +6,10 @@ use rustix::fs::{AtFlags, RenameFlags, renameat_with, unlinkat};
 use serde::{Deserialize, Serialize};
 use vivarium_core::split;
 
+use super::assets::{self, AssetsMove};
 use super::{
-    Directory, SavedFile, Store, WriteError, create_new, destination, directory, discard_written,
-    hash, refused, still_holds, write_stamped,
+    Change, Directory, SavedFile, Store, WriteError, create_new, destination, directory,
+    discard_written, hash, refused, still_holds, write_stamped,
 };
 
 const JOURNAL: &str = ".vivarium/tmp/root-move.json";
@@ -25,17 +26,26 @@ struct RootMove {
     body: Option<String>,
     target: String,
     stub: String,
+    /// Whether the root's folder of pictures goes with it. A move that stops once the root is in its new place and before its
+    /// pictures are carries them when the work opens again. A journal from before has none.
+    #[serde(default)]
+    pictures: bool,
 }
 
+/// A root's folder of pictures that goes with it: the checked changes that carry it, and the folder carried.
+pub(crate) type Pictures<'a> = (&'a [Change], &'a AssetsMove);
+
 impl Store {
-    /// Exchanges the original root with a redirect, then applies the metadata at its new path.
+    /// Exchanges the original root with a redirect, then applies the metadata at its new path, then carries its folder of
+    /// pictures. The three are one journalled step: a move that stops anywhere in it is finished, or undone when the root never
+    /// left, the next time the work opens.
     pub(crate) fn relocate_root(
         &mut self,
         work: &Directory,
         (from, to): (&Path, &Path),
         base: &str,
-        moved: String,
-        stub: String,
+        (moved, stub): (String, String),
+        pictures: Option<Pictures<'_>>,
     ) -> Result<(), WriteError> {
         let pending = RootMove {
             from: from.to_owned(),
@@ -45,6 +55,7 @@ impl Store {
             body: Some(split(&moved).body.to_owned()),
             target: hash(moved.as_bytes()),
             stub,
+            pictures: pictures.is_some(),
         };
         let (old_dir, old_name) = destination(work, from, false)?;
         let (new_dir, new_name) = destination(work, to, false)?;
@@ -64,25 +75,109 @@ impl Store {
             from_proof,
         );
         self.remember_write(SavedFile::new(&work.path().join(to), saved), to_proof);
+        // A refusal keeps the journal: the next opening tries the pictures once more.
+        self.carry_pictures(work, pictures)?;
         clear_journal(work)?;
         Ok(())
     }
 
-    /// The redirect at the source distinguishes a completed exchange from a reservation.
+    /// Carries the root's folder of pictures once the root is in its new place, and clears the folders it leaves.
+    fn carry_pictures(
+        &mut self,
+        work: &Directory,
+        pictures: Option<Pictures<'_>>,
+    ) -> Result<(), WriteError> {
+        stop_point()?;
+        if let Some((changes, folder)) = pictures {
+            self.reorder(work, changes)?;
+            assets::clear_emptied(work.path(), std::slice::from_ref(folder));
+        }
+        Ok(())
+    }
+
+    /// The redirect at the source distinguishes a completed exchange from a reservation. A root that is in its new place takes
+    /// the pictures a stopped move left in its old folder.
+    ///
+    /// The journal is settled once, whatever that finds, and then cleared, so that it never holds back a later move. What
+    /// cannot be finished is left as it is: a root that is gone from its new place (deleted, or its group taken away) has
+    /// nothing to finish, and its pictures stay where they are. Nothing is ever deleted here.
     pub(crate) fn recover_root_move(&mut self, work: &Directory) -> Result<(), WriteError> {
-        let Some(pending) = RootMove::read(work)? else {
-            return Ok(());
+        let pending = match RootMove::read(work) {
+            Ok(Some(pending)) => pending,
+            Ok(None) => return Ok(()),
+            // A journal that cannot be read tells nothing to act on.
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                return clear_journal(work).map_err(WriteError::from);
+            }
+            Err(error) => return Err(error.into()),
         };
-        if let Some(saved) = pending.recover(work)? {
+        if let Ok(Some(saved)) = pending.recover(work) {
             self.remember(SavedFile::new(
                 &work.path().join(&pending.from),
-                pending.stub.into_bytes(),
+                pending.stub.clone().into_bytes(),
             ));
             self.remember(SavedFile::new(&work.path().join(&pending.to), saved));
+        }
+        // The pictures follow a root that left its place and is in its new one, even changed there since.
+        if pending.pictures && pending.left(work) && pending.arrived(work) {
+            self.carry_left_pictures(work, &pending);
         }
         clear_journal(work)?;
         Ok(())
     }
+
+    /// Carries what is still in the old folder of pictures of a root that is in its new place. A folder that cannot go (its place
+    /// holds something, it is too big, a picture changed while it was read) stays where it is: its paths then lead nowhere, and
+    /// nothing is lost.
+    fn carry_left_pictures(&mut self, work: &Directory, pending: &RootMove) {
+        let (Some(from), Some(to)) = (pending.from.to_str(), pending.to.to_str()) else {
+            return;
+        };
+        // A carry that was undone halfway is undone wholly first, and the empty folders it made at the new place go.
+        if super::reorder::recover(work).is_err() {
+            return;
+        }
+        if let Some(new) = vivarium_core::assets_folder(to).map(PathBuf::from)
+            && std::fs::symlink_metadata(work.path().join(&new)).is_ok_and(|meta| meta.is_dir())
+        {
+            let empty = AssetsMove {
+                from: new.clone(),
+                to: new,
+            };
+            assets::clear_emptied(work.path(), &[empty]);
+        }
+        let mut changes = Vec::new();
+        if let Ok(Some(folder)) = assets::carry(work, (from, to), &mut changes)
+            && self.reorder(work, &changes).is_ok()
+        {
+            assets::clear_emptied(work.path(), &[folder]);
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Stops a root's move once the root is in its new place and before its pictures follow, as a crash there would.
+    static STOP_AFTER_THE_ROOT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Makes the next root moves on this thread stop once the root is in its new place, as a crash there would.
+#[cfg(test)]
+pub(crate) fn stop_after_the_root(stop: bool) {
+    STOP_AFTER_THE_ROOT.with(|cell| cell.set(stop));
+}
+
+#[cfg(test)]
+fn stop_point() -> Result<(), WriteError> {
+    if STOP_AFTER_THE_ROOT.with(std::cell::Cell::get) {
+        return Err(io::Error::other("stopped after the root").into());
+    }
+    Ok(())
+}
+
+#[cfg(not(test))]
+fn stop_point() -> Result<(), WriteError> {
+    Ok(())
 }
 
 impl RootMove {
@@ -90,7 +185,7 @@ impl RootMove {
         match work.read(Path::new(JOURNAL)) {
             Ok(bytes) => serde_json::from_slice(&bytes)
                 .map(Some)
-                .map_err(io::Error::other),
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
         }
@@ -111,6 +206,18 @@ impl RootMove {
             discard_written(new_dir.as_fd(), new_name, &redirect)?;
         }
         Ok(None)
+    }
+
+    /// Whether the root left its old place: the redirect is there now.
+    fn left(&self, work: &Directory) -> bool {
+        root_destination(work, &self.from).is_ok_and(|(dir, name)| {
+            still_holds(dir.as_fd(), name, &hash(self.stub.as_bytes())).is_ok()
+        })
+    }
+
+    /// Whether a file is at the root's new place: one the pictures can follow.
+    fn arrived(&self, work: &Directory) -> bool {
+        work.open_regular(&self.to).is_ok()
     }
 
     fn stage(&self, work: &Directory) -> Result<(), WriteError> {
@@ -208,6 +315,7 @@ mod tests {
             body: None,
             target: hash(format!("{FRONT}\nPaper.").as_bytes()),
             stub: STUB.to_owned(),
+            pictures: false,
         };
         let (old_dir, old_name) = destination(work, Path::new(FROM), true)?;
         create_new(old_dir.as_fd(), old_name, ORIGINAL.as_bytes())?;
@@ -258,6 +366,23 @@ mod tests {
         files.sort_by(|left, right| left.path.cmp(&right.path));
         assert_eq!(store.take(Moment::Now), Some((files, false)));
         assert!(RootMove::read(&work)?.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn a_journal_that_cannot_be_read_is_cleared_and_nothing_else_is_touched()
+    -> Result<(), WriteError> {
+        let folder = tempfile::tempdir()?;
+        let work = Directory::open(folder.path())?;
+        let (old_dir, old_name) = destination(&work, Path::new(FROM), true)?;
+        create_new(old_dir.as_fd(), old_name, ORIGINAL.as_bytes())?;
+        let (dir, name) = destination(&work, Path::new(JOURNAL), true)?;
+        create_new(dir.as_fd(), name, b"{ not a journal")?;
+
+        Store::default().recover_root_move(&work)?;
+
+        assert!(RootMove::read(&work)?.is_none());
+        assert_eq!(work.read(Path::new(FROM))?, ORIGINAL.as_bytes());
         Ok(())
     }
 

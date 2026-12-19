@@ -63,6 +63,8 @@ struct Fixture {
     system: std::cell::RefCell<Option<String>>,
     /// The model flags of the chat the next reply asks for.
     tuning: std::cell::RefCell<Vec<String>>,
+    /// The foreign tools each reply was told of, in order.
+    unknown: std::cell::RefCell<Vec<Vec<String>>>,
 }
 
 /// What a reply reported: its text, and each time it began again.
@@ -89,6 +91,7 @@ fn fixture(idle: Duration) -> Result<Fixture, Box<dyn Error>> {
             .build()?,
         system: std::cell::RefCell::new(None),
         tuning: std::cell::RefCell::new(Vec::new()),
+        unknown: std::cell::RefCell::new(Vec::new()),
     })
 }
 
@@ -166,6 +169,7 @@ impl Fixture {
                         heard.restarts += 1;
                         heard.text.clear();
                     }
+                    ChatOutput::Unknown(tools) => self.unknown.borrow_mut().push(tools),
                     _ => {}
                 }
                 if stopping(&heard.text) {
@@ -596,5 +600,74 @@ fn a_change_to_the_chats_model_replaces_the_process_at_the_next_message() -> Tes
     *fixture.tuning.borrow_mut() = opus.to_vec();
     fixture.ask("t3", Some("t2"))?;
     assert_eq!(fixture.pids().len(), 2);
+    Ok(())
+}
+
+#[test]
+fn a_conversation_that_goes_quiet_is_a_natural_close_and_a_closed_one_is_not() -> Test {
+    let fixture = fixture(Duration::from_millis(400))?;
+    let ended = Arc::new(Mutex::new(Vec::<(String, String)>::new()));
+    let seen = ended.clone();
+    fixture
+        .sessions
+        .when_idle(Arc::new(move |work: &str, conversation: &str| {
+            crate::engine::lock(&seen).push((work.to_owned(), conversation.to_owned()));
+        }));
+    fixture.ask("t1", None)?;
+    assert_eq!(
+        fixture.sessions.live(),
+        [(WORK.to_owned(), CONVERSATION.to_owned())]
+    );
+    assert!(
+        eventually(|| crate::engine::lock(&ended).len() == 1),
+        "the quiet conversation was told"
+    );
+    assert_eq!(
+        crate::engine::lock(&ended)[0],
+        (WORK.to_owned(), CONVERSATION.to_owned())
+    );
+    let fixture = self::fixture(IDLE)?;
+    let told = Arc::new(Mutex::new(0));
+    let count = told.clone();
+    fixture
+        .sessions
+        .when_idle(Arc::new(move |_: &str, _: &str| {
+            *crate::engine::lock(&count) += 1;
+        }));
+    fixture.ask("t1", None)?;
+    let pid = fixture.pids()[0];
+    fixture.sessions.close(WORK, CONVERSATION);
+    assert!(eventually(|| !running(pid)));
+    fixture.sessions.shutdown();
+    assert_eq!(
+        *crate::engine::lock(&told),
+        0,
+        "closing and quitting are told elsewhere"
+    );
+    Ok(())
+}
+
+#[test]
+fn every_reply_of_a_live_process_names_the_tools_its_launch_listed_that_are_not_vivarium() -> Test {
+    let fixture = fixture(IDLE)?;
+    fixture.set(
+        "init",
+        r#"{"type":"system","subtype":"init","mcp_servers":[{"name":"vivarium","status":"connected"}],"tools":["mcp__vivarium__read_branch","EndConversation"],"plugins":[]}"#,
+    )?;
+    fixture.ask("t1", None)?;
+    fixture.ask("t2", Some("t1"))?;
+    assert_eq!(
+        fixture.pids().len(),
+        1,
+        "the second reply reused the process"
+    );
+    let told = fixture.unknown.borrow().clone();
+    assert_eq!(
+        told,
+        [
+            vec!["EndConversation".to_owned()],
+            vec!["EndConversation".to_owned()]
+        ]
+    );
     Ok(())
 }

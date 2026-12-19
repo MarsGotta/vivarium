@@ -408,6 +408,24 @@ export async function checkOnlyWhatWorks(screen, drawn, expected, { what }) {
 // ── Opening part 2 in the app ───────────────────────────────────────────────────────────────────
 
 /** Makes the web view exactly `width`×`height` points by correcting the window by the difference. */
+/**
+ * Reads `read()` until two reads, a moment apart, say the same: what the screen measures once its fonts have loaded and
+ * its lists are drawn, not the frame in between. On a busy machine the last frames come late; the check measures what
+ * stays, never a fixed wait.
+ */
+export async function settled(browser, read, { gap = 250, timeout = 30_000 } = {}) {
+  await eventually(() => browser.execute('return document.fonts.status'), (status) => status === 'loaded', { message: 'the fonts finishing loading' });
+  const deadline = Date.now() + timeout;
+  let before = JSON.stringify(await read());
+  for (;;) {
+    await sleep(gap);
+    const after = JSON.stringify(await read());
+    if (after === before) return JSON.parse(after);
+    if (Date.now() > deadline) throw new Error(`the screen kept changing for ${timeout} ms; last two reads differ`);
+    before = after;
+  }
+}
+
 export async function sizeViewport(browser, width, height) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const inner = await browser.execute('return [innerWidth, innerHeight]');

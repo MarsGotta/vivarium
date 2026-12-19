@@ -16,11 +16,17 @@
             <h1>{{ heading() }}</h1>
           </div>
           @if (noAi() !== null) {<span class="vv-ai-tag">{{ aiTag }}</span>}
+          <ki-button variant="quaternary" size="sm" [disabled]="versionsOpen()" (click)="versionsOpen.set(true)">
+            <ki-icon slot="start" name="history" />{{ copy.versions.open }}
+          </ki-button>
           <ki-button variant="secondary" size="sm" [attr.title]="noAi()" [disabled]="attributing() || noAi() !== null" (click)="attribute()">
             <ki-icon slot="start" name="sparkles" />{{ attributing() ? copy.attributing : copy.attribute }}
           </ki-button>
         </header>
       }
+      @if (versionsOpen() && opened(); as id) {
+        <vv-canon-versions [workId]="workId()" [document]="id" (closed)="versionsOpen.set(false)" (restored)="restored()" />
+      } @else {
       <vv-canon-finder [query]="query()" [count]="resultCount()" (asked)="ask($event)" (cleared)="clear()" />
       @if (query(); as asked) {
         <vv-canon-results [search]="results.hasValue() ? results.value() : null" [failed]="!!results.error()" (open)="openLine($event)" />
@@ -31,6 +37,7 @@
         <p class="message" role="status">{{ copy.failed }}</p>
       } @else {
         <p class="message vv-meta" role="status">{{ copy.pickDocument }}</p>
+      }
       }
     }
   </section>

@@ -17,11 +17,26 @@
       <p class="label">{{ copy.proposes }}</p>
       <pre class="block">{{ one.text }}</pre>
     }
+    @if (lineByLine()) {
+      <p class="label">{{ copy.changes }}</p>
+      <ki-diff class="lines" layout="unified" [label]="copy.changes" [old]="one.current ?? ''" [new]="one.text" />
+    }
     @if (note(); as text) { <p class="vv-meta">{{ text }}</p> }
     @if (one.fromArchive) {
       <div class="head"><ki-badge size="xs" tone="warning">{{ copy.fromArchive }}</ki-badge></div>
     }
     @if (one.stale) { <p class="vv-meta" role="status">{{ copy.stale }}</p> }
+  }
+  @if (one.example; as example) {
+    <!-- What a rule is written with besides its words, in view while she edits them too. -->
+    <p class="label">{{ copy.before }}</p>
+    <pre class="block quiet">{{ example.before }}</pre>
+    <p class="label">{{ copy.after }}</p>
+    <pre class="block">{{ example.after }}</pre>
+    @if (example.scene) {
+      <p class="label">{{ copy.scene }}</p>
+      <pre class="block quiet">{{ example.scene }}</pre>
+    }
   }
   <span class="vv-meta">{{ source() }}</span>
   <vv-tray-actions [item]="one" />

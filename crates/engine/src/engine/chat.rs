@@ -25,6 +25,14 @@ use crate::settings::Task;
 use crate::store::{self, Directory, Moment, review::Sidecar};
 use crate::{random, tree};
 
+/// A conversation the author deleted, kept in memory while she may take it back.
+pub(super) struct DeletedChat {
+    work: String,
+    id: String,
+    path: std::path::PathBuf,
+    bytes: Vec<u8>,
+}
+
 pub(super) struct RunningChat {
     id: String,
     worker: AgentRun,
@@ -58,6 +66,8 @@ impl Engine {
     /// If another run is still active, the branch has changed, or the question cannot be saved.
     pub fn start_chat(&self, work_id: String, request: ChatRequest) -> Result<String, EngineError> {
         let mut server = lock(&self.server);
+        // Her question comes first: a run that only proposes a preference waits for the reply.
+        server.yield_lessons();
         if self.claude.stopping() || server.agent_active() {
             return Err(EngineError::Invalid(
                 "another editorial run is active".to_owned(),
@@ -106,6 +116,130 @@ impl Engine {
     pub fn close_chat(&self, work_id: &str, conversation_id: &str) {
         self.claude.close_chat(work_id, conversation_id);
         self.session_ended(work_id, conversation_id);
+    }
+
+    /// Deletes a conversation of the work: its live process ends, what it was is put in a version, and
+    /// its file goes in one write of the store, so «Versiones» keeps it. Its cards that wait go with it;
+    /// what it left in the review tray and the corrections it taught stay. A conversation whose reply is
+    /// still being written is not deleted.
+    ///
+    /// # Errors
+    /// If a reply is still being written in it, there is no such conversation, the space keeps no
+    /// versions, or the store cannot complete it. Nothing is deleted then.
+    pub fn delete_conversation(
+        &self,
+        work_id: &str,
+        conversation_id: &str,
+    ) -> Result<(), EngineError> {
+        if lock(&self.server)
+            .chat
+            .as_ref()
+            .is_some_and(|chat| chat.id == conversation_id && chat.active())
+        {
+            return Err(EngineError::Invalid(
+                "a reply is still being written in this conversation".to_owned(),
+            ));
+        }
+        self.close_chat(work_id, conversation_id);
+        let work = lock(&self.server).tools(work_id)?.directory().clone();
+        let (path, bytes) = self.keep_chat_copy(&work, conversation_id)?;
+        {
+            let mut state = lock(&self.state);
+            let _files = store::review::lock_at(&work)?;
+            let change = store::Change {
+                path: path.clone(),
+                before: Some(bytes.clone()),
+                after: None,
+                permissions: None,
+            };
+            state.store.reorder(&work, &[change]).map_err(refused)?;
+        }
+        lock(&self.server).deleted_chat = Some(DeletedChat {
+            work: work_id.to_owned(),
+            id: conversation_id.to_owned(),
+            path,
+            bytes,
+        });
+        self.version(Moment::Now);
+        Ok(())
+    }
+
+    /// Puts a conversation, as it is saved, in a version before it is deleted: the path comes from its id.
+    fn keep_chat_copy(
+        &self,
+        work: &Directory,
+        conversation_id: &str,
+    ) -> Result<(std::path::PathBuf, Vec<u8>), EngineError> {
+        {
+            let mut state = lock(&self.state);
+            let _files = store::review::lock_at(work)?;
+            if !chat::file(work, conversation_id)?.exists() {
+                return Err(EngineError::NotFound(conversation_id.to_owned()));
+            }
+            let path = Path::new(chat::FOLDER).join(format!("{conversation_id}.json"));
+            let bytes = work.read(&path)?;
+            if !store::keeps(state.root()?) {
+                return Err(EngineError::Invalid(
+                    "this space keeps no versions, so nothing is deleted".to_owned(),
+                ));
+            }
+            state
+                .store
+                .keep_copies(work, &[(path.clone(), bytes.clone())]);
+            drop(_files);
+            drop(state);
+            if self.version(Moment::Now) == store::Outcome::Failed {
+                return Err(EngineError::SaveFailed(
+                    "a copy could not be put in the history".to_owned(),
+                ));
+            }
+            Ok((path, bytes))
+        }
+    }
+
+    /// Takes back the deletion of the conversation deleted last, while the app has it: the same bytes go
+    /// back where they were, never over a file that is there. The kept copy is let go only once they are
+    /// back.
+    ///
+    /// # Errors
+    /// If that conversation is not the one deleted last, or a file is there again.
+    pub fn restore_conversation(
+        &self,
+        work_id: &str,
+        conversation_id: &str,
+    ) -> Result<(), EngineError> {
+        let (work, path, bytes) = {
+            let server = lock(&self.server);
+            let work = server.tools(work_id)?.directory().clone();
+            let deleted = server
+                .deleted_chat
+                .as_ref()
+                .filter(|deleted| deleted.work == work_id && deleted.id == conversation_id)
+                .ok_or_else(|| EngineError::NotFound(conversation_id.to_owned()))?;
+            (work, deleted.path.clone(), deleted.bytes.clone())
+        };
+        {
+            let mut state = lock(&self.state);
+            let _files = store::review::lock_at(&work)?;
+            if chat::file(&work, conversation_id)?.exists() {
+                return Err(EngineError::ExternalEditConflict);
+            }
+            let change = store::Change {
+                path,
+                before: None,
+                after: Some(bytes),
+                permissions: None,
+            };
+            state.store.reorder(&work, &[change]).map_err(refused)?;
+        }
+        // The copy goes only once it is back: a «Deshacer» that failed can be pressed again.
+        drop(
+            lock(&self.server)
+                .deleted_chat
+                .take_if(|deleted| deleted.work == work_id && deleted.id == conversation_id),
+        );
+        self.version(Moment::Now);
+        Ok(())
     }
 
     /// Stops and reaps this reply, keeping any answer already received.

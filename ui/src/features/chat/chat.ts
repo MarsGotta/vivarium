@@ -1,5 +1,7 @@
 import { afterNextRender, afterRenderEffect, DestroyRef, ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { KiButton, KiConversation, KiIcon, KiMarkdown, KiMessage, KiProgress, KiSuggestion, KiSuggestions } from '@kimen/angular';
+import {
+  KiButton, KiConversation, KiIcon, KiIconButton, KiMarkdown, KiMenu, KiMenuItem, KiMessage, KiProgress, KiSuggestion, KiSuggestions,
+} from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { ChatTurn } from '../../engine/bindings';
 import { clockOf, daysBefore } from '../../rules/time';
@@ -16,7 +18,10 @@ const NARROW = 480;
 @Component({
   selector: 'vv-chat',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiConversation, KiIcon, KiMarkdown, KiMessage, KiProgress, KiSuggestion, KiSuggestions, ChatComposer, ChatHeader, ChatNotice, ChatProposalCard],
+  imports: [
+    KiButton, KiConversation, KiIcon, KiIconButton, KiMarkdown, KiMenu, KiMenuItem, KiMessage, KiProgress, KiSuggestion, KiSuggestions,
+    ChatComposer, ChatHeader, ChatNotice, ChatProposalCard,
+  ],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
   host: { '[class.narrow]': 'narrow()' },
@@ -91,6 +96,17 @@ export class Chat {
   protected choose(event: MouseEvent, id: string): void {
     event.preventDefault();
     this.chat.choose(id);
+  }
+
+  /** «Acciones de “La campana”»: the name of a conversation's «⋯». */
+  protected rowLabel(title: string): string {
+    return fill(this.copy.rowActions, { title });
+  }
+
+  /** What a conversation's «⋯» chose: for now, deleting it. */
+  protected rowAction(event: Event, id: string): void {
+    const { value } = (event as CustomEvent<{ value: string }>).detail;
+    if (value === 'delete') void this.chat.deleteConversation(id);
   }
 
   /** A suggestion fills the composer, and the author sends it: nothing goes by itself. */
