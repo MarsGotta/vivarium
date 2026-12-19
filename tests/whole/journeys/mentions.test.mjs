@@ -53,6 +53,14 @@ test('mentions-1 and mentions-2 · a name and alias open the root, while other w
   assert.ok(!mentions.rows.some((row) => row.includes('Vance y Noral')));
 });
 
+// backlog shown-text-order: the shown-text walk reads in document order, so a phrase that crosses a mark reads as written.
+test('mentions-1 · the shown text reads a phrase that crosses an underlined name in the order of the page', async (t) => {
+  const { browser } = await fixture(t);
+  await eventually(() => marks(browser), (items) => items.includes('Nora Vance'));
+  const shown = await page(browser, 'shownText', 'editor');
+  assert.ok(shown.includes('Nora Vance miró la bahía. Vance y Noral eran nombres del cuaderno.'), `the editor reads: ${shown}`);
+});
+
 test('listen-2 · clicking an underlined mention jumps to its sentence and keeps reading', async (t) => {
   const first = 'Al amanecer, Nora Vance miró la bahía.';
   const space = makeListenSpace(`${first} ${FIRST} En el bar silbaban una canción.\n`, { additions: [['roots', ROOTS]] });
@@ -69,6 +77,21 @@ test('listen-2 · clicking an underlined mention jumps to its sentence and keeps
   await waitForHighlight(browser, first);
   await waitForSpeech(app, ({ id, text }) => id !== initial.id && text === first);
   assert.equal((await page(browser, 'editor')).title, 'Parte (II)');
+});
+
+test('mentions-edges · a letter typed and taken back leaves the paragraph\'s links drawn', async (t) => {
+  const first = 'Al amanecer, Nora Vance miró la bahía.';
+  const space = makeListenSpace(`${first} ${FIRST}\n`, { additions: [['roots', ROOTS]] });
+  t.after(() => removeSpace(space));
+  const app = await listenApp(space);
+  t.after(() => app.close());
+  const { browser } = app;
+  await openListenPart(browser, first);
+  await eventually(() => marks(browser), (items) => items.includes('Nora Vance'));
+  await typeAtEnd(browser, 0, 'x', { gap: 0 });
+  assert.equal(await browser.execute(() => document.execCommand('delete')), true);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  assert.ok((await marks(browser)).includes('Nora Vance'), 'the link was not drawn again');
 });
 
 test('mentions-3 and mentions-6 · a dismissal survives a restart and cache rebuild', async (t) => {

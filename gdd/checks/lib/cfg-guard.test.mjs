@@ -3,7 +3,7 @@
 // for the purpose: what it must accept, and each way of reading a setting that it must refuse.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -93,4 +93,27 @@ test('refuses a read in a module that nothing guards, and ignores the name in a 
 
 test('says so when nothing reads the name and one read is required', () => {
   assert.deepEqual(judge({ 'main.rs': 'fn main() {}\n' }, { require: true }), { code: 2, lines: [] });
+});
+
+test('scans when the checkout path holds spaces (the judge once exited 0 without reading anything)', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'cfg guard spaces-'));
+  dirs.push(dir);
+  const lib = path.join(dir, 'my checkout', 'gdd', 'checks', 'lib');
+  const src = path.join(dir, 'my checkout', 'src');
+  mkdirSync(lib, { recursive: true });
+  mkdirSync(src, { recursive: true });
+  const copy = path.join(lib, 'cfg-guard.mjs');
+  copyFileSync(JUDGE, copy);
+  writeFileSync(path.join(src, 'main.rs'), `fn main() { let _ = ${READ}; }\n`);
+  const run = (...args) => {
+    try {
+      return { code: 0, out: execFileSync('node', [copy, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) };
+    } catch (error) {
+      return { code: error.status, out: String(error.stdout) };
+    }
+  };
+  const outside = run(NAME, src);
+  assert.equal(outside.code, 1);
+  assert.match(outside.out, /main\.rs:1: VIVARIUM_DEBUG_WINDOW/);
+  assert.equal(run('--require-one', 'NOT_THERE', src).code, 2);
 });

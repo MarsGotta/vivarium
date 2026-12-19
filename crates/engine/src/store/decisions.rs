@@ -83,6 +83,9 @@ pub(crate) enum Action<'a> {
         quote: &'a str,
         proposed: &'a str,
         decided_by: CommentAuthor,
+        /// Why the author set it aside, when she said.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason: Option<&'a str>,
     },
     AcceptClose {
         proposal_id: &'a str,

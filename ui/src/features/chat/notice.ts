@@ -8,6 +8,10 @@ const ISSUE = {
   decision: es.chat.decisionError,
   changed: es.chat.changed,
   undo: es.chat.undoChanged,
+  delete: es.chat.deleteError,
+  deleteRunning: es.chat.deleteRunning,
+  restore: es.chat.restoreError,
+  recorded: es.chat.decisionRecorded,
 } as const;
 
 @Component({

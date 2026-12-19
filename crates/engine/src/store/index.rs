@@ -3,6 +3,7 @@
 use std::{io, os::fd::AsFd, path::Path};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
+use rustix::fs::{AtFlags, FileType, statat, unlinkat};
 
 use crate::index::{Edge, IndexedCraft};
 
@@ -11,7 +12,9 @@ use super::{Directory, create_new, git::Git, hash, write_stamped};
 const FILE: &str = ".vivarium/index.sqlite";
 const SUFFIXES: [&str; 4] = ["", "-journal", "-wal", "-shm"];
 const EXCLUDE: &str = ".git/info/exclude";
-const RULE: &[u8] = b"**/.vivarium/index.sqlite*";
+/// What git is told to leave out: the index and its journals, and the pictures made smaller for the
+/// screen (`.vivarium/cache/`), which can all be made again.
+const RULES: [&[u8]; 2] = [b"**/.vivarium/index.sqlite*", b"**/.vivarium/cache/"];
 
 pub(super) fn is_cache_file(path: &Path) -> bool {
     path.to_str()
@@ -27,7 +30,14 @@ impl Cache {
     }
 
     fn open_checked(space: &Path, work: &Directory) -> io::Result<Self> {
-        exclude_cache(space, work.path())?;
+        if !exclude_cache(space, work.path())? {
+            // A cache made before the author's own rules let git see it goes, so that `git add -A`
+            // never stages it: it is made again from the files once git leaves it out again.
+            drop_cache(work);
+            return Err(io::Error::other(
+                "the repository does not exclude the cache",
+            ));
+        }
         let file = Path::new(FILE);
         let _parent = work.parent_of(file, true)?;
         if !work.is_current() {
@@ -177,13 +187,14 @@ impl Cache {
     }
 }
 
-fn exclude_cache(space: &Path, work: &Path) -> io::Result<()> {
+/// Makes git leave the cache out, and says whether it does: a space that keeps no versions has nothing to leave it out of.
+fn exclude_cache(space: &Path, work: &Path) -> io::Result<bool> {
     let git = Git::new(space);
     if !git.keeps() {
         return if git.unavailable() {
             Err(io::Error::other("the repository is unavailable"))
         } else {
-            Ok(())
+            Ok(true)
         };
     }
     install_rule(space)?;
@@ -195,12 +206,24 @@ fn exclude_cache(space: &Path, work: &Path) -> io::Result<()> {
         .to_str()
         .ok_or_else(|| io::Error::other("invalid index path"))?;
     let paths = SUFFIXES.map(|suffix| format!("{name}{suffix}"));
-    if git.ignores(&paths.each_ref().map(String::as_str)) {
-        Ok(())
-    } else {
-        Err(io::Error::other(
-            "the repository does not exclude the cache",
-        ))
+    Ok(git.ignores(&paths.each_ref().map(String::as_str)))
+}
+
+/// Takes away the cache's files, only ordinary files under their own names: a link or a folder there is not the cache's.
+fn drop_cache(work: &Directory) {
+    let file = Path::new(FILE);
+    let (Ok(parent), Some(name)) = (work.parent_of(file, false), file.file_name()) else {
+        return;
+    };
+    for suffix in SUFFIXES {
+        let mut each = name.to_os_string();
+        each.push(suffix);
+        let each = Path::new(&each);
+        let ordinary = statat(&parent, each, AtFlags::SYMLINK_NOFOLLOW)
+            .is_ok_and(|stat| FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile);
+        if ordinary {
+            let _ = unlinkat(&parent, each, AtFlags::empty());
+        }
     }
 }
 
@@ -233,17 +256,124 @@ fn read_exclude(space: &Directory, relative: &Path) -> io::Result<Option<Vec<u8>
 }
 
 fn with_rule(existing: &[u8]) -> Option<Vec<u8>> {
-    if existing
-        .split(|&byte| byte == b'\n')
-        .any(|line| line.strip_suffix(b"\r").unwrap_or(line) == RULE)
-    {
+    let held = |rule: &[u8]| {
+        existing
+            .split(|&byte| byte == b'\n')
+            .any(|line| line.strip_suffix(b"\r").unwrap_or(line) == rule)
+    };
+    let missing: Vec<&[u8]> = RULES.into_iter().filter(|rule| !held(rule)).collect();
+    if missing.is_empty() {
         return None;
     }
     let mut next = existing.to_vec();
     if !next.is_empty() && !next.ends_with(b"\n") {
         next.push(b'\n');
     }
-    next.extend_from_slice(RULE);
-    next.push(b'\n');
+    for rule in missing {
+        next.extend_from_slice(rule);
+        next.push(b'\n');
+    }
     Some(next)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::process::Command;
+
+    use super::*;
+
+    fn git(space: &Path, args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
+        let out = Command::new("git")
+            .current_dir(space)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .args(args)
+            .output()?;
+        assert!(out.status.success(), "git {args:?}");
+        Ok(String::from_utf8(out.stdout)?)
+    }
+
+    /// A space with a repository and a work, in `folder`: the space and the work. The cache is opened
+    /// without following a link anywhere in its path, and the temporary folder is under one.
+    fn versioned_space(
+        folder: &Path,
+    ) -> Result<(std::path::PathBuf, std::path::PathBuf), Box<dyn std::error::Error>> {
+        let space = fs::canonicalize(folder)?;
+        let work = space.join("work");
+        fs::create_dir_all(&work)?;
+        git(&space, &["init", "-q"])?;
+        Ok((space, work))
+    }
+
+    /// mentions-edges: a cache made before the author's `.gitignore` lets git see it is taken away the
+    /// next time the cache is opened, so `git add -A` cannot stage it.
+    #[test]
+    fn a_cache_git_would_see_after_an_override_is_taken_away()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let (space, work) = versioned_space(temp.path())?;
+        let directory = Directory::open(&work)?;
+        let cache = Cache::open_checked(&space, &directory)?;
+        cache.replace("branches/part.md", "fingerprint", &[]);
+        drop(cache);
+        assert!(work.join(FILE).is_file());
+        assert_eq!(
+            git(&space, &["status", "--porcelain", "--untracked-files=all"])?,
+            ""
+        );
+
+        fs::write(space.join(".gitignore"), "!**/.vivarium/index.sqlite*\n")?;
+        assert!(Cache::open(&space, &directory).is_none());
+
+        assert!(
+            !work.join(FILE).exists(),
+            "the cache stays where git sees it"
+        );
+        let status = git(&space, &["status", "--porcelain", "--untracked-files=all"])?;
+        assert_eq!(status, "?? .gitignore\n");
+        Ok(())
+    }
+
+    /// The pictures made smaller for the screen are a cache too: git leaves them out, and an exclude
+    /// file that already holds the index's rule gets this one as well.
+    #[test]
+    fn git_leaves_out_the_pictures_made_for_the_screen() -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let (space, work) = versioned_space(temp.path())?;
+        fs::write(space.join(EXCLUDE), "**/.vivarium/index.sqlite*\n")?;
+        let thumb = space.join(".vivarium/cache/thumbs/a-64-v2.png");
+        fs::create_dir_all(thumb.parent().ok_or("no folder")?)?;
+        fs::write(&thumb, b"png")?;
+
+        assert!(Cache::open(&space, &Directory::open(&work)?).is_some());
+
+        assert_eq!(
+            git(&space, &["status", "--porcelain", "--untracked-files=all"])?,
+            ""
+        );
+        let exclude = fs::read_to_string(space.join(EXCLUDE))?;
+        assert_eq!(exclude, "**/.vivarium/index.sqlite*\n**/.vivarium/cache/\n");
+        Ok(())
+    }
+
+    #[test]
+    fn a_link_where_the_cache_would_be_is_left_alone() -> Result<(), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        let outside = tempfile::tempdir()?;
+        let work = space.path().join("work");
+        fs::create_dir_all(work.join(".vivarium"))?;
+        fs::write(outside.path().join("kept"), "kept")?;
+        std::os::unix::fs::symlink(outside.path().join("kept"), work.join(FILE))?;
+
+        drop_cache(&Directory::open(&work)?);
+
+        assert!(
+            fs::symlink_metadata(work.join(FILE))?
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(fs::read_to_string(outside.path().join("kept"))?, "kept");
+        Ok(())
+    }
 }

@@ -1,10 +1,17 @@
 <div class="card" [class.settled]="status() !== 'open'">
   <p class="vv-eyebrow">{{ heading() }}</p>
-  @let change = markup();
-  <p class="diff" [hidden]="status() !== 'open'">{{ change.prefix }}@if (change.removed) {<del class="vv-del">{{ change.removed }}</del>}@if (change.added) {<ins class="vv-add">{{ change.added }}</ins>}{{ change.suffix }}</p>
+  @if (decision()) {
+    <pre class="entry" tabindex="0" [hidden]="status() !== 'open' || edited() !== null" [attr.aria-label]="copy.plotDecisionText">{{ entry() }}</pre>
+  } @else {
+    @let change = markup();
+    <p class="diff" [hidden]="status() !== 'open'">{{ change.prefix }}@if (change.removed) {<del class="vv-del">{{ change.removed }}</del>}@if (change.added) {<ins class="vv-add">{{ change.added }}</ins>}{{ change.suffix }}</p>
+  }
   @if (edited() !== null) {
-    <textarea #replacement [attr.aria-label]="copy.replacement" [value]="edited()" rows="3"
+    <textarea #replacement [attr.aria-label]="copy.replacement" [value]="edited()" [rows]="decision() ? 10 : 3"
       spellcheck="false" autocorrect="off" autocapitalize="off" (input)="edited.set(replacement.value)"></textarea>
+  }
+  @if (reason() !== null && status() === 'open') {
+    <ki-textarea #why class="reason" spellcheck="false" [label]="copy.rejectReason" [rows]="2" [value]="reason() ?? ''" (input)="reason.set(why.value ?? '')" />
   }
   @if (status() === 'open') {
     <div class="actions">
@@ -12,6 +19,9 @@
         <ki-button variant="primary" size="sm" [disabled]="chat.blocked()" (click)="accept()">{{ copy.retry }}</ki-button>
       } @else if (pending()?.replacement === null) {
         <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.retry }}</ki-button>
+      } @else if (reason() !== null) {
+        <ki-button variant="secondary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.rejectConfirm }}</ki-button>
+        <ki-button variant="quaternary" size="sm" (click)="reason.set(null)">{{ copy.cancel }}</ki-button>
       } @else {
         <ki-button variant="primary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="accept()">{{ edited() === null ? copy.accept : copy.acceptEdited }}</ki-button>
         @if (edited() === null) {

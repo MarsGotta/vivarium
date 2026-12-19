@@ -6,9 +6,9 @@ pub(crate) use discussion::{Answer, Discussion};
 pub(crate) use scope::Scope;
 
 use std::io;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -27,6 +27,20 @@ use crate::settings::Model;
 use crate::store::ReviewIntegrity;
 
 const DEADLINE: Duration = Duration::from_secs(900);
+
+/// Rings each time an editorial run's thread ends, for what waits until no run is active.
+static ENDED: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
+
+/// Waits until a run ends, or `at_most` passes: whoever waits checks again either way.
+pub(crate) fn wait_for_a_run_to_end(at_most: Duration) {
+    let ended = crate::engine::lock(&ENDED.0);
+    drop(ENDED.1.wait_timeout(ended, at_most));
+}
+
+fn ring() {
+    *crate::engine::lock(&ENDED.0) += 1;
+    ENDED.1.notify_all();
+}
 const AUDIT_INTERVAL: Duration = Duration::from_millis(250);
 
 pub(crate) struct AgentRun {
@@ -38,6 +52,16 @@ pub(crate) struct AgentRun {
 impl AgentRun {
     pub(crate) fn active(&self) -> bool {
         self.active.load(Ordering::Acquire)
+    }
+
+    /// A run that is in progress and asks nothing of anyone, for the tests of what makes way for what.
+    #[cfg(test)]
+    pub(crate) fn in_progress_for_test() -> Self {
+        Self {
+            cancel: CancellationToken::new(),
+            thread: None,
+            active: Arc::new(AtomicBool::new(true)),
+        }
     }
 }
 
@@ -68,7 +92,12 @@ pub(crate) struct ReviewTarget {
     pub(crate) avoid: Vec<String>,
     /// The run is the independent second reading: what the app does when it ends.
     pub(crate) second_reading: Option<SecondReading>,
+    /// What writes the run's entry in the agent's journal once it ends.
+    pub(crate) journal: Option<RunJournal>,
 }
+
+/// Writes a run's journal entry, with the stage it ended in and the comments it left.
+pub(crate) type RunJournal = Arc<dyn Fn(ReviewStage, u32) + Send + Sync>;
 
 /// What the app does when a second reading ends, with the stage it ended in and the comments it left.
 pub(crate) type SecondReadingDone = Arc<dyn Fn(ReviewStage, u32) + Send + Sync>;
@@ -99,8 +128,12 @@ pub(crate) fn start(
         let (scope, stage, route) = runtime.block_on(session.run());
         running.store(false, Ordering::Release);
         // The history says the reading ended before the window is told, so that what it reads is complete.
+        let comments = scope.progress().1.iter().sum();
         if let Some(reading) = &session.target.second_reading {
-            (reading.done)(stage, scope.progress().1.iter().sum());
+            (reading.done)(stage, comments);
+        }
+        if let Some(journal) = &session.target.journal {
+            journal(stage, comments);
         }
         session.report(&scope, stage, route);
     })
@@ -118,7 +151,10 @@ pub(super) fn spawn(
         .build()?;
     let thread = thread::Builder::new()
         .name(name.to_owned())
-        .spawn(move || job(running, runtime))?;
+        .spawn(move || {
+            job(running, runtime);
+            ring();
+        })?;
     Ok(AgentRun {
         cancel,
         thread: Some(thread),

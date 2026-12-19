@@ -44,6 +44,11 @@ vv-root {
   margin-right: 16px;
 }
 
+/* In full screen the system hides them, and the bar starts at its own padding. */
+.vv-full-screen .vv-controls-slot {
+  display: none;
+}
+
 /* The editor: TipTap's own stylesheet is not injected, these are the rules the editor needs. */
 .vv-prose.ProseMirror {
   position: relative;

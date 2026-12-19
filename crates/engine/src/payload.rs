@@ -1148,6 +1148,8 @@ pub enum ReviewStage {
     Outdated,
     SignedOut,
     McpUnavailable,
+    /// The part under review could not be read, even when the model read it once more.
+    Unreadable,
     UsageLimit,
     IntegrityError,
     Error,
@@ -1507,7 +1509,7 @@ pub struct RootRecordEdit {
 }
 
 /// A batch of edits made during one pause.
-#[derive(Debug, Deserialize, TS)]
+#[derive(Debug, Default, Deserialize, TS)]
 pub struct RootEdits {
     /// The prose blocks, when the author edited them.
     pub blocks: Option<Vec<BlockEdit>>,
@@ -1517,6 +1519,10 @@ pub struct RootEdits {
     pub records: Vec<RootRecordEdit>,
     /// Aliases explicitly added to the root.
     pub aliases: Vec<String>,
+    /// Whether the author created the root with what the AI proposed in the form, so saving it also stamps `verified:` that day.
+    #[serde(default)]
+    #[ts(optional)]
+    pub confirm: Option<bool>,
 }
 
 /// The published branch and proposals displayed in its cycle close.

@@ -14,7 +14,7 @@ mod library;
 pub use drafts::{DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion};
 pub use finder::{RevealTarget, SystemPane};
 pub use library::{FolderEntry, FolderEntryKind, FolderPreview, SpaceChoice};
-pub use links::LinkAt;
+pub use links::{LinkAt, LinkRepairText};
 #[cfg(test)]
 mod bring_in_harness;
 mod links;
@@ -52,7 +52,7 @@ mod new_tree;
 mod notebook;
 #[cfg(test)]
 mod space_plan_tests;
-mod thumbnail;
+pub(crate) mod thumbnail;
 pub use notebook::{KnowledgeView, LedgerKnows, LedgerRow, Notebook, NotebookSection};
 mod outline;
 pub use outline::{OutlinePerson, OutlineReference, OutlineRow, OutlineSection, OutlineStructure};
@@ -63,6 +63,7 @@ mod propagation;
 mod publication;
 #[cfg(test)]
 mod publication_tests;
+mod queue;
 #[cfg(test)]
 mod relation_scenes_tests;
 mod root_actions;
@@ -96,8 +97,8 @@ pub use new_tree::{
     CreatedTree, KitChoice, NewTreeOptions, RootDecision, RootIdea, RootIdeaCard, TreeDetails,
     TreeDraft, TreeReply, TreeTurn, WorkForm, Zeed, ZeedField,
 };
-pub(crate) use preferences::read_file as preferences_file;
 pub use preferences::{ExampleCard, PreferenceCard, PreferenceEdit, PreferencesView};
+pub(crate) use preferences::{accept_rule, read_file as preferences_file};
 pub use voice::VoicePart;
 
 use std::path::{Path, PathBuf};
@@ -287,6 +288,7 @@ impl Open {
             discussion: None,
             skip_commented: false,
             second_reading: None,
+            journal: None,
         })
     }
 
@@ -415,9 +417,15 @@ impl Open {
         Ok(Some(review))
     }
 
+    /// Finishes a decision that waits before the text is replaced. A decision the journal holds as
+    /// applied is recorded later if its log cannot be written now: only one whose proof would be lost
+    /// keeps the text from being replaced.
     fn recover_review(&self, store: &mut Store, work: &Path) -> Result<(), EngineError> {
         if let Ok(mut review) = Review::read(work, &self.path, &self.hash) {
-            review.recover(store, work, &self.branch_id, &self.hash)?;
+            let recovered = review.recover(store, work, &self.branch_id, &self.hash);
+            if recovered.is_err() && review.unsettled() {
+                return recovered;
+            }
         }
         Ok(())
     }
@@ -744,8 +752,12 @@ struct WorkServer {
     migration: Option<ai::review::AgentRun>,
     canon: Option<ai::review::AgentRun>,
     presence: Option<ai::review::AgentRun>,
-    /// The small run at the close of a part that reads what the author rejected.
+    /// The small run that reads what the author rejected or corrected and proposes a preference.
     lessons: Option<ai::review::AgentRun>,
+    /// The preference runs that wait for the run that is active to end.
+    queue: queue::Queue,
+    /// The conversation the author deleted last, with its bytes, while she may still take it back.
+    deleted_chat: Option<chat::DeletedChat>,
     chat: Option<chat::RunningChat>,
     draft: Option<drafts::RunningDraft>,
     /// Set while the AI fills a new root, which is a run of its own.
@@ -798,7 +810,7 @@ impl Engine {
         thread::Builder::new()
             .name("vivarium-versions".to_owned())
             .spawn(move || version_after_pauses(&for_the_pause, &one_at_a_time, &for_versions))?;
-        Ok(Engine {
+        let engine = Engine {
             state,
             mention_work,
             recording,
@@ -809,7 +821,9 @@ impl Engine {
             now,
             claude: Arc::default(),
             migrating: Arc::default(),
-        })
+        };
+        engine.watch_quiet_chats();
+        Ok(engine)
     }
 
     /// Points the engine at the folder the app was launched on. Nothing is written to it.
@@ -931,6 +945,8 @@ impl Engine {
                 }
             }
         }
+        drop(server);
+        self.offer_left_over(work_id);
     }
 
     fn work_tools(&self, id: String, work: store::Directory) -> Option<ai::Vivarium> {
@@ -1107,6 +1123,9 @@ impl Engine {
             second_reading,
         } = request;
         let mut server = lock(&self.server);
+        // What she starts comes first: a preference run in progress steps aside and waits for it. It steps
+        // aside before the state is held, which the run's own writer may be waiting for.
+        server.yield_lessons();
         let mut state = lock(&self.state);
         // A model asked for by name is how a stopped review is carried on with another one.
         let resumed = matches!((model, &revision, &second_reading), (Some(_), None, None));
@@ -1135,6 +1154,7 @@ impl Engine {
             &open.document,
         );
         target.second_reading = second_reading;
+        target.journal = Some(self.review_journal(&target, vivarium.directory()));
         let audit = state.store.review_integrity(vivarium.directory().clone());
         drop(state);
         let agent = self.agent_for(model, vivarium.directory());
@@ -1272,6 +1292,7 @@ impl Engine {
 
     /// Stops the listener, drains its writes and records the last version before quitting.
     pub fn shutdown(&self) {
+        self.sessions_end_at_quit();
         self.claude.stop();
         self.close_work();
         self.claude.wait();
@@ -1360,7 +1381,15 @@ impl Engine {
             .as_mut()
             .filter(|root| root.matches(&work, id))
             .ok_or_else(|| EngineError::Invalid("the root is not the open one".to_owned()))?;
-        let view = root.save(store, self.root_types_for(&work), base, changes)?;
+        let confirm = changes.confirm == Some(true);
+        let mut view = root.save(store, self.root_types_for(&work), base, changes)?;
+        if confirm {
+            let day = self.today();
+            let revision = view.revision.clone();
+            view = root.change_front(store, self.root_types_for(&work), &revision, |front| {
+                vivarium_core::RootHeader::read(front).and_then(|header| header.with_verified(&day))
+            })?;
+        }
         drop(_files);
         drop(state);
         self.refresh_mentions(&work, work_id);
@@ -1818,6 +1847,15 @@ impl Engine {
                 "the version does not contain a branch".to_owned(),
             ));
         }
+        self.record_waiting()?;
+        let result = self.write_back(work_id, branch_id, source);
+        let _ = self.events.send(EngineEvent::VersionsChanged);
+        result
+    }
+
+    /// Records now what was saved and is in no version yet, before a version is put back. Whoever calls
+    /// this holds the lock that keeps recordings one at a time.
+    fn record_waiting(&self) -> Result<(), EngineError> {
         let due = lock(&self.state).due(Moment::Now);
         if let Some((root, files, expected)) = due
             && keep(&self.state, &self.events, &root, &files, expected) == Outcome::Failed
@@ -1826,9 +1864,7 @@ impl Engine {
                 "the text that is in no version yet could not be put in one".to_owned(),
             ));
         }
-        let result = self.write_back(work_id, branch_id, source);
-        let _ = self.events.send(EngineEvent::VersionsChanged);
-        result
+        Ok(())
     }
 
     /// Copies the saved, open branch to the clipboard and records the successful copy.
@@ -3061,6 +3097,99 @@ mod tests {
         assert_recovered_comment(&engine, &log)
     }
 
+    /// comments-edges: an acceptance whose log entry cannot be written yet does not keep the author from
+    /// putting a version back; it is recorded once the log can be written again.
+    #[test]
+    fn an_unwritable_log_does_not_block_restoring_a_version_while_an_acceptance_waits() -> Tested {
+        let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
+        first_version(space.path())?;
+        let versions = engine.branch_versions(WORK, BRANCH)?.versions;
+        let first = versions.first().ok_or("no first version")?.id.clone();
+        let log = accepted_with_an_unwritable_log(&engine, space.path(), &shown)?;
+        assert_ne!(fs::read_to_string(&path)?, ORIGINAL);
+
+        engine.restore_version(WORK, BRANCH, &first)?;
+
+        assert_eq!(fs::read_to_string(&path)?, ORIGINAL);
+        recorded_on_opening(&engine, &log)
+    }
+
+    /// comments-edges: an acceptance written to the text and not yet to the log keeps its proof before the
+    /// text can change again, so a later save does not leave the applied proposal open.
+    #[test]
+    fn an_applied_acceptance_waiting_for_its_log_survives_the_next_save() -> Tested {
+        let (space, engine, path, shown) = branch_with_comment(ORIGINAL, " subía.")?;
+        let journal = space
+            .path()
+            .join(WORK)
+            .join(".vivarium/comment-decisions/branches");
+        // The journal refuses to be marked as applied, as a crash just after the text was written leaves it.
+        let log = stop_marking_applied(&journal, || {
+            accepted_with_an_unwritable_log(&engine, space.path(), &shown)
+        })??;
+        let held = fs::read_to_string(journal.join("part-2.md.json"))?;
+        assert!(
+            held.contains(r#""applied":false"#),
+            "the window is open: {held}"
+        );
+
+        let typed = fs::read_to_string(&path)?.replace("subía.", "subía despacio.");
+        let saved = engine.open_branch(WORK, BRANCH)?;
+        save_test_prose(&engine, &saved.revision, &typed)?;
+
+        recorded_on_opening(&engine, &log)
+    }
+
+    /// The decision log made a folder, so that it cannot be written, and the comment accepted then: the log.
+    fn accepted_with_an_unwritable_log(
+        engine: &Engine,
+        space: &Path,
+        shown: &BranchView,
+    ) -> Result<PathBuf, Box<dyn std::error::Error>> {
+        let log = space.join(WORK).join(".vivarium/decisions.jsonl");
+        fs::create_dir(&log)?;
+        let cards = shown.comments.as_deref().ok_or("missing cards")?;
+        let accepted = accept_card(engine, &shown.revision, &cards[0])?;
+        assert!(!accepted.recorded, "the log took the entry");
+        Ok(log)
+    }
+
+    /// Lets the log be written again and opens the branch: the acceptance is in the log, once, and the
+    /// comment says it was accepted.
+    fn recorded_on_opening(engine: &Engine, log: &Path) -> Tested {
+        fs::remove_dir(log)?;
+        let cards = engine
+            .open_branch(WORK, BRANCH)?
+            .comments
+            .ok_or("missing cards")?;
+        assert_eq!(cards[0].comment.status, CommentStatus::Accepted);
+        let entry: serde_json::Value = serde_json::from_str(&fs::read_to_string(log)?)?;
+        assert_eq!(entry["commentId"], COMMENT_ID);
+        Ok(())
+    }
+
+    /// Runs `act` with the folder of the decision journal made read-only in the moment the part's new text
+    /// is about to go in place: the journal keeps what it held before the text was written.
+    fn stop_marking_applied<T>(
+        journal: &Path,
+        act: impl FnOnce() -> T,
+    ) -> Result<T, Box<dyn std::error::Error>> {
+        let folder = journal.to_path_buf();
+        store::on_aside_read(Some(Box::new(move |aside: &Path| {
+            let part = aside.file_name().is_some_and(|name| {
+                name.to_string_lossy()
+                    .starts_with(".part-2.md.vivarium-old-")
+            });
+            if part {
+                let _ = fs::set_permissions(&folder, fs::Permissions::from_mode(0o555));
+            }
+        })));
+        let result = act();
+        store::on_aside_read(None);
+        fs::set_permissions(journal, fs::Permissions::from_mode(0o755))?;
+        Ok(result)
+    }
+
     fn save_after_outside_edit(
         engine: &Engine,
         path: &Path,
@@ -3157,18 +3286,26 @@ mod tests {
 
         let leaves = format!("{WORK}/.vivarium/leaves/{BRANCH}.json");
         let log = format!("{WORK}/.vivarium/decisions.jsonl");
-        // The engine also writes down what became of the proposal, in the layer's outcomes.
+        // The engine also writes down what became of the proposal, in the layer's outcomes, and, since
+        // she gave a reason, the correction a later run may learn a preference from (owner decision of
+        // 19 December, learn-from-every-correction).
         let outcomes = format!("{WORK}/.vivarium/agent/outcomes.jsonl");
+        let corrections = format!("{WORK}/.vivarium/agent/corrections.jsonl");
         let changed = ask_in(
             root,
             &["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"],
         )?;
         assert_eq!(
             changed.lines().collect::<Vec<_>>(),
-            [&outcomes, &log, &leaves]
+            [&corrections, &outcomes, &log, &leaves]
         );
         assert_rejection_recorded(&fs::read_to_string(root.join(&outcomes))?);
-        for file in [&outcomes, &log, &leaves] {
+        assert!(
+            fs::read_to_string(root.join(&corrections))
+                .unwrap_or_default()
+                .contains("\"reason\":\"Es mi estilo\"")
+        );
+        for file in [&corrections, &outcomes, &log, &leaves] {
             assert_eq!(
                 ask_in(root, &["show", &format!("HEAD:{file}")])?,
                 fs::read_to_string(root.join(file))?,
@@ -4142,6 +4279,8 @@ mod agent_tests;
 mod canon_tests;
 #[cfg(test)]
 mod continuity_tests;
+#[cfg(test)]
+mod corrections_tests;
 #[cfg(test)]
 mod decisions_tests;
 #[cfg(test)]

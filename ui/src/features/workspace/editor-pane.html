@@ -1,4 +1,4 @@
-<main #pane class="pane" [class.document]="documentKind() !== null" [class.focused]="focusedMode()" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()">
+<main #pane class="pane" [class.document]="documentKind() !== null" [class.focused]="focusedMode()" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()" (pointerdown)="pressedIn($event)">
   @if (reading(); as version) {
     <vv-version-reader [version]="version" [label]="view()?.label ?? ''" [note]="readingNote()" [busy]="editorBusy()" (back)="back()" (restore)="recover()" />
   }

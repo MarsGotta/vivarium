@@ -61,6 +61,83 @@ impl Document {
     }
 }
 
+/// What repairing the links of a text that go to a file that is not there would change: the text with them going to `to`, and each
+/// destination before and after, exactly as written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkRepairs {
+    /// The whole text after the change.
+    pub source: String,
+    /// The destinations as written before and after, one pair for each link changed.
+    pub changes: Vec<(String, String)>,
+}
+
+impl Document {
+    /// The text with every inline link in a paragraph whose destination's path is `broken` going to `to` instead, keeping what follows the
+    /// path (`#part`, `?x`) and every other byte. A link written in any other way is left as it is. None when there is nothing to change.
+    #[must_use]
+    pub fn with_link_path_replaced(&self, broken: &str, to: &str) -> Option<LinkRepairs> {
+        let source = self.source();
+        let mut found: Vec<(usize, usize, String)> = Vec::new();
+        let mut changes = Vec::new();
+        for (url, editable, (start, end)) in self.body_link_spans() {
+            let path = url.split(['#', '?']).next().unwrap_or_default();
+            if !editable || path != broken || broken.is_empty() {
+                continue;
+            }
+            let Some(opening) = source[start..end].rfind("](") else {
+                continue;
+            };
+            let mut at = start + opening + 2;
+            if source[at..end].starts_with('<') {
+                at += 1;
+            }
+            if !source[at..end].starts_with(&url) {
+                continue;
+            }
+            let suffix = &url[path.len()..];
+            changes.push((url.clone(), format!("{to}{suffix}")));
+            found.push((at, at + path.len(), to.to_owned()));
+        }
+        if found.is_empty() {
+            return None;
+        }
+        let mut next = source.to_owned();
+        for (from, until, text) in found.into_iter().rev() {
+            next.replace_range(from..until, &text);
+        }
+        Some(LinkRepairs {
+            source: next,
+            changes,
+        })
+    }
+
+    fn body_link_spans(&self) -> Vec<(String, bool, (usize, usize))> {
+        Parser::new(self.body())
+            .into_offset_iter()
+            .filter_map(|(event, span)| {
+                let Event::Start(Tag::Link {
+                    link_type,
+                    dest_url,
+                    ..
+                }) = event
+                else {
+                    return None;
+                };
+                let (start, end) = (span.start + self.body_start, span.end + self.body_start);
+                let blocks = self.blocks();
+                let at = blocks.partition_point(|block| block.span.end <= start);
+                let editable = link_type == LinkType::Inline
+                    && blocks.get(at).is_some_and(|block| {
+                        block.kind == BlockKind::Paragraph
+                            && block.span.start <= start
+                            && end <= block.span.end
+                    });
+                Some((dest_url.into_string(), editable, (start, end)))
+            })
+            .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::markdown_prose;
@@ -73,6 +150,41 @@ mod tests {
         assert_eq!(
             prose,
             "Nora.\n[imagen: Nora en la ventana]\n[audio: Su voz]\n"
+        );
+    }
+    #[test]
+    fn a_broken_link_is_pointed_at_the_new_file_and_every_other_byte_stays() {
+        use crate::Document;
+        let source = "---\ntype: Place\n---\n\nVe a [la torre](../places/torre.md#alto) y a [otra](otra.md). También [la torre](../places/torre.md).\n\n```\n[x](../places/torre.md)\n```\n";
+        let document = Document::parse(source.to_owned());
+        let done = document.with_link_path_replaced("../places/torre.md", "../places/El%20faro.md");
+        let expected = source
+            .replace("../places/torre.md#alto", "../places/El%20faro.md#alto")
+            .replace(
+                "[la torre](../places/torre.md).",
+                "[la torre](../places/El%20faro.md).",
+            );
+        assert_eq!(
+            done.as_ref().map(|d| d.source.as_str()),
+            Some(expected.as_str())
+        );
+        assert_eq!(
+            done.map(|d| d.changes),
+            Some(vec![
+                (
+                    "../places/torre.md#alto".to_owned(),
+                    "../places/El%20faro.md#alto".to_owned()
+                ),
+                (
+                    "../places/torre.md".to_owned(),
+                    "../places/El%20faro.md".to_owned()
+                ),
+            ])
+        );
+        assert!(
+            document
+                .with_link_path_replaced("nada.md", "x.md")
+                .is_none()
         );
     }
 }

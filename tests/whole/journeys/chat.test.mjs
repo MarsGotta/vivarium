@@ -56,6 +56,8 @@ test('chat-1, chat-2, chat-3, chat-6 · a conversation and its decisions belong 
     assert.equal(readFileSync(`${space}/${root}`, 'utf8'), original);
     const card = await browser.$('vv-chat-proposal');
     await (await card.$('ki-button[variant="secondary"]')).click();
+    // The field is drawn after the click; clicking on it before it exists is the race of a busy machine.
+    await eventually(() => browser.$('vv-chat-proposal textarea').isDisplayed(), Boolean, { message: 'the edit field of the proposal' });
     await (await browser.$('vv-chat-proposal textarea')).setValue(rewrite);
     await (await card.$('ki-button[variant="primary"]')).click();
     await eventually(() => readFileSync(`${space}/${root}`, 'utf8'),
@@ -64,7 +66,14 @@ test('chat-1, chat-2, chat-3, chat-6 · a conversation and its decisions belong 
         .replace('\n---\n', `\nverified: { by: "human:author", at: "${/at: "(\d{4}-\d{2}-\d{2})" \}/.exec(source)?.[1]}" }\n---\n`));
     await waitForText(browser, 'Aceptada', 'panel');
     const outline = readFileSync(`${space}/tidewater/outline.md`, 'utf8');
-    await (await (await browser.$$('vv-chat-proposal'))[1].$('ki-button[variant="quaternary"]')).click();
+    await eventually(async () => (await browser.$$('vv-chat-proposal')).length, (count) => count >= 2, { message: 'the second proposal card' });
+    const second = (await browser.$$('vv-chat-proposal'))[1];
+    await eventually(() => second.$('ki-button[variant="quaternary"]').isDisplayed(), Boolean, { message: 'the reject button of the second proposal' });
+    await (await second.$('ki-button[variant="quaternary"]')).click();
+    // «Rechazar» asks first for an optional reason, which a later run may learn a preference from (owner decision of
+    // 19 December 2026, learn-from-every-correction); the second «Rechazar» sets the card aside.
+    await eventually(() => second.$('ki-button[variant="secondary"]').isDisplayed(), Boolean, { message: 'the confirming reject button' });
+    await (await second.$('ki-button[variant="secondary"]')).click();
     await waitForText(browser, 'Rechazada', 'panel');
     assert.equal(readFileSync(`${space}/tidewater/outline.md`, 'utf8'), outline);
     const decisions = readFileSync(`${space}/${DECISIONS}`, 'utf8');

@@ -291,7 +291,9 @@ impl Engine {
         }
         // The fill always runs on Claude, whatever the chat uses, and is one run at a time.
         let _running = {
-            let server = lock(&self.server);
+            let mut server = lock(&self.server);
+            // What she starts comes first: a preference run in progress steps aside and waits for it.
+            server.yield_lessons();
             if self.claude.stopping() || server.agent_active() {
                 return Err(EngineError::Invalid(
                     "another editorial run is active".to_owned(),

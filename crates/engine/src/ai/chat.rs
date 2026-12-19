@@ -1,5 +1,6 @@
 //! Work-owned chat history and the data exchanged with the desktop.
 
+mod decision;
 mod documents;
 mod live;
 mod orient;
@@ -109,6 +110,20 @@ pub struct ChatProposal {
     pub(crate) field: Option<String>,
     #[serde(default)]
     pending: Option<ChatPending>,
+    /// What the card proposes: a change to a document, or a plot decision the notebook does not hold.
+    #[serde(default)]
+    pub kind: ChatProposalKind,
+}
+
+/// What a chat card proposes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ChatProposalKind {
+    /// An exact replacement in a document's body or a root's field.
+    #[default]
+    Document,
+    /// A new entry of the work's notebook: a plot decision, with the whole file as its text.
+    Decision,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -155,7 +170,11 @@ pub enum ChatAction {
         shown: Box<ChatProposal>,
         replacement: String,
     },
-    Reject,
+    /// Sets the card aside, with the reason she gave when she gave one.
+    Reject {
+        #[serde(default)]
+        reason: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

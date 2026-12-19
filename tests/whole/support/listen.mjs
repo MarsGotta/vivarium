@@ -53,7 +53,8 @@ export function waitForSpeech(app, predicate, options) {
 export async function openListenPart(browser, first = FIRST) {
   await openWork(browser);
   await openBranch(browser, 'Parte (II)');
-  await eventually(() => page(browser, 'shownText', 'editor'), (text) => text.includes(first));
+  // The editor's own text: «shownText» lists a mention's words after the paragraph that holds them once it is underlined.
+  await eventually(() => page(browser, 'editor'), (shown) => Boolean(shown.text) && shown.text.includes(first));
 }
 
 export async function startListening(browser) {

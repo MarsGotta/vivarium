@@ -52,9 +52,14 @@ export class ChatHeader {
     return daysBefore(at, now) === 0 ? es.versions.now : versionDay(at, now);
   }
 
-  /** What the conversation menu chose: another conversation, or a new one. */
+  /** What the conversation menu chose: another conversation, a new one, or deleting the open one. */
   protected picked(event: Event): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
+    const open = this.chat.selectedId();
+    if (value === 'delete') {
+      if (open) void this.chat.deleteConversation(open);
+      return;
+    }
     this.chat.choose(value === 'new' ? null : value);
   }
 

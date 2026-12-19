@@ -29,7 +29,8 @@ function post(url, message, headers = {}) {
     method: 'POST',
     headers: { accept: 'application/json, text/event-stream', 'content-type': 'application/json', ...headers },
     body: JSON.stringify({ jsonrpc: '2.0', ...message }),
-    signal: AbortSignal.timeout(5000),
+    // Only a guard against a hung server: eight clients at once, on a machine running several apps, can take seconds.
+    signal: AbortSignal.timeout(30_000),
   });
 }
 
@@ -205,7 +206,8 @@ test('tools-1 to tools-5 and tools-7 · the open work serves its prose and shows
     for (const words of ['Continuidad', QUOTE, PROPOSAL, RATIONALE]) assert.ok(card.includes(words));
 
     await closeWork(browser);
-    assert.deepEqual(listeners(app.pid), libraryListeners);
+    // The server stops as the work closes; the library can be on screen a moment before the port is released.
+    await eventually(() => listeners(app.pid), (now) => JSON.stringify(now) === JSON.stringify(libraryListeners), { message: 'only WebDriver listening once the work is closed' });
     await assert.rejects(post(run.url, list), TypeError);
     await showPart(browser);
     await visibleComment(browser);

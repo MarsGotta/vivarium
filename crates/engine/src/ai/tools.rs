@@ -237,7 +237,7 @@ pub(super) fn for_lessons() -> Option<Vec<Tool>> {
     Some(vec![
         read_tool(
             READ_REJECTIONS,
-            "What the author rejected in the part she closed, by label: for each, the passage a suggestion was about and what was suggested. Takes no arguments.",
+            "What the author rejected or corrected, by label: for each, the passage a suggestion was about, what was suggested and, when she gave them, her reason and the words she kept instead. Takes no arguments.",
             empty_schema(),
         ),
         Tool::new(
@@ -682,13 +682,13 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
     let Some(work) = server.work_dir() else {
         return refused("no work is open");
     };
-    if !can_read(server, work, &asked.branch) {
-        return refused(format!(
-            "there is no branch called {} in this work",
-            asked.branch
-        ));
-    }
-    match branch_source(work, &asked.branch) {
+    // A save moves the file aside for the time it takes to read it: a read that meets that moment is
+    // tried once more before it is refused.
+    let read = readable_source(server, work, &asked.branch).or_else(|_| {
+        before_reading_again();
+        readable_source(server, work, &asked.branch)
+    });
+    match read {
         Ok(source) => {
             if let Some(chat) = server.chat() {
                 let name = tree::scan_open(work, &server.kit)
@@ -704,7 +704,51 @@ fn read_branch(server: &Vivarium, arguments: JsonObject) -> CallToolResult {
             }
             branch_passage(server, &asked.branch, source)
         }
-        Err(error) => refused(format!("the branch cannot be read: {error}")),
+        Err(refusal) => refusal,
+    }
+}
+
+/// How long a read of a branch waits before it is tried once more.
+const READ_AGAIN_AFTER: std::time::Duration = std::time::Duration::from_millis(40);
+
+/// The source of a branch the run may read, or the refusal the model is told.
+fn readable_source(
+    server: &Vivarium,
+    work: &crate::store::Directory,
+    branch: &str,
+) -> Result<String, CallToolResult> {
+    if !can_read(server, work, branch) {
+        return Err(refused(format!(
+            "there is no branch called {branch} in this work"
+        )));
+    }
+    branch_source(work, branch)
+        .map_err(|error| refused(format!("the branch cannot be read: {error}")))
+}
+
+#[cfg(not(test))]
+fn before_reading_again() {
+    std::thread::sleep(READ_AGAIN_AFTER);
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What a test does in the moment before a refused read of a branch is tried again.
+    static BEFORE_READING_AGAIN: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Lets a test act in the moment before a refused read of a branch is tried again.
+#[cfg(test)]
+pub(crate) fn on_reading_again(act: impl FnOnce() + 'static) {
+    BEFORE_READING_AGAIN.with(|held| *held.borrow_mut() = Some(Box::new(act)));
+}
+
+#[cfg(test)]
+fn before_reading_again() {
+    let _ = READ_AGAIN_AFTER;
+    if let Some(act) = BEFORE_READING_AGAIN.with(|held| held.borrow_mut().take()) {
+        act();
     }
 }
 

@@ -59,10 +59,27 @@ export async function inRootActions(run, { appearance, claude = {}, prepare = ()
 
 /** Opens the context menu of a root row of the navigator and chooses an entry. */
 export async function chooseFromRootMenu(browser, name, entry) {
-  await browser.execute((name) => [...document.querySelectorAll('.root-row')].find((row) => row.textContent.trim() === name)
-    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), name);
-  await eventually(() => page(browser, 'find', entry, 'navigator'), (hits) => hits.length > 0, { message: `the entry ${entry}` });
-  await page(browser, 'click', entry, 'navigator');
+  // The row may not be drawn yet (the roots list is drawn again after a file change), and a menu opened while the
+  // list is redrawn can close under the pointer: each try opens the menu on the row as it is now.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await eventually(
+        () => browser.execute((name) => {
+          const row = [...document.querySelectorAll('.root-row')].find((row) => row.textContent.trim() === name);
+          if (!row) return false;
+          row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+          return true;
+        }, name),
+        Boolean,
+        { message: `the root row ${name}`, timeout: 10_000, interval: 100 },
+      );
+      await eventually(() => page(browser, 'find', entry, 'navigator'), (hits) => hits.length > 0, { message: `the entry ${entry}`, timeout: 4000, interval: 100 });
+      await page(browser, 'click', entry, 'navigator');
+      return;
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+  }
 }
 
 /** Sets a Kimen select of the open dialog the way choosing an option does. */

@@ -22,6 +22,15 @@ nav {
   padding: var(--vv-r-sm) var(--vv-s2);
 }
 .vv-row { min-width: 0; overflow: hidden; }
+/* A conversation's «⋯» sits over the end of its row, and shows when the row is pointed at, focused or open. */
+.item { position: relative; min-width: 0; }
+.more {
+  position: absolute;
+  inset-block-start: var(--vv-r-sm);
+  inset-inline-end: var(--vv-r-sm);
+  opacity: 0;
+}
+.item:hover .more, .more:focus-within, .more[aria-expanded="true"] { opacity: 1; }
 .row-title { display: block; max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .row-date { color: var(--vv-ink-3); font-size: var(--vv-text-xs); }
 .vv-row[aria-current="page"] .row-date { color: var(--vv-moss-ink); font-weight: 500; }

@@ -65,6 +65,8 @@ impl Engine {
         work_id: &str,
         branch: &str,
     ) -> Result<Option<mpsc::Receiver<ReviewStage>>, EngineError> {
+        // What she starts comes first: a preference run in progress steps aside and waits for it.
+        server.yield_lessons();
         let vivarium = self.close_server(server, work_id)?;
         let work = vivarium.directory().clone();
         let mut state = lock(&self.state);

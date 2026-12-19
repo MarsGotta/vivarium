@@ -14,6 +14,20 @@ class Interrupted extends Error {}
 
 // The state of a conversation's live process: what its stdin said and whether the reply under way was interrupted.
 let live = null;
+// The plot decisions a chat offers while the author talks the story through: the first question settles one, a
+// question that asks for «otra decisión» settles another. The card waits for her; nothing is written here.
+const DECISIONS = {
+  first: {
+    title: 'La campana no suena', decision: 'La campana del muelle ya no suena desde el temporal.',
+    replaces: 'La campana sonaba cada noche a las diez.', retired_phrases: ['la campana dio las diez'],
+    why: 'Lo decidió hablando con el equipo.',
+  },
+  second: {
+    title: 'Iris se queda', decision: 'Iris se queda en el puerto hasta el final.',
+    replaces: 'Iris se marchaba en el ferry.', retired_phrases: ['hasta que salga el ferry'],
+  },
+};
+
 // What each kind of run asks the context pack for.
 const PACK_TASKS = { draft: 'write', chat: 'chat', review: 'review', close: 'close' };
 const out = (message) => console.log(JSON.stringify(message));
@@ -157,10 +171,12 @@ async function review() {
   const migrating = config.review.startsWith('migration');
   const attributing = config.review.startsWith('canon');
   const checking = config.review.startsWith('presence');
-  // Only the presence check runs on the fast model, unless the author chose models in Settings (a test says so with
-  // a `tuned` file); every other run keeps the model the author's Claude has.
-  if (!existsSync(file('tuned'))) for (const flag of ['--model', '--fallback-model', '--effort']) assert.equal(args.includes(flag), checking, `${flag} only in the presence check`);
-  if (!chatting && !migrating && !attributing && !checking) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  // The small run that reads what the author rejected or corrected, at a natural close, whatever the journey's mode.
+  const learning = !chatting && String(args.at(-1)).includes('Call read_rejections');
+  // Only the presence check (and the run that learns from her corrections) runs on the fast model, unless the author
+  // chose models in Settings (a test says so with a `tuned` file); every other run keeps the model the author's Claude has.
+  if (!existsSync(file('tuned')) && !learning) for (const flag of ['--model', '--fallback-model', '--effort']) assert.equal(args.includes(flag), checking, `${flag} only in the presence check`);
+  if (!chatting && !migrating && !attributing && !checking && !learning) assert.match(args.at(-1), new RegExp(config.BRANCH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   writeFileSync(file('pid'), String(process.pid));
   const { mcpServers } = JSON.parse(option('--mcp-config'));
   assert.deepEqual(Object.keys(mcpServers), ['vivarium']);
@@ -205,7 +221,8 @@ async function review() {
     const prompt = readFileSync(0, 'utf8');
     if (config.review.startsWith('draft-')) await draft(call, prompt);
     else await chat(call, prompt);
-  } else if (migrating) await migrationTools(call);
+  } else if (learning) await lessonsTools(call);
+  else if (migrating) await migrationTools(call);
   else if (config.review.startsWith('propagate')) await propagateTools(call);
   else if (attributing) await canonTools(call);
   else if (checking) await presenceTools(call);
@@ -284,7 +301,7 @@ async function chat(call, prompt) {
     'read_voice', 'read_work_document', 'read_knowledge', 'read_decisions', 'read_notebook', 'read_craft_metrics', 'read_timeline', 'list_scenes', 'read_scene',
     'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups', 'list_skills', 'read_skill',
     'read_memory', 'search_memory', 'search_conversations',
-    'read_outline', 'propose_document', 'propose_prose', 'propose_memory', 'propose_skill',
+    'read_outline', 'propose_document', 'propose_prose', 'propose_decision', 'propose_memory', 'propose_skill',
     ...(config.review === 'chat-prepare' ? ['read_author_notes'] : []),
   ]);
   for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
@@ -331,6 +348,11 @@ async function chat(call, prompt) {
     out({ type: 'result', subtype: 'success', is_error: false, result: 'Te dejo dos propuestas en «Por revisar».' });
     return true;
   }
+  if (config.review === 'chat-decision' || config.review === 'chat-learn') {
+    await proposeDecision(call, latest);
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'Te dejo la decisión para que la decidas.' });
+    return true;
+  }
   if (config.review === 'chat-memory' || config.review === 'chat-memory-hidden') {
     await proposeMemories(call, config.review === 'chat-memory-hidden');
     out({ type: 'result', subtype: 'success', is_error: false, result: 'Te dejo una propuesta en «Por revisar».' });
@@ -367,6 +389,36 @@ async function chat(call, prompt) {
   out({ type: 'assistant', message: { content: [{ type: 'text', text: 'La campana marca la salida.' }] } });
   out({ type: 'result', subtype: 'success', is_error: false, result: 'La campana marca la salida.' });
   return true;
+}
+
+async function proposeDecision(call, latest) {
+  const proposal = latest.includes('otra decisión') ? DECISIONS.second : DECISIONS.first;
+  const said = await call('propose_decision', proposal);
+  // What the engine answered is kept for the journey: a decision she already set aside is refused.
+  appendFileSync(file('decisions-said'), `${said.isError ? 'refused' : 'staged'}: ${said.content?.[0]?.text}\n`);
+  // Asked again in the same reply, it is already waiting: the second card is refused.
+  if (!said.isError) assert.equal((await call('propose_decision', proposal)).isError, true);
+}
+
+// The small run that reads what the author rejected or corrected, by label. In `chat-learn` it proposes one rule from
+// the first correction that came with her reason; otherwise it proposes nothing. What it read is kept for the journey.
+async function lessonsTools(call) {
+  const listed = await call('tools/list');
+  assert.deepEqual(listed.tools.map(({ name }) => name), ['read_rejections', 'propose_preference']);
+  const read = await call('read_rejections', {});
+  assert.equal(read.isError, false, read.content?.[0]?.text);
+  const { labels } = JSON.parse(read.content[0].text);
+  appendFileSync(file('rejections'), `${JSON.stringify(labels)}\n`);
+  const corrected = labels.flatMap(({ label, rejected }) => rejected.filter(({ reason }) => reason).map((one) => ({ label, ...one })));
+  if (config.review === 'chat-learn' && corrected.length) {
+    const [first] = corrected;
+    const said = await call('propose_preference', {
+      label: first.label, rule: 'Las decisiones de la trama se toman en el cierre, no a mitad de conversación.',
+      before: `Registrar «${first.label}» a mitad de conversación`, after: first.reason,
+    });
+    assert.equal(said.isError, false, said.content?.[0]?.text);
+  }
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'Hecho.' });
 }
 
 // «Preparar el equipo»: the chat reads her notes and proposes who the team is and how she works. Nothing is written.

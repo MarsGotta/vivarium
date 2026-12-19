@@ -54,9 +54,19 @@ export function pageHelpers() {
     const visit = (el) => {
       if (SKIP.has(el.tagName)) return;
       if (stopAt && el !== root && stopAt(el)) return;
-      for (const n of el.childNodes) if (n.nodeType === 3 && n.data.trim()) out.push(n);
-      if (el.shadowRoot) for (const c of el.shadowRoot.children) visit(c);
-      for (const c of el.children) visit(c);
+      if (el.shadowRoot) {
+        // A component's own words come first, then what its shadow root adds, then its slotted children.
+        for (const n of el.childNodes) if (n.nodeType === 3 && n.data.trim()) out.push(n);
+        for (const c of el.shadowRoot.children) visit(c);
+        for (const c of el.children) visit(c);
+        return;
+      }
+      // Document order: a phrase that crosses a mark («Nora llegó») reads as the author wrote it.
+      for (const n of el.childNodes) {
+        if (n.nodeType === 3) {
+          if (n.data.trim()) out.push(n);
+        } else if (n.nodeType === 1) visit(n);
+      }
     };
     visit(root);
     return out;
@@ -474,12 +484,37 @@ const SOURCE = `(${pageHelpers.toString()})()`;
 const FINISH = `(${finishAnimations.toString()})();`;
 
 /** Runs one page helper in the app and returns its result. */
-export function page(browser, name, ...args) {
-  return browser.execute(`${FINISH} const H = ${SOURCE}; return H[${JSON.stringify(name)}].apply(null, arguments);`, ...args);
+const run = (browser, name, args) =>
+  browser.execute(`${FINISH} const H = ${SOURCE}; return H[${JSON.stringify(name)}].apply(null, arguments);`, ...args);
+
+// A click that finds nothing to press (or finds it covered) throws before it touches the page, so it is safe to
+// try again: the screen was between two states (a menu opening, a list drawn again after a file event), which
+// under load can last longer than the gap between the check that saw the control and the click on it.
+const NOT_YET = /nothing on screen reads|\bno \w+ on screen|is covered by/;
+const CLICK_PATIENCE_MS = 8000;
+
+/** Like `page`, but a click that finds nothing throws at once: for a caller that takes the failure as its answer. */
+export const pageOnce = (browser, name, ...args) => run(browser, name, args);
+
+export async function page(browser, name, ...args) {
+  if (name !== 'click') return run(browser, name, args);
+  const giveUpAt = Date.now() + CLICK_PATIENCE_MS;
+  for (;;) {
+    try {
+      return await run(browser, name, args);
+    } catch (error) {
+      if (!NOT_YET.test(String(error && error.message)) || Date.now() > giveUpAt) throw error;
+      await sleep(100);
+    }
+  }
 }
 
-/** Polls `read()` until `ok(value)` holds; fails with `message` and the last value after `timeout` ms. */
-export async function eventually(read, ok, { timeout = 10_000, interval = 200, message = 'condition' } = {}) {
+/**
+ * Polls `read()` until `ok(value)` holds; fails with `message` and the last value after `timeout` ms. The wait is for a
+ * state, never for a speed: the default only guards against a hang, and is long enough for a machine that runs
+ * several apps at once.
+ */
+export async function eventually(read, ok, { timeout = 30_000, interval = 200, message = 'condition' } = {}) {
   const deadline = Date.now() + timeout;
   let value;
   let error;
@@ -544,7 +579,7 @@ export async function chooseFromSpaceMenu(browser, entry) {
     menu?.click();
     return Boolean(menu);
   }), Boolean, { message: 'the author space menu at the foot of the lateral' });
-  await eventually(() => page(browser, 'click', entry).then(() => true, () => false), Boolean, { message: `the «${entry}» entry of the space menu`, timeout: 5000 });
+  await eventually(() => pageOnce(browser, 'click', entry).then(() => true, () => false), Boolean, { message: `the «${entry}» entry of the space menu`, timeout: 5000 });
 }
 
 /** The mode of the lateral each view of the work is found in. */
@@ -559,7 +594,7 @@ export async function openView(browser, name, { days = false } = {}) {
   // Cronología opens on the days of the story; the checks that read its parts, events and scenes in the order they are told
   // ask for the telling, unless they come for the days.
   if (entry === 'Cronología' && !days) {
-    await eventually(() => page(browser, 'click', 'En el relato', 'editor').then(() => true, () => false), Boolean, { message: 'the order of the telling in Cronología' });
+    await eventually(() => pageOnce(browser, 'click', 'En el relato', 'editor').then(() => true, () => false), Boolean, { message: 'the order of the telling in Cronología' });
   }
 }
 
@@ -592,6 +627,39 @@ export async function type(browser, text, { gap = 40 } = {}) {
     throw new Error(`the editor did not take the typed text "${text}"; it shows: ${shown.text}`);
   }
   return Date.now();
+}
+
+/**
+ * The page records the moment of every edit it receives (the author's keys as the app saw them, not as a slow
+ * WebDriver round trip reports them). `edits(browser)` reads back the last moment and the longest pause between
+ * two edits, so a pause is measured from what the app saw, whatever load the machine is under.
+ */
+export async function watchEdits(browser) {
+  await browser.execute(`
+    window.__edits = { last: 0, longestGap: 0 };
+    document.addEventListener('input', () => {
+      const now = Date.now();
+      if (window.__edits.last) window.__edits.longestGap = Math.max(window.__edits.longestGap, now - window.__edits.last);
+      window.__edits.last = now;
+    }, true);
+  `);
+  return { read: () => browser.execute('return window.__edits') };
+}
+
+/**
+ * Selects `word` in block `index` and keeps it selected: marks that draw after the editor opens (mentions, spelling)
+ * split the text nodes and drop a selection made just before them, so the selection is made again until it holds.
+ * Returns true once the page still reports the word as selected after a short settle; false if the word is not there.
+ */
+export async function selectWordSteady(browser, index, word) {
+  let found = false;
+  await eventually(async () => {
+    found = await page(browser, 'selectWord', index, word);
+    if (!found) return true;
+    await sleep(250);
+    return browser.execute(() => getSelection().toString());
+  }, (held) => held === true || String(held).replace(/\s+/g, ' ').trim() === word.replace(/\s+/g, ' ').trim(), { interval: 50, message: `"${word}" staying selected` });
+  return found;
 }
 
 /** Places the caret at the end of block `index` (negative from the end) and types `text`. */

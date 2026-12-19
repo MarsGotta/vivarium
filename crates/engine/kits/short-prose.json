@@ -238,17 +238,20 @@
     {
      "key": "x-vivarium-role",
      "label": "Papel",
-     "hint": "Qué papel tiene en la historia"
+     "hint": "Qué papel tiene en la historia",
+     "words": ["rol", "función"]
     },
     {
      "key": "x-vivarium-appearance",
      "label": "Aspecto",
-     "hint": "Cómo se reconoce"
+     "hint": "Cómo se reconoce",
+     "words": ["físico", "apariencia", "descripción física"]
     },
     {
      "key": "x-vivarium-desire",
      "label": "Qué quiere",
-     "hint": "Lo que persigue y lo que evita"
+     "hint": "Lo que persigue y lo que evita",
+     "words": ["deseo", "objetivo", "motivación", "quiere"]
     },
     {
      "key": "sources",
@@ -275,17 +278,20 @@
     {
      "key": "x-vivarium-location",
      "label": "Dónde está",
-     "hint": "Barrio, ciudad, a cuánto de los demás lugares"
+     "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+     "words": ["ubicación", "lugar", "situación"]
     },
     {
      "key": "x-vivarium-atmosphere",
      "label": "Cómo se siente estar ahí",
-     "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar"
+     "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+     "words": ["ambiente", "atmósfera", "sensación"]
     },
     {
      "key": "x-vivarium-visitors",
      "label": "Quién va",
-     "hint": "Enlaza los personajes que suelen estar"
+     "hint": "Enlaza los personajes que suelen estar",
+     "words": ["visitantes", "quién va", "quién lo visita"]
     },
     {
      "key": "x-vivarium-events-here",
@@ -317,12 +323,14 @@
     {
      "key": "x-vivarium-appearance",
      "label": "Aspecto",
-     "hint": "Cómo es y qué lo distingue"
+     "hint": "Cómo es y qué lo distingue",
+     "words": ["físico", "apariencia", "descripción"]
     },
     {
      "key": "x-vivarium-owner",
      "label": "De quién es",
-     "hint": "Quién lo tiene o lo guarda"
+     "hint": "Quién lo tiene o lo guarda",
+     "words": ["dueño", "dueña", "propietario", "pertenece a"]
     },
     {
      "key": "x-vivarium-state",

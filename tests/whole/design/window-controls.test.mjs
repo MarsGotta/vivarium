@@ -68,3 +68,27 @@ test('shell-2 · the buttons stay on the line after the window is resized and af
     await opened.close();
   }
 });
+
+// Owner report of 19 December 2026: in full screen macOS hides the three buttons, and the room the bar left for them stayed
+// empty. The page reads whether its window is in full screen (a read the window may make) and drops that room only then.
+test('shell-3 · the title bar leaves room for the window buttons only outside full screen', async () => {
+  const opened = await openPart2('Light');
+  try {
+    const { browser } = opened;
+    const read = () => browser.execute(async () => ({
+      full: await window.__TAURI_INTERNALS__.invoke('plugin:window|is_fullscreen', { label: 'main' }),
+      marked: document.documentElement.classList.contains('vv-full-screen'),
+      room: document.querySelector('header .vv-controls-slot').getBoundingClientRect().width,
+    }));
+    assert.deepEqual(await read(), { full: false, marked: false, room: 52 }, 'a window that is not in full screen keeps the buttons\' room');
+    const room = await browser.execute(() => {
+      document.documentElement.classList.add('vv-full-screen');
+      const width = document.querySelector('header .vv-controls-slot').getBoundingClientRect().width;
+      document.documentElement.classList.remove('vv-full-screen');
+      return width;
+    });
+    assert.equal(room, 0, 'in full screen the room goes');
+  } finally {
+    await opened.close();
+  }
+});

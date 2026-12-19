@@ -215,7 +215,7 @@ pub fn root_file(spec: &RootSpec<'_>) -> String {
         out.push_str("sources:\n");
         for source in &spec.sources {
             out.push_str("  - resource: ");
-            out.push_str(&quote(source));
+            out.push_str(&quote(&crate::okf_path(source)));
             out.push('\n');
         }
     }

@@ -37,6 +37,8 @@ pub(super) struct Process {
     /// Whether the reply under way has ended with a `result`: only then is the stream at rest.
     pub(super) settled: bool,
     pub(super) model: Option<String>,
+    /// The tools its launch listed that are not Vivarium's: told again with every reply it gives.
+    pub(super) unknown: Vec<String>,
     footprint: Footprint,
     interrupts: u32,
 }
@@ -81,6 +83,7 @@ impl Process {
             layer: super::fingerprint(system, tuning),
             settled: false,
             model: None,
+            unknown: Vec::new(),
             footprint: Footprint::default(),
             interrupts: 0,
         })

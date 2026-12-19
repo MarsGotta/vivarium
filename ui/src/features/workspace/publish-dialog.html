@@ -15,6 +15,9 @@
           <span>{{ coverCopy.publishLine }}</span>
           <ki-button variant="quaternary" size="sm" (click)="showCover()">{{ coverCopy.reveal }}</ki-button>
         </div>
+        @if (coverOutOfPdf()) {
+          <span class="vv-meta" role="status">{{ coverCopy.notInPdf }}</span>
+        }
       }
 
       <div class="marking-box">

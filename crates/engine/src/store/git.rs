@@ -100,9 +100,12 @@ impl Git {
         self.local.is_err()
     }
 
+    /// Whether no operation of the author's is half done: a merge, a squash merge waiting for its
+    /// commit, a cherry-pick, a revert, a rebase or a bisect.
     pub(crate) fn idle(&self) -> bool {
         [
             "MERGE_HEAD",
+            "SQUASH_MSG",
             "CHERRY_PICK_HEAD",
             "REVERT_HEAD",
             "rebase-merge",

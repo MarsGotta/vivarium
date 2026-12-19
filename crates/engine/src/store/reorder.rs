@@ -308,6 +308,20 @@ fn managed_path(path: &Path) -> bool {
     if crate::roots::is_root_file(path) || is_picture_of_managed(path) {
         return true;
     }
+    // A conversation of the chat, which the author may delete and take back.
+    let conversation = path
+        .strip_prefix(Path::new(".vivarium/conversations"))
+        .ok()
+        .and_then(Path::to_str)
+        .and_then(|name| name.strip_suffix(".json"));
+    if conversation.is_some_and(|id| {
+        id.len() == 36
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+    }) {
+        return true;
+    }
     ["leaves", "comment-anchors", "comment-decisions"]
         .iter()
         .any(|folder| {

@@ -1,5 +1,6 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import './kimen';
+import { client } from './engine/client';
 import { App } from './app/app';
 import { appConfig } from './app/app.config';
 import { Settings } from './features/settings';
@@ -8,6 +9,9 @@ import { Settings } from './features/settings';
 const root = new URLSearchParams(window.location.search).has('settings') ? Settings : App;
 
 void bootstrapApplication(root, appConfig).catch((error: unknown) => console.error(error));
+
+// In full screen macOS hides the window's three buttons, so the room the title bars leave for them goes too.
+void client.onFullScreen((full) => document.documentElement.classList.toggle('vv-full-screen', full)).catch(() => undefined);
 
 // What the page does not take, it refuses, so that the window never leaves the app to show a dropped link or a followed one.
 // Files dragged from Finder reach the text and the roots as the page's own drop events (the window does not take them for the app), so

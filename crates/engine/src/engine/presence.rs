@@ -311,6 +311,8 @@ impl Engine {
         work_id: &str,
         scope: &PresenceScope,
     ) -> Result<Option<mpsc::Receiver<ReviewStage>>, EngineError> {
+        // What she starts comes first: a preference run in progress steps aside and waits for it.
+        server.yield_lessons();
         if self.claude.stopping() || !server.can_start_run(work_id) {
             return Err(EngineError::Invalid(
                 "an editorial run is already active or the work has closed".to_owned(),

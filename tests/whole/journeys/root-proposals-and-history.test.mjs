@@ -1,8 +1,9 @@
-// gdd:pending-1 pending-2 pending-3 pending-4 history-1 history-2
+// gdd:pending-1 pending-2 pending-3 pending-4 pending-5 history-1 history-2
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { confirmed, FACT, later, publish, ready, ROOT_FILE, SECTION, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { openRoot } from '../support/roots.mjs';
 import { NORA, inRootActions } from '../support/root-actions.mjs';
 import { conversation, seedProposals } from '../support/root-proposals.mjs';
@@ -71,4 +72,24 @@ test('history-2 · writing a field by hand does not confirm the root', () => inR
   await eventually(() => text(space, NORA), (source) => source.includes('Guardiana del puerto'), { message: 'the hand edit saved' });
   assert.doesNotMatch(text(space, NORA), /verified/);
   assert.doesNotMatch(await page(browser, 'shownText', 'editor'), /Verificada por ti/);
+}));
+
+// pending-5: what the close of a part proposed for a root's text and the author left for later shows on the root, and accepting it there
+// splices the same text the close would have.
+test('pending-5 · a close proposal left for later shows on the root and accepting it there changes the root once', () => withClose({}, async ({ browser, space }) => {
+  const source = text(space, ROOT_FILE);
+  await publish(browser);
+  await ready(browser);
+  await later(browser);
+  await waitForExit(browser);
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await openRoot(browser, 'Iris');
+  const found = await eventually(() => strips(browser), (items) => items.length === 1, { message: 'the close proposal on the root' });
+  assert.match(found[0], /Aceptar Rechazar$/);
+  assert.ok(found[0].includes('Iris guardó el farol.'), found[0]);
+  assert.equal(text(space, ROOT_FILE), source, 'showing it writes nothing');
+  await press(browser, 'Aceptar', 0);
+  await eventually(() => text(space, ROOT_FILE), (now) => now.includes(FACT), { message: 'the root with the accepted text' });
+  assert.equal(text(space, ROOT_FILE), confirmed(source.replace(SECTION, `${SECTION}\n\n${FACT}`), text(space, ROOT_FILE)));
+  await eventually(() => strips(browser), (items) => items.length === 0, { message: 'the strip gone once decided' });
 }));

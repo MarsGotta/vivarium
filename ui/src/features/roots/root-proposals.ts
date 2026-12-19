@@ -57,7 +57,7 @@ export class RootProposals {
       field: proposal.field,
       accept: () => this.decide(() => this.engine.decideChat(workId(), item.conversationId, proposal.id,
         { kind: 'accept', shown: proposal, replacement: proposal.replacement })),
-      reject: () => this.decide(() => this.engine.decideChat(workId(), item.conversationId, proposal.id, { kind: 'reject' })),
+      reject: () => this.decide(() => this.engine.decideChat(workId(), item.conversationId, proposal.id, { kind: 'reject', reason: null })),
     };
   }
 

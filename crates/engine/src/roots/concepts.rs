@@ -24,7 +24,7 @@ pub(crate) use graph::{link_path, review_graph};
 pub(crate) use groups::{create_group, move_to_group};
 pub(crate) use links::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, add_link, change_link, change_relation_end,
-    change_relation_label, dismiss_suggestion, hide_text_link, remove_link,
+    change_relation_label, dismiss_suggestion, hide_text_link, remove_link, repair_link,
 };
 pub(crate) use order::reorder;
 pub(crate) use preparation::preparation_roots;
@@ -362,7 +362,13 @@ impl OpenRoot {
         let kind = types
             .iter()
             .find(|kind| header.text("type") == Some(kind.id.as_str()));
-        let front = edited_header(self.document.front(), kind, &changes)?;
+        let home = store::Directory::open(&self.work).ok();
+        let front = edited_header(
+            self.document.front(),
+            kind,
+            &changes,
+            home.as_ref().map(|work| (work, self.id.as_str())),
+        )?;
         let composed = if let Some(blocks) = changes.blocks {
             self.document
                 .compose(&blocks.into_iter().map(edit).collect::<Vec<_>>())?
@@ -392,6 +398,7 @@ fn edited_header(
     front: &str,
     kind: Option<&RootType>,
     changes: &RootEdits,
+    home: Option<(&store::Directory, &str)>,
 ) -> Result<Option<String>, EngineError> {
     if changes.fields.is_empty() && changes.aliases.is_empty() && changes.records.is_empty() {
         return Ok(None);
@@ -401,7 +408,7 @@ fn edited_header(
         next = edit_text(&next, kind, field)?;
     }
     for record in &changes.records {
-        next = edit_record(&next, kind, record)?;
+        next = edit_record(&next, kind, record, home)?;
     }
     for alias in changes
         .aliases
@@ -483,6 +490,7 @@ fn edit_record(
     front: &str,
     kind: Option<&RootType>,
     edit: &RootRecordEdit,
+    home: Option<(&store::Directory, &str)>,
 ) -> Result<String, EngineError> {
     if edit.key == OWN_FIELDS {
         return RootHeader::read(front)
@@ -501,11 +509,37 @@ fn edit_record(
                 .find(|field| field.key == edit.key && field.structured && field.editable)
         })
         .ok_or_else(|| EngineError::Invalid("unknown editable root list".to_owned()))?;
+    // A cell that names an existing file of the work is written as an OKF link: what a link cannot hold is percent-encoded. Anything
+    // else is her own words and is saved exactly as typed.
+    let values: Vec<Option<String>> = edit
+        .values
+        .iter()
+        .enumerate()
+        .map(
+            |(column, value)| match (value, field.references.get(column)) {
+                (Some(value), Some(_)) => Some(link_if_file(home, value)),
+                (value, _) => value.clone(),
+            },
+        )
+        .collect();
     RootHeader::read(front)
-        .and_then(|header| header.with_record(&edit.key, edit.row, &field.columns, &edit.values))
+        .and_then(|header| header.with_record(&edit.key, edit.row, &field.columns, &values))
         .ok_or_else(|| {
             EngineError::Invalid("the root list item cannot be edited independently".to_owned())
         })
+}
+
+/// The value as an OKF link when it names an existing file of the work, as it was typed otherwise.
+fn link_if_file(home: Option<(&store::Directory, &str)>, value: &str) -> String {
+    let named = home.is_some_and(|(work, id)| {
+        reference_path(id, &vivarium_core::okf_path(value))
+            .is_some_and(|path| work.open_regular(&path).is_ok())
+    });
+    if named {
+        vivarium_core::okf_path(value)
+    } else {
+        value.to_owned()
+    }
 }
 
 fn summary(
@@ -1093,6 +1127,7 @@ mod tests {
         let outside = format!("{expected}\nUna edición hecha fuera.\n");
         fs::write(&path, &outside)?;
         let alias = RootEdits {
+            confirm: None,
             blocks: None,
             fields: Vec::new(),
             records: Vec::new(),
@@ -1125,6 +1160,7 @@ mod tests {
             })
             .collect();
         RootEdits {
+            confirm: None,
             blocks: Some(blocks),
             records: Vec::new(),
             fields: vec![RootFieldEdit {
@@ -1167,6 +1203,119 @@ mod tests {
         Ok(())
     }
 
+    /// roots-sheet-fields-per-kit: the poetry and short-prose kits give their types the other names a sheet answers to.
+    #[test]
+    fn a_table_fills_the_fields_of_the_poetry_and_short_prose_kits_by_their_other_names()
+    -> Result<(), EngineError> {
+        let sheets = [
+            (
+                "short-prose",
+                "Character",
+                "characters",
+                "x-vivarium-desire",
+                "| Rol | Quien busca |\n| Deseo | Volver |",
+                "Volver",
+            ),
+            (
+                "poetry",
+                "Motif",
+                "motifs",
+                "x-vivarium-meaning",
+                "| Significado | La espera |",
+                "La espera",
+            ),
+        ];
+        for (kit, kind, folder, key, rows, expected) in sheets {
+            let work = tempfile::tempdir()?;
+            let types = crate::kit::registry()
+                .iter()
+                .find(|data| data.kit.id == kit)
+                .map(|data| data.root_types.clone())
+                .ok_or_else(|| EngineError::Invalid(kit.to_owned()))?;
+            let id = format!("roots/{folder}/uno.md");
+            let source = format!(
+                "---\ntype: {kind}\ntitle: Uno\n---\n\n| Campo | Dato |\n| --- | --- |\n{}\n\nTexto.\n",
+                rows
+            );
+            store::create_dir(&work.path().join(format!("roots/{folder}")))?;
+            Store::default().create(&work.path().join(&id), source.as_bytes())?;
+            let view = OpenRoot::read(work.path(), &id)?.view(&types);
+            let found = view.fields.iter().find(|row| row.field.key == key);
+            assert_eq!(
+                found.map(|row| row.values.clone()),
+                Some(vec![expected.to_owned()]),
+                "{kit}"
+            );
+        }
+        Ok(())
+    }
+
+    /// roots-cosmetic-edges: a reference cell is written as an OKF link and reads back to the same file.
+    /// A secret's front matter with `value` typed in the first cell of «Quién lo sabe», saved over a work that holds an accented file.
+    fn saved_cell(value: &str) -> Result<String, EngineError> {
+        let work = tempfile::tempdir()?;
+        let types = default_kit()?.root_types;
+        let kind = types.iter().find(|kind| kind.id == "Secret");
+        store::create_dir(&work.path().join("roots/characters"))?;
+        fs::write(
+            work.path().join("roots/characters/Ñandú Vance.md"),
+            "---\ntype: Character\n---\n",
+        )?;
+        let directory = store::Directory::open(work.path())?;
+        let front = "---\ntype: Secret\ntitle: Las cartas\nx-vivarium-known-by: []\n---\n";
+        let edit = RootRecordEdit {
+            key: "x-vivarium-known-by".to_owned(),
+            row: 0,
+            values: vec![Some(value.to_owned()), None],
+        };
+        edit_record(
+            front,
+            kind,
+            &edit,
+            Some((&directory, "roots/secrets/las-cartas.md")),
+        )
+    }
+
+    /// roots-cosmetic-edges: a value that names an existing file of the work is written as an OKF link and reads back to that file.
+    #[test]
+    fn a_reference_to_an_existing_file_is_written_encoded_and_reads_back() -> Result<(), EngineError>
+    {
+        let next = saved_cell("/roots/characters/Ñandú Vance.md")?;
+        assert!(
+            next.contains("/roots/characters/%C3%91and%C3%BA%20Vance.md"),
+            "{next}"
+        );
+        assert_eq!(
+            reference_path(
+                "roots/secrets/las-cartas.md",
+                "/roots/characters/%C3%91and%C3%BA%20Vance.md"
+            ),
+            Some(PathBuf::from("roots/characters/Ñandú Vance.md"))
+        );
+        Ok(())
+    }
+
+    /// Her own words in a reference cell are kept exactly as typed, accents, spaces and line breaks included.
+    #[test]
+    fn a_typed_name_in_a_reference_cell_is_saved_exactly() -> Result<(), EngineError> {
+        for typed in ["Ñandú Vance", "Ñandú\nVance", "100% (casi)"] {
+            let next = saved_cell(typed)?;
+            let header =
+                RootHeader::read(&next).ok_or_else(|| EngineError::Invalid(next.clone()))?;
+            let cells = header.records(
+                "x-vivarium-known-by",
+                &["who".to_owned(), "since".to_owned()],
+            );
+            assert_eq!(
+                cells.first().and_then(|row| row.first().copied().flatten()),
+                Some(typed),
+                "{next}"
+            );
+            assert!(!next.contains("%C3") && !next.contains("%0A"), "{next}");
+        }
+        Ok(())
+    }
+
     #[test]
     fn the_authors_own_fields_follow_the_kits_and_each_value_is_edited_in_its_place()
     -> Result<(), EngineError> {
@@ -1203,6 +1352,7 @@ mod tests {
             "only what the archive keeps"
         );
         let edit = RootEdits {
+            confirm: None,
             blocks: None,
             fields: Vec::new(),
             records: vec![RootRecordEdit {

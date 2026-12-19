@@ -74,7 +74,6 @@ pub use dictation::{
     DictationEvent, DictationFailure, DictationModel, DownloadEnd, ModelFile, ModelManifest,
     Opened, Transport, delete_model, download_model, model_files, model_status, verify_model,
 };
-pub use engine::LinkAt;
 pub use engine::UnknownNameCard;
 pub use engine::{
     CreatedTree, DraftAction, DraftCursor, DraftState, DraftUpdate, DraftVersion, Engine,
@@ -89,6 +88,7 @@ pub use engine::{
     OutlineReference, OutlineRow, OutlineSection, OutlineStructure, PartCoverReceipt,
     PartCoverView,
 };
+pub use engine::{LinkAt, LinkRepairText};
 pub use error::EngineError;
 pub use functions::{
     ArcFunction, CellState, CharacterFunction, FunctionCell, FunctionPart, FunctionWarning,

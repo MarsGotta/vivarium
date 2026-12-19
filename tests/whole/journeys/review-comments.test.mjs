@@ -198,3 +198,23 @@ journey('comments-8 · review shows its working controls and keeps disconnected 
     }
   });
 });
+
+journey('comments-edges · undoing the acceptance of a whole-paragraph proposal keeps the comment of the paragraph next to it', async (space) => {
+  const original = bytes(space, PART_2);
+  const body = prose(space);
+  const whole = '—No hace falta que te quedes —dijo Nora.';
+  const neighbour = '—Me quedo.';
+  const first = reviewComment(body, whole, { proposal: '—No hace falta que te quedes —repitió Nora.', label: 'voz' });
+  const second = reviewComment(body, neighbour, { proposal: '—Me quedo, sí.', rationale: 'Otra cosa.', label: 'norma' });
+  seedComments(space, [first, second]);
+  await visit(space, async (browser) => {
+    await card(browser);
+    assert.deepEqual(await commentHighlights(browser), [whole, neighbour]);
+    await click(browser, 'Aceptar');
+    await until(() => bytes(space, PART_2), (saved) => !saved.equals(original), 'the accepted replacement');
+    assert.deepEqual(await commentHighlights(browser), [neighbour], 'the comment next to the replaced paragraph is still marked');
+    await page(browser, 'shortcut', 'z');
+    await until(() => bytes(space, PART_2), (saved) => saved.equals(original), 'one undo restoring the original bytes');
+    assert.ok((await commentHighlights(browser)).includes(neighbour), 'undoing the acceptance detached the comment next to it');
+  });
+});

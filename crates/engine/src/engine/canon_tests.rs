@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 
 use serde_json::{Value, json};
 
@@ -10,7 +11,7 @@ use super::lock;
 use super::tool_server_tests::{Run, Test, WORK, started, text};
 use crate::CanonSearchQuery;
 use crate::canon::{self, Proposal};
-use crate::store::Directory;
+use crate::store::{Directory, Moment};
 
 const TRANSCRIPT: &str = "<html><head><title>Noche de las luces</title></head><body>\
 <h1>Episodio 1</h1><p>NORA: Te dejé la llave.</p><p>IRIS &rarr; NORA: ¿Qué llave?</p>\
@@ -378,5 +379,182 @@ fn canon_6_the_tools_refuse_a_document_that_is_not_in_the_canon_folder() -> Test
         let found = text(&search);
         assert!(!found.contains("secret"), "search {bad}");
     }
+    Ok(())
+}
+
+// ── canon-in-versions ────────────────────────────────────────────────────────────────────────────
+
+/// A run on a space that keeps versions, with its work open.
+fn versioned() -> Result<Run, Box<dyn std::error::Error>> {
+    let run = started()?;
+    git(run.space.path(), &["init", "-q", "-b", "main"])?;
+    run.open_work()?;
+    Ok(run)
+}
+
+fn git(space: &Path, args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
+    let out = Command::new("git")
+        .current_dir(space)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .args(args)
+        .output()?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).into_owned().into());
+    }
+    Ok(String::from_utf8(out.stdout)?)
+}
+
+/// Every file of the space outside `.git`, with its bytes.
+fn files_of(
+    folder: &Path,
+    found: &mut Vec<(std::path::PathBuf, Vec<u8>)>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.file_name().is_some_and(|name| name == ".git") {
+            continue;
+        }
+        if path.is_dir() {
+            files_of(&path, found)?;
+        } else {
+            found.push((path.clone(), fs::read(&path)?));
+        }
+    }
+    found.sort();
+    Ok(())
+}
+
+#[test]
+fn canon_in_versions_a_document_and_its_original_go_into_the_next_version() -> Test {
+    let run = versioned()?;
+    let id = imported(&run)?;
+    propose_two(&run, &id)?;
+
+    assert!(run.engine.version(Moment::Now).is_recorded());
+
+    let tree = git(run.space.path(), &["ls-tree", "-r", "--name-only", "HEAD"])?;
+    let held: Vec<&str> = tree.lines().collect();
+    assert!(
+        held.contains(&"tidewater/canon/noche-de-las-luces.md"),
+        "{tree}"
+    );
+    assert!(
+        held.contains(&"tidewater/canon/originals/noche-de-las-luces.html"),
+        "{tree}"
+    );
+    assert!(
+        !tree.contains(".vivarium/canon"),
+        "what the AI proposed is in a version: {tree}"
+    );
+    let listed = run.engine.canon_versions(WORK, &id)?;
+    assert_eq!(listed.versions.len(), 1);
+    assert!(listed.versions[0].automatic);
+    Ok(())
+}
+
+#[test]
+fn canon_in_versions_a_confirmed_line_is_versioned_and_the_document_can_be_restored() -> Test {
+    let run = versioned()?;
+    let Versioned {
+        id,
+        imported: imported_bytes,
+        confirmed,
+        first,
+    } = imported_and_confirmed(&run)?;
+    let before = all_files(run.space.path())?;
+
+    let view = run.engine.restore_canon_version(WORK, &id, &first)?;
+
+    assert_eq!(fs::read(canon_file(&run, &id))?, imported_bytes);
+    assert_eq!(view.lines[2].speaker, None);
+    let changed = changed_since(&before, run.space.path())?;
+    assert_eq!(
+        changed,
+        [canon_file(&run, &id)],
+        "only the document changed"
+    );
+    let listed = run.engine.canon_versions(WORK, &id)?;
+    assert_eq!(listed.versions.len(), 3, "the restoring is a version");
+    let kept = git(
+        run.space.path(),
+        &["show", &format!("HEAD^:{WORK}/canon/{id}")],
+    )?;
+    assert_eq!(kept.as_bytes(), confirmed, "what it held is kept");
+    Ok(())
+}
+
+/// A canon document in two versions: as it was imported, and with one line confirmed.
+struct Versioned {
+    id: String,
+    imported: Vec<u8>,
+    confirmed: Vec<u8>,
+    /// The version that holds it as it was imported.
+    first: String,
+}
+
+fn imported_and_confirmed(run: &Run) -> Result<Versioned, Box<dyn std::error::Error>> {
+    let id = imported(run)?;
+    assert!(run.engine.version(Moment::Now).is_recorded());
+    let imported = fs::read(canon_file(run, &id))?;
+    run.engine
+        .confirm_canon_line(WORK, &id, "l0003", Some("Narradora"), None)?;
+    let confirmed = fs::read(canon_file(run, &id))?;
+    assert!(run.engine.version(Moment::Now).is_recorded());
+    let listed = run.engine.canon_versions(WORK, &id)?;
+    assert_eq!(listed.versions.len(), 2, "the confirmation is a version");
+    let first = listed.versions[1].id.clone();
+    Ok(Versioned {
+        id,
+        imported,
+        confirmed,
+        first,
+    })
+}
+
+type Files = Vec<(std::path::PathBuf, Vec<u8>)>;
+
+/// Every file of the space outside `.git`, with its bytes.
+fn all_files(space: &Path) -> Result<Files, Box<dyn std::error::Error>> {
+    let mut found = Vec::new();
+    files_of(space, &mut found)?;
+    Ok(found)
+}
+
+/// The files of the space that are not as they were.
+fn changed_since(
+    before: &Files,
+    space: &Path,
+) -> Result<Vec<std::path::PathBuf>, Box<dyn std::error::Error>> {
+    Ok(all_files(space)?
+        .into_iter()
+        .filter(|file| !before.contains(file))
+        .map(|(path, _)| path)
+        .collect())
+}
+
+#[test]
+fn canon_in_versions_a_restore_refuses_what_is_not_a_document_of_the_canon() -> Test {
+    let run = versioned()?;
+    let id = imported(&run)?;
+    assert!(run.engine.version(Moment::Now).is_recorded());
+    let version = run.engine.canon_versions(WORK, &id)?.versions[0].id.clone();
+    for document in [
+        "../index.md",
+        "originals/noche-de-las-luces.html",
+        "nada.md",
+    ] {
+        assert!(
+            run.engine
+                .restore_canon_version(WORK, document, &version)
+                .is_err(),
+            "{document}"
+        );
+    }
+    assert!(
+        run.engine
+            .restore_canon_version(WORK, &id, "0123456789abcdef0123456789abcdef01234567")
+            .is_err()
+    );
     Ok(())
 }

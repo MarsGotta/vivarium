@@ -1,6 +1,7 @@
 // The one typed client of the engine: the only place that calls `invoke` or listens to an engine event.
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import type {
   MapEdgeDetail,
   PreferenceEdit,
@@ -23,6 +24,7 @@ import type {
   RetiredFinding,
   RetiredPlace,
   LinkFile,
+  LinkRepairText,
   PlaceKind,
   VoiceSkillReceipt,
   SceneSuggestions,
@@ -341,6 +343,10 @@ export const client = {
   startChat: (workId: string, request: ChatRequest) => call<string>('start_chat', { workId, request }),
   stopChat: (workId: string, conversationId: string) => call<void>('stop_chat', { workId, conversationId }),
   closeChat: (workId: string, conversationId: string) => call<void>('close_chat', { workId, conversationId }),
+  deleteConversation: (workId: string, conversationId: string) =>
+    call<void>('delete_conversation', { workId, conversationId }),
+  restoreConversation: (workId: string, conversationId: string) =>
+    call<void>('restore_conversation', { workId, conversationId }),
   undoProposal: (workId: string, scope: UndoScope, proposalId: string) =>
     call<void>('undo_proposal', { workId, scope, proposalId }),
   decideChat: (workId: string, conversationId: string, proposalId: string, action: ChatAction) =>
@@ -401,6 +407,9 @@ export const client = {
     call<void>('change_link', { workId, owner: link.owner, to: link.to, label: link.label, newTo: change.to, newLabel: change.label }),
   removeLink: (workId: string, link: { readonly owner: string; readonly to: string; readonly label: string }) =>
     call<void>('remove_link', { workId, owner: link.owner, to: link.to, label: link.label }),
+  // The links of a root that lead to a missing file, pointed at another root: `apply` false only says what would be written.
+  repairLink: (workId: string, link: { readonly owner: string; readonly broken: string; readonly newRoot: string }, apply: boolean) =>
+    call<LinkRepairText[]>('repair_link', { workId, owner: link.owner, broken: link.broken, newRoot: link.newRoot, apply }),
   // The map stops drawing a link in a root's text; the text keeps it.
   hideTextLink: (workId: string, owner: string, to: string) => call<void>('hide_text_link', { workId, owner, to }),
   dismissSuggestion: (workId: string, owner: string, to: string) => call<void>('dismiss_suggestion', { workId, owner, to }),
@@ -424,6 +433,13 @@ export const client = {
   dismissCanonProposal: (workId: string, document: string, line: string) =>
     call<CanonDocumentView>('dismiss_canon_proposal', { workId, document, line }),
   attributeCanon: (workId: string, document: string) => call<ReviewStage>('attribute_canon', { workId, document }),
+  // Canon documents are in versions like the rest of the work: listed, and put back over what the file holds.
+  canonVersions: (workId: string, document: string) => call<VersionList>('canon_versions', { workId, document }),
+  /** The exact text a version holds of a canon document: read before it is restored. */
+  canonVersionText: (workId: string, document: string, versionId: string) =>
+    call<string>('canon_version_text', { workId, document, versionId }),
+  restoreCanonVersion: (workId: string, document: string, versionId: string) =>
+    call<CanonDocumentView>('restore_canon_version', { workId, document, versionId }),
   listRoots: (workId: string) => call<RootCatalogue>('list_roots', { workId }),
   openRoot: (workId: string, rootId: string) => call<RootView>('open_root', { workId, rootId }),
   branchMentions: (workId: string, branchId: string, paragraphs: readonly MentionParagraph[]) =>
@@ -620,6 +636,13 @@ export const client = {
     listen<PrepareTeamAnswer>('prepare-team-answer', (event) => handler(event.payload)),
   /** Brings the main window to the front. */
   showMainWindow: () => call<void>('show_main_window'),
+  /** Calls `handler` with whether this window is in full screen now, and again after each change of its size. Returns how to stop. */
+  onFullScreen: (handler: (full: boolean) => void): Promise<() => void> => {
+    const window = getCurrentWindow();
+    const tell = (): void => void window.isFullscreen().then(handler, () => undefined);
+    tell();
+    return window.onResized(tell);
+  },
   // Who tells the branch, and the front matter's point of view: a character root, or none.
   branchPointOfView: (workId: string, branchId: string) => call<PointOfView>('branch_point_of_view', { workId, branchId }),
   setBranchPointOfView: (workId: string, branchId: string, root: string | null, base: string) =>

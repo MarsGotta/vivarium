@@ -12,7 +12,7 @@ import { DUPLICATE, MALFORMED, TONE, metricsFixture, openHealth as openPopover }
 import { PART_2 } from '../support/paths.mjs';
 import { installCodex } from '../support/settings.mjs';
 import { git, removeSpace, snapshot, snapshotDiff, splitBranch, text } from '../support/space.mjs';
-import { backToEditor, chooseFromSpaceMenu, eventually, openView, page } from '../support/ui.mjs';
+import { backToEditor, chooseFromSpaceMenu, eventually, openView, page, pageOnce } from '../support/ui.mjs';
 
 const health = (browser) => browser.execute(() => document.querySelector('vv-health-settings')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
 /** Brings a button of the health into view: the one list of the tasks (P15) comes first, so the author scrolls down to it. */
@@ -22,7 +22,7 @@ const reveal = (browser, label) => browser.execute((text) => [...document.queryS
  *  trees were still being read. */
 const press = (browser, label) => eventually(async () => {
   await reveal(browser, label);
-  return page(browser, 'click', label).then(() => true, () => false);
+  return pageOnce(browser, 'click', label).then(() => true, () => false);
 }, Boolean, { message: `«${label}» pressed` });
 const barHealth = (browser) => browser.execute(() => document.querySelector('footer button[aria-expanded]')?.textContent.trim() ?? '');
 

@@ -7,14 +7,16 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use vivarium_core::{CommentProse, Document, markdown_prose, split};
 
-use super::{ChatAnchor, Scope, documents, run::ProseProposal};
+use super::{ChatAnchor, Scope, decision, documents, run::ProseProposal};
 use crate::ai::Vivarium;
+use crate::ai::close::DecisionProposal;
 use crate::ai::tools::{answer, empty_schema, parse, read_tool, refused, schema};
 use crate::{roots, store};
 
 const READ_OUTLINE: &str = "read_outline";
 const PROPOSE_DOCUMENT: &str = "propose_document";
 const PROPOSE_PROSE: &str = "propose_prose";
+const PROPOSE_DECISION: &str = "propose_decision";
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -31,7 +33,7 @@ pub(in crate::ai) fn outline_tool() -> Tool {
     read_tool(READ_OUTLINE, "Reads the work's Outline.", empty_schema())
 }
 
-pub(in crate::ai) fn definitions() -> Option<[Tool; 3]> {
+pub(in crate::ai) fn definitions() -> Option<[Tool; 4]> {
     Some([
         outline_tool(),
         Tool::new(
@@ -43,6 +45,11 @@ pub(in crate::ai) fn definitions() -> Option<[Tool; 3]> {
             PROPOSE_PROSE,
             "Offer an exact replacement on the active branch, only if the author requests a prose fix. With a selection, the change must fall inside the quote.",
             schema::<ProseArgs>()?,
+        ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
+        Tool::new(
+            PROPOSE_DECISION,
+            "Offer a card to record a plot decision the author has just taken while talking the story through: what holds from now on, the version it replaced and the phrases that told that version. The card shows the whole entry and waits for the author; nothing is recorded unless she accepts it. Only for something she decided, never for a detail, and never one read_decisions lists as decided or refused.",
+            schema::<DecisionProposal>()?,
         ).with_annotations(ToolAnnotations::new().read_only(false).destructive(false)),
     ])
 }
@@ -69,6 +76,7 @@ pub(in crate::ai) fn call(server: &Vivarium, name: &str, arguments: JsonObject) 
             }
         }
         PROPOSE_DOCUMENT => propose_document(server, work, &scope, arguments),
+        PROPOSE_DECISION => propose_decision(server, work, &scope, arguments),
         PROPOSE_PROSE => {
             let result = propose_prose(work, &scope, arguments);
             if result.is_error == Some(true) {
@@ -93,6 +101,35 @@ fn propose_document(
         Ok(proposal) => {
             scope.stage_document(proposal);
             answer("proposal staged for the author")
+        }
+        Err(error) => refused(error.to_string()),
+    }
+}
+
+fn propose_decision(
+    server: &Vivarium,
+    work: &store::Directory,
+    scope: &Scope,
+    arguments: JsonObject,
+) -> CallToolResult {
+    let Ok(input) = parse::<DecisionProposal>(arguments) else {
+        return refused(
+            "propose_decision takes a title, what holds now, what it replaced and its retired phrases",
+        );
+    };
+    let config = crate::kit::decisions(&server.kit);
+    let day = (server.now)();
+    // A decision waits once, whichever conversation offered it.
+    let staged = decision::waiting(work, scope.staged_documents());
+    match decision::card(
+        work,
+        (config.as_ref(), &scope.root_types),
+        &input,
+        (&day, &staged),
+    ) {
+        Ok(card) => {
+            scope.stage_document(card);
+            answer("decision staged for the author: nothing is recorded unless she accepts it")
         }
         Err(error) => refused(error.to_string()),
     }

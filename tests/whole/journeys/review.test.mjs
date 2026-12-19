@@ -8,7 +8,7 @@ import { ACCOUNT, BRANCH, fakeClaude, goToReview, INCOMING_ROOT, MENTIONED_ROOT,
 import { commentHighlights, LEAVES, makeReviewSpace, openComments } from '../support/review-comments.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { removeSpace, snapshot, text } from '../support/space.mjs';
-import { eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { eventually, page, selectWordSteady, waitForLibrary } from '../support/ui.mjs';
 import { openConnectionsScreen } from '../support/settings.mjs';
 
 async function withReview(options, run) {
@@ -112,6 +112,12 @@ test('review-4 to review-6 · a hostile work stays inert and comments arrive bef
   for (const name of ['hook-ran', 'mcp-ran']) assert.ok(!existsSync(path.join(work, name)));
   const after = files(space);
   delete after[LEAVES];
+  // The review leaves its entry in the agent's journal, as a chat turn does (agent-journal-other-tasks, decided with the
+  // agent layer's records): the engine's own record, beside the comments it left.
+  const journal = Object.keys(after).filter((name) => name.startsWith('tidewater/.vivarium/agent/journal/'));
+  assert.equal(journal.length, 1);
+  assert.match(text(space, journal[0]), /· review\n\n- Work: tidewater\n/);
+  delete after[journal[0]];
   assert.deepEqual(after, before);
 }));
 
@@ -213,7 +219,7 @@ function writeReviewRoots(space) {
 test('review-4b · selection reads and comment receipts keep adjacent prose private', () => withReview({ review: 'selection' }, async (browser, space) => {
   writeReviewRoots(space);
   await openComments(browser);
-  assert.equal(await page(browser, 'selectWord', 0, QUOTE), true);
+  assert.equal(await selectWordSteady(browser, 0, QUOTE), true);
   await goToReview(browser);
   await waitForText(browser, 'Revisar la selección', 'dialog');
   await page(browser, 'click', 'Revisar', 'dialog');
@@ -223,7 +229,7 @@ test('review-4b · selection reads and comment receipts keep adjacent prose priv
 
 test('review-4b · a proposal outside the selected passage is refused', () => withReview({ review: 'selection-outside' }, async (browser, space) => {
   await openComments(browser);
-  assert.equal(await page(browser, 'selectWord', 0, QUOTE), true);
+  assert.equal(await selectWordSteady(browser, 0, QUOTE), true);
   await startReview(browser);
   await waitForText(browser, 'Reintentar', 'panel');
   assert.deepEqual(JSON.parse(text(space, LEAVES)).comments.map(({ quote }) => quote), [QUOTE]);

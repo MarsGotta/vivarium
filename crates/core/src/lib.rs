@@ -34,6 +34,7 @@ mod notebook;
 mod numbering;
 mod numerals;
 mod offsets;
+mod okf_path;
 mod outline;
 mod outline_people;
 mod outputs;
@@ -105,7 +106,7 @@ pub use legacy::{
     BranchSpec, LegacyPart, RootSpec, after_heading, branch_file, document_file, heading,
     index_file, numbered, read_part, relative, root_file, slug, work_title,
 };
-pub use markdown_context::{markdown_links, markdown_prose};
+pub use markdown_context::{LinkRepairs, markdown_links, markdown_prose};
 pub use media::{
     MAX_MEDIA_BYTES, MediaKind, MediaLine, Refusal as MediaRefusal, assets_folder, check_import,
     is_showable, media_kind, media_line, media_stand_in, mime_type, names_a_media_file,
@@ -119,10 +120,12 @@ pub use norm::{Piece, Slip, SlipKind, check};
 pub use notebook::{with_list, with_text as with_entry_text};
 pub use numbering::{NumberingInput, numbers};
 pub use offsets::TextOffsets;
+pub use okf_path::okf_path;
 pub use outline::{OutlineLink, OutlineNode, outline_links, plan_excerpt, word_count};
 pub use outline_people::{PersonLink, person_links};
 pub use outputs::{
-    CoverImage, OutputBlock, html_output, html_output_with_cover, pdf_output, pdf_output_with_cover,
+    CoverImage, OutputBlock, held_as_is_by_pdf, html_output, html_output_with_cover, pdf_output,
+    pdf_output_with_cover,
 };
 pub use planned::{PLANNED, is_iso_date, with_planned};
 pub use practice::{

@@ -21,6 +21,15 @@ pub struct LinkAt<'a> {
     pub label: &'a str,
 }
 
+/// A destination of a link as the root writes it, before and after it is repaired.
+#[derive(Debug, Clone, serde::Serialize, ts_rs::TS)]
+pub struct LinkRepairText {
+    /// As it is written now.
+    pub before: String,
+    /// As it would be written, or is now that it was repaired.
+    pub after: String,
+}
+
 impl Engine {
     /// Draws a labelled link from one root to another, keeping it in the root it starts from.
     ///
@@ -62,6 +71,39 @@ impl Engine {
                 &change,
             )
         })
+    }
+
+    /// Points the links of a root that lead to a file that is not there at another root of the work. With `apply` false it only says what
+    /// would be written, exactly as the file would hold it; with it true the root is rewritten through the store.
+    ///
+    /// # Errors
+    /// If the new root is not one of the work, the root has no such link the author can edit, or the file cannot be edited safely.
+    pub fn repair_link(
+        &self,
+        work_id: &str,
+        owner: &str,
+        broken: &str,
+        new_root: &str,
+        apply: bool,
+    ) -> Result<Vec<LinkRepairText>, EngineError> {
+        let mut made = Vec::new();
+        let write = |store: &mut Store, work: &Path, types: &[RootType]| {
+            made = roots::repair_link(store, work, types, (owner, broken, new_root), apply)?;
+            Ok(())
+        };
+        if apply {
+            self.write_links(work_id, owner, write)?;
+        } else {
+            let mut state = lock(&self.state);
+            let work = state.work(work_id)?;
+            let _files = store::review::lock(&work)?;
+            let mut write = write;
+            write(&mut state.store, &work, self.root_types_for(&work))?;
+        }
+        Ok(made
+            .into_iter()
+            .map(|(before, after)| LinkRepairText { before, after })
+            .collect())
     }
 
     /// Takes a labelled link out of the root that starts it.

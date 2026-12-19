@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, linkedSignal, resource, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, linkedSignal, resource, signal, untracked } from '@angular/core';
 import type { BranchView, ChatAction, Model, ChatProposal, ChatRequest, ChatTurn, ChatUpdate, CommentCard, CommentRange, Conversation } from '../engine/bindings';
 import { es, fill } from '../copy/es';
 import { tidyQuote } from '../rules/quote';
@@ -54,10 +54,17 @@ export class ChatStore {
     this.served();
     return new Map();
   });
+  /** The conversations she deleted in this session: they leave the list at once. */
+  private readonly removed = linkedSignal<ReadonlySet<string>>(() => {
+    this.served();
+    return new Set();
+  });
   readonly rows = computed(() => {
     const rows = new Map((this.read.hasValue() ? this.read.value() : []).map((row) => [row.id, row]));
     for (const [id, row] of this.updates()) rows.set(id, row);
-    return [...rows.values()].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id));
+    const gone = this.removed();
+    return [...rows.values()].filter((row) => !gone.has(row.id))
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id));
   });
   readonly selectedId = computed(() => this.selected() === undefined ? this.rows()[0]?.id ?? null : this.selected() ?? null);
   readonly current = computed(() => this.rows().find((row) => row.id === this.selectedId()) ?? null);
@@ -113,11 +120,17 @@ export class ChatStore {
   readonly loadFailed = computed(() => this.read.error() !== undefined);
   readonly loading = computed(() => !this.served() || this.read.isLoading());
   readonly available = computed(() => this.modelConnected() || Boolean(this.rows().length));
-  readonly issue = signal<'send' | 'decision' | 'changed' | 'undo' | null>(null);
+  readonly issue = signal<'send' | 'decision' | 'changed' | 'undo' | 'delete' | 'deleteRunning' | 'restore' | 'recorded' | null>(null);
+  /** «Conversación eliminada»: the notice with «Deshacer» that stays a few seconds after a deletion, for its work only. */
+  readonly deleted = linkedSignal<{ id: string; title: string; open: boolean } | null>(() => {
+    this.served();
+    return null;
+  });
+  private deletedTimer: ReturnType<typeof setTimeout> | undefined;
   /** The proposals accepted in this session that can still be taken back. */
   readonly undoable = signal<ReadonlySet<string>>(new Set());
   /** «Propuesta aplicada en …»: the notice that stays a few seconds after an acceptance. */
-  readonly applied = signal<{ id: string; name: string } | null>(null);
+  readonly applied = signal<{ id: string; name: string; conversationId: string | null } | null>(null);
   private appliedTimer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the author writes with no AI connected and no question under way: a state like any other, not a fault. */
   readonly noAi = computed(() => !this.modelConnected() && !this.running() && this.connection.state() !== 'checking');
@@ -128,6 +141,13 @@ export class ChatStore {
     source: () => this.turn()?.id,
     computation: () => false,
   });
+
+  constructor() {
+    // «Aún está respondiendo» holds only while the reply goes on.
+    effect(() => {
+      if (!this.running() && untracked(this.issue) === 'deleteRunning') this.issue.set(null);
+    });
+  }
 
   private receive({ workId, conversation }: ChatUpdate): void {
     if (this.served()?.id === workId) this.remember(conversation);
@@ -319,26 +339,88 @@ export class ChatStore {
       else if (action.kind === 'accept') this.announce(proposal);
       return recorded;
     } catch (error) {
-      await this.handleDocumentError(error, work.id, id);
+      await this.handleDocumentError(error, work.id, id, proposal);
       return false;
     } finally {
       this.busy.set(false);
     }
   }
 
+  /**
+   * «Eliminar conversación»: it leaves the list at once and, if it was open, the new conversation shows. The engine
+   * ends its process and keeps it in the versions; «Deshacer» brings it back for a few seconds. A conversation that
+   * is still answering is not deleted.
+   */
+  async deleteConversation(id: string): Promise<void> {
+    const work = this.served();
+    const row = this.rows().find((one) => one.id === id);
+    if (!work || !row || this.busy()) return;
+    if (row.turns.at(-1)?.stage === 'thinking') {
+      this.issue.set('deleteRunning');
+      return;
+    }
+    this.issue.set(null);
+    const open = this.leave(id);
+    try {
+      await this.engine.deleteConversation(work.id, id);
+      // Its cards that waited went with it, also those an open root showed.
+      this.work.roots.proposals.reload();
+      clearTimeout(this.deletedTimer);
+      this.deleted.set({ id, title: row.title, open });
+      this.deletedTimer = setTimeout(() => this.deleted.set(null), 6000);
+    } catch {
+      this.removed.update((ids) => new Set([...ids].filter((one) => one !== id)));
+      if (open) this.selected.set(id);
+      this.issue.set('delete');
+    }
+  }
+
+  /**
+   * The conversation leaves the list and, when it was open, the new conversation shows. An acceptance of it cannot be
+   * taken back once it is gone, so its offer goes with it. Whether it was the open one.
+   */
+  private leave(id: string): boolean {
+    const open = this.selectedId() === id;
+    this.removed.update((ids) => new Set(ids).add(id));
+    if (open) this.selected.set(null);
+    if (this.applied()?.conversationId === id) this.applied.set(null);
+    return open;
+  }
+
+  /** «Deshacer» on the notice: the conversation deleted last comes back, as it was. */
+  async restoreDeleted(): Promise<void> {
+    const work = this.served();
+    const gone = this.deleted();
+    if (!work || !gone) return;
+    clearTimeout(this.deletedTimer);
+    this.deleted.set(null);
+    try {
+      await this.engine.restoreConversation(work.id, gone.id);
+      this.removed.update((ids) => new Set([...ids].filter((one) => one !== gone.id)));
+      // It comes back as it was: open again, when it was the open one, and its waiting cards with it.
+      if (gone.open && this.selected() === null) this.selected.set(gone.id);
+      this.read.reload();
+      this.work.roots.proposals.reload();
+    } catch {
+      this.issue.set('restore');
+    }
+  }
+
   private announce(proposal: ChatProposal): void {
+    // A decision makes an entry of its own: it is taken back from the notebook, not from here.
+    if (proposal.kind === 'decision') return;
     this.undoable.update((ids) => new Set(ids).add(proposal.id));
-    this.applied.set({ id: proposal.id, name: proposal.label });
+    this.applied.set({ id: proposal.id, name: proposal.label, conversationId: this.selectedId() });
     clearTimeout(this.appliedTimer);
     this.appliedTimer = setTimeout(() => this.applied.set(null), 6000);
   }
 
   /** «Deshacer»: puts the file back as it was before the acceptance, if it still holds what the acceptance wrote. */
-  async undo(id: string): Promise<boolean> {
+  async undo(id: string, conversationId = this.selectedId()): Promise<boolean> {
     const work = this.served();
-    const conversationId = this.selectedId();
     if (!work || !conversationId || this.blocked()) return false;
-    const target = this.current()?.turns.flatMap((turn) => turn.proposals).find((card) => card.id === id)?.target ?? null;
+    const target = this.rows().find((row) => row.id === conversationId)?.turns.flatMap((turn) => turn.proposals)
+      .find((card) => card.id === id)?.target ?? null;
     this.issue.set(null);
     this.applied.set(null);
     this.busy.set(true);
@@ -361,10 +443,12 @@ export class ChatStore {
     this.comments.tab.set('versiones');
   }
 
-  private async handleDocumentError(error: unknown, workId: string, id: string): Promise<void> {
+  private async handleDocumentError(error: unknown, workId: string, id: string, proposal: ChatProposal): Promise<void> {
     const changed = error instanceof EngineError && error.code === 'externalEditConflict';
     if (changed) await this.refreshConversation(workId, id);
-    this.issue.set(changed ? 'changed' : 'decision');
+    // The engine refuses a plot decision the notebook already holds: that is said as it is.
+    const recorded = proposal.kind === 'decision' && error instanceof EngineError && error.code === 'invalid';
+    this.issue.set(changed ? 'changed' : recorded ? 'recorded' : 'decision');
   }
 
   private decisionRecorded(id: string): boolean {

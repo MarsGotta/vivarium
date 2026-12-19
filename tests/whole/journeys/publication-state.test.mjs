@@ -14,7 +14,7 @@ import {
 import { dismissCycleClose, openDialogFromTitleBar, pressConfirm } from '../support/publish.mjs';
 import { bytes, removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { closeWork, eventually, openBranch, page, waitForLibrary, openView } from '../support/ui.mjs';
+import { closeWork, eventually, openBranch, page, waitForLibrary, openView, pageOnce } from '../support/ui.mjs';
 
 const ENV = { VIVARIUM_DEBUG_NOW: NOW };
 
@@ -184,7 +184,7 @@ test('calendar-1 and calendar-2 · each part is on its day in its state, and cho
   assert.match(placed['2026-12-05'][0], /Publicada$/);
   assert.match(placed['2026-12-19'][0], /Programada$/);
   assert.equal(snapshotDiff(before, snapshot(space)), '', 'looking at the calendar writes nothing');
-  await page(browser, 'click', 'Abrir Capítulo 5 · Parte (II)', 'editor').catch(async () => {
+  await pageOnce(browser, 'click', 'Abrir Capítulo 5 · Parte (II)', 'editor').catch(async () => {
     const [label] = placed['2026-12-19'][0].split(' Programada');
     await page(browser, 'click', `Abrir ${label}`, 'editor');
   });

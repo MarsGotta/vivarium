@@ -4,6 +4,7 @@ use std::{
     fs::File,
     io,
     os::fd::AsFd,
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
 
@@ -11,7 +12,9 @@ use rustix::fs::{AtFlags, unlinkat};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use super::{Directory, SavedFile, Store, WriteError, create_new, hash, write_stamped};
+use super::{
+    Directory, SavedFile, Store, WriteError, create_new, discard_written, hash, write_stamped,
+};
 
 pub(super) const SPACE_SETTINGS: &str = ".vivarium/space.json";
 
@@ -89,9 +92,33 @@ impl Sidecar {
             }
             None => create_new(parent.as_fd(), name, &bytes)?,
         }
+        if !self.in_place(&parent) {
+            // The folder went elsewhere (into another work) while the bytes were written into it:
+            // they are taken back there, and nothing is saved here.
+            self.undo(&parent, name, &bytes);
+            return Err(WriteError::Changed);
+        }
         store.remember_write(SavedFile::new(&path, bytes.clone()), proof);
         self.bytes = Some(bytes);
         Ok(())
+    }
+
+    /// Whether the folder the record was written in is still the one its path names in this work.
+    fn in_place(&self, parent: &File) -> bool {
+        let named = self.work.parent_of(&self.relative, false);
+        self.work.is_current()
+            && named
+                .and_then(|named| Ok((named.metadata()?, parent.metadata()?)))
+                .is_ok_and(|(named, held)| (named.dev(), named.ino()) == (held.dev(), held.ino()))
+    }
+
+    /// Puts back what the record held in a folder that left the work while it was written, only over
+    /// the bytes this save wrote.
+    fn undo(&self, parent: &File, name: &Path, written: &[u8]) {
+        let _ = match &self.bytes {
+            Some(old) => write_stamped(parent.as_fd(), name, old, &hash(written)).map(|_| ()),
+            None => discard_written(parent.as_fd(), name, &hash(written)),
+        };
     }
 
     fn destination(&self, create: bool) -> io::Result<(File, &Path)> {
@@ -187,6 +214,36 @@ mod tests {
             assert!(file.save(&mut store, &vec![1]).is_err());
         }
         check_sidecars(outside.path(), &moved, name)?;
+        Ok(())
+    }
+
+    /// tools-edges: a folder of comments moved into a sibling work while a record is written in it
+    /// keeps what it held there, and the save is refused.
+    #[test]
+    fn a_folder_of_comments_moved_into_another_work_mid_save_keeps_its_bytes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let space = tempfile::tempdir()?;
+        let ours = space.path().join("ours");
+        let theirs = space.path().join("theirs/.vivarium");
+        fs::create_dir_all(&theirs)?;
+        let folder = ours.join(".vivarium/leaves");
+        fs::create_dir_all(folder.join("branches"))?;
+        fs::write(folder.join("branches/part-2.md.json"), b"[]\n")?;
+        let work = Directory::open(&ours)?;
+        let mut leaves = leaves(&work, &ours.join("branches/part-2.md"))?;
+        let (from, to) = (folder.clone(), theirs.join("leaves"));
+        super::super::on_aside_read(Some(Box::new(move |_: &Path| {
+            let _ = fs::rename(&from, &to);
+        })));
+
+        let saved = leaves.save(&mut Store::default(), &vec![1]);
+
+        super::super::on_aside_read(None);
+        assert!(saved.is_err(), "the save says it was made");
+        assert_eq!(
+            fs::read(theirs.join("leaves/branches/part-2.md.json"))?,
+            b"[]\n"
+        );
         Ok(())
     }
 

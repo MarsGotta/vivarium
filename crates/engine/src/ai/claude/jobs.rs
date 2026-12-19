@@ -144,6 +144,16 @@ impl Jobs {
         self.claude.sessions.close(work, conversation);
     }
 
+    /// What the engine does when a conversation's process ends because nobody wrote in it.
+    pub(crate) fn when_chat_idle(&self, then: super::live::IdleEnd) {
+        self.claude.sessions.when_idle(then);
+    }
+
+    /// The conversations, as work and conversation, whose live process is there.
+    pub(crate) fn live_chats(&self) -> Vec<(String, String)> {
+        self.claude.sessions.live()
+    }
+
     /// Ends every live process that is not of this work, or every one when there is no work.
     pub(crate) fn close_chats_except(&self, work: Option<&str>) {
         match work {

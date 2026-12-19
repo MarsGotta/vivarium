@@ -135,10 +135,10 @@ pub(crate) fn move_to_group(
     let moved = rebase(work, &source, (root_id, id, carried.as_ref()), kind).ok_or_else(|| {
         EngineError::Invalid("the root has metadata that cannot be moved independently".to_owned())
     })?;
+    let carrying = carried.as_ref().map(|folder| (pictures.as_slice(), folder));
     store
-        .relocate_root(work, (from, &to), base, moved, stub)
+        .relocate_root(work, (from, &to), base, (moved, stub), carrying)
         .map_err(refused)?;
-    move_pictures(store, work, &pictures, carried)?;
     OpenRoot::read(work.path(), id)
 }
 
@@ -155,21 +155,6 @@ fn carry_pictures(
         Err(EngineError::Invalid(_)) => Ok((Vec::new(), None)),
         Err(error) => Err(error),
     }
-}
-
-/// Moves the pictures once the root is in its new place, through the store's checked change, and clears the folder they leave.
-fn move_pictures(
-    store: &mut Store,
-    work: &Directory,
-    pictures: &[store::Change],
-    carried: Option<AssetsMove>,
-) -> Result<(), EngineError> {
-    let Some(folder) = carried else {
-        return Ok(());
-    };
-    store.reorder(work, pictures).map_err(refused)?;
-    assets::clear_emptied(work.path(), &[folder]);
-    Ok(())
 }
 
 fn vacant_target(

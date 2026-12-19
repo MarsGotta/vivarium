@@ -42,6 +42,8 @@ interface Discussion {
   branchId: string;
   commentId: string;
   stage: ReviewStage | 'starting';
+  /** The author's choice was Codex, which is not connected: Claude answers. */
+  fellBack?: boolean;
 }
 
 class SelectionChanged extends Error {
@@ -125,7 +127,9 @@ export class ReviewStore {
     const { stage } = run;
     if (run.selectionChanged) return { heading: es.review.stopped, body: es.review.selectionChanged, action: 'whole' } as const;
     if (stage === 'usageLimit') return this.limitNotice(run);
-    if (stage === 'mcpUnavailable' || stage === 'integrityError') return { heading: es.review.stopped, body: es.review[stage], action: 'retry' } as const;
+    if (stage === 'mcpUnavailable' || stage === 'integrityError' || stage === 'unreadable') {
+      return { heading: es.review.stopped, body: es.review[stage], action: 'retry' } as const;
+    }
     const connection = CONNECTION_NOTICES[stage];
     if (connection) return { heading: es.review.stopped, body: connection, action: 'connect' } as const;
     return { heading: es.review.stopped, body: es.review.failed, action: 'retry' } as const;
@@ -191,6 +195,13 @@ export class ReviewStore {
     const current = this.discussion();
     return current?.commentId === id && current.branchId === this.work.loaded()?.view.id
       && current.workId === this.work.work()?.id ? current.stage : null;
+  }
+
+  /** Whether the answer being prepared for this comment is Claude's because Codex, which the author chose, is not connected: said
+   *  only while that discussion runs, in its work and branch, and gone once it ends. */
+  discussionFellBack(id: string): boolean {
+    const current = this.discussion();
+    return current?.fellBack === true && ACTIVE.has(current.stage) && this.discussionStage(id) === current.stage;
   }
 
   async discuss(commentId: string, text: string | null): Promise<boolean> {
@@ -286,7 +297,7 @@ export class ReviewStore {
   private receive(progress: ReviewProgress): void {
     const { workId, branchId, commentId, stage, lens, commentsByLens, fallback, resetAt } = progress;
     if (commentId !== null) {
-      this.receiveDiscussion({ workId, branchId, commentId, stage });
+      this.receiveDiscussion({ workId, branchId, commentId, stage, fellBack: fallback });
       return;
     }
     const run = this.run();
@@ -305,7 +316,7 @@ export class ReviewStore {
     const run = this.discussion();
     if (run?.workId !== next.workId || run.branchId !== next.branchId || run.commentId !== next.commentId) return;
     if (CONNECTION_NOTICES[next.stage]) this.connections.refresh();
-    this.discussion.set(next);
+    this.discussion.set({ ...next, fellBack: run.fellBack || next.fellBack });
   }
 
 }

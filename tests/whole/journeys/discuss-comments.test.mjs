@@ -1,10 +1,11 @@
 // gdd:discuss-1, discuss-2, discuss-3, discuss-4, discuss-5, discuss-6
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { fakeClaude, goToReview, QUOTE, waitForText } from '../support/claude-review.mjs';
+import { SETTINGS_FILE } from '../support/appearance.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { DECISIONS, LEAVES, makeReviewSpace, openComments, reviewComment, seedComments } from '../support/review-comments.mjs';
 import { bytes, removeSpace, splitBranch, text } from '../support/space.mjs';
@@ -107,6 +108,68 @@ test('discuss-5 · reopening a detached comment restores its exchange and propos
   await click(browser, '1 comentario suelto: su fragmento ya no está');
   for (const words of [REPLY, ANSWER, UPDATED]) await waitForText(browser, words, 'panel');
   assert.equal(await browser.execute(() => document.querySelector('.review-loose .vv-add')?.textContent), UPDATED);
+}));
+
+test('discuss-8 · with the AI connected the comment box can always be closed: «Cancelar», Esc, or a press outside while nothing is typed; typed words keep it open', () => visit('discuss', async ({ space, open }) => {
+  const before = bytes(space, PART_2);
+  const browser = await open();
+  const shown = () => browser.execute(() => Boolean(document.querySelector('vv-comment-box .box')));
+  const openBox = async () => {
+    // A fresh selection each time, as a new press and drag of hers would make.
+    await browser.execute(() => getSelection()?.removeAllRanges());
+    assert.equal(await page(browser, 'selectWord', 0, 'muelle'), true);
+    assert.equal(await page(browser, 'selectWord', 2, 'quedo'), true);
+    await waitForText(browser, 'Comentar', 'editor');
+    await page(browser, 'click', 'Comentar', 'editor');
+    await waitForText(browser, 'Enviar a la IA', 'editor');
+  };
+  const pressOutside = () => browser.execute(() => {
+    const target = document.querySelector('.ProseMirror p');
+    target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+  });
+
+  await openBox();
+  await page(browser, 'click', 'Cancelar', 'editor');
+  await eventually(shown, (open) => !open, { message: '«Cancelar» closes the box' });
+
+  await openBox();
+  await pressOutside();
+  await eventually(shown, (open) => !open, { message: 'a press outside closes the empty box' });
+
+  await openBox();
+  await (await browser.$('textarea[aria-label="Comentario tuyo"]')).setValue('Una idea a medias');
+  await pressOutside();
+  assert.equal(await shown(), true, 'typed words keep the box open');
+  await browser.execute(() => document.querySelector('vv-comment-box .actions ki-button')?.focus());
+  await browser.keys('Escape');
+  await eventually(shown, (open) => !open, { message: 'Esc closes the box from anywhere inside it' });
+  assert.deepEqual(bytes(space, PART_2), before, 'closing writes nothing');
+  assert.equal(existsSync(path.join(space, LEAVES)), false, 'and keeps no comment');
+}));
+
+test('discuss-edges · Esc while the note is being sent does not close the box half way, and closing it gives the focus back to the text', () => visit('discuss', async ({ space, fake, open }) => {
+  const browser = await open();
+  assert.equal(await page(browser, 'selectWord', 2, 'quedo'), true);
+  await waitForText(browser, 'Comentar', 'editor');
+  await page(browser, 'click', 'Comentar', 'editor');
+  await waitForText(browser, 'Enviar a la IA', 'editor');
+  await (await browser.$('textarea[aria-label="Comentario tuyo"]')).setValue('¿Funciona esta palabra?');
+  // Pressed and, in the same moment, Esc: the send is on its way.
+  await browser.execute(() => {
+    const send = [...document.querySelectorAll('vv-comment-box ki-button')].find((item) => item.textContent.trim() === 'Enviar a la IA');
+    send.shadowRoot.querySelector('button').click();
+    document.querySelector('vv-comment-box .box')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  await proposal(browser);
+  assert.equal(JSON.parse(fake.read('thread')).rationale, '¿Funciona esta palabra?', 'the AI was asked about the note');
+  assert.equal(leaves(space)[0].thread.length > 0, true);
+  // Closed, the box leaves the focus in the text, where she goes on writing.
+  assert.equal(await page(browser, 'selectWord', 0, 'muelle'), true);
+  await waitForText(browser, 'Comentar', 'editor');
+  await page(browser, 'click', 'Comentar', 'editor');
+  await waitForText(browser, 'Enviar a la IA', 'editor');
+  await page(browser, 'click', 'Cancelar', 'editor');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('.ProseMirror')?.contains(document.activeElement))), Boolean, { message: 'the focus back in the text' });
 }));
 
 test('discuss-2 · sending a selection creates an author thread with a proposal', () => visit('discuss', async ({ space, fake, open }) => {
@@ -225,3 +288,24 @@ for (const outcome of ['discuss-invalid', 'discuss-stdout', 'discuss-interrupted
     assert.deepEqual(leaves(space).slice(1), other ? [other] : []);
   }));
 }
+
+// settings-edges: a discussion saved for Codex that goes with Claude because Codex is not connected says so, calmly, on the card.
+test('discuss-7 · a reply for a model saved as Codex that is not connected is answered by Claude and the card says so', () => visit('discuss', async ({ space, open }) => {
+  const settings = path.join(space, SETTINGS_FILE);
+  mkdirSync(path.dirname(settings), { recursive: true });
+  writeFileSync(settings, JSON.stringify({ models: { review: 'codex' } }));
+  seed(space);
+  const browser = await open();
+  const WORDS = 'Codex no está conectado, así que responde Claude.';
+  // The line lives only while the reply is prepared: a watcher keeps whether it was ever drawn.
+  await browser.execute((words) => {
+    window.__fellBack = false;
+    const look = () => { if (document.body.textContent.includes(words)) window.__fellBack = true; };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, WORDS);
+  await reply(browser, REPLY);
+  await proposal(browser);
+  assert.equal(leaves(space)[0].thread.at(-1).text, ANSWER);
+  assert.equal(await browser.execute(() => window.__fellBack), true, 'the card said Claude answers while it was preparing the reply');
+  await eventually(() => browser.execute((words) => document.body.textContent.includes(words), WORDS), (shown) => shown === false, { message: 'the line gone once the reply is there' });
+}));

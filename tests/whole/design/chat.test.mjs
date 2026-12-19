@@ -144,7 +144,10 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       assert.deepEqual(await app.browser.execute(measures), expected);
       const conversations = await app.browser.execute(menuItems, 'chat-conversations');
       assert.equal(conversations.items.at(-1)[0], drawnMenus.conversations.items.at(-1));
-      assert.equal(conversations.items.length, 2, 'the work\'s conversation and a new one');
+      // The author's request of 19 December 2026: the open conversation can be deleted from this menu too, so it lists
+      // the work's conversation, «Eliminar conversación» and a new one.
+      assert.deepEqual(conversations.items.map(([name]) => name).slice(1, 2), ['Eliminar conversación']);
+      assert.equal(conversations.items.length, 3, 'the work\'s conversation, deleting it and a new one');
       const divider = (scroll) => app.browser.execute((top) => {
         const thread = document.querySelector('vv-chat .thread');
         document.querySelector('vv-chat .history').style.minHeight = '2400px';

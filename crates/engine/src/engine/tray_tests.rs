@@ -690,7 +690,8 @@ async fn lessons_client(
         rejected: vec![
             agent::Rejection {
                 quote: "Cuando sonó".to_owned(),
-                proposed: "Al sonar".to_owned()
+                proposed: "Al sonar".to_owned(),
+                ..agent::Rejection::default()
             };
             3
         ],
@@ -786,5 +787,68 @@ fn a_conversation_nobody_wrote_in_has_nothing_to_close() -> Test {
     run.engine.close_chat(WORK, "not-a-conversation");
     assert!(offers(&run).is_empty());
     assert!(!run.space.path().join("tidewater/.vivarium/agent").exists());
+    Ok(())
+}
+
+fn review_target(consistency: bool) -> crate::ai::review::ReviewTarget {
+    crate::ai::review::ReviewTarget {
+        consistency,
+        work_id: WORK.to_owned(),
+        branch_id: PART_2.to_owned(),
+        body_revision: String::new(),
+        selection: None,
+        lenses: Vec::new(),
+        discussion: None,
+        skip_commented: false,
+        copyedit: false,
+        avoid: Vec::new(),
+        second_reading: None,
+        journal: None,
+    }
+}
+
+#[test]
+fn a_review_and_a_check_leave_their_journal_entry_like_a_chat_turn() -> Test {
+    use crate::payload::ReviewStage;
+    let run = opened()?;
+    let work = Directory::open(&run.space.path().join(WORK))?;
+    (run.engine.review_journal(&review_target(false), &work))(ReviewStage::Done, 2);
+    (run.engine.review_journal(&review_target(true), &work))(ReviewStage::UsageLimit, 0);
+    (run.engine.review_journal(&review_target(true), &work))(ReviewStage::Missing, 0);
+    let journal = read(&run, "tidewater/.vivarium/agent/journal/2026-12-09.md")?;
+    contains_all(
+        &journal,
+        &[
+            "## 12:00 · review\n\n- Work: tidewater\n",
+            &format!("- Branch: {PART_2}\n- Proposals: 2 comments\n"),
+            "## 12:00 · check\n",
+            "- Ended: UsageLimit\n",
+        ],
+    );
+    assert!(
+        !journal.contains("- Proposals: 0"),
+        "a check that left nothing says nothing of it"
+    );
+    assert_eq!(
+        journal.matches("· check").count(),
+        1,
+        "a check that found no agent to ask was no task"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_draft_leaves_its_journal_entry_with_what_it_proposed() -> Test {
+    let run = opened()?;
+    let work = Directory::open(&run.space.path().join(WORK))?;
+    let state = std::sync::Arc::downgrade(&run.engine.state);
+    super::tray::journal_task(
+        &state,
+        &work,
+        "2026-12-09T12:05:00Z",
+        ("draft", PART_2, &["one draft".to_owned()], ""),
+    );
+    let journal = read(&run, "tidewater/.vivarium/agent/journal/2026-12-09.md")?;
+    contains_all(&journal, &["## 12:05 · draft", "- Proposals: one draft\n"]);
     Ok(())
 }

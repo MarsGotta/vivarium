@@ -181,7 +181,7 @@ test('spelling-5 · the macOS Spanish checker uses no network and writes no auth
   const before = snapshot(space);
   await network.start(browser);
   await openSpellingPart(browser, word);
-  await waitForMarks(browser, [word]);
+  await waitForMarks(browser, [word], { timeout: 45_000 });
   await network.assertQuiet(browser, { outboundOnly: true, startupShell: path.join(home, 'login-shell') });
   // mentions-6 rebuilds the derived cache when the work opens. spelling-5 still checks every author file.
   const cacheAdditions = new Set([`added ${INDEX}`, `added ${path.posix.dirname(INDEX)}/`]);

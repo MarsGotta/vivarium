@@ -4,17 +4,9 @@ import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { textPosition } from '../engine/offsets';
 import { BLOCK_ID, FIXED } from '../rules/blocks';
+import { type Range, type Sentence, matchingSentence, sameRange } from '../rules/listen-sentences';
 
-export interface Range {
-  from: number;
-  to: number;
-}
-
-export interface Sentence extends Range {
-  blockId: string;
-  text: string;
-  fixed?: Range;
-}
+export type { Range, Sentence } from '../rules/listen-sentences';
 
 export interface ListenMarksState {
   selection: Range | null;
@@ -109,15 +101,6 @@ function updateListenState(tr: Transaction, old: ListenState | null): ListenStat
   return { ...marks, sentences, current: matchingSentence(sentences, marks.sentence) };
 }
 
-function matchingSentence(sentences: readonly Sentence[], spoken: Sentence | null): number {
-  return spoken ? sentences.findIndex((sentence) => isSameSentence(sentence, spoken)) : -1;
-}
-
-function isSameSentence(first: Sentence, second: Sentence): boolean {
-  return first.blockId === second.blockId && sameRange(first, second) && first.text === second.text
-    && (first.fixed && second.fixed ? sameRange(first.fixed, second.fixed) : first.fixed === second.fixed);
-}
-
 export function hasListenText(doc: ProseNode): boolean {
   for (let index = 0; index < doc.childCount; index += 1) {
     const node = doc.child(index);
@@ -150,10 +133,6 @@ function blockBounds(node: ProseNode, pos: number, fixed: boolean): Range {
 
 function intersect(first: Range, second: Range): Range {
   return { from: Math.max(first.from, second.from), to: Math.min(first.to, second.to) };
-}
-
-function sameRange(first: Range, second: Range): boolean {
-  return first.from === second.from && first.to === second.to;
 }
 
 function isReadableFixed(node: ProseNode): boolean {

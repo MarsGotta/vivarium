@@ -4,6 +4,7 @@ import { es } from '../copy/es';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
+import { OutsideQueue } from '../rules/outside-queue';
 import { ancestorsOf, placeToResume, visibleNodes } from '../rules/tree';
 import { NOW, versionName, versionRows, type VersionRow } from '../rules/versions';
 import { EditorBridge } from './editor-bridge';
@@ -83,7 +84,7 @@ export class WorkStore {
   private reads = 0;
   private versionReads = 0;
   private publishing = false;
-  private deferredOutside: OutsideChange | null = null;
+  private readonly deferredOutside = new OutsideQueue<OutsideChange>();
   /** The edit count whose text was last put in a version for the question about which to keep. */
   private keptTyping = -1;
   private editorTransition: Promise<void> | null = null;
@@ -274,6 +275,11 @@ export class WorkStore {
     this.focusSerial.update((count) => count + 1);
   }
 
+  /** The author started writing or placed the cursor in the text: the offer ends and the cursor stays where it is. */
+  endResume(): void {
+    if (this.resume() !== null) this.resume.set(null);
+  }
+
   /** Saves what is unsaved, closes the work in the engine and goes back to the library. */
   async closeWork(): Promise<void> {
     await this.workOpening;
@@ -405,6 +411,13 @@ export class WorkStore {
     if (node.container) this.expand(node.id);
     // A group with no file of its own has no text to open: choosing it only unfolds it.
     if (node.headless) return;
+    // The part the resume offered is the one already open, and the author chose it in the tree: that only ends the offer. Reading it
+    // again would replace the editor and close a version being read. A re-read the app asks for itself (the close of a cycle) is
+    // never skipped, so it always shows what the engine wrote.
+    if (this.resume() !== null && this.loaded()?.view.id === node.id && !this.roots.active() && !this.editorBusy() && !this.publishing) {
+      this.resume.set(null);
+      return;
+    }
     await this.openBranch(node.id);
   }
 
@@ -849,9 +862,15 @@ export class WorkStore {
 
   /** The author changed the text. */
   edited(): void {
+    this.endResume();
     this.editSerial.update((count) => count + 1);
     this.refreshCommentPlacements();
     this.scheduler.edited();
+  }
+
+  /** Waits until no save is on its way, so what the editor holds unsaved is measured against the revision the file has now. */
+  savingDone(): Promise<void> {
+    return this.scheduler.idle();
   }
 
   /** Saves what is unsaved before a check reads the branch, as a pause would. False when a conflict waits. */
@@ -872,6 +891,29 @@ export class WorkStore {
       saved = true;
     });
     return saved;
+  }
+
+  /**
+   * Runs `action` while the engine changes the open branch and the editor follows it: autosave waits and an outside change is
+   * replayed afterwards, but typing goes on, so no key is dropped. Whatever is typed meanwhile is saved over the change, never lost.
+   */
+  whileEngineWrites(action: () => Promise<void>): Promise<void> {
+    return this.withSettledEditor(action, 'keepTyping');
+  }
+
+  /** Whether no operation holds the editor right now. */
+  editorFree(): boolean {
+    return !this.editorBusy() && !this.publishing && !this.roots.busy();
+  }
+
+  /** Waits (at most a few seconds) until no other operation holds the editor: a request made meanwhile is carried out, not dropped. */
+  async untilEditorFree(): Promise<boolean> {
+    if (this.editorFree()) return true;
+    for (let waited = 0; waited < 5000; waited += 50) {
+      if (this.editorFree()) return true;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return false;
   }
 
   /** A check may read an outside edit before the watcher. Show that revision before marking its slips. */
@@ -1134,9 +1176,7 @@ export class WorkStore {
   }
 
   private replayOutside(): void {
-    const outside = this.deferredOutside;
-    this.deferredOutside = null;
-    if (outside) void this.onOutside(outside).catch(() => undefined);
+    for (const change of this.deferredOutside.take()) void this.onOutside(change).catch(() => undefined);
   }
 
   /** Saves what is unsaved. False when something is left that must not be lost by leaving. */
@@ -1276,13 +1316,15 @@ export class WorkStore {
   }
 
   private async onOutside(change: OutsideChange): Promise<void> {
-    const work = this.work();
-    const loaded = this.loaded();
-    if (this.roots.active() || !work || !loaded || change.workId !== work.id || change.branchId !== loaded.view.id) return;
+    if (this.roots.active()) return;
+    // While a branch is being opened the editor still shows the one before it, or none: the change is looked at once the editor is free.
     if (this.publishing || this.editorBusy()) {
-      this.deferredOutside = change;
+      this.deferredOutside.hold(change);
       return;
     }
+    const work = this.work();
+    const loaded = this.loaded();
+    if (!work || !loaded || change.workId !== work.id || change.branchId !== loaded.view.id) return;
     if (this.conflict()) {
       // The question is open and the file changed again: the question presents the newer version.
       await this.present(change.modifiedAt);
@@ -1304,7 +1346,7 @@ export class WorkStore {
 
   private showOutside(workId: string, loaded: Loaded, fresh: BranchView, modifiedAt: number): void {
     if (this.editorBusy()) {
-      this.deferredOutside = { workId, branchId: loaded.view.id, modifiedAt };
+      this.deferredOutside.hold({ workId, branchId: loaded.view.id, modifiedAt });
       return;
     }
     if (this.scheduler.unsaved || this.scheduler.waitingForConflict) {

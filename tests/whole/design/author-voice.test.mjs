@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
-import { Differences, sizeViewport } from '../support/design-page.mjs';
+import { Differences, settled, sizeViewport } from '../support/design-page.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { eventually } from '../support/ui.mjs';
 import { DECLARED, GAP, LOG_LINES, launchVoice, makeVoiceSpace, NARRATIVE, openVoice, PASSAGES, PLACE, TRAITS } from '../support/voice.mjs';
@@ -113,7 +113,7 @@ for (const [appearance, drawing] of [['light', 'Voz'], ['dark', 'OscuroVoz']]) {
       await sizeViewport(browser, 1440, 900);
       await openVoice(browser);
       await eventually(() => browser.execute(() => document.fonts.check('500 30px Literata')), Boolean, { message: 'Literata reaching the voice screen' });
-      const shown = await browser.execute(`return ${source}('vv-voice', ${JSON.stringify(author)});`);
+      const shown = await settled(browser, () => browser.execute(`return ${source}('vv-voice', ${JSON.stringify(author)});`));
       assert.ok(shown && expected);
       assert.equal(shown.words, expected.words);
       assert.deepEqual(shown.icons, expected.icons);

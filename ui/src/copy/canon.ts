@@ -66,6 +66,16 @@ export const canonCopy = {
     proposal: 'La IA propone: {who}',
     proposalReason: 'Motivo: {reason}',
     attribute: 'Atribuir con la IA',
+    // The versions of one document, read in its own screen: the words of the Versions tab of a part are reused for the rest.
+    versions: {
+      open: 'Versiones',
+      title: 'Versiones de este documento',
+      hint: 'Se guardan al cambiar el documento: al importarlo, al confirmar una línea y cuando lo cambia otro programa.',
+      close: 'Volver al documento',
+      listLabel: 'Versiones del documento',
+      exact: 'El texto exacto de la versión',
+      pick: 'Elige una versión para leer su texto antes de recuperarla.',
+    },
     attributing: 'La IA está leyendo el documento…',
     attributeDone: 'La IA ha terminado. Revisa sus propuestas.',
     attributeFailed: 'La IA no ha podido atribuir este documento.',

@@ -511,3 +511,80 @@ fn undo_1_a_proposal_that_cannot_reopen_leaves_the_file_alone_and_the_undo_still
     assert_eq!(text(&work, NORA)?, "viejo\n");
     Ok(())
 }
+
+/// canvas-features-edges: a root the author creates with what the AI proposed in the form is stamped verified; one saved by hand is not.
+#[test]
+fn a_root_created_with_the_ai_proposal_is_stamped_verified_and_one_saved_by_hand_is_not() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let hand = engine.create_root(WORK, "Place", "Faro", "2026-12-11", None)?;
+    let edits = |confirm| crate::RootEdits {
+        blocks: None,
+        fields: Vec::new(),
+        records: Vec::new(),
+        aliases: Vec::new(),
+        confirm: Some(confirm),
+    };
+    engine.save_root(WORK, &hand.summary.id, &hand.revision, edits(false))?;
+    assert!(!text(&work, &hand.summary.id)?.contains("verified:"));
+    let proposed = engine.create_root(WORK, "Place", "Muelle", "2026-12-11", None)?;
+    let saved = engine.save_root(WORK, &proposed.summary.id, &proposed.revision, edits(true))?;
+    let source = text(&work, &proposed.summary.id)?;
+    assert!(
+        source.contains("verified: { by: \"human:author\", at: \"2026-12-11\" }"),
+        "{source}"
+    );
+    assert_eq!(saved.revision, crate::store::hash(source.as_bytes()));
+    Ok(())
+}
+
+/// canvas-features-edges: «Arreglar» on a broken link points the root's links at the root the author picks, through the store, and
+/// first says exactly what it would write.
+#[test]
+fn repairing_a_broken_link_shows_the_exact_text_and_then_rewrites_only_that() -> Test {
+    let (_space, engine, work) = tidewater()?;
+    let id = "roots/secrets/dos.md";
+    let source = "---\ntype: Secret\ntitle: Dos\nx-vivarium-known-by:\n  - who: ../characters/Vieja%20Nora.md\n    since: ../../branches/ep3-harvest-festival/ch-05-iris/part-1.md\nx-vivarium-unknown-by: [../characters/iris-calloway.md]\n---\n\nLo sabe [la vieja](../characters/Vieja%20Nora.md#fin) y nadie más.\n";
+    fs::write(work.join(id), source)?;
+    let before = text(&work, id)?;
+    let shown = engine.repair_link(WORK, id, "../characters/Vieja%20Nora.md", NORA, false)?;
+    let pairs: Vec<_> = shown
+        .iter()
+        .map(|change| (change.before.as_str(), change.after.as_str()))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            (
+                "../characters/Vieja%20Nora.md#fin",
+                "../characters/nora-vance.md#fin"
+            ),
+            (
+                "../characters/Vieja%20Nora.md",
+                "../characters/nora-vance.md"
+            ),
+        ]
+    );
+    assert_eq!(text(&work, id)?, before, "showing writes nothing");
+    engine.repair_link(WORK, id, "../characters/Vieja%20Nora.md", NORA, true)?;
+    assert_eq!(
+        text(&work, id)?,
+        source
+            .replace(
+                "who: ../characters/Vieja%20Nora.md",
+                "who: \"../characters/nora-vance.md\""
+            )
+            .replace("Vieja%20Nora.md", "nora-vance.md")
+    );
+    assert!(
+        engine
+            .repair_link(WORK, id, "../characters/Vieja%20Nora.md", NORA, true)
+            .is_err(),
+        "nothing is left to repair"
+    );
+    assert!(
+        engine
+            .repair_link(WORK, id, "x.md", "roots/nowhere.md", false)
+            .is_err()
+    );
+    Ok(())
+}

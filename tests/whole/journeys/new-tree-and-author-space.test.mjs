@@ -110,7 +110,7 @@ test('space-4, space-7, space-9 · keep existing bytes, show outside changes and
     assert.ok(paths.length > 1 && paths.every((name) => name.startsWith('las-noches-largas/')));
     writeFileSync(path.join(space, 'las-noches-largas/zeed.md'), '---\ntype: Zeed\n---\n\nOutside.');
     renameSync(path.join(space, 'tidewater'), path.join(displaced, 'tidewater'));
-    await waitForText(app.browser, 'cambió fuera de Vivarium');
+    await waitForText(app.browser, 'Cambios fuera de Vivarium en');
     await waitForText(app.browser, 'No encontramos su carpeta');
     assert.equal(text(space, 'personal.txt'), 'Keep these bytes.\r\n');
   } finally {

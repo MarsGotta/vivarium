@@ -210,7 +210,7 @@ export class RootStore {
       : null;
     if (!fields.length && !blocks) return view;
     try {
-      return await this.engine.saveRoot(workId, view.summary.id, view.revision, { blocks, fields, aliases: [], records: [] });
+      return await this.engine.saveRoot(workId, view.summary.id, view.revision, { blocks, fields, aliases: [], records: [], confirm: true });
     } catch {
       return view;
     }

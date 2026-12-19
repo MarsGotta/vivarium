@@ -1,7 +1,7 @@
 // The library after the design round (PropBiblioteca): the tree in progress is one large card under «Seguir escribiendo», with the way
 // back in at its side; the other trees follow in a grid and the library scrolls as a whole when they are many.
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
@@ -46,6 +46,46 @@ test('polish-4 · the tree in progress is one large card, the others follow in a
     await page(browser, 'click', found.button, 'library');
     const editor = await eventually(() => page(browser, 'editor'), (now) => now.exists, { timeout: 30_000, message: 'the tree open from its card' });
     assert.ok(editor.exists);
+  } finally {
+    await app.close();
+    fake.close();
+    removeSpace(space);
+  }
+});
+
+/** Every file under a folder, with the day it was last saved set to `seconds`. */
+function saved(folder, seconds) {
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const file = path.join(folder, entry.name);
+    if (entry.isDirectory()) saved(file, seconds);
+    else utimesSync(file, seconds, seconds);
+  }
+}
+
+// library-recency: the tree in progress is where she wrote last, by the saves of its files, whatever else rewrote an index cache.
+test('library-recency · «Seguir escribiendo» features the tree whose files were saved last, not the one whose index cache is newest', async () => {
+  const space = makeSpace();
+  cpSync(path.join(space, 'tidewater'), path.join(space, 'norte'), { recursive: true });
+  const index = path.join(space, 'norte', 'index.md');
+  writeFileSync(index, readFileSync(index, 'utf8').replace('title: Tidewater', 'title: Norte'));
+  saved(path.join(space, 'tidewater', 'branches'), Date.parse('2026-01-01T10:00:00Z') / 1000);
+  saved(path.join(space, 'norte', 'branches'), Date.parse('2026-06-01T10:00:00Z') / 1000);
+  // The older tree was read last: anything that opens or indexes a tree rewrites its cache.
+  mkdirSync(path.join(space, 'tidewater', '.vivarium'), { recursive: true });
+  const cache = path.join(space, 'tidewater', '.vivarium', 'index.sqlite');
+  writeFileSync(cache, '');
+  const late = Date.parse('2026-12-01T10:00:00Z') / 1000;
+  utimesSync(cache, late, late);
+  assert.ok(statSync(cache).mtimeMs / 1000 > Date.parse('2026-06-02T00:00:00Z') / 1000);
+  const fake = fakeClaude();
+  const app = await launchApp(space, { env: fake.env });
+  try {
+    const title = await eventually(() => app.browser.execute(() => {
+      const card = document.querySelector('vv-library vv-tree-card .vv-work.featured');
+      return card ? card.textContent.replace(/\s+/g, ' ') : null;
+    }), Boolean, { timeout: 30_000, message: 'the featured tree' });
+    assert.match(title, /Norte/);
+    assert.doesNotMatch(title, /Tidewater/);
   } finally {
     await app.close();
     fake.close();

@@ -398,6 +398,7 @@ pub(crate) fn stage(ctx: &Context<'_>, new: New, origin: Provenance) -> Result<S
         root: new.root,
         base: held.map(|text| store::hash(text.as_bytes())),
         offered: false,
+        example: None,
     };
     if ctx.waiting.iter().any(|other| same(other, &item)) {
         return Err(Refusal::Waiting);

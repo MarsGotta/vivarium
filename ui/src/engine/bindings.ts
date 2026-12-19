@@ -1496,7 +1496,11 @@ records: RootRecordEdit[],
 /**
  * Aliases explicitly added to the root.
  */
-aliases: string[], }
+aliases: string[],
+/**
+ * Whether the author created the root with what the AI proposed in the form, so saving it also stamps `verified:` that day.
+ */
+confirm?: boolean, }
 
 export interface RootField {
 /**
@@ -2339,7 +2343,7 @@ atCheck: boolean,
  */
 consistency: boolean, }
 
-export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "reviewing" | "done" | "missing" | "outdated" | "signedOut" | "mcpUnavailable" | "usageLimit" | "integrityError" | "error";
+export type ReviewStage = "cancelled" | "readingBranch" | "readingContext" | "reviewing" | "done" | "missing" | "outdated" | "signedOut" | "mcpUnavailable" | "unreadable" | "usageLimit" | "integrityError" | "error";
 
 export interface ReviewSelection { revision: string, ranges: CommentRange[], }
 
@@ -2949,6 +2953,16 @@ title: string,
  * Its broken links, in the order of the text.
  */
 problems: BrokenLink[], }
+
+export interface LinkRepairText {
+/**
+ * As it is written now.
+ */
+before: string,
+/**
+ * As it would be written, or is now that it was repaired.
+ */
+after: string, }
 
 export interface RetiredHit {
 /**
@@ -4754,9 +4768,23 @@ notices: AgentNotice[], memories: MemoryEntry[],
  */
 last: SentContext | null, }
 
-export type TrayKind = "memory" | "skill";
+export type TrayKind = "memory" | "skill" | "preference";
 
 export type TrayOperation = "add" | "update" | "invalidate";
+
+export interface TrayExample {
+/**
+ * What the team suggested and she did not want.
+ */
+before: string,
+/**
+ * What she kept or wanted instead.
+ */
+after: string,
+/**
+ * The kind of scene it is for; empty for every scene.
+ */
+scene: string, }
 
 export interface TrayItem { id: string, layer: AgentLayer, kind: TrayKind, target: string, operation: TrayOperation, title: string, text: string,
 /**
@@ -4770,7 +4798,11 @@ fromArchive: boolean,
 /**
  * The entry changed since the proposal was made: it is not applied.
  */
-stale: boolean, created: string, }
+stale: boolean, created: string,
+/**
+ * For a preference rule, its before and after, exactly as they would be written.
+ */
+example: TrayExample | null, }
 
 export interface TrayOffer { workId: string, count: number, }
 
@@ -4928,9 +4960,19 @@ export type ChatStage = "thinking" | "done" | "stopped" | "usageLimit" | "discon
 
 export type ChatDecision = "open" | "accepted" | "rejected";
 
-export interface ChatPending { replacement: string | null, result: string | null, at: string, applied: boolean, }
+export interface ChatPending { replacement: string | null, result: string | null, at: string, applied: boolean,
+/**
+ * Why she set the card aside, when she said.
+ */
+reason: string | null, }
 
-export interface ChatProposal { id: string, target: string, label: string, quote: string, replacement: string, rationale: string, status: ChatDecision, revision: string, field: string | null, pending: ChatPending | null, }
+export type ChatProposalKind = "document" | "decision";
+
+export interface ChatProposal { id: string, target: string, label: string, quote: string, replacement: string, rationale: string, status: ChatDecision, revision: string, field: string | null, pending: ChatPending | null,
+/**
+ * What the card proposes: a change to a document, or a plot decision the notebook does not hold.
+ */
+kind: ChatProposalKind, }
 
 export interface ChatTurn { id: string, branch: ChatBranch, quote: string | null, question: string, model: string | null, reading: string[], answer: string, stage: ChatStage, resetAt: number | null, proposals: ChatProposal[], branchProposals: string[],
 /**
@@ -4966,7 +5008,7 @@ model: Model | null,
  */
 panel: string | null, };
 
-export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: string, } | { "kind": "reject" };
+export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: string, } | { "kind": "reject", reason: string | null, };
 
 export type UndoScope = { "kind": "chat", conversationId: string, } | { "kind": "close", branchId: string, };
 

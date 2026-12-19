@@ -1,6 +1,7 @@
 // Assumed choices of phase 2 of the agent layer: what the team proposes for her memory waits in a tray she opens when she wants,
 // nothing is written until she accepts, and the engine keeps literal records of what she decided and of each turn.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -133,6 +134,44 @@ test('agent-memory-7 · ending the conversation offers the tray once, calmly, an
     await page(browser, 'click', 'Chat', 'panel');
     assert.equal(await offer(), '', 'it is made once');
   }));
+
+test('agent-memory-7b · a conversation whose live process goes quiet is a natural close: its journal says so and the tray is offered once', () =>
+  withTeam({ review: 'chat-memory', env: { VIVARIUM_CHAT_IDLE_SECS: '3' } }, async (browser, space) => {
+    await sendChat(browser, '¿Cómo cierro esta escena?');
+    await waitForText(browser, 'Te dejo una propuesta en «Por revisar».', 'panel');
+    const offer = () => browser.execute(() => document.querySelector('vv-tray-offer')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+    // Nobody writes in it for the quiet time (a quarter of an hour in the app, three seconds here): its process ends.
+    await eventually(offer, (text) => text.includes('Tienes una cosa por revisar cuando quieras.'), { message: 'the calm offer', timeout: 30000 });
+    const days = readdirSync(path.join(space, WORK_AGENT, 'journal'));
+    const journal = days.map((day) => read(space, `${WORK_AGENT}/journal/${day}`)).join('\n');
+    assert.match(journal, /· session end\n/);
+    assert.ok(journal.includes(`- Conversation: ${conversationId(space)}\n`));
+  }));
+
+test('agent-memory-diff · a change to a memory is drawn line by line in the tray, beside its exact new text', () => {
+  const held = '---\ntype: preference\nstatus: accepted\n---\nCierra con un gesto.\nNunca con una idea.\n';
+  const proposed = 'Cierra con un gesto.\nO con una pregunta.';
+  return withTeam({
+    review: 'chat-memory',
+    seed: (space) => {
+      put(space, MEMORY, held);
+      put(space, `${WORK_AGENT}/tray.json`, JSON.stringify({ version: 1, items: [{
+        id: '33333333-4444-5555-6666-777777777777', kind: 'memory', target: 'memory/cierre-con-gesto', operation: 'update',
+        title: 'Cierre con gesto', label: 'preference', text: proposed, source: 'engine', by: 'ai:claude', fromArchive: false,
+        created: '2026-12-19T10:00:00Z', base: createHash('sha256').update(held).digest('hex'),
+      }] }));
+    },
+  }, async (browser) => {
+    await openTrayFromChat(browser);
+    const [card] = await waitForCards(browser, 1);
+    assert.ok(card.blocks.includes(proposed), 'the exact new text is there');
+    const lines = await eventually(() => browser.execute(() => {
+      const diff = document.querySelector('vv-tray-card ki-diff');
+      return diff && { old: diff.old, new: diff.new, layout: diff.layout };
+    }), Boolean, { message: 'the line-by-line view' });
+    assert.deepEqual(lines, { old: 'Cierra con un gesto.\nNunca con una idea.', new: proposed, layout: 'unified' });
+  });
+});
 
 test('agent-memory-8 · a root she sets to «siempre» goes in «dónde estás» every turn and one she sets to «nunca» never does', () =>
   withTeam({

@@ -1,6 +1,6 @@
-// gdd:canon-1 canon-2 canon-3 canon-4 canon-5 canon-6 canon-9
+// gdd:canon-1 canon-2 canon-3 canon-4 canon-5 canon-6 canon-9 canon-versions-1
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
@@ -193,4 +193,33 @@ test('canon-9 · a long transcript scrolls to its line 1000 while the search and
   assert.deepEqual(clipped.cut, [], 'text outside the column');
   assert.equal(clipped.scrolled, 0);
   assert.ok(clipped.labels.every((gap) => gap >= 8), `the text keeps its padding: ${clipped.labels}`);
+}));
+
+const inList = (browser, script, ...args) => browser.execute(script, ...args);
+
+// canon-versions-1: the canon documents are in versions like the rest of the work, listed and put back over what the file holds.
+test('canon-versions-1 · a canon document changed outside keeps its earlier version, which is read exactly and put back without touching anything else', () => inCanon(async (browser, space) => {
+  await openCanon(browser);
+  const original = readFileSync(path.join(space, DOCUMENT));
+  const before = authorFiles(space);
+  const theirs = Buffer.from(original.toString('utf8').replace('Te dejé la llave en el muelle.', 'Dejé la llave donde siempre.'));
+  const temp = path.join(path.dirname(path.join(space, DOCUMENT)), '.canon.otro-programa~');
+  writeFileSync(temp, theirs);
+  renameSync(temp, path.join(space, DOCUMENT));
+  await press(browser, 'Versiones');
+  const hint = await eventually(() => inList(browser, () => document.querySelector('vv-canon-versions .head .vv-meta')?.textContent), Boolean, { message: 'the hint' });
+  assert.match(hint, /^Se guardan al cambiar el documento/);
+  assert.doesNotMatch(hint, /ciclo/, 'canon documents have no cycle close');
+  const rows = await eventually(() => inList(browser, () => [...document.querySelectorAll('vv-canon-versions ki-list-item')].map((item) => item.getAttribute('value'))),
+    (ids) => ids.length >= 2, { message: 'Ahora and an earlier version in the list' });
+  const earlier = rows.at(-1);
+  await inList(browser, (id) => document.querySelector('vv-canon-versions ki-list').dispatchEvent(new CustomEvent('ki-change', { detail: { value: id }, bubbles: true })), earlier);
+  const shown = await eventually(() => inList(browser, () => document.querySelector('vv-canon-versions .exact')?.textContent), Boolean, { message: 'the exact text of the version' });
+  assert.equal(shown, original.toString('utf8'), 'the version is shown exactly as the file held it');
+  assert.deepEqual(readFileSync(path.join(space, DOCUMENT)), theirs, 'reading it writes nothing');
+  await press(browser, 'Recuperar esta versión');
+  await eventually(() => readFileSync(path.join(space, DOCUMENT)), (now) => now.equals(original), { message: 'the file with the earlier bytes' });
+  const after = authorFiles(space);
+  assert.equal(snapshotDiff(before, after), '', 'nothing else in the space changed');
+  await eventually(() => lines(browser), (rows) => rows.some((row) => row.said.includes('Te dejé la llave en el muelle.')), { message: 'the screen reading the restored document' });
 }));

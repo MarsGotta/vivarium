@@ -21,11 +21,17 @@ const CHANGED: &str = "La parte desde la que valía ha cambiado desde que se gua
 const GONE: &str = "La raíz de la que habla este recuerdo ya no está.";
 const OBSOLETE: &str = "La raíz de la que habla este recuerdo ha quedado obsoleta.";
 
-/// One suggestion the author rejected, as the outcomes kept it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// One suggestion the author rejected or corrected, as the outcomes or her corrections kept it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Rejection {
     pub(crate) quote: String,
     pub(crate) proposed: String,
+    /// Why she rejected it, when she said.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) reason: Option<String>,
+    /// What she wrote instead, when she changed the words before accepting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) kept: Option<String>,
 }
 
 /// The rejections of one label in a part.
@@ -44,6 +50,7 @@ pub(crate) fn rejections(work: &Directory, part: &str, after: u32) -> Vec<Group>
             by_label.entry(text("label")).or_default().push(Rejection {
                 quote: text("quote"),
                 proposed: text("proposed"),
+                ..Rejection::default()
             });
         }
     }
@@ -140,6 +147,7 @@ pub(crate) fn audit(
                 root: None,
                 base: Some(store::hash(text.as_bytes())),
                 offered: false,
+                example: None,
             },
         ));
     }
