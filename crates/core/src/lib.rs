@@ -11,10 +11,12 @@ mod blocks;
 mod branch;
 mod bring_in;
 mod canon;
+mod chronology;
 mod comments;
 mod continuity;
 mod craft;
 mod diff;
+mod doc_view;
 mod document;
 mod draft;
 mod error;
@@ -38,6 +40,8 @@ mod okf_path;
 mod outline;
 mod outline_people;
 mod outputs;
+mod pace;
+mod paragraph_change;
 mod planned;
 mod practice;
 mod preferences;
@@ -59,6 +63,7 @@ mod scenes;
 mod setups;
 mod story_time;
 mod style;
+mod view_marks;
 mod voice;
 mod when_day;
 
@@ -79,11 +84,24 @@ pub use canon::{
     lines_of as canon_lines_of, parse as parse_canon, search as search_canon,
     set_attribution as set_canon_attribution,
 };
+pub use chronology::{ChronologyBreak, Landing, StorySpan, chronology_break};
 pub use comments::{CommentProse, CommentSpan, Quote};
 pub use continuity::{
     Destination, TextLink, destination, heading_anchors, names_a_heading, text_links,
 };
 pub use craft::{Craft, FLAT_BAND, FLAT_MIN_SENTENCES, FlatRun, craft_rules};
+pub use doc_view::{
+    BranchLine, KeptLine, OutlinePremise, OutlineRule, OutlineRules, OutlineText, outline_text,
+};
+pub use doc_view::{
+    DIAL_SCALE, Day, DecisionState, DialWords, GuideChecklist, GuideItem, GuideParts, GuideQuote,
+    GuideWords, Mark, NeverRule, PracticeTrace, Saying, SettledItem, Shape, ToDo, ToneDial,
+    ToneHead, ToneList, ToneParts, ToneWords, ViewBlock, ViewEditError, ViewWords, ZeedDecision,
+    ZeedParts, ZeedPerson, ZeedQuestion, ZeedWords, decide as decide_paragraph, decided_marker,
+    dial_value, dials_end, discard as discard_paragraph, guide_parts, is_example,
+    log_entries as practice_log_entries, never_rule, notes_of, practice_trace, set_dial,
+    settle as settle_practice, table_entries, toggle_task, tone_parts, view_blocks, zeed_parts,
+};
 pub use document::{Block, BlockKind, Document, Edit};
 pub use draft::insert_draft;
 pub use error::EditError;
@@ -127,6 +145,13 @@ pub use outputs::{
     CoverImage, OutputBlock, held_as_is_by_pdf, html_output, html_output_with_cover, pdf_output,
     pdf_output_with_cover,
 };
+pub use pace::{
+    Buffer, Day as CalendarDay, Rhythm, WEEK_DAYS, buffer, clock_time, forecast, rhythm,
+    typical_length, week, week_start,
+};
+pub use paragraph_change::{
+    BlockShape, ParagraphError, ParagraphPlace, change_paragraph, holds_paragraphs, shape_of,
+};
 pub use planned::{PLANNED, is_iso_date, with_planned};
 pub use practice::{
     PracticeNext, add_practice_entry, new_practice_log, practice_next, practice_now,
@@ -168,6 +193,9 @@ pub use style::{
     Caps, Dialect, DialectKind, DialectSlip, EVERYWHERE, Motif, PartText, StyleFinding, StyleKind,
     TraitHit, TraitSpec, caps_in, dialect_slips, new_caps_file, parse_caps, repeated_motifs,
     scope_text, style_findings, trait_hits, with_scope,
+};
+pub use view_marks::{
+    MarksRefusal, STATUS_MARKERS, has_view_marks, marks_only, without_view_marks,
 };
 pub use voice::{
     Gap, LogEntry, PASSAGES_HEADING, Passage, add_gap, add_passage, add_trait, append_log,

@@ -32,6 +32,23 @@ pub(crate) fn move_branch(
     apply_move(store, work, &nodes, at, &place, open)
 }
 
+/// Where a branch would land if it moved as `action` says, without moving it: the branch it would go into (none at
+/// the top) and its place among what that branch holds, counted without it, by the indices of `scan_open`. None when
+/// it would stay where it is.
+pub(crate) fn landing(
+    work: &Directory,
+    kit: &Kit,
+    id: &str,
+    action: &BranchMove,
+) -> Result<Option<(Option<usize>, usize)>, EngineError> {
+    let nodes = super::scan_open(work, kit);
+    let at = find(&nodes, id)?;
+    if !movable(&nodes, at) {
+        return Err(invalid_move());
+    }
+    Ok(destination(&nodes, at, action)?.map(|place| (place.parent, place.position)))
+}
+
 /// The file a branch is dropped into, when the target is not a folder yet.
 fn file_dropped_into<'a>(
     nodes: &'a [Node],

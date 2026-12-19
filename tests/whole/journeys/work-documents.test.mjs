@@ -16,6 +16,7 @@ import { eventually, openWork, page, showsPhrase, togglePanel, type } from '../s
 import { chooseWork, launchAt, readResume, resumePage, waitForOffer, waitForSection } from '../support/resume.mjs';
 import { CHAPTER_5 } from '../support/paths.mjs';
 import { DOCUMENTS, TONE, TONE_TEXT, WHERE_TEXT, WORK, spaceWith } from '../support/work-documents.mjs';
+import { showText } from '../support/document-views.mjs';
 
 const NAMES = DOCUMENTS.map((document) => document.name);
 const NOW = new Date(2026, 11, 9, 22, 30, 0);
@@ -73,6 +74,10 @@ const clickDocument = async (browser, name) => {
   await page(browser, 'click', name === 'Dónde estamos' ? 'Cuaderno' : 'Raíces', 'navigator');
   await sleep(200);
   await page(browser, 'click', name, 'navigator');
+  // P19: a document of the work opens in its Vista; docs-3 edits its text, which «Texto» shows once the document is the one open.
+  // Dónde estamos draws its own head in the Vista (DocDonde), so the document is known by the title bar's trail, not by a heading.
+  await eventually(() => page(browser, 'shownText', 'titleBar'), (trail) => (trail ?? '').includes(name), { message: `docs-3: "${name}" open` });
+  await showText(browser);
   return eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === name, { message: `docs-3: the editor showing "${name}"` });
 };
 
@@ -184,7 +189,8 @@ test('docs-6 · the buttons of the title bar hide and show the lateral and the p
     await page(browser, 'click', 'Raíces', 'navigator');
     await sleep(200);
     await page(browser, 'click', 'Tono', 'navigator');
-    await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Tono', { message: 'docs-6: the document Tono open' });
+    // The Tono's Vista draws its own head (DocTono, tone-view-1): the document is open once its Vista is on screen.
+    await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-doc-tone-view'))), Boolean, { message: 'docs-6: the document Tono open' });
     assert.equal(await shownRegion('panel'), false, 'docs-6: choosing a document showed the panel again');
     await togglePanel(browser);
     await eventually(() => shownRegion('panel'), (shown) => shown === true, { message: 'docs-6: the panel shown again' });

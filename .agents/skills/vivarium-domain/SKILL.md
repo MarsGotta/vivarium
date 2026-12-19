@@ -16,7 +16,7 @@ These come from the product owner. Each one protects something the author would 
 1. **The author's text is never overwritten.** The AI proposes; prose changes only when the author accepts a proposal or explicitly asks ("fix it", «arréglalo»), and even then the result arrives as a proposal on that branch.
 2. **One source per fact.** A fact lives in one file. Everything else links to it or computes it. If you are about to copy a value into a second file, link or derive it instead.
 3. **Everything belongs to the author.** Markdown in their folder, git underneath, readable without Vivarium. Nothing ties them to the app.
-4. **Calm comes first.** No word counters, streaks, daily goals, scores, comparisons with other authors, or notices that pressure. A planned date never turns red or counts down. Metrics describe; they never grade.
+4. **Calm comes first.** No word counters, streaks, daily goals, scores, comparisons with other authors, or notices that pressure. A planned date never turns red or counts down. Metrics describe; they never grade. The one exception is «Dónde estamos», where the author chose to see today's words against the usual length, the week's parts, the pace forecast and the buffer.
 5. **What needs no judgment is not done by a model.** The graph, mentions, spelling, norm rules, craft metrics and project health are deterministic code. AI is for judgment: conversation, review, drafts, consistency.
 6. **One writes, another reviews.** With two models connected, the task that drafts and the task that reviews consistency use different models; when only one is available, the author is told.
 

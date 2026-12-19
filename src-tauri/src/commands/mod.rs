@@ -49,6 +49,7 @@ macro_rules! area {
 mod agents;
 mod canon;
 mod decisions;
+mod documents;
 mod language;
 mod library;
 mod media;
@@ -58,6 +59,7 @@ mod scenes;
 mod settings;
 mod shell;
 mod story;
+mod view_marks;
 mod workspace;
 
 /// Whether `name` is a command of the areas `first_areas` runs.
@@ -65,8 +67,10 @@ fn is_first(name: &str) -> bool {
     agents::NAMES.contains(&name)
         || canon::NAMES.contains(&name)
         || decisions::NAMES.contains(&name)
+        || documents::NAMES.contains(&name)
         || language::NAMES.contains(&name)
         || library::NAMES.contains(&name)
+        || media::NAMES.contains(&name)
 }
 
 /// Runs the commands of the first areas.
@@ -74,8 +78,10 @@ fn first_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
     let agents = agents::handler();
     let canon = canon::handler();
     let decisions = decisions::handler();
+    let documents = documents::handler();
     let language = language::handler();
     let library = library::handler();
+    let media = media::handler();
     move |invoke| {
         let name = invoke.message.command();
         if agents::NAMES.contains(&name) {
@@ -84,10 +90,14 @@ fn first_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
             canon(invoke)
         } else if decisions::NAMES.contains(&name) {
             decisions(invoke)
+        } else if documents::NAMES.contains(&name) {
+            documents(invoke)
         } else if language::NAMES.contains(&name) {
             language(invoke)
         } else if library::NAMES.contains(&name) {
             library(invoke)
+        } else if media::NAMES.contains(&name) {
+            media(invoke)
         } else {
             false
         }
@@ -96,19 +106,17 @@ fn first_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
 
 /// Runs the commands of the last areas.
 fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    let media = media::handler();
     let publication = publication::handler();
     let roots = roots::handler();
     let scenes = scenes::handler();
     let settings = settings::handler();
     let shell = shell::handler();
     let story = story::handler();
+    let view_marks = view_marks::handler();
     let workspace = workspace::handler();
     move |invoke| {
         let name = invoke.message.command();
-        if media::NAMES.contains(&name) {
-            media(invoke)
-        } else if publication::NAMES.contains(&name) {
+        if publication::NAMES.contains(&name) {
             publication(invoke)
         } else if roots::NAMES.contains(&name) {
             roots(invoke)
@@ -120,6 +128,8 @@ fn last_areas() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
             shell(invoke)
         } else if story::NAMES.contains(&name) {
             story(invoke)
+        } else if view_marks::NAMES.contains(&name) {
+            view_marks(invoke)
         } else if workspace::NAMES.contains(&name) {
             workspace(invoke)
         } else {

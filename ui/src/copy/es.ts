@@ -27,6 +27,11 @@ import { memoryCopy } from './memory';
 import { trayCopy } from './tray';
 import { mediaCopy } from './media';
 import { rootMediaCopy } from './root-media';
+import { documentsCopy } from './documents';
+import { whereWeAreCopy } from './where-we-are';
+import { viewMarksCopy } from './view-marks';
+import { toneGuideCopy } from './tone-guide';
+import { outlineViewsCopy } from './outline-views';
 
 export type { ByGender } from './gender';
 
@@ -54,6 +59,11 @@ export const es = {
   ...trayCopy,
   ...mediaCopy,
   ...rootMediaCopy,
+  ...documentsCopy,
+  ...whereWeAreCopy,
+  ...viewMarksCopy,
+  ...toneGuideCopy,
+  ...outlineViewsCopy,
 } as const;
 
 /** Replaces each `{name}` of a copy string with its value. */

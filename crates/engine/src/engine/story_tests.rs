@@ -252,6 +252,25 @@ fn the_documents_are_read_whole_up_to_a_cap_and_one_at_a_time() -> Test {
 }
 
 #[test]
+fn the_tone_carries_the_position_of_each_dial_it_writes() -> Test {
+    let run = story()?;
+    write(
+        &run,
+        "tone.md",
+        "---\ntype: Tone\n---\n\n**Distancia (3 de 10).** Pegada a quien mira.\n\n**Humor.** Seco.\n",
+    )?;
+    let tone = ask(&run, "read_work_document", json!({"document": "tone"}))?;
+    assert_eq!(
+        tone["tone"]["dials"],
+        json!([{ "name": "Distancia", "value": 3, "scale": 10, "from": "Dentro de la cabeza", "to": "Desde fuera" }]),
+        "a dial with no position in the text is left out, never guessed"
+    );
+    let all = ask(&run, "read_work_document", json!({}))?;
+    assert_eq!(all["seed"].get("dials"), None, "only the tone has dials");
+    Ok(())
+}
+
+#[test]
 fn knowledge_tells_a_draft_from_a_published_branch_and_refuses_both_arguments() -> Test {
     let run = story()?;
     let secret = ask(&run, "read_knowledge", json!({"root": KNOWN}))?;

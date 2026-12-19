@@ -104,6 +104,7 @@ export class Engine {
   readonly serveWork = client.serveWork;
   readonly resume = client.resume;
   readonly clockNow = client.clockNow;
+  readonly whereWeAreView = client.whereWeAreView;
   readonly closeWork = client.closeWork;
   readonly workMap = client.workMap;
   readonly mapEdge = client.mapEdge;
@@ -298,4 +299,22 @@ export class Engine {
   readonly onBranchChangedOutside = client.onBranchChangedOutside;
   readonly onCommentCreated = client.onCommentCreated;
   readonly onCloseRequested = client.onCloseRequested;
+  readonly documentView = client.documentView;
+  readonly guideView = client.guideView;
+  readonly documentViewAction = client.documentViewAction;
+  readonly outlineNaming = client.outlineNaming;
+  readonly setOutlineName = client.setOutlineName;
+  readonly outlineMoveCheck = client.outlineMoveCheck;
+  readonly outlineRenamed = client.outlineRenamed;
+  readonly onOutlineRenamed = client.onOutlineRenamed;
+  // «Preparar para la vista».
+  readonly viewMarksReading = client.viewMarksReading;
+  readonly runViewMarks = client.runViewMarks;
+  readonly stopViewMarks = client.stopViewMarks;
+  readonly paragraphProposals = client.paragraphProposals;
+  readonly acceptParagraphProposal = client.acceptParagraphProposal;
+  readonly dismissParagraphProposal = client.dismissParagraphProposal;
+  // The Tono's and the guide's views.
+  readonly runHeadExample = client.runHeadExample;
+  readonly guideViewAction = client.guideViewAction;
 }

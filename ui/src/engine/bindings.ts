@@ -288,7 +288,12 @@ id: string,
 /**
  * Which document it is.
  */
-kind: DocumentKind, }
+kind: DocumentKind,
+/**
+ * What the work calls it, when its kit or the author names it (P19: the outline is «Escaleta», «Índice» or the
+ * author's own word); none for the documents the interface names in its own words.
+ */
+name: string | null, }
 
 export interface WorkView {
 /**
@@ -3303,6 +3308,248 @@ before: string,
  */
 after: string, }
 
+export interface WhereDay {
+/**
+ * The day as `YYYY-MM-DD`, for whatever needs to tell days apart; never shown as such.
+ */
+date: string,
+/**
+ * The day of the month.
+ */
+day: number,
+/**
+ * The month, 1 to 12.
+ */
+month: number,
+/**
+ * The day of the week, Sunday first (0).
+ */
+weekday: number,
+/**
+ * How many days before today it is: 0 today, 1 yesterday, negative for a day still to come.
+ */
+daysAgo: number, }
+
+export interface ViewMoment { day: WhereDay,
+/**
+ * «23:40».
+ */
+time: string,
+/**
+ * The hour alone, for «a la 1:05».
+ */
+hour: number, }
+
+export interface TodayPart {
+/**
+ * What «Seguir escribiendo» and «Preparar» open.
+ */
+branchId: string,
+/**
+ * How a line names it in short: «8 (III)».
+ */
+name: string,
+/**
+ * Who tells it, when its file or the one around it says.
+ */
+pointOfView: string | null,
+/**
+ * Its type, for «Preparar la parte».
+ */
+level: TypeInfo,
+/**
+ * The plan around it, as its file holds it: the view takes the item that names the part.
+ */
+plan: string | null,
+/**
+ * The words a plan names the part by: «8 (III)», «Parte (III)».
+ */
+planNames: string[],
+/**
+ * When the author last wrote in it, when it is where she left off.
+ */
+leftAt: ViewMoment | null,
+/**
+ * The words it holds.
+ */
+words: number,
+/**
+ * «unas N palabras»: the usual length of the published parts, to the nearest hundred; none when none is published.
+ */
+usualWords: number | null, }
+
+export type StopState = "published" | "current" | "ahead";
+
+export interface SeasonStop { branchId: string,
+/**
+ * What the dot says: its number, or its place in the run.
+ */
+number: string, state: StopState, }
+
+export interface Season {
+/**
+ * What the kit calls the run, «La temporada»; none when it names nothing (the view says the work's title).
+ */
+whole: string | null,
+/**
+ * The type of the stops, «episodio».
+ */
+level: TypeInfo | null, stops: SeasonStop[],
+/**
+ * The place of the current stop, from 1.
+ */
+current: number | null,
+/**
+ * How many parts are published, and how many the work has.
+ */
+published: number, total: number,
+/**
+ * The outline, when the work has one: «Abrir la escaleta».
+ */
+outlineId: string | null, }
+
+export interface Week { parts: number, days: number, }
+
+export interface Forecast {
+/**
+ * The last stop's title, or its label; the last part's name when the work has no plans.
+ */
+name: string, day: WhereDay, }
+
+export type BufferState = "onTime" | "ahead" | "behind";
+
+export type StripState = "published" | "today" | "planned" | "missed" | "quiet";
+
+export interface StripDay { day: WhereDay, state: StripState,
+/**
+ * Whether something came out that day (today included).
+ */
+published: boolean,
+/**
+ * The parts out or planned that day.
+ */
+names: string[], }
+
+export interface DeliveryPlan {
+/**
+ * The parts planned from today on.
+ */
+parts: number,
+/**
+ * How many a day, when every day of the plan holds the same.
+ */
+perDay: number | null,
+/**
+ * The last day planned, when one is today or later.
+ */
+until: WhereDay | null, buffer: BufferState,
+/**
+ * The parts ahead or behind.
+ */
+bufferParts: number,
+/**
+ * From six days ago to the last day planned.
+ */
+days: StripDay[], }
+
+export interface Opening { level: TypeInfo,
+/**
+ * Its number as written, when its type numbers.
+ */
+number: string | null,
+/**
+ * The title the author gave it.
+ */
+title: string | null, }
+
+export type SinceItem = { "kind": "published", day: WhereDay, names: string[],
+/**
+ * Who tells them, when one tells them all.
+ */
+pointOfView: string | null,
+/**
+ * The branch with a plan whose first part came out that day: «empieza el episodio 4».
+ */
+opens: Opening | null,
+/**
+ * For a day with one part that had a day planned: how many days before it the part came out
+ * (after it, when negative).
+ */
+early: number | null, } | { "kind": "completed", day: WhereDay, branch: Opening,
+/**
+ * The part it closed with.
+ */
+last: string, } | { "kind": "decided", day: WhereDay, title: string,
+/**
+ * Who decided it, when the entry says.
+ */
+by: string | null, };
+
+export interface Since { from: WhereDay, items: SinceItem[], }
+
+export interface PendingDecisions {
+/**
+ * How many decisions are still to be carried into the text.
+ */
+count: number,
+/**
+ * The newest one.
+ */
+decisionId: string,
+/**
+ * The first place that still tells what it replaced.
+ */
+place: RetiredPlace,
+/**
+ * The day it was decided.
+ */
+decided: WhereDay | null, }
+
+export interface PendingThreads {
+/**
+ * How many threads are open.
+ */
+count: number,
+/**
+ * The one planted last.
+ */
+rootId: string, name: string,
+/**
+ * The part it was planted in.
+ */
+plantedIn: string | null, }
+
+export interface Pending { decisions: PendingDecisions | null, threads: PendingThreads | null,
+/**
+ * The practice guide's line for now.
+ */
+practice: string | null, }
+
+export interface CloseNote {
+/**
+ * The paragraph after its bold opening, in Markdown.
+ */
+text: string,
+/**
+ * The day its opening names.
+ */
+day: WhereDay, }
+
+export interface WhereWeAreView {
+/**
+ * Today, for the heading: «Martes 15 de diciembre».
+ */
+today: WhereDay,
+/**
+ * When the last cycle close was made: «la última, lun 14 dic a las 23:40».
+ */
+lastClose: ViewMoment | null, todayPart: TodayPart | null, season: Season | null, week: Week | null, forecast: Forecast | null, plan: DeliveryPlan | null, since: Since, pending: Pending, note: CloseNote | null,
+/**
+ * Every block of the text the view does not use, in order, with the ids the editor holds when the document is
+ * the open one: «Notas», drawn and edited in place as every view's.
+ */
+notes: Block[], }
+
 export type MigrationStage = "ready" | "proposal" | "applying" | "interrupted" | "done";
 
 export interface MigrationOffer {
@@ -4640,6 +4887,945 @@ revision: string,
  */
 own: string | null, }
 
+export interface ViewDay {
+/**
+ * The year, when the text says it.
+ */
+year: number | null,
+/**
+ * The month, 1 to 12.
+ */
+month: number,
+/**
+ * The day of the month.
+ */
+day: number, }
+
+export type ViewMark = { "kind": "decided",
+/**
+ * Who decided.
+ */
+by: string | null,
+/**
+ * When.
+ */
+on: ViewDay | null, } | { "kind": "proposed" };
+
+export interface ViewCard {
+/**
+ * The block the card is, as the editor names it: a double click edits it in place.
+ */
+blockId: string,
+/**
+ * Its name: the bold lead, or the heading it stands under.
+ */
+title: string,
+/**
+ * What follows the name, without the marker.
+ */
+body: Run[],
+/**
+ * Its marker.
+ */
+mark: ViewMark | null,
+/**
+ * The days it names.
+ */
+dates: ViewDay[],
+/**
+ * The parts it names, as written («8 (II)»).
+ */
+parts: string[],
+/**
+ * The roots it names.
+ */
+mentions: string[], }
+
+export interface GenericView {
+/**
+ * The paragraphs drawn as cards, in order.
+ */
+cards: ViewCard[],
+/**
+ * What the view does not recognise, as the author wrote it, in order.
+ */
+notes: Block[], }
+
+export interface ViewSegment {
+/**
+ * The words.
+ */
+text: string,
+/**
+ * The root they name.
+ */
+root: string | null, }
+
+export interface ViewSaying {
+/**
+ * The words it opens with, as written.
+ */
+label: string,
+/**
+ * What follows them.
+ */
+text: string, }
+
+export interface ZeedQuestionView {
+/**
+ * The paragraph that asks it.
+ */
+blockId: string,
+/**
+ * The question.
+ */
+text: string,
+/**
+ * Where it is answered.
+ */
+answered: string | null, }
+
+export interface ZeedPersonView {
+/**
+ * The paragraph about them.
+ */
+blockId: string,
+/**
+ * The root they are.
+ */
+root: string | null,
+/**
+ * Their name.
+ */
+name: string,
+/**
+ * What they are in the story.
+ */
+role: string | null,
+/**
+ * What they want.
+ */
+wants: ViewSaying | null,
+/**
+ * What they fear.
+ */
+fears: ViewSaying | null,
+/**
+ * The thread tone (1 to 4) of their point of view, when they tell some of the work.
+ */
+thread: number | null, }
+
+export type ZeedDecisionState = { "kind": "decided",
+/**
+ * The day.
+ */
+on: ViewDay | null, } | { "kind": "proposed" } | { "kind": "keptForEnd" };
+
+export interface ZeedDecisionView {
+/**
+ * The paragraph it comes from.
+ */
+blockId: string,
+/**
+ * Its name; empty for what is kept for the end.
+ */
+title: string,
+/**
+ * What it says.
+ */
+body: Run[],
+/**
+ * Where it stands.
+ */
+state: ZeedDecisionState, }
+
+export interface ViewLinks {
+/**
+ * The Escaleta's document id, when the work has one.
+ */
+outline: string | null,
+/**
+ * The Tono's document id, when the work has one.
+ */
+tone: string | null,
+/**
+ * How many roots the work has of the kit's people types.
+ */
+people: number,
+/**
+ * The plural of the kit's first people type («Personajes»), when it has one.
+ */
+peopleLabel: string | null,
+/**
+ * That type's icon.
+ */
+peopleIcon: string | null, }
+
+export interface ZeedView {
+/**
+ * The line above the title («Temporada 2»).
+ */
+label: string | null,
+/**
+ * The work's title.
+ */
+title: string | null,
+/**
+ * The work in one sentence, with the roots it names.
+ */
+premise: ViewSegment[],
+/**
+ * The paragraph the title and the premise come from.
+ */
+premiseBlock: string | null,
+/**
+ * The question the work asks.
+ */
+question: ZeedQuestionView | null,
+/**
+ * The heading the people stand under, when the text gives one.
+ */
+peopleHeading: string | null,
+/**
+ * The people the work follows.
+ */
+people: ZeedPersonView[],
+/**
+ * The decisions, in the order of the text.
+ */
+decisions: ZeedDecisionView[],
+/**
+ * The marker «Añadir» starts a new decision with: «(decidido el <hoy>)».
+ */
+newDecision: string,
+/**
+ * The block a new decision goes after: the last decision's, or the text's last.
+ */
+decisionsEnd: string | null,
+/**
+ * The block a new question or person goes after: the title's, or the first.
+ */
+opening: string | null,
+/**
+ * Where the Semilla leads.
+ */
+links: ViewLinks,
+/**
+ * What the view does not recognise, as the author wrote it.
+ */
+notes: Block[], }
+
+export type DocumentView = { "kind": "zeed",
+/**
+ * What it shows.
+ */
+zeed: ZeedView, } | { "kind": "tone",
+/**
+ * What it shows.
+ */
+tone: ToneView, } | { "kind": "outline",
+/**
+ * What it leaves as notes; with no outline in its kit, its recognised blocks as cards.
+ */
+view: GenericView,
+/**
+ * Its Recorrido and its Tablero, when the work's kit has an outline (P19).
+ */
+outline: OutlineView | null, } | { "kind": "whereWeAre",
+/**
+ * What it shows, for now its recognised blocks.
+ */
+view: GenericView, } | { "kind": "guide",
+/**
+ * What it shows.
+ */
+guide: GuideView, };
+
+export interface DocumentViewData {
+/**
+ * A token for the bytes the view was read from: the editor's when the document is the open one.
+ */
+revision: string,
+/**
+ * When the file's last saved version was made, in seconds since 1970, or when the file last changed.
+ */
+updatedAt: number,
+/**
+ * What the view shows.
+ */
+view: DocumentView, }
+
+export type DocumentViewAction = { "kind": "decide",
+/**
+ * The paragraph, as the editor names it.
+ */
+blockId: string, } | { "kind": "discard",
+/**
+ * The paragraph, as the editor names it.
+ */
+blockId: string, } | { "kind": "dial",
+/**
+ * The dial's paragraph, as the editor names it.
+ */
+blockId: string,
+/**
+ * Where the dial stands now, from 0 to the top of its scale.
+ */
+value: number, };
+
+export interface DocumentViewReceipt {
+/**
+ * A token for the bytes now on disk.
+ */
+revision: string, }
+
+export interface ToneDialView {
+/**
+ * Its name, in the kit's words.
+ */
+name: string,
+/**
+ * The end at 0.
+ */
+low: string,
+/**
+ * The end at the top of the scale.
+ */
+high: string,
+/**
+ * Its paragraph, when the text has one: a double click edits it, and moving the dial rewrites its marker.
+ */
+blockId: string | null,
+/**
+ * Where the paragraph's marker puts it, from 0 to `scale`; none when the text says no position.
+ */
+value: number | null,
+/**
+ * The author's sentence under it.
+ */
+text: Run[], }
+
+export interface ToneHeadView {
+/**
+ * Its paragraph.
+ */
+blockId: string,
+/**
+ * Its paragraph's place in the document, from 0: what a proposed example names.
+ */
+place: number,
+/**
+ * The root it is.
+ */
+root: string,
+/**
+ * Its name, as the lead writes it.
+ */
+name: string,
+/**
+ * The root's whole name, for its initials.
+ */
+fullName: string,
+/**
+ * The thread tone (1 to 4) of its point of view.
+ */
+thread: number | null,
+/**
+ * The sentences of its paragraph.
+ */
+lines: string[],
+/**
+ * Its example, as the text writes it.
+ */
+example: string | null,
+/**
+ * The example's paragraph.
+ */
+exampleBlock: string | null, }
+
+export interface ToneRuleView {
+/**
+ * Its words.
+ */
+text: string,
+/**
+ * How many findings Comprobar reports for it across the work's parts, when the rule names a check it makes.
+ */
+count: number | null, }
+
+export interface ToneListView {
+/**
+ * The list.
+ */
+blockId: string,
+/**
+ * Its rules.
+ */
+items: ToneRuleView[], }
+
+export interface ToneView {
+/**
+ * One per dial of the kit, in its order.
+ */
+dials: ToneDialView[],
+/**
+ * The top of a dial's scale.
+ */
+scale: number,
+/**
+ * The paragraph a new dial's paragraph goes after.
+ */
+dialsEnd: string | null,
+/**
+ * The heads, in the order of the text.
+ */
+heads: ToneHeadView[],
+/**
+ * What the text does.
+ */
+yes: ToneListView | null,
+/**
+ * What it never does, each with what Comprobar finds of it.
+ */
+never: ToneListView | null,
+/**
+ * What the view does not recognise, as the author wrote it.
+ */
+notes: Block[], }
+
+export interface GuideItemView {
+/**
+ * Its paragraph.
+ */
+blockId: string,
+/**
+ * Its name.
+ */
+title: string,
+/**
+ * Its sentence.
+ */
+text: string,
+/**
+ * The day it is practised from.
+ */
+since: ViewDay | null,
+/**
+ * How it is not done.
+ */
+not: string | null,
+/**
+ * How it is done.
+ */
+so: string | null,
+/**
+ * Each of the last parts the practice log has, oldest first: whether it names this; none when the log names it in
+ * none of them.
+ */
+trace: boolean[] | null, }
+
+export interface GuideQuoteView {
+/**
+ * Its paragraph.
+ */
+blockId: string,
+/**
+ * The words, with their quotes.
+ */
+quote: string,
+/**
+ * Who said it, and about what.
+ */
+who: string,
+/**
+ * When.
+ */
+day: ViewDay | null, }
+
+export interface GuideToDo {
+/**
+ * What to look at.
+ */
+text: string,
+/**
+ * What the item says after it.
+ */
+note: string | null,
+/**
+ * Whether it is ticked; none when the list has no task boxes.
+ */
+checked: boolean | null, }
+
+export interface GuideChecklistView {
+/**
+ * The list.
+ */
+blockId: string,
+/**
+ * Its items.
+ */
+items: GuideToDo[], }
+
+export interface GuideSettledView {
+/**
+ * Its paragraph.
+ */
+blockId: string,
+/**
+ * Its name.
+ */
+title: string,
+/**
+ * What the text says of it.
+ */
+text: string,
+/**
+ * The first day it was practised.
+ */
+from: ViewDay | null,
+/**
+ * The day it was settled.
+ */
+to: ViewDay | null, }
+
+export interface GuideView {
+/**
+ * What the author practises now: the first is the main one.
+ */
+now: GuideItemView[],
+/**
+ * What a reader said, the last the text has.
+ */
+quote: GuideQuoteView | null,
+/**
+ * The block a new reader's words go after.
+ */
+quoteAfter: string | null,
+/**
+ * The list before publishing.
+ */
+checklist: GuideChecklistView | null,
+/**
+ * What is settled.
+ */
+settled: GuideSettledView[],
+/**
+ * What the view does not recognise, as the author wrote it.
+ */
+notes: Block[], }
+
+export type GuideViewAction = { "kind": "settle",
+/**
+ * Its paragraph.
+ */
+blockId: string, } | { "kind": "check",
+/**
+ * The list.
+ */
+blockId: string,
+/**
+ * The item, from 0.
+ */
+item: number,
+/**
+ * Whether it is ticked.
+ */
+checked: boolean, };
+
+export type OutlineState = "published" | "draft" | "toWrite";
+
+export interface OutlineSegment {
+/**
+ * The words.
+ */
+text: string,
+/**
+ * Whether they are in italic.
+ */
+italic: boolean,
+/**
+ * Whether they are in bold.
+ */
+bold: boolean,
+/**
+ * The root they name.
+ */
+root: string | null, }
+
+export interface OutlineNarrator {
+/**
+ * The root.
+ */
+root: string,
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * Its thread tone, 1 to 4.
+ */
+tone: number, }
+
+export interface OutlineGroup {
+/**
+ * The branch.
+ */
+id: string,
+/**
+ * Its number as written, when its type numbers it.
+ */
+number: string | null,
+/**
+ * Its label.
+ */
+label: string,
+/**
+ * Who tells it.
+ */
+narrator: string | null,
+/**
+ * Their thread tone.
+ */
+tone: number | null, }
+
+export interface OutlineRoot {
+/**
+ * The root.
+ */
+id: string,
+/**
+ * Its name.
+ */
+name: string, }
+
+export interface OutlineUnit {
+/**
+ * The branch.
+ */
+id: string,
+/**
+ * Whether it is the station's eve.
+ */
+eve: boolean,
+/**
+ * The group it is in, by its place in the station's groups.
+ */
+group: number | null,
+/**
+ * How the outline names it in short: «7 (I)», or its type's label for an eve («Víspera»).
+ */
+code: string,
+/**
+ * Its name on a card of the strip: «7 (I)», «Víspera · Lucía».
+ */
+title: string,
+/**
+ * Its name on a card of the Tablero: «Parte (I)», «Víspera · Lucía».
+ */
+card: string,
+/**
+ * Where it stands.
+ */
+state: OutlineState,
+/**
+ * The day it was published, as `YYYY-MM-DD`.
+ */
+publishedOn: string | null,
+/**
+ * The day it is planned for, as `YYYY-MM-DD`.
+ */
+planned: string | null,
+/**
+ * Who tells it.
+ */
+narrator: string | null,
+/**
+ * Their thread tone.
+ */
+tone: number | null,
+/**
+ * Its one line, from the outline's paragraph whose lead names it.
+ */
+line: Run[],
+/**
+ * That paragraph, as the editor names it: a double click edits it in place.
+ */
+lineBlock: string | null,
+/**
+ * The roots its line names.
+ */
+roots: OutlineRoot[],
+/**
+ * The lines of the Recorrido it names, by their place in the view's lines.
+ */
+lines: number[],
+/**
+ * Whether it is where the author resumes.
+ */
+current: boolean,
+/**
+ * Whether it can move: nothing in it is published.
+ */
+movable: boolean, }
+
+export interface OutlineMark {
+/**
+ * The line, by its place in the view's lines.
+ */
+line: number,
+/**
+ * 2 when the outline's section or the station's own plan names it, 1 when only the text of its units does.
+ */
+strength: number,
+/**
+ * What the outline keeps for the end about it, at the last station.
+ */
+key: string | null, }
+
+export interface OutlineStation {
+/**
+ * The branch.
+ */
+id: string,
+/**
+ * Its number as written.
+ */
+number: string | null,
+/**
+ * Its name under the stop: its title, or its label.
+ */
+name: string,
+/**
+ * Its heading over the strip: «Episodio 4 · La carta perdida».
+ */
+heading: string,
+/**
+ * Where it stands.
+ */
+state: OutlineState,
+/**
+ * Its first story day, as `YYYY-MM-DD`.
+ */
+from: string | null,
+/**
+ * Its last story day, when it spans more than one.
+ */
+to: string | null,
+/**
+ * Its groups, in reading order.
+ */
+groups: OutlineGroup[],
+/**
+ * Whether it has an eve.
+ */
+hasEve: boolean,
+/**
+ * Who tells its eve, when something says it.
+ */
+eveNarrator: string | null,
+/**
+ * Its units, in reading order.
+ */
+units: OutlineUnit[],
+/**
+ * Where each line appears in it.
+ */
+marks: OutlineMark[], }
+
+export interface OutlineLine {
+/**
+ * The root.
+ */
+root: string,
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * What it is, in the kit's words: «hilo», «personaje».
+ */
+kind: string,
+/**
+ * Its thread tone, 1 to 4.
+ */
+tone: number,
+/**
+ * Whether it is drawn until the author chooses: the first four the outline names that appear somewhere.
+ */
+shown: boolean, }
+
+export interface OutlineRuleView {
+/**
+ * The paragraph or list it is in, as the editor names it.
+ */
+blockId: string,
+/**
+ * Its name in bold.
+ */
+title: string | null,
+/**
+ * What follows.
+ */
+body: Run[], }
+
+export interface OutlineRulesView {
+/**
+ * The heading's words.
+ */
+title: string,
+/**
+ * The rules.
+ */
+rules: OutlineRuleView[], }
+
+export interface OutlineView {
+/**
+ * What the work calls its outline: the author's name for it, or the kit's («Escaleta», «Índice»).
+ */
+name: string,
+/**
+ * What the «?» beside the name says.
+ */
+help: string,
+/**
+ * The work's title.
+ */
+title: string,
+/**
+ * The work in one sentence, where the outline or the Semilla says it.
+ */
+premise: OutlineSegment[],
+/**
+ * The outline's paragraph it comes from.
+ */
+premiseBlock: string | null,
+/**
+ * The type of the stations.
+ */
+stationType: TypeInfo,
+/**
+ * The type of their groups, when the kit has one.
+ */
+groupType: TypeInfo | null,
+/**
+ * The type of their eves, when the kit has one.
+ */
+eveType: TypeInfo | null,
+/**
+ * The type of their units: what «Añadir» adds.
+ */
+unitType: TypeInfo,
+/**
+ * What the row of the eves says under its name: «la cuenta un secundario».
+ */
+eveHint: string | null,
+/**
+ * What orders the stations: «por fecha de la historia».
+ */
+axisHint: string,
+/**
+ * What the lines are, in the kit's words: «Tramas y personajes».
+ */
+linesLabel: string,
+/**
+ * The three state words: published, under way, to write.
+ */
+states: string[],
+/**
+ * The words a key moment's tooltip opens with: «Se guarda para el final».
+ */
+keptLabel: string,
+/**
+ * Who tells the work, in the order they first do: the legend of the points of view.
+ */
+narrators: OutlineNarrator[],
+/**
+ * The stations, left to right.
+ */
+stations: OutlineStation[],
+/**
+ * The lines the author can draw.
+ */
+lines: OutlineLine[],
+/**
+ * The station being written: «Estás aquí».
+ */
+here: number | null,
+/**
+ * How many groups the stations hold.
+ */
+groups: number,
+/**
+ * How many units.
+ */
+units: number,
+/**
+ * How many of them are published.
+ */
+published: number,
+/**
+ * The story's first day.
+ */
+from: string | null,
+/**
+ * The story's last day.
+ */
+to: string | null,
+/**
+ * The outline's reading rules, when it has them.
+ */
+rules: OutlineRulesView | null, }
+
+export type OutlineBreak = "beforePlace" | "afterPlace" | "beforePrevious" | "afterNext";
+
+export interface OutlineMoveCheck {
+/**
+ * How it breaks it; none when it keeps it, or when the days that would say so are not known.
+ */
+breaks: OutlineBreak | null,
+/**
+ * How the outline names what moves: «7 (I)».
+ */
+part: string,
+/**
+ * Its first story day.
+ */
+from: string | null,
+/**
+ * Its last story day.
+ */
+to: string | null,
+/**
+ * The station it lands in.
+ */
+place: string | null,
+/**
+ * That station's first day.
+ */
+placeFrom: string | null,
+/**
+ * Its last day.
+ */
+placeTo: string | null,
+/**
+ * The unit beside it whose day breaks the order.
+ */
+neighbour: string | null,
+/**
+ * That unit's day.
+ */
+neighbourDay: string | null, }
+
+export interface OutlineNaming {
+/**
+ * The name the work's screens use.
+ */
+name: string,
+/**
+ * The kit's name, which an empty name goes back to.
+ */
+kitName: string, }
+
 export type PresenceScope = { "kind": "relation",
 /**
  * The relationship's root id.
@@ -4707,6 +5893,70 @@ sceneHash: string,
  * The character's root id.
  */
 root: string, }
+
+export type ViewDocument = { "kind": "work",
+/**
+ * The work's identifier.
+ */
+workId: string,
+/**
+ * The document's identifier.
+ */
+id: string, } | { "kind": "practiceGuide" };
+
+export type ProposalKind = "marks" | "example";
+
+export type ParagraphChange = "replace" | "insertAfter";
+
+export interface ParagraphProposal {
+/**
+ * What accepting or setting it aside names.
+ */
+id: string,
+/**
+ * What it is for.
+ */
+kind: ProposalKind,
+/**
+ * Whether it replaces the block or goes after it.
+ */
+change: ParagraphChange,
+/**
+ * The block's place in the document, from 0.
+ */
+block: number,
+/**
+ * The block's exact text as the AI read it.
+ */
+before: string,
+/**
+ * The exact text proposed: the block's new text, or the paragraph that goes after it.
+ */
+text: string,
+/**
+ * The document changed since the AI read it: there is nothing to apply.
+ */
+stale: boolean, }
+
+export interface ViewMarksReading {
+/**
+ * How many of its paragraphs and lists carry no mark the view recognises.
+ */
+unmarked: number, }
+
+export interface ViewMarksOutcome {
+/**
+ * How the run ended.
+ */
+stage: ReviewStage,
+/**
+ * The proposals kept for the author.
+ */
+proposed: number,
+/**
+ * The proposals refused because they changed more than the marks: dropped, never shown.
+ */
+refused: number, }
 
 export type Origin = "app" | "space" | "work" | "engine";
 

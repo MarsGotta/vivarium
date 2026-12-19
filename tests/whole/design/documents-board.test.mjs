@@ -10,6 +10,7 @@ import { artboardRenderer } from '../support/artboard.mjs';
 import { Differences, sizeViewport } from '../support/design-page.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { chooseFromSpaceMenu, eventually, openWork, page } from '../support/ui.mjs';
+import { showText } from '../support/document-views.mjs';
 import { launchAt } from '../support/resume.mjs';
 import { spaceWith } from '../support/work-documents.mjs';
 
@@ -89,11 +90,15 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         if (guide) {
           await chooseFromSpaceMenu(browser, 'Guía de práctica');
           await page(browser, 'click', 'Crear la guía', null);
+          // P19: the guide opens in its Vista; this board draws its text, which «Texto» shows.
+          await showText(browser);
           await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-practice .ProseMirror h2'))), Boolean, { message: 'the guide in the editor' });
         } else {
           await page(browser, 'click', 'Raíces', 'navigator');
           await sleep(200);
           await page(browser, 'click', 'Semilla', 'navigator');
+          // P19: the Semilla opens in its Vista; this board draws its text, which «Texto» shows.
+          await showText(browser);
           await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Semilla', { message: 'Semilla open' });
         }
         await eventually(() => browser.execute('return document.fonts.status'), (status) => status === 'loaded', { message: 'the fonts' });

@@ -1,0 +1,19 @@
+:host { display: block; margin-top: 16px; }
+.calendar-head { display: flex; align-items: center; gap: 10px; }
+.buffer { background: var(--vv-leaf); color: var(--vv-ink); }
+.legend { margin-left: auto; display: flex; gap: 14px; align-items: center; }
+.legend .key { display: inline-flex; gap: 5px; align-items: center; }
+.legend .vv-st[data-st="pub"] { border-color: var(--vv-moss); background: var(--vv-moss); }
+.dw-cal { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
+.dw-day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.dw-wd { font-size: 10px; color: var(--vv-ink-4); }
+.dw-n { font-size: 12px; font-weight: 500; color: var(--vv-ink-2); }
+.dw-pt { width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--vv-ink-4); }
+.dw-day[data-st="pub"] .dw-pt { background: var(--vv-moss); border-color: var(--vv-moss); }
+.dw-day[data-st="skip"] .dw-pt { border-style: dashed; }
+/* A day with nothing planned and nothing out keeps its place and draws no dot. */
+.dw-day[data-st="quiet"] .dw-pt { visibility: hidden; }
+.dw-day[data-st="hoy"] { background: var(--vv-moss-tint); }
+.dw-day[data-st="hoy"] .dw-n { color: var(--vv-moss-ink); font-weight: 600; }
+.dw-day[data-st="hoy"] .dw-pt { border-color: var(--vv-moss); border-width: 2px; }
+.dw-day[data-st="hoy"][data-out] .dw-pt { background: var(--vv-moss); }

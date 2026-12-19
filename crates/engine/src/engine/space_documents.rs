@@ -57,6 +57,14 @@ pub(crate) struct OpenSpaceDocument {
     hash: String,
 }
 
+impl OpenSpaceDocument {
+    /// The guide's blocks with the ids the editor holds, and their revision, when the guide is the open document.
+    pub(super) fn guide(&self) -> Option<(Arc<Document>, String)> {
+        (self.document == SpaceDocument::PracticeGuide)
+            .then(|| (self.parsed.clone(), self.hash.clone()))
+    }
+}
+
 /// What the library and the preparation read of the practice guide without opening it.
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -245,8 +253,7 @@ fn config(kit: &vivarium_core::Kit) -> Result<PreparationConfig, EngineError> {
     preparation(kit).ok_or_else(|| EngineError::Invalid("the kit has no practice".to_owned()))
 }
 
-/// Where the guide lives in the space, for the tests that read its file.
-#[cfg(test)]
+/// Where the guide lives in the space, relative to it: what its Vista reads, and the tests that read its file.
 pub(super) fn guide_path(engine: &Engine) -> Result<PathBuf, EngineError> {
     Ok(path(&config(&engine.kit)?, SpaceDocument::PracticeGuide))
 }

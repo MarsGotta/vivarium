@@ -1,0 +1,68 @@
+import { Injectable, inject, signal } from '@angular/core';
+import type { DocumentViewAction } from '../engine/bindings';
+import { Engine } from '../engine/engine.service';
+import { EditorBridge } from './editor-bridge';
+import type { ParagraphHost } from './paragraph-host';
+import { WorkStore } from './work.store';
+
+/** How a document of the work is seen: its Vista, or its text in the editor. */
+export type DocumentMode = 'view' | 'text';
+
+/** The key a document's mode is kept under: the practice guide, or a document of a work. */
+export function modeKey(workId: string | null, documentId: string): string {
+  return workId === null ? documentId : `${workId}/${documentId}`;
+}
+
+/**
+ * The Vista of the work's documents (P19): which of Vista and Texto the author chose for each document while the app runs
+ * (Vista until she chooses Texto), the paragraphs a view edits in place through the workspace's editor, and «Decidir» and
+ * «Descartar», each one write of the open document through the engine's store.
+ */
+@Injectable({ providedIn: 'root' })
+export class DocumentViewsStore {
+  private readonly engine = inject(Engine);
+  private readonly work = inject(WorkStore);
+  private readonly bridge = inject(EditorBridge);
+  private readonly modes = signal<ReadonlyMap<string, DocumentMode>>(new Map());
+
+  /** The mode of a document: Vista unless the author chose Texto for it. */
+  mode(key: string): DocumentMode {
+    return this.modes().get(key) ?? 'view';
+  }
+
+  choose(key: string, mode: DocumentMode): void {
+    this.modes.update((modes) => new Map(modes).set(key, mode));
+  }
+
+  /** The paragraphs of the open document of the work, through the workspace's editor and its autosave. */
+  readonly workParagraphs: ParagraphHost = {
+    block: (blockId) => this.bridge.editor?.blockOf(blockId) ?? null,
+    put: async (blocks, at) => {
+      const editor = this.bridge.editor;
+      if (!editor || !this.work.editorFree() || !editor.putBlocks(blocks, at)) return false;
+      return this.work.flushPending();
+    },
+    editable: () => Boolean(this.bridge.editor) && this.work.editorFree() && !this.work.locked() && this.work.conflict() === null,
+  };
+
+  /**
+   * «Decidir» or «Descartar» on one paragraph of the open document: what is typed is saved first, the engine writes the
+   * change over that revision, and the editor shows the document again from what was saved. False when nothing changed.
+   */
+  async act(documentId: string, action: DocumentViewAction): Promise<boolean> {
+    const work = this.work.work();
+    if (!work) return false;
+    let written = false;
+    try {
+      const done = await this.work.changeSavedPart(documentId, async () => {
+        const base = this.work.loaded()?.revision;
+        if (base === undefined) return;
+        await this.engine.documentViewAction(work.id, documentId, base, action);
+        written = true;
+      });
+      return done && written;
+    } catch {
+      return false;
+    }
+  }
+}

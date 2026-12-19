@@ -18,6 +18,36 @@ pub(crate) fn iso_now() -> String {
     })
 }
 
+/// The author's offset from UTC, in seconds east, at `seconds` since 1970: her Mac's time zone, or the offset
+/// `VIVARIUM_DEBUG_NOW` is written with when the debug build was told the moment, so that the checks say what
+/// day it is on any Mac. The engine is handed this and never asks for the zone itself.
+pub(crate) fn offset_at(seconds: i64) -> i32 {
+    fixed_offset().unwrap_or_else(|| local_offset(seconds))
+}
+
+fn local_offset(seconds: i64) -> i32 {
+    use chrono::TimeZone;
+    chrono::Local
+        .timestamp_opt(seconds, 0)
+        .single()
+        .map_or(0, |moment| moment.offset().local_minus_utc())
+}
+
+#[cfg(not(debug_assertions))]
+fn fixed_offset() -> Option<i32> {
+    None
+}
+
+/// The offset `VIVARIUM_DEBUG_NOW` is written with, when it is set to a moment the app can read.
+#[cfg(debug_assertions)]
+fn fixed_offset() -> Option<i32> {
+    let text = std::env::var("VIVARIUM_DEBUG_NOW").ok()?;
+    instant(&text)?;
+    let (_, rest) = text.split_once('T')?;
+    let split = rest.find(['Z', '+', '-'])?;
+    i32::try_from(utc_offset(&rest[split..])?).ok()
+}
+
 fn system() -> u32 {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)

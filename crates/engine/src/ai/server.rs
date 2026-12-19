@@ -48,6 +48,8 @@ pub(crate) struct Vivarium {
     pub(super) presence: Option<Arc<super::presence::Scope>>,
     pub(super) lessons: Option<Arc<super::lessons::Scope>>,
     pub(super) story: Option<Arc<story::Host>>,
+    /// The run that proposes the marks a document's view recognises.
+    pub(super) view_marks: Option<Arc<super::view_marks::Scope>>,
 }
 
 impl Vivarium {
@@ -75,6 +77,7 @@ impl Vivarium {
             presence: None,
             lessons: None,
             story: None,
+            view_marks: None,
         })
     }
 
@@ -202,6 +205,13 @@ impl Vivarium {
         Some(self)
     }
 
+    /// A run on one document of the author's that proposes the marks its view recognises.
+    pub(super) fn for_view_marks(mut self, scope: Arc<super::view_marks::Scope>) -> Option<Self> {
+        self.tools = Arc::new(super::view_marks::tools(&scope.ask)?);
+        self.view_marks = Some(scope);
+        Some(self)
+    }
+
     /// The folder of the open work, when it is still there.
     pub(super) fn work_dir(&self) -> Option<&Directory> {
         (self
@@ -227,6 +237,10 @@ impl Vivarium {
                 .is_none_or(|scope| !scope.stop.is_cancelled())
             && self
                 .lessons
+                .as_ref()
+                .is_none_or(|scope| !scope.stop.is_cancelled())
+            && self
+                .view_marks
                 .as_ref()
                 .is_none_or(|scope| !scope.stop.is_cancelled())
             && self.directory.is_current())
@@ -373,7 +387,9 @@ fn returns_archive(result: &CallToolResult) -> bool {
 impl ServerHandler for Vivarium {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions(if self.lessons.is_some() {
+            .with_instructions(if let Some(scope) = &self.view_marks {
+                scope.instructions()
+            } else if self.lessons.is_some() {
                 "Read what the author rejected with read_rejections. Submit a preference with her before and after with propose_preference, for her decision."
             } else if self.presence.is_some() {
                 "Read the scenes with list_scenes, read_scene and read_branch, and the characters with list_roots. Submit who is present in a scene, with a quote that shows it, with propose_presence for the author's decision."

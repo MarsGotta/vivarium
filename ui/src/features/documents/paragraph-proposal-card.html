@@ -1,0 +1,23 @@
+@let one = proposal();
+<article class="card" [class.stale]="one.stale" [attr.aria-label]="copy.card">
+  @if (one.change === 'replace') {
+    <p class="label">{{ copy.now }}</p>
+    <p class="block quiet old">@for (piece of change().before; track $index) {<span [class.vv-del]="piece.kind === 'removed'">{{ piece.text }}</span>}</p>
+    <p class="label">{{ copy.proposed }}</p>
+    <p class="block new">@for (piece of change().after; track $index) {<span [class.vv-add]="piece.kind === 'added'">{{ piece.text }}</span>}</p>
+  } @else {
+    <p class="label">{{ copy.after }}</p>
+    <p class="block quiet old">{{ one.before }}</p>
+    <p class="label">{{ copy.added }}</p>
+    <p class="block new"><span class="vv-add">{{ one.text }}</span></p>
+  }
+  @if (one.stale) {
+    <p class="vv-meta" role="status">{{ copy.stale }}</p>
+  }
+  <div class="actions">
+    @if (!one.stale) {
+      <ki-button variant="secondary" size="xs" [disabled]="busy()" (click)="accept.emit()">{{ copy.accept }}</ki-button>
+    }
+    <ki-button variant="quaternary" size="xs" [disabled]="busy()" (click)="dismiss.emit()">{{ copy.dismiss }}</ki-button>
+  </div>
+</article>

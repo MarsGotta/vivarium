@@ -9,6 +9,7 @@ import { PART_2 } from '../support/paths.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { spaceWith } from '../support/work-documents.mjs';
 import { eventually, openWork, page } from '../support/ui.mjs';
+import { showText } from '../support/document-views.mjs';
 
 const EVERY_KIND = [['space-additions/part-2-every-kind.md', PART_2]];
 const ZEED_FILE = 'tidewater/zeed.md';
@@ -99,6 +100,8 @@ test('editor-blocks-4 · in a document of the work the «/» menu offers every b
   await page(browser, 'click', 'Raíces', 'navigator');
   await sleep(200);
   await page(browser, 'click', 'Semilla', 'navigator');
+  // P19: the Semilla opens in its Vista; this check works in its text, which «Texto» shows.
+  await showText(browser);
   await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Semilla', { message: 'Semilla open' });
   await page(browser, 'caret', -1, 'end');
   await sleep(100);

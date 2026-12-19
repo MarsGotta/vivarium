@@ -3,6 +3,7 @@ import { KiButton, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { TypeInfo, WorkType, WorkTypes } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { OutlineNameSetting } from './outline-name-setting';
 import { TypeForm } from './type-form';
 
 /** A type as the form edits it. */
@@ -20,7 +21,7 @@ const BLANK: Draft = {
 @Component({
   selector: 'vv-types-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiOption, KiSelect, TypeForm],
+  imports: [KiButton, KiOption, KiSelect, OutlineNameSetting, TypeForm],
   templateUrl: './types-settings.html',
   styleUrl: './types-settings.css',
 })

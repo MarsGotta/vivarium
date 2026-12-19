@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Documentos · La escaleta en cada especie</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.ee{padding:48px 56px;background:var(--vv-window);min-height:1100px;box-sizing:border-box;font-family:var(--vv-font-ui);color:var(--vv-ink)}
+.ee h1{margin:6px 0 0;font-family:var(--vv-font-prose);font-size:34px;line-height:42px;font-weight:500;letter-spacing:-.01em}
+.ee-lead{margin:10px 0 0;max-width:760px;font-size:15px;line-height:24px;color:var(--vv-ink-2)}
+.ee-tab{width:100%;margin-top:28px;border-collapse:collapse;font-size:13px;line-height:19px;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px;overflow:hidden}
+.ee-tab th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--vv-ink-3);padding:10px 14px;background:var(--vv-panel)}
+.ee-tab td{padding:10px 14px;border-top:1px solid var(--vv-line);vertical-align:top;color:var(--vv-ink-2)}
+.ee-tab td:first-child{color:var(--vv-ink);font-weight:500}
+.ee-tab td b{color:var(--vv-ink);font-weight:600}
+.ee-tab tr[data-cur] td{background:var(--vv-moss-wash)}
+.ee-minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+.ee-mini{background:var(--vv-paper);border:1px solid var(--vv-line);border-radius:12px;padding:18px 18px 16px;display:flex;flex-direction:column;gap:12px}
+.ee-mini header p{margin:0}
+.ee-mini h2{margin:2px 0 0;font-family:var(--vv-font-prose);font-size:22px;line-height:28px;font-weight:500}
+.ee-mini .ee-sum{font-family:var(--vv-font-prose);font-size:14px;line-height:21px;color:var(--vv-ink-2);margin:4px 0 0}
+.ee-g{display:grid;align-items:center;row-gap:6px}
+.ee-lbl{font-size:11px;color:var(--vv-ink-3);line-height:14px;padding-right:8px}
+.ee-lbl b{display:block;font-size:11px;color:var(--vv-ink);font-weight:500}
+.ee-stop{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.ee-stop::before{content:"";position:absolute;top:8px;left:-50%;right:50%;height:2px;background:var(--vv-line-2)}
+.ee-stop[data-on]::before{background:var(--vv-moss)}
+.ee-stop.ee-first::before{display:none}
+.ee-dot{position:relative;z-index:1;width:16px;height:16px;border-radius:50%;box-sizing:border-box;border:2px solid var(--vv-line-2);background:var(--vv-paper);font-size:9px;font-weight:600;display:flex;align-items:center;justify-content:center;color:var(--vv-ink-3)}
+.ee-dot[data-st="pub"]{background:var(--vv-moss);border-color:var(--vv-moss);color:var(--vv-on-accent)}
+.ee-dot[data-st="bor"]{border-color:var(--vv-moss);background:var(--vv-moss-tint);color:var(--vv-moss-ink)}
+.ee-name{font-size:11px;line-height:14px;font-weight:500;min-height:28px}
+.ee-txt{font-size:11px;line-height:14px;color:var(--vv-ink-2);text-align:center;padding:0 2px}
+.ee-lane{position:relative;height:16px;display:flex;align-items:center;justify-content:center}
+.ee-lane::before{content:"";position:absolute;top:7px;left:-50%;right:50%;height:2px;background:transparent}
+.ee-lane[data-l]::before{background:var(--vv-line-2)}
+.ee-mk{position:relative;z-index:1;width:8px;height:8px;border-radius:50%;background:var(--vv-ink-4)}
+.ee-mk[data-v="2"]{width:11px;height:11px;background:var(--vv-ink-2)}
+.ee-row{border-top:1px solid var(--vv-line);padding-top:6px}
+.ee-sq{display:flex;gap:2px;justify-content:center;flex-wrap:wrap}
+.ee-sq i{width:8px;height:8px;border-radius:2px;box-sizing:border-box;border:1.5px solid var(--vv-ink-4)}
+.ee-sq i[data-st="pub"]{background:var(--vv-ink-3);border-color:var(--vv-ink-3)}
+.ee-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--vv-line);font-size:12px;line-height:18px;color:var(--vv-ink-3)}
+.ee-rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+.ee-rule{padding:14px 16px;border-radius:10px;background:var(--vv-panel);font-size:13px;line-height:20px;color:var(--vv-ink-2)}
+.ee-rule b{display:block;color:var(--vv-ink);font-weight:600;margin-bottom:2px}
+</style>
+</helmet>
+<div class="ee">
+  <p class="vv-eyebrow">Documentos de la obra · Escaleta</p>
+  <h1>Una escaleta para cualquier obra</h1>
+  <p class="ee-lead">La pantalla es la misma en todas las especies. La especie decide cómo se llama, qué niveles tiene, qué eje ordena el recorrido y qué líneas se pintan debajo. El escritor puede renombrarla en Ajustes de la obra: «Escaleta», «Temario», «Índice» o la palabra que use.</p>
+<table class="ee-tab"><thead><tr><th>Especie</th><th>Se llama</th><th>Niveles</th><th>El recorrido va por</th><th>Las líneas de abajo son</th><th>Estados</th></tr></thead><tbody>
+<tr data-cur><td>Serie por entregas <span class="vv-meta">· Mareas de tinta</span></td><td><b>Escaleta</b></td><td>Episodio › capítulo › parte</td><td>Fecha de la historia</td><td>Tramas y personajes</td><td>Publicado · borrador · por escribir</td></tr>
+<tr><td>Novela</td><td><b>Escaleta</b></td><td>Parte › capítulo › escena</td><td>Orden de lectura, con fecha si la tiene</td><td>Tramas y personajes</td><td>Escrito · borrador · por escribir</td></tr>
+<tr><td>Ensayo o manual</td><td><b>Temario</b></td><td>Bloque › tema › apartado</td><td>Lo que sabrá el lector al acabar cada bloque</td><td>Conceptos que vuelven</td><td>Escrito · borrador · por escribir</td></tr>
+<tr><td>Poemario</td><td><b>Índice</b></td><td>Sección › poema</td><td>Orden de lectura</td><td>Motivos e imágenes</td><td>Terminado · en revisión · por escribir</td></tr>
+<tr><td>Guion</td><td><b>Escaleta</b></td><td>Acto › secuencia › escena</td><td>Páginas, que equivalen a minutos</td><td>Tramas A, B y C</td><td>Escrito · borrador · por escribir</td></tr>
+</tbody></table>
+  <div class="ee-minis">
+<article class="ee-mini"><header><p class="vv-meta" style="display:flex;align-items:center;gap:6px"><ki-icon name="graduation-cap" style="width:14px;height:14px;color:var(--vv-moss)"></ki-icon>Ensayo o manual · Temario</p><h2>Huerto en el balcón</h2><p class="ee-sum">Una guía para cultivar en cuatro metros cuadrados, de la primera maceta a la primera cosecha.</p></header>
+<div class="ee-g" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>Bloques</b>en orden de lectura</div>
+<div class="ee-stop ee-first"><span class="ee-dot" data-st="pub">1</span><span class="ee-name">Empezar</span></div>
+<div class="ee-stop" data-on><span class="ee-dot" data-st="pub">2</span><span class="ee-name">El suelo</span></div>
+<div class="ee-stop" data-on><span class="ee-dot" data-st="bor">3</span><span class="ee-name">El agua</span></div>
+<div class="ee-stop"><span class="ee-dot" data-st="no">4</span><span class="ee-name">Plagas</span></div>
+<div class="ee-stop"><span class="ee-dot" data-st="no">5</span><span class="ee-name">Cosechar</span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>El lector sabrá</b>al acabar</div>
+<div class="ee-txt">qué cabe en su balcón</div>
+<div class="ee-txt">hacer compost</div>
+<div class="ee-txt">regar sin ahogar</div>
+<div class="ee-txt">tratar sin química</div>
+<div class="ee-txt">cuándo recoger</div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>Compost</b>concepto</div>
+<div class="ee-lane"></div>
+<div class="ee-lane"><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="1"></span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>Estaciones</b>concepto</div>
+<div class="ee-lane"><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane"></div>
+<div class="ee-lane"><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="2"></span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>Temas</b></div>
+<div class="ee-sq"><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i></div>
+<div class="ee-sq"><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i></div>
+<div class="ee-sq"><i data-st="pub"></i><i data-st="pub"></i><i data-st="no"></i></div>
+<div class="ee-sq"><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i></div>
+<div class="ee-sq"><i data-st="no"></i><i data-st="no"></i></div>
+</div>
+<p class="ee-foot">Los niveles se llaman bloque, tema y apartado. La fila del medio sustituye a la víspera: lo que el lector se lleva.</p></article>
+<article class="ee-mini"><header><p class="vv-meta" style="display:flex;align-items:center;gap:6px"><ki-icon name="feather" style="width:14px;height:14px;color:var(--vv-moss)"></ki-icon>Poemario · Índice</p><h2>Casa de invierno</h2><p class="ee-sum">Treinta poemas sobre una casa que se queda vacía, de la mudanza al primer deshielo.</p></header>
+<div class="ee-g" style="grid-template-columns:76px repeat(4,minmax(0,1fr))"><div class="ee-lbl"><b>Secciones</b>en orden de lectura</div>
+<div class="ee-stop ee-first"><span class="ee-dot" data-st="pub">1</span><span class="ee-name">Cajas</span></div>
+<div class="ee-stop" data-on><span class="ee-dot" data-st="pub">2</span><span class="ee-name">La ventana</span></div>
+<div class="ee-stop" data-on><span class="ee-dot" data-st="bor">3</span><span class="ee-name">Hielo</span></div>
+<div class="ee-stop"><span class="ee-dot" data-st="no">4</span><span class="ee-name">Deshielo</span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(4,minmax(0,1fr))"><div class="ee-lbl"><b>La ventana</b>motivo</div>
+<div class="ee-lane"><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="2"></span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(4,minmax(0,1fr))"><div class="ee-lbl"><b>El frío</b>motivo</div>
+<div class="ee-lane"></div>
+<div class="ee-lane"><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="1"></span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(4,minmax(0,1fr))"><div class="ee-lbl"><b>Mi madre</b>motivo</div>
+<div class="ee-lane"><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane"></div>
+<div class="ee-lane"><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="1"></span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(4,minmax(0,1fr))"><div class="ee-lbl"><b>Poemas</b></div>
+<div class="ee-sq"><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i></div>
+<div class="ee-sq"><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i></div>
+<div class="ee-sq"><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i></div>
+<div class="ee-sq"><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i></div>
+</div>
+<p class="ee-foot">Sin fechas ni punto de vista: el índice muestra secciones, poemas y los motivos que vuelven.</p></article>
+<article class="ee-mini"><header><p class="vv-meta" style="display:flex;align-items:center;gap:6px"><ki-icon name="clapperboard" style="width:14px;height:14px;color:var(--vv-moss)"></ki-icon>Guion · Escaleta</p><h2>Marea baja</h2><p class="ee-sum">Piloto de una serie: una pescadora encuentra algo en la red que no debería estar ahí.</p></header>
+<div class="ee-g" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>Actos</b>por páginas</div>
+<div class="ee-stop ee-first"><span class="ee-dot" data-st="pub">1</span><span class="ee-name">Teaser</span></div>
+<div class="ee-stop" data-on><span class="ee-dot" data-st="pub">2</span><span class="ee-name">Acto 1</span></div>
+<div class="ee-stop" data-on><span class="ee-dot" data-st="bor">3</span><span class="ee-name">Acto 2</span></div>
+<div class="ee-stop"><span class="ee-dot" data-st="no">4</span><span class="ee-name">Acto 3</span></div>
+<div class="ee-stop"><span class="ee-dot" data-st="no">5</span><span class="ee-name">Cierre</span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>Páginas</b>aprox.</div>
+<div class="ee-txt">1–4</div>
+<div class="ee-txt">5–18</div>
+<div class="ee-txt">19–34</div>
+<div class="ee-txt">35–50</div>
+<div class="ee-txt">51–55</div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>Trama A</b>la red</div>
+<div class="ee-lane"><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="1"></span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>Trama B</b>la hermana</div>
+<div class="ee-lane"></div>
+<div class="ee-lane"><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="2"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="1"></span></div>
+<div class="ee-lane" data-l><span class="ee-mk" data-v="1"></span></div>
+</div>
+<div class="ee-g ee-row" style="grid-template-columns:76px repeat(5,minmax(0,1fr))"><div class="ee-lbl"><b>Escenas</b></div>
+<div class="ee-sq"><i data-st="pub"></i><i data-st="pub"></i></div>
+<div class="ee-sq"><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i></div>
+<div class="ee-sq"><i data-st="pub"></i><i data-st="pub"></i><i data-st="pub"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i></div>
+<div class="ee-sq"><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i><i data-st="no"></i></div>
+<div class="ee-sq"><i data-st="no"></i><i data-st="no"></i></div>
+</div>
+<p class="ee-foot">La fila del medio cuenta páginas: así se ve si un acto se alarga antes de escribirlo.</p></article>
+  </div>
+  <div class="ee-rules">
+    <div class="ee-rule"><b>Siempre de izquierda a derecha</b>El recorrido se lee como la obra: del principio al final. Las fechas son opcionales; si la especie no tiene, los puntos van a la misma distancia.</div>
+    <div class="ee-rule"><b>Las líneas salen de las raíces</b>Hilos, conceptos o motivos son raíces de la obra. Aparecen en la escaleta cuando el texto o el plan los menciona; el escritor elige cuáles se ven.</div>
+    <div class="ee-rule"><b>Estado por forma, no por color</b>Lleno, medio y vacío. El color queda para el punto de vista o el hilo, y en una obra sin punto de vista no se usa.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

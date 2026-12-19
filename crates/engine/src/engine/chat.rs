@@ -461,6 +461,7 @@ impl WorkServer {
             || self.canon.as_ref().is_some_and(AgentRun::active)
             || self.presence.as_ref().is_some_and(AgentRun::active)
             || self.lessons.as_ref().is_some_and(AgentRun::active)
+            || self.view_marks.as_ref().is_some_and(AgentRun::active)
             || self
                 .draft
                 .as_ref()

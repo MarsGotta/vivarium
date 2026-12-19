@@ -19,6 +19,7 @@ mod story;
 #[cfg(all(debug_assertions, feature = "e2e-webdriver"))]
 pub(crate) mod test_agent;
 mod tools;
+pub(crate) mod view_marks;
 #[cfg(test)]
 pub(crate) use tools::on_reading_again;
 

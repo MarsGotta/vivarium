@@ -453,6 +453,9 @@ pub struct WorkDocument {
     pub id: String,
     /// Which document it is.
     pub kind: DocumentKind,
+    /// What the work calls it, when its kit or the author names it (P19: the outline is «Escaleta», «Índice» or the
+    /// author's own word); none for the documents the interface names in its own words.
+    pub name: Option<String>,
 }
 
 /// A work opened.

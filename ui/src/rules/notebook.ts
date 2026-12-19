@@ -48,8 +48,8 @@ export function placeName(place: Pick<RetiredPlace, 'id' | 'kind' | 'name' | 'sh
     return node ? partName(node, work.nodes) : notesName(place, work.nodes);
   }
   if (place.kind !== 'document') return place.short;
-  const kind = work.documents.find((document) => document.id === place.id)?.kind;
-  return kind ? es.documents[kind] : place.name;
+  const document = work.documents.find((found) => found.id === place.id);
+  return document ? (document.name ?? es.documents[document.kind]) : place.name;
 }
 
 /**

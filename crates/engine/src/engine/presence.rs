@@ -644,7 +644,7 @@ fn write_closed(
 }
 
 /// Changes a part with the text `change` gives: in the editor when it is the open one, on disk when not.
-fn rewrite_branch(
+pub(super) fn rewrite_branch(
     state: &mut super::State,
     (work, directory): (&Path, &Directory),
     (work_id, branch_id): (&str, &str),

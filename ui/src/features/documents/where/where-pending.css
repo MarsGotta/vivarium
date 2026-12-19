@@ -1,0 +1,9 @@
+.dw-todo { display: flex; flex-direction: column; gap: 8px; }
+.dw-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--vv-panel); text-decoration: none; color: inherit; }
+.dw-item:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
+.dw-item .ic { width: 16px; height: 16px; color: var(--vv-ink-3); flex: none; margin-top: 2px; }
+.dw-item b { display: block; font-size: 13px; line-height: 19px; font-weight: 600; }
+.dw-item span { display: block; font-size: 12px; line-height: 17px; color: var(--vv-ink-2); }
+.dw-item .vv-count { margin-left: auto; align-self: center; font-size: 12px; }
+.dw-note { margin: 8px 0 0; padding: 12px 14px; border-radius: 10px; border: 1px dashed var(--vv-line-2); font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
+.note-when { font-family: var(--vv-font-ui); }

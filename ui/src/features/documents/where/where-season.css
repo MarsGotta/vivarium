@@ -1,0 +1,14 @@
+.dw-season { display: flex; align-items: center; margin: 14px 0 8px; }
+.dw-stop { position: relative; flex: 1; display: flex; justify-content: center; }
+.dw-stop::before { content: ""; position: absolute; top: 50%; left: -50%; right: 50%; height: 2px; margin-top: -1px; background: var(--vv-line-2); }
+.dw-stop[data-on]::before { background: var(--vv-moss); }
+.dw-stop.dw-first::before { display: none; }
+.dw-stop i { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--vv-line-2); background: var(--vv-raised); font-style: normal; font-size: 10px; font-weight: 600; color: var(--vv-ink-3); display: flex; align-items: center; justify-content: center; }
+.dw-stop i[data-st="pub"] { background: var(--vv-moss); border-color: var(--vv-moss); color: var(--vv-on-accent); }
+.dw-stop i[data-st="bor"] { border-color: var(--vv-moss); background: var(--vv-moss-tint); color: var(--vv-moss-ink); box-shadow: 0 0 0 4px rgba(var(--vv-moss-rgb), 0.16); }
+.season-line { display: flex; justify-content: space-between; font-size: 12px; color: var(--vv-ink-3); }
+.season-line a { color: var(--vv-moss); }
+.season-line a:hover { color: var(--vv-moss-ink); }
+.progress { display: block; margin-top: 8px; }
+.figures { grid-template-columns: 150px minmax(0, 1fr); margin-top: 12px; font-size: 12px; line-height: 16px; }
+.figures dt, .figures dd { padding: 6px 0; }

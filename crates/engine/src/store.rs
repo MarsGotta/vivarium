@@ -50,7 +50,7 @@ pub(crate) use decisions::{Action, Decision, DraftAuthorship};
 pub(crate) use directory::Directory;
 pub(crate) use history::{
     Authorship, BEFORE_BRING_IN, BROUGHT_IN, GONE_BACK, Removed, authorship, before_removal,
-    last_saved, removed_under,
+    last_close, last_saved, removed_under,
 };
 pub(crate) use integrity::ReviewIntegrity;
 pub(crate) use reorder::{Change, recover as recover_branch_move};

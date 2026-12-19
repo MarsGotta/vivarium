@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { DocumentKind } from '../../engine/bindings';
 import { writtenDay } from '../../rules/dates';
+import { documentName } from '../../rules/outline-views';
+import { WorkStore } from '../../state/work.store';
 import { DOCUMENT_ICONS } from './navigator-places';
 
 /**
@@ -24,10 +26,13 @@ import { DOCUMENT_ICONS } from './navigator-places';
 })
 export class DocumentEyebrow {
   readonly kind = input.required<DocumentKind>();
+  private readonly work = inject(WorkStore);
+  /** What the work calls the document: the outline by its kit's word or the author's (P19). */
+  private readonly name = computed(() => ({ name: documentName(this.work.work()?.documents, this.kind()) }));
   protected readonly icon = computed(() => DOCUMENT_ICONS[this.kind()]);
-  protected readonly eyebrow = computed(() => es.documentPage.eyebrow[this.kind()]);
-  protected readonly help = computed(() => es.documentPage.help[this.kind()]);
-  protected readonly helpLabel = computed(() => es.documentPage.helpLabel[this.kind()]);
+  protected readonly eyebrow = computed(() => fill(es.documentPage.eyebrow[this.kind()], this.name()));
+  protected readonly help = computed(() => fill(es.documentPage.help[this.kind()], this.name()));
+  protected readonly helpLabel = computed(() => fill(es.documentPage.helpLabel[this.kind()], this.name()));
 }
 
 @Component({

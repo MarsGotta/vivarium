@@ -1,0 +1,297 @@
+/* The practice guide's Vista, as DocGuia draws it: every measure below is the board's. */
+vv-doc-guide-view {
+  display: block;
+}
+
+vv-doc-guide-view .bar {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+vv-doc-guide-view .bar-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--vv-moss);
+}
+
+vv-doc-guide-view .reminder {
+  margin-left: auto;
+  /* The Vista · Texto control stands at the far end of this line. */
+  padding-right: 152px;
+}
+
+vv-doc-guide-view h1.dg-title {
+  margin: 2px 0 0;
+  font-family: var(--vv-font-prose);
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 500;
+}
+
+vv-doc-guide-view .dg-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 14px;
+}
+
+vv-doc-guide-view .dg-focus {
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: var(--vv-moss-wash);
+  border: 1px solid rgba(var(--vv-moss-rgb), 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+vv-doc-guide-view .dg-focus .vv-eyebrow {
+  color: var(--vv-moss);
+}
+
+vv-doc-guide-view .dg-focus h2 {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 500;
+}
+
+vv-doc-guide-view .dg-focus > p,
+vv-doc-guide-view .dg-focus .vv-in-place-content > p {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--vv-ink-soft);
+}
+
+vv-doc-guide-view .dg-focus > p.vv-meta {
+  font-family: var(--vv-font-ui);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+vv-doc-guide-view .dg-ex {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+vv-doc-guide-view .dg-ex > div {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--vv-raised);
+  font-family: var(--vv-font-prose);
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--vv-ink-soft);
+}
+
+vv-doc-guide-view .dg-ex span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--vv-font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vv-ink-3);
+  margin-bottom: 4px;
+}
+
+vv-doc-guide-view .dg-ex span.so {
+  color: var(--vv-moss);
+}
+
+vv-doc-guide-view .dg-ex span ki-icon {
+  width: 12px;
+  height: 12px;
+}
+
+vv-doc-guide-view .dg-trace {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 12px;
+  color: var(--vv-ink-2);
+}
+
+vv-doc-guide-view .dg-second .dg-trace {
+  padding-top: 8px;
+}
+
+vv-doc-guide-view .dg-sq {
+  display: flex;
+  gap: 3px;
+}
+
+vv-doc-guide-view .dg-sq i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--vv-raised);
+  box-shadow: inset 0 0 0 1.5px var(--vv-moss-3);
+}
+
+vv-doc-guide-view .dg-sq i[data-on] {
+  background: var(--vv-moss);
+  box-shadow: none;
+}
+
+vv-doc-guide-view .trace-end {
+  margin-left: auto;
+}
+
+vv-doc-guide-view .dg-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--vv-raised);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+vv-doc-guide-view .dg-ask p {
+  margin: 0;
+}
+
+vv-doc-guide-view .dg-ask .acts {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+vv-doc-guide-view .dg-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+vv-doc-guide-view .dg-box {
+  padding: 16px 18px;
+  background: var(--vv-raised);
+  border: 1px solid var(--vv-line);
+  border-radius: 12px;
+}
+
+vv-doc-guide-view .dg-second h3 {
+  margin: 4px 0 0;
+  font-family: var(--vv-font-prose);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+vv-doc-guide-view .dg-second p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--vv-ink-2);
+}
+
+vv-doc-guide-view .dg-quote {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--vv-leaf);
+}
+
+vv-doc-guide-view .dg-quote .dg-q {
+  margin: 0;
+  font-family: var(--vv-font-prose);
+  font-size: 17px;
+  line-height: 25px;
+  color: var(--vv-ink);
+}
+
+vv-doc-guide-view .dg-quote .who {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--vv-ink-2);
+}
+
+vv-doc-guide-view .dg-quote .who:first-child {
+  margin-top: 0;
+}
+
+vv-doc-guide-view .dg-quote a {
+  color: var(--vv-moss);
+}
+
+vv-doc-guide-view .dg-quote a:hover {
+  color: var(--vv-moss-ink);
+}
+
+vv-doc-guide-view .dg-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+vv-doc-guide-view .dg-hist {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  position: relative;
+}
+
+vv-doc-guide-view .dg-hist::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--vv-line);
+}
+
+vv-doc-guide-view .dg-hist li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 6px 0;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+vv-doc-guide-view .dg-hist li i {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 2px solid var(--vv-moss);
+  background: var(--vv-raised);
+}
+
+vv-doc-guide-view .dg-hist li i[data-done] {
+  background: var(--vv-moss);
+}
+
+vv-doc-guide-view .dg-hist small {
+  display: block;
+  font-size: 12px;
+  color: var(--vv-ink-3);
+}
+
+vv-doc-guide-view .dg-hist .vv-meta {
+  white-space: nowrap;
+}
+
+vv-doc-guide-view .failed {
+  margin: 6px 0 0;
+}

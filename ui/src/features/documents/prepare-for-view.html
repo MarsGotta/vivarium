@@ -1,0 +1,30 @@
+@if (shown()) {
+  <section class="prepare" [attr.aria-label]="copy.prepare">
+    @if (running()) {
+      <div class="line">
+        <span class="vv-meta" role="status">{{ copy.reading }}</span>
+        <ki-button class="stop" variant="quaternary" size="xs" (click)="stop()">{{ copy.stop }}</ki-button>
+      </div>
+    } @else if (offered()) {
+      <div class="line">
+        @if (connected()) {
+          <ki-button class="start" variant="ghost" size="xs" [attr.title]="copy.about" [disabled]="busy()" (click)="start()">
+            <ki-icon slot="start" name="sparkles" />{{ copy.prepare }}
+          </ki-button>
+        } @else {
+          <!-- With no AI the button is off and says how to connect one, as every AI action does (E05). -->
+          <ki-button class="start" variant="ghost" size="xs" disabled [attr.title]="needsAi">
+            <ki-icon slot="start" name="sparkles" />{{ copy.prepare }}
+          </ki-button>
+          <span class="vv-ai-tag">{{ noAi }}</span>
+        }
+      </div>
+    }
+    @if (note()) {
+      <p class="vv-meta note" role="status">{{ note() }}</p>
+    }
+    @for (proposal of proposals(); track proposal.id) {
+      <vv-paragraph-proposal [proposal]="proposal" [busy]="busy()" (accept)="accept(proposal)" (dismiss)="dismiss(proposal)" />
+    }
+  </section>
+}

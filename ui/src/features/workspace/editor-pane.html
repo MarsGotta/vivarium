@@ -1,4 +1,4 @@
-<main #pane class="pane" [class.document]="documentKind() !== null" [class.focused]="focusedMode()" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()" (pointerdown)="pressedIn($event)">
+<main #pane class="pane" [class.document]="documentKind() !== null" [class.document-view]="vista() !== null" [attr.data-vista]="vista()" [class.outline-recorrido]="outlineLayout() === 'recorrido'" [class.outline-tablero]="outlineLayout() === 'tablero'" [class.focused]="focusedMode()" [class.reading]="reading()" [class.vv-resuming]="resuming()" [class.listening]="listening()" (scroll)="mentions.close()" (mouseleave)="mentions.leave()" (pointerdown)="pressedIn($event)">
   @if (reading(); as version) {
     <vv-version-reader [version]="version" [label]="view()?.label ?? ''" [note]="readingNote()" [busy]="editorBusy()" (back)="back()" (restore)="recover()" />
   }
@@ -16,7 +16,7 @@
       <div class="part" vvCoverDrop>
         <vv-part-cover />
         @if (showHeading(); as current) {
-          <div class="heading" [class.bare]="titleInText()" [class.preparing]="prepareContext() !== null">
+          <div class="heading" [class.bare]="titleInText()" [class.preparing]="prepareContext() !== null" [hidden]="headAside()">
             @if (documentKind(); as kind) {
               <vv-document-eyebrow [kind]="kind" />
             }
@@ -34,7 +34,11 @@
         @if (prepareContext()) {
           <vv-prepare-bar [hidden]="focusedMode()" />
         }
-        <div #host class="prose-host" [class.repeats-title]="repeatedTitle()" [hidden]="!view()"></div>
+        <!-- Under a document's Vista the text stays in its editor, out of sight: the editor shows and hides its own host as it loads. -->
+        <div class="prose-frame" [hidden]="vista() !== null">
+          <div #host class="prose-host" [class.repeats-title]="repeatedTitle()" [hidden]="!view()"></div>
+        </div>
+        <vv-document-place [shown]="vista()" [mode]="documentMode() ?? 'view'" [toggle]="toggleShown()" [workId]="store.work()?.id ?? null" [documentId]="view()?.id ?? ''" (changed)="chooseMode($event)" />
         @if (emptyBranch(); as card) {
           <vv-empty-branch [direction]="card.direction" (requested)="drafts.openRequest()" />
         }

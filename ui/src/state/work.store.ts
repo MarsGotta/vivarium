@@ -1,6 +1,5 @@
 import { Injectable, computed, effect, inject, signal, type WritableSignal } from '@angular/core';
 import type { AddOption, ArchivedBranch, Block, BlockEdit, BranchMove, BranchNode, BranchStatus, BranchView, CommentAction, CommentCard, CommentReceipt, CopyReceipt, DeletedFile, Follow, MentionRow, MetricsDraft, NamedOutcome, OutputsReceipt, OutsideChange, PartCoverView, PlaceKind, PublicationChange, PublishReceipt, RootSummary, SceneAction, SceneReceipt, TreeEdit, VersionInfo, VersionList, WhereWeAre, WorkView } from '../engine/bindings';
-import { es } from '../copy/es';
 import { EngineError } from '../engine/client';
 import { Engine } from '../engine/engine.service';
 import { type SaveResult, SaveScheduler, WINDOW_TIMERS } from '../rules/autosave';
@@ -11,6 +10,7 @@ import { EditorBridge } from './editor-bridge';
 import { RootStore } from './root.store';
 import { SpaceStore } from './space.store';
 import { bytesOf } from '../engine/media-bytes';
+import { documentName } from '../rules/outline-views';
 
 export type SaveState = 'saved' | 'unsaved';
 type ReviewResult = 'done' | 'stale' | 'failed' | 'pending';
@@ -95,6 +95,8 @@ export class WorkStore {
   private readonly unlockedBranch = signal<string | null>(null);
   private readonly commentUpdates = signal<ReadonlyMap<string, number>>(new Map());
   private readonly savedEditSerial = signal(0);
+  /** Moves each time the open branch's text is saved: what reads the saved file again follows it. */
+  readonly savedSerial = this.savedEditSerial.asReadonly();
 
   readonly work = signal<WorkView | null>(null);
   /** The work the author opened last in this session: the library's tree in progress once she goes back. */
@@ -134,9 +136,11 @@ export class WorkStore {
   readonly current = computed(() => {
     const loaded = this.loaded();
     if (!loaded) return null;
-    const kind = this.work()?.documents.find((document) => document.id === loaded.view.id)?.kind;
-    // A document of the work is named in the interface's words, not by its file.
-    const named = kind ? { label: es.documents[kind], trail: [es.documents[kind]] } : {};
+    const documents = this.work()?.documents;
+    const kind = documents?.find((document) => document.id === loaded.view.id)?.kind;
+    // A document of the work is named in the interface's words, not by its file; the outline by its kit's or the author's (P19).
+    const name = kind ? documentName(documents, kind) : '';
+    const named = kind ? { label: name, trail: [name] } : {};
     return { ...loaded.view, ...named, status: this.branchStatus(), planned: loaded.planned() };
   });
   /**

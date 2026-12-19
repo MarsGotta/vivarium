@@ -3,6 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type {
+  OutlineMoveCheck,
+  OutlineNaming,
   MapEdgeDetail,
   PreferenceEdit,
   PreferencesView,
@@ -176,6 +178,10 @@ import type {
   WorkMetrics,
   WorkView,
 } from './bindings';
+import type { DocumentViewAction, DocumentViewData, DocumentViewReceipt } from './bindings';
+import type { WhereWeAreView } from './bindings';
+import type { ParagraphProposal, ViewDocument, ViewMarksOutcome, ViewMarksReading } from './bindings';
+import type { GuideViewAction } from './bindings';
 
 /** What the main window says to Settings when it is asked to prepare the team. */
 export type PrepareTeamAnswer = 'started' | 'noWork' | 'blocked';
@@ -395,6 +401,8 @@ export const client = {
   resume: (workId: string) => call<Resume>('resume', { workId }),
   // The app's clock, in seconds since 1970: the system's, or the one a debug build was told to read.
   clockNow: () => call<number>('clock_now'),
+  // «Dónde estamos» as its view draws it, every day on the author's own clock. Nothing is written.
+  whereWeAreView: (workId: string) => call<WhereWeAreView>('where_we_are_view', { workId }),
   closeWork: () => call<void>('close_work'),
   /** The relationships a root belongs to, from their own files: no map is built. */
   rootRelations: (workId: string, rootId: string) => call<RootRelation[]>('root_relations', { workId, rootId }),
@@ -735,4 +743,38 @@ export const client = {
     listen<string>('graph-changed', (event) => handler(event.payload)),
   onCommentCreated: (handler: (change: CommentCreated) => void): Promise<() => void> =>
     listen<CommentCreated>('comment-created', (event) => handler(event.payload)),
+  // The Vista of the work's documents and of the practice guide (P19): what each view shows, and «Decidir» or
+  // «Descartar» on one paragraph of the open document, over the revision the editor is based on.
+  documentView: (workId: string, documentId: string) => call<DocumentViewData>('document_view', { workId, documentId }),
+  guideView: () => call<DocumentViewData>('guide_view'),
+  documentViewAction: (workId: string, documentId: string, base: string, action: DocumentViewAction) =>
+    call<DocumentViewReceipt>('document_view_action', { workId, documentId, base, action }),
+  // The Escaleta's views (P19): what the work calls its outline, the author's own name for it, and whether a move on the
+  // Tablero breaks the story's chronology, asked before it is made.
+  outlineNaming: (workId: string) => call<OutlineNaming | null>('outline_naming', { workId }),
+  setOutlineName: (workId: string, name: string | null) => call<OutlineNaming>('set_outline_name', { workId, name }),
+  outlineMoveCheck: (workId: string, branchId: string, action: BranchMove) =>
+    call<OutlineMoveCheck>('outline_move_check', { workId, branchId, action }),
+  /** Ajustes renamed the work's outline: the main window names it so. */
+  outlineRenamed: (workId: string, name: string) => emit('outline-renamed', { workId, name }),
+  onOutlineRenamed: (handler: (renamed: { workId: string; name: string }) => void): Promise<() => void> =>
+    listen<{ workId: string; name: string }>('outline-renamed', (event) => handler(event.payload)),
+  // «Preparar para la vista»: the marks a document's view recognises, proposed by the AI paragraph by paragraph.
+  /** How many paragraphs of a document carry no mark its view recognises. Nothing is asked of the AI. */
+  viewMarksReading: (document: ViewDocument) => call<ViewMarksReading>('view_marks_reading', { document }),
+  /** Asks the AI for the marks a document's paragraphs lack, and waits for it. */
+  runViewMarks: (document: ViewDocument) => call<ViewMarksOutcome>('run_view_marks', { document }),
+  /** Stops the run that is proposing marks; what it already proposed stays. */
+  stopViewMarks: () => call<void>('stop_view_marks'),
+  /** The paragraphs the AI proposed for a document and the author has not decided. */
+  paragraphProposals: (document: ViewDocument) => call<ParagraphProposal[]>('paragraph_proposals', { document }),
+  /** Writes a proposed paragraph in its document, over the revision it was read at. */
+  acceptParagraphProposal: (document: ViewDocument, id: string) => call<void>('accept_paragraph_proposal', { document, id }),
+  /** Sets a proposed paragraph aside; it is not offered again for the same text. */
+  dismissParagraphProposal: (document: ViewDocument, id: string) => call<void>('dismiss_paragraph_proposal', { document, id }),
+  // The Tono's and the guide's views (DocTono, DocGuia): the AI's example of one head, and the guide's own changes.
+  /** Asks the AI for one example paragraph of the head of the Tono at `block`, and waits for it. */
+  runHeadExample: (document: ViewDocument, block: number) => call<ViewMarksOutcome>('run_head_example', { document, block }),
+  /** «Dar por asentado» or ticking an item of the list before publishing, over the guide's bytes the view was read from. */
+  guideViewAction: (base: string, action: GuideViewAction) => call<DocumentViewReceipt>('guide_view_action', { base, action }),
 };

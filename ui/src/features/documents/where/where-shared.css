@@ -1,0 +1,4 @@
+/* What the sections of «Dónde estamos» share, as DocDonde draws it: the box and the two-line heading. */
+:host { display: contents; }
+:host([hidden]) { display: none; }
+.dw-box { padding: 16px 18px; background: var(--vv-raised); border: 1px solid var(--vv-line); border-radius: 12px; }

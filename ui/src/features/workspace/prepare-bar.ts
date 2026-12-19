@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { lowerFirst } from '../../rules/phrases';
@@ -34,10 +34,20 @@ const FOLDED_NAMES = 2;
   styleUrl: './prepare-bar.css',
 })
 export class PrepareBar {
-  private readonly context = inject(PreparationStore).context;
+  private readonly preparation = inject(PreparationStore);
+  private readonly context = this.preparation.context;
   protected readonly work = inject(WorkStore);
   protected readonly copy = es.prepare;
   protected readonly open = signal(false);
+  /** «Preparar la parte» in «Dónde estamos» opens the part with the card unfolded, once. */
+  private readonly unfoldAsked = effect(() => {
+    const asked = this.preparation.unfoldFor();
+    if (!asked || asked !== this.work.current()?.id) return;
+    untracked(() => {
+      this.open.set(true);
+      this.preparation.unfoldFor.set(null);
+    });
+  });
   private readonly catalogue = computed(() => this.work.roots.catalogue.hasValue() ? this.work.roots.catalogue.value() : undefined);
 
   /** The folded line: the plan's first sentence, «Salen …» with the names they are called by, and «Practicar …». */

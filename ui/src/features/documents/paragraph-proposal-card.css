@@ -1,0 +1,51 @@
+/* One proposed paragraph: its exact raw text before and after, the change in the canvas's red and green. */
+:host {
+  display: block;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s2);
+  padding: var(--vv-s3);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-sm);
+  background: var(--vv-raised);
+  color: var(--vv-ink-2);
+}
+
+.card.stale {
+  opacity: 0.78;
+}
+
+p {
+  margin: 0;
+}
+
+.label {
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-3);
+}
+
+/* The raw text as DocVistaTexto draws a document's Texto: on paper, in the prose face. */
+.block {
+  padding: var(--vv-s2) var(--vv-s3);
+  border: 1px solid var(--vv-line);
+  border-radius: var(--vv-r-md);
+  background: var(--vv-paper);
+  font-family: var(--vv-font-prose);
+  font-size: var(--vv-text-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--vv-ink-soft);
+}
+
+.block.quiet {
+  color: var(--vv-ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vv-s2);
+}

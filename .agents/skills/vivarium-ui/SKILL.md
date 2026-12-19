@@ -109,7 +109,7 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P15
 
 ## Calm by design
 
-The interface has none of these: word counters, streaks, goals, scores, progress-to-goal bars, badges for productivity, red overdue states, or notices that interrupt. Metrics describe the text ("menciones por nombre y alias", reading time, sentence rhythm) and never grade it. A notice that stays (usage limit, lost connection, conflict) is quiet and says how to continue.
+The interface has none of these: word counters, streaks, goals, scores, progress-to-goal bars, badges for productivity, red overdue states, or notices that interrupt. The one exception is «Dónde estamos», where the author chose (19 December 2026) to see today's words against the usual length, the week's parts, the pace forecast and the buffer, in calm words and never in red. Metrics describe the text ("menciones por nombre y alias", reading time, sentence rhythm) and never grade it. A notice that stays (usage limit, lost connection, conflict) is quiet and says how to continue.
 
 ## Accessibility
 

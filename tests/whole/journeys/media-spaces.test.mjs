@@ -10,6 +10,7 @@ import { pngBase64 } from '../support/media.mjs';
 import { DECISION, notebookSpace, openEntry, openNotebook, pressWhenReady } from '../support/notebook.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { chooseFromSpaceMenu, eventually, expandAll, openBranch, openWork, page } from '../support/ui.mjs';
+import { showText } from '../support/document-views.mjs';
 
 const GUIDE = 'practice/narrative-guide.md';
 const PNG = pngBase64();
@@ -42,6 +43,8 @@ test('media-14 · a picture dropped on the practice guide arrives as a block, co
     await openBranch(browser, 'Parte (II)');
     await chooseFromSpaceMenu(browser, 'Guía de práctica');
     await page(browser, 'click', 'Crear la guía', null);
+    // P19: the guide opens in its Vista; this check works in its text, which «Texto» shows.
+    await showText(browser);
     await eventually(() => existsSync(path.join(space, GUIDE)), Boolean, { message: 'the guide created' });
     const seed = readFileSync(path.join(space, GUIDE), 'utf8');
     await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-practice .ProseMirror'))), Boolean, { message: 'the guide in the editor' });

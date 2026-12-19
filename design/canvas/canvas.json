@@ -41,6 +41,10 @@
     {
       "id": "oscuro",
       "name": "7 · Modo oscuro"
+    },
+    {
+      "id": "documentos",
+      "name": "9 · Documentos de la obra"
     }
   ],
   "boards": {
@@ -1531,6 +1535,105 @@
       "h": 1100,
       "title": "Estados · imagen de cabecera de una parte · oscuro",
       "page": "oscuro"
+    },
+    "DocVistaTexto.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1040,
+      "title": "1 · Del texto a la vista",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "DocSemilla.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "2 · Semilla",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "DocTono.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "3 · Tono",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "DocEscaleta.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Escaleta: recorrido",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "DocEscaletaTablero.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "5 · Escaleta: tablero",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "DocEscaletaEspecies.dc.html": {
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 1100,
+      "title": "6 · La escaleta en cada especie",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "DocDonde.dc.html": {
+      "x": 9120,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "7 · Dónde estamos",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "DocGuia.dc.html": {
+      "x": 10640,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "8 · Guía de práctica",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "OscuroDocSemilla.dc.html": {
+      "x": 0,
+      "y": 1320,
+      "w": 1440,
+      "h": 900,
+      "title": "2 · Semilla · oscuro",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "OscuroDocEscaleta.dc.html": {
+      "x": 1520,
+      "y": 1320,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Escaleta: recorrido · oscuro",
+      "page": "documentos",
+      "expand": "fill"
+    },
+    "OscuroDocDonde.dc.html": {
+      "x": 3040,
+      "y": 1320,
+      "w": 1440,
+      "h": 900,
+      "title": "7 · Dónde estamos · oscuro",
+      "page": "documentos",
+      "expand": "fill"
     }
   },
   "order": [
@@ -1701,7 +1804,18 @@
     "OscuroRaizImagenes.dc.html",
     "OscuroEstadosImagenesRaiz.dc.html",
     "EstadosMedia.dc.html",
-    "OscuroEstadosMedia.dc.html"
+    "OscuroEstadosMedia.dc.html",
+    "DocVistaTexto.dc.html",
+    "DocSemilla.dc.html",
+    "DocTono.dc.html",
+    "DocEscaleta.dc.html",
+    "DocEscaletaTablero.dc.html",
+    "DocEscaletaEspecies.dc.html",
+    "DocDonde.dc.html",
+    "DocGuia.dc.html",
+    "OscuroDocSemilla.dc.html",
+    "OscuroDocEscaleta.dc.html",
+    "OscuroDocDonde.dc.html"
   ],
   "notes": {
     "t-fund-0": {

@@ -10,13 +10,15 @@ use vivarium_engine::{
     AddOption, AddedBranch, BlockEdit, BranchMove, BranchView, CommentAction, CommentCard,
     CommentEditState, CommentReceipt, DeletedFile, Engine, MovedBranch, NamedOutcome,
     PlannedReceipt, PracticeGuide, Preparation, Resume, SaveReceipt, SpaceDocument,
-    SpaceDocumentView, TreeEdit, TypeInfo, VersionList, VersionText, WorkTypes, WorkView,
+    SpaceDocumentView, TreeEdit, TypeInfo, VersionList, VersionText, WhereWeAreView, WorkTypes,
+    WorkView,
 };
 
 area! {
     open_work,
     serve_work,
     resume,
+    where_we_are_view,
     clock_now,
     close_work,
     open_branch,
@@ -74,6 +76,15 @@ async fn serve_work(engine: State<'_, Engine>, work_id: String) -> Reply<()> {
 #[tauri::command]
 async fn resume(engine: State<'_, Engine>, work_id: String) -> Reply<Resume> {
     blocking(&engine, move |engine| engine.resume(&work_id)).await
+}
+
+/// «Dónde estamos» as its view draws it, on the author's own clock.
+#[tauri::command]
+async fn where_we_are_view(engine: State<'_, Engine>, work_id: String) -> Reply<WhereWeAreView> {
+    blocking(&engine, move |engine| {
+        engine.where_we_are_view(&work_id, clock::now(), &clock::offset_at)
+    })
+    .await
 }
 
 /// What moment it is for the app, in seconds since 1970: the system's, or the one the debug build

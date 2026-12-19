@@ -98,6 +98,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
     .chain(metrics_declarations(cfg))
     .chain(language_declarations(cfg))
     .chain(style_declarations(cfg))
+    .chain(crate::engine::where_we_are_declarations(cfg))
     .collect()
 }
 
@@ -474,7 +475,10 @@ fn story_declarations(cfg: &Config) -> Vec<String> {
         .chain(crate::setups::declarations(cfg))
         .chain(crate::roots::declarations(cfg))
         .chain(crate::point_of_view::declarations(cfg))
+        .chain(crate::document_views::declarations(cfg))
+        .chain(crate::outline_view::declarations(cfg))
         .chain(crate::presence::declarations(cfg))
+        .chain(crate::paragraph_proposals::declarations(cfg))
         .chain(crate::agent::declarations(cfg))
         .collect()
 }

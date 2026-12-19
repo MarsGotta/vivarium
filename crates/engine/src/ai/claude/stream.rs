@@ -300,6 +300,7 @@ const CONTEXT_READS: &[&str] = &[
     "list_skills",
     "read_skill",
     "query_graph",
+    "read_paragraphs",
 ];
 
 /// The tools that propose a change for the author to decide, offered to a close and the runs like it.
@@ -314,6 +315,8 @@ const CLOSE_PROPOSALS: &[&str] = &[
     "propose_attribution",
     "propose_presence",
     "propose_preference",
+    "propose_marks",
+    "propose_example",
 ];
 
 fn tool_stage(part: &Value, close: bool) -> Option<ReviewStage> {

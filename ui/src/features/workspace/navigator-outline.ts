@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
-import { es } from '../../copy/es';
+import { documentName } from '../../rules/outline-views';
 import { MetricsStore } from '../../state/metrics.store';
 import { WorkStore } from '../../state/work.store';
 import { WorkspaceViews } from '../../state/workspace-views';
@@ -14,7 +14,7 @@ import { DOCUMENT_ICONS, documentOf, isDocumentCurrent } from './navigator-place
   template: `
     @if (outline(); as document) {
       <button type="button" class="vv-row vv-row-link" data-document="outline" [attr.aria-current]="current() ? 'page' : null" (click)="open()">
-        <ki-icon [name]="icon" aria-hidden="true" />{{ name }}
+        <ki-icon [name]="icon" aria-hidden="true" />{{ name() }}
       </button>
     }
   `,
@@ -25,7 +25,8 @@ export class NavigatorOutline {
   private readonly views = inject(WorkspaceViews);
   private readonly metrics = inject(MetricsStore);
   protected readonly icon = DOCUMENT_ICONS.outline;
-  protected readonly name = es.documents.outline;
+  /** What the work calls its outline: its kit's word, or the author's (P19). */
+  protected readonly name = computed(() => documentName(this.store.work()?.documents, 'outline'));
   /** A place the lateral opened, so that any view standing in the centre gives way to it. */
   readonly opened = output<void>();
 

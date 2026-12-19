@@ -7,6 +7,7 @@ import { FIXTURES } from './paths.mjs';
 import { at, branchesChangedAt, chooseWork, commitAt, launchAt, NOW } from './resume.mjs';
 import { git, makeSpace, snapshot } from './space.mjs';
 import { eventually, openWork, page } from './ui.mjs';
+import { showText } from './document-views.mjs';
 
 export { NOW };
 export const WORK = 'tidewater';
@@ -59,6 +60,8 @@ export const caretAtEnd = (browser) => browser.execute(() => {
 /** Chooses «Escaleta» in the navigator of the open work. */
 export async function chooseEscaleta(browser) {
   await page(browser, 'click', 'Escaleta', 'navigator');
+  // P19: the Escaleta opens in its Vista; these checks read its text and its links, which «Texto» shows.
+  await showText(browser);
   return eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Escaleta', { message: 'the editor showing «Escaleta»' });
 }
 

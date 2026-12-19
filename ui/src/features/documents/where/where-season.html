@@ -1,0 +1,28 @@
+@if (view().season; as season) {
+  <section class="dw-box" [attr.aria-label]="heading()">
+    <h2 class="vv-doc-h2">{{ heading() }} <span class="vv-meta" [hidden]="!meta()">{{ meta() }}</span></h2>
+    @if (season.stops.length) {
+      <div class="dw-season" aria-hidden="true">
+        @for (stop of season.stops; track stop.branchId; let first = $first) {
+          <span class="dw-stop" [class.dw-first]="first" [attr.data-on]="reached(stop, first)"><i [attr.data-st]="shape(stop)">{{ stop.number }}</i></span>
+        }
+      </div>
+    }
+    <div class="season-line"><span>{{ published() }}</span>
+      @if (season.outlineId; as outline) {
+        <a href="#" data-action="outline" (click)="openOutline($event, outline)">{{ openOutlineLabel() }}</a>
+      }
+    </div>
+    <ki-progress class="progress" [value]="season.published" [max]="season.total || 1" size="sm" [label]="progressLabel()" />
+    @if (week() || pace()) {
+      <dl class="vv-fields figures">
+        @if (week(); as week) {
+          <dt>{{ copy.week }}</dt><dd data-figure="week">{{ week }}</dd>
+        }
+        @if (pace(); as pace) {
+          <dt>{{ copy.pace }}</dt><dd data-figure="pace">{{ pace }}</dd>
+        }
+      </dl>
+    }
+  </section>
+}

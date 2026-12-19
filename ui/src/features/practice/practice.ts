@@ -9,6 +9,9 @@ import { PracticeStore } from '../../state/practice.store';
 import { SpaceStore } from '../../state/space.store';
 import { SpellingStore } from '../../state/spelling.store';
 import { WorkStore } from '../../state/work.store';
+import { DocumentFrame, ViewToggle } from '../documents';
+import { type DocumentMode, DocumentViewsStore, modeKey } from '../../state/document-views.store';
+import type { ParagraphHost } from '../../state/paragraph-host';
 
 /**
  * The practice guide and its log, as documents of the author space: written in the editor of every document, with real
@@ -18,7 +21,7 @@ import { WorkStore } from '../../state/work.store';
 @Component({
   selector: 'vv-practice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, SpellingMenu],
+  imports: [KiButton, SpellingMenu, DocumentFrame, ViewToggle],
   templateUrl: './practice.html',
   styleUrl: './practice.css',
   host: { '[class.vv-window]': '!framed()', '[class.framed]': 'framed()', '(keydown.escape)': 'practice.hide()' },
@@ -45,6 +48,28 @@ export class PracticeScreen {
   });
   protected readonly isLog = computed(() => this.practice.document() === 'practiceLog');
   protected readonly title = computed(() => (this.isLog() ? this.copy.log : this.copy.guide));
+
+  private readonly views = inject(DocumentViewsStore);
+  /** The guide opens in its Vista (P19); the log, which has none, in its text. */
+  protected readonly mode = computed<DocumentMode | null>(() => (this.isLog() ? null : this.views.mode(modeKey(null, 'practiceGuide'))));
+  protected readonly vista = computed(() => this.mode() === 'view' && this.practice.view()?.exists === true);
+
+  protected chooseMode(mode: DocumentMode): void {
+    // What was typed in Texto is saved before the Vista reads the guide.
+    if (mode === 'view') void this.practice.flush();
+    this.views.choose(modeKey(null, 'practiceGuide'), mode);
+  }
+
+  /** The guide's paragraphs edited in place in its Vista go through its own editor, saved as its typing is. */
+  protected readonly guideParagraphs: ParagraphHost = {
+    block: (blockId) => this.prose?.blockOf(blockId) ?? null,
+    put: async (blocks, at) => {
+      if (!this.prose?.putBlocks(blocks, at)) return false;
+      await this.practice.flush();
+      return !this.practice.dirty() && !this.practice.failed() && !this.practice.conflict();
+    },
+    editable: () => this.prose !== null && !this.practice.conflict(),
+  };
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stop());

@@ -8,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
 import { eventually, expandAll, openBranch, openWork, page, typeAtEnd, chooseFromSpaceMenu, showsPhrase, waitForLibrary } from '../support/ui.mjs';
+import { showText } from '../support/document-views.mjs';
 
 const GUIDE = 'practice/narrative-guide.md';
 const LOG = 'practice/practice-log.md';
@@ -46,6 +47,8 @@ test('practice-guide-2 and practice-guide-3 · with no guide the screen offers t
   await eventually(() => existsSync(path.join(space, GUIDE)), Boolean, { message: 'the guide created' });
   assert.match(readFileSync(path.join(space, GUIDE), 'utf8'), /^# Guía de práctica\n\n## Ahora\n/, 'the kit\'s starting text');
   const seed = readFileSync(path.join(space, GUIDE), 'utf8');
+  // P19: the guide opens in its Vista; this check writes in its text, which «Texto» shows.
+  await showText(browser);
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-practice .ProseMirror'))), Boolean, { message: 'the document to edit, in the editor and not in a text box' });
   assert.equal(await browser.execute(() => document.querySelector('vv-practice textarea')), null, 'no Markdown box');
   await writeInGuide(browser, ' Una frase mía.');
@@ -100,6 +103,8 @@ test('practice-guide-7 · «Biblioteca» from the guide saves what was just type
   await chooseFromSpaceMenu(browser, 'Guía de práctica');
   await page(browser, 'click', 'Crear la guía', null);
   await eventually(() => existsSync(path.join(space, GUIDE)), Boolean, { message: 'the guide created' });
+  // P19: the guide opens in its Vista; this check writes in its text, which «Texto» shows.
+  await showText(browser);
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-practice .ProseMirror'))), Boolean, { message: 'the guide to edit' });
   await writeInGuide(browser, ' Antes de irme.');
   await chooseFromSpaceMenu(browser, 'Biblioteca');

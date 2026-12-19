@@ -39,11 +39,43 @@ fn document_of(ctx: &Ctx<'_>, document: &DocumentName) -> Value {
     };
     match body(ctx, &path) {
         Some(text) => {
+            let dials = (*document == DocumentName::Tone).then(|| dials(ctx, &text));
             let (text, truncated) = clip(text.trim(), DOCUMENT_CHARS);
-            json!({ "exists": true, "path": path, "text": text, "truncated": truncated })
+            let mut found =
+                json!({ "exists": true, "path": path, "text": text, "truncated": truncated });
+            if let (Some(dials), Some(object)) = (dials, found.as_object_mut()) {
+                object.insert("dials".to_owned(), dials);
+            }
+            found
         }
         None => json!({ "exists": false, "path": path }),
     }
+}
+
+/// The tone's dials as its view reads them (P19, DocTono): each dial whose paragraph writes a position, «(3 de 10)»,
+/// with its two ends, so that what the AI proposes keeps to them. A dial the text gives no position is left out.
+fn dials(ctx: &Ctx<'_>, text: &str) -> Value {
+    let words = crate::kit::view_words(&ctx.server.kit);
+    let document = vivarium_core::Document::parse(text.to_owned());
+    let names = vivarium_core::MentionNames::default();
+    let blocks = vivarium_core::view_blocks(&document, &words, &names);
+    let parts = vivarium_core::tone_parts(&document, &blocks, &words, &[]);
+    let read: Vec<Value> = parts
+        .dials
+        .iter()
+        .filter_map(|dial| {
+            let named = words.tone.dials.get(dial.dial)?;
+            let value = dial.value?;
+            Some(json!({
+                "name": named.name,
+                "value": value,
+                "scale": vivarium_core::DIAL_SCALE,
+                "from": named.low,
+                "to": named.high,
+            }))
+        })
+        .collect();
+    Value::Array(read)
 }
 
 fn body(ctx: &Ctx<'_>, path: &str) -> Option<String> {

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Documentos · Semilla</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kimen/components/bundle.css">
+<link rel="stylesheet" href="vivarium.css">
+<script src="ds/kimen/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap">
+<style>
+body{margin:0;background:var(--vv-window)}
+a{color:var(--vv-moss)}a:hover{color:var(--vv-moss-ink)}
+.ds-main{flex:999 1 560px;min-width:0;height:820px;overflow:hidden;background:var(--vv-paper)}
+.ds-wrap{max-width:1000px;margin:0 auto;padding:22px 32px 0}
+.ds-hero{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;margin-top:12px;padding:24px 28px;border-radius:14px;background:var(--vv-moss-wash);border:1px solid rgba(var(--vv-moss-rgb),0.14)}
+.ds-hero h1{margin:4px 0 0;font-family:var(--vv-font-prose);font-size:38px;line-height:44px;font-weight:500;font-style:italic;letter-spacing:-.01em}
+.ds-log{margin:10px 0 0;font-family:var(--vv-font-prose);font-size:18px;line-height:28px;color:var(--vv-ink-soft)}
+.ds-q{align-self:stretch;display:flex;flex-direction:column;gap:6px;padding:16px 18px;border-radius:10px;background:var(--vv-raised);box-shadow:0 0 0 1px var(--vv-line)}
+.ds-q b{font-family:var(--vv-font-prose);font-size:20px;line-height:27px;font-weight:500}
+.ds-sec{display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+.ds-duo{display:grid;grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr);align-items:stretch}
+.ds-pj{display:flex;gap:14px;padding:16px 18px;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px;border-top:3px solid var(--vv-hilo-2)}
+.ds-pj[data-h="1"]{border-top-color:var(--vv-hilo-1)}
+.ds-pj .vv-ini{background:var(--vv-hilo-2-bg);color:var(--vv-hilo-2)}
+.ds-pj[data-h="1"] .vv-ini{background:var(--vv-hilo-1-bg);color:var(--vv-hilo-1)}
+.ds-pj h3{margin:0;font-size:15px;line-height:20px;font-weight:600;display:flex;align-items:baseline;gap:8px}
+.ds-pj h3 span{font-weight:400;font-size:12px;color:var(--vv-ink-3)}
+.ds-pj dl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 10px;margin:8px 0 0;font-size:13px;line-height:19px}
+.ds-pj dt{color:var(--vv-ink-3)}.ds-pj dd{margin:0;color:var(--vv-ink)}
+.ds-swap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;font-size:11px;line-height:15px;color:var(--vv-ink-3);padding:0 8px}
+.ds-swap span.ic{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--vv-sunk);color:var(--vv-ink-2)}
+.ds-dec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ds-card{display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:var(--vv-raised);border:1px solid var(--vv-line);border-radius:12px}
+.ds-card h3{margin:0;font-size:14px;line-height:19px;font-weight:600}
+.ds-card p{margin:0;font-family:var(--vv-font-prose);font-size:14px;line-height:21px;color:var(--vv-ink-2)}
+.ds-card footer{margin-top:auto;display:flex;align-items:center;gap:6px;padding-top:6px;font-size:11px;color:var(--vv-ink-3)}
+.ds-card[data-prop]{background:transparent;border:1.5px dashed var(--vv-line-2)}
+.ds-card[data-end]{background:var(--vv-leaf)}
+.ds-card[data-end] h3,.ds-card[data-end] p{color:var(--vv-ink)}
+.ds-ok{display:inline-flex;align-items:center;gap:4px;color:var(--vv-moss);font-weight:500}
+.ds-ok ki-icon{width:12px;height:12px}
+.ds-avs{display:flex;gap:3px;flex-wrap:wrap;margin-top:2px}
+.ds-avs .vv-ini{width:22px;height:22px;font-size:9px}
+</style>
+</helmet>
+<div class="vv-window" style="min-height: 900px; display: flex; flex-direction: column;">
+  <dc-import name="BarraTitulo" crumb="Raíces / Semilla" acciones="documento" hint-size="100%,52px"></dc-import>
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; border-top: 1px solid var(--vv-line);">
+    <div style="flex: 1 1 248px; min-width: 0; height: 820px; border-right: 1px solid var(--vv-line); overflow: hidden;">
+      <dc-import name="Navegador" modo="raices" activo="semilla" hint-size="100%,820px"></dc-import>
+    </div>
+    <main class="ds-main">
+      <div class="ds-wrap">
+        <p class="vv-meta" style="margin: 0; display: flex; align-items: center; gap: 6px;"><ki-icon name="sprout" style="width: 14px; height: 14px; color: var(--vv-moss);"></ki-icon>La obra · Semilla<ki-tooltip label="Semilla (Seed) · La idea de la que nace la obra. Cuando otra página diga algo distinto, manda esta." placement="bottom"><ki-icon-button variant="quaternary" size="xs" label="Qué es la Semilla"><ki-icon name="circle-help"></ki-icon></ki-icon-button></ki-tooltip><span style="margin-left: auto;">Actualizada el 3 oct · la IA la lee antes de proponer nada</span></p>
+
+        <section class="ds-hero" aria-label="La obra en una frase">
+          <div>
+            <p class="vv-eyebrow" style="color: var(--vv-moss);">Temporada 2</p>
+            <h1>Mareas de tinta</h1>
+            <p class="ds-log">Las cosas han cambiado de lado: ahora es <span class="vv-mention">Nora</span> la que guarda, y <span class="vv-mention">Iris</span> la que se propone no leerlas y no lo consigue.</p>
+          </div>
+          <div class="ds-q">
+            <span class="vv-eyebrow">La pregunta de la temporada</span>
+            <b>¿Leerá Iris las cartas de Nora?</b>
+            <span class="vv-meta" style="margin-top: auto;">Se contesta en el episodio 9 · La última marea</span>
+          </div>
+        </section>
+
+        <div class="ds-sec"><h2 class="vv-doc-h2">Las dos <span class="vv-meta">llevan la obra · las cartas cambian de mano en cada capítulo</span></h2></div>
+        <div class="ds-duo">
+          <a href="#" class="ds-pj" data-h="2" style="text-decoration: none; color: inherit;">
+            <span class="vv-ini" data-size="lg">NV</span>
+            <div style="min-width: 0;">
+              <h3>Nora <span>la que guarda</span></h3>
+              <dl>
+                <dt>Quiere</dt><dd>Que nadie lea las cartas.</dd>
+                <dt>Le cuesta</dt><dd>Mentir a Iris sin que se le note.</dd>
+              </dl>
+            </div>
+          </a>
+          <div class="ds-swap"><span class="ic"><ki-icon name="arrow-left-right" style="width: 16px; height: 16px;"></ki-icon></span>Antes del faro era al revés</div>
+          <a href="#" class="ds-pj" data-h="1" style="text-decoration: none; color: inherit;">
+            <span class="vv-ini" data-size="lg">IC</span>
+            <div style="min-width: 0;">
+              <h3>Iris <span>la que pregunta</span></h3>
+              <dl>
+                <dt>Quiere</dt><dd>Leerlas, aunque teme lo que dirán de ella.</dd>
+                <dt>Teme</dt><dd>Lo que digan de su padre. No lo supera hasta el final.</dd>
+              </dl>
+            </div>
+          </a>
+        </div>
+
+        <div class="ds-sec"><h2 class="vv-doc-h2">Lo que has decidido <span class="vv-meta">5 decididas · 1 propuesta</span></h2><span style="margin-left: auto;"><ki-button variant="quaternary" size="xs"><ki-icon slot="start" name="plus"></ki-icon>Añadir</ki-button></span></div>
+        <div class="ds-dec">
+          <article class="ds-card">
+            <h3>Solo lo que ellas leen</h3>
+            <p>Lo demás llega en las cartas. El farero solo narra al abrir el episodio.</p>
+            <footer><span class="ds-ok"><ki-icon name="check"></ki-icon>Decidido</span>· 3 oct</footer>
+          </article>
+          <article class="ds-card">
+            <h3>Cada una tiene su gente</h3>
+            <div class="ds-avs"><span class="vv-pov" data-h="1">Iris</span><span class="vv-ini">CL</span><span class="vv-ini">SI</span></div>
+            <div class="ds-avs"><span class="vv-pov" data-h="2">Nora</span><span class="vv-ini">VE</span><span class="vv-ini">BR</span><span class="vv-ini">IN</span><span class="vv-ini">OM</span></div>
+            <footer><span class="ds-ok"><ki-icon name="check"></ki-icon>Decidido</span>· 3 oct</footer>
+          </article>
+          <article class="ds-card" data-end>
+            <h3 style="display: flex; align-items: center; gap: 6px;"><ki-icon name="lock" style="width: 14px; height: 14px;"></ki-icon>Se guarda para el final</h3>
+            <p>Que Iris queme las cartas, que se lo cuente a Nora y que nadie lo sepa.</p>
+            <footer style="color: var(--vv-ink-2);"><span class="ds-ok"><ki-icon name="check"></ki-icon>Decidido</span>· la IA no lo adelanta</footer>
+          </article>
+          <article class="ds-card">
+            <h3>La duda de Iris</h3>
+            <p>Al principio guarda cada carta que encuentra en el puerto. En el capítulo 12 deja de esconderlas.</p>
+            <footer><span class="ds-ok"><ki-icon name="check"></ki-icon>Decidido</span>· 9 oct</footer>
+          </article>
+          <article class="ds-card">
+            <h3>La marea marca el reloj</h3>
+            <p>Cada capítulo acaba cuando sube la marea y se enciende el faro.</p>
+            <footer><span class="ds-ok"><ki-icon name="check"></ki-icon>Decidido</span>· 3 oct</footer>
+          </article>
+          <article class="ds-card" data-prop>
+            <h3>Clara, más cerca de Iris</h3>
+            <p>Que sea Clara quien le lleve a Iris la última carta, y no Simón.</p>
+            <footer><ki-badge size="xs" tone="info">Propuesta de la IA</ki-badge><span style="margin-left: auto; display: flex; gap: 2px;"><ki-button variant="quaternary" size="xs">Descartar</ki-button><ki-button variant="secondary" size="xs">Decidir</ki-button></span></footer>
+          </article>
+        </div>
+        <p class="vv-meta" style="display: flex; align-items: center; gap: 8px; margin: 16px 0 0;"><ki-icon name="git-fork" style="width: 14px; height: 14px;"></ki-icon>De aquí salen<a href="#" class="vv-chip" style="text-decoration: none;"><ki-icon name="list-ordered"></ki-icon>Escaleta</a><a href="#" class="vv-chip" style="text-decoration: none;"><ki-icon name="audio-lines"></ki-icon>Tono</a><a href="#" class="vv-chip" style="text-decoration: none;"><ki-icon name="user"></ki-icon>12 personajes</a><span style="margin-left: auto;">Si una decisión cambia, Vivarium busca en la obra lo que la contradice</span></p>
+      </div>
+    </main>
+  </div>
+  <dc-import name="BarraEstado" ia="listo" salud="ok" faltas="" hint-size="100%,28px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import { makeSpace, removeSpace, text } from '../support/space.mjs';
 import { NORA, ROOTS, openRoot } from '../support/roots.mjs';
 import { spaceWith } from '../support/work-documents.mjs';
 import { eventually, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
+import { showText } from '../support/document-views.mjs';
 
 const PNG = pngBase64();
 
@@ -19,6 +20,8 @@ async function openTone(browser) {
   await openWork(browser);
   await page(browser, 'click', 'Raíces', 'navigator');
   await page(browser, 'click', 'Tono', 'navigator');
+  // P19: the Tono opens in its Vista; this check works in its text, which «Texto» shows.
+  await showText(browser);
   await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.text?.includes('Frases cortas'), { message: 'Tono open' });
 }
 
@@ -126,6 +129,8 @@ test('race-3 · opening a part while a file is still being copied does not put t
     await page(browser, 'click', 'Raíces', 'navigator');
     await sleep(300);
     await page(browser, 'click', 'Tono', 'navigator');
+    // P19: the Tono opens in its Vista; this check works in its text, which «Texto» shows.
+    await showText(browser);
     await eventually(() => page(browser, 'editor'), (editor) => editor.text?.includes('Frases cortas'), { message: 'Tono opens again' });
   } finally {
     await app.close();

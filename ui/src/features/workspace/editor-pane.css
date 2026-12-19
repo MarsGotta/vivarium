@@ -177,3 +177,54 @@
 .pane [hidden] {
   display: none;
 }
+
+/* A document of the work (P19): «Vista · Texto» at its top right, and its Vista in the column DocSemilla draws, 1000 points
+   wide inside the pane's 32 of air at each side, 22 below the top. */
+.part {
+  position: relative;
+}
+
+.heading[hidden] {
+  display: none;
+}
+
+.prose-frame {
+  display: contents;
+}
+
+.prose-frame[hidden] {
+  display: none;
+}
+
+.document.document-view:not(.vv-resuming, .listening) .column {
+  max-width: 1000px;
+  padding-top: 22px;
+}
+
+/* The Escaleta's Recorrido takes DocEscaleta's column, up to 1180 wide with 32 of air at each side; its Tablero the whole pane,
+   on the panel's ground (DocEscaletaTablero). */
+.document.document-view.outline-recorrido:not(.vv-resuming, .listening) .column {
+  max-width: 1180px;
+}
+
+.document.document-view.outline-tablero:not(.vv-resuming, .listening) {
+  padding: 0;
+  background: var(--vv-panel);
+}
+
+.document.document-view.outline-tablero:not(.vv-resuming, .listening) .column {
+  max-width: none;
+  padding: 0;
+}
+
+/* Dónde estamos draws its Vista across the main area, as DocDonde does: the column is the 1040 points of the view's text, so
+   the document's heading and «Vista · Texto» line up with it, and the view reaches into the pane's padding for its own 32
+   points on each side (DocWhereView). The Semilla and the other views keep the 1000-point column. */
+.document.document-view[data-vista="whereWeAre"]:not(.vv-resuming, .listening) .column {
+  max-width: 1040px;
+}
+
+/* The Tono's Vista takes the column DocTono draws, 1040 points wide. */
+.document.document-view[data-vista="tone"]:not(.vv-resuming, .listening) .column {
+  max-width: 1040px;
+}

@@ -15,6 +15,7 @@ import { BLOCKS_PART } from '../support/blocks.mjs';
 import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openWork, page } from '../support/ui.mjs';
 import { openPart } from '../support/appearance.mjs';
+import { showText } from '../support/document-views.mjs';
 
 /** The handle at rest, where it sits against the text and how its two buttons are set. */
 function measureHandle(inApp) {
@@ -147,6 +148,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     await page(browser, 'click', 'Raíces', 'navigator');
     await sleep(400);
     await page(browser, 'click', 'Tono', 'navigator');
+    // P19: the Tono opens in its Vista; this check works in its text, which «Texto» shows.
+    await showText(browser);
     await eventually(() => browser.execute(() => document.querySelectorAll('.vv-prose > *').length), (count) => count === 4, { message: 'the Tono is open' });
     await hoverBlock(browser, 1);
     assert.deepEqual(await browser.execute(measureHandle, true), await drawing.evaluate(measureHandle, false));

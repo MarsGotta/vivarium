@@ -8,8 +8,14 @@
   </header>
 }
 <main [class.framed]="framed()">
-  <div class="content">
-    <p class="vv-doc-eyebrow eyebrow">{{ author() }} · {{ title() }}</p>
+  <div class="content" [class.vista]="vista()">
+    @if (mode(); as current) {
+      @if (practice.view()?.exists) {
+        <vv-view-toggle class="doc-toggle" [mode]="current" (changed)="chooseMode($event)" />
+      }
+    }
+    <!-- The guide's Vista draws its own head (DocGuia); its text and the log keep the page's line. -->
+    <p class="vv-doc-eyebrow eyebrow" [class.aside]="vista()">{{ author() }} · {{ title() }}</p>
     @if (practice.failed()) {
       <p class="vv-meta" role="status">{{ copy.failed }}</p>
     }
@@ -33,7 +39,13 @@
         </section>
       } @else {
         <!-- The document is written in the editor of every document: real headings, no Markdown to read. -->
-        <div #host class="prose-host" [attr.aria-label]="isLog() ? copy.logField : copy.field"></div>
+        <!-- Under the guide's Vista its text stays in its editor, out of sight: the editor shows and hides its own host as it loads. -->
+        <div class="prose-frame" [hidden]="vista()">
+          <div #host class="prose-host" [attr.aria-label]="isLog() ? copy.logField : copy.field"></div>
+        </div>
+        @if (vista()) {
+          <vv-document-frame kind="guide" documentId="practiceGuide" [host]="guideParagraphs" />
+        }
         @if (!isLog() && view.logExists) {
           <button type="button" class="link" (click)="practice.switchTo('practiceLog')">{{ copy.openLog }}</button>
         } @else if (isLog()) {

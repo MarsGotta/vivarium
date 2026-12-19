@@ -235,6 +235,221 @@ impl Default for NotebookConfig {
 }
 
 /// The kit's words about the story's own time, when it tells one.
+/// The words the views of the work's documents read (P19), as the kit file writes them. A kit without them
+/// recognises nothing, and every block of its documents is a note.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct ViewsFile {
+    decided: Vec<String>,
+    proposed: Vec<String>,
+    kept_for_end: Vec<String>,
+    joiners: Vec<String>,
+    by: Vec<String>,
+    on: Vec<String>,
+    of: String,
+    zeed: ZeedViewFile,
+    tone: ToneViewFile,
+    guide: GuideViewFile,
+}
+
+/// The Tono's words: its dials, its examples, its two lists and the checks a «nunca» rule may name.
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
+struct ToneViewFile {
+    dials: Vec<DialFile>,
+    example: Vec<String>,
+    yes: Vec<String>,
+    never: Vec<String>,
+    checks: ChecksFile,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
+struct DialFile {
+    name: String,
+    low: String,
+    high: String,
+}
+
+/// The words that name each deterministic check of Comprobar, by the check.
+#[derive(Clone, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct ChecksFile {
+    dash: Vec<String>,
+    quotes: Vec<String>,
+    opening: Vec<String>,
+    dots: Vec<String>,
+    space: Vec<String>,
+    mean_sentence: Vec<String>,
+    comparison: Vec<String>,
+    chained: Vec<String>,
+}
+
+impl ChecksFile {
+    fn rules(self) -> Vec<(vivarium_core::NeverRule, Vec<String>)> {
+        use vivarium_core::NeverRule;
+        vec![
+            (NeverRule::Dash, self.dash),
+            (NeverRule::Quotes, self.quotes),
+            (NeverRule::Opening, self.opening),
+            (NeverRule::Dots, self.dots),
+            (NeverRule::Space, self.space),
+            (NeverRule::MeanSentence, self.mean_sentence),
+            (NeverRule::Comparison, self.comparison),
+            (NeverRule::Chained, self.chained),
+        ]
+    }
+}
+
+/// The practice guide's words.
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
+struct GuideViewFile {
+    now: Vec<String>,
+    since: Vec<String>,
+    not: Vec<String>,
+    so: Vec<String>,
+    settled: Vec<String>,
+    have: Vec<String>,
+    before: Vec<String>,
+    from: String,
+    to: String,
+}
+
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
+struct ZeedViewFile {
+    title: Vec<String>,
+    premise: Vec<String>,
+    question: Vec<String>,
+    answered: Vec<String>,
+    wants: Vec<String>,
+    fears: Vec<String>,
+}
+
+/// The words the views of a kit's documents read, with the kit's months.
+pub(crate) fn view_words(kit: &Kit) -> vivarium_core::ViewWords {
+    let views = file_of(kit)
+        .map(|file| file.views.clone())
+        .unwrap_or_default();
+    let zeed = views.zeed;
+    vivarium_core::ViewWords {
+        decided: views.decided,
+        proposed: views.proposed,
+        kept_for_end: views.kept_for_end,
+        joiners: views.joiners,
+        by: views.by,
+        on: views.on,
+        of: views.of,
+        months: kit.bring_in.retired.months.clone(),
+        zeed: vivarium_core::ZeedWords {
+            title: zeed.title,
+            premise: zeed.premise,
+            question: zeed.question,
+            answered: zeed.answered,
+            wants: zeed.wants,
+            fears: zeed.fears,
+        },
+        tone: tone_words(views.tone),
+        guide: guide_words(views.guide),
+    }
+}
+
+fn tone_words(tone: ToneViewFile) -> vivarium_core::ToneWords {
+    vivarium_core::ToneWords {
+        dials: tone
+            .dials
+            .into_iter()
+            .map(|dial| vivarium_core::DialWords {
+                name: dial.name,
+                low: dial.low,
+                high: dial.high,
+            })
+            .collect(),
+        example: tone.example,
+        yes: tone.yes,
+        never: tone.never,
+        checks: tone.checks.rules(),
+    }
+}
+
+fn guide_words(guide: GuideViewFile) -> vivarium_core::GuideWords {
+    vivarium_core::GuideWords {
+        now: guide.now,
+        since: guide.since,
+        not: guide.not,
+        so: guide.so,
+        settled: guide.settled,
+        have: guide.have,
+        before: guide.before,
+        from: guide.from,
+        to: guide.to,
+    }
+}
+
+/// What a kit's outline is, as the kit file writes it (P19, «La escaleta en cada especie»): its name, the types its
+/// views stand on (the stations of the Recorrido, the groups under them, the eve and the unit), the axis the stations
+/// follow, the root types its lines are, its three state words and the words its reading rules are headed with.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OutlineConfig {
+    pub(crate) name: String,
+    #[serde(default)]
+    pub(crate) help: String,
+    pub(crate) stations: String,
+    #[serde(default)]
+    pub(crate) groups: Option<String>,
+    #[serde(default)]
+    pub(crate) eve: Option<String>,
+    #[serde(default)]
+    pub(crate) eve_hint: Option<String>,
+    pub(crate) unit: String,
+    pub(crate) axis: OutlineAxis,
+    #[serde(default)]
+    pub(crate) axis_hint: String,
+    #[serde(default)]
+    pub(crate) lines: String,
+    #[serde(default)]
+    pub(crate) line_types: Vec<String>,
+    pub(crate) states: [String; 3],
+    #[serde(default)]
+    pub(crate) rules: Vec<String>,
+}
+
+/// What orders the stations of the Recorrido, left to right.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum OutlineAxis {
+    /// The story's own days, when every station says them.
+    StoryDate,
+    /// The order the work is read in.
+    ReadingOrder,
+    /// The pages, which follow the reading order.
+    Pages,
+}
+
+/// The kit's outline as the work's form shapes it: the form's own values over the kit's. None when the kit has no
+/// outline or its file does not read as one.
+pub(crate) fn outline(kit: &Kit, form: Option<&str>) -> Option<OutlineConfig> {
+    let mut base = file_of(kit)?.outline.clone()?;
+    let shaped = form
+        .and_then(|form| base.get("forms")?.get(form).cloned())
+        .and_then(|value| value.as_object().cloned());
+    if let (Some(object), Some(shaped)) = (base.as_object_mut(), shaped) {
+        object.remove("forms");
+        for (key, value) in shaped {
+            object.insert(key, value);
+        }
+    }
+    serde_json::from_value(base).ok()
+}
+
+/// The form the work's `index.md` names, when it names one.
+pub(crate) fn work_form(work: &Path) -> Option<String> {
+    let source = fs::read_to_string(work.join("index.md")).ok()?;
+    yaml_text(split(&source).front, "x-vivarium-form").map(|form| form.trim().to_owned())
+}
+
 pub(crate) fn story(kit: &Kit) -> Option<StoryConfig> {
     file_of(kit)?.story.clone()
 }
@@ -349,6 +564,11 @@ pub(crate) fn plan_label(kind: &NodeType) -> String {
     format!("Plan {article} {}", kind.noun)
 }
 
+/// What «Dónde estamos» calls the run of the work's plans, when the kit names it: «La temporada».
+pub(crate) fn whole_name(kit: &Kit) -> Option<String> {
+    file_of(kit)?.whole.clone()
+}
+
 pub(crate) fn preparation(kit: &Kit) -> Option<PreparationConfig> {
     Some(file_of(kit)?.preparation.clone())
 }
@@ -378,10 +598,18 @@ struct KitFile {
     notebook: Option<NotebookConfig>,
     #[serde(default)]
     functions: Option<FunctionsConfig>,
+    /// What «Dónde estamos» calls the run of the work's plans, «La temporada»; a kit without one says the work's title.
+    #[serde(default)]
+    whole: Option<String>,
     review_lenses: Vec<ReviewCriterion>,
     voice: VoiceKind,
     #[serde(default)]
     bring_in: BringInFile,
+    #[serde(default)]
+    views: ViewsFile,
+    /// What the kit's outline is (P19, «La escaleta en cada especie»), with what each form changes in it.
+    #[serde(default)]
+    outline: Option<serde_json::Value>,
 }
 
 /// How the kit recognizes the author's existing folder, as the kit file writes it.
@@ -724,11 +952,20 @@ pub(crate) fn for_work<'a>(kit: &'a Kit, work: &Path) -> Cow<'a, Kit> {
 /// Where a work keeps the types it added to the kit's or changed in them: plain JSON under `.vivarium/`.
 pub(crate) const WORK_TYPES: &str = ".vivarium/types.json";
 
-/// A work's own file of types.
+/// A work's own file of types, with the name the author gives the work's outline (P19: «Se puede renombrar en Ajustes
+/// de la obra»).
 #[derive(Default, Deserialize, serde::Serialize)]
 pub(crate) struct WorkTypesFile {
     #[serde(default)]
     pub(crate) types: Vec<TypeFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) outline: Option<WorkOutlineFile>,
+}
+
+/// What the author changed of the work's outline: its name.
+#[derive(Clone, Default, Deserialize, serde::Serialize)]
+pub(crate) struct WorkOutlineFile {
+    pub(crate) name: String,
 }
 
 /// The kit with the work's types merged over its own by id: one with the id of a kit type replaces it,

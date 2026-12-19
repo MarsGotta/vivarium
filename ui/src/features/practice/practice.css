@@ -202,3 +202,47 @@ h1 {
 :host(.framed) .eyebrow {
   min-height: 24px;
 }
+
+/* The guide (P19): «Vista · Texto» at the top right of the page, over the line of its eyebrow. */
+.content {
+  position: relative;
+}
+
+.doc-toggle {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  z-index: 1;
+}
+
+:host(:not(.framed)) .doc-toggle {
+  top: -4px;
+}
+
+.prose-frame {
+  display: contents;
+}
+
+.prose-frame[hidden] {
+  display: none;
+}
+
+/* Under the guide's Vista the page's line steps aside: the Vista draws its own head (DocGuia). */
+.eyebrow.aside {
+  display: none;
+}
+
+/* The guide's Vista takes the board's column (DocGuia: 1040 wide) and its 22 of air above, with «Vista · Texto» over the
+   line of its head. */
+.content.vista,
+:host(.framed) .content.vista {
+  max-width: 1040px;
+}
+
+:host(.framed) .content.vista {
+  padding-top: 22px;
+}
+
+:host(.framed) .content.vista .doc-toggle {
+  top: 18px;
+}
