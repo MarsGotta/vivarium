@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { BranchNode } from '../../engine/bindings';
@@ -48,6 +48,8 @@ export class SceneToggle {
 export class SceneList {
   readonly row = input.required<BranchNode>();
   readonly indent = input.required<number>();
+  /** The part opened in the centre, so that a view or a page standing there gives way to it, even when it was the part open. */
+  readonly opened = output<void>();
   private readonly store = inject(WorkStore);
   private readonly bridge = inject(EditorBridge);
   private readonly scenes = inject(SceneStore);
@@ -67,6 +69,8 @@ export class SceneList {
   protected async reveal(index: number): Promise<void> {
     const row = this.row();
     if (this.store.current()?.id !== row.id) await this.store.activate(row);
-    if (this.store.current()?.id === row.id) setTimeout(() => this.bridge.editor?.revealScene(index), 0);
+    if (this.store.current()?.id !== row.id) return;
+    this.opened.emit();
+    setTimeout(() => this.bridge.editor?.revealScene(index), 0);
   }
 }

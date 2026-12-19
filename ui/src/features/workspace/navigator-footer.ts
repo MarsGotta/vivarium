@@ -2,9 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { KiDivider, KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
-import { PracticeStore } from '../../state/practice.store';
+import { AuthorPages } from '../../state/author-pages';
 import { SpaceStore } from '../../state/space.store';
-import { VoiceStore } from '../../state/voice.store';
 import { WorkStore } from '../../state/work.store';
 
 /**
@@ -21,8 +20,7 @@ import { WorkStore } from '../../state/work.store';
 export class NavigatorFooter {
   private readonly engine = inject(Engine);
   private readonly space = inject(SpaceStore);
-  private readonly voice = inject(VoiceStore);
-  private readonly practice = inject(PracticeStore);
+  private readonly pages = inject(AuthorPages);
   private readonly work = inject(WorkStore);
   protected readonly copy = es.navigator;
   protected readonly label = es.navigator.footerLabel;
@@ -45,19 +43,21 @@ export class NavigatorFooter {
     else if (value === 'settings') void this.engine.openSettings();
   }
 
+  /** The library: the author's pages close first, the guide saving what was typed, so none is left over the library. */
   private async openLibrary(): Promise<void> {
+    if (!await this.pages.closeAll()) return;
     await this.work.closeWork();
   }
 
   /** The voice opens in the centre of the workspace, with the lateral and the bar: what was typed is saved first. */
   private async openVoice(): Promise<void> {
     if (!await this.work.flushPending()) return;
-    await this.voice.show();
+    await this.pages.showVoice();
   }
 
   /** The guide opens in the centre too, written in the editor of every document. */
   private async openGuide(): Promise<void> {
     if (!await this.work.flushPending()) return;
-    await this.practice.show('practiceGuide');
+    await this.pages.showPractice('practiceGuide');
   }
 }

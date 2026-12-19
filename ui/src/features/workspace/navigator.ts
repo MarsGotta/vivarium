@@ -268,7 +268,7 @@ export class Navigator {
     if (!open || item.blocked) return;
     const node = open.node;
     this.closeMenu(item.id === 'open');
-    if (item.id === 'open') void this.store.activate(node);
+    if (item.id === 'open') void this.store.activate(node).then(() => this.opened.emit());
     else if (item.id === 'after') void this.addAfter(node);
     else if (item.id === 'rename') this.dialogs.show({ kind: 'rename', node });
     else if (item.id === 'type') this.dialogs.show({ kind: 'type', node });

@@ -4,6 +4,7 @@ import { es } from '../../copy/es';
 import type { BranchView, PlaceKind, RevealTarget, ReviewStage } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
 import { BranchDialogs } from '../../state/branch-dialogs';
+import { AuthorPages } from '../../state/author-pages';
 import { PracticeStore } from '../../state/practice.store';
 import { RulesStore } from '../../state/rules.store';
 import { VoiceStore } from '../../state/voice.store';
@@ -117,6 +118,8 @@ export class Workspace {
     if (!request || !this.store.work()) return;
     untracked(() => {
       this.store.openRequest.set(null);
+      // The place asked for is where the author goes next: the cycle close standing over the work gives way, as «Atrás» does.
+      this.cycleClose.set(null);
       void ('place' in request ? this.openPlace(request.place) : this.openViewRoot(request.rootId));
     });
   });
@@ -146,7 +149,7 @@ export class Workspace {
       this.shell.register('publish', () => this.openPublish(), () => when() && this.store.current()?.publishable === true && this.store.current()?.status !== 'published'),
       this.shell.register('outputs', () => this.openOutputs(), () => when() && this.store.current()?.publishable === true),
       this.shell.register('close', () => void this.openCycleClose(), () => when() && this.closeTarget() !== null),
-      this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.mapOpen() && !this.timelineOpen() && !this.canonOpen() && !this.knowledgeOpen() && !this.calendarOpen() && this.metrics.view() === null),
+      this.shell.register('focus', () => this.enterFocus(), () => when() && !this.focused() && this.store.current() !== null && !this.store.roots.active() && !this.mapOpen() && !this.timelineOpen() && !this.canonOpen() && !this.knowledgeOpen() && !this.calendarOpen() && this.metrics.view() === null),
       this.shell.register('map', () => void this.toggleMap(), when),
       this.shell.register('metrics', () => this.toggleMetrics(), when),
       this.shell.register('reveal', () => void this.revealBranch(), () => when() && this.store.current() !== null && !this.store.roots.active()),
@@ -219,6 +222,7 @@ export class Workspace {
   private readonly voice = inject(VoiceStore);
   private readonly practice = inject(PracticeStore);
   private readonly rules = inject(RulesStore);
+  private readonly pages = inject(AuthorPages);
   /** One of the author's own pages (voice, practice guide, preferences) stands in the centre: the lateral and the bar stay. */
   protected readonly authorPage = computed(() => this.voice.open() || this.practice.open() || this.rules.open());
   /** Preferencias and Topes belong to Tu voz, and the bar says so. */
@@ -245,10 +249,16 @@ export class Workspace {
     const view = this.mapOpen() || this.timelineOpen() || this.canonOpen() || this.knowledgeOpen() || this.calendarOpen() || this.metrics.view() !== null;
     if (view) untracked(() => this.closeAuthorPages());
   });
+  /** The author's pages give way; the guide saves what was typed first, and stays with its notice when it cannot. */
+  /** One of the author's pages opened over a view: the view gives way, so the two never share the centre. */
+  private readonly pageOverView = effect(() => {
+    if (!this.authorPage()) return;
+    untracked(() => {
+      if (this.mapOpen() || this.timelineOpen() || this.canonOpen() || this.knowledgeOpen() || this.calendarOpen() || this.metrics.view() !== null) this.closeViews();
+    });
+  });
   private closeAuthorPages(): void {
-    if (this.voice.open()) this.voice.hide();
-    if (this.rules.open()) this.rules.hide();
-    if (this.practice.open()) void this.practice.hide();
+    if (this.authorPage()) void this.pages.closeAll();
   }
   private readonly openViewName = computed<ViewName | null>(() => {
     const flags: readonly [boolean, ViewName][] = [
@@ -338,6 +348,21 @@ export class Workspace {
     this.setFocus(false);
   }
 
+  /** Focus is for the writing: when the centre leaves the editor for a view, a page, a root or the Cuaderno, it ends. */
+  private readonly focusFollowsEditor = effect(() => {
+    const away = this.viewOpen() || this.store.roots.active() || this.store.current() === null;
+    if (away && this.focused()) untracked(() => this.endFocus());
+  });
+  /** Leaving the work in focus mode gives the window its buttons back. */
+  private readonly focusChromeReset = inject(DestroyRef).onDestroy(() => {
+    if (this.focused()) void this.engine.setFocusChrome(false).catch(() => undefined);
+  });
+
+  private endFocus(): void {
+    this.focused.set(false);
+    void this.engine.setFocusChrome(false).catch(() => undefined);
+  }
+
   private setFocus(focused: boolean): void {
     this.focused.set(focused);
     this.bridge.editor?.focusCaret();
@@ -375,9 +400,8 @@ export class Workspace {
     this.moving = true;
     this.walking += 1;
     try {
-      const target = this.history.take(this.place());
-      if (target) await this.restore(target);
-      else if (this.place()?.kind === 'branch' || this.place() === null) this.close();
+      if (await this.restoreBack()) return;
+      if (this.place()?.kind === 'branch' || this.place() === null) void this.close();
       else this.returnToEditor();
     } finally {
       this.moving = false;
@@ -394,14 +418,31 @@ export class Workspace {
     this.moving = true;
     this.walking += 1;
     try {
-      const target = this.history.takeAhead(this.place());
-      if (target) await this.restore(target);
+      let target = this.history.takeAhead(this.place());
+      while (target && !await this.tryRestore(target)) target = this.history.takeAhead(this.place());
     } finally {
       this.moving = false;
       setTimeout(() => {
         this.walking -= 1;
         this.last = untracked(this.place) ?? this.last;
       }, 60);
+    }
+  }
+
+  /** Goes back to the newest remembered place that is still there; false when none is left. */
+  private async restoreBack(): Promise<boolean> {
+    let target = this.history.take(this.place());
+    while (target && !await this.tryRestore(target)) target = this.history.take(this.place());
+    return target !== null;
+  }
+
+  /** Goes to a remembered place; false when it is gone (a part deleted or archived since), so the next one is tried. */
+  private async tryRestore(target: Place): Promise<boolean> {
+    try {
+      await this.restore(target);
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -437,8 +478,10 @@ export class Workspace {
     this.metrics.view.set(null);
   }
 
-  protected close(): void {
-    void this.store.closeWork();
+  /** Back to the library: no page of the author is left over it. */
+  protected async close(): Promise<void> {
+    if (!await this.pages.closeAll()) return;
+    await this.store.closeWork();
   }
 
   /** The cycle actions work on the open branch: a root, the map or the metrics give way to the editor first. */
@@ -451,8 +494,11 @@ export class Workspace {
     this.calendarOpen.set(false);
     this.metrics.view.set(null);
     const current = this.store.current();
-    if (this.store.roots.active() && current) void this.store.openBranch(current.id);
+    const roots = this.store.roots;
+    if (roots.active() && current) void this.store.openBranch(current.id);
     else if (!current && this.store.resume()) this.store.follow();
+    // A work with no part open yet: the root or the Cuaderno closes, once what was typed in it is saved.
+    else if (!current && (roots.view() !== null || roots.notebookOpen()) && roots.draft() === null) void this.store.enterRoots(async () => roots.leave());
   }
 
   /**
@@ -630,23 +676,13 @@ export class Workspace {
     if (place.kind === 'root') return this.openViewRoot(place.id);
     if (place.kind === 'entry') await this.store.openNotebook(place.id);
     else await this.store.openBranch(place.id);
-    this.mapOpen.set(false);
-    this.timelineOpen.set(false);
-    this.canonOpen.set(false);
-    this.knowledgeOpen.set(false);
-    this.calendarOpen.set(false);
-    this.metrics.view.set(null);
+    this.closeViewsForPlace();
   }
 
   protected async openViewRoot(id: string): Promise<void> {
     await this.store.openMentionRoot(id);
     if (this.store.roots.view()?.summary.id !== id) return;
-    this.mapOpen.set(false);
-    this.timelineOpen.set(false);
-    this.canonOpen.set(false);
-    this.knowledgeOpen.set(false);
-    this.calendarOpen.set(false);
-    this.metrics.view.set(null);
+    this.closeViewsForPlace();
   }
 
   protected openPublish(): void {

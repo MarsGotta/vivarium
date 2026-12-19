@@ -65,7 +65,7 @@
                 <span class="vv-drop-line" [style.left.px]="indent(row) + (row.container || row.folder ? 22 : 0)" aria-hidden="true"></span>
               }
             </div>
-            <vv-scene-list [row]="row" [indent]="indent(row)" />
+            <vv-scene-list [row]="row" [indent]="indent(row)" (opened)="opened.emit()" />
           }
             @if (moveFailed()) {
               <p class="vv-meta" role="status">{{ copy.moveError }}</p>

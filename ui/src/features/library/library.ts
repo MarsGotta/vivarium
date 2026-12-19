@@ -12,6 +12,7 @@ import { MigrationStore } from '../../state/migration.store';
 import { PracticeStore } from '../../state/practice.store';
 import { GuideButton } from './guide-button';
 import { SpaceStore } from '../../state/space.store';
+import { AuthorPages } from '../../state/author-pages';
 import { VoiceStore } from '../../state/voice.store';
 import { WorkStore } from '../../state/work.store';
 
@@ -30,6 +31,7 @@ export class Library {
   private readonly engine = inject(Engine);
   private readonly destroy = inject(DestroyRef);
   protected readonly voice = inject(VoiceStore);
+  protected readonly pages = inject(AuthorPages);
   protected readonly copy = es.library;
   protected readonly connections = inject(ConnectionsStore);
   protected readonly migration = inject(MigrationStore);

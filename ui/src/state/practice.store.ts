@@ -31,10 +31,29 @@ export class PracticeStore {
   /** What the guide says the author practises now, for the library and the preparation. */
   readonly guide = signal<PracticeGuide | null>(null);
 
-  /** Opens a document of the space, the guide unless another is asked for. */
-  async show(document: SpaceDocument = 'practiceGuide'): Promise<void> {
+  /**
+   * Opens a document of the space, the guide unless another is asked for. With the screen open already it moves to that
+   * document the way `switchTo` does, and stays where it is when that one is shown.
+   */
+  async show(document: SpaceDocument = 'practiceGuide'): Promise<boolean> {
+    if (this.open()) return this.switchTo(document);
     this.open.set(true);
     await this.load(document);
+    return true;
+  }
+
+  /**
+   * The author space changed: the document belongs to the folder it left, so the screen closes without writing into the
+   * new one, and the guide is read again from there.
+   */
+  drop(): void {
+    clearTimeout(this.timer);
+    this.dirty.set(false);
+    this.conflict.set(false);
+    this.failed.set(false);
+    this.view.set(null);
+    this.open.set(false);
+    void this.refreshGuide();
   }
 
   /** Reads what the guide says without opening its screen. */
@@ -42,16 +61,32 @@ export class PracticeStore {
     this.guide.set(await this.engine.practiceGuide().catch(() => null));
   }
 
-  /** Saves what is typed, then closes the screen. */
-  async hide(): Promise<void> {
-    await this.flush();
+  /**
+   * Saves what is typed, then closes the screen. When the save fails or the file changed outside, the screen stays with
+   * its notice, so that the typed words are not let go: the answer says whether it closed.
+   */
+  async hide(): Promise<boolean> {
+    if (!await this.settle()) return false;
     this.open.set(false);
     void this.refreshGuide();
+    return true;
   }
 
-  async switchTo(document: SpaceDocument): Promise<void> {
+  /** Saves what is typed, then shows the other document; it stays on this one, with its notice, when the save fails. */
+  async switchTo(document: SpaceDocument): Promise<boolean> {
+    if (!await this.settle()) return false;
+    if (document !== this.document() || !this.view()) await this.load(document);
+    return true;
+  }
+
+  /**
+   * Saves what is typed and says whether nothing is left unsaved. A key pressed while the save was on its way is saved
+   * in a second pass. With no editor attached there is nothing it could still save.
+   */
+  private async settle(): Promise<boolean> {
     await this.flush();
-    await this.load(document);
+    if (this.dirty() && !this.failed() && !this.conflict()) await this.flush();
+    return !this.dirty() || this.editor === null;
   }
 
   async create(): Promise<void> {
