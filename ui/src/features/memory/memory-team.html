@@ -17,5 +17,8 @@
   @if (!remote() && tray.preparation() === 'done') {
     <p class="vv-meta" role="status">{{ waiting() ? team.done : team.doneNone }}</p>
   }
+  @if (!remote() && tray.preparation() === 'failed') {
+    <p class="vv-meta" role="status">{{ team.failed }}</p>
+  }
   <p class="vv-meta">{{ team.about }}</p>
 </section>

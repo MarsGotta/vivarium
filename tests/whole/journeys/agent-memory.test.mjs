@@ -46,6 +46,17 @@ test('agent-memory-1, agent-memory-2, agent-memory-3 · «Preparar el equipo» r
     await eventually(() => browser.execute(() => document.querySelector('vv-memory-tray')?.textContent ?? ''), (text) => text.includes('No hay nada por revisar.'), { message: 'the empty tray, said calmly' });
   }));
 
+test('agent-memory-11 · «Preparar el equipo» whose launch Vivarium stops says so in the row, never that the team proposed nothing', () =>
+  withTeam({ review: 'chat-plugin', seed: (space) => put(space, 'AGENTS.md', '# Cómo trabajo\n\nPregunta antes de corregir.\n') }, async (browser, space, claude) => {
+    await openMemory(browser);
+    await clickIn(browser, 'vv-memory-team ki-button', 'Preparar el equipo');
+    await eventually(() => claude.saw('refused-init'), Boolean, { message: 'the launch listed a plugin Vivarium did not give it' });
+    const said = await eventually(() => browser.execute(() => document.querySelector('vv-memory-team')?.textContent ?? ''), (text) => text.includes('El equipo no ha podido prepararse'), { message: 'the row tells the failure' });
+    assert.ok(!said.includes('no ha dejado propuestas'), 'it never claims the team answered with nothing');
+    assert.ok(!said.includes('Preparando'), 'nothing keeps running');
+    assert.equal(existsSync(path.join(space, `${AGENT}/identity.md`)), false, 'nothing is written');
+  }));
+
 test('agent-memory-1, agent-memory-4 · a memory proposed in a chat waits in the tray without the invisible characters; accepting it writes its file, the index line and the records of the turn', () =>
   withTeam({ review: 'chat-memory-hidden' }, async (browser, space, claude) => {
     await sendChat(browser, '¿Cómo cierro esta escena?');

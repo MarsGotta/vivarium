@@ -179,16 +179,22 @@ async function review() {
     return;
   }
   const call = await connect(url, headers);
-  // What the real CLI lists when it starts: only Vivarium's tools and server, and no plugin. A run that asks for
-  // more (`chat-foreign-tool`, `chat-foreign-server`, `chat-plugin`) is one the engine must stop before any model work.
+  // What the real CLI lists when it starts: only Vivarium's tools and server, and only the plugins built into Claude Code
+  // (2.1.341 lists these five on every launch). A run that asks for more (`chat-foreign-tool`, `chat-foreign-server`,
+  // `chat-plugin`) is one the engine must stop before any model work.
   const tools = ['mcp__vivarium__read_branch', 'mcp__vivarium__read_task_context'];
-  const foreign = { 'chat-foreign-tool': { tools: [...tools, 'Bash'] }, 'chat-plugin': { plugins: [{ name: 'memory', path: '/x' }] } }[config.review] ?? {};
+  const builtIn = ['agents-md', 'telemetry', 'privacy', 'plugin-authoring', 'verbs']
+    .map((name) => ({ name: `cc-plugin-${name}`, path: 'builtin', source: `cc-plugin-${name}@builtin` }));
+  const foreign = { 'chat-foreign-tool': { tools: [...tools, 'Bash'] }, 'chat-plugin': { plugins: [...builtIn, { name: 'memory', path: '/x' }] } }[config.review] ?? {};
   const servers = config.review === 'chat-foreign-server'
     ? [{ name: 'vivarium', status: 'connected' }, { name: 'github', status: 'connected' }]
     : [{ name: 'vivarium', status: 'connected' }];
-  out({ type: 'system', subtype: 'init', model: 'claude-fixture', mcp_servers: servers, tools, plugins: [], ...foreign });
-  if (Object.keys(foreign).length || config.review === 'chat-foreign-server') {
-    writeFileSync(file('refused-init'), '');
+  // A launch the engine must refuse is recorded before its init is written: the engine stops the process as soon as
+  // it reads the init, which can be before a write that came after it.
+  const refused = Object.keys(foreign).length > 0 || config.review === 'chat-foreign-server';
+  if (refused) writeFileSync(file('refused-init'), '');
+  out({ type: 'system', subtype: 'init', model: 'claude-fixture', mcp_servers: servers, tools, plugins: builtIn, ...foreign });
+  if (refused) {
     await pause(120000);
     return;
   }

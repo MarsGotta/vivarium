@@ -303,6 +303,41 @@ fn a_launch_with_a_foreign_mcp_tool_server_or_plugin_is_refused() {
     assert!(!isolated(&plugin));
 }
 
+#[test]
+fn the_plugins_built_into_claude_code_are_let_by_and_no_other_plugin_is() {
+    // The init of a real launch of Claude Code 2.1.341 with Vivarium's flags lists these five.
+    let mut built_in = init(serde_json::json!([]));
+    built_in["plugins"] = serde_json::json!([
+        {"name": "cc-plugin-agents-md", "path": "builtin", "source": "cc-plugin-agents-md@builtin"},
+        {"name": "cc-plugin-telemetry", "path": "builtin", "source": "cc-plugin-telemetry@builtin"},
+        {"name": "cc-plugin-privacy", "path": "builtin", "source": "cc-plugin-privacy@builtin"},
+        {"name": "cc-plugin-plugin-authoring", "path": "builtin", "source": "cc-plugin-plugin-authoring@builtin"},
+        {"name": "cc-plugin-verbs", "path": "builtin", "source": "cc-plugin-verbs@builtin"}
+    ]);
+    assert!(isolated(&built_in));
+
+    for plugin in [
+        serde_json::json!({"name": "extra", "path": "builtin", "source": "extra@marketplace"}),
+        serde_json::json!({"name": "extra", "path": "/x", "source": "extra@builtin"}),
+        serde_json::json!({"name": "extra", "path": "builtin"}),
+        serde_json::json!("cc-plugin-verbs"),
+    ] {
+        let mut other = built_in.clone();
+        if let Some(list) = other["plugins"].as_array_mut() {
+            list.push(plugin.clone());
+        }
+        assert!(!isolated(&other), "{plugin} must be refused");
+    }
+    let mut unreadable = init(serde_json::json!([]));
+    unreadable["plugins"] = serde_json::json!({"cc-plugin-verbs": "builtin"});
+    assert!(!isolated(&unreadable));
+
+    // A built-in plugin does not let a foreign tool or server by.
+    let mut with_tool = built_in.clone();
+    with_tool["tools"] = serde_json::json!(["Bash"]);
+    assert!(!isolated(&with_tool));
+}
+
 fn isolated(init: &serde_json::Value) -> bool {
     matches!(stream::verdict(init.clone()), stream::Init::Ready(_))
 }

@@ -17,8 +17,8 @@ export class TrayStore {
   readonly editing = signal<{ id: string; text: string } | null>(null);
   /** The offer the engine made at a natural close, until she opens it or leaves it for later. */
   readonly offer = signal<TrayOffer | null>(null);
-  /** «Preparar el equipo»: idle, the conversation that prepares it is answering, or it has answered. */
-  readonly preparation = signal<'idle' | 'running' | 'done'>('idle');
+  /** «Preparar el equipo»: idle, the conversation that prepares it is answering, it has answered, or its turn ended without an answer (refused, stopped, failed). */
+  readonly preparation = signal<'idle' | 'running' | 'done' | 'failed'>('idle');
   readonly count = computed(() => this.items().length);
   private read = 0;
   private readonly listening = [

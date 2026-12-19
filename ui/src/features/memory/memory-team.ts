@@ -43,11 +43,14 @@ export class MemoryTeam {
 
   constructor() {
     this.destroy.onDestroy(() => this.exchange.close());
-    // The conversation that prepares the team ends: what it proposed is in the tray.
+    // The conversation that prepares the team ends: what it proposed is in the tray, unless its turn never got an
+    // answer (a refused launch, a stop, a failure), which the row says instead of claiming the team proposed nothing.
     effect(() => {
       const answering = this.chat.running() || this.chat.busy();
       if (untracked(this.tray.preparation) === 'running' && !answering) {
-        this.tray.preparation.set('done');
+        const id = this.chat.preparing();
+        const stage = this.chat.rows().find((row) => row.id === id)?.turns.at(-1)?.stage;
+        this.tray.preparation.set(stage === 'done' ? 'done' : 'failed');
         void this.tray.refresh();
       }
     });

@@ -235,17 +235,38 @@ fn connected(event: &Value) -> bool {
     })
 }
 
-/// Whether the run lists an MCP server that is not Vivarium's, any plugin, or a tool that touches files,
-/// commands, the web or agents (or an MCP tool that is not Vivarium's). Claude Code is launched with none
-/// of them, so seeing one means the launch did not hold, and the run stops before the model is asked
-/// anything. A harmless built-in it has not seen (`EndConversation`) is let by.
+/// Whether the run lists an MCP server that is not Vivarium's, a plugin that is not part of Claude Code
+/// itself, or a tool that touches files, commands, the web or agents (or an MCP tool that is not
+/// Vivarium's). Claude Code is launched with none of them, so seeing one means the launch did not hold,
+/// and the run stops before the model is asked anything. A harmless built-in it has not seen
+/// (`EndConversation`) is let by.
 fn unexpected(event: &Value) -> bool {
     let foreign_server = event["mcp_servers"]
         .as_array()
         .into_iter()
         .flatten()
         .any(|server| server["name"] != "vivarium");
-    foreign_server || !absent(&event["plugins"]) || tool_names(event).any(denied)
+    foreign_server || foreign_plugin(&event["plugins"]) || tool_names(event).any(denied)
+}
+
+/// Whether the launch lists a plugin that did not ship inside Claude Code. Since 2.1.341 every launch lists
+/// the plugins built into Claude Code (`"path": "builtin"`, source `<name>@builtin`): no settings source, folder
+/// or flag of the author's brings them, and the tool list is still checked on its own. Any other plugin, or one
+/// whose fields cannot be read, means the launch did not hold.
+fn foreign_plugin(plugins: &Value) -> bool {
+    if absent(plugins) {
+        return false;
+    }
+    let Some(plugins) = plugins.as_array() else {
+        return true;
+    };
+    plugins.iter().any(|plugin| {
+        let built_in = plugin["path"] == "builtin"
+            && plugin["source"]
+                .as_str()
+                .is_some_and(|source| source.ends_with("@builtin"));
+        !built_in
+    })
 }
 
 /// The tools that only read what the author's work holds.
