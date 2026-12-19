@@ -1,4 +1,4 @@
-// gdd:practice-guide-1, practice-guide-2, practice-guide-3, practice-guide-4, practice-guide-5 — The practice guide and its
+// gdd:practice-guide-1, practice-guide-2, practice-guide-3, practice-guide-4, practice-guide-5, practice-guide-6, practice-guide-7 — The practice guide and its
 // log: documents of the author space, opened from the foot of the navigator, saved as the author pauses.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
-import { eventually, expandAll, openBranch, openWork, page, typeAtEnd, chooseFromSpaceMenu } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, openWork, page, typeAtEnd, chooseFromSpaceMenu, showsPhrase, waitForLibrary } from '../support/ui.mjs';
 
 const GUIDE = 'practice/narrative-guide.md';
 const LOG = 'practice/practice-log.md';
@@ -80,4 +80,30 @@ test('practice-guide-5 · the log opens from the guide once it exists', () => wi
   assert.ok(shown.blocks[0].text.includes('Bitácora de práctica'), 'its title is a heading of the editor');
   await writeInGuide(browser, ' Otra línea.');
   await eventually(() => readFileSync(path.join(space, LOG), 'utf8'), (saved) => saved.includes('Otra línea.'), { timeout: 8000, message: 'the log saved' });
+}));
+
+/** Whether a page of the author space (the guide, Tu voz, Preferencias, Topes) is in the window. */
+const authorPageShown = (browser) => browser.execute(() => Boolean(document.querySelector('vv-practice, vv-voice, vv-preferences, vv-caps')));
+
+test('practice-guide-6 · from the guide, «Tu voz» shows the voice in its place, and «Biblioteca» then leads to the library with no page over it', () => withPart2(async ({ browser }) => {
+  await chooseFromSpaceMenu(browser, 'Guía de práctica');
+  await eventually(() => page(browser, 'shownWords', null), (words) => showsPhrase(words, 'Aún no tienes una guía de práctica'), { message: 'the guide' });
+  await chooseFromSpaceMenu(browser, 'Tu voz');
+  await eventually(() => page(browser, 'shownWords', null), (words) => showsPhrase(words, 'Voz actual'), { message: 'the voice screen in the centre' });
+  assert.equal(await browser.execute(() => Boolean(document.querySelector('vv-practice'))), false, 'the guide gave way to the voice');
+  await chooseFromSpaceMenu(browser, 'Biblioteca');
+  await waitForLibrary(browser);
+  assert.equal(await authorPageShown(browser), false, 'no page of the author space is left over the library');
+}));
+
+test('practice-guide-7 · «Biblioteca» from the guide saves what was just typed in it and leads to the library', () => withPart2(async ({ browser, space }) => {
+  await chooseFromSpaceMenu(browser, 'Guía de práctica');
+  await page(browser, 'click', 'Crear la guía', null);
+  await eventually(() => existsSync(path.join(space, GUIDE)), Boolean, { message: 'the guide created' });
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-practice .ProseMirror'))), Boolean, { message: 'the guide to edit' });
+  await writeInGuide(browser, ' Antes de irme.');
+  await chooseFromSpaceMenu(browser, 'Biblioteca');
+  await waitForLibrary(browser);
+  assert.equal(await authorPageShown(browser), false, 'no page of the author space is left over the library');
+  assert.ok(readFileSync(path.join(space, GUIDE), 'utf8').includes('Antes de irme.'), 'what was typed in the guide is saved');
 }));

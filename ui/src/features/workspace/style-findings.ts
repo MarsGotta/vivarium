@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { es, fill } from '../../copy/es';
 import type { DialectCard, ResourceCard, StyleCard } from '../../engine/bindings';
 import { NormStore } from '../../state/norm.store';
-import { RulesStore } from '../../state/rules.store';
+import { AuthorPages } from '../../state/author-pages';
 import { StyleStore } from '../../state/style.store';
 
 interface Line {
@@ -30,7 +30,7 @@ const LISTED_PARTS = 3;
 export class StyleFindings {
   private readonly style = inject(StyleStore);
   private readonly norm = inject(NormStore);
-  private readonly rules = inject(RulesStore);
+  private readonly pages = inject(AuthorPages);
   protected readonly copy = es.style;
 
   constructor() {
@@ -53,7 +53,7 @@ export class StyleFindings {
   });
 
   protected openCaps(): void {
-    void this.rules.show('caps');
+    void this.pages.showRules('caps');
   }
 
   protected readonly shown = computed(() => this.lines().slice(0, SHOWN));

@@ -38,3 +38,19 @@ Feature: The practice guide
       Given the practice log exists
       When the author opens the guide
       Then the screen offers «Abrir la bitácora de práctica», and it opens the log as a document the same way
+
+  Rule: One page of the author space stands in the window at a time, and the library leaves none over it
+
+    @brief:space-navigation @id:practice-guide-6
+    Scenario: From the guide, «Tu voz» takes its place, and «Biblioteca» leads to the library
+      Given the author opened «Guía de práctica» from the foot of the navigator
+      When the author chooses «Tu voz» in the same menu
+      Then the voice stands in the centre and the guide is gone
+      When the author chooses «Biblioteca»
+      Then the library is shown, with the lateral of the work gone and no page of the author space over it
+
+    @brief:space-navigation @id:practice-guide-7
+    Scenario: Leaving the guide for the library saves what was just typed
+      Given the guide exists and is open
+      When the author types « Antes de irme.» at its end and chooses «Biblioteca» at once
+      Then the library is shown with no page over it, and the guide's file holds « Antes de irme.»

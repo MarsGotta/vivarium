@@ -3,7 +3,7 @@
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
     <span class="bar-title">{{ copy.heading }}</span>
     <div class="grow" data-tauri-drag-region></div>
-    <ki-button variant="quaternary" size="sm" (click)="voice.show()"><ki-icon slot="start" name="feather" />{{ copy.voice }}@if (voice.pending().length > 0) { <span class="voice-dot" role="img" [attr.aria-label]="voiceNote()" [attr.title]="voiceNote()"></span> }</ki-button>
+    <ki-button variant="quaternary" size="sm" (click)="pages.showVoice()"><ki-icon slot="start" name="feather" />{{ copy.voice }}@if (voice.pending().length > 0) { <span class="voice-dot" role="img" [attr.aria-label]="voiceNote()" [attr.title]="voiceNote()"></span> }</ki-button>
     <vv-guide-button />
     <ki-button variant="quaternary" size="sm" (click)="openSettings()"><ki-icon slot="start" name="settings" />{{ copy.settings }}</ki-button>
   </header>
@@ -16,7 +16,7 @@
             <p class="vv-eyebrow">{{ copy.eyebrow }}</p>
             <h1>{{ current.folder }}</h1>
             @if (voice.pending().length > 0) {
-              <p class="voice-cue vv-meta">{{ voiceCue() }}<button type="button" class="link" (click)="voice.show()">{{ voiceCueOpen() }}</button></p>
+              <p class="voice-cue vv-meta">{{ voiceCue() }}<button type="button" class="link" (click)="pages.showVoice()">{{ voiceCueOpen() }}</button></p>
             }
           </div>
           @if (works().length > 0) {

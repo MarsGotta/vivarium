@@ -1,0 +1,62 @@
+import { Injectable, computed, inject } from '@angular/core';
+import type { SpaceDocument } from '../engine/bindings';
+import { PracticeStore } from './practice.store';
+import { type RulesPage, RulesStore } from './rules.store';
+import { VoiceStore } from './voice.store';
+
+/**
+ * The author's own pages: Tu voz, with Preferencias and Topes under it, and the practice guide with its log. One of them
+ * stands in the window at a time, so opening one closes the others, and leaving them for the library closes them all.
+ * The guide saves what was typed before it closes; when that save fails it stays, with its notice, and nothing moves.
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthorPages {
+  private readonly voice = inject(VoiceStore);
+  private readonly practice = inject(PracticeStore);
+  private readonly rules = inject(RulesStore);
+
+  /** Whether one of the pages is open. */
+  readonly open = computed(() => this.voice.open() || this.practice.open() || this.rules.open());
+
+  /** Tu voz, on its own: the guide and the pages under Tu voz give way to it. */
+  async showVoice(): Promise<boolean> {
+    if (!await this.leaveGuide()) return false;
+    this.rules.hide();
+    await this.voice.show();
+    return true;
+  }
+
+  /** The practice guide, or its log: Tu voz and the pages under it give way to it. */
+  async showPractice(document: SpaceDocument = 'practiceGuide'): Promise<boolean> {
+    if (!await this.practice.show(document)) return false;
+    this.rules.hide();
+    this.voice.hide();
+    return true;
+  }
+
+  /** Preferencias or Topes, which belong to Tu voz: the guide gives way, and Tu voz stays under them when it was open. */
+  async showRules(page: RulesPage): Promise<boolean> {
+    if (!await this.leaveGuide()) return false;
+    await this.rules.show(page);
+    return true;
+  }
+
+  /** Closes every page, the guide first, saving what was typed; the answer says whether they all closed. */
+  async closeAll(): Promise<boolean> {
+    if (!await this.leaveGuide()) return false;
+    this.rules.hide();
+    this.voice.hide();
+    return true;
+  }
+
+  /** The author space changed: every page belongs to the folder it left and closes, the guide without writing anywhere. */
+  dropAll(): void {
+    this.practice.drop();
+    this.rules.hide();
+    this.voice.hide();
+  }
+
+  private async leaveGuide(): Promise<boolean> {
+    return !this.practice.open() || this.practice.hide();
+  }
+}

@@ -10,6 +10,7 @@ import { ConnectionsStore } from '../state/connections.store';
 import { Engine } from '../engine/engine.service';
 import { MigrationStore } from '../state/migration.store';
 import { Library } from '../features/library';
+import { AuthorPages } from '../state/author-pages';
 import { PracticeStore } from '../state/practice.store';
 import { RulesStore } from '../state/rules.store';
 import { VoiceStore } from '../state/voice.store';
@@ -61,7 +62,11 @@ export class App {
   constructor() {
     // Another folder became the author space: whatever was open belongs to the one it left.
     const engine = inject(Engine);
-    void engine.onSpaceChanged(() => void this.work.closeWork()).catch(() => undefined);
+    const pages = inject(AuthorPages);
+    void engine.onSpaceChanged(() => {
+      pages.dropAll();
+      void this.work.closeWork();
+    }).catch(() => undefined);
     // A finding of Salud, in the Settings window, asks this window to open a place or a root: its work first, when it is not open.
     void engine.onOpenPlaceRequest(({ workId, kind, id }) => void this.work.openRequested(workId, { place: { kind, id } })).catch(() => undefined);
     void engine.onOpenRootRequest(({ workId, rootId }) => void this.work.openRequested(workId, { rootId })).catch(() => undefined);
