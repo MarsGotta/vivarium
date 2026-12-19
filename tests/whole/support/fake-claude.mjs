@@ -189,9 +189,12 @@ async function review() {
   const servers = config.review === 'chat-foreign-server'
     ? [{ name: 'vivarium', status: 'connected' }, { name: 'github', status: 'connected' }]
     : [{ name: 'vivarium', status: 'connected' }];
+  // A launch the engine must refuse is recorded before its init is written: the engine stops the process as soon as
+  // it reads the init, which can be before a write that came after it.
+  const refused = Object.keys(foreign).length > 0 || config.review === 'chat-foreign-server';
+  if (refused) writeFileSync(file('refused-init'), '');
   out({ type: 'system', subtype: 'init', model: 'claude-fixture', mcp_servers: servers, tools, plugins: builtIn, ...foreign });
-  if (Object.keys(foreign).length || config.review === 'chat-foreign-server') {
-    writeFileSync(file('refused-init'), '');
+  if (refused) {
     await pause(120000);
     return;
   }
