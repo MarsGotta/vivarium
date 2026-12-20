@@ -1,4 +1,4 @@
-//! The «Cuándo.» line an episode's plan opens with («**Cuándo.** Primera semana de Adviento, desde el domingo 28 de
+//! The «Cuándo.» line an episode's plan opens with («**Cuándo.** Primera semana de regatas, desde el domingo 28 de
 //! noviembre de 2004.») and the days it says, read without guessing: a day nobody wrote is never made up.
 
 /// The text of the bold «Cuándo.» sentence, up to the end of its paragraph, when the text has one.
@@ -276,10 +276,10 @@ mod tests {
 
     #[test]
     fn the_when_line_is_the_bold_sentence_of_the_plan() {
-        let plan = "# Episodio 4\n\n**Cuándo.** Primera semana de Adviento, desde el domingo 28 de noviembre de 2004.\n\nOtra cosa.\n";
+        let plan = "# Episodio 4\n\n**Cuándo.** Primera semana de regatas, desde el domingo 28 de noviembre de 2004.\n\nOtra cosa.\n";
         assert_eq!(
             when_line(plan),
-            Some("Primera semana de Adviento, desde el domingo 28 de noviembre de 2004.")
+            Some("Primera semana de regatas, desde el domingo 28 de noviembre de 2004.")
         );
         assert_eq!(when_line("Nada de eso.\n"), None);
     }
@@ -288,7 +288,7 @@ mod tests {
     fn the_days_are_read_in_order_and_a_word_without_a_day_says_none() {
         let said = "Desde el domingo 28 de noviembre de 2004 hasta el 6 de Enero de 2005.";
         assert_eq!(days_in(said, &months()), ["2004-11-28", "2005-01-06"]);
-        assert!(days_in("Primera semana de Adviento", &months()).is_empty());
+        assert!(days_in("Primera semana de regatas", &months()).is_empty());
     }
 
     #[test]
@@ -296,7 +296,7 @@ mod tests {
         let months = months();
         assert_eq!(
             story_days(
-                "Del lunes 22 al miércoles 24 de noviembre de 2004. El lunes es Santa Cecilia.",
+                "Del lunes 22 al miércoles 24 de noviembre de 2004. El lunes es Santa Clarisa.",
                 &months,
                 None
             ),
@@ -320,7 +320,7 @@ mod tests {
         );
         assert_eq!(
             story_days(
-                "La misa del domingo 2 de enero y el primer ensayo del año, el lunes 3.",
+                "La salida del domingo 2 de enero y la primera regata del año, el lunes 3.",
                 &months,
                 Some("2004-12-26")
             ),
@@ -334,7 +334,7 @@ mod tests {
 
     #[test]
     fn what_follows_the_first_sentence_never_dates_the_story() {
-        let said = "Epifanía de 2005: la misa del domingo 2 de enero y el primer ensayo del año, el lunes 3. Sale del jueves 31 de diciembre de 2026 al domingo 3 de enero de 2027.";
+        let said = "Pleamar de 2005: la salida del domingo 2 de enero y la primera regata del año, el lunes 3. Sale del jueves 31 de diciembre de 2026 al domingo 3 de enero de 2027.";
         assert_eq!(
             story_days(said, &months(), None),
             ["2005-01-02", "2005-01-03"]

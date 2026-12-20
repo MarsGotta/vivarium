@@ -47,7 +47,7 @@ fn the_plan_lists_every_work_of_the_space_with_its_kit_and_its_name() -> Test {
         [
             "noria",
             "obras/Apunte suelto.md",
-            "obras/Te vi aparecer.md",
+            "obras/La orilla.md",
             "obras/Una carta.md",
             "obras/cuentos",
             "obras/poemas",
@@ -124,12 +124,12 @@ fn two_files_with_the_same_text_are_one_decision_and_the_loose_one_is_left_out_b
     assert_eq!(
         (pair.first.as_str(), pair.second.as_str(), pair.same),
         (
-            "obras/Te vi aparecer.md",
-            "obras/prosa-poetica/te-vi-aparecer.md",
+            "obras/La orilla.md",
+            "obras/prosa-poetica/la-orilla.md",
             true
         )
     );
-    assert_eq!(pair.decision.as_deref(), Some("obras/Te vi aparecer.md"));
+    assert_eq!(pair.decision.as_deref(), Some("obras/La orilla.md"));
     // The one left out is not a part of any work; the other stays in its folder's.
     let prose = work(&plan.works, "obras/prosa-poetica")?;
     assert_eq!(prose.files, 1);
@@ -140,8 +140,8 @@ fn two_files_with_the_same_text_are_one_decision_and_the_loose_one_is_left_out_b
 fn files_that_look_alike_but_differ_wait_for_the_author() -> Test {
     let (_dir, space, engine) = started()?;
     fs::write(
-        space.join("obras/Te vi aparecer.md"),
-        "# Te vi aparecer\n\nOtra versión, con otro final.\n",
+        space.join("obras/La orilla.md"),
+        "# La orilla\n\nOtra versión, con otro final.\n",
     )?;
     let plan = engine.space_plan()?;
     let pair = &plan.duplicates[0];
@@ -149,20 +149,20 @@ fn files_that_look_alike_but_differ_wait_for_the_author() -> Test {
     assert_eq!(pair.decision, None);
     // The loose file is not brought in unless she asks, but she is asked which of the two she keeps.
     assert!(!plan.ready);
-    engine.set_work_included("obras/Te vi aparecer.md", Some(true))?;
-    engine.set_work_kit("obras/Te vi aparecer.md", Some("short-prose".to_owned()))?;
+    engine.set_work_included("obras/La orilla.md", Some(true))?;
+    engine.set_work_kit("obras/La orilla.md", Some("short-prose".to_owned()))?;
     assert!(!engine.space_plan()?.ready);
     engine.decide_duplicate(
-        "obras/Te vi aparecer.md",
-        "obras/prosa-poetica/te-vi-aparecer.md",
+        "obras/La orilla.md",
+        "obras/prosa-poetica/la-orilla.md",
         Some("both".to_owned()),
     )?;
     assert!(engine.space_plan()?.ready);
     assert!(
         engine
             .decide_duplicate(
-                "obras/Te vi aparecer.md",
-                "obras/prosa-poetica/te-vi-aparecer.md",
+                "obras/La orilla.md",
+                "obras/prosa-poetica/la-orilla.md",
                 Some("otro".to_owned())
             )
             .is_err()
@@ -203,12 +203,12 @@ fn a_folder_that_no_label_and_no_word_names_is_asked_for_its_kit() -> Test {
 #[test]
 fn the_name_of_the_space_and_of_a_work_are_the_authors_to_change() -> Test {
     let (_dir, _space, engine) = started()?;
-    engine.set_space_name("  Rio   Lento ")?;
+    engine.set_space_name("  Ria   Lenta ")?;
     engine.set_work_title("obras/poemas", "Mareas")?;
     let plan = engine.space_plan()?;
     assert_eq!(
         (plan.name.value.as_str(), plan.name.source),
-        ("Rio Lento", NameSource::Chosen)
+        ("Ria Lenta", NameSource::Chosen)
     );
     assert_eq!(work(&plan.works, "obras/poemas")?.title, "Mareas");
     assert!(engine.set_space_name("una\u{7}línea").is_err());
@@ -225,22 +225,22 @@ fn the_name_of_the_space_and_of_a_work_are_the_authors_to_change() -> Test {
     Ok(())
 }
 
-const LOSER: &str = "obras/prosa-poetica/te-vi-aparecer.md";
+const LOSER: &str = "obras/prosa-poetica/la-orilla.md";
 
 /// A space with two texts of one title, asked and decided: the one with accents is kept.
 fn decided_between_two() -> Result<(tempfile::TempDir, std::path::PathBuf, Engine), Box<dyn Error>>
 {
     let (dir, space, engine) = started()?;
     fs::write(
-        space.join("obras/Te vi aparecer.md"),
-        "# Te vi aparecer\n\nOtra versión, con otro final.\n",
+        space.join("obras/La orilla.md"),
+        "# La orilla\n\nOtra versión, con otro final.\n",
     )?;
     // Asked, not picked: the plan waits for her word, though the loose file is not brought by itself.
     assert!(!engine.space_plan()?.ready);
-    engine.decide_duplicate("obras/Te vi aparecer.md", LOSER, Some(LOSER.to_owned()))?;
+    engine.decide_duplicate("obras/La orilla.md", LOSER, Some(LOSER.to_owned()))?;
     let plan = engine.space_plan()?;
     // The kept file is no work of its own: it is in its twin's.
-    assert!(plan.ready && work(&plan.works, "obras/Te vi aparecer.md").is_err());
+    assert!(plan.ready && work(&plan.works, "obras/La orilla.md").is_err());
     assert!(work(&plan.works, "obras/prosa-poetica")?.included);
     Ok((dir, space, engine))
 }
@@ -255,13 +255,13 @@ fn the_file_she_keeps_of_two_with_one_title_is_brought_and_the_other_goes_to_the
     assert_eq!(engine.bring_in_space()?, None);
     wait_until_done(&engine, &ids)?;
     let after = files(&space)?;
-    let archived = after.get("prosa-poetica/archive/te-vi-aparecer.md");
+    let archived = after.get("prosa-poetica/archive/la-orilla.md");
     assert_eq!(archived, before.get(LOSER));
-    assert!(!after.contains_key(LOSER) && !after.contains_key("obras/Te vi aparecer.md"));
+    assert!(!after.contains_key(LOSER) && !after.contains_key("obras/La orilla.md"));
     assert!(kept_text(&after)?.contains("Otra versión, con otro final."));
     // It takes its twin's place in the work: no work of its own, and the original of the kept one is archived there.
-    assert!(!after.keys().any(|path| path.starts_with("te-vi-aparecer/")));
-    assert!(after.contains_key("prosa-poetica/archive/Te vi aparecer.md"));
+    assert!(!after.keys().any(|path| path.starts_with("la-orilla/")));
+    assert!(after.contains_key("prosa-poetica/archive/La orilla.md"));
     Ok(())
 }
 
@@ -278,10 +278,10 @@ fn brought_with_a_kept_text_among_three() -> Result<Files, Box<dyn Error>> {
         "# Último\n\nTres.\n",
     )?;
     fs::write(
-        space.join("obras/Te vi aparecer.md"),
-        "# Te vi aparecer\n\nOtra versión, con otro final.\n",
+        space.join("obras/La orilla.md"),
+        "# La orilla\n\nOtra versión, con otro final.\n",
     )?;
-    engine.decide_duplicate("obras/Te vi aparecer.md", LOSER, Some(LOSER.to_owned()))?;
+    engine.decide_duplicate("obras/La orilla.md", LOSER, Some(LOSER.to_owned()))?;
     let ids = included_ids(&engine.space_plan()?);
     let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
     engine.set_space_name("Noria")?;
@@ -304,14 +304,14 @@ fn order_of(after: &Files, name: &str) -> Result<String, Box<dyn Error>> {
 fn the_kept_file_is_read_in_the_place_its_twin_had_among_the_texts_of_the_work() -> Test {
     let after = brought_with_a_kept_text_among_three()?;
     assert_eq!(order_of(&after, "a-primero")?, "x-vivarium-order: 1");
-    assert_eq!(order_of(&after, "te-vi-aparecer")?, "x-vivarium-order: 2");
+    assert_eq!(order_of(&after, "la-orilla")?, "x-vivarium-order: 2");
     assert_eq!(order_of(&after, "z-ultimo")?, "x-vivarium-order: 3");
     assert!(kept_text(&after)?.contains("Otra versión"));
     Ok(())
 }
 
 fn kept_text(after: &Files) -> Result<String, Box<dyn Error>> {
-    text(after, "prosa-poetica/branches/te-vi-aparecer.md")
+    text(after, "prosa-poetica/branches/la-orilla.md")
 }
 
 /// The folders of the works of texts the plan brings.
@@ -381,11 +381,10 @@ fn what_is_left_out_stays_where_it_was_and_nothing_that_is_not_hers_to_touch_cha
     let (before, after) = applied()?;
     // The duplicate left out and the ignored text stay where they were.
     assert!(
-        after.contains_key("obras/Te vi aparecer.md")
-            && after.contains_key("obras/Apunte suelto.md")
+        after.contains_key("obras/La orilla.md") && after.contains_key("obras/Apunte suelto.md")
     );
     assert!(after.contains_key("obras/prosa-poetica/oculto.md"));
-    assert!(after.contains_key("prosa-poetica/branches/te-vi-aparecer.md"));
+    assert!(after.contains_key("prosa-poetica/branches/la-orilla.md"));
     for kept in [
         "marca/guia.md",
         "redes/plan.md",
@@ -482,8 +481,7 @@ fn the_default_name_of_a_space_is_its_folder_read_as_words_and_never_its_agents_
     Ok(())
 }
 
-const IN_LINES: &str =
-    "# Te vi aparecer\n\nSentada en el banco,\nmasticando lento,\nme sonreíste.\n";
+const IN_LINES: &str = "# La orilla\n\nSentado en el muro,\nmirando la marea,\nme esperaste.\n";
 
 #[test]
 fn a_short_text_written_in_lines_is_of_the_type_that_shows_them_and_her_bytes_are_the_same() -> Test
@@ -501,7 +499,7 @@ fn a_short_text_written_in_lines_is_of_the_type_that_shows_them_and_her_bytes_ar
         branch.contains("x-vivarium-level: texto-en-lineas"),
         "{branch}"
     );
-    assert!(branch.ends_with("Sentada en el banco,\nmasticando lento,\nme sonreíste.\n"));
+    assert!(branch.ends_with("Sentado en el muro,\nmirando la marea,\nme esperaste.\n"));
     // The editor reads it as verse: each line is a line of the text.
     let view = engine.open_branch("prosa-poetica", "branches/lineas.md")?;
     assert!(view.level.verse);

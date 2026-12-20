@@ -121,7 +121,7 @@ pub struct Week {
     pub days: u32,
 }
 
-/// «A este ritmo Epifanía sale el 6 de enero».
+/// «A este ritmo Pleamar sale el 6 de enero».
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Forecast {

@@ -236,7 +236,7 @@ fn a_title_comes_from_the_name_then_the_title_then_the_label_of_its_own() -> Tes
         ),
         (
             "b.md",
-            file("chapter", 2, "draft", "title: \"Elise\"\n", ""),
+            file("chapter", 2, "draft", "title: \"Edith\"\n", ""),
         ),
         (
             "c.md",
@@ -248,7 +248,7 @@ fn a_title_comes_from_the_name_then_the_title_then_the_label_of_its_own() -> Tes
                 "eve",
                 4,
                 "draft",
-                "x-vivarium-label: \"Víspera · Leo\"\n",
+                "x-vivarium-label: \"Víspera · Lev\"\n",
                 "",
             ),
         ),
@@ -260,9 +260,9 @@ fn a_title_comes_from_the_name_then_the_title_then_the_label_of_its_own() -> Tes
         labels(&view.nodes),
         [
             "1 · La noche del baile",
-            "2 · Elise",
+            "2 · Edith",
             "Capítulo 3",
-            "Víspera · Leo",
+            "Víspera · Lev",
             "Víspera"
         ]
     );

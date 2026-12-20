@@ -184,7 +184,7 @@ Feature: Bringing in a folder as a real author keeps it
 
     @brief:bring-in-real-folders @id:real-19
     Scenario: Two files that may be the same text are listed for the author to decide
-      Given "obras/Te vi aparecer.md" and "obras/prosa-poetica/te-vi-aparecer.md" have the same text, and then different text
+      Given "obras/La orilla.md" and "obras/prosa-poetica/la-orilla.md" have the same text, and then different text
       When the author opens the plan
       Then the pair is listed with whether the text is the same, and the loose one is left out by default only when it is
       And a pair of different texts brought in together waits for a decision

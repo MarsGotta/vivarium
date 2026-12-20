@@ -4,7 +4,7 @@ import { es, fill } from '../../copy/es';
 /**
  * Where the author is, as the bar draws it: the work, then each level down to the place that is open. When the bar is short
  * the levels in the middle fold whole into «…», the outermost first, and say what they hold in its tooltip, as every level does; the work and the
- * open place keep their words, so the bar still says where the author is (S8: «Mírame otra vez / … / 8 · Anya / Parte (IV)»).
+ * open place keep their words, so the bar still says where the author is (S8: «Mareas / … / 8 · Aida / Parte (IV)»).
  */
 @Component({
   selector: 'vv-title-trail',

@@ -37,7 +37,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const drawn = await (await renderer.render(`${prefix}Cronologia`)).page.evaluate(measure, BOARD);
       await inTimeline(async (browser, space) => {
         const episode = path.join(space, EPISODE, 'branch.md');
-        writeFileSync(episode, `${readFileSync(episode, 'utf8')}\n**Cuándo.** Primera semana de Adviento, desde el domingo 28 de noviembre de 2004 hasta el 6 de enero de 2005.\n`);
+        writeFileSync(episode, `${readFileSync(episode, 'utf8')}\n**Cuándo.** Primera semana de regatas, desde el domingo 28 de noviembre de 2004 hasta el 6 de enero de 2005.\n`);
         await sizeViewport(browser, 1440, 900);
         await openView(browser, 'Cronología', { days: true });
         await eventually(() => browser.execute(() => document.querySelectorAll('vv-timeline-days .ep:not(.undated)').length), (count) => count > 0, { message: 'the dated episode on the axis' });

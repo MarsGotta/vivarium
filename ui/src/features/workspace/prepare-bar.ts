@@ -66,7 +66,7 @@ export class PrepareBar {
     return planClause(firstSentences(planExcerpt(this.context()?.plan, names, this.context()?.part_item), 1), PLAN_ROOM);
   }
 
-  /** «Salen Anya, Elise y Lisbeth», by the names they are called. */
+  /** «Salen Aida, Edith y Lucinda», by the names they are called. */
   private castPart(): string {
     const catalogue = this.catalogue();
     const cast = castOf(this.context()?.roots ?? [], catalogue).map((root) => shortName(root.name, catalogue));

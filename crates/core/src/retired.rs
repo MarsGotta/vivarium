@@ -189,11 +189,11 @@ mod tests {
 
     #[test]
     fn a_phrase_is_found_whatever_the_capitals_accents_and_spaces() {
-        let text = "Nora llegó tarde.\n\nElise PIDE  otra\npareja de baile. Nadie contestó.";
-        let found = find_retired(text, &phrases(&["Elise pide otra pareja de bailé"]));
+        let text = "Nora llegó tarde.\n\nEdith PIDE  otra\npareja de baile. Nadie contestó.";
+        let found = find_retired(text, &phrases(&["Edith pide otra pareja de bailé"]));
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].block, 1);
-        assert_eq!(found[0].quote, "Elise PIDE  otra\npareja de baile.");
+        assert_eq!(found[0].quote, "Edith PIDE  otra\npareja de baile.");
         assert!(text.contains(&found[0].quote));
     }
 

@@ -669,7 +669,7 @@ fn the_chronology_dates_parts_and_events_from_the_episodes_when_line_and_invents
     say(
         &run,
         EPISODE,
-        "**Cuándo.** Primera semana de Adviento, desde el domingo 28 de noviembre de 2004.",
+        "**Cuándo.** Primera semana de regatas, desde el domingo 28 de noviembre de 2004.",
     )?;
     run.open_work()?;
     let timeline = run.engine.work_timeline(WORK, None, None)?;

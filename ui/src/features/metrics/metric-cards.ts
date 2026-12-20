@@ -73,7 +73,7 @@ export class MetricCards {
   /** «Última vez: Ep. 2 · Cap. 4»: the last group it was named in, the same unit «16 capítulos» counts in, so an eve after it does not count. */
   protected lastSeen(root: RootMetrics, missed: number): string {
     const at = root.presence.length - 1 - missed;
-    // The chapter is named as every other screen names a part («18 · Anya»); the engine's own label stays the fallback.
+    // The chapter is named as every other screen names a part («18 · Aida»); the engine's own label stays the fallback.
     const chapters = chaptersOf(this.work.work()?.nodes ?? []);
     const named = chapters.length === this.report().groups.length ? chapters[at]?.short : undefined;
     // Still named in the latest text it is named in: the part's full name, as every other screen says it.

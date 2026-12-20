@@ -119,7 +119,7 @@ export const workspaceCopy = {
     untypedNew: 'Nueva rama sin tipo',
     typeOf: 'Tipo: {type}',
     rowTitle: '{label} · {type}',
-    // Where a branch is, in a question about it: «8 · Anya › Parte (IV)».
+    // Where a branch is, in a question about it: «8 · Aida › Parte (IV)».
     placeSeparator: ' › ',
     noType: 'Sin tipo',
     askOutline: 'Pedir la escaleta a la IA…',

@@ -482,7 +482,7 @@ export class WorkMap {
     }).join(' · ');
   }
 
-  /** What the root knows, short: «Las pastillas y 3 más». */
+  /** What the root knows, short: «Las cartas y 3 más». */
   protected knows(root: PlacedNode): string {
     const facts = root.node.facts.filter((fact) => fact.state === 'known');
     if (!facts.length) return '';

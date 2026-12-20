@@ -844,7 +844,7 @@ fn alias_declarations(roots: &[RootSummary]) -> std::collections::BTreeMap<Strin
 }
 
 /// Marks, on each root that is not a person, the aliases only it declares that are a whole word of a person's name and
-/// that the author has not kept in Salud: «Anderson» for a house, when it is the surname of three people. They count no
+/// that the author has not kept in Salud: «Atkinson» for a house, when it is the surname of three people. They count no
 /// mentions until she keeps them, and the page says so.
 fn flag_uncounted_aliases(work: &Path, types: &[RootType], roots: &mut [RootSummary]) {
     let kept = store::Directory::open(work)

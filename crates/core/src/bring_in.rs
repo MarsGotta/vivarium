@@ -136,8 +136,8 @@ fn heading_parts(line: &str) -> Option<(String, Option<&str>, Option<String>)> {
         .then(|| (word, number, title.filter(|title| !title.is_empty())))
 }
 
-/// What a heading line opens, in the words of the kit: `Episodio 1 · La noche`, `Capítulo 2 · Anya`,
-/// `Parte I`, or a word a type brings in with, such as `Víspera · Leo`.
+/// What a heading line opens, in the words of the kit: `Episodio 1 · La noche`, `Capítulo 2 · Aida`,
+/// `Parte I`, or a word a type brings in with, such as `Víspera · Lev`.
 #[must_use]
 pub fn parse_heading(line: &str, kit: &Kit) -> Option<Heading> {
     let (word, number, title) = heading_parts(line)?;
@@ -876,7 +876,7 @@ mod tests {
         }
     }
 
-    const EPISODE: &str = "# Episodio 2 · La marea\n\nPlan del episodio.\n\n## Víspera · Leo\n\nLeo mira el mar.\n\n> **Guía.** Que no se note el truco.\n\n## Capítulo 3 · Elise\n\nElise llega.\n\n### Parte I\n\nPrimera.\n\n> **Propuesta.** Cortar aquí.\n\nSegunda frase.\n\n### Parte II\n\nSegunda parte.\n\n## Capítulo 4 · Anya\n\nAnya espera.\n";
+    const EPISODE: &str = "# Episodio 2 · La marea\n\nPlan del episodio.\n\n## Víspera · Lev\n\nLev mira el mar.\n\n> **Guía.** Que no se note el truco.\n\n## Capítulo 3 · Edith\n\nEdith llega.\n\n### Parte I\n\nPrimera.\n\n> **Propuesta.** Cortar aquí.\n\nSegunda frase.\n\n### Parte II\n\nSegunda parte.\n\n## Capítulo 4 · Aida\n\nAida espera.\n";
 
     #[test]
     fn a_heading_is_read_with_the_words_of_the_kit() {
@@ -888,12 +888,12 @@ mod tests {
         );
         let part = parse_heading("### Parte (II)", &kit);
         assert_eq!(part.and_then(|h| h.number), Some(2));
-        let eve = parse_heading("## Víspera · Leo", &kit);
+        let eve = parse_heading("## Víspera · Lev", &kit);
         assert_eq!(
             eve.as_ref().and_then(|h| h.opening.clone()),
             Some("eve".to_owned())
         );
-        assert_eq!(eve.and_then(|h| h.title), Some("Víspera · Leo".to_owned()));
+        assert_eq!(eve.and_then(|h| h.title), Some("Víspera · Lev".to_owned()));
         assert_eq!(parse_heading("## Capítulo de prueba", &kit), None);
         assert_eq!(parse_heading("Episodio 2", &kit), None);
     }
@@ -922,7 +922,7 @@ mod tests {
         assert_eq!(episode.children[2].children.len(), 0);
         assert_eq!(
             text_of(EPISODE, &episode.children[2].body),
-            "\nAnya espera.\n"
+            "\nAida espera.\n"
         );
         Ok(())
     }
@@ -932,7 +932,7 @@ mod tests {
         let kit = kit();
         let nodes = split_manuscript(EPISODE, &kit).ok_or("an episode file")?;
         let eve = &nodes[0].children[0];
-        assert_eq!(text_of(EPISODE, &eve.body), "\nLeo mira el mar.\n\n");
+        assert_eq!(text_of(EPISODE, &eve.body), "\nLev mira el mar.\n\n");
         assert_eq!(
             text_of(EPISODE, &eve.notes),
             "> **Guía.** Que no se note el truco.\n\n"
@@ -1002,7 +1002,7 @@ mod tests {
     #[test]
     fn a_quotation_that_opens_a_part_is_a_note_whatever_its_first_words() -> Test {
         let kit = kit();
-        let text = "# Episodio 1 · A\n\n## Capítulo 3 · Elise\n\n### Parte I\n\n<!-- nota: Publicada el 1 de diciembre. -->\n<!-- un comentario mío -->\n\n> **Inventado, por confirmar:** la bufanda.\n\n> Partida en tres el 12 de diciembre.\n>\n> Sigue la misma nota.\n\n> **Tus cambios, el 12 por la tarde.** Más conversación.\n\nElise llega.\n\n> Dijo la carta: vuelve.\n\nFin.\n\n### Parte II\n\nSegunda.\n";
+        let text = "# Episodio 1 · A\n\n## Capítulo 3 · Edith\n\n### Parte I\n\n<!-- nota: Publicada el 1 de diciembre. -->\n<!-- un comentario mío -->\n\n> **Inventado, por confirmar:** la bufanda.\n\n> Partida en tres el 12 de diciembre.\n>\n> Sigue la misma nota.\n\n> **Tus cambios, el 12 por la tarde.** Más conversación.\n\nEdith llega.\n\n> Dijo la carta: vuelve.\n\nFin.\n\n### Parte II\n\nSegunda.\n";
         let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
         let first = &nodes[0].children[0].children[0];
         let notes = text_of(text, &first.notes);
@@ -1013,7 +1013,7 @@ mod tests {
         assert!(!notes.contains("Dijo la carta"));
         let prose = text_of(text, &first.body);
         assert!(prose.contains("<!-- un comentario mío -->"));
-        assert!(prose.contains("Elise llega.") && prose.contains("> Dijo la carta: vuelve."));
+        assert!(prose.contains("Edith llega.") && prose.contains("> Dijo la carta: vuelve."));
         assert!(!prose.contains("Inventado") && !prose.contains("Partida en tres"));
         // The second part opens with prose: nothing of it is a note.
         assert!(nodes[0].children[0].children[1].notes.is_empty());
@@ -1023,11 +1023,11 @@ mod tests {
     #[test]
     fn a_quotation_that_opens_an_eve_or_a_chapter_without_parts_is_a_note() -> Test {
         let kit = kit();
-        let text = "# Episodio 1 · A\n\n## Víspera · Leo\n\n> Lo que mueve. Leo corre.\n\nLeo mira.\n\n## Capítulo 2 · B\n\n> **Sale de lo decidido:** x.\n\nTexto.\n";
+        let text = "# Episodio 1 · A\n\n## Víspera · Lev\n\n> Lo que mueve. Lev corre.\n\nLev mira.\n\n## Capítulo 2 · B\n\n> **Sale de lo decidido:** x.\n\nTexto.\n";
         let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
         let eve = &nodes[0].children[0];
-        assert_eq!(text_of(text, &eve.notes), "> Lo que mueve. Leo corre.\n\n");
-        assert_eq!(text_of(text, &eve.body), "\nLeo mira.\n\n");
+        assert_eq!(text_of(text, &eve.notes), "> Lo que mueve. Lev corre.\n\n");
+        assert_eq!(text_of(text, &eve.body), "\nLev mira.\n\n");
         let chapter = &nodes[0].children[1];
         assert!(text_of(text, &chapter.notes).contains("Sale de lo decidido"));
         assert_eq!(text_of(text, &chapter.body), "\nTexto.\n");
@@ -1118,11 +1118,11 @@ mod tests {
     #[test]
     fn a_comment_under_a_heading_says_who_tells_the_chapter() -> Test {
         let kit = kit();
-        let text = "# Episodio 1 · A\n\n## Capítulo 3 · Grace\n<!-- vivarium: punto de vista = Grace Franklin -->\n\nTexto.\n\n## Capítulo 4 · Anya\n\nTexto.\n";
+        let text = "# Episodio 1 · A\n\n## Capítulo 3 · Greta\n<!-- vivarium: punto de vista = Greta Fletcher -->\n\nTexto.\n\n## Capítulo 4 · Aida\n\nTexto.\n";
         let nodes = split_manuscript(text, &kit).ok_or("an episode file")?;
         assert_eq!(
             nodes[0].children[0].point_of_view.as_deref(),
-            Some("Grace Franklin")
+            Some("Greta Fletcher")
         );
         assert_eq!(nodes[0].children[1].point_of_view, None);
         // The comment stays in the prose of the chapter: nothing the author wrote leaves it.
@@ -1163,7 +1163,7 @@ mod tests {
         assert_eq!(rows[0].state, PartState::Published);
     }
 
-    const PER_PART: &str = "| Parte | Episodio | Punto de vista | Estado | Fecha | Notas |\n| --- | --- | --- | --- | --- | --- |\n| Víspera 1 | 1 · A | Leo | publicada | 15 nov 2026 | Salió dentro del capítulo 1 |\n| Capítulo 1 | 1 · A | Elise | publicada | 15 nov 2026 | Una sola parte |\n| Capítulo 3 (I) | 2 · B | Elise | publicada | 17 nov 2026 | |\n| Capítulo 8 (IV) | 4 · D | Anya | borrador | 1 ene 2027 | |\n| Víspera 4 | 4 · D | Katie | programada | 1 de enero de 2027 | |\n| Episodio 9 | 9 · I | | borrador | | |\n";
+    const PER_PART: &str = "| Parte | Episodio | Punto de vista | Estado | Fecha | Notas |\n| --- | --- | --- | --- | --- | --- |\n| Víspera 1 | 1 · A | Lev | publicada | 15 nov 2026 | Salió dentro del capítulo 1 |\n| Capítulo 1 | 1 · A | Edith | publicada | 15 nov 2026 | Una sola parte |\n| Capítulo 3 (I) | 2 · B | Edith | publicada | 17 nov 2026 | |\n| Capítulo 8 (IV) | 4 · D | Aida | borrador | 1 ene 2027 | |\n| Víspera 4 | 4 · D | Kelly | programada | 1 de enero de 2027 | |\n| Episodio 9 | 9 · I | | borrador | | |\n";
 
     #[test]
     fn a_table_with_one_row_for_each_part_gives_each_its_state_day_and_narrator() {
@@ -1186,11 +1186,11 @@ mod tests {
         assert_eq!(
             seen,
             [
-                "eve 1 None Published 2026-11-15 Leo",
-                "- 1 None Published 2026-11-15 Elise",
-                "- 3 Some(1) Published 2026-11-17 Elise",
-                "- 8 Some(4) Draft 2027-01-01 Anya",
-                "eve 4 None Scheduled 2027-01-01 Katie",
+                "eve 1 None Published 2026-11-15 Lev",
+                "- 1 None Published 2026-11-15 Edith",
+                "- 3 Some(1) Published 2026-11-17 Edith",
+                "- 8 Some(4) Draft 2027-01-01 Aida",
+                "eve 4 None Scheduled 2027-01-01 Kelly",
             ]
         );
         assert!(rows.iter().all(|row| row.labelled));
@@ -1199,11 +1199,11 @@ mod tests {
     #[test]
     fn the_columns_are_found_by_their_header_without_case_or_accents() {
         let kit = kit();
-        let text = "| PIEZA | ESTADO | punto DE vista |\n| --- | --- | --- |\n| Capítulo 2 | Publicada | Anya |\n";
+        let text = "| PIEZA | ESTADO | punto DE vista |\n| --- | --- | --- |\n| Capítulo 2 | Publicada | Aida |\n";
         let rows = status_table(text, &kit);
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].chapter, 2);
-        assert_eq!(rows[0].point_of_view.as_deref(), Some("Anya"));
+        assert_eq!(rows[0].point_of_view.as_deref(), Some("Aida"));
     }
 
     #[test]

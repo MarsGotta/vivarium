@@ -29,7 +29,7 @@ export class WorkKnowledge {
   });
   protected readonly rows = computed(() => (this.view.hasValue() ? this.view.value().rows : []));
   protected readonly notes = computed(() => (this.view.hasValue() ? this.view.value().notes : []));
-  /** Who knows it, compactly («Anya, Grace y Leo, desde siempre»), or that nobody is noted yet: every secret has its row. */
+  /** Who knows it, compactly («Aida, Greta y Lev, desde siempre»), or that nobody is noted yet: every secret has its row. */
   protected knows(row: LedgerRow): string {
     if (!row.knows.length) return this.copy.unnoted;
     return knowersLine(row.knows, this.copy);

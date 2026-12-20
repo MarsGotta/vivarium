@@ -4,7 +4,7 @@ import { fitLabel } from '../rules/labels';
 /**
  * A row's label on one line, cut once, at its end, with «…» when the row is short (PropLateral), and never leaving a
  * quotation open: what follows the quotation goes first, then the quoted words give way and the guillemet closes after
- * the ellipsis (T9: «Anya tachó «Te echo de…»», never «Anya tach…«Te echo de …»»). What comes before it stays whole. The cut
+ * the ellipsis (T9: «Aida tachó «Te echo de…»», never «Aida tach…«Te echo de …»»). What comes before it stays whole. The cut
  * never leaves a space before the ellipsis. The shown words are drawn from `data-shown`; the whole label stays in the page as
  * text (invisible), for the screen reader and the tooltip.
  */

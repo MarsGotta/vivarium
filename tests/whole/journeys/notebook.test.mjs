@@ -122,7 +122,7 @@ test('notebook-date-1 · the date of an entry is said «dom 13 dic» and chosen 
 }));
 
 test('notebook-6 · a closed entry shows a whole short title, no source path, no repeated title and no placeholder for a missing day', () => inNotebook(async ({ browser, space }) => {
-  const reason = 'Los interludios pasan a ser partes numeradas: ahora es 12 (IV), contada por Anya (Rio, 13 de diciembre de 2026).';
+  const reason = 'Los interludios pasan a ser partes numeradas: ahora es 12 (IV), contada por Aida (Ria, 13 de diciembre de 2026).';
   const folder = path.join(space, WORK, 'notebook', 'decisions');
   mkdirSync(folder, { recursive: true });
   const old = reason.slice(0, 80);
@@ -130,27 +130,27 @@ test('notebook-6 · a closed entry shows a whole short title, no source path, no
   // What an earlier bring-in wrote: a title cut at 80 characters, the reason as text, the path in the text.
   writeFileSync(path.join(folder, 'old-cut.md'), entry(old, 'x-vivarium-decided-on: "2026-12-13"\n', `${reason}\n\nTraída de la lista de frases retiradas «fanfic/.continuidad/retirado.yml».`));
   // What the bring-in writes now: a short title, the origin as a field and no day because the list had none.
-  writeFileSync(path.join(folder, 'new-whole.md'), entry('Elise ya no pide cambiar de pareja', 'x-vivarium-origin: "fanfic/.continuidad/retirado.yml"\n', ''));
+  writeFileSync(path.join(folder, 'new-whole.md'), entry('Edith ya no pide cambiar de barca', 'x-vivarium-origin: "fanfic/.continuidad/retirado.yml"\n', ''));
   const cards = async () => browser.execute(() => Object.fromEntries([...document.querySelectorAll('vv-notebook-entry')].map((card) => [card.querySelector('.entry-title')?.value ?? card.querySelector('.entry-title')?.textContent?.trim(), card.innerText.replace(/\s+/g, ' ').trim()])));
   await openNotebook(browser);
-  const shown = await eventually(cards, (found) => Object.keys(found).some((title) => title.startsWith('Los interludios')) && 'Elise ya no pide cambiar de pareja' in found, { message: 'the two entries' });
+  const shown = await eventually(cards, (found) => Object.keys(found).some((title) => title.startsWith('Los interludios')) && 'Edith ya no pide cambiar de barca' in found, { message: 'the two entries' });
   // The design reviews of December (R42, S9; PropCuaderno): a title an older bring-in cut is the first clause of the text,
   // whole, and the description goes on from there without saying the title again or starting with an ellipsis.
   const tidied = Object.keys(shown).find((title) => title.startsWith('Los interludios'));
   assert.equal(tidied, 'Los interludios pasan a ser partes numeradas', 'a title cut mid-word becomes the first clause of its text');
   assert.ok(!shown[tidied].includes('retirado.yml') && !shown[tidied].includes('Traída'), shown[tidied]);
   assert.match(shown[tidied], /13 dic/, 'the day is short and in Spanish');
-  assert.ok(shown[tidied].includes('Ahora es 12 (IV), contada por Anya'), `the description goes on where the title stops: ${shown[tidied]}`);
+  assert.ok(shown[tidied].includes('Ahora es 12 (IV), contada por Aida'), `the description goes on where the title stops: ${shown[tidied]}`);
   assert.equal(shown[tidied].split('Los interludios pasan a ser partes numeradas').length, 2, `the title is not said twice: ${shown[tidied]}`);
   assert.ok(!/(^|\s)…/.test(shown[tidied]), `no line starts with an ellipsis: ${shown[tidied]}`);
-  const fresh = shown['Elise ya no pide cambiar de pareja'];
+  const fresh = shown['Edith ya no pide cambiar de barca'];
   assert.ok(!fresh.includes('retirado.yml'), fresh);
   assert.ok(!/Sin fecha|undefined|null|—|\d{4}-\d{2}-\d{2}/.test(fresh), `an undated entry shows no day: ${fresh}`);
-  assert.equal(fresh.split('Elise ya no pide cambiar de pareja').length, 2, 'the title is not said twice');
+  assert.equal(fresh.split('Edith ya no pide cambiar de barca').length, 2, 'the title is not said twice');
   // Where it came from is told in Spanish once the entry is open, never as a path.
-  await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry .entry-open')].find((open) => open.textContent.includes('Elise ya no pide cambiar de pareja')).click());
-  const open = await eventually(cards, (found) => /De tu lista de frases retiradas/.test(found['Elise ya no pide cambiar de pareja'] ?? ''), { message: 'the origin of the open entry' });
-  assert.ok(!open['Elise ya no pide cambiar de pareja'].includes('retirado.yml'), open['Elise ya no pide cambiar de pareja']);
+  await browser.execute(() => [...document.querySelectorAll('vv-notebook-entry .entry-open')].find((open) => open.textContent.includes('Edith ya no pide cambiar de barca')).click());
+  const open = await eventually(cards, (found) => /De tu lista de frases retiradas/.test(found['Edith ya no pide cambiar de barca'] ?? ''), { message: 'the origin of the open entry' });
+  assert.ok(!open['Edith ya no pide cambiar de barca'].includes('retirado.yml'), open['Edith ya no pide cambiar de barca']);
 }));
 
 /** The filters of the decisions as the page shows them: their words and which one is pressed. */
@@ -292,9 +292,9 @@ test('notebook-11 · a notebook entry listed under «Dónde sigue contándose lo
 test('notebook-12 · the date button of an entry with no day is named «Elegir el día»', () => inNotebook(async ({ browser, space }) => {
   const folder = path.join(space, WORK, 'notebook', 'decisions');
   mkdirSync(folder, { recursive: true });
-  writeFileSync(path.join(folder, 'sin-dia.md'), '---\ntype: Decision\ntitle: "Elise ya no pide cambiar de pareja"\nx-vivarium-state: decidida\n---\n\nSin día.\n');
+  writeFileSync(path.join(folder, 'sin-dia.md'), '---\ntype: Decision\ntitle: "Edith ya no pide cambiar de barca"\nx-vivarium-state: decidida\n---\n\nSin día.\n');
   await openNotebook(browser, 'Decisiones');
-  await openEntry(browser, 'Elise ya no pide cambiar de pareja');
+  await openEntry(browser, 'Edith ya no pide cambiar de barca');
   const name = await eventually(() => browser.execute(() => document.querySelector('vv-notebook-date-field .date-button')?.getAttribute('aria-label') ?? ''), Boolean, { message: 'the date button' });
   assert.equal(name, 'Elegir el día');
 }));

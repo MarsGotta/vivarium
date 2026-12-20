@@ -276,10 +276,10 @@ pub(crate) fn judge(
 mod tests {
     use super::*;
 
-    fn anya() -> Vec<Character> {
+    fn aida() -> Vec<Character> {
         vec![Character {
-            id: "roots/characters/anya.md".to_owned(),
-            name: "Anya Butler".to_owned(),
+            id: "roots/characters/aida.md".to_owned(),
+            name: "Aida Barnes".to_owned(),
             aliases: Vec::new(),
         }]
     }
@@ -292,7 +292,7 @@ mod tests {
         }
     }
 
-    const TEXT: &str = "Elise cruzó el patio.\nElla le sujetó la mano\ny no la soltó.";
+    const TEXT: &str = "Edith cruzó el patio.\nElla le sujetó la mano\ny no la soltó.";
 
     #[test]
     fn a_quote_must_be_in_the_scene_word_for_word() {
@@ -307,9 +307,9 @@ mod tests {
     #[test]
     fn a_proposal_with_a_quote_of_the_scene_for_a_character_of_the_run_is_kept() {
         let verdict = judge(
-            "roots/characters/anya.md",
+            "roots/characters/aida.md",
             "Ella le sujetó la mano",
-            &anya(),
+            &aida(),
             &place(TEXT),
         );
         assert_eq!(verdict.ok(), Some(Verdict::Keep));
@@ -318,7 +318,7 @@ mod tests {
     #[test]
     fn a_root_that_is_not_a_character_of_the_run_is_refused() {
         for root in ["roots/places/el-faro.md", "../outside.md", ""] {
-            let refused = judge(root, "Ella le sujetó la mano", &anya(), &place(TEXT));
+            let refused = judge(root, "Ella le sujetó la mano", &aida(), &place(TEXT));
             assert!(
                 matches!(&refused, Err(EngineError::Invalid(why)) if why.contains("not a character")),
                 "{root}: {refused:?}"
@@ -328,8 +328,8 @@ mod tests {
 
     #[test]
     fn evidence_that_is_not_in_the_scene_is_refused() {
-        for quote in ["Anya sonrió.", "", "   ", "Ella le sujetó la mano derecha"] {
-            let refused = judge("roots/characters/anya.md", quote, &anya(), &place(TEXT));
+        for quote in ["Aida sonrió.", "", "   ", "Ella le sujetó la mano derecha"] {
+            let refused = judge("roots/characters/aida.md", quote, &aida(), &place(TEXT));
             assert!(
                 matches!(&refused, Err(EngineError::Invalid(why)) if why.contains("not in that scene")),
                 "{quote:?}: {refused:?}"
@@ -345,9 +345,9 @@ mod tests {
         };
         assert_eq!(
             judge(
-                "roots/characters/anya.md",
+                "roots/characters/aida.md",
                 "Ella le sujetó la mano",
-                &anya(),
+                &aida(),
                 &covered
             )
             .ok(),
@@ -359,9 +359,9 @@ mod tests {
         };
         assert_eq!(
             judge(
-                "roots/characters/anya.md",
+                "roots/characters/aida.md",
                 "Ella le sujetó la mano",
-                &anya(),
+                &aida(),
                 &dismissed
             )
             .ok(),
@@ -369,9 +369,9 @@ mod tests {
         );
         // A refusal comes before a drop: a quote that is not there is never accepted quietly.
         let bad = judge(
-            "roots/characters/anya.md",
+            "roots/characters/aida.md",
             "Nada de esto",
-            &anya(),
+            &aida(),
             &covered,
         );
         assert!(bad.is_err());

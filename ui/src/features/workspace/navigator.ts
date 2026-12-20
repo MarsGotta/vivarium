@@ -222,7 +222,7 @@ export class Navigator {
     return first ? fill(this.copy.rowAdd, { noun: first.noun, label: node.label }) : fill(this.copy.rowAddGeneric, { label: node.label });
   }
 
-  /** The tooltip of a row's title: its whole name, which the row may cut, and its type: «Víspera · El padre Franklin · Tipo: víspera». */
+  /** The tooltip of a row's title: its whole name, which the row may cut, and its type: «Víspera · El padre Fletcher · Tipo: víspera». */
   protected rowTitle(node: BranchNode): string {
     const type = node.typed ? fill(this.copy.typeOf, { type: node.level.noun }) : this.copy.noType;
     return fill(this.copy.rowTitle, { label: node.label, type });

@@ -70,7 +70,7 @@ export class SceneDetail {
 
   protected readonly heading = computed(() => this.scene().title ?? sceneLabelOf(this.scene(), this.copy));
 
-  /** «8 · Anya (III) · Esc. 2 · narra Anya»: where it is in the work, which scene, and who tells it. */
+  /** «8 · Aida (III) · Esc. 2 · narra Aida»: where it is in the work, which scene, and who tells it. */
   protected readonly where = computed(() => {
     const scene = this.scene();
     const parts = [this.part().short, sceneLabelOf(scene, this.copy)];

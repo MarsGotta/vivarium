@@ -53,7 +53,7 @@ export interface PresenceWords {
   readonly aided: string;
 }
 
-/** The first name, as the drawing says «Anya» for Anya Butler. */
+/** The first name, as the drawing says «Aida» for Aida Barnes. */
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
@@ -71,7 +71,7 @@ function roleOf(why: readonly TogetherWhy[]): Role {
 const QUIET_ROLES: Readonly<Record<'named' | 'there' | 'aided', keyof PresenceWords>> = { named: 'named', there: 'there', aided: 'aided' };
 
 /**
- * Who is in a scene, in plain Spanish and by first name (PropRelacion): «narra Anya, se hablan», «narra Anya, Elise solo se nombra».
+ * Who is in a scene, in plain Spanish and by first name (PropRelacion): «narra Aida, se hablan», «narra Aida, Edith solo se nombra».
  * Deterministic: it says what the scene's reasons say, and nothing a model judged.
  */
 export function presenceLine(members: readonly TogetherMember[], scene: TogetherScene, words: PresenceWords): string {

@@ -18,10 +18,10 @@ import { eventually, expandAll, openBranch, openWork, page, waitForLibrary, open
 
 const LONG = [
   'Esto se lee lo primero al volver después de unos días sin escribir. Última actualización: 9 de diciembre de 2026.',
-  '**Publicado.** El capítulo 5 está entero, con la víspera de Maddie y la parte (I) de Anya. Las dos salieron el mismo día, el martes 1 de diciembre, y desde entonces no se ha movido nada en el calendario.',
+  '**Publicado.** El capítulo 5 está entero, con la víspera de Mollie y la parte (I) de Aida. Las dos salieron el mismo día, el martes 1 de diciembre, y desde entonces no se ha movido nada en el calendario.',
   '**Lo que sigue.** La parte (II) del capítulo 5 sale el miércoles 9 de diciembre, y con ella el capítulo está entero. Después vienen los tres capítulos del episodio siguiente, uno cada día, con los cortes que se pidieron.',
   'Quedan para lectura la amistad entre Iris y Nora, la petición de Theo y la noche en casa de los Marlow. Nada de esto cambia el orden de salida de las partes que ya están programadas.',
-  'La asistencia al segundo rezo y el uso de la cámara se precisan en el capítulo siguiente, y de ahí no hay que moverse hasta que el episodio esté cerrado por completo.',
+  'La hora de la segunda marea y el uso del faro se precisan en el capítulo siguiente, y de ahí no hay que moverse hasta que el episodio esté cerrado por completo.',
 ].join('\n\n');
 
 async function within(space, run, { width = 1440, height = 900, launch = (folder) => launchApp(folder) } = {}) {

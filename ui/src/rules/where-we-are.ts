@@ -109,7 +109,7 @@ export function weekLine(week: Week, unit: Unit): string {
   return fill(copy.weekValue, { parts: counted(week.parts, unit), days });
 }
 
-/** «Epifanía sale el 6 de enero». */
+/** «Pleamar sale el 6 de enero». */
 export function forecastLine(forecast: Forecast): string {
   return fill(copy.paceValue, { name: forecast.name, day: String(forecast.day.day), month: month(forecast.day) });
 }

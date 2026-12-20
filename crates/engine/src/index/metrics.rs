@@ -661,7 +661,7 @@ fn record_together(
     }
 }
 
-/// How the part is named everywhere («18 · Anya (III)»): its label, with the label of what it sits in when its own is bare.
+/// How the part is named everywhere («18 · Aida (III)»): its label, with the label of what it sits in when its own is bare.
 fn short_name(trail: &[&Node]) -> String {
     let Some((node, above)) = trail.split_last() else {
         return String::new();

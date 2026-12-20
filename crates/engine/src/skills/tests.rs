@@ -737,7 +737,7 @@ fn with_guides(fixture: &Fixture) -> Test {
         "origen.md",
         "# Origen\n\nDe dónde sale cada archivo.\n",
     )?;
-    put(root, "AGENTS.md", "# Rio\n\nFor other agents.\n")?;
+    put(root, "AGENTS.md", "# Ria\n\nFor other agents.\n")?;
     put(root, "marca/guia.md", "# Marca\n")?;
     Ok(())
 }
@@ -889,7 +889,7 @@ fn bringing_a_folder_in_does_not_move_a_guide() -> Test {
 
 #[test]
 fn a_guide_is_summed_up_by_its_first_sentence_not_by_its_byline() -> Test {
-    let text = "# El oficio\n\n14 de noviembre de 2026 · Mars\n\n## Cómo usar\n\nEste compendio reúne los criterios de revisión.\n";
+    let text = "# El oficio\n\n14 de noviembre de 2026 · Olga\n\n## Cómo usar\n\nEste compendio reúne los criterios de revisión.\n";
     assert_eq!(
         summary(text),
         "Este compendio reúne los criterios de revisión."

@@ -304,7 +304,7 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// The end of what follows a reference to `target` when it goes on with its title: «Capítulo 4 · Santa Cecilia».
+    /// The end of what follows a reference to `target` when it goes on with its title: «Capítulo 4 · Santa Clarisa».
     fn with_title(&self, end: usize, target: usize) -> usize {
         let Some(title) = self.nodes[target].title.as_deref() else {
             return end;

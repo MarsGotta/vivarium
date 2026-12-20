@@ -416,7 +416,7 @@ mod tests {
 
     #[test]
     fn a_name_and_the_verb_of_a_dialogue_tag_are_not_repetitions() {
-        let body = "Vio a Elise en la puerta. —Ven —dijo Elise—. Todavía no.\n\n—Todavía no —dijo—. Elise calló, y todavía esperó a Elise.";
+        let body = "Vio a Edith en la puerta. —Ven —dijo Edith—. Todavía no.\n\n—Todavía no —dijo—. Edith calló, y todavía esperó a Edith.";
         let craft = Document::parse(format!("---\ntype: Branch\n---\n\n{body}")).craft();
         assert_eq!(craft.repeats, vec![("todavía".to_owned(), 3)]);
     }

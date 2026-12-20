@@ -289,10 +289,10 @@ fn comprobar_still_warns_about_a_phrase_of_a_notebook_decision_or_of_any_other_e
     )?;
     write(
         &run,
-        "notebook/knowledge/anya.md",
+        "notebook/knowledge/aida.md",
         &entry(
             "Knowledge",
-            "Anya no sabe",
+            "Aida no sabe",
             "2026-12-11",
             &["Iris esperaba con Nora"],
         ),
@@ -303,7 +303,7 @@ fn comprobar_still_warns_about_a_phrase_of_a_notebook_decision_or_of_any_other_e
         .map(|finding| finding.decision_name.as_str())
         .collect();
     assert!(names.contains(&"Ines ya no espera"), "{names:?}");
-    assert!(names.contains(&"Anya no sabe"), "{names:?}");
+    assert!(names.contains(&"Aida no sabe"), "{names:?}");
     assert!(
         names.contains(&"Nora espera sola"),
         "the root decision is still watched: {names:?}"

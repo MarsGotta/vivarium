@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn the_last_row_of_the_log_says_what_comes_next_and_when_it_was_noted() {
-        let guide = "# Guía\n\n## Qué practicar, por orden\n\n| Orden | Herramienta | Estado |\n| --- | --- | --- |\n| 1 | El sentido elegido | Pendiente |\n\n## Bitácora de práctica\n\n| Parte | Qué salió | Qué sigue |\n| --- | --- | --- |\n| 4 · Anya (I) | 25 de noviembre: el gusto. | Repetirlo sin borrador. |\n| 6 · Anya (II) | 11 de diciembre: frenó en lo decisivo. | En el capítulo 7, dejar que el gesto diga el tono. |\n\nDespués.\n";
+        let guide = "# Guía\n\n## Qué practicar, por orden\n\n| Orden | Herramienta | Estado |\n| --- | --- | --- |\n| 1 | El sentido elegido | Pendiente |\n\n## Bitácora de práctica\n\n| Parte | Qué salió | Qué sigue |\n| --- | --- | --- |\n| 4 · Aida (I) | 25 de noviembre: el gusto. | Repetirlo sin borrador. |\n| 6 · Aida (II) | 11 de diciembre: frenó en lo decisivo. | En el capítulo 7, dejar que el gesto diga el tono. |\n\nDespués.\n";
         let columns = ["que sigue".to_owned()];
         assert_eq!(
             practice_next(guide, &columns),
@@ -220,7 +220,7 @@ mod tests {
             None
         );
         let undated = practice_next(
-            "| Parte | Qué sigue |\n|---|---|\n| 6 · Anya | Escribir con tildes. |\n",
+            "| Parte | Qué sigue |\n|---|---|\n| 6 · Aida | Escribir con tildes. |\n",
             &columns,
         );
         assert_eq!(

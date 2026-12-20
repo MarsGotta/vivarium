@@ -476,13 +476,13 @@ fn a_note_whose_who_and_until_are_only_in_its_text_still_gives_them() -> Test {
     fs::create_dir_all(target.parent().ok_or("no folder")?)?;
     fs::write(
         &target,
-        "---\ntype: Knowledge\ntitle: Vieja\n---\n\nLo que sea.\n\n**Quién.** Anya. **Hasta.** episodio 6.\n",
+        "---\ntype: Knowledge\ntitle: Vieja\n---\n\nLo que sea.\n\n**Quién.** Aida. **Hasta.** episodio 6.\n",
     )?;
     let view = engine.knowledge_view("work")?;
     let note = view.notes.first().ok_or("the old note is listed")?;
     assert_eq!(
         (note.who.as_deref(), note.until.as_deref()),
-        (Some("Anya"), Some("episodio 6"))
+        (Some("Aida"), Some("episodio 6"))
     );
     assert!(
         fs::read_to_string(&target)?.ends_with("episodio 6.\n"),

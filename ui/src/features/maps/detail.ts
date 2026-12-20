@@ -102,7 +102,7 @@ import type { PlacedNode } from './layout';
 })
 export class MapDetail {
   readonly root = input.required<PlacedNode>();
-  /** What it knows, short: «Las pastillas y 3 más». */
+  /** What it knows, short: «Las cartas y 3 más». */
   readonly knows = input('');
   readonly connections = input('');
   readonly mentions = input('');

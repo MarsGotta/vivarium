@@ -1000,7 +1000,7 @@ fn put_guides(space: &Path) -> Test {
         space.join("origen.md"),
         "# Origen\n\nDe dónde sale cada archivo.\n",
     )?;
-    fs::write(space.join("AGENTS.md"), "# Rio\n\nPara otros agentes.\n")?;
+    fs::write(space.join("AGENTS.md"), "# Ria\n\nPara otros agentes.\n")?;
     fs::write(space.join("marca/guia.md"), "# Marca\n")?;
     Ok(())
 }

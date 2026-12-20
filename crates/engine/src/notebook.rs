@@ -442,8 +442,8 @@ pub(crate) fn entry_of(
     })
 }
 
-/// What a line of the text says under a bold label, as the bring-in wrote it: «**Quién.** Anya. **Hasta.** el episodio 6.»
-/// gives «Anya» for `Quién`. The file is only read: nothing is written back.
+/// What a line of the text says under a bold label, as the bring-in wrote it: «**Quién.** Aida. **Hasta.** el episodio 6.»
+/// gives «Aida» for `Quién`. The file is only read: nothing is written back.
 fn told(body: &str, label: &str) -> Option<String> {
     let open = format!("**{label}.**");
     let rest = &body[body.find(&open)? + open.len()..];

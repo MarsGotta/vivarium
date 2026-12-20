@@ -830,8 +830,8 @@ pub(crate) fn grouping_type(nodes: &[Node]) -> Option<&NodeType> {
 }
 
 /// How a short place names the branch at `index`, on one line: a branch its type numbers with the bare
-/// number and that has no title of its own goes with the label of the branch it sits in, «8 · Anya (IV)»;
-/// any other keeps its own label, «Víspera · Katie», «Una incómoda verdad».
+/// number and that has no title of its own goes with the label of the branch it sits in, «8 · Aida (IV)»;
+/// any other keeps its own label, «Víspera · Kelly», «Una incómoda verdad».
 pub(crate) fn short_label(nodes: &[Node], index: usize) -> String {
     let node = &nodes[index];
     let bare = node.level.compact_label.as_deref() == Some("");

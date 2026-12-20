@@ -5,19 +5,19 @@ import type { HealthFinding } from '../engine/bindings';
 
 const copy = es.health;
 
-/** «Catherine Anderson y Lisbeth Anderson»: names in a list; past four, the first three and how many more. */
+/** «Charlotte Atkinson y Lucinda Atkinson»: names in a list; past four, the first three and how many more. */
 function nameList(names: readonly string[]): string {
   if (names.length > 4) return `${names.slice(0, 3).join(', ')} y ${names.length - 3} más`;
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
 }
 
-/** «Anya Butler y de Casa de los Butler»: the roots an alias is in, each with its «de» after the first. */
+/** «Aida Barnes y de Casa de los Barnes»: the roots an alias is in, each with its «de» after the first. */
 function rootList(roots: readonly string[]): string {
   if (roots.length < 2) return roots.join('');
   return `${roots.slice(0, -1).join(', de ')} y de ${roots.at(-1)}`;
 }
 
-/** A file's name said in words, for a root whose header cannot be read: «anya-butler.md» → «anya butler». */
+/** A file's name said in words, for a root whose header cannot be read: «aida-barnes.md» → «aida barnes». */
 function nameInWords(path: string): string {
   const file = path.split('/').filter(Boolean).at(-1) ?? path;
   return file.replace(/\.md$/i, '').replace(/[-_]+/g, ' ').trim();

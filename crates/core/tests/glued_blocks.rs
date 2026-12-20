@@ -21,7 +21,7 @@ const FIXED: BlockKind = BlockKind::Fixed { rule: false };
 #[test]
 fn a_paragraph_straight_above_a_task_list_is_a_paragraph_and_a_list() {
     let source =
-        "**Rehecho:** Elise ya no pide. [Escaleta](../biblia/03.md)\n- [ ] uno\n- [x] dos\n";
+        "**Rehecho:** Edith ya no pide. [Escaleta](../biblia/03.md)\n- [ ] uno\n- [x] dos\n";
     assert_eq!(kinds(source), [BlockKind::Paragraph, BlockKind::Rich]);
     let doc = Document::parse(source.to_owned());
     assert_eq!(unchanged(&doc), source);
@@ -87,7 +87,7 @@ fn a_scene_break_keeps_its_marker_when_text_is_glued_above_it() {
 fn a_lone_link_item_is_a_list_and_a_lone_spoken_dash_stays_prose() {
     assert_eq!(kinds("- [Víspera 1](../v01.md)\n"), [BlockKind::Rich]);
     assert_eq!(kinds("- **Etiqueta.** Texto\n"), [BlockKind::Rich]);
-    assert_eq!(kinds("- 11 dic. Lo que mueve a Elise\n"), [BlockKind::Rich]);
+    assert_eq!(kinds("- 11 dic. Lo que mueve a Edith\n"), [BlockKind::Rich]);
     assert_eq!(kinds("- [ ] pendiente\n"), [BlockKind::Rich]);
     assert_eq!(kinds("- Hola, dijo ella.\n"), [FIXED]);
 }
@@ -117,7 +117,7 @@ fn rows_that_are_one_block_stay_one_block() {
 #[test]
 fn typing_after_a_link_at_the_end_of_a_paragraph_is_written_after_what_ends_it() {
     let source =
-        "**Rehecho esa noche:** Elise ya no pide, según la [Escaleta](../b/e.md).\n- [ ] uno\n";
+        "**Rehecho esa noche:** Edith ya no pide, según la [Escaleta](../b/e.md).\n- [ ] uno\n";
     let doc = Document::parse(source.to_owned());
     let mut edits: Vec<Edit> = doc.blocks().iter().map(|b| doc.unchanged_edit(b)).collect();
     if let Edit::Paragraph { runs, .. } = &mut edits[0]
@@ -131,6 +131,6 @@ fn typing_after_a_link_at_the_end_of_a_paragraph_is_written_after_what_ends_it()
         .unwrap_or_default();
     assert_eq!(
         next,
-        "**Rehecho esa noche:** Elise ya no pide, según la [Escaleta](../b/e.md). Y más\n- [ ] uno\n"
+        "**Rehecho esa noche:** Edith ya no pide, según la [Escaleta](../b/e.md). Y más\n- [ ] uno\n"
     );
 }

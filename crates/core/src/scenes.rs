@@ -964,23 +964,23 @@ mod tests {
     fn who_the_author_accepted_from_the_ai_is_kept_apart_from_who_the_author_lists()
     -> Result<(), String> {
         let doc = Document::parse(MARKED.to_owned());
-        let meta = doc.scenes()[1].meta.with_ai_present("Anya Butler");
+        let meta = doc.scenes()[1].meta.with_ai_present("Aida Barnes");
         assert_eq!(
             meta.present,
             ["Iris", "Theo"],
             "the author's list is untouched"
         );
-        assert_eq!(meta.ai_present(), ["Anya Butler"]);
+        assert_eq!(meta.ai_present(), ["Aida Barnes"]);
         let again = meta
-            .with_ai_present("Anya Butler")
-            .with_ai_present("Elise, Ward");
-        assert_eq!(again.ai_present(), ["Anya Butler", "Elise Ward"]);
+            .with_ai_present("Aida Barnes")
+            .with_ai_present("Edith, Ward");
+        assert_eq!(again.ai_present(), ["Aida Barnes", "Edith Ward"]);
         let written = doc.with_scene_meta(1, &meta).map_err(|e| e.to_string())?;
         assert!(written.contains(
-            "present: Iris, Theo\nkind: conversation\nmood: tensa\npresent-ai: Anya Butler\n-->"
+            "present: Iris, Theo\nkind: conversation\nmood: tensa\npresent-ai: Aida Barnes\n-->"
         ));
         let read = Document::parse(written).scenes()[1].meta.clone();
-        assert_eq!(read.ai_present(), ["Anya Butler"]);
+        assert_eq!(read.ai_present(), ["Aida Barnes"]);
         assert_eq!(read.present, ["Iris", "Theo"]);
         Ok(())
     }
@@ -1109,23 +1109,23 @@ mod tests {
         let doc = Document::parse(MARKED.to_owned());
         let meta = doc.scenes()[1]
             .meta
-            .with_said("Anya Butler", Some(Said::NotThere));
+            .with_said("Aida Barnes", Some(Said::NotThere));
         let written = doc.with_scene_meta(1, &meta).map_err(|e| e.to_string())?;
         assert_eq!(
             written,
             MARKED.replace(
                 "mood: tensa\n-->",
-                "mood: tensa\npresent-not: Anya Butler\n-->"
+                "mood: tensa\npresent-not: Aida Barnes\n-->"
             )
         );
         let doc = Document::parse(written);
         let flipped = doc.scenes()[1]
             .meta
-            .with_said("Anya Butler", Some(Said::There));
+            .with_said("Aida Barnes", Some(Said::There));
         assert_eq!(flipped.set_aside_present(), Vec::<String>::new());
-        assert_eq!(flipped.confirmed_present(), ["Anya Butler"]);
-        let cleared = flipped.with_said("Anya Butler", None);
-        assert_eq!(cleared, doc.scenes()[1].meta.with_said("Anya Butler", None));
+        assert_eq!(flipped.confirmed_present(), ["Aida Barnes"]);
+        let cleared = flipped.with_said("Aida Barnes", None);
+        assert_eq!(cleared, doc.scenes()[1].meta.with_said("Aida Barnes", None));
         let back = doc
             .with_scene_meta(1, &cleared)
             .map_err(|e| e.to_string())?;

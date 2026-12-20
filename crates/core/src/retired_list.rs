@@ -140,7 +140,7 @@ fn is_year(token: &str) -> bool {
         && (token.starts_with('1') || token.starts_with('2'))
 }
 
-/// The reason without the attribution that closes it, such as «(Rio, 11 de diciembre de 2026)»: a final
+/// The reason without the attribution that closes it, such as «(Ria, 11 de diciembre de 2026)»: a final
 /// parenthesis that holds a year. What the attribution said is the day, which has its own field.
 #[must_use]
 pub fn without_attribution(reason: &str) -> String {
@@ -366,12 +366,12 @@ mod tests {
 
     #[test]
     fn entries_carry_their_reason_day_and_what_holds_now() {
-        let source = "- frase: Elise pide otra pareja\n  motivo: Se quitó en la escaleta\n  desde: 2026-12-01\n  ahora: Elise baila con Nora\n";
+        let source = "- frase: Edith pide otra pareja\n  motivo: Se quitó en la escaleta\n  desde: 2026-12-01\n  ahora: Edith baila con Nora\n";
         let found = read_retired_list(source, &words());
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].reason.as_deref(), Some("Se quitó en la escaleta"));
         assert_eq!(found[0].since.as_deref(), Some("2026-12-01"));
-        assert_eq!(found[0].now.as_deref(), Some("Elise baila con Nora"));
+        assert_eq!(found[0].now.as_deref(), Some("Edith baila con Nora"));
     }
 
     #[test]
@@ -458,7 +458,7 @@ mod tests {
             "revision"
         );
         assert_eq!(
-            kind_of("- frase: a\n  motivo: Anya no sabe nada hasta que Lisbeth se lo cuenta\n"),
+            kind_of("- frase: a\n  motivo: Aida no sabe nada hasta que Lucinda se lo cuenta\n"),
             "knowledge"
         );
         assert_eq!(
@@ -470,7 +470,7 @@ mod tests {
     #[test]
     fn everything_else_is_a_decision_and_words_match_whole_words() {
         assert_eq!(
-            kind_of("- frase: a\n  motivo: Elise ya no pide cambiar de pareja\n"),
+            kind_of("- frase: a\n  motivo: Edith ya no pide cambiar de barca\n"),
             "decision"
         );
         assert_eq!(
@@ -500,7 +500,7 @@ mod tests {
         .map(|month| (*month).to_owned())
         .collect();
         assert_eq!(
-            day_in("Quitado (Rio, 11 de diciembre de 2026).", &months).as_deref(),
+            day_in("Quitado (Ria, 11 de diciembre de 2026).", &months).as_deref(),
             Some("2026-12-11")
         );
         assert_eq!(
@@ -523,9 +523,9 @@ mod tests {
             until_keys: vec!["hasta".to_owned()],
             ..words()
         };
-        let source = "- frase: \"Anya ve la luz roja\"\n  motivo: \"no ve que las graban\"\n  tipo: saber\n  quien: Anya\n  hasta: \"episodio 6\"\n";
+        let source = "- frase: \"Aida ve la luz verde\"\n  motivo: \"no ve que las siguen\"\n  tipo: saber\n  quien: Aida\n  hasta: \"episodio 6\"\n";
         let entries = read_retired_list(source, &words);
-        assert_eq!(entries[0].who.as_deref(), Some("Anya"));
+        assert_eq!(entries[0].who.as_deref(), Some("Aida"));
         assert_eq!(entries[0].until.as_deref(), Some("episodio 6"));
     }
 
@@ -533,15 +533,15 @@ mod tests {
     fn the_attribution_that_closes_a_reason_is_dropped_and_other_parentheses_stay() {
         assert_eq!(
             without_attribution(
-                "Katie ya no es la pareja de Elise (Rio, 11 de diciembre de 2026)."
+                "Kelly ya no es la pareja de Edith (Ria, 11 de diciembre de 2026)."
             ),
-            "Katie ya no es la pareja de Elise"
+            "Kelly ya no es la pareja de Edith"
         );
         assert_eq!(
             without_attribution(
-                "Catherine intentó desconectar a Grace (Biblia) (11 de diciembre de 2026)."
+                "Charlotte intentó desconectar a Greta (Biblia) (11 de diciembre de 2026)."
             ),
-            "Catherine intentó desconectar a Grace (Biblia)"
+            "Charlotte intentó desconectar a Greta (Biblia)"
         );
         assert_eq!(without_attribution("Sale de 12 (IV)."), "Sale de 12 (IV)");
     }
@@ -549,10 +549,10 @@ mod tests {
     #[test]
     fn a_title_is_the_first_sentence_whole_or_cut_at_a_word_with_an_ellipsis() {
         assert_eq!(
-            short_title("Explícito sí, crudo no (Rio, 11 de diciembre de 2026). Y algo más."),
+            short_title("Explícito sí, crudo no (Ria, 11 de diciembre de 2026). Y algo más."),
             "Explícito sí, crudo no"
         );
-        let long = "Lisbeth ya no graba a Katie y a Claire; en 8 (I) le hace a Katie el «uno, dos, tres» en el círculo";
+        let long = "Lucinda ya no llama a Kelly y a Celine; en 8 (I) le dice a Kelly el «uno, dos, tres» en el muelle";
         let title = short_title(long);
         assert!(title.ends_with('…'), "{title}");
         assert!(title.chars().count() <= 66, "{title}");
@@ -566,14 +566,14 @@ mod tests {
     #[test]
     fn a_quotation_is_never_cut_in_two_and_a_parenthesis_is_never_left_open() {
         let quoted = short_title(
-            "Sonaba vulgar; pasa a «un relámpago que le subía desde las piernas hasta la nuca» (Rio, 11 de diciembre de 2026).",
+            "Sonaba vulgar; pasa a «un escalofrío que le subía desde los tobillos hasta la nuca» (Ria, 11 de diciembre de 2026).",
         );
         assert_eq!(
             quoted,
-            "Sonaba vulgar; pasa a «un relámpago que le subía desde las piernas hasta la nuca»"
+            "Sonaba vulgar; pasa a «un escalofrío que le subía desde los tobillos hasta la nuca»"
         );
         let open = short_title(
-            "Se quitó la parte que contaba lo que pasaba en la casa de la playa (la que Rio escribió el lunes) y se rehizo",
+            "Se quitó la parte que contaba lo que pasaba en la casa del faro (la que Ria escribió el lunes) y se rehizo",
         );
         assert!(!open.contains('(') || open.contains(')'), "{open}");
     }
@@ -581,15 +581,15 @@ mod tests {
     #[test]
     fn a_title_cut_mid_word_by_an_earlier_bring_in_is_shown_whole() {
         let cut =
-            "Los interludios pasan a ser partes numeradas: ahora es 12 (IV), contada por Anya";
+            "Los interludios pasan a ser partes numeradas: ahora es 12 (IV), contada por Aida";
         assert_eq!(cut.chars().count(), 80);
         assert_eq!(
             tidy_title(cut),
             "Los interludios pasan a ser partes numeradas: ahora es 12 (IV)…"
         );
         // Cut in the middle of its attribution: the sentence was whole.
-        let whole = "El juego quedó fuera de la noche del capítulo 8 en el café";
-        let attribution: String = format!("{whole} (Rio, 11 de diciembre de 2026)")
+        let whole = "La apuesta quedó fuera de la noche del capítulo 8 en el muelle";
+        let attribution: String = format!("{whole} (Ria, 11 de diciembre de 2026)")
             .chars()
             .take(80)
             .collect();

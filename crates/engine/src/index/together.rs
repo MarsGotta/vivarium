@@ -1,6 +1,6 @@
 //! Where a relationship happens: the scenes where both of its members are present.
 //!
-//! A relationship root is a pair of roots. Its own name («Anya y Elise») is seldom written in the
+//! A relationship root is a pair of roots. Its own name («Aida y Edith») is seldom written in the
 //! prose, so the places it is named say little. The pair happens in a scene when each member is
 //! present in it, and a member is present for the reasons `vivarium_core::presence` joins: the scene's
 //! own list of who is there (the author's word, when it has one), the member's name or alias in the
@@ -129,7 +129,7 @@ pub struct TogetherPart {
     pub branch_id: String,
     /// Its compact location in the tree.
     pub location: String,
-    /// How a line names it in short, as the page's other lists do: «8 · Anya (III)», «Víspera · Katie».
+    /// How a line names it in short, as the page's other lists do: «8 · Aida (III)», «Víspera · Kelly».
     pub short: String,
     /// The scenes, in reading order.
     pub scenes: Vec<TogetherScene>,
